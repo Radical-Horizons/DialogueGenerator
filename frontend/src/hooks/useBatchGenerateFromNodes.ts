@@ -16,6 +16,14 @@ import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobS
 import { useGraphStore } from '../store/graphStore'
 import { effectiveSceneSheet, openSceneGeneration } from '../store/slices/sceneSlice'
 import { resolveSceneAuthorProfile } from '../store/sceneProfileStore'
+import {
+  captureDialogueOrigin,
+  isDialogueOpen,
+  isOriginStillOpen,
+  openDialogueId,
+  openDialogueRef,
+  type DialogueRef,
+} from '../store/utils/dialogueOrigin'
 import { getErrorMessage } from '../types/errors'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
@@ -114,6 +122,9 @@ export function useBatchGenerateFromNodes(
    * sur les mêmes parents (coût LLM ×2, double application des nœuds).
    */
   const submittingRef = useRef(false)
+  /** Dialogue du rapport affiché : « Réessayer les échecs » ne vaut que pour lui. */
+  const reportDialogueRef = useRef<DialogueRef | null>(null)
+  const heldNoticeRef = useRef<BatchGenerateReport | null>(null)
 
   const jobIsPolling = useBatchNodeGenerationJobStore((s) => s.isPolling)
   const jobCurrent = useBatchNodeGenerationJobStore((s) => s.current)
@@ -128,6 +139,8 @@ export function useBatchGenerateFromNodes(
   const dismissJobReport = useBatchNodeGenerationJobStore((s) => s.dismissReport)
 
   const isGenerating = isGeneratingLocal || jobIsPolling
+  const openId = useGraphStore(openDialogueId)
+  const isGraphLoading = useGraphStore((s) => s.isLoading)
 
   useEffect(() => {
     if (jobIsPolling) {
@@ -139,8 +152,31 @@ export function useBatchGenerateFromNodes(
     }
   }, [jobIsPolling, jobCurrent, jobTotal, jobDetail])
 
+  /** Le rapport d'un job attend que son dialogue soit rouvert : les ids se répètent ailleurs. */
   useEffect(() => {
-    if (!pendingApplyReport) return
+    if (!pendingApplyReport || isGraphLoading) return
+    const job = useBatchNodeGenerationJobStore.getState()
+    // Effet rejoué au montage (StrictMode) : rapport déjà consommé.
+    if (job.pendingApplyReport !== pendingApplyReport) return
+    const target = job.dialogue ?? null
+    const hasNodes = pendingApplyReport.items.some(
+      (item) => item.status === 'ok' && item.nodes?.length
+    )
+    if (target && hasNodes && !isDialogueOpen(target, useGraphStore.getState())) {
+      if (heldNoticeRef.current !== pendingApplyReport) {
+        heldNoticeRef.current = pendingApplyReport
+        setProgress(null)
+        toast(
+          `Lot terminé pour « ${target.label} » : rouvrez ce dialogue, sans recharger la page, pour y ajouter les nœuds.`,
+          'warning',
+          8000
+        )
+      }
+      return
+    }
+    // Consommé avant d'appliquer : l'effet peut repasser pendant la boucle.
+    clearPendingApply()
+    reportDialogueRef.current = target
     void (async () => {
       const apply = useGraphStore.getState().applyGenerateNodeResponse
       for (const item of pendingApplyReport.items) {
@@ -170,10 +206,18 @@ export function useBatchGenerateFromNodes(
       }
       setReport(pendingApplyReport)
       setShowModal(true)
-      clearPendingApply()
       setProgress(null)
     })()
-  }, [pendingApplyReport, clearPendingApply])
+  }, [pendingApplyReport, openId, isGraphLoading, clearPendingApply, toast])
+
+  const requireDialogue = useCallback(
+    (target: DialogueRef | null | undefined): boolean => {
+      if (!target || isDialogueOpen(target, useGraphStore.getState())) return true
+      toast(`Ce lot appartient à « ${target.label} » : rouvrez ce dialogue pour le relancer.`, 'warning')
+      return false
+    },
+    [toast]
+  )
 
   const dismissReport = useCallback(() => {
     setReport(null)
@@ -194,17 +238,21 @@ export function useBatchGenerateFromNodes(
       setShowModal(true)
 
       const generateFromNode = useGraphStore.getState().generateFromNode
+      const origin = captureDialogueOrigin(useGraphStore.getState())
+      reportDialogueRef.current = origin
+      const leftDialogue = () => !isOriginStillOpen(origin, useGraphStore.getState())
       const collected: BatchGenerateParentItem[] = []
 
       for (let index = 0; index < parentIds.length; index += 1) {
-        if (abortRef.current) {
+        const switched = leftDialogue()
+        if (abortRef.current || switched) {
           for (const remaining of parentIds.slice(index)) {
             collected.push({
               parent_node_id: remaining,
               status: 'cancelled',
               nodes: [],
               suggested_connections: [],
-              warning: 'Annulé',
+              warning: switched ? 'Dialogue changé' : 'Annulé',
             })
           }
           break
@@ -300,13 +348,21 @@ export function useBatchGenerateFromNodes(
 
       const result = summarizeLocal(collected, abortRef.current)
       setReport(result)
-      toast(
-        abortRef.current
-          ? 'Génération batch annulée'
-          : `${result.total_nodes_generated} nœuds générés depuis ${result.ok_count} nœuds de départ`,
-        abortRef.current || result.error_count > 0 ? 'warning' : 'success',
-        4000
-      )
+      if (leftDialogue()) {
+        toast(
+          `Lot arrêté : vous avez changé de dialogue. ${result.total_nodes_generated} nœuds générés dans « ${origin.label} ».`,
+          'warning',
+          8000
+        )
+      } else {
+        toast(
+          abortRef.current
+            ? 'Génération batch annulée'
+            : `${result.total_nodes_generated} nœuds générés depuis ${result.ok_count} nœuds de départ`,
+          abortRef.current || result.error_count > 0 ? 'warning' : 'success',
+          4000
+        )
+      }
       setIsGeneratingLocal(false)
       setProgress(null)
     },
@@ -315,6 +371,17 @@ export function useBatchGenerateFromNodes(
 
   const runJob = useCallback(
     async (parentIds: string[], resumeJobId?: string) => {
+      const held = useBatchNodeGenerationJobStore.getState()
+      if (held.pendingApplyReport && held.dialogue) {
+        // Un nouveau job effacerait ce rapport, déjà payé.
+        toast(
+          `Le lot de « ${held.dialogue.label} » attend d’être ajouté : rouvrez ce dialogue avant d’en lancer un autre.`,
+          'warning',
+          8000
+        )
+        setIsGeneratingLocal(false)
+        return
+      }
       useGraphStore.getState().ensureSceneStored()
       const specs: BatchGenerateParentSpec[] = []
       for (const id of parentIds) {
@@ -336,6 +403,7 @@ export function useBatchGenerateFromNodes(
       setShowModal(true)
       setReport(null)
       const state = useGraphStore.getState()
+      const dialogue = openDialogueRef(state)
       // Tons et profil sont ceux du dialogue : un seul envoi pour tous les parents.
       const sheet = effectiveSceneSheet(state)
       const tones = sceneTones(sheet)
@@ -353,7 +421,7 @@ export function useBatchGenerateFromNodes(
         total: created.total,
         detail: resumeJobId ? 'Reprise du lot' : 'Job démarré',
       })
-      startPolling(created.job_id)
+      startPolling(created.job_id, dialogue)
       // Relais vers `jobIsPolling` : ce hook n'est plus "local" une fois le
       // job accepté par le serveur — évite que `isGenerating` reste bloqué
       // à `true` une fois le job (et le polling) terminés.
@@ -394,10 +462,11 @@ export function useBatchGenerateFromNodes(
   )
 
   const resumeInterruptedJob = useCallback(async () => {
-    const { jobId, report: partial } = useBatchNodeGenerationJobStore.getState()
+    const { jobId, report: partial, dialogue } = useBatchNodeGenerationJobStore.getState()
     const parentIds = partial?.items.map((i) => i.parent_node_id) ?? []
     if (!jobId || parentIds.length === 0) return
     if (submittingRef.current || jobIsPolling) return
+    if (!requireDialogue(dialogue)) return
     submittingRef.current = true
     setIsGeneratingLocal(true)
     try {
@@ -408,7 +477,7 @@ export function useBatchGenerateFromNodes(
     } finally {
       submittingRef.current = false
     }
-  }, [jobIsPolling, runJob, toast])
+  }, [jobIsPolling, requireDialogue, runJob, toast])
 
   /** « Réessayer les échecs », ou « Reprendre » quand le lot a été interrompu. */
   const retryFailedParents = useCallback(async () => {
@@ -420,9 +489,9 @@ export function useBatchGenerateFromNodes(
       report?.items
         .filter((i) => i.status === 'error')
         .map((i) => i.parent_node_id) || []
-    if (failed.length === 0) return
+    if (failed.length === 0 || !requireDialogue(reportDialogueRef.current)) return
     await startBatchGenerate(failed)
-  }, [jobStatus, report, resumeInterruptedJob, startBatchGenerate])
+  }, [jobStatus, report, requireDialogue, resumeInterruptedJob, startBatchGenerate])
 
   return {
     isGenerating,

@@ -440,6 +440,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4b-fiche-de-scene-complete.md`
   summary: La régénération d'un nœud applique sa réponse sans vérifier que le dialogue ouvert est encore le même.
   evidence: `regenerateNode` (`generationSlice.ts`) remplace le nœud par son seul `nodeId` après l'appel LLM, sans contrôle de séquence de chargement, contrairement à `applyGenerateNodeResponse`. Si l'auteur change de dialogue pendant l'appel, un nœud de même identifiant (`START`) serait écrasé. Antérieur au lot B.
+  status: done (PR `fix/reponse-autre-dialogue`) — reproduit par test ; régénération, génération, « Accepter », « Rejeter » et les lots vérifient le dialogue d'origine (`store/utils/dialogueOrigin.ts`, tests `graphStore.dialogueSwitchDuringCall.test.ts` et `useBatchGenerateFromNodes.dialogueSwitch.test.ts`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4b-fiche-de-scene-complete.md`
   summary: `test_un_tableau_vraiment_corrompu_est_signale` échoue sous Python 3.13.5 (venv neuf d'un worktree).
   evidence: Échec reproduit sur la base propre ; 9/9 sous le venv du dépôt principal (3.13.3) et sous 3.11.0, version de la CI. Cause supposée, non vérifiée : l'avertissement émis depuis `emit` (`api/utils/log_file_handler.py`) est écarté par la garde anti-récursion de `logging`, donc perdu aussi en usage réel sous cette version.
@@ -481,3 +482,11 @@
 - source_spec: PR `fix/export-lot-sans-perte`
   summary: `POST /dialogues/batch-download` ne vérifie pas le droit d'accès à chaque dialogue.
   evidence: `batch_download_unity_dialogues` (`api/routers/dialogues.py`) n'appelle pas `_require_dialogue_access`, contrairement à `GET /download` et `batch-export`. Antérieur à la PR ; lu dans le code, non exercé.
+
+- source_spec: PR `fix/reponse-autre-dialogue`
+  summary: « Annuler » un lot serveur (10 nœuds de départ ou plus) perd les nœuds déjà générés et facturés.
+  evidence: `cancelActiveJob` (`batchNodeGenerationJobStore.ts`) arrête le polling dans le même geste : le rapport `cancelled` n'est jamais lu, `pendingApplyReport` reste vide. Lu dans le code, non reproduit.
+
+- source_spec: PR `fix/reponse-autre-dialogue`
+  summary: Une réponse arrivée pendant l'enregistrement qui précède un changement de dialogue est perdue sans message.
+  evidence: `saveBeforeLeaving` (`useDialogueLoader.ts`) attend son PUT avant `incrementLoadSeq` ; une génération qui revient dans cet intervalle s'applique à l'ancien graphe, puis le chargement du suivant la remplace sans l'avoir enregistrée. Rien n'est écrit dans l'autre dialogue. Lu dans le code, non reproduit.

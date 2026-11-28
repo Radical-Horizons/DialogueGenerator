@@ -152,6 +152,10 @@ describe('graphStore - Regeneration & history (Story 1.10)', () => {
       expect(history![0].instructions).toBe('New instructions')
       const edges = useGraphStore.getState().edges
       expect(edges.some((e) => e.source === 'parent-1' && e.target === 'pending-1')).toBe(true)
+
+      useGraphStore.getState().undo()
+      const restored = useGraphStore.getState().nodes.find((n) => n.id === 'pending-1')
+      expect(restored!.data.line).toBe('Old line')
     })
 
     it('should throw when node not found', async () => {
