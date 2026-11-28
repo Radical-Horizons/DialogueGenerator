@@ -5,6 +5,13 @@ import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
 import type { GraphState } from '../types/graphState'
 import type { Choice } from '../../schemas/nodeEditorSchema'
+import { runGraphTransaction } from '../utils/runGraphTransaction'
+import {
+  captureDialogueOrigin,
+  isDialogueOpen,
+  isOriginStillOpen,
+  type DialogueOrigin,
+} from '../utils/dialogueOrigin'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { openSceneGeneration } from './sceneSlice'
@@ -151,6 +158,24 @@ function normalizeParentContentForGeneration(content: Record<string, unknown>): 
   return { ...content, choices: normalizedChoices }
 }
 
+function staleResultMessage(action: string, origin: DialogueOrigin): string {
+  return `Vous avez changé de dialogue : ${action} demandée dans « ${origin.label} » n’a pas été appliquée.`
+}
+
+async function showToast(message: string, type: 'warning' | 'error'): Promise<void> {
+  const { toastManager } = await import('../../components/shared/Toast')
+  toastManager.show(message, type, 8000)
+}
+
+/** Le drapeau appartient au graphe affiché : un autre dialogue ouvert gère le sien. */
+function releaseGenerating(
+  origin: DialogueOrigin,
+  get: () => GraphState,
+  set: (partial: Partial<GraphState>) => void,
+): void {
+  if (isDialogueOpen(origin, get())) set({ isGenerating: false })
+}
+
 export type GenerationSlice = Pick<
   GraphState,
   'generateFromNode' | 'applyGenerateNodeResponse' | 'acceptNode' | 'rejectNode' | 'regenerateNode'
@@ -167,7 +192,7 @@ export const createGenerationSlice: StateCreator<
     instructions: string,
     options: Record<string, unknown>
   ) => {
-    const generationSeq = get().activeLoadSeq
+    const origin = captureDialogueOrigin(get())
     set({ isGenerating: true })
     try {
       const state = get()
@@ -280,25 +305,26 @@ export const createGenerationSlice: StateCreator<
         generate_all_choices: generateAllChoices,
         target_choice_index: targetChoiceIndex,
         onBatchProgress,
-        _generationSeq: generationSeq,
+        _origin: origin,
       })
     } catch (error: unknown) {
       console.error('Erreur lors de la génération de nœud:', error)
-      set({ isGenerating: false })
+      releaseGenerating(origin, get, set)
       throw error
     }
   },
 
   applyGenerateNodeResponse: async (parentNodeId, response, options = {}) => {
-    const generationSeq =
-      typeof options._generationSeq === 'number'
-        ? (options._generationSeq as number)
-        : get().activeLoadSeq
-    const skipGeneratingFlag = options._generationSeq != null
-    if (!skipGeneratingFlag) {
+    const requested = options._origin as DialogueOrigin | undefined
+    const origin = requested ?? captureDialogueOrigin(get())
+    if (!requested) {
       set({ isGenerating: true })
     }
     try {
+      // Rien n'attend avant les écritures : ce seul contrôle suffit.
+      if (!isOriginStillOpen(origin, get())) {
+        throw new Error(staleResultMessage('la génération', origin))
+      }
       const state = get()
       const parentNode = state.nodes.find((n) => n.id === parentNodeId)
       if (!parentNode) {
@@ -487,10 +513,6 @@ export const createGenerationSlice: StateCreator<
       })
 
       const currentState = get()
-      if (currentState.activeLoadSeq !== generationSeq) {
-        console.warn('[Generation] Ignored generation result because dialogue changed')
-        return { nodeId: null }
-      }
       const newNodes = [...currentState.nodes, ...nodesToAddBatch]
       set({
         nodes: newNodes,
@@ -586,10 +608,6 @@ export const createGenerationSlice: StateCreator<
       }
 
       const stateAfterConnections = get()
-      if (stateAfterConnections.activeLoadSeq !== generationSeq) {
-        console.warn('[Generation] Ignored generation result after connections because dialogue changed')
-        return { nodeId: null }
-      }
       let normalized = normalizeTestBars(
         stateAfterConnections.nodes,
         stateAfterConnections.edges,
@@ -683,7 +701,7 @@ export const createGenerationSlice: StateCreator<
       return { nodeId: firstNodeId ?? null, batchInfo }
     } catch (error: unknown) {
       console.error('Erreur lors de l\'application de la génération:', error)
-      set({ isGenerating: false })
+      releaseGenerating(origin, get, set)
       throw error
     }
   },
@@ -693,6 +711,7 @@ export const createGenerationSlice: StateCreator<
     const node = state.nodes.find((n) => n.id === nodeId)
     if (!node) throw new Error(`Nœud ${nodeId} introuvable`)
     if (node.data.status === 'accepted') return
+    const origin = captureDialogueOrigin(state)
 
     // Mise à jour optimiste
     set((currentState) => {
@@ -717,9 +736,23 @@ export const createGenerationSlice: StateCreator<
     try {
       const dialogueId = get().dialogueMetadata.filename || 'current'
       await graphAPI.acceptNode(dialogueId, nodeId)
+      if (!isOriginStillOpen(origin, get())) {
+        await showToast(
+          `Vous avez changé de dialogue pendant l’acceptation : vérifiez le nœud ${nodeId} dans « ${origin.label} ».`,
+          'warning',
+        )
+        return
+      }
       await get().saveDialogue()
-      get().markDirty()
+      if (isOriginStillOpen(origin, get())) get().markDirty()
     } catch (err) {
+      if (!isOriginStillOpen(origin, get())) {
+        await showToast(
+          `L’acceptation du nœud ${nodeId} dans « ${origin.label} » n’a pas pu être enregistrée.`,
+          'error',
+        )
+        throw err
+      }
       // Rollback
       set((currentState) => {
         const nextNodes = currentState.nodes.map((n) =>
@@ -759,6 +792,7 @@ export const createGenerationSlice: StateCreator<
     const parentNode = parentId ? state.nodes.find((n) => n.id === parentId) : null
     if (!parentNode) throw new Error(`Nœud parent introuvable pour ${nodeId}`)
 
+    const origin = captureDialogueOrigin(state)
     set({ isGenerating: true })
     try {
       const dialogueId = state.dialogueMetadata.filename || 'current'
@@ -804,6 +838,19 @@ export const createGenerationSlice: StateCreator<
         dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
         ...getAppliedTemplateLogFields(),
       })
+      if (!isOriginStillOpen(origin, get())) {
+        releaseGenerating(origin, get, set)
+        await showToast(staleResultMessage(`la régénération du nœud ${nodeId}`, origin), 'warning')
+        return
+      }
+      if (!get().nodes.some((n) => n.id === nodeId)) {
+        releaseGenerating(origin, get, set)
+        await showToast(
+          `Le nœud ${nodeId} a été supprimé pendant l’appel : la régénération n’a pas été appliquée.`,
+          'warning',
+        )
+        return
+      }
       const existingHistory = (existingData.regenerationHistory as Array<{ instructions: string; timestamp: string; generationId: string }>) ?? []
       const newEntry = {
         timestamp: new Date().toISOString(),
@@ -828,30 +875,10 @@ export const createGenerationSlice: StateCreator<
         gddContextSelectionsSnapshot: regenSelections,
       }
 
-      set((s) => {
-        const nextNodes = s.nodes.map((n) =>
-          n.id === nodeId
-            ? {
-                ...n,
-                position: n.position,
-                data: newData,
-              }
-            : n
-        )
-        const nextEdges = s.edges
-        const doc = s.document
-        const layout = s.layout
-        const synced =
-          doc != null && layout != null
-            ? syncDocAndLayout(nextNodes, nextEdges, layout as Record<string, unknown>, doc as Record<string, unknown>)
-            : null
-        return {
-          nodes: nextNodes,
-          ...(synced && { document: synced.document, layout: synced.layout }),
-          isGenerating: false,
-        }
-      })
-      get().markDirty()
+      runGraphTransaction(get, set, (s) => ({
+        nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, data: newData } : n)),
+        isGenerating: false,
+      }))
       if (overlay) {
         const applied = get()
         schedulePostGenerateContextDropDetect(
@@ -862,8 +889,16 @@ export const createGenerationSlice: StateCreator<
         )
       }
     } catch (err) {
-      set({ isGenerating: false })
+      releaseGenerating(origin, get, set)
       console.error('Erreur lors de la régénération du nœud:', err)
+      if (!isOriginStillOpen(origin, get())) {
+        // Résolue et non rejetée : la modale ne doit pas rester ouverte sur l'autre dialogue.
+        await showToast(
+          `La régénération du nœud ${nodeId} demandée dans « ${origin.label} » a échoué.`,
+          'error',
+        )
+        return
+      }
       const { toastManager } = await import('../../components/shared/Toast')
       toastManager.show('Régénération échouée. Réessayez.', 'error', 5000)
       throw err
@@ -876,8 +911,16 @@ export const createGenerationSlice: StateCreator<
     if (!node) throw new Error(`Nœud ${nodeId} introuvable`)
 
     const dialogueId = state.dialogueMetadata.filename || 'current'
+    const origin = captureDialogueOrigin(state)
     try {
       await graphAPI.rejectNode(dialogueId, nodeId)
+      if (!isOriginStillOpen(origin, get())) {
+        await showToast(
+          `Vous avez changé de dialogue : le rejet n’a pas été appliqué, le nœud ${nodeId} est toujours dans « ${origin.label} ».`,
+          'warning',
+        )
+        return
+      }
       // Marquer le nœud comme supprimé dans l'historique des coûts (AC#5)
       markNodeDeleted(nodeId, dialogueId).catch((err) => {
         console.warn('mark-node-deleted non-critique:', err)
@@ -885,7 +928,13 @@ export const createGenerationSlice: StateCreator<
     } catch (err) {
       console.error('Erreur lors du rejet du nœud:', err)
       const { toastManager } = await import('../../components/shared/Toast')
-      toastManager.show('Impossible de rejeter le nœud. Réessayez.', 'error', 5000)
+      toastManager.show(
+        isOriginStillOpen(origin, get())
+          ? 'Impossible de rejeter le nœud. Réessayez.'
+          : `Impossible de rejeter le nœud ${nodeId} de « ${origin.label} ».`,
+        'error',
+        5000,
+      )
       throw err
     }
 
@@ -938,7 +987,7 @@ export const createGenerationSlice: StateCreator<
 
       const { toastManager } = await import('../../components/shared/Toast')
       toastManager.show('Nœud rejeté', 'info', 3000)
-      get().markDirty()
+      if (isOriginStillOpen(origin, get())) get().markDirty()
     } catch (err) {
       console.error('Erreur après rejet (sauvegarde):', err)
       const { toastManager } = await import('../../components/shared/Toast')
