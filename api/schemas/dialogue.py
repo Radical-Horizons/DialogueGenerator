@@ -606,18 +606,16 @@ class BatchExportRequest(BaseModel):
     )
     skip_validation: bool = Field(
         False,
-        description="Si True, écrit sans validation schéma Unity (opt-in)",
-    )
-    filename_strategy: Literal["preserve", "slug"] = Field(
-        "preserve",
-        description="Stratégie de nommage : conserver filename ou slug titre",
+        description="Si True, n'applique pas la validation schéma Unity (opt-in)",
     )
 
 
 class BatchExportResponse(BaseModel):
     """Réponse export batch Unity JSON."""
 
-    exported: List[str] = Field(default_factory=list, description="Noms de fichiers exportés")
+    exported: List[str] = Field(
+        default_factory=list, description="Noms des fichiers à télécharger"
+    )
     failed: List[BatchExportFailedItemResponse] = Field(
         default_factory=list,
         description="Documents en échec avec erreurs",
@@ -638,6 +636,10 @@ class BatchDownloadRequest(BaseModel):
     compression: Literal["store", "deflate"] = Field(
         "deflate",
         description="Niveau de compression ZIP",
+    )
+    filename_strategy: Literal["preserve", "slug"] = Field(
+        "preserve",
+        description="Noms d'entrée : ceux des fichiers, ou tirés des titres",
     )
 
 

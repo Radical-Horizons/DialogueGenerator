@@ -47,6 +47,7 @@ export async function downloadAllExportedFiles(
         batchDownloadUnityDialogues({
           filenames: exportedFilenames,
           compression: options.zipCompression,
+          filename_strategy: options.filenameStrategy,
         }),
       'unity-dialogues-export.zip',
       onLoadingChange,

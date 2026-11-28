@@ -1,17 +1,21 @@
 """Tests Story 5.2 — batch export Unity JSON (FR50)."""
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
-from api.utils.unity_schema_validator import validate_unity_json
 from services.batch_export_service import (
-    BatchExportFailedItem,
     batch_export_documents,
     export_persisted_document,
+)
+from services.unity_dialogue_download_service import (
+    build_batch_download_zip,
+    read_document_download_payload,
 )
 
 _VALID_NODE_ID = "node-a1b2c3d4e5f6789012345678abcdef01"
@@ -71,7 +75,6 @@ class TestBatchExportServiceSuccess:
             mock_config,
             ["doc_a", "doc_b", "doc_c"],
             skip_validation=False,
-            filename_strategy="preserve",
         )
 
         assert len(result.exported) == 3
@@ -96,7 +99,6 @@ class TestBatchExportContinuesAfterValidationFailure:
             mock_config,
             ["valid_one", "invalid_one", "valid_two"],
             skip_validation=False,
-            filename_strategy="preserve",
         )
 
         assert len(result.exported) == 2
@@ -123,68 +125,129 @@ class TestBatchExportUnityPathNull:
 
 @pytest.mark.unit
 class TestBatchExportSkipValidation:
-    """AC #4 — option skip_validation écrit malgré schéma invalide."""
+    """AC #4 — option skip_validation : exporté malgré un schéma invalide."""
 
-    def test_skip_validation_writes_invalid_document(self, mock_config, tmp_path: Path):
+    def test_skip_validation_accepts_invalid_document(self, mock_config, tmp_path: Path):
         _write_doc(tmp_path, "invalid_doc", _INVALID_DOCUMENT)
 
         result = batch_export_documents(
             mock_config,
             ["invalid_doc"],
             skip_validation=True,
-            filename_strategy="preserve",
         )
 
         assert len(result.exported) == 1
         assert result.failed == []
 
 
-@pytest.mark.unit
-class TestBatchExportSlugStrategy:
-    """AC #4 — stratégie slug pour le nom de fichier exporté."""
-
-    def test_batch_export_slug_filename_from_title(self, mock_config, tmp_path: Path):
-        doc = {**_VALID_DOCUMENT, "title": "Bonjour Monde!"}
-        _write_doc(tmp_path, "doc_a", doc)
-
-        result = batch_export_documents(
-            mock_config,
-            ["doc_a"],
-            skip_validation=False,
-            filename_strategy="slug",
-        )
-
-        assert len(result.exported) == 1
-        assert result.exported[0] == "bonjour_monde.json"
-        assert (tmp_path / "bonjour_monde.json").is_file()
-        assert (tmp_path / "doc_a.json").is_file()
+def _zip_entries(config: MagicMock, filenames: list[str], strategy: str) -> dict:
+    """Contenu des entrées de l'archive téléchargée, par nom."""
+    payload, _name = build_batch_download_zip(
+        config, filenames, filename_strategy=strategy
+    )
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        return {name: json.loads(archive.read(name)) for name in archive.namelist()}
 
 
 @pytest.mark.unit
-class TestBatchExportPreservesMetadata:
-    """Code review 5.2 — réécriture preserve conserve title et dialogueFlags."""
+class TestBatchDownloadSlugStrategy:
+    """AC #4 — noms tirés des titres, au téléchargement seulement."""
 
-    def test_batch_export_preserves_document_metadata(self, mock_config, tmp_path: Path):
-        doc = {
+    def test_zip_slug_names_from_title_without_creating_files(
+        self, mock_config, tmp_path: Path
+    ):
+        """L'archive porte le nom du titre ; le dossier ne gagne aucun fichier."""
+        _write_doc(tmp_path, "doc_a", {**_VALID_DOCUMENT, "title": "Bonjour Monde!"})
+
+        entries = _zip_entries(mock_config, ["doc_a.json"], "slug")
+
+        assert list(entries) == ["bonjour_monde.json"]
+        assert sorted(path.name for path in tmp_path.glob("*.json")) == ["doc_a.json"]
+
+    def test_zip_keeps_both_dialogues_with_the_same_title(
+        self, mock_config, tmp_path: Path
+    ):
+        """Deux titres identiques donnent deux entrées."""
+        for doc_id in ("doc_a", "doc_b"):
+            _write_doc(tmp_path, doc_id, {**_VALID_DOCUMENT, "title": "Rencontre"})
+
+        entries = _zip_entries(mock_config, ["doc_a.json", "doc_b.json"], "slug")
+
+        assert sorted(entries) == ["rencontre.json", "rencontre_2.json"]
+
+    def test_export_leaves_the_dialogue_named_like_the_title_alone(
+        self, mock_config, tmp_path: Path
+    ):
+        """Un titre qui désigne un autre dialogue ne l'écrase plus."""
+        _write_doc(tmp_path, "doc_a", {**_VALID_DOCUMENT, "title": "Rencontre"})
+        _write_doc(tmp_path, "rencontre", {**_VALID_DOCUMENT, "title": "Autre"})
+        other = (tmp_path / "rencontre.json").read_bytes()
+
+        result = batch_export_documents(mock_config, ["doc_a"])
+
+        assert result.exported == ["doc_a.json"]
+        assert (tmp_path / "rencontre.json").read_bytes() == other
+
+
+@pytest.mark.unit
+class TestBatchExportKeepsAuthoredChoices:
+    """L'export par lot ne retire rien du dialogue source."""
+
+    @staticmethod
+    def _document() -> dict:
+        """Document avec une réponse à test encore sans texte et ses quatre issues."""
+        pending = {
+            "choiceId": "__idx_1",
+            "text": "",
+            "test": "Raison+Diplomatie:8",
+            "testCriticalFailureNode": _VALID_NODE_ID,
+            "testFailureNode": _VALID_NODE_ID,
+            "testSuccessNode": _VALID_NODE_ID,
+            "testCriticalSuccessNode": _VALID_NODE_ID,
+        }
+        node = _VALID_DOCUMENT["nodes"][0]
+        return {
             **_VALID_DOCUMENT,
             "title": "Titre éditable",
             "dialogueFlags": [
                 {"flagId": "quest_done", "type": "bool", "initialValue": False},
             ],
+            "nodes": [
+                {**node, "choices": [*node["choices"], pending]},
+                *_VALID_DOCUMENT["nodes"][1:],
+            ],
         }
-        _write_doc(tmp_path, "doc_meta", doc)
+
+    @pytest.mark.parametrize("skip_validation", [False, True])
+    def test_source_file_is_left_untouched(
+        self, mock_config, tmp_path: Path, skip_validation: bool
+    ):
+        """Le fichier du dialogue reste identique à l'octet."""
+        _write_doc(tmp_path, "doc_pending", self._document())
+        before = (tmp_path / "doc_pending.json").read_bytes()
 
         result = batch_export_documents(
-            mock_config,
-            ["doc_meta"],
-            skip_validation=False,
-            filename_strategy="preserve",
+            mock_config, ["doc_pending"], skip_validation=skip_validation
         )
 
-        assert len(result.exported) == 1
-        written = json.loads((tmp_path / "doc_meta.json").read_text(encoding="utf-8"))
-        assert written["title"] == "Titre éditable"
-        assert written["dialogueFlags"] == doc["dialogueFlags"]
+        assert result.exported == ["doc_pending.json"]
+        assert (tmp_path / "doc_pending.json").read_bytes() == before
+
+    def test_downloaded_copies_are_cleaned(self, mock_config, tmp_path: Path):
+        """Fichier seul et archive livrent la copie d'export, métadonnées comprises."""
+        _write_doc(tmp_path, "doc_pending", self._document())
+        before = (tmp_path / "doc_pending.json").read_bytes()
+
+        single, _name = read_document_download_payload(mock_config, "doc_pending")
+        zipped = _zip_entries(mock_config, ["doc_pending.json"], "preserve")
+
+        for copy in (json.loads(single), zipped["doc_pending.json"]):
+            assert [c["choiceId"] for c in copy["nodes"][0]["choices"]] == [
+                "choice_reply"
+            ]
+            assert copy["title"] == "Titre éditable"
+            assert copy["dialogueFlags"] == self._document()["dialogueFlags"]
+        assert (tmp_path / "doc_pending.json").read_bytes() == before
 
 
 @pytest.mark.unit
@@ -214,7 +277,6 @@ class TestBatchExportDiskErrors:
             mock_config,
             ["doc_a", "doc_b", "doc_c"],
             skip_validation=False,
-            filename_strategy="preserve",
         )
 
         assert len(result.exported) == 2

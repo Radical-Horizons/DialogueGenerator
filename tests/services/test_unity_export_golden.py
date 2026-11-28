@@ -6,7 +6,7 @@ Quatre chemins, comparés au texte de ``tests/fixtures/unity_dialogues/expected/
 - ``python-graphe`` : ``POST /api/v1/unity-dialogues/graph/save-and-write`` (vraie route,
   validation de schéma comprise) sur le corps que le front lui envoie, figé par Vitest dans
   ``expected/front-payload/`` ; un refus HTTP est figé dans ``.error.txt`` ;
-- ``python-lot`` : ``export_persisted_document`` (export par lot) sur la fixture d'entrée ;
+- ``python-lot`` : ``export_persisted_document`` (export par lot) puis téléchargement sur la fixture d'entrée ;
 - ``python-lot-valide`` : le même, validation comprise (défaut de ``POST /dialogues/batch-export``) ;
 - ``python-apercu`` : ``preview_persisted_document``, le rendu de ``GET /dialogues/{id}/preview-export``
   que télécharge « Exporter » pour un dialogue enregistré (``useUnityExport``).
@@ -27,6 +27,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from services.batch_export_service import export_persisted_document
+from services.unity_dialogue_download_service import read_document_download_payload
 from services.configuration_service import ConfigurationService
 from services.unity_export_preview_service import preview_persisted_document
 
@@ -121,18 +122,24 @@ def _persist(raw: str, fixture: str, work_dir: Path) -> ConfigurationService:
     return _config_for(work_dir)
 
 
-def render_python_lot(raw: str, fixture: str, work_dir: Path) -> str:
-    """Export par lot d'un document persisté, sans validation, réécrit sur place."""
+def _render_lot(raw: str, fixture: str, work_dir: Path, *, skip_validation: bool) -> str:
+    """Export par lot puis téléchargement ; le document persisté doit rester intact."""
     config = _persist(raw, fixture, work_dir)
-    file_path, _name = export_persisted_document(config, fixture, skip_validation=True)
-    return file_path.read_bytes().decode("utf-8")
+    export_persisted_document(config, fixture, skip_validation=skip_validation)
+    content, _name = read_document_download_payload(config, fixture)
+    if (work_dir / f"{fixture}.json").read_bytes() != raw.encode("utf-8"):
+        raise GoldenHarnessError(f"l'export par lot a réécrit {fixture}.json")
+    return content
+
+
+def render_python_lot(raw: str, fixture: str, work_dir: Path) -> str:
+    """Export par lot sans validation, puis téléchargement."""
+    return _render_lot(raw, fixture, work_dir, skip_validation=True)
 
 
 def render_python_lot_validated(raw: str, fixture: str, work_dir: Path) -> str:
     """Export par lot avec la validation de schéma Unity (défaut de la route)."""
-    config = _persist(raw, fixture, work_dir)
-    file_path, _name = export_persisted_document(config, fixture, skip_validation=False)
-    return file_path.read_bytes().decode("utf-8")
+    return _render_lot(raw, fixture, work_dir, skip_validation=False)
 
 
 def render_python_preview(raw: str, fixture: str, work_dir: Path) -> str:

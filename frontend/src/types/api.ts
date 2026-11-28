@@ -507,7 +507,6 @@ export interface BatchExportFailedItem {
 export interface BatchExportRequest {
   document_ids: string[]
   skip_validation?: boolean
-  filename_strategy?: 'preserve' | 'slug'
 }
 
 export interface BatchExportResponse {

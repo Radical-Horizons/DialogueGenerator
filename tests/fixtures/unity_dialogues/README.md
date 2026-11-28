@@ -40,7 +40,7 @@ Un fichier par chemin et par entrée, car les chemins diffèrent déjà entre eu
 | `front-invite` | Vitest | vrai `useUnityExport` en session invitée : `JSON.stringify(state.document)` |
 | `front-payload` | Vitest | corps que le vrai `useUnityExport` passe à `saveGraphAndWrite` (capturé sur le mock) pour le dialogue chargé, `documentId` remis à `null`, positions mises à `{x: 0, y: 0}` |
 | `python-graphe` | pytest | `POST /api/v1/unity-dialogues/graph/save-and-write` (vraie route, `TestClient`, dossier Unity temporaire) avec `expected/front-payload/<fixture>.json` pour corps : `json_content` de la réponse 2xx, sinon `.error.txt` |
-| `python-lot` | pytest | `export_persisted_document` (export par lot, `skip_validation=True`), réécrit sur place |
+| `python-lot` | pytest | `export_persisted_document` (export par lot, `skip_validation=True`) puis `GET /dialogues/{id}/download` : la copie livrée ; le document persisté doit rester intact |
 | `python-lot-valide` | pytest | le même avec la validation de schéma Unity, défaut de `POST /dialogues/batch-export` |
 | `python-apercu` | pytest | `preview_persisted_document` (`GET /dialogues/{id}/preview-export`) : ce que télécharge « Exporter », depuis le menu ou l'aperçu, pour un dialogue qui a un `documentId`, après sauvegarde par révision ; un document refusé par le schéma est figé en `.error.txt` |
 
@@ -85,12 +85,13 @@ Voulu, figé tel quel :
   un seul nœud à id uuid dont `line` contient tout le dialogue en chaîne JSON. Le refus
   vient de l'id ; l'exporter produirait un nœud illisible dans Unity.
 - **Choix testé et ciblé** : les 4 issues routent le choix, sa `targetNode` n'est qu'un
-  champ requis par le schéma (`END`). Le lot garde la cible d'un fichier source jamais
-  réédité parce qu'il réécrit le document tel quel (`preserve_source_fields`).
+  champ requis par le schéma (`END`). La copie livrée garde la cible d'un fichier source
+  jamais réédité : elle part du document tel quel.
 - **Choix vides `__idx_N` retirés même testés** : sans texte ni cible, ils feraient des
   boutons vides dans Unity ; la Santé signale le nœud (« contenu vide »). Le retrait vaut pour
-  les copies livrées (« Exporter », « Télécharger », zip) : l'enregistrement (`PUT /documents`) les garde dans le fichier. L'export par
-  lot, qui réécrit ce fichier, les retire encore (`deferred-work.md`).
+  les copies livrées (« Exporter », « Télécharger », archive) : l'enregistrement (`PUT /documents`)
+  les garde dans le fichier, et l'export par lot n'écrit rien (il réécrivait le dialogue sur
+  place jusqu'au correctif `fix/export-lot-sans-perte`).
 - **`front-invite` non normalisé** : un invité n'a pas accès à `preview-export` (lecture
   réservée au propriétaire) ; il télécharge le document tel qu'il est stocké.
 

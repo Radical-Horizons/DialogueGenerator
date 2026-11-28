@@ -339,8 +339,8 @@ Chaque entrée de log contient :
 | Prévisualiser (graphe) | `POST /api/v1/unity-dialogues/graph/preview-export` · menu **Actions → Prévisualiser export** | Non | Oui (réponse JSON normalisée) |
 | Exporter (graphe) | `POST /api/v1/unity-dialogues/graph/save-and-write` · **Export Unity** | Oui (répertoire Unity configuré) | Oui avant écriture |
 | Prévisualiser (bibliothèque) | `GET /api/v1/dialogues/{document_id}/preview-export` · liste `/unity-dialogues` | Non | Oui |
-| Télécharger (bibliothèque) | `GET /api/v1/dialogues/{document_id}/download` | — | — |
-| Batch export | `POST /api/v1/dialogues/batch-export` · page `/unity-dialogues` | Oui | Oui par fichier |
+| Télécharger (bibliothèque) | `GET /api/v1/dialogues/{document_id}/download` · `POST /api/v1/dialogues/batch-download` (archive) | Non (copie d'export rendue à la volée) | — |
+| Batch export | `POST /api/v1/dialogues/batch-export` · page `/unity-dialogues`, puis « Télécharger tous » | Non : le dialogue n'est jamais réécrit | Oui par fichier |
 | Batch preview | `POST /api/v1/dialogues/batch-preview-export` | Non | Oui par fichier |
 | Export JSON brut | `POST /api/v1/dialogues/unity/export` (corps `json_content`) | Oui | Oui avant écriture |
 | Journal export | `GET /api/v1/exports/logs` (`status`, `start_date`, `end_date`) | — | — |

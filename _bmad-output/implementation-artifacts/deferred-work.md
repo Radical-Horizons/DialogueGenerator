@@ -469,6 +469,7 @@
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: L'export par lot retire du dialogue source les réponses à test sans texte.
   evidence: `export_persisted_document` réécrit le fichier sur place (le dossier d'export est celui des dialogues) avec la normalisation d'export. L'enregistrement les garde désormais, pas ce chemin ; golden `python-lot`. À trancher : écrire ailleurs, ou refuser tant qu'il en reste.
+  status: done (PR `fix/export-lot-sans-perte`, choix de l'auteur : ne plus réécrire) — l'export par lot valide sans écrire ; « Télécharger » et l'archive rendent la copie d'export (tests `TestBatchExportKeepsAuthoredChoices`). Supprime aussi l'écrasement d'un autre dialogue par le nommage « slug », désormais appliqué aux seuls noms téléchargés.
 
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: L'enregistrement réécrit une condition de choix sans espace comme un nom de flag.
@@ -477,6 +478,10 @@
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: `test_unity_export_normalizer.py` modifie la fixture partagée `RAW_POST_GENERATION_DOCUMENT`.
   evidence: Copie en surface puis `choiceId` ajouté en place ; `test_raw_validator_flags_missing_choice_id_and_target_node` échoue s'il passe après (ordre de la suite complète : il passe avant, donc vert).
+
+- source_spec: PR `fix/export-lot-sans-perte`
+  summary: `POST /dialogues/batch-download` ne vérifie pas le droit d'accès à chaque dialogue.
+  evidence: `batch_download_unity_dialogues` (`api/routers/dialogues.py`) n'appelle pas `_require_dialogue_access`, contrairement à `GET /download` et `batch-export`. Antérieur à la PR ; lu dans le code, non exercé.
 
 - source_spec: PR `fix/reponse-autre-dialogue`
   summary: « Annuler » un lot serveur (10 nœuds de départ ou plus) perd les nœuds déjà générés et facturés.

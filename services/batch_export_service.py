@@ -1,23 +1,23 @@
 """Service batch export Unity JSON depuis documents persistés (Story 5.2 / FR50).
 
-Pipeline par document : lire JSON canonique → extraire nodes → validation schéma
-(optionnelle) → écriture atomique ADR-006 via ``write_unity_dialogue_to_file``.
+Pipeline par document : lire le JSON → normaliser une copie d'export → validation schéma
+(optionnelle). Rien n'est écrit : le dossier d'export est celui des dialogues, et le
+fichier garde tout ce que l'auteur a créé. La copie livrée au jeu est rendue au
+téléchargement (``unity_dialogue_download_service``).
 """
 from __future__ import annotations
 
 import json
 import logging
-import re
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Callable, List, Literal, Optional, Tuple
+from typing import List, Optional
 
 from api.exceptions import ValidationException
 from services.configuration_service import ConfigurationService
 from services.export_log_recorder import extract_validation_errors, record_batch_export_item
 from services.export_log_service import ExportLogService
 from services.llm_usage_service import LLMUsageService
-from services.unity_dialogue_export_service import write_unity_dialogue_to_file
+from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_export_validation_service import unity_export_schema_validator
 from services.unity_persisted_document_io import (
     read_document_blob,
@@ -26,39 +26,6 @@ from services.unity_persisted_document_io import (
 )
 
 logger = logging.getLogger(__name__)
-
-FilenameStrategy = Literal["preserve", "slug"]
-
-_NOOP_VALIDATOR: Callable[[dict], Tuple[bool, List[str]]] = lambda _doc: (
-    True,
-    [],
-)
-
-
-def _slug_from_title(title: str) -> str:
-    """Génère un slug fichier à partir d'un titre."""
-    slug = re.sub(r"[^\w\s-]", "", title.lower())
-    slug = re.sub(r"[-\s]+", "_", slug)
-    return slug[:100] or "dialogue"
-
-
-def _resolve_output_filename(
-    document_id: str,
-    document: dict,
-    strategy: FilenameStrategy,
-) -> Optional[str]:
-    """Détermine le nom de fichier de sortie selon la stratégie."""
-    if strategy == "preserve":
-        return f"{document_id}.json"
-    title = document.get("title")
-    if isinstance(title, str) and title.strip():
-        return f"{_slug_from_title(title.strip())}.json"
-    nodes = document.get("nodes")
-    if isinstance(nodes, list):
-        for node in nodes:
-            if isinstance(node, dict) and node.get("line"):
-                return f"{_slug_from_title(str(node['line']))}.json"
-    return f"{document_id}.json"
 
 
 @dataclass
@@ -83,41 +50,44 @@ def export_persisted_document(
     document_id: str,
     *,
     skip_validation: bool = False,
-    filename_strategy: FilenameStrategy = "preserve",
     request_id: Optional[str] = None,
-) -> Tuple[Path, str]:
-    """Exporte un document persisté vers le répertoire Unity.
+) -> str:
+    """Contrôle qu'un document persisté peut partir dans le jeu, sans le réécrire.
 
     Args:
         config_service: Service de configuration (chemin Unity).
         document_id: Identifiant sans extension ``.json``.
         skip_validation: Si True, n'applique pas le validateur schéma Unity.
-        filename_strategy: ``preserve`` ou ``slug`` pour le nom de fichier.
         request_id: ID requête pour les exceptions.
 
     Returns:
-        Tuple (chemin absolu, nom de fichier écrit).
+        Nom du fichier à télécharger.
 
     Raises:
-        ValidationException: Chemin Unity non configuré ou JSON invalide.
+        ValidationException: Chemin Unity non configuré, document sans ``nodes`` ou
+            copie d'export non conforme au schéma.
         FileNotFoundError: Document absent.
     """
     doc_id = safe_document_id(document_id)
     unity_dir = resolve_unity_dir(config_service, request_id)
     document = read_document_blob(unity_dir, doc_id)
-    output_filename = _resolve_output_filename(doc_id, document, filename_strategy)
-    validator = _NOOP_VALIDATOR if skip_validation else unity_export_schema_validator
-    json_content = json.dumps(document, ensure_ascii=False)
-    title = document.get("title") if isinstance(document.get("title"), str) else doc_id
-    return write_unity_dialogue_to_file(
-        config_service=config_service,
-        json_content=json_content,
-        filename=output_filename,
-        title=title,
-        request_id=request_id,
-        validator=validator,
-        preserve_source_fields=True,
-    )
+    if not isinstance(document, dict) or not isinstance(document.get("nodes"), list):
+        raise ValidationException(
+            message="Le document doit contenir un tableau 'nodes'",
+            details={"json_content": "nodes doit être un tableau []"},
+            request_id=request_id,
+        )
+    if not skip_validation:
+        is_valid, errors = unity_export_schema_validator(
+            normalize_unity_export_document(document)
+        )
+        if not is_valid:
+            raise ValidationException(
+                message="Le dialogue Unity contient des erreurs de validation",
+                details={"validation_errors": errors},
+                request_id=request_id,
+            )
+    return f"{doc_id}.json"
 
 
 def batch_export_documents(
@@ -125,22 +95,20 @@ def batch_export_documents(
     document_ids: List[str],
     *,
     skip_validation: bool = False,
-    filename_strategy: FilenameStrategy = "preserve",
     request_id: Optional[str] = None,
     export_log_service: Optional[ExportLogService] = None,
     llm_usage_service: Optional[LLMUsageService] = None,
 ) -> BatchExportResult:
-    """Exporte plusieurs documents persistés ; continue après échecs individuels.
+    """Contrôle plusieurs documents persistés ; continue après échecs individuels.
 
     Args:
         config_service: Service de configuration.
         document_ids: Liste d'identifiants document (sans ``.json``).
         skip_validation: Désactive la validation schéma Unity par item.
-        filename_strategy: Stratégie de nommage des fichiers exportés.
         request_id: ID requête pour les exceptions.
 
     Returns:
-        Résultat agrégé exportés / échecs.
+        Résultat agrégé : fichiers à télécharger / échecs.
 
     Raises:
         ValidationException: Si le chemin Unity n'est pas configuré (avant boucle).
@@ -155,12 +123,11 @@ def batch_export_documents(
             doc_id_safe = safe_document_id(doc_id)
             unity_dir = resolve_unity_dir(config_service, request_id)
             document = read_document_blob(unity_dir, doc_id_safe)
-            output_filename = _resolve_output_filename(doc_id_safe, document, filename_strategy)
-            _file_path, filename = export_persisted_document(
+            output_filename = f"{doc_id_safe}.json"
+            filename = export_persisted_document(
                 config_service,
                 doc_id,
                 skip_validation=skip_validation,
-                filename_strategy=filename_strategy,
                 request_id=request_id,
             )
             result.exported.append(filename)
@@ -230,8 +197,8 @@ def batch_export_documents(
                     skip_validation=skip_validation,
                 )
         except OSError as exc:
-            logger.warning("Batch export écriture disque échouée pour %s: %s", doc_id, exc)
-            err = [f"Erreur d'écriture disque: {exc}"]
+            logger.warning("Batch export lecture disque échouée pour %s: %s", doc_id, exc)
+            err = [f"Erreur de lecture disque: {exc}"]
             result.failed.append(BatchExportFailedItem(id=doc_id, errors=err))
             if export_log_service is not None and llm_usage_service is not None:
                 record_batch_export_item(

@@ -17,7 +17,7 @@ export interface DownloadExportOptions {
   batchFormat: BatchDownloadFormat
   /** Compression ZIP (backend zipfile). */
   zipCompression: ZipCompressionLevel
-  /** Stratégie de nommage pour téléchargements individuels. */
+  /** Stratégie de nommage des fichiers téléchargés (individuels ou dans l'archive). */
   filenameStrategy: DownloadFilenameStrategy
 }
 
@@ -67,7 +67,7 @@ export function saveDownloadExportOptions(options: DownloadExportOptions): void 
   localStorage.setItem(DOWNLOAD_EXPORT_OPTIONS_STORAGE_KEY, JSON.stringify(options))
 }
 
-/** Slug fichier aligné sur ``batch_export_service._slug_from_title`` (backend). */
+/** Slug fichier aligné sur ``unity_dialogue_download_service._slug_entry_name`` (backend). */
 export function slugFromTitle(title: string): string {
   const slug = title
     .toLowerCase()

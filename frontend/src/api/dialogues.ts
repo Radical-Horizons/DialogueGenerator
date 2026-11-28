@@ -194,6 +194,7 @@ export async function previewUnityDialogueExport(
 export interface BatchDownloadRequest {
   filenames: string[]
   compression?: 'store' | 'deflate'
+  filename_strategy?: 'preserve' | 'slug'
 }
 
 /**

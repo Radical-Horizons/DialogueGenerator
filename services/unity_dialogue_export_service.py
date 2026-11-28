@@ -145,14 +145,11 @@ def write_unity_dialogue_to_file(
     request_id: Optional[str] = None,
     validator: Optional[Callable[[Dict[str, Any]], Tuple[bool, List[str]]]] = None,
     last_seq_after_write: Optional[int] = None,
-    preserve_source_fields: bool = False,
 ) -> Tuple[Path, str]:
     """Valide le JSON Unity et l'écrit dans le répertoire configuré (écriture atomique ADR-006).
     Accepte tableau de nœuds ou document { schemaVersion, nodes }.
 
-    Par défaut, écrit le format canonique ``{ schemaVersion, nodes }``. Avec
-    ``preserve_source_fields=True``, réécrit le document source tel quel (batch export
-    de documents persistés — conserve ``title``, ``dialogueFlags``, etc.).
+    Écrit le format canonique ``{ schemaVersion, nodes }``.
 
     Args:
         config_service: Service de configuration (chemin Unity).
@@ -162,7 +159,6 @@ def write_unity_dialogue_to_file(
         request_id: ID de requête pour les exceptions.
         validator: Callable (document) -> (is_valid, errors). Par défaut pipeline export FR51.
         last_seq_after_write: Si fourni, persiste ce seq dans le sidecar après écriture (ADR-006).
-        preserve_source_fields: Conserver les champs hors ``nodes`` du document source.
 
     Returns:
         Tuple (chemin absolu du fichier écrit, nom du fichier).
@@ -203,10 +199,7 @@ def write_unity_dialogue_to_file(
                 details={"json_content": "nodes doit être un tableau []"},
                 request_id=request_id,
             )
-        if preserve_source_fields:
-            document = json_data
-        else:
-            document = {"schemaVersion": json_data.get("schemaVersion", "1.1.0"), "nodes": nodes}
+        document = {"schemaVersion": json_data.get("schemaVersion", "1.1.0"), "nodes": nodes}
     else:
         raise ValidationException(
             message="Le JSON Unity doit être un tableau de nœuds ou un document (schemaVersion, nodes)",

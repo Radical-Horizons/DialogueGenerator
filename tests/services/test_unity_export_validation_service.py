@@ -243,7 +243,7 @@ class TestGraphValidateSchemaWithDialogueFlags:
         assert data["warnings"]
     """AC #5 — batch export autorisé avec warnings seuls."""
 
-    def test_batch_export_writes_file_when_only_warnings(self, tmp_path):
+    def test_batch_export_accepts_a_document_with_only_warnings(self, tmp_path):
         flags = [
             {"flagId": f"flag_conv_{i}", "type": "bool", "initialValue": False}
             for i in range(11)
@@ -254,8 +254,7 @@ class TestGraphValidateSchemaWithDialogueFlags:
 
         mock_config = MagicMock()
         mock_config.get_unity_dialogues_path.return_value = str(tmp_path)
-        path, filename = export_persisted_document(
+        filename = export_persisted_document(
             mock_config, "warn_doc", skip_validation=False
         )
-        assert path.exists()
         assert filename == "warn_doc.json"
