@@ -89,7 +89,7 @@ Voulu, figé tel quel :
   réédité parce qu'il réécrit le document tel quel (`preserve_source_fields`).
 - **Choix vides `__idx_N` retirés même testés** : sans texte ni cible, ils feraient des
   boutons vides dans Unity ; la Santé signale le nœud (« contenu vide »). Le retrait vaut pour
-  la copie exportée : l'enregistrement (`PUT /documents`) les garde dans le fichier. L'export par
+  les copies livrées (« Exporter », « Télécharger », zip) : l'enregistrement (`PUT /documents`) les garde dans le fichier. L'export par
   lot, qui réécrit ce fichier, les retire encore (`deferred-work.md`).
 - **`front-invite` non normalisé** : un invité n'a pas accès à `preview-export` (lecture
   réservée au propriétaire) ; il télécharge le document tel qu'il est stocké.

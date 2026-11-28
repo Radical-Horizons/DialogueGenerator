@@ -1,5 +1,7 @@
 """Tests pour les endpoints GET/PUT /api/v1/documents (Story 16.2)."""
+import io
 import json
+import zipfile
 import pytest
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -878,3 +880,32 @@ class TestPutDocumentKeepsAuthoredChoices:
         exported = json.loads(response.json()["json_content"])
         assert "choices" not in exported["nodes"][0]
         assert (tmp_path / "authored-export-copy.json").read_bytes() == stored
+
+    def test_downloads_do_not_ship_empty_tested_choices(
+        self, client, mock_config_service, tmp_path
+    ) -> None:
+        """« Télécharger » (fichier ou zip) livre une copie nettoyée, le fichier reste entier."""
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+        document = self._document()
+        document["nodes"][0]["choices"].append(
+            {"choiceId": "__idx_4", "text": "Partir", "targetNode": "node-suite"}
+        )
+        client.put(
+            "/api/v1/documents/authored-download",
+            json={"document": document, "revision": 1},
+        )
+        stored = (tmp_path / "authored-download.json").read_bytes()
+
+        single = client.get("/api/v1/dialogues/authored-download/download")
+        bundle = client.post(
+            "/api/v1/dialogues/batch-download",
+            json={"filenames": ["authored-download.json"]},
+        )
+
+        assert single.status_code == 200
+        assert bundle.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(bundle.content)) as archive:
+            zipped = json.loads(archive.read("authored-download.json"))
+        for downloaded in (single.json(), zipped):
+            assert [c["text"] for c in downloaded["nodes"][0]["choices"]] == ["Partir"]
+        assert (tmp_path / "authored-download.json").read_bytes() == stored
