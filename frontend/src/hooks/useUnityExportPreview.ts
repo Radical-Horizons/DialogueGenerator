@@ -16,7 +16,12 @@ import {
   isUnityPathUnavailableError,
 } from '../utils/graphApiErrors'
 import { getErrorMessage } from '../types/errors'
-import { exportPersistedUnityDocument, type UnityExportSchemaState } from './useUnityExport'
+import {
+  GUEST_UNSAVED_EXPORT_MESSAGE,
+  exportPersistedUnityDocument,
+  isGuestSession,
+  type UnityExportSchemaState,
+} from './useUnityExport'
 import type { UseUnityExportDownloadResult } from './useUnityExportDownload'
 import type { ExportPreviewModalMode } from '../components/unityDialogues/ExportPreviewModal'
 
@@ -185,6 +190,10 @@ export function useUnityExportPreview(
     const payload = validatedPayloadRef.current
     if (!payload) {
       toast('Aucune prévisualisation active', 'warning')
+      return
+    }
+    if (!payload.document_id && isGuestSession()) {
+      toast(GUEST_UNSAVED_EXPORT_MESSAGE, 'error')
       return
     }
 

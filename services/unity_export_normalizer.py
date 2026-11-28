@@ -5,8 +5,8 @@ par le schéma JSON et les chaînes legacy vides (``condition``, ``test``), ains
 la fiche de scène (``scene``), métadonnée d'auteur qui ne part pas dans le jeu.
 Ajoute ``choiceId`` manquants et ``targetNode`` par défaut (``END``) pour l'export graphe.
 
-Les retraits de choix valent pour la copie qui part dans le jeu : à l'enregistrement,
-``keep_placeholder_choices`` garde tout ce que l'auteur a créé.
+Les retraits de choix et la mise au format des conditions valent pour la copie qui part
+dans le jeu : à l'enregistrement, ``keep_author_input`` garde ce que l'auteur a créé.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ _PLACEHOLDER_CHOICE_ID = re.compile(r"^__idx_\d+$")
 _NULLABLE_INT_FIELDS = ("influenceDelta", "respectDelta")
 _OPTIONAL_STRING_FIELDS = ("condition",)
 _UNITY_FLAG_TOKEN = re.compile(r"^[A-Z][A-Z0-9_]*$")
+_EXPRESSION_OPERATOR = re.compile(r"[<>=!&|]")
 
 
 def _normalize_unity_flag_token(raw: str) -> str:
@@ -64,16 +65,17 @@ def _normalize_unity_flag_token(raw: str) -> str:
 
 
 def _normalize_condition_field(value: Any) -> Any:
-    """Normalise une condition legacy si c'est un token flag simple."""
+    """Normalise une condition legacy réduite à un flag (``flag`` ou ``NOT flag``).
+
+    Une expression (``startState == 1``, ``startState==1``) est laissée telle quelle :
+    la transformer en nom de flag en changerait le sens sans que rien ne le signale.
+    """
     if not isinstance(value, str):
         return value
     stripped = value.strip()
-    if not stripped or " " in stripped.strip() and not stripped.upper().startswith("NOT "):
-        # Expressions composées (ex. startState == 1) : laissées telles quelles.
-        if stripped.upper().startswith("NOT "):
-            return _normalize_unity_flag_token(stripped)
-        if " " not in stripped:
-            return _normalize_unity_flag_token(stripped)
+    if _EXPRESSION_OPERATOR.search(stripped):
+        return value
+    if " " in stripped and not stripped.upper().startswith("NOT "):
         return value
     return _normalize_unity_flag_token(stripped)
 
@@ -113,8 +115,8 @@ def _remove_empty_visibility_conditions(payload: Dict[str, Any]) -> None:
         payload.pop("visibilityConditions", None)
 
 
-def _clean_choice(choice: Dict[str, Any]) -> Dict[str, Any]:
-    """Nettoie un choix exporté pour conformité schéma Unity."""
+def _clean_choice(choice: Dict[str, Any], *, keep_author_input: bool) -> Dict[str, Any]:
+    """Nettoie un choix pour conformité schéma Unity."""
     cleaned = dict(choice)
     _remove_empty_visibility_conditions(cleaned)
     for key in _NULLABLE_INT_FIELDS:
@@ -124,7 +126,7 @@ def _clean_choice(choice: Dict[str, Any]) -> Dict[str, Any]:
         value = cleaned.get(key)
         if value is None or (isinstance(value, str) and not value.strip()):
             cleaned.pop(key, None)
-        elif key == "condition" and isinstance(value, str):
+        elif key == "condition" and isinstance(value, str) and not keep_author_input:
             cleaned[key] = _normalize_condition_field(value)
     test_value = cleaned.get("test")
     if test_value is None or (isinstance(test_value, str) and not test_value.strip()):
@@ -135,7 +137,7 @@ def _clean_choice(choice: Dict[str, Any]) -> Dict[str, Any]:
     return cleaned
 
 
-def _clean_node(node: Dict[str, Any], *, keep_placeholder_choices: bool) -> Dict[str, Any]:
+def _clean_node(node: Dict[str, Any], *, keep_author_input: bool) -> Dict[str, Any]:
     """Nettoie un nœud Unity (choix, métadonnées vides)."""
     cleaned = dict(node)
     _remove_empty_visibility_conditions(cleaned)
@@ -150,8 +152,8 @@ def _clean_node(node: Dict[str, Any], *, keep_placeholder_choices: bool) -> Dict
             if not isinstance(choice, dict):
                 continue
             if not _is_placeholder_choice(choice):
-                filtered.append(_clean_choice(choice))
-            elif keep_placeholder_choices:
+                filtered.append(_clean_choice(choice, keep_author_input=keep_author_input))
+            elif keep_author_input:
                 # Tel quel : un ``targetNode`` « END » ajouté le ferait passer à l'export.
                 filtered.append(choice)
         if filtered:
@@ -165,15 +167,16 @@ def normalize_unity_export_document(
     document: Dict[str, Any],
     *,
     in_place: bool = False,
-    keep_placeholder_choices: bool = False,
+    keep_author_input: bool = False,
 ) -> Dict[str, Any]:
     """Normalise un document Unity canonique pour validation/export.
 
     Args:
         document: Document ``{ schemaVersion, nodes, … }``.
         in_place: Si True, modifie ``document`` directement.
-        keep_placeholder_choices: Si True (enregistrement), garde les choix encore sans
-            texte ni cible, même à test, que l'export retire.
+        keep_author_input: Si True (enregistrement), garde les choix encore sans
+            texte ni cible, même à test, que l'export retire, et les conditions
+            telles que saisies.
 
     Returns:
         Document normalisé (copie profonde par défaut).
@@ -184,7 +187,7 @@ def normalize_unity_export_document(
     nodes = doc.get("nodes")
     if isinstance(nodes, list):
         doc["nodes"] = [
-            _clean_node(node, keep_placeholder_choices=keep_placeholder_choices)
+            _clean_node(node, keep_author_input=keep_author_input)
             for node in nodes
             if isinstance(node, dict)
         ]

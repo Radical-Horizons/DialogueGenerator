@@ -37,7 +37,7 @@ EXPECTED_DIR = GOLDEN_ROOT / "expected"
 UPDATE_ENV = "UPDATE_GOLDEN"
 FRONT_PAYLOAD = "front-payload"
 # Chemins figés par le test Vitest : seuls connus ici pour signaler les attendus orphelins.
-FRONT_PATHS = frozenset({"front-canonique", "front-invite", FRONT_PAYLOAD})
+FRONT_PATHS = frozenset({"front-canonique", FRONT_PAYLOAD})
 EXTENSIONS = (".json", ".error.txt")
 SAVE_AND_WRITE_URL = "/api/v1/unity-dialogues/graph/save-and-write"
 VOLATILE_ERROR_KEYS = frozenset({"request_id", "timestamp"})

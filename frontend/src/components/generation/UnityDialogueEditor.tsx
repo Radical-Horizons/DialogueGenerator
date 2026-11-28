@@ -1157,7 +1157,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                                     value={choice.condition || ''}
                                     onChange={(e) =>
                                       updateChoice(node.id, choiceIndex, {
-                                        condition: e.target.value.trim() || undefined,
+                                        condition: e.target.value || undefined,
                                       })
                                     }
                                     placeholder="FLAG_NAME"

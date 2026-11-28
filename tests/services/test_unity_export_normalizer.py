@@ -45,6 +45,26 @@ _E2E_FIXTURE = {
 }
 
 
+def _document_with_condition(condition: str) -> dict:
+    return {
+        "schemaVersion": "1.2.0",
+        "nodes": [
+            {
+                "id": "START",
+                "line": "Rencontre",
+                "choices": [
+                    {
+                        "choiceId": "c0",
+                        "text": "Suite",
+                        "targetNode": "END",
+                        "condition": condition,
+                    }
+                ],
+            }
+        ],
+    }
+
+
 class TestUnityExportNormalizer:
     """Normalisation export Unity."""
 
@@ -142,6 +162,37 @@ class TestUnityExportNormalizer:
         node = doc["nodes"][0]
         assert node["consequences"]["flag"] == "GRISH_ALLIE_ET_ACCORD_FORGE"
         assert node["choices"][0]["condition"] == "NOT REPARATIONIMPARFAITE"
+
+    @pytest.mark.parametrize(
+        "condition",
+        [
+            "startState==1",
+            "startState == 1",
+            "startState!=0",
+            "reputation>=3",
+            "reputation<3",
+            "NOT startState==1",
+            "flagA&&flagB",
+        ],
+    )
+    def test_comparison_stays_a_comparison_with_or_without_spaces(
+        self, condition: str
+    ) -> None:
+        """Régression : ``startState==1`` devenait le flag ``STARTSTATE_1``."""
+        exported = normalize_unity_export_document(_document_with_condition(condition))
+
+        assert exported["nodes"][0]["choices"][0]["condition"] == condition
+
+    @pytest.mark.parametrize(
+        "condition", ["startState==1", "flag_rencontre", "NOT RéparationImparfaite"]
+    )
+    def test_save_keeps_the_condition_as_typed(self, condition: str) -> None:
+        """L'enregistrement ne réécrit pas la saisie de l'auteur ; l'export normalise."""
+        saved = normalize_unity_export_document(
+            _document_with_condition(condition), keep_author_input=True
+        )
+
+        assert saved["nodes"][0]["choices"][0]["condition"] == condition
 
     def test_removes_empty_visibility_conditions_blocks(self) -> None:
         """Régression : formulaire graphe sans condition ne persiste pas un bloc vide."""

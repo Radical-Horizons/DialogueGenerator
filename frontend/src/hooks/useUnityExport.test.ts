@@ -3,13 +3,14 @@
  * révision (PUT /documents/{id}) — `save-and-write` ne crée que des documents neufs
  * et répond 409 `canonical_revision_required` sur un fichier existant.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import type { Node } from 'reactflow'
 
 vi.mock('../api/graph', () => ({
   validateSchema: vi.fn(),
   saveGraphAndWrite: vi.fn(),
+  previewGraphExport: vi.fn(),
 }))
 vi.mock('../api/dialogues', () => ({
   previewUnityDialogueExport: vi.fn(),
@@ -24,7 +25,10 @@ vi.mock('../components/graph/graphEditorStandalone', () => ({
 import * as graphAPI from '../api/graph'
 import { previewUnityDialogueExport } from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
+import { useAuthStore } from '../store/authStore'
+import { downloadUnityExport } from '../components/graph/graphEditorStandalone'
 import { useUnityExport, type UnityExportSchemaState } from './useUnityExport'
+import { useUnityExportPreview } from './useUnityExportPreview'
 
 const schemaState: UnityExportSchemaState = {
   setShowSchemaValidationPanel: vi.fn(),
@@ -130,5 +134,65 @@ describe('useUnityExport', () => {
     expect(registerSuccessfulExport).not.toHaveBeenCalled()
     expect(toast).toHaveBeenCalledWith(expect.any(String), 'error')
     expect(toast).not.toHaveBeenCalledWith(expect.stringContaining('exporté'), 'success', 3000)
+  })
+})
+
+describe('useUnityExport — invité (lecture seule)', () => {
+  const initialAuthState = useAuthStore.getState()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
+      is_valid: true,
+      errors: [],
+      error_count: 0,
+      warnings: [],
+      structured_errors: [],
+    } as never)
+    vi.mocked(previewUnityDialogueExport).mockResolvedValue({ json_content: SERVER_RENDERED } as never)
+    useAuthStore.setState({ user: { role: 'guest' } } as never)
+  })
+
+  afterEach(() => {
+    useAuthStore.setState(initialAuthState, true)
+  })
+
+  it('livre la même copie serveur que pour un compte, sans rien écrire', async () => {
+    setGraph('scene_a')
+
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+
+    expect(previewUnityDialogueExport).toHaveBeenCalledWith('scene_a')
+    expect(registerSuccessfulExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
+    expect(downloadUnityExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
+    expect(saveDialogue).not.toHaveBeenCalled()
+    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
+  })
+
+  it('« Exporter » de l’aperçu n’écrit pas non plus', async () => {
+    vi.mocked(graphAPI.previewGraphExport).mockResolvedValue({ schema_valid: true } as never)
+    setGraph('scene_a')
+
+    const { result } = renderHook(() =>
+      useUnityExportPreview(toast, schemaState, { registerSuccessfulExport }),
+    )
+    await act(() => result.current.handlePreviewExport())
+    await act(() => result.current.handleExportFromPreview())
+
+    expect(saveDialogue).not.toHaveBeenCalled()
+    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
+    expect(registerSuccessfulExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
+  })
+
+  it('graphe sans dialogue enregistré : aucun export, aucune écriture', async () => {
+    setGraph(null)
+
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+
+    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
+    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('invité'), 'error')
   })
 })

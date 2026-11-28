@@ -721,8 +721,8 @@ async def put_document(
                 },
             )
 
-        # Mêmes mises au format dans le fichier, sans rien retirer de ce que l'auteur a créé.
-        normalize_unity_export_document(doc, in_place=True, keep_placeholder_choices=True)
+        # Mises au format dans le fichier, sans rien retirer ni réécrire de la saisie de l'auteur.
+        normalize_unity_export_document(doc, in_place=True, keep_author_input=True)
 
         # Persistance : fichier puis index, avec compensation en cas d'échec SQLite.
         new_revision = persistence_service.write_document(

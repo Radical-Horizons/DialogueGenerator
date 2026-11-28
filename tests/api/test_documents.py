@@ -863,6 +863,75 @@ class TestPutDocumentKeepsAuthoredChoices:
         # Telles quelles : un targetNode « END » ajouté les ferait passer à l'export.
         assert persisted["nodes"][0]["choices"] == document["nodes"][0]["choices"]
 
+    @pytest.mark.parametrize("condition", ["startState==1", "flag_rencontre"])
+    def test_put_keeps_the_condition_as_typed(
+        self, client, mock_config_service, tmp_path, condition: str
+    ) -> None:
+        """Le fichier enregistré garde la saisie ; une comparaison n'y devient pas un flag."""
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+        document = {
+            "schemaVersion": "1.1.0",
+            "nodes": [
+                {
+                    "id": "START",
+                    "line": "Hello",
+                    "choices": [
+                        {
+                            "choiceId": "go",
+                            "text": "Partir",
+                            "targetNode": "END",
+                            "condition": condition,
+                        }
+                    ],
+                }
+            ],
+        }
+
+        response = client.put(
+            "/api/v1/documents/condition-as-typed",
+            json={"document": document, "revision": 1},
+        )
+
+        assert response.status_code == 200
+        persisted = json.loads(
+            (tmp_path / "condition-as-typed.json").read_text(encoding="utf-8")
+        )
+        assert persisted["nodes"][0]["choices"][0]["condition"] == condition
+
+    @pytest.mark.parametrize("condition", ["startState == 1", "startState==1"])
+    def test_export_mode_refuses_a_comparison_with_or_without_spaces(
+        self, client, mock_config_service, tmp_path, condition: str
+    ) -> None:
+        """Onglet Éditer : le schéma Unity refuse la comparaison, l'erreur vise le champ."""
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+        document = {
+            "schemaVersion": "1.1.0",
+            "nodes": [
+                {
+                    "id": "START",
+                    "line": "Hello",
+                    "choices": [
+                        {
+                            "choiceId": "go",
+                            "text": "Partir",
+                            "targetNode": "END",
+                            "condition": condition,
+                        }
+                    ],
+                }
+            ],
+        }
+
+        response = client.put(
+            "/api/v1/documents/condition-export",
+            json={"document": document, "revision": 1, "validationMode": "export"},
+        )
+
+        assert response.status_code == 400
+        assert [e["path"] for e in response.json()["validationReport"]] == [
+            "nodes.0.choices.0.condition"
+        ]
+
     def test_exported_copy_still_drops_empty_tested_choices(
         self, client, mock_config_service, tmp_path
     ) -> None:
