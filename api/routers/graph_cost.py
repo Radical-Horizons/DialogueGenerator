@@ -21,7 +21,7 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.routers.graph_router_helpers import resolve_and_enrich_graph_context
-from services.graph_choice_slots import count_parent_open_slots
+from services.graph_choice_slots import count_generation_calls, split_test_node_id
 from services.graph_prompt_context import (
     GraphPromptContextFactory,
     MemoizedPromptContextFactory,
@@ -160,11 +160,15 @@ def _resolve_model_and_provider(
     return (model_id, provider)
 
 
-def _batch_count_from_request(request_data: EstimateCostRequest) -> int:
-    """Nombre de nœuds à estimer (1 si single, les emplacements vides si en lot)."""
-    if not request_data.generate_all_choices:
-        return 1
-    return max(1, count_parent_open_slots(request_data.parent_node_content))
+def _calls_from_request(request_data: EstimateCostRequest) -> int:
+    """Appels LLM de la demande (un par nœud écrit)."""
+    return count_generation_calls(
+        parent_node_id=request_data.parent_node_id,
+        parent_node_content=request_data.parent_node_content,
+        target_choice_index=request_data.target_choice_index,
+        generate_all_choices=request_data.generate_all_choices,
+        dialogue_nodes=request_data.dialogue_nodes,
+    )
 
 
 def estimate_tokens_per_node(
@@ -179,6 +183,8 @@ def estimate_tokens_per_node(
 
     Estimation commune à ``estimate-cost`` (montrée à l'auteur) et au contrôle de budget.
     """
+    # Une barre de test n'est pas dans le chemin : l'historique est celui de son dialogue.
+    test_node_ref = split_test_node_id(request_data.parent_node_id)
     dramatis = resolve_scene_dramatis(
         player_character_id=request_data.player_character_id,
         npc_speaker_id=request_data.npc_speaker_id,
@@ -188,7 +194,7 @@ def estimate_tokens_per_node(
         request_data.parent_node_content,
         request_data.user_instructions,
         request_data.context_selections,
-        parent_node_id=request_data.parent_node_id,
+        parent_node_id=test_node_ref[0] if test_node_ref else request_data.parent_node_id,
         dialogue_nodes=request_data.dialogue_nodes,
         player_choice_label=dramatis.player_character_id,
         prompt_context_factory=prompt_context_factory,
@@ -202,7 +208,7 @@ def estimate_tokens_per_node(
     return token_service.estimate_tokens(prompt, model_id)
 
 
-def estimate_lot_tokens(
+def estimate_requests_tokens(
     requests: Iterable[EstimateCostRequest],
     model_id: str,
     *,
@@ -210,15 +216,15 @@ def estimate_lot_tokens(
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
 ) -> tuple[int, int, int]:
-    """Total (prompt, réponse, emplacements) d'un lot de choix, une requête par parent.
+    """Total (prompt, réponse, appels) des demandes, une par parent.
 
-    Chaque emplacement vide est un appel LLM qui renvoie le prompt complet (bloquant).
+    Chaque nœud écrit est un appel LLM qui renvoie le prompt complet (bloquant).
     """
     factory = MemoizedPromptContextFactory(prompt_context_factory)
-    prompt_total = completion_total = slot_total = 0
+    prompt_total = completion_total = call_total = 0
     for request_data in requests:
-        slots = count_parent_open_slots(request_data.parent_node_content)
-        if not slots:
+        calls = _calls_from_request(request_data)
+        if not calls:
             continue
         prompt_tokens, completion_tokens = estimate_tokens_per_node(
             request_data,
@@ -227,10 +233,10 @@ def estimate_lot_tokens(
             prompt_context_factory=factory,
             context_builder=context_builder,
         )
-        prompt_total += prompt_tokens * slots
-        completion_total += completion_tokens * slots
-        slot_total += slots
-    return prompt_total, completion_total, slot_total
+        prompt_total += prompt_tokens * calls
+        completion_total += completion_tokens * calls
+        call_total += calls
+    return prompt_total, completion_total, call_total
 
 
 # Cache estimation coût par hash (contexte + instructions + model_id), TTL 60s (AC #1 <1s).
@@ -273,7 +279,8 @@ async def estimate_cost(
             request_data.llm_model_identifier,
             config_service,
         )
-        batch_count = _batch_count_from_request(request_data)
+        # Une demande sans rien à écrire reste annoncée au prix d'un nœud.
+        batch_count = max(1, _calls_from_request(request_data))
         cache_key = _estimate_cost_cache_key(
             request_data.model_dump_json(), model_id, batch_count
         )

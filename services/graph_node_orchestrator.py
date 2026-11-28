@@ -6,8 +6,8 @@ controller qui délègue ici.
 
 Modes de génération gérés :
 - **batch** : un nœud par choix non connecté (``generate_all_choices=True``)
-- **test-node** : 4 nœuds depuis un TestNode existant
-- **choice-with-test** : 4 nœuds pour un choix doté d'un attribut ``test``
+- **test-node** : les issues vides d'un TestNode existant (4 au plus)
+- **choice-with-test** : les issues vides d'un choix doté d'un attribut ``test``
 - **normal** : un nœud pour un choix spécifique ou en nextNode
 """
 from __future__ import annotations
@@ -15,11 +15,17 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueChoiceContent
 from constants import PlayableCharacters
+from services.graph_choice_slots import (
+    ALL_OUTCOMES_WRITTEN,
+    open_test_outcomes,
+    read_test_node_choice,
+    split_test_node_id,
+)
 from services.dialogue_path_context import (
     DialoguePathStep,
     ancestor_path_node_ids,
@@ -111,19 +117,6 @@ def _resolve_path_steps(
         return None
     steps = build_ancestor_path_steps(dialogue_nodes, parent_node_id)
     return steps or None
-
-
-def _split_test_node_id(node_id: str) -> Optional[Tuple[str, int]]:
-    """``test-node-<dialogue>-choice-<i>`` → (id du nœud de dialogue, index du choix)."""
-    if not node_id.startswith("test-node-"):
-        return None
-    parts = node_id[len("test-node-"):].split("-choice-")
-    if len(parts) != 2:
-        return None
-    try:
-        return parts[0], int(parts[1])
-    except ValueError:
-        return None
 
 
 def _tested_choice_text(
@@ -278,7 +271,7 @@ class GraphNodeOrchestrator:
         """
         parent_choices: list = parent_node_content.get("choices", [])
         raw_instructions = _resolve_instructions(user_instructions)
-        test_node_ref = _split_test_node_id(parent_node_id)
+        test_node_ref = split_test_node_id(parent_node_id)
         history_parent_id = test_node_ref[0] if test_node_ref else parent_node_id
         path_steps = _resolve_path_steps(dialogue_nodes, history_parent_id)
         instructions = compose_generation_instructions(
@@ -478,7 +471,7 @@ class GraphNodeOrchestrator:
         ``path_steps`` est le chemin jusqu'au nœud de dialogue qui porte le choix testé.
         """
         test_node_id = parent_node_id
-        test_node_ref = _split_test_node_id(test_node_id)
+        test_node_ref = split_test_node_id(test_node_id)
         if test_node_ref is None:
             if test_node_id.startswith("test-node-"):
                 logger.warning(
@@ -502,6 +495,11 @@ class GraphNodeOrchestrator:
             or parent_node_content.get("line")
             or ""
         )
+        outcomes = open_test_outcomes(
+            read_test_node_choice(test_node_id, parent_node_content, dialogue_nodes)
+        )
+        if not outcomes:
+            raise ValueError(ALL_OUTCOMES_WRITTEN)
         tested_choice_text = _tested_choice_text(dialogue_nodes, parent_dialogue_id, choice_index)
 
         choice_content = UnityDialogueChoiceContent.model_validate(
@@ -519,6 +517,7 @@ class GraphNodeOrchestrator:
             path_steps=path_steps,
             player_choice_label=player_choice_label,
             render_prompt=render_prompt,
+            outcomes=outcomes,
         )
 
         generated_nodes = result["nodes"]
@@ -526,7 +525,8 @@ class GraphNodeOrchestrator:
         connections = _build_test_connections(test_node_id, connection_data)
 
         logger.info(
-            "4 nœuds générés depuis TestNode: %s, parent DialogueNode: %s, choice_index: %s",
+            "%d issue(s) générée(s) depuis TestNode: %s, parent DialogueNode: %s, choice_index: %s",
+            len(generated_nodes),
             test_node_id,
             parent_dialogue_id,
             choice_index,
@@ -616,6 +616,9 @@ class GraphNodeOrchestrator:
         player_choice_label: str = DEFAULT_PLAYER_CHARACTER,
         render_prompt: Optional[PromptRenderer] = None,
     ) -> GenerationResult:
+        outcomes = open_test_outcomes(choice_data)
+        if not outcomes:
+            raise ValueError(ALL_OUTCOMES_WRITTEN)
         choice_content = UnityDialogueChoiceContent.model_validate(choice_data)
         result = await self._generation_service.generate_nodes_for_choice_with_test(
             llm_client=llm_client,
@@ -629,6 +632,7 @@ class GraphNodeOrchestrator:
             path_steps=path_steps,
             player_choice_label=player_choice_label,
             render_prompt=render_prompt,
+            outcomes=outcomes,
         )
 
         generated_nodes = result["nodes"]
@@ -639,7 +643,8 @@ class GraphNodeOrchestrator:
         connections = _build_test_connections(test_node_id, connection_data)
 
         logger.info(
-            "4 nœuds générés pour choix avec test: %s, parent: %s",
+            "%d issue(s) générée(s) pour choix avec test: %s, parent: %s",
+            len(generated_nodes),
             choice_content.test,
             parent_node_id,
         )

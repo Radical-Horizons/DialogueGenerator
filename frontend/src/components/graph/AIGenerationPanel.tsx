@@ -18,6 +18,7 @@ import type { LLMModelResponse } from '../../types/api'
 import {
   choiceHasOpenSlot,
   countExpandedBatchNodesForChoices,
+  countOpenTestOutcomes,
   getChoiceDisplayLabel,
   type SlotChoice,
 } from '../../utils/graphChoiceLabels'
@@ -27,6 +28,7 @@ import { useSceneGeneration, useSceneSheet } from '../../hooks/useSceneSheet'
 import { SceneToneChips } from '../scene/SceneToneChips'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { DialogueLineText } from '../shared/DialogueLineText'
+import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 
 interface AIGenerationPanelProps {
   parentNodeId: string | null
@@ -110,11 +112,14 @@ export function AIGenerationPanel({
     // Si les instructions sont vides, on utilisera un texte par défaut côté backend
     const finalInstructions = userInstructions.trim() || "Ecris la réponse du PNJ à ce que dit le PJ"
     
-    // Initialiser la progression si génération batch OU TestNode (génère toujours 4 nœuds)
+    // Initialiser la progression si génération batch OU TestNode (ses issues vides)
     const isTestNode = parentNodeId?.startsWith('test-node-') ?? false
     if (generateAllChoices || isTestNode) {
+      const testedChoice = isTestNode
+        ? getParentChoiceForTestNode(parentNodeId, nodes)?.choice
+        : undefined
       const totalNodes = isTestNode
-        ? 4
+        ? countOpenTestOutcomes((testedChoice ?? {}) as SlotChoice)
         : countExpandedBatchNodesForChoices(parentNode?.data?.choices as SlotChoice[] | undefined)
       setBatchProgress({ current: 0, total: Math.max(1, totalNodes) })
     }
