@@ -34,16 +34,18 @@ const MONO_LABEL: CSSProperties = {
 
 export function EditorSaveStatusLabel({ state }: { state: EditorSaveState }) {
   const label = saveStatusLabel(state)
+  const issues = state.status === 'saved' ? (state.issues ?? []) : []
+  const failed = state.status === 'error'
   return (
     <span
       data-testid="unity-dialogue-editor-save-status"
       data-status={state.status}
       role="status"
       aria-live="polite"
-      title={state.status === 'error' && state.error ? state.error : label}
+      title={failed && state.error ? state.error : issues.join('\n') || label}
       style={{
         ...MONO_LABEL,
-        color: state.status === 'error' ? theme.state.error.color : redesignText.label,
+        color: failed || issues.length > 0 ? theme.state.error.color : redesignText.label,
       }}
     >
       {label}

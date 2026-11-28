@@ -474,7 +474,7 @@
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: L'enregistrement réécrit une condition de choix sans espace comme un nom de flag.
   evidence: `_normalize_condition_field` laisse `startState == 1` mais transforme `startState==1` en `STARTSTATE_1` (`unity_export_normalizer.py`), y compris dans le fichier enregistré. Lu dans le code, non vécu.
-  status: done (PR `fix/droits-invite-lot-conditions`) — reproduit par test ; une expression reste telle quelle (refusée par le schéma comme avec espaces), le `PUT` enregistre la condition saisie (`keep_author_input`), le champ d'Éditer n'ôte plus les espaces à la frappe.
+  status: done (PR `fix/droits-invite-lot-conditions`) — reproduit par test ; une expression reste telle quelle (refusée par le schéma comme avec espaces), le `PUT` enregistre la condition saisie (`keep_author_input`), le champ d'Éditer n'ôte plus les espaces à la frappe. L'autosave d'Éditer est passé en brouillon, comme le graphe : une erreur de schéma est enregistrée et signalée (champ et état « ENREGISTRÉ · … · n ERREUR »), seul l'export refuse.
 
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: `test_unity_export_normalizer.py` modifie la fixture partagée `RAW_POST_GENERATION_DOCUMENT`.

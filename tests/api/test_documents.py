@@ -899,10 +899,10 @@ class TestPutDocumentKeepsAuthoredChoices:
         assert persisted["nodes"][0]["choices"][0]["condition"] == condition
 
     @pytest.mark.parametrize("condition", ["startState == 1", "startState==1"])
-    def test_export_mode_refuses_a_comparison_with_or_without_spaces(
+    def test_draft_saves_a_comparison_that_only_the_export_refuses(
         self, client, mock_config_service, tmp_path, condition: str
     ) -> None:
-        """Onglet Éditer : le schéma Unity refuse la comparaison, l'erreur vise le champ."""
+        """Autosave (graphe et Éditer) : enregistrée et signalée ; l'export la refuse."""
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
         document = {
             "schemaVersion": "1.1.0",
@@ -923,14 +923,23 @@ class TestPutDocumentKeepsAuthoredChoices:
         }
 
         response = client.put(
-            "/api/v1/documents/condition-export",
-            json={"document": document, "revision": 1, "validationMode": "export"},
+            "/api/v1/documents/condition-draft",
+            json={"document": document, "revision": 1, "validationMode": "draft"},
+        )
+        exported = client.post(
+            "/api/v1/dialogues/batch-export",
+            json={"document_ids": ["condition-draft"]},
         )
 
-        assert response.status_code == 400
+        assert response.status_code == 200
         assert [e["path"] for e in response.json()["validationReport"]] == [
             "nodes.0.choices.0.condition"
         ]
+        persisted = json.loads(
+            (tmp_path / "condition-draft.json").read_text(encoding="utf-8")
+        )
+        assert persisted["nodes"][0]["choices"][0]["condition"] == condition
+        assert [item["id"] for item in exported.json()["failed"]] == ["condition-draft"]
 
     def test_exported_copy_still_drops_empty_tested_choices(
         self, client, mock_config_service, tmp_path

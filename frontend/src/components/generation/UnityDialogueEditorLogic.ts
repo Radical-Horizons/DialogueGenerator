@@ -22,6 +22,8 @@ export interface EditorSaveState {
   status: EditorSaveStatus
   lastSavedAt: number | null
   error: string | null
+  /** Enregistré, mais l'export Unity le refuserait en l'état. */
+  issues?: string[]
 }
 
 /** Pause de saisie avant la sauvegarde automatique. */
@@ -61,8 +63,12 @@ export function saveStatusLabel(state: EditorSaveState): string {
       return 'ENREGISTREMENT…'
     case 'error':
       return "ERREUR D'ENREGISTREMENT"
-    case 'saved':
-      return state.lastSavedAt != null ? `ENREGISTRÉ · ${formatClock(state.lastSavedAt)}` : 'ENREGISTRÉ'
+    case 'saved': {
+      const saved =
+        state.lastSavedAt != null ? `ENREGISTRÉ · ${formatClock(state.lastSavedAt)}` : 'ENREGISTRÉ'
+      const count = state.issues?.length ?? 0
+      return count > 0 ? `${saved} · ${count} ERREUR${count > 1 ? 'S' : ''}` : saved
+    }
     default:
       return 'ENREGISTRÉ'
   }

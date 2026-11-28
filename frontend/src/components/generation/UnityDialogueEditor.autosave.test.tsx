@@ -86,7 +86,7 @@ describe('UnityDialogueEditor — sauvegarde automatique', () => {
     const [docId, body] = vi.mocked(documentsAPI.putDocument).mock.calls[0]
     expect(docId).toBe('La_carte_refusée')
     expect(body.revision).toBe(3)
-    expect(body.validationMode).toBe('export')
+    expect(body.validationMode).toBe('draft')
     expect((body.document.nodes as UnityDialogueNode[])[0].line).toBe('Bonjour, ceci est un test')
     expect(screen.getByTestId('unity-dialogue-editor-save-status')).toHaveTextContent(/^ENREGISTRÉ · \d\d:\d\d$/)
   })
@@ -163,6 +163,110 @@ describe('UnityDialogueEditor — sauvegarde automatique', () => {
     expect(screen.getByTestId('unity-dialogue-editor-save-status')).toHaveAttribute('data-status', 'error')
     await advance(AUTOSAVE_DEBOUNCE_MS * 5)
     expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('UnityDialogueEditor — schéma Unity non respecté', () => {
+  const choiceDocument: UnityDialogueNode[] = [
+    {
+      id: 'START',
+      speaker: 'NPC',
+      line: 'Bonjour',
+      choices: [{ choiceId: 'go', text: 'Partir', targetNode: 'END' }],
+    },
+  ]
+  const conditionRow = {
+    code: 'validation_error',
+    message: "'startState==1' ne respecte pas le format Unity",
+    path: 'nodes.0.choices.0.condition',
+  }
+
+  /** Comme le serveur : le mode export refuse, le brouillon enregistre et rend le rapport. */
+  function serverReports(rows: Array<{ code: string; message: string; path: string }>) {
+    vi.mocked(documentsAPI.putDocument)
+      .mockReset()
+      .mockImplementation(async (_id, body) => {
+        if (body.validationMode === 'export') {
+          throw { response: { status: 400, data: { validationReport: rows } } }
+        }
+        return { revision: body.revision + 1, validationReport: rows }
+      })
+  }
+
+  function renderChoice() {
+    return renderExisting({
+      json_content: JSON.stringify(choiceDocument),
+      document: { schemaVersion: '1.2.0', nodes: choiceDocument },
+    })
+  }
+
+  function status() {
+    return screen.getByTestId('unity-dialogue-editor-save-status')
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setRole('writer')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('enregistre la saisie telle quelle et signale l’erreur près du champ et dans l’état', async () => {
+    serverReports([conditionRow])
+    renderChoice()
+
+    fireEvent.change(screen.getByPlaceholderText('FLAG_NAME'), {
+      target: { value: 'startState==1' },
+    })
+    await advance(AUTOSAVE_DEBOUNCE_MS + 10)
+
+    const body = vi.mocked(documentsAPI.putDocument).mock.calls[0][1]
+    expect((body.document.nodes as UnityDialogueNode[])[0].choices?.[0].condition).toBe(
+      'startState==1',
+    )
+    expect(status()).toHaveAttribute('data-status', 'saved')
+    expect(status()).toHaveTextContent(/^ENREGISTRÉ · \d\d:\d\d · 1 ERREUR$/)
+    expect(status()).toHaveAttribute('title', conditionRow.message)
+    expect(screen.getByText(conditionRow.message)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('FLAG_NAME')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('la saisie suivante s’enregistre aussi, sans que le focus saute vers le champ fautif', async () => {
+    serverReports([conditionRow])
+    renderChoice()
+    fireEvent.change(screen.getByPlaceholderText('FLAG_NAME'), {
+      target: { value: 'startState==1' },
+    })
+    await advance(AUTOSAVE_DEBOUNCE_MS + 10)
+
+    lineFields()[0].focus()
+    fireEvent.change(lineFields()[0], { target: { value: 'Bonjour à vous' } })
+    await advance(AUTOSAVE_DEBOUNCE_MS + 10)
+
+    expect(documentsAPI.putDocument).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(documentsAPI.putDocument).mock.calls[1][1].revision).toBe(4)
+    expect(lineFields()[0]).toHaveFocus()
+  })
+
+  it('une erreur sans champ éditable reste dite par l’état d’enregistrement', async () => {
+    serverReports([{ code: 'validation_error', message: 'Document refusé par Unity', path: '' }])
+    renderChoice()
+    fireEvent.change(lineFields()[0], { target: { value: 'x' } })
+    await advance(AUTOSAVE_DEBOUNCE_MS + 10)
+
+    expect(status()).toHaveTextContent(/ · 1 ERREUR$/)
+    expect(status()).toHaveAttribute('title', 'Document refusé par Unity')
+  })
+
+  it('un conseil non bloquant n’est pas annoncé comme une erreur', async () => {
+    serverReports([{ code: 'social_system_confusion', message: 'Conseil', path: 'nodes.0' }])
+    renderChoice()
+    fireEvent.change(lineFields()[0], { target: { value: 'x' } })
+    await advance(AUTOSAVE_DEBOUNCE_MS + 10)
+
+    expect(status()).toHaveTextContent(/^ENREGISTRÉ · \d\d:\d\d$/)
   })
 })
 
