@@ -43,6 +43,7 @@ from api.schemas.documents import (
 )
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
 from services.configuration_service import ConfigurationService
+from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_export_validation_service import validate_unity_export_document
 from services.dialogue_flags_service import DialogueFlagsService
 from services.choice_effect_validation import ChoiceEffectValidationService
@@ -677,8 +678,10 @@ async def put_document(
                         {"code": code, "message": message, "path": message.split(":", 1)[0]}
                     )
 
-        # Validation export unifiée (normalise choiceId, flags, targetNode, puis schéma + GDD)
-        export_validation = validate_unity_export_document(doc)
+        # Validation export unifiée (normalise choiceId, flags, targetNode, puis schéma + GDD),
+        # sur une copie : elle retire aussi ce qui ne part pas dans le jeu.
+        export_copy = deepcopy(doc)
+        export_validation = validate_unity_export_document(export_copy)
         is_valid = export_validation.is_valid
         errors_structured = export_validation.errors_structured
         validation_report = [
@@ -691,7 +694,7 @@ async def put_document(
         ]
         validation_report.extend(draft_catalog_issues)
         if isinstance(doc, dict):
-            validation_report.extend(validate_document_social_systems(doc))
+            validation_report.extend(validate_document_social_systems(export_copy))
 
         # AC4 export : si validation échoue, refuser persistance et retourner 400 + validationReport
         if validation_mode == "export" and not is_valid:
@@ -717,6 +720,9 @@ async def put_document(
                     "message": "Ce dialogue doit être migré avec l'outil de migration choiceId (document v1.1.0 sans choiceId non accepté en draft).",
                 },
             )
+
+        # Mêmes mises au format dans le fichier, sans rien retirer de ce que l'auteur a créé.
+        normalize_unity_export_document(doc, in_place=True, keep_placeholder_choices=True)
 
         # Persistance : fichier puis index, avec compensation en cas d'échec SQLite.
         new_revision = persistence_service.write_document(
