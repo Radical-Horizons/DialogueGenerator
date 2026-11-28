@@ -8,6 +8,7 @@ import type { Choice } from '../../schemas/nodeEditorSchema'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { openSceneGeneration } from './sceneSlice'
+import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
@@ -530,7 +531,15 @@ export const createGenerationSlice: StateCreator<
         })
       }
 
-      if (!isTestNode) {
+      // Un choix testé n'a pas de fil direct : ses issues pendent à la barre de test.
+      const targetChoice =
+        targetChoiceIndex !== null
+          ? (parentNode.data?.choices as Choice[] | undefined)?.[targetChoiceIndex]
+          : undefined
+      const writesTestOutcomes =
+        isTestNode || (targetChoice != null && choiceHasNonemptyTest(targetChoice))
+
+      if (!writesTestOutcomes) {
         if (targetChoiceIndex !== null && generatedNodeIds[0]) {
           appendConnectionIntent(plannedConnections, seenConnectionKeys, {
             sourceId: parentNodeId,
@@ -589,8 +598,9 @@ export const createGenerationSlice: StateCreator<
       const outgoingFromParentCount = normalized.edges.filter(
         (edge) => edge.source === parentNodeId
       ).length
+      // Une issue seule se poserait sur la barre de test ou sur ses sœurs déjà écrites.
       const shouldAutoLayoutForReadability =
-        totalToAdd > 1 || outgoingFromParentCount > 1 || generateAllChoices
+        totalToAdd > 1 || outgoingFromParentCount > 1 || generateAllChoices || writesTestOutcomes
 
       if (shouldAutoLayoutForReadability) {
         const layoutedNodes = calculateDagreLayout(normalized.nodes, normalized.edges, {

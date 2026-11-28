@@ -20,11 +20,16 @@ export interface SlotChoice {
 
 const isOpenTarget = (target: string | null | undefined): boolean => !target || target === 'END'
 
+/** Issues d'un choix testé restant à écrire. */
+export function countOpenTestOutcomes(choice: SlotChoice): number {
+  return TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOpenTarget(choice[field])).length
+}
+
 /** Nœuds qu'un lot écrit sous ce choix (miroir de `services/graph_choice_slots.py`). */
 function countOpenSlots(choice: SlotChoice): number {
   if (!isOpenTarget(choice.targetNode)) return 0
   if (!choiceHasNonemptyTest(choice)) return 1
-  return TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOpenTarget(choice[field])).length
+  return countOpenTestOutcomes(choice)
 }
 
 export function choiceHasOpenSlot(choice: SlotChoice): boolean {

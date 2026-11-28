@@ -33,7 +33,7 @@ from api.exceptions import (
 )
 from api.middleware.billable_user_context import get_billable_user_id
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import estimate_lot_tokens, fingerprint_for_selections_safe
+from api.routers.graph_cost import estimate_requests_tokens, fingerprint_for_selections_safe
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
     create_llm_client_for_router,
@@ -93,7 +93,7 @@ def _owner_key(current_user: dict[str, object]) -> str:
     return job_owner_key(current_user)
 
 
-async def _check_batch_budget_or_raise(
+async def _check_budget_or_raise(
     requests: List[EstimateCostRequest],
     model_id: Optional[str],
     *,
@@ -104,21 +104,21 @@ async def _check_batch_budget_or_raise(
     cost_service: CostGovernanceService,
     request_id: str,
 ) -> None:
-    """Vérifie le budget sur le lot réel (post-parsing du body), avant tout appel LLM.
+    """Vérifie le budget sur la demande réelle (post-parsing du body), avant tout appel LLM.
 
     Le montant opposé au budget est celui qu'``estimate-cost`` montre à l'auteur :
-    emplacements vides × (prompt complet + réponse). Il fait autorité sur le pré-check
+    nœuds à écrire × (prompt complet + réponse). Il fait autorité sur le pré-check
     forfaitaire du middleware (``CostGovernanceMiddleware``), qui ne lit pas le body.
     """
-    prompt_tokens, completion_tokens, slot_count = await asyncio.to_thread(
-        estimate_lot_tokens,
+    prompt_tokens, completion_tokens, call_count = await asyncio.to_thread(
+        estimate_requests_tokens,
         requests,
         model_id or Defaults.MODEL_ID,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
     )
-    if not slot_count:
+    if not call_count:
         return
     estimated_cost = pricing_service.calculate_cost(
         model_name=model_id or Defaults.MODEL_ID,
@@ -138,7 +138,7 @@ async def _check_batch_budget_or_raise(
                 "percentage": budget_check["percentage"],
                 "estimated_cost": estimated_cost,
                 "parent_count": len(requests),
-                "slot_count": slot_count,
+                "slot_count": call_count,
             },
             request_id=request_id,
         )
@@ -262,21 +262,20 @@ async def generate_node(
     3. Mapper le résultat vers le schéma HTTP
     """
     try:
-        if request_data.generate_all_choices:
-            await _check_batch_budget_or_raise(
-                [
-                    EstimateCostRequest.model_validate(
-                        request_data.model_dump(include=set(EstimateCostRequest.model_fields))
-                    )
-                ],
-                request_data.llm_model_identifier,
-                token_service=token_service,
-                prompt_context_factory=prompt_context_factory,
-                context_builder=context_builder,
-                pricing_service=pricing_service,
-                cost_service=cost_service,
-                request_id=request_id,
-            )
+        await _check_budget_or_raise(
+            [
+                EstimateCostRequest.model_validate(
+                    request_data.model_dump(include=set(EstimateCostRequest.model_fields))
+                )
+            ],
+            request_data.llm_model_identifier,
+            token_service=token_service,
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
+            pricing_service=pricing_service,
+            cost_service=cost_service,
+            request_id=request_id,
+        )
 
         llm_client = create_llm_client_for_router(
             request_data.llm_model_identifier,
@@ -450,7 +449,7 @@ async def start_batch_generate_from_nodes_job(
         if p.parent_node_id not in done
     ]
     if parents:
-        await _check_batch_budget_or_raise(
+        await _check_budget_or_raise(
             [
                 EstimateCostRequest(
                     parent_node_id=p.parent_node_id,
@@ -463,6 +462,7 @@ async def start_batch_generate_from_nodes_job(
                     narrative_tags=request_data.narrative_tags,
                     author_profile=request_data.author_profile,
                     max_choices=request_data.max_choices,
+                    generate_all_choices=True,
                 )
                 for p in parents
             ],
