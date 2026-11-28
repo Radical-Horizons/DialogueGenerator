@@ -266,6 +266,11 @@ class InMemoryBatchJobManager:
         """Associe la tâche asyncio au job."""
         self._tasks[job_id] = task
 
+    def has_live_task(self, job_id: str) -> bool:
+        """Indique si la tâche du job tourne encore dans ce process."""
+        task = self._tasks.get(job_id)
+        return task is not None and not task.done()
+
     async def start_cleanup_task(self) -> None:
         """Démarre la tâche de nettoyage périodique des jobs expirés.
 

@@ -102,6 +102,42 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
     expect(toastManager.show).not.toHaveBeenCalledWith(expect.anything(), 'error', 8000)
   })
 
+  it('annulé puis coupé par un redémarrage : les acquis sont à appliquer, sans « Reprendre »', async () => {
+    vi.mocked(batchApi.getBatchGenerateFromNodesJob)
+      .mockResolvedValueOnce(jobStatus({}))
+      .mockResolvedValue(jobStatus({ status: 'interrupted', report: partialReport }))
+
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    await vi.advanceTimersByTimeAsync(0)
+    useBatchNodeGenerationJobStore.getState().cancelActiveJob()
+    await vi.advanceTimersByTimeAsync(800)
+
+    const state = useBatchNodeGenerationJobStore.getState()
+    expect(state.status).toBe('cancelled')
+    expect(state.isPolling).toBe(false)
+    expect(state.pendingApplyReport).toEqual({ ...partialReport, cancelled: true })
+  })
+
+  it('une annulation qui n’atteint pas le serveur est dite, et reste possible', async () => {
+    vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(jobStatus({}))
+    vi.mocked(batchApi.cancelBatchGenerateFromNodesJob).mockRejectedValueOnce(new Error('Network Error'))
+
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    await vi.advanceTimersByTimeAsync(0)
+    useBatchNodeGenerationJobStore.getState().cancelActiveJob()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(useBatchNodeGenerationJobStore.getState().cancelRequested).toBe(false)
+    expect(useBatchNodeGenerationJobStore.getState().isPolling).toBe(true)
+    expect(toastManager.show).toHaveBeenCalledWith(
+      expect.stringContaining('le lot continue'),
+      'error',
+      8000
+    )
+    useBatchNodeGenerationJobStore.getState().cancelActiveJob()
+    expect(batchApi.cancelBatchGenerateFromNodesJob).toHaveBeenCalledTimes(2)
+  })
+
   it('un 404 (lot expiré) est définitif, avec un message explicite', async () => {
     vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockRejectedValue({
       response: { status: 404 },

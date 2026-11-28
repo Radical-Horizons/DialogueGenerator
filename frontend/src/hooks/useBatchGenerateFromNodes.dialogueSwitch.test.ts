@@ -159,6 +159,46 @@ describe('useBatchGenerateFromNodes, dialogue changé pendant le lot', () => {
     expect(useBatchNodeGenerationJobStore.getState().pendingApplyReport).toBeNull()
   })
 
+  it('« Annuler » : les nœuds déjà générés arrivent quand même dans leur dialogue', async () => {
+    // Le serveur se dit « cancelled » dès la demande, mais ne joint le rapport qu'une
+    // fois terminé le nœud de départ en cours.
+    let cancelAsked = false
+    let runnerDone = false
+    const running = { ...completedStatus(), status: 'running' as const, report: null }
+    vi.mocked(batchApi.cancelBatchGenerateFromNodesJob).mockImplementation(async () => {
+      cancelAsked = true
+      return { ...running, status: 'cancelled', cancelled: true }
+    })
+    vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockImplementation(async () => {
+      if (!cancelAsked) return running
+      if (!runnerDone) return { ...running, status: 'cancelled', cancelled: true }
+      return {
+        ...completedStatus(),
+        status: 'cancelled',
+        cancelled: true,
+        report: { ...REPORT, cancelled: true },
+      }
+    })
+    const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+    await act(async () => {
+      await result.current.startBatchGenerate(IDS)
+    })
+
+    await act(async () => {
+      result.current.cancelBatchGenerate()
+    })
+    const polls = () => vi.mocked(batchApi.getBatchGenerateFromNodesJob).mock.calls.length
+    const before = polls()
+    await waitFor(() => expect(polls()).toBeGreaterThan(before), { timeout: 3000 })
+    expect(result.current.isGenerating).toBe(true)
+    expect(result.current.progress?.detail).toMatch(/Annulation/)
+
+    runnerDone = true
+    await waitFor(() => expect(nodeIds()).toContain('enfant-de-a'), { timeout: 3000 })
+    expect(result.current.isGenerating).toBe(false)
+    expect(result.current.report?.cancelled).toBe(true)
+  })
+
   it('au remontage de l’éditeur, le rapport en attente n’est appliqué qu’une fois', async () => {
     useBatchNodeGenerationJobStore.setState({
       dialogue: { documentId: 'dialogue-a', label: 'dialogue-a' },
