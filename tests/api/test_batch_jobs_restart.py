@@ -176,6 +176,49 @@ def test_restart_drops_expired_jobs(storage: Path) -> None:
     assert after_restart._jobs == {}
 
 
+def test_poll_cancelled_job_cut_before_its_report_returns_acquired_nodes(
+    storage: Path, generation_api: dict[str, Any]
+) -> None:
+    """Redémarrage entre « Annuler » et la fin du nœud en cours : les acquis restent lisibles."""
+    before_restart = BatchNodeGenerationJobManager(storage_path=storage)
+    job_id = before_restart.create_job(PARENT_IDS, "writer-1")
+    before_restart.record_item(job_id, "n0", asdict(_ok_result("n0")))
+    before_restart.cancel_job(job_id)
+    _use_manager(
+        BatchNodeGenerationJobManager(storage_path=storage),
+        get_batch_node_generation_job_manager,
+    )
+
+    body = TestClient(app).get(f"{JOBS_URL}/{job_id}").json()
+
+    assert body["status"] == "cancelled"
+    report = body["report"]
+    assert report["cancelled"] is True
+    assert report["ok_count"] == 1
+    assert report["items"][0]["nodes"][0]["id"] == "child-n0"
+    assert {i["status"] for i in report["items"][1:]} == {"cancelled"}
+
+
+@pytest.mark.asyncio
+async def test_poll_cancelled_job_still_running_has_no_report_yet(
+    storage: Path, generation_api: dict[str, Any]
+) -> None:
+    """Tant que le nœud en cours n'est pas fini, aucun rapport partiel n'est rendu."""
+    manager = BatchNodeGenerationJobManager(storage_path=storage)
+    job_id = manager.create_job(PARENT_IDS, "writer-1")
+    manager.record_item(job_id, "n0", asdict(_ok_result("n0")))
+    manager.register_task(job_id, asyncio.create_task(asyncio.sleep(30)))
+    manager.cancel_job(job_id)
+    _use_manager(manager, get_batch_node_generation_job_manager)
+
+    async with _async_client() as client:
+        body = (await client.get(f"{JOBS_URL}/{job_id}")).json()
+    manager._tasks[job_id].cancel()
+
+    assert body["status"] == "cancelled"
+    assert body["report"] is None
+
+
 def test_poll_interrupted_job_returns_status_and_partial_detail(
     storage: Path, generation_api: dict[str, Any]
 ) -> None:

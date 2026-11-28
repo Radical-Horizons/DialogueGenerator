@@ -481,7 +481,9 @@
 - source_spec: PR `fix/reponse-autre-dialogue`
   summary: « Annuler » un lot serveur (10 nœuds de départ ou plus) perd les nœuds déjà générés et facturés.
   evidence: `cancelActiveJob` (`batchNodeGenerationJobStore.ts`) arrête le polling dans le même geste : le rapport `cancelled` n'est jamais lu, `pendingApplyReport` reste vide. Lu dans le code, non reproduit.
+  status: done 2026-11-29 (`fix/pertes-lot-et-changement`) — reproduit par test ; le polling continue jusqu'au rapport des nœuds générés.
 
 - source_spec: PR `fix/reponse-autre-dialogue`
   summary: Une réponse arrivée pendant l'enregistrement qui précède un changement de dialogue est perdue sans message.
   evidence: `saveBeforeLeaving` (`useDialogueLoader.ts`) attend son PUT avant `incrementLoadSeq` ; une génération qui revient dans cet intervalle s'applique à l'ancien graphe, puis le chargement du suivant la remplace sans l'avoir enregistrée. Rien n'est écrit dans l'autre dialogue. Lu dans le code, non reproduit.
+  status: done 2026-11-29 (`fix/pertes-lot-et-changement`) — reproduit par test ; `saveBeforeLeaving` réenregistre tant qu'une modification arrive pendant le PUT.
