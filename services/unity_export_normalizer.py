@@ -103,6 +103,32 @@ def _is_placeholder_choice(choice: Dict[str, Any]) -> bool:
     return True
 
 
+def drop_placeholder_choices(data: Any) -> None:
+    """Retire, en place, les choix gardés à l'enregistrement que le jeu ne doit pas recevoir.
+
+    Args:
+        data: Document ``{ nodes, … }`` ou liste de nœuds legacy, lu pour être livré.
+    """
+    nodes = data.get("nodes") if isinstance(data, dict) else data
+    if not isinstance(nodes, list):
+        return
+    for node in nodes:
+        choices = node.get("choices") if isinstance(node, dict) else None
+        if not isinstance(choices, list):
+            continue
+        kept = [
+            choice
+            for choice in choices
+            if not (isinstance(choice, dict) and _is_placeholder_choice(choice))
+        ]
+        if len(kept) == len(choices):
+            continue
+        if kept:
+            node["choices"] = kept
+        else:
+            del node["choices"]
+
+
 def _remove_empty_visibility_conditions(payload: Dict[str, Any]) -> None:
     """Supprime un bloc ``visibilityConditions`` vide."""
     visibility = payload.get("visibilityConditions")

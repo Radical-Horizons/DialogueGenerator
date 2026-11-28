@@ -10,6 +10,7 @@ from typing import Literal, Tuple
 from urllib.parse import quote
 
 from services.configuration_service import ConfigurationService
+from services.unity_export_normalizer import drop_placeholder_choices
 from services.unity_persisted_document_io import resolve_unity_dir, safe_document_id
 
 ZipCompression = Literal["store", "deflate"]
@@ -74,6 +75,8 @@ def _format_json_utf8(raw_content: str) -> str:
     # Un fichier posé à la main peut porter la fiche de scène : elle ne part jamais.
     if isinstance(data, dict):
         data.pop("scene", None)
+    # Le fichier garde les réponses encore sans texte ; la copie livrée, non.
+    drop_placeholder_choices(data)
     return json.dumps(data, ensure_ascii=False, indent=2)
 
 
