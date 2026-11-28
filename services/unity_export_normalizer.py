@@ -4,6 +4,9 @@ Retire les emplacements de choix vides (``__idx_N``), les champs ``null`` rejet�
 par le schéma JSON et les chaînes legacy vides (``condition``, ``test``), ainsi que
 la fiche de scène (``scene``), métadonnée d'auteur qui ne part pas dans le jeu.
 Ajoute ``choiceId`` manquants et ``targetNode`` par défaut (``END``) pour l'export graphe.
+
+Les retraits de choix valent pour la copie qui part dans le jeu : à l'enregistrement,
+``keep_placeholder_choices`` garde tout ce que l'auteur a créé.
 """
 from __future__ import annotations
 
@@ -132,7 +135,7 @@ def _clean_choice(choice: Dict[str, Any]) -> Dict[str, Any]:
     return cleaned
 
 
-def _clean_node(node: Dict[str, Any]) -> Dict[str, Any]:
+def _clean_node(node: Dict[str, Any], *, keep_placeholder_choices: bool) -> Dict[str, Any]:
     """Nettoie un nœud Unity (choix, métadonnées vides)."""
     cleaned = dict(node)
     _remove_empty_visibility_conditions(cleaned)
@@ -142,11 +145,15 @@ def _clean_node(node: Dict[str, Any]) -> Dict[str, Any]:
         cleaned["consequences"] = _normalize_consequences(cleaned.get("consequences"))
     choices = cleaned.get("choices")
     if isinstance(choices, list):
-        filtered: List[Dict[str, Any]] = [
-            _clean_choice(choice)
-            for choice in choices
-            if isinstance(choice, dict) and not _is_placeholder_choice(choice)
-        ]
+        filtered: List[Dict[str, Any]] = []
+        for choice in choices:
+            if not isinstance(choice, dict):
+                continue
+            if not _is_placeholder_choice(choice):
+                filtered.append(_clean_choice(choice))
+            elif keep_placeholder_choices:
+                # Tel quel : un ``targetNode`` « END » ajouté le ferait passer à l'export.
+                filtered.append(choice)
         if filtered:
             cleaned["choices"] = filtered
         else:
@@ -158,12 +165,15 @@ def normalize_unity_export_document(
     document: Dict[str, Any],
     *,
     in_place: bool = False,
+    keep_placeholder_choices: bool = False,
 ) -> Dict[str, Any]:
     """Normalise un document Unity canonique pour validation/export.
 
     Args:
         document: Document ``{ schemaVersion, nodes, … }``.
         in_place: Si True, modifie ``document`` directement.
+        keep_placeholder_choices: Si True (enregistrement), garde les choix encore sans
+            texte ni cible, même à test, que l'export retire.
 
     Returns:
         Document normalisé (copie profonde par défaut).
@@ -174,7 +184,9 @@ def normalize_unity_export_document(
     nodes = doc.get("nodes")
     if isinstance(nodes, list):
         doc["nodes"] = [
-            _clean_node(node) for node in nodes if isinstance(node, dict)
+            _clean_node(node, keep_placeholder_choices=keep_placeholder_choices)
+            for node in nodes
+            if isinstance(node, dict)
         ]
     return doc
 

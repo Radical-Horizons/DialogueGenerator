@@ -800,3 +800,81 @@ class TestPutLayout:
         assert data["layout"] == {}
         assert data["revision"] == 1
         assert not (layout_dir / f"{doc_id}.layout.json").exists()
+
+
+class TestPutDocumentKeepsAuthoredChoices:
+    """Enregistrer ne retire pas les réponses à test encore sans texte."""
+
+    @staticmethod
+    def _empty_tested_choice(index: int, **fields: object) -> dict[str, object]:
+        """Réponse à test ajoutée à la main, texte pas encore écrit (id ``__idx_N``)."""
+        return {
+            "choiceId": f"__idx_{index}",
+            "text": "",
+            "condition": "",
+            "influenceDelta": None,
+            "respectDelta": None,
+            "test": "Raison+Rhétorique:12",
+            **fields,
+        }
+
+    def _document(self) -> dict[str, object]:
+        """Nœud à quatre réponses à test sans texte, dont une reliée à une issue écrite."""
+        return {
+            "schemaVersion": "1.1.0",
+            "nodes": [
+                {
+                    "id": "START",
+                    "line": "Hello",
+                    "choices": [
+                        self._empty_tested_choice(
+                            0,
+                            testSuccessNode="node-suite",
+                            traitRequirements=[{"trait": "Loyal", "minValue": 5}],
+                        ),
+                        self._empty_tested_choice(1),
+                        self._empty_tested_choice(2),
+                        self._empty_tested_choice(3),
+                    ],
+                },
+                {"id": "node-suite", "line": "La suite", "nextNode": "END"},
+            ],
+        }
+
+    @pytest.mark.parametrize("mode", ["draft", "export"])
+    def test_put_keeps_empty_tested_choices_as_authored(
+        self, client, mock_config_service, tmp_path, mode: str
+    ) -> None:
+        """Brouillon (graphe) comme export (onglet Éditer) : rien de créé ne disparaît."""
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+        document = self._document()
+
+        response = client.put(
+            f"/api/v1/documents/authored-{mode}",
+            json={"document": document, "revision": 1, "validationMode": mode},
+        )
+
+        assert response.status_code == 200
+        persisted = json.loads(
+            (tmp_path / f"authored-{mode}.json").read_text(encoding="utf-8")
+        )
+        # Telles quelles : un targetNode « END » ajouté les ferait passer à l'export.
+        assert persisted["nodes"][0]["choices"] == document["nodes"][0]["choices"]
+
+    def test_exported_copy_still_drops_empty_tested_choices(
+        self, client, mock_config_service, tmp_path
+    ) -> None:
+        """Ce qui est nettoyé pour Unity l'est sur la copie exportée, pas sur le fichier."""
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+        client.put(
+            "/api/v1/documents/authored-export-copy",
+            json={"document": self._document(), "revision": 1},
+        )
+        stored = (tmp_path / "authored-export-copy.json").read_bytes()
+
+        response = client.get("/api/v1/dialogues/authored-export-copy/preview-export")
+
+        assert response.status_code == 200
+        exported = json.loads(response.json()["json_content"])
+        assert "choices" not in exported["nodes"][0]
+        assert (tmp_path / "authored-export-copy.json").read_bytes() == stored

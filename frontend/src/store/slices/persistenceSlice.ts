@@ -661,6 +661,13 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         if (serverDocument && !snap.sceneDirty && !get().sceneDirty && isActiveSave()) {
           set({ scene: parseSceneSheet(serverDocument.scene) })
         }
+        // Flags non touchés ici : le renvoi remplace tout le document, il doit donc porter
+        // ceux du serveur (ou aucun s'il n'en a plus).
+        if (serverDocument && !snap.flagsDirty && !get().flagsDirty) {
+          const serverBindings = parseBindingsFromDocument(serverDocument)
+          applyBindingsToDocument(doc, serverBindings)
+          if (isActiveSave()) set({ dialogueFlagBindings: serverBindings })
+        }
         // Brouillon : une saisie en cours (condition à moitié remplie) ne doit pas faire refuser
         // toute la persistance ; l'export Unity garde sa propre validation stricte.
         const body = {

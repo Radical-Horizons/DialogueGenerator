@@ -108,6 +108,71 @@ describe('saveDialogue — conflit de révision', () => {
     )
   })
 
+  const localFlag = { flagId: 'LOCAL', type: 'bool' as const, initialValue: false }
+  const serverFlag = { flagId: 'SERVEUR', type: 'bool' as const, initialValue: true }
+
+  async function saveThroughConflict(
+    serverFlags: unknown[] | undefined,
+    edit: () => void = () => {},
+  ) {
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+      document: { ...sampleDocument, dialogueFlags: [localFlag] },
+      schemaVersion: '1.1.0',
+      revision: 3,
+    })
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: { nodes: {} }, revision: 2 })
+    await useGraphStore.getState().loadDialogueByDocumentId('doc')
+    useGraphStore.getState().updateNode('START', { data: { line: 'Modifié', speaker: 'NPC' } })
+    edit()
+    vi.mocked(documentsAPI.putDocument)
+      .mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: {
+            revision: 9,
+            document: { ...sampleDocument, ...(serverFlags ? { dialogueFlags: serverFlags } : {}) },
+          },
+        },
+        message: 'HTTP 409',
+      })
+      .mockResolvedValueOnce({ revision: 10 })
+    vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 3 })
+
+    await useGraphStore.getState().saveDialogue()
+
+    return vi.mocked(documentsAPI.putDocument).mock.calls[1][1].document
+  }
+
+  it('409 sans flags touchés : le renvoi garde ceux du serveur et le graphe les adopte', async () => {
+    const resent = await saveThroughConflict([localFlag, serverFlag])
+
+    expect(resent.dialogueFlags).toEqual([localFlag, serverFlag])
+    const state = useGraphStore.getState()
+    expect(state.dialogueFlagBindings).toEqual([localFlag, serverFlag])
+    expect((state.document as Record<string, unknown>).dialogueFlags).toEqual([
+      localFlag,
+      serverFlag,
+    ])
+  })
+
+  it('409 sans flags touchés, retirés côté serveur : le renvoi ne les ressuscite pas', async () => {
+    const resent = await saveThroughConflict(undefined)
+
+    expect(resent).not.toHaveProperty('dialogueFlags')
+    expect(useGraphStore.getState().dialogueFlagBindings).toEqual([])
+  })
+
+  it('409 avec des flags modifiés ici : les liaisons locales priment', async () => {
+    const edited = { ...localFlag, initialValue: true }
+    const resent = await saveThroughConflict([serverFlag], () =>
+      useGraphStore.getState().upsertDialogueFlagBinding(edited),
+    )
+
+    expect(resent.dialogueFlags).toEqual([edited])
+    expect(useGraphStore.getState().dialogueFlagBindings).toEqual([edited])
+    expect(useGraphStore.getState().flagsDirty).toBe(false)
+  })
+
   it('409 sur le layout : reprend la révision layout du serveur et relance une fois', async () => {
     await loadDirtyDialogue()
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 4 })

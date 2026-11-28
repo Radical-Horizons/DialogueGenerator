@@ -435,6 +435,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: Toute sauvegarde d'un dialogue peut retirer sans le dire des réponses à test dont le texte est vide (risque de perte de données).
   evidence: Le `PUT` valide avec `normalize_unity_export_document(in_place=True)` puis écrit le document modifié. Sur `forgeron-itinerant.json`, le nœud ajouté à la main (`manual-e23d929d…`) a quatre réponses à test sans texte : après un seul geste sur la fiche (ou n'importe quelle autre modification), elles ont disparu du fichier avec leur barre de test. Chemin inchangé par la story 20.4.
+  status: done (PR `fix/enregistrement-sans-perte`) — le `PUT` (brouillon comme export) valide une copie ; le fichier garde les réponses sans texte, seule la copie exportée les retire (`keep_placeholder_choices`, test `TestPutDocumentKeepsAuthoredChoices`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4b-fiche-de-scene-complete.md`
   summary: La régénération d'un nœud applique sa réponse sans vérifier que le dialogue ouvert est encore le même.
@@ -454,6 +455,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
   summary: Sur un 409, le graphe remplace les flags du serveur par les siens même quand l'auteur ne les a pas touchés ici.
   evidence: `putDocumentAt` (`persistenceSlice.ts`) garde le titre et la fiche du serveur quand ils ne sont pas modifiés ici, pas `dialogueFlags`. Antérieur au lot C ; `flagsDirty` permettrait la même garde.
+  status: done (PR `fix/enregistrement-sans-perte`) — sans modification ici, le renvoi porte les flags du serveur (ou aucun) et le graphe les adopte (test `persistenceSlice.revisionConflict.test.ts`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
   summary: Un template perd les personnages absents du GDD (PNJ ou PJ en nom libre).
@@ -462,3 +464,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
   summary: L'état « ENREGISTRÉ · HH:MM » de l'en-tête du graphe est rogné à 1440 px avec la bibliothèque ouverte.
   evidence: Vu au navigateur : l'en-tête dépasse son conteneur d'environ 80 px (`graph-save-status-mono`). Antérieur au lot C.
+
+- source_spec: PR `fix/enregistrement-sans-perte`
+  summary: L'export par lot retire du dialogue source les réponses à test sans texte.
+  evidence: `export_persisted_document` réécrit le fichier sur place (le dossier d'export est celui des dialogues) avec la normalisation d'export. L'enregistrement les garde désormais, pas ce chemin ; golden `python-lot`. À trancher : écrire ailleurs, ou refuser tant qu'il en reste.
+
+- source_spec: PR `fix/enregistrement-sans-perte`
+  summary: L'enregistrement réécrit une condition de choix sans espace comme un nom de flag.
+  evidence: `_normalize_condition_field` laisse `startState == 1` mais transforme `startState==1` en `STARTSTATE_1` (`unity_export_normalizer.py`), y compris dans le fichier enregistré. Lu dans le code, non vécu.
+
+- source_spec: PR `fix/enregistrement-sans-perte`
+  summary: `test_unity_export_normalizer.py` modifie la fixture partagée `RAW_POST_GENERATION_DOCUMENT`.
+  evidence: Copie en surface puis `choiceId` ajouté en place ; `test_raw_validator_flags_missing_choice_id_and_target_node` échoue s'il passe après (ordre de la suite complète : il passe avant, donc vert).
