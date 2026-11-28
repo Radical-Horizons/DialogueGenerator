@@ -136,7 +136,6 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
               {
                 document_ids: [docId],
                 skip_validation: !batchOptions.validateBeforeExport,
-                filename_strategy: batchOptions.filenameStrategy,
               },
               abortRef.current.signal,
             )

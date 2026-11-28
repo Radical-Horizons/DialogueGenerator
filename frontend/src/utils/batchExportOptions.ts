@@ -1,20 +1,15 @@
 /**
  * Options persistées pour l'export batch Unity (Story 5.2 / AC #4).
  */
-export type BatchFilenameStrategy = 'preserve' | 'slug'
-
 export interface BatchExportOptions {
-  /** Valider le schéma Unity avant écriture (défaut: true). */
+  /** Valider le schéma Unity avant de proposer le téléchargement (défaut: true). */
   validateBeforeExport: boolean
-  /** Stratégie de nommage des fichiers exportés. */
-  filenameStrategy: BatchFilenameStrategy
 }
 
 export const BATCH_EXPORT_OPTIONS_STORAGE_KEY = 'dialogueGenerator.batchExportOptions'
 
 export const DEFAULT_BATCH_EXPORT_OPTIONS: BatchExportOptions = {
   validateBeforeExport: true,
-  filenameStrategy: 'preserve',
 }
 
 /** Charge les options batch depuis localStorage (valeurs par défaut si absent). */
@@ -33,10 +28,6 @@ export function loadBatchExportOptions(): BatchExportOptions {
         typeof parsed.validateBeforeExport === 'boolean'
           ? parsed.validateBeforeExport
           : DEFAULT_BATCH_EXPORT_OPTIONS.validateBeforeExport,
-      filenameStrategy:
-        parsed.filenameStrategy === 'slug' || parsed.filenameStrategy === 'preserve'
-          ? parsed.filenameStrategy
-          : DEFAULT_BATCH_EXPORT_OPTIONS.filenameStrategy,
     }
   } catch {
     return { ...DEFAULT_BATCH_EXPORT_OPTIONS }
@@ -58,13 +49,13 @@ export function formatBatchExportSummary(
   cancelled: boolean,
 ): string {
   if (cancelled) {
-    return `Export batch annulé : ${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} exporté${exportedCount !== 1 ? 's' : ''} avant l'arrêt`
+    return `Export batch annulé : ${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} prêt${exportedCount !== 1 ? 's' : ''} avant l'arrêt`
   }
   const failurePart =
     failedCount > 0
       ? `, ${failedCount} échec${failedCount !== 1 ? 's' : ''}`
       : ''
-  return `Export batch terminé : ${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} exporté${exportedCount !== 1 ? 's' : ''}${failurePart}`
+  return `Export batch terminé : ${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} prêt${exportedCount !== 1 ? 's' : ''} à télécharger${failurePart}`
 }
 
 /** Libellé progression export batch (AC #1). */

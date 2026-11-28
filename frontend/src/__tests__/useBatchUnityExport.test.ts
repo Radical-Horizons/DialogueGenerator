@@ -130,10 +130,7 @@ describe('useBatchUnityExport', () => {
     const { result } = renderHook(() => useBatchUnityExport(toastMock))
 
     act(() => {
-      result.current.setBatchOptions({
-        validateBeforeExport: false,
-        filenameStrategy: 'preserve',
-      })
+      result.current.setBatchOptions({ validateBeforeExport: false })
     })
 
     await act(async () => {

@@ -812,7 +812,7 @@ async def batch_export_unity_dialogues(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> BatchExportResponse:
-    """Exporte plusieurs dialogues persistés vers Unity JSON (Story 5.2 / FR50)."""
+    """Valide des dialogues persistés avant téléchargement, sans les réécrire (FR50)."""
     try:
         for document_id in request_data.document_ids:
             _require_dialogue_access(
@@ -825,7 +825,6 @@ async def batch_export_unity_dialogues(
             config_service,
             request_data.document_ids,
             skip_validation=request_data.skip_validation,
-            filename_strategy=request_data.filename_strategy,
             request_id=request_id,
             export_log_service=export_log_service,
             llm_usage_service=llm_usage_service,
@@ -1331,6 +1330,7 @@ async def batch_download_unity_dialogues(
             request_data.filenames,
             compression=request_data.compression,
             request_id=request_id,
+            filename_strategy=request_data.filename_strategy,
         )
     except FileNotFoundError as exc:
         raise NotFoundException(

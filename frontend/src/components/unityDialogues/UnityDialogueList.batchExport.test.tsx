@@ -165,7 +165,7 @@ describe('UnityDialogueList batch export', () => {
 
     expect(screen.getByTestId('batch-export-summary')).toBeInTheDocument()
     expect(screen.getByTestId('batch-export-summary')).toHaveTextContent(
-      'Export batch terminé : 3 dialogues exportés',
+      'Export batch terminé : 3 dialogues prêts à télécharger',
     )
   })
 
@@ -299,6 +299,7 @@ describe('UnityDialogueList batch export', () => {
       expect(batchDownloadMock).toHaveBeenCalledWith({
         filenames: ['doc_a.json', 'doc_b.json', 'doc_c.json'],
         compression: 'deflate',
+        filename_strategy: 'preserve',
       })
     })
   })

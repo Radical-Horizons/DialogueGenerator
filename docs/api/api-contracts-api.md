@@ -388,9 +388,9 @@ Write Unity JSON to the configured Unity dialogues directory (validation bloquan
 **Response:** `ExportUnityDialogueResponse` — `filename`, `success`.
 
 ### POST `/dialogues/batch-export`
-Batch export persisted documents to Unity JSON (FR50).
+Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
 
-**Request Body:** `BatchExportRequest` — `document_ids[]`.
+**Request Body:** `BatchExportRequest` — `document_ids[]`, `skip_validation`.
 
 **Response:** `BatchExportResponse` — `exported[]`, `failed[]`, `cancelled`, `success`.
 
@@ -407,12 +407,12 @@ Batch preview for library selection (FR53).
 **Response:** `BatchExportPreviewResponse`.
 
 ### GET `/dialogues/{document_id}/download`
-Download exported Unity JSON file (FR52). `Content-Disposition: attachment`.
+Download the Unity export copy of a dialogue, normalized on the fly (FR52). `Content-Disposition: attachment`.
 
 ### POST `/dialogues/batch-download`
-Download multiple exports as ZIP.
+Download multiple export copies as ZIP.
 
-**Request Body:** `BatchDownloadRequest`.
+**Request Body:** `BatchDownloadRequest` — `filenames[]`, `compression`, `filename_strategy` (`preserve` | `slug`, entry names).
 
 ---
 

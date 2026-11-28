@@ -20,16 +20,10 @@ describe('batchExportOptions', () => {
     expect(loadBatchExportOptions()).toEqual(DEFAULT_BATCH_EXPORT_OPTIONS)
   })
 
-  it('persiste et recharge validateBeforeExport + filenameStrategy', () => {
-    saveBatchExportOptions({
-      validateBeforeExport: false,
-      filenameStrategy: 'slug',
-    })
+  it('persiste et recharge validateBeforeExport', () => {
+    saveBatchExportOptions({ validateBeforeExport: false })
     expect(localStorage.getItem(BATCH_EXPORT_OPTIONS_STORAGE_KEY)).toBeTruthy()
-    expect(loadBatchExportOptions()).toEqual({
-      validateBeforeExport: false,
-      filenameStrategy: 'slug',
-    })
+    expect(loadBatchExportOptions()).toEqual({ validateBeforeExport: false })
   })
 
   it('formatBatchExportProgress affiche current/total', () => {
@@ -38,10 +32,10 @@ describe('batchExportOptions', () => {
 
   it('formatBatchExportSummary inclut échecs et annulation', () => {
     expect(formatBatchExportSummary(2, 1, false)).toBe(
-      'Export batch terminé : 2 dialogues exportés, 1 échec',
+      'Export batch terminé : 2 dialogues prêts à télécharger, 1 échec',
     )
     expect(formatBatchExportSummary(2, 0, true)).toBe(
-      "Export batch annulé : 2 dialogues exportés avant l'arrêt",
+      "Export batch annulé : 2 dialogues prêts avant l'arrêt",
     )
   })
 })

@@ -177,29 +177,6 @@ export function BatchExportToolbar({
             />
             Valider avant export
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span>Nom de fichier :</span>
-            <select
-              data-testid="batch-option-filename-strategy"
-              value={batchOptions.filenameStrategy}
-              onChange={(e) =>
-                onOptionsChange({
-                  ...batchOptions,
-                  filenameStrategy: e.target.value as BatchExportOptions['filenameStrategy'],
-                })
-              }
-              style={{
-                padding: '0.25rem',
-                border: `1px solid ${theme.input.border}`,
-                borderRadius: '4px',
-                backgroundColor: theme.input.background,
-                color: theme.input.color,
-              }}
-            >
-              <option value="preserve">Conserver le filename existant</option>
-              <option value="slug">Slug depuis le titre</option>
-            </select>
-          </label>
         </div>
       )}
     </div>
