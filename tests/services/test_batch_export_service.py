@@ -188,6 +188,45 @@ class TestBatchExportPreservesMetadata:
 
 
 @pytest.mark.unit
+class TestBatchExportKeepsAuthoredChoices:
+    """L'export par lot ne retire rien du dialogue source."""
+
+    @pytest.mark.parametrize("skip_validation", [False, True])
+    def test_source_keeps_tested_answer_without_text(
+        self, mock_config, tmp_path: Path, skip_validation: bool
+    ):
+        """Une réponse à test encore sans texte survit, avec ses quatre issues."""
+        pending = {
+            "choiceId": "__idx_1",
+            "text": "",
+            "test": "Raison+Diplomatie:8",
+            "testCriticalFailureNode": _VALID_NODE_ID,
+            "testFailureNode": _VALID_NODE_ID,
+            "testSuccessNode": _VALID_NODE_ID,
+            "testCriticalSuccessNode": _VALID_NODE_ID,
+        }
+        node = _VALID_DOCUMENT["nodes"][0]
+        doc = {
+            **_VALID_DOCUMENT,
+            "nodes": [
+                {**node, "choices": [*node["choices"], pending]},
+                *_VALID_DOCUMENT["nodes"][1:],
+            ],
+        }
+        _write_doc(tmp_path, "doc_pending", doc)
+
+        batch_export_documents(
+            mock_config,
+            ["doc_pending"],
+            skip_validation=skip_validation,
+            filename_strategy="preserve",
+        )
+
+        source = json.loads((tmp_path / "doc_pending.json").read_text(encoding="utf-8"))
+        assert source["nodes"][0]["choices"] == doc["nodes"][0]["choices"]
+
+
+@pytest.mark.unit
 class TestBatchExportDiskErrors:
     """AC #2 — erreur disque sur un item n'arrête pas le batch."""
 
