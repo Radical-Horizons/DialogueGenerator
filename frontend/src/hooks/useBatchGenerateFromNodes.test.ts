@@ -146,6 +146,39 @@ describe('useBatchGenerateFromNodes', () => {
     expect(typeof firstCallOpts.onBatchProgress).toBe('function')
   })
 
+  it('petit lot : un emplacement ouvert est celui du serveur (END libre, test écrit en entier complet)', async () => {
+    graphState.nodes = [
+      { id: 'fin', choices: [{ text: '1', targetNode: 'END' }] },
+      { id: 'test-ecrit', choices: [{
+        text: '1',
+        test: 'Raison+Logique:8',
+        testCriticalFailureNode: 'a',
+        testFailureNode: 'b',
+        testSuccessNode: 'c',
+        testCriticalSuccessNode: 'd',
+      }] },
+      { id: 'test-a-moitie', choices: [{
+        text: '1',
+        test: 'Raison+Logique:8',
+        testSuccessNode: 'c',
+        testFailureNode: 'END',
+      }] },
+    ].map(({ id, choices }) => ({
+      id,
+      type: 'dialogueNode',
+      position: { x: 0, y: 0 },
+      data: { choices },
+    })) as typeof defaultNodes
+
+    const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+    await act(async () => {
+      await result.current.startBatchGenerate(['fin', 'test-ecrit', 'test-a-moitie'])
+    })
+
+    expect(generateFromNode.mock.calls.map((call) => call[0])).toEqual(['fin', 'test-a-moitie'])
+    expect(result.current.report?.skipped_count).toBe(1)
+  })
+
   it('met à jour le detail Nœud i/N — j/k via onBatchProgress', async () => {
     let releaseFirst!: (value: {
       nodeId: string

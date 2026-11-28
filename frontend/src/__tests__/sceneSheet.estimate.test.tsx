@@ -24,7 +24,8 @@ vi.mock('../components/graph/CostEstimationBadge', () => ({
 }))
 vi.mock('../hooks/useEstimation', () => ({
   useEstimation: (input: { request: Record<string, unknown> }) => {
-    captured.editor = input.request
+    // L’estimation de lot reste nulle tant que le nœud n’offre pas « tous les choix ».
+    if (input.request) captured.editor = input.request
     return {
       result: null,
       state: 'idle',
