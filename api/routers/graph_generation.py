@@ -189,8 +189,14 @@ def _report_to_response(report: BatchNodeGenerationReport) -> BatchGenerateFromN
     )
 
 
-def _interrupted_report(job: dict[str, Any]) -> BatchGenerateFromNodesReport:
-    """Rapport partiel d'un job coupé par un redémarrage : acquis + non traités."""
+def _checkpoint_report(job: dict[str, Any]) -> BatchGenerateFromNodesReport:
+    """Rapport partiel d'un job coupé avant sa fin : acquis + non traités."""
+    cancelled = job.get("status") == "cancelled"
+    untreated = (
+        "Annulé avant traitement"
+        if cancelled
+        else "Non traité : lot interrompu par un redémarrage du serveur"
+    )
     checkpoints = job.get("items") or {}
     items: list[BatchParentResult] = []
     for parent_id in job.get("parent_ids") or []:
@@ -202,13 +208,13 @@ def _interrupted_report(job: dict[str, Any]) -> BatchGenerateFromNodesReport:
                 BatchParentResult(
                     parent_node_id=parent_id,
                     status="cancelled",
-                    warning="Non traité : lot interrompu par un redémarrage du serveur",
+                    warning=untreated,
                 )
             )
     return _report_to_response(
         BatchNodeGenerationReport(
             items=items,
-            cancelled=False,
+            cancelled=cancelled,
             started_at=str(job.get("created_at") or ""),
             finished_at="",
         )
@@ -619,8 +625,11 @@ async def get_batch_generate_from_nodes_job(
         report: Optional[BatchGenerateFromNodesReport] = BatchGenerateFromNodesReport(
             **report_payload
         )
-    elif job["status"] == "interrupted":
-        report = _interrupted_report(job)
+    elif job["status"] == "interrupted" or (
+        # Annulé puis redémarrage : plus personne n'écrira le rapport final.
+        job["status"] == "cancelled" and not job_manager.has_live_task(job_id)
+    ):
+        report = _checkpoint_report(job)
     else:
         report = None
     return BatchGenerateJobStatusResponse(

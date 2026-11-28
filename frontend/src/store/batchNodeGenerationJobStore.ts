@@ -34,6 +34,8 @@ export interface BatchNodeGenerationJobState {
   error: string | null
   /** True tant que le polling tourne (hors graphe inclus). */
   isPolling: boolean
+  /** « Annuler » demandé : le polling continue jusqu'au rapport des nœuds déjà facturés. */
+  cancelRequested: boolean
   /** Rapport prêt à appliquer sur le graphe (consommable une fois). */
   pendingApplyReport: BatchGenerateReport | null
   startPolling: (jobId: string, dialogue: DialogueRef) => void
@@ -43,6 +45,8 @@ export interface BatchNodeGenerationJobState {
 }
 
 let pollGeneration = 0
+
+const CANCELLING_DETAIL = 'Annulation : le nœud de départ en cours se termine…'
 
 export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState>(
   (set, get) => ({
@@ -55,6 +59,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
     report: null,
     error: null,
     isPolling: false,
+    cancelRequested: false,
     pendingApplyReport: null,
 
     clearPendingApply: () => set({ pendingApplyReport: null }),
@@ -62,12 +67,14 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
     dismissReport: () => set({ report: null }),
 
     cancelActiveJob: () => {
-      const jobId = get().jobId
-      if (jobId) {
-        void cancelBatchGenerateFromNodesJob(jobId).catch(() => undefined)
-      }
-      pollGeneration += 1
-      set({ isPolling: false })
+      const { jobId, isPolling, cancelRequested } = get()
+      if (!jobId || !isPolling || cancelRequested) return
+      set({ cancelRequested: true, detail: CANCELLING_DETAIL })
+      void cancelBatchGenerateFromNodesJob(jobId).catch(() => {
+        if (get().jobId !== jobId || !get().isPolling) return
+        set({ cancelRequested: false })
+        toastManager.show('L’annulation n’a pas atteint le serveur : le lot continue.', 'error', 8000)
+      })
     },
 
     startPolling: (jobId: string, dialogue: DialogueRef) => {
@@ -83,6 +90,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
         report: null,
         error: null,
         isPolling: true,
+        cancelRequested: false,
         pendingApplyReport: null,
       })
 
@@ -107,14 +115,16 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
             return
           }
           if (generation !== pollGeneration) return
+          const cancelling = get().cancelRequested
           set({
             status: status.status,
             current: status.current,
             total: status.total,
-            detail: status.detail || '',
+            detail: cancelling ? CANCELLING_DETAIL : status.detail || '',
             error: status.error ?? null,
           })
-          if (status.status === 'interrupted') {
+          // Un lot que l'auteur annulait n'a pas à être repris : ses acquis s'appliquent.
+          if (status.status === 'interrupted' && !cancelling) {
             // Rien n'est appliqué au graphe : la reprise renverra le rapport
             // complet (acquis + restants), appliqué une seule fois.
             const report = status.report ?? null
@@ -128,44 +138,43 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
             )
             return
           }
+          const outcome = status.status === 'interrupted' ? 'cancelled' : status.status
+          // Le serveur se dit « cancelled » dès la demande ; le rapport n'arrive qu'une fois
+          // terminé le nœud de départ en cours.
           if (
-              status.status === 'completed' ||
-              status.status === 'cancelled' ||
-              status.status === 'error'
-            ) {
-              const report = status.report ?? null
-              set({
-                report,
-                isPolling: false,
-                pendingApplyReport:
-                  status.status === 'completed' || status.status === 'cancelled'
-                    ? report
-                    : null,
-              })
-              if (status.status === 'error') {
-                toastManager.show(
-                  status.error || 'Erreur génération batch',
-                  'error',
-                  8000
-                )
-              } else if (status.status === 'cancelled') {
-                toastManager.show(
-                  report
-                    ? `${report.total_nodes_generated} nœud(s) générés (annulé)`
-                    : 'Génération batch annulée',
-                  'warning',
-                  5000
-                )
-              } else if (report) {
-                toastManager.show(
-                  `${report.total_nodes_generated} nœuds générés depuis ${report.ok_count} nœuds de départ`,
-                  report.error_count > 0 ? 'warning' : 'success',
-                  5000
-                )
-              }
-              return
+            outcome === 'completed' ||
+            outcome === 'error' ||
+            (outcome === 'cancelled' && status.report)
+          ) {
+            const report =
+              status.status === 'interrupted' && status.report
+                ? { ...status.report, cancelled: true }
+                : (status.report ?? null)
+            set({
+              status: outcome,
+              report,
+              isPolling: false,
+              cancelRequested: false,
+              pendingApplyReport: outcome === 'error' ? null : report,
+            })
+            if (outcome === 'error') {
+              toastManager.show(status.error || 'Erreur génération batch', 'error', 8000)
+            } else if (outcome === 'cancelled') {
+              toastManager.show(
+                `${report?.total_nodes_generated ?? 0} nœud(s) générés (annulé)`,
+                'warning',
+                5000
+              )
+            } else if (report) {
+              toastManager.show(
+                `${report.total_nodes_generated} nœuds générés depuis ${report.ok_count} nœuds de départ`,
+                report.error_count > 0 ? 'warning' : 'success',
+                5000
+              )
             }
-            await sleep(800)
+            return
+          }
+          await sleep(800)
         }
       })()
     },
