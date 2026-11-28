@@ -249,7 +249,7 @@ describe('useBatchGenerateFromNodes', () => {
       await result.current.startBatchGenerate(ids)
     })
     expect(batchApi.startBatchGenerateFromNodesJob).toHaveBeenCalled()
-    expect(startPolling).toHaveBeenCalledWith('job-1')
+    expect(startPolling).toHaveBeenCalledWith('job-1', { documentId: 'big.json', label: 'big' })
     expect(generateFromNode).not.toHaveBeenCalled()
   })
 
@@ -377,7 +377,10 @@ describe('useBatchGenerateFromNodes', () => {
     const body = vi.mocked(batchApi.startBatchGenerateFromNodesJob).mock.calls[0][0]
     expect(body.resume_job_id).toBe('job-interrupted')
     expect(body.parents.map((p) => p.parent_node_id)).toEqual(ids)
-    expect(startPolling).toHaveBeenCalledWith('job-interrupted')
+    expect(startPolling).toHaveBeenCalledWith('job-interrupted', {
+      documentId: 'demo.json',
+      label: 'demo',
+    })
     expect(generateFromNode).not.toHaveBeenCalled()
     expect(applyGenerateNodeResponse).not.toHaveBeenCalled()
   })

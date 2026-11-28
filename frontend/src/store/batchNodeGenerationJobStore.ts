@@ -16,6 +16,7 @@ import {
   isTransientPollError,
   pollErrorMessage,
 } from './batchJobPolling'
+import type { DialogueRef } from './utils/dialogueOrigin'
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -23,6 +24,8 @@ function sleep(ms: number): Promise<void> {
 
 export interface BatchNodeGenerationJobState {
   jobId: string | null
+  /** Dialogue pour lequel le lot a été lancé : le seul où son rapport s'applique. */
+  dialogue: DialogueRef | null
   status: BatchGenerateJobStatus['status'] | null
   current: number
   total: number
@@ -33,7 +36,7 @@ export interface BatchNodeGenerationJobState {
   isPolling: boolean
   /** Rapport prêt à appliquer sur le graphe (consommable une fois). */
   pendingApplyReport: BatchGenerateReport | null
-  startPolling: (jobId: string) => void
+  startPolling: (jobId: string, dialogue: DialogueRef) => void
   cancelActiveJob: () => void
   clearPendingApply: () => void
   dismissReport: () => void
@@ -44,6 +47,7 @@ let pollGeneration = 0
 export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState>(
   (set, get) => ({
     jobId: null,
+    dialogue: null,
     status: null,
     current: 0,
     total: 0,
@@ -66,11 +70,12 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
       set({ isPolling: false })
     },
 
-    startPolling: (jobId: string) => {
+    startPolling: (jobId: string, dialogue: DialogueRef) => {
       pollGeneration += 1
       const generation = pollGeneration
       set({
         jobId,
+        dialogue,
         status: 'queued',
         current: 0,
         total: 0,
