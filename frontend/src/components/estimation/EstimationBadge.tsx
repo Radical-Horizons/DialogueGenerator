@@ -148,3 +148,47 @@ export function EstimationBadge({
     </div>
   )
 }
+
+export type EstimationLineProps = Pick<
+  EstimationBadgeProps,
+  'result' | 'state' | 'error' | 'budgetExceeded' | 'budgetWarning90'
+> & {
+  /** Ce que le chiffre mesure (« Coût du lot »). */
+  label: string
+  testId?: string
+}
+
+/** Estimation d'une seconde action du même panneau : une ligne sous son bouton. */
+export function EstimationLine({
+  label,
+  testId,
+  result,
+  state,
+  error,
+  budgetExceeded = false,
+  budgetWarning90 = false,
+}: EstimationLineProps) {
+  return (
+    <div data-testid={testId} style={{ fontSize: '0.8rem', color: theme.text.secondary }}>
+      {state === 'loading' && 'Estimation…'}
+      {state === 'error' && <span style={{ color: theme.state.error.color }}>{error}</span>}
+      {state === 'success' && result && (
+        <span style={monoStyle}>
+          {label} :{' '}
+          {result.estimated_cost_eur != null && `${formatEstimateEur(result.estimated_cost_eur)} · `}
+          {formatNumber(result.prompt_tokens + result.completion_tokens)} tokens
+        </span>
+      )}
+      {budgetWarning90 && !budgetExceeded && (
+        <div style={{ color: theme.state.warning.color }}>
+          Budget atteint à {formatPercent(90, 0)} — vérifiez avant de générer.
+        </div>
+      )}
+      {budgetExceeded && (
+        <div style={{ color: theme.state.error.color, fontWeight: 600 }}>
+          Budget dépassé — génération bloquée.
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,2 +1,2 @@
-export { EstimationBadge } from './EstimationBadge'
-export type { EstimationBadgeProps } from './EstimationBadge'
+export { EstimationBadge, EstimationLine } from './EstimationBadge'
+export type { EstimationBadgeProps, EstimationLineProps } from './EstimationBadge'

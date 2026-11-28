@@ -63,7 +63,7 @@ import { AttributeSkillTestEditor } from './AttributeSkillTestEditor'
 import { ConditionEditor } from './conditions/ConditionEditor'
 import { ConnectionTargetSelect } from './ConnectionTargetSelect'
 import { useEstimation } from '../../hooks/useEstimation'
-import { EstimationBadge } from '../estimation'
+import { EstimationBadge, EstimationLine } from '../estimation'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
@@ -673,6 +673,19 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
     type: 'graph',
     request: graphEstimateRequest,
   })
+  const openChoices = ((choices || []) as SlotChoice[]).filter(choiceHasOpenSlot)
+  const offersBatch = openChoices.length > 1
+  const batchNodeTotal = countExpandedBatchNodesForChoices(openChoices)
+  // Le lot paie un appel par emplacement vide : c'est une autre estimation que celle d'un nœud.
+  const batchEstimateRequest = useMemo(
+    () =>
+      showGenerationOptions && offersBatch && graphEstimateRequest
+        ? { ...graphEstimateRequest, generate_all_choices: true }
+        : null,
+    [showGenerationOptions, offersBatch, graphEstimateRequest],
+  )
+  const batchEstimation = useEstimation({ type: 'graph', request: batchEstimateRequest })
+  const batchDisabled = isGenerating || budgetExceeded || batchEstimation.budgetExceeded
 
   if (!selectedNode) {
     return (
@@ -1100,14 +1113,12 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
                   </button>
                   
                   {/* Bouton "Générer pour tous les choix" si plusieurs choix ont une suite à écrire */}
-                  {(() => {
-                    const unconnectedChoices = ((choices || []) as SlotChoice[]).filter(choiceHasOpenSlot)
-                    const batchNodeTotal = countExpandedBatchNodesForChoices(unconnectedChoices)
-                    return unconnectedChoices.length > 1 ? (
+                  {offersBatch && (
+                    <>
                       <button
                         type="button"
                         onClick={handleGenerateAllChoices}
-                        disabled={isGenerating || budgetExceeded}
+                        disabled={batchDisabled}
                         style={{
                           width: '100%',
                           padding: '0.75rem',
@@ -1115,8 +1126,8 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
                           borderRadius: 4,
                           backgroundColor: theme.button.default.background,
                           color: theme.button.default.color,
-                          cursor: isGenerating || budgetExceeded ? 'not-allowed' : 'pointer',
-                          opacity: isGenerating || budgetExceeded ? 0.6 : 1,
+                          cursor: batchDisabled ? 'not-allowed' : 'pointer',
+                          opacity: batchDisabled ? 0.6 : 1,
                           fontSize: remSize('body'),
                         }}
                       >
@@ -1124,10 +1135,19 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
                           ? batchProgress?.total
                             ? `Génération ${batchProgress.current}/${batchProgress.total}...`
                             : 'Génération batch...'
-                          : `Générer pour tous les choix (${unconnectedChoices.length} choix → ${batchNodeTotal} nœud${batchNodeTotal > 1 ? 's' : ''})`}
+                          : `Générer pour tous les choix (${openChoices.length} choix → ${batchNodeTotal} nœud${batchNodeTotal > 1 ? 's' : ''})`}
                       </button>
-                    ) : null
-                  })()}
+                      <EstimationLine
+                        testId="batch-estimate"
+                        label="Coût du lot"
+                        result={batchEstimation.result}
+                        state={batchEstimation.state}
+                        error={batchEstimation.error}
+                        budgetExceeded={batchEstimation.budgetExceeded}
+                        budgetWarning90={batchEstimation.budgetWarning90}
+                      />
+                    </>
+                  )}
                 </div>
               </div>
             )}

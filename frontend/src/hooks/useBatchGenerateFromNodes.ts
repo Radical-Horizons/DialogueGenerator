@@ -18,6 +18,7 @@ import { effectiveSceneSheet, openSceneGeneration } from '../store/slices/sceneS
 import { resolveSceneAuthorProfile } from '../store/sceneProfileStore'
 import { getErrorMessage } from '../types/errors'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
+import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
 import { composeSceneInstructions, sceneAuthorProfileId, sceneTones } from '../utils/sceneSheet'
 
 export interface BatchGenerateProgress {
@@ -39,13 +40,8 @@ export interface UseBatchGenerateFromNodesResult {
 }
 
 function hasUnconnectedChoice(node: Node | undefined): boolean {
-  if (!node) return false
-  const choices = node.data?.choices
-  if (!Array.isArray(choices) || choices.length === 0) return false
-  return choices.some((c: { targetNode?: string | null }) => {
-    const target = c?.targetNode
-    return target == null || target === ''
-  })
+  const choices = node?.data?.choices
+  return Array.isArray(choices) && (choices as SlotChoice[]).some(choiceHasOpenSlot)
 }
 
 /** Contexte, PNJ, PJ et brief d'un parent du lot : ceux de la fiche de scène. */
