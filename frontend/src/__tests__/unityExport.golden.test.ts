@@ -2,9 +2,8 @@
  * Golden de l'export Unity, chemins front (Story 20.1, risque R-01).
  *
  * Chaque dialogue de `tests/fixtures/unity_dialogues/inputs/` est chargé comme le
- * fait l'éditeur (`loadDialogueFromRawJson`) puis passé par trois chemins :
+ * fait l'éditeur (`loadDialogueFromRawJson`) puis passé par deux chemins :
  * - `front-canonique` : `exportToUnity` (`graphToDocument`) ;
- * - `front-invite` : `useUnityExport` en session invitée (`JSON.stringify(state.document)`) ;
  * - `front-payload` : le corps que `useUnityExport` envoie à `save-and-write`, capturé
  *   sur `saveGraphAndWrite` pour un dialogue sans `documentId`, positions mises à zéro.
  *   Il sert aussi d'entrée au chemin `python-graphe` du pytest : régénérer ici d'abord.
@@ -42,7 +41,6 @@ vi.mock('../components/graph/graphEditorStandalone', () => ({
 
 import * as graphAPI from '../api/graph'
 import { useGraphStore } from '../store/graphStore'
-import { useAuthStore } from '../store/authStore'
 import { useUnityExport, type UnityExportSchemaState } from '../hooks/useUnityExport'
 
 /** Vitest tourne depuis `frontend/` (CI et scripts npm), comme les tests PWA. */
@@ -50,7 +48,6 @@ const GOLDEN_ROOT = resolve(process.cwd(), '..', 'tests', 'fixtures', 'unity_dia
 const INPUTS_DIR = join(GOLDEN_ROOT, 'inputs')
 const EXPECTED_DIR = join(GOLDEN_ROOT, 'expected')
 const UPDATE = process.env.UPDATE_GOLDEN === '1'
-const INITIAL_AUTH_STATE = useAuthStore.getState()
 
 const FIXTURES = readdirSync(INPUTS_DIR)
   .filter((name) => name.endsWith('.json'))
@@ -93,24 +90,6 @@ async function renderCanonical(fixture: string): Promise<string> {
   return useGraphStore.getState().exportToUnity()
 }
 
-async function renderGuest(fixture: string): Promise<string> {
-  await loadFixture(fixture)
-  useAuthStore.setState({ user: { role: 'guest' } } as never)
-  const toast = vi.fn()
-  const registerSuccessfulExport = vi.fn()
-  const { result } = renderHook(() =>
-    useUnityExport(toast, schemaState, { registerSuccessfulExport }),
-  )
-  await act(() => result.current.handleExportUnity())
-  const call = registerSuccessfulExport.mock.calls[0]
-  if (!call) {
-    // Le hook avale ses erreurs en toast : sans export, c'est le banc qui est en cause.
-    const reason = toast.mock.calls.map((args) => String(args[0])).join(' | ')
-    throw new GoldenHarnessError(`export invité non produit : ${reason || 'aucun message'}`)
-  }
-  return String(call[0])
-}
-
 /** Corps que `useUnityExport` envoie vraiment à `saveGraphAndWrite` (dialogue sans `documentId`). */
 async function renderPayload(fixture: string): Promise<string> {
   await loadFixture(fixture)
@@ -123,6 +102,7 @@ async function renderPayload(fixture: string): Promise<string> {
   await act(() => result.current.handleExportUnity())
   const call = vi.mocked(graphAPI.saveGraphAndWrite).mock.calls[0]
   if (!call) {
+    // Le hook avale ses erreurs en toast : sans appel, c'est le banc qui est en cause.
     const reason = toast.mock.calls.map((args) => String(args[0])).join(' | ')
     throw new GoldenHarnessError(`save-and-write non appelé : ${reason || 'aucun message'}`)
   }
@@ -134,7 +114,6 @@ async function renderPayload(fixture: string): Promise<string> {
 
 const PATHS: Record<string, (fixture: string) => Promise<string>> = {
   'front-canonique': renderCanonical,
-  'front-invite': renderGuest,
   'front-payload': renderPayload,
 }
 
@@ -217,7 +196,6 @@ describe('p0 — golden export Unity (chemins front)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
-    useAuthStore.setState(INITIAL_AUTH_STATE, true)
     vi.mocked(graphAPI.validateSchema).mockResolvedValue({
       is_valid: true,
       errors: [],
@@ -256,7 +234,7 @@ describe('p0 — golden export Unity (chemins front)', () => {
     }
   })
 
-  it('fait échouer un export invité bloqué par la validation au lieu de le figer', async () => {
+  it('fait échouer un export bloqué par la validation au lieu de le figer', async () => {
     vi.mocked(graphAPI.validateSchema).mockResolvedValue({
       is_valid: false,
       errors: ['refusé'],
@@ -265,7 +243,7 @@ describe('p0 — golden export Unity (chemins front)', () => {
       structured_errors: [],
     } as never)
 
-    await expect(render('front-invite', FIXTURES[0])).rejects.toBeInstanceOf(GoldenHarnessError)
+    await expect(render('front-payload', FIXTURES[0])).rejects.toBeInstanceOf(GoldenHarnessError)
   })
 })
 
@@ -291,10 +269,10 @@ describe('compareWithGolden', () => {
   })
 
   it('échoue sans attendu et n’écrit rien hors du mode mise à jour', () => {
-    const message = compareWithGolden(dir, 'front-invite', 'neuf', '.json', '{}')
+    const message = compareWithGolden(dir, 'front-canonique', 'neuf', '.json', '{}')
 
     expect(message).toContain('UPDATE_GOLDEN=1')
-    expect(existsSync(join(dir, 'front-invite'))).toBe(false)
+    expect(existsSync(join(dir, 'front-canonique'))).toBe(false)
   })
 
   it('en mise à jour, réécrit l’attendu et retire l’autre forme', () => {

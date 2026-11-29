@@ -40,6 +40,7 @@ import type {
   UnityDialogueChoice,
 } from '../../types/api'
 import {
+  blockingDraftReport,
   extractValidationIssuesFromApiError,
   type DocumentFieldError,
 } from '../../utils/documentValidationFieldErrors'
@@ -134,6 +135,8 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<DocumentFieldError[]>([])
+  /** Champ à amener sous les yeux après un refus ; jamais après un enregistrement réussi. */
+  const [focusTarget, setFocusTarget] = useState<DocumentFieldError | undefined>()
   const [expandedAdvanced, setExpandedAdvanced] = useState<Set<string>>(new Set())
   const [saveState, setSaveState] = useState<EditorSaveState>({
     status: 'idle',
@@ -210,6 +213,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
       setNodes(parsed as UnityDialogueNode[])
       setError(null)
       setFieldErrors([])
+      setSaveState((prev) => ({ ...prev, issues: [] }))
     } catch (error) {
       console.error('Erreur lors du parsing du JSON Unity:', error)
       setNodes([])
@@ -256,21 +260,20 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
     })
   }, [commitNodes])
 
-  const firstFieldError = fieldErrors[0]
   const contentRef = useRef<HTMLDivElement>(null)
   const appliedFocusNodeRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!firstFieldError) return
+    if (!focusTarget) return
     const root = contentRef.current
     if (!root) return
     const el = root.querySelector(
-      `[data-validation-field="${firstFieldError.nodeId}::${firstFieldError.field}"]`,
+      `[data-validation-field="${focusTarget.nodeId}::${focusTarget.field}"]`,
     )
     if (!(el instanceof HTMLElement)) return
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     el.querySelector<HTMLElement>('input')?.focus()
-  }, [firstFieldError])
+  }, [focusTarget])
 
   useEffect(() => {
     if (!focusNodeId) {
@@ -406,6 +409,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
     if (!mountedRef.current) return
     if (extracted.length > 0) {
       setFieldErrors(extracted)
+      setFocusTarget(extracted[0])
       setError(null)
     } else {
       setError(errorMessage)
@@ -418,7 +422,8 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
   }, [])
 
   /**
-   * PUT du document existant, avec la validation export partagée par le graphe.
+   * PUT du document existant, en brouillon comme le graphe : la saisie s'enregistre
+   * toujours, ce que l'export refuserait est signalé. Seul l'export refuse.
    * `keepalive` : requête qui survit au déchargement de la page.
    */
   const saveExistingDocument = useCallback(
@@ -448,7 +453,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
           nodes: nodesToSave,
         },
         revision: revisionRef.current,
-        validationMode: 'export' as const,
+        validationMode: 'draft' as const,
       }
       try {
         const response =
@@ -460,11 +465,16 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
           .getState()
           .notifyDocumentSaved({ documentId: targetId, revision: response.revision, source: 'edition' })
         if (mountedRef.current) {
-          setFieldErrors([])
+          const report = blockingDraftReport(response)
+          setFieldErrors(
+            extractValidationIssuesFromApiError({ response: { data: report } }, nodesToSave)
+              .fieldErrors,
+          )
           setSaveState({
             status: dirtyRef.current ? 'pending' : 'saved',
             lastSavedAt: Date.now(),
             error: null,
+            issues: report.validationReport.map((row) => row.message ?? ''),
           })
         }
         if (titleToSave !== null && renamedTitleRef.current === titleToSave) {
@@ -1138,8 +1148,8 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                                   }
                                   validationFieldKey={`${node.id}::choices.${choiceIndex}.test`}
                                   autoFocus={
-                                    firstFieldError?.nodeId === node.id &&
-                                    firstFieldError?.field === `choices.${choiceIndex}.test`
+                                    focusTarget?.nodeId === node.id &&
+                                    focusTarget?.field === `choices.${choiceIndex}.test`
                                   }
                                 />
                               </div>
@@ -1157,7 +1167,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                                     value={choice.condition || ''}
                                     onChange={(e) =>
                                       updateChoice(node.id, choiceIndex, {
-                                        condition: e.target.value.trim() || undefined,
+                                        condition: e.target.value || undefined,
                                       })
                                     }
                                     placeholder="FLAG_NAME"

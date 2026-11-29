@@ -37,7 +37,6 @@ Un fichier par chemin et par entrée, car les chemins diffèrent déjà entre eu
 | Chemin | Test | Code exercé |
 |---|---|---|
 | `front-canonique` | Vitest | `loadDialogueFromRawJson` (layout en 404) puis `exportToUnity` (`documentToGraph → graphToDocument`) : projection graphe → document, celle que l'autosave persiste ; n'est plus le fichier téléchargé (voir `python-apercu`) |
-| `front-invite` | Vitest | vrai `useUnityExport` en session invitée : `JSON.stringify(state.document)` |
 | `front-payload` | Vitest | corps que le vrai `useUnityExport` passe à `saveGraphAndWrite` (capturé sur le mock) pour le dialogue chargé, `documentId` remis à `null`, positions mises à `{x: 0, y: 0}` |
 | `python-graphe` | pytest | `POST /api/v1/unity-dialogues/graph/save-and-write` (vraie route, `TestClient`, dossier Unity temporaire) avec `expected/front-payload/<fixture>.json` pour corps : `json_content` de la réponse 2xx, sinon `.error.txt` |
 | `python-lot` | pytest | `export_persisted_document` (export par lot, `skip_validation=True`) puis `GET /dialogues/{id}/download` : la copie livrée ; le document persisté doit rester intact |
@@ -92,8 +91,9 @@ Voulu, figé tel quel :
   les copies livrées (« Exporter », « Télécharger », archive) : l'enregistrement (`PUT /documents`)
   les garde dans le fichier, et l'export par lot n'écrit rien (il réécrivait le dialogue sur
   place jusqu'au correctif `fix/export-lot-sans-perte`).
-- **`front-invite` non normalisé** : un invité n'a pas accès à `preview-export` (lecture
-  réservée au propriétaire) ; il télécharge le document tel qu'il est stocké.
+- **Invité** : « Exporter » sert `python-apercu`, la copie d'un compte, sans rien écrire
+  (`GET preview-export` lui est ouvert). L'ancien chemin `front-invite`, qui figeait le
+  document stocké (réponses vides comprises), a été retiré.
 
 Reste ouvert (`deferred-work.md`) : métadonnées éditeur (`status`, `contextGddHash`…)
 retirées par `python-graphe`, gardées par le lot et l'aperçu, à ramener à une seule liste

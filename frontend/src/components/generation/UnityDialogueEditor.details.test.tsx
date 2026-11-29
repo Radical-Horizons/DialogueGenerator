@@ -60,6 +60,29 @@ describe('Éditer — changement de dialogue', () => {
     expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
   })
 
+  it('la condition garde les espaces tapés', async () => {
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+      ...documentFor('Ligne A'),
+      document: {
+        schemaVersion: '1.2.0',
+        nodes: [
+          {
+            id: 'START',
+            speaker: 'NPC',
+            line: 'Ligne A',
+            choices: [{ choiceId: 'go', text: 'Partir', targetNode: 'END' }],
+          },
+        ],
+      },
+    })
+    render(<UnityDialogueDetails filename="A.json" onClose={vi.fn()} />)
+    const field = await screen.findByPlaceholderText('FLAG_NAME')
+
+    fireEvent.change(field, { target: { value: 'NOT ' } })
+
+    expect(field).toHaveValue('NOT ')
+  })
+
   it('en invité, le dialogue s’affiche en lecture seule', async () => {
     useAuthStore.setState({
       user: { id: 'g', username: 'guest', role: 'guest', is_active: true },

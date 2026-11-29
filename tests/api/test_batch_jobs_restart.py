@@ -219,6 +219,46 @@ async def test_poll_cancelled_job_still_running_has_no_report_yet(
     assert body["report"] is None
 
 
+@pytest.mark.asyncio
+async def test_failed_job_returns_the_nodes_already_generated(
+    storage: Path, generation_api: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exception hors du traitement d'un parent : les nœuds déjà facturés restent lisibles."""
+    annotated: list[Any] = []
+
+    def _fail_on_third(*args: Any, **_kwargs: Any) -> None:
+        annotated.append(args)
+        if len(annotated) == 3:
+            raise RuntimeError("annotation impossible")
+
+    monkeypatch.setattr(
+        "api.routers.graph_generation.annotate_generated_nodes", _fail_on_third
+    )
+    app.dependency_overrides[get_document_persistence_service] = lambda: MagicMock()
+    _use_manager(
+        BatchNodeGenerationJobManager(storage_path=storage),
+        get_batch_node_generation_job_manager,
+    )
+    client = _async_client()
+
+    created = await client.post(
+        JOBS_URL,
+        json={"parents": [_parent_spec(p) for p in PARENT_IDS], "document_id": "demo"},
+    )
+    final = await _wait_terminal(client, f"{JOBS_URL}/{created.json()['job_id']}")
+
+    assert final["status"] == "error"
+    assert "annotation impossible" in final["error"]
+    report = final["report"]
+    assert report is not None
+    assert report["cancelled"] is False
+    assert report["ok_count"] == 3
+    assert report["total_nodes_generated"] == 3
+    assert [i["parent_node_id"] for i in report["items"]] == PARENT_IDS
+    assert report["items"][2]["nodes"][0]["id"] == "child-n2"
+    assert {i["status"] for i in report["items"][3:]} == {"cancelled"}
+
+
 def test_poll_interrupted_job_returns_status_and_partial_detail(
     storage: Path, generation_api: dict[str, Any]
 ) -> None:

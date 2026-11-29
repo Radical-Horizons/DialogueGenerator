@@ -353,7 +353,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Normalisation Unity appliquée par les chemins Python seulement — `front-canonique` (et l'invité) exportent sans `normalize_unity_export_document` : flags bruts (`MetGrish` contre `METGRISH` côté lot), `influenceDelta`/`respectDelta` à `null` (26 sur le forgeron, 15 sur les Plis), `condition: ""`, choix vides `__idx_N` conservés avec `targetNode: "END"` ; à l'inverse le normaliseur pose `targetNode: "END"` sur les choix testés (43 sur le forgeron, 21 sur les Plis, par le lot), que le front laisse sans cible. Un même document donne donc deux fichiers Unity différents selon le chemin ; sur le forgeron et les Plis, « Exporter » est de toute façon bloqué par les ids hors schéma et l'écart se voit par l'export par lot. À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: `exportToUnity` (`frontend/src/store/slices/persistenceSlice.ts:701`) = `graphToDocument` + retrait de `status`, sans autre nettoyage ; Python : `normalize_unity_export_document` appelé par `graph_to_unity_json` (`services/graph_conversion_service.py:375`) et par `write_unity_dialogue_to_file` (`services/unity_dialogue_export_service.py:217`). Comparer `expected/front-canonique/` et `expected/python-lot/` du forgeron.
-  status: done (PR `fix/export-unity-golden-ecarts`) — « Exporter » d'un dialogue enregistré (menu et aperçu) sauvegarde par révision puis sert `GET /dialogues/{id}/preview-export`, identique octet pour octet au lot (golden `python-apercu`). `exportToUnity` reste la projection que l'autosave persiste. Invité : copie du document tel que stocké, voulu (pas d'accès à `preview-export`).
+  status: done (PR `fix/export-unity-golden-ecarts`) — « Exporter » d'un dialogue enregistré (menu et aperçu) sauvegarde par révision puis sert `GET /dialogues/{id}/preview-export`, identique octet pour octet au lot (golden `python-apercu`). `exportToUnity` reste la projection que l'autosave persiste. Invité : copie du document tel que stocké (corrigé par la PR `fix/droits-invite-lot-conditions` : `preview-export` lui était ouvert, il reçoit désormais le même rendu qu'un compte, sans écriture).
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Le normaliseur de flags efface les lettres accentuées au lieu de les translittérer — `Grish_Allié_et_Accord_Forgé` devient `GRISH_ALLI_ET_ACCORD_FORG`, `RéparationImparfaite` devient `R_PARATIONIMPARFAITE` (forgeron, export par lot ; `save-and-write` refuse ce dialogue avant, ids hors schéma). Deux flags qui ne diffèrent que par un accent fusionneraient. À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: `_normalize_unity_flag_token` (`services/unity_export_normalizer.py:48`) remplace tout `[^A-Za-z0-9_]+` par `_` sans `unicodedata.normalize("NFKD")` préalable.
@@ -371,7 +371,7 @@
   evidence: `api/schemas/dialogue.py:606-609` (défaut `False`) et `services/batch_export_service.py:109` ; un validateur durci refuserait des dialogues réels sans que `python-lot` ne change. Gèlerait des `.error.txt` : à faire avec la PR qui règle les écarts entre chemins.
   status: done (PR `fix/export-unity-golden-ecarts`) — chemin `python-lot-valide` ; Nef centrale figée en refus, les quatre autres identiques à `python-lot`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
-  summary: Étendre le contrôle local des dialogues d'`Assets/Dialogue/` aux chemins front (`front-canonique`, `front-invite`, `front-payload`), que 20.8 et 20.4 réécrivent.
+  summary: Étendre le contrôle local des dialogues d'`Assets/Dialogue/` aux chemins front (`front-canonique`, `front-payload`), que 20.8 et 20.4 réécrivent.
   evidence: `scripts/golden-export-local.py` ne passe que par `python-lot` ; les chemins front ne sont contrôlés que sur 5 fixtures. À reprendre avec le script local du volet 2 de 20.1 (`parse`/`serialize`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Ajouter au golden, avant 20.8, une fixture écrite sous le modèle actuel (réponses uniques, test = 4 issues) avec au moins une issue à `END`.
@@ -474,6 +474,7 @@
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: L'enregistrement réécrit une condition de choix sans espace comme un nom de flag.
   evidence: `_normalize_condition_field` laisse `startState == 1` mais transforme `startState==1` en `STARTSTATE_1` (`unity_export_normalizer.py`), y compris dans le fichier enregistré. Lu dans le code, non vécu.
+  status: done (PR `fix/droits-invite-lot-conditions`) — reproduit par test ; une expression reste telle quelle (refusée par le schéma comme avec espaces), le `PUT` enregistre la condition saisie (`keep_author_input`), le champ d'Éditer n'ôte plus les espaces à la frappe. L'autosave d'Éditer est passé en brouillon, comme le graphe : une erreur de schéma est enregistrée et signalée (champ et état « ENREGISTRÉ · … · n ERREUR »), seul l'export refuse.
 
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: `test_unity_export_normalizer.py` modifie la fixture partagée `RAW_POST_GENERATION_DOCUMENT`.
@@ -482,6 +483,7 @@
 - source_spec: PR `fix/export-lot-sans-perte`
   summary: `POST /dialogues/batch-download` ne vérifie pas le droit d'accès à chaque dialogue.
   evidence: `batch_download_unity_dialogues` (`api/routers/dialogues.py`) n'appelle pas `_require_dialogue_access`, contrairement à `GET /download` et `batch-export`. Antérieur à la PR ; lu dans le code, non exercé.
+  status: done (PR `fix/droits-invite-lot-conditions`) — reproduit par test ; un seul dialogue refusé refuse tout le lot (403), comme `batch-export`. Même contrôle ajouté à `POST /{id}/validate-schema`, trouvé à côté (test `test_dialogue_export_access.py`).
 
 - source_spec: PR `fix/reponse-autre-dialogue`
   summary: « Annuler » un lot serveur (10 nœuds de départ ou plus) perd les nœuds déjà générés et facturés.
@@ -492,3 +494,8 @@
   summary: Une réponse arrivée pendant l'enregistrement qui précède un changement de dialogue est perdue sans message.
   evidence: `saveBeforeLeaving` (`useDialogueLoader.ts`) attend son PUT avant `incrementLoadSeq` ; une génération qui revient dans cet intervalle s'applique à l'ancien graphe, puis le chargement du suivant la remplace sans l'avoir enregistrée. Rien n'est écrit dans l'autre dialogue. Lu dans le code, non reproduit.
   status: done 2026-11-29 (`fix/pertes-lot-et-changement`) — reproduit par test ; `saveBeforeLeaving` réenregistre tant qu'une modification arrive pendant le PUT.
+
+- source_spec: PR `fix/droits-invite-lot-conditions`
+  summary: Un job de génération par lot en `error` ne rend aucun rapport : les nœuds déjà générés et facturés sont perdus.
+  evidence: `get_batch_generate_from_nodes_job` ne reconstruisait le rapport que pour `interrupted` / `cancelled`, et le store front jetait celui d'un `error`.
+  status: done (PR `fix/droits-invite-lot-conditions`) — reproduit par test ; rapport reconstruit depuis les points de reprise, nœuds appliqués à leur dialogue comme pour une annulation.

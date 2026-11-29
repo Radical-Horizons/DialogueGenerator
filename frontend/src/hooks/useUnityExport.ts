@@ -29,6 +29,14 @@ export interface UnityExportSchemaState {
   setSchemaValidationStructuredErrors: (errors: SchemaValidationIssue[]) => void
 }
 
+/** Session invitée : lecture seule, un export ne doit rien écrire sur le serveur. */
+export function isGuestSession(): boolean {
+  return useAuthStore.getState().user?.role === 'guest'
+}
+
+export const GUEST_UNSAVED_EXPORT_MESSAGE =
+  'Mode invité : seul un dialogue enregistré peut être exporté'
+
 /**
  * Export d'un dialogue déjà enregistré, partagé par « Export Unity » et l'aperçu.
  *
@@ -36,7 +44,8 @@ export interface UnityExportSchemaState {
  * ADR-008) : on persiste par le chemin de l'autosave (PUT /documents/{id}, révision
  * optimiste), puis on sert le rendu serveur du document sauvegardé, normalisé comme
  * l'export par lot (`exportToUnity` ne normalise rien : choix testés sans
- * `targetNode`, flags bruts — golden 20.1).
+ * `targetNode`, flags bruts — golden 20.1). Un invité reçoit le même rendu, du
+ * document tel qu'il est enregistré.
  *
  * @param documentId - Document ouvert.
  * @param filename - Nom affiché du dialogue, s'il en a un.
@@ -46,7 +55,9 @@ export async function exportPersistedUnityDocument(
   documentId: string,
   filename: string | undefined,
 ): Promise<{ jsonContent: string; filename: string }> {
-  await useGraphStore.getState().saveDialogue()
+  if (!isGuestSession()) {
+    await useGraphStore.getState().saveDialogue()
+  }
   const preview = await previewUnityDialogueExport(documentId)
   return { jsonContent: preview.json_content, filename: filename || `${documentId}.json` }
 }
@@ -104,31 +115,22 @@ export function useUnityExport(
         return
       }
 
-      const isGuest = useAuthStore.getState().user?.role === 'guest'
-      if (isGuest) {
-        const doc = state.document
-        if (!doc) {
-          toast('Document non chargé — impossible d’exporter en mode invité', 'error')
-          return
-        }
-        const filename = state.dialogueMetadata.filename || 'dialogue_export.json'
-        // La fiche de scène est une métadonnée d'auteur : elle ne s'exporte pas.
-        const exported: Record<string, unknown> = { ...doc }
-        delete exported.scene
-        const jsonContent = JSON.stringify(exported, null, 2)
-        registerSuccessfulExport(jsonContent, filename)
-        await downloadUnityExport(jsonContent, filename)
-        toast(`Dialogue exporté (invité) : ${filename}`, 'success', 3000)
-        return
-      }
-
+      const isGuest = isGuestSession()
       if (state.documentId) {
         const { jsonContent, filename } = await exportPersistedUnityDocument(
           state.documentId,
           state.dialogueMetadata.filename,
         )
         registerSuccessfulExport(jsonContent, filename)
+        if (isGuest) {
+          await downloadUnityExport(jsonContent, filename)
+        }
         toast(`Dialogue exporté : ${filename}`, 'success', 3000)
+        return
+      }
+
+      if (isGuest) {
+        toast(GUEST_UNSAVED_EXPORT_MESSAGE, 'error')
         return
       }
 

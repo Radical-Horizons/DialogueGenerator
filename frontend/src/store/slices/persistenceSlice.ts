@@ -42,6 +42,7 @@ import {
 import { getErrorMessage } from '../../types/errors'
 import { useGraphViewStore } from '../graphViewStore'
 import {
+  blockingDraftReport,
   extractValidationIssuesFromApiError,
   inlineValidationToastMessage,
   type DocumentFieldError,
@@ -147,18 +148,6 @@ function splitScene(source: Record<string, unknown>): {
 }
 
 /** Auteur unique : le graphe ouvert l'emporte sur une révision serveur plus récente. */
-/** Diagnostics FR94 du rapport : conseils non bloquants, pas des erreurs de saisie. */
-const NON_BLOCKING_REPORT_CODES = new Set(['social_system_confusion', 'reputation_palier_runtime_only'])
-
-function blockingDraftReport(response: { validationReport?: Array<{ code?: string }> }) {
-  return {
-    ...response,
-    validationReport: (response.validationReport ?? []).filter(
-      (row) => !NON_BLOCKING_REPORT_CODES.has(row.code ?? ''),
-    ),
-  }
-}
-
 export const DELETED_DIALOGUE_MESSAGE =
   "Ce dialogue a été supprimé : les modifications du graphe ne sont plus enregistrées. Ouvrez un autre dialogue."
 

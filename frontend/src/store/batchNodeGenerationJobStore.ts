@@ -150,15 +150,22 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
               status.status === 'interrupted' && status.report
                 ? { ...status.report, cancelled: true }
                 : (status.report ?? null)
+            const kept = report?.total_nodes_generated ?? 0
             set({
               status: outcome,
               report,
               isPolling: false,
               cancelRequested: false,
-              pendingApplyReport: outcome === 'error' ? null : report,
+              // Un lot en erreur ou annulé garde ses nœuds : ils sont déjà facturés.
+              pendingApplyReport: outcome === 'error' && kept === 0 ? null : report,
             })
             if (outcome === 'error') {
-              toastManager.show(status.error || 'Erreur génération batch', 'error', 8000)
+              const message = status.error || 'Erreur génération batch'
+              toastManager.show(
+                kept > 0 ? `${message} — ${kept} nœud(s) déjà générés sont conservés` : message,
+                'error',
+                8000
+              )
             } else if (outcome === 'cancelled') {
               toastManager.show(
                 `${report?.total_nodes_generated ?? 0} nœud(s) générés (annulé)`,

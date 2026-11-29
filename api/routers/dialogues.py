@@ -101,6 +101,7 @@ from services.unity_dialogue_download_service import (
     build_batch_download_zip,
     content_disposition_attachment,
     read_document_download_payload,
+    safe_export_filename,
 )
 from services.unity_export_preview_service import (
     preview_batch_documents,
@@ -1321,10 +1322,22 @@ async def batch_preview_unity_dialogue_export(
 async def batch_download_unity_dialogues(
     request_data: BatchDownloadRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> Response:
     """Télécharge une archive ZIP des fichiers exportés (Story 5.4 / FR52)."""
     try:
+        for filename in request_data.filenames:
+            _require_dialogue_access(
+                safe_export_filename(filename),
+                persistence_service,
+                current_user,
+                config_service,
+            )
         zip_bytes, zip_name = build_batch_download_zip(
             config_service,
             request_data.filenames,
@@ -1357,12 +1370,25 @@ async def batch_download_unity_dialogues(
 async def validate_document_schema(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> ValidateSchemaResponse:
     """Valide un document persisté contre le schéma Unity (Story 5.3 / FR51)."""
     try:
+        _require_dialogue_access(
+            document_id,
+            persistence_service,
+            current_user,
+            config_service,
+        )
         result = validate_persisted_document(config_service, document_id, request_id)
         return validate_schema_response_from_result(result)
+    except HTTPException:
+        raise
     except FileNotFoundError:
         raise NotFoundException(
             resource_type="Document dialogue",

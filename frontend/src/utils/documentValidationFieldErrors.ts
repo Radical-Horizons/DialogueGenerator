@@ -286,6 +286,21 @@ export function extractValidationIssuesFromApiError(
   return { fieldErrors, unmappedMessages }
 }
 
+/** Diagnostics FR94 du rapport : conseils non bloquants, pas des erreurs de saisie. */
+const NON_BLOCKING_REPORT_CODES = new Set(['social_system_confusion', 'reputation_palier_runtime_only'])
+
+/** Rapport d'un enregistrement en brouillon, réduit à ce que l'export refuserait. */
+export function blockingDraftReport(response: {
+  validationReport?: Array<{ code?: string; message?: string; path?: string }>
+}) {
+  return {
+    ...response,
+    validationReport: (response.validationReport ?? []).filter(
+      (row) => !NON_BLOCKING_REPORT_CODES.has(row.code ?? ''),
+    ),
+  }
+}
+
 /** Message court pour toast quand des erreurs sont inline. */
 export function inlineValidationToastMessage(count: number): string {
   return count === 1

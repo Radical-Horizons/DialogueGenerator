@@ -118,6 +118,41 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
     expect(state.pendingApplyReport).toEqual({ ...partialReport, cancelled: true })
   })
 
+  it('un lot en erreur garde les nœuds déjà générés, à appliquer', async () => {
+    vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(
+      jobStatus({ status: 'error', error: 'disque plein', report: partialReport })
+    )
+
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const state = useBatchNodeGenerationJobStore.getState()
+    expect(state.status).toBe('error')
+    expect(state.isPolling).toBe(false)
+    expect(state.pendingApplyReport).toEqual(partialReport)
+    expect(toastManager.show).toHaveBeenCalledWith(
+      'disque plein — 1 nœud(s) déjà générés sont conservés',
+      'error',
+      8000
+    )
+  })
+
+  it('un lot en erreur sans aucun nœud généré n’a rien à appliquer', async () => {
+    vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(
+      jobStatus({
+        status: 'error',
+        error: 'modèle inconnu',
+        report: { ...partialReport, items: [], ok_count: 0, total_nodes_generated: 0 },
+      })
+    )
+
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(useBatchNodeGenerationJobStore.getState().pendingApplyReport).toBeNull()
+    expect(toastManager.show).toHaveBeenCalledWith('modèle inconnu', 'error', 8000)
+  })
+
   it('une annulation qui n’atteint pas le serveur est dite, et reste possible', async () => {
     vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(jobStatus({}))
     vi.mocked(batchApi.cancelBatchGenerateFromNodesJob).mockRejectedValueOnce(new Error('Network Error'))
