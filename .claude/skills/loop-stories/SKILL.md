@@ -25,8 +25,8 @@ et s'arrêter ; ne pas se rabattre sur des sous-agents.
   chaque spec attend son accord.
 
 Invoquer ce skill vaut demande de sessions séparées (`initiation: "user_asked"`),
-commits, push, PR, et fusion dans `main` d'une PR vérifiée dont la CI est verte. Cela ne
-vaut ni déploiement, ni `push --force`.
+commits, push, PR, fusion dans `main` d'une PR vérifiée dont la CI est verte, et mise à
+jour du dossier principal après fusion. Cela ne vaut ni déploiement, ni `push --force`.
 
 ## Script
 
@@ -149,6 +149,12 @@ demander (compte comme une correction). Cause hors de sa portée : le dire et s'
 - **Jamais de fusion d'une story empilée avant que celle du dessous soit `fusionnee`** : sa
   PR contient aussi ses commits et les ferait entrer dans `main`, verts ou non.
 - **Commit de fusion, jamais squash**, pour la même raison.
+- **Après chaque fusion, mettre à jour le dossier principal toi-même** :
+  `git -C <dossier principal> pull --ff-only` (premier chemin de `git worktree list`). Les
+  stories sont codées dans des copies séparées et fusionnées sur GitHub : sans cela, le dossier
+  de l'utilisateur reste en retard et recharge des skills périmés. Ne jamais lui donner la
+  commande à lancer. Refus (modifications locales, divergence) : ne rien forcer, dire ce qui
+  bloque.
 - **Ne pas attendre la CI** : aucun `gh pr checks --watch`, aucune boucle d'attente. Les PR
   en attente se traitent au réveil suivant, la plus ancienne d'abord.
 - **Échec de CI** : l'Auto-fix de la session de la story la réveille, et la fin de son tour te
