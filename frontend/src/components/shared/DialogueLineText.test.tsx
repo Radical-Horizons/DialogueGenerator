@@ -28,4 +28,22 @@ describe('DialogueLineText', () => {
   it('ne rend aucun passage pour des espaces seuls', () => {
     expect(passages('  ')).toEqual([])
   })
+
+  it('ancre chaque passage à la position de son texte dans la réplique brute', () => {
+    const line = '*Il se lève.*\n\n« Oui. »'
+    const { container } = render(<DialogueLineText text={line} />)
+    const starts = Array.from(container.querySelectorAll<HTMLElement>('[data-segment]')).map(
+      (span) => Number(span.dataset.textStart),
+    )
+    expect(starts).toEqual([1, line.indexOf('«')])
+  })
+
+  it('ancre après les espaces de bordure, dans la didascalie comme dans la parole', () => {
+    const line = '*  Il*  « Oui »'
+    const { container } = render(<DialogueLineText text={line} />)
+    const starts = Array.from(container.querySelectorAll<HTMLElement>('[data-segment]')).map(
+      (span) => Number(span.dataset.textStart),
+    )
+    expect(starts).toEqual([line.indexOf('Il'), line.indexOf('«')])
+  })
 })
