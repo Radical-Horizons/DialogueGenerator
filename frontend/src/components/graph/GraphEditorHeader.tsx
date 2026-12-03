@@ -16,7 +16,7 @@ import {
 import { GraphToolbarToolsGroup, GraphToolbarToolsRow } from './GraphToolbarToolsRow'
 import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
 import { GraphActionsDropdown } from './GraphActionsDropdown'
-import { OpenInSceneLink } from './OpenInSceneLink'
+import { OpenInSceneLink, ScenesHomeLink } from './OpenInSceneLink'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 
 interface GraphEditorHeaderProps {
@@ -369,7 +369,11 @@ export function GraphEditorHeader({
             <GraphToolbarToolsRow {...toolsRowProps} mode="comfort-tools" />
             {/* Écran 2e : santé + save calés à droite de la rangée. */}
             <div aria-hidden style={{ flex: 1, minWidth: 0 }} />
-            {activeDialogueFilename && <OpenInSceneLink filename={activeDialogueFilename} />}
+            {activeDialogueFilename ? (
+              <OpenInSceneLink filename={activeDialogueFilename} />
+            ) : (
+              <ScenesHomeLink />
+            )}
             <GraphToolbarStatusRow {...statusRowProps} segments={['health', 'save']} />
           </>
         )}

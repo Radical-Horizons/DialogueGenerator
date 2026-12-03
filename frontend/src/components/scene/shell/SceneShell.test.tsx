@@ -8,6 +8,8 @@ import { createPortal } from 'react-dom'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
+import * as documentsAPI from '../../../api/documents'
+import { useNewSceneStore } from '../../../hooks/useNewScene'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -17,6 +19,7 @@ import type { UnityDialogueMetadata } from '../../../types/api'
 import { SceneShell } from './SceneShell'
 
 vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
+vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))
 // Barre d'état (lot B) : estimation et liste des modèles, hors sujet ici.
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn().mockRejectedValue(new Error('hors test')) }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
@@ -98,6 +101,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
     useCommandPaletteStore.getState().close()
     useGraphViewStore.setState({ routeDialogueRevert: null, documentSaved: null })
     graphEditorProps.last = null
+    useNewSceneStore.setState({ creating: false, error: null })
+    vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 1 } as never)
   })
 
   afterEach(() => {
@@ -144,11 +149,97 @@ describe('SceneShell (story 20.5, lot A)', () => {
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
   })
 
-  it('sans scène : classeur et invitation à choisir, aucun graphe', async () => {
+  it('sans scène : Accueil provisoire (titre, compteur, liste), classeur, aucun graphe', async () => {
     renderShell('/scene')
-    expect(await screen.findByText('Choisissez une scène dans le classeur.')).toBeInTheDocument()
-    expect(await screen.findAllByTestId('scene-binder-item')).toHaveLength(3)
+    const home = await screen.findByTestId('scene-home')
+    expect(within(home).getByRole('heading', { name: 'Scènes' })).toBeInTheDocument()
+    expect(await within(home).findByText('3 SCÈNES · 31 RÉPLIQUES')).toBeInTheDocument()
+    expect(within(home).getAllByTestId('scene-home-item')).toHaveLength(3)
+    expect(within(home).getByRole('button', { name: /Nouvelle scène/ })).toBeInTheDocument()
+    expect(screen.getAllByTestId('scene-binder-item')).toHaveLength(3)
     expect(screen.queryByTestId('graph-editor-stub')).toBeNull()
+  })
+
+  it('Accueil : clic sur une scène = ouverture en vue Graphe', async () => {
+    renderShell('/scene')
+    const rows = await screen.findAllByTestId('scene-home-item')
+    fireEvent.click(rows[0])
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(await screen.findByTestId('graph-editor-stub')).toHaveAttribute('data-route', 'forgeron')
+  })
+
+  it('aucun dialogue : Accueil vide et classeur vide disent ce qui viendra', async () => {
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: [], total: 0 })
+    renderShell('/scene')
+    expect(await screen.findByRole('heading', { name: "Aucune scène pour l'instant." })).toBeInTheDocument()
+    const binder = screen.getByRole('complementary', { name: 'Classeur' })
+    expect(within(binder).getByText('CLASSEUR — 0 SCÈNE')).toBeInTheDocument()
+    expect(within(binder).getByText("Les scènes s'afficheront ici, la plus récente en haut.")).toBeInTheDocument()
+    expect(within(binder).getByRole('button', { name: 'Nouvelle scène' })).toBeInTheDocument()
+  })
+
+  it('« + » du classeur : PUT createOnly sous un id neutre, ouverture, classeur relu', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const calls = vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length
+    const plus = within(screen.getByRole('complementary', { name: 'Classeur' })).getByRole('button', {
+      name: 'Nouvelle scène',
+    })
+
+    fireEvent.click(plus)
+    fireEvent.click(plus)
+
+    await waitFor(() => expect(location()).toMatch(/^\/scene\?scene=scene_[0-9a-f]{8}&vue=graphe$/))
+    expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
+    const [id, body] = vi.mocked(documentsAPI.putDocument).mock.calls[0]
+    expect(id).toMatch(/^scene_[0-9a-f]{8}$/)
+    expect(body).toEqual({
+      document: { schemaVersion: '1.2.0', title: 'Nouvelle scène', nodes: [] },
+      revision: 1,
+      validationMode: 'draft',
+      createOnly: true,
+    })
+    expect(vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length).toBeGreaterThan(calls)
+  })
+
+  it('bouton de l’Accueil : deux 409 de suite → message, rien d’ouvert', async () => {
+    vi.mocked(documentsAPI.putDocument).mockRejectedValue(
+      Object.assign(new Error('conflit'), { response: { status: 409, data: {} } }),
+    )
+    renderShell('/scene')
+    const home = await screen.findByTestId('scene-home')
+    fireEvent.click(within(home).getByRole('button', { name: /Nouvelle scène/ }))
+
+    expect(await within(home).findByTestId('scene-home-error')).toHaveTextContent(/^Création impossible : /)
+    expect(documentsAPI.putDocument).toHaveBeenCalledTimes(2)
+    expect(location()).toBe('/scene?vue=graphe')
+  })
+
+  it('un ancien échec de création disparaît au changement de scène et à la sortie', async () => {
+    useNewSceneStore.setState({ error: 'Création impossible : vieux' })
+    const { unmount } = renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(useNewSceneStore.getState().error).toBeNull()
+
+    act(() => useNewSceneStore.setState({ error: 'Création impossible : récent' }))
+    expect(await screen.findByTestId('scene-binder-error')).toHaveTextContent('récent')
+    const rows = screen.getAllByTestId('scene-binder-item')
+    fireEvent.click(rows[1])
+    await waitFor(() => expect(location()).toBe('/scene?scene=plis&vue=graphe'))
+    expect(useNewSceneStore.getState().error).toBeNull()
+    expect(screen.queryByTestId('scene-binder-error')).toBeNull()
+
+    act(() => useNewSceneStore.setState({ error: 'Création impossible : dernier' }))
+    unmount()
+    expect(useNewSceneStore.getState().error).toBeNull()
+  })
+
+  it('invité : ni « + » ni bouton, la lecture seule est dite', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderShell('/scene')
+    const home = await screen.findByTestId('scene-home')
+    expect(within(home).getByText('Lecture seule : la création de scènes demande un compte.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nouvelle scène/ })).toBeNull()
   })
 
   it('scène introuvable : message, classeur, graphe jamais monté (rien chargé ni enregistré)', async () => {
@@ -327,7 +418,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'scène supprimée' }))
 
     await waitFor(() => expect(location()).toBe('/scene?vue=graphe'))
-    expect(await screen.findByText('Choisissez une scène dans le classeur.')).toBeInTheDocument()
+    expect(await screen.findByTestId('scene-home')).toBeInTheDocument()
     expect(vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length).toBeGreaterThan(calls)
   })
 })

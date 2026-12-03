@@ -16,15 +16,10 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'alt+s', description: 'Échanger les personnages (swap)' },
   { key: 'ctrl+k', description: 'Ouvrir la palette de commandes' },
   { key: '/', description: 'Filtrer dans le panneau de gauche' },
-  { key: 'ctrl+n', description: 'Nouveau dialogue (réinitialiser)' },
   { key: 'ctrl+,', description: 'Ouvrir les options' },
   { key: 'ctrl+\\', description: 'Entrer / sortir du mode écriture' },
   { key: 'escape', description: 'Fermer les modals/panels' },
-  { key: 'ctrl+/', description: "Afficher l'aide des raccourcis" },
-  { key: 'ctrl+1', description: 'Naviguer vers Dashboard' },
-  { key: 'ctrl+2', description: 'Naviguer vers Dialogues Unity' },
-  { key: 'ctrl+3', description: 'Naviguer vers Usage/Statistiques' },
-  { key: 'ctrl+4', description: "Naviguer vers l'éditeur de graphe" },
+  { key: 'alt+n', description: 'Nouvelle scène' },
 ]
 
 /**

@@ -1,11 +1,12 @@
 /**
- * Lien « OUVRIR DANS LA SCÈNE » de l'en-tête du graphe (story 20.5, lot A) : passerelle
- * de `/` et `/graph-editor` vers l'enveloppe de la scène, sur le même dialogue.
+ * Passerelles des anciennes pages vers la scène (story 20.5, lots A et C) :
+ * « OUVRIR DANS LA SCÈNE » sur le même dialogue, « SCÈNES » vers l'Accueil quand aucun
+ * dialogue n'est ouvert. Table des anciennes routes : `scene/shell/legacyRoutes.ts`.
  */
 import type { CSSProperties } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { redesignFont, redesignText } from '../../theme/redesignTokens'
-import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { SCENE_HOME_HREF, legacySceneHref } from '../scene/shell/legacyRoutes'
 
 const linkStyle: CSSProperties = {
   fontFamily: redesignFont.mono,
@@ -17,17 +18,30 @@ const linkStyle: CSSProperties = {
   flexShrink: 0,
 }
 
-export function OpenInSceneLink({ filename }: { filename: string }) {
-  const href = buildSceneHref(filename)
-  // L'en-tête se rend aussi hors routeur (tests de composant) : lien simple alors.
+function SceneGatewayLink({ href, testId, label }: { href: string; testId: string; label: string }) {
+  // Les en-têtes se rendent aussi hors routeur (tests de composant) : lien simple alors.
   const inRouter = useInRouterContext()
   return inRouter ? (
-    <Link to={href} data-testid="graph-open-in-scene" style={linkStyle}>
-      OUVRIR DANS LA SCÈNE
+    <Link to={href} data-testid={testId} style={linkStyle}>
+      {label}
     </Link>
   ) : (
-    <a href={href} data-testid="graph-open-in-scene" style={linkStyle}>
-      OUVRIR DANS LA SCÈNE
+    <a href={href} data-testid={testId} style={linkStyle}>
+      {label}
     </a>
   )
+}
+
+export function OpenInSceneLink({
+  filename,
+  testId = 'graph-open-in-scene',
+}: {
+  filename: string
+  testId?: string
+}) {
+  return <SceneGatewayLink href={legacySceneHref(filename)} testId={testId} label="OUVRIR DANS LA SCÈNE" />
+}
+
+export function ScenesHomeLink({ testId = 'scenes-home-link' }: { testId?: string }) {
+  return <SceneGatewayLink href={SCENE_HOME_HREF} testId={testId} label="SCÈNES" />
 }

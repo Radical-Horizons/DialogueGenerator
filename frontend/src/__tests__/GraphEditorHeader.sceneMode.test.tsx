@@ -52,6 +52,7 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     expect(screen.queryByTestId('graph-toolbar-counts')).toBeNull()
     expect(screen.queryByTestId('graph-save-status-mono')).toBeNull()
     expect(screen.queryByTestId('graph-open-in-scene')).toBeNull()
+    expect(screen.queryByTestId('scenes-home-link')).toBeNull()
     // Les outils absents du board restent dans une rangée sous la barre de vue.
     expect(screen.getByTestId('graph-editor-toolbar-tools')).toBeInTheDocument()
     slot.remove()
@@ -78,8 +79,10 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     expect(screen.queryByTestId('graph-open-in-scene')).toBeNull()
   })
 
-  it('hors scène, sans dialogue : pas de lien', () => {
+  it('hors scène, sans dialogue : lien « SCÈNES » vers l’Accueil (lot C)', () => {
     renderGraphEditorHeader({ narrow: false, activeDialogueFilename: null })
     expect(screen.queryByTestId('graph-open-in-scene')).toBeNull()
+    expect(screen.getByTestId('scenes-home-link')).toHaveAttribute('href', '/scene')
+    expect(screen.getByTestId('scenes-home-link')).toHaveTextContent('SCÈNES')
   })
 })

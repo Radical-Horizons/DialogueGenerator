@@ -17,6 +17,7 @@ import type { UseToastFn } from '../components/shared'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
+import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../store/slices/persistenceSlice'
 
 interface RouteTarget {
@@ -175,27 +176,15 @@ export function useDialogueLoader(
 
   /** Enregistre le dialogue ouvert avant d'en charger un autre ; `false` si l'enregistrement a échoué. */
   const saveBeforeLeaving = useCallback(async (): Promise<boolean> => {
-    // Une réponse (génération payée, saisie) peut arriver pendant le PUT : le chargement
-    // suivant la remplacerait, on réenregistre donc tant qu'il en arrive.
-    let sentSeq: number | null = null
-    for (;;) {
-      useGraphViewStore.getState().requestFlush()
-      await new Promise<void>((resolve) => {
-        window.setTimeout(resolve, 0)
-      })
-      const state = useGraphStore.getState()
-      const currentFilename = state.dialogueMetadata?.filename ?? state.documentId ?? null
-      if (!state.hasUnsavedChanges || !currentFilename || state.clientSeq === sentSeq) return true
-      sentSeq = state.clientSeq
-      try {
-        notifySaveOutcome(await saveDialogue())
-      } catch (err) {
-        console.error('Erreur sauvegarde avant chargement:', err)
-        toast(`Impossible de sauvegarder avant changement: ${getErrorMessage(err)}`, 'error')
-        return false
-      }
+    try {
+      await saveGraphBeforeLeaving(notifySaveOutcome)
+      return true
+    } catch (err) {
+      console.error('Erreur sauvegarde avant chargement:', err)
+      toast(`Impossible de sauvegarder avant changement: ${getErrorMessage(err)}`, 'error')
+      return false
     }
-  }, [saveDialogue, notifySaveOutcome, toast])
+  }, [notifySaveOutcome, toast])
 
   // Ne pas utiliser ?? seul : une chaîne vide sur selectedDialogue bloquait le repli documentId (E2E / liste).
   const activeDialogueFilename =

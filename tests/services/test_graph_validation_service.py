@@ -606,3 +606,20 @@ class TestGraphValidationPerformance:
         assert elapsed_ms < 200.0, (
             f"validate_graph({len(nodes)} nœuds) a pris {elapsed_ms:.1f} ms, cible NFR-P3 < 200 ms"
         )
+
+
+class TestEmptySceneEntry:
+    """Une scène neuve (ALT+N, story 20.5) n'a aucun nœud : rien n'y manque encore."""
+
+    def test_empty_graph_has_no_missing_start(self):
+        result = GraphValidationService.validate_graph([], [])
+        assert [e for e in result.errors if e.type == "missing_start"] == []
+
+    def test_empty_graph_flow_simulation_has_no_missing_start(self):
+        result = GraphValidationService.simulate_flow([], [])
+        assert [e for e in result.errors if e.type == "missing_start"] == []
+
+    def test_nodes_without_entry_still_report_missing_start(self):
+        nodes = [{"id": "END", "type": "endNode", "data": {"id": "END"}}]
+        result = GraphValidationService.validate_graph(nodes, [])
+        assert any(e.type == "missing_start" for e in result.errors)

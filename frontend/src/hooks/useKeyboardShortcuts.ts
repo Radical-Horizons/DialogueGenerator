@@ -53,7 +53,7 @@ function parseShortcut(shortcut: string): { ctrl?: boolean; alt?: boolean; shift
  */
 function matchesShortcut(event: KeyboardEvent, parsed: ReturnType<typeof parseShortcut>): boolean {
   // Défensif: certains événements peuvent ne pas fournir event.key
-  if (!event.key) return false
+  if (!event.key && !event.code) return false
   // Défensif: raccourci mal parsé (clé manquante)
   if (!parsed.key) return false
 
@@ -79,8 +79,15 @@ function matchesShortcut(event: KeyboardEvent, parsed: ReturnType<typeof parseSh
     return event.code === `Digit${parsed.key}` || event.code === `Numpad${parsed.key}`
   }
 
+  // ALT+lettre (ALT+N, nouvelle scène) : la touche physique suffit, même quand ALT change le
+  // caractère produit (Option sous macOS) ; sinon, la lettre lue comme pour les autres.
+  if (parsed.alt && /^[a-z]$/.test(parsed.key) && event.code === `Key${parsed.key.toUpperCase()}`) {
+    return true
+  }
+
   // Gérer les touches spéciales
-  const eventKey = event.key.toLowerCase()
+  const eventKey = (event.key ?? '').toLowerCase()
+  if (!eventKey) return false
   if (parsed.key === 'enter' && eventKey !== 'enter') return false
   if (parsed.key === 'escape' && eventKey !== 'escape') return false
   if (parsed.key === 'space' && eventKey !== ' ') return false
