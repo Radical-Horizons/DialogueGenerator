@@ -70,6 +70,9 @@ export const CATEGORIES_WITHOUT_MODE = [
  * pose la sienne que si la consigne reçue est vide, ce que le brief empêche : même texte
  * que `DEFAULT_NODE_SCENE_INSTRUCTIONS` (services/dialogue_dramatic_progression.py).
  */
+/** Consigne par défaut d'une génération du graphe quand l'auteur n'en écrit pas. */
+export const GRAPH_DEFAULT_REPLY_INSTRUCTION = 'Ecris la réponse du PNJ à ce que dit le PJ'
+
 export const SCENE_DEFAULT_INSTRUCTION =
   'Écris le nœud : paroles du PNJ entre guillemets ; didascalies claires en *italique* narrateur (3e personne), hors guillemets.'
 

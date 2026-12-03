@@ -12,7 +12,7 @@ import { CostEstimationBadge } from './CostEstimationBadge'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
 import { StyledSelect } from '../shared/StyledSelect'
-import { DEFAULT_MODEL } from '../../constants'
+import { useLLMStore } from '../../store/llmStore'
 import * as configAPI from '../../api/config'
 import type { LLMModelResponse } from '../../types/api'
 import {
@@ -23,7 +23,7 @@ import {
   type SlotChoice,
 } from '../../utils/graphChoiceLabels'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
-import { composeSceneInstructions } from '../../utils/sceneSheet'
+import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
 import { useSceneGeneration, useSceneSheet } from '../../hooks/useSceneSheet'
 import { SceneToneChips } from '../scene/SceneToneChips'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
@@ -52,7 +52,12 @@ export function AIGenerationPanel({
   const [showBudgetBlockModal, setShowBudgetBlockModal] = useState(false)
   const [budgetBlockMessage, setBudgetBlockMessage] = useState<string>('')
   const [generationMode, setGenerationMode] = useState<'continuation' | 'branch'>('continuation')
-  const [llmModel, setLlmModel] = useState<string>(DEFAULT_MODEL)
+  // Modèle de session (barre d'état) : la liste locale part de lui et le suit quand il change.
+  const sessionModel = useLLMStore((s) => s.model)
+  const [llmModel, setLlmModel] = useState<string>(sessionModel)
+  useEffect(() => {
+    setLlmModel(sessionModel)
+  }, [sessionModel])
   const [maxChoices, setMaxChoices] = useState<number | null>(null)
   const [availableModels, setAvailableModels] = useState<LLMModelResponse[]>([])
   const [targetChoiceIndex, setTargetChoiceIndex] = useState<number | null>(null)
@@ -110,7 +115,7 @@ export function AIGenerationPanel({
     }
     
     // Si les instructions sont vides, on utilisera un texte par défaut côté backend
-    const finalInstructions = userInstructions.trim() || "Ecris la réponse du PNJ à ce que dit le PJ"
+    const finalInstructions = userInstructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION
     
     // Initialiser la progression si génération batch OU TestNode (ses issues vides)
     const isTestNode = parentNodeId?.startsWith('test-node-') ?? false
@@ -219,7 +224,7 @@ export function AIGenerationPanel({
         parent_node_content: (parentNode.data ?? {}) as Record<string, unknown>,
         user_instructions: composeSceneInstructions(
           sceneGeneration.brief,
-          userInstructions.trim() || 'Ecris la réponse du PNJ à ce que dit le PJ',
+          userInstructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
         ),
         context_selections: sceneGeneration.contextSelections as unknown as Record<string, unknown>,
         max_choices: maxChoices ?? undefined,

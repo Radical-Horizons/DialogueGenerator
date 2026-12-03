@@ -513,10 +513,6 @@
   evidence: relevé en revue 18.8 ; il lit `lastSaveError` (non nul hors ligne) au lieu de `deriveGraphSaveStatus`. Préexistant. À aligner quand la barre d'état (20.5) remplace l'en-tête.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
-  summary: Story 20.5, lot B — le reste de la barre d'état : PROBLÈMES (santé de `GraphToolbarStatusRow`, popover ancré jusqu'à 20.14), CONTEXTE en texte (tiroir en 20.25), TOKENS / RÉPLIQUE (`estimate-cost`), MODÈLE (popover du réglage de session `llmStore`), ? RACCOURCIS (aide clavier) ; ÉCHAP ferme et rend le focus ; état invité « LECTURE SEULE » du board `Etats`.
-  evidence: découpage décidé par l'auteur le 2026-12-03 (story de 4 sessions) ; le lot A ne pose que ENREGISTRÉ et MOTS · LECTURE.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
   summary: Story 20.5, lot C — Accueil provisoire sur `/scene` sans scène (scènes et « Nouvelle scène »), ALT+N et « + » du classeur (document créé et enregistré par `createOnly`, id neutre et stable, titre libre), table des anciennes routes (`/`, `/unity-dialogues`, `/graph-editor(/:id)`, onglets Générer/Éditer) avec lien vers la même scène, retrait ou remplacement de `ctrl+n`, `ctrl+1`–`ctrl+4`, `ctrl+/` dans `generalShortcuts.ts` et `App.tsx` (migrer `KeyboardShortcutsHelp.test.tsx`), décision de la page d'arrivée après connexion.
   evidence: découpage décidé par l'auteur le 2026-12-03 ; le lot A n'ouvre l'enveloppe que par `/scene?scene=…` et le lien « OUVRIR DANS LA SCÈNE ».
 

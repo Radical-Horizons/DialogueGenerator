@@ -25,7 +25,7 @@ import {
   readonlyFieldLabelStyle,
 } from '../../theme/fieldTokens'
 import { getErrorMessage } from '../../types/errors'
-import { DEFAULT_MODEL } from '../../constants'
+import { useLLMStore } from '../../store/llmStore'
 import { StyledSelect } from '../shared/StyledSelect'
 import * as configAPI from '../../api/config'
 import type { LLMModelResponse } from '../../types/api'
@@ -67,7 +67,7 @@ import { ConnectionTargetSelect } from './ConnectionTargetSelect'
 import { useEstimation } from '../../hooks/useEstimation'
 import { EstimationBadge, EstimationLine } from '../estimation'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
-import { composeSceneInstructions } from '../../utils/sceneSheet'
+import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
 
 /**
@@ -167,7 +167,12 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
   const toast = useToast()
   const [showGenerationOptions, setShowGenerationOptions] = useState(false)
   const [userInstructions, setUserInstructions] = useState('')
-  const [llmModel, setLlmModel] = useState<string>(DEFAULT_MODEL)
+  // Modèle de session (barre d'état) : la liste locale part de lui et le suit quand il change.
+  const sessionModel = useLLMStore((s) => s.model)
+  const [llmModel, setLlmModel] = useState<string>(sessionModel)
+  useEffect(() => {
+    setLlmModel(sessionModel)
+  }, [sessionModel])
   const [availableModels, setAvailableModels] = useState<LLMModelResponse[]>([])
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null)
   /** Valeurs lues au moment de l'appel API (évite closures périmées pendant await generateFromNode). */
@@ -516,7 +521,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
     try {
       // Si les instructions sont vides, on utilisera un texte par défaut côté backend
       const finalInstructions =
-        userInstructionsRef.current.trim() || "Ecris la réponse du PNJ à ce que dit le PJ"
+        userInstructionsRef.current.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION
       const generationResult = await generateFromNode(
         selectedNodeId,
         finalInstructions,
@@ -651,7 +656,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
     try {
       // Si les instructions sont vides, on utilisera un texte par défaut côté backend
       const finalInstructions =
-        userInstructionsRef.current.trim() || "Ecris la réponse du PNJ à ce que dit le PJ"
+        userInstructionsRef.current.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION
 
       const st = useGraphStore.getState()
       const dialogueParent = st.nodes.find((n) => n.id === selectedNodeId)
@@ -702,7 +707,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
       parent_node_content: (selectedNode.data ?? {}) as Record<string, unknown>,
       user_instructions: composeSceneInstructions(
         sceneGeneration.brief,
-        userInstructions.trim() || 'Ecris la réponse du PNJ à ce que dit le PJ',
+        userInstructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
       ),
       context_selections: sceneGeneration.contextSelections as unknown as Record<string, unknown>,
       llm_model_identifier: llmModel,

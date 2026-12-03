@@ -17,6 +17,9 @@ import type { UnityDialogueMetadata } from '../../../types/api'
 import { SceneShell } from './SceneShell'
 
 vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
+// Barre d'état (lot B) : estimation et liste des modèles, hors sujet ici.
+vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn().mockRejectedValue(new Error('hors test')) }))
+vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
 
 const graphEditorProps = vi.hoisted(() => ({ last: null as null | Record<string, unknown> }))
 vi.mock('../../graph/GraphEditor', () => ({

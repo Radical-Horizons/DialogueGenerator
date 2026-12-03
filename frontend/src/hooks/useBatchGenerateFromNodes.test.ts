@@ -6,6 +6,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { useBatchGenerateFromNodes } from './useBatchGenerateFromNodes'
 import * as batchApi from '../api/batchNodeGeneration'
 import { SCENE_DEFAULT_INSTRUCTION } from '../utils/sceneSheet'
+import { useLLMStore } from '../store/llmStore'
 
 vi.mock('../api/batchNodeGeneration', async () => {
   const actual = await vi.importActual<typeof import('../api/batchNodeGeneration')>(
@@ -111,6 +112,7 @@ describe('useBatchGenerateFromNodes', () => {
     graphState.nodes = defaultNodes
     graphState.dialogueMetadata = { filename: 'demo.json', node_count: 3, edge_count: 0 }
     graphState.scene = null
+    useLLMStore.setState({ model: 'gpt-6-luna' })
     generateFromNode.mockResolvedValue({
       nodeId: 'new-1',
       batchInfo: {
@@ -144,6 +146,8 @@ describe('useBatchGenerateFromNodes', () => {
     expect(result.current.report?.skipped_count).toBe(1)
     const firstCallOpts = generateFromNode.mock.calls[0][2]
     expect(typeof firstCallOpts.onBatchProgress).toBe('function')
+    // Modèle de session (barre d'état de la scène, story 20.5).
+    expect(firstCallOpts.llm_model_identifier).toBe('gpt-6-luna')
   })
 
   it('petit lot : un emplacement ouvert est celui du serveur (END libre, test écrit en entier complet)', async () => {
@@ -251,6 +255,9 @@ describe('useBatchGenerateFromNodes', () => {
     expect(batchApi.startBatchGenerateFromNodesJob).toHaveBeenCalled()
     expect(startPolling).toHaveBeenCalledWith('job-1', { documentId: 'big.json', label: 'big' })
     expect(generateFromNode).not.toHaveBeenCalled()
+    expect(vi.mocked(batchApi.startBatchGenerateFromNodesJob).mock.calls[0][0].llm_model_identifier).toBe(
+      'gpt-6-luna',
+    )
   })
 
   it('job serveur : chaque parent porte la fiche de scène et le brief, pas l’instantané du nœud', async () => {

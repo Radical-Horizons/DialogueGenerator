@@ -53,7 +53,7 @@ import {
 } from '../../utils/graphEdgeBuilders'
 import { useToast } from '../shared'
 import { getErrorMessage } from '../../types/errors'
-import { DEFAULT_MODEL } from '../../constants'
+import { useLLMStore } from '../../store/llmStore'
 import { getChoiceIndexFromSourceHandle } from '../../utils/choiceHandleIndex'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import {
@@ -393,7 +393,7 @@ export const GraphCanvas = memo(function GraphCanvas() {
     try {
       const instructions = 'Continue la conversation de manière naturelle'
       const result = await generateFromNode(dropChoiceMenu.sourceNodeId, instructions, {
-        llm_model_identifier: DEFAULT_MODEL,
+        llm_model_identifier: useLLMStore.getState().model,
         target_choice_index: choiceIndexFromDrop,
       })
       toast('Nœud généré avec succès', 'success', 2000)
@@ -413,7 +413,7 @@ export const GraphCanvas = memo(function GraphCanvas() {
       try {
         const instructions = 'Continue la conversation de manière naturelle'
         const result = await generateFromNode(testNodeId, instructions, {
-          llm_model_identifier: DEFAULT_MODEL,
+          llm_model_identifier: useLLMStore.getState().model,
         })
         toast('Nœud généré avec succès', 'success', 2000)
         if (result.nodeId) {
