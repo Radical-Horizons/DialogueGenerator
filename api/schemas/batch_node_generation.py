@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.schemas.graph_generation_settings import GraphGenerationSettings
+
 
 class BatchGenerateParentSpec(BaseModel):
     """Un nœud parent à traiter dans le lot."""
@@ -26,7 +28,7 @@ class BatchGenerateParentSpec(BaseModel):
     player_character_id: Optional[str] = Field(None, description="ID PJ")
 
 
-class BatchGenerateFromNodesJobRequest(BaseModel):
+class BatchGenerateFromNodesJobRequest(GraphGenerationSettings):
     """Corps POST pour démarrer un job de génération batch (N ≥ 10)."""
 
     document_id: Optional[str] = Field(

@@ -13,6 +13,7 @@ import type {
   GenerateNodeRequest,
   GenerateNodeResponse,
   EstimateCostRequest,
+  PromptPreviewResponse,
   EstimateCostResponse,
   RegenerateNodeRequest,
   RegenerateNodeResponse,
@@ -94,6 +95,20 @@ export async function estimateCost(
 ): Promise<EstimateCostResponse> {
   const response = await apiClient.post<EstimateCostResponse>(
     `/api/v1/unity-dialogues/graph/estimate-cost`,
+    request
+  )
+  return response.data
+}
+
+/**
+ * Aperçu du prompt de la prochaine suite, par section (tiroir Contexte, story 20.25).
+ * Même construction que l'estimation ; aucun appel LLM.
+ */
+export async function previewPrompt(
+  request: EstimateCostRequest
+): Promise<PromptPreviewResponse> {
+  const response = await apiClient.post<PromptPreviewResponse>(
+    `/api/v1/unity-dialogues/graph/prompt-preview`,
     request
   )
   return response.data

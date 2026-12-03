@@ -89,6 +89,20 @@ def create_llm_client_for_router(
     )
 
 
+def apply_reasoning_effort(llm_client: Any, reasoning_effort: Optional[str]) -> None:
+    """Applique le niveau de raisonnement demandé, comme ``UnityDialogueOrchestrator``.
+
+    Absent = défaut du modèle. Un client sans raisonnement (Mistral, factice) l'ignore.
+
+    Args:
+        llm_client: Client issu de :func:`create_llm_client_for_router`.
+        reasoning_effort: Niveau demandé par la session, ``None`` pour le défaut.
+    """
+    if reasoning_effort is None or not hasattr(llm_client, "reasoning_effort"):
+        return
+    llm_client.reasoning_effort = reasoning_effort
+
+
 def annotate_generated_nodes(
     usage_service: LLMUsageService,
     persistence_service: DocumentPersistenceService,

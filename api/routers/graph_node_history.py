@@ -46,6 +46,7 @@ from services.llm_call_provenance import collect_node_provenance
 from services.llm_usage_service import LLMUsageService
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
+    apply_reasoning_effort,
     create_llm_client_for_router,
     resolve_and_enrich_graph_context,
 )
@@ -296,6 +297,7 @@ async def regenerate_node(
             usage_service,
             request_id,
         )
+        apply_reasoning_effort(llm_client, request_data.reasoning_effort)
 
         dramatis, enriched_context = resolve_and_enrich_graph_context(
             request_data.context_selections or {},
@@ -320,6 +322,7 @@ async def regenerate_node(
                 narrative_tags=request_data.narrative_tags,
                 author_profile=request_data.author_profile,
                 llm_model_identifier=request_data.llm_model_identifier,
+                max_context_tokens=request_data.max_context_tokens,
             )
 
         if not result.nodes:

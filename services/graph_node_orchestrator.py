@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueChoiceContent
-from constants import PlayableCharacters
+from constants import Defaults, PlayableCharacters
 from services.graph_choice_slots import (
     ALL_OUTCOMES_WRITTEN,
     open_test_outcomes,
@@ -223,8 +223,12 @@ class GraphNodeOrchestrator:
         narrative_tags: Optional[List[str]],
         author_profile: Optional[str],
         llm_model_identifier: Optional[str],
+        max_context_tokens: Optional[int] = None,
     ) -> Optional[PromptRenderer]:
-        """Contexte GDD + catalogues résolus une fois pour tous les appels de la requête."""
+        """Contexte GDD + catalogues résolus une fois pour tous les appels de la requête.
+
+        ``max_context_tokens`` absent = budget AUTO (plafond serveur de la fabrique).
+        """
         if self._prompt_context_factory is None or not context_selections:
             return None
         prompt_context = await asyncio.to_thread(
@@ -236,6 +240,7 @@ class GraphNodeOrchestrator:
             narrative_tags=narrative_tags,
             author_profile=author_profile,
             llm_model_identifier=llm_model_identifier,
+            max_context_tokens=max_context_tokens or Defaults.CONTEXT_TOKENS,
         )
         return prompt_context.render
 
@@ -260,6 +265,7 @@ class GraphNodeOrchestrator:
         narrative_tags: Optional[List[str]] = None,
         llm_model_identifier: Optional[str] = None,
         author_profile: Optional[str] = None,
+        max_context_tokens: Optional[int] = None,
     ) -> GenerationResult:
         """Point d'entrée unique – dispatche vers le bon mode de génération.
 
@@ -293,6 +299,7 @@ class GraphNodeOrchestrator:
             narrative_tags=narrative_tags,
             author_profile=author_profile,
             llm_model_identifier=llm_model_identifier,
+            max_context_tokens=max_context_tokens,
         )
         render_prompt = _with_dialogue_reference(
             render_prompt,

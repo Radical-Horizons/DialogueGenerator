@@ -96,6 +96,42 @@ describe('GraphContextDroppingPanel', () => {
     expect(screen.getByTestId('graph-context-dropping-cases')).toBeInTheDocument()
   })
 
+  it('analyse le contexte de la fiche de scène et son brief, pas la colonne Contexte (20.25)', async () => {
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'START', speaker: 'Grish', line: 'Ah.' },
+        },
+      ],
+      edges: [],
+      selectedNodeId: null,
+      scene: {
+        npcs: [{ name: 'Grish', entryId: 'grish' }],
+        pc: { name: 'Uresaïr', entryId: 'uresair' },
+        place: null,
+        linkedEntries: [],
+        brief: 'Grish propose de réparer.',
+        tones: [],
+        authorProfileId: null,
+      } as never,
+    })
+    vi.mocked(graphAPI.detectContextDropping).mockResolvedValue(makeResponse())
+    const user = userEvent.setup()
+    render(<GraphContextDroppingPanel onClose={() => undefined} />)
+    await user.click(screen.getByTestId('graph-context-dropping-detect'))
+    const body = vi.mocked(graphAPI.detectContextDropping).mock.calls[0][0] as {
+      context_selections: Record<string, unknown>
+      scene_instruction: string
+    }
+    const sent = JSON.stringify(body.context_selections)
+    expect(sent).toContain('Grish')
+    expect(sent).not.toContain('Entité Synthétique Quarante')
+    expect(body.scene_instruction).toContain('Grish propose de réparer.')
+  })
+
   it('affiche erreur API', async () => {
     seedStoreOneDialogueNode()
     vi.mocked(graphAPI.detectContextDropping).mockRejectedValue(new Error('API down'))

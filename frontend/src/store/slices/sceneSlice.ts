@@ -12,6 +12,7 @@ import {
   type SceneGeneration,
   type SceneSheet,
 } from '../../utils/sceneSheet'
+import { findPlaythroughStartNode } from '../../utils/scenarioPlaythroughEngine'
 
 export type SceneSlice = Pick<
   GraphState,
@@ -21,6 +22,21 @@ export type SceneSlice = Pick<
 /** Fiche enregistrée, ou déduite du dialogue tant qu'il n'en a pas. */
 export function effectiveSceneSheet(state: Pick<GraphState, 'scene' | 'nodes'>): SceneSheet {
   return state.scene ?? deduceSceneSheet(state.nodes, useSceneCatalogStore.getState().characters)
+}
+
+/**
+ * Contexte et brief qu'enverrait une suite de la réplique sélectionnée, sinon de l'ouverture :
+ * ce que lisent les contrôles du graphe (context dropping, validation lore).
+ */
+export function openSceneContext(
+  state: Pick<GraphState, 'scene' | 'nodes' | 'edges' | 'selectedNodeId'>,
+): { contextSelections: SceneGeneration['contextSelections']; brief: string } {
+  const selected = state.selectedNodeId
+    ? state.nodes.find((node) => node.id === state.selectedNodeId && node.type === 'dialogueNode')
+    : undefined
+  const parentId = selected?.id ?? findPlaythroughStartNode(state.nodes, state.edges) ?? ''
+  const generation = openSceneGeneration(state, parentId)
+  return { contextSelections: generation.contextSelections, brief: generation.brief }
 }
 
 /** Ce qu'envoie une génération du dialogue ouvert depuis ce nœud. */

@@ -26,14 +26,30 @@ function groupByType(suggestions: SuggestionItem[]): Map<SuggestionEntityType, S
   return groups
 }
 
-export function ContextSuggestionsPanel() {
+/**
+ * D'où viennent les suggestions et où va une suggestion acceptée. Par défaut le contexte
+ * global de la page Générer ; le tiroir Contexte d'une scène passe la fiche de scène.
+ */
+export interface ContextSuggestionsSource {
+  suggestions: SuggestionItem[]
+  acceptSuggestion: (type: SuggestionEntityType, name: string) => void
+  ignoreSuggestion: (type: SuggestionEntityType, name: string) => void
+  acceptAllSuggestionsByType: (type: SuggestionEntityType) => void
+  ignoreAllSuggestionsByType: (type: SuggestionEntityType) => void
+  /** Phrase du panneau vide. */
+  emptyMessage?: string
+}
+
+export function ContextSuggestionsPanel({ source }: { source?: ContextSuggestionsSource } = {}) {
+  const globalSource = useContextStore()
   const {
     suggestions,
     acceptSuggestion,
     ignoreSuggestion,
     acceptAllSuggestionsByType,
     ignoreAllSuggestionsByType,
-  } = useContextStore()
+  } = source ?? globalSource
+  const emptyMessage = source?.emptyMessage ?? 'Sélectionnez une entité pour voir les suggestions liées.'
 
   const groups = groupByType(suggestions)
 
@@ -56,7 +72,7 @@ export function ContextSuggestionsPanel() {
             fontStyle: 'italic',
           }}
         >
-          Sélectionnez une entité pour voir les suggestions liées.
+          {emptyMessage}
         </p>
       ) : (
         Array.from(groups.entries()).map(([type, items]) => {

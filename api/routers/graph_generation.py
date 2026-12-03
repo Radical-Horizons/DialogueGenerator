@@ -36,6 +36,7 @@ from api.routers.auth import get_current_user
 from api.routers.graph_cost import estimate_requests_tokens, fingerprint_for_selections_safe
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
+    apply_reasoning_effort,
     create_llm_client_for_router,
     resolve_and_enrich_graph_context,
 )
@@ -288,6 +289,7 @@ async def generate_node(
             usage_service,
             request_id,
         )
+        apply_reasoning_effort(llm_client, request_data.reasoning_effort)
 
         dramatis, enriched_context = resolve_and_enrich_graph_context(
             request_data.context_selections,
@@ -314,6 +316,7 @@ async def generate_node(
                 narrative_tags=request_data.narrative_tags,
                 author_profile=request_data.author_profile,
                 llm_model_identifier=request_data.llm_model_identifier,
+                max_context_tokens=request_data.max_context_tokens,
             )
 
         suggested_connections = [
@@ -468,6 +471,8 @@ async def start_batch_generate_from_nodes_job(
                     author_profile=request_data.author_profile,
                     max_choices=request_data.max_choices,
                     generate_all_choices=True,
+                    max_context_tokens=request_data.max_context_tokens,
+                    reasoning_effort=request_data.reasoning_effort,
                 )
                 for p in parents
             ],
@@ -500,6 +505,8 @@ async def start_batch_generate_from_nodes_job(
     max_choices = request_data.max_choices
     choices_mode = request_data.choices_mode
     document_id = request_data.document_id
+    max_context_tokens = request_data.max_context_tokens
+    reasoning_effort = request_data.reasoning_effort
 
     async def _runner() -> None:
         try:
@@ -509,6 +516,7 @@ async def start_batch_generate_from_nodes_job(
                 usage_service,
                 request_id,
             )
+            apply_reasoning_effort(llm_client, reasoning_effort)
 
             # Index inutilisé : enrichissement lié au parent passé au callback.
             def enrich_context(
@@ -565,6 +573,7 @@ async def start_batch_generate_from_nodes_job(
                     label_total=len(parent_ids),
                     narrative_tags=narrative_tags,
                     author_profile=author_profile,
+                    max_context_tokens=max_context_tokens,
                 )
             fresh = {item.parent_node_id: item for item in run.items}
             merged = [

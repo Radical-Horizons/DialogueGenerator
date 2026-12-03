@@ -414,6 +414,8 @@ describe('GenerationPanel - Tests Baseline', () => {
       setModel: vi.fn(),
       setAvailableModels: vi.fn(),
       loadModels: vi.fn().mockResolvedValue(undefined),
+      reasoningEffort: 'default',
+      setReasoningEffort: vi.fn(),
     }
     mockUseLLMStore.mockImplementation(((selector?: (s: typeof llmStoreState) => unknown) => {
       if (typeof selector === 'function') return selector(llmStoreState)

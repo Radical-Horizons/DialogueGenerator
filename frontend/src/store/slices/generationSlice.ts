@@ -15,6 +15,8 @@ import {
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { openSceneGeneration } from './sceneSlice'
+import { currentGraphGenerationSettings } from '../../utils/graphGenerationSettings'
+import { useLLMStore } from '../llmStore'
 import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
@@ -293,6 +295,7 @@ export const createGenerationSlice: StateCreator<
           choices_mode: choicesMode,
           dialogue_id: dialogueIdForCosts,
           dialogue_nodes: dialogueNodesForApi,
+          ...currentGraphGenerationSettings(generation.maxContextTokens, llmModelIdentifier),
           ...getAppliedTemplateLogFields(),
         },
         { llmModelIdentifier: llmModelIdentifier ?? undefined }
@@ -821,6 +824,9 @@ export const createGenerationSlice: StateCreator<
       const authorProfile = generation.authorProfileId
         ? await resolveSceneAuthorProfile(generation.authorProfileId)
         : undefined
+      // Le modèle de session est envoyé : sinon le serveur régénère avec son défaut, qui peut
+      // refuser le raisonnement filtré pour le modèle de session.
+      const model = useLLMStore.getState?.()?.model
       const response = await graphAPI.regenerateNode(nodeId, {
         dialogue_id: dialogueId,
         new_instructions: withAntiDropClause(
@@ -836,6 +842,8 @@ export const createGenerationSlice: StateCreator<
         narrative_tags: generation.narrativeTags,
         author_profile: authorProfile,
         dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
+        ...(model ? { llm_model_identifier: model } : {}),
+        ...currentGraphGenerationSettings(generation.maxContextTokens, model),
         ...getAppliedTemplateLogFields(),
       })
       if (!isOriginStillOpen(origin, get())) {

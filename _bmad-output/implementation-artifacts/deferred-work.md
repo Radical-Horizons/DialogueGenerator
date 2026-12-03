@@ -541,3 +541,27 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-28-reprise-du-journal-apres-plantage.md`
   summary: ADR-006 décrit encore l'ancien journal snapshot/pending écrit à chaque frappe.
   evidence: Revue 20.28 — le journal est désormais une entrée par enregistrement, relue à l'ouverture ; les saisies entre deux tentatives d'autosave hors ligne (jusqu'à 3 s) ne sont pas journalisées.
+
+- source_spec: none
+  summary: Story 20.25, lot B — écran Fiches du GDD ouvert depuis le classeur (board `Fiches`) : fiches comptées sur disque, en lecture seule, état de la synchro Notion, « Synchroniser » par fiche (`sync-entity`), « UTILISÉE DANS » (endpoint à créer) et historique d'une fiche (`GddEntityHistoryViewer`) ; ligne « Colonne Contexte GDD » du README § 13 couverte par sa spec e2e.
+  evidence: Découpage de la story 20.25 en lots A/B/C approuvé par l'auteur le 2026-12-03 ; livrable indépendant du tiroir Contexte (lot A).
+
+- source_spec: none
+  summary: Story 20.25, lot C — palette CTRL+K du board `Palette` : scènes, répliques, fiches et commandes avec leur raccourci (table unique `generalShortcuts.ts`), sans sélection de texte seulement, commandes des stories non livrées masquées, recherche plein texte du GDD (endpoint à créer), le champ d'en-tête ne dit pas « demander » avant 20.22.
+  evidence: Découpage de la story 20.25 en lots A/B/C approuvé par l'auteur le 2026-12-03 ; livrable indépendant du tiroir Contexte (lot A).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+  summary: Le tiroir Contexte dit « AUTO : tout passe tel quel » alors qu'AUTO plafonne le contexte à 40 000 tokens et que 80 000 et 150 000 en laissent passer davantage.
+  evidence: Revue 20.25 lot A — phrase du board et de la spec gelée ; à trancher par l'auteur (renommer AUTO en « 40 000 (défaut) » ou changer la phrase).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+  summary: `prompt-preview` n'a pas de cache et reconstruit le contexte GDD en même temps qu'`estimate-cost` à chaque changement de fiche, de modèle ou de réglage.
+  evidence: Revue 20.25 lot A — `estimate-cost` a un `TTLCache`, l'aperçu non ; la barre d'état et le tiroir partent sur la même clé.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+  summary: L'estimation de coût (barre d'état, tiroir, contrôle de budget) ne tient pas compte du niveau de raisonnement choisi.
+  evidence: Revue 20.25 lot A — `completion_tokens` identique quel que soit `reasoning_effort` ; antérieur à la story (`estimate-cost`).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+  summary: L'action `validateLoreExplicit` du store n'a aucun appelant en production : la validation lore explicite n'est atteignable depuis aucun écran.
+  evidence: Revue 20.25 lot A — seuls les tests l'appellent ; antérieur à la story.

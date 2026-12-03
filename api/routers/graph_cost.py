@@ -6,7 +6,8 @@ import asyncio
 import hashlib
 import json
 import logging
-from typing import Annotated, Iterable, Optional, Union
+from dataclasses import asdict, dataclass
+from typing import Annotated, Any, Iterable, Optional, Union
 
 from cachetools import TTLCache
 from fastapi import APIRouter, Depends, status
@@ -19,8 +20,13 @@ from api.dependencies import (
     get_llm_usage_service,
     get_request_id,
     get_token_estimation_service,
+    require_non_guest,
 )
+from api.routers.auth import get_current_user
+from services.graph_prompt_preview import PreviewInput, split_prompt_sections
 from api.routers.graph_router_helpers import resolve_and_enrich_graph_context
+from core.prompt.prompt_engine import BuiltPrompt
+from services.scene_dramatis import SceneDramatis
 from services.graph_choice_slots import count_generation_calls, split_test_node_id
 from services.graph_prompt_context import (
     GraphPromptContextFactory,
@@ -31,12 +37,15 @@ from api.schemas.graph import (
     EstimateCostPerNodeBreakdown,
     EstimateCostRequest,
     EstimateCostResponse,
+    PromptPreviewItem,
+    PromptPreviewResponse,
+    PromptPreviewSection,
 )
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
-from constants import PlayableCharacters
+from constants import Defaults, PlayableCharacters
 from services.scene_dramatis import resolve_scene_dramatis
 
 logger = logging.getLogger(__name__)
@@ -71,7 +80,20 @@ def fingerprint_for_selections_safe(
         return None
 
 
-def _build_representative_prompt_for_estimate(
+@dataclass(frozen=True)
+class GraphEstimatePrompt:
+    """Prompt d'une suite du graphe, tel que l'estimation et l'aperçu le construisent."""
+
+    full_prompt: str
+    body: str
+    built: Optional[BuiltPrompt] = None
+    dramatis: Optional[SceneDramatis] = None
+    enriched_selections: Optional[dict] = None
+    structured_context: Any = None
+    path_steps: tuple = ()
+
+
+def build_graph_prompt_for_estimate(
     parent_node_content: dict,
     user_instructions: str,
     context_selections: dict,
@@ -79,22 +101,27 @@ def _build_representative_prompt_for_estimate(
     parent_node_id: Optional[str] = None,
     dialogue_nodes: Optional[list] = None,
     player_choice_label: str = PlayableCharacters.DEFAULT_PLAYER,
-    prompt_context_factory: Optional[GraphPromptContextFactory] = None,
+    prompt_context_factory: Optional[
+        Union[GraphPromptContextFactory, MemoizedPromptContextFactory]
+    ] = None,
     context_builder: Optional[ContextBuilder] = None,
     npc_speaker_id: Optional[str] = None,
     narrative_tags: Optional[list[str]] = None,
     author_profile: Optional[str] = None,
     model_id: Optional[str] = None,
     max_choices: Optional[int] = None,
-) -> str:
-    """Construit un prompt représentatif pour l'estimation (sans appel LLM).
+    max_context_tokens: Optional[int] = None,
+) -> GraphEstimatePrompt:
+    """Construit le prompt d'une suite sans appel LLM (estimation, budget, aperçu).
 
     Avec ``prompt_context_factory``, c'est le prompt réellement envoyé par
     ``generate-node`` : fiches GDD, catalogues et historique. Sans elle, repli sur
     l'historique précédé des seuls noms sélectionnés (sous-estimation).
+    ``max_context_tokens`` absent = budget AUTO (plafond serveur).
     """
     from services.dialogue_path_context import (
         ancestor_path_node_ids,
+        build_ancestor_path_steps,
         build_enriched_generation_prompt,
         format_dialogue_reference,
     )
@@ -107,6 +134,7 @@ def _build_representative_prompt_for_estimate(
         user_instructions=user_instructions or "",
         player_choice_label=player_choice_label,
     )
+    path_steps: tuple = ()
     if parent_node_id:
         prompt_body = (
             format_dialogue_reference(
@@ -116,6 +144,7 @@ def _build_representative_prompt_for_estimate(
             )
             + prompt_body
         )
+        path_steps = tuple(build_ancestor_path_steps(dialogue_nodes or [], parent_node_id))
     if prompt_context_factory is not None:
         dramatis, enriched = resolve_and_enrich_graph_context(
             context_selections or {},
@@ -131,12 +160,38 @@ def _build_representative_prompt_for_estimate(
             narrative_tags=narrative_tags,
             author_profile=author_profile,
             llm_model_identifier=model_id,
+            max_context_tokens=max_context_tokens or Defaults.CONTEXT_TOKENS,
         )
         system_prompt = prompt_context_factory.default_system_prompt()
-        return f"{system_prompt}\n\n{prompt_context.render(prompt_body, max_choices)}"
+        built = prompt_context.render_built(prompt_body, max_choices)
+        return GraphEstimatePrompt(
+            full_prompt=f"{system_prompt}\n\n{built.raw_prompt}",
+            body=prompt_body,
+            built=built,
+            dramatis=dramatis,
+            enriched_selections=enriched,
+            structured_context=prompt_context.structured_context,
+            path_steps=path_steps,
+        )
 
     context_blob = json.dumps(context_selections, ensure_ascii=False) if context_selections else ""
-    return f"{context_blob}\n\n{prompt_body}" if context_blob else prompt_body
+    return GraphEstimatePrompt(
+        full_prompt=f"{context_blob}\n\n{prompt_body}" if context_blob else prompt_body,
+        body=prompt_body,
+        path_steps=path_steps,
+    )
+
+
+def _build_representative_prompt_for_estimate(
+    parent_node_content: dict,
+    user_instructions: str,
+    context_selections: dict,
+    **kwargs: Any,
+) -> str:
+    """Texte du prompt de :func:`build_graph_prompt_for_estimate` (expansion, estimation)."""
+    return build_graph_prompt_for_estimate(
+        parent_node_content, user_instructions, context_selections, **kwargs
+    ).full_prompt
 
 
 def _resolve_model_and_provider(
@@ -171,17 +226,17 @@ def _calls_from_request(request_data: EstimateCostRequest) -> int:
     )
 
 
-def estimate_tokens_per_node(
+def build_request_prompt(
     request_data: EstimateCostRequest,
     model_id: str,
     *,
-    token_service: TokenEstimationService,
     prompt_context_factory: Union[GraphPromptContextFactory, MemoizedPromptContextFactory],
     context_builder: ContextBuilder,
-) -> tuple[int, int]:
-    """Tokens (prompt, réponse) d'un nœud de cette requête, sans appel LLM (bloquant).
+) -> GraphEstimatePrompt:
+    """Prompt d'un nœud de cette requête, sans appel LLM (bloquant).
 
-    Estimation commune à ``estimate-cost`` (montrée à l'auteur) et au contrôle de budget.
+    Seule construction partagée par ``estimate-cost``, le contrôle de budget et
+    ``prompt-preview`` : l'aperçu montre le prompt que la génération enverrait.
     """
     # Une barre de test n'est pas dans le chemin : l'historique est celui de son dialogue.
     test_node_ref = split_test_node_id(request_data.parent_node_id)
@@ -190,7 +245,7 @@ def estimate_tokens_per_node(
         npc_speaker_id=request_data.npc_speaker_id,
         context_selections=request_data.context_selections,
     )
-    prompt = _build_representative_prompt_for_estimate(
+    return build_graph_prompt_for_estimate(
         request_data.parent_node_content,
         request_data.user_instructions,
         request_data.context_selections,
@@ -204,8 +259,29 @@ def estimate_tokens_per_node(
         author_profile=request_data.author_profile,
         model_id=model_id,
         max_choices=request_data.max_choices,
+        max_context_tokens=request_data.max_context_tokens,
     )
-    return token_service.estimate_tokens(prompt, model_id)
+
+
+def estimate_tokens_per_node(
+    request_data: EstimateCostRequest,
+    model_id: str,
+    *,
+    token_service: TokenEstimationService,
+    prompt_context_factory: Union[GraphPromptContextFactory, MemoizedPromptContextFactory],
+    context_builder: ContextBuilder,
+) -> tuple[int, int]:
+    """Tokens (prompt, réponse) d'un nœud de cette requête, sans appel LLM (bloquant).
+
+    Estimation commune à ``estimate-cost`` (montrée à l'auteur) et au contrôle de budget.
+    """
+    prompt = build_request_prompt(
+        request_data,
+        model_id,
+        prompt_context_factory=prompt_context_factory,
+        context_builder=context_builder,
+    )
+    return token_service.estimate_tokens(prompt.full_prompt, model_id)
 
 
 def estimate_requests_tokens(
@@ -366,6 +442,119 @@ async def estimate_cost(
         )
         raise InternalServerException(
             message="Erreur lors de l'estimation de coût",
+            details={"error": str(e)},
+            request_id=request_id,
+        )
+
+
+def _preview_from_request(
+    request_data: EstimateCostRequest,
+    model_id: str,
+    *,
+    token_service: TokenEstimationService,
+    pricing_service: LLMPricingService,
+    prompt_context_factory: GraphPromptContextFactory,
+    context_builder: ContextBuilder,
+) -> PromptPreviewResponse:
+    """Construit l'aperçu (bloquant) : prompt de l'estimation, puis découpage par section."""
+    prompt = build_request_prompt(
+        request_data,
+        model_id,
+        prompt_context_factory=prompt_context_factory,
+        context_builder=context_builder,
+    )
+    prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
+    built = prompt.built
+    if built is None or prompt.dramatis is None:
+        raise ValueError("Aperçu indisponible : contexte de génération non résolu")
+    sections = split_prompt_sections(
+        PreviewInput(
+            raw_prompt=built.raw_prompt,
+            total_tokens=prompt_tokens,
+            model_id=model_id,
+            user_instructions=request_data.user_instructions,
+            request_selections=request_data.context_selections or {},
+            enriched_selections=prompt.enriched_selections or {},
+            dramatis=prompt.dramatis,
+            path_steps=prompt.path_steps,
+            structured_context=prompt.structured_context,
+        )
+    )
+    structured = built.structured_prompt
+    cost_eur = round(
+        pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
+        * _USD_TO_EUR_RATE,
+        6,
+    )
+    return PromptPreviewResponse(
+        sections=[
+            PromptPreviewSection(
+                key=section.key,
+                label=section.label,
+                tokens=section.tokens,
+                items=[PromptPreviewItem(**asdict(item)) for item in section.items],
+            )
+            for section in sections
+        ],
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        estimated_cost_eur=cost_eur,
+        model_id=model_id,
+        max_context_tokens=request_data.context_budget(),
+        context_budget_auto=request_data.max_context_tokens is None,
+        reasoning_effort=request_data.reasoning_effort,
+        raw_prompt=prompt.full_prompt,
+        structured_prompt=(
+            structured.model_dump() if hasattr(structured, "model_dump") else None
+        ),
+    )
+
+
+@router.post(
+    "/prompt-preview",
+    response_model=PromptPreviewResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def prompt_preview(
+    request_data: EstimateCostRequest,
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
+    prompt_context_factory: Annotated[
+        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
+    ],
+    request_id: Annotated[str, Depends(get_request_id)] = None,
+) -> PromptPreviewResponse:
+    """Aperçu du prompt de la prochaine suite, par section (tiroir Contexte, story 20.25).
+
+    Même construction que ``estimate-cost`` (donc que ``generate-node``), sans appel LLM.
+    Refusé aux invités : ils ne génèrent pas.
+    """
+    require_non_guest(current_user)
+    try:
+        model_id, _provider = _resolve_model_and_provider(
+            request_data.llm_model_identifier,
+            config_service,
+        )
+        return await asyncio.to_thread(
+            _preview_from_request,
+            request_data,
+            model_id,
+            token_service=token_service,
+            pricing_service=pricing_service,
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
+        )
+    except Exception as e:
+        logger.exception(
+            "Erreur lors de l'aperçu du prompt (request_id: %s): %s",
+            request_id,
+            e,
+        )
+        raise InternalServerException(
+            message="Aperçu du prompt indisponible",
             details={"error": str(e)},
             request_id=request_id,
         )

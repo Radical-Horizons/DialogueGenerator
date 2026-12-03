@@ -24,6 +24,7 @@ import {
 } from '../../utils/graphChoiceLabels'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
+import { graphGenerationSettings } from '../../utils/graphGenerationSettings'
 import { useSceneGeneration, useSceneSheet } from '../../hooks/useSceneSheet'
 import { SceneToneChips } from '../scene/SceneToneChips'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
@@ -54,6 +55,7 @@ export function AIGenerationPanel({
   const [generationMode, setGenerationMode] = useState<'continuation' | 'branch'>('continuation')
   // Modèle de session (barre d'état) : la liste locale part de lui et le suit quand il change.
   const sessionModel = useLLMStore((s) => s.model)
+  const reasoningEffort = useLLMStore((s) => s.reasoningEffort)
   const [llmModel, setLlmModel] = useState<string>(sessionModel)
   useEffect(() => {
     setLlmModel(sessionModel)
@@ -236,9 +238,14 @@ export function AIGenerationPanel({
         player_character_id: sceneGeneration.playerCharacterId,
         narrative_tags: sceneGeneration.narrativeTags,
         author_profile: sceneGeneration.authorProfile,
+        ...graphGenerationSettings({
+          maxContextTokens: sceneGeneration.maxContextTokens,
+          model: llmModel,
+          reasoningEffort,
+        }),
       }
     },
-    [parentNodeId, parentNode, userInstructions, sceneGeneration, maxChoices, llmModel, targetChoiceIndex, generateAllChoices, nodes]
+    [parentNodeId, parentNode, userInstructions, sceneGeneration, maxChoices, llmModel, reasoningEffort, targetChoiceIndex, generateAllChoices, nodes]
   )
 
   if (!parentNodeId || !parentNode) {

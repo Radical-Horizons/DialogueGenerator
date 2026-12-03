@@ -52,6 +52,42 @@ describe('graphStore — validateLoreExplicit / validateGraph + lore', () => {
     expect(s.loreExplicitValidationLoading).toBe(false)
   })
 
+  it('sans sélections données, envoie celles de la fiche de scène et son brief (20.25)', async () => {
+    useGraphStore.setState({
+      nodes: [{ ...minimalNode, id: 'START', data: { id: 'START', speaker: 'Grish', line: 'Ah.' } }],
+      edges: [],
+      validationErrors: [],
+      scene: {
+        npcs: [{ name: 'Grish', entryId: 'grish' }],
+        pc: { name: 'Uresaïr', entryId: 'uresair' },
+        place: null,
+        linkedEntries: [{ category: 'items', name: 'Marteau', entryId: 'marteau' }],
+        brief: 'Grish propose de réparer.',
+        tones: [],
+        authorProfileId: null,
+      } as never,
+    })
+    vi.mocked(graphAPI.validateLoreExplicit).mockResolvedValue({
+      valid: true,
+      errors: [],
+      warnings: [],
+      contradiction_count: 0,
+      nodes_with_contradictions_count: 0,
+      potential_warnings_count: 0,
+      nodes_with_potential_warnings_count: 0,
+      summary: '',
+      summary_explicit_only: '',
+    })
+    await useGraphStore.getState().validateLoreExplicit()
+    const body = vi.mocked(graphAPI.validateLoreExplicit).mock.calls[0][0] as {
+      context_selections: Record<string, string[]>
+      scene_instruction: string
+    }
+    expect(JSON.stringify(body.context_selections)).toContain('Grish')
+    expect(JSON.stringify(body.context_selections)).toContain('Marteau')
+    expect(body.scene_instruction).toContain('Grish propose de réparer.')
+  })
+
   it('validateLoreExplicit recalcule highlightedCycleNodes après fusion avec les warnings structurels', async () => {
     const nodeB = {
       ...minimalNode,

@@ -16,6 +16,7 @@ import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobS
 import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'
 import { effectiveSceneSheet, openSceneGeneration } from '../store/slices/sceneSlice'
+import { currentGraphGenerationSettings } from '../utils/graphGenerationSettings'
 import { resolveSceneAuthorProfile } from '../store/sceneProfileStore'
 import {
   captureDialogueOrigin,
@@ -417,6 +418,7 @@ export function useBatchGenerateFromNodes(
         dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
         llm_model_identifier: useLLMStore.getState().model,
         choices_mode: 'capped',
+        ...currentGraphGenerationSettings(sceneGenerationFor(specs[0].parent_node_id).maxContextTokens),
         ...(resumeJobId ? { resume_job_id: resumeJobId } : {}),
       })
       setProgress({

@@ -14,6 +14,7 @@ import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import {
   findSpeakerIssues,
   newLinkedEntries,
+  removeLinkedEntry,
   sceneRefFor,
   speakerKey,
   type MentionCategory,
@@ -338,12 +339,7 @@ function SceneSheetFields({
   }
 
   const removeLinked = (entry: SceneLinkedEntry) => {
-    updateScene((current) => ({
-      ...current,
-      linkedEntries: current.linkedEntries.filter(
-        (item) => !(item.category === entry.category && item.name === entry.name),
-      ),
-    }))
+    updateScene((current) => removeLinkedEntry(current, entry.category, entry.name))
   }
 
   const replies = (count: number) => `${count} réplique${count > 1 ? 's' : ''}`
