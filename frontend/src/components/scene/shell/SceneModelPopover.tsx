@@ -14,9 +14,11 @@ interface Props {
   open: boolean
   onToggle: () => void
   onClose: () => void
+  /** Barre d'état réduite (< 768 px) : popover tenu dans la fenêtre. */
+  compact?: boolean
 }
 
-export function SceneModelPopover({ open, onToggle, onClose }: Props) {
+export function SceneModelPopover({ open, onToggle, onClose, compact = false }: Props) {
   const model = useLLMStore((s) => s.model)
   const availableModels = useLLMStore((s) => s.availableModels)
   const setModel = useLLMStore((s) => s.setModel)
@@ -35,6 +37,7 @@ export function SceneModelPopover({ open, onToggle, onClose }: Props) {
 
   return (
     <StatusBarPopover
+      compact={compact}
       id={SCENE_MODEL_POPOVER_ID}
       label="Modèle"
       open={open}

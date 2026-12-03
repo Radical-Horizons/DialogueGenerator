@@ -38,7 +38,7 @@ project: DialogueGenerator
 project_key: dialogue-generator
 tracking_system: file-system
 story_location: '{project-root}/_bmad-output/implementation-artifacts'
-last_updated: '2026-12-03T20:00:00+01:00'
+last_updated: '2026-12-03T18:47:00+01:00'
 development_status:
   # Flat list (not nested YAML): each epic block = epic → stories → retrospective, then the NEXT epic starts.
   # Order = delivery sequence (see epic-list.md): 0 → 16 → 1–3 → 17 → 4–15 — not strict epic ID sort.
@@ -207,7 +207,7 @@ development_status:
   18-5a-champ-decriture-seul-teste-hors-graphe-fr122-fr126: done  # après 20-1 (positions start/end de parse)
   # Tranche 2 — la scène, après 20-2 et la tranche 1 bis (20-4 dès la fin de 20-1)
   20-4-fiche-de-scene-dans-le-document-fr131: done  # lots A, B (spec-20-4b) et C (spec-20-4c)
-  20-5-enveloppe-entete-classeur-barre-de-vue-barre-detat-fr137: in-progress  # lots A (spec-20-5a), B (spec-20-5b) et C (spec-20-5c) ; lot D dans deferred-work.md
+  20-5-enveloppe-entete-classeur-barre-de-vue-barre-detat-fr137: done  # lots A (spec-20-5a), B (spec-20-5b), C (spec-20-5c) et D (spec-20-5d)
   20-25-tiroir-contexte-fiches-du-gdd-palette: backlog
   20-6-vue-script-fr132: backlog
   20-7-graphe-cartes-de-texte-et-flux-gauche-droite-fr136: backlog

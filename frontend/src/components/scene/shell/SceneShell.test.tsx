@@ -17,6 +17,8 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useUiLayoutStore } from '../../../store/uiLayoutStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { SceneShell } from './SceneShell'
+import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
+import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
 vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
 vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))
@@ -90,8 +92,26 @@ function renderShell(entry: string) {
 
 const location = () => screen.getByTestId('location').textContent
 
+let viewport: ViewportMock
+
+function resetShellStores() {
+  vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
+  useAuthStore.setState({
+    user: { id: 'w', username: 'marc', role: 'writer', is_active: true },
+    isAuthenticated: true,
+  })
+  useGraphStore.getState().resetGraph()
+  useCommandPaletteStore.getState().close()
+  useGraphViewStore.setState({ routeDialogueRevert: null, documentSaved: null })
+  graphEditorProps.last = null
+  useNewSceneStore.setState({ creating: false, error: null })
+  vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 1 } as never)
+}
+
 describe('SceneShell (story 20.5, lot A)', () => {
   beforeEach(() => {
+    window.localStorage.removeItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)
+    viewport = mockViewportWidth(1440)
     vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
     useAuthStore.setState({
       user: { id: 'w', username: 'marc', role: 'writer', is_active: true },
@@ -106,6 +126,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
   })
 
   afterEach(() => {
+    viewport.restore()
     vi.clearAllMocks()
   })
 
@@ -420,5 +441,269 @@ describe('SceneShell (story 20.5, lot A)', () => {
     await waitFor(() => expect(location()).toBe('/scene?vue=graphe'))
     expect(await screen.findByTestId('scene-home')).toBeInTheDocument()
     expect(vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length).toBeGreaterThan(calls)
+  })
+})
+
+describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot D)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)
+    resetShellStores()
+    useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: [] } })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    window.localStorage.removeItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)
+    vi.clearAllMocks()
+  })
+
+  const pressFocus = (target: Window | Element = window) =>
+    fireEvent.keyDown(target, { key: '\\', code: 'Backslash', ctrlKey: true })
+
+  it('bureau 1440 : classeur 252 px ; « Replier » → rail ; rechargement → rail', async () => {
+    viewport = mockViewportWidth(1440)
+    const { unmount } = renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(screen.getByTestId('scene-binder')).toHaveStyle({ width: '252px' })
+    expect(screen.queryByTestId('scene-binder-rail')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replier le classeur' }))
+    const rail = screen.getByTestId('scene-binder-rail')
+    expect(rail).toHaveStyle({ width: '48px' })
+    expect(within(rail).getByRole('button', { name: 'Ouvrir le classeur' })).toBeInTheDocument()
+    expect(within(rail).getByRole('button', { name: 'Nouvelle scène' })).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-binder')).toBeNull()
+    expect(window.localStorage.getItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)).toBe('1')
+
+    unmount()
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le classeur' }))
+    expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
+    expect(window.localStorage.getItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)).toBeNull()
+  })
+
+  it('invité : le rail n’a pas de « + »', async () => {
+    viewport = mockViewportWidth(1100)
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const rail = screen.getByTestId('scene-binder-rail')
+    expect(within(rail).queryByRole('button', { name: 'Nouvelle scène' })).toBeNull()
+  })
+
+  it('portable 1100 : rail ; « Ouvrir » → classeur pour la session ; à 1300 la préférence mémorisée', async () => {
+    window.localStorage.setItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY, '1')
+    viewport = mockViewportWidth(1100)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-header-binder')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le classeur' }))
+    expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
+    // Sous 1280 px, ouvrir ne touche pas à la préférence du bureau.
+    expect(window.localStorage.getItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)).toBe('1')
+
+    act(() => viewport.setWidth(1300))
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+
+    act(() => viewport.setWidth(1100))
+    // L'ouverture de session s'est perdue au changement de palier.
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+  })
+
+  it('tablette 900 : ni classeur ni rail ; « Classeur » → tiroir ; ÉCHAP → fermé, focus sur « Classeur »', async () => {
+    viewport = mockViewportWidth(900)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(screen.queryByTestId('scene-binder')).toBeNull()
+    expect(screen.queryByTestId('scene-binder-rail')).toBeNull()
+
+    const button = screen.getByTestId('scene-header-binder')
+    expect(button).toHaveTextContent('CLASSEUR')
+    expect(button).toHaveStyle({ height: '44px' })
+    fireEvent.click(button)
+
+    const drawer = screen.getByRole('dialog', { name: 'Classeur' })
+    expect(drawer).toHaveAttribute('aria-modal', 'true')
+    expect(drawer.contains(document.activeElement)).toBe(true)
+    expect(within(drawer).getAllByTestId('scene-binder-item')[0]).toHaveStyle({ minHeight: '44px' })
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.keyDown(document.activeElement ?? window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('tiroir : le voile et le choix d’une scène le ferment', async () => {
+    viewport = mockViewportWidth(900)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+
+    fireEvent.click(screen.getByTestId('scene-header-binder'))
+    fireEvent.click(screen.getByTestId('scene-binder-scrim'))
+    expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
+
+    fireEvent.click(screen.getByTestId('scene-header-binder'))
+    const drawer = screen.getByRole('dialog', { name: 'Classeur' })
+    fireEvent.click(within(drawer).getByRole('button', { name: /plis d'ossements/ }))
+    expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
+    await waitFor(() => expect(location()).toBe('/scene?scene=plis&vue=graphe'))
+  })
+
+  it('tiroir : TAB et MAJ+TAB restent dans le tiroir', async () => {
+    viewport = mockViewportWidth(900)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.click(screen.getByTestId('scene-header-binder'))
+    const drawer = screen.getByRole('dialog', { name: 'Classeur' })
+    const focusables = Array.from(
+      drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+    )
+    expect(focusables.length).toBeGreaterThan(2)
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    expect(document.activeElement).toBe(first)
+
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+
+    // Focus échappé (clic ailleurs) : TAB le ramène dans le tiroir.
+    screen.getByTestId('scene-header-binder').focus()
+    fireEvent.keyDown(document.activeElement ?? window, { key: 'Tab' })
+    expect(drawer.contains(document.activeElement)).toBe(true)
+  })
+
+  it('téléphone 375 : recherche en icône (nom inchangé), barre d’état réduite, barre de vue qui défile', async () => {
+    viewport = mockViewportWidth(375)
+    useGraphStore.setState({
+      document: { title: 'Forgeron', nodes: [{ id: 'START', line: 'Bonjour.' }] },
+      lastSavedAt: Date.now(),
+    })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+
+    const search = screen.getByRole('button', { name: /Rechercher, aller à, demander/ })
+    expect(search).not.toHaveTextContent('Rechercher')
+    fireEvent.click(search)
+    expect(screen.getByText('Palette')).toBeInTheDocument()
+
+    const footer = screen.getByRole('contentinfo', { name: 'État de la scène' })
+    expect(footer).toHaveTextContent('ENREGISTRÉ')
+    expect(within(footer).getByTestId('scene-health-button')).toBeInTheDocument()
+    expect(within(footer).getByTestId('scene-model-button')).toBeInTheDocument()
+    expect(within(footer).getByRole('button', { name: '? RACCOURCIS' })).toHaveTextContent(/^\?$/)
+    expect(within(footer).queryByTestId('scene-context-count')).toBeNull()
+    expect(within(footer).queryByTestId('scene-word-count')).toBeNull()
+    expect(within(footer).queryByTestId('scene-tokens-per-reply')).toBeNull()
+
+    expect(screen.getByTestId('scene-view-bar')).toHaveStyle({ overflowX: 'auto' })
+    expect(screen.getByTestId('scene-header-binder')).toBeInTheDocument()
+  })
+
+  it('CTRL+\\ à 1440 : rail et fiche masquée ; de nouveau → classeur et fiche ; aussi depuis un champ', async () => {
+    viewport = mockViewportWidth(1440)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(screen.getByRole('region', { name: 'Fiche de scène' })).toBeInTheDocument()
+
+    expect(pressFocus()).toBe(false)
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Fiche de scène' })).toBeNull()
+    // Le repli du mode Focus n'est pas une préférence.
+    expect(window.localStorage.getItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)).toBeNull()
+
+    const field = document.createElement('textarea')
+    document.body.appendChild(field)
+    field.focus()
+    pressFocus(field)
+    field.remove()
+    expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Fiche de scène' })).toBeInTheDocument()
+  })
+
+  it('CTRL+\\ sans code de touche (clavier virtuel) : le caractère suffit ; avec ALTGR, non', async () => {
+    viewport = mockViewportWidth(1440)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: '\\', code: 'Digit8', ctrlKey: true, altKey: true })
+    expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+  })
+
+  it('CTRL+\\ puis clic sur le rail : sortie du mode Focus, classeur et fiche reviennent', async () => {
+    viewport = mockViewportWidth(1440)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    pressFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le classeur' }))
+    expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Fiche de scène' })).toBeInTheDocument()
+    // Le mode Focus est quitté : l'appui suivant y rentre de nouveau.
+    pressFocus()
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Fiche de scène' })).toBeNull()
+  })
+
+  it('CTRL+\\ maintenu (répétition) : un seul basculement', async () => {
+    viewport = mockViewportWidth(1440)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    pressFocus()
+    fireEvent.keyDown(window, { key: '\\', code: 'Backslash', ctrlKey: true, repeat: true })
+    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+  })
+
+  it('« ? RACCOURCIS » liste CTRL+\\', async () => {
+    viewport = mockViewportWidth(1440)
+    useGraphStore.setState({ lastSavedAt: Date.now() })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
+    const help = screen.getByRole('dialog', { name: 'Raccourcis' })
+    expect(within(help).getByText('CTRL + \\')).toBeInTheDocument()
+    expect(within(help).getByText('Replier le classeur et la fiche (mode Focus)')).toBeInTheDocument()
+  })
+
+  it('tiroir : Réglages le ferment avant d’ouvrir les options', async () => {
+    viewport = mockViewportWidth(900)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.click(screen.getByTestId('scene-header-binder'))
+    const drawer = screen.getByRole('dialog', { name: 'Classeur' })
+    expect(drawer).toHaveAttribute('aria-keyshortcuts', 'Escape')
+    expect(screen.queryAllByRole('complementary', { name: 'Classeur' })).toHaveLength(0)
+    fireEvent.click(within(drawer).getByRole('button', { name: /Réglages/ }))
+    expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
+    expect(screen.getByText('Options')).toBeInTheDocument()
+  })
+
+  it('tiroir : la palette CTRL+K le ferme', async () => {
+    viewport = mockViewportWidth(900)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.click(screen.getByTestId('scene-header-binder'))
+    act(() => useCommandPaletteStore.getState().open())
+    expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
+    expect(screen.getByText('Palette')).toBeInTheDocument()
+  })
+
+  it('CTRL+\\ en tiroir : tiroir fermé, de nouveau → rouvert', async () => {
+    viewport = mockViewportWidth(900)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.click(screen.getByTestId('scene-header-binder'))
+    pressFocus()
+    expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
+    pressFocus()
+    expect(screen.getByRole('dialog', { name: 'Classeur' })).toBeInTheDocument()
   })
 })

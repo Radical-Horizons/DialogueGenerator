@@ -303,6 +303,7 @@ export function GraphEditorHeader({
                 setShowActionsDropdown={setShowActionsDropdown}
                 renderMenuItems={renderActionsMenuItems}
                 triggerVariant="text"
+                fixedMenu
               />
             </>,
             viewBarSlot,
@@ -361,6 +362,11 @@ export function GraphEditorHeader({
               {...statusRowProps}
               toolsGroup={<GraphToolbarToolsGroup {...toolsRowProps} mode="comfort-tools" />}
             />
+            {activeDialogueFilename ? (
+              <OpenInSceneLink filename={activeDialogueFilename} />
+            ) : (
+              <ScenesHomeLink />
+            )}
           </>
         ) : (
           <>

@@ -23,9 +23,16 @@ export interface StatusBarPopoverProps {
   buttonContent: ReactNode
   buttonColor?: string
   buttonTestId?: string
+  /** Nom accessible quand le contenu du bouton est réduit (barre d'état étroite). */
+  buttonLabel?: string
   /** Popover aligné sur le bord gauche du bouton (défaut) ou sur son bord droit. */
   align?: 'left' | 'right'
   width: number
+  /**
+   * Barre d'état réduite (< 768 px) : popover fixé au-dessus de la barre de 28 px, à 9 px des
+   * deux bords, sans pointe — ancré au bouton il sortirait d'une fenêtre de 375 px.
+   */
+  compact?: boolean
   children: ReactNode
 }
 
@@ -38,8 +45,10 @@ export function StatusBarPopover({
   buttonContent,
   buttonColor,
   buttonTestId,
+  buttonLabel,
   align = 'left',
   width,
+  compact = false,
   children,
 }: StatusBarPopoverProps) {
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -103,6 +112,7 @@ export function StatusBarPopover({
         ref={buttonRef}
         type="button"
         data-testid={buttonTestId}
+        aria-label={buttonLabel}
         aria-expanded={open}
         aria-controls={id}
         onClick={handleClick}
@@ -130,11 +140,15 @@ export function StatusBarPopover({
           aria-label={label}
           tabIndex={-1}
           style={{
-            position: 'absolute',
-            bottom: 'calc(100% + 13px)',
-            [align === 'left' ? 'left' : 'right']: -9,
-            width,
-            maxWidth: 'calc(100vw - 18px)',
+            ...(compact
+              ? { position: 'fixed' as const, bottom: 28 + 9, left: 9, right: 9, maxWidth: width }
+              : {
+                  position: 'absolute' as const,
+                  bottom: 'calc(100% + 13px)',
+                  [align === 'left' ? 'left' : 'right']: -9,
+                  width,
+                  maxWidth: 'calc(100vw - 18px)',
+                }),
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
@@ -151,7 +165,7 @@ export function StatusBarPopover({
             zIndex: 1000,
           }}
         >
-          <span
+          {!compact && <span
             aria-hidden="true"
             style={{
               position: 'absolute',
@@ -164,7 +178,7 @@ export function StatusBarPopover({
               borderBottom: `1px solid ${redesignHairline.strong}`,
               transform: 'rotate(45deg)',
             }}
-          />
+          />}
           {children}
         </section>
       )}

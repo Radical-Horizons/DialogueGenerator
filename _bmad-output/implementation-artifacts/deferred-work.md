@@ -512,9 +512,13 @@
   summary: `SceneFlagsWindow` garde son propre affichage d'état d'enregistrement (« Non enregistré », « En attente », `role="status"` relu à chaque rafale), différent de l'indicateur unique de 18.8.
   evidence: relevé en revue 18.8 ; il lit `lastSaveError` (non nul hors ligne) au lieu de `deriveGraphSaveStatus`. Préexistant. À aligner quand la barre d'état (20.5) remplace l'en-tête.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
-  summary: Story 20.5, lot D — drapeau `uiLayoutStore.legacyInspector` (vrai par défaut jusqu'à 20.9) et compteur local d'ouvertures (A14), classeur en rail sous 1280 px et repli à la main, tiroir sous 1024 px, 375 et 768 px sans régression (`e2e:pwa`), CTRL+\ replie classeur et fiche jusqu'à 20.16 ; règle de lecture seule de `NodeEditorPanel` / `UnityDialogueEditor` dès 18.5b (tests A, B, C de 18.3).
-  evidence: découpage décidé par l'auteur le 2026-12-03 ; le lot A est en largeur de bureau, classeur fixe à 252 px.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
+  summary: Lecture seule de `NodeEditorPanel` / `UnityDialogueEditor` pour le texte dès qu'un champ in-situ écrit (A14, tests A, B, C de 18.3) : sortie du lot D de 20.5, elle n'a d'objet qu'avec le champ en service.
+  evidence: décidé le 2026-12-03 (spec 20.5 lot D, « Never ») ; portée par 18.5b, 18.6 et 18.7 (`epic-18.md`), avec ses tests.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
+  summary: Sous 1024 px, les boutons de la barre d'état (PROBLÈMES, MODÈLE, ?) restent à 20 px de haut dans une barre de 28 px, sous la cible de 44 px du README § 11 ; le rail, le tiroir, « Classeur » et la recherche en icône la tiennent.
+  evidence: hors des critères du lot D, qui ne fixe 44 px que pour le classeur ; agrandir la barre change sa hauteur de 28 px (board `Main`). À trancher avec la mise en page téléphone (`Mobile`, 20.18 / 20.24).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
   summary: Le menu de compte partagé (`components/layout/AccountMenu.tsx`) annonce `aria-haspopup="menu"` sans `role="menu"`/`menuitem`, ne se ferme pas à ÉCHAP, ne déplace ni ne rend le focus, a deux boutons sans `type="button"` et écoute à la fois `mousedown` et `pointerdown`.
@@ -523,3 +527,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5c-accueil-nouvelle-scene-routes.md`
   summary: L'heure « MODIFIÉE AUJOURD'HUI · HH:MM » de l'Accueil et du classeur peut être décalée si le serveur et le navigateur ne sont pas dans le même fuseau.
   evidence: non vérifié — `api/routers/unity_dialogues.py` émet `datetime.fromtimestamp(st_mtime).isoformat()` sans fuseau, lu comme heure locale du navigateur par `formatSceneModified`. À trancher par le fuseau du VPS (`timedatectl`) ou en émettant l'heure en UTC avec son décalage.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
+  summary: Le tiroir du classeur (< 1024 px) est `aria-modal` mais le reste de l'enveloppe n'est pas `inert` : le curseur virtuel d'un lecteur d'écran peut en sortir (seul TAB est piégé).
+  evidence: relevé en revue du lot D de 20.5 ; à traiter avec les tiroirs de 380 px (20.25), qui ont le même besoin.

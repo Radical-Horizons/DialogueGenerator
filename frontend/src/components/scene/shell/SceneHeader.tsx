@@ -1,7 +1,9 @@
 /**
  * En-tête 48 px d'une scène ouverte (boards `Main` et `Graphe`) : marque, fil d'Ariane,
- * recherche qui ouvre la palette, pastille de compte.
+ * recherche qui ouvre la palette, pastille de compte. Lot D : bouton « Classeur » en tête sous
+ * 1024 px (tiroir), qui prend la place de la marque ; sous 768 px, la recherche se réduit à une icône.
  */
+import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import {
@@ -15,9 +17,39 @@ import {
 } from '../../../theme/redesignTokens'
 import { AccountMenu } from '../../layout/AccountMenu'
 import { SCENE_PATH } from './sceneRoute'
+import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
-export function SceneHeader({ sceneTitle }: { sceneTitle: string | null }) {
+export const SCENE_SEARCH_LABEL = 'Rechercher, aller à, demander…'
+
+export interface SceneHeaderProps {
+  sceneTitle: string | null
+  /** Sous 1024 px : ouvre le classeur en tiroir. */
+  onOpenBinder?: () => void
+  binderOpen?: boolean
+  binderButtonRef?: RefObject<HTMLButtonElement>
+  /** Sous 768 px. */
+  compact?: boolean
+}
+
+function SearchIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function SceneHeader({
+  sceneTitle,
+  onOpenBinder,
+  binderOpen = false,
+  binderButtonRef,
+  compact = false,
+}: SceneHeaderProps) {
   const openPalette = useCommandPaletteStore((s) => s.open)
+  // Sous 1024 px, le bouton « Classeur » prend la place : la marque s'efface, le fil se raccourcit.
+  const shortCrumb = Boolean(onOpenBinder)
   return (
     <header
       data-testid="scene-header"
@@ -26,14 +58,44 @@ export function SceneHeader({ sceneTitle }: { sceneTitle: string | null }) {
         flex: 'none',
         boxSizing: 'border-box',
         display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) 380px minmax(0, 1fr)',
+        gridTemplateColumns: compact
+          ? 'minmax(0, 1fr) auto auto'
+          : 'minmax(0, 1fr) minmax(0, 380px) minmax(0, 1fr)',
         alignItems: 'center',
-        gap: 20,
-        padding: '0 20px',
+        gap: compact ? 9 : 20,
+        padding: compact ? '0 14px' : '0 20px',
         borderBottom: `1px solid ${redesignHairline.standard}`,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 9 : 20, minWidth: 0, overflow: 'hidden' }}>
+        {onOpenBinder && (
+          <button
+            ref={binderButtonRef}
+            type="button"
+            data-testid="scene-header-binder"
+            aria-expanded={binderOpen}
+            aria-haspopup="dialog"
+            onClick={onOpenBinder}
+            style={{
+              height: SCENE_TOUCH_TARGET_PX,
+              minWidth: SCENE_TOUCH_TARGET_PX,
+              flex: 'none',
+              boxSizing: 'border-box',
+              padding: '0 9px',
+              borderRadius: redesignRadius.control,
+              border: `1px solid ${redesignControl.border}`,
+              background: binderOpen ? redesignSurface.nodeHeader : 'transparent',
+              color: redesignText.body,
+              fontFamily: redesignFont.mono,
+              fontSize: '10px',
+              letterSpacing: '0.1em',
+              cursor: 'pointer',
+            }}
+          >
+            CLASSEUR
+          </button>
+        )}
+        {!shortCrumb && (
         <span
           style={{
             fontFamily: redesignFont.serif,
@@ -45,12 +107,14 @@ export function SceneHeader({ sceneTitle }: { sceneTitle: string | null }) {
         >
           Dialogue<span style={{ fontStyle: 'italic', color: redesignAccent.base }}>Generator</span>
         </span>
+        )}
         <nav
           aria-label="Fil d'Ariane"
-          style={{ display: 'flex', alignItems: 'baseline', gap: 9, minWidth: 0 }}
+          style={{ display: 'flex', alignItems: 'baseline', gap: 9, minWidth: 0, overflow: 'hidden' }}
         >
           <Link
             to={SCENE_PATH}
+            aria-label={shortCrumb ? 'TOUTES LES SCÈNES' : undefined}
             style={{
               fontFamily: redesignFont.mono,
               fontSize: '10px',
@@ -60,7 +124,7 @@ export function SceneHeader({ sceneTitle }: { sceneTitle: string | null }) {
               textDecoration: 'none',
             }}
           >
-            TOUTES LES SCÈNES
+            {shortCrumb ? 'SCÈNES' : 'TOUTES LES SCÈNES'}
           </Link>
           {sceneTitle && (
             <>
@@ -84,11 +148,42 @@ export function SceneHeader({ sceneTitle }: { sceneTitle: string | null }) {
           )}
         </nav>
       </div>
+      {compact ? (
+        <button
+          type="button"
+          onClick={openPalette}
+          aria-keyshortcuts="Control+K"
+          aria-label={`${SCENE_SEARCH_LABEL} CTRL+K`}
+          title={`${SCENE_SEARCH_LABEL} CTRL+K`}
+          data-testid="scene-header-search"
+          style={{
+            width: SCENE_TOUCH_TARGET_PX,
+            height: SCENE_TOUCH_TARGET_PX,
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 0,
+            borderRadius: redesignRadius.control,
+            border: `1px solid ${redesignControl.border}`,
+            background: redesignSurface.panel,
+            color: redesignText.secondary,
+            cursor: 'pointer',
+          }}
+        >
+          <SearchIcon />
+        </button>
+      ) : (
       <button
         type="button"
         onClick={openPalette}
         aria-keyshortcuts="Control+K"
+        data-testid="scene-header-search"
         style={{
+          minWidth: 0,
+          overflow: 'hidden',
+          whiteSpace: 'nowrap',
+          gap: 9,
           height: 32,
           boxSizing: 'border-box',
           display: 'flex',
@@ -104,7 +199,7 @@ export function SceneHeader({ sceneTitle }: { sceneTitle: string | null }) {
           cursor: 'pointer',
         }}
       >
-        Rechercher, aller à, demander…
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{SCENE_SEARCH_LABEL}</span>
         <span
           style={{
             fontFamily: redesignFont.mono,
@@ -116,6 +211,7 @@ export function SceneHeader({ sceneTitle }: { sceneTitle: string | null }) {
           CTRL+K
         </span>
       </button>
+      )}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <AccountMenu variant="scene" />
       </div>

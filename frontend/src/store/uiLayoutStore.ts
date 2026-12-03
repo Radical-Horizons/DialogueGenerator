@@ -53,6 +53,46 @@ function writeStoredFlag(key: string, on: boolean): void {
   }
 }
 
+/**
+ * Drapeau du panneau de droite (inspecteur, `NodeEditorPanel`) dans la scène (story 20.5,
+ * lot D) : vrai par défaut, forcé à faux par `ui.legacyInspector = '0'`, sans bouton.
+ * Son retrait (20.15) se mesure au compteur `ui.legacyInspectorOpens`.
+ */
+export const LEGACY_INSPECTOR_STORAGE_KEY = 'ui.legacyInspector'
+export const LEGACY_INSPECTOR_OPENS_STORAGE_KEY = 'ui.legacyInspectorOpens'
+
+export interface LegacyInspectorOpens {
+  count: number
+  lastOpenedAt: string | null
+}
+
+function readLegacyInspectorFlag(): boolean {
+  try {
+    return window.localStorage.getItem(LEGACY_INSPECTOR_STORAGE_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+/** Compteur local d'ouvertures de l'édition de nœud ; `null` si le stockage est illisible. */
+export function readLegacyInspectorOpens(): LegacyInspectorOpens | null {
+  let raw: string | null
+  try {
+    raw = window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)
+  } catch {
+    return null
+  }
+  let parsed: Partial<LegacyInspectorOpens> | null = null
+  try {
+    parsed = raw ? (JSON.parse(raw) as Partial<LegacyInspectorOpens> | null) : null
+  } catch {
+    // Valeur illisible : le compteur repart de zéro.
+  }
+  const count = typeof parsed?.count === 'number' && Number.isFinite(parsed.count) ? parsed.count : 0
+  const lastOpenedAt = typeof parsed?.lastOpenedAt === 'string' ? parsed.lastOpenedAt : null
+  return { count, lastOpenedAt }
+}
+
 interface UiLayoutState {
   /**
    * Prototype de la preuve de performance 20.2 : cartes de texte de 360 px, flux gauche →
@@ -64,6 +104,11 @@ interface UiLayoutState {
   /** Mesure d'information 20.2 : garder les nœuds de test actuels sur le canvas du prototype. */
   textCardsTestBars: boolean
   setTextCardsTestBars: (on: boolean) => void
+  /** Inspecteur monté dans la scène (story 20.5, lot D ; faux en 20.9). */
+  legacyInspector: boolean
+  setLegacyInspector: (on: boolean) => void
+  /** Une ouverture de plus de l'édition de nœud dans l'inspecteur, toutes routes. */
+  recordLegacyInspectorOpen: () => void
   /**
    * Section active. Dans la maquette la navigation vit dans la barre supérieure,
    * à côté du logo — pas au-dessus de la colonne de lecture. L'état est donc
@@ -110,6 +155,29 @@ export const useUiLayoutStore = create<UiLayoutState>()((set) => ({
   setTextCardsTestBars: (on) => {
     writeStoredFlag(TEXT_CARDS_TEST_BARS_STORAGE_KEY, on)
     set({ textCardsTestBars: on })
+  },
+
+  legacyInspector: readLegacyInspectorFlag(),
+  setLegacyInspector: (on) => {
+    try {
+      if (on) window.localStorage.removeItem(LEGACY_INSPECTOR_STORAGE_KEY)
+      else window.localStorage.setItem(LEGACY_INSPECTOR_STORAGE_KEY, '0')
+    } catch {
+      // Stockage indisponible : le drapeau ne vaut que pour la session.
+    }
+    set({ legacyInspector: on })
+  },
+  recordLegacyInspectorOpen: () => {
+    const current = readLegacyInspectorOpens()
+    if (!current) return
+    try {
+      window.localStorage.setItem(
+        LEGACY_INSPECTOR_OPENS_STORAGE_KEY,
+        JSON.stringify({ count: current.count + 1, lastOpenedAt: new Date().toISOString() }),
+      )
+    } catch {
+      // Stockage plein ou refusé : la mesure perd cette ouverture, l'édition n'en dépend pas.
+    }
   },
 
   centerPanelTab: sectionFromUrl(),
