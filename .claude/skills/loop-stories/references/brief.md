@@ -64,10 +64,11 @@ son contenu, dans `deferred-work.md`. Commit, push,
 puis `gh pr create --base main`. **Ne fusionne pas**, la session parente vérifie et
 fusionne. N'attends pas la CI.
 
-L'utilisateur veut que la boucle soit réveillée quand la CI échoue : après `gh pr create`,
-lis `mcp__ccd_pr__get_status` ; si `monitor.auto_fix` est faux, active-le avec
-`mcp__ccd_pr__set_monitor`. Réveillée par un échec : corrige, pousse, et rends compte de
-nouveau avec la même première ligne.
+La session parente surveille la CI et t'enverra les échecs à corriger. Après
+`gh pr create`, tu peux activer l'Auto-fix (`mcp__ccd_pr__get_status`, puis
+`mcp__ccd_pr__set_monitor` si `monitor.auto_fix` est faux) ; s'il est refusé, n'insiste pas
+et ne le signale pas comme un problème. Réveillée par un échec : corrige, pousse, et rends
+compte de nouveau avec la même première ligne.
 
 **4. Rendre compte.** La première ligne de ton dernier message est exactement l'une de :
 

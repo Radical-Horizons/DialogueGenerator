@@ -13,6 +13,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ARTIFACTS = "_bmad-output/implementation-artifacts"
@@ -210,6 +211,23 @@ def ci(pr: str) -> dict:
     }
 
 
+def ci_wait(pr: str, interval: int) -> dict:
+    """Relit la CI jusqu'à ce qu'elle ne soit plus `en-cours`, puis rend son état.
+
+    Lancé en arrière-plan par la conversation cheffe : sa fin la réveille, que la CI
+    soit verte ou rouge. Une erreur passagère de gh ne l'arrête pas.
+    """
+    while True:
+        try:
+            result = ci(pr)
+        except LoopError as exc:
+            print(f"relecture de la CI ratée, nouvel essai : {exc}", file=sys.stderr)
+        else:
+            if result["verdict"] != "en-cours":
+                return result
+        time.sleep(interval)
+
+
 def journal_path() -> Path:
     """Emplacement du journal de la boucle."""
     # Dans le .git commun : partagé entre worktrees, jamais commité, ne salit rien.
@@ -251,6 +269,8 @@ def main(argv: list[str] | None = None) -> int:
 
     checks = commands.add_parser("ci", help="CI du dernier commit d'une PR")
     checks.add_argument("pr")
+    checks.add_argument("--attendre", action="store_true", dest="wait")
+    checks.add_argument("--intervalle", type=int, default=60, dest="interval")
 
     journal = commands.add_parser("journal", help="lire, ou écrire champ=valeur")
     journal.add_argument("key", nargs="?")
@@ -265,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "verify":
             result = verify(args.branch, args.key, args.base, args.intermediate)
         elif args.command == "ci":
-            result = ci(args.pr)
+            result = ci_wait(args.pr, args.interval) if args.wait else ci(args.pr)
         else:
             result = journal_update(journal_path(), args.key, args.pairs)
     except LoopError as exc:
