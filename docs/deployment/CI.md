@@ -48,6 +48,7 @@ La CI est **ignorée** quand une PR ne modifie **que** :
 
 - `data/GDD_categories/**`, `data/Vision.json`
 - `docs/**`
+- `_bmad-output/**` (stories, specs, sprint-status)
 - `*.md` à la racine (pas `**/*.md` — évite d’ignorer `.claude/**/*.md`)
 
 Une PR mixte code + doc lance bien la CI. **Attention** : si `Backend (pytest)`, `Frontend (Vitest)` et `Frontend lint (ESLint)` sont des checks requis en protection de branche, une PR **uniquement** documentation reste bloquée en « Waiting for status ».
@@ -57,7 +58,7 @@ Une PR mixte code + doc lance bien la CI. **Attention** : si `Backend (pytest)`,
 | Workflow | Déclencheur | Rôle |
 |----------|-------------|------|
 | `pr-merge-main-prefer-head-data.yml` | Push sur PR vers `main` | Ne pousse qu'en cas de conflit `data/` avec `main` (arbitré pour la PR), puis relance la CI |
-| `pr-diff-gdd-split.yml` | Ouverture / push PR | Commente le diff séparé GDD vs code |
+| `pr-diff-gdd-split.yml` | Ouverture / push d'une PR qui touche le GDD | Commente le diff séparé GDD vs code |
 
 Détails et invariants : `.claude/rules/github_automation.md`.
 

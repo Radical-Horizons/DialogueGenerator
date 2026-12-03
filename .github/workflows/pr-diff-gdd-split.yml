@@ -5,6 +5,10 @@ name: PR diff — GDD vs code
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    # Sans fichier GDD, la colonne GDD est vide et le diff web suffit : pas de commentaire.
+    paths:
+      - "data/GDD_categories/**"
+      - "data/Vision.json"
 
 permissions:
   contents: read

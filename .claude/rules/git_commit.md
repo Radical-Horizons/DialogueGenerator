@@ -23,7 +23,7 @@ Ces fichiers ne sont **jamais** un motif d'arrêt. Ils se traitent en silence, o
 
 Le dépôt est déjà outillé pour ça, et l'outillage dit la même chose :
 
-- `pr-diff-gdd-split.yml` commente chaque PR avec deux colonnes — **lire « hors GDD », ignorer
+- `pr-diff-gdd-split.yml` commente chaque PR qui touche le GDD avec deux colonnes — **lire « hors GDD », ignorer
   l'autre**. Ce commentaire est informatif : il n'appelle ni correctif ni réponse.
 - `pr-merge-main-prefer-head-data.yml` arbitre délibérément les conflits `data/` **en faveur de
   la PR**. Ce n'est pas un accident à corriger.
