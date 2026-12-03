@@ -148,6 +148,7 @@ export const ChoiceEditor = memo(function ChoiceEditor({
         </label>
         <textarea
           {...textReg}
+          data-store-undo
           onChange={(e) => {
             void textReg.onChange(e)
             clearDocumentFieldError(dialogueNodeId, `choices.${choiceIndex}.text`)

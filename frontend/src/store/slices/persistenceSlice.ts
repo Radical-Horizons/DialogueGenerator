@@ -546,6 +546,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       lastAckSeq: null,
       undoStack: [],
       redoStack: [],
+      historyAnnouncement: null,
       selectedNodeId: null,
       selectedNodeIds: [],
       documentFieldErrors: [],

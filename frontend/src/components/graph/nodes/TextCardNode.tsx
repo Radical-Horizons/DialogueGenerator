@@ -30,6 +30,7 @@ import {
   textCardChips,
   type TextCardChoice,
 } from '../../../utils/textCardLayout'
+import { placeCaretAfterRestore } from '../../../utils/restoredCaret'
 
 interface TextCardData {
   id: string
@@ -94,10 +95,22 @@ const CardTextEditor = memo(function CardTextEditor({ nodeId }: { nodeId: string
     return typeof value === 'string' ? value : ''
   })
   const ref = useRef<HTMLTextAreaElement>(null)
+  /** Dernière valeur rendue, et dernière valeur tapée : un écart entre les deux vient du store (undo). */
+  const shownLineRef = useRef(line)
+  const typedLineRef = useRef(line)
 
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true })
   }, [])
+
+  useLayoutEffect(() => {
+    const field = ref.current
+    const previous = shownLineRef.current
+    shownLineRef.current = line
+    if (!field || line === previous || line === typedLineRef.current) return
+    typedLineRef.current = line
+    if (document.activeElement === field) placeCaretAfterRestore(field, previous)
+  }, [line])
 
   useLayoutEffect(() => {
     const field = ref.current
@@ -110,12 +123,14 @@ const CardTextEditor = memo(function CardTextEditor({ nodeId }: { nodeId: string
     <textarea
       ref={ref}
       data-testid="text-card-editor"
+      data-store-undo
       aria-label="Texte de la réplique"
       className="nodrag nopan nowheel"
       value={line}
       onChange={(event) => {
         const { nodes, updateNode } = useGraphStore.getState()
         const node = nodes.find((n) => n.id === nodeId)
+        typedLineRef.current = event.target.value
         if (node) updateNode(nodeId, { data: { ...node.data, line: event.target.value } })
       }}
       onKeyDown={(event) => {

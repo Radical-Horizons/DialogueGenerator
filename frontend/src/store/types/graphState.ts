@@ -123,6 +123,8 @@ export interface GraphState {
   // Story 2.14 FR35: undo/redo
   undoStack: GraphSnapshot[]
   redoStack: GraphSnapshot[]
+  /** Story 18.4 (UX-DR9) : dernier undo/redo, lu par la région `status` du graphe ; `seq` change à chaque fois. */
+  historyAnnouncement: { message: string; seq: number } | null
 
   // Actions CRUD
   loadDialogue: (
@@ -398,4 +400,5 @@ export const initialState = {
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,
   undoStack: [] as GraphSnapshot[],
   redoStack: [] as GraphSnapshot[],
+  historyAnnouncement: null as { message: string; seq: number } | null,
 }

@@ -8,7 +8,7 @@ import type { ReactFlowInstance } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { exportGraphToPNG, exportGraphToSVG } from '../utils/graphExport'
-import { useKeyboardShortcuts } from './useKeyboardShortcuts'
+import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../components/graph/graphToolbarConstants'
 import { getErrorMessage } from '../types/errors'
 import type { UseToastFn } from '../components/shared'
@@ -104,6 +104,45 @@ export interface UseGraphToolbarReturn {
   isExportDownloading: boolean
   handleDownloadLastExport: () => void
   dismissExportDownload: () => void
+}
+
+/**
+ * CTRL+Z, CTRL+Y et CTRL+MAJ+Z du graphe : le seul point qui applique l'undo du store, aussi
+ * depuis un champ `data-store-undo` (story 18.4).
+ */
+export function graphUndoRedoShortcuts(isLoadingDialogue: boolean): KeyboardShortcut[] {
+  const store = useGraphStore.getState
+  const canUndo = () => !isLoadingDialogue && store().canUndo()
+  const canRedo = () => !isLoadingDialogue && store().canRedo()
+  return [
+    {
+      key: 'ctrl+z',
+      handler: (e) => {
+        e.preventDefault()
+        if (canUndo()) store().undo()
+      },
+      description: 'Annuler (undo)',
+      enabled: canUndo,
+    },
+    {
+      key: 'ctrl+y',
+      handler: (e) => {
+        e.preventDefault()
+        if (canRedo()) store().redo()
+      },
+      description: 'Refaire (redo)',
+      enabled: canRedo,
+    },
+    {
+      key: 'ctrl+shift+z',
+      handler: (e) => {
+        e.preventDefault()
+        if (canRedo()) store().redo()
+      },
+      description: 'Refaire (redo)',
+      enabled: canRedo,
+    },
+  ]
 }
 
 export function useGraphToolbar(
@@ -308,33 +347,7 @@ export function useGraphToolbar(
         description: 'Ouvrir / fermer le panneau filtres du graphe',
         enabled: true,
       },
-      {
-        key: 'ctrl+z',
-        handler: (e) => {
-          e.preventDefault()
-          if (!isLoadingDialogue && useGraphStore.getState().canUndo()) useGraphStore.getState().undo()
-        },
-        description: 'Annuler (undo)',
-        enabled: () => !isLoadingDialogue && useGraphStore.getState().canUndo(),
-      },
-      {
-        key: 'ctrl+y',
-        handler: (e) => {
-          e.preventDefault()
-          if (!isLoadingDialogue && useGraphStore.getState().canRedo()) useGraphStore.getState().redo()
-        },
-        description: 'Refaire (redo)',
-        enabled: () => !isLoadingDialogue && useGraphStore.getState().canRedo(),
-      },
-      {
-        key: 'ctrl+shift+z',
-        handler: (e) => {
-          e.preventDefault()
-          if (!isLoadingDialogue && useGraphStore.getState().canRedo()) useGraphStore.getState().redo()
-        },
-        description: 'Refaire (redo)',
-        enabled: () => !isLoadingDialogue && useGraphStore.getState().canRedo(),
-      },
+      ...graphUndoRedoShortcuts(isLoadingDialogue),
       {
         key: GRAPH_SHORTCUT_KEYS.fitView,
         handler: (e) => {

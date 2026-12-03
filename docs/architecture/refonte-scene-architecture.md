@@ -93,6 +93,8 @@ dans la carte du graphe **et** dans le bloc de script. Il écrit champ par champ
 (story 18.4). Quand la vue Script et la vue Graphe sont livrées, `NodeEditorPanel` et `UnityDialogueEditor` sont
 retirés, et avec eux le protocole flush/confirmFlush.
 
+**Mesure (story 18.4).** Une minute de frappe à 5 caractères/s, pause de 1,5 s toutes les 10 s : **6 snapshots** (un par rafale, 263 frappes) ; chaque undo/redo fait en plus deux copies complètes (le snapshot de la pile opposée et la copie JSON des données restaurées) ; la pile structurelle n'est pas vidée (`graphStore.undoCloneBudget.test.ts`). CTRL+Z / CTRL+Y dans un champ marqué `data-store-undo` passent par l'undo du store, jamais par l'undo natif.
+
 ### A3 — Texte structuré à l'affichage, texte brut à l'écriture
 
 **Problème.** Les conventions vivent dans la chaîne : `*…*` pour les didascalies, `*[Vous …]*` pour les actions du PJ,

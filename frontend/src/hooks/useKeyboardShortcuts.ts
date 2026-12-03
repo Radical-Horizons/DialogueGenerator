@@ -92,6 +92,23 @@ function matchesShortcut(event: KeyboardEvent, parsed: ReturnType<typeof parseSh
   return false
 }
 
+/** Annuler / rétablir du store, servis dans les champs qui portent `data-store-undo` (story 18.4). */
+const STORE_UNDO_KEYS = ['ctrl+z', 'ctrl+y', 'ctrl+shift+z']
+const STORE_UNDO_SHORTCUTS = STORE_UNDO_KEYS.map(parseShortcut)
+
+/** Attribut des champs dont le texte vit dans le store du graphe : leur CTRL+Z annule le store. */
+export const STORE_UNDO_ATTRIBUTE = 'data-store-undo'
+
+export function isStoreUndoShortcut(event: KeyboardEvent | React.KeyboardEvent): boolean {
+  const native = 'nativeEvent' in event ? event.nativeEvent : event
+  return STORE_UNDO_SHORTCUTS.some((parsed) => matchesShortcut(native, parsed))
+}
+
+/** La cible d'un événement peut être `window` ou `document` : `closest` n'existe que sur un `Element`. */
+export function isStoreUndoField(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(`[${STORE_UNDO_ATTRIBUTE}]`) !== null
+}
+
 /**
  * Écouteur unique du registre global. Un écouteur par instance du hook déclencherait
  * chaque raccourci autant de fois qu'il y a d'instances montées.
@@ -113,7 +130,20 @@ function handleKeyDown(event: KeyboardEvent): void {
     return matchesShortcut(event, parsed)
   })
 
-  if (isInputElement && !isAllowedInInput) {
+  // Dans un champ du graphe, l'undo natif ne toucherait que le DOM et divergerait du store :
+  // il est bloqué même quand la pile est vide, et le registre applique l'undo du store.
+  // Seulement si un undo du store est enregistré pour cette touche (même désactivé, pile vide) :
+  // un écran sans barre du graphe (« Édition de nœud ») garde l'undo natif.
+  const isStoreUndoInField =
+    isInputElement &&
+    !event.isComposing &&
+    isStoreUndoField(target) &&
+    STORE_UNDO_KEYS.some(
+      (key) => matchesShortcut(event, parseShortcut(key)) && (globalRegistry.get(key)?.length ?? 0) > 0,
+    )
+  if (isStoreUndoInField) event.preventDefault()
+
+  if (isInputElement && !isAllowedInInput && !isStoreUndoInField) {
     return // Ne pas intercepter les raccourcis dans les champs de saisie
   }
 
