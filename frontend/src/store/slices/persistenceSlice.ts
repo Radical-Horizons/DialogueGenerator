@@ -49,6 +49,7 @@ import {
 } from '../../utils/documentValidationFieldErrors'
 import { acknowledgeSnapshot as journalAcknowledgeSnapshot } from '../../utils/graphJournal'
 import { parseSceneSheet, type SceneSheet } from '../../utils/sceneSheet'
+import { isNetworkSaveError } from '../../utils/graphSaveStatus'
 
 function unityNodesFromGraph(state: GraphState): Array<{ id?: string }> {
   const doc = graphToDocument(state.nodes, state.edges) as {
@@ -568,7 +569,9 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           activeSaveSeq: saveOperationSeq,
           isSaving: true,
           lastSaveError: null,
-          syncStatus: 'synced',
+          // Une relance hors ligne reste hors ligne tant qu'elle n'a pas abouti : l'indicateur ne
+          // clignote pas « ENREGISTREMENT… » toutes les 3 s.
+          syncStatus: current.syncStatus === 'offline' ? 'offline' : 'synced',
         }
       })
       get().clearDocumentFieldErrors()
@@ -791,7 +794,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         set({
           isSaving: false,
           lastSaveError: fieldErrors.length > 0 ? null : userMessage,
-          syncStatus: 'error',
+          syncStatus: isNetworkSaveError(error) ? 'offline' : 'error',
         })
         throw error
       }

@@ -606,6 +606,53 @@ describe('graphStore - document SoT load/save', () => {
         expect(useGraphStore.getState().syncStatus).toBe('error')
       },
     )
+    it.each([
+      ['coupure réseau (pas de réponse HTTP)', { code: 'ERR_NETWORK', message: 'Network Error' }, 'offline'],
+      ['erreur serveur 500', { response: { status: 500 }, message: 'HTTP 500' }, 'error'],
+    ])('story 18.8 — %s → syncStatus %s, saisie gardée', async (_name, rejection, expected) => {
+      vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+        document: sampleDocument,
+        schemaVersion: '1.1.0',
+        revision: 1,
+      })
+      vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: sampleLayout, revision: 1 })
+      vi.mocked(documentsAPI.putDocument).mockRejectedValue(rejection)
+      await useGraphStore.getState().loadDialogueByDocumentId('test-doc')
+      useGraphStore.getState().updateNode('START', { data: { line: 'Hors ligne', speaker: 'NPC' } })
+
+      await expect(useGraphStore.getState().saveDialogue()).rejects.toBeDefined()
+
+      const state = useGraphStore.getState()
+      expect(state.syncStatus).toBe(expected)
+      expect(state.hasUnsavedChanges).toBe(true)
+      expect(state.nodes.find((n) => n.id === 'START')?.data.line).toBe('Hors ligne')
+    })
+
+    it('story 18.8 — une relance hors ligne reste hors ligne pendant l’envoi, puis repasse synced', async () => {
+      vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+        document: sampleDocument,
+        schemaVersion: '1.1.0',
+        revision: 1,
+      })
+      vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: sampleLayout, revision: 1 })
+      vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      await useGraphStore.getState().loadDialogueByDocumentId('test-doc')
+      useGraphStore.getState().updateNode('START', { data: { line: 'Relance', speaker: 'NPC' } })
+      await expect(useGraphStore.getState().saveDialogue()).rejects.toBeDefined()
+      expect(useGraphStore.getState().syncStatus).toBe('offline')
+
+      let resolvePut: (value: { revision: number }) => void = () => {}
+      vi.mocked(documentsAPI.putDocument).mockImplementationOnce(
+        () => new Promise((resolve) => { resolvePut = resolve }),
+      )
+      vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 2 })
+      const retry = useGraphStore.getState().saveDialogue()
+      await vi.waitFor(() => expect(useGraphStore.getState().isSaving).toBe(true))
+      expect(useGraphStore.getState().syncStatus).toBe('offline')
+      resolvePut({ revision: 2 })
+      await retry
+      expect(useGraphStore.getState().syncStatus).toBe('synced')
+    })
   })
 
   describe('Task 2.2 - edit via document then re-project', () => {

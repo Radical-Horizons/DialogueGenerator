@@ -70,7 +70,6 @@ export function GraphEditorHeader({
     lastSaveError,
     lastSavedAt,
     syncStatus,
-    lastAckSeq,
     createEmptyNode,
     addNode,
     setSelectedNode,
@@ -232,7 +231,6 @@ export function GraphEditorHeader({
     hasUnsavedChanges,
     lastSavedAt,
     syncStatus,
-    lastAckSeq,
   }
 
   return (
