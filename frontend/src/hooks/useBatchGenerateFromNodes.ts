@@ -14,6 +14,7 @@ import {
 import type { UseToastFn } from '../components/shared'
 import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobStore'
 import { useGraphStore } from '../store/graphStore'
+import { useLLMStore } from '../store/llmStore'
 import { effectiveSceneSheet, openSceneGeneration } from '../store/slices/sceneSlice'
 import { resolveSceneAuthorProfile } from '../store/sceneProfileStore'
 import {
@@ -290,6 +291,7 @@ export function useBatchGenerateFromNodes(
 
         try {
           const result = await generateFromNode(parentId, '', {
+            llm_model_identifier: useLLMStore.getState().model,
             generate_all_choices: true,
             choices_mode: 'capped',
             onBatchProgress: (j: number, k: number) => {
@@ -413,6 +415,7 @@ export function useBatchGenerateFromNodes(
         author_profile: await resolveSceneAuthorProfile(sceneAuthorProfileId(sheet)),
         parents: specs,
         dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
+        llm_model_identifier: useLLMStore.getState().model,
         choices_mode: 'capped',
         ...(resumeJobId ? { resume_job_id: resumeJobId } : {}),
       })

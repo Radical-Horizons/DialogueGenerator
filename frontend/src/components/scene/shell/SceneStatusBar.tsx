@@ -1,13 +1,21 @@
 /**
- * Barre d'état 28 px d'une scène (boards `Main` et `Graphe`), lot A de la story 20.5 :
- * « ENREGISTRÉ · HH:MM » à gauche (même dérivation que l'en-tête du graphe), « N MOTS ·
- * ≈ N MIN » à droite. Problèmes, contexte, tokens, modèle et raccourcis viennent au lot B.
+ * Barre d'état 28 px d'une scène (boards `Main`, `Problemes`, `Etats`), story 20.5 :
+ * ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS.
+ * Invité : LECTURE SEULE · CONTEXTE ··· MOTS · LECTURE, rien d'autre et aucune estimation.
  */
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { countDocumentWords, formatSceneReading } from '../../../utils/sceneWordCount'
+import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
 import { GraphSaveStatusIndicator } from '../../graph/GraphToolbarStatusRow'
+import { SceneHealthPopover } from './SceneHealthPopover'
+import { SceneModelPopover } from './SceneModelPopover'
+import { SceneShortcutsPopover } from './SceneShortcutsPopover'
+import { formatContextFiches, formatTokensPerReply } from './statusBarStyles'
+
+type StatusPopover = 'health' | 'model' | 'shortcuts'
 
 export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
   // Nœuds du document, pas ceux du canvas : leurs positions changent à chaque image d'un glisser.
@@ -18,9 +26,24 @@ export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
   const lastSavedAt = useGraphStore((s) => s.lastSavedAt)
   const syncStatus = useGraphStore((s) => s.syncStatus)
   const filename = useGraphStore((s) => s.dialogueMetadata?.filename || s.documentId || null)
+  // Même règle que `SceneShell` : sans session écrivain, lecture seule.
+  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
   const words = useMemo(() => countDocumentWords(documentNodes), [documentNodes])
   const shown = hasScene && Boolean(filename)
+  const writer = shown && !isGuest
+
+  const { ficheCount, tokensPerReply } = useSceneReplyEstimate({ enabled: writer })
+
+  const [openPopover, setOpenPopover] = useState<StatusPopover | null>(null)
+  const toggle = useCallback(
+    (which: StatusPopover) => setOpenPopover((current) => (current === which ? null : which)),
+    [],
+  )
+  const close = useCallback(() => setOpenPopover(null), [])
+  const toggleHealth = useCallback(() => toggle('health'), [toggle])
+  const toggleModel = useCallback(() => toggle('model'), [toggle])
+  const toggleShortcuts = useCallback(() => toggle('shortcuts'), [toggle])
 
   return (
     <footer
@@ -39,9 +62,28 @@ export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
         fontSize: '10.5px',
         letterSpacing: '0.05em',
         color: redesignText.muted,
+        whiteSpace: 'nowrap',
       }}
     >
-      {shown && (
+      {shown && isGuest && (
+        <span
+          data-testid="scene-read-only"
+          style={{ display: 'flex', alignItems: 'center', gap: 7, color: redesignText.body }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: 6,
+              height: 6,
+              boxSizing: 'border-box',
+              borderRadius: 99,
+              border: `1.5px solid ${redesignText.secondary}`,
+            }}
+          />
+          LECTURE SEULE
+        </span>
+      )}
+      {writer && (
         <GraphSaveStatusIndicator
           activeDialogueFilename={filename}
           lastSaveError={lastSaveError}
@@ -51,8 +93,25 @@ export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
           syncStatus={syncStatus}
         />
       )}
+      {writer && (
+        <SceneHealthPopover open={openPopover === 'health'} onToggle={toggleHealth} onClose={close} />
+      )}
+      {shown && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>}
+      {writer && tokensPerReply !== null && (
+        <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
+      )}
+      {writer && (
+        <SceneModelPopover open={openPopover === 'model'} onToggle={toggleModel} onClose={close} />
+      )}
       <span style={{ flex: 1 }} />
       {shown && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
+      {writer && (
+        <SceneShortcutsPopover
+          open={openPopover === 'shortcuts'}
+          onToggle={toggleShortcuts}
+          onClose={close}
+        />
+      )}
     </footer>
   )
 }

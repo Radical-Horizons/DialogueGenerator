@@ -207,7 +207,7 @@ development_status:
   18-5a-champ-decriture-seul-teste-hors-graphe-fr122-fr126: done  # après 20-1 (positions start/end de parse)
   # Tranche 2 — la scène, après 20-2 et la tranche 1 bis (20-4 dès la fin de 20-1)
   20-4-fiche-de-scene-dans-le-document-fr131: done  # lots A, B (spec-20-4b) et C (spec-20-4c)
-  20-5-enveloppe-entete-classeur-barre-de-vue-barre-detat-fr137: in-progress  # lot A (spec-20-5a) ; lots B, C, D dans deferred-work.md
+  20-5-enveloppe-entete-classeur-barre-de-vue-barre-detat-fr137: in-progress  # lots A (spec-20-5a) et B (spec-20-5b) ; lots C, D dans deferred-work.md
   20-25-tiroir-contexte-fiches-du-gdd-palette: backlog
   20-6-vue-script-fr132: backlog
   20-7-graphe-cartes-de-texte-et-flux-gauche-droite-fr136: backlog
