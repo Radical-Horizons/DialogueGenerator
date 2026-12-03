@@ -23,6 +23,7 @@ export const DialogueLineText = memo(function DialogueLineText({
         <span
           key={block.start}
           data-segment={block.kind}
+          data-text-start={block.textStart}
           style={{
             display: 'block',
             whiteSpace: 'pre-wrap',

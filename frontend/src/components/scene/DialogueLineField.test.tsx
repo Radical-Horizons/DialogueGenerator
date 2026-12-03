@@ -1,0 +1,344 @@
+/**
+ * Story 18.5a : champ d'écriture de la réplique, hors graphe. Store réel ; les raccourcis
+ * d'undo sont ceux de `useGraphToolbar`.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import type { Node } from 'reactflow'
+import { useGraphStore } from '../../store/graphStore'
+import { useKeyboardShortcuts, type KeyboardShortcut } from '../../hooks/useKeyboardShortcuts'
+import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
+import {
+  DialogueLineField,
+  DIALOGUE_LINE_FIELD_HINT,
+  DIALOGUE_LINE_FIELD_PLACEHOLDER,
+  DIALOGUE_LINE_READ_PLACEHOLDER,
+  DIALOGUE_LINE_EMPTY_READONLY,
+} from './DialogueLineField'
+import { caretAfterRestore } from '../../utils/restoredCaret'
+
+const LINE = '*Il se lève.*\n\n« Oui. »'
+
+function dialogueNode(line: string, id = 'N1'): Node {
+  return {
+    id,
+    type: 'dialogueNode',
+    position: { x: 0, y: 0 },
+    data: {
+      id,
+      title: 'Ouverture',
+      speaker: 'PNJ',
+      line,
+      choices: [{ text: 'Oui', targetNode: 'N2' }],
+      nextNode: '',
+    },
+  }
+}
+
+function Shortcuts({ extra = [], children }: { extra?: KeyboardShortcut[]; children: ReactNode }) {
+  useKeyboardShortcuts([...graphUndoRedoShortcuts(false), ...extra])
+  return <>{children}</>
+}
+
+function renderField(
+  props: Partial<Parameters<typeof DialogueLineField>[0]> = {},
+  extra: KeyboardShortcut[] = [],
+) {
+  const tree = (next: typeof props) => (
+    <Shortcuts extra={extra}>
+      <DialogueLineField nodeId="N1" readOnly={false} {...next} />
+    </Shortcuts>
+  )
+  const result = render(tree(props))
+  return { ...result, rerenderField: (next: typeof props) => result.rerender(tree(next)) }
+}
+
+const lineInStore = () => useGraphStore.getState().nodes.find((n) => n.id === 'N1')?.data.line
+const field = () => screen.getByRole('textbox', { name: 'Texte de la réplique' }) as HTMLTextAreaElement
+
+/** Replie la sélection native dans un passage rendu, comme le fait le navigateur au clic. */
+function clickInSegment(kind: 'narration' | 'speech', offset: number) {
+  const segment = document.querySelector<HTMLElement>(`[data-segment="${kind}"]`)!
+  const range = document.createRange()
+  range.setStart(segment.firstChild!, offset)
+  range.collapse(true)
+  const selection = window.getSelection()!
+  selection.removeAllRanges()
+  selection.addRange(range)
+  fireEvent.click(segment)
+}
+
+beforeEach(() => {
+  useGraphStore.getState().resetGraph()
+  useGraphStore.setState({
+    nodes: [dialogueNode(LINE)],
+    edges: [],
+    selectedNodeId: 'N1',
+    undoStack: [],
+    redoStack: [],
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  window.getSelection()?.removeAllRanges()
+})
+
+describe('DialogueLineField — projection du clic', () => {
+  it('un clic dans la parole monte le champ, toute la réplique brute, curseur au point cliqué', () => {
+    renderField()
+    clickInSegment('speech', '« Ou'.length)
+    const textarea = field()
+    expect(textarea).toHaveFocus()
+    expect(textarea.value).toBe(LINE)
+    expect(textarea.selectionStart).toBe(LINE.indexOf('Oui') + 2)
+    expect(textarea.selectionEnd).toBe(LINE.indexOf('Oui') + 2)
+  })
+
+  it('un clic dans une didascalie pose le curseur après les caractères cliqués, `*` compris', () => {
+    renderField()
+    clickInSegment('narration', 'Il'.length)
+    expect(field().selectionStart).toBe(3)
+  })
+
+  it('un clic hors passage pose le curseur en fin de réplique', () => {
+    renderField()
+    window.getSelection()!.removeAllRanges()
+    fireEvent.click(screen.getByTestId('dialogue-line-read'))
+    expect(field().selectionStart).toBe(LINE.length)
+  })
+
+  it('une sélection glissée en lecture devient la même plage dans le champ, dans les deux sens', () => {
+    renderField()
+    const textOf = (kind: string) => document.querySelector(`[data-segment="${kind}"]`)!.firstChild!
+    const expected = [1, LINE.indexOf('«') + 3]
+
+    window.getSelection()!.setBaseAndExtent(textOf('narration'), 0, textOf('speech'), 3)
+    fireEvent.click(screen.getByTestId('dialogue-line-read'))
+    expect([field().selectionStart, field().selectionEnd]).toEqual(expected)
+
+    // La lecture est remontée après ÉCHAP : ses nœuds texte sont neufs.
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    window.getSelection()!.setBaseAndExtent(textOf('speech'), 3, textOf('narration'), 0)
+    fireEvent.click(screen.getByTestId('dialogue-line-read'))
+    expect([field().selectionStart, field().selectionEnd]).toEqual(expected)
+  })
+
+  it('Maj+clic ne monte pas le champ', () => {
+    renderField()
+    fireEvent.click(document.querySelector('[data-segment="speech"]')!, { shiftKey: true })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+})
+
+describe('DialogueLineField — écriture', () => {
+  it("n'écrit rien sans frappe", () => {
+    const spy = vi.spyOn(useGraphStore.getState(), 'updateNode')
+    useGraphStore.setState({ updateNode: spy })
+    renderField()
+    clickInSegment('speech', 1)
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    expect(spy).not.toHaveBeenCalled()
+    expect(screen.getByTestId('dialogue-line-read')).toHaveTextContent('Il se lève.')
+  })
+
+  it('une frappe = un updateNode synchrone, seule la réplique change', () => {
+    const before = useGraphStore.getState().nodes[0].data
+    const spy = vi.spyOn(useGraphStore.getState(), 'updateNode')
+    useGraphStore.setState({ updateNode: spy })
+    renderField()
+    clickInSegment('speech', 0)
+    fireEvent.change(field(), { target: { value: `${LINE} Bien.` } })
+    expect(spy).toHaveBeenCalledTimes(1)
+    const [id, updates] = spy.mock.calls[0]
+    expect(id).toBe('N1')
+    expect(Object.keys(updates)).toEqual(['data'])
+    expect(updates.data).toEqual({ ...before, line: `${LINE} Bien.` })
+    expect(lineInStore()).toBe(`${LINE} Bien.`)
+    expect(useGraphStore.getState().nodes[0].data.choices[0].targetNode).toBe('N2')
+  })
+
+  it('le curseur survit au re-render de la frappe', () => {
+    const { rerenderField } = renderField()
+    clickInSegment('speech', 0)
+    const textarea = field()
+    fireEvent.change(textarea, { target: { value: 'Ah. Oui.' } })
+    textarea.setSelectionRange(3, 3)
+    rerenderField({ label: 'Réplique de Grish' })
+    expect(screen.getByRole('textbox', { name: 'Réplique de Grish' })).toBe(textarea)
+    expect(lineInStore()).toBe('Ah. Oui.')
+    expect(textarea.value).toBe('Ah. Oui.')
+    expect(textarea.selectionStart).toBe(3)
+  })
+
+  it('colle du texte plat, retours chariot ramenés à LF', () => {
+    renderField()
+    clickInSegment('speech', 0)
+    const textarea = field()
+    textarea.setSelectionRange(LINE.length, LINE.length)
+    fireEvent.paste(textarea, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/plain' ? ' Bien.\r\nSoit.' : '<b>Bien.</b>'),
+      },
+    })
+    expect(lineInStore()).toBe(`${LINE} Bien.\nSoit.`)
+    expect(textarea.value).toBe(`${LINE} Bien.\nSoit.`)
+  })
+})
+
+describe('DialogueLineField — clavier', () => {
+  it('ÉCHAP garde le texte, rend le focus à la réplique rendue, ne remonte pas à `window`', () => {
+    const onEscape = vi.fn()
+    const onWindow = vi.fn()
+    window.addEventListener('keydown', onWindow)
+    renderField({}, [{ key: 'escape', handler: onEscape, description: 'test' }])
+    clickInSegment('speech', 0)
+    fireEvent.change(field(), { target: { value: 'Non.' } })
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    window.removeEventListener('keydown', onWindow)
+
+    expect(lineInStore()).toBe('Non.')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    const read = screen.getByTestId('dialogue-line-read')
+    expect(read).toHaveFocus()
+    expect(screen.getByTestId('dialogue-line-field')).toContainElement(read)
+    expect(onEscape).not.toHaveBeenCalled()
+    expect(onWindow).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(read, { key: 'Enter' })
+    expect(field()).toHaveFocus()
+  })
+
+  it('Backspace et Suppr ne déclenchent jamais la suppression du nœud', () => {
+    const onDelete = vi.fn()
+    renderField({}, [
+      { key: 'delete', handler: onDelete, description: 'supprimer' },
+      { key: 'backspace', handler: onDelete, description: 'supprimer' },
+    ])
+    clickInSegment('speech', 0)
+    fireEvent.keyDown(field(), { key: 'Delete' })
+    fireEvent.keyDown(field(), { key: 'Backspace' })
+    expect(onDelete).not.toHaveBeenCalled()
+    expect(useGraphStore.getState().nodes).toHaveLength(1)
+  })
+
+  it("CTRL+Z / CTRL+Y passent par l'undo du store et le champ montre le texte restauré", () => {
+    const typed = '*Il se lève.*\n\n« Oui bien. »'
+    const restoredCaret = caretAfterRestore(typed, LINE)
+    expect(restoredCaret).not.toBe(LINE.length)
+    renderField()
+    clickInSegment('speech', 0)
+    fireEvent.change(field(), { target: { value: typed } })
+
+    const undoPrevented = !fireEvent.keyDown(field(), { key: 'z', ctrlKey: true })
+    expect(undoPrevented).toBe(true)
+    expect(lineInStore()).toBe(LINE)
+    expect(field().value).toBe(LINE)
+    expect(field().selectionStart).toBe(restoredCaret)
+
+    fireEvent.keyDown(field(), { key: 'y', ctrlKey: true })
+    expect(lineInStore()).toBe(typed)
+    expect(field().value).toBe(typed)
+  })
+
+  it.each(['Enter', 'F2'])('%s sur la réplique rendue ouvre le champ, curseur en fin', (key) => {
+    renderField()
+    fireEvent.keyDown(screen.getByRole('button', { name: /Entrée pour écrire/ }), { key })
+    expect(field()).toHaveFocus()
+    expect(field().selectionStart).toBe(LINE.length)
+  })
+})
+
+describe('DialogueLineField — états', () => {
+  it('réplique vide : placeholder cliquable en lecture, placeholder du champ en écriture', () => {
+    useGraphStore.setState({ nodes: [dialogueNode('')] })
+    renderField()
+    fireEvent.click(screen.getByText('Écrire la réplique…'))
+    expect(field()).toHaveAttribute('placeholder', DIALOGUE_LINE_FIELD_PLACEHOLDER)
+    expect(field().value).toBe('')
+  })
+
+  it('réplique faite d’espaces : même placeholder cliquable', () => {
+    useGraphStore.setState({ nodes: [dialogueNode('  ')] })
+    renderField()
+    fireEvent.click(screen.getByText(DIALOGUE_LINE_READ_PLACEHOLDER))
+    expect(field().value).toBe('  ')
+  })
+
+  it('réplique vide en lecture seule : « Réplique vide », sans champ', () => {
+    useGraphStore.setState({ nodes: [dialogueNode('')] })
+    renderField({ readOnly: true })
+    fireEvent.click(screen.getByText(DIALOGUE_LINE_EMPTY_READONLY))
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByText(DIALOGUE_LINE_READ_PLACEHOLDER)).not.toBeInTheDocument()
+  })
+
+  it('passer en lecture seule pendant l’écriture ferme le champ, et il reste fermé ensuite', () => {
+    const onEditingChange = vi.fn()
+    const { rerenderField } = renderField({ onEditingChange })
+    clickInSegment('speech', 0)
+    expect(onEditingChange).toHaveBeenLastCalledWith(true)
+    rerenderField({ onEditingChange, readOnly: true })
+    rerenderField({ onEditingChange, readOnly: false })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(onEditingChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('changer de nœud ferme le champ : aucune frappe ne part vers l’autre nœud', () => {
+    useGraphStore.setState({ nodes: [dialogueNode(LINE), dialogueNode('Autre réplique.', 'N2')] })
+    const { rerenderField } = renderField()
+    clickInSegment('speech', 0)
+    rerenderField({ nodeId: 'N2' })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.getByTestId('dialogue-line-read')).toHaveTextContent('Autre réplique.')
+  })
+
+  it('lecture seule : texte rendu, aucun champ, clic sans effet', () => {
+    renderField({ readOnly: true })
+    const read = screen.getByTestId('dialogue-line-read')
+    expect(read).toHaveTextContent('« Oui. »')
+    expect(read.style.cursor).toBe('default')
+    expect(read).not.toHaveAttribute('tabindex')
+    clickInSegment('speech', 1)
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('rôle, nom accessibles et mention liée ; aucune infobulle ; classes React Flow', () => {
+    renderField({ label: 'Réplique de Grish' })
+    clickInSegment('speech', 0)
+    const textarea = screen.getByRole('textbox', { name: 'Réplique de Grish' })
+    expect(textarea).toHaveAccessibleDescription(DIALOGUE_LINE_FIELD_HINT)
+    expect(textarea).toHaveAttribute('data-store-undo')
+    expect(textarea).toHaveClass('nodrag', 'nopan', 'nowheel')
+    expect(document.querySelector('[title]')).toBeNull()
+  })
+
+  it('signale à l’hôte l’entrée et la sortie du champ', () => {
+    const onEditingChange = vi.fn()
+    renderField({ onEditingChange })
+    expect(onEditingChange).not.toHaveBeenCalled()
+    clickInSegment('speech', 0)
+    expect(onEditingChange).toHaveBeenLastCalledWith(true)
+    act(() => field().blur())
+    expect(onEditingChange).toHaveBeenLastCalledWith(false)
+    expect(onEditingChange).toHaveBeenCalledTimes(2)
+  })
+
+  it('double-clic et clic droit restent dans le champ', () => {
+    const onDoubleClick = vi.fn()
+    const onContextMenu = vi.fn()
+    render(
+      <div onDoubleClick={onDoubleClick} onContextMenu={onContextMenu}>
+        <DialogueLineField nodeId="N1" readOnly={false} />
+      </div>,
+    )
+    clickInSegment('speech', 0)
+    fireEvent.doubleClick(field())
+    const contextMenuNotPrevented = fireEvent.contextMenu(field())
+    expect(onDoubleClick).not.toHaveBeenCalled()
+    expect(onContextMenu).not.toHaveBeenCalled()
+    expect(contextMenuNotPrevented).toBe(true)
+  })
+})
