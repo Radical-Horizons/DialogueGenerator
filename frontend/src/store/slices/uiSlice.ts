@@ -9,11 +9,6 @@ import type {
 } from '../types/graphState'
 import { initialState } from '../types/graphState'
 import * as graphAPI from '../../api/graph'
-import {
-  setPending as journalSetPending,
-} from '../../utils/graphJournal'
-import { queueJournalPending } from '../../utils/quietWork'
-import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 import { useGraphViewStore } from '../graphViewStore'
 import { nodeTargetDisplayLabel } from '../../utils/nodeTargetLabel'
 import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary'
@@ -317,22 +312,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       hasUnsavedChanges: true,
       clientSeq: state.clientSeq + 1,
     }))
-    const state = get()
-    const docId = state.documentId ?? state.dialogueMetadata.filename ?? null
-    if (docId) {
-      const pending = {
-        nodes: state.nodes,
-        edges: state.edges,
-        metadata: state.dialogueMetadata,
-        seq: state.clientSeq,
-      }
-      // Prototype 20.2 : écrire le journal bloquait le fil à chaque frappe ; il attend une pause.
-      if (isTextCardsWorkingLayout(state.layout)) {
-        queueJournalPending(docId, pending)
-      } else {
-        journalSetPending(docId, pending).catch((e) => console.warn('Journal setPending:', e))
-      }
-    }
+    // Le journal local s'écrit à l'enregistrement (`saveDialogue`), pas à chaque frappe.
   },
 
   updateMetadata: (updates: Partial<GraphMetadata>) => {

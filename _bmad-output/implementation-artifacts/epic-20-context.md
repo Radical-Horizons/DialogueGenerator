@@ -10,14 +10,14 @@ L'auteur n'ouvre plus « Générer », « Éditer » ou « Graphe » mais une **
 
 - Tranche 1 (livrée) : 20.1 Texte ↔ blocs et export golden · 20.2 Preuve de performance · 20.3 Tokens en variables CSS
 - Tranche 1 bis (critères dans `epic-18.md`) : 18.4 Annulation (livrée) · 18.8 Indicateur d'enregistrement (livrée) · 18.5a Champ d'écriture seul, testé hors graphe
-- Tranche 2 : 20.4 Fiche de scène (livrée) · 20.5 Enveloppe · 20.25 Contexte, Fiches du GDD, palette · 20.6 Vue Script · 20.7 Cartes de texte · 18.5b, 18.6, 18.7 Édition in-situ · 20.8 Tests en sorties · 18.9 Clavier · 20.9 Lentille technique · 18.11 Non-régression · 20.10 États transverses · 20.24 Jouer · 20.26 Accueil · 20.27 Réglages
+- Tranche 2 : 20.4 Fiche de scène (livrée) · 20.5 Enveloppe (livrée) · 20.28 Reprise du journal après plantage · 20.25 Contexte, Fiches du GDD, palette · 20.6 Vue Script · 20.7 Cartes de texte · 18.5b, 18.6, 18.7 Édition in-situ · 20.8 Tests en sorties · 18.9 Clavier · 20.9 Lentille technique · 18.11 Non-régression · 20.10 États transverses · 20.24 Jouer · 20.26 Accueil · 20.27 Réglages
 - Tranche 3 : 20.11 Emplacement à écrire · 20.12 Remplir en série · 20.13 Réécrire une sélection · 20.14 Diagnostics, aide clavier · 20.21 Discuter avec l'IA · 20.22 Demander depuis la palette · 20.15 Retrait du panneau
 - Tranche 4 : 20.16 Papier, Focus · 20.17 Journal d'édition · 20.18 Téléphone et tactile · 20.19 Catalogues mécaniques · 20.20 Ambiance · 20.23 Notes d'intention
 
 ## Requirements & Constraints
 
 - **Export Unity identique octet pour octet** pour un document inchangé : golden pytest et Vitest (`p0`, chaque PR) sur `tests/fixtures/unity_dialogues/` ; une correction d'export part dans une PR à part qui régénère le golden. Les métadonnées d'éditeur (`scene`, fin voulue…) sont retirées par les trois chemins d'export.
-- **Aucune perte de saisie** : sauvegarde au fil de la frappe, jamais de bouton Enregistrer ; 409 = révision serveur adoptée puis une relance.
+- **Aucune perte de saisie** : sauvegarde au fil de la frappe, jamais de bouton Enregistrer ; 409 = révision serveur adoptée puis une relance. « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) doit rester vrai après plantage ou fermeture : le journal local garde tout ce que l'autosave enregistre (nœuds, arêtes, fiche de scène, flags), sa reprise n'est jamais silencieuse (reprendre ou écarter, conflit montré si le serveur a avancé), rien n'est journalisé pour un invité ou en lecture seule, et IndexedDB indisponible se dit une fois et retire la promesse hors ligne.
 - **Seuils** (poste Windows de l'auteur, `PERF_STRICT=1`, harnais `e2e/perf-document-load.spec.ts`) : p95 load < 3 s sous 500 nœuds, frappe < 100 ms, glisser < 200 ms ; zoom : p95 images ≤ 16 ms, aucune tâche longue > 50 ms. N'en inventer aucun autre.
 - **Coût** : estimation (tokens et €) avant tout appel LLM, dépense engagée et réelle en $ ; aucun appel sans geste explicite ; estimation au-delà du budget restant = refus avant l'appel (429). Pas de seuil en euros pour les lots.
 - **Accessibilité** : tout au clavier, contraste AA, nom accessible pour tout élément interactif nouveau (référence NVDA) ; cibles ≥ 24 px, ≥ 44 px sous 1024 px ; un état n'est jamais porté par la couleur seule.
@@ -35,6 +35,7 @@ L'auteur n'ouvre plus « Générer », « Éditer » ou « Graphe » mais une **
 - **IA (A5)** : `generate-node`, `regenerate`, `rewrite-span` (nouveau), `generate/unity-dialogue` pour l'ouverture ; toute génération passe par `estimate-cost` ; connexion parent → nœud faite par le front ; provenance par `capture_llm_calls` + `annotate_generated_nodes`.
 - **Graphe (A9, A10)** : dagre `LR` (positions précédentes gardées dans le layout), `TestNode` non rendus (4 issues = handles de la réponse), paliers calculés à `onMoveEnd` dans `graphViewStore`, disposition sur la hauteur au palier « écrire ».
 - **Diagnostics (A6)** : calculables dans le front (300 ms, sans réseau) ; jugement LLM à la demande seulement.
+- **Journal de reprise locale (ADR-006)** : IndexedDB, `frontend/src/utils/graphJournal.ts` ; aujourd'hui écrit mais jamais relu (`readDocument` sans appelant) et réécrit en entier à chaque modification — viser au plus une écriture par lot d'autosave (mesure sur Voknir, 48 répliques). Reprendre = modification ordinaire (annulable, enregistrée par l'autosave). Tests Vitest avec `fake-indexeddb`. À ne pas confondre avec le journal d'édition (A12).
 - **Journal d'édition (A12)** : artefact distinct avec sa propre `revision`, jamais lu par l'export. **Lots (A13)** : jobs FR87/FR88 étendus par emplacement.
 - **Thèmes (A8, livré)** : `theme/tokenValues.ts` publiés en `var(--…)` ; Papier = second jeu de valeurs.
 
@@ -49,8 +50,9 @@ L'auteur n'ouvre plus « Générer », « Éditer » ou « Graphe » mais une **
 
 ## Cross-Story Dependencies
 
-- Ordre tranche 2 : 20.4 → 20.5 → 20.25 → 20.6 → 20.7 → 18.5b → 18.6 → 18.7 → 20.8 → 18.9 → 20.9 → 18.11 → 20.10 → 20.24 → 20.26 → 20.27. 18.5a (après 20.1) précède 18.5b, qui attend 20.6 et 20.7.
+- Ordre tranche 2 : 20.4 → 20.5 → 20.28 → 20.25 → 20.6 → 20.7 → 18.5b → 18.6 → 18.7 → 20.8 → 18.9 → 20.9 → 18.11 → 20.10 → 20.24 → 20.26 → 20.27. 18.5a (après 20.1) précède 18.5b, qui attend 20.6 et 20.7.
 - 20.2 a retenu le **plan A (360 px)**, mesuré sans nœuds de test : 20.7 reprend ses optimisations et son protocole (`spec-20-2-preuve-performance-cartes-360.md`) ; glisser et frappe se jugent après 20.8.
+- 20.28 (ajoutée le 2026-12-03) précède 20.25 ; elle s'appuie sur l'autosave et l'indicateur 18.8 et doit couvrir la fiche de scène de 20.4.
 - 20.5 crée la scène côté serveur dès ALT+N et pose la table de redirection des anciennes routes, activée par 20.7, 20.11, 20.15 et 20.26.
 - 20.25, 20.26 et 20.27 précèdent 20.11, qui retire la page Générer ; tranche 3 après 20.6, 20.8, 20.25, 20.26 et 20.27. 20.15 attend un mois sans recours au panneau (ou décision de l'auteur) et 20.26.
 - Composant de diff construit en 20.21, réutilisé par 20.17 ; 20.23 après 20.17 ; 20.20 après 20.4, 20.5, 20.6 et 20.16.

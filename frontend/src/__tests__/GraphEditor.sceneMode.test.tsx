@@ -94,6 +94,32 @@ describe('GraphEditor — mode scène (20.5)', () => {
     slot.remove()
   })
 
+  it('journal retrouvé pour le dialogue ouvert : le bandeau de reprise est monté sur le graphe (20.28)', () => {
+    useGraphStore.setState({
+      documentId: 'forgeron',
+      journalRecovery: {
+        documentId: 'forgeron',
+        serverRevision: 3,
+        conflict: false,
+        entry: {
+          documentId: 'forgeron',
+          seq: 4,
+          baseRevision: 3,
+          savedAt: Date.now(),
+          document: { schemaVersion: '1.2.0', nodes: [] },
+          scene: null,
+          layout: {},
+          flagBindings: [],
+          dirty: { scene: false, title: false, flags: false },
+        },
+      },
+    })
+    mountGraphEditor({ mode: 'scene' })
+    expect(screen.getByTestId('graph-canvas')).toContainElement(
+      screen.getByTestId('journal-recovery-banner'),
+    )
+  })
+
   it('drapeau legacyInspector vrai (défaut) : inspecteur monté dans la scène', () => {
     mountGraphEditor({ mode: 'scene' })
     expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()

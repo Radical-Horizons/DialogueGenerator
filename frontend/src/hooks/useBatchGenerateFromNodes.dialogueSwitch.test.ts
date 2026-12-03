@@ -24,9 +24,12 @@ vi.mock('../api/batchNodeGeneration', async () => {
   }
 })
 vi.mock('../api/graph', () => ({ generateNode: vi.fn(), detectContextDropping: vi.fn() }))
-vi.mock('../utils/graphJournal', () => ({
-  setPending: vi.fn().mockResolvedValue(undefined),
-  acknowledgeSnapshot: vi.fn().mockResolvedValue(undefined),
+vi.mock('../utils/graphJournal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/graphJournal')>()),
+  writeJournalEntry: vi.fn().mockResolvedValue(undefined),
+  acknowledgeJournal: vi.fn().mockResolvedValue(undefined),
+  readJournalEntry: vi.fn().mockResolvedValue(null),
+  discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('../components/shared/Toast', () => ({ toastManager: { show: vi.fn() } }))
 

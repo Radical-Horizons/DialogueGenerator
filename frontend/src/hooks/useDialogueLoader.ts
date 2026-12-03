@@ -19,6 +19,7 @@ import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../store/slices/persistenceSlice'
+import { useJournalAvailability } from '../utils/graphJournal'
 
 interface RouteTarget {
   normalizedDialogueId: string
@@ -30,6 +31,17 @@ const AUTOSAVE_TRANSIENT_RETRY_MS = 3000
 
 const EDITION_SAVED_WHILE_DIRTY_WARNING =
   "Ce dialogue vient d'être enregistré depuis l'onglet Édition pendant une modification en cours dans le graphe : la version du graphe va le remplacer."
+
+export const JOURNAL_UNAVAILABLE_WARNING =
+  "Ce navigateur ne garde pas de copie locale de vos modifications : hors ligne, elles restent dans cet onglet tant qu'il est ouvert."
+
+/** Une fois par session : le journal coupé ne se rallume pas avant le rechargement. */
+let journalUnavailableWarned = false
+
+/** Tests : le prochain passage du journal à indisponible avertit de nouveau. */
+export function resetJournalUnavailableWarningForTests(): void {
+  journalUnavailableWarned = false
+}
 
 /** Pause de saisie avant de relire la bibliothèque après un renommage. */
 const TITLE_LIST_REFRESH_MS = 1000
@@ -173,6 +185,13 @@ export function useDialogueLoader(
     },
     [],
   )
+
+  const journalAvailable = useJournalAvailability((s) => s.available)
+  useEffect(() => {
+    if (journalAvailable || journalUnavailableWarned) return
+    journalUnavailableWarned = true
+    toast(JOURNAL_UNAVAILABLE_WARNING, 'warning', 8000)
+  }, [journalAvailable, toast])
 
   /** Enregistre le dialogue ouvert avant d'en charger un autre ; `false` si l'enregistrement a échoué. */
   const saveBeforeLeaving = useCallback(async (): Promise<boolean> => {

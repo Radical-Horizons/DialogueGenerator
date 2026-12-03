@@ -18,9 +18,12 @@ vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn(),
   listPrebuiltAuthorProfilesApi: vi.fn(),
 }))
-vi.mock('../../utils/graphJournal', () => ({
-  setPending: vi.fn().mockResolvedValue(undefined),
-  acknowledgeSnapshot: vi.fn().mockResolvedValue(undefined),
+vi.mock('../../utils/graphJournal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/graphJournal')>()),
+  writeJournalEntry: vi.fn().mockResolvedValue(undefined),
+  acknowledgeJournal: vi.fn().mockResolvedValue(undefined),
+  readJournalEntry: vi.fn().mockResolvedValue(null),
+  discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 // L'historique d'une fiche n'est pas demandé ici, mais le composant l'importe.
 vi.mock('../context/GddEntityHistoryViewer', () => ({ GddEntityHistoryViewer: () => null }))

@@ -14,12 +14,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { cloneJson } from '../utils/cloneJson'
 import * as journal from '../utils/graphJournal'
-import {
-  createQuietTask,
-  queueJournalAck,
-  queueJournalPending,
-  QUIET_WORK_DELAY_MS,
-} from '../utils/quietWork'
+import { createQuietTask, QUIET_WORK_DELAY_MS } from '../utils/quietWork'
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
@@ -35,9 +30,12 @@ vi.mock('../api/graph', () => ({
   calculateLayout: vi.fn(),
 }))
 
-vi.mock('../utils/graphJournal', () => ({
-  setPending: vi.fn(),
-  acknowledgeSnapshot: vi.fn(),
+vi.mock('../utils/graphJournal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/graphJournal')>()),
+  writeJournalEntry: vi.fn().mockResolvedValue(undefined),
+  acknowledgeJournal: vi.fn().mockResolvedValue(undefined),
+  readJournalEntry: vi.fn().mockResolvedValue(null),
+  discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 
 const document = {
@@ -76,8 +74,8 @@ beforeEach(() => {
   vi.mocked(documentsAPI.putDocument).mockReset().mockResolvedValue({ revision: 2 })
   vi.mocked(documentsAPI.putLayout).mockReset().mockResolvedValue({ revision: 2 })
   vi.mocked(graphAPI.validateGraph).mockReset().mockResolvedValue({ errors: [], warnings: [] } as never)
-  vi.mocked(journal.setPending).mockReset().mockResolvedValue(undefined)
-  vi.mocked(journal.acknowledgeSnapshot).mockReset().mockResolvedValue(undefined)
+  vi.mocked(journal.writeJournalEntry).mockReset().mockResolvedValue(undefined)
+  vi.mocked(journal.acknowledgeJournal).mockReset().mockResolvedValue(undefined)
   useGraphStore.getState().resetGraph()
   useGraphViewStore.setState({ dragPositions: null })
 })
@@ -172,24 +170,22 @@ describe('prototype : glisser', () => {
 })
 
 describe('prototype : travaux différés à la pause', () => {
-  it('enregistre tout de suite, puis journalise et valide après la pause', async () => {
+  it('enregistre tout de suite, journalise une fois par enregistrement, valide après la pause', async () => {
     await openDocument(true)
     vi.useFakeTimers()
     editLine('Une suite')
     editLine('Une suite tapée')
-    expect(journal.setPending).not.toHaveBeenCalled()
+    expect(journal.writeJournalEntry).not.toHaveBeenCalled()
 
     await useGraphStore.getState().saveDialogue()
     expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
+    expect(journal.writeJournalEntry).toHaveBeenCalledTimes(1)
+    expect(journal.acknowledgeJournal).toHaveBeenCalledTimes(1)
     expect(graphAPI.validateGraph).not.toHaveBeenCalled()
-    expect(journal.acknowledgeSnapshot).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(QUIET_WORK_DELAY_MS)
     expect(graphAPI.validateGraph).toHaveBeenCalledTimes(1)
-    expect(journal.acknowledgeSnapshot).toHaveBeenCalledTimes(1)
-    // L'accusé couvre l'état en attente : rien à réécrire derrière lui.
-    expect(journal.setPending).not.toHaveBeenCalled()
   })
 
   it('ne valide pas si la saisie a repris ou si le graphe a été vidé entre-temps', async () => {
@@ -207,46 +203,14 @@ describe('prototype : travaux différés à la pause', () => {
     expect(graphAPI.validateGraph).not.toHaveBeenCalled()
   })
 
-  it('drapeau éteint : journal à chaque modification et validation avec l’enregistrement', async () => {
+  it('drapeau éteint : journal à l’enregistrement seulement et validation avec lui', async () => {
     await openDocument(false)
     editLine('Une suite')
-    expect(journal.setPending).toHaveBeenCalledTimes(1)
+    expect(journal.writeJournalEntry).not.toHaveBeenCalled()
     await useGraphStore.getState().saveDialogue()
-    expect(journal.acknowledgeSnapshot).toHaveBeenCalledTimes(1)
+    expect(journal.writeJournalEntry).toHaveBeenCalledTimes(1)
+    expect(journal.acknowledgeJournal).toHaveBeenCalledTimes(1)
     expect(graphAPI.validateGraph).toHaveBeenCalledTimes(1)
-  })
-
-  const snapshot = (ackSeq: number) => ({
-    nodes: [],
-    edges: [],
-    metadata: { title: '', node_count: 0, edge_count: 0 },
-    ackSeq,
-  })
-  const pending = (seq: number) => ({ ...snapshot(0), seq })
-
-  it('un état plus récent que l’accusé reste en attente, écrit après lui', async () => {
-    vi.useFakeTimers()
-    queueJournalPending('doc', pending(3))
-    queueJournalAck('doc', snapshot(2))
-    await vi.advanceTimersByTimeAsync(QUIET_WORK_DELAY_MS)
-
-    expect(journal.acknowledgeSnapshot).toHaveBeenCalledWith('doc', snapshot(2))
-    expect(journal.setPending).toHaveBeenCalledWith('doc', pending(3))
-    expect(vi.mocked(journal.acknowledgeSnapshot).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(journal.setPending).mock.invocationCallOrder[0]
-    )
-  })
-
-  it('changer de document ou masquer la page écrit sans attendre', async () => {
-    vi.useFakeTimers()
-    queueJournalPending('premier', pending(1))
-    queueJournalPending('second', pending(1))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(journal.setPending).toHaveBeenCalledWith('premier', pending(1))
-
-    window.dispatchEvent(new Event('pagehide'))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(journal.setPending).toHaveBeenCalledWith('second', pending(1))
   })
 
   it('une saisie continue repousse le travail, jamais au-delà du délai maximal', () => {

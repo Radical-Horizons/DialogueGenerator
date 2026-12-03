@@ -1,199 +1,176 @@
 /**
- * Journal IndexedDB par document pour le Graph Editor (ADR-006).
- * Structure : documentId → { snapshot, pending }.
- * - snapshot : dernier état reconnu par le serveur (après ack).
- * - pending : dernier état en attente d'ack (pour replay après reconnexion).
+ * Journal IndexedDB d'un dialogue (ADR-006, story 20.28).
+ *
+ * Une entrée par document : exactement ce que le dernier enregistrement non acquitté a envoyé
+ * (document, fiche, disposition, flags) et la révision d'où il part. Écrite une fois par
+ * `saveDialogue`, avant le PUT ; effacée à l'acquittement. Relue à l'ouverture de la scène pour
+ * proposer la reprise après un plantage.
  */
+import { create } from 'zustand'
+import type { SceneSheet } from './sceneSheet'
+import type { DialogueFlagBinding } from '../types/dialogueFlags'
 
 const DB_NAME = 'DialogueGenerator_GraphJournal'
-const STORE_NAME = 'documents'
-const DB_VERSION = 1
+// v2 : l'entrée n'a plus rien de commun avec l'ancien couple snapshot/pending, jamais relu.
+const DB_VERSION = 2
+const STORE_NAME = 'entries'
+const LEGACY_STORE_NAME = 'documents'
 
-export interface GraphSnapshot {
-  nodes: unknown[]
-  edges: unknown[]
-  metadata: { title: string; node_count: number; edge_count: number; filename?: string }
-  ackSeq: number
-}
-
-export interface GraphPending {
-  nodes: unknown[]
-  edges: unknown[]
-  metadata: { title: string; node_count: number; edge_count: number; filename?: string }
+export interface JournalEntry {
+  documentId: string
+  /** `clientSeq` de l'instantané enregistré. */
   seq: number
+  /** Révision du document sur laquelle le PUT est parti. */
+  baseRevision: number
+  savedAt: number
+  /** Document envoyé, sans la fiche. */
+  document: Record<string, unknown>
+  scene: SceneSheet | null
+  /** Disposition telle que le PUT l'envoie (forme persistée). */
+  layout: Record<string, unknown>
+  flagBindings: DialogueFlagBinding[]
+  /**
+   * Ce que l'enregistrement perdu modifiait hors du graphe. Le reste n'est pas repris : la
+   * version du serveur, peut-être plus récente, est gardée, comme sur un 409 de l'autosave.
+   */
+  dirty: { scene: boolean; title: boolean; flags: boolean }
 }
 
-export interface DocumentJournal {
-  snapshot?: GraphSnapshot | null
-  pending?: GraphPending | null
+interface JournalAvailabilityState {
+  available: boolean
+}
+
+/** Passe à faux au premier refus d'IndexedDB ; le journal est alors coupé pour la session. */
+export const useJournalAvailability = create<JournalAvailabilityState>(() => ({ available: true }))
+
+let dbPromise: Promise<IDBDatabase> | null = null
+/** File unique : écritures, acquittements et suppressions s'appliquent dans l'ordre d'appel. */
+let queue: Promise<unknown> = Promise.resolve()
+const lastWrittenSeq = new Map<string, number>()
+
+function markUnavailable(error: unknown): void {
+  if (useJournalAvailability.getState().available) {
+    console.warn('Journal local indisponible :', error)
+    useJournalAvailability.setState({ available: false })
+  }
 }
 
 function openDb(): Promise<IDBDatabase> {
-  if (typeof indexedDB === 'undefined') {
-    return Promise.reject(new Error('IndexedDB not available'))
-  }
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION)
-    req.onerror = () => reject(req.error)
-    req.onsuccess = () => resolve(req.result)
-    req.onupgradeneeded = (e) => {
-      const db = (e.target as IDBOpenDBRequest).result
+  if (dbPromise) return dbPromise
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB not available'))
+      return
+    }
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'))
+    // Bloquée par un onglet de l'ancienne version : l'ouverture attend qu'il cède.
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (db.objectStoreNames.contains(LEGACY_STORE_NAME)) db.deleteObjectStore(LEGACY_STORE_NAME)
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'documentId' })
       }
     }
-  })
-}
-
-function getStore(db: IDBDatabase, mode: IDBTransactionMode = 'readwrite'): IDBObjectStore {
-  return db.transaction(STORE_NAME, mode).objectStore(STORE_NAME)
-}
-
-/** Écrit ou met à jour le snapshot (état acké) pour un document. */
-export async function writeSnapshot(
-  documentId: string,
-  snapshot: GraphSnapshot
-): Promise<void> {
-  const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const store = getStore(db)
-    const getReq = store.get(documentId)
-    getReq.onsuccess = () => {
-      const row: DocumentJournal & { documentId: string } = getReq.result ?? { documentId }
-      row.documentId = documentId
-      row.snapshot = snapshot
-      if (!row.pending) row.pending = null
-      store.put(row)
-      db.close()
-      resolve()
-    }
-    getReq.onerror = () => {
-      db.close()
-      reject(getReq.error)
-    }
-  })
-}
-
-/** Met à jour le pending (dernier état en attente) pour un document. */
-export async function setPending(
-  documentId: string,
-  pending: GraphPending
-): Promise<void> {
-  const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const store = getStore(db)
-    const getReq = store.get(documentId)
-    getReq.onsuccess = () => {
-      const row: DocumentJournal & { documentId: string } = getReq.result ?? { documentId }
-      row.documentId = documentId
-      row.pending = pending
-      if (!row.snapshot) row.snapshot = null
-      store.put(row)
-      db.close()
-      resolve()
-    }
-    getReq.onerror = () => {
-      db.close()
-      reject(getReq.error)
-    }
-  })
-}
-
-/** Lit le journal d'un document (snapshot + pending). */
-export async function readDocument(documentId: string): Promise<DocumentJournal> {
-  const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const store = getStore(db, 'readonly')
-    const req = store.get(documentId)
-    req.onsuccess = () => {
-      db.close()
-      const row = req.result
-      if (!row) {
-        resolve({ snapshot: null, pending: null })
-        return
-      }
-      resolve({
-        snapshot: row.snapshot ?? null,
-        pending: row.pending ?? null,
-      })
-    }
-    req.onerror = () => {
-      db.close()
-      reject(req.error)
-    }
-  })
-}
-
-/** Supprime le pending pour les seq ackés (après ack, on met à jour le snapshot et on clear le pending). */
-export async function clearPending(documentId: string): Promise<void> {
-  const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const store = getStore(db)
-    const getReq = store.get(documentId)
-    getReq.onsuccess = () => {
-      const row: DocumentJournal & { documentId: string } = getReq.result
-      if (!row) {
+    request.onsuccess = () => {
+      const db = request.result
+      // Une autre version de l'app ouverte ailleurs : céder, la connexion suivante se rouvrira.
+      db.onversionchange = () => {
         db.close()
-        resolve()
-        return
+        dbPromise = null
       }
-      row.pending = null
-      store.put(row)
-      db.close()
-      resolve()
+      resolve(db)
     }
-    getReq.onerror = () => {
-      db.close()
-      reject(getReq.error)
-    }
+  })
+  dbPromise = opening
+  // Un échec d'ouverture ne reste pas en cache : la prochaine opération retente.
+  opening.catch(() => {
+    if (dbPromise === opening) dbPromise = null
+  })
+  return opening
+}
+
+function run<T>(
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  return openDb().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, mode)
+        const request = operation(transaction.objectStore(STORE_NAME))
+        let result: T
+        request.onsuccess = () => {
+          result = request.result
+        }
+        transaction.oncomplete = () => resolve(result)
+        transaction.onabort = () => reject(transaction.error ?? request.error)
+        transaction.onerror = () => reject(transaction.error ?? request.error)
+      }),
+  )
+}
+
+function enqueue<T>(work: () => Promise<T>): Promise<T> {
+  const next = queue.then(work)
+  queue = next.catch(() => undefined)
+  return next
+}
+
+/** Rien n'est relayé en erreur : un échec coupe le journal et se lit dans `useJournalAvailability`. */
+export function writeJournalEntry(entry: JournalEntry): Promise<void> {
+  if (!useJournalAvailability.getState().available) return Promise.resolve()
+  return enqueue(async () => {
+    if (!useJournalAvailability.getState().available) return
+    lastWrittenSeq.set(entry.documentId, entry.seq)
+    await run('readwrite', (store) => store.put(entry))
+  }).catch(markUnavailable)
+}
+
+/**
+ * Le PUT de l'instantané `seq` est acquitté. L'entrée s'efface sans être relue, sauf si une
+ * écriture plus récente est passée depuis : elle attend son propre acquittement.
+ */
+export function acknowledgeJournal(documentId: string, seq: number): Promise<void> {
+  if (!useJournalAvailability.getState().available) return Promise.resolve()
+  return enqueue(async () => {
+    const written = lastWrittenSeq.get(documentId)
+    if (written !== undefined && written > seq) return
+    lastWrittenSeq.delete(documentId)
+    await run('readwrite', (store) => store.delete(documentId))
+  }).catch(markUnavailable)
+}
+
+export function readJournalEntry(documentId: string): Promise<JournalEntry | null> {
+  if (!useJournalAvailability.getState().available) return Promise.resolve(null)
+  return enqueue(async () => {
+    const entry = await run<JournalEntry | undefined>('readonly', (store) => store.get(documentId))
+    return entry ?? null
+  }).catch((error: unknown) => {
+    markUnavailable(error)
+    return null
   })
 }
 
-/** Remplace atomiquement le snapshot acké et efface le pending correspondant. */
-export async function acknowledgeSnapshot(
-  documentId: string,
-  snapshot: GraphSnapshot
-): Promise<void> {
-  const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const store = getStore(db)
-    const getReq = store.get(documentId)
-    getReq.onsuccess = () => {
-      const row: DocumentJournal & { documentId: string } =
-        getReq.result ?? { documentId }
-      row.documentId = documentId
-      row.snapshot = snapshot
-      row.pending = null
-      const putReq = store.put(row)
-      putReq.onsuccess = () => {
-        db.close()
-        resolve()
-      }
-      putReq.onerror = () => {
-        db.close()
-        reject(putReq.error)
-      }
-    }
-    getReq.onerror = () => {
-      db.close()
-      reject(getReq.error)
-    }
-  })
+export function discardJournal(documentId: string): Promise<void> {
+  if (!useJournalAvailability.getState().available) return Promise.resolve()
+  return enqueue(async () => {
+    lastWrittenSeq.delete(documentId)
+    await run('readwrite', (store) => store.delete(documentId))
+  }).catch(markUnavailable)
 }
 
-/** Supprime tout le journal d'un document (optionnel, pour tests ou reset). */
-export async function deleteDocument(documentId: string): Promise<void> {
-  const db = await openDb()
-  return new Promise((resolve, reject) => {
-    const store = getStore(db)
-    const req = store.delete(documentId)
-    req.onsuccess = () => {
-      db.close()
-      resolve()
-    }
-    req.onerror = () => {
-      db.close()
-      reject(req.error)
-    }
-  })
+/** Tests : ferme la connexion et repart d'un journal disponible. */
+export async function resetGraphJournalForTests(): Promise<void> {
+  await queue
+  const pending = dbPromise
+  dbPromise = null
+  queue = Promise.resolve()
+  lastWrittenSeq.clear()
+  useJournalAvailability.setState({ available: true })
+  try {
+    const db = await pending
+    db?.close()
+  } catch {
+    // Connexion jamais ouverte.
+  }
 }

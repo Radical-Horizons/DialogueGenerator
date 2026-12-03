@@ -7,6 +7,16 @@ import type { SaveGraphResponse, ValidationErrorDetail } from '../../types/graph
 import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import type { DocumentFieldError } from '../../utils/documentValidationFieldErrors'
 import type { SceneSheet } from '../../utils/sceneSheet'
+import type { JournalEntry } from '../../utils/graphJournal'
+
+/** Story 20.28 : journal local différent du serveur, proposé à la reprise. */
+export interface JournalRecovery {
+  documentId: string
+  entry: JournalEntry
+  /** Le serveur a avancé depuis la révision d'où partait l'enregistrement perdu. */
+  conflict: boolean
+  serverRevision: number
+}
 
 /** Story 2.14 FR35: snapshot du graphe pour undo/redo (incl. SoT document + layout). */
 export interface GraphSnapshot {
@@ -338,6 +348,13 @@ export interface GraphState {
   // Pending save
   markDirty: () => void
 
+  /** Story 20.28 : enregistrement perdu retrouvé dans le journal local, en attente du choix de l'auteur. */
+  journalRecovery: JournalRecovery | null
+  /** Applique le journal comme une modification annulable ; l'autosave l'enregistre. */
+  resumeJournal: () => void
+  /** Efface le journal proposé sans rien changer au graphe. */
+  discardJournalRecovery: () => void
+
   setShowDeleteNodeConfirm: (show: boolean) => void
 
   setDocumentFieldErrors: (errors: DocumentFieldError[]) => void
@@ -401,4 +418,5 @@ export const initialState = {
   undoStack: [] as GraphSnapshot[],
   redoStack: [] as GraphSnapshot[],
   historyAnnouncement: null as { message: string; seq: number } | null,
+  journalRecovery: null as JournalRecovery | null,
 }
