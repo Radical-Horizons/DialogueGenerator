@@ -1,7 +1,7 @@
 /**
  * Fiche de scène dans le store : lecture, enregistrement, conflit, générations (story 20.4).
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
 import { useContextStore } from '../store/contextStore'
@@ -293,6 +293,11 @@ describe('graphies des locuteurs', () => {
 })
 
 describe('générations du dialogue ouvert', () => {
+  const llmBefore = { model: useLLMStore.getState().model, reasoningEffort: useLLMStore.getState().reasoningEffort }
+  afterEach(() => {
+    useLLMStore.setState(llmBefore)
+  })
+
   /** Dialogue à deux répliques reliées, pour régénérer la seconde. */
   async function openRegenerable(scene?: Record<string, unknown>, data: object = {}) {
     await open('a', documentOf([STRAIGHT, STRAIGHT], scene))
@@ -336,10 +341,22 @@ describe('générations du dialogue ouvert', () => {
       reasoning_effort: 'high',
     })
     expect(vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]).toMatchObject({
+      llm_model_identifier: 'gpt-6.2-sol',
       max_context_tokens: 20000,
       reasoning_effort: 'high',
     })
-    useLLMStore.setState({ reasoningEffort: 'default' })
+  })
+
+  it('régénération : le modèle de session part avec le raisonnement filtré pour lui (20.25)', async () => {
+    useLLMStore.setState({ model: 'gpt-6-luna', reasoningEffort: 'none' })
+    await openRegenerable(sheetOf(STRAIGHT, 'Forge'))
+
+    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
+
+    expect(vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]).toMatchObject({
+      llm_model_identifier: 'gpt-6-luna',
+      reasoning_effort: 'none',
+    })
   })
 
   it('régénération d’un dialogue sans fiche : la fiche est enregistrée', async () => {

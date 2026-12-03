@@ -2,7 +2,7 @@
 title: 'Story 20.25, lot A — Le tiroir Contexte, l''aperçu du prompt et les réglages de génération'
 type: 'feature'
 created: '2026-12-03'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'fa6b417a52627f0962592fc615e29eb680f172bf'
@@ -63,15 +63,15 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Serveur : `render_built`, fonction de prompt partagée, sections du board, endpoint `prompt-preview` ; `max_context_tokens` et `reasoning_effort` dans les requêtes de generate-node, régénération, lot, estimation, appliqués à la fabrique et au client.
-- [ ] `tests/api/test_graph_prompt_preview.py` (+ tests des voies de génération) -- Σ sections, même texte que l'estimation, rôles, figurant, budget transmis, raisonnement appliqué, invité refusé.
-- [ ] `api/graph.ts`, `types/graph.ts`, `llmStore.ts`, `sceneSheet.ts` -- client, réglages, envoi par les quatre voies.
-- [ ] `hooks/useScenePromptPreview.ts` ; `components/scene/shell/SceneContextDrawer.tsx` (+ sous-composants) ; `SceneStatusBar.tsx` ; `inert` des tiroirs.
-- [ ] `components/context/` -- source injectable pour suggestions et optimisation, défaut inchangé pour Générer.
-- [ ] `GraphContextDroppingPanel.tsx`, `uiSlice.ts` -- fiche de scène.
-- [ ] Vitest : matrice, chaque fonction reprise, compatibilité de la page Générer.
-- [ ] `e2e/` -- tiroir ouvert depuis la barre, sections et réglage du budget.
-- [ ] README § 13 (lignes « Colonne Contexte GDD », « Colonne droite » et « Colonne Contexte (suggestions…) », part du tiroir), `sprint-status.yaml` (`in-progress`).
+- [x] Serveur : `render_built`, fonction de prompt partagée, sections du board, endpoint `prompt-preview` ; `max_context_tokens` et `reasoning_effort` dans les requêtes de generate-node, régénération, lot, estimation, appliqués à la fabrique et au client.
+- [x] `tests/api/test_graph_prompt_preview.py` (+ tests des voies de génération) -- Σ sections, même texte que l'estimation, rôles, figurant, budget transmis, raisonnement appliqué, invité refusé.
+- [x] `api/graph.ts`, `types/graph.ts`, `llmStore.ts`, `sceneSheet.ts` -- client, réglages, envoi par les quatre voies.
+- [x] `hooks/useScenePromptPreview.ts` ; `components/scene/shell/SceneContextDrawer.tsx` (+ sous-composants) ; `SceneStatusBar.tsx` ; `inert` des tiroirs.
+- [x] `components/context/` -- source injectable pour suggestions et optimisation, défaut inchangé pour Générer.
+- [x] `GraphContextDroppingPanel.tsx`, `uiSlice.ts` -- fiche de scène.
+- [x] Vitest : matrice, chaque fonction reprise, compatibilité de la page Générer.
+- [x] `e2e/` -- tiroir ouvert depuis la barre, sections et réglage du budget.
+- [x] README § 13 (lignes « Colonne Contexte GDD », « Colonne droite » et « Colonne Contexte (suggestions…) », part du tiroir), `sprint-status.yaml` (`in-progress`).
 
 **Acceptance Criteria:**
 - Given le tiroir ouvert, when on génère la suite affichée, then le prompt envoyé est celui de l'aperçu.
@@ -82,6 +82,37 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+| # | Source | Constat | Verdict | Preuve | Route |
+|---|---|---|---|---|---|
+| 1 | verification-gap | Lot serveur : budget et raisonnement jamais vérifiés jusqu'au service et au client | medium | aucun test de `start_batch_generate_from_nodes_job` ne lit ces champs (relevé du relecteur) | patch |
+| 2 | verification-gap | Lot front : `useBatchGenerateFromNodes` n'est pas vérifié pour ces champs | medium | aucun test du hook ne les lit | patch |
+| 3 | blind + gap | `GRAPH_AUTO_CONTEXT_TOKENS = 40000` copié de `Defaults.CONTEXT_TOKENS` sans lien | low | `graphGenerationSettings.ts` ; correction directe : commentaire de synchro | patch |
+| 4 | blind | `expand-tree` sans budget ni raisonnement | false | aucun appel à `expand-tree` dans `frontend/src` : pas une génération de la scène | rejet |
+| 5 | blind | Le serveur ne vérifie pas le niveau contre le modèle | low | le front filtre (`reasoningEffortFor`, aussi pour une valeur périmée du stockage) ; seul un appel direct est touché | rejet |
+| 6 | blind | Repli sol → luna avec le même niveau | false | tout niveau proposé pour sol (sans `none`) est accepté par luna | rejet |
+| 7 | blind | « AUTO : tout passe tel quel » est faux (plafond 40 000, et 80 000 laisse plus passer) | medium | phrase imposée par la spec gelée et le board | report (auteur) |
+| 8 | blind | Coût sans le raisonnement ; « 1 OPTION » fixe | low | estimation de `estimate-cost` antérieure à la story ; la suite affichée est un seul nœud | rejet (raisonnement : report) |
+| 9 | blind | Tiroir vidé à chaque relance : contenu et focus perdus après « retirer » | medium | `useScenePromptPreview` remet `data` à `null` dès que la clé change | patch |
+| 10 | blind | `prompt-preview` sans cache, deux constructions par changement | medium | `estimate-cost` a un TTLCache, l'aperçu non | report |
+| 11 | blind | Toute erreur de l'aperçu en 500 | low | même motif qu'`estimate-cost` | rejet |
+| 12 | blind + edge | Tokens par fiche indexés par nom seul (collision entre catégories) | low | rare (même nom dans deux catégories), correction non triviale | rejet |
+| 13 | blind | « Accepter tout » écrit la fiche une fois par suggestion (N annulations) | medium | `acceptAllSuggestionsByType` → `updateScene` par suggestion | patch |
+| 14 | blind + edge | Annuler l'optimisation restaure toute la fiche | medium | `snapshot` → `updateScene(() => before)` écrase les autres modifications | patch |
+| 15 | blind | Modales du tiroir sans piège de TAB, focus non rendu | medium | `useModalDrawer` inactif pendant la modale | patch |
+| 16 | blind | Raisonnement invisible dans la barre d'état | false | la spec et le board le placent dans le tiroir | rejet |
+| 17 | blind | Tests serveur manquants (client sans raisonnement…) | low | correction directe : un test | patch |
+| 18 | blind | `sceneSheet.store.test.ts` remet `reasoningEffort` en fin de test, pas en `afterEach` | low | correction directe | patch |
+| 19 | blind | Description de FICHE DE SCÈNE ≠ ce qui est compté | low | libellé du board | rejet |
+| 20 | edge | Régénération : niveau filtré pour le modèle de session, requête sans modèle | medium | `regenerateNode` n'envoie pas `llm_model_identifier` : luna + `none` → sol refuse | patch |
+| 21 | edge | Σ sections ≠ total si le déficit dépasse le contexte | false | le déficit vient de l'arrondi du ratio (≤ 2 tokens) | rejet |
+| 22 | edge | `inert` partagé entre classeur et tiroir | false | le classeur (< 1024 px) est modal : CONTEXTE est `inert` pendant qu'il est ouvert | rejet |
+| 23 | edge | `contextOpen` reste vrai quand le tiroir est masqué, il se rouvre seul | low | correction directe : refermer quand il ne peut pas s'afficher | patch |
+| 24 | edge | Suggestions ignorées jamais remises à zéro | low | remises à zéro au remontage | rejet |
+| 25 | edge | Cible disparue avant le debounce → indisponible | low | transitoire | rejet |
+| 26 | edge | Réponse renvoie un `reasoning_effort` non appliqué (Mistral) | low | appel direct seulement | rejet |
+| 27 | edge | L'aperçu ignore la consigne tapée dans le panneau IA | false | l'aperçu montre la suite sans consigne ; même construction que la génération | rejet |
+| 28 | edge | `validateLoreExplicit` n'a aucun appelant en production | medium | antérieur à la story | report |
 
 ## Verification
 

@@ -1,8 +1,9 @@
 /**
  * Modale ouverte depuis le tiroir Contexte (prompt complet, règles de contexte) : par-dessus
- * l'enveloppe, ÉCHAP la ferme sans fermer le tiroir, le focus revient au lien d'ouverture.
+ * l'enveloppe, ÉCHAP la ferme sans fermer le tiroir, TAB reste dedans, le focus revient au
+ * bouton d'ouverture.
  */
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import {
   redesignFont,
   redesignHairline,
@@ -12,6 +13,31 @@ import {
 } from '../../../theme/redesignTokens'
 import { STATUS_POPOVER_SHADOW } from './statusBarStyles'
 import { drawerLinkStyle } from './contextDrawerStyles'
+import { useModalDrawer } from './useModalDrawer'
+
+/** Élément qui a le focus au premier rendu : le bouton qui vient d'ouvrir la modale. */
+function useOpenerRef() {
+  const openerRef = useRef<HTMLElement | null>(null)
+  if (openerRef.current === null && typeof document !== 'undefined') {
+    openerRef.current = document.activeElement as HTMLElement | null
+  }
+  return openerRef
+}
+
+/**
+ * Piège de focus d'une modale existante (optimisation) ouverte depuis le tiroir : la monter
+ * seulement quand la modale est ouverte.
+ */
+export function SceneModalFocusTrap({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const panelRef = useRef<HTMLDivElement>(null)
+  const openerRef = useOpenerRef()
+  useModalDrawer({ panelRef, onClose, returnFocusRef: openerRef })
+  return (
+    <div ref={panelRef} style={{ display: 'contents' }}>
+      {children}
+    </div>
+  )
+}
 
 export function SceneDrawerModal({
   title,
@@ -28,25 +54,8 @@ export function SceneDrawerModal({
   const panelRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
-
-  useLayoutEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
-    panelRef.current?.focus()
-    return () => {
-      if (opener?.isConnected) opener.focus()
-    }
-  }, [])
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      onCloseRef.current()
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [])
+  const openerRef = useOpenerRef()
+  useModalDrawer({ panelRef, onClose, returnFocusRef: openerRef })
 
   return (
     <div

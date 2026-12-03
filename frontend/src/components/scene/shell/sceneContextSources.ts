@@ -31,14 +31,20 @@ const CATEGORY_OF: Record<SuggestionEntityType, MentionCategory> = {
   community: 'communities',
 }
 
-/** Une fiche suggérée rejoint les fiches liées de la scène (PNJ, PJ, lieu et doublon ignorés). */
-export function acceptSceneSuggestion(type: SuggestionEntityType, name: string): void {
+/**
+ * Les fiches suggérées rejoignent les fiches liées de la scène (PNJ, PJ, lieu et doublon
+ * ignorés), en une seule écriture : « Accepter tout » = un seul pas d'annulation.
+ */
+export function acceptSceneSuggestions(type: SuggestionEntityType, names: string[]): void {
+  if (names.length === 0) return
   const category = CATEGORY_OF[type]
   const catalog = mentionCatalogs(useSceneCatalogStore.getState())[category]
-  const { entryId } = sceneRefFor(name, catalog)
-  useGraphStore
-    .getState()
-    .updateScene((sheet) => addMentionedEntry(sheet, category, name, entryId))
+  useGraphStore.getState().updateScene((sheet) =>
+    names.reduce(
+      (current, name) => addMentionedEntry(current, category, name, sceneRefFor(name, catalog).entryId),
+      sheet,
+    ),
+  )
 }
 
 type Generation = SceneGeneration & { authorProfile: string | undefined }
@@ -96,29 +102,31 @@ export function useSceneSuggestionsSource(generation: Generation, enabled: boole
     () => fetched.filter((item) => !ignored.includes(`${item.type}:${item.name}`)),
     [fetched, ignored],
   )
-  const ignore = useCallback((type: SuggestionEntityType, name: string) => {
-    setIgnored((list) => [...list, `${type}:${name}`])
+  const ignoreAll = useCallback((type: SuggestionEntityType, names: string[]) => {
+    setIgnored((list) => [...list, ...names.map((name) => `${type}:${name}`)])
   }, [])
-  const accept = useCallback(
-    (type: SuggestionEntityType, name: string) => {
-      acceptSceneSuggestion(type, name)
-      ignore(type, name)
+  const acceptAll = useCallback(
+    (type: SuggestionEntityType, names: string[]) => {
+      acceptSceneSuggestions(type, names)
+      ignoreAll(type, names)
     },
-    [ignore],
+    [ignoreAll],
+  )
+  const namesOf = useCallback(
+    (type: SuggestionEntityType) => suggestions.filter((item) => item.type === type).map((item) => item.name),
+    [suggestions],
   )
 
   return useMemo(
     () => ({
       suggestions,
-      acceptSuggestion: accept,
-      ignoreSuggestion: ignore,
-      acceptAllSuggestionsByType: (type) =>
-        suggestions.filter((item) => item.type === type).forEach((item) => accept(type, item.name)),
-      ignoreAllSuggestionsByType: (type) =>
-        suggestions.filter((item) => item.type === type).forEach((item) => ignore(type, item.name)),
+      acceptSuggestion: (type, name) => acceptAll(type, [name]),
+      ignoreSuggestion: (type, name) => ignoreAll(type, [name]),
+      acceptAllSuggestionsByType: (type) => acceptAll(type, namesOf(type)),
+      ignoreAllSuggestionsByType: (type) => ignoreAll(type, namesOf(type)),
       emptyMessage: 'Aucune fiche liée au PNJ, au PJ ou au lieu qui manque à la scène.',
     }),
-    [suggestions, accept, ignore],
+    [suggestions, acceptAll, ignoreAll, namesOf],
   )
 }
 
@@ -138,9 +146,10 @@ export function useSceneOptimizeSource(generation: Generation): ContextOptimizeS
       }),
       apply: (proposed) =>
         useGraphStore.getState().updateScene((sheet) => applySelectionsToSheet(sheet, proposed)),
+      // Annuler ne rend que les fiches liées : budget, brief ou PNJ modifiés entre-temps restent.
       snapshot: () => {
-        const before = effectiveSceneSheet(useGraphStore.getState())
-        return () => useGraphStore.getState().updateScene(() => before)
+        const { linkedEntries } = effectiveSceneSheet(useGraphStore.getState())
+        return () => useGraphStore.getState().updateScene((sheet) => ({ ...sheet, linkedEntries }))
       },
     }),
     [generation],

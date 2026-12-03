@@ -267,12 +267,10 @@ def test_estimate_counts_scene_tone_and_profile(
     (_assert_scene_in if scene else _assert_scene_absent)(counted[0])
 
 
-def test_batch_job_passes_scene_tone_and_profile_to_every_parent(
-    client: TestClient,
-    orchestrator: GraphNodeOrchestrator,
-    llm_client: MagicMock,
-) -> None:
-    """Le job (N >= 10) : la route transmet au service, le service au prompt."""
+def _run_batch_job(
+    client: TestClient, orchestrator: GraphNodeOrchestrator, extra: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Lance un job de 10 parents et renvoie les arguments reçus par ``generate_batch``."""
     batch_service = BatchNodeGenerationService(orchestrator=orchestrator)
     seen: Dict[str, Any] = {}
     real_generate = batch_service.generate_batch
@@ -305,7 +303,7 @@ def test_batch_job_passes_scene_tone_and_profile_to_every_parent(
     with client:
         response = client.post(
             f"{BASE}/batch-generate-from-nodes/jobs",
-            json={"parents": parents, **SCENE},
+            json={"parents": parents, **extra},
         )
         assert response.status_code == 202, response.text
         job_url = f"{BASE}/batch-generate-from-nodes/jobs/{response.json()['job_id']}"
@@ -317,10 +315,35 @@ def test_batch_job_passes_scene_tone_and_profile_to_every_parent(
 
     assert job["status"] == "completed", job
     assert [item["status"] for item in job["report"]["items"]] == ["ok"] * len(parents)
+    return seen
+
+
+def test_batch_job_passes_scene_tone_and_profile_to_every_parent(
+    client: TestClient,
+    orchestrator: GraphNodeOrchestrator,
+    llm_client: MagicMock,
+) -> None:
+    """Le job (N >= 10) : la route transmet au service, le service au prompt."""
+    seen = _run_batch_job(client, orchestrator, SCENE)
 
     assert seen["narrative_tags"] == TONES
     assert seen["author_profile"] == PROFILE
     prompts = _sent(llm_client)
-    assert len(prompts) >= len(parents)
+    assert len(prompts) >= 10
     for prompt in prompts:
         _assert_scene_in(prompt)
+
+
+def test_batch_job_applies_budget_and_reasoning(
+    client: TestClient,
+    orchestrator: GraphNodeOrchestrator,
+    llm_client: MagicMock,
+) -> None:
+    """Story 20.25 : le job porte le budget de la fiche et le raisonnement de session."""
+    llm_client.reasoning_effort = None
+    seen = _run_batch_job(
+        client, orchestrator, {"max_context_tokens": 20000, "reasoning_effort": "high"}
+    )
+
+    assert seen["max_context_tokens"] == 20000
+    assert llm_client.reasoning_effort == "high"

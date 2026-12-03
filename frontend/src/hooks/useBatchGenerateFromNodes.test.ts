@@ -112,7 +112,7 @@ describe('useBatchGenerateFromNodes', () => {
     graphState.nodes = defaultNodes
     graphState.dialogueMetadata = { filename: 'demo.json', node_count: 3, edge_count: 0 }
     graphState.scene = null
-    useLLMStore.setState({ model: 'gpt-6-luna' })
+    useLLMStore.setState({ model: 'gpt-6-luna', reasoningEffort: 'default' })
     generateFromNode.mockResolvedValue({
       nodeId: 'new-1',
       batchInfo: {
@@ -302,6 +302,39 @@ describe('useBatchGenerateFromNodes', () => {
     expect(first.context_selections.characters_full).toEqual(['PNJ de la fiche'])
     expect(first.user_instructions).toBe(
       `Brief de la scène : Il demande une réparation.\n\n${SCENE_DEFAULT_INSTRUCTION}`,
+    )
+  })
+
+  it('job serveur : budget de la fiche et raisonnement de session (20.25)', async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `n${i}`)
+    graphState.nodes = ids.map((id) => ({
+      id,
+      type: 'dialogueNode',
+      position: { x: 0, y: 0 },
+      data: { choices: [{ text: '1' }] },
+    })) as typeof defaultNodes
+    graphState.scene = {
+      npcs: [{ name: 'PNJ de la fiche', entryId: null }],
+      pc: { name: 'Uresaïr', entryId: null },
+      place: null,
+      brief: '',
+      linkedEntries: [],
+      contextBudget: 20000,
+    }
+    useLLMStore.setState({ model: 'gpt-6.2-sol', reasoningEffort: 'high' })
+    vi.mocked(batchApi.startBatchGenerateFromNodesJob).mockResolvedValue({
+      job_id: 'job-1',
+      status: 'queued',
+      total: 10,
+    })
+
+    const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+    await act(async () => {
+      await result.current.startBatchGenerate(ids)
+    })
+
+    expect(batchApi.startBatchGenerateFromNodesJob).toHaveBeenCalledWith(
+      expect.objectContaining({ max_context_tokens: 20000, reasoning_effort: 'high' }),
     )
   })
 

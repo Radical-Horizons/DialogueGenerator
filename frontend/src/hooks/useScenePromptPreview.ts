@@ -70,10 +70,13 @@ export function useScenePromptPreview({ enabled }: { enabled: boolean }): SceneP
   }, [key])
 
   const current = key && result?.key === key ? result : null
+  // Pendant le recalcul, l'aperçu précédent reste affiché : démonter les sections ferait perdre
+  // le focus du bouton qui vient de déclencher le recalcul (« retirer », COMPLET/EXTRAIT).
+  const shown = key && result && !result.error ? result.data : null
   return {
     targetId,
     targetIsOpening: isOpening,
-    data: current?.data ?? null,
+    data: shown,
     loading: Boolean(key) && !current,
     error: current?.error ?? false,
   }

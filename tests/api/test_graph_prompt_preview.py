@@ -302,3 +302,15 @@ def test_fallback_client_forwards_reasoning_effort() -> None:
     assert first.reasoning_effort == "high"
     fallback.reasoning_effort = "low"
     assert first.reasoning_effort == "low"
+
+
+def test_apply_reasoning_effort_ignores_client_without_reasoning() -> None:
+    """Un client sans raisonnement (Mistral, factice) n'est pas touché."""
+    from api.routers.graph_router_helpers import apply_reasoning_effort
+
+    class _NoReasoningClient:
+        pass
+
+    llm_client = _NoReasoningClient()
+    apply_reasoning_effort(llm_client, "high")
+    assert not hasattr(llm_client, "reasoning_effort")

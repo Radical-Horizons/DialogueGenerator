@@ -290,6 +290,22 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(useGraphStore.getState().scene?.linkedEntries).toEqual([])
   })
 
+  it('pendant le recalcul, les sections restent affichées (le bouton « retirer » ne se démonte pas)', async () => {
+    render(<Harness />)
+    const drawer = await openDrawer()
+    await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Retirer Ama' })).toBeInTheDocument())
+    vi.mocked(graphAPI.previewPrompt).mockReturnValue(new Promise(() => {}))
+    const callsBefore = vi.mocked(graphAPI.previewPrompt).mock.calls.length
+
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Ama : passer en extrait' }))
+    elapseDebounce()
+    await waitFor(() => expect(vi.mocked(graphAPI.previewPrompt).mock.calls.length).toBeGreaterThan(callsBefore))
+
+    expect(within(drawer).getByRole('region', { name: 'Fiches liées' })).toBeInTheDocument()
+    expect(within(drawer).getByRole('button', { name: 'Retirer Ama' })).toBeInTheDocument()
+    expect(within(drawer).getByTestId('context-drawer-total')).toBeInTheDocument()
+  })
+
   it('accepter une suggestion ajoute la fiche à la scène, pas au contexte global', async () => {
     vi.mocked(contextAPI.getSuggestions).mockResolvedValue({
       suggestions: [{ type: 'location', name: 'Caravane-atelier' }],
@@ -336,6 +352,16 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     fireEvent.click(accept)
     expect(useGraphStore.getState().scene?.linkedEntries[0].mode).toBe('excerpt')
     expect(useContextStore.getState().selections.characters_excerpt ?? []).not.toContain('Ama')
+
+    // Annuler ne rend que les fiches liées : le brief et le budget modifiés entre-temps restent.
+    act(() => {
+      useGraphStore.getState().updateScene((sheet) => ({ ...sheet, brief: 'Nouveau brief.', contextBudget: 20000 }))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler (restaurer la sélection)' }))
+    const scene = useGraphStore.getState().scene
+    expect(scene?.linkedEntries[0].mode).toBe('full')
+    expect(scene?.brief).toBe('Nouveau brief.')
+    expect(scene?.contextBudget).toBe(20000)
   })
 
   it('aperçu en échec : « APERÇU INDISPONIBLE », aucun chiffre', async () => {
@@ -388,6 +414,43 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByTestId('context-prompt-modal')).not.toBeInTheDocument()
     expect(screen.getByTestId('scene-context-drawer')).toBeInTheDocument()
+  })
+
+  it('modale « Règles de contexte » : TAB reste dedans, ÉCHAP rend le focus au bouton', async () => {
+    render(<Harness />)
+    const drawer = await openDrawer()
+    const opener = within(drawer).getByRole('button', { name: 'Règles de contexte' })
+    opener.focus()
+    fireEvent.click(opener)
+    const modal = screen.getByTestId('context-rules-modal')
+    const close = within(modal).getByRole('button', { name: 'Fermer' })
+    close.focus()
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(modal.contains(document.activeElement)).toBe(true)
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByTestId('context-rules-modal')).not.toBeInTheDocument()
+    expect(screen.getByTestId('scene-context-drawer')).toBeInTheDocument()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('« Accepter tout » : une seule écriture de la fiche', async () => {
+    vi.mocked(contextAPI.getSuggestions).mockResolvedValue({
+      suggestions: [
+        { type: 'location', name: 'Caravane-atelier' },
+        { type: 'location', name: 'Route du col' },
+      ],
+    })
+    render(<Harness />)
+    const drawer = await openDrawer()
+    await within(drawer).findByRole('button', { name: 'Accepter Caravane-atelier' })
+    const updateScene = vi.spyOn(useGraphStore.getState(), 'updateScene')
+    useGraphStore.setState({ updateScene })
+    fireEvent.click(within(drawer).getByRole('button', { name: /accepter tout/i }))
+    expect(updateScene).toHaveBeenCalledTimes(1)
+    expect(useGraphStore.getState().scene?.linkedEntries.map((entry) => entry.name)).toEqual(
+      expect.arrayContaining(['Caravane-atelier', 'Route du col']),
+    )
   })
 
   it('invité : CONTEXTE en texte, pas de tiroir, aucun appel', () => {

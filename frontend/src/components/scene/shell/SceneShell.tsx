@@ -244,8 +244,15 @@ export function SceneShell() {
         : sceneId
 
   // Invité, lecture seule, scène absente ou fenêtre étroite : pas de tiroir.
-  const contextDrawerShown =
-    contextOpen && !sceneReadOnly && !layout.compact && canOpenScene && storeHoldsScene
+  const contextDrawerAllowed = !sceneReadOnly && !layout.compact && canOpenScene && storeHoldsScene
+  const contextDrawerShown = contextOpen && contextDrawerAllowed
+  // Fermé pour de bon dès qu'il ne peut plus s'afficher : il ne revient pas seul plus tard.
+  useEffect(() => {
+    if (!contextDrawerAllowed) setContextOpen(false)
+  }, [contextDrawerAllowed])
+  useEffect(() => {
+    setContextOpen(false)
+  }, [sceneId])
 
   const sceneFilename = currentEntry?.filename ?? (sceneId ? `${sceneId}.json` : null)
   const editHref = sceneFilename

@@ -3,7 +3,7 @@
  * scène : suggestions, optimisation sous budget, règles de contexte, et pour une réplique
  * sélectionnée le diagnostic de sa génération (pertinence, usage des sections, comparaison).
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { SceneGeneration } from '../../../utils/sceneSheet'
 import { redesignText } from '../../../theme/redesignTokens'
 import { ContextSuggestionsPanel } from '../../context/ContextSuggestionsPanel'
@@ -11,7 +11,7 @@ import { ContextOptimizeModal } from '../../context/ContextOptimizeModal'
 import { ContextRelevancePanel } from '../../context/ContextRelevancePanel'
 import { ContextUsagePanel } from '../../context/ContextUsagePanel'
 import { ContextRulesEditor } from '../../context/ContextRulesEditor'
-import { SceneDrawerModal } from './SceneDrawerModal'
+import { SceneDrawerModal, SceneModalFocusTrap } from './SceneDrawerModal'
 import { useSceneOptimizeSource, useSceneSuggestionsSource } from './sceneContextSources'
 import { drawerLinkStyle, monoCaps, sectionStyle } from './contextDrawerStyles'
 
@@ -32,19 +32,6 @@ export function SceneContextTools({
   const suggestions = useSceneSuggestionsSource(generation, true)
   const optimize = useSceneOptimizeSource(generation)
   const [applied, setApplied] = useState(false)
-
-  // La modale d'optimisation n'écoute pas ÉCHAP ; le tiroir lui a laissé la main.
-  useEffect(() => {
-    if (modal !== 'optimize') return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-      onModalChange(null)
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [modal, onModalChange])
 
   return (
     <section aria-label="Outils du contexte" data-testid="context-drawer-tools" style={sectionStyle}>
@@ -71,12 +58,17 @@ export function SceneContextTools({
           <ContextUsagePanel />
         </div>
       )}
-      <ContextOptimizeModal
-        open={modal === 'optimize'}
-        onClose={() => onModalChange(null)}
-        onApplied={() => setApplied(true)}
-        source={optimize}
-      />
+      {modal === 'optimize' && (
+        // La modale d'optimisation n'écoute pas ÉCHAP et ne piège pas TAB : le tiroir s'en charge.
+        <SceneModalFocusTrap onClose={() => onModalChange(null)}>
+          <ContextOptimizeModal
+            open
+            onClose={() => onModalChange(null)}
+            onApplied={() => setApplied(true)}
+            source={optimize}
+          />
+        </SceneModalFocusTrap>
+      )}
       {modal === 'rules' && (
         <SceneDrawerModal title="RÈGLES DE CONTEXTE" onClose={() => onModalChange(null)} testId="context-rules-modal">
           <ContextRulesEditor />

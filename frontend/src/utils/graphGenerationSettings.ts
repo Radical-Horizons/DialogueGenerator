@@ -50,5 +50,9 @@ export function currentGraphGenerationSettings(
   })
 }
 
-/** Plafond serveur du budget AUTO d'une génération du graphe (`Defaults.CONTEXT_TOKENS`). */
+/**
+ * Plafond serveur du budget AUTO d'une génération du graphe.
+ *
+ * Doit correspondre à `Defaults.CONTEXT_TOKENS` de constants.py (aucun endpoint ne l'expose).
+ */
 export const GRAPH_AUTO_CONTEXT_TOKENS = 40000
