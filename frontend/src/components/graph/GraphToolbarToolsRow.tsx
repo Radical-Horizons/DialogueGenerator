@@ -63,7 +63,7 @@ export function GraphToolbarToolsGroup(props: GraphToolbarToolsRowProps) {
           onToggle={props.onToggleScenarioPlaythrough}
         />
       )}
-      {!isNarrowToolbar && (
+      {!isNarrowToolbar && !props.omitActionsMenu && (
         <GraphActionsDropdown
           canEditGraph={canEditGraph}
           menuEnabled={actionsMenuEnabled}

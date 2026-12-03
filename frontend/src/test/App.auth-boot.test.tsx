@@ -43,6 +43,10 @@ vi.mock('../pages/GraphEditorPage', () => ({
   GraphEditorPage: () => <div>graph</div>,
 }))
 
+vi.mock('../components/scene/shell/SceneShell', () => ({
+  SceneShell: () => <div>scene</div>,
+}))
+
 vi.mock('../components/admin/UserManagementPanel', () => ({
   UserManagementPanel: () => <div>users</div>,
 }))

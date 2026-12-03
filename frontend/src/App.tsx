@@ -7,6 +7,7 @@ import { Dashboard } from './components/layout/Dashboard'
 import { UnityDialoguesPage } from './components/unityDialogues/UnityDialoguesPage'
 import { UsageDashboard } from './components/usage/UsageDashboard'
 import { GraphEditorPage } from './pages/GraphEditorPage'
+import { SceneShell } from './components/scene/shell/SceneShell'
 import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
@@ -179,6 +180,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <GraphEditorPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/scene"
+          element={
+            <ProtectedRoute>
+              <SceneShell />
             </ProtectedRoute>
           }
         />

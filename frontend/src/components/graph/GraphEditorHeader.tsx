@@ -3,6 +3,7 @@
  * JSX presentation extrait en sous-composants (Story 17.9) ; layout narrow/confort via hook 17.10.
  */
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useGraphStore } from '../../store/graphStore'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { buildGraphToolbarRootStyle, useGraphToolbarLayoutMode } from '../../hooks/useGraphToolbarLayoutMode'
@@ -13,6 +14,9 @@ import {
   GraphToolbarStatusRow,
 } from './GraphToolbarStatusRow'
 import { GraphToolbarToolsGroup, GraphToolbarToolsRow } from './GraphToolbarToolsRow'
+import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
+import { GraphActionsDropdown } from './GraphActionsDropdown'
+import { OpenInSceneLink } from './OpenInSceneLink'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 
 interface GraphEditorHeaderProps {
@@ -37,6 +41,11 @@ interface GraphEditorHeaderProps {
   onToggleDialoguePreview?: () => void
   /** Slot titre narrow — sélecteur dialogue (Story 17.7). */
   headerSelector?: ReactNode
+  /**
+   * Vue Graphe d'une scène (story 20.5) : sans titre, retour ni état d'enregistrement ;
+   * ↶ ↷ et Actions ▾ partent dans la barre de vue de l'enveloppe, par ce portail.
+   */
+  scene?: { viewBarSlot: HTMLElement | null }
 }
 
 export function GraphEditorHeader({
@@ -57,7 +66,9 @@ export function GraphEditorHeader({
   scenarioPlaythroughActive = false,
   onToggleScenarioPlaythrough,
   headerSelector,
+  scene,
 }: GraphEditorHeaderProps) {
+  const inScene = scene !== undefined
   const {
     nodes,
     edges,
@@ -126,11 +137,13 @@ export function GraphEditorHeader({
 
   const {
     toolbarRef,
-    isNarrow: isNarrowToolbar,
+    isNarrow: isNarrowLayout,
     chrome,
     chromeStyles,
     rootLayout,
   } = useGraphToolbarLayoutMode({ showSearchBar })
+  // La scène n'a qu'une rangée d'outils (lot A, bureau) : le repli étroit arrive avec le lot D.
+  const isNarrowToolbar = inScene ? false : isNarrowLayout
 
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     chrome,
@@ -175,6 +188,7 @@ export function GraphEditorHeader({
     chromeStyles,
     canEditGraph,
     canOpenGraphActions: canOpenGraphActions ?? canEditGraph,
+    omitActionsMenu: inScene,
     hasActiveDialogue,
     isStandalone,
     onBack,
@@ -231,6 +245,70 @@ export function GraphEditorHeader({
     hasUnsavedChanges,
     lastSavedAt,
     syncStatus,
+  }
+
+  if (inScene) {
+    const viewBarSlot = scene.viewBarSlot
+    return (
+      <div
+        ref={toolbarRef}
+        data-testid="graph-editor-toolbar"
+        data-graph-toolbar-narrow="false"
+        data-graph-toolbar-scene="true"
+        style={buildGraphToolbarRootStyle(false, chrome, rootLayout)}
+      >
+        <div
+          data-testid="graph-editor-toolbar-tools"
+          data-graph-toolbar-compact-desktop="false"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'row',
+            gap: 14,
+            alignItems: 'center',
+            flexWrap: 'nowrap',
+          }}
+        >
+          <GraphToolbarStatusRow {...statusRowProps} segments={['batch']} />
+          <GraphToolbarToolsRow {...toolsRowProps} mode="comfort-tools" />
+          <div aria-hidden style={{ flex: 1, minWidth: 0 }} />
+          <GraphToolbarStatusRow {...statusRowProps} segments={['health']} />
+        </div>
+        {viewBarSlot &&
+          createPortal(
+            <>
+              {canEditGraph && (
+                <GraphToolbarUndoRedoButtons
+                  variant="scene-view-bar"
+                  chrome={chrome}
+                  chromeStyles={chromeStyles}
+                  canUndoNow={canUndoNow}
+                  canRedoNow={canRedoNow}
+                  undo={undo}
+                  redo={redo}
+                />
+              )}
+              <GraphActionsDropdown
+                canEditGraph={canEditGraph}
+                menuEnabled={canOpenGraphActions ?? canEditGraph}
+                isNarrow={false}
+                graphChromeTouch={chromeStyles.graphChromeTouch}
+                buttonPadding={chromeStyles.effectiveButtonPadding}
+                buttonFontSizeRem={chromeStyles.effectiveButtonFontSizeRem}
+                groupGapRem={chrome.groupGapRem}
+                actionsDropdownRef={actionsDropdownRef}
+                actionsDropdownBtnRef={actionsDropdownBtnRef}
+                showActionsDropdown={showActionsDropdown}
+                setShowActionsDropdown={setShowActionsDropdown}
+                renderMenuItems={renderActionsMenuItems}
+                triggerVariant="text"
+              />
+            </>,
+            viewBarSlot,
+          )}
+      </div>
+    )
   }
 
   return (
@@ -291,6 +369,7 @@ export function GraphEditorHeader({
             <GraphToolbarToolsRow {...toolsRowProps} mode="comfort-tools" />
             {/* Écran 2e : santé + save calés à droite de la rangée. */}
             <div aria-hidden style={{ flex: 1, minWidth: 0 }} />
+            {activeDialogueFilename && <OpenInSceneLink filename={activeDialogueFilename} />}
             <GraphToolbarStatusRow {...statusRowProps} segments={['health', 'save']} />
           </>
         )}

@@ -576,6 +576,8 @@ export interface UnityDialogueMetadata {
   /** Présent côté UI / listes enrichies ; optionnel selon l’endpoint. */
   node_count?: number
   edge_count?: number
+  /** Répliques écrites (nœuds dont `line` n'est pas vide) — « N RÉPLIQUES » du classeur. */
+  reply_count?: number | null
   capabilities?: {
     can_read: boolean
     can_edit: boolean

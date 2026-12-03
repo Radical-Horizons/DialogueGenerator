@@ -1,0 +1,87 @@
+/**
+ * Story 20.5, lot A — la route `/scene` monte l'enveloppe de la scène, sans `MainLayout` ;
+ * `/` et `/graph-editor` restent inchangés.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+
+const initialize = vi.fn().mockResolvedValue(undefined)
+const authState = { initialize, isAuthenticated: true, isLoading: false, user: { role: 'writer' } }
+
+vi.mock('../store/authStore', () => ({
+  useAuthStore: Object.assign(
+    (selector?: (state: typeof authState) => unknown) => (selector ? selector(authState) : authState),
+    { getState: () => authState },
+  ),
+}))
+
+vi.mock('../components/scene/shell/SceneShell', () => ({
+  SceneShell: () => <div>scene-shell</div>,
+}))
+
+vi.mock('../utils/logging', () => ({
+  initLogging: vi.fn(),
+}))
+
+vi.mock('../components/layout/MainLayout', () => ({
+  MainLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}))
+
+vi.mock('../components/auth/LoginForm', () => ({
+  LoginForm: () => <div>login-form</div>,
+}))
+
+vi.mock('../components/layout/Dashboard', () => ({
+  Dashboard: () => <div>dashboard</div>,
+}))
+
+vi.mock('../components/unityDialogues/UnityDialoguesPage', () => ({
+  UnityDialoguesPage: () => <div>unity</div>,
+}))
+
+vi.mock('../components/usage/UsageDashboard', () => ({
+  UsageDashboard: () => <div>usage</div>,
+}))
+
+vi.mock('../pages/GraphEditorPage', () => ({
+  GraphEditorPage: () => <div>graph</div>,
+}))
+
+vi.mock('../components/admin/UserManagementPanel', () => ({
+  UserManagementPanel: () => <div>users</div>,
+}))
+
+vi.mock('../components/admin/AuditLogsPanel', () => ({
+  AuditLogsPanel: () => <div>audit</div>,
+}))
+
+vi.mock('../components/shared', () => ({
+  ToastContainer: () => null,
+}))
+
+vi.mock('../hooks/useKeyboardShortcuts', () => ({
+  useKeyboardShortcuts: () => undefined,
+}))
+
+describe('Route /scene', () => {
+  beforeEach(() => {
+    initialize.mockClear()
+  })
+
+  it('monte l’enveloppe de la scène, hors du layout principal', async () => {
+    window.history.pushState({}, '', '/scene?scene=forgeron&vue=graphe')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('?scene=forgeron&vue=graphe')
+  })
+
+  it('laisse `/graph-editor/:id` à la page du graphe', async () => {
+    window.history.pushState({}, '', '/graph-editor/forgeron')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('graph')).toBeInTheDocument()
+    expect(screen.queryByText('scene-shell')).toBeNull()
+  })
+})

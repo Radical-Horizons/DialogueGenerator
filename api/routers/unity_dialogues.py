@@ -21,6 +21,7 @@ from services.unity_dialogue_search_fields import (
     SEARCH_TEXT_MAX_CHARS as SEARCH_TEXT_MAX_CHARS,
     count_edges as _count_edges,
     count_nodes as _count_nodes,
+    count_replies as _count_replies,
     extract_speakers_and_text as _extract_speakers_and_text,
     extract_document_title as _extract_document_title,
     extract_explicit_title as _extract_explicit_title,
@@ -301,6 +302,7 @@ async def list_unity_dialogues(
                 title = None
                 node_count = None
                 edge_count = None
+                reply_count = None
                 speakers = None
                 search_text = None
                 try:
@@ -320,6 +322,7 @@ async def list_unity_dialogues(
                             nodes_for_title
                         )
                         edge_count = _count_edges(nodes_for_title)
+                        reply_count = _count_replies(nodes_for_title)
                 except (json.JSONDecodeError, IOError) as parse_error:
                     logger.warning(
                         "JSON Unity illisible lors du listing (%s): %s",
@@ -381,6 +384,7 @@ async def list_unity_dialogues(
                     created_at=created_at,
                     node_count=node_count,
                     edge_count=edge_count,
+                    reply_count=reply_count,
                     title=title,
                     speakers=speakers,
                     search_text=search_text,

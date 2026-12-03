@@ -159,4 +159,16 @@ describe('useKeyboardShortcuts', () => {
       expect(handler).not.toHaveBeenCalled()
     })
   })
+
+  it('ALT+chiffre suit la touche physique (AZERTY : ALT+2 produit « é »), pavé numérique compris', () => {
+    const handler = vi.fn()
+    renderHook(() => useKeyboardShortcuts([{ key: 'alt+2', handler, description: 'vue graphe' }]))
+
+    press('é', { altKey: true, code: 'Digit2' })
+    press('2', { altKey: true, code: 'Numpad2' })
+    press('2', { altKey: true, code: 'Digit3' })
+    press('é', { code: 'Digit2' })
+
+    expect(handler).toHaveBeenCalledTimes(2)
+  })
 })

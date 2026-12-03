@@ -352,7 +352,34 @@ class TestListUnityDialoguesPagination:
         by_name = {d["filename"]: d for d in response.json()["dialogues"]}
         assert "broken.json" in by_name
         assert by_name["broken.json"]["node_count"] is None
+        assert by_name["broken.json"]["reply_count"] is None
         assert by_name["valid.json"]["node_count"] == 1
+
+    def test_list_item_counts_written_replies(
+        self, client, mock_config_service, tmp_path
+    ):
+        """reply_count ne compte que les nœuds dont la réplique est écrite (classeur, 20.5)."""
+        target = tmp_path / "replies"
+        target.mkdir(parents=True, exist_ok=True)
+        document = {
+            "schemaVersion": "1.2.0",
+            "nodes": [
+                {"id": "START", "line": "Bonjour."},
+                {"id": "n1", "line": "   "},
+                {"id": "n2"},
+                {"id": "n3", "line": "Adieu."},
+            ],
+        }
+        (target / "replies.json").write_text(json.dumps(document), encoding="utf-8")
+        mock_config_service.get_unity_dialogues_path.return_value = str(target)
+
+        response = client.get("/api/v1/unity-dialogues")
+
+        item = next(
+            d for d in response.json()["dialogues"] if d["filename"] == "replies.json"
+        )
+        assert item["node_count"] == 4
+        assert item["reply_count"] == 2
 
 
 class TestListUnityDialoguesSearchFields:

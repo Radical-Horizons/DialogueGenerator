@@ -73,6 +73,12 @@ function matchesShortcut(event: KeyboardEvent, parsed: ReturnType<typeof parseSh
   if (!!parsed.meta !== metaHeld) return false
   if (parsed.shift ? !event.shiftKey : shiftIsSignificant && event.shiftKey) return false
 
+  // ALT+chiffre (vues d'une scène) : sous Windows, ALT ne change pas la touche produite,
+  // et sur AZERTY la rangée du haut donne « & é " » sans Maj. La position physique fait foi.
+  if (parsed.alt && /^[0-9]$/.test(parsed.key)) {
+    return event.code === `Digit${parsed.key}` || event.code === `Numpad${parsed.key}`
+  }
+
   // Gérer les touches spéciales
   const eventKey = event.key.toLowerCase()
   if (parsed.key === 'enter' && eventKey !== 'enter') return false

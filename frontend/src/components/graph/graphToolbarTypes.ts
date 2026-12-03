@@ -51,6 +51,8 @@ export interface GraphToolbarToolsRowProps {
   canEditGraph: boolean
   /** Menu Actions (export) — peut rester ouvert en mode invité lecture seule. */
   canOpenGraphActions?: boolean
+  /** Vue Graphe de la scène (story 20.5) : Actions ▾ vit dans la barre de vue, pas ici. */
+  omitActionsMenu?: boolean
   hasActiveDialogue: boolean
   isStandalone: boolean
   onBack?: () => void
