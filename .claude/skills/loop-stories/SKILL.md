@@ -40,6 +40,7 @@ jour du dossier principal après fusion. Cela ne vaut ni déploiement, ni `push 
 | `$B queue --ref <ref> [--epic N] [--limit N]` | prochaines stories, dans l'ordre du fichier |
 | `$B verify <branche> <clé> --base origin/main` | contrôle de livraison, code 1 si incomplet ; `--lot-intermediaire` s'il reste des lots |
 | `$B ci <n° de PR>` | CI du dernier commit : `verte`, `rouge`, `en-cours` ou `absente` |
+| `$B ci <n° de PR> --attendre` | relit la CI chaque minute et se termine quand elle n'est plus `en-cours` (à lancer en arrière-plan) |
 
 Champs d'une story : `etat` (`en-cours`, `a-fusionner`, `fusionnee`, `bloquee`),
 `session`, `branche`, `base` (SHA de départ), `pr`, `corrections`, et pour une story
@@ -155,10 +156,14 @@ demander (compte comme une correction). Cause hors de sa portée : le dire et s'
   de l'utilisateur reste en retard et recharge des skills périmés. Ne jamais lui donner la
   commande à lancer. Refus (modifications locales, divergence) : ne rien forcer, dire ce qui
   bloque.
-- **Ne pas attendre la CI** : aucun `gh pr checks --watch`, aucune boucle d'attente. Les PR
-  en attente se traitent au réveil suivant, la plus ancienne d'abord.
-- **Échec de CI** : l'Auto-fix de la session de la story la réveille, et la fin de son tour te
-  réveille. Si elle l'a déjà corrigé, reprendre à `verify` ; sinon, correction.
+- **Veille de CI** : dès qu'une PR passe `a-fusionner`, lancer `$B ci <n°> --attendre` avec
+  Bash `run_in_background: true`, puis terminer le tour sans rien sonder. Sa fin te réveille,
+  CI verte comme rouge : traiter alors les PR en attente, la plus ancienne d'abord. Jamais de
+  `gh pr checks --watch` ni d'attente au premier plan. Ne pas compter sur l'Auto-fix de la
+  session fille : son activation y est souvent refusée, car la demande ne vient pas de
+  l'utilisateur lui-même (vécu le 2026-12-03, PR #138).
+- **Échec de CI** : la veille te réveille ; si la session fille l'a déjà corrigé (Auto-fix),
+  reprendre à `verify` et relancer la veille ; sinon, correction.
 - **Une seule PR en attente sous la story en cours.** À la deuxième, s'arrêter.
 - Fusion refusée par les permissions : le dire tout de suite, sans chercher d'autre voie.
 
@@ -179,8 +184,8 @@ n'est **pas** fusionné et que `/loop-stories` le reprendra.
 
 ## Limites à annoncer, pas à contourner
 
-- **Une CI verte ne réveille personne.** La dernière PR d'une série reste à fusionner si sa
-  CI tourne encore : le dire, « continue la boucle » la fusionne.
+- **La veille de CI ne survit pas à la fermeture de cette conversation** (ni de l'application).
+  Une PR `a-fusionner` sans veille se reprend par « continue la boucle ».
 - Après beaucoup de réveils sans message de l'utilisateur, ou après un tour interrompu,
   l'application attend qu'il écrive. « continue la boucle » reprend depuis le journal.
 - Les sessions filles héritent du mode de permission de cette conversation : en mode
