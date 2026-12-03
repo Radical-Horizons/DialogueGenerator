@@ -13,9 +13,11 @@ interface Props {
   open: boolean
   onToggle: () => void
   onClose: () => void
+  /** Barre d'état réduite (< 768 px) : « ? » seul, même nom accessible. */
+  compact?: boolean
 }
 
-export function SceneShortcutsPopover({ open, onToggle, onClose }: Props) {
+export function SceneShortcutsPopover({ open, onToggle, onClose, compact = false }: Props) {
   // Relue à chaque ouverture : le registre change avec les écrans montés.
   const shortcuts = useMemo(() => (open ? getAllShortcuts() : []), [open])
 
@@ -29,7 +31,9 @@ export function SceneShortcutsPopover({ open, onToggle, onClose }: Props) {
       align="right"
       width={340}
       buttonTestId="scene-shortcuts-button"
-      buttonContent="? RACCOURCIS"
+      buttonContent={compact ? '?' : '? RACCOURCIS'}
+      buttonLabel={compact ? '? RACCOURCIS' : undefined}
+      compact={compact}
     >
       <div style={{ padding: '11px 14px', display: 'flex', flexDirection: 'column', gap: 7 }}>
         <StatusPopoverHeader title="RACCOURCIS" onClose={onClose} />

@@ -2,6 +2,7 @@
  * Barre d'état 28 px d'une scène (boards `Main`, `Problemes`, `Etats`), story 20.5 :
  * ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS.
  * Invité : LECTURE SEULE · CONTEXTE ··· MOTS · LECTURE, rien d'autre et aucune estimation.
+ * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?.
  */
 import { useCallback, useMemo, useState } from 'react'
 import { useAuthStore } from '../../../store/authStore'
@@ -17,7 +18,7 @@ import { formatContextFiches, formatTokensPerReply } from './statusBarStyles'
 
 type StatusPopover = 'health' | 'model' | 'shortcuts'
 
-export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
+export function SceneStatusBar({ hasScene, compact = false }: { hasScene: boolean; compact?: boolean }) {
   // Nœuds du document, pas ceux du canvas : leurs positions changent à chaque image d'un glisser.
   const documentNodes = useGraphStore((s) => s.document?.nodes)
   const isSaving = useGraphStore((s) => s.isSaving)
@@ -33,7 +34,7 @@ export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
   const shown = hasScene && Boolean(filename)
   const writer = shown && !isGuest
 
-  const { ficheCount, tokensPerReply } = useSceneReplyEstimate({ enabled: writer })
+  const { ficheCount, tokensPerReply } = useSceneReplyEstimate({ enabled: writer && !compact })
 
   const [openPopover, setOpenPopover] = useState<StatusPopover | null>(null)
   const toggle = useCallback(
@@ -55,8 +56,8 @@ export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
-        gap: 20,
-        padding: '0 20px',
+        gap: compact ? 14 : 20,
+        padding: compact ? '0 14px' : '0 20px',
         borderTop: `1px solid ${redesignHairline.standard}`,
         fontFamily: redesignFont.mono,
         fontSize: '10.5px',
@@ -94,22 +95,33 @@ export function SceneStatusBar({ hasScene }: { hasScene: boolean }) {
         />
       )}
       {writer && (
-        <SceneHealthPopover open={openPopover === 'health'} onToggle={toggleHealth} onClose={close} />
+        <SceneHealthPopover
+          open={openPopover === 'health'}
+          onToggle={toggleHealth}
+          onClose={close}
+          compact={compact}
+        />
       )}
-      {shown && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>}
-      {writer && tokensPerReply !== null && (
+      {shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>}
+      {writer && !compact && tokensPerReply !== null && (
         <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
       )}
       {writer && (
-        <SceneModelPopover open={openPopover === 'model'} onToggle={toggleModel} onClose={close} />
+        <SceneModelPopover
+          open={openPopover === 'model'}
+          onToggle={toggleModel}
+          onClose={close}
+          compact={compact}
+        />
       )}
       <span style={{ flex: 1 }} />
-      {shown && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
+      {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
       {writer && (
         <SceneShortcutsPopover
           open={openPopover === 'shortcuts'}
           onToggle={toggleShortcuts}
           onClose={close}
+          compact={compact}
         />
       )}
     </footer>

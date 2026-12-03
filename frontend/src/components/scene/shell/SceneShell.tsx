@@ -2,8 +2,9 @@
  * Enveloppe d'une scène ouverte (story 20.5, lot A ; boards `Main` et `Graphe`) :
  * en-tête 48 px, classeur 252 px, fiche, barre de vue, barre d'état 28 px, autour du
  * graphe existant. Route `/scene?scene=<id>&vue=graphe` : l'adresse fait foi.
+ * Lot D : classeur en rail ou en tiroir selon la largeur, CTRL+\ (classeur et fiche repliés).
  */
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
@@ -21,6 +22,9 @@ import { CommandPalette } from '../../shared/CommandPalette'
 import { GenerationOptionsModal } from '../../generation/GenerationOptionsModal'
 import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
+import { SceneBinderDrawer } from './SceneBinderDrawer'
+import { SceneBinderRail } from './SceneBinderRail'
+import { isFocusShortcut, useSceneBinderLayout } from './useSceneBinderLayout'
 import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
@@ -93,6 +97,9 @@ export function SceneShell() {
   const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesQuery.isError)
   const sceneMissing = Boolean(sceneId) && !canOpenScene && !scenesQuery.isLoading
 
+  const layout = useSceneBinderLayout()
+  const { closeDrawer } = layout
+
   const refreshBinder = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY })
   }, [queryClient])
@@ -112,13 +119,14 @@ export function SceneShell() {
 
   const openScene = useCallback(
     (scene: UnityDialogueMetadata) => {
+      closeDrawer()
       if (isSameScene(scene.filename, sceneId)) return
       const next = new URLSearchParams(searchParams)
       next.set('scene', sceneIdFromFilename(scene.filename))
       next.set('vue', view)
       setSearchParams(next)
     },
-    [searchParams, setSearchParams, view, sceneId],
+    [searchParams, setSearchParams, view, sceneId, closeDrawer],
   )
 
   const selectView = useCallback(
@@ -144,8 +152,15 @@ export function SceneShell() {
   // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const openSettings = useCallback(() => setSettingsOpen(true), [])
+  // Tout ce qui s'ouvre par-dessus ferme d'abord le tiroir (son piège à focus capterait TAB et ÉCHAP).
+  const openSettings = useCallback(() => {
+    closeDrawer()
+    setSettingsOpen(true)
+  }, [closeDrawer])
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
+  useEffect(() => {
+    if (paletteOpen) closeDrawer()
+  }, [paletteOpen, closeDrawer])
   const closePalette = useCommandPaletteStore((s) => s.close)
 
   useKeyboardShortcuts(
@@ -179,11 +194,32 @@ export function SceneShell() {
         description: 'Vue Jouer de la scène',
         enabled: () => viewShortcutEnabled('jouer'),
       },
+      {
+        // Inscrit pour l'aide « ? RACCOURCIS » seulement : l'écouteur ci-dessous le sert, lui,
+        // sur la touche physique et depuis un champ, ce que le registre ne fait pas.
+        key: 'ctrl+\\',
+        handler: () => {},
+        description: 'Replier le classeur et la fiche (mode Focus)',
+        enabled: false,
+      },
     ],
     [openSettings, isGuest, selectView],
   )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
+
+  const { toggleFocus } = layout
+  const binderButtonRef = useRef<HTMLButtonElement>(null)
+  // CTRL+\ part aussi d'un champ : on y écrit justement quand on veut la place.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isFocusShortcut(event) || event.repeat) return
+      event.preventDefault()
+      toggleFocus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [toggleFocus])
 
   const storeDocumentId = useGraphStore((s) => s.documentId)
   const storeTitle = useGraphStore((s) => s.document?.title)
@@ -219,12 +255,29 @@ export function SceneShell() {
     useNewSceneStore.getState().clearError()
     return () => useNewSceneStore.getState().clearError()
   }, [sceneId])
-  const createScene = newScene.canCreate ? () => void newScene.createNewScene() : undefined
+  const createScene = newScene.canCreate
+    ? () => {
+        closeDrawer()
+        void newScene.createNewScene()
+      }
+    : undefined
   // Accueil : clic sur une scène = vue Graphe, quelle que soit la vue de l'adresse.
   const openSceneFromHome = useCallback(
     (scene: UnityDialogueMetadata) => navigate(buildSceneHref(scene.filename)),
     [navigate],
   )
+
+  const binderProps = {
+    scenes,
+    isLoading: scenesQuery.isLoading,
+    loadError: scenesQuery.isError,
+    currentSceneId: canOpenScene ? sceneId : null,
+    onOpenScene: openScene,
+    onOpenSettings: isGuest ? undefined : openSettings,
+    onCreateScene: createScene,
+    creating: newScene.creating,
+    createError: canOpenScene ? newScene.error : null,
+  }
 
   return (
     <div
@@ -239,26 +292,31 @@ export function SceneShell() {
         color: redesignText.body,
       }}
     >
-      <SceneHeader sceneTitle={sceneTitle} />
-      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        <SceneBinder
-          scenes={scenes}
-          isLoading={scenesQuery.isLoading}
-          loadError={scenesQuery.isError}
-          currentSceneId={canOpenScene ? sceneId : null}
-          onOpenScene={openScene}
-          onOpenSettings={isGuest ? undefined : openSettings}
-          onCreateScene={createScene}
-          creating={newScene.creating}
-          createError={canOpenScene ? newScene.error : null}
-        />
+      <SceneHeader
+        sceneTitle={sceneTitle}
+        onOpenBinder={layout.binderMode === 'drawer' ? layout.openBinder : undefined}
+        binderOpen={layout.drawerOpen}
+        binderButtonRef={binderButtonRef}
+        compact={layout.compact}
+      />
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
+        {layout.binderMode === 'open' && (
+          <SceneBinder {...binderProps} onCollapse={layout.collapseBinder} />
+        )}
+        {layout.binderMode === 'rail' && (
+          <SceneBinderRail
+            onOpen={layout.openBinder}
+            onCreateScene={createScene}
+            creating={newScene.creating}
+          />
+        )}
         <main
           aria-label="Scène"
           style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
         >
           {canOpenScene ? (
             <>
-              {storeHoldsScene && <SceneSheetBar />}
+              {storeHoldsScene && !layout.sheetHidden && <SceneSheetBar />}
               <SceneViewBar
                 view={view}
                 onSelectView={selectView}
@@ -267,8 +325,9 @@ export function SceneShell() {
                 editHref={editHref}
                 onOpenGenerate={openGenerate}
                 onOpenEdit={openEdit}
+                compact={layout.compact}
               />
-              <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+              <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
                 <GraphEditor
                   mode="scene"
                   routeDialogueId={
@@ -302,7 +361,17 @@ export function SceneShell() {
           )}
         </main>
       </div>
-      <SceneStatusBar hasScene={canOpenScene && storeHoldsScene} />
+      <SceneStatusBar hasScene={canOpenScene && storeHoldsScene} compact={layout.compact} />
+      {layout.drawerOpen && (
+        <SceneBinderDrawer onClose={layout.closeDrawer} returnFocusRef={binderButtonRef}>
+          <SceneBinder
+            {...binderProps}
+            variant="drawer"
+            onCollapse={layout.closeDrawer}
+            collapseLabel="Fermer le classeur"
+          />
+        </SceneBinderDrawer>
+      )}
       <CommandPalette isOpen={paletteOpen} onClose={closePalette} />
       {!isGuest && (
         <GenerationOptionsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />

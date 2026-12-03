@@ -2,15 +2,16 @@
  * Classeur 252 px d'une scène ouverte (boards `Main` et `Graphe`) : une ligne par
  * dialogue, la plus récente en haut ; liens « Usage et coûts » et « Réglages ».
  * « + » (lot C) crée une scène ; Fiches du GDD et Profils d'auteur arrivent avec 20.25 et 20.27.
+ * Lot D : « Replier le classeur » en tête ; le même contenu sert le tiroir (< 1024 px), cibles 44 px.
  */
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
 import { isSameScene, sceneReplyLabel, sortScenesForBinder } from './sceneRoute'
+import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
 import {
   redesignAccent,
-  redesignControl,
   redesignFont,
   redesignHairline,
   redesignText,
@@ -28,6 +29,11 @@ export interface SceneBinderProps {
   onCreateScene?: () => void
   creating?: boolean
   createError?: string | null
+  /** Bouton de repli en tête du classeur (rail au-dessus de 1024 px, fermeture du tiroir). */
+  onCollapse?: () => void
+  collapseLabel?: string
+  /** Tiroir sous 1024 px : pleine largeur du panneau, cibles de 44 px. */
+  variant?: 'aside' | 'drawer'
 }
 
 export const SCENE_BINDER_EMPTY_TEXT = "Les scènes s'afficheront ici, la plus récente en haut."
@@ -66,7 +72,13 @@ export function SceneBinder({
   onCreateScene,
   creating = false,
   createError = null,
+  onCollapse,
+  collapseLabel = 'Replier le classeur',
+  variant = 'aside',
 }: SceneBinderProps) {
+  const drawer = variant === 'drawer'
+  const buttonSize = drawer ? SCENE_TOUCH_TARGET_PX : 28
+  const touchRow: CSSProperties = drawer ? { minHeight: SCENE_TOUCH_TARGET_PX } : {}
   const sorted = scenes ? sortScenesForBinder(scenes) : []
   const countLabel = scenes
     ? `CLASSEUR — ${scenes.length} ${scenes.length <= 1 ? 'SCÈNE' : 'SCÈNES'}`
@@ -74,12 +86,14 @@ export function SceneBinder({
 
   return (
     <aside
-      aria-label="Classeur"
+      // Dans le tiroir, c'est le dialogue qui porte le nom : un seul repère « Classeur ».
+      aria-label={drawer ? undefined : 'Classeur'}
+      data-testid={drawer ? 'scene-binder-drawer-content' : 'scene-binder'}
       style={{
-        width: 252,
-        flex: 'none',
+        width: drawer ? '100%' : 252,
+        flex: drawer ? 1 : 'none',
         boxSizing: 'border-box',
-        borderRight: `1px solid ${redesignHairline.standard}`,
+        borderRight: drawer ? 'none' : `1px solid ${redesignHairline.standard}`,
         display: 'flex',
         flexDirection: 'column',
         minHeight: 0,
@@ -97,33 +111,35 @@ export function SceneBinder({
         <span data-testid="scene-binder-count" style={monoLabel}>
           {countLabel}
         </span>
-        {onCreateScene && (
-          <button
-            type="button"
-            aria-label="Nouvelle scène"
-            aria-keyshortcuts="Alt+N"
-            title="Nouvelle scène · ALT+N"
-            data-testid="scene-binder-new"
-            onClick={onCreateScene}
-            disabled={creating}
-            aria-busy={creating || undefined}
-            style={{
-              width: 28,
-              height: 28,
-              flex: 'none',
-              borderRadius: 6,
-              border: `1px solid ${redesignControl.border}`,
-              background: 'transparent',
-              color: redesignText.body,
-              fontSize: '15px',
-              lineHeight: 1,
-              cursor: creating ? 'progress' : 'pointer',
-              padding: 0,
-            }}
-          >
-            +
-          </button>
-        )}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          {onCreateScene && (
+            <button
+              type="button"
+              aria-label="Nouvelle scène"
+              aria-keyshortcuts="Alt+N"
+              title="Nouvelle scène · ALT+N"
+              data-testid="scene-binder-new"
+              onClick={onCreateScene}
+              disabled={creating}
+              aria-busy={creating || undefined}
+              style={{ ...binderIconButtonStyle(buttonSize), cursor: creating ? 'progress' : 'pointer' }}
+            >
+              +
+            </button>
+          )}
+          {onCollapse && (
+            <button
+              type="button"
+              aria-label={collapseLabel}
+                title={collapseLabel}
+              data-testid="scene-binder-collapse"
+              onClick={onCollapse}
+              style={binderIconButtonStyle(buttonSize)}
+            >
+              <span aria-hidden="true">{drawer ? '×' : '‹'}</span>
+            </button>
+          )}
+        </span>
       </div>
       {createError && (
         <p
@@ -170,6 +186,8 @@ export function SceneBinder({
                       alignItems: 'stretch',
                       gap: 3,
                       padding: '9px 20px',
+                      ...touchRow,
+                      justifyContent: 'center',
                       border: 'none',
                       borderTop: index > 0 ? `1px solid ${redesignHairline.standard}` : 'none',
                       borderBottom:
@@ -218,11 +236,11 @@ export function SceneBinder({
           borderTop: `1px solid ${redesignHairline.standard}`,
         }}
       >
-        <Link to="/usage" style={footerLinkStyle}>
+        <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
           Usage et coûts
         </Link>
         {onOpenSettings && (
-          <button type="button" onClick={onOpenSettings} aria-keyshortcuts="Control+," style={footerLinkStyle}>
+          <button type="button" onClick={onOpenSettings} aria-keyshortcuts="Control+," style={{ ...footerLinkStyle, ...touchRow }}>
             Réglages
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>
               CTRL+,

@@ -430,4 +430,46 @@ describe('formatTokensPerReply', () => {
     expect(formatTokensPerReply(12_480).replace(/\s/g, ' ')).toBe('≈ 12 500 TOKENS / RÉPLIQUE')
     expect(formatTokensPerReply(640)).toBe('≈ 640 TOKENS / RÉPLIQUE')
   })
+
+  it('réduite (< 768 px, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE · ?, et aucune estimation demandée', async () => {
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
+    setWriter()
+    setScene()
+    render(<SceneStatusBar hasScene compact />)
+    const bar = footer()
+    expect(bar).toHaveTextContent('ENREGISTRÉ')
+    expect(within(bar).getByTestId('scene-health-button')).toBeInTheDocument()
+    expect(within(bar).getByTestId('scene-model-button')).toBeInTheDocument()
+    const help = within(bar).getByRole('button', { name: '? RACCOURCIS' })
+    expect(help).toHaveTextContent(/^\?$/)
+    fireEvent.click(help)
+    expect(screen.getByRole('dialog', { name: 'Raccourcis' })).toBeInTheDocument()
+    // Tenus dans une fenêtre de 375 px : fixés au-dessus de la barre, à 9 px des bords.
+    expect(screen.getByRole('dialog', { name: 'Raccourcis' })).toHaveStyle({
+      position: 'fixed',
+      left: '9px',
+      right: '9px',
+      bottom: '37px',
+    })
+    fireEvent.click(within(bar).getByTestId('scene-health-button'))
+    expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toHaveStyle({
+      position: 'fixed',
+      left: '9px',
+      right: '9px',
+      maxWidth: '394px',
+    })
+    fireEvent.click(within(bar).getByTestId('scene-model-button'))
+    expect(document.getElementById('scene-model-popover')).toHaveStyle({
+      position: 'fixed',
+      left: '9px',
+      maxWidth: '300px',
+    })
+    expect(within(bar).queryByTestId('scene-context-count')).toBeNull()
+    expect(within(bar).queryByTestId('scene-tokens-per-reply')).toBeNull()
+    expect(within(bar).queryByTestId('scene-word-count')).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, SCENE_ESTIMATE_DEBOUNCE_MS + 50))
+    expect(graphAPI.estimateCost).not.toHaveBeenCalled()
+  })
 })
+

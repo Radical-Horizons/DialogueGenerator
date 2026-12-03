@@ -58,6 +58,21 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     slot.remove()
   })
 
+  it('menu Actions ▾ en position fixe : la barre de vue qui défile ne le coupe pas (lot D)', () => {
+    const slot = document.createElement('div')
+    document.body.appendChild(slot)
+    renderGraphEditorHeader({
+      narrow: false,
+      toolbar: makeMockToolbar({ showActionsDropdown: true }),
+      activeDialogueFilename: 'forgeron.json',
+      canEditGraph: true,
+      canOpenGraphActions: true,
+      scene: { viewBarSlot: slot },
+    })
+    expect(within(slot).getByRole('menu')).toHaveStyle({ position: 'fixed' })
+    slot.remove()
+  })
+
   it('invité : Actions ▾ reste ouvrable, ↶ ↷ absents', () => {
     const { slot } = renderInScene(false)
     expect(within(slot).queryByTestId('btn-undo')).toBeNull()
@@ -74,9 +89,17 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     expect(screen.getByTestId('graph-open-in-scene')).toHaveTextContent('OUVRIR DANS LA SCÈNE')
   })
 
-  it('toolbar étroite : pas de lien, la scène n’a pas encore de mise en page étroite (lot D)', () => {
+  it('toolbar étroite : lien « OUVRIR DANS LA SCÈNE » aussi (lot D)', () => {
     renderGraphEditorHeader({ narrow: true, activeDialogueFilename: 'forgeron.json' })
-    expect(screen.queryByTestId('graph-open-in-scene')).toBeNull()
+    expect(screen.getByTestId('graph-open-in-scene')).toHaveAttribute(
+      'href',
+      '/scene?scene=forgeron&vue=graphe',
+    )
+  })
+
+  it('toolbar étroite, sans dialogue : lien « SCÈNES » (lot D)', () => {
+    renderGraphEditorHeader({ narrow: true, activeDialogueFilename: null })
+    expect(screen.getByTestId('scenes-home-link')).toHaveAttribute('href', '/scene')
   })
 
   it('hors scène, sans dialogue : lien « SCÈNES » vers l’Accueil (lot C)', () => {

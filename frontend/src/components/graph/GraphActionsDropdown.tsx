@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { theme } from '../../theme'
 import {
   GRAPH_TOOLBAR_DROPDOWN_MAX_HEIGHT,
@@ -29,6 +29,11 @@ export interface GraphActionsDropdownProps {
   dropdownTitle?: string
   /** `text` : entrée texte de la rangée 2e (sans bordure, zone tactile conservée). */
   triggerVariant?: 'default' | 'text'
+  /**
+   * Menu en position fixe, calé sous le déclencheur : la barre de vue d'une scène défile
+   * sous 768 px (story 20.5, lot D) et couperait un menu en position absolue.
+   */
+  fixedMenu?: boolean
 }
 
 export const GraphActionsDropdown = memo(function GraphActionsDropdown({
@@ -47,8 +52,36 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
   dropdownTestId = 'btn-actions-dropdown',
   dropdownTitle = 'Actions sur le graphe',
   triggerVariant = 'default',
+  fixedMenu = false,
 }: GraphActionsDropdownProps) {
   const isMenuEnabled = menuEnabled ?? canEditGraph
+  const ownButtonRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const buttonRef = actionsDropdownBtnRef ?? ownButtonRef
+  const [fixedAnchor, setFixedAnchor] = useState<{ top: number; right: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!fixedMenu || !showActionsDropdown) return
+    const rect = buttonRef.current?.getBoundingClientRect()
+    if (!rect) return
+    // Bord droit du menu sur celui du bouton, sans sortir de la fenêtre (menu de 220 px).
+    const right = Math.max(9, Math.min(window.innerWidth - rect.right, window.innerWidth - 220 - 9))
+    setFixedAnchor({ top: rect.bottom + 4, right })
+  }, [fixedMenu, showActionsDropdown, buttonRef])
+  // Position calculée à l'ouverture : un défilement (la barre de vue, en capture) ou un
+  // redimensionnement la rendrait fausse, le menu se ferme.
+  useLayoutEffect(() => {
+    if (!fixedMenu || !showActionsDropdown) return
+    const close = (event: Event) => {
+      if (event.type === 'scroll' && menuRef.current?.contains(event.target as Node)) return
+      setShowActionsDropdown(false)
+    }
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [fixedMenu, showActionsDropdown, setShowActionsDropdown])
   const triggerStyle =
     triggerVariant === 'text'
       ? graphToolbarTextEntryStyle({
@@ -80,7 +113,7 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
       }}
     >
       <button
-        ref={actionsDropdownBtnRef}
+        ref={buttonRef}
         data-testid={dropdownTestId}
         type="button"
         aria-label={dropdownLabel}
@@ -101,13 +134,14 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
 
       {showActionsDropdown && (
         <div
+          ref={menuRef}
           role="menu"
           style={{
-            position: 'absolute',
-            top: '100%',
-            right: 0,
-            marginTop: '4px',
+            ...(fixedMenu && fixedAnchor
+              ? { position: 'fixed' as const, top: fixedAnchor.top, right: fixedAnchor.right }
+              : { position: 'absolute' as const, top: '100%', right: 0, marginTop: '4px' }),
             minWidth: '220px',
+            maxWidth: 'calc(100vw - 18px)',
             backgroundColor: theme.background.tertiary,
             border: `1px solid ${theme.border.primary}`,
             borderRadius: '8px',

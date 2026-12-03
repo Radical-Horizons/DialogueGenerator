@@ -3,7 +3,7 @@
  * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés.
  * Structure : Liste de dialogues à gauche, graphe à droite.
  */
-import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
@@ -102,6 +102,7 @@ export function GraphEditor({
 }: GraphEditorProps) {
   const isStandalone = mode === 'standalone'
   const isScene = mode === 'scene'
+  const legacyInspector = useUiLayoutStore((s) => s.legacyInspector)
   const toast = useToast()
   const queryClient = useQueryClient()
   const contextDroppingWarning = useGenerationStore((s) => s.contextDroppingWarning)
@@ -159,8 +160,19 @@ export function GraphEditor({
   const [nodeInspectorEditing, setNodeInspectorEditing] = useState(false)
   const [focusNodeLine, setFocusNodeLine] = useState(false)
   /** Éditer, c'est pouvoir écrire tout de suite : onglet NŒUD visible, curseur dans la réplique. */
+  // Mesure du retrait de l'inspecteur (20.15) : un passage en édition compte une fois par nœud,
+  // même quand la sélection et la demande d'édition déclenchent toutes deux `openNodeEditor`.
+  // Seule une édition dans l'inspecteur affiché compte (posé à chaque rendu, plus bas).
+  const countedEditNodeRef = useRef<string | null | undefined>(undefined)
+  const inspectorShownRef = useRef(false)
   const openNodeEditor = useCallback(() => {
-    useUiLayoutStore.getState().setInspectorTab('node')
+    const layout = useUiLayoutStore.getState()
+    const editedNodeId = useGraphStore.getState().selectedNodeId
+    if (inspectorShownRef.current && countedEditNodeRef.current !== editedNodeId) {
+      countedEditNodeRef.current = editedNodeId
+      layout.recordLegacyInspectorOpen()
+    }
+    layout.setInspectorTab('node')
     setNodeInspectorEditing(true)
     setFocusNodeLine(true)
   }, [])
@@ -172,6 +184,7 @@ export function GraphEditor({
     if (nodeEditRequest != null && nodeEditRequest === selectedNodeId) {
       openNodeEditor()
     } else {
+      countedEditNodeRef.current = undefined
       setNodeInspectorEditing(false)
       setFocusNodeLine(false)
     }
@@ -192,6 +205,8 @@ export function GraphEditor({
     ref: graphEditorContainerRef,
     isNarrow: isGraphEditorNarrow,
   } = useNarrowInlineSize(PANEL_COMFORT_MIN_WIDTH_PX)
+  const inspectorShown = !isGraphEditorNarrow && (!isScene || legacyInspector)
+  inspectorShownRef.current = inspectorShown
 
   const { enterDialoguePreview, exitDialoguePreview } = useDialoguePreview()
   const scenarioPlaythroughActive = useGraphViewStore((s) => s.scenarioPlaythrough.active)
@@ -631,7 +646,9 @@ export function GraphEditor({
                   </ReactFlowProvider>
                   <SceneFirstSlot />
                 </div>
-                {!isGraphEditorNarrow && <GraphInspector tabs={inspectorTabs} footer={inspectorFooter} />}
+                {inspectorShown && (
+                  <GraphInspector tabs={inspectorTabs} footer={inspectorFooter} />
+                )}
                 </div>
                   {showGameSystemsIntegrationPanel ? (
                     <GameSystemsIntegrationPanel

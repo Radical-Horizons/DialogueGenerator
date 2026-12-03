@@ -3,8 +3,8 @@
  * dialogues ni fiche interne (l'enveloppe porte les siennes), et la relecture de la liste
  * après une écriture est renvoyée au classeur.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as dialogueLoader from '../hooks/useDialogueLoader'
 import * as graphToolbar from '../hooks/useGraphToolbar'
@@ -12,6 +12,9 @@ import * as batchOps from '../hooks/useBatchOperations'
 import * as narrowHook from '../hooks/useNarrowInlineSize'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
+import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+import { LEGACY_INSPECTOR_OPENS_STORAGE_KEY, useUiLayoutStore } from '../store/uiLayoutStore'
 
 vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
   UnityDialogueList: () => <div data-testid="unity-dialogue-list" />,
@@ -54,7 +57,15 @@ function mountGraphEditor(props: Parameters<typeof GraphEditor>[0]) {
 }
 
 describe('GraphEditor — mode scène (20.5)', () => {
+  beforeEach(() => {
+    useUiLayoutStore.getState().setLegacyInspector(true)
+    window.localStorage.clear()
+    useGraphViewStore.setState({ nodeEditRequest: null })
+    useGraphStore.getState().resetGraph()
+  })
+
   afterEach(() => {
+    cleanup()
     vi.restoreAllMocks()
   })
 
@@ -81,5 +92,56 @@ describe('GraphEditor — mode scène (20.5)', () => {
     dialogueListRef.current?.refresh()
     expect(onDialogueListChanged).toHaveBeenCalledTimes(1)
     slot.remove()
+  })
+
+  it('drapeau legacyInspector vrai (défaut) : inspecteur monté dans la scène', () => {
+    mountGraphEditor({ mode: 'scene' })
+    expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
+  })
+
+  it('drapeau faux : scène sans inspecteur, hors scène inchangé (lot D)', () => {
+    useUiLayoutStore.getState().setLegacyInspector(false)
+    mountGraphEditor({ mode: 'scene' })
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+  })
+
+  it('drapeau faux : le graphe hors scène garde son inspecteur', () => {
+    useUiLayoutStore.getState().setLegacyInspector(false)
+    mountGraphEditor({ mode: 'standalone' })
+    expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
+  })
+
+  it("compteur : chaque passage en édition de nœud incrémente `ui.legacyInspectorOpens`", () => {
+    window.localStorage.clear()
+    useGraphStore.getState().resetGraph()
+    mountGraphEditor({ mode: 'scene' })
+    act(() => {
+      useGraphViewStore.setState({ nodeEditRequest: 'START' })
+      useGraphStore.setState({ selectedNodeId: 'START' })
+    })
+    const stored = JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')
+    expect(stored?.count).toBe(1)
+    expect(typeof stored?.lastOpenedAt).toBe('string')
+    act(() => {
+      useGraphViewStore.setState({ nodeEditRequest: 'node-2' })
+      useGraphStore.setState({ selectedNodeId: 'node-2' })
+    })
+    expect(JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')?.count).toBe(2)
+    act(() => {
+      useGraphStore.setState({ selectedNodeId: null })
+    })
+  })
+
+  it('drapeau faux : une demande d’édition dans la scène ne compte pas (inspecteur absent)', () => {
+    useUiLayoutStore.getState().setLegacyInspector(false)
+    mountGraphEditor({ mode: 'scene' })
+    act(() => {
+      useGraphViewStore.setState({ nodeEditRequest: 'START' })
+      useGraphStore.setState({ selectedNodeId: 'START' })
+    })
+    expect(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)).toBeNull()
+    act(() => {
+      useGraphStore.setState({ selectedNodeId: null })
+    })
   })
 })

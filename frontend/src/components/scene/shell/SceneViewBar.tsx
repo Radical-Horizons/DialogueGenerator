@@ -58,6 +58,8 @@ export interface SceneViewBarProps {
   editHref: string
   onOpenGenerate: () => void
   onOpenEdit: () => void
+  /** Sous 768 px : marges réduites ; la barre défile seule si elle déborde. */
+  compact?: boolean
 }
 
 export function SceneViewBar({
@@ -68,6 +70,7 @@ export function SceneViewBar({
   editHref,
   onOpenGenerate,
   onOpenEdit,
+  compact = false,
 }: SceneViewBarProps) {
   return (
     <div
@@ -79,7 +82,10 @@ export function SceneViewBar({
         display: 'flex',
         alignItems: 'center',
         gap: 14,
-        padding: '0 40px',
+        padding: compact ? '0 14px' : '0 40px',
+        // Défiler coupe aussi les menus ancrés (Actions ▾) : seulement là où la barre déborde.
+        overflowX: compact ? 'auto' : undefined,
+        overflowY: compact ? 'hidden' : undefined,
         borderTop: `1px solid ${redesignHairline.standard}`,
         borderBottom: `1px solid ${redesignHairline.standard}`,
       }}
@@ -126,7 +132,8 @@ export function SceneViewBar({
       <div
         ref={actionsSlotRef}
         data-testid="scene-view-bar-actions"
-        style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}
+        // Étroite : les commandes gardent leur largeur et c'est la barre qui défile.
+        style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: compact ? 'none' : undefined }}
       />
       <span style={{ flex: 1 }} />
       <a

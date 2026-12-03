@@ -16,6 +16,8 @@ interface Props {
   open: boolean
   onToggle: () => void
   onClose: () => void
+  /** Barre d'état réduite (< 768 px) : popover tenu dans la fenêtre. */
+  compact?: boolean
 }
 
 function ProblemGroup({
@@ -111,7 +113,7 @@ function ProblemGroup({
   )
 }
 
-export function SceneHealthPopover({ open, onToggle, onClose }: Props) {
+export function SceneHealthPopover({ open, onToggle, onClose, compact = false }: Props) {
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
   const validationErrors = useGraphStore((s) => s.validationErrors)
@@ -129,6 +131,7 @@ export function SceneHealthPopover({ open, onToggle, onClose }: Props) {
 
   return (
     <StatusBarPopover
+      compact={compact}
       id={SCENE_HEALTH_POPOVER_ID}
       label="Santé de la scène"
       open={open}
