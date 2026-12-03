@@ -16,6 +16,7 @@ import type { UnityDialogueListRef } from '../components/unityDialogues/UnityDia
 import type { UseToastFn } from '../components/shared'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
+import { isNetworkSaveError } from '../utils/graphSaveStatus'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../store/slices/persistenceSlice'
 
 interface RouteTarget {
@@ -25,8 +26,6 @@ interface RouteTarget {
 
 /** Délai avant de relancer une sauvegarde après une erreur passagère (réseau, 5xx, 409). */
 const AUTOSAVE_TRANSIENT_RETRY_MS = 3000
-
-const TRANSIENT_ERROR_CODES = new Set(['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT', 'ECONNREFUSED'])
 
 const EDITION_SAVED_WHILE_DIRTY_WARNING =
   "Ce dialogue vient d'être enregistré depuis l'onglet Édition pendant une modification en cours dans le graphe : la version du graphe va le remplacer."
@@ -66,8 +65,7 @@ function isTransientSaveError(error: unknown): boolean {
   if (typeof status === 'number') {
     return status >= 500 || status === 409 || status === 408 || status === 429
   }
-  const code = (error as { code?: unknown })?.code
-  return error instanceof TypeError || (typeof code === 'string' && TRANSIENT_ERROR_CODES.has(code))
+  return error instanceof TypeError || isNetworkSaveError(error)
 }
 
 function shouldFallbackToUnityRaw(error: unknown): boolean {
@@ -636,6 +634,8 @@ export function useDialogueLoader(
           toast(DELETED_DIALOGUE_MESSAGE, 'error')
           return
         }
+        // Hors ligne, l'indicateur dit déjà « MODIFICATIONS GARDÉES » : un toast d'erreur le contredirait.
+        if (isNetworkSaveError(err)) return
         const errorMessage = getErrorMessage(err)
         const isNetworkError =
           errorMessage.includes('connexion au serveur') ||

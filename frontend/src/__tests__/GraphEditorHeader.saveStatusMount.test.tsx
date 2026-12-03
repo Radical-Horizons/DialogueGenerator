@@ -1,59 +1,50 @@
 /**
- * Story 17.11 — anti double-mount SaveStatusIndicator (confort + narrow).
+ * Story 17.11 / 18.8 — un seul indicateur d'enregistrement, le même en barre large et étroite.
  */
-import { createElement } from 'react'
-import { cleanup } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import * as shared from '../components/shared'
-import { SaveStatusIndicator as RealSaveStatusIndicator } from '../components/shared/SaveStatusIndicator'
-import {
-  renderGraphEditorHeader,
-  mockNarrowToolbar,
-} from './graphEditorHeaderTestUtils'
+import { useGraphStore } from '../store/graphStore'
+import { renderGraphEditorHeader, mockNarrowToolbar } from './graphEditorHeaderTestUtils'
 
-describe('GraphEditorHeader - SaveStatusIndicator mount count (17.11)', () => {
-  let saveStatusMountCount: number
+const savedAt = new Date(2026, 11, 3, 11, 24).getTime()
 
+describe('GraphEditorHeader - indicateur d’enregistrement unique (17.11, 18.8)', () => {
   beforeEach(() => {
-    saveStatusMountCount = 0
     vi.restoreAllMocks()
-    vi.spyOn(shared, 'SaveStatusIndicator').mockImplementation((props) => {
-      saveStatusMountCount += 1
-      return createElement(RealSaveStatusIndicator, props)
-    })
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({ lastSavedAt: savedAt })
   })
 
-  it('comfort-single-save-indicator: monte l’indicateur mono (2e) une seule fois avec dialogue actif', () => {
-    mockNarrowToolbar(false)
+  it.each([false, true])('narrow=%s : un seul libellé mono « ENREGISTRÉ · hh:mm »', (narrow) => {
+    mockNarrowToolbar(narrow)
     renderGraphEditorHeader({ activeDialogueFilename: 'test.json' })
-    // Écran 2e : le confort rend le libellé mono `ENREGISTRÉ · HH:MM`, pas le composant partagé.
-    expect(document.querySelectorAll('[data-testid="graph-save-status-mono"]').length).toBe(1)
-    expect(saveStatusMountCount).toBe(0)
+    const indicators = screen.getAllByTestId('graph-save-status-mono')
+    expect(indicators).toHaveLength(1)
+    expect(indicators[0]).toHaveTextContent('ENREGISTRÉ · 11:24')
+    expect(indicators[0]).toHaveAttribute('data-save-status', 'saved')
+    if (narrow) {
+      expect(screen.getByTestId('graph-toolbar-row-status')).toContainElement(indicators[0])
+    }
   })
 
-  it('narrow-single-save-indicator: monte SaveStatusIndicator une seule fois avec dialogue actif', () => {
+  it('narrow : l’erreur s’écrit en toutes lettres avec le message en title', () => {
     mockNarrowToolbar(true)
+    useGraphStore.setState({ syncStatus: 'error', lastSaveError: 'Accès refusé' })
     renderGraphEditorHeader({ activeDialogueFilename: 'test.json' })
-    expect(saveStatusMountCount).toBe(1)
-    expect(document.querySelector('[data-testid="graph-toolbar-row-status"]')).toBeTruthy()
+    const indicator = screen.getByTestId('graph-save-status-mono')
+    expect(indicator).toHaveTextContent("ÉCHEC D'ENREGISTREMENT")
+    expect(indicator).toHaveAttribute('title', 'Accès refusé')
   })
 
-  it('sans dialogue actif: aucun SaveStatusIndicator monté (confort et narrow)', () => {
+  it('sans dialogue actif : aucun indicateur (confort et narrow)', () => {
     mockNarrowToolbar(false)
     renderGraphEditorHeader({ activeDialogueFilename: null, hasActiveDialogue: false })
-    expect(saveStatusMountCount).toBe(0)
-    expect(document.querySelector('[data-testid="graph-save-status-mono"]')).toBeNull()
+    expect(screen.queryByTestId('graph-save-status-mono')).toBeNull()
 
     cleanup()
     vi.restoreAllMocks()
-    saveStatusMountCount = 0
-    vi.spyOn(shared, 'SaveStatusIndicator').mockImplementation((props) => {
-      saveStatusMountCount += 1
-      return createElement(RealSaveStatusIndicator, props)
-    })
-
     mockNarrowToolbar(true)
     renderGraphEditorHeader({ activeDialogueFilename: null, hasActiveDialogue: false })
-    expect(saveStatusMountCount).toBe(0)
+    expect(screen.queryByTestId('graph-save-status-mono')).toBeNull()
   })
 })

@@ -72,6 +72,9 @@ describe('GraphEditor - Search mode by container width', () => {
     const region = screen.getByTestId('graph-history-announcer')
     expect(region).toHaveAttribute('role', 'status')
     expect(region).toHaveTextContent('')
+    // Story 18.8 : les régions de l'état d'enregistrement sont montées dans l'éditeur réel.
+    expect(screen.getByTestId('graph-save-status-announcer')).toHaveAttribute('role', 'status')
+    expect(screen.getByTestId('graph-save-status-alert')).toHaveAttribute('role', 'alert')
 
     act(() => {
       const node = useGraphStore.getState().nodes[0]

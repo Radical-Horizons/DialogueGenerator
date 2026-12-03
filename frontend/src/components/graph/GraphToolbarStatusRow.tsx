@@ -3,9 +3,10 @@
  */
 import type { ReactNode } from 'react'
 import type { Edge, Node } from 'reactflow'
-import { SaveStatusIndicator } from '../shared'
 import { theme } from '../../theme'
-import { redesignFont, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { deriveGraphSaveStatus } from '../../utils/graphSaveStatus'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { BatchOperationsMenu } from './BatchOperationsMenu'
 import {
@@ -39,10 +40,9 @@ export interface GraphToolbarStatusRowProps {
   lastSaveError: string | null
   isGraphSaving: boolean
   hasUnsavedChanges: boolean
-  /** Timestamp ms — aligné sur `GraphState.lastSavedAt` et `SaveStatusIndicator`. */
+  /** Timestamp ms — `GraphState.lastSavedAt`. */
   lastSavedAt: number | null
   syncStatus: 'synced' | 'offline' | 'error'
-  lastAckSeq: number | null
 }
 
 function GraphHealthBadge({
@@ -153,102 +153,85 @@ function GraphHealthBadge({
   )
 }
 
-/** Libellés mono capitales de la rangée 2e (`ENREGISTRÉ · 11:24`). */
-const MONO_SAVE_LABELS: Record<'saved' | 'saving' | 'unsaved' | 'error', string> = {
-  saved: 'ENREGISTRÉ',
-  saving: 'SAUVEGARDE…',
-  unsaved: 'NON ENREGISTRÉ',
-  error: 'ERREUR SAVE',
-}
+const SAVE_PULSE_ANIMATION = 'graph-save-status-pulse'
 
-function formatSaveClock(timestamp: number | string): string | null {
-  const date = new Date(timestamp)
-  if (Number.isNaN(date.getTime())) return null
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
-
+/**
+ * État d'enregistrement en mono (board `Gestes` 01) — même rendu en barre large et étroite.
+ * L'état se lit dans le libellé, jamais par la seule couleur de la pastille.
+ */
 function GraphSaveStatusIndicator({
-  isNarrowToolbar,
   activeDialogueFilename,
   lastSaveError,
   isGraphSaving,
   hasUnsavedChanges,
   lastSavedAt,
   syncStatus,
-  lastAckSeq,
 }: Pick<
   GraphToolbarStatusRowProps,
-  | 'isNarrowToolbar'
   | 'activeDialogueFilename'
   | 'lastSaveError'
   | 'isGraphSaving'
   | 'hasUnsavedChanges'
   | 'lastSavedAt'
   | 'syncStatus'
-  | 'lastAckSeq'
 >) {
-  const status: 'saved' | 'saving' | 'unsaved' | 'error' = lastSaveError
-    ? 'error'
-    : isGraphSaving
-      ? 'saving'
-      : hasUnsavedChanges
-        ? 'unsaved'
-        : 'saved'
-  const pendingCount = hasUnsavedChanges ? 1 : 0
-  const syncStatusDisplay =
-    syncStatus === 'synced' && typeof navigator !== 'undefined' && !navigator.onLine
-      ? 'offline'
-      : syncStatus
-
+  const online = useOnlineStatus()
   if (!activeDialogueFilename) return null
 
-  if (isNarrowToolbar) {
-    return (
-      <SaveStatusIndicator
-        status={status}
-        lastSavedAt={lastSavedAt}
-        errorMessage={lastSaveError}
-        ackSeq={lastAckSeq}
-        pendingCount={pendingCount}
-        syncStatusDisplay={syncStatusDisplay}
-      />
-    )
-  }
-
-  // Écran 2e : texte mono `ENREGISTRÉ · 11:24`. Le détail sync (seq / offline) reste en title.
-  const clock = status === 'saved' && lastSavedAt != null ? formatSaveClock(lastSavedAt) : null
-  const label = clock ? `${MONO_SAVE_LABELS[status]} · ${clock}` : MONO_SAVE_LABELS[status]
-  const detail =
-    syncStatusDisplay === 'offline'
-      ? pendingCount > 0
-        ? `Hors ligne — ${pendingCount} changement(s) en attente`
-        : 'Hors ligne'
-      : status === 'error' && lastSaveError
-        ? lastSaveError
-        : lastAckSeq != null
-          ? `Synchronisé (seq ${lastAckSeq})`
-          : label
-  const color =
-    status === 'error'
+  const status = deriveGraphSaveStatus({
+    syncStatus,
+    isSaving: isGraphSaving,
+    hasUnsavedChanges,
+    lastSavedAt,
+    lastSaveError,
+    online,
+  })
+  const textColor =
+    status.kind === 'error'
       ? theme.state.error.color
-      : status === 'unsaved' || syncStatusDisplay === 'offline'
+      : status.kind === 'offline'
         ? theme.state.pending.border
-        : redesignText.label
+        : redesignText.body
+  const dotColor =
+    status.kind === 'saving'
+      ? redesignAccent.base
+      : status.kind === 'saved'
+        ? theme.state.accepted.border
+        : textColor
 
   return (
     <span
       data-testid="graph-save-status-mono"
-      title={detail}
+      data-save-status={status.kind}
+      title={status.detail}
       style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 7,
         fontFamily: redesignFont.mono,
         fontSize: '10.5px',
         letterSpacing: '0.05em',
-        color,
+        color: textColor,
         whiteSpace: 'nowrap',
         flexShrink: 0,
       }}
     >
-      {label}
+      <span
+        aria-hidden
+        data-testid="graph-save-status-dot"
+        className={status.kind === 'saving' ? SAVE_PULSE_ANIMATION : undefined}
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: 99,
+          backgroundColor: dotColor,
+          flexShrink: 0,
+        }}
+      />
+      {status.label}
+      {status.kind === 'saving' && (
+        <style>{`@keyframes ${SAVE_PULSE_ANIMATION} { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } } .${SAVE_PULSE_ANIMATION} { animation: ${SAVE_PULSE_ANIMATION} 1.2s ease-out infinite } @media (prefers-reduced-motion: reduce) { .${SAVE_PULSE_ANIMATION} { animation: none } }`}</style>
+      )}
     </span>
   )
 }
@@ -278,7 +261,6 @@ export function GraphToolbarStatusRow({
   hasUnsavedChanges,
   lastSavedAt,
   syncStatus,
-  lastAckSeq,
 }: GraphToolbarStatusRowProps) {
   const batchMenu = (
     <BatchOperationsMenu
@@ -306,14 +288,12 @@ export function GraphToolbarStatusRow({
 
   const saveIndicator = (
     <GraphSaveStatusIndicator
-      isNarrowToolbar={isNarrowToolbar}
       activeDialogueFilename={activeDialogueFilename}
       lastSaveError={lastSaveError}
       isGraphSaving={isGraphSaving}
       hasUnsavedChanges={hasUnsavedChanges}
       lastSavedAt={lastSavedAt}
       syncStatus={syncStatus}
-      lastAckSeq={lastAckSeq}
     />
   )
 

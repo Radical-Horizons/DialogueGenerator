@@ -65,6 +65,32 @@ describe('useDialogueLoader — autosave fiable', () => {
     expect(saveDialogueMock).toHaveBeenCalledTimes(2)
   })
 
+  it('coupure réseau : relance sans toast (story 18.8 : l’indicateur dit « hors ligne »), 5xx : toast', async () => {
+    vi.useFakeTimers()
+    const saveDialogueMock = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+      .mockRejectedValueOnce(Object.assign(new Error('Unavailable'), { response: { status: 503 } }))
+      .mockResolvedValue({ success: true, filename: 'dial' })
+    dirtyDialogueState(saveDialogueMock)
+
+    renderHook(() => useDialogueLoader(toastMock, null))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(saveDialogueMock).toHaveBeenCalledTimes(1)
+    expect(toastMock).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_500)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(saveDialogueMock).toHaveBeenCalledTimes(2)
+    expect(toastMock).toHaveBeenCalledTimes(1)
+  })
+
   it("déclenche l'autosave sur toute édition (arêtes, flags…), pas seulement sur les nœuds", async () => {
     vi.useFakeTimers()
     const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial' })
