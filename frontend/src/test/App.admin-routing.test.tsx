@@ -24,6 +24,11 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
+// ALT+N (story 20.5) vit dans `AdminRoute` mais demande React Query : hors sujet ici.
+vi.mock('../components/scene/shell/NewSceneShortcut', () => ({
+  NewSceneShortcut: () => null,
+}))
+
 vi.mock('../store/authStore', () => ({
   useAuthStore: (selector?: (state: typeof mocks.authState) => unknown) => (
     selector ? selector(mocks.authState) : mocks.authState

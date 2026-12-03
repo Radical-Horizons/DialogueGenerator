@@ -14,6 +14,7 @@ import { UnityDialogueDetails } from './UnityDialogueDetails'
 import { theme } from '../../theme'
 import type { UnityDialogueMetadata } from '../../types/api'
 import { setPendingValidationFocus } from '../../utils/pendingValidationFocus'
+import { ScenesHomeLink } from '../graph/OpenInSceneLink'
 
 export function UnityDialoguesPage() {
   const [selectedDialogue, setSelectedDialogue] = useState<UnityDialogueMetadata | null>(null)
@@ -76,8 +77,19 @@ export function UnityDialoguesPage() {
               onDeleted={handleDialogueDeleted}
             />
           ) : (
-            <div style={{ padding: '2rem', textAlign: 'center', color: theme.text.secondary }}>
+            <div
+              style={{
+                padding: '2rem',
+                textAlign: 'center',
+                color: theme.text.secondary,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 14,
+              }}
+            >
               Sélectionnez un dialogue Unity pour le voir et l'éditer
+              <ScenesHomeLink />
             </div>
           )}
         </DialogueEditionNarrowProvider>

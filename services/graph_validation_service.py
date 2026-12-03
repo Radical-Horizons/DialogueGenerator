@@ -395,6 +395,9 @@ class GraphValidationService:
         """
         start_node_id = _resolve_graph_entry_node_id(nodes)
         if not start_node_id:
+            # Scène neuve (ALT+N, story 20.5) : rien n'est encore écrit, rien n'est inatteignable.
+            if not nodes:
+                return
             result.add_error(
                 "missing_start",
                 None,
@@ -552,6 +555,8 @@ class GraphValidationService:
         result = ValidationResult()
         start_id = _resolve_graph_entry_node_id(nodes)
         if not start_id:
+            if not nodes:
+                return result
             result.add_error(
                 "missing_start",
                 None,

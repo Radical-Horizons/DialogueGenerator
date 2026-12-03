@@ -1,0 +1,44 @@
+/**
+ * Anciennes routes et leur place dans la scène (story 20.5, lot C ; README § « où va chaque
+ * fonction »). Aucune redirection n'est active : chacune s'active avec la story qui livre sa
+ * cible. D'ici là, chaque écran porte un lien « OUVRIR DANS LA SCÈNE » ou « SCÈNES ».
+ */
+import { SCENE_PATH, buildSceneHref, type SceneView } from './sceneRoute'
+
+export type LegacySceneTarget = { kind: 'view'; view: SceneView } | { kind: 'home' }
+
+export interface LegacyRoute {
+  /** Route ou onglet d'aujourd'hui. */
+  route: string
+  /** Où elle mène dans la scène. */
+  target: LegacySceneTarget
+  /** Story qui active la redirection. */
+  redirectStory: string
+  redirectActive: false
+}
+
+export const LEGACY_ROUTES: readonly LegacyRoute[] = [
+  { route: '/graph-editor', target: { kind: 'view', view: 'graphe' }, redirectStory: '20.7', redirectActive: false },
+  {
+    route: '/graph-editor/:dialogueId',
+    target: { kind: 'view', view: 'graphe' },
+    redirectStory: '20.7',
+    redirectActive: false,
+  },
+  { route: '/ (onglet Générer)', target: { kind: 'view', view: 'script' }, redirectStory: '20.11', redirectActive: false },
+  {
+    route: '/?section=edition (onglet Éditer)',
+    target: { kind: 'view', view: 'script' },
+    redirectStory: '20.15',
+    redirectActive: false,
+  },
+  { route: '/unity-dialogues', target: { kind: 'home' }, redirectStory: '20.26', redirectActive: false },
+]
+
+/** Accueil des scènes (`/scene` sans scène). */
+export const SCENE_HOME_HREF = SCENE_PATH
+
+/** Lien passerelle d'une ancienne page : la même scène si un dialogue est ouvert, sinon l'Accueil. */
+export function legacySceneHref(dialogueFilename: string | null | undefined): string {
+  return dialogueFilename ? buildSceneHref(dialogueFilename) : SCENE_HOME_HREF
+}

@@ -18,6 +18,7 @@ import { mechanicalFormClass } from '../../theme/fieldTokens'
 import { useToast } from '../shared'
 import { InlineFieldError, fieldErrorBorder } from '../shared/InlineFieldError'
 import { AttributeSkillTestEditor } from '../graph/AttributeSkillTestEditor'
+import { OpenInSceneLink } from '../graph/OpenInSceneLink'
 import { TraitRequirementsEditor } from '../shared/TraitRequirementsEditor'
 import { useDialogueEditionNarrow } from '../unityDialogues/DialogueEditionNarrowContext'
 import { useAuthStore } from '../../store/authStore'
@@ -91,6 +92,8 @@ export interface UnityDialogueEditorProps {
    * scroll + focus le nœud concerné (deep-link léger).
    */
   focusNodeId?: string
+  /** Dialogue enregistré : lien « OUVRIR DANS LA SCÈNE » vers la même scène (story 20.5). */
+  openInSceneFilename?: string
 }
 
 export interface UnityDialogueEditorHandle {
@@ -124,6 +127,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
   onSavedElsewhere,
   headerSelector,
   focusNodeId,
+  openInSceneFilename,
 }, ref) {
   const toast = useToast()
   const isNarrow = useDialogueEditionNarrow()
@@ -737,8 +741,22 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
 
   if (displayableNodes.length === 0) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center', color: theme.text.secondary }}>
+      <div
+        style={{
+          padding: '2rem',
+          textAlign: 'center',
+          color: theme.text.secondary,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 14,
+        }}
+      >
         Aucun dialogue à éditer (JSON invalide ou vide)
+        {/* Scène neuve (ALT+N) : vide par construction, elle s'écrit dans la scène. */}
+        {openInSceneFilename && (
+          <OpenInSceneLink filename={openInSceneFilename} testId="edition-open-in-scene" />
+        )}
       </div>
     )
   }
@@ -799,7 +817,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
               wordBreak: 'break-word',
             }}
           />
-          {(subtitle || autoSaveEnabled) && (
+          {(subtitle || autoSaveEnabled || openInSceneFilename) && (
             <div
               style={{
                 display: 'flex',
@@ -813,6 +831,9 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
             >
               {subtitle && <span>{subtitle}</span>}
               {autoSaveEnabled && <EditorSaveStatusLabel state={saveState} />}
+              {openInSceneFilename && (
+                <OpenInSceneLink filename={openInSceneFilename} testId="edition-open-in-scene" />
+              )}
             </div>
           )}
         </div>

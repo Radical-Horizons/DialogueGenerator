@@ -27,6 +27,7 @@ import { theme } from '../../theme'
 import type { LLMModelResponse } from '../../types/api'
 import { SystemPromptEditor } from './SystemPromptEditor'
 import { SceneSelectionWidget } from './SceneSelectionWidget'
+import { ScenesHomeLink } from '../graph/OpenInSceneLink'
 import { DialogueFlagsPanel } from './DialogueFlagsPanel'
 import { GenerationStreamingInline } from './GenerationStreamingInline'
 import { ModelEffortPicker } from './ModelEffortPicker'
@@ -322,15 +323,8 @@ export function GenerationPanel() {
         description: 'Générer un dialogue',
         enabled: !isGenerateShortcutBlocked,
       },
-      {
-        key: 'ctrl+n',
-        handler: () => {
-          orchestrator.handleReset()
-        },
-        description: 'Nouveau dialogue (réinitialiser)',
-      },
     ],
-    [isGenerateShortcutBlocked, orchestrator.handleGenerate, orchestrator.handleReset]
+    [isGenerateShortcutBlocked, orchestrator.handleGenerate]
   )
 
   const { setActions } = useGenerationActionsStore()
@@ -690,6 +684,10 @@ export function GenerationPanel() {
       >
         {/* Le titre de scène ouvre la colonne sur tous les états (1c, 2a, 2b) : c'est
             le repère qui ne bouge pas pendant que le reste se transforme. */}
+        {/* Passerelle vers l'Accueil des scènes (story 20.5) ; Générer y migre en 20.11. */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 5 }}>
+          <ScenesHomeLink testId="generation-scenes-link" />
+        </div>
         <SceneSelectionWidget />
 
         {/* Comparaison des options (écran 2b). Le bloc de streaming (2a) s'y insère sous

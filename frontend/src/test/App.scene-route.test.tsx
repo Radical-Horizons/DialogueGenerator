@@ -59,8 +59,11 @@ vi.mock('../components/shared', () => ({
   ToastContainer: () => null,
 }))
 
+const registeredKeys = vi.hoisted(() => new Set<string>())
 vi.mock('../hooks/useKeyboardShortcuts', () => ({
-  useKeyboardShortcuts: () => undefined,
+  useKeyboardShortcuts: (shortcuts: Array<{ key: string }>) => {
+    for (const s of shortcuts) registeredKeys.add(s.key)
+  },
 }))
 
 describe('Route /scene', () => {
@@ -75,6 +78,18 @@ describe('Route /scene', () => {
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')
     expect(window.location.search).toBe('?scene=forgeron&vue=graphe')
+  })
+
+  it('raccourcis globaux : ALT+N, plus jamais CTRL+1–4 (onglets du navigateur)', async () => {
+    registeredKeys.clear()
+    window.history.pushState({}, '', '/usage')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('usage')).toBeInTheDocument()
+    expect(registeredKeys.has('alt+n')).toBe(true)
+    for (const key of ['ctrl+1', 'ctrl+2', 'ctrl+3', 'ctrl+4', 'ctrl+n']) {
+      expect(registeredKeys.has(key)).toBe(false)
+    }
   })
 
   it('laisse `/graph-editor/:id` à la page du graphe', async () => {

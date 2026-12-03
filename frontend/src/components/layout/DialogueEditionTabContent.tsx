@@ -20,6 +20,7 @@ import { UnityDialogueDetails } from '../unityDialogues/UnityDialogueDetails'
 import { DialogueCombobox } from '../unityDialogues/DialogueCombobox'
 import { DialogueEditionNarrowProvider } from '../unityDialogues/DialogueEditionNarrowContext'
 import type { UnityDialogueMetadata } from '../../types/api'
+import { ScenesHomeLink } from '../graph/OpenInSceneLink'
 
 interface DialogueEditionTabContentProps {
   selectedDialogue: UnityDialogueMetadata | null
@@ -104,6 +105,9 @@ export function DialogueEditionTabContent({
                 }}
               >
                 Sélectionnez un dialogue Unity pour le voir et l'éditer
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <ScenesHomeLink />
               </div>
             </div>
           )}

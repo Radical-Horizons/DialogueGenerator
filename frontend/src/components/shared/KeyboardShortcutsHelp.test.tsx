@@ -1,7 +1,8 @@
 /**
- * Aide générale des raccourcis (`Ctrl+/`) et onglet « Raccourcis » des options : même liste
- * (`GENERAL_SHORTCUTS`). Ctrl+E y était annoncé sans écouteur monté ; Ctrl+4 et le mode
- * écriture (`Ctrl+\`, écouteur posé à la main dans `Dashboard`) n'y figuraient pas.
+ * Aide des raccourcis (ouverte par `Ctrl+/` de `Dashboard` seulement) et onglet « Raccourcis »
+ * des options : même liste (`GENERAL_SHORTCUTS`). Ctrl+E y était annoncé sans écouteur monté ; le mode écriture
+ * (`Ctrl+\`, écouteur posé à la main dans `Dashboard`) n'y figurait pas. Story 20.5, lot C :
+ * CTRL+1–4 et CTRL+N (pris par le navigateur) retirés, ALT+N (nouvelle scène) ajouté.
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -20,24 +21,39 @@ describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
     expect(shownKeyLabels()).not.toContain(formatShortcut('ctrl+e'))
   })
 
-  it("annonce Ctrl+4 (éditeur de graphe) et Ctrl+\\ (mode écriture)", () => {
+  it("annonce ALT+N (nouvelle scène) et Ctrl+\\ (mode écriture)", () => {
     const labels = shownKeyLabels()
 
-    expect(labels).toContain('Ctrl + 4')
+    expect(labels).toContain('Alt + N')
     expect(labels).toContain('Ctrl + \\')
-    expect(screen.getByText("Naviguer vers l'éditeur de graphe")).toBeInTheDocument()
+    expect(screen.getByText('Nouvelle scène')).toBeInTheDocument()
     expect(screen.getByText('Entrer / sortir du mode écriture')).toBeInTheDocument()
+  })
+
+  it("n'annonce plus les raccourcis que le navigateur prend : CTRL+1–4, CTRL+N", () => {
+    const keys = GENERAL_SHORTCUTS.map((s) => s.key)
+    for (const key of ['ctrl+1', 'ctrl+2', 'ctrl+3', 'ctrl+4', 'ctrl+n']) {
+      expect(keys).not.toContain(key)
+    }
+    const labels = shownKeyLabels()
+    for (const label of ['Ctrl + 1', 'Ctrl + 2', 'Ctrl + 3', 'Ctrl + 4', 'Ctrl + N']) {
+      expect(labels).not.toContain(label)
+    }
+  })
+
+  it("CTRL+/ n'est pas dans la liste globale : il ne vient que de `Dashboard` qui l'enregistre", () => {
+    expect(GENERAL_SHORTCUTS.map((s) => s.key)).not.toContain('ctrl+/')
+    const merged = collectHelpShortcuts([{ key: 'ctrl+/', description: "Afficher l'aide des raccourcis" }])
+    expect(merged.filter((s) => s.key === 'ctrl+/')).toHaveLength(1)
   })
 
   it('la liste globale prime sur un raccourci dynamique de même touche', () => {
     const merged = collectHelpShortcuts([
-      { key: 'ctrl+4', description: 'Naviguer vers Éditeur de Graphe' },
+      { key: 'alt+n', description: 'Créer une scène' },
       { key: 'ctrl+j', description: 'Aller à un nœud' },
     ])
 
-    expect(merged.filter((s) => s.key === 'ctrl+4')).toEqual([
-      { key: 'ctrl+4', description: "Naviguer vers l'éditeur de graphe" },
-    ])
+    expect(merged.filter((s) => s.key === 'alt+n')).toEqual([{ key: 'alt+n', description: 'Nouvelle scène' }])
     expect(merged.map((s) => s.key)).toContain('ctrl+j')
   })
 })

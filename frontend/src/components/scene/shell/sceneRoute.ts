@@ -57,3 +57,39 @@ export function sortScenesForBinder(scenes: readonly UnityDialogueMetadata[]): U
 export function isSameScene(filename: string, sceneId: string | null): boolean {
   return sceneId !== null && normalizeDialogueFilenameKey(filename) === normalizeDialogueFilenameKey(sceneId)
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function startOfDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+}
+
+/**
+ * Date de modification d'une scène, en capitales mono (board `Bibliotheque`) :
+ * « MODIFIÉE AUJOURD'HUI · 11:24 », « MODIFIÉE HIER », « MODIFIÉE IL Y A 2 JOURS »,
+ * « … IL Y A 8 MOIS », « … IL Y A 2 ANS ». `null` si la date est illisible.
+ */
+export function formatSceneModified(iso: string, now: Date = new Date()): string | null {
+  const time = Date.parse(iso)
+  if (!Number.isFinite(time)) return null
+  const date = new Date(time)
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS)
+  if (days <= 0) {
+    const hh = String(date.getHours()).padStart(2, '0')
+    const mm = String(date.getMinutes()).padStart(2, '0')
+    return `MODIFIÉE AUJOURD'HUI · ${hh}:${mm}`
+  }
+  if (days === 1) return 'MODIFIÉE HIER'
+  if (days < 30) return `MODIFIÉE IL Y A ${days} JOURS`
+  const months = Math.floor(days / 30)
+  if (months < 12) return `MODIFIÉE IL Y A ${months} MOIS`
+  const years = Math.floor(days / 365)
+  return `MODIFIÉE IL Y A ${Math.max(1, years)} ${years > 1 ? 'ANS' : 'AN'}`
+}
+
+/** « 19 RÉPLIQUES » (nœuds écrits du fichier) ; `null` si le listing ne les compte pas. */
+export function sceneReplyLabel(scene: UnityDialogueMetadata): string | null {
+  const count = scene.reply_count
+  if (typeof count !== 'number') return null
+  return `${count} ${count <= 1 ? 'RÉPLIQUE' : 'RÉPLIQUES'}`
+}

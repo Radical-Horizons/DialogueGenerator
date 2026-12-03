@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { LoginForm } from './components/auth/LoginForm'
@@ -11,7 +11,7 @@ import { SceneShell } from './components/scene/shell/SceneShell'
 import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
-import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { NewSceneShortcut } from './components/scene/shell/NewSceneShortcut'
 import { initLogging } from './utils/logging'
 import { theme } from './theme'
 import './App.css'
@@ -41,7 +41,14 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   // Guest-first : initialize pose une session guest ; /login seulement si échec total
-  return isAuthenticated ? <>{children}</> : <Navigate to="/login" replace />
+  return isAuthenticated ? (
+    <>
+      <NewSceneShortcut />
+      {children}
+    </>
+  ) : (
+    <Navigate to="/login" replace />
+  )
 }
 
 export function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -67,67 +74,19 @@ export function AdminRoute({ children }: { children: React.ReactNode }) {
     return <div role="status">Chargement de la session…</div>
   }
   if (user?.role === 'admin' && user.is_active) {
-    return <>{children}</>
+    return (
+      <>
+        <NewSceneShortcut />
+        {children}
+      </>
+    )
   }
   return <Navigate to="/" replace />
-}
-
-/**
- * Composant pour gérer les raccourcis de navigation globaux.
- */
-function NavigationShortcuts() {
-  const navigate = useNavigate()
-  const location = useLocation()
-
-  useKeyboardShortcuts(
-    [
-      {
-        key: 'ctrl+1',
-        handler: () => {
-          if (location.pathname !== '/') {
-            navigate('/')
-          }
-        },
-        description: 'Naviguer vers Dashboard',
-      },
-      {
-        key: 'ctrl+2',
-        handler: () => {
-          if (location.pathname !== '/unity-dialogues') {
-            navigate('/unity-dialogues')
-          }
-        },
-        description: 'Naviguer vers Dialogues Unity',
-      },
-      {
-        key: 'ctrl+3',
-        handler: () => {
-          if (location.pathname !== '/usage') {
-            navigate('/usage')
-          }
-        },
-        description: 'Naviguer vers Usage/Statistiques',
-      },
-      {
-        key: 'ctrl+4',
-        handler: () => {
-          if (location.pathname !== '/graph-editor') {
-            navigate('/graph-editor')
-          }
-        },
-        description: 'Naviguer vers Éditeur de Graphe',
-      },
-    ],
-    [navigate, location.pathname]
-  )
-
-  return null
 }
 
 function AppRoutes() {
   return (
     <>
-      <NavigationShortcuts />
       <Routes>
         <Route
           path="/login"

@@ -279,6 +279,7 @@ export function UnityDialogueDetails({
         onSavedElsewhere={() => void reloadSavedElsewhere()}
         headerSelector={headerSelector}
         focusNodeId={focusNodeId}
+        openInSceneFilename={filename}
         actions={actions}
         onGenerateContinuation={
           onGenerateContinuation

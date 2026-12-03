@@ -60,6 +60,24 @@ describe('Éditer — changement de dialogue', () => {
     expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
   })
 
+  it('lien « OUVRIR DANS LA SCÈNE » vers la même scène (story 20.5, lot C)', async () => {
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue(documentFor('Ligne A'))
+    render(<UnityDialogueDetails filename="forgeron.json" onClose={vi.fn()} />)
+    const link = await screen.findByTestId('edition-open-in-scene')
+    expect(link).toHaveAttribute('href', '/scene?scene=forgeron&vue=graphe')
+    expect(link).toHaveTextContent('OUVRIR DANS LA SCÈNE')
+  })
+
+  it('scène neuve sans réplique : le lien vers la scène reste là', async () => {
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+      ...documentFor('x'),
+      document: { schemaVersion: '1.2.0', title: 'Nouvelle scène', nodes: [] },
+    })
+    render(<UnityDialogueDetails filename="scene_0a1b2c3d.json" onClose={vi.fn()} />)
+    const link = await screen.findByTestId('edition-open-in-scene')
+    expect(link).toHaveAttribute('href', '/scene?scene=scene_0a1b2c3d&vue=graphe')
+  })
+
   it('la condition garde les espaces tapés', async () => {
     vi.mocked(documentsAPI.getDocument).mockResolvedValue({
       ...documentFor('Ligne A'),

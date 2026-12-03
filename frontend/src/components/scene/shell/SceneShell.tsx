@@ -14,7 +14,7 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useUiLayoutStore, SECTION_URL_PARAM } from '../../../store/uiLayoutStore'
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
-import { redesignFont, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import { redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { GraphEditor } from '../../graph/GraphEditor'
 import { CommandPalette } from '../../shared/CommandPalette'
@@ -24,17 +24,20 @@ import { SceneBinder } from './SceneBinder'
 import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
+import { SceneHome } from './SceneHome'
+import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
+import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import {
   AVAILABLE_SCENE_VIEWS,
+  buildSceneHref,
   isSameScene,
   readSceneLocation,
   sceneIdFromFilename,
   type SceneView,
 } from './sceneRoute'
 
-export const SCENE_BINDER_QUERY_KEY = ['scene-binder', 'unity-dialogues'] as const
+export { SCENE_BINDER_QUERY_KEY }
 
-export const NO_SCENE_MESSAGE = 'Choisissez une scène dans le classeur.'
 export const MISSING_SCENE_MESSAGE = 'Cette scène est introuvable ou a été supprimée.'
 
 /** Une touche de vue ne tire que vers une vue qui existe, et jamais depuis un champ. */
@@ -54,15 +57,12 @@ function focusIsInField(): boolean {
   )
 }
 
-const emptyStateStyle: CSSProperties = {
+const loadingStateStyle: CSSProperties = {
   flex: 1,
   display: 'flex',
-  flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: 9,
   padding: 34,
-  textAlign: 'center',
 }
 
 export function SceneShell() {
@@ -213,7 +213,18 @@ export function SceneShell() {
     navigate(editHref)
   }, [navigate, editHref, sceneFilename])
 
-  const message = !sceneId ? NO_SCENE_MESSAGE : sceneMissing ? MISSING_SCENE_MESSAGE : null
+  const newScene = useNewScene()
+  // Un échec de création ne survit ni à un changement de scène ni à la sortie de l'enveloppe.
+  useEffect(() => {
+    useNewSceneStore.getState().clearError()
+    return () => useNewSceneStore.getState().clearError()
+  }, [sceneId])
+  const createScene = newScene.canCreate ? () => void newScene.createNewScene() : undefined
+  // Accueil : clic sur une scène = vue Graphe, quelle que soit la vue de l'adresse.
+  const openSceneFromHome = useCallback(
+    (scene: UnityDialogueMetadata) => navigate(buildSceneHref(scene.filename)),
+    [navigate],
+  )
 
   return (
     <div
@@ -237,6 +248,9 @@ export function SceneShell() {
           currentSceneId={canOpenScene ? sceneId : null}
           onOpenScene={openScene}
           onOpenSettings={isGuest ? undefined : openSettings}
+          onCreateScene={createScene}
+          creating={newScene.creating}
+          createError={canOpenScene ? newScene.error : null}
         />
         <main
           aria-label="Scène"
@@ -267,32 +281,24 @@ export function SceneShell() {
               </div>
             </>
           ) : (
-            <div data-testid="scene-empty-state" style={emptyStateStyle}>
-              {message ? (
-                <>
-                  <span
-                    style={{
-                      fontFamily: redesignFont.mono,
-                      fontSize: '10px',
-                      letterSpacing: '0.12em',
-                      color: redesignText.label,
-                    }}
-                  >
-                    SCÈNE
-                  </span>
-                  <p
-                    role={sceneMissing ? 'alert' : undefined}
-                    style={{ margin: 0, maxWidth: 420, fontSize: '13px', lineHeight: 1.55, color: redesignText.secondary }}
-                  >
-                    {sceneMissing ? `${MISSING_SCENE_MESSAGE} ${NO_SCENE_MESSAGE}` : NO_SCENE_MESSAGE}
-                  </p>
-                </>
-              ) : (
+            sceneId && !sceneMissing ? (
+              <div data-testid="scene-empty-state" style={loadingStateStyle}>
                 <p style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
                   Chargement de la scène…
                 </p>
-              )}
-            </div>
+              </div>
+            ) : (
+              <SceneHome
+                scenes={scenes}
+                isLoading={scenesQuery.isLoading}
+                loadError={scenesQuery.isError}
+                onCreateScene={createScene}
+                creating={newScene.creating}
+                createError={newScene.error}
+                onOpenScene={openSceneFromHome}
+                notice={sceneMissing ? MISSING_SCENE_MESSAGE : null}
+              />
+            )
           )}
         </main>
       </div>

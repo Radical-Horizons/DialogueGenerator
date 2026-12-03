@@ -513,13 +513,13 @@
   evidence: relevé en revue 18.8 ; il lit `lastSaveError` (non nul hors ligne) au lieu de `deriveGraphSaveStatus`. Préexistant. À aligner quand la barre d'état (20.5) remplace l'en-tête.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
-  summary: Story 20.5, lot C — Accueil provisoire sur `/scene` sans scène (scènes et « Nouvelle scène »), ALT+N et « + » du classeur (document créé et enregistré par `createOnly`, id neutre et stable, titre libre), table des anciennes routes (`/`, `/unity-dialogues`, `/graph-editor(/:id)`, onglets Générer/Éditer) avec lien vers la même scène, retrait ou remplacement de `ctrl+n`, `ctrl+1`–`ctrl+4`, `ctrl+/` dans `generalShortcuts.ts` et `App.tsx` (migrer `KeyboardShortcutsHelp.test.tsx`), décision de la page d'arrivée après connexion.
-  evidence: découpage décidé par l'auteur le 2026-12-03 ; le lot A n'ouvre l'enveloppe que par `/scene?scene=…` et le lien « OUVRIR DANS LA SCÈNE ».
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
   summary: Story 20.5, lot D — drapeau `uiLayoutStore.legacyInspector` (vrai par défaut jusqu'à 20.9) et compteur local d'ouvertures (A14), classeur en rail sous 1280 px et repli à la main, tiroir sous 1024 px, 375 et 768 px sans régression (`e2e:pwa`), CTRL+\ replie classeur et fiche jusqu'à 20.16 ; règle de lecture seule de `NodeEditorPanel` / `UnityDialogueEditor` dès 18.5b (tests A, B, C de 18.3).
   evidence: découpage décidé par l'auteur le 2026-12-03 ; le lot A est en largeur de bureau, classeur fixe à 252 px.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
   summary: Le menu de compte partagé (`components/layout/AccountMenu.tsx`) annonce `aria-haspopup="menu"` sans `role="menu"`/`menuitem`, ne se ferme pas à ÉCHAP, ne déplace ni ne rend le focus, a deux boutons sans `type="button"` et écoute à la fois `mousedown` et `pointerdown`.
   evidence: relevé en revue du lot A de 20.5 ; défauts copiés tels quels de `Header.tsx` (préexistants). Désormais un seul composant à corriger pour les deux en-têtes.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-5c-accueil-nouvelle-scene-routes.md`
+  summary: L'heure « MODIFIÉE AUJOURD'HUI · HH:MM » de l'Accueil et du classeur peut être décalée si le serveur et le navigateur ne sont pas dans le même fuseau.
+  evidence: non vérifié — `api/routers/unity_dialogues.py` émet `datetime.fromtimestamp(st_mtime).isoformat()` sans fuseau, lu comme heure locale du navigateur par `formatSceneModified`. À trancher par le fuseau du VPS (`timedatectl`) ou en émettant l'heure en UTC avec son décalage.

@@ -1,15 +1,16 @@
 /**
  * Classeur 252 px d'une scène ouverte (boards `Main` et `Graphe`) : une ligne par
  * dialogue, la plus récente en haut ; liens « Usage et coûts » et « Réglages ».
- * « + », Fiches du GDD et Profils d'auteur arrivent avec leurs stories (lot C, 20.25, 20.27).
+ * « + » (lot C) crée une scène ; Fiches du GDD et Profils d'auteur arrivent avec 20.25 et 20.27.
  */
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
-import { isSameScene, sortScenesForBinder } from './sceneRoute'
+import { isSameScene, sceneReplyLabel, sortScenesForBinder } from './sceneRoute'
 import {
   redesignAccent,
+  redesignControl,
   redesignFont,
   redesignHairline,
   redesignText,
@@ -23,7 +24,13 @@ export interface SceneBinderProps {
   onOpenScene: (scene: UnityDialogueMetadata) => void
   /** Absent pour l'invité : les réglages sont en écriture. */
   onOpenSettings?: () => void
+  /** Absent pour l'invité : pas de « + ». */
+  onCreateScene?: () => void
+  creating?: boolean
+  createError?: string | null
 }
+
+export const SCENE_BINDER_EMPTY_TEXT = "Les scènes s'afficheront ici, la plus récente en haut."
 
 const monoLabel: CSSProperties = {
   fontFamily: redesignFont.mono,
@@ -49,12 +56,6 @@ const footerLinkStyle: CSSProperties = {
   boxSizing: 'border-box',
 }
 
-function replyLabel(scene: UnityDialogueMetadata): string | null {
-  const count = scene.reply_count
-  if (typeof count !== 'number') return null
-  return `${count} ${count === 1 ? 'RÉPLIQUE' : 'RÉPLIQUES'}`
-}
-
 export function SceneBinder({
   scenes,
   isLoading,
@@ -62,10 +63,13 @@ export function SceneBinder({
   currentSceneId,
   onOpenScene,
   onOpenSettings,
+  onCreateScene,
+  creating = false,
+  createError = null,
 }: SceneBinderProps) {
   const sorted = scenes ? sortScenesForBinder(scenes) : []
   const countLabel = scenes
-    ? `CLASSEUR — ${scenes.length} ${scenes.length === 1 ? 'SCÈNE' : 'SCÈNES'}`
+    ? `CLASSEUR — ${scenes.length} ${scenes.length <= 1 ? 'SCÈNE' : 'SCÈNES'}`
     : 'CLASSEUR'
 
   return (
@@ -81,11 +85,55 @@ export function SceneBinder({
         minHeight: 0,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', minHeight: 28, padding: '14px 14px 9px 20px' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          minHeight: 28,
+          padding: '14px 14px 9px 20px',
+        }}
+      >
         <span data-testid="scene-binder-count" style={monoLabel}>
           {countLabel}
         </span>
+        {onCreateScene && (
+          <button
+            type="button"
+            aria-label="Nouvelle scène"
+            aria-keyshortcuts="Alt+N"
+            title="Nouvelle scène · ALT+N"
+            data-testid="scene-binder-new"
+            onClick={onCreateScene}
+            disabled={creating}
+            aria-busy={creating || undefined}
+            style={{
+              width: 28,
+              height: 28,
+              flex: 'none',
+              borderRadius: 6,
+              border: `1px solid ${redesignControl.border}`,
+              background: 'transparent',
+              color: redesignText.body,
+              fontSize: '15px',
+              lineHeight: 1,
+              cursor: creating ? 'progress' : 'pointer',
+              padding: 0,
+            }}
+          >
+            +
+          </button>
+        )}
       </div>
+      {createError && (
+        <p
+          role="alert"
+          data-testid="scene-binder-error"
+          style={{ margin: 0, padding: '0 20px 9px', fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}
+        >
+          {createError}
+        </p>
+      )}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {isLoading && !scenes && (
           <p style={{ margin: 0, padding: '9px 20px', fontSize: '12.5px', color: redesignText.secondary }}>
@@ -98,15 +146,15 @@ export function SceneBinder({
           </p>
         )}
         {scenes && scenes.length === 0 && (
-          <p style={{ margin: 0, padding: '9px 20px', fontSize: '12.5px', color: redesignText.secondary }}>
-            Aucune scène : les dialogues enregistrés s'afficheront ici.
+          <p style={{ margin: 0, padding: '5px 20px 0', fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
+            {SCENE_BINDER_EMPTY_TEXT}
           </p>
         )}
         {sorted.length > 0 && (
           <ul aria-label="Scènes" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {sorted.map((scene, index) => {
               const current = isSameScene(scene.filename, currentSceneId)
-              const replies = replyLabel(scene)
+              const replies = sceneReplyLabel(scene)
               return (
                 <li key={scene.filename}>
                   <button
