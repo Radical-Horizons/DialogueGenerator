@@ -23,6 +23,7 @@ import { GenerationOptionsModal } from '../../generation/GenerationOptionsModal'
 import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
+import { SceneContextDrawer } from './SceneContextDrawer'
 import { SceneBinderRail } from './SceneBinderRail'
 import { isFocusShortcut, useSceneBinderLayout } from './useSceneBinderLayout'
 import { SceneHeader } from './SceneHeader'
@@ -31,6 +32,7 @@ import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import {
   AVAILABLE_SCENE_VIEWS,
   buildSceneHref,
@@ -210,6 +212,12 @@ export function SceneShell() {
 
   const { toggleFocus } = layout
   const binderButtonRef = useRef<HTMLButtonElement>(null)
+  const contextButtonRef = useRef<HTMLButtonElement>(null)
+  const sceneReadOnly = useSceneReadOnly()
+  const envelopeRef = useRef<HTMLDivElement>(null)
+  const [contextOpen, setContextOpen] = useState(false)
+  const toggleContext = useCallback(() => setContextOpen((open) => !open), [])
+  const closeContext = useCallback(() => setContextOpen(false), [])
   // CTRL+\ part aussi d'un champ : on y écrit justement quand on veut la place.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -234,6 +242,10 @@ export function SceneShell() {
       : currentEntry
         ? getDialogueDisplayTitle(currentEntry)
         : sceneId
+
+  // Invité, lecture seule, scène absente ou fenêtre étroite : pas de tiroir.
+  const contextDrawerShown =
+    contextOpen && !sceneReadOnly && !layout.compact && canOpenScene && storeHoldsScene
 
   const sceneFilename = currentEntry?.filename ?? (sceneId ? `${sceneId}.json` : null)
   const editHref = sceneFilename
@@ -292,6 +304,8 @@ export function SceneShell() {
         color: redesignText.body,
       }}
     >
+      {/* Tout sauf les tiroirs : `inert` tant que l'un d'eux est ouvert (`useModalDrawer`). */}
+      <div ref={envelopeRef} data-testid="scene-envelope" style={{ display: 'contents' }}>
       <SceneHeader
         sceneTitle={sceneTitle}
         onOpenBinder={layout.binderMode === 'drawer' ? layout.openBinder : undefined}
@@ -361,9 +375,27 @@ export function SceneShell() {
           )}
         </main>
       </div>
-      <SceneStatusBar hasScene={canOpenScene && storeHoldsScene} compact={layout.compact} />
+      <SceneStatusBar
+        hasScene={canOpenScene && storeHoldsScene}
+        compact={layout.compact}
+        contextOpen={contextDrawerShown}
+        onToggleContext={sceneReadOnly || layout.compact ? undefined : toggleContext}
+        contextButtonRef={contextButtonRef}
+      />
+      </div>
+      {contextDrawerShown && (
+        <SceneContextDrawer
+          onClose={closeContext}
+          returnFocusRef={contextButtonRef}
+          inertRootRef={envelopeRef}
+        />
+      )}
       {layout.drawerOpen && (
-        <SceneBinderDrawer onClose={layout.closeDrawer} returnFocusRef={binderButtonRef}>
+        <SceneBinderDrawer
+          onClose={layout.closeDrawer}
+          returnFocusRef={binderButtonRef}
+          inertRootRef={envelopeRef}
+        >
           <SceneBinder
             {...binderProps}
             variant="drawer"

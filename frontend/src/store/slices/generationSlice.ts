@@ -15,6 +15,7 @@ import {
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { openSceneGeneration } from './sceneSlice'
+import { currentGraphGenerationSettings } from '../../utils/graphGenerationSettings'
 import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
@@ -293,6 +294,7 @@ export const createGenerationSlice: StateCreator<
           choices_mode: choicesMode,
           dialogue_id: dialogueIdForCosts,
           dialogue_nodes: dialogueNodesForApi,
+          ...currentGraphGenerationSettings(generation.maxContextTokens, llmModelIdentifier),
           ...getAppliedTemplateLogFields(),
         },
         { llmModelIdentifier: llmModelIdentifier ?? undefined }
@@ -836,6 +838,7 @@ export const createGenerationSlice: StateCreator<
         narrative_tags: generation.narrativeTags,
         author_profile: authorProfile,
         dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
+        ...currentGraphGenerationSettings(generation.maxContextTokens),
         ...getAppliedTemplateLogFields(),
       })
       if (!isOriginStillOpen(origin, get())) {

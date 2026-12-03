@@ -1,0 +1,90 @@
+/**
+ * Valeurs du board `Contexte` (tiroir de génération, story 20.25), relevées dans ses `style`.
+ */
+import type { CSSProperties } from 'react'
+import {
+  redesignControl,
+  redesignFont,
+  redesignHairline,
+  redesignRadius,
+  redesignSurface,
+  redesignText,
+} from '../../../theme/redesignTokens'
+
+export const CONTEXT_DRAWER_ID = 'contexte'
+export const CONTEXT_DRAWER_WIDTH = 380
+
+/** Rampe de la barre de répartition, une teinte par section dans l'ordre du board. */
+export const SECTION_RAMP = [
+  'rgba(143,176,255,1)',
+  'rgba(143,176,255,0.72)',
+  'rgba(143,176,255,0.48)',
+  'rgba(143,176,255,0.32)',
+  'rgba(143,176,255,0.2)',
+] as const
+
+export const DRAWER_SHADOW = '-24px 0 48px rgba(0,0,0,0.45), -1px 0 0 rgba(0,0,0,0.3)'
+
+export const monoCaps = (fontSize = 10, letterSpacing = '0.1em', color: string = redesignText.muted): CSSProperties => ({
+  fontFamily: redesignFont.mono,
+  fontSize: `${fontSize}px`,
+  letterSpacing,
+  color,
+  whiteSpace: 'nowrap',
+})
+
+/** Lien d'action du board (`.lk`). */
+export const drawerLinkStyle: CSSProperties = {
+  border: 'none',
+  background: 'transparent',
+  padding: 0,
+  fontFamily: redesignFont.sans,
+  fontSize: '12px',
+  color: redesignText.secondary,
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+}
+
+/** Sélecteur du board (`.sel`), en `<select>` natif. */
+export function drawerSelectStyle(height: number, mono: boolean): CSSProperties {
+  return {
+    height,
+    boxSizing: 'border-box',
+    padding: '0 9px',
+    borderRadius: redesignRadius.control,
+    border: `1px solid ${redesignControl.border}`,
+    background: redesignSurface.panel,
+    color: redesignText.strong,
+    fontFamily: mono ? redesignFont.mono : redesignFont.sans,
+    fontSize: mono ? '10px' : '12.5px',
+    letterSpacing: mono ? '0.08em' : undefined,
+    cursor: 'pointer',
+  }
+}
+
+export const sectionStyle: CSSProperties = {
+  padding: '9px 0 0',
+  marginTop: 9,
+  borderTop: `1px solid ${redesignHairline.standard}`,
+}
+
+export const descStyle: CSSProperties = {
+  margin: '3px 0 0 17px',
+  fontSize: '12.5px',
+  lineHeight: 1.45,
+  color: redesignText.secondary,
+}
+
+/** « 12 500 » : espace fine des milliers, chiffres en mono chez l'appelant. */
+export function formatTokens(value: number): string {
+  return Math.round(value).toLocaleString('fr-FR')
+}
+
+/** Total arrondi à la centaine au-delà de mille, comme la barre d'état. */
+export function formatTotalTokens(value: number): string {
+  return formatTokens(value >= 1000 ? Math.round(value / 100) * 100 : value)
+}
+
+export function formatEuros(value: number): string {
+  return value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}

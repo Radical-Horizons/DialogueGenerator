@@ -541,3 +541,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-28-reprise-du-journal-apres-plantage.md`
   summary: ADR-006 décrit encore l'ancien journal snapshot/pending écrit à chaque frappe.
   evidence: Revue 20.28 — le journal est désormais une entrée par enregistrement, relue à l'ouverture ; les saisies entre deux tentatives d'autosave hors ligne (jusqu'à 3 s) ne sont pas journalisées.
+
+- source_spec: none
+  summary: Story 20.25, lot B — écran Fiches du GDD ouvert depuis le classeur (board `Fiches`) : fiches comptées sur disque, en lecture seule, état de la synchro Notion, « Synchroniser » par fiche (`sync-entity`), « UTILISÉE DANS » (endpoint à créer) et historique d'une fiche (`GddEntityHistoryViewer`) ; ligne « Colonne Contexte GDD » du README § 13 couverte par sa spec e2e.
+  evidence: Découpage de la story 20.25 en lots A/B/C approuvé par l'auteur le 2026-12-03 ; livrable indépendant du tiroir Contexte (lot A).
+
+- source_spec: none
+  summary: Story 20.25, lot C — palette CTRL+K du board `Palette` : scènes, répliques, fiches et commandes avec leur raccourci (table unique `generalShortcuts.ts`), sans sélection de texte seulement, commandes des stories non livrées masquées, recherche plein texte du GDD (endpoint à créer), le champ d'en-tête ne dit pas « demander » avant 20.22.
+  evidence: Découpage de la story 20.25 en lots A/B/C approuvé par l'auteur le 2026-12-03 ; livrable indépendant du tiroir Contexte (lot A).

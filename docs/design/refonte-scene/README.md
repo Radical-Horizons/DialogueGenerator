@@ -232,8 +232,8 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
 |---|---|---|---|
 | Page Générer (scène, brief, onglets Brief/Flags/Templates, réglages LLM) | Fiche de scène ; flags dans « fiche de scène ▾ › Flags du dialogue » ; templates par « fiche de scène ▾ › Appliquer un template… » ; profil d'auteur (voix d'écriture) dans la fiche ; modèle et raisonnement dans la barre d'état et le tiroir Contexte ; autres réglages dans Réglages et l'écran des voix et templates | 20.4, 20.5, 20.25, 20.27 | ☐ |
 | « Sauvegarder ce brief comme template » | « fiche de scène ▾ › Enregistrer comme template » (distribution, lieu, brief, fiches liées) ; « Appliquer un template… » les remplace | 20.4 | ☐ |
-| Colonne Contexte GDD | Fiche (PNJ, PJ, `@`), tiroir Contexte, écran Fiches du GDD ; règles de contexte dans Réglages › Notion et GDD | 20.4, 20.25, 20.27 | ☐ |
-| Colonne droite (Prompt, Dialogue, Détails, Trace) | Tiroir Contexte (« voir le prompt »), emplacement à écrire (en direct + « TRACE ▸ »), aperçu de fiche, Versions | 20.25, 20.11, 20.17 | ☐ |
+| Colonne Contexte GDD | Fiche (PNJ, PJ, `@`), tiroir Contexte (fiches liées : retirer, COMPLET / EXTRAIT, « + Ajouter une fiche @ », BUDGET de la fiche ; « Règles de contexte » en fenêtre), écran Fiches du GDD ; règles de contexte aussi dans Réglages › Notion et GDD | 20.4, 20.25, 20.27 | ☐ (tiroir : ☑ `scene-context-drawer.spec.ts`) |
+| Colonne droite (Prompt, Dialogue, Détails, Trace) | Tiroir Contexte (« Voir le prompt complet › » : prompt de la prochaine suite, construit comme la génération par `POST /graph/prompt-preview`), emplacement à écrire (en direct + « TRACE ▸ »), aperçu de fiche, Versions | 20.25, 20.11, 20.17 | ☐ (tiroir : ☑ `scene-context-drawer.spec.ts`) |
 | Options ×N, comparaison Liste / Côte à côte | `‹ 1/4 ›` dans l'emplacement + « comparer les 4 côte à côte » (vue 2b conservée) | 20.11 | ☐ |
 | Section Éditer (liste, métadonnées, partage, permissions, suppression) | Classeur ; Script ; titre dans la fiche ; « fiche de scène ▾ » (métadonnées, partage, permissions, supprimer) | 20.4, 20.5, 20.15 | ☐ |
 | Titre et locuteur d'un nœud | En-tête du bloc et de la carte, éditables (Epic 18.7) | 18.7 | ☐ |
@@ -246,7 +246,7 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
 | Aperçu de scénario (P) | Vue Jouer | 20.24 | ☐ |
 | `/usage`, Profils d'auteur | `/usage` : écran existant dans l'enveloppe Scène ; Profils d'auteur : écran des voix et des templates, à créer ; **non redessinés dans cette proposition** | 20.5, 20.27 | ☐ |
 | Liste des dialogues : collections, export et validation par lot, journal d'export, filtres date et auteur | Accueil | 20.26 | ☐ |
-| Colonne Contexte (suggestions, pertinence, usage, comparaison, optimisation) et aperçu jouable (réglage de la partie, choix testés), hors maquette | Gardés : tiroir Contexte, écran Fiches, vue Jouer | 20.25, 20.24 | ☐ |
+| Colonne Contexte (suggestions, pertinence, usage, comparaison, optimisation) et aperçu jouable (réglage de la partie, choix testés), hors maquette | Gardés : tiroir Contexte (suggestions et OPTIMISER sur la fiche de scène ; pertinence, usage et comparaison de la réplique sélectionnée), écran Fiches, vue Jouer ; la page Générer garde sa colonne sur le contexte global | 20.25, 20.24 | ☐ |
 | Options, Admin | Réglages (navigation gauche, cinq sections) ; Admin inchangé | 20.27, 20.16 | ☐ |
 | Mode écriture (CTRL+\) | Mode Focus (même raccourci) | 20.16 | ☐ |
 

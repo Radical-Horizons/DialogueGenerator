@@ -14,6 +14,7 @@ import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { findPlaythroughStartNode } from '../utils/scenarioPlaythroughEngine'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { useSceneGeneration } from './useSceneSheet'
+import { graphGenerationSettings } from '../utils/graphGenerationSettings'
 
 export const SCENE_ESTIMATE_DEBOUNCE_MS = 400
 
@@ -39,7 +40,7 @@ export function countContextFiches(selection: ContextSelection): number {
 }
 
 /** Le texte et la position des répliques n'entrent pas ici : ni frappe ni glisser ne relancent. */
-function useOpeningNodeId(): string | null {
+export function useOpeningNodeId(): string | null {
   const nodeIds = useGraphStore((s) => s.nodes.map((n) => `${n.id}|${n.type ?? ''}`).join(','))
   const edgeIds = useGraphStore((s) => s.edges.map((e) => `${e.source}>${e.target}`).join(','))
   return useMemo(() => {
@@ -48,6 +49,74 @@ function useOpeningNodeId(): string | null {
     const { nodes, edges } = useGraphStore.getState()
     return findPlaythroughStartNode(nodes, edges)
   }, [nodeIds, edgeIds])
+}
+
+/** Ce qui fait le prompt d'une suite de la fiche : sa sérialisation est la clé de relance. */
+export interface SceneRequestSpec {
+  documentId: string | null
+  parentId: string
+  model: string
+  effort: string
+  budget?: number
+  selections: ContextSelection
+  npc?: string
+  pc: string
+  brief: string
+  tags?: string[]
+  profile?: string
+}
+
+/** Requête d'estimation (et d'aperçu) d'une suite de `spec.parentId` ; `null` si le nœud a disparu. */
+export function buildSceneEstimateRequest(spec: SceneRequestSpec): EstimateCostRequest | null {
+  const { nodes } = useGraphStore.getState()
+  const parent = nodes.find((n) => n.id === spec.parentId)
+  if (!parent) return null
+  return {
+    parent_node_id: spec.parentId,
+    parent_node_content: (parent.data ?? {}) as Record<string, unknown>,
+    user_instructions: composeSceneInstructions(spec.brief, GRAPH_DEFAULT_REPLY_INSTRUCTION),
+    context_selections: spec.selections as unknown as Record<string, unknown>,
+    llm_model_identifier: spec.model,
+    generate_all_choices: false,
+    dialogue_nodes: serializeDialogueNodesForApi(nodes),
+    npc_speaker_id: spec.npc,
+    player_character_id: spec.pc,
+    narrative_tags: spec.tags,
+    author_profile: spec.profile,
+    ...graphGenerationSettings({
+      maxContextTokens: spec.budget,
+      model: spec.model,
+      reasoningEffort: spec.effort,
+    }),
+  }
+}
+
+/**
+ * Clé de relance d'une suite de `parentId` : change avec la fiche, le modèle, le budget et le
+ * raisonnement, jamais à la frappe ni au glisser (l'objet de génération, lui, change à chaque image).
+ */
+export function useSceneRequestKey(enabled: boolean, parentId: string | null): string | null {
+  const generation = useSceneGeneration(parentId)
+  const model = useLLMStore((s) => s.model)
+  const effort = useLLMStore((s) => s.reasoningEffort)
+  const documentId = useGraphStore((s) => s.documentId)
+  return useMemo(() => {
+    if (!enabled || !parentId) return null
+    const spec: SceneRequestSpec = {
+      documentId,
+      parentId,
+      model,
+      effort,
+      budget: generation.maxContextTokens,
+      selections: generation.contextSelections,
+      npc: generation.npcSpeakerId,
+      pc: generation.playerCharacterId,
+      brief: generation.brief,
+      tags: generation.narrativeTags,
+      profile: generation.authorProfile,
+    }
+    return JSON.stringify(spec)
+  }, [enabled, parentId, documentId, model, effort, generation])
 }
 
 export interface SceneReplyEstimate {
@@ -59,65 +128,20 @@ export interface SceneReplyEstimate {
 export function useSceneReplyEstimate({ enabled }: { enabled: boolean }): SceneReplyEstimate {
   const openingId = useOpeningNodeId()
   const generation = useSceneGeneration(openingId)
-  const model = useLLMStore((s) => s.model)
-  const documentId = useGraphStore((s) => s.documentId)
   const ficheCount = useMemo(
     () => countContextFiches(generation.contextSelections),
     [generation.contextSelections],
   )
-
-  // Signature de ce qui change le prompt de la fiche ; l'objet `generation` change à chaque
-  // image d'un glisser (il dérive des nœuds), sa sérialisation non.
-  const key = useMemo(
-    () =>
-      enabled && openingId
-        ? JSON.stringify({
-            documentId,
-            openingId,
-            model,
-            selections: generation.contextSelections,
-            npc: generation.npcSpeakerId,
-            pc: generation.playerCharacterId,
-            brief: generation.brief,
-            tags: generation.narrativeTags,
-            profile: generation.authorProfile,
-          })
-        : null,
-    [enabled, openingId, documentId, model, generation],
-  )
+  const key = useSceneRequestKey(enabled, openingId)
 
   const [result, setResult] = useState<{ key: string; tokens: number } | null>(null)
 
   useEffect(() => {
     if (!key) return
-    const spec = JSON.parse(key) as {
-      openingId: string
-      model: string
-      selections: ContextSelection
-      npc?: string
-      pc: string
-      brief: string
-      tags?: string[]
-      profile?: string
-    }
     let cancelled = false
     const timer = window.setTimeout(() => {
-      const { nodes } = useGraphStore.getState()
-      const opening = nodes.find((n) => n.id === spec.openingId)
-      if (!opening) return
-      const request: EstimateCostRequest = {
-        parent_node_id: spec.openingId,
-        parent_node_content: (opening.data ?? {}) as Record<string, unknown>,
-        user_instructions: composeSceneInstructions(spec.brief, GRAPH_DEFAULT_REPLY_INSTRUCTION),
-        context_selections: spec.selections as unknown as Record<string, unknown>,
-        llm_model_identifier: spec.model,
-        generate_all_choices: false,
-        dialogue_nodes: serializeDialogueNodesForApi(nodes),
-        npc_speaker_id: spec.npc,
-        player_character_id: spec.pc,
-        narrative_tags: spec.tags,
-        author_profile: spec.profile,
-      }
+      const request = buildSceneEstimateRequest(JSON.parse(key) as SceneRequestSpec)
+      if (!request) return
       estimateCost(request)
         .then((response) => {
           if (cancelled) return

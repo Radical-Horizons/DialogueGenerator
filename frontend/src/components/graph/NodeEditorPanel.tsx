@@ -69,6 +69,7 @@ import { EstimationBadge, EstimationLine } from '../estimation'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
+import { graphGenerationSettings } from '../../utils/graphGenerationSettings'
 
 /**
  * Undo / redo appliqué au formulaire par `reset` : le curseur du champ qui avait le focus va à la fin
@@ -169,6 +170,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
   const [userInstructions, setUserInstructions] = useState('')
   // Modèle de session (barre d'état) : la liste locale part de lui et le suit quand il change.
   const sessionModel = useLLMStore((s) => s.model)
+  const reasoningEffort = useLLMStore((s) => s.reasoningEffort)
   const [llmModel, setLlmModel] = useState<string>(sessionModel)
   useEffect(() => {
     setLlmModel(sessionModel)
@@ -716,8 +718,13 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
       player_character_id: sceneGeneration.playerCharacterId,
       narrative_tags: sceneGeneration.narrativeTags,
       author_profile: sceneGeneration.authorProfile,
+      ...graphGenerationSettings({
+        maxContextTokens: sceneGeneration.maxContextTokens,
+        model: llmModel,
+        reasoningEffort,
+      }),
     }
-  }, [selectedNodeId, selectedNode, userInstructions, sceneGeneration, llmModel, graphNodes])
+  }, [selectedNodeId, selectedNode, userInstructions, sceneGeneration, llmModel, reasoningEffort, graphNodes])
   const { result: estimationResult, state: estimationState, error: estimationError, runEstimate, budgetExceeded, budgetWarning90 } = useEstimation({
     type: 'graph',
     request: graphEstimateRequest,

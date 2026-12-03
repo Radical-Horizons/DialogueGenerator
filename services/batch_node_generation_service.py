@@ -176,6 +176,7 @@ class BatchNodeGenerationService:
         label_total: Optional[int] = None,
         narrative_tags: Optional[List[str]] = None,
         author_profile: Optional[str] = None,
+        max_context_tokens: Optional[int] = None,
     ) -> BatchNodeGenerationReport:
         """Génère séquentiellement pour chaque parent (échec partiel toléré).
 
@@ -198,6 +199,7 @@ class BatchNodeGenerationService:
             label_total: Taille du lot complet affichée (défaut : ``len(parents)``).
             narrative_tags: Tons de la scène, communs à tous les parents.
             author_profile: Directives d'auteur de la scène, communes à tous les parents.
+            max_context_tokens: Budget de contexte de la fiche de scène (absent = AUTO).
 
         Returns:
             Rapport agrégé (items par parent + compteurs).
@@ -255,6 +257,7 @@ class BatchNodeGenerationService:
                     progress_callback=_choice_progress if on_progress else None,
                     narrative_tags=narrative_tags,
                     author_profile=author_profile,
+                    max_context_tokens=max_context_tokens,
                 )
                 fp = (
                     await asyncio.to_thread(fingerprint_for, raw_ctx)

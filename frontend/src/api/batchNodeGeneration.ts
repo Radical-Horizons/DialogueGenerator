@@ -1,6 +1,6 @@
 /** Client API génération batch multi-parents FR88. */
 import apiClient from './client'
-import type { GenerateNodeRequest } from '../types/graph'
+import type { GenerateNodeRequest, GraphGenerationSettings } from '../types/graph'
 
 export const BATCH_GENERATE_JOB_MIN = 10
 
@@ -60,7 +60,7 @@ export type BatchGenerateParentSpec = {
   player_character_id?: string
 }
 
-export type StartBatchGenerateJobRequest = {
+export type StartBatchGenerateJobRequest = GraphGenerationSettings & {
   document_id?: string
   parents: BatchGenerateParentSpec[]
   dialogue_nodes?: GenerateNodeRequest['dialogue_nodes']

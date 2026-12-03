@@ -107,6 +107,20 @@ class FallbackLLMClient(ILLMClient):
         self.last_usage_prompt_tokens: int = 0
         self.last_usage_completion_tokens: int = 0
         self._last_client: Optional[object] = None
+        self._reasoning_effort: Optional[str] = None
+
+    @property
+    def reasoning_effort(self) -> Optional[str]:
+        """Niveau de raisonnement transmis à chaque client de la chaîne qui en a un."""
+        return self._reasoning_effort
+
+    @reasoning_effort.setter
+    def reasoning_effort(self, value: Optional[str]) -> None:
+        """Pose le niveau sur les clients déjà créés et sur ceux à venir."""
+        self._reasoning_effort = value
+        for client in self._clients:
+            if client is not None and hasattr(client, "reasoning_effort"):
+                client.reasoning_effort = value
 
     @property
     def tracks_usage(self) -> bool:
@@ -143,6 +157,8 @@ class FallbackLLMClient(ILLMClient):
             )
         kwargs["request_id"] = self._request_id
         client = self._create_client_fn(model_id=self._model_ids[index], **kwargs)
+        if self._reasoning_effort is not None and hasattr(client, "reasoning_effort"):
+            client.reasoning_effort = self._reasoning_effort
         self._clients[index] = client
         if index == 0:
             self._max_tokens = client.get_max_tokens()

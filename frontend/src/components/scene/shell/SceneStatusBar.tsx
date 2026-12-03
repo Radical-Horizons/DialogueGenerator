@@ -2,9 +2,11 @@
  * Barre d'état 28 px d'une scène (boards `Main`, `Problemes`, `Etats`), story 20.5 :
  * ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS.
  * Invité : LECTURE SEULE · CONTEXTE ··· MOTS · LECTURE, rien d'autre et aucune estimation.
+ * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25), tenu par `SceneShell` ; un
+ * seul tiroir ou popover de la barre à la fois.
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
@@ -14,11 +16,29 @@ import { GraphSaveStatusIndicator } from '../../graph/GraphToolbarStatusRow'
 import { SceneHealthPopover } from './SceneHealthPopover'
 import { SceneModelPopover } from './SceneModelPopover'
 import { SceneShortcutsPopover } from './SceneShortcutsPopover'
-import { formatContextFiches, formatTokensPerReply } from './statusBarStyles'
+import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle } from './statusBarStyles'
+import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
+import { redesignSurface } from '../../../theme/redesignTokens'
 
 type StatusPopover = 'health' | 'model' | 'shortcuts'
 
-export function SceneStatusBar({ hasScene, compact = false }: { hasScene: boolean; compact?: boolean }) {
+export interface SceneStatusBarProps {
+  hasScene: boolean
+  compact?: boolean
+  /** Tiroir Contexte ouvert (état de `SceneShell`). */
+  contextOpen?: boolean
+  /** Absent : CONTEXTE reste un texte. */
+  onToggleContext?: () => void
+  contextButtonRef?: RefObject<HTMLButtonElement>
+}
+
+export function SceneStatusBar({
+  hasScene,
+  compact = false,
+  contextOpen = false,
+  onToggleContext,
+  contextButtonRef,
+}: SceneStatusBarProps) {
   // Nœuds du document, pas ceux du canvas : leurs positions changent à chaque image d'un glisser.
   const documentNodes = useGraphStore((s) => s.document?.nodes)
   const isSaving = useGraphStore((s) => s.isSaving)
@@ -38,9 +58,16 @@ export function SceneStatusBar({ hasScene, compact = false }: { hasScene: boolea
 
   const [openPopover, setOpenPopover] = useState<StatusPopover | null>(null)
   const toggle = useCallback(
-    (which: StatusPopover) => setOpenPopover((current) => (current === which ? null : which)),
-    [],
+    (which: StatusPopover) => {
+      if (contextOpen) onToggleContext?.()
+      setOpenPopover((current) => (current === which ? null : which))
+    },
+    [contextOpen, onToggleContext],
   )
+  const toggleContext = useCallback(() => {
+    setOpenPopover(null)
+    onToggleContext?.()
+  }, [onToggleContext])
   const close = useCallback(() => setOpenPopover(null), [])
   const toggleHealth = useCallback(() => toggle('health'), [toggle])
   const toggleModel = useCallback(() => toggle('model'), [toggle])
@@ -102,7 +129,34 @@ export function SceneStatusBar({ hasScene, compact = false }: { hasScene: boolea
           compact={compact}
         />
       )}
-      {shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>}
+      {shown && !compact && writer && onToggleContext ? (
+        <button
+          ref={contextButtonRef}
+          type="button"
+          data-testid="scene-context-count"
+          aria-expanded={contextOpen}
+          aria-controls={CONTEXT_DRAWER_ID}
+          aria-haspopup="dialog"
+          onClick={toggleContext}
+          style={{
+            ...statusBarButtonStyle,
+            height: 20,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            margin: '0 -9px',
+            padding: '0 9px',
+            borderRadius: 6,
+            background: contextOpen ? redesignSurface.nodeHeader : 'transparent',
+            color: contextOpen ? redesignText.strong : redesignText.muted,
+          }}
+        >
+          {formatContextFiches(ficheCount)}
+          {contextOpen && <span aria-hidden="true" style={{ color: redesignText.muted }}>▸</span>}
+        </button>
+      ) : (
+        shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
+      )}
       {writer && !compact && tokensPerReply !== null && (
         <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
       )}

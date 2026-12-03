@@ -23,6 +23,24 @@ interface LLMStore {
   setModel: (model: string) => void;
   setAvailableModels: (models: LLMModel[]) => void;
   loadModels: () => Promise<void>;
+  /**
+   * Raisonnement des générations du graphe (story 20.25), niveau de session persisté comme
+   * le modèle. `default` = défaut du modèle : rien n'est envoyé.
+   */
+  reasoningEffort: string;
+  setReasoningEffort: (effort: string) => void;
+}
+
+/** Raisonnement non choisi : le défaut du modèle, rien n'est envoyé. */
+export const DEFAULT_REASONING_EFFORT = 'default'
+const REASONING_STORAGE_KEY = 'llm-reasoning-effort'
+
+function readStoredReasoning(): string {
+  try {
+    return localStorage.getItem(REASONING_STORAGE_KEY) || DEFAULT_REASONING_EFFORT
+  } catch {
+    return DEFAULT_REASONING_EFFORT
+  }
 }
 
 const rawStoredModel = localStorage.getItem('llm-model') || MODEL_NAMES.STANDARD
@@ -36,8 +54,18 @@ export const useLLMStore = create<LLMStore>((set) => ({
   provider: (localStorage.getItem('llm-provider') as 'openai' | 'mistral' | 'openrouter') || 'openai',
   model: initialModel,
   availableModels: [],
+  reasoningEffort: readStoredReasoning(),
 
   // Actions
+  setReasoningEffort: (effort) => {
+    try {
+      localStorage.setItem(REASONING_STORAGE_KEY, effort)
+    } catch {
+      // Stockage refusé : le niveau vaut pour la session.
+    }
+    set({ reasoningEffort: effort })
+  },
+
   setProvider: (provider) => {
     localStorage.setItem('llm-provider', provider);
     set({ provider });

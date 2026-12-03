@@ -6,6 +6,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
 import { useContextStore } from '../store/contextStore'
 import { useGenerationStore } from '../store/generationStore'
+import { useLLMStore } from '../store/llmStore'
 import * as documentsAPI from '../api/documents'
 import * as graphAPI from '../api/graph'
 
@@ -321,6 +322,24 @@ describe('générations du dialogue ouvert', () => {
     const sent = vi.mocked(graphAPI.regenerateNode).mock.calls[0][1].context_selections
     expect(regenerated()?.gddContextSelectionsSnapshot).toEqual(sent)
     expect(regenerated()).not.toHaveProperty('contextGddContentFingerprint')
+  })
+
+  it('budget de la fiche et raisonnement de session partent avec la génération et la régénération (20.25)', async () => {
+    useLLMStore.setState({ model: 'gpt-6.2-sol', reasoningEffort: 'high' })
+    await openRegenerable({ ...sheetOf(STRAIGHT, 'Forge'), contextBudget: 20000 })
+
+    await useGraphStore.getState().generateFromNode('START', 'Suite', {})
+    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
+
+    expect(vi.mocked(graphAPI.generateNode).mock.calls[0][0]).toMatchObject({
+      max_context_tokens: 20000,
+      reasoning_effort: 'high',
+    })
+    expect(vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]).toMatchObject({
+      max_context_tokens: 20000,
+      reasoning_effort: 'high',
+    })
+    useLLMStore.setState({ reasoningEffort: 'default' })
   })
 
   it('régénération d’un dialogue sans fiche : la fiche est enregistrée', async () => {

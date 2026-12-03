@@ -1,6 +1,6 @@
 /**
  * MODÈLE de la barre d'état : modèle de session (`llmStore`), celui de toutes les générations
- * du graphe. Pas de niveau de raisonnement : aucune génération du graphe ne l'envoie.
+ * du graphe. Le niveau de raisonnement se règle dans le tiroir Contexte (story 20.25).
  */
 import { useEffect, useMemo } from 'react'
 import { useLLMStore } from '../../../store/llmStore'

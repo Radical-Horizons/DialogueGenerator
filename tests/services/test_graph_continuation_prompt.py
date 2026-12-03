@@ -103,6 +103,9 @@ class _FakeFactory:
     def build(self, *_args: Any, **_kwargs: Any) -> Any:
         context = MagicMock()
         context.render = lambda body, _max_choices: f"<prompt>{body}</prompt>"
+        context.render_built = lambda body, max_choices: MagicMock(
+            raw_prompt=context.render(body, max_choices), structured_prompt=None
+        )
         return context
 
 

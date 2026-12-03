@@ -74,7 +74,16 @@ export interface ExportPreviewResponse {
   errors: string[]
 }
 
-export interface GenerateNodeRequest {
+/**
+ * Réglages d'une génération du graphe (story 20.25) : budget de la fiche de scène et
+ * raisonnement de session. Absents = budget AUTO et défaut du modèle.
+ */
+export interface GraphGenerationSettings {
+  max_context_tokens?: number
+  reasoning_effort?: string
+}
+
+export interface GenerateNodeRequest extends GraphGenerationSettings {
   parent_node_id: string
   parent_node_content: Record<string, unknown>
   user_instructions: string
@@ -101,7 +110,7 @@ export interface GenerateNodeRequest {
 }
 
 /** Requête pour estimer le coût avant génération (même structure que GenerateNodeRequest). */
-export interface EstimateCostRequest {
+export interface EstimateCostRequest extends GraphGenerationSettings {
   parent_node_id: string
   parent_node_content: Record<string, unknown>
   user_instructions: string
@@ -116,6 +125,39 @@ export interface EstimateCostRequest {
   target_choice_index?: number | null
   generate_all_choices?: boolean
   dialogue_nodes?: GenerateNodeRequest['dialogue_nodes']
+}
+
+/** Ligne d'une section de l'aperçu : fiche liée ou étape du chemin. */
+export interface PromptPreviewItem {
+  name: string
+  tokens: number
+  role?: 'PNJ' | 'PJ' | 'LIEU' | 'LIÉE' | 'FIGURANT' | null
+  category?: string | null
+  mode?: 'full' | 'excerpt' | null
+  tag?: string | null
+}
+
+export type PromptPreviewSectionKey = 'scene' | 'linked' | 'path' | 'author_profile' | 'technical'
+
+export interface PromptPreviewSection {
+  key: PromptPreviewSectionKey
+  label: string
+  tokens: number
+  items: PromptPreviewItem[]
+}
+
+/** POST /graph/prompt-preview : prompt d'une suite par section, sans appel LLM. */
+export interface PromptPreviewResponse {
+  sections: PromptPreviewSection[]
+  prompt_tokens: number
+  completion_tokens: number
+  estimated_cost_eur: number
+  model_id: string
+  max_context_tokens: number
+  context_budget_auto: boolean
+  reasoning_effort?: string | null
+  raw_prompt: string
+  structured_prompt?: Record<string, unknown> | null
 }
 
 export interface EstimateCostPerNodeBreakdown {
@@ -173,7 +215,7 @@ export interface GenerateNodeResponse {
   warnings?: string[] | null
 }
 
-export interface RegenerateNodeRequest {
+export interface RegenerateNodeRequest extends GraphGenerationSettings {
   narrative_tags?: string[]
   author_profile?: string
   dialogue_id: string

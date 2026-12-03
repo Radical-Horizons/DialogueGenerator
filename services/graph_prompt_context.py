@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
-from core.prompt.prompt_engine import PromptEngine, PromptInput
+from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.prompt_catalog_loader import load_prompt_catalogs
 from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
@@ -57,7 +57,19 @@ class GraphPromptContext:
         Returns:
             Prompt XML identique en structure à celui du flux « Générer ».
         """
-        built = self.prompt_engine.build_prompt(
+        return self.render_built(body, max_choices).raw_prompt
+
+    def render_built(self, body: str, max_choices: Optional[int]) -> BuiltPrompt:
+        """Comme ``render``, avec la structure du prompt (aperçu du tiroir Contexte).
+
+        Args:
+            body: Historique du chemin + consigne du nœud.
+            max_choices: Plafond de choix envoyé au LLM.
+
+        Returns:
+            Prompt construit : texte brut et ``structured_prompt``.
+        """
+        return self.prompt_engine.build_prompt(
             PromptInput(
                 user_instructions=body,
                 npc_speaker_id=self.npc_speaker_id,
@@ -75,7 +87,6 @@ class GraphPromptContext:
                 llm_model_identifier=self.llm_model_identifier,
             )
         )
-        return built.raw_prompt
 
 
 class GraphPromptContextFactory:

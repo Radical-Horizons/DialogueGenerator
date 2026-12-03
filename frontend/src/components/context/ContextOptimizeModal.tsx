@@ -1,9 +1,9 @@
 /**
  * Modal optimisation contexte GDD sous budget (FR21).
  */
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { optimizeContextSelection } from '../../api/context'
-import type { ContextSelection, OptimizeContextResponse } from '../../types/api'
+import type { ContextSelection, OptimizeContextRequest, OptimizeContextResponse } from '../../types/api'
 import { useContextStore } from '../../store/contextStore'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import { buildOptimizeContextRequest } from '../../utils/buildContextOptimizeRequest'
@@ -25,18 +25,52 @@ const PIN_LABELS: Record<string, string> = {
   communities: 'Communauté',
 }
 
+/**
+ * Sélection optimisée et destination de la proposition. Par défaut le contexte global de la
+ * page Générer ; le tiroir Contexte d'une scène passe la fiche de scène.
+ */
+export interface ContextOptimizeSource {
+  selections: ContextSelection
+  buildRequest: () => OptimizeContextRequest
+  apply: (proposed: ContextSelection) => void
+  /** Capture l'état courant ; la fonction rendue le restaure (« Annuler »). */
+  snapshot: () => () => void
+}
+
 export interface ContextOptimizeModalProps {
   open: boolean
   onClose: () => void
   onApplied: () => void
+  source?: ContextOptimizeSource
 }
 
-export function ContextOptimizeModal({ open, onClose, onApplied }: ContextOptimizeModalProps) {
+function useGlobalOptimizeSource(): ContextOptimizeSource {
+  const selections = useContextStore((s) => s.selections)
+  const setSelections = useContextStore((s) => s.setSelections)
+  return useMemo(
+    () => ({
+      selections,
+      buildRequest: buildOptimizeContextRequest,
+      apply: setSelections,
+      snapshot: () => {
+        const copy = JSON.parse(JSON.stringify(useContextStore.getState().selections)) as ContextSelection
+        return () => setSelections(copy)
+      },
+    }),
+    [selections, setSelections],
+  )
+}
+
+export function ContextOptimizeModal({ open, onClose, onApplied, source }: ContextOptimizeModalProps) {
   const titleId = useId()
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
-  const setSelections = useContextStore((s) => s.setSelections)
-  const selections = useContextStore((s) => s.selections)
+  const globalSource = useGlobalOptimizeSource()
+  const { selections, buildRequest, apply, snapshot } = source ?? globalSource
+  const buildRequestRef = useRef(buildRequest)
+  buildRequestRef.current = buildRequest
+  const snapshotRef = useRef(snapshot)
+  snapshotRef.current = snapshot
   const pinnedKeys = useContextConfigStore((s) => s.contextOptimizationPinnedKeys)
   const setPinnedKeys = useContextConfigStore((s) => s.setContextOptimizationPinnedKeys)
   const strategy = useContextConfigStore((s) => s.contextOptimizationStrategy)
@@ -48,7 +82,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied }: ContextOptimi
   const [phase, setPhase] = useState<Phase>('loading')
   const [error, setError] = useState<string | null>(null)
   const [proposal, setProposal] = useState<OptimizeContextResponse | null>(null)
-  const [snapshotBefore, setSnapshotBefore] = useState<ContextSelection | null>(null)
+  const [restoreBefore, setRestoreBefore] = useState<(() => void) | null>(null)
   const [selectedPinKey, setSelectedPinKey] = useState('')
 
   const pinOptions = useMemo(() => {
@@ -83,7 +117,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied }: ContextOptimi
     setPhase('loading')
     setError(null)
     setProposal(null)
-    setSnapshotBefore(null)
+    setRestoreBefore(null)
   }, [])
 
   useEffect(() => {
@@ -91,15 +125,14 @@ export function ContextOptimizeModal({ open, onClose, onApplied }: ContextOptimi
       reset()
       return
     }
-    const snapshotAtOpen = useContextStore.getState().selections
-    const snapshotCopy: ContextSelection = JSON.parse(JSON.stringify(snapshotAtOpen)) as ContextSelection
+    const restore = snapshotRef.current()
     let cancelled = false
     ;(async () => {
       setPhase('loading')
       setError(null)
-      setSnapshotBefore(snapshotCopy)
+      setRestoreBefore(() => restore)
       try {
-        const body = buildOptimizeContextRequest()
+        const body = buildRequestRef.current()
         const res = await optimizeContextSelection(body)
         if (cancelled) return
         setProposal(res)
@@ -117,18 +150,16 @@ export function ContextOptimizeModal({ open, onClose, onApplied }: ContextOptimi
 
   const handleAccept = useCallback(() => {
     if (!proposal) return
-    setSelections(proposal.proposed_context_selections)
+    apply(proposal.proposed_context_selections)
     setPhase('report')
     onApplied()
-  }, [proposal, setSelections, onApplied])
+  }, [proposal, apply, onApplied])
 
   const handleUndo = useCallback(() => {
-    if (snapshotBefore) {
-      setSelections(snapshotBefore)
-    }
+    restoreBefore?.()
     onClose()
     reset()
-  }, [snapshotBefore, setSelections, onClose, reset])
+  }, [restoreBefore, onClose, reset])
 
   const addSelectedPin = useCallback(() => {
     if (!selectedPinKey || pinnedKeys.includes(selectedPinKey)) return

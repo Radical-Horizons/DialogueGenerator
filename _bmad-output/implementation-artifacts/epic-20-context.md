@@ -4,55 +4,57 @@
 
 ## Goal
 
-L'auteur n'ouvre plus « Générer », « Éditer » ou « Graphe » mais une **scène**, qui porte sa distribution et son contexte (fin du contexte GDD global) et se lit et s'écrit comme un scénario (SCRIPT), se structure dans un graphe à cartes de texte (GRAPHE) et se joue (JOUER). L'IA devient un geste dans le texte, la technique est à un geste, le panneau de droite disparaît — sans qu'aucune fonction actuelle ne se perde. Epic prioritaire ; elle intègre Epic 18 et remplace Epic 19. Sources de vérité : `docs/design/refonte-scene/` (README et boards `*.dc.html`), `docs/architecture/refonte-scene-architecture.md` (A1–A16), plan de test `_bmad-output/test-artifacts/test-design-epic-20.md`.
+Les auteurs ouvrent une **scène** au lieu de passer d'un écran à l'autre (Générer, Éditer, Graphe). La scène porte sa distribution et son contexte (fiche de scène). Elle se lit et s'écrit comme un scénario (vue SCRIPT), se structure dans un graphe dont les cartes portent le texte (vue GRAPHE) et se joue (vue JOUER). L'IA devient un geste dans le texte, la technique est à un geste et le panneau de droite disparaît. Objectif : écrire une scène entière sans quitter le texte, en voyant à tout moment ce qui reste à écrire et ce que le modèle saura. Epic validée le 2026-11-20 et **prioritaire**. Elle remplace Epic 19 et absorbe les stories utiles d'Epic 18 (le `<textarea>` in-situ reste l'unique surface d'écriture).
 
 ## Stories
 
-- Tranche 1 (livrée) : 20.1 Texte ↔ blocs et export golden · 20.2 Preuve de performance · 20.3 Tokens en variables CSS
-- Tranche 1 bis (critères dans `epic-18.md`) : 18.4 Annulation (livrée) · 18.8 Indicateur d'enregistrement (livrée) · 18.5a Champ d'écriture seul, testé hors graphe
-- Tranche 2 : 20.4 Fiche de scène (livrée) · 20.5 Enveloppe (livrée) · 20.28 Reprise du journal après plantage · 20.25 Contexte, Fiches du GDD, palette · 20.6 Vue Script · 20.7 Cartes de texte · 18.5b, 18.6, 18.7 Édition in-situ · 20.8 Tests en sorties · 18.9 Clavier · 20.9 Lentille technique · 18.11 Non-régression · 20.10 États transverses · 20.24 Jouer · 20.26 Accueil · 20.27 Réglages
-- Tranche 3 : 20.11 Emplacement à écrire · 20.12 Remplir en série · 20.13 Réécrire une sélection · 20.14 Diagnostics, aide clavier · 20.21 Discuter avec l'IA · 20.22 Demander depuis la palette · 20.15 Retrait du panneau
-- Tranche 4 : 20.16 Papier, Focus · 20.17 Journal d'édition · 20.18 Téléphone et tactile · 20.19 Catalogues mécaniques · 20.20 Ambiance · 20.23 Notes d'intention
+- Tranche 1 : 20.1 Conversion texte ↔ blocs et export golden en CI · 20.2 Preuve de performance (cartes 360 px, flux LR, paliers de zoom) · 20.3 Tokens en variables CSS
+- Tranche 1 bis (Epic 18) : 18.4 Annulation (reste à faire) · 18.8 Indicateur d'enregistrement · 18.5a Champ d'écriture seul
+- Tranche 2 : 20.4 Fiche de scène · 20.5 Enveloppe (en-tête, classeur, barre de vue, barre d'état) · 20.28 Reprise du journal après plantage · 20.25 Tiroir Contexte, Fiches du GDD, palette · 20.6 Vue Script · 20.7 Graphe à cartes de texte, flux LR · 18.5b, 18.6, 18.7, 18.9, 18.11 (écriture in-situ dans la carte et le bloc) · 20.8 Tests en sorties et liens hors champ · 20.9 Lentille technique et popovers · 20.10 États transverses · 20.24 Jouer · 20.26 Accueil · 20.27 Réglages
+- Tranche 3 : 20.11 Emplacement à écrire et options sur place · 20.12 Remplir et revoir en série · 20.13 Réécrire une sélection · 20.14 Diagnostics, relecture, aide clavier · 20.21 Discuter d'une réplique avec l'IA · 20.22 Demander depuis la palette · 20.15 Retrait du panneau de droite
+- Tranche 4 : 20.16 Papier, taille, mesure, Focus · 20.17 Journal d'édition (versions, variantes, provenance) · 20.18 Téléphone et tactile (intègre 18.10) · 20.19 Mécanique tirée des catalogues · 20.20 Ambiance · 20.23 Notes d'intention
 
 ## Requirements & Constraints
 
-- **Export Unity identique octet pour octet** pour un document inchangé : golden pytest et Vitest (`p0`, chaque PR) sur `tests/fixtures/unity_dialogues/` ; une correction d'export part dans une PR à part qui régénère le golden. Les métadonnées d'éditeur (`scene`, fin voulue…) sont retirées par les trois chemins d'export.
-- **Aucune perte de saisie** : sauvegarde au fil de la frappe, jamais de bouton Enregistrer ; 409 = révision serveur adoptée puis une relance. « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) doit rester vrai après plantage ou fermeture : le journal local garde tout ce que l'autosave enregistre (nœuds, arêtes, fiche de scène, flags), sa reprise n'est jamais silencieuse (reprendre ou écarter, conflit montré si le serveur a avancé), rien n'est journalisé pour un invité ou en lecture seule, et IndexedDB indisponible se dit une fois et retire la promesse hors ligne.
-- **Seuils** (poste Windows de l'auteur, `PERF_STRICT=1`, harnais `e2e/perf-document-load.spec.ts`) : p95 load < 3 s sous 500 nœuds, frappe < 100 ms, glisser < 200 ms ; zoom : p95 images ≤ 16 ms, aucune tâche longue > 50 ms. N'en inventer aucun autre.
-- **Coût** : estimation (tokens et €) avant tout appel LLM, dépense engagée et réelle en $ ; aucun appel sans geste explicite ; estimation au-delà du budget restant = refus avant l'appel (429). Pas de seuil en euros pour les lots.
-- **Accessibilité** : tout au clavier, contraste AA, nom accessible pour tout élément interactif nouveau (référence NVDA) ; cibles ≥ 24 px, ≥ 44 px sous 1024 px ; un état n'est jamais porté par la couleur seule.
-- **Invité** : lecture seule, aucun champ monté, l'interface dit pourquoi.
-- **Fini** : tests ciblés verts, lint et typecheck à zéro, T2 avant PR ; preuve UI comparée au board cité ; états du board `Etats` traités ; aucun écran retiré sans sa ligne cochée au README § 13 ; spec e2e cassée migrée, jamais supprimée. La CI ne lance aucun e2e fonctionnel : les invariants de données se testent en Vitest/pytest.
-- **Maquette > story** : en cas d'écart, la maquette prime sauf si manifestement moins bonne (le dire) ; un écart se tranche avant la spec.
+- **Export Unity identique octet pour octet** : golden double (pytest et Vitest) sur les fixtures de `tests/fixtures/unity_dialogues/`, marqueur `p0`, rejoué à chaque PR. Une clé `scene` n'est jamais exportée.
+- **Aucune perte de données** : autosave seul, sans bouton Enregistrer ni Ctrl+S. Le 409 adopte la révision serveur et relance une fois. Hors ligne, la barre d'état affiche « HORS LIGNE — MODIFICATIONS GARDÉES », ce qui n'est vrai que si le journal local de reprise est disponible.
+- **Seuils de performance (ADR-008)**, mesurés en local sur le poste Windows avec `PERF_STRICT=1` et le harnais `e2e/perf-document-load.spec.ts` : p95 chargement < 3 s pour 500 nœuds, p95 frappe < 100 ms, p95 glisser < 200 ms. Pendant un zoom ou un défilement : p95 des images ≤ 16 ms et aucune tâche longue > 50 ms. N'inventer aucun autre seuil.
+- **Accessibilité** : tout se fait au clavier. Contraste AA (seule exception, celle du mode Focus en 20.16). Chaque nouvel élément interactif a un nom ARIA. Lecteur d'écran de référence : NVDA sous Windows.
+- **Coût** : l'estimation (`estimate-cost`) s'affiche avant tout appel LLM. Un lot ou une génération dont l'estimation dépasse le budget restant est refusé avant l'appel (429). Aucun seuil en euros.
+- **Tactile** : la preuve se fait par émulation Playwright à 375 et 768 px, avec des cibles ≥ 44 px.
+- **Définition de fini** : tests ciblés, lint et typecheck à zéro, T2 avant la PR, preuve UI comparée au board cité, états du board `Etats` traités (invité, erreur, chargement, vide). Aucun écran retiré sans sa ligne cochée dans README § 13. Une spec e2e cassée est migrée, jamais supprimée.
+- **Aucune fonction existante ne disparaît** (décision de l'auteur) : chaque fonction de la page Générer, de la colonne Contexte, de la liste des dialogues, de la modale Options et de l'aperçu de scénario doit avoir une destination avant le retrait de son écran.
+- **Invité** : lecture seule, aucun champ monté. L'interface dit pourquoi l'écriture est impossible.
 
 ## Technical Decisions
 
-- **Inchangé** : document canonique Unity JSON (`revision`, `choiceId`, layout distinct), `GraphPromptContextFactory` + `PromptEngine`, structured output.
-- **Fiche de scène (A1, livrée)** : clé `scene` dans le contrat HTTP, rangée sur disque dans `Assets/Scenes/{id}.scene.json` (même transaction, même révision), jamais dans `Assets/Dialogue/{id}.json`. Toute génération lit la fiche, plus les sélections globales de `contextStore`. Aucun `speaker` réécrit sans l'auteur.
-- **Un seul écrivain du texte (A2, A14)** : un `<textarea>` non contrôlé unique (D4, toute la réplique en brut à l'entrée), monté dans la carte et le bloc de script, écrivant via `updateNode` transactionnel ; champs `data-store-undo`. Dès 18.5b, `NodeEditorPanel` et `UnityDialogueEditor` passent en lecture seule champ par champ (`line` 18.5b, `choices[].text` 18.6, `speaker`/`title` 18.7). Panneau derrière `uiLayoutStore.legacyInspector`, vrai jusqu'à 20.9.
-- **Texte ↔ blocs (A3, livré)** : `parseDialogueLine` pour l'affichage seul, chaîne stockée inchangée ; positions `start`/`end` pour curseur, diff, provenance.
-- **Script (A4)** : projection d'un chemin `[{choiceIndex, outcome}]` tenu en état d'interface (et `localStorage` pour la reprise), jamais dans le document ; compteurs dérivés en une passe ; mot = `/[\p{L}\p{N}_]+/gu`.
-- **IA (A5)** : `generate-node`, `regenerate`, `rewrite-span` (nouveau), `generate/unity-dialogue` pour l'ouverture ; toute génération passe par `estimate-cost` ; connexion parent → nœud faite par le front ; provenance par `capture_llm_calls` + `annotate_generated_nodes`.
-- **Graphe (A9, A10)** : dagre `LR` (positions précédentes gardées dans le layout), `TestNode` non rendus (4 issues = handles de la réponse), paliers calculés à `onMoveEnd` dans `graphViewStore`, disposition sur la hauteur au palier « écrire ».
-- **Diagnostics (A6)** : calculables dans le front (300 ms, sans réseau) ; jugement LLM à la demande seulement.
-- **Journal de reprise locale (ADR-006)** : IndexedDB, `frontend/src/utils/graphJournal.ts` ; aujourd'hui écrit mais jamais relu (`readDocument` sans appelant) et réécrit en entier à chaque modification — viser au plus une écriture par lot d'autosave (mesure sur Voknir, 48 répliques). Reprendre = modification ordinaire (annulable, enregistrée par l'autosave). Tests Vitest avec `fake-indexeddb`. À ne pas confondre avec le journal d'édition (A12).
-- **Journal d'édition (A12)** : artefact distinct avec sa propre `revision`, jamais lu par l'export. **Lots (A13)** : jobs FR87/FR88 étendus par emplacement.
-- **Thèmes (A8, livré)** : `theme/tokenValues.ts` publiés en `var(--…)` ; Papier = second jeu de valeurs.
+- **Document canonique inchangé** : `GET/PUT /api/v1/documents/{id}`, `revision`, `choiceId` stables, layout en artefact distinct. La génération passe toujours par `GraphPromptContextFactory` et `PromptEngine`.
+- **Fiche de scène (A1)** : clé `scene` (`npcs`, `pc`, `place`, `brief`, `tones`, `authorProfileId`, `linkedEntries`, `contextBudget`). L'`entryId` d'une fiche est son `notion_page_id`. Sur disque, la fiche vit dans un fichier compagnon `Assets/Scenes/{id}.scene.json`, écrit dans la même transaction et à la même révision que le document. Une fiche absente est déduite à l'ouverture et enregistrée au premier geste. Toute génération lit la fiche, jamais `contextStore`.
+- **Une seule surface d'écriture (A2, A14)** : le `<textarea>` d'Epic 18, non contrôlé, écrit champ par champ via `updateNode` transactionnel. Dès qu'un champ in-situ existe, le même champ de `NodeEditorPanel` et de `UnityDialogueEditor` passe en lecture seule et son flush ne l'écrit plus. Le drapeau `uiLayoutStore.legacyInspector` (compteur d'ouvertures) vaut vrai jusqu'à 20.9.
+- **Texte ↔ blocs (A3)** : `parseDialogueLine` (`utils/dialogueLineBlocks.ts`) est réservé à l'affichage. Chaque bloc porte ses positions `start`/`end`, qui servent au clic → curseur, au diff et à la provenance. Le stockage reste la chaîne Unity, et un `*` non fermé reste du texte.
+- **Chemin du Script (A4)** : `[{choiceIndex, outcome}]` vit dans l'état d'interface (et `localStorage` pour la reprise), jamais dans le document. Les compteurs sont dérivés en une passe ; un mot correspond à `/[\p{L}\p{N}_]+/gu`.
+- **IA (A5)** : une primitive, plusieurs entrées : `generate-node`, `nodes/{id}/regenerate`, `rewrite-span` (nouveau), et `generate/unity-dialogue` pour la réplique d'ouverture. Toute voie qui crée un nœud encadre l'appel par `capture_llm_calls` puis annote la provenance. La connexion parent → nœud est toujours faite par le front (`connectNodes`).
+- **Diagnostics (A6)** : la partie calculable est recalculée dans le front 300 ms après la dernière frappe, sans réseau. Le jugement LLM ne se fait qu'à la demande.
+- **Graphe (A9, A10)** : dagre `rankdir: 'LR'`, disposition calculée sur la hauteur au palier « écrire ». Paliers contigus (écrire ≥ 75 %, lire ≥ 40 %, situer < 40 %), calculés à `onMoveEnd` dans `graphViewStore`. Les `TestNode` ne sont plus rendus : leurs 4 issues deviennent des handles de la réponse. Une « fin voulue » est une métadonnée d'éditeur, retirée à l'export. Plan B si 20.2 échoue : cartes de 280 px.
+- **Thèmes (A8)** : tokens publiés en variables CSS sur `:root`, `[data-theme="papier"]` pour Papier.
+- **Journal d'édition (A12)** : `GET/PUT /api/v1/documents/{id}/journal`, avec sa propre révision et son propre 409, jamais lu par l'export. À distinguer du journal local de reprise IndexedDB (`utils/graphJournal.ts`, 20.28), écrit une fois par `saveDialogue` depuis `buildSavePayload`.
+- **Lots (A13)** : ils réutilisent les jobs FR87/FR88 (un seul worker), avec un travail par emplacement. Les exclusions sont calculées par le serveur ; si le front les calcule aussi, un test miroir garde les deux alignés.
+- **Discussion IA (A15)** : socle back-end de la PR #103 (`/api/v1/ai-conversations`). Côté front, une seule surface : le tiroir Discussion de 380 px.
+- **Raccourcis** : une table unique, `generalShortcuts.ts`. Toujours CTRL, jamais ⌘. Interdits : ALT seul, CTRL+1–9 et CTRL+N. Vues sur ALT+1/2/3, nouvelle scène sur ALT+N, palette et réécriture sur CTRL+K.
 
 ## UX & Interaction Patterns
 
-- Enveloppe : en-tête 48 px, classeur 252 px (rail < 1280 px), fiche compacte en une ligne et dépliable, vues SCRIPT · GRAPHE · JOUER à place fixe, barre d'état 28 px (ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE · LOT ··· MOTS · LECTURE · ? RACCOURCIS).
-- Carte 360 px : réplique bornée à 12 lignes, réponses jamais coupées, un port par réponse ; paliers écrire ≥ 75 %, lire ≥ 40 % et < 75 %, situer < 40 % ; la carte en écriture reste au palier « écrire ».
-- Tiroirs 380 px (Contexte, Versions, Lot, Discussion) et popovers ancrés : ÉCHAP ferme et rend le focus ; aucun panneau permanent.
-- Charte maintenue (couleurs, polices, filets, un seul bouton plein bleu) ; aucun chiffre inventé ; on compte des répliques, pas des nœuds.
-- Raccourcis en CTRL (jamais ⌘) : ALT+1/2/3 vues, ALT+N nouvelle scène, L lentille, CTRL+K palette ou réécriture sur sélection, CTRL+↵ générer, CTRL+\ Focus ; aucune touche seule ne tire depuis un `<textarea>`.
-- Valeurs exactes dans les `style` des boards (config `design-refonte-scene`, port 8973). La spec UX et l'architecture v10 de `planning-artifacts/` ne s'appliquent pas (seule la charte de `design-system-foundation.md` reste).
+- **Sources de vérité** : `docs/design/refonte-scene/README.md` et les boards `*.dc.html`. **La maquette prime sur la story** ; un écart se tranche avant d'écrire la spec. La spec UX de `planning-artifacts/ux-design-specification/` est caduque pour cette epic ; seule la charte reste valable.
+- **Barre d'état**, dans cet ordre : ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS, plus LOT pendant un lot. Seuls PROBLÈMES, CONTEXTE, MODÈLE, LOT et l'aide se cliquent ; ÉCHAP ferme et rend le focus.
+- **Tiroirs temporaires de 380 px** (Contexte, Discussion, Versions, Lot) et popovers ancrés ; jamais de panneau permanent.
+- **Textarea** : un clic pose le curseur à la position cliquée et ÉCHAP sort. Les champs portant `data-store-undo` font passer CTRL+Z / CTRL+Y par l'undo du store.
+- **Texte généré** : teinté jusqu'à la première retouche. Les options se parcourent sur place (`‹ 1/N ›`). Le coût s'affiche estimé avant l'appel, engagé pendant, réel après.
 
 ## Cross-Story Dependencies
 
-- Ordre tranche 2 : 20.4 → 20.5 → 20.28 → 20.25 → 20.6 → 20.7 → 18.5b → 18.6 → 18.7 → 20.8 → 18.9 → 20.9 → 18.11 → 20.10 → 20.24 → 20.26 → 20.27. 18.5a (après 20.1) précède 18.5b, qui attend 20.6 et 20.7.
-- 20.2 a retenu le **plan A (360 px)**, mesuré sans nœuds de test : 20.7 reprend ses optimisations et son protocole (`spec-20-2-preuve-performance-cartes-360.md`) ; glisser et frappe se jugent après 20.8.
-- 20.28 (ajoutée le 2026-12-03) précède 20.25 ; elle s'appuie sur l'autosave et l'indicateur 18.8 et doit couvrir la fiche de scène de 20.4.
-- 20.5 crée la scène côté serveur dès ALT+N et pose la table de redirection des anciennes routes, activée par 20.7, 20.11, 20.15 et 20.26.
-- 20.25, 20.26 et 20.27 précèdent 20.11, qui retire la page Générer ; tranche 3 après 20.6, 20.8, 20.25, 20.26 et 20.27. 20.15 attend un mois sans recours au panneau (ou décision de l'auteur) et 20.26.
-- Composant de diff construit en 20.21, réutilisé par 20.17 ; 20.23 après 20.17 ; 20.20 après 20.4, 20.5, 20.6 et 20.16.
+- **Ordre de la tranche 2** : 20.4 → 20.5 → 20.28 → 20.25 → 20.6 → 20.7 → 18.5b → 18.6 → 18.7 → 20.8 → 18.9 → 20.9 → 18.11 → 20.10 → 20.24 → 20.26 → 20.27. La tranche 1 bis ne dépend pas de la géométrie de la carte ; 18.5b vient après 20.6 et 20.7.
+- **Prérequis entre stories** : 20.1 précède 20.4, 18.5a et 20.13 (positions `start`/`end`). La barre d'état de 20.5 accueille 18.8 (enregistrement), 20.25 (contexte), 20.12 (lot) et 20.14 (problèmes). 20.28 rend vrai le « MODIFICATIONS GARDÉES » de 18.8 et 20.10.
+- **Retrait de la page Générer (20.11)** : exige que 20.4, 20.25, 20.26 et 20.27 soient livrées. 20.15 attend un mois d'usage avec le compteur à zéro.
+- **Fin du panneau de droite** : `legacyInspector` passe à faux avec 20.9. Les specs e2e couplées au panneau ou au `TestNode` sont migrées en 20.8, 20.9 et 20.11.
+- **Tranche 4** : 20.17 vient après 20.11 et 20.21 (elle réutilise le composant de diff de 20.21) ; 20.23 après 20.17 ; 20.20 après 20.4, 20.5, 20.6 et 20.16.
+- **Dépendances externes** : Epic 16 (document canonique, harnais de performance), Epic 17 (responsive, tiroirs), jobs FR87/FR88, PR #103 (fusionnée).

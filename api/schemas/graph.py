@@ -5,6 +5,7 @@ from typing import List, Dict, Any, Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from api.schemas.dialogue import ContextSelection
+from api.schemas.graph_generation_settings import GraphGenerationSettings
 from constants import Defaults, ModelNames
 from services.scene_dramatis import context_has_location
 
@@ -68,7 +69,7 @@ class ExportPreviewResponse(BaseModel):
     errors: List[str] = Field(default_factory=list, description="Erreurs validation si invalide")
 
 
-class EstimateCostRequest(BaseModel):
+class EstimateCostRequest(GraphGenerationSettings):
     """Requête pour estimer le coût LLM avant génération (même structure que GenerateNodeRequest)."""
     parent_node_id: str = Field(..., description="ID du nœud parent")
     parent_node_content: Dict[str, Any] = Field(..., description="Contenu du nœud parent (pour contexte)")
@@ -121,7 +122,46 @@ class EstimateCostResponse(BaseModel):
     )
 
 
-class GenerateNodeRequest(BaseModel):
+class PromptPreviewItem(BaseModel):
+    """Ligne d'une section de l'aperçu : fiche liée ou étape du chemin."""
+
+    name: str = Field(..., description="Nom de la fiche ou du locuteur")
+    tokens: int = Field(..., description="Tokens de cette ligne dans le prompt")
+    role: Optional[Literal["PNJ", "PJ", "LIEU", "LIÉE", "FIGURANT"]] = Field(
+        None, description="Rôle de la fiche dans la scène (fiches liées)"
+    )
+    category: Optional[str] = Field(None, description="Catégorie de sélection (characters…)")
+    mode: Optional[Literal["full", "excerpt"]] = Field(None, description="Mode de la fiche")
+    tag: Optional[str] = Field(None, description="Étiquette d'une étape du chemin")
+
+
+class PromptPreviewSection(BaseModel):
+    """Section du tiroir Contexte (ordre du board)."""
+
+    key: Literal["scene", "linked", "path", "author_profile", "technical"]
+    label: str = Field(..., description="Libellé affiché (FICHE DE SCÈNE…)")
+    tokens: int = Field(..., description="Tokens de la section ; Σ sections = prompt_tokens")
+    items: List[PromptPreviewItem] = Field(default_factory=list)
+
+
+class PromptPreviewResponse(BaseModel):
+    """Aperçu du prompt d'une suite (story 20.25) : même construction que l'estimation."""
+
+    sections: List[PromptPreviewSection]
+    prompt_tokens: int = Field(..., description="Tokens du prompt d'un nœud")
+    completion_tokens: int = Field(..., description="Tokens de réponse estimés d'un nœud")
+    estimated_cost_eur: float = Field(..., description="Coût estimé d'un nœud (€)")
+    model_id: str
+    max_context_tokens: int = Field(..., description="Plafond du bloc contexte appliqué")
+    context_budget_auto: bool = Field(..., description="Budget AUTO (plafond serveur)")
+    reasoning_effort: Optional[str] = Field(None, description="Raisonnement envoyé, None = défaut")
+    raw_prompt: str = Field(..., description="Prompt complet (system prompt compris)")
+    structured_prompt: Optional[Dict[str, Any]] = Field(
+        None, description="Structure du prompt pour StructuredPromptView"
+    )
+
+
+class GenerateNodeRequest(GraphGenerationSettings):
     """Requête pour générer un nœud en contexte."""
     parent_node_id: str = Field(..., description="ID du nœud parent")
     parent_node_content: Dict[str, Any] = Field(..., description="Contenu du nœud parent (pour contexte)")
@@ -443,7 +483,7 @@ class RejectNodeRequest(BaseModel):
     dialogue_id: str = Field(..., description="ID du dialogue (filename)")
 
 
-class RegenerateNodeRequest(BaseModel):
+class RegenerateNodeRequest(GraphGenerationSettings):
     """Requête pour régénérer un nœud avec de nouvelles instructions (Story 1.10)."""
     dialogue_id: str = Field(..., description="ID du dialogue (filename)")
     new_instructions: str = Field(..., description="Nouvelles instructions pour la régénération")

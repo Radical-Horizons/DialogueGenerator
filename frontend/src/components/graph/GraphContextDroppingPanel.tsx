@@ -3,8 +3,8 @@
  */
 import { useCallback, useMemo, useState } from 'react'
 import { useGraphStore } from '../../store/graphStore'
-import { useContextStore } from '../../store/contextStore'
 import { useGenerationStore } from '../../store/generationStore'
+import { openSceneContext } from '../../store/slices/sceneSlice'
 import { theme } from '../../theme'
 import * as graphAPI from '../../api/graph'
 import { getErrorMessage } from '../../types/errors'
@@ -25,7 +25,13 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
   const jumpToNode = useGraphStore((s) => s.jumpToNode)
-  const contextSelections = useContextStore((s) => s.selections)
+  const selectedNodeId = useGraphStore((s) => s.selectedNodeId)
+  const scene = useGraphStore((s) => s.scene)
+  // Contexte de la fiche de scène, celui qu'envoie la génération (story 20.25).
+  const sceneContext = useMemo(() => {
+    return openSceneContext({ scene, nodes, edges, selectedNodeId })
+  }, [scene, nodes, edges, selectedNodeId])
+  const contextSelections = sceneContext.contextSelections
   const overlay = useGenerationStore((s) => s.contextDroppingRulesOverlay)
 
   const [loading, setLoading] = useState(false)
@@ -46,7 +52,7 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
         nodes: toGraphNodePayloads(nodes),
         edges: toGraphEdgePayloads(edges),
         context_selections: { ...contextSelections },
-        scene_instruction: '',
+        scene_instruction: sceneContext.brief,
         ...(overlay ? { options: rulesToDetectOptions(overlay) } : {}),
       })
       setLast(res)
@@ -55,7 +61,7 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
     } finally {
       setLoading(false)
     }
-  }, [nodes, edges, contextSelections, overlay])
+  }, [nodes, edges, contextSelections, sceneContext.brief, overlay])
 
   const onJump = (c: ContextDroppingCaseItem) => {
     if (c.node_id) jumpToNode(c.node_id)

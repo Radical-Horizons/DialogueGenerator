@@ -12,6 +12,7 @@ import * as graphAPI from '../../api/graph'
 import { useGraphViewStore } from '../graphViewStore'
 import { nodeTargetDisplayLabel } from '../../utils/nodeTargetLabel'
 import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary'
+import { openSceneContext } from './sceneSlice'
 
 /** Types lore renvoyés par validate-lore-explicit (erreurs + avertissements AC #4). */
 const LORE_VALIDATION_TYPES = new Set<string>([
@@ -103,8 +104,12 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
   },
 
   validateLoreExplicit: async (contextSelections) => {
+    // Même contexte que la génération : celui de la fiche de scène, pas le panneau global.
+    const scene = openSceneContext(get())
     const selections =
-      contextSelections && typeof contextSelections === 'object' ? contextSelections : {}
+      contextSelections && typeof contextSelections === 'object'
+        ? contextSelections
+        : (scene.contextSelections as unknown as Record<string, unknown>)
     set({ loreExplicitValidationLoading: true, loreExplicitValidationSummary: null })
     try {
       const state = get()
@@ -124,7 +129,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
           data: e.data,
         })),
         context_selections: selections,
-        scene_instruction: '',
+        scene_instruction: scene.brief,
         gdd_lore_facts: [],
       })
       const structuralAndOther = get().validationErrors.filter(

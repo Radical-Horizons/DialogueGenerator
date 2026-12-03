@@ -46,8 +46,33 @@ export interface SceneSheet {
   tones?: string[]
   /** Profil d'auteur (voix d'écriture) ; lu par `sceneAuthorProfileId`. */
   authorProfileId?: string | null
-  /** Champs sans interface ici (`contextBudget`) : conservés. */
+  /**
+   * Budget du bloc contexte GDD (story 20.25) : `auto` (défaut, plafond serveur) ou un
+   * plafond de `SCENE_CONTEXT_BUDGETS`. Lu par `sceneContextBudget`.
+   */
+  contextBudget?: SceneContextBudget
+  /** Champs sans interface ici : conservés. */
   [key: string]: unknown
+}
+
+/** Plafonds proposés par le sélecteur BUDGET du tiroir Contexte. */
+export const SCENE_CONTEXT_BUDGETS = [10000, 20000, 80000, 150000] as const
+export type SceneContextBudget = 'auto' | (typeof SCENE_CONTEXT_BUDGETS)[number]
+
+/** Budget de la fiche ; toute valeur hors liste vaut AUTO. */
+export function sceneContextBudget(sheet: SceneSheet): SceneContextBudget {
+  const raw = sheet.contextBudget
+  return (SCENE_CONTEXT_BUDGETS as readonly unknown[]).includes(raw)
+    ? (raw as SceneContextBudget)
+    : 'auto'
+}
+
+/** Fiche avec ce budget ; AUTO retire le champ (défaut). */
+export function withSceneContextBudget(sheet: SceneSheet, budget: SceneContextBudget): SceneSheet {
+  const next: SceneSheet = { ...sheet }
+  if (budget === 'auto') delete next.contextBudget
+  else next.contextBudget = budget
+  return next
 }
 
 export const CATEGORIES_WITH_MODE = [
@@ -398,6 +423,8 @@ export interface SceneGeneration {
   brief: string
   narrativeTags: string[] | undefined
   authorProfileId: string | null
+  /** Plafond du bloc contexte ; `undefined` = AUTO (rien n'est envoyé). */
+  maxContextTokens: number | undefined
 }
 
 export function emptySelection(): ContextSelection {
@@ -513,6 +540,7 @@ export function buildSceneGeneration(options: {
   selections.scene_protagonists = { personnage_a: pc, ...(npc ? { personnage_b: npc } : {}) }
 
   const tones = sceneTones(sheet)
+  const budget = sceneContextBudget(sheet)
   return {
     contextSelections: selections,
     npcSpeakerId: npc,
@@ -524,6 +552,7 @@ export function buildSceneGeneration(options: {
     ]).trim(),
     narrativeTags: tones.length > 0 ? tones : undefined,
     authorProfileId: sceneAuthorProfileId(sheet),
+    maxContextTokens: budget === 'auto' ? undefined : budget,
   }
 }
 
@@ -593,4 +622,54 @@ export function newLinkedEntries(
     take(category, selections[category])
   }
   return added
+}
+
+function sameEntry(entry: SceneLinkedEntry, category: string, name: string): boolean {
+  return entry.category === category && speakerKey(entry.name) === speakerKey(name)
+}
+
+/** Fiche sans cette fiche liée (tiroir Contexte, barre de fiche). */
+export function removeLinkedEntry(sheet: SceneSheet, category: string, name: string): SceneSheet {
+  return {
+    ...sheet,
+    linkedEntries: sheet.linkedEntries.filter((entry) => !sameEntry(entry, category, name)),
+  }
+}
+
+/** Fiche liée passée en complet ou en extrait ; sans effet sur une catégorie sans mode. */
+export function setLinkedEntryMode(
+  sheet: SceneSheet,
+  category: string,
+  name: string,
+  mode: SceneLinkedMode,
+): SceneSheet {
+  if (!(CATEGORIES_WITH_MODE as readonly string[]).includes(category)) return sheet
+  return {
+    ...sheet,
+    linkedEntries: sheet.linkedEntries.map((entry) =>
+      sameEntry(entry, category, name) ? { ...entry, mode } : entry,
+    ),
+  }
+}
+
+/**
+ * Applique une sélection proposée (optimisation du contexte) aux fiches liées : chaque fiche
+ * prend le mode où la proposition la range, ou part si elle n'y figure plus. PNJ, PJ et lieu,
+ * tenus par la fiche, ne bougent pas ; rien n'est ajouté.
+ */
+export function applySelectionsToSheet(sheet: SceneSheet, proposed: ContextSelection): SceneSheet {
+  const listed = (key: string, name: string): boolean => {
+    const list = (proposed as unknown as Record<string, unknown>)[key]
+    return Array.isArray(list) && list.some((item) => typeof item === 'string' && speakerKey(item) === speakerKey(name))
+  }
+  const linkedEntries: SceneLinkedEntry[] = []
+  for (const entry of sheet.linkedEntries) {
+    if ((CATEGORIES_WITH_MODE as readonly string[]).includes(entry.category)) {
+      if (listed(`${entry.category}_full`, entry.name)) linkedEntries.push({ ...entry, mode: 'full' })
+      else if (listed(`${entry.category}_excerpt`, entry.name)) linkedEntries.push({ ...entry, mode: 'excerpt' })
+    } else if (!(CATEGORIES_WITHOUT_MODE as readonly string[]).includes(entry.category) || listed(entry.category, entry.name)) {
+      linkedEntries.push(entry)
+    }
+  }
+  return { ...sheet, linkedEntries }
 }
