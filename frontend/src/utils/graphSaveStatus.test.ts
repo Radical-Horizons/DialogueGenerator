@@ -15,6 +15,7 @@ const idle: GraphSaveStatusInput = {
   lastSavedAt: null,
   lastSaveError: null,
   online: true,
+  journalAvailable: true,
 }
 
 describe('deriveGraphSaveStatus — matrice 18.8', () => {
@@ -46,6 +47,19 @@ describe('deriveGraphSaveStatus — matrice 18.8', () => {
     const s = deriveGraphSaveStatus({ ...idle, ...patch })
     expect(s.kind).toBe('offline')
     expect(s.label).toBe('HORS LIGNE — MODIFICATIONS GARDÉES')
+  })
+
+  it('sans journal local (story 20.28) : HORS LIGNE — NON ENREGISTRÉ, la saisie ne survit pas à l’onglet', () => {
+    const s = deriveGraphSaveStatus({ ...idle, syncStatus: 'offline', journalAvailable: false })
+    expect(s.kind).toBe('offline')
+    expect(s.label).toBe('HORS LIGNE — NON ENREGISTRÉ')
+    expect(s.detail).toContain("restent dans cet onglet tant qu'il est ouvert")
+    expect(saveStatusAnnouncement(s, null)).toBe('Hors ligne — non enregistré')
+  })
+
+  it('journal indisponible mais en ligne : rien ne change', () => {
+    const s = deriveGraphSaveStatus({ ...idle, lastSavedAt: savedAt, journalAvailable: false })
+    expect(s.label).toBe('ENREGISTRÉ · 11:24')
   })
 
   it('erreur : libellé fixe, message serveur en détail', () => {

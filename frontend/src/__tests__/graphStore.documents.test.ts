@@ -14,9 +14,12 @@ vi.mock('../api/documents', () => ({
   putLayout: vi.fn(),
 }))
 
-vi.mock('../utils/graphJournal', () => ({
-  setPending: vi.fn().mockResolvedValue(undefined),
-  acknowledgeSnapshot: vi.fn().mockResolvedValue(undefined),
+vi.mock('../utils/graphJournal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/graphJournal')>()),
+  writeJournalEntry: vi.fn().mockResolvedValue(undefined),
+  acknowledgeJournal: vi.fn().mockResolvedValue(undefined),
+  readJournalEntry: vi.fn().mockResolvedValue(null),
+  discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 
 const sampleDocument = {
@@ -42,8 +45,8 @@ describe('graphStore - document SoT load/save', () => {
     vi.mocked(documentsAPI.getLayout).mockReset()
     vi.mocked(documentsAPI.putDocument).mockReset()
     vi.mocked(documentsAPI.putLayout).mockReset()
-    vi.mocked(graphJournal.setPending).mockReset().mockResolvedValue(undefined)
-    vi.mocked(graphJournal.acknowledgeSnapshot).mockReset().mockResolvedValue(undefined)
+    vi.mocked(graphJournal.writeJournalEntry).mockReset().mockResolvedValue(undefined)
+    vi.mocked(graphJournal.acknowledgeJournal).mockReset().mockResolvedValue(undefined)
     useGraphStore.getState().resetGraph()
   })
 
@@ -383,10 +386,10 @@ describe('graphStore - document SoT load/save', () => {
       expect(state.lastSaveError).toBeNull()
       expect(state.syncStatus).toBe('synced')
       expect(typeof state.lastSavedAt).toBe('number')
-      expect(graphJournal.acknowledgeSnapshot).toHaveBeenCalledWith(
-        'test-doc',
-        expect.objectContaining({ ackSeq: expect.any(Number) }),
-      )
+      expect(graphJournal.writeJournalEntry).toHaveBeenCalledTimes(1)
+      const written = vi.mocked(graphJournal.writeJournalEntry).mock.calls[0][0]
+      expect(written).toMatchObject({ documentId: 'test-doc', baseRevision: 7 })
+      expect(graphJournal.acknowledgeJournal).toHaveBeenCalledWith('test-doc', written.seq)
     })
 
     it('conserve la nouvelle révision document si le layout échoue puis retry sans conflit stale', async () => {

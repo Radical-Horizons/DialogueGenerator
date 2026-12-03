@@ -21,6 +21,7 @@ import { GraphSaveStatusAnnouncer } from './GraphSaveStatusAnnouncer'
 import { GraphContextBreadcrumb } from './GraphContextBreadcrumb'
 import { SceneSheetBar } from '../scene/SceneSheetBar'
 import { SceneFirstSlot } from '../scene/SceneFirstSlot'
+import { JournalRecoveryBanner } from './JournalRecoveryBanner'
 import { ExportDownloadBanner } from '../unityDialogues/ExportDownloadBanner'
 import { BatchExportProgressBanner } from '../unityDialogues/BatchExportProgressBanner'
 import { ExportPreviewModal } from '../unityDialogues/ExportPreviewModal'
@@ -645,6 +646,7 @@ export function GraphEditor({
                     <GraphCanvas />
                   </ReactFlowProvider>
                   <SceneFirstSlot />
+                  <JournalRecoveryBanner />
                 </div>
                 {inspectorShown && (
                   <GraphInspector tabs={inspectorTabs} footer={inspectorFooter} />

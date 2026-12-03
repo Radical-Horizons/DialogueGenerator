@@ -37,9 +37,12 @@ vi.mock('../../api/graph', () => ({
   loadGraph: vi.fn(),
   getContextDroppingRules: vi.fn(),
 }))
-vi.mock('../../utils/graphJournal', () => ({
-  setPending: vi.fn().mockResolvedValue(undefined),
-  acknowledgeSnapshot: vi.fn().mockResolvedValue(undefined),
+vi.mock('../../utils/graphJournal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/graphJournal')>()),
+  writeJournalEntry: vi.fn().mockResolvedValue(undefined),
+  acknowledgeJournal: vi.fn().mockResolvedValue(undefined),
+  readJournalEntry: vi.fn().mockResolvedValue(null),
+  discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn().mockResolvedValue([]),

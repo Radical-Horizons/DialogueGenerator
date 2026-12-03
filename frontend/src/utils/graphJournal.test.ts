@@ -1,55 +1,91 @@
 /**
- * Tests pour graphJournal (ADR-006) — IndexedDB non disponible (Vitest/Node).
+ * Journal IndexedDB (ADR-006, story 20.28) sur une vraie implémentation d'IndexedDB.
  */
+import { IDBFactory } from 'fake-indexeddb'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
-  readDocument,
-  setPending,
-  writeSnapshot,
-  clearPending,
-  deleteDocument,
+  acknowledgeJournal,
+  discardJournal,
+  readJournalEntry,
+  resetGraphJournalForTests,
+  useJournalAvailability,
+  writeJournalEntry,
+  type JournalEntry,
 } from './graphJournal'
 
+function entry(seq: number, line = 'Bonjour'): JournalEntry {
+  return {
+    documentId: 'doc',
+    seq,
+    baseRevision: 3,
+    savedAt: 1_700_000_000_000,
+    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker: 'PNJ', line }] },
+    scene: null,
+    layout: { nodes: { START: { x: 0, y: 0 } } },
+    flagBindings: [],
+    dirty: { scene: false, title: false, flags: false },
+  }
+}
+
+beforeEach(async () => {
+  await resetGraphJournalForTests()
+  vi.stubGlobal('indexedDB', new IDBFactory())
+})
+
+afterEach(async () => {
+  await resetGraphJournalForTests()
+  vi.unstubAllGlobals()
+})
+
 describe('graphJournal', () => {
-  beforeEach(() => {
+  it('relit exactement l’entrée écrite', async () => {
+    await writeJournalEntry(entry(4))
+    expect(await readJournalEntry('doc')).toEqual(entry(4))
+    expect(await readJournalEntry('autre')).toBeNull()
+  })
+
+  it('l’acquittement efface l’entrée de cet enregistrement', async () => {
+    await writeJournalEntry(entry(4))
+    await acknowledgeJournal('doc', 4)
+    expect(await readJournalEntry('doc')).toBeNull()
+  })
+
+  it('un acquittement plus ancien laisse l’écriture plus récente en place', async () => {
+    void writeJournalEntry(entry(4))
+    void writeJournalEntry(entry(7, 'Plus tard'))
+    await acknowledgeJournal('doc', 4)
+    expect(await readJournalEntry('doc')).toEqual(entry(7, 'Plus tard'))
+    await acknowledgeJournal('doc', 7)
+    expect(await readJournalEntry('doc')).toBeNull()
+  })
+
+  it('écarter efface l’entrée', async () => {
+    await writeJournalEntry(entry(4))
+    await discardJournal('doc')
+    expect(await readJournalEntry('doc')).toBeNull()
+  })
+
+  it('une seule connexion pour toute la session', async () => {
+    const open = vi.spyOn(indexedDB, 'open')
+    await writeJournalEntry(entry(1))
+    await acknowledgeJournal('doc', 1)
+    await writeJournalEntry(entry(2))
+    await readJournalEntry('doc')
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('IndexedDB absent : indisponible, aucune erreur relayée, plus rien n’est tenté', async () => {
     vi.stubGlobal('indexedDB', undefined)
+    await expect(writeJournalEntry(entry(1))).resolves.toBeUndefined()
+    expect(useJournalAvailability.getState().available).toBe(false)
+    expect(await readJournalEntry('doc')).toBeNull()
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it('readDocument rejects when IndexedDB is not available', async () => {
-    await expect(readDocument('doc1')).rejects.toThrow('IndexedDB not available')
-  })
-
-  it('setPending rejects when IndexedDB is not available', async () => {
-    await expect(
-      setPending('doc1', {
-        nodes: [],
-        edges: [],
-        metadata: { title: 'T', node_count: 0, edge_count: 0 },
-        seq: 1,
-      })
-    ).rejects.toThrow('IndexedDB not available')
-  })
-
-  it('writeSnapshot rejects when IndexedDB is not available', async () => {
-    await expect(
-      writeSnapshot('doc1', {
-        nodes: [],
-        edges: [],
-        metadata: { title: 'T', node_count: 0, edge_count: 0 },
-        ackSeq: 1,
-      })
-    ).rejects.toThrow('IndexedDB not available')
-  })
-
-  it('clearPending rejects when IndexedDB is not available', async () => {
-    await expect(clearPending('doc1')).rejects.toThrow('IndexedDB not available')
-  })
-
-  it('deleteDocument rejects when IndexedDB is not available', async () => {
-    await expect(deleteDocument('doc1')).rejects.toThrow('IndexedDB not available')
+  it('écriture refusée (contenu non clonable) : le journal se coupe pour la session', async () => {
+    const broken = { ...entry(1), document: { nodes: [() => undefined] } } as unknown as JournalEntry
+    await writeJournalEntry(broken)
+    expect(useJournalAvailability.getState().available).toBe(false)
+    await writeJournalEntry(entry(2))
+    expect(await readJournalEntry('doc')).toBeNull()
   })
 })

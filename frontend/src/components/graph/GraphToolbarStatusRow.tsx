@@ -6,6 +6,7 @@ import type { Edge, Node } from 'reactflow'
 import { theme } from '../../theme'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { useJournalAvailability } from '../../utils/graphJournal'
 import { deriveGraphSaveStatus } from '../../utils/graphSaveStatus'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { BatchOperationsMenu } from './BatchOperationsMenu'
@@ -176,6 +177,7 @@ export function GraphSaveStatusIndicator({
   | 'syncStatus'
 >) {
   const online = useOnlineStatus()
+  const journalAvailable = useJournalAvailability((s) => s.available)
   if (!activeDialogueFilename) return null
 
   const status = deriveGraphSaveStatus({
@@ -185,6 +187,7 @@ export function GraphSaveStatusIndicator({
     lastSavedAt,
     lastSaveError,
     online,
+    journalAvailable,
   })
   const textColor =
     status.kind === 'error'

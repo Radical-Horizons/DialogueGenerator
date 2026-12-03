@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { useJournalAvailability } from '../../utils/graphJournal'
 import {
   deriveGraphSaveStatus,
   saveStatusAnnouncement,
@@ -42,6 +43,7 @@ export function GraphSaveStatusAnnouncer() {
   const lastSavedAt = useGraphStore((s) => s.lastSavedAt)
   const lastSaveError = useGraphStore((s) => s.lastSaveError)
   const online = useOnlineStatus()
+  const journalAvailable = useJournalAvailability((s) => s.available)
 
   const status = deriveGraphSaveStatus({
     syncStatus,
@@ -50,6 +52,7 @@ export function GraphSaveStatusAnnouncer() {
     lastSavedAt,
     lastSaveError,
     online,
+    journalAvailable,
   })
 
   const [polite, setPolite] = useState<Announcement | null>(null)

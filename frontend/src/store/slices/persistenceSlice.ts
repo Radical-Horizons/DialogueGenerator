@@ -11,11 +11,7 @@ import * as graphAPI from '../../api/graph'
 import * as documentsAPI from '../../api/documents'
 import { documentToGraph, graphToDocument, buildLayoutFromNodes } from '../../utils/documentToGraph'
 import { calculateDagreLayout } from '../../utils/dagreLayout'
-import {
-  createQuietTask,
-  queueJournalAck,
-  QUIET_WORK_DELAY_MS,
-} from '../../utils/quietWork'
+import { createQuietTask, QUIET_WORK_DELAY_MS } from '../../utils/quietWork'
 import {
   isTextCardsWorkingLayout,
   mergeLayoutWithNodePositions,
@@ -47,7 +43,15 @@ import {
   inlineValidationToastMessage,
   type DocumentFieldError,
 } from '../../utils/documentValidationFieldErrors'
-import { acknowledgeSnapshot as journalAcknowledgeSnapshot } from '../../utils/graphJournal'
+import {
+  acknowledgeJournal,
+  discardJournal,
+  readJournalEntry,
+  writeJournalEntry,
+  type JournalEntry,
+} from '../../utils/graphJournal'
+import type { DialogueFlagBinding } from '../../types/dialogueFlags'
+import { useAuthStore } from '../authStore'
 import { parseSceneSheet, type SceneSheet } from '../../utils/sceneSheet'
 import { isNetworkSaveError } from '../../utils/graphSaveStatus'
 
@@ -93,6 +97,154 @@ function normalizeGraphForLoad(
     normalized = normalizeTestBarsAfterLayout(layoutedNodes, normalized.edges)
   }
   return normalized
+}
+
+/** Document et layout serveur projetés comme le graphe les tient (positions, prototype 20.2). */
+function projectStoredDialogue(
+  doc: Record<string, unknown>,
+  serverLayout: Record<string, unknown>,
+  get: () => GraphState,
+): {
+  nodes: Node[]
+  edges: Edge[]
+  layout: Record<string, unknown>
+  layoutPositions: { nodes: Record<string, { x: number; y: number }> } | undefined
+  textCards: boolean
+} {
+  const textCards = useUiLayoutStore.getState().textCardsPrototype
+  const layoutBlob = textCards ? toTextCardsWorkingLayout(serverLayout) : serverLayout
+  const layoutPositions = layoutBlob?.nodes
+    ? { nodes: layoutBlob.nodes as Record<string, { x: number; y: number }> }
+    : undefined
+  const { nodes: projectedNodes, edges: projectedEdges } = documentToGraph(doc, layoutPositions)
+  const normalized = normalizeGraphForLoad(
+    projectedNodes,
+    projectedEdges,
+    get,
+    layoutPositions,
+    textCards,
+  )
+  return {
+    ...normalized,
+    layout: mergeLayoutWithNodePositions(layoutBlob, normalized.nodes),
+    layoutPositions,
+    textCards,
+  }
+}
+
+/** Contenu qu'un enregistrement envoie : le PUT et le journal local partent de cette seule fonction. */
+export interface SavePayload {
+  /** Document du PUT, sans la fiche (portée à part, seulement si elle a changé ici). */
+  document: Record<string, unknown>
+  scene: SceneSheet | null
+  /** Layout de travail ; le PUT en envoie `toPersistedLayout`. */
+  layout: Record<string, unknown>
+  flagBindings: DialogueFlagBinding[]
+}
+
+export function buildSavePayload(state: GraphState): SavePayload {
+  const document = graphToDocument(state.nodes, state.edges) as unknown as Record<string, unknown>
+  // Le graphe ne porte pas le titre (Éditer, fiche de scène) mais ne doit pas l'effacer.
+  const documentTitle = (state.document as Record<string, unknown> | null)?.title
+  if (typeof documentTitle === 'string' && documentTitle.trim()) document.title = documentTitle
+  const flagBindings = state.dialogueFlagBindings ?? []
+  applyBindingsToDocument(document, flagBindings)
+  const layout = mergeIntentionalCycleIdsIntoLayout(
+    mergeLayoutWithNodePositions(
+      state.layout ?? buildLayoutFromNodes(state.nodes),
+      state.nodes,
+    ) as Record<string, unknown>,
+    state.intentionalCycles,
+  )
+  return { document, scene: state.scene, layout, flagBindings }
+}
+
+function journalEntryOf(
+  documentId: string,
+  seq: number,
+  baseRevision: number,
+  payload: SavePayload,
+  state: GraphState,
+): JournalEntry {
+  return {
+    dirty: { scene: state.sceneDirty, title: state.titleDirty, flags: state.flagsDirty },
+    documentId,
+    seq,
+    baseRevision,
+    savedAt: Date.now(),
+    document: payload.document,
+    scene: payload.scene,
+    layout: toPersistedLayout(payload.layout),
+    flagBindings: payload.flagBindings,
+  }
+}
+
+/** Égalité de contenu JSON, indépendante de l'ordre des clés. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    return (a ?? null) === (b ?? null)
+  }
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) {
+    const other = b as unknown[]
+    return a.length === other.length && a.every((value, index) => sameJson(value, other[index]))
+  }
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)])
+  for (const key of keys) {
+    if (left[key] === undefined && right[key] === undefined) continue
+    if (!sameJson(left[key], right[key])) return false
+  }
+  return true
+}
+
+function journalContentMatches(entry: JournalEntry, payload: SavePayload): boolean {
+  return (
+    sameJson(entry.document, payload.document) &&
+    sameJson(entry.scene, payload.scene) &&
+    sameJson(entry.flagBindings, payload.flagBindings)
+  )
+}
+
+/** Invité ou dialogue en lecture seule : rien n'est journalisé ni proposé. */
+function journalDisabled(state: GraphState): boolean {
+  return state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest'
+}
+
+/**
+ * Ouverture d'une scène : un journal identique au serveur est effacé (déjà acquitté) ; différent,
+ * il est proposé à la reprise, jamais appliqué ni jeté en silence.
+ */
+async function checkJournalRecovery(
+  documentId: string,
+  loaded: GraphState,
+  get: () => GraphState,
+  set: (partial: Partial<GraphState>) => void,
+): Promise<void> {
+  if (journalDisabled(loaded)) return
+  const entry = await readJournalEntry(documentId)
+  if (!entry) return
+  const current = get()
+  if (current.activeLoadSeq !== loaded.activeLoadSeq || current.documentId !== documentId) return
+  const payload = buildSavePayload(loaded)
+  const contentMatches = journalContentMatches(entry, payload)
+  if (contentMatches && sameJson(entry.layout, toPersistedLayout(payload.layout))) {
+    await discardJournal(documentId)
+    return
+  }
+  const serverRevision = loaded.documentRevision ?? 1
+  set({
+    journalRecovery: {
+      documentId,
+      entry,
+      // Le serveur a pu avancer par le PUT du document de cet enregistrement même (layout
+      // jamais acquitté) : seul un contenu différent dit qu'il a été modifié ailleurs.
+      conflict: serverRevision > entry.baseRevision && !contentMatches,
+      serverRevision,
+    },
+  })
 }
 
 function applySaveFieldValidationErrors(
@@ -180,6 +332,8 @@ export type PersistenceSlice = Pick<
   | 'incrementLoadSeq'
   | 'applyLoadResult'
   | 'setDeletingDocument'
+  | 'resumeJournal'
+  | 'discardJournalRecovery'
 >
 
 let saveQueue: Promise<void> | null = null
@@ -414,23 +568,13 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       const { document: doc, scene } = splitScene(
         docResponse.document as Record<string, unknown>,
       )
-      const textCards = useUiLayoutStore.getState().textCardsPrototype
       const serverLayout = (layoutResponse?.layout ?? {}) as Record<string, unknown>
-      const layoutBlob = textCards ? toTextCardsWorkingLayout(serverLayout) : serverLayout
-      const layoutPositions = layoutBlob?.nodes
-        ? {
-            nodes: layoutBlob.nodes as Record<string, { x: number; y: number }>,
-          }
-        : undefined
-      const { nodes: projectedNodes, edges: projectedEdges } = documentToGraph(doc, layoutPositions)
-      const normalized = normalizeGraphForLoad(
-        projectedNodes,
-        projectedEdges,
-        get,
+      const {
+        layout: hydratedLayout,
         layoutPositions,
         textCards,
-      )
-      const hydratedLayout = mergeLayoutWithNodePositions(layoutBlob, normalized.nodes)
+        ...normalized
+      } = projectStoredDialogue(doc, serverLayout, get)
       const nodeCount = normalized.nodes.filter((n) => n.type !== 'testNode').length
 
       const layoutRevision = (layoutResponse as { revision: number }).revision ?? 1
@@ -456,6 +600,11 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         isDocumentOwner: docResponse.capabilities?.is_owner ?? false,
       })
       get().normalizeEdgeColors({ skipMarkDirty: true })
+      if (applied) {
+        void checkJournalRecovery(documentId, get(), get, set).catch((error: unknown) =>
+          console.warn('Journal local illisible :', error),
+        )
+      }
       // Prototype 20.2 : la disposition `LR` qui vient d'être calculée se range tout de
       // suite, sans réécrire le document, pour que l'ouverture suivante la reprenne.
       const hasStoredPositions = hasLayoutPositions(layoutPositions)
@@ -479,6 +628,51 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   },
 
   setDeletingDocument: (deleting) => set({ isDeletingDocument: deleting }),
+
+  resumeJournal: () => {
+    const state = get()
+    const recovery = state.journalRecovery
+    if (!recovery || recovery.documentId !== state.documentId || journalDisabled(state)) return
+    const { entry } = recovery
+    // Titre, fiche et flags que l'enregistrement perdu ne touchait pas : ceux du serveur restent.
+    const document = { ...entry.document }
+    if (!entry.dirty.title) {
+      const serverTitle = (state.document as Record<string, unknown> | null)?.title
+      if (serverTitle === undefined) delete document.title
+      else document.title = serverTitle
+    }
+    const flagBindings = entry.dirty.flags ? entry.flagBindings : state.dialogueFlagBindings
+    applyBindingsToDocument(document, flagBindings)
+    const projected = projectStoredDialogue(document, entry.layout, get)
+    const intentionalCycles = readIntentionalCycleIdsFromLayout(projected.layout)
+    // Modification ordinaire : une étape d'annulation, puis l'autosave l'enregistre sur la
+    // révision lue, ce qui remplace aussi une version plus récente (conflit annoncé au bandeau).
+    get()._pushUndoSnapshot()
+    set({
+      nodes: projected.nodes,
+      edges: projected.edges,
+      document,
+      layout: projected.layout,
+      intentionalCycles,
+      ...(entry.dirty.scene ? { scene: entry.scene, sceneDirty: true } : {}),
+      ...(entry.dirty.title ? { titleDirty: true } : {}),
+      ...(entry.dirty.flags ? { dialogueFlagBindings: entry.flagBindings, flagsDirty: true } : {}),
+      dialogueMetadata: {
+        ...state.dialogueMetadata,
+        node_count: projected.nodes.filter((n) => n.type !== 'testNode').length,
+        edge_count: projected.edges.length,
+      },
+      journalRecovery: null,
+    })
+    get().markDirty()
+  },
+
+  discardJournalRecovery: () => {
+    const recovery = get().journalRecovery
+    if (!recovery) return
+    set({ journalRecovery: null })
+    void discardJournal(recovery.documentId)
+  },
 
   incrementLoadSeq: () => {
     let nextSeq = 0
@@ -539,6 +733,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       loreExplicitValidationLoading: false,
       highlightedNodeIds: [],
       highlightedCycleNodes: [],
+      journalRecovery: null,
       intentionalCycles,
       hasUnsavedChanges: false,
       lastSaveError: null,
@@ -589,11 +784,9 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       }
 
       const snap = get()
-      const doc = graphToDocument(snap.nodes, snap.edges) as unknown as Record<string, unknown>
-      // Le graphe ne porte pas le titre (Éditer, fiche de scène) mais ne doit pas l'effacer.
-      const documentTitle = (state.document as Record<string, unknown>).title
-      if (typeof documentTitle === 'string' && documentTitle.trim()) doc.title = documentTitle
-      applyBindingsToDocument(doc, snap.dialogueFlagBindings ?? [])
+      const payload = buildSavePayload(snap)
+      // Copie : un conflit y réécrit titre et flags du serveur, le journal garde l'intention locale.
+      const doc = { ...payload.document }
       if (documentRequiresChoiceIdMigration(doc)) {
         const error = new Error("Ce dialogue doit être migré avec l'outil de migration choiceId.")
         set({
@@ -603,13 +796,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         })
         throw error
       }
-      const layoutPayload = mergeIntentionalCycleIdsIntoLayout(
-        mergeLayoutWithNodePositions(
-          snap.layout ?? buildLayoutFromNodes(snap.nodes),
-          snap.nodes,
-        ) as Record<string, unknown>,
-        snap.intentionalCycles,
-      )
+      const layoutPayload = payload.layout
       const isActiveSave = (): boolean => {
         const current = get()
         const currentId = current.documentId ?? current.dialogueMetadata.filename ?? null
@@ -684,6 +871,16 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       const documentRevision = expectedRevisions?.document ?? state.documentRevision ?? 1
       const layoutRevision = expectedRevisions?.layout ?? state.layoutRevision ?? 1
       let failedStage: 'document' | 'layout' = 'document'
+      // Avant le PUT et une seule fois : copiée ici, la saisie survit à un plantage de l'onglet.
+      // Une reprise proposée garde son entrée tant que l'auteur n'a pas choisi : le même
+      // emplacement ne doit être ni réécrit ni effacé par l'enregistrement d'autre chose.
+      const journaled =
+        !journalDisabled(snap) && get().journalRecovery?.documentId !== documentId
+      if (journaled) {
+        void writeJournalEntry(
+          journalEntryOf(documentId, snap.clientSeq, documentRevision, payload, snap),
+        )
+      }
       // Le document réserve le quota keepalive avant le layout : c'est lui qu'on ne doit jamais perdre.
       const documentPut = putOverwritingRevisionConflict(putDocumentAt, documentRevision)
       void documentPut.catch(() => undefined)
@@ -707,6 +904,8 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         failedStage = 'layout'
         const { result: layoutRes } = await (earlyLayout ??
           putOverwritingRevisionConflict(putLayoutAt, layoutRevision))
+        // Document et layout acquittés : l'entrée de cet enregistrement n'a plus lieu d'être.
+        if (journaled) void acknowledgeJournal(documentId, snap.clientSeq)
         if (!isActiveSave()) {
           return { success: true, filename: documentId } as SaveGraphResponse
         }
@@ -731,12 +930,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         useGraphViewStore
           .getState()
           .notifyDocumentSaved({ documentId, revision: docRes.revision, source: 'graph' })
-        const acknowledged = {
-          nodes: snap.nodes,
-          edges: snap.edges,
-          metadata: snap.dialogueMetadata,
-          ackSeq: snap.clientSeq,
-        }
         const validateAfterSave = async () => {
           try {
             await get().validateGraph()
@@ -745,8 +938,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           }
         }
         if (isTextCardsWorkingLayout(layoutPayload)) {
-          // Prototype 20.2 : ni le journal ni la validation ne retiennent la saisie.
-          queueJournalAck(documentId, acknowledged)
+          // Prototype 20.2 : la validation ne retient pas la saisie.
           quietValidation.schedule(() => {
             // La saisie a repris (le prochain enregistrement replanifie), ou le graphe a été
             // vidé ou remplacé : ne rien lancer.
@@ -761,11 +953,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
             }
           })
         } else {
-          try {
-            await journalAcknowledgeSnapshot(documentId, acknowledged)
-          } catch (journalError) {
-            console.warn('Journal save acknowledgement:', journalError)
-          }
           await validateAfterSave()
         }
         return {

@@ -12,6 +12,8 @@ export interface GraphSaveStatusInput {
   lastSavedAt: number | null
   lastSaveError: string | null
   online: boolean
+  /** Le journal local (IndexedDB) garde les enregistrements en attente au-delà de l'onglet. */
+  journalAvailable: boolean
 }
 
 export interface GraphSaveStatus {
@@ -38,6 +40,11 @@ const LABELS: Record<GraphSaveStatusKind, string> = {
 
 const OFFLINE_DETAIL =
   'Hors ligne : les modifications restent dans cet onglet et partiront au retour du réseau.'
+/** Sans journal local, un plantage ou une fermeture de l'onglet perd la saisie. */
+const OFFLINE_VOLATILE_LABEL = 'HORS LIGNE — NON ENREGISTRÉ'
+const OFFLINE_VOLATILE_DETAIL =
+  "Hors ligne : les modifications restent dans cet onglet tant qu'il est ouvert et partiront au retour du réseau."
+
 const ERROR_FALLBACK_DETAIL = "Le serveur a refusé l'enregistrement."
 
 /** Coupure réseau : la requête n'a reçu aucune réponse HTTP. */
@@ -68,7 +75,9 @@ export function deriveGraphSaveStatus(input: GraphSaveStatusInput): GraphSaveSta
     }
   }
   if (input.syncStatus === 'offline' || !input.online) {
-    return { kind: 'offline', label: LABELS.offline, detail: OFFLINE_DETAIL, clock }
+    return input.journalAvailable
+      ? { kind: 'offline', label: LABELS.offline, detail: OFFLINE_DETAIL, clock }
+      : { kind: 'offline', label: OFFLINE_VOLATILE_LABEL, detail: OFFLINE_VOLATILE_DETAIL, clock }
   }
   if (input.isSaving || input.hasUnsavedChanges) {
     return { kind: 'saving', label: LABELS.saving, detail: 'Enregistrement en cours', clock }
@@ -98,7 +107,9 @@ export function saveStatusAnnouncement(
       if (previouslyAnnounced !== 'offline' && previouslyAnnounced !== 'error') return null
       return status.clock ? `Enregistré à ${status.clock}` : 'Enregistré'
     case 'offline':
-      return 'Hors ligne — modifications gardées'
+      return status.label === OFFLINE_VOLATILE_LABEL
+        ? 'Hors ligne — non enregistré'
+        : 'Hors ligne — modifications gardées'
     case 'error':
       return `Échec d'enregistrement : ${status.detail}`
   }

@@ -533,3 +533,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
   summary: Le tiroir du classeur (< 1024 px) est `aria-modal` mais le reste de l'enveloppe n'est pas `inert` : le curseur virtuel d'un lecteur d'écran peut en sortir (seul TAB est piégé).
   evidence: relevé en revue du lot D de 20.5 ; à traiter avec les tiroirs de 380 px (20.25), qui ont le même besoin.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-28-reprise-du-journal-apres-plantage.md`
+  summary: Le journal local de reprise n'est pas lié à l'utilisateur ; sur un poste partagé, un autre compte peut se voir proposer la saisie non enregistrée du précédent.
+  evidence: Revue 20.28 — la clé IndexedDB est le seul `documentId` et la déconnexion ne vide rien ; ajouter l'id utilisateur à l'entrée et vider à la déconnexion.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-28-reprise-du-journal-apres-plantage.md`
+  summary: ADR-006 décrit encore l'ancien journal snapshot/pending écrit à chaque frappe.
+  evidence: Revue 20.28 — le journal est désormais une entrée par enregistrement, relue à l'ouverture ; les saisies entre deux tentatives d'autosave hors ligne (jusqu'à 3 s) ne sont pas journalisées.
