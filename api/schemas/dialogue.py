@@ -743,6 +743,14 @@ class UnityDialogueMetadata(BaseModel):
         ge=0,
         description="Nombre de liens sortants (choix ciblés + enchaînements directs).",
     )
+    reply_count: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description=(
+            "Nombre de répliques écrites (nœuds dont `line` n'est pas vide). "
+            "None si le JSON est illisible."
+        ),
+    )
     speakers: Optional[List[str]] = Field(
         default=None,
         description=(

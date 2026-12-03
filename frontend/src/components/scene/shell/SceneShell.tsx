@@ -1,0 +1,306 @@
+/**
+ * Enveloppe d'une scène ouverte (story 20.5, lot A ; boards `Main` et `Graphe`) :
+ * en-tête 48 px, classeur 252 px, fiche, barre de vue, barre d'état 28 px, autour du
+ * graphe existant. Route `/scene?scene=<id>&vue=graphe` : l'adresse fait foi.
+ */
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import * as unityDialoguesAPI from '../../../api/unityDialogues'
+import { useAuthStore } from '../../../store/authStore'
+import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
+import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
+import { useUiLayoutStore, SECTION_URL_PARAM } from '../../../store/uiLayoutStore'
+import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
+import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
+import { redesignFont, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import type { UnityDialogueMetadata } from '../../../types/api'
+import { GraphEditor } from '../../graph/GraphEditor'
+import { CommandPalette } from '../../shared/CommandPalette'
+import { GenerationOptionsModal } from '../../generation/GenerationOptionsModal'
+import { SceneSheetBar } from '../SceneSheetBar'
+import { SceneBinder } from './SceneBinder'
+import { SceneHeader } from './SceneHeader'
+import { SceneStatusBar } from './SceneStatusBar'
+import { SceneViewBar } from './SceneViewBar'
+import {
+  AVAILABLE_SCENE_VIEWS,
+  isSameScene,
+  readSceneLocation,
+  sceneIdFromFilename,
+  type SceneView,
+} from './sceneRoute'
+
+export const SCENE_BINDER_QUERY_KEY = ['scene-binder', 'unity-dialogues'] as const
+
+export const NO_SCENE_MESSAGE = 'Choisissez une scène dans le classeur.'
+export const MISSING_SCENE_MESSAGE = 'Cette scène est introuvable ou a été supprimée.'
+
+/** Une touche de vue ne tire que vers une vue qui existe, et jamais depuis un champ. */
+function viewShortcutEnabled(view: SceneView): boolean {
+  return AVAILABLE_SCENE_VIEWS.has(view) && !focusIsInField()
+}
+
+/** Une touche de vue ne tire jamais depuis un champ de saisie. */
+function focusIsInField(): boolean {
+  const el = document.activeElement as HTMLElement | null
+  if (!el) return false
+  return (
+    el.tagName === 'INPUT' ||
+    el.tagName === 'TEXTAREA' ||
+    el.tagName === 'SELECT' ||
+    el.isContentEditable
+  )
+}
+
+const emptyStateStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 9,
+  padding: 34,
+  textAlign: 'center',
+}
+
+export function SceneShell() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { sceneId, view, viewCorrected } = readSceneLocation(searchParams)
+
+  // Sans vue, ou vue inconnue : vue Graphe, adresse corrigée sans entrée d'historique.
+  useEffect(() => {
+    if (!viewCorrected) return
+    const next = new URLSearchParams(searchParams)
+    next.set('vue', view)
+    setSearchParams(next, { replace: true })
+  }, [viewCorrected, view, searchParams, setSearchParams])
+
+  const scenesQuery = useQuery({
+    queryKey: SCENE_BINDER_QUERY_KEY,
+    queryFn: () => unityDialoguesAPI.listUnityDialogues(),
+  })
+  const scenes = scenesQuery.data?.dialogues ?? null
+  const currentEntry = useMemo(
+    () => (scenes && sceneId ? scenes.find((s) => isSameScene(s.filename, sceneId)) : undefined),
+    [scenes, sceneId],
+  )
+  // Une scène absente du classeur ne s'ouvre pas : rien n'est chargé, donc rien d'enregistré.
+  // Classeur illisible : on laisse le graphe tenter le chargement, il dit lui-même l'échec.
+  const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesQuery.isError)
+  const sceneMissing = Boolean(sceneId) && !canOpenScene && !scenesQuery.isLoading
+
+  const refreshBinder = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY })
+  }, [queryClient])
+
+  // Chaque enregistrement automatique change le nombre de répliques et l'ordre du classeur.
+  const documentSaved = useGraphViewStore((s) => s.documentSaved)
+  useEffect(() => {
+    if (documentSaved) refreshBinder()
+  }, [documentSaved, refreshBinder])
+
+  const leaveDeletedScene = useCallback(() => {
+    refreshBinder()
+    const next = new URLSearchParams(searchParams)
+    next.delete('scene')
+    setSearchParams(next, { replace: true })
+  }, [refreshBinder, searchParams, setSearchParams])
+
+  const openScene = useCallback(
+    (scene: UnityDialogueMetadata) => {
+      if (isSameScene(scene.filename, sceneId)) return
+      const next = new URLSearchParams(searchParams)
+      next.set('scene', sceneIdFromFilename(scene.filename))
+      next.set('vue', view)
+      setSearchParams(next)
+    },
+    [searchParams, setSearchParams, view, sceneId],
+  )
+
+  const selectView = useCallback(
+    (nextView: SceneView) => {
+      if (!AVAILABLE_SCENE_VIEWS.has(nextView) || nextView === view) return
+      const next = new URLSearchParams(searchParams)
+      next.set('vue', nextView)
+      setSearchParams(next)
+    },
+    [searchParams, setSearchParams, view],
+  )
+
+  // Enregistrement refusé avant de changer de scène : l'adresse revient à la scène affichée.
+  const routeDialogueRevert = useGraphViewStore((s) => s.routeDialogueRevert)
+  useEffect(() => {
+    if (!routeDialogueRevert) return
+    useGraphViewStore.getState().clearRouteDialogueRevert()
+    const next = new URLSearchParams(searchParams)
+    next.set('scene', sceneIdFromFilename(routeDialogueRevert))
+    setSearchParams(next, { replace: true })
+  }, [routeDialogueRevert, searchParams, setSearchParams])
+
+  // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
+  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
+  const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
+  const closePalette = useCommandPaletteStore((s) => s.close)
+
+  useKeyboardShortcuts(
+    [
+      {
+        key: 'ctrl+k',
+        handler: () => useCommandPaletteStore.getState().open(),
+        description: 'Ouvrir la palette de commandes',
+      },
+      {
+        key: 'ctrl+,',
+        handler: openSettings,
+        description: 'Ouvrir les réglages',
+        enabled: !isGuest,
+      },
+      {
+        key: 'alt+1',
+        handler: () => selectView('script'),
+        description: 'Vue Script de la scène',
+        enabled: () => viewShortcutEnabled('script'),
+      },
+      {
+        key: 'alt+2',
+        handler: () => selectView('graphe'),
+        description: 'Vue Graphe de la scène',
+        enabled: () => viewShortcutEnabled('graphe'),
+      },
+      {
+        key: 'alt+3',
+        handler: () => selectView('jouer'),
+        description: 'Vue Jouer de la scène',
+        enabled: () => viewShortcutEnabled('jouer'),
+      },
+    ],
+    [openSettings, isGuest, selectView],
+  )
+
+  const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
+
+  const storeDocumentId = useGraphStore((s) => s.documentId)
+  const storeTitle = useGraphStore((s) => s.document?.title)
+  const storeHoldsScene =
+    Boolean(sceneId) &&
+    Boolean(storeDocumentId) &&
+    normalizeDialogueFilenameKey(storeDocumentId ?? '') === normalizeDialogueFilenameKey(sceneId ?? '')
+  const sceneTitle = !canOpenScene
+    ? null
+    : storeHoldsScene && typeof storeTitle === 'string' && storeTitle.trim()
+      ? storeTitle.trim()
+      : currentEntry
+        ? getDialogueDisplayTitle(currentEntry)
+        : sceneId
+
+  const sceneFilename = currentEntry?.filename ?? (sceneId ? `${sceneId}.json` : null)
+  const editHref = sceneFilename
+    ? `/?${SECTION_URL_PARAM}=edition&dialogue=${encodeURIComponent(sceneFilename)}`
+    : '/'
+  const openGenerate = useCallback(() => {
+    useUiLayoutStore.getState().setCenterPanelTab('generation')
+    navigate('/')
+  }, [navigate])
+  const openEdit = useCallback(() => {
+    // La section de `/` ne se lit dans l'adresse qu'au démarrage : le store la reçoit d'abord.
+    useUiLayoutStore.getState().setCenterPanelTab(sceneFilename ? 'edition' : 'generation')
+    navigate(editHref)
+  }, [navigate, editHref, sceneFilename])
+
+  const message = !sceneId ? NO_SCENE_MESSAGE : sceneMissing ? MISSING_SCENE_MESSAGE : null
+
+  return (
+    <div
+      data-testid="scene-shell"
+      style={{
+        width: '100vw',
+        height: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        background: redesignSurface.base,
+        color: redesignText.body,
+      }}
+    >
+      <SceneHeader sceneTitle={sceneTitle} />
+      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+        <SceneBinder
+          scenes={scenes}
+          isLoading={scenesQuery.isLoading}
+          loadError={scenesQuery.isError}
+          currentSceneId={canOpenScene ? sceneId : null}
+          onOpenScene={openScene}
+          onOpenSettings={isGuest ? undefined : openSettings}
+        />
+        <main
+          aria-label="Scène"
+          style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+        >
+          {canOpenScene ? (
+            <>
+              {storeHoldsScene && <SceneSheetBar />}
+              <SceneViewBar
+                view={view}
+                onSelectView={selectView}
+                actionsSlotRef={setViewBarSlot}
+                generateHref="/"
+                editHref={editHref}
+                onOpenGenerate={openGenerate}
+                onOpenEdit={openEdit}
+              />
+              <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+                <GraphEditor
+                  mode="scene"
+                  routeDialogueId={
+                    currentEntry ? sceneIdFromFilename(currentEntry.filename) : (sceneId ?? undefined)
+                  }
+                  sceneViewBarSlot={viewBarSlot}
+                  onDialogueListChanged={refreshBinder}
+                  onActiveDialogueDeleted={leaveDeletedScene}
+                />
+              </div>
+            </>
+          ) : (
+            <div data-testid="scene-empty-state" style={emptyStateStyle}>
+              {message ? (
+                <>
+                  <span
+                    style={{
+                      fontFamily: redesignFont.mono,
+                      fontSize: '10px',
+                      letterSpacing: '0.12em',
+                      color: redesignText.label,
+                    }}
+                  >
+                    SCÈNE
+                  </span>
+                  <p
+                    role={sceneMissing ? 'alert' : undefined}
+                    style={{ margin: 0, maxWidth: 420, fontSize: '13px', lineHeight: 1.55, color: redesignText.secondary }}
+                  >
+                    {sceneMissing ? `${MISSING_SCENE_MESSAGE} ${NO_SCENE_MESSAGE}` : NO_SCENE_MESSAGE}
+                  </p>
+                </>
+              ) : (
+                <p style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
+                  Chargement de la scène…
+                </p>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+      <SceneStatusBar hasScene={canOpenScene && storeHoldsScene} />
+      <CommandPalette isOpen={paletteOpen} onClose={closePalette} />
+      {!isGuest && (
+        <GenerationOptionsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      )}
+    </div>
+  )
+}

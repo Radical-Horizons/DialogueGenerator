@@ -75,6 +75,21 @@ def count_nodes(document: Any) -> int | None:
     return sum(1 for node in nodes if isinstance(node, dict))
 
 
+def count_replies(nodes: list[Any]) -> int:
+    """Compte les répliques écrites : nœuds dont la ``line`` n'est pas vide.
+
+    Un nœud de test ou un nœud encore vide n'est pas une réplique ; c'est le
+    « N RÉPLIQUES » du classeur de la scène.
+    """
+    return sum(
+        1
+        for node in nodes
+        if isinstance(node, dict)
+        and isinstance(node.get("line"), str)
+        and node["line"].strip()
+    )
+
+
 _EDGE_TARGET_FIELDS = (
     "targetNode",
     "nextNode",

@@ -159,7 +159,7 @@ const SAVE_PULSE_ANIMATION = 'graph-save-status-pulse'
  * État d'enregistrement en mono (board `Gestes` 01) — même rendu en barre large et étroite.
  * L'état se lit dans le libellé, jamais par la seule couleur de la pastille.
  */
-function GraphSaveStatusIndicator({
+export function GraphSaveStatusIndicator({
   activeDialogueFilename,
   lastSaveError,
   isGraphSaving,

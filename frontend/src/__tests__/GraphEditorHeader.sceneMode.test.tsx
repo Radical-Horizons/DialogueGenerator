@@ -1,0 +1,85 @@
+/**
+ * Story 20.5, lot A — l'en-tête du graphe dans l'enveloppe d'une scène : ↶ ↷ et Actions ▾
+ * partent dans la barre de vue ; ni titre, ni retour, ni état d'enregistrement (barre d'état).
+ * Hors scène, le lien « OUVRIR DANS LA SCÈNE ».
+ */
+import { fireEvent, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useGraphStore } from '../store/graphStore'
+import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
+
+describe('GraphEditorHeader — mode scène (20.5)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({ lastSavedAt: Date.now() })
+  })
+
+  function renderInScene(canEditGraph = true) {
+    const slot = document.createElement('div')
+    slot.setAttribute('data-testid', 'view-bar-slot')
+    document.body.appendChild(slot)
+    const setShowActionsDropdown = vi.fn()
+    const toolbar = makeMockToolbar({ setShowActionsDropdown })
+    const utils = renderGraphEditorHeader({
+      narrow: false,
+      toolbar,
+      activeDialogueFilename: 'forgeron.json',
+      canEditGraph,
+      canOpenGraphActions: true,
+      scene: { viewBarSlot: slot },
+    })
+    return { ...utils, slot, setShowActionsDropdown }
+  }
+
+  it('rend ↶ ↷ et Actions ▾ dans la barre de vue, une seule fois', () => {
+    const { slot, setShowActionsDropdown } = renderInScene()
+    const bar = within(slot)
+    expect(bar.getByRole('button', { name: 'Annuler CTRL+Z' })).toBeInTheDocument()
+    expect(bar.getByRole('button', { name: 'Rétablir CTRL+Y' })).toBeInTheDocument()
+    const actions = bar.getByRole('button', { name: /^Actions/ })
+    fireEvent.click(actions)
+    expect(setShowActionsDropdown).toHaveBeenCalled()
+
+    expect(screen.getAllByTestId('btn-undo')).toHaveLength(1)
+    expect(screen.getAllByTestId('btn-actions-dropdown')).toHaveLength(1)
+    slot.remove()
+  })
+
+  it('ne rend ni titre, ni compteurs, ni état d’enregistrement, ni lien vers la scène', () => {
+    const { slot } = renderInScene()
+    expect(screen.queryByTestId('graph-toolbar-top-left')).toBeNull()
+    expect(screen.queryByTestId('graph-toolbar-counts')).toBeNull()
+    expect(screen.queryByTestId('graph-save-status-mono')).toBeNull()
+    expect(screen.queryByTestId('graph-open-in-scene')).toBeNull()
+    // Les outils absents du board restent dans une rangée sous la barre de vue.
+    expect(screen.getByTestId('graph-editor-toolbar-tools')).toBeInTheDocument()
+    slot.remove()
+  })
+
+  it('invité : Actions ▾ reste ouvrable, ↶ ↷ absents', () => {
+    const { slot } = renderInScene(false)
+    expect(within(slot).queryByTestId('btn-undo')).toBeNull()
+    expect(within(slot).getByRole('button', { name: /^Actions/ })).not.toBeDisabled()
+    slot.remove()
+  })
+
+  it('hors scène, toolbar large : lien « OUVRIR DANS LA SCÈNE » sur ce dialogue', () => {
+    renderGraphEditorHeader({ narrow: false, activeDialogueFilename: 'forgeron.json' })
+    expect(screen.getByTestId('graph-open-in-scene')).toHaveAttribute(
+      'href',
+      '/scene?scene=forgeron&vue=graphe',
+    )
+    expect(screen.getByTestId('graph-open-in-scene')).toHaveTextContent('OUVRIR DANS LA SCÈNE')
+  })
+
+  it('toolbar étroite : pas de lien, la scène n’a pas encore de mise en page étroite (lot D)', () => {
+    renderGraphEditorHeader({ narrow: true, activeDialogueFilename: 'forgeron.json' })
+    expect(screen.queryByTestId('graph-open-in-scene')).toBeNull()
+  })
+
+  it('hors scène, sans dialogue : pas de lien', () => {
+    renderGraphEditorHeader({ narrow: false, activeDialogueFilename: null })
+    expect(screen.queryByTestId('graph-open-in-scene')).toBeNull()
+  })
+})

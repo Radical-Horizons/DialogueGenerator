@@ -3,14 +3,15 @@
  * Confort (écran 2e) : glyphes ↶/↷ nus, sans bordure — zone tactile FR119 conservée.
  */
 import { theme } from '../../theme'
-import { redesignText } from '../../theme/redesignTokens'
+import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
 import type { GraphToolbarChromeStyles, GraphToolbarChromeTokens } from './graphToolbarTypes'
 
 /** Glyphe désactivé de la maquette 2e (plus sombre que l'étiquette standard). */
 const DISABLED_GLYPH_COLOR = '#3f3f47'
 
 export interface GraphToolbarUndoRedoButtonsProps {
-  variant: 'comfort-icon' | 'narrow-labeled'
+  /** `scene-view-bar` : boutons cadrés 28 px de la barre de vue d'une scène (board `Graphe`). */
+  variant: 'comfort-icon' | 'narrow-labeled' | 'scene-view-bar'
   chrome: GraphToolbarChromeTokens
   chromeStyles: GraphToolbarChromeStyles
   canUndoNow: boolean
@@ -29,6 +30,11 @@ export function GraphToolbarUndoRedoButtons({
   redo,
 }: GraphToolbarUndoRedoButtonsProps) {
   const { graphChromeTouch, graphChromeTouchNarrow, effectiveButtonFontSizeRem } = chromeStyles
+  if (variant === 'scene-view-bar') {
+    return (
+      <SceneViewBarUndoRedo canUndoNow={canUndoNow} canRedoNow={canRedoNow} undo={undo} redo={redo} />
+    )
+  }
   const isNarrow = variant === 'narrow-labeled'
   const touchStyle = isNarrow ? graphChromeTouchNarrow : graphChromeTouch
 
@@ -103,5 +109,55 @@ export function GraphToolbarUndoRedoButtons({
         <span aria-hidden>↷</span>
       </button>
     </>
+  )
+}
+
+function SceneViewBarUndoRedo({
+  canUndoNow,
+  canRedoNow,
+  undo,
+  redo,
+}: Pick<GraphToolbarUndoRedoButtonsProps, 'canUndoNow' | 'canRedoNow' | 'undo' | 'redo'>) {
+  const style = (enabled: boolean) =>
+    ({
+      width: 28,
+      height: 28,
+      padding: 0,
+      border: `1px solid ${redesignControl.border}`,
+      borderRadius: redesignRadius.control,
+      background: 'transparent',
+      color: enabled ? redesignText.body : DISABLED_GLYPH_COLOR,
+      fontSize: '14px',
+      lineHeight: 1,
+      cursor: enabled ? 'pointer' : 'not-allowed',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    }) as const
+  return (
+    <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+      <button
+        type="button"
+        data-testid="btn-undo"
+        onClick={() => undo()}
+        disabled={!canUndoNow}
+        style={style(canUndoNow)}
+        title="Annuler (CTRL+Z)"
+        aria-label="Annuler CTRL+Z"
+      >
+        <span aria-hidden>↶</span>
+      </button>
+      <button
+        type="button"
+        data-testid="btn-redo"
+        onClick={() => redo()}
+        disabled={!canRedoNow}
+        style={style(canRedoNow)}
+        title="Rétablir (CTRL+Y)"
+        aria-label="Rétablir CTRL+Y"
+      >
+        <span aria-hidden>↷</span>
+      </button>
+    </div>
   )
 }

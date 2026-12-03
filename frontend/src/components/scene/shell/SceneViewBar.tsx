@@ -1,0 +1,156 @@
+/**
+ * Barre de vue d'une scène (boards `Main` et `Graphe`) : SCRIPT · GRAPHE · JOUER, puis
+ * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. Seul GRAPHE existe au lot A ;
+ * GÉNÉRER et ÉDITER renvoient provisoirement à `/` jusqu'à 20.11 et 20.15.
+ */
+import type { CSSProperties } from 'react'
+import {
+  redesignControl,
+  redesignFont,
+  redesignHairline,
+  redesignSurface,
+  redesignText,
+} from '../../../theme/redesignTokens'
+import type { SceneView } from './sceneRoute'
+
+interface ViewTab {
+  id: SceneView
+  label: string
+  shortcut: string
+  /** Raison affichée au survol tant que la vue n'existe pas. */
+  pendingReason?: string
+}
+
+const SCENE_VIEW_TABS: readonly ViewTab[] = [
+  { id: 'script', label: 'SCRIPT', shortcut: 'Alt+1', pendingReason: 'Vue Script : pas encore disponible.' },
+  { id: 'graphe', label: 'GRAPHE', shortcut: 'Alt+2' },
+  { id: 'jouer', label: 'JOUER', shortcut: 'Alt+3', pendingReason: 'Vue Jouer : pas encore disponible.' },
+]
+
+const tabBase: CSSProperties = {
+  height: 26,
+  display: 'flex',
+  alignItems: 'center',
+  padding: '0 11px',
+  border: 'none',
+  fontFamily: redesignFont.mono,
+  fontSize: '10px',
+  letterSpacing: '0.08em',
+  background: 'transparent',
+}
+
+const legacyLinkStyle: CSSProperties = {
+  textDecoration: 'none',
+  padding: '0 2px',
+  fontFamily: redesignFont.mono,
+  fontSize: '10px',
+  letterSpacing: '0.08em',
+  color: redesignText.secondary,
+  whiteSpace: 'nowrap',
+}
+
+export interface SceneViewBarProps {
+  view: SceneView
+  onSelectView: (view: SceneView) => void
+  /** Reçoit l'élément où la vue active rend ses commandes (portail). */
+  actionsSlotRef: (element: HTMLDivElement | null) => void
+  generateHref: string
+  editHref: string
+  onOpenGenerate: () => void
+  onOpenEdit: () => void
+}
+
+export function SceneViewBar({
+  view,
+  onSelectView,
+  actionsSlotRef,
+  generateHref,
+  editHref,
+  onOpenGenerate,
+  onOpenEdit,
+}: SceneViewBarProps) {
+  return (
+    <div
+      data-testid="scene-view-bar"
+      style={{
+        flex: 'none',
+        height: 40,
+        boxSizing: 'border-box',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        padding: '0 40px',
+        borderTop: `1px solid ${redesignHairline.standard}`,
+        borderBottom: `1px solid ${redesignHairline.standard}`,
+      }}
+    >
+      <nav
+        aria-label="Vue de la scène"
+        style={{
+          display: 'flex',
+          border: `1px solid ${redesignControl.border}`,
+          borderRadius: 6,
+          overflow: 'hidden',
+          flex: 'none',
+        }}
+      >
+        {SCENE_VIEW_TABS.map((tab, index) => {
+          const active = tab.id === view
+          const pending = Boolean(tab.pendingReason)
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-current={active ? 'page' : undefined}
+              aria-disabled={pending || undefined}
+              aria-keyshortcuts={tab.shortcut}
+              title={tab.pendingReason ?? `${tab.label} (${tab.shortcut.toUpperCase()})`}
+              onClick={() => {
+                if (!pending) onSelectView(tab.id)
+              }}
+              style={{
+                ...tabBase,
+                borderLeft: index > 0 ? `1px solid ${redesignControl.border}` : 'none',
+                background: active ? redesignSurface.nodeHeader : 'transparent',
+                color: active ? redesignText.strong : pending ? redesignText.label : redesignText.secondary,
+                opacity: pending ? 0.55 : 1,
+                cursor: pending ? 'not-allowed' : active ? 'default' : 'pointer',
+              }}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </nav>
+      <span aria-hidden style={{ flex: 'none', width: 1, height: 20, background: redesignHairline.strong }} />
+      <div
+        ref={actionsSlotRef}
+        data-testid="scene-view-bar-actions"
+        style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}
+      />
+      <span style={{ flex: 1 }} />
+      <a
+        href={generateHref}
+        onClick={(event) => {
+          event.preventDefault()
+          onOpenGenerate()
+        }}
+        style={legacyLinkStyle}
+        title="Ouvrir l'écran Générer (jusqu'à la génération dans la scène)"
+      >
+        GÉNÉRER
+      </a>
+      <a
+        href={editHref}
+        onClick={(event) => {
+          event.preventDefault()
+          onOpenEdit()
+        }}
+        style={legacyLinkStyle}
+        title="Ouvrir ce dialogue dans l'écran Éditer"
+      >
+        ÉDITER
+      </a>
+    </div>
+  )
+}

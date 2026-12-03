@@ -3,7 +3,7 @@
  * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés.
  * Structure : Liste de dialogues à gauche, graphe à droite.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
@@ -75,11 +75,20 @@ import { usageDialogueId } from '../../utils/usageDialogueId'
 const GRAPH_INSPECTOR_TOOL_PADDING = { padding: '0 18px 12px' } as const
 
 interface GraphEditorProps {
-  mode?: 'embedded' | 'standalone'
+  /**
+   * `scene` : vue Graphe de l'enveloppe d'une scène (story 20.5). Le classeur, le titre,
+   * la fiche et l'état d'enregistrement appartiennent à l'enveloppe ; ↶ ↷ et Actions ▾
+   * vont dans `sceneViewBarSlot`.
+   */
+  mode?: 'embedded' | 'standalone' | 'scene'
   routeDialogueId?: string
   onBack?: () => void
   onDialogueSelected?: (filename: string) => void
   onActiveDialogueDeleted?: () => void
+  /** Mode `scene` : emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
+  sceneViewBarSlot?: HTMLElement | null
+  /** Mode `scene` : la liste des scènes est à relire (titre changé, enregistrement, génération). */
+  onDialogueListChanged?: () => void
 }
 
 export function GraphEditor({
@@ -88,8 +97,11 @@ export function GraphEditor({
   onBack,
   onDialogueSelected,
   onActiveDialogueDeleted,
+  sceneViewBarSlot = null,
+  onDialogueListChanged,
 }: GraphEditorProps) {
   const isStandalone = mode === 'standalone'
+  const isScene = mode === 'scene'
   const toast = useToast()
   const queryClient = useQueryClient()
   const contextDroppingWarning = useGenerationStore((s) => s.contextDroppingWarning)
@@ -115,6 +127,16 @@ export function GraphEditor({
     hasActiveDialogue,
     dialogueListRef,
   } = useDialogueLoader(toast, routeTarget, onActiveDialogueDeleted)
+
+  // Sans bibliothèque dans la scène, c'est le classeur de l'enveloppe qui se relit.
+  useEffect(() => {
+    if (!isScene) return
+    const ref = dialogueListRef as MutableRefObject<{ refresh: () => void } | null>
+    ref.current = { refresh: () => onDialogueListChanged?.() }
+    return () => {
+      ref.current = null
+    }
+  }, [isScene, dialogueListRef, onDialogueListChanged])
 
   const {
     nodes,
@@ -441,7 +463,7 @@ export function GraphEditor({
       <GraphHistoryAnnouncer />
       <GraphSaveStatusAnnouncer />
       {/* Panneau gauche : Liste des dialogues (≤25 % ; droit prioritaire ~75 %) — caché en narrow (Story 17.7) */}
-      {!isGraphEditorNarrow && (
+      {!isGraphEditorNarrow && !isScene && (
         <div style={{ ...unityDialogueListColumnStyle, height: '100%' }}>
           <UnityDialogueList
             ref={dialogueListRef}
@@ -477,8 +499,9 @@ export function GraphEditor({
           scenarioPlaythroughActive={scenarioPlaythroughActive}
           onToggleScenarioPlaythrough={handleToggleDialoguePreview}
           onToggleDialoguePreview={handleToggleDialoguePreview}
+          scene={isScene ? { viewBarSlot: sceneViewBarSlot } : undefined}
           headerSelector={
-            isGraphEditorNarrow ? (
+            isGraphEditorNarrow && !isScene ? (
               <DialogueCombobox
                 ref={dialogueListRef}
                 selectedFilename={activeDialogueFilename || null}
@@ -488,7 +511,7 @@ export function GraphEditor({
           }
         />
 
-        <SceneSheetBar />
+        {!isScene && <SceneSheetBar />}
 
         <GraphContextBreadcrumb />
 
