@@ -55,6 +55,6 @@ Une CI rouge sur une PR qui n'a pas passé T2 en local, c'est un aller-retour é
 
 ## `data/` GDD
 
-Le commentaire automatique `pr-diff-gdd-split` sépare « hors GDD » et GDD. Lire la
+Sur une PR qui touche le GDD, le commentaire automatique `pr-diff-gdd-split` sépare « hors GDD » et GDD. Lire la
 première colonne, ignorer la seconde. Un churn dans `data/` n'est jamais un motif de
 blocage — `.claude/rules/git_commit.md`.
