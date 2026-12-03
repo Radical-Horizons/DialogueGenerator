@@ -16,6 +16,7 @@ import { GraphSearchBar } from './GraphSearchBar'
 import { AIGenerationPanel } from './AIGenerationPanel'
 import { DeleteNodeConfirmModal } from './DeleteNodeConfirmModal'
 import { GraphEditorHeader } from './GraphEditorHeader'
+import { GraphHistoryAnnouncer } from './GraphHistoryAnnouncer'
 import { GraphContextBreadcrumb } from './GraphContextBreadcrumb'
 import { SceneSheetBar } from '../scene/SceneSheetBar'
 import { SceneFirstSlot } from '../scene/SceneFirstSlot'
@@ -436,6 +437,7 @@ export function GraphEditor({
         flex: 1,
       }}
     >
+      <GraphHistoryAnnouncer />
       {/* Panneau gauche : Liste des dialogues (≤25 % ; droit prioritaire ~75 %) — caché en narrow (Story 17.7) */}
       {!isGraphEditorNarrow && (
         <div style={{ ...unityDialogueListColumnStyle, height: '100%' }}>

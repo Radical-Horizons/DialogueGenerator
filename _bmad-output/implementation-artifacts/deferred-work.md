@@ -499,3 +499,7 @@
   summary: Un job de génération par lot en `error` ne rend aucun rapport : les nœuds déjà générés et facturés sont perdus.
   evidence: `get_batch_generate_from_nodes_job` ne reconstruisait le rapport que pour `interrupted` / `cancelled`, et le store front jetait celui d'un `error`.
   status: done (PR `fix/droits-invite-lot-conditions`) — reproduit par test ; rapport reconstruit depuis les points de reprise, nœuds appliqués à leur dialogue comme pour une annulation.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-4-annulation-updatenode-transactionnel-et-coalescence-undo-fr126.md`
+  summary: Le bouton Annuler / Rétablir (et CTRL+Z hors champ) ne pousse pas la saisie en attente du panneau : cliqué moins de 100 ms après une frappe, le debounce réécrit ensuite l'ancien texte par-dessus l'undo.
+  evidence: le flush avant undo de la 18.4 est sur le `<form onKeyDown>` de `NodeEditorPanel` ; les autres chemins appellent `undo()` directement. Préexistant ; disparaît quand le panneau passe en lecture seule pour le texte (18.5b).

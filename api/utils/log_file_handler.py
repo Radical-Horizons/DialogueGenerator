@@ -12,6 +12,22 @@ from logging.handlers import BaseRotatingHandler
 _TAIL_PROBE_BYTES = 64
 
 
+
+def _warn_from_emit(message: str, *args: Any) -> None:
+    """Avertit depuis l'``emit`` d'un handler.
+
+    Depuis Python 3.13, ``Logger.handle`` ignore tout enregistrement émis pendant qu'un
+    handler écrit (garde ``_tls.in_progress``) : un ``logger.warning`` ici serait perdu en
+    silence. ``callHandlers`` n'a pas cette garde ; l'appel vient après l'écriture, le
+    fichier est donc déjà sain si ce même handler reçoit l'avertissement.
+    """
+    logger = logging.getLogger(__name__)
+    # Pas `isEnabledFor` : en 3.13 il consulte la même garde et répond toujours non ici.
+    if logger.disabled or logger.getEffectiveLevel() > logging.WARNING:
+        return
+    record = logger.makeRecord(logger.name, logging.WARNING, __file__, 0, message, args, None)
+    logger.callHandlers(record)
+
 class DateRotatingFileHandler(BaseRotatingHandler):
     """Handler de logging qui écrit dans des fichiers JSON rotatifs par date.
     
@@ -258,6 +274,7 @@ class DateRotatingFileHandler(BaseRotatingHandler):
             log_entry, ensure_ascii=False, separators=(',', ':')
         ).encode(self.encoding or 'utf-8')
 
+        lost_bytes = 0
         try:
             handle = self._file_handle
             handle.seek(0, os.SEEK_END)
@@ -281,15 +298,17 @@ class DateRotatingFileHandler(BaseRotatingHandler):
                 else:
                     # Tableau réellement non refermé (écriture interrompue) : on repart
                     # d'un fichier sain, mais on le dit — la perte doit être visible.
-                    logging.getLogger(__name__).warning(
-                        "Fichier de log non refermé (%s) : réinitialisation, %d octets perdus.",
-                        self.current_file_path,
-                        size,
-                    )
+                    lost_bytes = size
                     handle.seek(0)
                     handle.truncate()
                     handle.write(b'[' + payload + b']')
             handle.flush()
+            if lost_bytes:
+                _warn_from_emit(
+                    "Fichier de log non refermé (%s) : réinitialisation, %d octets perdus.",
+                    self.current_file_path,
+                    lost_bytes,
+                )
 
         except (IOError, OSError) as e:
             logging.getLogger(__name__).error(f"Erreur lors de l'écriture du log: {e}")

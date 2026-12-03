@@ -1,6 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { fireEvent, renderHook } from '@testing-library/react'
-import { useKeyboardShortcuts } from './useKeyboardShortcuts'
+import {
+  isStoreUndoField,
+  isStoreUndoShortcut,
+  STORE_UNDO_ATTRIBUTE,
+  useKeyboardShortcuts,
+} from './useKeyboardShortcuts'
 
 function press(key: string, modifiers: KeyboardEventInit = {}): void {
   fireEvent.keyDown(window, { key, ...modifiers })
@@ -93,5 +98,65 @@ describe('useKeyboardShortcuts', () => {
     press('g', { ctrlKey: true })
 
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  describe('champs `data-store-undo` (story 18.4)', () => {
+    function storeUndoField(): HTMLTextAreaElement {
+      const field = document.createElement('textarea')
+      field.setAttribute(STORE_UNDO_ATTRIBUTE, '')
+      document.body.appendChild(field)
+      return field
+    }
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+      vi.restoreAllMocks()
+    })
+
+    it('window et document ne sont pas des champs', () => {
+      expect(isStoreUndoField(window)).toBe(false)
+      expect(isStoreUndoField(document)).toBe(false)
+    })
+
+    it('CMD+Z répond sur Apple', () => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+      expect(isStoreUndoShortcut(new KeyboardEvent('keydown', { key: 'z', metaKey: true }))).toBe(true)
+      expect(isStoreUndoShortcut(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true }))).toBe(true)
+    })
+
+    it('sans undo du store enregistré, l’undo natif reste', () => {
+      const field = storeUndoField()
+      expect(fireEvent.keyDown(field, { key: 'z', ctrlKey: true })).toBe(true)
+    })
+
+    it('undo enregistré mais désactivé (pile vide) : l’undo natif est bloqué, le handler ne part pas', () => {
+      const handler = vi.fn()
+      renderHook(() =>
+        useKeyboardShortcuts([{ key: 'ctrl+z', handler, description: 'annuler', enabled: () => false }]),
+      )
+      const field = storeUndoField()
+      expect(fireEvent.keyDown(field, { key: 'z', ctrlKey: true })).toBe(false)
+      expect(handler).not.toHaveBeenCalled()
+    })
+
+    it('undo enregistré : appliqué depuis le champ ; un champ sans attribut garde l’undo natif', () => {
+      const handler = vi.fn()
+      renderHook(() => useKeyboardShortcuts([{ key: 'ctrl+z', handler, description: 'annuler' }]))
+
+      expect(fireEvent.keyDown(storeUndoField(), { key: 'z', ctrlKey: true })).toBe(false)
+      expect(handler).toHaveBeenCalledTimes(1)
+
+      const plain = document.createElement('textarea')
+      document.body.appendChild(plain)
+      expect(fireEvent.keyDown(plain, { key: 'z', ctrlKey: true })).toBe(true)
+      expect(handler).toHaveBeenCalledTimes(1)
+    })
+
+    it('pendant une composition (IME), le champ garde la main', () => {
+      const handler = vi.fn()
+      renderHook(() => useKeyboardShortcuts([{ key: 'ctrl+z', handler, description: 'annuler' }]))
+      expect(fireEvent.keyDown(storeUndoField(), { key: 'z', ctrlKey: true, isComposing: true })).toBe(true)
+      expect(handler).not.toHaveBeenCalled()
+    })
   })
 })

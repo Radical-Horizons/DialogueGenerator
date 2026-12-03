@@ -59,6 +59,8 @@ import {
   applyLinearNextNodeFromGraphEdges,
 } from '../../utils/mergeNodeEditorForm'
 import { ChoiceEditor } from './ChoiceEditor'
+import { isStoreUndoField, isStoreUndoShortcut } from '../../hooks/useKeyboardShortcuts'
+import { placeCaretAfterRestore } from '../../utils/restoredCaret'
 import { AttributeSkillTestEditor } from './AttributeSkillTestEditor'
 import { ConditionEditor } from './conditions/ConditionEditor'
 import { ConnectionTargetSelect } from './ConnectionTargetSelect'
@@ -67,6 +69,36 @@ import { EstimationBadge, EstimationLine } from '../estimation'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
+
+/**
+ * Undo / redo appliqué au formulaire par `reset` : le curseur du champ qui avait le focus va à la fin
+ * de la zone restaurée, comme l'undo natif. Le reset regénère les lignes des choix (le `<textarea>`
+ * d'une réponse est remonté) : le champ est retrouvé par son nom, après le rendu.
+ */
+function captureFocusedStoreUndoField(form: HTMLFormElement | null): () => void {
+  const focused = document.activeElement
+  if (
+    !form ||
+    !(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) ||
+    !focused.name ||
+    !form.contains(focused) ||
+    !isStoreUndoField(focused)
+  ) {
+    return () => {}
+  }
+  const { name } = focused
+  const previous = focused.value
+  return () => {
+    setTimeout(() => {
+      const field = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[name="${name}"]`,
+      )
+      if (!field || field.value === previous) return
+      if (document.activeElement !== field) field.focus({ preventScroll: true })
+      placeCaretAfterRestore(field, previous)
+    }, 0)
+  }
+}
 
 function formValuesFromNode(
   nodeType: string,
@@ -239,6 +271,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
    * sélection) : un flush vers un autre nœud lui ferait hériter du texte et des choix de l'ancien.
    */
   const formNodeIdRef = useRef<string | null>(null)
+  const formRef = useRef<HTMLFormElement | null>(null)
   const DEBOUNCE_MS = 100
 
   nodeTypeRef.current = nodeType
@@ -259,6 +292,15 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
     }
     if (JSON.stringify(merged) === JSON.stringify(node.data)) return
     updateNode(nodeId, { data: merged })
+    // Le store porte maintenant la saisie : un undo qui suit immédiatement (CTRL+Z dans le champ)
+    // doit être vu comme une écriture externe, et le formulaire se recaler sur le texte restauré.
+    const written = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
+    if (written?.data) {
+      lastSeenStoreTextRef.current = textFingerprintFromNodeData(
+        targetNodeType,
+        written.data as Record<string, unknown>
+      )
+    }
   }, [form, updateNode])
 
   flushCurrentFormToStoreRef.current = () => {
@@ -347,7 +389,9 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
         form.getValues() as Record<string, unknown>
       )
       if (storeText !== formText && formText === lastSeenStoreTextRef.current) {
+        const restoreCaret = captureFocusedStoreUndoField(formRef.current)
         reset(formValuesFromNode(nodeType, selectedNode))
+        restoreCaret()
         prevConnectionFingerprintRef.current = connectionFingerprintFromNodeData(
           nodeType,
           selectedNode.data as Record<string, unknown>
@@ -704,7 +748,18 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
   return (
     <FormProvider {...form}>
       <form
+        ref={formRef}
         onSubmit={handleSubmit(onSubmit)}
+        onKeyDown={(event) => {
+          // Passe avant l'écouteur global qui applique l'undo : la saisie en attente (debounce)
+          // entre d'abord dans le store, pour être annulée avec sa rafale.
+          if (!isStoreUndoShortcut(event) || !isStoreUndoField(event.target)) return
+          if (debouncePushRef.current) {
+            clearTimeout(debouncePushRef.current)
+            debouncePushRef.current = null
+          }
+          flushCurrentFormToStoreRef.current()
+        }}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -734,6 +789,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
             <input
               type="text"
               {...register('title')}
+              data-store-undo
               placeholder="Libellé du nœud (affichage)"
               style={editableFieldInputStyle()}
             />
@@ -753,6 +809,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
             <input
               type="text"
               {...speakerRegister}
+              data-store-undo
               onChange={(e) => {
                 void speakerRegister.onChange(e)
                 if (selectedNodeId) clearValidationFieldError(selectedNodeId, 'speaker')
@@ -779,6 +836,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
             <label style={editableFieldLabelStyle()}>Dialogue</label>
             <textarea
               {...lineRegister}
+              data-store-undo
               ref={(el) => {
                 lineRegister.ref(el)
                 lineFieldRef.current = el

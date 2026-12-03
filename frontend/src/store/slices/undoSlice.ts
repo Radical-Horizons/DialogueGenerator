@@ -7,6 +7,7 @@ import type { Node, Edge } from 'reactflow'
 import type { GraphState, GraphSnapshot } from '../types/graphState'
 import { cloneJson } from '../../utils/cloneJson'
 import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import { describeHistoryChange } from '../../utils/historyAnnouncement'
 
 const MAX_UNDO_SNAPSHOTS = 50
 
@@ -77,6 +78,10 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
       layout: snapshot.layout
         ? (JSON.parse(JSON.stringify(snapshot.layout)) as Record<string, unknown>)
         : null,
+      historyAnnouncement: {
+        message: describeHistoryChange('undo', state.nodes, restoredNodes),
+        seq: (state.historyAnnouncement?.seq ?? 0) + 1,
+      },
     }
     set(updates)
     get().markDirty()
@@ -100,6 +105,10 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
       layout: snapshot.layout
         ? (JSON.parse(JSON.stringify(snapshot.layout)) as Record<string, unknown>)
         : null,
+      historyAnnouncement: {
+        message: describeHistoryChange('redo', state.nodes, restoredNodes),
+        seq: (state.historyAnnouncement?.seq ?? 0) + 1,
+      },
     }
     set(redoUpdates)
     get().markDirty()
@@ -117,7 +126,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
     set({ undoStack: nextUndo, redoStack: [] })
   },
 
-  clearUndoHistory: () => set({ undoStack: [], redoStack: [] }),
+  clearUndoHistory: () => set({ undoStack: [], redoStack: [], historyAnnouncement: null }),
 
   runAsSingleUndoStep: (action) => {
     const before = get()
