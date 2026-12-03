@@ -290,6 +290,32 @@ Graphe. (FR137, A14, README § 4, § 7, § 8, § 12, boards `Main`, `Bibliothequ
   ses champs passent en lecture seule au même rythme, avec un lien « écrire dans la scène » vers le Script ; il est
   retiré en 20.15.
 
+#### Story 20.28 : Reprise du journal après plantage — 1 session (estimation)
+
+**En tant qu'** auteur, **je veux** retrouver ce que j'ai écrit quand le navigateur plante ou se ferme avant
+l'enregistrement, **afin que** « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) dise vrai au-delà de l'onglet ouvert.
+
+Ajoutée le 2026-12-03 (décision de l'auteur), avant 20.25. Reprend deux reports de `deferred-work.md` : le journal
+IndexedDB (ADR-006, `frontend/src/utils/graphJournal.ts`) n'est relu par aucun code de production — `readDocument`
+n'a pas d'appelant —, et chaque modification y relit puis réécrit tout le graphe.
+
+- **Given** un document dont le journal garde un `pending` plus récent que la révision du serveur (plantage, fermeture
+  hors ligne), **When** l'auteur rouvre la scène, **Then** l'app le dit et propose de reprendre ces modifications ou de
+  les écarter — jamais de reprise ni de rejet en silence ; reprendre les applique comme une modification ordinaire
+  (annulable, enregistrée par l'autosave), écarter vide le `pending`.
+- **Given** un `pending` identique à l'état du serveur, ou déjà acquitté, **Then** rien n'est proposé et il est vidé.
+- **Given** un serveur modifié ailleurs depuis le `pending` (révision plus récente que celle d'où il part), **Then** la
+  reprise ne l'écrase pas en silence : l'auteur voit le conflit et choisit, comme pour un 409 de l'autosave.
+- **Given** ce que l'autosave enregistre (nœuds, arêtes, fiche de scène, flags du dialogue), **Then** le journal en
+  garde autant ; un champ enregistré mais absent du journal est une perte, couverte par un test d'inventaire.
+- **Given** une rafale de frappes, **Then** le journal n'est pas relu ni réécrit en entier à chaque modification : une
+  écriture par lot d'autosave au plus, mesurée sur Voknir (48 répliques).
+- **Given** un invité ou un document en lecture seule, **Then** rien n'est journalisé ni proposé.
+- **Given** IndexedDB indisponible (navigation privée, quota), **Then** l'app le dit une fois et l'indicateur 18.8
+  n'annonce plus « MODIFICATIONS GARDÉES » hors ligne.
+- Tests : Vitest (`fake-indexeddb` si absent du dépôt), dont un scénario plantage → réouverture → reprise ; preuve dans
+  le navigateur intégré en coupant le backend.
+
 #### Story 20.25 : Tiroir Contexte, écran Fiches du GDD, palette — 3,5 sessions (estimation)
 
 **En tant qu'** auteur, **je veux** voir ce que le modèle saura et retrouver le GDD sans la page Générer, **afin

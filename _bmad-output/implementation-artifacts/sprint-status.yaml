@@ -208,6 +208,7 @@ development_status:
   # Tranche 2 — la scène, après 20-2 et la tranche 1 bis (20-4 dès la fin de 20-1)
   20-4-fiche-de-scene-dans-le-document-fr131: done  # lots A, B (spec-20-4b) et C (spec-20-4c)
   20-5-enveloppe-entete-classeur-barre-de-vue-barre-detat-fr137: done  # lots A (spec-20-5a), B (spec-20-5b), C (spec-20-5c) et D (spec-20-5d)
+  20-28-reprise-du-journal-apres-plantage: backlog  # avant 20-25 (décision de l'auteur, 2026-12-03)
   20-25-tiroir-contexte-fiches-du-gdd-palette: backlog
   20-6-vue-script-fr132: backlog
   20-7-graphe-cartes-de-texte-et-flux-gauche-droite-fr136: backlog

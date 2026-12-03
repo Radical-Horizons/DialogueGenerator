@@ -393,6 +393,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
   summary: Le journal IndexedDB du graphe (ADR-006) n'est relu par aucun code de production ; chaque modification y lit puis réécrit tout le graphe.
   evidence: `readDocument` de `frontend/src/utils/graphJournal.ts` n'est appelé que par son test ; au profil de 20.2, ces écritures pesaient 28 à 50 ms de fil principal par modification à 500 répliques (hors prototype, inchangé).
+  status: planifié — story 20.28 (reprise du journal après plantage), ajoutée le 2026-12-03
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
   summary: (non vérifié) Le harnais de perf échoue par intermittence à l'ouverture du premier passage (« Graphe non affiché en 90 s »).
@@ -507,6 +508,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-8-indicateur-de-synchronisation-et-annonce-accessible.md`
   summary: Le journal IndexedDB du graphe n'est jamais relu : une saisie non acquittée ne survit pas à un plantage ou à une fermeture du navigateur hors ligne.
   evidence: `uiSlice` écrit `setPending` à chaque modification, mais `readDocument` (`utils/graphJournal.ts`) n'a aucun appelant. « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) n'est vrai que tant que l'onglet reste ouvert. À faire : au chargement, comparer `pending.seq` à la révision serveur et proposer la reprise, jamais en silence.
+  status: planifié — story 20.28 (reprise du journal après plantage), ajoutée le 2026-12-03
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-8-indicateur-de-synchronisation-et-annonce-accessible.md`
   summary: `SceneFlagsWindow` garde son propre affichage d'état d'enregistrement (« Non enregistré », « En attente », `role="status"` relu à chaque rafale), différent de l'indicateur unique de 18.8.
