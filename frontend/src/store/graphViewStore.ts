@@ -106,6 +106,12 @@ export interface GraphViewState {
   pendingFitView: boolean
   /** Demande ponctuelle de fitView sur un ensemble de nœuds (ex. cycle FR41). */
   pendingFitViewNodeIds: string[] | null
+  /**
+   * Demandes explicites de montrer le graphe (aller à une réplique depuis la palette ou
+   * PROBLÈMES) : l'enveloppe de scène bascule en vue Graphe. Un `focusNode` seul (erreur
+   * d'enregistrement, validation) ne change jamais la vue.
+   */
+  revealGraphRequests: number
 
   // --- Edge label edit ---
   edgeLabelEditRequest: { edgeId: string } | null
@@ -172,6 +178,7 @@ export interface GraphViewState {
   /** Retire le premier id de la file (consommé par GraphCanvas après traitement). */
   dequeueFocus: () => void
   clearFocus: () => void
+  requestRevealGraph: () => void
   requestFitView: () => void
   clearFitView: () => void
   /** Centre la vue sur les nœuds donnés (ids graphe), consommé par GraphCanvasInner. */
@@ -270,6 +277,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   focusQueue: [],
   pendingFitView: false,
   pendingFitViewNodeIds: null,
+  revealGraphRequests: 0,
   edgeLabelEditRequest: null,
   nodeEditRequest: null,
   contextMenuRequest: null,
@@ -301,6 +309,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
       focusQueue: s.focusQueue.length > 0 ? s.focusQueue.slice(1) : [],
     })),
   clearFocus: () => set({ focusQueue: [] }),
+  requestRevealGraph: () => set((s) => ({ revealGraphRequests: s.revealGraphRequests + 1 })),
 
   requestFitView: () => set({ pendingFitView: true }),
   clearFitView: () => set({ pendingFitView: false }),

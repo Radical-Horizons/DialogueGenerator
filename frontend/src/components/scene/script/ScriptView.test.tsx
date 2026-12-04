@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { useAuthStore } from '../../../store/authStore'
 import { scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
+import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
 
@@ -73,10 +74,20 @@ async function loadDoc(doc: unknown = DOC) {
   })
 }
 
+const openInGraph = vi.fn()
+
 function Harness({ tier, loaded = true, replyCount = 4 }: { tier: SceneTier; loaded?: boolean; replyCount?: number }) {
   const [crumb, setCrumb] = useState<HTMLDivElement | null>(null)
   const [tools, setTools] = useState<HTMLDivElement | null>(null)
-  const props: ScriptViewProps = { sceneId: SCENE, loaded, replyCount, tier, crumbSlot: crumb, threadSlot: tools }
+  const props: ScriptViewProps = {
+    sceneId: SCENE,
+    loaded,
+    replyCount,
+    tier,
+    crumbSlot: crumb,
+    threadSlot: tools,
+    onOpenInGraph: openInGraph,
+  }
   return (
     <>
       <div data-testid="crumb-slot" ref={setCrumb} />
@@ -328,5 +339,215 @@ describe('ScriptView (story 20.6, lot A)', () => {
     await loadDoc({ schemaVersion: '1.1.0', nodes: [] })
     renderScript('medium')
     expect(screen.queryByRole('button', { name: 'FIL ▾' })).toBeNull()
+  })
+})
+
+describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
+  // Suites atteignables de DOC, en largeur (issues dans l'ordre É. CRIT → R. CRIT, d'où node-f
+  // avant node-a) : START·01·É.CRIT, START·01·R.CRIT, START·03, node-f·01, node-a·01 (fin du
+  // chemin par défaut), node-b·01.
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useCommandPaletteStore.setState({ isOpen: false })
+    useGraphStore.getState().resetGraph()
+    setWriter()
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const pressTab = (shiftKey = false) => {
+    const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })
+    act(() => {
+      document.dispatchEvent(event)
+    })
+    return event
+  }
+  const banner = () => screen.queryByTestId('script-tab-banner')
+
+  it('TAB sans focus : chemin le plus court vers la suite vide suivante, bandeau k / N, halo, focus', async () => {
+    await loadDoc()
+    renderScript()
+    expect(blockIds()).toEqual(['START', 'node-a'])
+    const event = pressTab()
+    expect(event.defaultPrevented).toBe(true)
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    expect(banner()).toHaveTextContent('6 / 6')
+    const slot = screen.getByTestId('script-slot')
+    expect(slot).toHaveAttribute('data-tab-target', 'true')
+    expect(slot).toHaveAccessibleName('Suite à écrire · 6 sur 6')
+    expect(document.activeElement).toBe(slot)
+    expect(screen.getByTestId('script-crumb')).toHaveTextContent('START › 02 › 01')
+    expect(docNodes()).toHaveLength(4)
+  })
+
+  it('TAB enchaîne depuis l’emplacement, boucle au début ; MAJ+TAB revient', async () => {
+    await loadDoc()
+    renderScript()
+    pressTab()
+    pressTab()
+    expect(blockIds()).toEqual(['START'])
+    expect(banner()).toHaveTextContent('1 / 6')
+    expect(screen.getByTestId('script-slot')).toHaveTextContent('RÉPONSE 01 · É. CRIT')
+    pressTab()
+    expect(banner()).toHaveTextContent('2 / 6')
+    expect(screen.getByTestId('script-slot')).toHaveTextContent('RÉPONSE 01 · R. CRIT')
+    pressTab(true)
+    pressTab(true)
+    expect(banner()).toHaveTextContent('6 / 6')
+    pressTab(true)
+    expect(blockIds()).toEqual(['START', 'node-a'])
+    expect(banner()).toHaveTextContent('5 / 6')
+  })
+
+  it('TAB garde son sens natif sur un contrôle, et rien quand la palette est ouverte', async () => {
+    await loadDoc()
+    renderScript()
+    const button = within(block('Réplique Ouverture de Grish')).getByRole('button', { name: 'Suivre la réponse 02' })
+    button.focus()
+    expect(pressTab().defaultPrevented).toBe(false)
+    button.blur()
+    useCommandPaletteStore.setState({ isOpen: true })
+    expect(pressTab().defaultPrevented).toBe(false)
+    expect(blockIds()).toEqual(['START', 'node-a'])
+    expect(banner()).toBeNull()
+  })
+
+  it('TAB ignoré sous un popover, une fenêtre modale ou avec CTRL ; une fenêtre masquée ne compte pas', async () => {
+    await loadDoc()
+    renderScript('medium')
+    const threadButton = within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' })
+    fireEvent.click(threadButton)
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    expect(pressTab().defaultPrevented).toBe(false)
+    fireEvent.click(threadButton)
+    threadButton.blur()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const popover = document.createElement('div')
+    popover.setAttribute('role', 'dialog')
+    document.body.appendChild(popover)
+    expect(pressTab().defaultPrevented).toBe(false)
+    popover.style.display = 'none'
+    const ctrlTab = new KeyboardEvent('keydown', { key: 'Tab', ctrlKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      document.dispatchEvent(ctrlTab)
+    })
+    expect(ctrlTab.defaultPrevented).toBe(false)
+    expect(banner()).toBeNull()
+    expect(pressTab().defaultPrevented).toBe(true)
+    expect(banner()).toHaveTextContent('6 / 6')
+    popover.remove()
+  })
+
+  it('invité : TAB et CTRL+CLIC fonctionnent, ↵ n’écrit rien', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc()
+    renderScript()
+    pressTab()
+    expect(banner()).toHaveTextContent('6 / 6')
+    fireEvent.keyDown(screen.getByTestId('script-slot'), { key: 'Enter' })
+    expect(docNodes()).toHaveLength(4)
+    fireEvent.click(within(block('Réplique Ouverture de Grish')).getByText('Vers B.'), { ctrlKey: true })
+    expect(openInGraph).toHaveBeenCalledWith('START')
+  })
+
+  it('↵ sur l’emplacement atteint par TAB écrit la réplique', async () => {
+    await loadDoc()
+    renderScript()
+    pressTab()
+    fireEvent.keyDown(screen.getByTestId('script-slot'), { key: 'Enter' })
+    expect(docNodes()).toHaveLength(5)
+    expect(banner()).toBeNull()
+  })
+
+  it('suivre une autre réponse retire le bandeau', async () => {
+    await loadDoc()
+    renderScript()
+    pressTab()
+    fireEvent.click(within(block('Réplique Ouverture de Grish')).getByRole('button', { name: 'Suivre la réponse 02' }))
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    expect(banner()).toBeNull()
+  })
+
+  it('palette « Suite vide suivante » : même saut', async () => {
+    await loadDoc()
+    renderScript()
+    act(() => useScriptPathStore.getState().requestNextSlot())
+    expect(banner()).toHaveTextContent('6 / 6')
+  })
+
+  it('flèches : réponses d’un bloc à l’autre, issues de la réponse suivie, retour aux réponses', async () => {
+    await loadDoc()
+    renderScript()
+    const opening = block('Réplique Ouverture de Grish')
+    const first = within(opening).getByRole('button', { name: 'Suivre la réponse 01' })
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(within(opening).getByRole('button', { name: 'Suivre la réponse 02' }))
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' })
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(
+      within(block('Réplique Réussite de Grish')).getByRole('button', { name: 'Suivre la réponse 01' }),
+    )
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowRight' })
+    const group = within(opening).getByRole('group', { name: 'Issue du test à suivre' })
+    expect(document.activeElement).toBe(within(group).getByRole('button', { name: 'RÉUSSITE' }))
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(within(group).getByRole('button', { name: 'ÉCHEC' }))
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(first)
+    const second = within(opening).getByRole('button', { name: 'Suivre la réponse 02' })
+    fireEvent.keyDown(second, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(first, { key: 'ArrowRight' })
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(second)
+    // Sans réponse après la dernière, la touche reste au défilement.
+    const last = within(block('Réplique Réussite de Grish')).getByRole('button', { name: 'Suivre la réponse 02' })
+    last.focus()
+    expect(fireEvent.keyDown(last, { key: 'ArrowDown' })).toBe(true)
+    expect(document.activeElement).toBe(last)
+    // Les flèches déplacent le focus seulement : le chemin ne bouge pas.
+    expect(blockIds()).toEqual(['START', 'node-a'])
+  })
+
+  it('CTRL+CLIC sur un bloc ouvre la réplique dans le graphe sans suivre ; pied du fil', async () => {
+    await loadDoc()
+    renderScript()
+    const success = block('Réplique Réussite de Grish')
+    fireEvent.click(within(success).getByText('Bien.'), { ctrlKey: true })
+    expect(openInGraph).toHaveBeenCalledWith('node-a')
+    const opening = block('Réplique Ouverture de Grish')
+    const row = within(opening).getAllByTestId('script-response')[1]
+    fireEvent.click(within(row).getByTestId('script-response-text').parentElement as Element, { ctrlKey: true })
+    expect(openInGraph).toHaveBeenLastCalledWith('START')
+    expect(blockIds()).toEqual(['START', 'node-a'])
+    fireEvent.click(within(success).getByText('Bien.'))
+    expect(openInGraph).toHaveBeenCalledTimes(2)
+    // Sur un bouton, CTRL+CLIC garde le geste du bouton : suivre.
+    fireEvent.click(within(opening).getByRole('button', { name: 'Suivre la réponse 02' }), { ctrlKey: true })
+    expect(openInGraph).toHaveBeenCalledTimes(2)
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    expect(screen.getByTestId('script-thread-keys')).toHaveTextContent(
+      'TAB · SUITE VIDE SUIVANTECTRL+CLIC · OUVRIR DANS LE GRAPHE',
+    )
+  })
+
+  it('aucune suite vide atteignable : TAB ne bouge rien', async () => {
+    await loadDoc({
+      schemaVersion: '1.1.0',
+      nodes: [
+        { id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ choiceId: 'c', text: 'Oui.', targetNode: 'n2' }] },
+        { id: 'n2', speaker: 'Grish', line: 'Fin.', choices: [] },
+      ],
+    })
+    renderScript()
+    pressTab()
+    expect(blockIds()).toEqual(['START', 'n2'])
+    expect(banner()).toBeNull()
   })
 })

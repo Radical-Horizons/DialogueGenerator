@@ -10,6 +10,7 @@ import type { Node } from 'reactflow'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
 import {
   redesignAccent,
   redesignControl,
@@ -184,6 +185,7 @@ function ScenePaletteDialog({
           break
         case 'line':
           useGraphStore.getState().jumpToNode(target.nodeId)
+          useGraphViewStore.getState().requestRevealGraph()
           break
         case 'fiche':
           navigate(fichesHref(target.category, target.id))

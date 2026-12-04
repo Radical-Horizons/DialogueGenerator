@@ -102,6 +102,14 @@ function ThreadContent({ entries, counters }: { entries: ThreadEntry[]; counters
           </div>
         ))}
       </dl>
+      <span
+        data-testid="script-thread-keys"
+        style={{ ...monoText(10, '0.05em'), lineHeight: 1.5, color: redesignText.label }}
+      >
+        TAB · SUITE VIDE SUIVANTE
+        <br />
+        CTRL+CLIC · OUVRIR DANS LE GRAPHE
+      </span>
     </>
   )
 }

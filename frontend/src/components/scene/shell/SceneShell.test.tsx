@@ -51,14 +51,14 @@ vi.mock('../../graph/GraphEditor', () => ({
 vi.mock('../SceneSheetBar', () => ({ SceneSheetBar: () => <section aria-label="Fiche de scène" /> }))
 vi.mock('../palette/ScenePalette', async () => {
   const { useCommandPaletteStore: store } = await import('../../../store/commandPaletteStore')
-  type Command = { id: string; label: string; shortcut?: string }
+  type Command = { id: string; label: string; shortcut?: string; run: () => void }
   const ScenePalette = (props: { openSceneId: string | null; commands?: Command[]; trailingCommands?: Command[] }) =>
     store((s) => s.isOpen) ? (
       <div role="dialog" data-open-scene={String(props.openSceneId)}>
         <span>Palette</span>
         <ul aria-label="Commandes de la palette">
           {[...(props.commands ?? []), ...(props.trailingCommands ?? [])].map((c) => (
-            <li key={c.id} data-shortcut={c.shortcut ?? ''}>
+            <li key={c.id} data-shortcut={c.shortcut ?? ''} onClick={() => c.run()}>
               {c.label}
             </li>
           ))}
@@ -342,6 +342,64 @@ describe('SceneShell (story 20.5, lot A)', () => {
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
     expect(screen.getByTestId('scene-graph-pane')).toHaveStyle({ display: 'flex' })
     expect(screen.queryByTestId('script-view')).toBeNull()
+  })
+
+  it('Script : CTRL+CLIC sur un bloc montre le graphe ; « aller à » aussi, un centrage seul non (lot B)', async () => {
+    useGraphViewStore.getState().clearFocus()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Salut.' }] }] },
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'START', speaker: 'Grish', line: 'Bonjour.' } }],
+    })
+    renderShell('/scene?scene=forgeron&vue=script')
+    const opening = await screen.findByRole('article', { name: 'Réplique Ouverture de Grish' })
+    fireEvent.click(within(opening).getByText('Bonjour.'), { ctrlKey: true })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(useGraphStore.getState().selectedNodeId).toBe('START')
+    // Le canvas (ici un bouchon) sert la demande une fois affiché.
+    expect(useGraphViewStore.getState().focusQueue).toEqual(['START'])
+    useGraphViewStore.getState().clearFocus()
+
+    fireEvent.keyDown(window, { key: '&', code: 'Digit1', altKey: true })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    // Un centrage seul (erreur d'enregistrement, validation) ne change pas de vue.
+    act(() => useGraphViewStore.getState().focusNode('START'))
+    expect(location()).toBe('/scene?scene=forgeron&vue=script')
+    useGraphViewStore.getState().clearFocus()
+    // « Aller à » depuis la palette ou PROBLÈMES : vue Graphe.
+    act(() => useGraphViewStore.getState().requestRevealGraph())
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+  })
+
+  it('Script : CTRL+CLIC sur une réplique absente du graphe montre la vue Graphe seule', async () => {
+    useGraphViewStore.getState().clearFocus()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Salut.' }] }] },
+      nodes: [],
+    })
+    renderShell('/scene?scene=forgeron&vue=script')
+    const opening = await screen.findByRole('article', { name: 'Réplique Ouverture de Grish' })
+    fireEvent.click(within(opening).getByText('Bonjour.'), { ctrlKey: true })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(useGraphViewStore.getState().focusQueue).toEqual([])
+  })
+
+  it('Script : la palette propose « Suite vide suivante » (TAB)', async () => {
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Salut.' }] }] },
+    })
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const option = within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+      .getAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Suite vide suivante'))
+    expect(option).toHaveAttribute('data-shortcut', 'tab')
+    fireEvent.click(option as HTMLElement)
+    expect(await screen.findByTestId('script-tab-banner')).toHaveTextContent('1 / 1')
+    expect(GENERAL_SHORTCUTS.map((entry) => entry.key)).toEqual(expect.arrayContaining(['tab', 'ctrl+clic']))
   })
 
   it('la recherche et CTRL+K ouvrent la palette ; Réglages et CTRL+, ouvrent les options', async () => {

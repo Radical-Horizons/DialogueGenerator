@@ -92,12 +92,15 @@ export function ScriptBlock({
   speakerColor,
   playerName,
   onFollow,
+  onOpenInGraph,
   articleRef,
 }: {
   block: ScriptBlockModel
   speakerColor: string
   playerName: string
   onFollow: (stepIndex: number, choiceIndex: number, outcome?: ScriptOutcome) => void
+  /** CTRL+CLIC (hors bouton) : ouvrir la réplique dans le graphe. */
+  onOpenInGraph?: (nodeId: string) => void
   articleRef?: Ref<HTMLElement>
 }) {
   const { node, title, link, stepIndex, step } = block
@@ -109,6 +112,14 @@ export function ScriptBlock({
       ref={articleRef}
       data-block={node.id}
       aria-label={`Réplique ${title} de ${speaker || 'locuteur à préciser'}`}
+      onClickCapture={(event) => {
+        if (!onOpenInGraph || !(event.ctrlKey || event.metaKey)) return
+        if ((event.target as Element).closest('button')) return
+        // Avant la marge de la réponse, qui suivrait le chemin sur le même clic.
+        event.preventDefault()
+        event.stopPropagation()
+        onOpenInGraph(node.id)
+      }}
       style={{ scrollMarginTop: 34 }}
     >
       {link && (

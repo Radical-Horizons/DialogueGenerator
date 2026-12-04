@@ -5,6 +5,7 @@
  */
 import { useMemo } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { summarizeSceneHealth, type SceneHealthProblem } from './sceneHealth'
 import { StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
@@ -126,6 +127,7 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false }:
 
   const goTo = (nodeId: string) => {
     useGraphStore.getState().jumpToNode(nodeId)
+    useGraphViewStore.getState().requestRevealGraph()
     onClose()
   }
 

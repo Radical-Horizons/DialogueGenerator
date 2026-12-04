@@ -8,6 +8,7 @@ import { render, act } from '@testing-library/react'
 import { ReactFlowProvider } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
 
 const fitViewSpy = vi.fn()
 const deleteKeyCodes: unknown[] = []
@@ -59,6 +60,7 @@ describe('GraphCanvas masqué', () => {
       data: { id: 'n1', speaker: 'A', line: 'Bonjour' },
     })
     useGraphStore.setState({ documentId: 'doc-hidden', isLoading: false })
+    useGraphViewStore.getState().clearFocus()
     fitViewSpy.mockClear()
     deleteKeyCodes.length = 0
   })
@@ -79,5 +81,19 @@ describe('GraphCanvas masqué', () => {
     view.rerender(false)
     await settle()
     expect(fitViewSpy).toHaveBeenCalled()
+  })
+
+  it('une réplique demandée masqué attend l’affichage, puis elle seule est centrée (lot B)', async () => {
+    useGraphStore.setState({ documentId: 'doc-hidden-focus' })
+    const view = renderCanvas(true)
+    act(() => useGraphStore.getState().jumpToNode('n1'))
+    await settle()
+    expect(fitViewSpy).not.toHaveBeenCalled()
+    expect(useGraphViewStore.getState().focusQueue).toEqual(['n1'])
+    view.rerender(false)
+    await settle()
+    expect(useGraphViewStore.getState().focusQueue).toEqual([])
+    expect(fitViewSpy).toHaveBeenCalledTimes(1)
+    expect(fitViewSpy.mock.calls[0][0]).toMatchObject({ nodes: [expect.objectContaining({ id: 'n1' })] })
   })
 })

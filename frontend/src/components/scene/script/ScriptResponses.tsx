@@ -89,6 +89,7 @@ export function ScriptResponses({
                   type="button"
                   aria-label={`Suivre la réponse ${num}`}
                   aria-pressed={selected}
+                  data-script-response
                   style={{
                     ...monoText(11, '0'),
                     border: 'none',
@@ -151,6 +152,7 @@ export function ScriptResponses({
                 <button
                   type="button"
                   aria-label={`Suivre la réponse ${num} · ${shownState}`}
+                  data-script-response-state
                   style={{
                     ...monoText(),
                     border: 'none',

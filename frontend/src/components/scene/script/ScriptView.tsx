@@ -2,12 +2,15 @@
  * Vue Script d'une scène (story 20.6, lot A ; boards `Main` et `Etats`) : le chemin suivi
  * depuis l'ouverture, bloc par bloc, et le fil à droite. Lecture de `document.nodes` ; le
  * chemin vit dans `scriptPathStore`. Fil d'Ariane et « FIL ▾ » partent dans la barre de vue.
+ * Lot B : TAB (aucun contrôle focalisé) mène à la suite vide suivante, les flèches parcourent
+ * réponses et issues, CTRL+CLIC ouvre la réplique dans le graphe.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useGraphStore } from '../../../store/graphStore'
 import { useAuthStore } from '../../../store/authStore'
+import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
@@ -17,11 +20,15 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import {
+  endingSlotKey,
   followStep,
+  listOpenSlots,
+  nextOpenSlot,
   groupThousands,
   pad2,
   resolveScriptPath,
   scriptCounters,
+  scriptSlotKey,
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
@@ -34,6 +41,7 @@ import {
   type ThreadEntry,
 } from './ScriptThread'
 import { monoText, speakerColor, writeContinuation, writeOpening } from './scriptModel'
+import { isControlFocused, isModalOpen, moveScriptFocus } from './scriptKeyboard'
 
 export interface ScriptViewProps {
   sceneId: string
@@ -46,6 +54,8 @@ export interface ScriptViewProps {
   crumbSlot: HTMLElement | null
   /** Emplacement de « FIL ▾ » dans la barre de vue. */
   threadSlot: HTMLElement | null
+  /** CTRL+CLIC sur un bloc : la réplique dans le graphe. */
+  onOpenInGraph?: (nodeId: string) => void
 }
 
 const scrollerStyle: CSSProperties = {
@@ -105,7 +115,7 @@ function ScriptLoading({ replyCount }: { replyCount: number | null }) {
   )
 }
 
-function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewProps) {
+function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph }: ScriptViewProps) {
   const nodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const savedPath = useScriptPath(sceneId)
   const setPath = useScriptPathStore((s) => s.setPath)
@@ -120,6 +130,8 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewP
 
   const blockRefs = useRef(new Map<string, HTMLElement>())
   const slotRef = useRef<HTMLDivElement>(null)
+  const slotSectionRef = useRef<HTMLElement>(null)
+  const scrollerRef = useRef<HTMLDivElement>(null)
   const [pendingScroll, setPendingScroll] = useState<string | null>(null)
   useEffect(() => {
     if (!pendingScroll) return
@@ -129,8 +141,64 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewP
     setPendingScroll(null)
   }, [pendingScroll, reading])
 
+  // Suite vide atteinte par TAB : bandeau et halo tant que la lecture finit sur elle.
+  const [tabTarget, setTabTarget] = useState<string | null>(null)
+  const [focusSlot, setFocusSlot] = useState(0)
+  const openSlots = useMemo(() => listOpenSlots(nodes), [nodes])
+  const currentSlotKey = endingSlotKey(reading.ending)
+  const highlight = useMemo(() => {
+    if (!tabTarget || tabTarget !== currentSlotKey) return null
+    const index = openSlots.findIndex((slot) => scriptSlotKey(slot) === tabTarget)
+    return index < 0 ? null : { rank: index + 1, total: openSlots.length }
+  }, [tabTarget, currentSlotKey, openSlots])
+
+  const jumpToSlot = useCallback(
+    (backwards: boolean) => {
+      const next = nextOpenSlot(openSlots, currentSlotKey, backwards)
+      if (!next) return
+      setPath(sceneId, next.slot.steps)
+      setTabTarget(scriptSlotKey(next.slot))
+      setFocusSlot((count) => count + 1)
+    },
+    [openSlots, currentSlotKey, sceneId, setPath],
+  )
+  const jumpRef = useRef(jumpToSlot)
+  jumpRef.current = jumpToSlot
+
+  useEffect(() => {
+    if (!focusSlot) return
+    const section = slotSectionRef.current
+    if (!section) return
+    scrollIntoView(slotRef.current)
+    section.focus({ preventScroll: true })
+  }, [focusSlot])
+
+  const threadOpenRef = useRef(false)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.defaultPrevented) return
+      if (event.ctrlKey || event.altKey || event.metaKey) return
+      if (threadOpenRef.current || useCommandPaletteStore.getState().isOpen || isModalOpen()) return
+      if (isControlFocused(document.activeElement)) return
+      event.preventDefault()
+      jumpRef.current(event.shiftKey)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Palette « Suite vide suivante » : une demande arrivée après le montage.
+  const nextSlotRequests = useScriptPathStore((s) => s.nextSlotRequests)
+  const servedRequests = useRef(nextSlotRequests)
+  useEffect(() => {
+    if (nextSlotRequests === servedRequests.current) return
+    servedRequests.current = nextSlotRequests
+    jumpRef.current(false)
+  }, [nextSlotRequests])
+
   const follow = useCallback(
     (stepIndex: number, choiceIndex: number, outcome?: ScriptOutcome) => {
+      setTabTarget(null)
       setPath(sceneId, followStep(reading.steps, stepIndex, choiceIndex, outcome))
     },
     [reading.steps, sceneId, setPath],
@@ -141,6 +209,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewP
     if (ending.kind !== 'slot') return
     // Le chemin affiché devient le chemin gardé : la nouvelle réplique s'y affiche.
     setPath(sceneId, reading.steps)
+    setTabTarget(null)
     const id = writeContinuation(ending)
     setPendingScroll(id)
   }, [ending, reading.steps, sceneId, setPath])
@@ -152,6 +221,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewP
   const [threadOpen, setThreadOpen] = useState(false)
   const threadButtonRef = useRef<HTMLButtonElement>(null)
   const threadInline = tier === 'wide'
+  threadOpenRef.current = threadOpen && !threadInline
   useEffect(() => {
     if (threadInline) setThreadOpen(false)
   }, [threadInline])
@@ -246,7 +316,16 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewP
         </div>
       )}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
-        <div data-testid="script-scroller" style={scrollerStyle}>
+        <div
+          ref={scrollerRef}
+          data-testid="script-scroller"
+          style={scrollerStyle}
+          onKeyDown={(event) => {
+            if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+            if (!event.key.startsWith('Arrow') || !scrollerRef.current) return
+            if (moveScriptFocus(scrollerRef.current, event.target as Element, event.key)) event.preventDefault()
+          }}
+        >
           <div style={columnStyle}>
             {isEmpty ? (
               <ScriptSlot
@@ -266,6 +345,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewP
                   speakerColor={speakerColor(block.node.speaker, npcs)}
                   playerName={playerName}
                   onFollow={follow}
+                  onOpenInGraph={onOpenInGraph}
                   articleRef={(element) => {
                     if (element) blockRefs.current.set(block.node.id, element)
                     else blockRefs.current.delete(block.node.id)
@@ -283,6 +363,8 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot }: ScriptViewP
                   speakerColor={speakerColor(ending.speaker, npcs)}
                   readOnly={readOnly}
                   onWrite={write}
+                  highlight={highlight}
+                  sectionRef={slotSectionRef}
                 />
               </div>
             )}

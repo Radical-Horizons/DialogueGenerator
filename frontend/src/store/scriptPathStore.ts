@@ -52,6 +52,9 @@ interface ScriptPathState {
   /** Chemins posés pendant la session ; une scène absente se lit dans `localStorage`. */
   paths: Record<string, ScriptStep[]>
   setPath: (sceneId: string, steps: ScriptStep[]) => void
+  /** Demandes de « suite vide suivante » venues d'ailleurs (palette) ; la vue Script les sert. */
+  nextSlotRequests: number
+  requestNextSlot: () => void
   /** Tests : oublie la session (le stockage reste). */
   reset: () => void
 }
@@ -65,7 +68,9 @@ export const useScriptPathStore = create<ScriptPathState>((set) => ({
     set((state) => ({ paths: { ...state.paths, [key]: steps } }))
     writeStored(sceneId, steps)
   },
-  reset: () => set({ paths: {} }),
+  nextSlotRequests: 0,
+  requestNextSlot: () => set((state) => ({ nextSlotRequests: state.nextSlotRequests + 1 })),
+  reset: () => set({ paths: {}, nextSlotRequests: 0 }),
 }))
 
 /** Chemin gardé de la scène, réactif : celui de la session, sinon celui du stockage. */

@@ -2,7 +2,10 @@
  * Emplacement pointillé au bout du chemin (boards `Main`, `Etats` 01) : la suite à écrire,
  * son locuteur attendu et le geste qui crée la réplique vide reliée. Sans droit d'écriture,
  * il le dit au lieu de proposer le geste. « Générer » et la consigne arrivent avec 20.11.
+ * Atteint par TAB (lot B, board `Gestes` 07) : bandeau « TAB → SUITE VIDE SUIVANTE ··· k / N »
+ * et halo.
  */
+import type { Ref } from 'react'
 import {
   redesignAccent,
   redesignFont,
@@ -22,6 +25,41 @@ export function LockIcon({ color }: { color: string }) {
   )
 }
 
+export interface ScriptSlotHighlight {
+  rank: number
+  total: number
+}
+
+function TabBanner({ rank, total }: ScriptSlotHighlight) {
+  return (
+    <div
+      data-testid="script-tab-banner"
+      aria-hidden="true"
+      style={{ ...monoText(10, '0.05em'), display: 'flex', alignItems: 'center', gap: 9, color: redesignText.muted }}
+    >
+      <span
+        style={{
+          height: 20,
+          boxSizing: 'border-box',
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: '0 7px',
+          borderRadius: 4,
+          border: `1px solid ${redesignNodeBorder.strong}`,
+          borderBottomWidth: 2,
+          color: redesignText.strong,
+        }}
+      >
+        TAB
+      </span>
+      <span style={{ color: redesignText.label }}>→</span>
+      <span>SUITE VIDE SUIVANTE</span>
+      <span style={{ flex: 1 }} />
+      <span style={{ color: redesignText.body }}>{`${rank} / ${total}`}</span>
+    </div>
+  )
+}
+
 export function ScriptSlot({
   label,
   linkText,
@@ -30,6 +68,8 @@ export function ScriptSlot({
   speakerColor,
   readOnly,
   onWrite,
+  highlight = null,
+  sectionRef,
 }: {
   /** Nom accessible de la section. */
   label: string
@@ -41,12 +81,26 @@ export function ScriptSlot({
   speakerColor: string
   readOnly: boolean
   onWrite: () => void
+  /** Suite atteinte par TAB : rang parmi les suites atteignables. */
+  highlight?: ScriptSlotHighlight | null
+  sectionRef?: Ref<HTMLElement>
 }) {
   return (
     <section
-      aria-label={label}
+      ref={sectionRef}
+      tabIndex={-1}
+      aria-label={highlight ? `${label} · ${highlight.rank} sur ${highlight.total}` : label}
       data-testid="script-slot"
+      data-tab-target={highlight ? true : undefined}
+      onKeyDown={(event) => {
+        // Atteint par TAB, l'emplacement a le focus sans être un contrôle : ↵ écrit.
+        if (event.key !== 'Enter' || event.target !== event.currentTarget || readOnly) return
+        event.preventDefault()
+        onWrite()
+      }}
       style={{
+        outline: 'none',
+        boxShadow: highlight ? `0 0 0 3px ${redesignAccent.ring}` : 'none',
         border: `1px dashed ${redesignNodeBorder.strong}`,
         borderRadius: 8,
         padding: '14px 18px 16px',
@@ -55,6 +109,7 @@ export function ScriptSlot({
         gap: 11,
       }}
     >
+      {highlight && <TabBanner {...highlight} />}
       <ScriptLinkLine text={linkText} />
       <ScriptSpeakerHeader
         speaker={speaker}

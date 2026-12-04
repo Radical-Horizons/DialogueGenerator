@@ -8,7 +8,8 @@
  *
  * La palette CTRL+K (story 20.25, lot C) lit ici le raccourci de chacune de ses commandes.
  * ALT+1 et ALT+2 sont écoutées par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe ;
- * ALT+3 n'entrera ici qu'avec la vue Jouer.
+ * ALT+3 n'entrera ici qu'avec la vue Jouer. TAB et CTRL+CLIC sont écoutés par la vue Script
+ * (`ScriptView`), seulement quand aucun contrôle n'a le focus pour TAB.
  */
 export interface ShortcutHelpEntry {
   key: string
@@ -27,6 +28,8 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'ctrl+j', description: 'Aller à une réplique' },
   { key: 'alt+1', description: 'Vue Script de la scène' },
   { key: 'alt+2', description: 'Vue Graphe de la scène' },
+  { key: 'tab', description: 'Suite vide suivante (vue Script)' },
+  { key: 'ctrl+clic', description: 'Ouvrir la réplique dans le graphe (vue Script)' },
 ]
 
 /**

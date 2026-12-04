@@ -159,7 +159,7 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | ALT+1 / 2 / 3 | Vue Script / Graphe / Jouer | **pas CTRL+1–3** : CTRL+1–9 changent d'onglet dans les navigateurs |
 | CTRL+\ | Mode Focus | existe : `frontend/src/components/layout/Dashboard.tsx:1085` (mode écriture) |
 | L | Lentille Technique, hors champ de texte | **pas ALT** : sous Windows, ALT relâché seul donne la main aux menus du navigateur (barre de menus de Firefox, menu de Chrome et d'Edge) |
-| TAB (vue Script) | Suite vide suivante | en Graphe, TAB reste la navigation entre nœuds (Epic 14.1) |
+| TAB (vue Script) | Suite vide suivante (aucun contrôle focalisé), chemin le plus court ; « k / N », N = suites atteignables depuis l'ouverture (125 sur 209 pour le forgeron) ; MAJ+TAB : la précédente ; flèches : réponses et issues | en Graphe, TAB reste la navigation entre nœuds (Epic 14.1) |
 | CTRL+Z / CTRL+Y | Annuler / rétablir, frappes regroupées | Epic 18.4 |
 | CTRL+J · CTRL+, | Aller à une réplique · Réglages | existent |
 | ALT+N | Nouvelle scène | **pas CTRL+N** (nouvelle fenêtre, non interceptable) |
