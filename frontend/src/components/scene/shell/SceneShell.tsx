@@ -2,6 +2,7 @@
  * Enveloppe d'une scène ouverte (story 20.5, lot A ; boards `Main` et `Graphe`) :
  * en-tête 48 px, classeur 252 px, fiche, barre de vue, barre d'état 28 px, autour du
  * graphe existant. Route `/scene?scene=<id>&vue=graphe` : l'adresse fait foi.
+ * Story 20.6 : vue Script ; le graphe reste monté (document, autosave, ↶ ↷, Actions ▾) mais masqué.
  * Lot D : classeur en rail ou en tiroir selon la largeur, CTRL+\ (classeur et fiche repliés).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -33,6 +34,7 @@ import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
+import { ScriptView } from '../script/ScriptView'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
@@ -212,6 +214,9 @@ export function SceneShell() {
   )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
+  const showGraphView = useCallback(() => selectView('graphe'), [selectView])
+  const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
+  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null)
 
   const { toggleFocus } = layout
   const binderButtonRef = useRef<HTMLButtonElement>(null)
@@ -294,6 +299,7 @@ export function SceneShell() {
     () =>
       sceneOpen
         ? [
+            { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => selectView('script') },
             { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => selectView('graphe') },
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
@@ -369,6 +375,8 @@ export function SceneShell() {
                 view={view}
                 onSelectView={selectView}
                 actionsSlotRef={setViewBarSlot}
+                crumbSlotRef={view === 'script' ? setCrumbSlot : undefined}
+                toolsSlotRef={view === 'script' ? setToolsSlot : undefined}
                 generateHref="/"
                 editHref={editHref}
                 onOpenGenerate={openGenerate}
@@ -376,15 +384,38 @@ export function SceneShell() {
                 compact={layout.compact}
               />
               <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
-                <GraphEditor
-                  mode="scene"
-                  routeDialogueId={
-                    currentEntry ? sceneIdFromFilename(currentEntry.filename) : (sceneId ?? undefined)
-                  }
-                  sceneViewBarSlot={viewBarSlot}
-                  onDialogueListChanged={refreshBinder}
-                  onActiveDialogueDeleted={leaveDeletedScene}
-                />
+                {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène. */}
+                <div
+                  data-testid="scene-graph-pane"
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    minWidth: 0,
+                    display: view === 'graphe' ? 'flex' : 'none',
+                  }}
+                >
+                  <GraphEditor
+                    mode="scene"
+                    routeDialogueId={
+                      currentEntry ? sceneIdFromFilename(currentEntry.filename) : (sceneId ?? undefined)
+                    }
+                    sceneViewBarSlot={viewBarSlot}
+                    sceneView={view}
+                    onShowGraphView={showGraphView}
+                    onDialogueListChanged={refreshBinder}
+                    onActiveDialogueDeleted={leaveDeletedScene}
+                  />
+                </div>
+                {view === 'script' && sceneId && (
+                  <ScriptView
+                    sceneId={sceneId}
+                    loaded={storeHoldsScene}
+                    replyCount={typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null}
+                    tier={layout.tier}
+                    crumbSlot={crumbSlot}
+                    threadSlot={toolsSlot}
+                  />
+                )}
               </div>
             </>
           ) : (

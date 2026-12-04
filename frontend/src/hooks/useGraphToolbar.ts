@@ -145,10 +145,22 @@ export function graphUndoRedoShortcuts(isLoadingDialogue: boolean): KeyboardShor
   ]
 }
 
+const UNDO_REDO_KEYS = new Set(graphUndoRedoShortcuts(false).map((shortcut) => shortcut.key))
+
+/**
+ * Canvas masqué (vue Script d'une scène) : ses raccourcis se taisent, Suppr compris ; seuls
+ * CTRL+Z / CTRL+Y restent, ils portent sur le document que le Script affiche aussi.
+ */
+function silencedWhen(hidden: boolean, shortcuts: KeyboardShortcut[]): KeyboardShortcut[] {
+  if (!hidden) return shortcuts
+  return shortcuts.map((shortcut) => (UNDO_REDO_KEYS.has(shortcut.key) ? shortcut : { ...shortcut, enabled: false }))
+}
+
 export function useGraphToolbar(
   toast: UseToastFn,
   activeDialogueFilename: string | null,
   isLoadingDialogue: boolean,
+  canvasHidden = false,
 ): UseGraphToolbarReturn {
   const [showAutoLayoutDropdown, setShowAutoLayoutDropdown] = useState(false)
   const [showActionsDropdown, setShowActionsDropdown] = useState(false)
@@ -293,7 +305,7 @@ export function useGraphToolbar(
   const PAN_DELTA = 50
 
   useKeyboardShortcuts(
-    [
+    silencedWhen(canvasHidden, [
       {
         key: GRAPH_SHORTCUT_KEYS.aiGeneration,
         handler: (e) => {
@@ -453,8 +465,9 @@ export function useGraphToolbar(
         description: 'Pan graphe vers la droite (WASD)',
         enabled: !!reactFlowInstance,
       },
-    ],
+    ]),
     [
+      canvasHidden,
       activeDialogueFilename,
       selectedNodeId,
       isGraphLoading,

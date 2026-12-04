@@ -1,0 +1,98 @@
+/**
+ * Vue Script (story 20.6, lot A) : couleur du locuteur, libellés et geste « Écrire » qui crée
+ * la réplique vide reliée en une seule étape d'annulation.
+ */
+import type { CSSProperties } from 'react'
+import { useGraphStore } from '../../../store/graphStore'
+import { parseTestNodeId } from '../../../utils/testNodeSync'
+import { speakerKey } from '../../../utils/sceneDramatis'
+import { outcomeHandle, OPENING_NODE_ID, type ScriptOutcome } from '../../../utils/scriptPath'
+import type { SceneRef } from '../../../utils/sceneSheet'
+import { redesignFont, redesignSpeaker, redesignText } from '../../../theme/redesignTokens'
+
+/** 1er PNJ de la fiche, 2e PNJ ; tout autre locuteur prend la couleur des étiquettes. */
+export function speakerColor(speaker: string | undefined, npcs: readonly SceneRef[]): string {
+  const key = speakerKey(speaker)
+  if (key && npcs[0] && speakerKey(npcs[0].name) === key) return redesignSpeaker.first
+  if (key && npcs[1] && speakerKey(npcs[1].name) === key) return redesignSpeaker.second
+  return redesignText.label
+}
+
+/** « de Grish T’vok », « d’Uresaïr ». */
+export function ofSpeaker(name: string): string {
+  return /^[aàâæeéèêëiîïoôœuûüyh]/i.test(name) ? `d’${name}` : `de ${name}`
+}
+
+export function writeLabel(speaker: string): string {
+  return speaker ? `Écrire la réplique ${ofSpeaker(speaker)}…` : 'Écrire la réplique…'
+}
+
+export const monoText = (size = 10, spacing = '0.06em'): CSSProperties => ({
+  fontFamily: redesignFont.mono,
+  fontSize: `${size}px`,
+  letterSpacing: spacing,
+})
+
+export interface WriteTarget {
+  parentNodeId: string
+  /** `null` : suite directe (`nextNode`) d'une réplique sans réponses. */
+  choiceIndex: number | null
+  outcome: ScriptOutcome | null
+  speaker: string
+}
+
+const NEW_NODE_OFFSET_Y = 320
+
+function testBarIdFor(parentNodeId: string, choiceIndex: number): string | null {
+  const nodes = useGraphStore.getState().nodes
+  const bar = nodes.find((node) => {
+    if (node.type !== 'testNode') return false
+    const parsed = parseTestNodeId(node.id, nodes)
+    return parsed?.dialogueNodeId === parentNodeId && parsed.choiceIndex === choiceIndex
+  })
+  return bar?.id ?? null
+}
+
+/**
+ * Crée la réplique vide au bout du chemin et la relie (réponse, issue depuis la barre de test,
+ * ou suite directe) : un seul CTRL+Z la retire. Renvoie l'id créé, ou `null` sans barre de test
+ * pour porter l'issue (rien n'est créé).
+ */
+export function writeContinuation(target: WriteTarget): string | null {
+  const store = useGraphStore.getState()
+  const testBarId =
+    target.choiceIndex !== null && target.outcome !== null ? testBarIdFor(target.parentNodeId, target.choiceIndex) : null
+  if (target.choiceIndex !== null && target.outcome !== null && !testBarId) return null
+  const parent = store.nodes.find((node) => node.id === target.parentNodeId)
+  const base = parent?.position ?? { x: 0, y: 0 }
+  const node = store.createEmptyNode({ x: base.x, y: base.y + NEW_NODE_OFFSET_Y })
+  node.data = { ...node.data, speaker: target.speaker }
+  store.runAsSingleUndoStep(() => {
+    useGraphStore.getState().addNode(node)
+    const { connectNodes } = useGraphStore.getState()
+    if (target.choiceIndex === null) {
+      connectNodes(target.parentNodeId, node.id, undefined, 'nextNode')
+    } else if (target.outcome === null) {
+      connectNodes(target.parentNodeId, node.id, target.choiceIndex, 'choice')
+    } else {
+      const handle = outcomeHandle(target.outcome)
+      connectNodes(testBarId as string, node.id, undefined, `test-${handle}`, handle)
+    }
+  })
+  return node.id
+}
+
+/** Réplique d'ouverture d'une scène vide, au nom du 1er PNJ. */
+export function writeOpening(speaker: string): string {
+  useGraphStore.getState().runAsSingleUndoStep(() => {
+    const store = useGraphStore.getState()
+    store.ensureSceneStored()
+    useGraphStore.getState().addNode({
+      id: OPENING_NODE_ID,
+      type: 'dialogueNode',
+      position: { x: 0, y: 0 },
+      data: { id: OPENING_NODE_ID, speaker, line: '', choices: [] },
+    })
+  })
+  return OPENING_NODE_ID
+}

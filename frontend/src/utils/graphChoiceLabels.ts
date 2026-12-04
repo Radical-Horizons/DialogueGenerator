@@ -18,7 +18,7 @@ export interface SlotChoice {
   testCriticalSuccessNode?: string | null
 }
 
-const isOpenTarget = (target: string | null | undefined): boolean => !target || target === 'END'
+export const isOpenTarget = (target: string | null | undefined): boolean => !target || target === 'END'
 
 /** Issues d'un choix testé restant à écrire. */
 export function countOpenTestOutcomes(choice: SlotChoice): number {

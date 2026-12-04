@@ -1,0 +1,311 @@
+/**
+ * Vue Script (story 20.6, lot A ; board `Main`) : chemin suivi depuis l'ouverture, états mono
+ * des réponses (README § 6), fil d'Ariane et compteurs de la scène. Tout se lit dans
+ * `document.nodes` ; le chemin est un état d'interface, jamais écrit dans le document.
+ */
+import {
+  choiceHasNonemptyTest,
+  countExpandedBatchNodesForChoices,
+  countOpenTestOutcomes,
+  isOpenTarget,
+} from './graphChoiceLabels'
+import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
+import { countWords, readingMinutes } from './sceneWordCount'
+import { textCardChips, type TextCardChoice } from './textCardLayout'
+
+export interface ScriptChoice {
+  text?: string
+  targetNode?: string | null
+  test?: unknown
+  testCriticalFailureNode?: string | null
+  testFailureNode?: string | null
+  testSuccessNode?: string | null
+  testCriticalSuccessNode?: string | null
+  traitRequirements?: Array<{ trait?: string; minValue?: number }>
+  respectDelta?: number | null
+  influenceDelta?: number | null
+  [key: string]: unknown
+}
+
+export interface ScriptNode {
+  id: string
+  speaker?: string
+  line?: string
+  title?: string
+  displayName?: string
+  status?: string
+  nextNode?: string | null
+  choices?: ScriptChoice[]
+  [key: string]: unknown
+}
+
+/** Rang d'une issue dans `TEST_RESULT_EDGE_CONFIG` : É. CRIT, ÉCHEC, RÉUSSITE, R. CRIT. */
+export type ScriptOutcome = 0 | 1 | 2 | 3
+
+export interface ScriptStep {
+  choiceIndex: number
+  outcome?: ScriptOutcome
+}
+
+export const SCRIPT_OUTCOME_LABELS = ['É. CRIT', 'ÉCHEC', 'RÉUSSITE', 'R. CRIT'] as const
+export const DEFAULT_SCRIPT_OUTCOME: ScriptOutcome = 2
+export const OPENING_NODE_ID = 'START'
+
+export function isScriptOutcome(value: unknown): value is ScriptOutcome {
+  return value === 0 || value === 1 || value === 2 || value === 3
+}
+
+export function outcomeField(outcome: ScriptOutcome) {
+  return TEST_RESULT_EDGE_CONFIG[outcome].field
+}
+
+export function outcomeHandle(outcome: ScriptOutcome): string {
+  return TEST_RESULT_EDGE_CONFIG[outcome].handleId
+}
+
+export const pad2 = (value: number): string => String(value).padStart(2, '0')
+
+const hasText = (value: unknown): boolean => typeof value === 'string' && value.trim() !== ''
+
+/**
+ * La réponse se suit par ses issues : un test et pas de `targetNode` (un choix testé n'en a
+ * jamais ; s'il en garde un, c'est lui la suite, comme pour le comptage des emplacements).
+ */
+export function choiceIsTested(choice: ScriptChoice): boolean {
+  return choiceHasNonemptyTest(choice) && isOpenTarget(choice.targetNode)
+}
+
+export function choiceIsEmpty(choice: ScriptChoice): boolean {
+  return !hasText(choice.text)
+}
+
+export interface ChoiceState {
+  label: string
+  /** `pend` (▲ RÉPONSE VIDE) ; les autres états sont neutres. */
+  pending: boolean
+}
+
+/** État mono d'une réponse ; `RÉPONSE VIDE` prime sur tout le reste. */
+export function choiceState(choice: ScriptChoice): ChoiceState {
+  if (choiceIsEmpty(choice)) return { label: '▲ RÉPONSE VIDE', pending: true }
+  if (choiceIsTested(choice)) {
+    const written = TEST_RESULT_EDGE_CONFIG.length - countOpenTestOutcomes(choice)
+    if (written === 0) return { label: '4 ISSUES · À ÉCRIRE', pending: false }
+    return { label: `4 ISSUES · ${written} ${written > 1 ? 'ÉCRITES' : 'ÉCRITE'}`, pending: false }
+  }
+  return { label: isOpenTarget(choice.targetNode) ? 'SUITE À ÉCRIRE' : 'SUITE ÉCRITE', pending: false }
+}
+
+/** Puces mécaniques en mono capitales, signe moins typographique. */
+export function scriptChoiceChips(choice: ScriptChoice): string[] {
+  return textCardChips(choice as TextCardChoice).map((chip) => chip.toUpperCase().replace(/-(?=\d)/g, '−'))
+}
+
+/** Titre de la réplique ; l'ouverture sans titre s'appelle « Ouverture ». */
+export function scriptNodeTitle(node: Pick<ScriptNode, 'id' | 'title' | 'displayName'>): string {
+  if (hasText(node.title)) return (node.title as string).trim()
+  if (node.id === OPENING_NODE_ID) return 'Ouverture'
+  if (hasText(node.displayName)) return (node.displayName as string).trim()
+  return 'Sans titre'
+}
+
+function readNodes(raw: unknown): ScriptNode[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter(
+    (node): node is ScriptNode =>
+      Boolean(node) && typeof node === 'object' && typeof (node as { id?: unknown }).id === 'string',
+  )
+}
+
+function choicesOf(node: ScriptNode): ScriptChoice[] {
+  return Array.isArray(node.choices) ? node.choices.filter((c) => c && typeof c === 'object') : []
+}
+
+export interface ScriptBlock {
+  node: ScriptNode
+  title: string
+  /** « RÉPONSE 01 · RÉUSSITE » au-dessus du bloc ; `null` pour l'ouverture. */
+  link: string | null
+  /** Rang de l'étape du chemin que ce bloc consomme ; `null` sans réponses. */
+  stepIndex: number | null
+  /** Réponse (et issue) suivie ; `null` sans réponses. */
+  step: ScriptStep | null
+}
+
+/** Ce qui suit le dernier bloc du chemin. */
+export type ScriptEnding =
+  | {
+      kind: 'slot'
+      /** « RÉPONSE 01 · RÉUSSITE » ou « RÉPLIQUE » (suite d'une réplique sans réponses). */
+      link: string
+      parentNodeId: string
+      /** `null` : suite directe (`nextNode`) d'une réplique sans réponses. */
+      choiceIndex: number | null
+      outcome: ScriptOutcome | null
+      /** Locuteur attendu : celui du bloc parent. */
+      speaker: string
+    }
+  | { kind: 'return'; link: string; targetId: string; title: string }
+  | { kind: 'none' }
+
+export interface ScriptReading {
+  blocks: ScriptBlock[]
+  ending: ScriptEnding
+  /** Chemin effectivement suivi, valeurs par défaut comprises. */
+  steps: ScriptStep[]
+  /** Fil d'Ariane : `START › 01 › RÉUSSITE › 01`. */
+  crumbs: string[]
+}
+
+function validStep(saved: ScriptStep | undefined, choices: ScriptChoice[]): ScriptStep | null {
+  if (!saved || !Number.isInteger(saved.choiceIndex)) return null
+  const choice = choices[saved.choiceIndex]
+  if (!choice) return null
+  const tested = choiceIsTested(choice)
+  if (saved.outcome !== undefined && (!tested || !isScriptOutcome(saved.outcome))) return null
+  return tested
+    ? { choiceIndex: saved.choiceIndex, outcome: saved.outcome ?? DEFAULT_SCRIPT_OUTCOME }
+    : { choiceIndex: saved.choiceIndex }
+}
+
+function defaultStep(choices: ScriptChoice[]): ScriptStep {
+  return choiceIsTested(choices[0]) ? { choiceIndex: 0, outcome: DEFAULT_SCRIPT_OUTCOME } : { choiceIndex: 0 }
+}
+
+export function stepLink(step: ScriptStep): string {
+  const base = `RÉPONSE ${pad2(step.choiceIndex + 1)}`
+  return step.outcome === undefined ? base : `${base} · ${SCRIPT_OUTCOME_LABELS[step.outcome]}`
+}
+
+/**
+ * Déroule le chemin depuis l'ouverture. Sans étape gardée : réponse 01, issue RÉUSSITE. Une
+ * étape gardée devenue invalide tronque le chemin gardé là (la suite reprend par défaut).
+ */
+export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[] = []): ScriptReading {
+  const nodes = readNodes(rawNodes)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const start = byId.get(OPENING_NODE_ID) ?? nodes[0]
+  const blocks: ScriptBlock[] = []
+  const steps: ScriptStep[] = []
+  if (!start) return { blocks, ending: { kind: 'none' }, steps, crumbs: [] }
+
+  const crumbs = [start.id]
+  const shown = new Set<string>()
+  let savedValid = true
+  let node: ScriptNode = start
+  let link: string | null = null
+
+  for (;;) {
+    shown.add(node.id)
+    const choices = choicesOf(node)
+    const title = scriptNodeTitle(node)
+
+    if (choices.length === 0) {
+      blocks.push({ node, title, link, stepIndex: null, step: null })
+      const next = typeof node.nextNode === 'string' ? node.nextNode : null
+      if (!next || isOpenTarget(next)) return { blocks, ending: { kind: 'none' }, steps, crumbs }
+      const target = byId.get(next)
+      if (!target) {
+        return {
+          blocks,
+          ending: { kind: 'slot', link: 'RÉPLIQUE', parentNodeId: node.id, choiceIndex: null, outcome: null, speaker: node.speaker ?? '' },
+          steps,
+          crumbs,
+        }
+      }
+      if (shown.has(target.id)) {
+        return { blocks, ending: { kind: 'return', link: 'SUITE', targetId: target.id, title: scriptNodeTitle(target) }, steps, crumbs }
+      }
+      link = 'SUITE'
+      node = target
+      continue
+    }
+
+    const stepIndex = steps.length
+    let step = savedValid ? validStep(saved[stepIndex], choices) : null
+    if (!step) {
+      savedValid = false
+      step = defaultStep(choices)
+    }
+    steps.push(step)
+    blocks.push({ node, title, link, stepIndex, step })
+
+    const choice = choices[step.choiceIndex]
+    crumbs.push(pad2(step.choiceIndex + 1))
+    if (step.outcome !== undefined) crumbs.push(SCRIPT_OUTCOME_LABELS[step.outcome])
+    link = stepLink(step)
+
+    const target = step.outcome !== undefined ? choice[outcomeField(step.outcome)] : choice.targetNode
+    const targetNode = typeof target === 'string' && !isOpenTarget(target) ? byId.get(target) : undefined
+    if (!targetNode) {
+      return {
+        blocks,
+        ending: {
+          kind: 'slot',
+          link,
+          parentNodeId: node.id,
+          choiceIndex: step.choiceIndex,
+          outcome: step.outcome ?? null,
+          speaker: node.speaker ?? '',
+        },
+        steps,
+        crumbs,
+      }
+    }
+    if (shown.has(targetNode.id)) {
+      return { blocks, ending: { kind: 'return', link, targetId: targetNode.id, title: scriptNodeTitle(targetNode) }, steps, crumbs }
+    }
+    node = targetNode
+  }
+}
+
+/**
+ * Nouveau chemin quand on suit la réponse `choiceIndex` (et l'issue) du bloc `stepIndex`. Suivre
+ * ce qui l'est déjà ne change rien : le chemin en dessous reste.
+ */
+export function followStep(
+  steps: readonly ScriptStep[],
+  stepIndex: number,
+  choiceIndex: number,
+  outcome?: ScriptOutcome,
+): ScriptStep[] {
+  const current = steps[stepIndex]
+  if (current && current.choiceIndex === choiceIndex && (outcome === undefined || outcome === current.outcome)) {
+    return [...steps]
+  }
+  const next = steps.slice(0, stepIndex)
+  next.push(outcome === undefined ? { choiceIndex } : { choiceIndex, outcome })
+  return next
+}
+
+export interface ScriptCounters {
+  replies: number
+  words: number
+  minutes: number
+  /** Emplacements de suite : une issue sans suite compte 1, une réponse sans suite compte 1. */
+  openSlots: number
+  emptyResponses: number
+}
+
+/** Compteurs du fil, en une passe sur `document.nodes`. */
+export function scriptCounters(rawNodes: unknown): ScriptCounters {
+  const nodes = readNodes(rawNodes)
+  let words = 0
+  let openSlots = 0
+  let emptyResponses = 0
+  for (const node of nodes) {
+    words += countWords(node.line)
+    const choices = choicesOf(node)
+    openSlots += countExpandedBatchNodesForChoices(choices)
+    for (const choice of choices) {
+      words += countWords(choice.text)
+      if (choiceIsEmpty(choice)) emptyResponses += 1
+    }
+  }
+  return { replies: nodes.length, words, minutes: readingMinutes(words), openSlots, emptyResponses }
+}
+
+/** Milliers séparés par une espace, comme « 3 887 » du board. */
+export function groupThousands(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+}

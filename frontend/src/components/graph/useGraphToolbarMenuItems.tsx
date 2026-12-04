@@ -55,6 +55,12 @@ export interface GraphToolbarMenuItemsParams {
   canEditGraph?: boolean
   /** Vue Graphe d'une scène : les commandes disponibles se publient dans la palette CTRL+K. */
   publishToPalette?: boolean
+  /**
+   * Canvas masqué (vue Script d'une scène) : pas d'export PNG/SVG, qui photographie le canvas ;
+   * les autres commandes s'ouvrent dans le graphe, qu'on montre d'abord (`revealCanvas`).
+   */
+  canvasHidden?: boolean
+  revealCanvas?: () => void
   /** Bureau : l'inspecteur est visible, les outils s'y ouvrent au lieu d'une fenêtre flottante. */
   inspectorAvailable: boolean
   showDialoguePreviewPanel: boolean
@@ -115,6 +121,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     hasActiveDialogue,
     canEditGraph = true,
     publishToPalette = false,
+    canvasHidden = false,
+    revealCanvas,
     inspectorAvailable,
     showDialoguePreviewPanel,
     onToggleDialoguePreview,
@@ -165,7 +173,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     [inspectorAvailable, setShowValidationToolsDropdown]
   )
 
-  const actionDescriptors = useMemo<GraphActionDescriptor[]>(
+  const allActionDescriptors = useMemo<GraphActionDescriptor[]>(
     () => [
       {
         id: 'new-node',
@@ -270,6 +278,24 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       showGameSystemsIntegrationPanel,
     ]
   )
+
+  const actionDescriptors = useMemo<GraphActionDescriptor[]>(() => {
+    if (!canvasHidden) return allActionDescriptors
+    return allActionDescriptors
+      .filter((action) => action.id !== 'export-image')
+      .map((action) =>
+        action.id === 'export-unity' || !revealCanvas
+          ? action
+          : {
+              ...action,
+              run: () => {
+                revealCanvas()
+                // Le canvas mesure encore 0×0 dans ce tick : l'action attend son affichage.
+                requestAnimationFrame(() => action.run())
+              },
+            },
+      )
+  }, [allActionDescriptors, canvasHidden, revealCanvas])
 
   // Story 20.5 : dans une scène, les commandes d'« Actions ▾ » sont aussi dans la palette.
   usePublishPaletteCommands(

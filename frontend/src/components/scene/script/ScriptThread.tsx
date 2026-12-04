@@ -1,0 +1,252 @@
+/**
+ * Fil de la lecture (board `Main`) : le chemin suivi bloc par bloc et les compteurs de la
+ * scène. Aside de 220 px à partir de 1280 px ; en dessous, popover ouvert par « FIL ▾ ».
+ */
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import {
+  redesignAccent,
+  redesignControl,
+  redesignHairline,
+  redesignPalette,
+  redesignState,
+  redesignSurface,
+  redesignText,
+} from '../../../theme/redesignTokens'
+import { groupThousands, type ScriptCounters } from '../../../utils/scriptPath'
+import { monoText } from './scriptModel'
+
+export interface ThreadEntry {
+  key: string
+  name: string
+  sub: string
+  /** Suite à écrire : pastille pointillée. */
+  open: boolean
+  onSelect: () => void
+}
+
+function ThreadContent({ entries, counters }: { entries: ThreadEntry[]; counters: ScriptCounters }) {
+  const rows: Array<[string, string, boolean]> = [
+    ['RÉPLIQUES', groupThousands(counters.replies), false],
+    ['MOTS', groupThousands(counters.words), false],
+    ['LECTURE', `≈ ${groupThousands(counters.minutes)} MIN`, false],
+    ['SUITES À ÉCRIRE', groupThousands(counters.openSlots), false],
+    ['RÉPONSES VIDES', groupThousands(counters.emptyResponses), true],
+  ]
+  return (
+    <>
+      <span style={{ ...monoText(10, '0.12em'), color: redesignText.label }}>FIL — CHEMIN SUIVI</span>
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {entries.map((entry) => (
+          <li key={entry.key} style={{ paddingBottom: 12 }}>
+            <button
+              type="button"
+              onClick={entry.onSelect}
+              style={{
+                width: '100%',
+                display: 'grid',
+                gridTemplateColumns: '14px minmax(0, 1fr)',
+                columnGap: 9,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                textAlign: 'left',
+                fontFamily: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  marginTop: 4,
+                  width: 9,
+                  height: 9,
+                  boxSizing: 'border-box',
+                  borderRadius: 99,
+                  border: `1.5px ${entry.open ? 'dashed' : 'solid'} ${entry.open ? redesignText.label : redesignAccent.base}`,
+                  background: entry.open ? 'transparent' : redesignAccent.base,
+                }}
+              />
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                <span
+                  style={{
+                    fontSize: '12.5px',
+                    color: entry.open ? redesignText.secondary : redesignText.strong,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {entry.name}
+                </span>
+                <span style={{ ...monoText(10, '0.04em'), color: redesignText.muted }}>{entry.sub}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <span aria-hidden="true" style={{ height: 1, flex: 'none', background: redesignHairline.standard }} />
+      <dl
+        aria-label="Compteurs de la scène"
+        style={{
+          ...monoText(10, '0.04em'),
+          margin: 0,
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr) auto',
+          gap: '7px 9px',
+        }}
+      >
+        {rows.map(([label, value, pending]) => (
+          <div key={label} style={{ display: 'contents' }}>
+            <dt style={{ color: redesignText.label }}>{label}</dt>
+            <dd style={{ margin: 0, color: pending ? redesignState.pending : redesignText.body }}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  )
+}
+
+export function ScriptThreadAside(props: { entries: ThreadEntry[]; counters: ScriptCounters }) {
+  return (
+    <aside
+      aria-label="Fil de la lecture"
+      style={{
+        width: 220,
+        flex: 'none',
+        boxSizing: 'border-box',
+        padding: '34px 20px',
+        borderLeft: `1px solid ${redesignHairline.standard}`,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 14,
+        overflowY: 'auto',
+      }}
+    >
+      <ThreadContent {...props} />
+    </aside>
+  )
+}
+
+export const SCRIPT_THREAD_POPOVER_ID = 'script-thread-popover'
+
+export function ScriptThreadButton({
+  open,
+  onToggle,
+  buttonRef,
+}: {
+  open: boolean
+  onToggle: () => void
+  buttonRef: RefObject<HTMLButtonElement>
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-expanded={open}
+      aria-haspopup="dialog"
+      aria-controls={SCRIPT_THREAD_POPOVER_ID}
+      onClick={onToggle}
+      style={{
+        ...monoText(10, '0.08em'),
+        flex: 'none',
+        height: 28,
+        padding: '0 10px',
+        borderRadius: 6,
+        border: `1px solid ${redesignControl.border}`,
+        background: open ? redesignSurface.nodeHeader : 'transparent',
+        color: redesignText.body,
+        whiteSpace: 'nowrap',
+        cursor: 'pointer',
+      }}
+    >
+      FIL ▾
+    </button>
+  )
+}
+
+/**
+ * Même contenu que l'aside ; ÉCHAP ou le choix d'une ligne ferment et rendent le focus au
+ * bouton, un clic dehors ferme.
+ */
+export function ScriptThreadPopover({
+  entries,
+  counters,
+  onClose,
+  returnFocusRef,
+}: {
+  entries: ThreadEntry[]
+  counters: ScriptCounters
+  onClose: () => void
+  returnFocusRef: RefObject<HTMLButtonElement>
+}) {
+  const panelRef = useRef<HTMLDivElement>(null)
+  const closingEntries = useMemo(
+    () =>
+      entries.map((entry) => ({
+        ...entry,
+        onSelect: () => {
+          onClose()
+          returnFocusRef.current?.focus()
+          entry.onSelect()
+        },
+      })),
+    [entries, onClose, returnFocusRef],
+  )
+  useEffect(() => {
+    panelRef.current?.focus()
+    const close = () => {
+      onClose()
+      returnFocusRef.current?.focus()
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (panelRef.current?.contains(target) || returnFocusRef.current?.contains(target)) return
+      onClose()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [onClose, returnFocusRef])
+
+  return (
+    <div
+      ref={panelRef}
+      id={SCRIPT_THREAD_POPOVER_ID}
+      role="dialog"
+      aria-label="Fil de la lecture"
+      tabIndex={-1}
+      style={{
+        position: 'absolute',
+        top: 9,
+        right: 14,
+        zIndex: 20,
+        width: 260,
+        maxWidth: 'calc(100% - 28px)',
+        maxHeight: 'calc(100% - 18px)',
+        overflowY: 'auto',
+        boxSizing: 'border-box',
+        padding: '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 14,
+        borderRadius: 8,
+        border: `1px solid ${redesignPalette.border}`,
+        background: redesignSurface.panel,
+        boxShadow: redesignPalette.shadow,
+        outline: 'none',
+      }}
+    >
+      <ThreadContent entries={closingEntries} counters={counters} />
+    </div>
+  )
+}

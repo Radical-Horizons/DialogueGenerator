@@ -63,6 +63,24 @@ export const nightTokens = {
     highlight: 'rgba(143, 176, 255, 0.26)',
   },
 
+  /**
+   * Point de couleur du locuteur (boards `Main`, `Etats` 07) : 1er PNJ de la fiche, 2e PNJ.
+   * Jamais sur le texte ; tout autre locuteur garde la couleur des étiquettes.
+   */
+  speaker: {
+    first: '#5fb8ac',
+    second: '#c895c9',
+  },
+
+  /** États mono de la vue Script (README § 6) et pastilles d'issue (board `Main`). */
+  state: {
+    ok: '#27ae60',
+    pending: '#f5a623',
+    error: '#ff6b6b',
+    /** Réussite critique : seul bleu qui ne soit pas l'accent. */
+    criticalSuccess: '#3d9bff',
+  },
+
   /** Bordures des nœuds du graphe (écran 2e) : neutre par défaut, renforcée si validé. */
   nodeBorder: {
     default: '#3d3d46',

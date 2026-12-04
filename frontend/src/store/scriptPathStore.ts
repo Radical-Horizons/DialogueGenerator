@@ -1,0 +1,78 @@
+/**
+ * Chemin suivi dans la vue Script, par scène (story 20.6, A4) : état d'interface recopié dans
+ * `localStorage`, jamais dans le document. Stockage refusé : le chemin ne vaut que pour la
+ * session (et sans rien de gardé, la lecture prend le chemin par défaut).
+ */
+import { useMemo } from 'react'
+import { create } from 'zustand'
+import { isScriptOutcome, type ScriptStep } from '../utils/scriptPath'
+import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
+
+export const SCRIPT_PATH_STORAGE_PREFIX = 'ui.scriptPath.'
+
+export function scriptPathStorageKey(sceneId: string): string {
+  return `${SCRIPT_PATH_STORAGE_PREFIX}${normalizeDialogueFilenameKey(sceneId)}`
+}
+
+function parseSteps(raw: string | null): ScriptStep[] {
+  if (!raw) return []
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (!Array.isArray(value)) return []
+    const steps: ScriptStep[] = []
+    for (const item of value) {
+      const choiceIndex = (item as { choiceIndex?: unknown })?.choiceIndex
+      if (typeof choiceIndex !== 'number' || !Number.isInteger(choiceIndex) || choiceIndex < 0) break
+      const outcome = (item as { outcome?: unknown }).outcome
+      steps.push(isScriptOutcome(outcome) ? { choiceIndex, outcome } : { choiceIndex })
+    }
+    return steps
+  } catch {
+    return []
+  }
+}
+
+function readStored(sceneId: string): ScriptStep[] {
+  try {
+    return parseSteps(window.localStorage.getItem(scriptPathStorageKey(sceneId)))
+  } catch {
+    return []
+  }
+}
+
+function writeStored(sceneId: string, steps: readonly ScriptStep[]): void {
+  try {
+    window.localStorage.setItem(scriptPathStorageKey(sceneId), JSON.stringify(steps))
+  } catch {
+    // Stockage indisponible : le chemin ne vaut que pour la session.
+  }
+}
+
+interface ScriptPathState {
+  /** Chemins posés pendant la session ; une scène absente se lit dans `localStorage`. */
+  paths: Record<string, ScriptStep[]>
+  setPath: (sceneId: string, steps: ScriptStep[]) => void
+  /** Tests : oublie la session (le stockage reste). */
+  reset: () => void
+}
+
+const EMPTY: ScriptStep[] = []
+
+export const useScriptPathStore = create<ScriptPathState>((set) => ({
+  paths: {},
+  setPath: (sceneId, steps) => {
+    const key = normalizeDialogueFilenameKey(sceneId)
+    set((state) => ({ paths: { ...state.paths, [key]: steps } }))
+    writeStored(sceneId, steps)
+  },
+  reset: () => set({ paths: {} }),
+}))
+
+/** Chemin gardé de la scène, réactif : celui de la session, sinon celui du stockage. */
+export function useScriptPath(sceneId: string | null): ScriptStep[] {
+  const key = sceneId ? normalizeDialogueFilenameKey(sceneId) : ''
+  const path = useScriptPathStore((state) => (key ? state.paths[key] : undefined))
+  const stored = useMemo(() => (sceneId ? readStored(sceneId) : EMPTY), [sceneId])
+  if (!sceneId) return EMPTY
+  return path ?? stored
+}

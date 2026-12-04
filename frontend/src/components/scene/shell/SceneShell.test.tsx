@@ -173,11 +173,10 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
     const viewNav = screen.getByRole('navigation', { name: 'Vue de la scène' })
     expect(within(viewNav).getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
-    for (const name of ['SCRIPT', 'JOUER']) {
-      const tab = within(viewNav).getByRole('button', { name })
-      expect(tab).toHaveAttribute('aria-disabled', 'true')
-      expect(tab.getAttribute('title')).toMatch(/pas encore disponible/)
-    }
+    expect(within(viewNav).getByRole('button', { name: 'SCRIPT' })).not.toHaveAttribute('aria-disabled')
+    const jouer = within(viewNav).getByRole('button', { name: 'JOUER' })
+    expect(jouer).toHaveAttribute('aria-disabled', 'true')
+    expect(jouer.getAttribute('title')).toMatch(/pas encore disponible/)
     // Les commandes du graphe arrivent dans la barre de vue.
     expect(within(screen.getByTestId('scene-view-bar')).getByRole('button', { name: /^Actions/ })).toBeInTheDocument()
     expect(screen.getByRole('contentinfo', { name: 'État de la scène' })).toBeInTheDocument()
@@ -300,7 +299,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(screen.getByTestId('graph-editor-stub')).toHaveAttribute('data-route', 'plis')
   })
 
-  it('ALT+2 tire hors d’un champ, jamais depuis un champ ; ALT+1 et ALT+3 ne sont pas pris', async () => {
+  it('ALT+2 tire hors d’un champ, jamais depuis un champ ; ALT+3 n’est pas pris', async () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
@@ -313,11 +312,36 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(fireEvent.keyDown(field, { key: 'é', code: 'Digit2', altKey: true })).toBe(true)
     field.remove()
 
-    // Script et Jouer n'existent pas encore : la touche reste au navigateur.
-    expect(fireEvent.keyDown(window, { key: '&', code: 'Digit1', altKey: true })).toBe(true)
+    // Jouer n'existe pas encore : la touche reste au navigateur.
     expect(fireEvent.keyDown(window, { key: '"', code: 'Digit3', altKey: true })).toBe(true)
     expect(location()).toBe('/scene?scene=forgeron&vue=graphe')
     expect(screen.getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('ALT+1 : vue Script, le graphe reste monté mais masqué ; ALT+2 y revient', async () => {
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Salut.' }] }] },
+    })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(graphEditorProps.last?.sceneView).toBe('graphe')
+
+    expect(fireEvent.keyDown(window, { key: '&', code: 'Digit1', altKey: true })).toBe(false)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    expect(screen.getByRole('button', { name: 'SCRIPT' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByTestId('graph-editor-stub')).toBeInTheDocument()
+    expect(screen.getByTestId('scene-graph-pane')).toHaveStyle({ display: 'none' })
+    expect(graphEditorProps.last?.sceneView).toBe('script')
+    expect(screen.getByRole('article', { name: 'Réplique Ouverture de Grish' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('scene-view-bar')).getByTestId('script-crumb')).toHaveTextContent('START › 01')
+    // Les commandes du graphe restent dans la barre de vue.
+    expect(within(screen.getByTestId('scene-view-bar')).getByRole('button', { name: /^Actions/ })).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'é', code: 'Digit2', altKey: true })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(screen.getByTestId('scene-graph-pane')).toHaveStyle({ display: 'flex' })
+    expect(screen.queryByTestId('script-view')).toBeNull()
   })
 
   it('la recherche et CTRL+K ouvrent la palette ; Réglages et CTRL+, ouvrent les options', async () => {
@@ -752,6 +776,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
 
     expect(screen.getByRole('dialog')).toHaveAttribute('data-open-scene', 'forgeron')
     expect(paletteCommands()).toEqual([
+      'Vue Script',
       'Vue Graphe',
       'Mode focus',
       'Nouvelle scène',
@@ -766,7 +791,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       .getAllByRole('listitem')
       .map((li) => li.getAttribute('data-shortcut'))
       .filter(Boolean)
-    expect(shortcuts).toEqual(['alt+2', 'ctrl+\\', 'alt+n', 'ctrl+,'])
+    expect(shortcuts).toEqual(['alt+1', 'alt+2', 'ctrl+\\', 'alt+n', 'ctrl+,'])
     for (const key of shortcuts) expect(table).toContain(key)
   })
 
@@ -776,7 +801,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     await screen.findByTestId('graph-editor-stub')
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
-    expect(paletteCommands()).toEqual(['Vue Graphe', 'Mode focus', 'Fiches du GDD', 'Usage et coûts'])
+    expect(paletteCommands()).toEqual(['Vue Script', 'Vue Graphe', 'Mode focus', 'Fiches du GDD', 'Usage et coûts'])
   })
 
   it('CTRL+K sur un texte sélectionné dans un champ : la palette reste fermée, la sélection intacte', async () => {
