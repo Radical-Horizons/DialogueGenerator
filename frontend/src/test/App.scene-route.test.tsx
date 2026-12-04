@@ -39,6 +39,10 @@ vi.mock('../components/unityDialogues/UnityDialoguesPage', () => ({
   UnityDialoguesPage: () => <div>unity</div>,
 }))
 
+vi.mock('../components/fiches/GddFichesPage', () => ({
+  GddFichesPage: () => <div>gdd-fiches</div>,
+}))
+
 vi.mock('../components/usage/UsageDashboard', () => ({
   UsageDashboard: () => <div>usage</div>,
 }))
@@ -90,6 +94,14 @@ describe('Route /scene', () => {
     for (const key of ['ctrl+1', 'ctrl+2', 'ctrl+3', 'ctrl+4', 'ctrl+n']) {
       expect(registeredKeys.has(key)).toBe(false)
     }
+  })
+
+  it('`/fiches` monte l’écran des fiches du GDD (story 20.25, lot B)', async () => {
+    window.history.pushState({}, '', '/fiches?cat=lieux')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('gdd-fiches')).toBeInTheDocument()
+    expect(screen.queryByText('scene-shell')).toBeNull()
   })
 
   it('laisse `/graph-editor/:id` à la page du graphe', async () => {

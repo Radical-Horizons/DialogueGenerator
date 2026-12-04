@@ -1,0 +1,553 @@
+"""Écran « Fiches du GDD » (story 20.25, lot B) : lecture seule des cinq catégories du board.
+
+Liste par catégorie, détail d'une fiche (faits résolus, sections) et index d'usage : les
+scènes dont la fiche de scène cite la fiche en PNJ, PJ, lieu ou fiche liée. Rien n'est
+écrit ici ; la seule écriture du GDD reste ``sync-entity``.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import json
+import logging
+from pathlib import Path
+import re
+import threading
+import unicodedata
+from typing import Any, Callable, Iterable, Mapping
+
+from services.document_persistence_service import scene_sheet_path
+from services.unity_dialogue_search_fields import count_replies, extract_explicit_title
+
+logger = logging.getLogger(__name__)
+
+_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$")
+_DIGITS_RE = re.compile(r"^\d+$")
+_MENTION_RE = re.compile(r'<mention-page\s+url="[^"]*?([0-9a-fA-F]{32}|[0-9a-fA-F-]{36})[^"]*"\s*/?>(?:(.*?)</mention-page>)?', re.S)
+_DROPPED_BLOCK_RE = re.compile(
+    r"<(pdf|file|embed|database|image|video|audio|colgroup)\b[^>]*?(?:/>|>.*?</\1>)", re.S
+)
+_DROPPED_EMPTY_RE = re.compile(r"<(pdf|file|embed|database|image|video|audio|empty-block|col)\b[^>]*/?>")
+_CELL_GAP_RE = re.compile(r"</td>\s*<td\b[^>]*>")
+_IMAGE_MD_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_BR_RE = re.compile(r"<br\s*/?>")
+_TAG_RE = re.compile(r"</?[a-zA-Z][a-zA-Z0-9_-]*(?:\s[^>]*)?/?>")
+
+
+@dataclass(frozen=True)
+class FactSpec:
+    """Un fait affiché en tête de fiche.
+
+    Attributes:
+        label: Libellé capitale du board (``ESPÈCE``).
+        keys: Clés de ``values`` lues dans l'ordre (plusieurs : valeurs concaténées).
+        relation: Vrai si les valeurs sont des ids Notion à résoudre en noms.
+        nuees: Vrai si un nombre seul s'affiche « N Nuées ».
+    """
+
+    label: str
+    keys: tuple[str, ...]
+    relation: bool = False
+    nuees: bool = False
+
+
+@dataclass(frozen=True)
+class FicheCategory:
+    """Une catégorie de l'écran, dans l'ordre du board."""
+
+    key: str
+    label: str
+    singular: str
+    category_file: str
+    context_key: str
+    facts: tuple[FactSpec, ...] = field(default_factory=tuple)
+
+
+FICHE_CATEGORIES: tuple[FicheCategory, ...] = (
+    FicheCategory(
+        key="personnages",
+        label="Personnages",
+        singular="Personnage",
+        category_file="Personnages.json",
+        context_key="characters",
+        facts=(
+            FactSpec("ESPÈCE", ("Espèce",), relation=True),
+            FactSpec("OCCUPATION", ("Occupation",)),
+            FactSpec("ÂGE", ("Âge ou Nuées depuis la naissance",), nuees=True),
+            FactSpec("PRONOMS", ("Pronoms (pour dialogues)",)),
+            FactSpec("COMMUNAUTÉS", ("Communautés",), relation=True),
+            FactSpec("LIEUX DE VIE", ("Lieux de vie",), relation=True),
+        ),
+    ),
+    FicheCategory(
+        key="lieux",
+        label="Lieux",
+        singular="Lieu",
+        category_file="Lieux.json",
+        context_key="locations",
+        facts=(
+            FactSpec("TYPE", ("Type",)),
+            FactSpec("RÔLE", ("Rôle",)),
+            FactSpec("TAILLE", ("Taille",)),
+            FactSpec("COMMUNAUTÉS PRÉSENTES", ("Communautés présentes",), relation=True),
+            FactSpec("ESPÈCES PRÉSENTES", ("Espèces présentes",), relation=True),
+        ),
+    ),
+    FicheCategory(
+        key="objets",
+        label="Objets",
+        singular="Objet",
+        category_file="Objets.json",
+        context_key="items",
+        facts=(
+            FactSpec("TYPE", ("Type",)),
+            FactSpec("TAILLE", ("Taille",)),
+            FactSpec(
+                "CRÉÉ PAR",
+                ("Créé par (personne)", "Créé par (communauté)"),
+                relation=True,
+            ),
+            FactSpec("LIEUX DE PRÉSENCE", ("Lieux de présence",), relation=True),
+        ),
+    ),
+    FicheCategory(
+        key="especes",
+        label="Espèces",
+        singular="Espèce",
+        category_file="Espèces.json",
+        context_key="species",
+        facts=(
+            FactSpec("TYPE", ("Type",)),
+            FactSpec("RÈGNE", ("Règne (ou classe)",), relation=True),
+            FactSpec("ESPÉRANCE DE VIE", ("Espérance de vie",), nuees=True),
+        ),
+    ),
+    FicheCategory(
+        key="communautes",
+        label="Communautés",
+        singular="Communauté",
+        category_file="Communautés.json",
+        context_key="communities",
+        facts=(
+            FactSpec("TYPE", ("Type",)),
+            FactSpec("CLASSE SOCIALE", ("Classe sociale",)),
+            FactSpec("LIEUX DE VIE", ("Lieux de vie",), relation=True),
+            FactSpec("LANGUES", ("Langues",), relation=True),
+        ),
+    ),
+)
+
+CATEGORIES_BY_KEY: dict[str, FicheCategory] = {c.key: c for c in FICHE_CATEGORIES}
+_CATEGORY_BY_CONTEXT_KEY: dict[str, str] = {c.context_key: c.key for c in FICHE_CATEGORIES}
+
+ROLE_NPC = "PNJ"
+ROLE_PC = "PJ"
+ROLE_PLACE = "LIEU"
+ROLE_LINKED = "FICHE LIÉE"
+_ROLE_RANK = {ROLE_NPC: 0, ROLE_PC: 1, ROLE_PLACE: 2, ROLE_LINKED: 3}
+
+
+@dataclass(frozen=True)
+class SceneUse:
+    """Une scène qui utilise une fiche."""
+
+    scene_id: str
+    title: str
+    role: str
+    reply_count: int
+
+
+@dataclass(frozen=True)
+class _SceneRef:
+    """Une fiche citée par une fiche de scène."""
+
+    category: str
+    entry_id: str | None
+    name: str
+    role: str
+
+
+@dataclass
+class _Fiche:
+    """Fiche lue sur disque."""
+
+    category: FicheCategory
+    record: dict[str, Any]
+    path: Path
+
+    @property
+    def id(self) -> str:
+        """``notion_page_id`` de la fiche."""
+        return str(self.record.get("notion_page_id") or "")
+
+    @property
+    def name(self) -> str:
+        """``Nom`` de la fiche."""
+        return str(self.record.get("Nom") or "").strip()
+
+    @property
+    def values(self) -> Mapping[str, Any]:
+        """Propriétés Notion de la fiche."""
+        values = self.record.get("values")
+        return values if isinstance(values, dict) else {}
+
+
+def normalize_id(value: str | None) -> str:
+    """Id Notion comparable : sans tirets, en minuscules."""
+    return (value or "").replace("-", "").strip().lower()
+
+
+def normalize_name(value: str | None) -> str:
+    """Nom comparable : NFC, casse ignorée, apostrophes typographiques unifiées."""
+    text = unicodedata.normalize("NFC", value or "").replace("’", "'").replace("‘", "'")
+    return " ".join(text.split()).casefold()
+
+
+def _text(value: Any) -> str:
+    """Valeur scalaire de ``values`` en texte (vide si absente)."""
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        return ", ".join(_text(v) for v in value if _text(v))
+    return str(value).strip()
+
+
+def _relation_tokens(value: Any) -> list[str]:
+    """Découpe une valeur de relation Notion (``"id, id"``, ``"id; id; "`` ou liste)."""
+    if value is None:
+        return []
+    raw = value if isinstance(value, list) else re.split(r"[;,]", str(value))
+    tokens: list[str] = []
+    for item in raw:
+        token = str(item).strip()
+        if token and token not in tokens:
+            tokens.append(token)
+    return tokens
+
+
+def _iso_mtime(path: Path) -> str | None:
+    """Date d'écriture du fichier, ISO UTC."""
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
+    except OSError:
+        return None
+
+
+def _read_json(path: Path) -> Any:
+    """Lit un JSON ; ``None`` si illisible (journalisé)."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        logger.warning("JSON illisible ignoré : %s", path, exc_info=True)
+        return None
+
+
+def _scene_title(document: Any, document_id: str) -> str:
+    """Titre de la scène : ``title`` du document, sinon le nom du dialogue mis en forme."""
+    explicit = extract_explicit_title(document)
+    if explicit:
+        return explicit
+    formatted = document_id.replace("_", " ")
+    return formatted[:1].upper() + formatted[1:]
+
+
+def _document_nodes(document: Any) -> list[Any]:
+    """Nœuds d'un document (liste nue ou ``{nodes}``)."""
+    if isinstance(document, list):
+        return document
+    if isinstance(document, dict) and isinstance(document.get("nodes"), list):
+        return document["nodes"]
+    return []
+
+
+def clean_notion_markup(text: str, names: Mapping[str, str]) -> str:
+    """Texte lisible d'une section Notion : mentions résolues, pièces jointes retirées.
+
+    Le markdown Notion porte des balises (``<mention-page>``, ``<pdf>``, tableaux…). Une
+    mention devient le nom de la fiche citée (rien si elle est inconnue), un tableau une
+    ligne par rangée, les intégrations (PDF, base, embed) disparaissent.
+    """
+
+    def mention(match: re.Match[str]) -> str:
+        inner = (match.group(2) or "").strip()
+        return names.get(normalize_id(match.group(1)), inner)
+
+    cleaned = _MENTION_RE.sub(mention, text)
+    cleaned = _DROPPED_BLOCK_RE.sub("", cleaned)
+    cleaned = _DROPPED_EMPTY_RE.sub("", cleaned)
+    cleaned = _IMAGE_MD_RE.sub("", cleaned)
+    cleaned = _CELL_GAP_RE.sub(" · ", cleaned)
+    cleaned = _BR_RE.sub("\n", cleaned)
+    cleaned = _TAG_RE.sub("", cleaned)
+    lines = [line.rstrip() for line in cleaned.split("\n")]
+    return "\n".join(line for line in lines if line.strip()).strip()
+
+
+class _NameIndexCache:
+    """Index id Notion → nom de tout le GDD sur disque, recalculé si un fichier change."""
+
+    def __init__(self) -> None:
+        """Initialise un cache vide."""
+        self._lock = threading.Lock()
+        self._entries: dict[Path, tuple[tuple[tuple[str, int, int], ...], dict[str, str]]] = {}
+
+    @staticmethod
+    def _files(root: Path) -> list[Path]:
+        """Monolithes à la racine et fiches des dossiers de shards (un niveau)."""
+        files: list[Path] = []
+        for child in sorted(root.iterdir()):
+            if child.is_file() and child.suffix.lower() == ".json":
+                files.append(child)
+            elif child.is_dir() and not child.name.startswith("."):
+                files.extend(sorted(p for p in child.glob("*.json") if p.is_file()))
+        return files
+
+    def get(self, root: Path) -> dict[str, str]:
+        """Retourne l'index pour ``root`` (vide si le dossier n'existe pas)."""
+        if not root.is_dir():
+            return {}
+        files = self._files(root)
+        fingerprint = tuple(
+            (str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files
+        )
+        with self._lock:
+            cached = self._entries.get(root)
+            if cached and cached[0] == fingerprint:
+                return cached[1]
+        index: dict[str, str] = {}
+        for path in files:
+            payload = _read_json(path)
+            records: Iterable[Any]
+            if isinstance(payload, list):
+                records = payload
+            elif isinstance(payload, dict):
+                records = [payload]
+            else:
+                continue
+            for record in records:
+                if not isinstance(record, dict):
+                    continue
+                page_id = normalize_id(str(record.get("notion_page_id") or ""))
+                name = str(record.get("Nom") or "").strip()
+                if page_id and name:
+                    index.setdefault(page_id, name)
+        with self._lock:
+            self._entries[root] = (fingerprint, index)
+        return index
+
+
+_NAME_INDEX = _NameIndexCache()
+
+
+class GddFichesService:
+    """Lecture des fiches des cinq catégories et de leur usage dans les scènes."""
+
+    def __init__(
+        self,
+        gdd_root: Path,
+        dialogues_dir: Path | None,
+        can_list: Callable[[str, Path], bool],
+    ) -> None:
+        """Prépare le service pour une requête.
+
+        Args:
+            gdd_root: Dossier ``data/GDD_categories``.
+            dialogues_dir: Dossier des dialogues (``None`` si non configuré : aucun usage).
+            can_list: Droit de l'utilisateur à lister un dialogue (id, chemin).
+        """
+        self._root = gdd_root
+        self._dialogues_dir = dialogues_dir
+        self._can_list = can_list
+
+    def _load(self, category: FicheCategory) -> list[_Fiche]:
+        """Fiches d'une catégorie (dossier de shards) ; fichiers illisibles ignorés."""
+        folder = self._root / category.key
+        if not folder.is_dir():
+            return []
+        fiches: list[_Fiche] = []
+        for path in sorted(p for p in folder.glob("*.json") if p.is_file()):
+            record = _read_json(path)
+            if isinstance(record, dict) and record.get("Nom") and record.get("notion_page_id"):
+                fiches.append(_Fiche(category=category, record=record, path=path))
+        return fiches
+
+    def _scene_refs(self, sheet: Mapping[str, Any]) -> list[_SceneRef]:
+        """Fiches citées par une fiche de scène, avec leur rôle."""
+        refs: list[_SceneRef] = []
+
+        def add(raw: Any, category: str, role: str) -> None:
+            if not isinstance(raw, dict):
+                return
+            name = raw.get("name")
+            entry_id = raw.get("entryId")
+            refs.append(
+                _SceneRef(
+                    category=category,
+                    entry_id=entry_id if isinstance(entry_id, str) and entry_id.strip() else None,
+                    name=name if isinstance(name, str) else "",
+                    role=role,
+                )
+            )
+
+        npcs = sheet.get("npcs")
+        for npc in npcs if isinstance(npcs, list) else []:
+            add(npc, "personnages", ROLE_NPC)
+        add(sheet.get("pc"), "personnages", ROLE_PC)
+        add(sheet.get("place"), "lieux", ROLE_PLACE)
+        linked = sheet.get("linkedEntries")
+        for entry in linked if isinstance(linked, list) else []:
+            if isinstance(entry, dict):
+                category = _CATEGORY_BY_CONTEXT_KEY.get(str(entry.get("category") or ""))
+                if category:
+                    add(entry, category, ROLE_LINKED)
+        return refs
+
+    def usage_index(self, fiches: Iterable[_Fiche]) -> dict[str, list[SceneUse]]:
+        """Scènes qui utilisent chaque fiche, clé = id normalisé.
+
+        Une scène cite une fiche par ``entryId`` ; à défaut (ou id inconnu), par nom dans la
+        même catégorie. Seuls les dialogues listables par l'utilisateur comptent.
+        """
+        by_id: dict[str, _Fiche] = {}
+        by_name: dict[tuple[str, str], _Fiche] = {}
+        for fiche in fiches:
+            by_id[normalize_id(fiche.id)] = fiche
+            by_name.setdefault((fiche.category.key, normalize_name(fiche.name)), fiche)
+
+        uses: dict[str, dict[str, SceneUse]] = {}
+        directory = self._dialogues_dir
+        if directory is None or not directory.is_dir():
+            return {}
+        for path in sorted(directory.glob("*.json")):
+            if path.name.endswith(".layout.json") or path.name.endswith(".json.json"):
+                continue
+            document_id = path.stem
+            sheet_path = scene_sheet_path(directory, document_id)
+            if not sheet_path.is_file():
+                continue
+            try:
+                if not self._can_list(document_id, path):
+                    continue
+            except (OSError, ValueError):
+                logger.warning("Droit de lecture illisible pour %s", document_id, exc_info=True)
+                continue
+            sheet = _read_json(sheet_path)
+            if not isinstance(sheet, dict):
+                continue
+            refs = self._scene_refs(sheet)
+            if not refs:
+                continue
+            document = _read_json(path)
+            title = _scene_title(document, document_id)
+            replies = count_replies(_document_nodes(document))
+            for ref in refs:
+                fiche = by_id.get(normalize_id(ref.entry_id)) if ref.entry_id else None
+                if fiche is None or fiche.category.key != ref.category:
+                    fiche = by_name.get((ref.category, normalize_name(ref.name)))
+                if fiche is None:
+                    continue
+                key = normalize_id(fiche.id)
+                per_scene = uses.setdefault(key, {})
+                current = per_scene.get(document_id)
+                if current is None or _ROLE_RANK[ref.role] < _ROLE_RANK[current.role]:
+                    per_scene[document_id] = SceneUse(document_id, title, ref.role, replies)
+        return {
+            key: sorted(per_scene.values(), key=lambda use: normalize_name(use.title))
+            for key, per_scene in uses.items()
+        }
+
+    @staticmethod
+    def _summary(fiche: _Fiche, uses: list[SceneUse]) -> dict[str, Any]:
+        """Résumé d'une fiche pour la liste."""
+        values = fiche.values
+        return {
+            "id": fiche.id,
+            "name": fiche.name,
+            "type": _text(values.get("Type")),
+            "epithet": _text(values.get("Épithète")),
+            "occupation": _text(values.get("Occupation")),
+            "notion_state": _text(values.get("État")),
+            "notion_modified_at": _text(values.get("Dernière modification")) or None,
+            "synced_at": _iso_mtime(fiche.path),
+            "uses": [use.__dict__ for use in uses],
+        }
+
+    def list_fiches(self) -> dict[str, Any]:
+        """Catégories du board, leurs fiches et l'usage de chacune."""
+        loaded = [(category, self._load(category)) for category in FICHE_CATEGORIES]
+        usage = self.usage_index(f for _, fiches in loaded for f in fiches)
+        categories = [
+            {
+                "key": category.key,
+                "label": category.label,
+                "singular": category.singular,
+                "category_file": category.category_file,
+                "count": len(fiches),
+                "fiches": [
+                    self._summary(f, usage.get(normalize_id(f.id), [])) for f in fiches
+                ],
+            }
+            for category, fiches in loaded
+        ]
+        return {"total": sum(c["count"] for c in categories), "categories": categories}
+
+    def _facts(self, fiche: _Fiche) -> list[dict[str, str]]:
+        """Faits de la catégorie, relations résolues ; ids inconnus et champs vides omis."""
+        names = _NAME_INDEX.get(self._root)
+        facts: list[dict[str, str]] = []
+        for spec in fiche.category.facts:
+            parts: list[str] = []
+            for key in spec.keys:
+                raw = fiche.values.get(key)
+                if spec.relation:
+                    for token in _relation_tokens(raw):
+                        if _UUID_RE.match(token):
+                            resolved = names.get(normalize_id(token))
+                            if resolved and resolved not in parts:
+                                parts.append(resolved)
+                        elif token not in parts:
+                            parts.append(token)
+                else:
+                    text = _text(raw)
+                    if text:
+                        parts.append(f"{text} Nuées" if spec.nuees and _DIGITS_RE.match(text) else text)
+            if parts:
+                facts.append({"label": spec.label, "value": ", ".join(parts)})
+        return facts
+
+    def _sections(self, record: Mapping[str, Any]) -> list[dict[str, str]]:
+        """Sections dans l'ordre de ``section_titles``, nettoyées ; vides omises."""
+        titles = record.get("section_titles")
+        sections = record.get("sections")
+        if not isinstance(titles, dict) or not isinstance(sections, dict):
+            return []
+        names = _NAME_INDEX.get(self._root)
+        out: list[dict[str, str]] = []
+        for key, title in titles.items():
+            raw = sections.get(key)
+            text = clean_notion_markup(raw, names) if isinstance(raw, str) else ""
+            if text:
+                out.append({"title": str(title), "text": text})
+        return out
+
+    def get_fiche(self, category_key: str, entry_id: str) -> dict[str, Any] | None:
+        """Détail d'une fiche ; ``None`` si la catégorie ou la fiche est inconnue."""
+        category = CATEGORIES_BY_KEY.get(category_key)
+        if category is None:
+            return None
+        wanted = normalize_id(entry_id)
+        fiches = self._load(category)
+        fiche = next((f for f in fiches if normalize_id(f.id) == wanted), None)
+        if fiche is None:
+            return None
+        all_fiches = [f for c in FICHE_CATEGORIES for f in (fiches if c is category else self._load(c))]
+        uses = self.usage_index(all_fiches).get(wanted, [])
+        summary = self._summary(fiche, uses)
+        return {
+            **summary,
+            "category": category.key,
+            "category_file": category.category_file,
+            "aliases": _text(fiche.values.get("Alias")),
+            "facts": self._facts(fiche),
+            "sections": self._sections(fiche.record),
+        }

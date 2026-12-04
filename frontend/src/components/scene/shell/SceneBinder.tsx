@@ -1,7 +1,7 @@
 /**
  * Classeur 252 px d'une scène ouverte (boards `Main` et `Graphe`) : une ligne par
  * dialogue, la plus récente en haut ; liens « Usage et coûts » et « Réglages ».
- * « + » (lot C) crée une scène ; Fiches du GDD et Profils d'auteur arrivent avec 20.25 et 20.27.
+ * « + » (lot C) crée une scène ; « Fiches du GDD » ouvre `/fiches` (20.25 lot B) ; Profils d'auteur arrive avec 20.27.
  * Lot D : « Replier le classeur » en tête ; le même contenu sert le tiroir (< 1024 px), cibles 44 px.
  */
 import { Link } from 'react-router-dom'
@@ -10,6 +10,7 @@ import type { UnityDialogueMetadata } from '../../../types/api'
 import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
 import { isSameScene, sceneReplyLabel, sortScenesForBinder } from './sceneRoute'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
+import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import {
   redesignAccent,
   redesignFont,
@@ -236,6 +237,9 @@ export function SceneBinder({
           borderTop: `1px solid ${redesignHairline.standard}`,
         }}
       >
+        <Link to={FICHES_PATH} data-testid="scene-binder-fiches" style={{ ...footerLinkStyle, ...touchRow }}>
+          Fiches du GDD
+        </Link>
         <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
           Usage et coûts
         </Link>
