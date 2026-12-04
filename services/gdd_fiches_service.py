@@ -671,13 +671,15 @@ class GddFichesService:
     def search(self, query: str, limit: int) -> dict[str, Any]:
         """Fiches dont le nom, l'épithète ou le texte contient ``query`` (sans accents ni casse).
 
-        Triées par nombre d'occurrences, puis par nom. ``total`` compte toutes les fiches
+        Les fiches dont le nom contient ``query`` passent en tête (choix de l'auteur,
+        2026-12-04 : une fiche « Grish » ne doit pas être devancée par celles qui la citent),
+        puis tri par nombre d'occurrences et par nom. ``total`` compte toutes les fiches
         trouvées ; ``results`` n'en garde que ``limit``.
         """
         folded_query = fold_search_text(" ".join(query.split()))
         if len(folded_query) < 2:
             return {"query": query, "total": 0, "results": []}
-        hits: list[tuple[int, _SearchDoc]] = []
+        hits: list[tuple[bool, int, _SearchDoc]] = []
         for doc in self._search_corpus():
             count = (
                 doc.folded_name.count(folded_query)
@@ -685,11 +687,10 @@ class GddFichesService:
                 + doc.folded_body.count(folded_query)
             )
             if count:
-                hits.append((count, doc))
-        hits.sort(key=lambda item: (-item[0], normalize_name(item[1].name)))
+                hits.append((folded_query in doc.folded_name, count, doc))
+        hits.sort(key=lambda item: (not item[0], -item[1], normalize_name(item[2].name)))
         results: list[dict[str, Any]] = []
-        for count, doc in hits[:limit]:
-            in_name = folded_query in doc.folded_name
+        for in_name, count, doc in hits[:limit]:
             if in_name:
                 excerpt = doc.subtitle
             elif folded_query in doc.folded_epithet:

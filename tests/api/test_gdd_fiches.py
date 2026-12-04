@@ -388,15 +388,19 @@ def _search(client: TestClient, q: str, **params: Any) -> dict[str, Any]:
 
 
 def test_search_sorts_by_occurrences_and_counts_total(client: TestClient, search_root: Path) -> None:
-    """Tri par occurrences (nom, épithète et texte) ; ``total`` compte tout, ``limit`` coupe."""
+    """Nom correspondant d'abord, puis occurrences (nom, épithète, texte) ; ``limit`` coupe.
+
+    « Mont Cicatrice » n'a qu'une occurrence mais passe devant les fiches qui citent plus
+    souvent le mot : sinon une fiche cherchée par son nom sortait des trois premières.
+    """
     payload = _search(client, "cicat", limit=3)
 
     assert payload["total"] == 4
-    assert [(r["name"], r["hits"]) for r in payload["results"]] == [
-        ("Symbiotes", 4), ("Saigneuse", 2), ("Lame", 1),
+    assert [(r["name"], r["hits"], r["in_name"]) for r in payload["results"]] == [
+        ("Mont Cicatrice", 1, True), ("Symbiotes", 4, False), ("Saigneuse", 2, False),
     ]
-    assert payload["results"][0]["category"] == "communautes"
-    assert payload["results"][0]["category_label"] == "Communautés"
+    assert payload["results"][1]["category"] == "communautes"
+    assert payload["results"][1]["category_label"] == "Communautés"
     assert len(_search(client, "cicat", limit=10)["results"]) == 4
 
 
