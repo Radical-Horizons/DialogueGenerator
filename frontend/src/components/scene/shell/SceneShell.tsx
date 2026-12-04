@@ -35,6 +35,7 @@ import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
 import { ScriptView } from '../script/ScriptView'
+import { useScriptPathStore } from '../../../store/scriptPathStore'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
@@ -215,6 +216,24 @@ export function SceneShell() {
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
   const showGraphView = useCallback(() => selectView('graphe'), [selectView])
+
+  // Aller à une réplique hors Graphe (palette, PROBLÈMES) montre le graphe : le canvas masqué
+  // garde la demande de centrage et la sert une fois affiché.
+  const revealGraphRequests = useGraphViewStore((s) => s.revealGraphRequests)
+  const servedRevealRequests = useRef(revealGraphRequests)
+  useEffect(() => {
+    if (revealGraphRequests === servedRevealRequests.current) return
+    servedRevealRequests.current = revealGraphRequests
+    selectView('graphe')
+  }, [revealGraphRequests, selectView])
+  // CTRL+CLIC du Script ; réplique absente : la vue Graphe seule.
+  const openInGraph = useCallback(
+    (nodeId: string) => {
+      selectView('graphe')
+      useGraphStore.getState().jumpToNode(nodeId)
+    },
+    [selectView],
+  )
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null)
 
@@ -301,10 +320,20 @@ export function SceneShell() {
         ? [
             { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => selectView('script') },
             { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => selectView('graphe') },
+            ...(view === 'script'
+              ? [
+                  {
+                    id: 'scene.next-slot',
+                    label: 'Suite vide suivante',
+                    shortcut: 'tab',
+                    run: () => useScriptPathStore.getState().requestNextSlot(),
+                  },
+                ]
+              : []),
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
         : [],
-    [sceneOpen, selectView, toggleFocus],
+    [sceneOpen, selectView, toggleFocus, view],
   )
   const createNewScene = newScene.createNewScene
   const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {
@@ -414,6 +443,7 @@ export function SceneShell() {
                     tier={layout.tier}
                     crumbSlot={crumbSlot}
                     threadSlot={toolsSlot}
+                    onOpenInGraph={openInGraph}
                   />
                 )}
               </div>

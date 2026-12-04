@@ -31,6 +31,7 @@ export function ScriptOutcomeSelector({
             key={label}
             type="button"
             aria-pressed={on}
+            data-script-outcome
             onClick={(event) => {
               event.stopPropagation()
               onPick(index as ScriptOutcome)

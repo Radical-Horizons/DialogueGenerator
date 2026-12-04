@@ -573,11 +573,3 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-25c-palette-ctrl-k.md`
   summary: Dans la palette, une fiche dont le nom correspond (« Grish ») peut être devancée par des fiches qui la citent souvent et sortir des 3 premières.
   evidence: Revue 20.25 lot C — tri par nombre d'occurrences seul, comme l'impose la spec ; à trancher par l'auteur (nom d'abord, ou bonus au nom).
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-6a-vue-script-lecture.md`
-  summary: Story 20.6, lot B — Vue Script au clavier et vers le graphe — TAB (aucun contrôle focalisé) va à la suite vide suivante de toute la scène, chemin le plus court recalculé, bandeau « TAB → SUITE VIDE SUIVANTE ··· k / N » et halo (board `Gestes`, case 07) ; les flèches parcourent réponses et issues ; CTRL+CLIC sur un bloc ouvre la réplique dans le graphe (sélection et centrage, `jumpToNode`) ; pied « TAB · SUITE VIDE SUIVANTE / CTRL+CLIC · OUVRIR DANS LE GRAPHE » du fil ; `generalShortcuts.ts` et palette à jour.
-  evidence: Découpage de la story 20.6 approuvé par l'auteur le 2026-12-04 (lot A : lecture du chemin) ; la story reste `in-progress` jusqu'au lot B.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-6a-vue-script-lecture.md`
-  summary: Harnais d'agent à mettre à jour — `test-tiers.md` ne liste pas `e2e/scene-script.spec.ts` (@smoke) et `CLAUDE.md` ne note pas que, dans une scène, le graphe reste monté mais masqué hors vue Graphe (`scene-graph-pane`), raccourcis du canvas coupés.
-  evidence: Revue 20.6 lot A — fichiers d'agent, reportés par la règle de tri ; la décision contraint la vue Jouer (20.24) et le clavier de React Flow.

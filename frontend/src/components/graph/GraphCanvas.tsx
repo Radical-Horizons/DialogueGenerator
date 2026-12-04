@@ -90,6 +90,8 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
     if (isGraphLoading || !documentId || hidden) return
     if (alreadyFitForDocumentIdRef.current === documentId) return
     alreadyFitForDocumentIdRef.current = documentId
+    // Affiché pour une réplique demandée (CTRL+CLIC du Script) : son centrage prime.
+    if (useGraphViewStore.getState().focusQueue.length > 0) return
     const documentIdToFit = documentId
     const runFitView = () => {
       if (useGraphStore.getState().documentId !== documentIdToFit) return
@@ -105,7 +107,8 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
   const focusHeadId = useGraphViewStore((s) => s.focusQueue[0] ?? null)
   const fitViewTimeoutRef = useRef<number | null>(null)
   useEffect(() => {
-    if (!focusHeadId) return
+    // Masqué, le canvas mesure 0×0 : la demande attend son affichage.
+    if (!focusHeadId || hidden) return
     useGraphViewStore.getState().dequeueFocus()
     // Seul un focus suivant annule le recentrage en attente. Pas de nettoyage d'effet :
     // `dequeueFocus` fait passer `focusHeadId` à null, et ce re-rendu annulait le
@@ -123,7 +126,7 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
         fitView({ nodes: [node], duration: 300, padding: 0.3 })
       }, 100)
     }
-  }, [focusHeadId, getNode, fitView, setSelectedNodeInner, setHighlightedNodesInner])
+  }, [focusHeadId, hidden, getNode, fitView, setSelectedNodeInner, setHighlightedNodesInner])
   useEffect(
     () => () => {
       if (fitViewTimeoutRef.current !== null) window.clearTimeout(fitViewTimeoutRef.current)

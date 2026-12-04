@@ -309,3 +309,87 @@ export function scriptCounters(rawNodes: unknown): ScriptCounters {
 export function groupThousands(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 }
+
+/** Suite vide atteignable depuis l'ouverture, avec le plus court chemin qui y mène. */
+export interface ScriptOpenSlot {
+  parentNodeId: string
+  choiceIndex: number
+  outcome: ScriptOutcome | null
+  /** Chemin qui fait finir la lecture sur cette suite. */
+  steps: ScriptStep[]
+}
+
+export function scriptSlotKey(slot: { parentNodeId: string; choiceIndex: number | null; outcome: ScriptOutcome | null }): string {
+  return `${slot.parentNodeId}|${slot.choiceIndex ?? '-'}|${slot.outcome ?? '-'}`
+}
+
+/** Clé de la suite qui termine la lecture, `null` si elle finit autrement. */
+export function endingSlotKey(ending: ScriptEnding): string | null {
+  if (ending.kind !== 'slot' || ending.choiceIndex === null) return null
+  return scriptSlotKey(ending)
+}
+
+/**
+ * Suites vides atteignables depuis l'ouverture, en largeur : par profondeur, puis réponses dans
+ * l'ordre, puis issues É. CRIT → R. CRIT. Les suites directes (`nextNode`) n'en sont pas.
+ */
+export function listOpenSlots(rawNodes: unknown): ScriptOpenSlot[] {
+  const nodes = readNodes(rawNodes)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const start = byId.get(OPENING_NODE_ID) ?? nodes[0]
+  if (!start) return []
+  const pathTo = new Map<string, ScriptStep[]>([[start.id, []]])
+  const queue: ScriptNode[] = [start]
+  const slots: ScriptOpenSlot[] = []
+  const reach = (targetId: unknown, steps: ScriptStep[]): boolean => {
+    if (typeof targetId !== 'string' || isOpenTarget(targetId)) return false
+    const target = byId.get(targetId)
+    if (!target) return false
+    if (!pathTo.has(target.id)) {
+      pathTo.set(target.id, steps)
+      queue.push(target)
+    }
+    return true
+  }
+  for (let head = 0; head < queue.length; head += 1) {
+    const node = queue[head]
+    const base = pathTo.get(node.id) as ScriptStep[]
+    const choices = choicesOf(node)
+    if (choices.length === 0) {
+      reach(node.nextNode, base)
+      continue
+    }
+    choices.forEach((choice, choiceIndex) => {
+      if (choiceIsTested(choice)) {
+        TEST_RESULT_EDGE_CONFIG.forEach((_, rank) => {
+          const outcome = rank as ScriptOutcome
+          const steps = [...base, { choiceIndex, outcome }]
+          if (!reach(choice[outcomeField(outcome)], steps)) {
+            slots.push({ parentNodeId: node.id, choiceIndex, outcome, steps })
+          }
+        })
+        return
+      }
+      const steps = [...base, { choiceIndex }]
+      if (!reach(choice.targetNode, steps)) slots.push({ parentNodeId: node.id, choiceIndex, outcome: null, steps })
+    })
+  }
+  return slots
+}
+
+/**
+ * Suite vide suivante (ou précédente) après celle qui termine la lecture ; sans elle, la
+ * première (ou la dernière). Boucle aux extrémités. `null` sans suite atteignable.
+ */
+export function nextOpenSlot(
+  slots: readonly ScriptOpenSlot[],
+  currentKey: string | null,
+  backwards = false,
+): { slot: ScriptOpenSlot; rank: number } | null {
+  if (slots.length === 0) return null
+  const current = currentKey === null ? -1 : slots.findIndex((slot) => scriptSlotKey(slot) === currentKey)
+  let index: number
+  if (current < 0) index = backwards ? slots.length - 1 : 0
+  else index = (current + (backwards ? slots.length - 1 : 1)) % slots.length
+  return { slot: slots[index], rank: index + 1 }
+}

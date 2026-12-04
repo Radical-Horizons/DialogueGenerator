@@ -7,11 +7,15 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   choiceState,
+  endingSlotKey,
   followStep,
+  listOpenSlots,
+  nextOpenSlot,
   resolveScriptPath,
   scriptChoiceChips,
   scriptCounters,
   scriptNodeTitle,
+  scriptSlotKey,
   type ScriptChoice,
   type ScriptNode,
 } from './scriptPath'
@@ -232,5 +236,58 @@ describe('scriptCounters', () => {
 
   it('document illisible : zéros', () => {
     expect(scriptCounters(undefined)).toEqual({ replies: 0, words: 0, minutes: 0, openSlots: 0, emptyResponses: 0 })
+  })
+})
+
+describe('suites vides atteignables (TAB, lot B)', () => {
+  it('ordre en largeur : réponses, puis issues É. CRIT → R. CRIT ; suites directes exclues', () => {
+    const keys = listOpenSlots(DOC).map(scriptSlotKey)
+    expect(keys).toEqual(['START|0|0', 'START|0|3', 'START|2|-', 'A|0|-', 'M|0|-'])
+  })
+
+  it('chaque chemin fait finir la lecture sur sa suite (plus court chemin)', () => {
+    for (const slot of listOpenSlots(DOC)) {
+      const reading = resolveScriptPath(DOC, slot.steps)
+      expect(endingSlotKey(reading.ending)).toBe(scriptSlotKey(slot))
+    }
+    const m = listOpenSlots(DOC).find((slot) => slot.parentNodeId === 'M')
+    expect(m?.steps).toEqual([{ choiceIndex: 0, outcome: 1 }, { choiceIndex: 0 }, { choiceIndex: 0 }])
+  })
+
+  it('suivante, précédente, bouclage, départ hors suite', () => {
+    const slots = listOpenSlots(DOC)
+    expect(nextOpenSlot(slots, null)?.rank).toBe(1)
+    expect(nextOpenSlot(slots, null, true)?.rank).toBe(5)
+    expect(nextOpenSlot(slots, 'START|0|3')?.rank).toBe(3)
+    expect(nextOpenSlot(slots, 'START|0|3', true)?.rank).toBe(1)
+    expect(nextOpenSlot(slots, 'M|0|-')?.rank).toBe(1)
+    expect(nextOpenSlot(slots, 'START|0|0', true)?.rank).toBe(5)
+    expect(nextOpenSlot([], null)).toBeNull()
+  })
+
+  it('aucune suite vide : liste vide', () => {
+    const closed: ScriptNode[] = [
+      { id: 'START', line: 'a', choices: [{ text: 'x', targetNode: 'B' }] },
+      { id: 'B', line: 'b', choices: [] },
+    ]
+    expect(listOpenSlots(closed)).toEqual([])
+  })
+
+  it('sur chaque fixture : chemins valides, au plus le total du fil', () => {
+    for (const name of readdirSync(FIXTURES_DIR).filter((file) => file.endsWith('.json'))) {
+      const nodes = readFixture(name)
+      const slots = listOpenSlots(nodes)
+      expect(new Set(slots.map(scriptSlotKey)).size).toBe(slots.length)
+      expect(slots.length).toBeLessThanOrEqual(scriptCounters(nodes).openSlots)
+      for (const slot of slots) {
+        expect(endingSlotKey(resolveScriptPath(nodes, slot.steps).ending)).toBe(scriptSlotKey(slot))
+      }
+    }
+  })
+
+  it('forgeron : N atteignables sur 209', () => {
+    const nodes = readFixture('forgeron-itinerant.json')
+    expect(scriptCounters(nodes).openSlots).toBe(209)
+    expect(listOpenSlots(nodes).length).toBe(125)
   })
 })
