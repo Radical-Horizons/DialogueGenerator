@@ -353,3 +353,144 @@ def test_fiche_without_notion_page_id_is_not_listed(client: TestClient, gdd_root
 
     assert "Sans Id" not in [f["name"] for f in persos["fiches"]]
     assert persos["count"] == 3
+
+
+# --- Recherche plein texte (story 20.25, lot C : palette CTRL+K) ---------------------------
+
+
+@pytest.fixture
+def search_root(gdd_root: Path) -> Path:
+    """Fiches où « cicatrice » apparaît un nombre connu de fois, avec et sans accents."""
+    _write(gdd_root / "communautes", _fiche(
+        "Symbiotes", "4b46e4d2-1b45-8081-992e-febbfed44a5d", {"Type": "Faction"},
+        sections={"a": "Les CICATRICES servent de preuve. Une cicatrice, deux cicatrices, trois Cicatrices."},
+        titles={"a": "Rites"},
+    ))
+    _write(gdd_root / "personnages", _fiche(
+        "Saigneuse", "5b46e4d2-1b45-8081-992e-febbfed44a5d", {"Épithète": "La Main sûre"},
+        sections={"a": "Incisions laissées ouvertes le temps de leur cicatrisation. Une cicatrice suffit."},
+        titles={"a": "Résumé"},
+    ))
+    _write(gdd_root / "lieux", _fiche(
+        "Mont Cicatrice", "6b46e4d2-1b45-8081-992e-febbfed44a5d",
+        {"Type": "Lieu majeur", "Épithète": "Le Pic balafré"},
+    ))
+    _write(gdd_root / "objets", _fiche(
+        "Lame", "7b46e4d2-1b45-8081-992e-febbfed44a5d", {"Épithète": "Celle qui laisse une cicatrice"},
+    ))
+    return gdd_root
+
+
+def _search(client: TestClient, q: str, **params: Any) -> dict[str, Any]:
+    response = client.get("/api/v1/gdd-fiches/search", params={"q": q, **params})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_search_sorts_by_occurrences_and_counts_total(client: TestClient, search_root: Path) -> None:
+    """Tri par occurrences (nom, épithète et texte) ; ``total`` compte tout, ``limit`` coupe."""
+    payload = _search(client, "cicat", limit=3)
+
+    assert payload["total"] == 4
+    assert [(r["name"], r["hits"]) for r in payload["results"]] == [
+        ("Symbiotes", 4), ("Saigneuse", 2), ("Lame", 1),
+    ]
+    assert payload["results"][0]["category"] == "communautes"
+    assert payload["results"][0]["category_label"] == "Communautés"
+    assert len(_search(client, "cicat", limit=10)["results"]) == 4
+
+
+def test_search_ignores_accents_and_case(client: TestClient, search_root: Path) -> None:
+    """« SÛRE » trouve « sûre », « cicatrisation » se trouve en tapant « CICATRISATION »."""
+    assert [r["name"] for r in _search(client, "SURE")["results"]] == ["Saigneuse"]
+    assert [r["name"] for r in _search(client, "CICATRISATION")["results"]] == ["Saigneuse"]
+
+
+def test_search_in_name_returns_the_epithet(client: TestClient, search_root: Path) -> None:
+    """Le nom correspond : ``in_name`` et l'épithète en guise d'extrait."""
+    hit = next(r for r in _search(client, "mont cic")["results"] if r["name"] == "Mont Cicatrice")
+
+    assert hit["in_name"] is True
+    assert hit["excerpt"] == "Le Pic balafré"
+
+
+def test_search_excerpt_is_centered_on_the_match(client: TestClient, search_root: Path) -> None:
+    """Hors du nom : extrait d'une ligne autour de la première occurrence, coupé par « … »."""
+    hit = next(r for r in _search(client, "cicatrisation")["results"])
+
+    assert hit["in_name"] is False
+    assert "cicatrisation" in hit["excerpt"]
+    assert hit["excerpt"].startswith("…")
+    assert "\n" not in hit["excerpt"]
+
+
+def test_search_reads_text_values_not_relation_ids(client: TestClient, search_root: Path) -> None:
+    """Les valeurs texte comptent ; une relation (ids Notion) ne se cherche pas."""
+    assert [r["name"] for r in _search(client, "PNJ secondaire")["results"]] == ["Forgeron Test"]
+    assert _search(client, SPECIES_ID[:8])["total"] == 0
+
+
+@pytest.mark.parametrize("params", [{"q": "a"}, {"q": ""}, {}, {"q": "cicat", "limit": 0}])
+def test_search_rejects_short_query_or_bad_limit(client: TestClient, params: dict[str, Any]) -> None:
+    """q de moins de 2 caractères, absent, ou limite hors bornes : 422."""
+    assert client.get("/api/v1/gdd-fiches/search", params=params).status_code == 422
+
+
+def test_search_cache_follows_file_changes(client: TestClient, search_root: Path) -> None:
+    """Le corpus est mis en cache, mais une fiche ajoutée sur disque est trouvée au prochain appel."""
+    assert _search(client, "zorglub")["total"] == 0
+    _write(search_root / "especes", _fiche("Zorglub", "8b46e4d2-1b45-8081-992e-febbfed44a5d", {}))
+
+    assert [r["name"] for r in _search(client, "zorglub")["results"]] == ["Zorglub"]
+
+
+def test_guest_searches_fiches(client: TestClient, search_root: Path, as_guest: None) -> None:
+    """L'invité cherche dans les fiches (lecture seule)."""
+    assert _search(client, "cicat")["total"] == 4
+
+
+@pytest.mark.parametrize(
+    ("text", "folded"),
+    [
+        ("L’Éthérée", "l'etheree"),
+        ("ÇA‘Œ", "ca'œ"),
+        ("Zéphyrite", "zephyrite"),
+    ],
+)
+def test_fold_search_text_drops_accents_and_keeps_length(text: str, folded: str) -> None:
+    """Le surligneur du front réutilise les positions : la longueur ne bouge jamais."""
+    from services.gdd_fiches_service import fold_search_text
+
+    assert fold_search_text(text) == folded
+    assert len(fold_search_text(text)) == len(text)
+
+
+def test_search_excerpt_cuts_at_a_word_with_ellipses() -> None:
+    """L'extrait commence sur un mot entier et porte « … » à chaque coupe."""
+    from services.gdd_fiches_service import fold_search_text, search_excerpt
+
+    text = (
+        "Un très long préambule qui ne sert à rien du tout avant le mot Zéphyrite, "
+        "puis une suite de texte qui continue encore longtemps après la mention."
+    )
+    excerpt = search_excerpt(text, fold_search_text(text), "zephyrite")
+    assert excerpt == (
+        "…sert à rien du tout avant le mot Zéphyrite, "
+        "puis une suite de texte qui continue encore longtemps après la menti…"
+    )
+
+
+def test_search_excerpt_keeps_short_text_whole() -> None:
+    from services.gdd_fiches_service import fold_search_text, search_excerpt
+
+    assert search_excerpt("Une lame d’Éther", fold_search_text("Une lame d’Éther"), "d'ether") == "Une lame d’Éther"
+
+
+def test_fingerprint_skips_file_deleted_after_listing(tmp_path: Path) -> None:
+    """Un fichier supprimé par une sync entre listage et ``stat`` n'est pas une 500."""
+    from services.gdd_fiches_service import _gdd_fingerprint
+
+    kept = tmp_path / "kept.json"
+    kept.write_text("{}", encoding="utf-8")
+    fingerprint = _gdd_fingerprint([kept, tmp_path / "gone.json"])
+    assert [entry[0] for entry in fingerprint] == [str(kept)]

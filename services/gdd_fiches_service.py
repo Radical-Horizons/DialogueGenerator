@@ -339,6 +339,98 @@ class _NameIndexCache:
 _NAME_INDEX = _NameIndexCache()
 
 
+def _gdd_fingerprint(files: list[Path]) -> tuple[tuple[str, int, int], ...]:
+    """Empreinte (chemin, mtime, taille) d'une liste de fichiers.
+
+    Un fichier supprimé entre le listage et le ``stat`` (sync en cours) est ignoré.
+    """
+    entries: list[tuple[str, int, int]] = []
+    for path in files:
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
+        entries.append((str(path), stat.st_mtime_ns, stat.st_size))
+    return tuple(entries)
+
+
+def fold_search_text(text: str) -> str:
+    """Texte comparable sans accents ni casse, **de même longueur** que l'original.
+
+    Chaque caractère est remplacé par la première lettre de sa décomposition, en minuscule ;
+    les positions d'une correspondance valent donc dans le texte d'origine (extrait).
+    """
+    out: list[str] = []
+    for char in text:
+        base = unicodedata.normalize("NFD", char)[:1].lower()
+        if char in "’‘":
+            base = "'"
+        out.append(base if len(base) == 1 else char)
+    return "".join(out)
+
+
+_EXCERPT_BEFORE = 34
+_EXCERPT_AFTER = 70
+
+
+def search_excerpt(text: str, folded: str, query: str) -> str:
+    """Extrait d'une ligne centré sur la première occurrence de ``query`` (déjà repliée)."""
+    index = folded.find(query)
+    if index < 0:
+        return text
+    start = max(0, index - _EXCERPT_BEFORE)
+    if start > 0:
+        space = text.find(" ", start)
+        if 0 < space < index:
+            start = space + 1
+    end = min(len(text), index + len(query) + _EXCERPT_AFTER)
+    return ("…" if start > 0 else "") + text[start:end] + ("…" if end < len(text) else "")
+
+
+@dataclass(frozen=True)
+class _SearchDoc:
+    """Une fiche prête pour la recherche plein texte."""
+
+    category: FicheCategory
+    id: str
+    name: str
+    epithet: str
+    subtitle: str
+    body: str
+    folded_name: str
+    folded_epithet: str
+    folded_body: str
+
+
+class _SearchCorpusCache:
+    """Corpus de recherche des cinq catégories, recalculé si un fichier du GDD change."""
+
+    def __init__(self) -> None:
+        """Initialise un cache vide."""
+        self._lock = threading.Lock()
+        self._entries: dict[Path, tuple[tuple[tuple[str, int, int], ...], list[_SearchDoc]]] = {}
+
+    def get(self, root: Path, build: Callable[[], list[_SearchDoc]]) -> list[_SearchDoc]:
+        """Corpus de ``root`` ; ``build`` n'est appelé que si l'empreinte a changé."""
+        if not root.is_dir():
+            return []
+        fingerprint = _gdd_fingerprint(_NameIndexCache._files(root))
+        with self._lock:
+            cached = self._entries.get(root)
+            if cached and cached[0] == fingerprint:
+                return cached[1]
+        corpus = build()
+        with self._lock:
+            self._entries[root] = (fingerprint, corpus)
+        return corpus
+
+
+_SEARCH_CORPUS = _SearchCorpusCache()
+# Marques markdown sans texte (gras, code, titre, puce) : un extrait d'une ligne s'en passe.
+_MARKDOWN_MARK_RE = re.compile(r"\*\*|__|`|^\s*(?:#+|[-*]|\d+\.)\s+")
+_SEARCH_SKIPPED_VALUES = frozenset({"Nom", "Épithète", "Dernière modification", "État"})
+
+
 class GddFichesService:
     """Lecture des fiches des cinq catégories et de leur usage dans les scènes."""
 
@@ -515,13 +607,19 @@ class GddFichesService:
                 facts.append({"label": spec.label, "value": ", ".join(parts)})
         return facts
 
-    def _sections(self, record: Mapping[str, Any]) -> list[dict[str, str]]:
-        """Sections dans l'ordre de ``section_titles``, nettoyées ; vides omises."""
+    def _sections(
+        self, record: Mapping[str, Any], names: Mapping[str, str] | None = None
+    ) -> list[dict[str, str]]:
+        """Sections dans l'ordre de ``section_titles``, nettoyées ; vides omises.
+
+        ``names`` : index id → nom déjà lu (sinon relu, empreinte comprise).
+        """
         titles = record.get("section_titles")
         sections = record.get("sections")
         if not isinstance(titles, dict) or not isinstance(sections, dict):
             return []
-        names = _NAME_INDEX.get(self._root)
+        if names is None:
+            names = _NAME_INDEX.get(self._root)
         out: list[dict[str, str]] = []
         for key, title in titles.items():
             raw = sections.get(key)
@@ -529,6 +627,87 @@ class GddFichesService:
             if text:
                 out.append({"title": str(title), "text": text})
         return out
+
+    def _search_doc(self, fiche: _Fiche, names: Mapping[str, str]) -> _SearchDoc:
+        """Nom, épithète et tout le texte de la fiche (valeurs et sections), sur une ligne."""
+        values = fiche.values
+        parts: list[str] = []
+        for key, raw in values.items():
+            if key in _SEARCH_SKIPPED_VALUES:
+                continue
+            tokens = _relation_tokens(raw)
+            # Une relation n'est qu'une liste d'ids Notion : rien à chercher dedans.
+            if tokens and all(_UUID_RE.match(t) for t in tokens):
+                continue
+            text = _text(raw)
+            if text:
+                parts.append(text)
+        for section in self._sections(fiche.record, names):
+            parts.extend(_MARKDOWN_MARK_RE.sub("", line) for line in section["text"].split("\n"))
+        body = " ".join(" ".join(parts).split())
+        epithet = " ".join(_text(values.get("Épithète")).split())
+        subtitle = epithet or _text(values.get("Occupation")) or _text(values.get("Type"))
+        return _SearchDoc(
+            category=fiche.category,
+            id=fiche.id,
+            name=fiche.name,
+            epithet=epithet,
+            subtitle=subtitle,
+            body=body,
+            folded_name=fold_search_text(fiche.name),
+            folded_epithet=fold_search_text(epithet),
+            folded_body=fold_search_text(body),
+        )
+
+    def _search_corpus(self) -> list[_SearchDoc]:
+        """Corpus mis en cache par empreinte des fichiers du GDD."""
+
+        def build() -> list[_SearchDoc]:
+            names = _NAME_INDEX.get(self._root)
+            return [self._search_doc(f, names) for c in FICHE_CATEGORIES for f in self._load(c)]
+
+        return _SEARCH_CORPUS.get(self._root, build)
+
+    def search(self, query: str, limit: int) -> dict[str, Any]:
+        """Fiches dont le nom, l'épithète ou le texte contient ``query`` (sans accents ni casse).
+
+        Triées par nombre d'occurrences, puis par nom. ``total`` compte toutes les fiches
+        trouvées ; ``results`` n'en garde que ``limit``.
+        """
+        folded_query = fold_search_text(" ".join(query.split()))
+        if len(folded_query) < 2:
+            return {"query": query, "total": 0, "results": []}
+        hits: list[tuple[int, _SearchDoc]] = []
+        for doc in self._search_corpus():
+            count = (
+                doc.folded_name.count(folded_query)
+                + doc.folded_epithet.count(folded_query)
+                + doc.folded_body.count(folded_query)
+            )
+            if count:
+                hits.append((count, doc))
+        hits.sort(key=lambda item: (-item[0], normalize_name(item[1].name)))
+        results: list[dict[str, Any]] = []
+        for count, doc in hits[:limit]:
+            in_name = folded_query in doc.folded_name
+            if in_name:
+                excerpt = doc.subtitle
+            elif folded_query in doc.folded_epithet:
+                excerpt = doc.epithet
+            else:
+                excerpt = search_excerpt(doc.body, doc.folded_body, folded_query)
+            results.append(
+                {
+                    "id": doc.id,
+                    "category": doc.category.key,
+                    "category_label": doc.category.label,
+                    "name": doc.name,
+                    "excerpt": excerpt,
+                    "hits": count,
+                    "in_name": in_name,
+                }
+            )
+        return {"query": query, "total": len(hits), "results": results}
 
     def get_fiche(self, category_key: str, entry_id: str) -> dict[str, Any] | None:
         """Détail d'une fiche ; ``None`` si la catégorie ou la fiche est inconnue."""

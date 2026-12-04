@@ -1,17 +1,60 @@
 /**
  * Items des menus Actions et Qualités de la toolbar graphe (Story 17.9).
  */
-import { useCallback, type CSSProperties } from 'react'
+import { useCallback, useMemo, type CSSProperties } from 'react'
 import type { Node, ReactFlowInstance } from 'reactflow'
 import { theme } from '../../theme'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useUiLayoutStore, type InspectorTab } from '../../store/uiLayoutStore'
 import { manualNodePositionInView } from '../../utils/manualNodePlacement'
+import type { PaletteCommand } from '../../store/commandPaletteStore'
+import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
+import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
 import type { GraphToolbarChromeTokens } from './graphToolbarTypes'
+
+/**
+ * Une commande d'« Actions ▾ » : une seule description rend le menu et, dans une scène,
+ * se publie dans la palette CTRL+K (story 20.25, lot C).
+ */
+export interface GraphActionDescriptor {
+  id: string
+  /** Libellé du menu. */
+  label: string
+  /** Libellé de la palette, s'il diffère (board `Palette`). */
+  paletteLabel?: string
+  /** Clé de `generalShortcuts.ts`. */
+  shortcut?: string
+  /** Utilisable maintenant ; sinon grisée dans le menu et absente de la palette. */
+  enabled: boolean
+  active?: boolean
+  testId?: string
+  title?: string
+  ariaLabel?: string
+  run: () => void
+}
+
+export const GRAPH_ACTIONS_PALETTE_SOURCE = 'graph-actions'
+const NO_COMMANDS: readonly PaletteCommand[] = []
+
+/** Commandes disponibles d'« Actions ▾ », telles que la palette les liste. */
+export function graphActionsToPaletteCommands(actions: readonly GraphActionDescriptor[]): PaletteCommand[] {
+  return actions
+    .filter((action) => action.enabled)
+    .map((action) => ({
+      id: `graph.${action.id}`,
+      label: action.paletteLabel ?? action.label,
+      shortcut: action.shortcut,
+      run: action.run,
+    }))
+}
 
 export interface GraphToolbarMenuItemsParams {
   chrome: GraphToolbarChromeTokens
   hasActiveDialogue: boolean
+  /** Écriture possible (pas invité, dialogue chargé) : sinon « Nouveau nœud » et « Générer nœud » sont grisés. */
+  canEditGraph?: boolean
+  /** Vue Graphe d'une scène : les commandes disponibles se publient dans la palette CTRL+K. */
+  publishToPalette?: boolean
   /** Bureau : l'inspecteur est visible, les outils s'y ouvrent au lieu d'une fenêtre flottante. */
   inspectorAvailable: boolean
   showDialoguePreviewPanel: boolean
@@ -70,6 +113,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
   const {
     chrome,
     hasActiveDialogue,
+    canEditGraph = true,
+    publishToPalette = false,
     inspectorAvailable,
     showDialoguePreviewPanel,
     onToggleDialoguePreview,
@@ -120,217 +165,150 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     [inspectorAvailable, setShowValidationToolsDropdown]
   )
 
+  const actionDescriptors = useMemo<GraphActionDescriptor[]>(
+    () => [
+      {
+        id: 'new-node',
+        label: 'Nouveau nœud',
+        testId: 'btn-new-manual-node',
+        enabled: canEditGraph,
+        run: () => {
+          const count = nodes.filter((n) => n.type === 'dialogueNode').length
+          const position = manualNodePositionInView(
+            reactFlowInstance,
+            useGraphViewStore.getState().canvasElement,
+            count
+          )
+          const node = createEmptyNode(position)
+          addNode(node)
+          // Avant la sélection : l'inspecteur lit la demande au changement de nœud.
+          useGraphViewStore.getState().requestNodeEdit(node.id)
+          setSelectedNode(node.id)
+        },
+      },
+      {
+        id: 'generate-node',
+        label: 'Générer nœud',
+        enabled: canEditGraph && Boolean(selectedNodeId),
+        run: () => setShowAIGenerationPanel(true),
+      },
+      {
+        id: 'jump-to-node',
+        label: 'Aller à un nœud (Ctrl+J)',
+        paletteLabel: 'Aller à une réplique',
+        shortcut: GRAPH_SHORTCUT_KEYS.jumpToNode,
+        enabled: true,
+        run: () => setShowJumpToNodeModal(true),
+      },
+      {
+        id: 'export-image',
+        label: 'Exporter en image (PNG/SVG)',
+        title: 'Exporter le graphe en image (PNG ou SVG)',
+        enabled: Boolean(reactFlowInstance),
+        run: handleOpenExportDialog,
+      },
+      {
+        id: 'export-unity',
+        label: 'Export Unity',
+        testId: 'btn-export-unity',
+        title: 'Exporter le dialogue au format Unity JSON',
+        ariaLabel: 'Export Unity',
+        enabled: nodes.length > 0,
+        run: () => void handleExportUnity(),
+      },
+      {
+        id: 'preview-export',
+        label: 'Prévisualiser export',
+        testId: 'btn-preview-export',
+        title: "Prévisualiser l'export Unity avant téléchargement",
+        ariaLabel: 'Prévisualiser export',
+        enabled: nodes.length > 0,
+        run: () => void handlePreviewExport(),
+      },
+      {
+        id: 'filters',
+        label: 'Filtres',
+        testId: 'btn-filters-panel',
+        enabled: hasActiveDialogue,
+        run: () => setShowFiltersPanel((v) => !v),
+      },
+      {
+        id: 'flow-simulation',
+        label: 'Simulation flow',
+        enabled: hasActiveDialogue,
+        active: showFlowSimulationPanel,
+        run: () => setShowFlowSimulationPanel((v) => !v),
+      },
+      {
+        id: 'game-systems',
+        label: 'Systèmes de jeu',
+        testId: 'btn-game-systems-integration-panel',
+        title: 'Afficher les systèmes de jeu utilisables dans les dialogues (FR94)',
+        enabled: hasActiveDialogue,
+        active: showGameSystemsIntegrationPanel,
+        run: () => setShowGameSystemsIntegrationPanel((v) => !v),
+      },
+    ],
+    [
+      addNode,
+      canEditGraph,
+      createEmptyNode,
+      handleExportUnity,
+      handlePreviewExport,
+      handleOpenExportDialog,
+      hasActiveDialogue,
+      nodes,
+      reactFlowInstance,
+      selectedNodeId,
+      setSelectedNode,
+      setShowAIGenerationPanel,
+      setShowFiltersPanel,
+      setShowFlowSimulationPanel,
+      setShowGameSystemsIntegrationPanel,
+      setShowJumpToNodeModal,
+      showFlowSimulationPanel,
+      showGameSystemsIntegrationPanel,
+    ]
+  )
+
+  // Story 20.5 : dans une scène, les commandes d'« Actions ▾ » sont aussi dans la palette.
+  usePublishPaletteCommands(
+    GRAPH_ACTIONS_PALETTE_SOURCE,
+    publishToPalette ? graphActionsToPaletteCommands(actionDescriptors) : NO_COMMANDS
+  )
+
   const renderActionsMenuItems = useCallback(() => {
     return (
       <>
-        <button
-          data-testid="btn-new-manual-node"
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            const count = nodes.filter((n) => n.type === 'dialogueNode').length
-            const position = manualNodePositionInView(
-              reactFlowInstance,
-              useGraphViewStore.getState().canvasElement,
-              count
-            )
-            const node = createEmptyNode(position)
-            addNode(node)
-            // Avant la sélection : l'inspecteur lit la demande au changement de nœud.
-            useGraphViewStore.getState().requestNodeEdit(node.id)
-            setSelectedNode(node.id)
-          }}
-          style={dropdownItemStyle(chrome, false, false)}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
-        >
-          Nouveau nœud
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            setShowAIGenerationPanel(true)
-          }}
-          disabled={!selectedNodeId}
-          style={dropdownItemStyle(chrome, false, !selectedNodeId)}
-          onMouseEnter={(e) => {
-            if (selectedNodeId) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
-        >
-          Générer nœud
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            setShowJumpToNodeModal(true)
-          }}
-          style={dropdownItemStyle(chrome, false, false)}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
-        >
-          Aller à un nœud (Ctrl+J)
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            handleOpenExportDialog()
-          }}
-          disabled={!reactFlowInstance}
-          style={dropdownItemStyle(chrome, false, !reactFlowInstance)}
-          onMouseEnter={(e) => {
-            if (reactFlowInstance) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
-          title="Exporter le graphe en image (PNG ou SVG)"
-        >
-          Exporter en image (PNG/SVG)
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-export-unity"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            void handleExportUnity()
-          }}
-          disabled={nodes.length === 0}
-          style={dropdownItemStyle(chrome, false, nodes.length === 0)}
-          onMouseEnter={(e) => {
-            if (nodes.length > 0) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
-          title="Exporter le dialogue au format Unity JSON"
-          aria-label="Export Unity"
-        >
-          Export Unity
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-preview-export"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            void handlePreviewExport()
-          }}
-          disabled={nodes.length === 0}
-          style={dropdownItemStyle(chrome, false, nodes.length === 0)}
-          onMouseEnter={(e) => {
-            if (nodes.length > 0) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
-          title="Prévisualiser l'export Unity avant téléchargement"
-          aria-label="Prévisualiser export"
-        >
-          Prévisualiser export
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-filters-panel"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            setShowFiltersPanel((v) => !v)
-          }}
-          disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, false, !hasActiveDialogue)}
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
-        >
-          Filtres
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            setShowFlowSimulationPanel((v) => !v)
-          }}
-          disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showFlowSimulationPanel, !hasActiveDialogue)}
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showFlowSimulationPanel
-              ? theme.button.default.background
-              : 'transparent'
-          }}
-        >
-          Simulation flow
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-game-systems-integration-panel"
-          onClick={() => {
-            setShowActionsDropdown(false)
-            setShowGameSystemsIntegrationPanel((v) => !v)
-          }}
-          disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showGameSystemsIntegrationPanel, !hasActiveDialogue)}
-          title="Afficher les systèmes de jeu utilisables dans les dialogues (FR94)"
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showGameSystemsIntegrationPanel
-              ? theme.button.default.background
-              : 'transparent'
-          }}
-        >
-          Systèmes de jeu
-        </button>
+        {actionDescriptors.map((action) => (
+          <button
+            key={action.id}
+            data-testid={action.testId}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setShowActionsDropdown(false)
+              action.run()
+            }}
+            disabled={!action.enabled}
+            style={dropdownItemStyle(chrome, action.active ?? false, !action.enabled)}
+            onMouseEnter={(e) => {
+              if (action.enabled) e.currentTarget.style.backgroundColor = theme.state.hover.background
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = action.active
+                ? theme.button.default.background
+                : 'transparent'
+            }}
+            title={action.title}
+            aria-label={action.ariaLabel}
+          >
+            {action.label}
+          </button>
+        ))}
       </>
     )
-  }, [
-    addNode,
-    chrome,
-    createEmptyNode,
-    handleExportUnity,
-    handlePreviewExport,
-    handleOpenExportDialog,
-    hasActiveDialogue,
-    nodes,
-    reactFlowInstance,
-    selectedNodeId,
-    setSelectedNode,
-    setShowAIGenerationPanel,
-    setShowActionsDropdown,
-    setShowFiltersPanel,
-    setShowFlowSimulationPanel,
-    setShowGameSystemsIntegrationPanel,
-    setShowJumpToNodeModal,
-    showFlowSimulationPanel,
-    showGameSystemsIntegrationPanel,
-  ])
+  }, [actionDescriptors, chrome, setShowActionsDropdown])
 
   const renderQualityMenuItems = useCallback(() => {
     return (

@@ -3,8 +3,8 @@
  * Lecture seule ; « Synchroniser » relit une fiche depuis Notion (écrivain seulement).
  * Sous 1024 px, les trois colonnes s'empilent.
  */
-import { useCallback, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   GDD_FICHES_QUERY_KEY,
@@ -13,7 +13,10 @@ import {
   listGddFiches,
   syncGddEntity,
 } from '../../api/gddFiches'
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useNewScene } from '../../hooks/useNewScene'
+import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import {
@@ -24,6 +27,9 @@ import {
 } from '../../theme/redesignTokens'
 import { AccountMenu } from '../layout/AccountMenu'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
+import { SceneSearchButton } from '../scene/shell/SceneHeader'
+import { ScenePalette } from '../scene/palette/ScenePalette'
+import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { FicheArticle } from './FicheArticle'
 import { FichesCategoryColumn } from './FichesCategoryColumn'
 import { FichesListColumn } from './FichesListColumn'
@@ -36,10 +42,35 @@ import {
 import { fichesHairline, fichesMonoLabel } from './fichesStyles'
 
 export const FICHES_WIDE_QUERY = '(min-width: 1024px)'
+export const FICHES_COMPACT_QUERY = '(max-width: 767px)'
 
 export function GddFichesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const stacked = !useMediaQuery(FICHES_WIDE_QUERY)
+  const compact = useMediaQuery(FICHES_COMPACT_QUERY)
+  const navigate = useNavigate()
+  const { canCreate, createNewScene } = useNewScene()
+
+  useKeyboardShortcuts(
+    [
+      {
+        key: 'ctrl+k',
+        // Une sélection de texte reste intacte : sa réécriture arrive avec 20.13.
+        handler: openScenePaletteUnlessSelection,
+        description: 'Ouvrir la palette de commandes',
+      },
+    ],
+    [],
+  )
+  // Pas de scène ici : ni répliques, ni commandes du graphe ou de la scène.
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const list: PaletteCommand[] = []
+    if (canCreate) {
+      list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
+    }
+    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    return list
+  }, [canCreate, createNewScene, navigate])
   const queryClient = useQueryClient()
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
@@ -130,10 +161,12 @@ export function GddFichesPage() {
           height: 48,
           flex: 'none',
           boxSizing: 'border-box',
-          display: 'flex',
+          display: 'grid',
+          gridTemplateColumns: compact
+            ? 'minmax(0, 1fr) auto auto'
+            : 'minmax(0, 1fr) minmax(0, 380px) minmax(0, 1fr)',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 20,
+          gap: compact ? 9 : 20,
           padding: stacked ? '0 14px' : '0 20px',
           borderBottom: fichesHairline,
         }}
@@ -183,7 +216,10 @@ export function GddFichesPage() {
             )}
           </nav>
         </div>
-        <AccountMenu />
+        <SceneSearchButton compact={compact} />
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <AccountMenu />
+        </div>
       </header>
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: stacked ? 'column' : 'row' }}>
@@ -262,6 +298,7 @@ export function GddFichesPage() {
         <span style={{ flex: 1 }} />
         <span>LECTURE SEULE · LES FICHES SE MODIFIENT DANS NOTION</span>
       </footer>
+      <ScenePalette openSceneId={null} commands={paletteCommands} />
     </div>
   )
 }

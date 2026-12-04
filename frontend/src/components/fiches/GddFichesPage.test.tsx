@@ -10,8 +10,9 @@ import { useAuthStore } from '../../store/authStore'
 
 vi.mock('../../api/gddFiches', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/gddFiches')>()
-  return { ...actual, listGddFiches: vi.fn(), getGddFiche: vi.fn(), syncGddEntity: vi.fn() }
+  return { ...actual, listGddFiches: vi.fn(), getGddFiche: vi.fn(), syncGddEntity: vi.fn(), searchGddFiches: vi.fn() }
 })
+vi.mock('../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
 vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
 vi.mock('../context/GddEntityHistoryViewer', () => ({
   GddEntityHistoryViewer: ({ categoryStem, entityName }: { categoryStem: string; entityName: string }) => (
@@ -20,7 +21,10 @@ vi.mock('../context/GddEntityHistoryViewer', () => ({
 }))
 vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
 
-import { getGddFiche, listGddFiches, syncGddEntity } from '../../api/gddFiches'
+import { getGddFiche, listGddFiches, searchGddFiches, syncGddEntity } from '../../api/gddFiches'
+import { listUnityDialogues } from '../../api/unityDialogues'
+import { useCommandPaletteStore } from '../../store/commandPaletteStore'
+import { useGraphStore } from '../../store/graphStore'
 import { GddFichesPage } from './GddFichesPage'
 import { NO_USES_TEXT } from './FicheArticle'
 
@@ -107,10 +111,22 @@ beforeEach(() => {
     return detailOf(all.find((f) => f.id === id)!)
   })
   setRole('writer')
+  vi.mocked(listUnityDialogues).mockResolvedValue({
+    dialogues: [
+      { filename: 'forgeron.json', file_path: '', size_bytes: 0, modified_time: '2026-12-02T09:00:00', title: 'Rencontre avec le forgeron itinérant', reply_count: 19 },
+    ],
+    total: 1,
+  })
+  vi.mocked(searchGddFiches).mockResolvedValue({
+    query: 'forge', total: 1,
+    results: [{ id: 'grish', category: 'personnages', category_label: 'Personnages', name: 'Grish T’vok', excerpt: 'La Forge ambulante', hits: 3, in_name: false }],
+  })
+  useCommandPaletteStore.setState({ isOpen: false, commandSources: {} })
 })
 
 afterEach(() => {
   vi.clearAllMocks()
+  useCommandPaletteStore.getState().close()
 })
 
 describe('GddFichesPage', () => {
@@ -336,5 +352,53 @@ describe('GddFichesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Synchroniser' })).toBeEnabled())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('en-tête : champ « Rechercher, aller à… CTRL+K » (sans « demander ») qui ouvre la palette', async () => {
+    renderPage()
+    await screen.findByText('FICHES DU GDD — 4')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rechercher, aller à… CTRL+K' }))
+
+    expect(screen.getByRole('dialog', { name: 'Chercher, aller à, faire' })).toBeInTheDocument()
+    expect(screen.queryByText(/demander/)).toBeNull()
+  })
+
+  it('palette sur l’écran Fiches : ni RÉPLIQUES ni commandes du graphe ; une fiche s’ouvre ici', async () => {
+    // Un graphe resté en mémoire d'une scène précédente ne doit pas fournir de répliques.
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { line: 'La forge chante.' } }],
+    })
+    renderPage()
+    await screen.findByText('FICHES DU GDD — 4')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.change(screen.getByTestId('scene-palette-input'), { target: { value: 'forge' } })
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual([
+        'SCÈNES',
+        'FICHES DU GDD',
+        'COMMANDES',
+      ]),
+    )
+    const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
+    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual([
+      'Nouvelle scèneALT+N',
+      'Usage et coûts',
+    ])
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'FICHES DU GDD' })).getByText('Grish T’vok'))
+    expect(screen.getByTestId('location')).toHaveTextContent('/fiches?cat=personnages&fiche=grish')
+    useGraphStore.getState().resetGraph()
+  })
+
+  it('invité : la palette ne propose pas « Nouvelle scène »', async () => {
+    setRole('guest')
+    renderPage()
+    await screen.findByText('FICHES DU GDD — 4')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+
+    const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
+    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(['Usage et coûts'])
   })
 })

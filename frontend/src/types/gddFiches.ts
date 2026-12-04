@@ -64,3 +64,23 @@ export interface GddSyncEntityResponse {
   resolved_name?: string | null
   notion_page_id?: string | null
 }
+
+/** Une fiche trouvée par la palette CTRL+K (story 20.25, lot C). */
+export interface GddFicheSearchHit {
+  id: string
+  /** Dossier de `data/GDD_categories`. */
+  category: string
+  category_label: string
+  name: string
+  /** Épithète si le nom correspond, sinon extrait centré sur la correspondance. */
+  excerpt: string
+  hits: number
+  in_name: boolean
+}
+
+export interface GddFichesSearchResponse {
+  query: string
+  /** Fiches trouvées, avant la limite. */
+  total: number
+  results: GddFicheSearchHit[]
+}

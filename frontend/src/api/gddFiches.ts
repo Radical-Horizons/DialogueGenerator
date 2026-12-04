@@ -6,6 +6,7 @@ import apiClient from './client'
 import type {
   GddFicheDetail,
   GddFichesListResponse,
+  GddFichesSearchResponse,
   GddSyncEntityResponse,
 } from '../types/gddFiches'
 
@@ -24,6 +25,19 @@ export async function getGddFiche(category: string, id: string): Promise<GddFich
   const { data } = await apiClient.get<GddFicheDetail>(
     `/api/v1/gdd-fiches/${encodeURIComponent(category)}/${encodeURIComponent(id)}`,
   )
+  return data
+}
+
+/** Recherche plein texte des fiches (palette CTRL+K) ; `q` d'au moins 2 caractères. */
+export async function searchGddFiches(
+  q: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<GddFichesSearchResponse> {
+  const { data } = await apiClient.get<GddFichesSearchResponse>('/api/v1/gdd-fiches/search', {
+    params: { q, limit },
+    signal,
+  })
   return data
 }
 

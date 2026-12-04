@@ -54,6 +54,15 @@ export const nightTokens = {
     inputBorder: '#6a6a78',
   },
 
+  /** Palette CTRL+K (board `Palette`, story 20.25 lot C) : voile, cadre, rangée choisie, surlignage. */
+  palette: {
+    scrim: 'rgba(8, 8, 11, 0.64)',
+    border: 'rgba(255, 255, 255, 0.12)',
+    shadow: '0 28px 72px rgba(0, 0, 0, 0.6)',
+    selectedBg: 'rgba(79, 127, 255, 0.10)',
+    highlight: 'rgba(143, 176, 255, 0.26)',
+  },
+
   /** Bordures des nœuds du graphe (écran 2e) : neutre par défaut, renforcée si validé. */
   nodeBorder: {
     default: '#3d3d46',

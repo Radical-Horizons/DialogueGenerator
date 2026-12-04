@@ -242,7 +242,7 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
 | Sélection multiple, opérations par lot, génération de lot | Lasso du graphe + barre de lot actuelle ; tiroir Lot (`Lot`) | 20.12, 18.11 | ☐ |
 | Accepter / Rejeter / Régénérer, historique, Voir le prompt | Pied de carte « à valider », revue en série, Versions, Contexte | 20.7, 20.12, 20.17, 20.25 | ☐ |
 | Tags de nœud, badge GDD↑, COND. | Puces ; lentille Technique | 20.9 | ☐ |
-| Export PNG/SVG, export Unity, filtres, CTRL+J, carte | « Actions ▾ » dans la barre de vue des trois vues, et palette ; inchangés | 20.5, 20.1 | ☐ |
+| Export PNG/SVG, export Unity, filtres, CTRL+J, carte | « Actions ▾ » dans la barre de vue des trois vues, et palette ; inchangés | 20.5, 20.1 | ☐ (palette : ☑ `scene-palette.spec.ts`, spec `spec-20-25c-palette-ctrl-k.md`) |
 | Aperçu de scénario (P) | Vue Jouer | 20.24 | ☐ |
 | `/usage`, Profils d'auteur | `/usage` : écran existant dans l'enveloppe Scène ; Profils d'auteur : écran des voix et des templates, à créer ; **non redessinés dans cette proposition** | 20.5, 20.27 | ☐ |
 | Liste des dialogues : collections, export et validation par lot, journal d'export, filtres date et auteur | Accueil | 20.26 | ☐ |
