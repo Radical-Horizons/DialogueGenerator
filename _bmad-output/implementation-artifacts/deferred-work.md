@@ -543,10 +543,6 @@
   evidence: Revue 20.28 — le journal est désormais une entrée par enregistrement, relue à l'ouverture ; les saisies entre deux tentatives d'autosave hors ligne (jusqu'à 3 s) ne sont pas journalisées.
 
 - source_spec: none
-  summary: Story 20.25, lot B — écran Fiches du GDD ouvert depuis le classeur (board `Fiches`) : fiches comptées sur disque, en lecture seule, état de la synchro Notion, « Synchroniser » par fiche (`sync-entity`), « UTILISÉE DANS » (endpoint à créer) et historique d'une fiche (`GddEntityHistoryViewer`) ; ligne « Colonne Contexte GDD » du README § 13 couverte par sa spec e2e.
-  evidence: Découpage de la story 20.25 en lots A/B/C approuvé par l'auteur le 2026-12-03 ; livrable indépendant du tiroir Contexte (lot A).
-
-- source_spec: none
   summary: Story 20.25, lot C — palette CTRL+K du board `Palette` : scènes, répliques, fiches et commandes avec leur raccourci (table unique `generalShortcuts.ts`), sans sélection de texte seulement, commandes des stories non livrées masquées, recherche plein texte du GDD (endpoint à créer), le champ d'en-tête ne dit pas « demander » avant 20.22.
   evidence: Découpage de la story 20.25 en lots A/B/C approuvé par l'auteur le 2026-12-03 ; livrable indépendant du tiroir Contexte (lot A).
 
@@ -565,3 +561,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: L'action `validateLoreExplicit` du store n'a aucun appelant en production : la validation lore explicite n'est atteignable depuis aucun écran.
   evidence: Revue 20.25 lot A — seuls les tests l'appellent ; antérieur à la story.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
+  summary: Les POST de synchro GDD autres que `sync-entity` (`/sync` par catégorie, synchro complète, archives) restent ouverts à l'invité.
+  evidence: Revue 20.25 lot B — seul `sync-entity` a reçu `require_non_guest` ; `/sync` écrit pourtant une base entière ; antérieur à la story.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
+  summary: L'écran Fiches relit les 333 fiches et toutes les fiches de scène à chaque liste et à chaque détail, sans cache d'usage.
+  evidence: Revue 20.25 lot B — 0,2–0,4 s par fiche ouverte aujourd'hui ; un cache à empreinte comme `_NameIndexCache` suffira si le GDD grossit.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
+  summary: « SYNCHRONISÉE LE » vient de la date du fichier de la fiche, réécrite par un `git pull` ; la synchro devrait poser son propre horodatage dans la fiche.
+  evidence: Revue 20.25 lot B — `data/GDD_categories/**` change à chaque fusion ; la date affichée devient celle du pull pour des fiches que personne n'a synchronisées.

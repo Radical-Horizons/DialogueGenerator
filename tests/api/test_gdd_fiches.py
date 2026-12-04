@@ -1,0 +1,355 @@
+"""Écran « Fiches du GDD » (story 20.25, lot B) : GET /api/v1/gdd-fiches et détail."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Iterator
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.dependencies import get_config_service, get_document_persistence_service
+from api.main import app
+from api.routers.auth import get_current_user
+from api.routers.gdd_fiches import get_gdd_fiches_root
+from services.configuration_service import ConfigurationService
+
+SPECIES_ID = "1a16e4d2-1b45-8062-aaa7-f39bb07d72f8"
+COMMUNITY_ID = "1dd6e4d2-1b45-8074-9a3b-c0eca157003c"
+PLACE_ID = "1b46e4d2-1b45-802a-8cc1-d19eea05d87d"
+LANGUAGE_ID = "3281eb7f-6c69-431b-9258-ff09a8356ce7"
+UNKNOWN_ID = "99999999-0000-0000-0000-000000000000"
+NPC_ID = "1b46e4d2-1b45-8081-992e-febbfed44a5d"
+PC_ID = "2b46e4d2-1b45-8081-992e-febbfed44a5d"
+LONELY_ID = "3b46e4d2-1b45-8081-992e-febbfed44a5d"
+
+
+def _fiche(name: str, page_id: str, values: dict[str, Any], sections: dict[str, str] | None = None,
+           titles: dict[str, str] | None = None) -> dict[str, Any]:
+    """Fiche GDD au format des shards."""
+    return {
+        "Nom": name,
+        "values": values,
+        "sections": sections or {},
+        "section_titles": titles or {},
+        "notion_page_id": page_id,
+    }
+
+
+def _write(folder: Path, record: dict[str, Any]) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{record['Nom'].replace(' ', '_')}_{record['notion_page_id']}.json").write_text(
+        json.dumps(record, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def gdd_root(tmp_path: Path) -> Path:
+    """GDD minimal : les cinq dossiers et un monolithe (langues) pour les relations."""
+    root = tmp_path / "GDD_categories"
+    _write(root / "personnages", _fiche(
+        "Forgeron Test",
+        NPC_ID,
+        {
+            "Type": "PNJ secondaire",
+            "Épithète": "La Forge ambulante",
+            "Occupation": "Forge itinérante",
+            "État": "A relire",
+            "Dernière modification": "2026-07-22T20:27:00.000Z",
+            "Espèce": SPECIES_ID,
+            "Âge ou Nuées depuis la naissance": "47",
+            "Pronoms (pour dialogues)": "il/lui",
+            "Communautés": f"{COMMUNITY_ID}, {UNKNOWN_ID}",
+            "Lieux de vie": f"{PLACE_ID}; ",
+            "Alias": "Le Forgeron Vivant",
+        },
+        sections={
+            "resume": "Un artisan.",
+            "vide": "  ",
+            "guides": '<pdf src="file://guide.pdf"></pdf>',
+            "voix": f'Direct.<br>Vit à <mention-page url="https://app.notion.com/p/{PLACE_ID.replace("-", "")}"/>.',
+        },
+        titles={
+            "resume": "Résumé de la fiche",
+            "vide": "Vide",
+            "guides": "Guides",
+            "voix": "Voix et présence",
+        },
+    ))
+    _write(root / "personnages", _fiche("Héroïne Test", PC_ID, {"Type": "PJ", "État": "Implémenté"}))
+    _write(root / "personnages", _fiche("Solitaire", LONELY_ID, {"Type": "PNJ tertiaire"}))
+    _write(root / "lieux", _fiche("Atelier Test", PLACE_ID, {"Type": "Lieu secondaire"}))
+    _write(root / "especes", _fiche("Moribandons", SPECIES_ID, {"Type": "Espèce civilisée"}))
+    _write(root / "communautes", _fiche(
+        "Artisans", COMMUNITY_ID, {"Type": "Faction mineure", "Langues": LANGUAGE_ID}
+    ))
+    (root / "objets").mkdir()
+    (root / "Langues.json").write_text(
+        json.dumps([_fiche("Langue des forges", LANGUAGE_ID, {})], ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return root
+
+
+@pytest.fixture
+def dialogue_dir(tmp_path: Path) -> Path:
+    """Dossier des dialogues ; les fiches de scène vont dans ``tmp_path/Scenes``."""
+    path = tmp_path / "Dialogue"
+    path.mkdir()
+    (tmp_path / "Scenes").mkdir()
+    return path
+
+
+def _scene(dialogue_dir: Path, scene_id: str, sheet: dict[str, Any], replies: int,
+           title: str | None = None) -> None:
+    nodes = [{"id": f"N{i}", "speaker": "NPC", "line": f"Réplique {i}"} for i in range(replies)]
+    nodes.append({"id": "VIDE", "speaker": "NPC", "line": "  "})
+    document: dict[str, Any] = {"schemaVersion": "1.1.0", "nodes": nodes}
+    if title:
+        document["title"] = title
+    (dialogue_dir / f"{scene_id}.json").write_text(json.dumps(document), encoding="utf-8")
+    (dialogue_dir.parent / "Scenes" / f"{scene_id}.scene.json").write_text(
+        json.dumps(sheet, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def persistence() -> MagicMock:
+    """Droit de lister : tout sauf les dialogues ``prive_*``."""
+    service = MagicMock()
+    service.can_list.side_effect = lambda document_id, _user, _path: not document_id.startswith("prive")
+    return service
+
+
+@pytest.fixture
+def client(gdd_root: Path, dialogue_dir: Path, persistence: MagicMock) -> Iterator[TestClient]:
+    """Client dont le GDD et les dialogues sont temporaires."""
+    config = MagicMock(spec=ConfigurationService)
+    config.get_unity_dialogues_path.return_value = dialogue_dir
+    app.dependency_overrides[get_config_service] = lambda: config
+    app.dependency_overrides[get_gdd_fiches_root] = lambda: gdd_root
+    app.dependency_overrides[get_document_persistence_service] = lambda: persistence
+    yield TestClient(app)
+    for dep in (get_config_service, get_gdd_fiches_root, get_document_persistence_service):
+        app.dependency_overrides.pop(dep, None)
+
+
+def _category(payload: dict[str, Any], key: str) -> dict[str, Any]:
+    return next(c for c in payload["categories"] if c["key"] == key)
+
+
+def _by_name(category: dict[str, Any], name: str) -> dict[str, Any]:
+    return next(f for f in category["fiches"] if f["name"] == name)
+
+
+def test_list_counts_the_five_categories_in_board_order(client: TestClient) -> None:
+    """Les cinq catégories dans l'ordre du board, comptées sur disque ; total cumulé."""
+    payload = client.get("/api/v1/gdd-fiches").json()
+
+    assert [c["key"] for c in payload["categories"]] == [
+        "personnages", "lieux", "objets", "especes", "communautes",
+    ]
+    assert [c["count"] for c in payload["categories"]] == [3, 1, 0, 1, 1]
+    assert payload["total"] == 6
+    assert _category(payload, "especes")["category_file"] == "Espèces.json"
+
+
+def test_list_summary_carries_notion_state_and_sync_date(client: TestClient) -> None:
+    """Résumé : id Notion, type, épithète, état, dernière modification et date du fichier."""
+    fiche = _by_name(_category(client.get("/api/v1/gdd-fiches").json(), "personnages"), "Forgeron Test")
+
+    assert fiche["id"] == NPC_ID
+    assert fiche["type"] == "PNJ secondaire"
+    assert fiche["epithet"] == "La Forge ambulante"
+    assert fiche["notion_state"] == "A relire"
+    assert fiche["notion_modified_at"] == "2026-07-22T20:27:00.000Z"
+    assert fiche["synced_at"]
+    assert fiche["uses"] == []
+
+
+def test_detail_resolves_relations_and_drops_unknown_ids(client: TestClient) -> None:
+    """Faits : relations en noms, id inconnu omis, âge en Nuées, champ vide omis."""
+    response = client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}")
+
+    assert response.status_code == 200
+    detail = response.json()
+    assert detail["facts"] == [
+        {"label": "ESPÈCE", "value": "Moribandons"},
+        {"label": "OCCUPATION", "value": "Forge itinérante"},
+        {"label": "ÂGE", "value": "47 Nuées"},
+        {"label": "PRONOMS", "value": "il/lui"},
+        {"label": "COMMUNAUTÉS", "value": "Artisans"},
+        {"label": "LIEUX DE VIE", "value": "Atelier Test"},
+    ]
+    assert detail["aliases"] == "Le Forgeron Vivant"
+    assert detail["category_file"] == "Personnages.json"
+
+
+def test_detail_resolves_relations_from_root_monoliths(client: TestClient) -> None:
+    """Une relation vers une base hors des cinq dossiers (monolithe racine) se résout aussi."""
+    detail = client.get(f"/api/v1/gdd-fiches/communautes/{COMMUNITY_ID}").json()
+
+    assert {"label": "LANGUES", "value": "Langue des forges"} in detail["facts"]
+
+
+def test_detail_sections_follow_titles_order_and_skip_empty(client: TestClient) -> None:
+    """Sections dans l'ordre de ``section_titles`` ; mentions résolues, pièces jointes retirées, vides omises."""
+    detail = client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}").json()
+
+    assert detail["sections"] == [
+        {"title": "Résumé de la fiche", "text": "Un artisan."},
+        {"title": "Voix et présence", "text": "Direct.\nVit à Atelier Test."},
+    ]
+
+
+@pytest.mark.parametrize("path", [
+    f"/api/v1/gdd-fiches/personnages/{UNKNOWN_ID}",
+    f"/api/v1/gdd-fiches/dialogues/{NPC_ID}",
+    f"/api/v1/gdd-fiches/lieux/{NPC_ID}",
+])
+def test_unknown_fiche_or_category_is_404(client: TestClient, path: str) -> None:
+    """Fiche absente, catégorie hors board ou mauvaise catégorie : 404."""
+    assert client.get(path).status_code == 404
+
+
+def test_usage_by_entry_id_name_and_role(client: TestClient, dialogue_dir: Path) -> None:
+    """Une scène cite une fiche par ``entryId``, sinon par nom et catégorie ; rôle et répliques."""
+    _scene(dialogue_dir, "rencontre", {
+        "npcs": [{"entryId": NPC_ID, "name": "Autre nom"}],
+        "pc": {"entryId": None, "name": "héroïne test"},
+        "place": {"entryId": None, "name": "Atelier Test"},
+        "linkedEntries": [{"category": "species", "name": "Moribandons", "entryId": SPECIES_ID}],
+    }, replies=19, title="Rencontre avec le forgeron")
+    _scene(dialogue_dir, "sans_titre", {"npcs": [], "pc": {"entryId": PC_ID, "name": "x"}}, replies=2)
+
+    payload = client.get("/api/v1/gdd-fiches").json()
+    persos = _category(payload, "personnages")
+
+    assert _by_name(persos, "Forgeron Test")["uses"] == [
+        {"scene_id": "rencontre", "title": "Rencontre avec le forgeron", "role": "PNJ", "reply_count": 19},
+    ]
+    assert [(u["scene_id"], u["role"], u["title"]) for u in _by_name(persos, "Héroïne Test")["uses"]] == [
+        ("rencontre", "PJ", "Rencontre avec le forgeron"),
+        ("sans_titre", "PJ", "Sans titre"),
+    ]
+    assert _by_name(_category(payload, "lieux"), "Atelier Test")["uses"][0]["role"] == "LIEU"
+    assert _by_name(_category(payload, "especes"), "Moribandons")["uses"][0]["role"] == "FICHE LIÉE"
+    assert _by_name(persos, "Solitaire")["uses"] == []
+    detail = client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}").json()
+    assert detail["uses"][0]["reply_count"] == 19
+
+
+def test_usage_hides_scenes_the_user_cannot_list(client: TestClient, dialogue_dir: Path) -> None:
+    """Une scène que l'utilisateur ne peut pas lister n'apparaît pas."""
+    _scene(dialogue_dir, "prive_autre", {"npcs": [{"entryId": NPC_ID, "name": "x"}]}, replies=3)
+
+    detail = client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}").json()
+
+    assert detail["uses"] == []
+
+
+def test_dialogue_without_scene_sheet_is_not_a_use(client: TestClient, dialogue_dir: Path) -> None:
+    """Un dialogue sans fiche de scène (import ancien) n'est pas compté."""
+    (dialogue_dir / "ancien.json").write_text(
+        json.dumps({"nodes": [{"id": "START", "speaker": "Forgeron Test", "line": "Salut"}]}),
+        encoding="utf-8",
+    )
+
+    assert client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}").json()["uses"] == []
+
+
+@pytest.fixture
+def as_guest() -> Iterator[None]:
+    """Session invitée."""
+    app.dependency_overrides[get_current_user] = lambda: {
+        "sub": "guest-sonde", "sid": "sonde", "role": "guest", "username": "invité",
+    }
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_guest_reads_fiches(client: TestClient, as_guest: None) -> None:
+    """L'invité lit la liste et le détail."""
+    assert client.get("/api/v1/gdd-fiches").status_code == 200
+    assert client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}").status_code == 200
+
+
+@pytest.mark.p0
+def test_guest_cannot_sync_an_entity(client: TestClient, as_guest: None) -> None:
+    """``sync-entity`` écrit le GDD : refusé à l'invité (corps valide, garde sur le rôle)."""
+    response = client.post(
+        "/api/v1/gdd-notion-sync/sync-entity",
+        json={"name": "Forgeron Test", "category_file": "Personnages.json"},
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.fixture
+def as_writer() -> Iterator[dict[str, Any]]:
+    """Session d'un compte auteur."""
+    user: dict[str, Any] = {"sub": "auteur", "role": "writer", "username": "auteur"}
+    app.dependency_overrides[get_current_user] = lambda: user
+    yield user
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_writer_sync_entity_is_not_refused(client: TestClient, as_writer: dict[str, Any]) -> None:
+    """Un compte non invité passe la garde : le service de synchro est appelé."""
+    from api.dependencies import get_gdd_notion_sync_service
+
+    svc = MagicMock()
+    svc.sync_entity_by_name = AsyncMock(return_value={
+        "success": True, "message": "ok", "query_name": "Forgeron Test",
+        "resolved_name": "Forgeron Test", "notion_page_id": NPC_ID,
+    })
+    app.dependency_overrides[get_gdd_notion_sync_service] = lambda: svc
+    try:
+        response = client.post(
+            "/api/v1/gdd-notion-sync/sync-entity",
+            json={"name": "Forgeron Test", "category_file": "Personnages.json"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_gdd_notion_sync_service, None)
+
+    assert response.status_code == 200
+    assert response.json()["notion_page_id"] == NPC_ID
+    svc.sync_entity_by_name.assert_awaited_once()
+    assert svc.sync_entity_by_name.await_args.kwargs["name"] == "Forgeron Test"
+
+
+def test_usage_asks_can_list_with_id_user_and_path(
+    client: TestClient, dialogue_dir: Path, persistence: MagicMock, as_writer: dict[str, Any]
+) -> None:
+    """Le droit de lister est demandé avec (id du dialogue, utilisateur courant, chemin du fichier)."""
+    _scene(dialogue_dir, "rencontre", {"npcs": [{"entryId": NPC_ID, "name": "x"}]}, replies=1)
+
+    client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}")
+
+    persistence.can_list.assert_any_call("rencontre", as_writer, dialogue_dir / "rencontre.json")
+    document_id, user, path = persistence.can_list.call_args.args
+    assert isinstance(path, Path)
+    assert user is as_writer
+
+
+def test_clean_notion_markup_tables_images_and_unknown_mentions() -> None:
+    """Tableau : une ligne par rangée ; image markdown retirée ; mention inconnue : texte gardé."""
+    from services.gdd_fiches_service import clean_notion_markup
+
+    table = "<table>\n<tr><td>Force</td><td>12</td></tr>\n<tr><td>Ruse</td><td>4</td></tr>\n</table>"
+    assert clean_notion_markup(table, {}) == "Force · 12\nRuse · 4"
+    assert clean_notion_markup("Avant ![carte](https://x/carte.png) après", {}) == "Avant  après"
+    mention = f'Voir <mention-page url="https://app.notion.com/p/{UNKNOWN_ID.replace("-", "")}">la Forge</mention-page>.'
+    assert clean_notion_markup(mention, {}) == "Voir la Forge."
+
+
+def test_fiche_without_notion_page_id_is_not_listed(client: TestClient, gdd_root: Path) -> None:
+    """Une fiche sans ``notion_page_id`` n'a pas d'adresse : elle n'est pas listée."""
+    record = _fiche("Sans Id", "", {"Type": "PNJ"})
+    (gdd_root / "personnages" / "Sans_Id.json").write_text(json.dumps(record), encoding="utf-8")
+
+    persos = _category(client.get("/api/v1/gdd-fiches").json(), "personnages")
+
+    assert "Sans Id" not in [f["name"] for f in persos["fiches"]]
+    assert persos["count"] == 3

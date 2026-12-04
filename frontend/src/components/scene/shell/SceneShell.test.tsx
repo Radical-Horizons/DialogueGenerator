@@ -150,7 +150,10 @@ describe('SceneShell (story 20.5, lot A)', () => {
     ])
     expect(rows[0]).toHaveAttribute('aria-current', 'page')
     expect(rows[1]).not.toHaveAttribute('aria-current')
-    expect(within(binder).getByRole('link', { name: 'Usage et coûts' })).toHaveAttribute('href', '/usage')
+    const aroundLinks = within(within(binder).getByRole('navigation', { name: 'Autour des scènes' })).getAllByRole('link')
+    expect(aroundLinks.map((link) => link.textContent)).toEqual(['Fiches du GDD', 'Usage et coûts'])
+    expect(aroundLinks[0]).toHaveAttribute('href', '/fiches')
+    expect(aroundLinks[1]).toHaveAttribute('href', '/usage')
 
     const viewNav = screen.getByRole('navigation', { name: 'Vue de la scène' })
     expect(within(viewNav).getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')

@@ -8,7 +8,12 @@ from typing import Annotated, List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
-from api.dependencies import get_gdd_notion_sync_service, get_request_id, get_service_container
+from api.dependencies import (
+    get_gdd_notion_sync_service,
+    get_request_id,
+    get_service_container,
+    require_non_guest,
+)
 from api.routers.auth import get_current_user
 from api.schemas.gdd_notion_sync import (
     GddArchiveEntrySchema,
@@ -240,8 +245,10 @@ async def sync_gdd_notion_entity(
     body: GddNotionSyncEntityRequest,
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
     request_id: Annotated[str, Depends(get_request_id)],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
 ) -> GddNotionSyncEntityResponse:
-    """Synchronise une seule entité GDD depuis Notion (résolution fuzzy du nom)."""
+    """Synchronise une seule entité GDD depuis Notion (résolution fuzzy du nom). Refusé à l'invité."""
+    require_non_guest(current_user)
     raw = await svc.sync_entity_by_name(
         name=body.name.strip(),
         category_file=body.category_file.strip(),

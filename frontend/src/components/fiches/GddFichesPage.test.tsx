@@ -1,0 +1,340 @@
+/**
+ * Écran « Fiches du GDD » (story 20.25, lot B) : groupes, filtre, synchro, invité, fiche inconnue, liens.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import type { GddFicheDetail, GddFichesListResponse, GddFicheSummary } from '../../types/gddFiches'
+import { useAuthStore } from '../../store/authStore'
+
+vi.mock('../../api/gddFiches', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/gddFiches')>()
+  return { ...actual, listGddFiches: vi.fn(), getGddFiche: vi.fn(), syncGddEntity: vi.fn() }
+})
+vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
+vi.mock('../context/GddEntityHistoryViewer', () => ({
+  GddEntityHistoryViewer: ({ categoryStem, entityName }: { categoryStem: string; entityName: string }) => (
+    <div data-testid="history">{`${categoryStem}:${entityName}`}</div>
+  ),
+}))
+vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+
+import { getGddFiche, listGddFiches, syncGddEntity } from '../../api/gddFiches'
+import { GddFichesPage } from './GddFichesPage'
+import { NO_USES_TEXT } from './FicheArticle'
+
+const fiche = (id: string, name: string, extra: Partial<GddFicheSummary> = {}): GddFicheSummary => ({
+  id,
+  name,
+  type: 'PNJ secondaire',
+  epithet: '',
+  occupation: '',
+  notion_state: 'A relire',
+  notion_modified_at: '2026-07-22T20:27:00.000Z',
+  synced_at: '2026-12-04T08:12:00.000Z',
+  uses: [],
+  ...extra,
+})
+
+const GRISH = fiche('grish', 'Grish T’vok', {
+  epithet: 'La Forge ambulante',
+  occupation: 'Forge itinérante',
+  uses: [{ scene_id: 'forgeron', title: 'Rencontre avec le forgeron itinérant', role: 'PNJ', reply_count: 19 }],
+})
+const AIROSSA = fiche('airossa', 'Aïrossa de la Marée Basse', { occupation: 'Survivante du projet Ysellor' })
+const BORIALIS = fiche('borialis', 'Borialis', { type: 'Rêveur', epithet: "Le Rêveur qui boit l'élan" })
+
+const LIST: GddFichesListResponse = {
+  total: 4,
+  categories: [
+    {
+      key: 'personnages', label: 'Personnages', singular: 'Personnage', category_file: 'Personnages.json',
+      count: 3, fiches: [BORIALIS, GRISH, AIROSSA],
+    },
+    {
+      key: 'lieux', label: 'Lieux', singular: 'Lieu', category_file: 'Lieux.json',
+      count: 1, fiches: [fiche('atelier', 'Atelier', { type: 'Lieu secondaire' })],
+    },
+    { key: 'objets', label: 'Objets', singular: 'Objet', category_file: 'Objets.json', count: 0, fiches: [] },
+    { key: 'especes', label: 'Espèces', singular: 'Espèce', category_file: 'Espèces.json', count: 0, fiches: [] },
+    { key: 'communautes', label: 'Communautés', singular: 'Communauté', category_file: 'Communautés.json', count: 0, fiches: [] },
+  ],
+}
+
+function detailOf(summary: GddFicheSummary): GddFicheDetail {
+  return {
+    ...summary,
+    category: 'personnages',
+    category_file: 'Personnages.json',
+    aliases: '',
+    facts: [{ label: 'ESPÈCE', value: 'Moribandons' }, { label: 'ÂGE', value: '47 Nuées' }],
+    sections: [{ title: 'Résumé de la fiche', text: 'Un artisan de 3 mètres.' }],
+  }
+}
+
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+}
+
+function renderPage(url = '/fiches') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/fiches" element={<GddFichesPage />} />
+          <Route path="/scene" element={<div>scène ouverte</div>} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function setRole(role: 'writer' | 'guest') {
+  useAuthStore.setState({
+    isAuthenticated: true,
+    user: { id: '1', username: role, role, is_active: true } as never,
+  })
+}
+
+beforeEach(() => {
+  vi.mocked(listGddFiches).mockResolvedValue(LIST)
+  vi.mocked(getGddFiche).mockImplementation(async (_cat, id) => {
+    const all = LIST.categories.flatMap((c) => c.fiches)
+    return detailOf(all.find((f) => f.id === id)!)
+  })
+  setRole('writer')
+})
+
+afterEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('GddFichesPage', () => {
+  it('catégories comptées, groupes « dans les scènes » puis « autres », première fiche du premier groupe', async () => {
+    renderPage()
+
+    expect(await screen.findByText('FICHES DU GDD — 4')).toHaveAttribute('data-testid', 'fiches-total')
+    const cats = screen.getAllByTestId('fiches-category')
+    expect(cats.map((c) => c.textContent)).toEqual(['Personnages3', 'Lieux1', 'Objets0', 'Espèces0', 'Communautés0'])
+    expect(cats[0]).toHaveAttribute('aria-current', 'page')
+
+    const inScenes = screen.getByTestId('fiches-group-scenes')
+    expect(inScenes).toHaveTextContent('DANS LES SCÈNES — 1')
+    expect(within(inScenes).getByRole('button', { name: /Grish/ })).toHaveTextContent('PNJ SECONDAIRE · 1 SCÈNE')
+    const others = screen.getByTestId('fiches-group-others')
+    expect(others).toHaveTextContent('AUTRES PERSONNAGES — 2')
+    expect(within(others).getAllByTestId('fiches-item').map((b) => b.textContent)).toEqual([
+      'Aïrossa de la Marée BassePNJ SECONDAIRE',
+      'BorialisRÊVEUR',
+    ])
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grish T’vok')
+    expect(screen.getByTestId('fiches-footer-count')).toHaveTextContent('4 FICHES · 5 CATÉGORIES')
+  })
+
+  it('fiche : état Notion, ligne de synchro, faits, UTILISÉE DANS mène à la scène', async () => {
+    renderPage('/fiches?cat=personnages&fiche=grish')
+
+    expect(await screen.findByText('ESPÈCE')).toBeInTheDocument()
+    expect(screen.getByTestId('fiche-notion-state')).toHaveTextContent('NOTION · À RELIRE')
+    expect(screen.getByTestId('fiche-sync-line')).toHaveTextContent(
+      /NOTION · SYNCHRONISÉE LE \d{2}\/\d{2}\/2026 À \d{2}:\d{2}· MODIFIÉE DANS NOTION LE 22\/07\/2026/,
+    )
+    expect(screen.getByText('UTILISÉE DANS — 1')).toBeInTheDocument()
+    const link = screen.getByTestId('fiche-use-link')
+    expect(link).toHaveTextContent('Rencontre avec le forgeron itinérant')
+    expect(link).toHaveTextContent('PNJ · 19 RÉPLIQUES')
+    expect(screen.getByTestId('history')).toHaveTextContent('personnages:Grish T’vok')
+
+    fireEvent.click(link)
+    expect(await screen.findByText('scène ouverte')).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=forgeron')
+  })
+
+  it('fiche sans scène : phrase du board ; rien d’éditable', async () => {
+    renderPage('/fiches?cat=personnages&fiche=borialis')
+
+    expect(await screen.findByText(NO_USES_TEXT)).toBeInTheDocument()
+    expect(screen.getByText('UTILISÉE DANS — 0')).toBeInTheDocument()
+    const article = screen.getByTestId('fiche-article')
+    expect(within(article).queryByRole('textbox')).toBeNull()
+    expect(within(article).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('filtre sans accents ni casse (nom, épithète, occupation, type) ; aucun résultat → message du board', async () => {
+    renderPage()
+    const input = await screen.findByTestId('fiches-filter')
+    expect(input).toHaveAttribute('placeholder', 'Filtrer les personnages…')
+
+    fireEvent.change(input, { target: { value: 'AIROSSA' } })
+    expect(screen.getAllByTestId('fiches-item')).toHaveLength(1)
+    fireEvent.change(input, { target: { value: 'elan' } })
+    expect(screen.getAllByTestId('fiches-item').map((b) => b.textContent)).toEqual(['BorialisRÊVEUR'])
+    fireEvent.change(input, { target: { value: 'ysellor' } })
+    expect(screen.getAllByTestId('fiches-item')).toHaveLength(1)
+    fireEvent.change(input, { target: { value: 'rêveur' } })
+    expect(screen.getAllByTestId('fiches-item')).toHaveLength(1)
+
+    fireEvent.change(input, { target: { value: 'zzz' } })
+    expect(screen.queryAllByTestId('fiches-item')).toHaveLength(0)
+    expect(screen.getByTestId('fiches-shown-count')).toHaveTextContent('0')
+    expect(screen.getByTestId('fiches-no-match')).toHaveTextContent(
+      "Aucun personnage ne correspond. Les fiches dont le nom, l'épithète ou l'occupation contient la recherche s'affichent ici.",
+    )
+  })
+
+  it('choisir une fiche pose son id dans l’adresse ; une catégorie se choisit par lien', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /Borialis/ }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/fiches?cat=personnages&fiche=borialis')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Borialis')
+
+    fireEvent.click(screen.getAllByTestId('fiches-category')[1])
+    expect(screen.getByTestId('location')).toHaveTextContent('/fiches?cat=lieux')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Atelier')
+  })
+
+  it('fiche inconnue dans l’adresse : la première fiche de la catégorie', async () => {
+    renderPage('/fiches?cat=personnages&fiche=inconnue')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Grish T’vok')
+  })
+
+  it('Synchroniser : SYNCHRONISATION… puis liste et fiche rechargées', async () => {
+    let resolve!: (value: { success: boolean; message: string; query_name: string }) => void
+    vi.mocked(syncGddEntity).mockReturnValue(new Promise((r) => { resolve = r }))
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    await screen.findByText('ESPÈCE')
+    const listCalls = vi.mocked(listGddFiches).mock.calls.length
+    const detailCalls = vi.mocked(getGddFiche).mock.calls.length
+
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
+    expect(syncGddEntity).toHaveBeenCalledWith('Grish T’vok', 'Personnages.json')
+    expect(screen.getByTestId('fiche-sync-line')).toHaveTextContent('SYNCHRONISATION…')
+    expect(screen.getByRole('button', { name: 'Synchroniser' })).toBeDisabled()
+
+    resolve({ success: true, message: 'ok', query_name: 'Grish' })
+    await waitFor(() => expect(vi.mocked(listGddFiches).mock.calls.length).toBeGreaterThan(listCalls))
+    await waitFor(() => expect(vi.mocked(getGddFiche).mock.calls.length).toBeGreaterThan(detailCalls))
+    await waitFor(() => expect(screen.getByTestId('fiche-sync-line')).toHaveTextContent('SYNCHRONISÉE LE'))
+  })
+
+  it('échec de synchro : message en ligne, fiche intacte', async () => {
+    vi.mocked(syncGddEntity).mockRejectedValue(new Error('Notion injoignable'))
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    await screen.findByText('ESPÈCE')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("La synchronisation n'a pas abouti : Notion injoignable")
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grish T’vok')
+    expect(screen.getByText('ESPÈCE')).toBeInTheDocument()
+  })
+
+  it('réponse « success: false » : traitée comme un échec', async () => {
+    vi.mocked(syncGddEntity).mockResolvedValue({ success: false, message: 'Fiche introuvable dans Notion', query_name: 'x' })
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    await screen.findByText('ESPÈCE')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fiche introuvable dans Notion')
+  })
+
+  it('invité : lecture, pas de « Synchroniser »', async () => {
+    setRole('guest')
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    await screen.findByText('ESPÈCE')
+    expect(screen.queryByRole('button', { name: 'Synchroniser' })).toBeNull()
+  })
+
+  it('colonne gauche : Toutes les scènes, Fiches du GDD courant, Usage et coûts ; ni Profils ni Réglages', async () => {
+    renderPage()
+    const nav = await screen.findByRole('navigation', { name: 'Autour des scènes' })
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['‹ Toutes les scènes', 'Fiches du GDD', 'Usage et coûts'])
+    expect(links[0]).toHaveAttribute('href', '/scene')
+    expect(links[1]).toHaveAttribute('aria-current', 'page')
+    expect(links[2]).toHaveAttribute('href', '/usage')
+    expect(screen.queryByText(/CTRL\+K/)).toBeNull()
+  })
+
+  it('sections plus hautes que 520 px : bornées, « Lire la fiche entière » les déplie', async () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+    try {
+      renderPage('/fiches?cat=personnages&fiche=grish')
+      const more = await screen.findByRole('button', { name: /Lire la fiche entière/ })
+      expect(more).toHaveTextContent('1 SECTION')
+      expect(screen.getByTestId('fiche-sections')).toHaveStyle({ maxHeight: '520px' })
+
+      fireEvent.click(more)
+      expect(screen.queryByRole('button', { name: /Lire la fiche entière/ })).toBeNull()
+      expect(screen.getByTestId('fiche-sections')).toHaveStyle({ maxHeight: 'none' })
+    } finally {
+      height.mockRestore()
+    }
+  })
+
+  it('liste illisible : message d’erreur', async () => {
+    vi.mocked(listGddFiches).mockRejectedValue(new Error('500'))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent("Les fiches du GDD n'ont pas pu être lues.")
+  })
+
+  it('détail illisible : message d’erreur, résumé de la liste affiché', async () => {
+    vi.mocked(getGddFiche).mockRejectedValue(new Error('500'))
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    expect(await screen.findByRole('alert')).toHaveTextContent("Le contenu de la fiche n'a pas pu être lu.")
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grish T’vok')
+  })
+
+  it('synchro de A qui finit pendant celle de B : l’état de B ne bouge pas', async () => {
+    type SyncResult = { success: boolean; message: string; query_name: string }
+    const pending: Array<(value: SyncResult) => void> = []
+    vi.mocked(syncGddEntity).mockImplementation(() => new Promise((r) => { pending.push(r) }))
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    await screen.findByText('ESPÈCE')
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
+
+    fireEvent.click(screen.getByRole('button', { name: /Borialis/ }))
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Borialis')
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
+    expect(pending).toHaveLength(2)
+
+    pending[0]!({ success: true, message: 'ok', query_name: 'Grish' })
+    await waitFor(() => expect(listGddFiches).toHaveBeenCalledTimes(2))
+    expect(screen.getByTestId('fiche-sync-line')).toHaveTextContent('SYNCHRONISATION…')
+    expect(screen.getByRole('button', { name: 'Synchroniser' })).toBeDisabled()
+
+    pending[1]!({ success: true, message: 'ok', query_name: 'Borialis' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Synchroniser' })).toBeEnabled())
+  })
+
+  it('Notion renvoie une autre fiche : message nommant la fiche relue, données rechargées', async () => {
+    vi.mocked(syncGddEntity).mockResolvedValue({
+      success: true, message: 'ok', query_name: 'Grish T’vok', resolved_name: 'Grisha', notion_page_id: 'autre-id',
+    })
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    await screen.findByText('ESPÈCE')
+    const listCalls = vi.mocked(listGddFiches).mock.calls.length
+
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Grisha')
+    expect(vi.mocked(listGddFiches).mock.calls.length).toBeGreaterThan(listCalls)
+  })
+
+  it('même id Notion à la casse et aux tirets près : pas d’erreur', async () => {
+    vi.mocked(syncGddEntity).mockResolvedValue({
+      success: true, message: 'ok', query_name: 'Grish', resolved_name: 'Grish T’vok', notion_page_id: 'GRI-SH',
+    })
+    renderPage('/fiches?cat=personnages&fiche=grish')
+    await screen.findByText('ESPÈCE')
+    fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Synchroniser' })).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
