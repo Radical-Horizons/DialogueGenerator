@@ -5,6 +5,10 @@
  * écouteurs posés à la main (`Ctrl+\` dans `Dashboard`) : cette liste garantit qu'ils
  * apparaissent partout. Chaque entrée doit correspondre à un écouteur réellement monté
  * — `Ctrl+E` y figurait alors que seul un composant jamais monté l'enregistrait.
+ *
+ * La palette CTRL+K (story 20.25, lot C) lit ici le raccourci de chacune de ses commandes.
+ * ALT+2 est écoutée par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe ; ALT+1 et
+ * ALT+3 n'entreront ici qu'avec les vues Script et Jouer.
  */
 export interface ShortcutHelpEntry {
   key: string
@@ -20,6 +24,8 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'ctrl+\\', description: 'Entrer / sortir du mode écriture' },
   { key: 'escape', description: 'Fermer les modals/panels' },
   { key: 'alt+n', description: 'Nouvelle scène' },
+  { key: 'ctrl+j', description: 'Aller à une réplique' },
+  { key: 'alt+2', description: 'Vue Graphe de la scène' },
 ]
 
 /**

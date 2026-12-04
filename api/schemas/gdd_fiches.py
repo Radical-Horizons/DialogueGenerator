@@ -61,6 +61,29 @@ class GddFicheSection(BaseModel):
     text: str
 
 
+class GddFicheSearchHit(BaseModel):
+    """Une fiche trouvée par la palette (story 20.25, lot C)."""
+
+    id: str = Field(..., description="notion_page_id")
+    category: str = Field(..., description="Dossier de data/GDD_categories")
+    category_label: str
+    name: str
+    excerpt: str = Field(
+        ...,
+        description="Épithète (ou occupation, type) si le nom correspond ; sinon extrait centré sur la correspondance",
+    )
+    hits: int = Field(..., description="Occurrences dans le nom, l'épithète et le texte")
+    in_name: bool
+
+
+class GddFichesSearchResponse(BaseModel):
+    """Recherche plein texte, triée par occurrences."""
+
+    query: str
+    total: int = Field(..., description="Fiches trouvées, avant la limite")
+    results: List[GddFicheSearchHit]
+
+
 class GddFicheDetailResponse(GddFicheSummary):
     """Fiche complète en lecture seule."""
 

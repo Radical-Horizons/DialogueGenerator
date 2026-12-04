@@ -18,7 +18,10 @@ import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../
 import { redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { GraphEditor } from '../../graph/GraphEditor'
-import { CommandPalette } from '../../shared/CommandPalette'
+import { ScenePalette } from '../palette/ScenePalette'
+import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
+import type { PaletteCommand } from '../../../store/commandPaletteStore'
+import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { GenerationOptionsModal } from '../../generation/GenerationOptionsModal'
 import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
@@ -163,13 +166,13 @@ export function SceneShell() {
   useEffect(() => {
     if (paletteOpen) closeDrawer()
   }, [paletteOpen, closeDrawer])
-  const closePalette = useCommandPaletteStore((s) => s.close)
 
   useKeyboardShortcuts(
     [
       {
         key: 'ctrl+k',
-        handler: () => useCommandPaletteStore.getState().open(),
+        // Une sélection de texte reste intacte : sa réécriture arrive avec 20.13.
+        handler: openScenePaletteUnlessSelection,
         description: 'Ouvrir la palette de commandes',
       },
       {
@@ -285,6 +288,30 @@ export function SceneShell() {
     (scene: UnityDialogueMetadata) => navigate(buildSceneHref(scene.filename)),
     [navigate],
   )
+
+  const sceneOpen = canOpenScene && storeHoldsScene
+  const paletteCommands = useMemo<PaletteCommand[]>(
+    () =>
+      sceneOpen
+        ? [
+            { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => selectView('graphe') },
+            { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
+          ]
+        : [],
+    [sceneOpen, selectView, toggleFocus],
+  )
+  const createNewScene = newScene.createNewScene
+  const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {
+    const list: PaletteCommand[] = []
+    if (newScene.canCreate) {
+      list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
+    }
+    if (!isGuest) list.push({ id: 'scene.settings', label: 'Réglages', shortcut: 'ctrl+,', run: openSettings })
+    if (contextDrawerAllowed) list.push({ id: 'scene.context', label: 'Contexte', run: toggleContext })
+    list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
+    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    return list
+  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, navigate])
 
   const binderProps = {
     scenes,
@@ -411,7 +438,11 @@ export function SceneShell() {
           />
         </SceneBinderDrawer>
       )}
-      <CommandPalette isOpen={paletteOpen} onClose={closePalette} />
+      <ScenePalette
+        openSceneId={sceneOpen ? sceneId : null}
+        commands={paletteCommands}
+        trailingCommands={paletteTrailingCommands}
+      />
       {!isGuest && (
         <GenerationOptionsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
       )}

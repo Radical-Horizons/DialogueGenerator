@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from api.dependencies import (
     get_config_service,
@@ -18,7 +18,11 @@ from api.dependencies import (
 )
 from api.exceptions import NotFoundException
 from api.routers.auth import get_current_user
-from api.schemas.gdd_fiches import GddFicheDetailResponse, GddFichesListResponse
+from api.schemas.gdd_fiches import (
+    GddFicheDetailResponse,
+    GddFichesListResponse,
+    GddFichesSearchResponse,
+)
 from services.configuration_service import ConfigurationService
 from services.document_persistence_service import DocumentPersistenceService
 from services.gdd_fiches_service import GddFichesService
@@ -69,6 +73,22 @@ async def list_gdd_fiches(
     service = _build_service(gdd_root, config_service, persistence_service, current_user)
     payload = await asyncio.to_thread(service.list_fiches)
     return GddFichesListResponse.model_validate(payload)
+
+
+@router.get("/search", response_model=GddFichesSearchResponse)
+async def search_gdd_fiches(
+    gdd_root: Annotated[Path, Depends(get_gdd_fiches_root)],
+    q: Annotated[str, Query(min_length=2, max_length=200, description="Texte cherché (≥ 2 caractères)")],
+    limit: Annotated[int, Query(ge=1, le=50)] = 3,
+) -> GddFichesSearchResponse:
+    """Recherche plein texte des cinq catégories (palette CTRL+K, story 20.25 lot C).
+
+    Nom, épithète et tout le texte de la fiche, sans accents ni casse ; tri par occurrences.
+    Lecture seule, ouverte à l'invité.
+    """
+    service = GddFichesService(gdd_root=gdd_root, dialogues_dir=None, can_list=lambda _id, _path: False)
+    payload = await asyncio.to_thread(service.search, q, limit)
+    return GddFichesSearchResponse.model_validate(payload)
 
 
 @router.get("/{category}/{entry_id}", response_model=GddFicheDetailResponse)

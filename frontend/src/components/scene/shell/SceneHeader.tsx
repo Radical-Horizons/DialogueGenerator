@@ -19,7 +19,7 @@ import { AccountMenu } from '../../layout/AccountMenu'
 import { SCENE_PATH } from './sceneRoute'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
-export const SCENE_SEARCH_LABEL = 'Rechercher, aller à, demander…'
+export const SCENE_SEARCH_LABEL = 'Rechercher, aller à…'
 
 export interface SceneHeaderProps {
   sceneTitle: string | null
@@ -40,6 +40,78 @@ function SearchIcon() {
   )
 }
 
+/**
+ * Champ d'en-tête qui ouvre la palette CTRL+K (scène et écran Fiches). Sans « demander »
+ * avant 20.22 : la palette ne pose pas encore de question au GDD.
+ */
+export function SceneSearchButton({ compact = false }: { compact?: boolean }) {
+  const openPalette = useCommandPaletteStore((s) => s.open)
+  return compact ? (
+    <button
+      type="button"
+      onClick={openPalette}
+      aria-keyshortcuts="Control+K"
+      aria-label={`${SCENE_SEARCH_LABEL} CTRL+K`}
+      title={`${SCENE_SEARCH_LABEL} CTRL+K`}
+      data-testid="scene-header-search"
+      style={{
+        width: SCENE_TOUCH_TARGET_PX,
+        height: SCENE_TOUCH_TARGET_PX,
+        boxSizing: 'border-box',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 0,
+        borderRadius: redesignRadius.control,
+        border: `1px solid ${redesignControl.border}`,
+        background: redesignSurface.panel,
+        color: redesignText.secondary,
+        cursor: 'pointer',
+      }}
+    >
+      <SearchIcon />
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={openPalette}
+      aria-keyshortcuts="Control+K"
+      data-testid="scene-header-search"
+      style={{
+        minWidth: 0,
+        overflow: 'hidden',
+        whiteSpace: 'nowrap',
+        gap: 9,
+        height: 32,
+        boxSizing: 'border-box',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '0 12px',
+        borderRadius: redesignRadius.control,
+        border: `1px solid ${redesignControl.border}`,
+        background: redesignSurface.panel,
+        color: redesignText.muted,
+        fontFamily: 'inherit',
+        fontSize: '12.5px',
+        cursor: 'pointer',
+      }}
+    >
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{SCENE_SEARCH_LABEL}</span>
+      <span
+        style={{
+          fontFamily: redesignFont.mono,
+          fontSize: '10px',
+          letterSpacing: '0.05em',
+          color: redesignText.label,
+        }}
+      >
+        CTRL+K
+      </span>
+    </button>
+  )
+}
+
 export function SceneHeader({
   sceneTitle,
   onOpenBinder,
@@ -47,7 +119,6 @@ export function SceneHeader({
   binderButtonRef,
   compact = false,
 }: SceneHeaderProps) {
-  const openPalette = useCommandPaletteStore((s) => s.open)
   // Sous 1024 px, le bouton « Classeur » prend la place : la marque s'efface, le fil se raccourcit.
   const shortCrumb = Boolean(onOpenBinder)
   return (
@@ -148,70 +219,7 @@ export function SceneHeader({
           )}
         </nav>
       </div>
-      {compact ? (
-        <button
-          type="button"
-          onClick={openPalette}
-          aria-keyshortcuts="Control+K"
-          aria-label={`${SCENE_SEARCH_LABEL} CTRL+K`}
-          title={`${SCENE_SEARCH_LABEL} CTRL+K`}
-          data-testid="scene-header-search"
-          style={{
-            width: SCENE_TOUCH_TARGET_PX,
-            height: SCENE_TOUCH_TARGET_PX,
-            boxSizing: 'border-box',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 0,
-            borderRadius: redesignRadius.control,
-            border: `1px solid ${redesignControl.border}`,
-            background: redesignSurface.panel,
-            color: redesignText.secondary,
-            cursor: 'pointer',
-          }}
-        >
-          <SearchIcon />
-        </button>
-      ) : (
-      <button
-        type="button"
-        onClick={openPalette}
-        aria-keyshortcuts="Control+K"
-        data-testid="scene-header-search"
-        style={{
-          minWidth: 0,
-          overflow: 'hidden',
-          whiteSpace: 'nowrap',
-          gap: 9,
-          height: 32,
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 12px',
-          borderRadius: redesignRadius.control,
-          border: `1px solid ${redesignControl.border}`,
-          background: redesignSurface.panel,
-          color: redesignText.muted,
-          fontFamily: 'inherit',
-          fontSize: '12.5px',
-          cursor: 'pointer',
-        }}
-      >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{SCENE_SEARCH_LABEL}</span>
-        <span
-          style={{
-            fontFamily: redesignFont.mono,
-            fontSize: '10px',
-            letterSpacing: '0.05em',
-            color: redesignText.label,
-          }}
-        >
-          CTRL+K
-        </span>
-      </button>
-      )}
+      <SceneSearchButton compact={compact} />
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <AccountMenu variant="scene" />
       </div>

@@ -148,6 +148,8 @@ export function GraphEditorHeader({
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     chrome,
     hasActiveDialogue,
+    canEditGraph,
+    publishToPalette: inScene,
     inspectorAvailable,
     showDialoguePreviewPanel: scenarioPlaythroughActive,
     onToggleDialoguePreview,

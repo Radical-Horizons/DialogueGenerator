@@ -542,10 +542,6 @@
   summary: ADR-006 décrit encore l'ancien journal snapshot/pending écrit à chaque frappe.
   evidence: Revue 20.28 — le journal est désormais une entrée par enregistrement, relue à l'ouverture ; les saisies entre deux tentatives d'autosave hors ligne (jusqu'à 3 s) ne sont pas journalisées.
 
-- source_spec: none
-  summary: Story 20.25, lot C — palette CTRL+K du board `Palette` : scènes, répliques, fiches et commandes avec leur raccourci (table unique `generalShortcuts.ts`), sans sélection de texte seulement, commandes des stories non livrées masquées, recherche plein texte du GDD (endpoint à créer), le champ d'en-tête ne dit pas « demander » avant 20.22.
-  evidence: Découpage de la story 20.25 en lots A/B/C approuvé par l'auteur le 2026-12-03 ; livrable indépendant du tiroir Contexte (lot A).
-
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: Le tiroir Contexte dit « AUTO : tout passe tel quel » alors qu'AUTO plafonne le contexte à 40 000 tokens et que 80 000 et 150 000 en laissent passer davantage.
   evidence: Revue 20.25 lot A — phrase du board et de la spec gelée ; à trancher par l'auteur (renommer AUTO en « 40 000 (défaut) » ou changer la phrase).
@@ -573,3 +569,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
   summary: « SYNCHRONISÉE LE » vient de la date du fichier de la fiche, réécrite par un `git pull` ; la synchro devrait poser son propre horodatage dans la fiche.
   evidence: Revue 20.25 lot B — `data/GDD_categories/**` change à chaque fusion ; la date affichée devient celle du pull pour des fiches que personne n'a synchronisées.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-25c-palette-ctrl-k.md`
+  summary: Dans la palette, une fiche dont le nom correspond (« Grish ») peut être devancée par des fiches qui la citent souvent et sortir des 3 premières.
+  evidence: Revue 20.25 lot C — tri par nombre d'occurrences seul, comme l'impose la spec ; à trancher par l'auteur (nom d'abord, ou bonus au nom).

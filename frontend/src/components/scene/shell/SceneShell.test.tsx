@@ -16,6 +16,7 @@ import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useUiLayoutStore } from '../../../store/uiLayoutStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
+import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
 import { SceneShell } from './SceneShell'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
@@ -48,9 +49,24 @@ vi.mock('../../graph/GraphEditor', () => ({
   },
 }))
 vi.mock('../SceneSheetBar', () => ({ SceneSheetBar: () => <section aria-label="Fiche de scène" /> }))
-vi.mock('../../shared/CommandPalette', () => ({
-  CommandPalette: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div role="dialog">Palette</div> : null),
-}))
+vi.mock('../palette/ScenePalette', async () => {
+  const { useCommandPaletteStore: store } = await import('../../../store/commandPaletteStore')
+  type Command = { id: string; label: string; shortcut?: string }
+  const ScenePalette = (props: { openSceneId: string | null; commands?: Command[]; trailingCommands?: Command[] }) =>
+    store((s) => s.isOpen) ? (
+      <div role="dialog" data-open-scene={String(props.openSceneId)}>
+        <span>Palette</span>
+        <ul aria-label="Commandes de la palette">
+          {[...(props.commands ?? []), ...(props.trailingCommands ?? [])].map((c) => (
+            <li key={c.id} data-shortcut={c.shortcut ?? ''}>
+              {c.label}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null
+  return { ScenePalette }
+})
 vi.mock('../../generation/GenerationOptionsModal', () => ({
   GenerationOptionsModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div role="dialog">Options</div> : null),
 }))
@@ -308,7 +324,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
-    fireEvent.click(screen.getByRole('button', { name: /Rechercher, aller à, demander/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Rechercher, aller à…\s?CTRL\+K$/ }))
     expect(screen.getByText('Palette')).toBeInTheDocument()
     act(() => useCommandPaletteStore.getState().close())
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
@@ -593,7 +609,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
-    const search = screen.getByRole('button', { name: /Rechercher, aller à, demander/ })
+    const search = screen.getByRole('button', { name: /^Rechercher, aller à… CTRL\+K$/ })
     expect(search).not.toHaveTextContent('Rechercher')
     fireEvent.click(search)
     expect(screen.getByText('Palette')).toBeInTheDocument()
@@ -708,5 +724,93 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
     pressFocus()
     expect(screen.getByRole('dialog', { name: 'Classeur' })).toBeInTheDocument()
+  })
+})
+
+describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: [] } })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    vi.clearAllMocks()
+    window.getSelection()?.removeAllRanges()
+  })
+
+  const paletteCommands = () =>
+    within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+
+  it('écrivain : commandes de la scène, de l’écriture et de la navigation, scène ouverte transmise', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-open-scene', 'forgeron')
+    expect(paletteCommands()).toEqual([
+      'Vue Graphe',
+      'Mode focus',
+      'Nouvelle scène',
+      'Réglages',
+      'Contexte',
+      'Fiches du GDD',
+      'Usage et coûts',
+    ])
+    // Le raccourci affiché par la palette vient de la table unique.
+    const table = GENERAL_SHORTCUTS.map((entry) => entry.key)
+    const shortcuts = screen
+      .getAllByRole('listitem')
+      .map((li) => li.getAttribute('data-shortcut'))
+      .filter(Boolean)
+    expect(shortcuts).toEqual(['alt+2', 'ctrl+\\', 'alt+n', 'ctrl+,'])
+    for (const key of shortcuts) expect(table).toContain(key)
+  })
+
+  it('invité : ni Réglages, ni Nouvelle scène, ni Contexte', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+
+    expect(paletteCommands()).toEqual(['Vue Graphe', 'Mode focus', 'Fiches du GDD', 'Usage et coûts'])
+  })
+
+  it('CTRL+K sur un texte sélectionné dans un champ : la palette reste fermée, la sélection intacte', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const field = document.createElement('textarea')
+    field.value = 'Une cicatrice qui parle.'
+    document.body.appendChild(field)
+    field.focus()
+    field.setSelectionRange(4, 13)
+
+    fireEvent.keyDown(field, { key: 'k', ctrlKey: true })
+
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false)
+    expect(screen.queryByText('Palette')).toBeNull()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([4, 13])
+
+    field.setSelectionRange(4, 4)
+    fireEvent.keyDown(field, { key: 'k', ctrlKey: true })
+    expect(screen.getByText('Palette')).toBeInTheDocument()
+    field.remove()
+  })
+
+  it('CTRL+K sur une sélection de la page : la palette reste fermée', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const range = document.createRange()
+    range.selectNodeContents(screen.getByTestId('scene-breadcrumb-title'))
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+
+    expect(screen.queryByText('Palette')).toBeNull()
+    expect(window.getSelection()?.toString()).toBe('Forgeron')
   })
 })
