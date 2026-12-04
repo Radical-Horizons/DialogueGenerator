@@ -70,7 +70,7 @@ test.describe('Palette CTRL+K (story 20.25)', () => {
     await input.fill('>vue')
     await expect(palette.getByRole('group')).toHaveCount(1)
     const commands = palette.getByRole('group', { name: 'COMMANDES' })
-    await expect(commands.getByRole('option')).toHaveText([/Vue Graphe\s*ALT\+2/])
+    await expect(commands.getByRole('option')).toHaveText([/Vue Script\s*ALT\+1/, /Vue Graphe\s*ALT\+2/])
     await page.keyboard.press('Escape')
     await expect(palette).toBeHidden()
 

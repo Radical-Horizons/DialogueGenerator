@@ -1,0 +1,164 @@
+/**
+ * Story 20.6 lot A : vue Script d'une scène seedée — ALT+1, suivre une réponse, choisir une
+ * issue, Écrire la suite (réplique vide reliée, enregistrée, retirée par CTRL+Z). Aucun appel LLM.
+ */
+import { test, expect, type Page } from '@playwright/test'
+import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { E2E_MS } from './timeouts'
+
+const API_BASE = 'http://127.0.0.1:4243'
+
+type DocNode = { id: string; choices?: Array<Record<string, unknown>> }
+
+async function storeNodes(page: Page): Promise<DocNode[]> {
+  return page.evaluate(() => {
+    const api = (window as unknown as {
+      __graphStoreE2E?: { getState: () => { document: { nodes?: DocNode[] } | null } }
+    }).__graphStoreE2E
+    return api?.getState().document?.nodes ?? []
+  })
+}
+
+test.describe('Vue Script (story 20.6)', () => {
+  test.afterEach(async ({ request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+  })
+
+  test('ALT+1, suivre une réponse, issue, Écrire puis CTRL+Z @smoke', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Script e2e ${id}`,
+      nodes: [
+        {
+          id: 'START',
+          speaker: 'Forgeron',
+          line: 'Bienvenue à la forge. *Il essuie ses mains.*',
+          choices: [
+            { choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' },
+            {
+              choiceId: 'c-2',
+              text: 'Je veux tenter le marteau.',
+              test: 'Force+Artisanat:12',
+              testSuccessNode: 'node-reussite',
+              testFailureNode: 'node-echec',
+            },
+          ],
+        },
+        { id: 'node-lame', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-3', text: 'Belle.' }] },
+        { id: 'node-reussite', title: 'Réussite', speaker: 'Forgeron', line: 'Joli coup.', choices: [{ choiceId: 'c-4', text: 'Merci.' }] },
+        { id: 'node-echec', title: 'Échec', speaker: 'Forgeron', line: 'Raté.', choices: [{ choiceId: 'c-5', text: 'Encore.' }] },
+      ],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
+    await expect(page.getByTestId('scene-context-count')).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    await page.keyboard.press('Alt+1')
+    await expect(page).toHaveURL(/vue=script/)
+    const opening = page.getByRole('article', { name: 'Réplique Ouverture de Forgeron' })
+    await expect(opening).toBeVisible({ timeout: E2E_MS.ui })
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible()
+    await expect(page.getByTestId('script-crumb')).toHaveText('START › 01 › 01')
+    await expect(page.getByRole('complementary', { name: 'Fil de la lecture' })).toBeVisible()
+
+    // Suivre la réponse 02 (testée) : issue RÉUSSITE par défaut, puis ÉCHEC.
+    await opening.getByRole('button', { name: 'Suivre la réponse 02', exact: true }).click()
+    await expect(page.getByRole('article', { name: 'Réplique Réussite de Forgeron' })).toBeVisible()
+    await expect(page.getByTestId('script-crumb')).toHaveText('START › 02 › RÉUSSITE › 01')
+    const selector = opening.getByRole('group', { name: 'Issue du test à suivre' })
+    await selector.getByRole('button', { name: 'ÉCHEC' }).click()
+    await expect(page.getByRole('article', { name: 'Réplique Échec de Forgeron' })).toBeVisible()
+    await expect(page.getByRole('article', { name: 'Réplique Réussite de Forgeron' })).toHaveCount(0)
+
+    // Écrire : la suite de la réponse 01 de l'échec devient une réplique vide reliée.
+    const slot = page.getByRole('region', { name: 'Suite à écrire' })
+    await expect(slot).toContainText('SUITE DE LA RÉPONSE 01 — À ÉCRIRE')
+    await slot.getByRole('button', { name: /Écrire la réplique de Forgeron…/ }).click()
+    await expect(page.getByRole('article', { name: 'Réplique Sans titre de Forgeron' })).toBeVisible()
+    let newId = ''
+    await expect
+      .poll(async () => {
+        const echec = (await storeNodes(page)).find((n) => n.id === 'node-echec')
+        newId = String(echec?.choices?.[0]?.targetNode ?? '')
+        return newId
+      })
+      .toMatch(/^manual-/)
+
+    // Enregistré seul.
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as { document?: { nodes?: DocNode[] } }
+          return (body.document?.nodes ?? []).some((n) => n.id === newId)
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toBe(true)
+
+    // Un CTRL+Z la retire.
+    await page.locator('body').click({ position: { x: 5, y: 300 } })
+    await page.keyboard.press('Control+Z')
+    await expect(page.getByRole('article', { name: 'Réplique Sans titre de Forgeron' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Suite à écrire' })).toBeVisible()
+    expect((await storeNodes(page)).some((n) => n.id === newId)).toBe(false)
+
+    // Le chemin survit au rechargement.
+    await page.reload()
+    await expect(page.getByRole('article', { name: 'Réplique Échec de Forgeron' })).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(page.getByTestId('script-crumb')).toHaveText('START › 02 › ÉCHEC › 01')
+  })
+
+  test('ouverte en vue Script, Écrire puis ALT+2 : la réplique est mesurée et dans le cadre du graphe', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Script e2e ${id}`,
+      nodes: [
+        {
+          id: 'START',
+          speaker: 'Forgeron',
+          line: 'Bienvenue à la forge.',
+          choices: [{ choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' }],
+        },
+        { id: 'node-lame', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-2', text: 'Belle.' }] },
+      ],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    const slot = page.getByRole('region', { name: 'Suite à écrire' })
+    await expect(slot).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await slot.getByRole('button', { name: /Écrire la réplique de Forgeron…/ }).click()
+    let newId = ''
+    await expect
+      .poll(async () => {
+        const lame = (await storeNodes(page)).find((n) => n.id === 'node-lame')
+        newId = String(lame?.choices?.[0]?.targetNode ?? '')
+        return newId
+      })
+      .toMatch(/^manual-/)
+
+    await page.locator('body').click({ position: { x: 5, y: 300 } })
+    await page.keyboard.press('Alt+2')
+    await expect(page).toHaveURL(/vue=graphe/)
+    const pane = page.locator('.react-flow')
+    const created = page.locator(`.react-flow__node[data-id="${newId}"]`)
+    await expect(created).toBeVisible({ timeout: E2E_MS.ui })
+    await expect
+      .poll(async () => {
+        const [box, frame] = await Promise.all([created.boundingBox(), pane.boundingBox()])
+        if (!box || !frame || box.width === 0 || box.height === 0) return false
+        return (
+          box.x >= frame.x &&
+          box.y >= frame.y &&
+          box.x + box.width <= frame.x + frame.width &&
+          box.y + box.height <= frame.y + frame.height
+        )
+      }, { timeout: E2E_MS.ui })
+      .toBe(true)
+  })
+})

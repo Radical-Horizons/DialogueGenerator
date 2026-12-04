@@ -72,7 +72,7 @@ import { getValidationHighlightKind } from '../../utils/graphStructuralValidatio
 import { reuseUnchanged, sameSetOr, type ReuseCache } from '../../utils/reuseUnchanged'
 
 /** Module-level so React keeps the same component identity across GraphCanvas re-renders. */
-const GraphCanvasInner = memo(function GraphCanvasInner() {
+const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: boolean }) {
   const reactFlowInstance = useReactFlow()
   const instanceRef = useRef(reactFlowInstance)
   instanceRef.current = reactFlowInstance
@@ -85,8 +85,9 @@ const GraphCanvasInner = memo(function GraphCanvasInner() {
 
   // Fit view once per dialogue when load has finished. Signal: !isGraphLoading + documentId (not nodesLength).
   // Double rAF runs after layout so React Flow has measured nodes; ref prevents duplicate fit per document.
+  // Masqué (vue Script), le canvas mesure 0×0 : l'ajustement attend qu'il s'affiche.
   useEffect(() => {
-    if (isGraphLoading || !documentId) return
+    if (isGraphLoading || !documentId || hidden) return
     if (alreadyFitForDocumentIdRef.current === documentId) return
     alreadyFitForDocumentIdRef.current = documentId
     const documentIdToFit = documentId
@@ -99,7 +100,7 @@ const GraphCanvasInner = memo(function GraphCanvasInner() {
       requestAnimationFrame(runFitView)
     })
     window.setTimeout(runFitView, 150)
-  }, [isGraphLoading, documentId])
+  }, [isGraphLoading, documentId, hidden])
 
   const focusHeadId = useGraphViewStore((s) => s.focusQueue[0] ?? null)
   const fitViewTimeoutRef = useRef<number | null>(null)
@@ -144,7 +145,7 @@ const GraphCanvasInner = memo(function GraphCanvasInner() {
 
   const pendingFitView = useGraphViewStore((s) => s.pendingFitView)
   useEffect(() => {
-    if (!pendingFitView) return
+    if (!pendingFitView || hidden) return
     useGraphViewStore.getState().clearFitView()
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -155,7 +156,7 @@ const GraphCanvasInner = memo(function GraphCanvasInner() {
       instanceRef.current?.fitView({ padding: 0.2, duration: 200 })
     }, 120)
     return () => window.clearTimeout(timeoutId)
-  }, [pendingFitView])
+  }, [pendingFitView, hidden])
 
   return null
 })
@@ -191,7 +192,12 @@ const graphZoomBarTextButtonStyle: CSSProperties = {
 const SNAP_GRID: [number, number] = [15, 15]
 const NODE_DRAG_THRESHOLD_PX = 2
 
-export const GraphCanvas = memo(function GraphCanvas() {
+export interface GraphCanvasProps {
+  /** Canvas monté mais masqué (vue Script) : aucune suppression au clavier, ajustement différé. */
+  hidden?: boolean
+}
+
+export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCanvasProps) {
   const {
     nodes: storeNodes,
     edges: storeEdges,
@@ -668,7 +674,7 @@ export const GraphCanvas = memo(function GraphCanvas() {
 
   return (
     <div ref={ref} style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <GraphCanvasInner />
+      <GraphCanvasInner hidden={hidden} />
       {textCards && <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />}
       <ReactFlow
         nodes={shownNodes}
@@ -711,6 +717,8 @@ export const GraphCanvas = memo(function GraphCanvas() {
         nodesConnectable={!isGuest}
         elementsSelectable
         multiSelectionKeyCode="Shift"
+        // Masqué, le RETOUR ARRIÈRE de React Flow supprimerait la sélection sans qu'on la voie.
+        deleteKeyCode={hidden ? null : undefined}
         selectionOnDrag={!isGuest}
         autoPanOnNodeDrag={!isGuest}
         nodeTypes={nodeTypes}

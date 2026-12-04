@@ -126,6 +126,30 @@ describe('useGraphToolbarMenuItems — palette', () => {
     expect(published().map((c) => c.id)).not.toContain('graph.generate-node')
   })
 
+  it('canvas masqué (vue Script) : sans export image ; les actions montrent le graphe puis s’exécutent, sauf l’export Unity', () => {
+    const frames: FrameRequestCallback[] = []
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    const revealCanvas = vi.fn()
+    const p = params({ canvasHidden: true, revealCanvas })
+    renderHook(() => useGraphToolbarMenuItems(p))
+    const ids = published().map((c) => c.id)
+    expect(ids).not.toContain('graph.export-image')
+
+    published().find((c) => c.id === 'graph.jump-to-node')?.run()
+    expect(revealCanvas).toHaveBeenCalledTimes(1)
+    expect(p.setShowJumpToNodeModal).not.toHaveBeenCalled()
+    frames.splice(0).forEach((frame) => frame(0))
+    expect(p.setShowJumpToNodeModal).toHaveBeenCalledWith(true)
+
+    published().find((c) => c.id === 'graph.export-unity')?.run()
+    expect(p.handleExportUnity).toHaveBeenCalledTimes(1)
+    expect(revealCanvas).toHaveBeenCalledTimes(1)
+    raf.mockRestore()
+  })
+
   it('hors scène rien n’est publié ; au démontage la source est retirée', () => {
     const outside = renderHook(() => useGraphToolbarMenuItems(params({ publishToPalette: false })))
     expect(published()).toEqual([])

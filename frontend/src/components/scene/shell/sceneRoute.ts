@@ -10,8 +10,8 @@ export const SCENE_PATH = '/scene'
 
 export type SceneView = 'script' | 'graphe' | 'jouer'
 
-/** Seule vue livrée par le lot A ; les autres restent grisées dans la barre de vue. */
-export const AVAILABLE_SCENE_VIEWS: ReadonlySet<SceneView> = new Set<SceneView>(['graphe'])
+/** Vues livrées (Graphe : 20.5, Script : 20.6) ; JOUER reste grisée dans la barre de vue. */
+export const AVAILABLE_SCENE_VIEWS: ReadonlySet<SceneView> = new Set<SceneView>(['script', 'graphe'])
 
 export const DEFAULT_SCENE_VIEW: SceneView = 'graphe'
 

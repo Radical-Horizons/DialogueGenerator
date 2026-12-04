@@ -45,7 +45,7 @@ interface GraphEditorHeaderProps {
    * Vue Graphe d'une scène (story 20.5) : sans titre, retour ni état d'enregistrement ;
    * ↶ ↷ et Actions ▾ partent dans la barre de vue de l'enveloppe, par ce portail.
    */
-  scene?: { viewBarSlot: HTMLElement | null }
+  scene?: { viewBarSlot: HTMLElement | null; canvasHidden?: boolean; revealCanvas?: () => void }
 }
 
 export function GraphEditorHeader({
@@ -150,6 +150,8 @@ export function GraphEditorHeader({
     hasActiveDialogue,
     canEditGraph,
     publishToPalette: inScene,
+    canvasHidden: scene?.canvasHidden,
+    revealCanvas: scene?.revealCanvas,
     inspectorAvailable,
     showDialoguePreviewPanel: scenarioPlaythroughActive,
     onToggleDialoguePreview,

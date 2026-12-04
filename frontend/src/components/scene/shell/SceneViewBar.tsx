@@ -1,6 +1,7 @@
 /**
  * Barre de vue d'une scène (boards `Main` et `Graphe`) : SCRIPT · GRAPHE · JOUER, puis
- * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. Seul GRAPHE existe au lot A ;
+ * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. SCRIPT (20.6) pose son fil d'Ariane
+ * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER n'existe pas encore ;
  * GÉNÉRER et ÉDITER renvoient provisoirement à `/` jusqu'à 20.11 et 20.15.
  */
 import type { CSSProperties } from 'react'
@@ -22,7 +23,7 @@ interface ViewTab {
 }
 
 const SCENE_VIEW_TABS: readonly ViewTab[] = [
-  { id: 'script', label: 'SCRIPT', shortcut: 'Alt+1', pendingReason: 'Vue Script : pas encore disponible.' },
+  { id: 'script', label: 'SCRIPT', shortcut: 'Alt+1' },
   { id: 'graphe', label: 'GRAPHE', shortcut: 'Alt+2' },
   { id: 'jouer', label: 'JOUER', shortcut: 'Alt+3', pendingReason: 'Vue Jouer : pas encore disponible.' },
 ]
@@ -54,6 +55,10 @@ export interface SceneViewBarProps {
   onSelectView: (view: SceneView) => void
   /** Reçoit l'élément où la vue active rend ses commandes (portail). */
   actionsSlotRef: (element: HTMLDivElement | null) => void
+  /** Vue Script : emplacement du fil d'Ariane, entre les onglets et ↶ ↷. */
+  crumbSlotRef?: (element: HTMLDivElement | null) => void
+  /** Vue Script : emplacement de « FIL ▾ », avant GÉNÉRER. */
+  toolsSlotRef?: (element: HTMLDivElement | null) => void
   generateHref: string
   editHref: string
   onOpenGenerate: () => void
@@ -66,6 +71,8 @@ export function SceneViewBar({
   view,
   onSelectView,
   actionsSlotRef,
+  crumbSlotRef,
+  toolsSlotRef,
   generateHref,
   editHref,
   onOpenGenerate,
@@ -128,6 +135,9 @@ export function SceneViewBar({
           )
         })}
       </nav>
+      {crumbSlotRef && (
+        <div ref={crumbSlotRef} data-testid="scene-view-bar-crumb" style={{ minWidth: 0, flex: '0 1 auto', overflow: 'hidden' }} />
+      )}
       <span aria-hidden style={{ flex: 'none', width: 1, height: 20, background: redesignHairline.strong }} />
       <div
         ref={actionsSlotRef}
@@ -136,6 +146,7 @@ export function SceneViewBar({
         style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: compact ? 'none' : undefined }}
       />
       <span style={{ flex: 1 }} />
+      {toolsSlotRef && <div ref={toolsSlotRef} style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />}
       <a
         href={generateHref}
         onClick={(event) => {

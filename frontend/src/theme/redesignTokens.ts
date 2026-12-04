@@ -23,6 +23,8 @@ export const redesignNodeShadow = tokenRef('nodeShadow')
 export const redesignText = tokenRefs('text', nightTokens.text)
 export const redesignGraphEdge = tokenRefs('graphEdge', nightTokens.graphEdge)
 export const redesignPalette = tokenRefs('palette', nightTokens.palette)
+export const redesignSpeaker = tokenRefs('speaker', nightTokens.speaker)
+export const redesignState = tokenRefs('state', nightTokens.state)
 
 export const redesignSpacing = nightTokens.spacing
 export const redesignRadius = nightTokens.radius

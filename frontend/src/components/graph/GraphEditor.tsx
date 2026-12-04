@@ -88,6 +88,13 @@ interface GraphEditorProps {
   onActiveDialogueDeleted?: () => void
   /** Mode `scene` : emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
   sceneViewBarSlot?: HTMLElement | null
+  /**
+   * Mode `scene` : vue active de l'enveloppe. Hors Graphe, le canvas est masqué : ses
+   * raccourcis (Suppr, flèches, CTRL+J…) se taisent et l'export image disparaît d'Actions ▾.
+   */
+  sceneView?: 'script' | 'graphe' | 'jouer'
+  /** Mode `scene` : montrer la vue Graphe (une commande d'Actions ▾ s'y ouvre). */
+  onShowGraphView?: () => void
   /** Mode `scene` : la liste des scènes est à relire (titre changé, enregistrement, génération). */
   onDialogueListChanged?: () => void
 }
@@ -99,6 +106,8 @@ export function GraphEditor({
   onDialogueSelected,
   onActiveDialogueDeleted,
   sceneViewBarSlot = null,
+  sceneView = 'graphe',
+  onShowGraphView,
   onDialogueListChanged,
 }: GraphEditorProps) {
   const isStandalone = mode === 'standalone'
@@ -197,7 +206,8 @@ export function GraphEditor({
     openNodeEditor()
   }, [nodeEditRequest, selectedNodeId, openNodeEditor])
 
-  const toolbar = useGraphToolbar(toast, activeDialogueFilename, isLoadingDialogue)
+  const canvasHidden = isScene && sceneView !== 'graphe'
+  const toolbar = useGraphToolbar(toast, activeDialogueFilename, isLoadingDialogue, canvasHidden)
   const { ref: workspaceRef, isNarrow: isWorkspaceNarrow } = useNarrowInlineSize(
     GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX,
     { measureParentClientWidth: true }
@@ -273,11 +283,11 @@ export function GraphEditor({
         key: 'p',
         handler: () => handleToggleDialoguePreview(),
         description: 'Jouer / quitter preview scénario',
-        enabled: hasActiveDialogue && canEditGraph,
+        enabled: hasActiveDialogue && canEditGraph && !canvasHidden,
         preventDefault: true,
       },
     ],
-    [handleToggleDialoguePreview, hasActiveDialogue, canEditGraph],
+    [handleToggleDialoguePreview, hasActiveDialogue, canEditGraph, canvasHidden],
   )
 
   const {
@@ -515,7 +525,7 @@ export function GraphEditor({
           scenarioPlaythroughActive={scenarioPlaythroughActive}
           onToggleScenarioPlaythrough={handleToggleDialoguePreview}
           onToggleDialoguePreview={handleToggleDialoguePreview}
-          scene={isScene ? { viewBarSlot: sceneViewBarSlot } : undefined}
+          scene={isScene ? { viewBarSlot: sceneViewBarSlot, canvasHidden, revealCanvas: onShowGraphView } : undefined}
           headerSelector={
             isGraphEditorNarrow && !isScene ? (
               <DialogueCombobox
@@ -643,7 +653,7 @@ export function GraphEditor({
                   />
                 )}
                   <ReactFlowProvider>
-                    <GraphCanvas />
+                    <GraphCanvas hidden={canvasHidden} />
                   </ReactFlowProvider>
                   <SceneFirstSlot />
                   <JournalRecoveryBanner />

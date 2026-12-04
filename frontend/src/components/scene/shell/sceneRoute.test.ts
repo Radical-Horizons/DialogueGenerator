@@ -15,8 +15,9 @@ describe('sceneRoute (story 20.5)', () => {
     ['scene=forgeron&vue=graphe', 'forgeron', 'graphe', false],
     ['scene=forgeron', 'forgeron', 'graphe', true],
     ['scene=forgeron&vue=inconnue', 'forgeron', 'graphe', true],
-    // Script et Jouer n'existent pas encore : ramené au graphe.
-    ['scene=forgeron&vue=script', 'forgeron', 'graphe', true],
+    ['scene=forgeron&vue=script', 'forgeron', 'script', false],
+    // Jouer n'existe pas encore : ramené au graphe.
+    ['scene=forgeron&vue=jouer', 'forgeron', 'graphe', true],
     ['scene=forgeron.json&vue=graphe', 'forgeron', 'graphe', false],
     ['vue=graphe', null, 'graphe', false],
     ['scene=%20%20&vue=graphe', null, 'graphe', false],

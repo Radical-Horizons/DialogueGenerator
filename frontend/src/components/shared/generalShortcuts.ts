@@ -7,8 +7,8 @@
  * — `Ctrl+E` y figurait alors que seul un composant jamais monté l'enregistrait.
  *
  * La palette CTRL+K (story 20.25, lot C) lit ici le raccourci de chacune de ses commandes.
- * ALT+2 est écoutée par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe ; ALT+1 et
- * ALT+3 n'entreront ici qu'avec les vues Script et Jouer.
+ * ALT+1 et ALT+2 sont écoutées par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe ;
+ * ALT+3 n'entrera ici qu'avec la vue Jouer.
  */
 export interface ShortcutHelpEntry {
   key: string
@@ -25,6 +25,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'escape', description: 'Fermer les modals/panels' },
   { key: 'alt+n', description: 'Nouvelle scène' },
   { key: 'ctrl+j', description: 'Aller à une réplique' },
+  { key: 'alt+1', description: 'Vue Script de la scène' },
   { key: 'alt+2', description: 'Vue Graphe de la scène' },
 ]
 

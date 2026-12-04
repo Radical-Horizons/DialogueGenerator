@@ -25,6 +25,17 @@ describe('DialogueLineText', () => {
     ])
   })
 
+  it('narrationStyle s’ajoute au style de la narration seulement', () => {
+    const { container } = render(
+      <DialogueLineText text={'« Oui. » *Il se lève.*'} narrationStyle={{ fontStyle: 'normal', fontSize: '15px' }} />,
+    )
+    const narration = container.querySelector<HTMLElement>('[data-segment="narration"]')!
+    const speech = container.querySelector<HTMLElement>('[data-segment="speech"]')!
+    expect(narration.style.fontStyle).toBe('normal')
+    expect(narration.style.fontSize).toBe('15px')
+    expect(speech.style.fontSize).toBe('')
+  })
+
   it('ne rend aucun passage pour des espaces seuls', () => {
     expect(passages('  ')).toEqual([])
   })
