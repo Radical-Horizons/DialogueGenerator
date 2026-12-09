@@ -91,8 +91,13 @@ le tour.
 
 L'application te réveille quand la session finit son tour. Ne rien sonder entre-temps.
 
-Si l'application refuse le démarrage (tour ouvert par un message d'une autre session),
-proposer la carte `own_initiative` avec le même brief et le dire.
+L'application refuse tout démarrage dans un tour ouvert par la fin de tour d'une session
+fille ou par une veille de CI : seul un message de l'utilisateur ici l'autorise. Dans ce
+cas, finir le travail du réveil (vérifier, fusionner, journal), puis terminer le tour sur
+une question courte (« Je lance la story <n> ? », bouton « Lance la <n> ») et lancer à sa
+réponse. **Pas de carte `own_initiative`** : une carte ignore `source_branch` et
+`branch_name`, et partirait de la branche de cette conversation au lieu de la ref choisie
+(une story empilée perdrait celle du dessous).
 
 ## Story découpée
 
@@ -188,6 +193,9 @@ n'est **pas** fusionné et que `/loop-stories` le reprendra.
   Une PR `a-fusionner` sans veille se reprend par « continue la boucle ».
 - Après beaucoup de réveils sans message de l'utilisateur, ou après un tour interrompu,
   l'application attend qu'il écrive. « continue la boucle » reprend depuis le journal.
+- Chaque story ou lot lancé après un réveil attend un mot de l'utilisateur (« Lance la
+  <n> ») : l'application ne démarre une session que sur son message (étape 3). La boucle
+  enchaîne seule la vérification et la fusion, pas les lancements.
 - Les sessions filles héritent du mode de permission de cette conversation : en mode
   manuel, elles demandent à chaque action.
 - Pour une longue série sans personne devant l'écran, `bmad-loop` reste plus sûr.

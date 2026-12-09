@@ -205,3 +205,22 @@ def _run(conclusion: str, status: str = "completed") -> dict:
 def test_ci_verdict(runs: list[dict], expected: str) -> None:
     """Le verdict ignore ce qui n'a jamais démarré et ne cache aucun échec."""
     assert loop.ci_verdict(runs) == expected
+
+
+def test_ci_wait_tolere_une_ci_pas_encore_enregistree(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juste après un push, `absente` n'arrête pas la veille avant la fin du délai de grâce."""
+    verdicts = iter(["absente", "absente", "en-cours", "verte"])
+    monkeypatch.setattr(loop, "ci", lambda pr: {"verdict": next(verdicts)})
+    monkeypatch.setattr(loop.time, "sleep", lambda seconds: None)
+
+    assert loop.ci_wait("1", interval=0, grace=300)["verdict"] == "verte"
+
+
+def test_ci_wait_rend_absente_apres_le_delai(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Une CI toujours absente au-delà du délai (diff ignoré par la CI) est rendue telle quelle."""
+    clock = iter([0.0, 10.0, 400.0])
+    monkeypatch.setattr(loop.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(loop, "ci", lambda pr: {"verdict": "absente"})
+    monkeypatch.setattr(loop.time, "sleep", lambda seconds: None)
+
+    assert loop.ci_wait("1", interval=0, grace=300)["verdict"] == "absente"

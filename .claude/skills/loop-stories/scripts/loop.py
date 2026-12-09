@@ -211,19 +211,25 @@ def ci(pr: str) -> dict:
     }
 
 
-def ci_wait(pr: str, interval: int) -> dict:
+def ci_wait(pr: str, interval: int, grace: int = 300) -> dict:
     """Relit la CI jusqu'à ce qu'elle ne soit plus `en-cours`, puis rend son état.
 
     Lancé en arrière-plan par la conversation cheffe : sa fin la réveille, que la CI
-    soit verte ou rouge. Une erreur passagère de gh ne l'arrête pas.
+    soit verte ou rouge. Une erreur passagère de gh ne l'arrête pas. `absente` est
+    une attente pendant `grace` secondes : juste après un push, GitHub n'a pas encore
+    enregistré l'exécution (vécu le 2026-12-09, PR 159 : la veille s'arrêtait aussitôt).
     """
+    deadline = time.monotonic() + grace
     while True:
         try:
             result = ci(pr)
         except LoopError as exc:
             print(f"relecture de la CI ratée, nouvel essai : {exc}", file=sys.stderr)
         else:
-            if result["verdict"] != "en-cours":
+            verdict = result["verdict"]
+            if verdict == "absente" and time.monotonic() < deadline:
+                pass
+            elif verdict != "en-cours":
                 return result
         time.sleep(interval)
 
