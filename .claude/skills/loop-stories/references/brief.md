@@ -43,6 +43,11 @@ travail : termine ton tour en posant la question dès les premières lignes.
 Les arrêts de fin de `bmad-build` (attendre l'utilisateur, proposer une PR) ne terminent pas
 ta mission : enchaîne l'étape 2.
 
+**Poser une question.** Uniquement en texte, dans ton message final. N'utilise ni
+`AskUserQuestion` ni l'`ask` / les `actions` de `mcp__ccd_turn__wrap_up` (qui ne reçoit
+alors que son `recap`) : la session parente pose la question ici et t'envoie la réponse
+par message, et une boîte à boutons resterait affichée dans ta session, sans réponse.
+
 **2. Valider.** Après `bmad-build`. Un worktree neuf n'a pas forcément ses dépendances : s'il
 manque `.venv`, `node_modules` ou `frontend/node_modules`, installe-les (`npm run setup`,
 `npm ci`, `npm --prefix frontend ci`). **Pas de jonction** vers le dépôt principal : la
