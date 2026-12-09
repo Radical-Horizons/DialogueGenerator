@@ -191,3 +191,28 @@ describe('DialogueChoiceField', () => {
     expect(screen.getByTestId('dialogue-choice-read')).toHaveStyle({ fontSize: '15px', lineHeight: '1.55' })
   })
 })
+
+describe('DialogueChoiceField — demande d’édition (story 18.6, lot B)', () => {
+  afterEach(() => {
+    act(() => useGraphViewStore.getState().clearChoiceEditRequest())
+  })
+
+  it('« + Réponse » : la demande ouvre le champ de cette réponse, curseur en fin, puis est servie', () => {
+    renderField({ acceptEditRequest: true })
+    act(() => useGraphViewStore.getState().requestChoiceEdit('N1', 'c1'))
+    expect(field()).toHaveFocus()
+    expect(field().selectionStart).toBe(field().value.length)
+    expect(useGraphViewStore.getState().choiceEditRequest).toBeNull()
+  })
+
+  it('demande d’une autre réponse ou hôte masqué : le champ reste fermé', () => {
+    renderField({ acceptEditRequest: true })
+    act(() => useGraphViewStore.getState().requestChoiceEdit('N1', '__idx_1'))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    cleanup()
+    renderField({ acceptEditRequest: false })
+    act(() => useGraphViewStore.getState().requestChoiceEdit('N1', 'c1'))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(useGraphViewStore.getState().choiceEditRequest).toEqual({ nodeId: 'N1', choiceKey: 'c1' })
+  })
+})

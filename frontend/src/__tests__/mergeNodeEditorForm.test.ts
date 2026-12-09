@@ -188,7 +188,7 @@ describe('mergeDialogueNodeFormIntoStoreData', () => {
     expect(out.choices?.[0]?.testFailureNode).toBe('')
   })
 
-  it('matches store choices by choiceId when form order differs from store order', () => {
+  it('matches form choices by choiceId when form order differs from store order (store order kept, 18.6 lot B)', () => {
     const nodeData: Record<string, unknown> = {
       id: 'D1',
       choices: [
@@ -199,15 +199,17 @@ describe('mergeDialogueNodeFormIntoStoreData', () => {
     const formValues: DialogueNodeData = {
       id: 'D1',
       choices: [
-        { text: 'second edited', choiceId: 'choice-b' },
-        { text: 'first edited', choiceId: 'choice-a' },
+        { text: 'second edited', choiceId: 'choice-b', respectDelta: 2 } as Choice,
+        { text: 'first edited', choiceId: 'choice-a', respectDelta: 1 } as Choice,
       ],
     }
 
     const out = mergeDialogueNodeFormIntoStoreData(nodeData, formValues) as DialogueNodeData
 
-    expect(out.choices?.[0]?.targetNode).toBe('NODE_B')
-    expect(out.choices?.[1]?.targetNode).toBe('NODE_A')
+    expect(out.choices?.map((c) => [c.choiceId, c.targetNode, (c as { respectDelta?: number }).respectDelta])).toEqual([
+      ['choice-a', 'NODE_A', 1],
+      ['choice-b', 'NODE_B', 2],
+    ])
   })
 })
 
@@ -254,7 +256,7 @@ describe('verrou du texte des réponses (story 18.6, A14)', () => {
   const form = (choices: Choice[]): DialogueNodeData =>
     ({ id: 'N1', speaker: 'G', line: 'x', choices, nextNode: '' }) as DialogueNodeData
 
-  it('le texte vient du store par choiceId, même si le formulaire est dans un autre ordre', () => {
+  it('le texte vient du store par choiceId, même si le formulaire est dans un autre ordre (ordre du store, lot B)', () => {
     const store = {
       id: 'N1',
       choices: [
@@ -270,8 +272,8 @@ describe('verrou du texte des réponses (story 18.6, A14)', () => {
       ] as Choice[]),
     )
     expect((out.choices as Choice[]).map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
-      ['b', 'B du store', 'T2'],
       ['a', 'A du store', 'T1'],
+      ['b', 'B du store', 'T2'],
     ])
   })
 
@@ -291,12 +293,46 @@ describe('verrou du texte des réponses (story 18.6, A14)', () => {
     expect((out.choices as Choice[])[0].text).toBe('')
   })
 
-  it('une ligne ajoutée dans le panneau, pas encore dans le store, garde un texte vide', () => {
+  it('lot B : une ligne du formulaire absente du store est abandonnée, jamais recréée', () => {
     const out = mergeDialogueNodeFormIntoStoreData(
       { id: 'N1', choices: [{ choiceId: 'a', text: 'A' }] },
-      form([{ choiceId: 'a', text: 'A' }, { text: 'Saisi dans le panneau', targetNode: 'END' }] as Choice[]),
+      form([{ choiceId: 'a', text: 'A' }, { choiceId: 'b', text: 'Supprimée dans la scène', targetNode: 'T2' }] as Choice[]),
     )
-    expect((out.choices as Choice[]).map((c) => c.text)).toEqual(['A', ''])
+    expect((out.choices as Choice[]).map((c) => [c.choiceId, c.text])).toEqual([['a', 'A']])
+  })
+
+  it('lot B : une réponse ajoutée dans la scène, pas encore dans le formulaire, est gardée telle quelle', () => {
+    const added = { choiceId: 'choice_N1_1', text: '', targetNode: 'END' }
+    const out = mergeDialogueNodeFormIntoStoreData(
+      { id: 'N1', choices: [{ choiceId: 'a', text: 'A', targetNode: 'T1' }, added] },
+      form([{ choiceId: 'a', text: 'A', respectDelta: 1 } as Choice]),
+    )
+    expect(out.choices).toEqual([
+      expect.objectContaining({ choiceId: 'a', targetNode: 'T1', respectDelta: 1 }),
+      added,
+    ])
+  })
+
+  it('lot B : la mécanique suit sa réponse par choiceId après une suppression dans la scène', () => {
+    const out = mergeDialogueNodeFormIntoStoreData(
+      { id: 'N1', choices: [{ choiceId: 'b', text: 'B', targetNode: 'T2' }] },
+      form([
+        { choiceId: 'a', text: 'A', respectDelta: 1 },
+        { choiceId: 'b', text: 'B', respectDelta: 2 },
+      ] as Choice[]),
+    )
+    expect(out.choices).toEqual([expect.objectContaining({ choiceId: 'b', targetNode: 'T2', respectDelta: 2 })])
+  })
+
+  it('lot B : la ligne de même index qui désigne une autre réponse du store ne prête pas sa mécanique', () => {
+    const out = mergeDialogueNodeFormIntoStoreData(
+      { id: 'N1', choices: [{ choiceId: 'c', text: 'C' }, { choiceId: 'a', text: 'A' }] },
+      form([{ choiceId: 'a', text: 'A', respectDelta: 1 }] as Choice[]),
+    )
+    expect((out.choices as Array<Choice & { respectDelta?: number }>).map((c) => [c.choiceId, c.respectDelta])).toEqual([
+      ['c', undefined],
+      ['a', 1],
+    ])
   })
 
   it('empreinte texte : le texte des réponses n’en fait plus partie', () => {
@@ -379,7 +415,7 @@ describe('applyStoreConnectionFieldsToDialogueFormChoices', () => {
     expect(merged[0].testSuccessNode).toBe('S')
   })
 
-  it('matches by choiceId instead of index when form choices are reordered', () => {
+  it('matches by choiceId instead of index when form choices are reordered (store order, 18.6 lot B)', () => {
     const store: Choice[] = [
       { text: 'first', choiceId: 'choice-a', targetNode: 'NODE_A' },
       { text: 'second', choiceId: 'choice-b', targetNode: 'NODE_B' },
@@ -391,8 +427,26 @@ describe('applyStoreConnectionFieldsToDialogueFormChoices', () => {
 
     const merged = applyStoreConnectionFieldsToDialogueFormChoices(store, form)
 
-    expect(merged[0].targetNode).toBe('NODE_B')
-    expect(merged[1].targetNode).toBe('NODE_A')
+    expect(merged.map((c) => [c.choiceId, c.targetNode, c.text])).toEqual([
+      ['choice-a', 'NODE_A', 'first edited'],
+      ['choice-b', 'NODE_B', 'second edited'],
+    ])
+  })
+
+  it('lot B : suit la liste du store — réponse ajoutée dans la scène, réponse retirée', () => {
+    const store: Choice[] = [
+      { text: 'A', choiceId: 'a', targetNode: 'T1' },
+      { text: '', choiceId: 'c', targetNode: 'END' },
+    ]
+    const form: Choice[] = [
+      { text: 'A', choiceId: 'a', targetNode: 'T1', respectDelta: 1 } as Choice,
+      { text: 'B', choiceId: 'b', targetNode: 'T2' },
+    ]
+    const merged = applyStoreConnectionFieldsToDialogueFormChoices(store, form)
+    expect(merged).toEqual([
+      expect.objectContaining({ choiceId: 'a', respectDelta: 1 }),
+      { text: '', choiceId: 'c', targetNode: 'END' },
+    ])
   })
 })
 

@@ -1415,6 +1415,8 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                                   fontFamily: 'monospace',
                                 }}
                               />
+                              {/* Avec une scène, les réponses s'ajoutent et se suppriment dans la scène (18.6, lot B). */}
+                              {!openInSceneFilename && (
                               <button
                                 type="button"
                                 onClick={() => removeChoice(node.id, choiceIndex)}
@@ -1440,6 +1442,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                               >
                                 ✕
                               </button>
+                              )}
                             </div>
                             <datalist id={`node-ids-${node.id}`}>
                               {Array.from(nodeIds).map((id) => (
@@ -1456,7 +1459,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
               )}
 
               {/* Bouton ajouter choix */}
-              {!readOnly && (!node.choices || node.choices.length < 4) && (
+              {!readOnly && !openInSceneFilename && (!node.choices || node.choices.length < 4) && (
                 <div style={{ marginBottom: '1rem' }}>
                   <button
                     onClick={() => addChoice(node.id)}

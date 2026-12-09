@@ -28,6 +28,8 @@ describe('UnityDialogueEditor — texte des réponses (story 18.6)', () => {
     expect(screen.getAllByPlaceholderText('Texte du choix...')[0]).toHaveValue('Oui, bien sûr')
     expect(screen.queryByTestId('edition-choice-readonly')).not.toBeInTheDocument()
     expect(screen.queryByTestId('edition-choice-write-in-scene-0')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Ajouter un choix' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Supprimer ce choix' })).toHaveLength(2)
   })
 
   it('avec une scène, le texte des réponses se lit seulement et renvoie vers le Script', () => {
@@ -47,5 +49,8 @@ describe('UnityDialogueEditor — texte des réponses (story 18.6)', () => {
       'href',
       '/scene?scene=forgeron&vue=script',
     )
+    // 18.6 lot B : les réponses s'ajoutent et se suppriment dans la scène.
+    expect(screen.queryByRole('button', { name: '+ Ajouter un choix' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Supprimer ce choix' })).not.toBeInTheDocument()
   })
 })

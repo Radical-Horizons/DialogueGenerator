@@ -1297,76 +1297,18 @@ interface ChoicesEditorProps {
 }
 
 function ChoicesEditor({ onGenerateForChoice, onCreateEmptyNodeForChoice }: ChoicesEditorProps) {
-  const { control, getValues } = useFormContext<DialogueNodeData>()
+  const { control } = useFormContext<DialogueNodeData>()
   const selectedNodeId = useGraphStore((s) => s.selectedNodeId)
-  const updateNode = useGraphStore((s) => s.updateNode)
+  const documentId = useGraphStore((s) => s.documentId)
   const documentFieldErrors = useGraphStore((s) => s.documentFieldErrors ?? [])
-  const clearDocumentFieldError = useGraphStore((s) => s.clearDocumentFieldError ?? (() => {}))
-  const selectedNode = useGraphStore(
-    useShallow((s) => s.nodes.find((n) => n.id === s.selectedNodeId) ?? null)
-  )
   const choicesFieldError = documentFieldErrors.find(
     (e) => e.nodeId === selectedNodeId && e.field === 'choices',
   )?.message
-  const { fields, append, remove } = useFieldArray({
+  // Lecture de la liste : ajouter et supprimer une réponse se font dans la scène (18.6, lot B, 1a).
+  const { fields } = useFieldArray({
     control,
     name: 'choices',
   })
-  
-  // Handler pour supprimer un choix et synchroniser avec le store
-  const handleRemoveChoice = useCallback((index: number) => {
-    if (!selectedNodeId || !selectedNode) return
-    
-    const storeChoices = (selectedNode.data?.choices || []) as Choice[]
-    if (index < 0 || index >= storeChoices.length) return
-    
-    // Obtenir les données du formulaire avant suppression. La réplique et le texte des réponses
-    // n'en viennent jamais : ils s'écrivent dans la scène, le store a les derniers (18.5b, 18.6, A14).
-    const { line: _staleFormLine, ...formData } = getValues() as DialogueNodeData
-    void _staleFormLine
-    
-    // Supprimer le choix du tableau des choix du store
-    const updatedChoices = storeChoices.filter((_, i) => i !== index)
-    
-    // Construire les données mises à jour en fusionnant les données du formulaire avec les choix mis à jour
-    // (pour préserver les champs du formulaire comme speaker, title, etc.)
-    const updatedData: Omit<DialogueNodeData, 'line'> = {
-      ...formData,
-      choices: updatedChoices.map((sc, i) => {
-        // Fusionner avec les données du formulaire pour les choix restants
-        const formChoice = formData.choices?.[i < index ? i : i + 1] // Décaler l'index si après l'index supprimé
-        const storeText =
-          typeof (sc as { text?: string }).text === 'string' ? (sc as { text?: string }).text : ''
-        return {
-          ...(formChoice || {}),
-          text: storeText ?? '',
-          // Préserver les champs de connexion du store
-          targetNode: sc.targetNode,
-          testCriticalFailureNode: sc.testCriticalFailureNode,
-          testFailureNode: sc.testFailureNode,
-          testSuccessNode: sc.testSuccessNode,
-          testCriticalSuccessNode: sc.testCriticalSuccessNode,
-          // Préserver choiceId si présent
-          choiceId: (sc as Choice & { choiceId?: string })?.choiceId ?? formChoice?.choiceId,
-          visibilityConditions:
-            (sc as Choice).visibilityConditions ?? formChoice?.visibilityConditions,
-        }
-      }),
-    }
-    
-    // Mettre à jour le nœud dans le store avec les choix mis à jour
-    // updateNode gérera automatiquement la suppression des TestNodes associés si nécessaire
-    updateNode(selectedNodeId, {
-      data: {
-        ...selectedNode.data,
-        ...updatedData,
-      },
-    })
-    
-    // Supprimer le choix du formulaire après la mise à jour du store
-    remove(index)
-    clearDocumentFieldError(selectedNodeId, 'choices')
-  }, [selectedNodeId, selectedNode, remove, getValues, updateNode, clearDocumentFieldError])
   
   return (
     <div>
@@ -1381,24 +1323,7 @@ function ChoicesEditor({ onGenerateForChoice, onCreateEmptyNodeForChoice }: Choi
         >
           Choix ({fields.length})
         </label>
-        <button
-          type="button"
-          onClick={() => {
-            append({ text: '', targetNode: 'END' })
-            if (selectedNodeId) clearDocumentFieldError(selectedNodeId, 'choices')
-          }}
-          style={{
-            padding: '0.5rem 0.75rem',
-            border: `1px solid ${theme.border.primary}`,
-            borderRadius: 4,
-            backgroundColor: theme.button.default.background,
-            color: theme.button.default.color,
-            cursor: 'pointer',
-            fontSize: remSize('small'),
-          }}
-        >
-          + Ajouter un choix
-        </button>
+        <WriteInSceneLink filename={documentId} testId="node-editor-choices-in-scene" />
       </div>
 
       <InlineFieldError message={choicesFieldError} />
@@ -1415,7 +1340,7 @@ function ChoicesEditor({ onGenerateForChoice, onCreateEmptyNodeForChoice }: Choi
             fontSize: remSize('body'),
           }}
         >
-          Aucun choix. Cliquez sur "Ajouter un choix" pour en créer un.
+          Aucune réponse. Les réponses s'ajoutent dans la scène, sous la réplique.
         </div>
       ) : (
         fields.map((field, index) =>
@@ -1424,7 +1349,6 @@ function ChoicesEditor({ onGenerateForChoice, onCreateEmptyNodeForChoice }: Choi
               key={field.id}
               dialogueNodeId={selectedNodeId}
               choiceIndex={index}
-              onRemove={fields.length > 1 ? () => handleRemoveChoice(index) : undefined}
               onGenerateForChoice={onGenerateForChoice}
               onCreateEmptyNodeForChoice={onCreateEmptyNodeForChoice}
             />

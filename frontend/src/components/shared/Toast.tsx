@@ -18,6 +18,8 @@ export interface ToastAction {
   label: string
   action: () => void
   style?: 'primary' | 'secondary'
+  /** Raccourci équivalent, en mono dans le bouton (board `Gestes` n° 02 : « Annuler CTRL+Z »). */
+  hint?: string
 }
 
 export interface Toast {
@@ -139,9 +141,25 @@ function ToastComponent({ toast, onRemove }: ToastProps) {
                   fontSize: '12px',
                   fontWeight: action.style === 'primary' ? 600 : 500,
                   whiteSpace: 'nowrap',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: `${redesignSpacing.sm}px`,
                 }}
               >
                 {action.label}
+                {action.hint && (
+                  <span
+                    style={{
+                      fontFamily: redesignFont.mono,
+                      fontSize: '10px',
+                      fontWeight: 400,
+                      letterSpacing: '0.05em',
+                      color: redesignText.secondary,
+                    }}
+                  >
+                    {action.hint}
+                  </span>
+                )}
               </button>
             ))}
           </div>

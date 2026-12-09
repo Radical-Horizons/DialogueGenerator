@@ -1,7 +1,7 @@
 /**
  * Stories 20.2, 20.7, 18.5b et 18.6 : carte de 360 px par palier (board `Carte`), un port par
  * réponse, clic qui monte le champ d'écriture (réplique ou réponse) au palier « écrire », carte à
- * valider, entrée sous condition.
+ * valider, entrée sous condition ; ajouter et supprimer une réponse (18.6, lot B).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -14,6 +14,7 @@ import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
+import { toastManager } from '../components/shared/Toast'
 
 // `Handle` exige le contexte d'un nœud React Flow : un témoin suffit pour lire ses ids.
 vi.mock('reactflow', async (importOriginal) => {
@@ -494,6 +495,162 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         fireEvent.click(read)
       })
       expect(card().querySelector('textarea')).toBeNull()
+    })
+  })
+
+  describe('ajouter et supprimer une réponse dans la carte (story 18.6, lot B)', () => {
+    // Comme React Flow : la carte reçoit les données du store à chaque écriture.
+    function StoreCard({ selected = true }: { selected?: boolean }) {
+      const data = useGraphStore((st) => st.nodes.find((n) => n.id === 'START')?.data)
+      const props = { id: 'START', data, selected } as unknown as ComponentProps<typeof TextCardNode>
+      return <TextCardNode {...props} />
+    }
+    const renderStoreCard = () =>
+      render(
+        <ReactFlowProvider>
+          <StoreCard />
+        </ReactFlowProvider>
+      )
+    const storeChoices = () =>
+      (useGraphStore.getState().nodes.find((n) => n.id === 'START')!.data.choices ?? []) as Array<
+        Record<string, unknown>
+      >
+    const addButton = () => screen.queryByRole('button', { name: '+ Réponse' })
+    const removeButton = (num: string) => screen.getByRole('button', { name: `Supprimer la réponse ${num}` })
+    const lastToast = () => toastManager.getToasts().at(-1)
+
+    beforeEach(() => {
+      toastManager.clear()
+      useGraphStore.setState({ selectedNodeId: 'START', selectedNodeIds: ['START'], undoStack: [], redoStack: [] })
+    })
+
+    it('« + Réponse » : réponse 03 vide vers END, champ ouvert, « EN ÉCRITURE »', () => {
+      renderStoreCard()
+      fireEvent.click(addButton()!)
+      expect(storeChoices()).toHaveLength(3)
+      expect(storeChoices()[2]).toEqual({ choiceId: 'choice_START_0', text: '', targetNode: 'END' })
+      const field = screen.getByRole('textbox', { name: 'Réponse 03' })
+      expect(field).toHaveFocus()
+      expect(screen.getByTestId('text-card-writing')).toHaveTextContent('EN ÉCRITURE')
+      expect(useGraphViewStore.getState().choiceEditRequest).toBeNull()
+      expect(useGraphStore.getState().undoStack).toHaveLength(1)
+    })
+
+    it('board `Carte` : 30 px, filet haut, texte à 45 px', () => {
+      renderStoreCard()
+      const button = addButton()!
+      expect(button.style.height).toBe('30px')
+      expect(button.style.padding).toBe('0px 14px 0px 45px')
+      expect(button.style.borderTop).toContain('1px solid')
+    })
+
+    it('2a : sur une réplique « SUITE → », la première réponse prend la suite écrite', () => {
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [], nextNode: 'n2' } }],
+      })
+      renderStoreCard()
+      expect(screen.getByText('SUITE →')).toBeInTheDocument()
+      fireEvent.click(addButton()!)
+      expect(storeChoices()).toEqual([{ choiceId: 'choice_START_0', text: '', targetNode: 'n2' }])
+      expect(screen.queryByText('SUITE →')).not.toBeInTheDocument()
+    })
+
+    it('suppression au survol : bouton de 24 px, toast « Réponse supprimée · Annuler CTRL+Z »', () => {
+      renderStoreCard()
+      const button = removeButton('01')
+      expect(button.style.width).toBe('24px')
+      expect(button.style.opacity).toBe('0')
+      fireEvent.mouseEnter(screen.getAllByTestId('text-card-choice')[0])
+      expect(button.style.opacity).toBe('1')
+      fireEvent.click(button)
+
+      expect(storeChoices()).toEqual([baseData.choices[1]])
+      expect(lastToast()?.message).toBe('Réponse supprimée')
+      expect(lastToast()?.actions?.[0]).toMatchObject({ label: 'Annuler', hint: 'CTRL+Z' })
+
+      act(() => lastToast()!.actions![0].action())
+      expect(storeChoices()).toEqual(baseData.choices)
+    })
+
+    it('le bouton de suppression se montre aussi au focus de la ligne', () => {
+      renderStoreCard()
+      const row = screen.getAllByTestId('text-card-choice')[1]
+      fireEvent.focus(screen.getAllByTestId('dialogue-choice-read')[1])
+      expect(removeButton('02').style.opacity).toBe('1')
+      fireEvent.blur(screen.getAllByTestId('dialogue-choice-read')[1], { relatedTarget: document.body })
+      expect(removeButton('02').style.opacity).toBe('0')
+      expect(row).toBeInTheDocument()
+    })
+
+    it('deux suppressions : un seul toast, celui de la dernière, qui l’annule seule', () => {
+      renderStoreCard()
+      fireEvent.click(removeButton('01'))
+      fireEvent.click(removeButton('01'))
+      expect(storeChoices()).toEqual([])
+      expect(toastManager.getToasts().filter((t) => t.message === 'Réponse supprimée')).toHaveLength(1)
+      act(() => lastToast()!.actions![0].action())
+      expect(storeChoices()).toEqual([baseData.choices[1]])
+    })
+
+    it('suppression au clavier : le focus passe à « + Réponse », pas à la page', () => {
+      renderStoreCard()
+      const button = removeButton('01')
+      act(() => button.focus())
+      expect(button).toHaveFocus()
+      fireEvent.click(button)
+      expect(storeChoices()).toEqual([baseData.choices[1]])
+      expect(addButton()).toHaveFocus()
+    })
+
+    it('« Annuler » ne défait rien si une frappe a suivi la suppression', () => {
+      renderStoreCard()
+      fireEvent.click(removeButton('01'))
+      act(() => useGraphStore.getState().updateNode('START', { data: { ...useGraphStore.getState().nodes[0].data, line: 'Autre' } }))
+      act(() => lastToast()!.actions![0].action())
+      expect(storeChoices()).toEqual([baseData.choices[1]])
+      expect(useGraphStore.getState().nodes[0].data.line).toBe('Autre')
+    })
+
+    it('3a : la dernière réponse se supprime, la carte redevient « SUITE → » en pointillé', () => {
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [baseData.choices[1]] } }],
+      })
+      renderStoreCard()
+      fireEvent.click(removeButton('01'))
+      expect(storeChoices()).toEqual([])
+      expect(screen.getByText('SUITE →')).toBeInTheDocument()
+      expect(lastToast()?.message).toBe('Réponse supprimée')
+      expect(addButton()).toBeInTheDocument()
+    })
+
+    it('au maximum du schéma (8), « + Réponse » disparaît', () => {
+      const eight = Array.from({ length: 8 }, (_, i) => ({ choiceId: `choice_START_${i}`, text: `R${i}`, targetNode: 'END' }))
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: eight } }],
+      })
+      renderStoreCard()
+      expect(addButton()).not.toBeInTheDocument()
+    })
+
+    it('multi-sélection, invité, palier « lire » : aucun des deux gestes', () => {
+      useGraphStore.setState({ selectedNodeIds: ['START', 'n1'] })
+      const { unmount } = renderStoreCard()
+      expect(addButton()).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Supprimer la réponse/ })).not.toBeInTheDocument()
+      unmount()
+
+      useGraphStore.setState({ selectedNodeIds: ['START'] })
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      const guest = renderStoreCard()
+      expect(addButton()).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Supprimer la réponse/ })).not.toBeInTheDocument()
+      guest.unmount()
+
+      useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
+      useGraphViewStore.setState({ zoomTier: 'read' })
+      renderStoreCard()
+      expect(addButton()).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Supprimer la réponse/ })).not.toBeInTheDocument()
     })
   })
 })

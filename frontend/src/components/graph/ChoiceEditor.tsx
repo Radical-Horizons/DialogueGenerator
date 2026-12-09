@@ -21,7 +21,6 @@ import { TraitRequirementsEditor } from '../shared/TraitRequirementsEditor'
 export interface ChoiceEditorProps {
   dialogueNodeId: string
   choiceIndex: number
-  onRemove?: () => void
   onGenerateForChoice?: (choiceIndex: number) => void
   onCreateEmptyNodeForChoice?: (choiceIndex: number) => void
 }
@@ -41,7 +40,6 @@ const readStoreChoiceText =
 export const ChoiceEditor = memo(function ChoiceEditor({
   dialogueNodeId,
   choiceIndex,
-  onRemove,
   onGenerateForChoice,
   onCreateEmptyNodeForChoice,
 }: ChoiceEditorProps) {
@@ -130,23 +128,6 @@ export const ChoiceEditor = memo(function ChoiceEditor({
               title="Créer un nœud vide et le lier à ce choix"
             >
               Nœud vide
-            </button>
-          )}
-          {onRemove && (
-            <button
-              type="button"
-              onClick={onRemove}
-              style={{
-                padding: '0.25rem 0.5rem',
-                border: `1px solid ${theme.state.error.border}`,
-                borderRadius: 4,
-                backgroundColor: theme.state.error.background,
-                color: theme.state.error.color,
-                cursor: 'pointer',
-                fontSize: '0.75rem',
-              }}
-            >
-              Supprimer le choix
             </button>
           )}
         </div>

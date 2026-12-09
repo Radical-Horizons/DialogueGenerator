@@ -186,6 +186,17 @@ export interface GraphState {
    * `text` changé. `choiceKey` = `choiceId`, sinon `__idx_<index>`.
    */
   updateChoiceText: (nodeId: string, choiceKey: string, text: string) => void
+  /**
+   * Ajoute une réponse vide (story 18.6, lot B) : `choiceId` au premier `choice_<nodeId>_<i>`
+   * libre, cible `END`, ou la suite écrite si c'est la première (`nextNode` repris puis retiré).
+   * Une étape d'undo. Retourne la clé de la réponse, `null` au maximum du schéma (8, 4 en cutscene).
+   */
+  addChoice: (nodeId: string) => string | null
+  /**
+   * Retire la réponse de clé `choiceKey` (une étape d'undo) ; sa suite reste dans le graphe,
+   * détachée. La dernière partie, la réplique redevient « SUITE → ». Faux si introuvable.
+   */
+  removeChoice: (nodeId: string, choiceKey: string) => boolean
   /** Aligner `data.id` sur l'id React Flow (correctif validation missing_stable_id / data.id). */
   syncNodeDocumentId: (nodeId: string) => void
   /** Remplir `data.displayName` depuis la première ligne ou l'id (correctif missing_display_name). */

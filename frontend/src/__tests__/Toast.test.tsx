@@ -23,3 +23,24 @@ describe('Toast', () => {
     expect(screen.getAllByText('Sauvegarde automatique échouée')).toHaveLength(1)
   })
 })
+
+describe('Toast — action avec raccourci (story 18.6, lot B)', () => {
+  beforeEach(() => {
+    toastManager.clear()
+  })
+
+  it('« Annuler » porte son raccourci en mono, et le clic lance l’action puis ferme le toast', () => {
+    render(<ToastContainer />)
+    let undone = 0
+    act(() => {
+      toastManager.show('Réponse supprimée', 'info', undefined, [
+        { label: 'Annuler', hint: 'CTRL+Z', action: () => { undone += 1 } },
+      ])
+    })
+    const button = screen.getByRole('button', { name: /Annuler/ })
+    expect(button).toHaveTextContent('AnnulerCTRL+Z')
+    act(() => button.click())
+    expect(undone).toBe(1)
+    expect(toastManager.getToasts()).toHaveLength(0)
+  })
+})

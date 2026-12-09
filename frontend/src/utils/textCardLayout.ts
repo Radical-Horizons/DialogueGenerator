@@ -22,6 +22,8 @@ const CHOICE_CHARS_PER_LINE = 44
 const CHIP_ROW_PX = 29
 const CHIP_ROW_CHARS = 34
 const NEXT_FOOTER_PX = 28
+/** « + Réponse » sous la liste ou sous « SUITE → » (board `Carte`, story 18.6 lot B). */
+export const ADD_CHOICE_ROW_PX = 30
 /** Pied d'une carte à valider (board `Carte`, zone 8) : 9 + 26 + 9 px et son filet. */
 export const TEXT_CARD_PENDING_FOOTER_PX = 45
 /** `nodesep` puis `ranksep` : en `LR`, `nodesep` est l'écart vertical entre cartes d'un rang. */
@@ -133,6 +135,7 @@ export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
       LINE_BLOCK_PADDING_PX +
       lineHeight +
       (choices.length > 0 ? choicesHeight : NEXT_FOOTER_PX) +
+      ADD_CHOICE_ROW_PX +
       (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX : 0)
   )
 }

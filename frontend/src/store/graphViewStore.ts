@@ -119,6 +119,12 @@ export interface GraphViewState {
    */
   nodeEditRequest: string | null
 
+  /**
+   * Réponse à ouvrir en écriture (story 18.6, lot B) : posée par « + Réponse », servie par le
+   * champ de cette réponse (`DialogueChoiceField`) dans la carte affichée ou le bloc du Script.
+   */
+  choiceEditRequest: { nodeId: string; choiceKey: string } | null
+
   // --- Context menu (nœud) ---
   contextMenuRequest: { nodeId: string; x: number; y: number } | null
 
@@ -188,6 +194,8 @@ export interface GraphViewState {
 
   requestNodeEdit: (nodeId: string) => void
   clearNodeEditRequest: () => void
+  requestChoiceEdit: (nodeId: string, choiceKey: string) => void
+  clearChoiceEditRequest: () => void
 
   // --- Actions : context menu ---
   openContextMenu: (nodeId: string, x: number, y: number) => void
@@ -275,6 +283,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   revealGraphRequests: 0,
   edgeLabelEditRequest: null,
   nodeEditRequest: null,
+  choiceEditRequest: null,
   contextMenuRequest: null,
   promptViewerNodeId: null,
   aiGenerationNodeId: null,
@@ -321,6 +330,8 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
 
   requestNodeEdit: (nodeId) => set({ nodeEditRequest: nodeId }),
   clearNodeEditRequest: () => set({ nodeEditRequest: null }),
+  requestChoiceEdit: (nodeId, choiceKey) => set({ choiceEditRequest: { nodeId, choiceKey } }),
+  clearChoiceEditRequest: () => set({ choiceEditRequest: null }),
 
   openContextMenu: (nodeId, x, y) => set({ contextMenuRequest: { nodeId, x, y } }),
   closeContextMenu: () => set({ contextMenuRequest: null }),

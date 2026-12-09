@@ -1,9 +1,12 @@
 /**
  * Réponses d'un bloc de script (board `Main`) : numéro et état mono suivent la réponse, les
  * marges aussi ; un clic dans le texte ne suit pas, il y monte le champ d'écriture (story 18.6).
+ * Au survol ou au focus d'une réponse, son bouton de suppression ; « + Réponse » sous la liste
+ * (lot B). Ni l'un ni l'autre ne suit la réponse.
  */
-import { useId, type CSSProperties } from 'react'
+import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
+import { removeChoiceButtonStyle, useRowReveal } from '../choiceRowGestures'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import {
   redesignAccent,
@@ -24,10 +27,37 @@ import {
   type ScriptStep,
 } from '../../../utils/scriptPath'
 import { ScriptOutcomeSelector } from './ScriptOutcomeSelector'
-import { monoText } from './scriptModel'
+import { monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
 /** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
 export const SCRIPT_EMPTY_RESPONSE_DESCRIPTION = '▲ RÉPONSE VIDE'
+
+/** Ligne d'une réponse ; son bouton de suppression se montre au survol ou au focus. */
+function ResponseRow({
+  removable,
+  selected,
+  children,
+}: {
+  removable: boolean
+  selected: boolean
+  children: (removeShown: boolean) => ReactNode
+}) {
+  const { shown, rowProps } = useRowReveal(removable)
+  return (
+    <li
+      data-testid="script-response"
+      data-selected={selected || undefined}
+      {...rowProps}
+      style={{
+        borderBottom: `1px solid ${redesignHairline.standard}`,
+        background: selected ? redesignAccent.selectedBg : 'transparent',
+        boxShadow: selected ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
+      }}
+    >
+      {children(shown)}
+    </li>
+  )
+}
 
 const visuallyHidden: CSSProperties = {
   position: 'absolute',
@@ -46,6 +76,9 @@ export function ScriptResponses({
   step,
   playerName,
   onFollow,
+  onAdd,
+  addButtonRef,
+  onRemove,
 }: {
   nodeId: string
   /** Invité ou sans droit : le texte se lit, rien ne s'y écrit. */
@@ -55,6 +88,12 @@ export function ScriptResponses({
   step: ScriptStep | null
   playerName: string
   onFollow: (choiceIndex: number, outcome?: ScriptOutcome) => void
+  /** Absent : pas de « + Réponse » (lecture seule, maximum du schéma atteint). */
+  onAdd?: () => void
+  /** Reçoit le focus après une suppression (`useFocusAddAfterRemoval`). */
+  addButtonRef?: Ref<HTMLButtonElement>
+  /** Absent : pas de suppression (lecture seule). */
+  onRemove?: (choiceKey: string) => void
 }) {
   const idPrefix = useId()
   return (
@@ -89,21 +128,14 @@ export function ScriptResponses({
           const emptyId = `${idPrefix}-empty-${index}`
           const empty = choiceIsEmpty(choice)
           return (
-            <li
-              key={index}
-              data-testid="script-response"
-              data-selected={selected || undefined}
-              style={{
-                borderBottom: `1px solid ${redesignHairline.standard}`,
-                background: selected ? redesignAccent.selectedBg : 'transparent',
-                boxShadow: selected ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
-              }}
-            >
+            <ResponseRow key={key} removable={onRemove !== undefined} selected={selected}>
+              {(removeShown) => (
+              <>
               <div
                 onClick={follow}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '28px minmax(0, 1fr) auto',
+                  gridTemplateColumns: onRemove ? '28px minmax(0, 1fr) auto 24px' : '28px minmax(0, 1fr) auto',
                   columnGap: 9,
                   alignItems: 'start',
                   padding: '11px 12px 11px 10px',
@@ -141,6 +173,7 @@ export function ScriptResponses({
                         readOnly={readOnly}
                         variant="script"
                         label={`Réponse ${num}`}
+                        acceptEditRequest
                         describedBy={empty ? emptyId : undefined}
                         onEditingChange={(editing) => onEditingChange(`choice:${key}`, editing)}
                       />
@@ -191,14 +224,36 @@ export function ScriptResponses({
                 >
                   {shownState}
                 </button>
+                {onRemove && (
+                  <button
+                    type="button"
+                    data-testid="script-remove-choice"
+                    aria-label={`Supprimer la réponse ${num}`}
+                    title={`Supprimer la réponse ${num}`}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onRemove(key)
+                    }}
+                    style={{ ...removeChoiceButtonStyle(removeShown), background: 'transparent' }}
+                  >
+                    ×
+                  </button>
+                )}
               </div>
               {selected && tested && step?.outcome !== undefined && (
                 <ScriptOutcomeSelector outcome={step.outcome} onPick={(outcome) => onFollow(index, outcome)} />
               )}
-            </li>
+              </>
+              )}
+            </ResponseRow>
           )
         })}
       </ol>
+      {onAdd && (
+        <button ref={addButtonRef} type="button" data-testid="script-add-choice" onClick={onAdd} style={scriptAddChoiceButtonStyle}>
+          + Réponse
+        </button>
+      )}
     </div>
   )
 }

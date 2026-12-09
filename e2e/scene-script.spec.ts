@@ -4,7 +4,8 @@
  * vers la suite vide suivante, CTRL+CLIC ouvre la réplique dans le graphe.
  * Story 18.5b : la réplique s'écrit dans son bloc (un clic, ÉCHAP) et survit au rechargement ;
  * « Écrire » ouvre le champ de la réplique créée. Story 18.6 : le texte d'une réponse aussi, sans
- * suivre la réponse. Aucun appel LLM.
+ * suivre la réponse ; lot B : « + Réponse » sous les réponses et la suppression, gardées au
+ * rechargement. Aucun appel LLM.
  */
 import { test, expect, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -226,6 +227,63 @@ test.describe('Vue Script (story 20.6)', () => {
       'Au revoir. À bientôt.',
       { timeout: E2E_MS.graphLoad },
     )
+  })
+
+  test('ajouter et supprimer une réponse dans le bloc, rechargement (18.6 lot B)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Script e2e ${id}`,
+      nodes: [
+        {
+          id: 'START',
+          speaker: 'Forgeron',
+          line: 'Bienvenue à la forge.',
+          choices: [
+            { choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' },
+            { choiceId: 'c-2', text: 'Au revoir.', targetNode: 'node-fin' },
+          ],
+        },
+        { id: 'node-lame', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-3', text: 'Belle.' }] },
+        { id: 'node-fin', title: 'Adieu', speaker: 'Forgeron', line: 'Bonne route.', choices: [{ choiceId: 'c-4', text: 'Merci.' }] },
+      ],
+    })
+    const startChoices = async () => {
+      const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+      const body = (await res.json()) as {
+        document?: { nodes?: Array<{ id: string; choices?: Array<Record<string, unknown>> }> }
+      }
+      return body.document?.nodes?.find((n) => n.id === 'START')?.choices
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    const opening = page.getByRole('article', { name: /Réplique .* de Forgeron/ }).first()
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    await opening.getByRole('button', { name: '+ Réponse' }).click()
+    await expect(opening.getByRole('textbox', { name: 'Réponse 03' })).toBeFocused()
+    await page.keyboard.type('Je reviendrai.')
+    await page.keyboard.press('Escape')
+    await expect(opening).toContainText('Je reviendrai.')
+    // Le chemin suivi ne bouge pas : la lame reste le bloc suivant.
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible()
+
+    await opening.getByText('Au revoir.').hover()
+    await opening.getByRole('button', { name: 'Supprimer la réponse 02' }).click()
+    await expect(page.getByText('Réponse supprimée')).toBeVisible()
+    await expect(opening.getByText('Au revoir.')).toHaveCount(0)
+    await expect
+      .poll(startChoices, { timeout: E2E_MS.graphLoad })
+      .toEqual([
+        { choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' },
+        { choiceId: 'choice_START_0', text: 'Je reviendrai.', targetNode: 'END' },
+      ])
+
+    await page.reload()
+    const reloaded = page.getByRole('article', { name: /Réplique .* de Forgeron/ }).first()
+    await expect(reloaded).toContainText('Je reviendrai.', { timeout: E2E_MS.graphLoad })
+    await expect(reloaded.getByText('Au revoir.')).toHaveCount(0)
   })
 
   test('ouverte en vue Script, Écrire puis ALT+2 : la réplique est mesurée et dans le cadre du graphe', async ({ page, request }, testInfo) => {
