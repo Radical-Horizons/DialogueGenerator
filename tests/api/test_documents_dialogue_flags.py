@@ -94,7 +94,10 @@ class TestDocumentsDialogueFlags:
         assert get_r.status_code == 200
         assert get_r.json()["document"]["dialogueFlags"] == persisted["dialogueFlags"]
 
-    def test_put_invalid_flag_value_422(self, client, mock_config_service, tmp_path):
+    def test_put_invalid_flag_value_422_in_export_mode(
+        self, client, mock_config_service, tmp_path
+    ) -> None:
+        """En mode export, une liaison de flag invalide refuse l'enregistrement (422)."""
         doc_id = "flags-bad"
         doc = _minimal_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
@@ -107,6 +110,46 @@ class TestDocumentsDialogueFlags:
         }
         r = client.put(
             f"/api/v1/documents/{doc_id}",
-            json={"document": payload_doc, "revision": 2},
+            json={"document": payload_doc, "revision": 2, "validationMode": "export"},
         )
         assert r.status_code == 422
+
+    @pytest.mark.parametrize(
+        "bad_binding",
+        [
+            {"flagId": "TF_INT", "type": "compteur", "initialValue": 999},
+            {"flagId": "RETIRE_DU_CATALOGUE", "type": "bool", "initialValue": True},
+        ],
+    )
+    def test_put_invalid_flag_saved_in_draft_with_report(
+        self, client, mock_config_service, tmp_path, bad_binding
+    ) -> None:
+        """En brouillon, un flag invalide ou retiré du catalogue n'empêche pas l'autosave.
+
+        Le document est enregistré tel quel et l'erreur passe dans le rapport de validation
+        (avant, le PUT répondait 422 et plus rien ne s'enregistrait).
+        """
+        doc_id = "flags-bad-draft"
+        doc = _minimal_doc()
+        (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
+        (tmp_path / f"{doc_id}.meta").write_text(json.dumps({"revision": 2}), encoding="utf-8")
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+
+        payload_doc = {
+            **_minimal_doc(),
+            "nodes": [{"id": "START", "line": "Bonjour, modifié", "nextNode": "END"}],
+            "dialogueFlags": [bad_binding],
+        }
+        r = client.put(
+            f"/api/v1/documents/{doc_id}",
+            json={"document": payload_doc, "revision": 2},
+        )
+        assert r.status_code == 200, r.text
+        report = r.json().get("validationReport") or []
+        assert any(
+            e.get("code") == "invalid_dialogue_flag" and e.get("path") == "dialogueFlags"
+            for e in report
+        )
+        persisted = json.loads((tmp_path / f"{doc_id}.json").read_text(encoding="utf-8"))
+        assert persisted["nodes"][0]["line"] == "Bonjour, modifié"
+        assert persisted["dialogueFlags"] == [bad_binding]
