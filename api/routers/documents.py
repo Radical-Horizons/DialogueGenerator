@@ -642,6 +642,10 @@ async def put_document(
         if validation_mode not in ("draft", "export"):
             validation_mode = "draft"
 
+        # En draft, une condition, un effet ou une liaison de flag invalide (flagId vide, flag
+        # retiré du catalogue) ne doit pas faire refuser l'autosave de tout le graphe :
+        # l'erreur passe dans le rapport et la donnée de l'auteur est gardée telle quelle.
+        draft_catalog_issues: list[dict[str, str]] = []
         flag_warnings: list[str] = []
         if isinstance(doc, dict) and "dialogueFlags" in doc:
             try:
@@ -650,15 +654,16 @@ async def put_document(
                 )
                 doc["dialogueFlags"] = normalized_flags
             except ValueError as exc:
-                raise ValidationException(
-                    message=str(exc),
-                    details={"field": "dialogueFlags"},
-                    request_id=request_id,
+                if validation_mode != "draft":
+                    raise ValidationException(
+                        message=str(exc),
+                        details={"field": "dialogueFlags"},
+                        request_id=request_id,
+                    )
+                draft_catalog_issues.append(
+                    {"code": "invalid_dialogue_flag", "message": str(exc), "path": "dialogueFlags"}
                 )
 
-        # En draft, une condition ou un effet à moitié saisi (flagId vide) ne doit pas
-        # faire refuser l'autosave de tout le graphe : l'erreur passe dans le rapport.
-        draft_catalog_issues: list[dict[str, str]] = []
         if isinstance(doc, dict):
             for field, code, validator in (
                 ("visibilityConditions", "invalid_visibility_condition", visibility_condition_validation_service),
