@@ -94,7 +94,8 @@ class TestDocumentsDialogueFlags:
         assert get_r.status_code == 200
         assert get_r.json()["document"]["dialogueFlags"] == persisted["dialogueFlags"]
 
-    def test_put_invalid_flag_value_422(self, client, mock_config_service, tmp_path):
+    def test_put_invalid_flag_value_422_in_export_mode(self, client, mock_config_service, tmp_path):
+        """L'export reste strict : une liaison hors bornes refuse l'enregistrement."""
         doc_id = "flags-bad"
         doc = _minimal_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
@@ -107,6 +108,39 @@ class TestDocumentsDialogueFlags:
         }
         r = client.put(
             f"/api/v1/documents/{doc_id}",
-            json={"document": payload_doc, "revision": 2},
+            json={"document": payload_doc, "revision": 2, "validationMode": "export"},
         )
         assert r.status_code == 422
+
+    @pytest.mark.parametrize(
+        "binding",
+        [
+            {"flagId": "TF_RETIRE", "type": "bool", "initialValue": True},
+            {"flagId": "TF_INT", "type": "compteur", "initialValue": 999},
+        ],
+        ids=["flag-retire-du-catalogue", "valeur-hors-bornes"],
+    )
+    def test_draft_put_keeps_invalid_flag_binding_and_reports_it(
+        self, client, mock_config_service, tmp_path, binding
+    ):
+        """Brouillon : un flag invalide ne bloque plus l'autosave (vécu le 2026-11-29).
+
+        Le document s'enregistre avec la liaison telle quelle, rien n'est perdu, et
+        l'erreur passe dans le rapport de validation.
+        """
+        doc_id = "flags-draft"
+        (tmp_path / f"{doc_id}.json").write_text(json.dumps(_minimal_doc()), encoding="utf-8")
+        (tmp_path / f"{doc_id}.meta").write_text(json.dumps({"revision": 2}), encoding="utf-8")
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+
+        payload_doc = {**_minimal_doc(), "dialogueFlags": [binding]}
+        r = client.put(
+            f"/api/v1/documents/{doc_id}",
+            json={"document": payload_doc, "revision": 2},
+        )
+
+        assert r.status_code == 200, r.text
+        report = r.json()["validationReport"]
+        assert any(i["code"] == "invalid_dialogue_flag" for i in report)
+        persisted = json.loads((tmp_path / f"{doc_id}.json").read_text(encoding="utf-8"))
+        assert persisted["dialogueFlags"] == [binding]
