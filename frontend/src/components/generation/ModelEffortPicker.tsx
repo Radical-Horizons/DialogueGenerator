@@ -2,8 +2,8 @@
  * Sélecteur compact modèle + niveau de raisonnement, posé dans la barre d'action.
  *
  * Ces deux réglages-là se changent en cours d'écriture, les autres non : ils
- * sortent donc du panneau « Réglages du modèle » (qui garde top_p, tokens max et
- * nombre de choix) pour venir contre le bouton « Générer ».
+ * sont donc aussi posés contre le bouton « Générer », en plus du tiroir « Réglages
+ * de génération » (qui garde les budgets de tokens et le nombre de choix).
  *
  * Le menu est **porté** (`createPortal`) et s'ouvre vers le haut : la pastille vit
  * en bas d'une colonne défilante, un menu en flux normal serait rogné par le

@@ -573,6 +573,17 @@ describe('GenerationPanel - Tests Baseline', () => {
       }
     })
 
+    it('le tiroir de réglages montre modèle et raisonnement, sans réglage top_p', async () => {
+      const user = userEvent.setup()
+      render(<GenerationPanel />)
+      await waitForPanelReady()
+      await user.click(screen.getByTestId('model-settings-summary-toggle'))
+      const body = screen.getByTestId('generation-settings-body')
+      expect(within(body).getByTestId('model-selector')).toBeInTheDocument()
+      expect(within(body).queryByText(/top_p/i)).not.toBeInTheDocument()
+      expect(within(body).queryByText(/nucleus/i)).not.toBeInTheDocument()
+    }, 10000)
+
     it('devrait charger les modèles au montage (prérequis génération / SSE)', async () => {
       render(<GenerationPanel />)
       await waitFor(() => {

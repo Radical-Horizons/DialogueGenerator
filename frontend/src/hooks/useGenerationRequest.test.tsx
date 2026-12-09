@@ -79,7 +79,6 @@ const baseParams = {
   maxCompletionTokens: null as number | null,
   llmModel: 'gpt-test',
   reasoningEffort: null,
-  topP: null as number | null,
   maxChoices: null as number | null,
   choicesMode: 'free' as const,
   narrativeTags: [] as string[],
@@ -109,5 +108,11 @@ describe('useGenerationRequest', () => {
       maxContextTokens: 12_000,
     })
     expect(req.max_context_tokens).toBe(12_000)
+  })
+
+  it("n'envoie jamais top_p : les modèles GPT actuels le refusent et aucun réglage ne l'affiche", () => {
+    const { result } = renderHook(() => useGenerationRequest())
+    const req = result.current.buildGenerationRequest({ ...baseParams, maxContextTokens: 12_000 })
+    expect('top_p' in req).toBe(false)
   })
 })

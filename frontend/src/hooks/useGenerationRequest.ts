@@ -30,7 +30,6 @@ export interface UseGenerationRequestReturn {
     maxCompletionTokens: number | null
     llmModel: string
     reasoningEffort: ReasoningEffort | null
-    topP: number | null
     maxChoices: number | null
     choicesMode: 'free' | 'capped'
     narrativeTags: string[]
@@ -114,7 +113,6 @@ export function useGenerationRequest(): UseGenerationRequestReturn {
       maxCompletionTokens: number | null
       llmModel: string
       reasoningEffort: ReasoningEffort | null
-      topP: number | null
       maxChoices: number | null
       choicesMode: 'free' | 'capped'
       narrativeTags: string[]
@@ -157,7 +155,6 @@ export function useGenerationRequest(): UseGenerationRequestReturn {
       game_rules: gameRules || undefined,
       llm_model_identifier: modelToUse,
       reasoning_effort: params.reasoningEffort ?? undefined,
-      top_p: params.topP ?? undefined,
       max_choices: params.maxChoices ?? undefined,
       choices_mode: params.choicesMode,
       narrative_tags: params.narrativeTags.length > 0 ? params.narrativeTags : undefined,

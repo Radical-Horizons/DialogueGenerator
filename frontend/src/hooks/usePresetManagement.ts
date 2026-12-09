@@ -131,9 +131,6 @@ export interface UsePresetManagementOptions {
   /** Toast function */
   toast: (message: string, type?: 'success' | 'error' | 'info' | 'warning', duration?: number) => void
   /** Top_p (nucleus sampling) - optionnel */
-  topP?: number | null
-  /** Setter pour topP - optionnel */
-  setTopP?: (value: number | null) => void
   /** Reasoning effort - optionnel */
   reasoningEffort?: ReasoningEffort | null
   /** Setter pour reasoningEffort - optionnel */
@@ -173,7 +170,6 @@ export function usePresetManagement(
     setIsDirty,
     setSaveStatus,
     toast,
-    setTopP,
     setReasoningEffort,
     setMaxCompletionTokens,
     setMaxChoices,
@@ -235,9 +231,6 @@ export function usePresetManagement(
     setUserInstructions(config.instructions || '')
 
     // Pré-remplir les paramètres optionnels LLM si présents dans le preset
-    if (config.topP !== undefined && setTopP) {
-      setTopP(config.topP)
-    }
     if (config.reasoningEffort !== undefined && setReasoningEffort) {
       setReasoningEffort(config.reasoningEffort)
     }
@@ -257,7 +250,7 @@ export function usePresetManagement(
 
     setIsDirty(true)
     setSaveStatus('unsaved')
-  }, [setSceneSelection, setUserInstructions, setIsDirty, setSaveStatus, setTopP, setReasoningEffort, setMaxCompletionTokens, setMaxChoices, setLlmModel])
+  }, [setSceneSelection, setUserInstructions, setIsDirty, setSaveStatus, setReasoningEffort, setMaxCompletionTokens, setMaxChoices, setLlmModel])
 
   const applyTemplateSnapshot = useCallback((template: Template, validation: PresetValidationResult, sourceId?: string) => {
     applyPreset(preparePresetForApply(templateToPreset(template), validation))
@@ -404,7 +397,6 @@ export function usePresetManagement(
       ...(Array.isArray(selectedSubLocations) ? selectedSubLocations : []),
     ])
     
-    const topPSpreadValue = options.topP !== undefined && options.topP !== null ? { topP: options.topP } : {};
     const config = {
       characters: allCharacters,
       locations: allLocations,
@@ -416,7 +408,6 @@ export function usePresetManagement(
       selectedRegion,
       selectedSubLocations,
       // Inclure les paramètres optionnels LLM s'ils sont définis
-      ...topPSpreadValue,
       ...(options.reasoningEffort !== undefined && options.reasoningEffort !== null ? { reasoningEffort: options.reasoningEffort } : {}),
       ...(options.maxCompletionTokens !== undefined && options.maxCompletionTokens !== null ? { maxCompletionTokens: options.maxCompletionTokens } : {}),
       ...(options.maxChoices !== undefined && options.maxChoices !== null ? { maxChoices: options.maxChoices } : {}),
@@ -428,7 +419,7 @@ export function usePresetManagement(
     }
     
     return config as PresetConfiguration
-  }, [sceneSelection, options.userInstructions, options.topP, options.reasoningEffort, options.maxCompletionTokens, options.maxChoices, options.llmModel, options.temperature])
+  }, [sceneSelection, options.userInstructions, options.reasoningEffort, options.maxCompletionTokens, options.maxChoices, options.llmModel, options.temperature])
 
   return {
     handlePresetLoaded,

@@ -30,7 +30,6 @@ export interface UseGenerationHandlersOptions {
   maxCompletionTokens: number | null
   llmModel: string
   reasoningEffort: ReasoningEffort | null
-  topP: number | null
   maxChoices: number | null
   choicesMode: 'free' | 'capped'
   narrativeTags: string[]
@@ -97,7 +96,6 @@ export function useGenerationHandlers(
     maxCompletionTokens,
     llmModel,
     reasoningEffort,
-    topP,
     maxChoices,
     choicesMode,
     narrativeTags,
@@ -179,7 +177,6 @@ export function useGenerationHandlers(
         maxCompletionTokens,
         llmModel,
         reasoningEffort,
-        topP,
         maxChoices,
         choicesMode,
         narrativeTags,
@@ -255,7 +252,6 @@ export function useGenerationHandlers(
     maxCompletionTokens,
     llmModel,
     reasoningEffort,
-    topP,
     maxChoices,
     choicesMode,
     narrativeTags,
