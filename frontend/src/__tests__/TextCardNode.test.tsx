@@ -1,6 +1,7 @@
 /**
- * Stories 20.2, 20.7 et 18.5b : carte de 360 px par palier (board `Carte`), un port par réponse,
- * clic qui monte le champ d'écriture au palier « écrire », carte à valider, entrée sous condition.
+ * Stories 20.2, 20.7, 18.5b et 18.6 : carte de 360 px par palier (board `Carte`), un port par
+ * réponse, clic qui monte le champ d'écriture (réplique ou réponse) au palier « écrire », carte à
+ * valider, entrée sous condition.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -403,6 +404,96 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       act(() => useGraphViewStore.getState().requestNodeEdit('START'))
       expect(card().querySelector('textarea')).toBeNull()
       expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
+    })
+  })
+
+  describe('écrire une réponse dans la carte (story 18.6)', () => {
+    const selectOnClick = { onClick: () => useGraphStore.getState().setSelectedNode('START') }
+    const choiceReads = () => screen.getAllByTestId('dialogue-choice-read')
+    const choiceField = (name: string) => screen.getByRole('textbox', { name }) as HTMLTextAreaElement
+    const storeChoices = () =>
+      useGraphStore.getState().nodes[0].data.choices as Array<Record<string, unknown>>
+
+    beforeEach(() => {
+      useGraphStore.setState({ selectedNodeId: null, selectedNodeIds: [] })
+    })
+
+    it('un clic dans la réponse 02 : carte sélectionnée, champ sur la réponse 02, « EN ÉCRITURE »', () => {
+      renderCard(false, baseData, selectOnClick)
+      fireEvent.click(choiceReads()[1])
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(choiceField('Réponse 02')).toHaveFocus()
+      expect(choiceField('Réponse 02').value).toBe('Réponse simple entière')
+      expect(screen.getByTestId('text-card-writing')).toHaveTextContent('EN ÉCRITURE')
+      expect(card().querySelectorAll('textarea')).toHaveLength(1)
+    })
+
+    it('frappe continue dans la réponse testée : seul son texte change, ports inchangés', () => {
+      renderCard(true, baseData, selectOnClick)
+      fireEvent.click(choiceReads()[0])
+      for (const value of ['R', 'Ré', 'Répondre']) {
+        fireEvent.change(choiceField('Réponse 01'), { target: { value } })
+        expect(storeChoices()[0]).toEqual({ ...baseData.choices[0], text: value })
+        expect(storeChoices()[1]).toEqual(baseData.choices[1])
+        expect(handleIds()).toEqual(EXPECTED_HANDLES)
+      }
+      expect(useGraphStore.getState().nodes[0].data.line).toBe(longLine)
+    })
+
+    it('vidée puis ÉCHAP : gardée, « ▲ RÉPONSE VIDE » relié au champ', () => {
+      // Comme React Flow : la carte reçoit les données du store à chaque écriture.
+      function StoreCard() {
+        const data = useGraphStore((st) => st.nodes[0].data)
+        const props = { id: 'START', data, selected: true } as unknown as ComponentProps<typeof TextCardNode>
+        return <TextCardNode {...props} />
+      }
+      render(
+        <ReactFlowProvider>
+          <StoreCard />
+        </ReactFlowProvider>
+      )
+      fireEvent.click(choiceReads()[1])
+      fireEvent.change(choiceField('Réponse 02'), { target: { value: '' } })
+      const warning = screen.getByTestId('text-card-empty-choice')
+      expect(warning).toHaveTextContent('▲ RÉPONSE VIDE')
+      expect(choiceField('Réponse 02').getAttribute('aria-describedby')?.split(' ')).toContain(warning.id)
+      fireEvent.keyDown(choiceField('Réponse 02'), { key: 'Escape' })
+      expect(storeChoices()).toHaveLength(2)
+      expect(storeChoices()[1]).toEqual({ text: '', targetNode: 'n2' })
+      expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
+    })
+
+    it('de la réplique à une réponse : un seul « EN ÉCRITURE », toujours affiché', () => {
+      renderCard(true, baseData, selectOnClick)
+      fireEvent.click(readBox())
+      expect(screen.getByTestId('text-card-writing')).toBeInTheDocument()
+      fireEvent.click(choiceReads()[0])
+      expect(choiceField('Réponse 01')).toHaveFocus()
+      expect(screen.getAllByTestId('text-card-writing')).toHaveLength(1)
+      expect(card().querySelectorAll('textarea')).toHaveLength(1)
+    })
+
+    it('plusieurs cartes sélectionnées au clic : aucun champ', () => {
+      useGraphStore.setState({ selectedNodeId: 'START', selectedNodeIds: ['START', 'n1'] })
+      renderCard(true, baseData, selectOnClick)
+      fireEvent.click(choiceReads()[0])
+      expect(card().querySelector('textarea')).toBeNull()
+    })
+
+    it.each(['read', 'situate'] as const)('palier %s : aucun champ de réponse', (tier) => {
+      useGraphViewStore.setState({ zoomTier: tier })
+      renderCard(false, baseData, selectOnClick)
+      expect(screen.queryByTestId('dialogue-choice-read')).toBeNull()
+    })
+
+    it('invité : réponses lues, aucun champ, aucun rôle de bouton', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      renderCard(true, baseData, selectOnClick)
+      choiceReads().forEach((read) => {
+        expect(read).not.toHaveAttribute('role')
+        fireEvent.click(read)
+      })
+      expect(card().querySelector('textarea')).toBeNull()
     })
   })
 })

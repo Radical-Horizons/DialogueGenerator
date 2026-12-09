@@ -193,23 +193,21 @@ async function addChoiceTo(
   page: Page,
   inspector: Locator,
   choiceIndex: number,
-  text: string,
   target: { id: string; line: string },
 ): Promise<void> {
+  // Story 18.6 : le texte d'une réponse s'écrit dans la scène (`writeResponsesInScene`), le
+  // panneau n'ajoute que la ligne et sa cible.
   await inspector.getByRole('button', { name: '+ Ajouter un choix' }).click()
-  const choiceText = inspector.getByPlaceholder('Texte du choix...').nth(choiceIndex)
-  await choiceText.fill(text)
-  await choiceText.press('Tab')
   await expect
     .poll(
       () =>
         readStore(page, (api) => {
           const st = api.getState()
-          return (st.nodes.find((n) => n.id === st.selectedNodeId)?.data.choices ?? []).map((c) => c.text ?? '')
+          return (st.nodes.find((n) => n.id === st.selectedNodeId)?.data.choices ?? []).length
         }),
       { message: 'le choix ajouté doit être poussé dans le store avant de viser une cible' },
     )
-    .toContain(text)
+    .toBe(choiceIndex + 1)
   const targetSelect = inspector.getByTestId(`choice-target-select-${choiceIndex}`)
   await targetSelect.click()
   const option = page.getByText(`${target.line} (${target.id})`, { exact: true })
@@ -218,6 +216,31 @@ async function addChoiceTo(
   // en fin d'inspecteur : Playwright refuse alors le clic réel (« outside of the viewport »).
   await option.dispatchEvent('click')
   await expect(targetSelect).toContainText(target.line)
+}
+
+const RESPONSES = { pay: 'Je paie.', room: 'Une chambre.', news: 'Des nouvelles ?' } as const
+
+/** Vue Graphe de la scène : un clic dans la réponse de la carte, la frappe, ÉCHAP (story 18.6). */
+async function writeResponsesInScene(
+  page: Page,
+  sceneId: string,
+  responses: Array<[string, number, string]>,
+): Promise<void> {
+  await page.goto(`/scene?${new URLSearchParams({ scene: sceneId, vue: 'graphe' })}`)
+  await expect(page.locator('[data-card="text"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+  for (const [nodeId, index, text] of responses) {
+    const card = page.locator(`.react-flow__node[data-id="${nodeId}"]`)
+    // Un ajustement d'ensemble différé du chargement peut repasser la vue au palier « lire »
+    // juste après le recentrage (cf. deferred-work, `pendingFitView`) : recentrer et recliquer.
+    await expect(async () => {
+      await focusCardAtFullZoom(page, nodeId)
+      await card.getByTestId('dialogue-choice-read').nth(index).click({ timeout: E2E_MS.ui })
+      await expect(card.getByRole('textbox')).toBeFocused({ timeout: E2E_MS.ui })
+    }).toPass({ timeout: E2E_MS.graphLoad })
+    await page.keyboard.type(text)
+    await page.keyboard.press('Escape')
+    await expect(card.getByTestId('dialogue-choice-read').nth(index)).toHaveText(text)
+  }
 }
 
 const LINES = {
@@ -284,10 +307,10 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
       timeout: E2E_MS.graphCanvas,
     })
     const inspectorB = await editNode(page, graphEditor, b.id)
-    await addChoiceTo(page, inspectorB, 0, 'Je paie.', { id: d.id, line: LINES.d })
+    await addChoiceTo(page, inspectorB, 0, { id: d.id, line: LINES.d })
     const inspectorA = await editNode(page, graphEditor, a.id)
-    await addChoiceTo(page, inspectorA, 0, 'Une chambre.', { id: b.id, line: LINES.b })
-    await addChoiceTo(page, inspectorA, 1, 'Des nouvelles ?', { id: c.id, line: LINES.c })
+    await addChoiceTo(page, inspectorA, 0, { id: b.id, line: LINES.b })
+    await addChoiceTo(page, inspectorA, 1, { id: c.id, line: LINES.c })
 
     await graphEditor.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
 
@@ -316,6 +339,24 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
         { timeout: E2E_MS.savePut, message: 'autosave : le document disque doit contenir nœuds, textes et liens' },
       )
       .toEqual({ lines: Object.values(LINES).sort(), links: expectedLinks.sort() })
+
+    // Story 18.6 : le texte des réponses s'écrit dans les cartes de la scène.
+    await writeResponsesInScene(page, documentId, [
+      [b.id, 0, RESPONSES.pay],
+      [a.id, 0, RESPONSES.room],
+      [a.id, 1, RESPONSES.news],
+    ])
+    await expect
+      .poll(
+        async () =>
+          (await readPersistedDocument(request, documentId as string)).nodes
+            .flatMap((n) => (n.choices ?? []).map((ch) => ch.text ?? ''))
+            .sort(),
+        { timeout: E2E_MS.savePut, message: 'les réponses écrites dans la scène doivent être enregistrées' },
+      )
+      .toEqual(Object.values(RESPONSES).sort())
+    await page.goto(`/?section=graph&dialogue=${encodeURIComponent(`${documentId}.json`)}`)
+    await expect.poll(() => readStore(page, (api) => api.getState().documentId)).toBe(documentId)
 
     // Pas l'indicateur visuel : à 1280 px la barre passe en mode étroit et n'affiche pas le libellé mono.
     await expect

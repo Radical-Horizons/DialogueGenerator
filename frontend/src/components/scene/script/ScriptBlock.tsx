@@ -1,10 +1,12 @@
 /**
  * Bloc de script (board `Main`) : lien depuis la réponse suivie, en-tête (locuteur, état,
- * titre), réplique en serif, puis les réponses du PJ. Un clic dans la réplique y monte le
- * champ d'écriture (story 18.5b) ; l'en-tête dit alors « EN ÉCRITURE ».
+ * titre), réplique en serif, puis les réponses du PJ. Un clic dans la réplique (story 18.5b) ou
+ * dans le texte d'une réponse (story 18.6) y monte le champ d'écriture ; l'en-tête dit alors
+ * « EN ÉCRITURE ».
  */
-import { useState, type Ref } from 'react'
+import type { Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
+import { useEditingFields } from '../useEditingFields'
 import {
   redesignAccent,
   redesignHairline,
@@ -110,7 +112,7 @@ export function ScriptBlock({
   const { node, title, link, stepIndex, step } = block
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
   const choices = Array.isArray(node.choices) ? node.choices : []
-  const [writing, setWriting] = useState(false)
+  const { editing: writing, onFieldEditingChange } = useEditingFields()
   return (
     <article
       ref={articleRef}
@@ -146,11 +148,14 @@ export function ScriptBlock({
           variant="script"
           label={`Réplique de ${speaker || 'locuteur à préciser'}`}
           acceptEditRequest
-          onEditingChange={setWriting}
+          onEditingChange={(editing) => onFieldEditingChange('line', editing)}
         />
       </div>
       {choices.length > 0 && stepIndex !== null ? (
         <ScriptResponses
+          nodeId={node.id}
+          readOnly={readOnly}
+          onEditingChange={onFieldEditingChange}
           choices={choices}
           step={step}
           playerName={playerName}

@@ -1320,8 +1320,8 @@ function ChoicesEditor({ onGenerateForChoice, onCreateEmptyNodeForChoice }: Choi
     const storeChoices = (selectedNode.data?.choices || []) as Choice[]
     if (index < 0 || index >= storeChoices.length) return
     
-    // Obtenir les données du formulaire avant suppression. La réplique n'en vient jamais :
-    // elle s'écrit dans la scène, le store a la dernière (story 18.5b, A14).
+    // Obtenir les données du formulaire avant suppression. La réplique et le texte des réponses
+    // n'en viennent jamais : ils s'écrivent dans la scène, le store a les derniers (18.5b, 18.6, A14).
     const { line: _staleFormLine, ...formData } = getValues() as DialogueNodeData
     void _staleFormLine
     
@@ -1337,10 +1337,9 @@ function ChoicesEditor({ onGenerateForChoice, onCreateEmptyNodeForChoice }: Choi
         const formChoice = formData.choices?.[i < index ? i : i + 1] // Décaler l'index si après l'index supprimé
         const storeText =
           typeof (sc as { text?: string }).text === 'string' ? (sc as { text?: string }).text : ''
-        const formText = formChoice?.text?.trim() ? formChoice.text : ''
         return {
           ...(formChoice || {}),
-          text: formText || storeText || 'Choix',
+          text: storeText ?? '',
           // Préserver les champs de connexion du store
           targetNode: sc.targetNode,
           testCriticalFailureNode: sc.testCriticalFailureNode,

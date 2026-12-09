@@ -506,7 +506,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-4-annulation-updatenode-transactionnel-et-coalescence-undo-fr126.md`
   summary: Le bouton Annuler / Rétablir (et CTRL+Z hors champ) ne pousse pas la saisie en attente du panneau : cliqué moins de 100 ms après une frappe, le debounce réécrit ensuite l'ancien texte par-dessus l'undo.
   evidence: le flush avant undo de la 18.4 est sur le `<form onKeyDown>` de `NodeEditorPanel` ; les autres chemins appellent `undo()` directement. Préexistant ; disparaît quand le panneau passe en lecture seule pour le texte (18.5b).
-  status: done pour la réplique (18.5b) — le panneau ne l'écrit plus, aucun flush ne la réécrit (`NodeEditorPanel.lineLock.test.tsx`). Reste vrai pour le titre, le locuteur et les réponses jusqu'à 18.6 et 18.7.
+  status: done pour la réplique (18.5b) et le texte des réponses (18.6 lot A) — le panneau ne les écrit plus, aucun flush ne les réécrit (`NodeEditorPanel.lineLock.test.tsx`, `NodeEditorPanel.choiceTextLock.test.tsx`). Reste vrai pour le titre et le locuteur jusqu'à 18.7.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-8-indicateur-de-synchronisation-et-annonce-accessible.md`
   summary: Le journal IndexedDB du graphe n'est jamais relu : une saisie non acquittée ne survit pas à un plantage ou à une fermeture du navigateur hors ligne.
@@ -520,7 +520,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
   summary: Lecture seule de `NodeEditorPanel` / `UnityDialogueEditor` pour le texte dès qu'un champ in-situ écrit (A14, tests A, B, C de 18.3) : sortie du lot D de 20.5, elle n'a d'objet qu'avec le champ en service.
   evidence: décidé le 2026-12-03 (spec 20.5 lot D, « Never ») ; portée par 18.5b, 18.6 et 18.7 (`epic-18.md`), avec ses tests.
-  status: done pour la réplique (18.5b : `NodeEditorPanel`, `UnityDialogueEditor` avec scène, `mergeNodeEditorForm.ts`, scénarios A, B, C) ; réponses (18.6), titre et locuteur (18.7) à suivre.
+  status: done pour la réplique (18.5b : `NodeEditorPanel`, `UnityDialogueEditor` avec scène, `mergeNodeEditorForm.ts`, scénarios A, B, C) et le texte des réponses (18.6 lot A : `ChoiceEditor` en lecture, `UnityDialogueEditor` avec scène, `mergeDialogueNodeFormIntoStoreData` reprend `choices[].text` du store, `handleRemoveChoice` aussi, scénarios A, B, C dans `NodeEditorPanel.choiceTextLock.test.tsx`) ; titre et locuteur (18.7) à suivre.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
   summary: Sous 1024 px, les boutons de la barre d'état (PROBLÈMES, MODÈLE, ?) restent à 20 px de haut dans une barre de 28 px, sous la cible de 44 px du README § 11 ; le rail, le tiroir, « Classeur » et la recherche en icône la tiennent.
@@ -604,8 +604,8 @@
   evidence: capture headless du 2026-12-09, vue Graphe d'une scène, 1440 × 900 ; à revoir avec la vérification du libellé par 18.5b et 20.9.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
-  summary: Dans la section Graphe de `/` (`DialogueNode`, haut → bas), la réplique ne s'écrit plus nulle part sur place : le panneau la montre en lecture seule et renvoie par « Écrire dans la scène ».
-  evidence: voulu par A14 (un seul écrivain du texte) et par le périmètre « Never : `DialogueNode` » de 18.5b ; `e2e/graph-authoring-journey.spec.ts` écrit désormais les répliques dans les cartes de la scène. À trancher avec le retrait de la section Graphe de `/` (20.15).
+  summary: Dans la section Graphe de `/` (`DialogueNode`, haut → bas), la réplique — et depuis 18.6 le texte des réponses — ne s'écrit plus nulle part sur place : le panneau les montre en lecture seule et renvoie par « Écrire dans la scène ».
+  evidence: voulu par A14 (un seul écrivain du texte) et par le périmètre « Never : `DialogueNode` » de 18.5b ; `e2e/graph-authoring-journey.spec.ts` écrit désormais les répliques et les réponses dans les cartes de la scène. À trancher avec le retrait de la section Graphe de `/` (20.15).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
   summary: En scène, une demande d'édition (« Éditer » du menu de la carte, « Nouveau nœud ») sur un nœud sans champ in-situ (nœud de test, carte hors palier « écrire » ou hors du rendu) reste en attente jusqu'à ce que la carte soit affichée au palier « écrire », sans retour visible.
@@ -621,7 +621,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
   summary: Le lien « Écrire dans la scène » ouvre le Script sur le chemin enregistré, pas sur la réplique du nœud sélectionné : l'auteur doit la retrouver, et aucune demande d'édition n'est posée.
-  evidence: `WriteInSceneLink` construit `/scene?scene=<id>&vue=script` sans nœud (contrat de la spec 18.5b). Il faudrait un paramètre de nœud dans `sceneRoute.ts`, qui ferait défiler le Script jusqu'au bloc (chemin le plus court, `shortestScriptPaths`) et poserait `requestNodeEdit`.
+  evidence: `WriteInSceneLink` construit `/scene?scene=<id>&vue=script` sans nœud (contrat de la spec 18.5b ; reste vrai pour le lien de chaque réponse, 18.6). Il faudrait un paramètre de nœud dans `sceneRoute.ts`, qui ferait défiler le Script jusqu'au bloc (chemin le plus court, `shortestScriptPaths`) et poserait `requestNodeEdit`.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
   summary: La mesure `legacyInspectorOpens` (critère de retrait de l'inspecteur, 20.15) change de sens à partir de 18.5b : en scène, « Éditer » et « Nouveau nœud » sur une réplique n'ouvrent plus l'inspecteur et ne comptent donc plus.
@@ -630,3 +630,33 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
   summary: (préexistant) `e2e/scene-script.spec.ts` « TAB va à la suite vide suivante ; CTRL+CLIC ouvre la réplique centrée dans le graphe » échoue en local sur ce poste chargé : après CTRL+CLIC, la vue garde l'ajustement d'ensemble (zoom 0,53) au lieu de centrer START (écart 274,86 px).
   evidence: le même test échoue 4 fois sur 4 avec les sources de `main` (3070def91), même écart, et passe par intermittence avec celles de 18.5b. Piste : un `fitView` d'ensemble différé pendant que le canvas était masqué (`pendingFitView`, minuteur de 120 ms dans `GraphCanvas`) se joue après le recentrage (100 ms + 300 ms d'animation).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+  summary: "Lot B de la story 18.6 (reste à faire, story `in-progress`) : ajouter et supprimer une réponse dans la carte (palier « écrire ») et le bloc du Script, et retirer ces deux gestes du panneau et de l'onglet Éditer."
+  evidence: |
+    Découpée le 2026-12-09 (choix de l'auteur relayé par la conversation cheffe : 0a deux lots, 1a, 2a, 3a). Contenu :
+    - « + Réponse » sous la liste (board `Carte`, bouton de 30 px, padding gauche 45 px), dans la carte et dans le bloc du Script, ajoute une réponse vide avec un `choiceId` neuf et unique dans le nœud (`stableChoiceId` est fondé sur l'index : prendre le premier index libre, sinon collision après une suppression), puis ouvre son champ.
+    - **2a** : « + Réponse » aussi sur une réplique sans réponse (« SUITE → ») ; la première réponse reprend la suite écrite (`nextNode` → son `targetNode`), rien ne se détache.
+    - Suppression : bouton de 24 px visible au survol ou au focus de la réponse, sans modale ; toast « Réponse supprimée · Annuler CTRL+Z » (board `Gestes`, n° 02) ; « Annuler » ne défait que la suppression (sommet de la pile undo vérifié). Ajout et suppression = une étape d'undo chacun, jamais fondue avec une frappe (`updateNode` coalesce par `editKey` `nodeId:data.choices`).
+    - **3a** : la dernière réponse se supprime aussi (toast compris) ; la carte redevient « SUITE → ».
+    - **1a** : retirer « + Ajouter un choix » et la suppression de `NodeEditorPanel` (`ChoicesEditor`) et de `UnityDialogueEditor` quand il a une scène ; le panneau garde la mécanique de chaque réponse. **Dans le même lot que les gestes de la scène**, pour qu'un geste ne disparaisse jamais avant d'exister ailleurs. Le flush du panneau construira alors `choices` sur la liste du store (une ligne du formulaire absente du store est abandonnée).
+    - `estimateTextCardHeight` compte la rangée « + Réponse » ; e2e : ajouter, supprimer, annuler, recharger.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+  summary: Un ajustement d'ensemble différé (`fitView` de chargement) peut faire repasser la scène au palier « lire » juste après qu'on a zoomé à 100 % et ouvert un champ de la carte : le champ se démonte en pleine frappe et les touches suivantes sont perdues (vu en capture : « Et son fourreau. » enregistré « Et son four »).
+  evidence: capture headless du 2026-12-09 (scène tout juste ouverte, `fitView` vers START à 100 %, clic dans une réponse, frappe) : la vue est revenue à 60 % · LIRE pendant la saisie. Même cause probable que l'échec préexistant du CTRL+CLIC de `scene-script.spec.ts` (`pendingFitView`, `GraphCanvas`). Touche la réplique (18.5b) comme les réponses ; `graph-authoring-journey.spec.ts` recentre et reclique jusqu'à ce que le champ garde le focus. À corriger dans `GraphCanvas` : ne pas jouer un ajustement différé une fois que l'utilisateur a zoomé, ou ne pas démonter un champ ouvert au changement de palier.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+  summary: Un `fitView` différé au chargement de la scène repasse au palier « lire » et démonte le champ en cours de frappe (réplique comme réponse) ; l'e2e `scene-graph.spec.ts` « écrire une réponse dans la carte » n'a pas la boucle de recentrage du parcours et peut flancher pour la même raison.
+  evidence: Reproduit pendant l'implémentation de 18.6 (« Et son fourreau. » enregistré « Et son four ») ; `graph-authoring-journey.spec.ts` le contourne par `toPass`, et sa frappe elle-même reste exposée.
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+  summary: `edgeSlice.updateChoiceEdgeLabel` (étiquette d'arête, section Graphe de `/`) écrit `choices[].text` sans mettre à jour la `line` de la barre de test ni `data.choiceText` des arêtes, contrairement à `updateChoiceText`.
+  evidence: `edgeSlice.ts:349-394`, appelé par `useReactFlowHandlers.handleEdgeLabelConfirm` ; à faire passer par `updateChoiceText` ou retirer avec le lot B.
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+  summary: Fusion du formulaire et `ChoiceEditor` retombent sur `choices[index]` quand le `choiceId` du formulaire manque au store : une ligne décalée pourrait recevoir le texte d'une autre réponse (non vérifié, medium si vrai).
+  evidence: À trancher par un test : supprimer une réponse côté store (undo) puis déclencher un flush du panneau avant sa réinitialisation, et regarder `choices[].text` du document.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+  summary: (préexistant) Le chemin `requestFlush` → `form.handleSubmit` de `NodeEditorPanel` n'écrit rien pour un nœud de dialogue dont une réponse n'a pas de condition de visibilité : la validation zod échoue en silence, puis `confirmFlush` part quand même.
+  evidence: relevé en revue 18.6 (test du flush avec réponse vide). `ConditionEditor` (variante `choice`) monte `useFieldArray` sur `choices.N.visibilityConditions.items`, ce qui crée `visibilityConditions: { items: [] }` (sans `combinator`, `items` vide) : `visibilityConditionsBlockSchema` le refuse. Un delta vide (`valueAsNumber`) donne aussi `NaN`. La saisie arrive au store quand même par la poussée différée (`flushFormToStore`, sans validation). `NodeEditorPanel.choiceTextLock.test.tsx` donne des conditions et des deltas valides à sa fixture pour isoler le texte vide. À corriger : bloc vide normalisé à `undefined` avant validation, `setValueAs` pour les deltas.
+

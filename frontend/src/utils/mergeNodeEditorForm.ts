@@ -1,9 +1,10 @@
 /**
  * Fusion pure formulaire d'édition → données nœud pour le store (ADR-006).
  * Les champs de connexion (edges) ne doivent pas être écrasés par un form stale.
- * La réplique (`line`) n'est jamais écrite par le formulaire : elle s'écrit dans la carte et
- * le bloc de script (story 18.5b, A14), le panneau la montre en lecture. Tous les chemins de
- * flush passent par ici, ce qui ferme d'un coup les scénarios A, B et C de 18.3.
+ * La réplique (`line`, story 18.5b) et le texte des réponses (`choices[].text`, story 18.6) ne
+ * sont jamais écrits par le formulaire : ils s'écrivent dans la carte et le bloc de script (A14),
+ * le panneau les montre en lecture. Tous les chemins de flush passent par ici, ce qui ferme d'un
+ * coup les scénarios A, B et C de 18.3.
  */
 import type { Edge } from 'reactflow'
 import type { Choice, DialogueNodeData, EndNodeData, TestNodeData } from '../schemas/nodeEditorSchema'
@@ -57,6 +58,8 @@ export function mergeDialogueNodeFormIntoStoreData(
     void _formTest
     return {
       ...fcWithoutTest,
+      // Texte du store, résolu comme `targetNode` ; une ligne pas encore dans le store reste vide.
+      text: storeChoice?.text ?? '',
       choiceId: storeChoice?.choiceId ?? fc.choiceId,
       targetNode,
       ...(resolvedTest !== undefined && resolvedTest !== null && resolvedTest !== ''
@@ -195,7 +198,8 @@ export function connectionFingerprintFromNodeData(
 /**
  * Empreinte des champs texte saisis dans le panneau. Même forme pour les données store et
  * les valeurs formulaire : les deux se comparent directement (vide et absent sont égaux).
- * Sans la réplique : le panneau ne l'écrit pas et la lit dans le store (story 18.5b).
+ * Sans la réplique ni le texte des réponses : le panneau ne les écrit pas et les lit dans le
+ * store (stories 18.5b, 18.6).
  */
 export function textFingerprintFromNodeData(
   nodeType: string,
@@ -206,11 +210,9 @@ export function textFingerprintFromNodeData(
     return JSON.stringify({ test: text(values.test) })
   }
   if (nodeType === 'dialogueNode') {
-    const choices = (values.choices || []) as Choice[]
     return JSON.stringify({
       title: text(values.title),
       speaker: text(values.speaker),
-      choices: choices.map((c) => text(c.text)),
     })
   }
   return ''

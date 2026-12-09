@@ -630,3 +630,106 @@ describe('ScriptView — écrire dans le bloc (story 18.5b)', () => {
     expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
   })
 })
+
+describe('ScriptView — écrire une réponse dans le bloc (story 18.6)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphViewStore.getState().clearNodeEditRequest()
+    setWriter()
+  })
+
+  const opening = () => block('Réplique Ouverture de Grish')
+  const responseReads = () => within(opening()).getAllByTestId('dialogue-choice-read')
+  const docChoices = () => docNodes().find((n) => n.id === 'START')!.choices as Array<Record<string, unknown>>
+
+  it('un clic dans le texte de la réponse 02 monte son champ sans suivre ; chaque frappe va au document', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(responseReads()[1])
+    expect(blockIds()).toEqual(['START', 'node-a'])
+
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 02' }) as HTMLTextAreaElement
+    expect(field).toHaveFocus()
+    expect(field.value).toBe('Vers B.')
+    expect(field.style.fontSize).toBe('15px')
+    expect(within(opening()).getByText('EN ÉCRITURE')).toBeInTheDocument()
+
+    fireEvent.change(field, { target: { value: 'Vers la branche B.' } })
+    expect(docChoices()[1]).toEqual({ choiceId: 'c-b', text: 'Vers la branche B.', targetNode: 'node-b' })
+    expect(docChoices()[0]).toMatchObject({ choiceId: 'c-test', testSuccessNode: 'node-a', testFailureNode: 'node-f' })
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(within(opening()).queryByRole('textbox')).toBeNull()
+    expect(within(opening()).getByText('Vers la branche B.')).toBeInTheDocument()
+    expect(within(opening()).queryByText('EN ÉCRITURE')).toBeNull()
+    expect(blockIds()).toEqual(['START', 'node-a'])
+  })
+
+  it('réponse testée : frappe continue, barre de test et issues intactes, chemin suivi gardé', async () => {
+    await loadDoc()
+    renderScript()
+    const barEdges = () =>
+      useGraphStore
+        .getState()
+        .edges.filter((e) => e.source === 'test-node-START-choice-0')
+        .map((e) => e.id)
+        .sort()
+    const before = barEdges()
+    fireEvent.click(responseReads()[0])
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 01' })
+    for (const value of ['R', 'Ré', 'Réparez-le.']) {
+      fireEvent.change(field, { target: { value } })
+      expect(barEdges()).toEqual(before)
+    }
+    expect(docChoices()[0]).toMatchObject({ choiceId: 'c-test', text: 'Réparez-le.', testSuccessNode: 'node-a' })
+    expect(blockIds()).toEqual(['START', 'node-a'])
+  })
+
+  it('réponse vide : « ▲ RÉPONSE VIDE » relié au champ et à la lecture', async () => {
+    await loadDoc()
+    renderScript()
+    const read = responseReads()[2]
+    const describedBy = read.getAttribute('aria-describedby')!
+    const description = document.getElementById(describedBy)!
+    expect(description.tagName).not.toBe('BUTTON')
+    expect(description.textContent).toBe('▲ RÉPONSE VIDE')
+    fireEvent.click(read)
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 03' })
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(describedBy)
+  })
+
+  it('le champ ouvert d’une réponse retirée (undo, suppression) lâche « EN ÉCRITURE »', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(responseReads()[2])
+    expect(within(opening()).getByText('EN ÉCRITURE')).toBeInTheDocument()
+
+    const start = useGraphStore.getState().nodes.find((n) => n.id === 'START')!
+    const choices = start.data.choices as unknown[]
+    act(() => useGraphStore.getState().updateNode('START', { data: { ...start.data, choices: choices.slice(0, 2) } }))
+
+    expect(within(opening()).queryByRole('textbox')).toBeNull()
+    expect(within(opening()).queryByText('EN ÉCRITURE')).toBeNull()
+  })
+
+  it('CTRL+CLIC dans le texte d’une réponse ouvre la réplique dans le graphe, aucun champ', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(within(opening()).getByText('Vers B.'), { ctrlKey: true })
+    expect(openInGraph).toHaveBeenLastCalledWith('START')
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('invité : les réponses se lisent, aucun champ', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc()
+    renderScript()
+    responseReads().forEach((read) => {
+      expect(read).not.toHaveAttribute('role')
+      fireEvent.click(read)
+    })
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+})

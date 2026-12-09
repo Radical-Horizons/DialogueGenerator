@@ -250,6 +250,62 @@ describe('verrou de la réplique (story 18.5b, A14)', () => {
   })
 })
 
+describe('verrou du texte des réponses (story 18.6, A14)', () => {
+  const form = (choices: Choice[]): DialogueNodeData =>
+    ({ id: 'N1', speaker: 'G', line: 'x', choices, nextNode: '' }) as DialogueNodeData
+
+  it('le texte vient du store par choiceId, même si le formulaire est dans un autre ordre', () => {
+    const store = {
+      id: 'N1',
+      choices: [
+        { choiceId: 'a', text: 'A du store', targetNode: 'T1' },
+        { choiceId: 'b', text: 'B du store', targetNode: 'T2' },
+      ],
+    }
+    const out = mergeDialogueNodeFormIntoStoreData(
+      store,
+      form([
+        { choiceId: 'b', text: 'B périmé' },
+        { choiceId: 'a', text: 'A périmé' },
+      ] as Choice[]),
+    )
+    expect((out.choices as Choice[]).map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
+      ['b', 'B du store', 'T2'],
+      ['a', 'A du store', 'T1'],
+    ])
+  })
+
+  it('sans choiceId : le texte vient du choix du store au même index', () => {
+    const out = mergeDialogueNodeFormIntoStoreData(
+      { id: 'N1', choices: [{ text: 'Écrit dans la carte', targetNode: 'T1' }] },
+      form([{ text: 'Périmé' }] as Choice[]),
+    )
+    expect(out.choices).toEqual([expect.objectContaining({ text: 'Écrit dans la carte', targetNode: 'T1' })])
+  })
+
+  it('une réponse vidée dans la scène reste vide', () => {
+    const out = mergeDialogueNodeFormIntoStoreData(
+      { id: 'N1', choices: [{ choiceId: 'a', text: '' }] },
+      form([{ choiceId: 'a', text: 'Ancien texte' }] as Choice[]),
+    )
+    expect((out.choices as Choice[])[0].text).toBe('')
+  })
+
+  it('une ligne ajoutée dans le panneau, pas encore dans le store, garde un texte vide', () => {
+    const out = mergeDialogueNodeFormIntoStoreData(
+      { id: 'N1', choices: [{ choiceId: 'a', text: 'A' }] },
+      form([{ choiceId: 'a', text: 'A' }, { text: 'Saisi dans le panneau', targetNode: 'END' }] as Choice[]),
+    )
+    expect((out.choices as Choice[]).map((c) => c.text)).toEqual(['A', ''])
+  })
+
+  it('empreinte texte : le texte des réponses n’en fait plus partie', () => {
+    const a = textFingerprintFromNodeData('dialogueNode', { speaker: 'G', choices: [{ text: 'A' }] })
+    const b = textFingerprintFromNodeData('dialogueNode', { speaker: 'G', choices: [{ text: 'B' }] })
+    expect(a).toBe(b)
+  })
+})
+
 describe('mergeEndNodeFormIntoStoreData', () => {
   it('spreads node and form', () => {
     const out = mergeEndNodeFormIntoStoreData({ id: 'E1', extra: 1 }, { id: 'E1' })

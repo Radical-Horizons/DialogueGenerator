@@ -3,7 +3,8 @@
  * issue, Écrire la suite (réplique vide reliée, enregistrée, retirée par CTRL+Z). Lot B : TAB
  * vers la suite vide suivante, CTRL+CLIC ouvre la réplique dans le graphe.
  * Story 18.5b : la réplique s'écrit dans son bloc (un clic, ÉCHAP) et survit au rechargement ;
- * « Écrire » ouvre le champ de la réplique créée. Aucun appel LLM.
+ * « Écrire » ouvre le champ de la réplique créée. Story 18.6 : le texte d'une réponse aussi, sans
+ * suivre la réponse. Aucun appel LLM.
  */
 import { test, expect, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -163,6 +164,66 @@ test.describe('Vue Script (story 20.6)', () => {
     await page.reload()
     await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toContainText(
       'Elle chante encore. Écoutez.',
+      { timeout: E2E_MS.graphLoad },
+    )
+  })
+
+  test('écrire une réponse dans le bloc : un clic sans suivre, la frappe, ÉCHAP, rechargement — gardée (18.6)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Script e2e ${id}`,
+      nodes: [
+        {
+          id: 'START',
+          speaker: 'Forgeron',
+          line: 'Bienvenue à la forge.',
+          choices: [
+            { choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' },
+            { choiceId: 'c-2', text: 'Au revoir.', targetNode: 'node-fin' },
+          ],
+        },
+        { id: 'node-lame', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-3', text: 'Belle.' }] },
+        { id: 'node-fin', title: 'Adieu', speaker: 'Forgeron', line: 'Bonne route.', choices: [{ choiceId: 'c-4', text: 'Merci.' }] },
+      ],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    const opening = page.getByRole('article', { name: /Réplique .* de Forgeron/ }).first()
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    await opening.getByText('Au revoir.').click()
+    const field = opening.getByRole('textbox', { name: 'Réponse 02' })
+    await expect(field).toBeFocused()
+    await expect(opening.getByText('EN ÉCRITURE')).toBeVisible()
+    // Le clic dans le texte ne suit pas la réponse : la lame reste le bloc suivant.
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' À bientôt.')
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveCount(0)
+    await expect(opening).toContainText('Au revoir. À bientôt.')
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as {
+            document?: { nodes?: Array<{ id: string; choices?: Array<Record<string, unknown>> }> }
+          }
+          return body.document?.nodes?.find((n) => n.id === 'START')?.choices?.[1]
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toEqual({ choiceId: 'c-2', text: 'Au revoir. À bientôt.', targetNode: 'node-fin' })
+    const validation = await request.post(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/validate-schema`)
+    expect(validation.status()).toBe(200)
+    expect(((await validation.json()) as { is_valid?: boolean }).is_valid).toBe(true)
+
+    await page.reload()
+    await expect(page.getByRole('article', { name: /Réplique .* de Forgeron/ }).first()).toContainText(
+      'Au revoir. À bientôt.',
       { timeout: E2E_MS.graphLoad },
     )
   })

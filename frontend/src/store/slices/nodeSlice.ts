@@ -15,6 +15,7 @@ import {
   syncChoiceFromTestNode,
 } from '../../utils/testNodeSync'
 import { truncateChoiceLabel } from '../../utils/graphEdgeBuilders'
+import { choiceKeyOf } from '../../utils/stableChoiceId'
 import { normalizeTestBars } from '../../utils/graphNormalizers'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { documentToGraph } from '../../utils/documentToGraph'
@@ -34,6 +35,7 @@ export type NodeSlice = Pick<
   | 'addNode'
   | 'createEmptyNode'
   | 'updateNode'
+  | 'updateChoiceText'
   | 'syncNodeDocumentId'
   | 'syncNodeDisplayName'
   | 'syncMissingDisplayNames'
@@ -477,6 +479,51 @@ function patchLineOnly(nodeId: string, line: unknown, state: GraphState): Partia
   }
 }
 
+function withChoiceText(choices: unknown, index: number, text: string): unknown {
+  return Array.isArray(choices)
+    ? choices.map((c, i) => (i === index ? { ...(c as Record<string, unknown>), text } : c))
+    : choices
+}
+
+/**
+ * Cartes de la scène (18.6) : une frappe ne touche que le texte d'une réponse. Le choix garde
+ * son index et son identité ; changent seulement son `text`, la `line` de sa barre de test et
+ * `choiceText`/`label` de ses arêtes — exactement ce qu'une reprojection du document produirait.
+ */
+function patchChoiceTextOnly(
+  nodeId: string,
+  index: number,
+  choiceKey: string,
+  text: string,
+  state: GraphState
+): Partial<GraphState> {
+  const doc = state.document as Record<string, unknown>
+  const barId = `test-node-${nodeId}-choice-${index}`
+  const label = truncateChoiceLabel(text, index)
+  return {
+    document: {
+      ...doc,
+      nodes: (doc.nodes as Record<string, unknown>[]).map((n) =>
+        n.id === nodeId ? { ...n, choices: withChoiceText(n.choices, index, text) } : n
+      ),
+    },
+    nodes: state.nodes.map((n) => {
+      if (n.id === nodeId) {
+        return { ...n, data: { ...n.data, choices: withChoiceText(n.data?.choices, index, text) } }
+      }
+      if (n.id === barId) return { ...n, data: { ...n.data, line: text } }
+      return n
+    }),
+    edges: state.edges.map((e) => {
+      const data = e.data as { edgeType?: string; choiceId?: string } | undefined
+      if (e.source !== nodeId || data?.edgeType !== 'choice') return e
+      // `buildChoiceEdge` ne pose pas `choiceId` sur une réponse sans id : sa poignée la désigne.
+      if (data.choiceId !== choiceKey && e.sourceHandle !== `choice:${choiceKey}`) return e
+      return { ...e, label, data: { ...e.data, choiceText: text } }
+    }),
+  }
+}
+
 /**
  * Une pause de saisie au moins aussi longue clôt l'étape d'undo en cours (story 18.4) :
  * coalescer évite qu'une minute de frappe vide les 50 snapshots de l'historique structurel.
@@ -572,6 +619,33 @@ let lastFieldEdit: { key: string; at: number; snapshot: GraphSnapshot | undefine
 
 function topUndoSnapshot(state: GraphState): GraphSnapshot | undefined {
   return state.undoStack[state.undoStack.length - 1]
+}
+
+type GraphGet = () => GraphState
+type GraphSet = (partial: Partial<GraphState>) => void
+
+/** Écrit une saisie : une rafale sur la même clé partage l'étape d'undo de son début. */
+function commitFieldEdit(
+  get: GraphGet,
+  set: GraphSet,
+  editKey: string,
+  patch: Partial<GraphState>,
+  skipMarkDirty: boolean
+): void {
+  const now = Date.now()
+  const continuesBurst =
+    lastFieldEdit !== null &&
+    lastFieldEdit.key === editKey &&
+    now - lastFieldEdit.at < UNDO_COALESCE_WINDOW_MS &&
+    lastFieldEdit.snapshot === topUndoSnapshot(get())
+
+  runGraphTransaction(get, set, () => patch, {
+    skipUndo: continuesBurst,
+    skipMarkDirty,
+    skipSyncDoc: true,
+  })
+
+  lastFieldEdit = { key: editKey, at: now, snapshot: topUndoSnapshot(get()) }
 }
 
 // ---------------------------------------------------------------------------
@@ -683,21 +757,26 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
       return
     }
 
-    const editKey = `${nodeId}:${changed.join(',')}`
-    const now = Date.now()
-    const continuesBurst =
-      lastFieldEdit !== null &&
-      lastFieldEdit.key === editKey &&
-      now - lastFieldEdit.at < UNDO_COALESCE_WINDOW_MS &&
-      lastFieldEdit.snapshot === topUndoSnapshot(state)
+    commitFieldEdit(get, set, `${nodeId}:${changed.join(',')}`, patch, skipMarkDirty)
+  },
 
-    runGraphTransaction(get, set, () => patch, {
-      skipUndo: continuesBurst,
-      skipMarkDirty,
-      skipSyncDoc: true,
-    })
-
-    lastFieldEdit = { key: editKey, at: now, snapshot: topUndoSnapshot(get()) }
+  updateChoiceText: (nodeId: string, choiceKey: string, text: string) => {
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode') return
+    const choices = (node.data?.choices ?? []) as Array<Choice & { choiceId?: string }>
+    const index = choices.findIndex((c, i) => choiceKeyOf(c, i) === choiceKey)
+    if (index < 0 || (choices[index].text ?? '') === text) return
+    const patch =
+      state.document != null && isTextCardsWorkingLayout(state.layout)
+        ? patchChoiceTextOnly(nodeId, index, choiceKey, text, state)
+        : computeNodeUpdate(
+            node,
+            { data: { ...node.data, choices: withChoiceText(choices, index, text) } },
+            state
+          )
+    // Clé propre à la réponse : une autre réponse, ou la réplique, ouvre une autre étape d'undo.
+    commitFieldEdit(get, set, `${nodeId}:choice:${choiceKey}:text`, patch, false)
   },
 
   deleteNode: (nodeId: string, skipMarkDirty = false, skipPushUndoSnapshot = false) => {
