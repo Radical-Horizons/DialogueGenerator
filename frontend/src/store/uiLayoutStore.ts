@@ -32,27 +32,6 @@ function sectionFromUrl(): CenterPanelTab {
   return section === 'edition' || section === 'graph' ? section : 'generation'
 }
 
-/** Drapeaux du prototype de cartes de texte (Story 20.2), lus à la création du store. */
-export const TEXT_CARDS_STORAGE_KEY = 'ui.textCardsPrototype'
-export const TEXT_CARDS_TEST_BARS_STORAGE_KEY = 'ui.textCardsTestBars'
-
-function readStoredFlag(key: string): boolean {
-  try {
-    return window.localStorage.getItem(key) === '1'
-  } catch {
-    return false
-  }
-}
-
-function writeStoredFlag(key: string, on: boolean): void {
-  try {
-    if (on) window.localStorage.setItem(key, '1')
-    else window.localStorage.removeItem(key)
-  } catch {
-    // Stockage indisponible : le drapeau ne vaut que pour la session.
-  }
-}
-
 /**
  * Drapeau du panneau de droite (inspecteur, `NodeEditorPanel`) dans la scène (story 20.5,
  * lot D) : vrai par défaut, forcé à faux par `ui.legacyInspector = '0'`, sans bouton.
@@ -95,15 +74,12 @@ export function readLegacyInspectorOpens(): LegacyInspectorOpens | null {
 
 interface UiLayoutState {
   /**
-   * Prototype de la preuve de performance 20.2 : cartes de texte de 360 px, flux gauche →
-   * droite, paliers de zoom. Désactivé par défaut ; sans bouton, il se pose dans
-   * `localStorage` puis se prend au rechargement.
+   * Cartes de texte de 360 px, paliers de zoom et positions de la scène (story 20.7) : vrai
+   * tant que la vue Graphe d'une scène est montée. Posé par `GraphEditor` selon son mode, au
+   * travers de `graphStore.setTextCardsMode`, qui remet aussi le graphe ouvert à ces positions.
    */
-  textCardsPrototype: boolean
-  setTextCardsPrototype: (on: boolean) => void
-  /** Mesure d'information 20.2 : garder les nœuds de test actuels sur le canvas du prototype. */
-  textCardsTestBars: boolean
-  setTextCardsTestBars: (on: boolean) => void
+  textCards: boolean
+  setTextCards: (on: boolean) => void
   /** Inspecteur monté dans la scène (story 20.5, lot D ; faux en 20.9). */
   legacyInspector: boolean
   setLegacyInspector: (on: boolean) => void
@@ -146,16 +122,8 @@ interface UiLayoutState {
 }
 
 export const useUiLayoutStore = create<UiLayoutState>()((set) => ({
-  textCardsPrototype: readStoredFlag(TEXT_CARDS_STORAGE_KEY),
-  setTextCardsPrototype: (on) => {
-    writeStoredFlag(TEXT_CARDS_STORAGE_KEY, on)
-    set({ textCardsPrototype: on })
-  },
-  textCardsTestBars: readStoredFlag(TEXT_CARDS_TEST_BARS_STORAGE_KEY),
-  setTextCardsTestBars: (on) => {
-    writeStoredFlag(TEXT_CARDS_TEST_BARS_STORAGE_KEY, on)
-    set({ textCardsTestBars: on })
-  },
+  textCards: false,
+  setTextCards: (on) => set({ textCards: on }),
 
   legacyInspector: readLegacyInspectorFlag(),
   setLegacyInspector: (on) => {

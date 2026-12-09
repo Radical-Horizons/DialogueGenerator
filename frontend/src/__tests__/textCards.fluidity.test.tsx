@@ -1,5 +1,5 @@
 /**
- * Story 20.2 : ce que le prototype sort du chemin du glisser et de la frappe à 500 répliques,
+ * Story 20.2 : ce que les cartes de la scène sortent du chemin du glisser et de la frappe à 500 répliques,
  * sans rien changer au document, aux positions ni à l'annulation.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -53,11 +53,11 @@ const stored = {
   'node-b': { x: 1000, y: 0 },
 }
 
-async function openDocument(prototype: boolean) {
-  useUiLayoutStore.setState({ textCardsPrototype: prototype, textCardsTestBars: false })
+async function openDocument(scene: boolean) {
+  useUiLayoutStore.setState({ textCards: scene })
   vi.mocked(documentsAPI.getDocument).mockResolvedValue({ document, schemaVersion: '1.1.0', revision: 1 })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-    layout: prototype ? { nodes: {}, nodesLR: stored } : { nodes: stored },
+    layout: scene ? { nodes: {}, nodesLR: stored } : { nodes: stored },
     revision: 1,
   })
   await useGraphStore.getState().loadDialogueByDocumentId('doc')
@@ -82,10 +82,10 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-  useUiLayoutStore.setState({ textCardsPrototype: false })
+  useUiLayoutStore.setState({ textCards: false })
 })
 
-describe('prototype : glisser', () => {
+describe('cartes de la scène : glisser', () => {
   const render = () =>
     renderHook(() => useReactFlowHandlers({ current: true }))
 
@@ -169,7 +169,7 @@ describe('prototype : glisser', () => {
   })
 })
 
-describe('prototype : travaux différés à la pause', () => {
+describe('cartes de la scène : travaux différés à la pause', () => {
   it('enregistre tout de suite, journalise une fois par enregistrement, valide après la pause', async () => {
     await openDocument(true)
     vi.useFakeTimers()

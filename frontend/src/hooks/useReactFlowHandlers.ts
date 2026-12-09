@@ -8,7 +8,6 @@ import { useGraphStore } from '../store/graphStore'
 import { getChoiceIndexFromSourceHandle } from '../utils/choiceHandleIndex'
 import { isConnectionAllowed } from '../utils/graphConnectionRules'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { collectOutgoingDescendantIds } from '../utils/collectOutgoingDescendantIds'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
@@ -66,14 +65,12 @@ function isChoiceHandle(handleId: string | null): boolean {
 }
 
 /**
- * Prototype 20.2 sans nœuds de test : pendant le glisser, les positions restent hors du store
- * du graphe (`graphViewStore.dragPositions`), qui les reçoit en une fois au lâcher.
+ * Cartes de la scène (voie courte de 20.2, écart à ADR-007 confirmé en 20.7) : pendant le
+ * glisser, les positions restent hors du store du graphe (`graphViewStore.dragPositions`),
+ * qui les reçoit en une fois au lâcher.
  */
 function usesDragOverlay(): boolean {
-  return (
-    isTextCardsWorkingLayout(useGraphStore.getState().layout) &&
-    !useUiLayoutStore.getState().textCardsTestBars
-  )
+  return isTextCardsWorkingLayout(useGraphStore.getState().layout)
 }
 
 export function useReactFlowHandlers(

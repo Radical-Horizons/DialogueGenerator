@@ -37,12 +37,13 @@ export function mergeLayoutWithNodePositions(
   }
 }
 
-/** Marque un layout en mémoire dont `nodes` porte les positions gauche → droite. */
-const TEXT_CARDS_LAYOUT_MARKER = 'textCardsPrototype'
+/** Marque un layout en mémoire dont `nodes` porte les positions des cartes de texte. */
+const TEXT_CARDS_LAYOUT_MARKER = 'textCards'
 
 /**
- * Prototype 20.2 : tout le store lit `layout.nodes`. À l'ouverture, on y met les positions
- * gauche → droite (`nodesLR` côté serveur) et on garde de côté les positions haut → bas,
+ * Cartes de texte de la scène (stories 20.2, 20.7) : tout le store lit `layout.nodes`. À
+ * l'ouverture en scène, on y met les positions des cartes (`nodesLR` côté serveur, quelle
+ * que soit leur direction) et on garde de côté les positions du graphe historique (`nodes`),
  * que `toPersistedLayout` remet à leur place avant tout enregistrement.
  */
 export function toTextCardsWorkingLayout(

@@ -5,15 +5,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act, screen, fireEvent } from '@testing-library/react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
-import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { GraphHistoryAnnouncer } from '../components/graph/GraphHistoryAnnouncer'
 import { useGraphStore } from '../store/graphStore'
-import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { useContextStore } from '../store/contextStore'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
@@ -83,77 +80,6 @@ beforeEach(() => {
   })
   vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
-})
-
-describe('carte en écriture', () => {
-  beforeEach(() => {
-    useGraphViewStore.setState({ zoomTier: 'write', writingNodeId: 'START' })
-    useUiLayoutStore.setState({ inspectorTab: null, textCardsTestBars: false })
-  })
-
-  const renderCard = () => {
-    const props = { id: 'START', data: dialogueNode('START', 'Bonjour').data, selected: true }
-    return render(
-      <UndoShortcuts>
-        <TextCardNode {...(props as unknown as ComponentProps<typeof TextCardNode>)} />
-      </UndoShortcuts>,
-    )
-  }
-  const field = () => screen.getByTestId('text-card-editor') as HTMLTextAreaElement
-
-  it('CTRL+Z restaure store et champ, annonce le texte ; CTRL+Y et CTRL+MAJ+Z le rétablissent', () => {
-    renderCard()
-    fireEvent.change(field(), { target: { value: 'Bonjour toi' } })
-    expect(lineOf('START')).toBe('Bonjour toi')
-
-    expect(ctrl(field(), 'z')).toBe(false)
-    expect(lineOf('START')).toBe('Bonjour')
-    expect(field().value).toBe('Bonjour')
-    expect(announcement()).toBe('Annulé : réplique de PNJ — « Bonjour »')
-
-    expect(ctrl(field(), 'y')).toBe(false)
-    expect(field().value).toBe('Bonjour toi')
-    expect(announcement()).toBe('Rétabli : réplique de PNJ — « Bonjour toi »')
-
-    act(() => useGraphStore.getState().undo())
-    expect(ctrl(field(), 'Z', true)).toBe(false)
-    expect(field().value).toBe('Bonjour toi')
-  })
-
-  it('après CTRL+Z, curseur en fin de zone restaurée et frappe suivante depuis le texte restauré', () => {
-    renderCard()
-    fireEvent.change(field(), { target: { value: 'Bon toi jour' } })
-    expect(document.activeElement).toBe(field())
-
-    ctrl(field(), 'z')
-    expect(field().value).toBe('Bonjour')
-    expect(field().selectionStart).toBe(3)
-
-    fireEvent.change(field(), { target: { value: `${field().value} !` } })
-    expect(lineOf('START')).toBe('Bonjour !')
-  })
-
-  it('chargement en cours : CTRL+Z ne fait rien', () => {
-    const props = { id: 'START', data: dialogueNode('START', 'Bonjour').data, selected: true }
-    render(
-      <UndoShortcuts loading>
-        <TextCardNode {...(props as unknown as ComponentProps<typeof TextCardNode>)} />
-      </UndoShortcuts>,
-    )
-    fireEvent.change(field(), { target: { value: 'Bonjour toi' } })
-
-    expect(ctrl(field(), 'z')).toBe(false)
-    expect(lineOf('START')).toBe('Bonjour toi')
-    expect(field().value).toBe('Bonjour toi')
-  })
-
-  it('pile vide : rien ne change, et l\'undo natif reste bloqué', () => {
-    renderCard()
-    expect(ctrl(field(), 'z')).toBe(false)
-    expect(lineOf('START')).toBe('Bonjour')
-    expect(field().value).toBe('Bonjour')
-    expect(screen.getByRole('status').textContent).toBe('')
-  })
 })
 
 describe('panneau du nœud', () => {

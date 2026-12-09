@@ -38,6 +38,8 @@ export const nightTokens = {
     panel: '#1c1c22',
     node: '#1f1f26',
     nodeHeader: '#2a2a33',
+    /** En-tête d'une carte de texte sélectionnée (boards `Carte`, `Paliers`). */
+    nodeHeaderSelected: '#1a3a5a',
     /** Fond du canvas du graphe, seul endroit plus sombre que le fond de l'app. */
     canvas: '#101013',
     /** Voile de la minimap hors de la zone visible : `canvas` à 50 %. */

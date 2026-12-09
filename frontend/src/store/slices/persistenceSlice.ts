@@ -10,7 +10,7 @@ import type { SaveGraphResponse } from '../../types/graph'
 import * as graphAPI from '../../api/graph'
 import * as documentsAPI from '../../api/documents'
 import { documentToGraph, graphToDocument, buildLayoutFromNodes } from '../../utils/documentToGraph'
-import { calculateDagreLayout } from '../../utils/dagreLayout'
+import { calculateDagreLayout, getLayoutNodeHeight } from '../../utils/dagreLayout'
 import { createQuietTask, QUIET_WORK_DELAY_MS } from '../../utils/quietWork'
 import {
   isTextCardsWorkingLayout,
@@ -18,7 +18,23 @@ import {
   toPersistedLayout,
   toTextCardsWorkingLayout,
 } from '../../utils/syncDocLayout'
-import { calculateTextCardLayout } from '../../utils/textCardLayout'
+import {
+  calculateTextCardLayout,
+  textCardChildPosition,
+  textCardNodeSize,
+  textCardsDirection,
+  TEXT_CARD_WIDTH,
+  type TextCardLayoutDirection,
+} from '../../utils/textCardLayout'
+import {
+  childNodeTopLeftX,
+  childNodeTopLeftY,
+  graphParentNodeWidth,
+  GRAPH_DIALOGUE_NODE_WIDTH,
+  GRAPH_PARENT_TO_CHILD_CLEARANCE_Y,
+  GRAPH_SIBLING_GAP_X,
+  GRAPH_TEST_NODE_WIDTH,
+} from '../../utils/graphNodeLayout'
 import { useUiLayoutStore } from '../uiLayoutStore'
 import {
   ensureValidNode,
@@ -77,29 +93,150 @@ function normalizeGraphForLoad(
   edges: Edge[],
   get: () => GraphState,
   layoutPositions: { nodes?: Record<string, { x: number; y: number }> } | undefined,
-  // Vrai seulement si le layout de l'appelant range ces positions à part (prototype 20.2) :
-  // une disposition `LR` ne doit jamais finir sous la clé des positions `TB`.
+  // Vrai seulement si le layout de l'appelant range ces positions à part (cartes de la scène) :
+  // une disposition des cartes ne doit jamais finir sous la clé des positions du graphe historique.
   textCards = false,
+  cardsDirection: TextCardLayoutDirection = 'LR',
 ): { nodes: Node[]; edges: Edge[] } {
   const shouldAutoLayout = !hasLayoutPositions(layoutPositions)
   let normalized = normalizeTestBars(nodes, edges, shouldAutoLayout ? null : layoutPositions)
   if (shouldAutoLayout && normalized.nodes.length > 1) {
-    const spacingMode = get().layoutSpacingMode
-    const layoutedNodes = textCards
-      ? calculateTextCardLayout(normalized.nodes, normalized.edges, {
-          spacingMode,
-          showTestBars: useUiLayoutStore.getState().textCardsTestBars,
-        })
-      : calculateDagreLayout(normalized.nodes, normalized.edges, {
-          direction: 'TB',
-          spacingMode,
-        })
-    normalized = normalizeTestBarsAfterLayout(layoutedNodes, normalized.edges)
+    normalized = normalizeTestBarsAfterLayout(
+      autoLayoutForLoad(normalized.nodes, normalized.edges, get().layoutSpacingMode, textCards),
+      normalized.edges,
+    )
+  } else if (!shouldAutoLayout) {
+    normalized = {
+      ...normalized,
+      nodes: placeNodesBesideParents(normalized.nodes, normalized.edges, layoutPositions?.nodes, {
+        textCards,
+        direction: cardsDirection,
+        spacingMode: get().layoutSpacingMode,
+      }),
+    }
   }
   return normalized
 }
 
-/** Document et layout serveur projetés comme le graphe les tient (positions, prototype 20.2). */
+/**
+ * Un nœud sans position sous la clé de la vue ouverte (créé dans l'autre vue) se pose à côté de
+ * son parent déjà placé, comme une génération l'y mettrait : règle des cartes en scène
+ * (`textCardChildPosition`, direction enregistrée), sous le parent ailleurs. Une barre de test
+ * dont la réplique a sa position est déjà rangée sous elle par `normalizeTestBars`. Un nœud sans
+ * parent placé se range à droite de l'ensemble, jamais à l'abscisse 0.
+ */
+function placeNodesBesideParents(
+  nodes: Node[],
+  edges: Edge[],
+  stored: Record<string, { x: number; y: number }> | undefined,
+  options: { textCards: boolean; direction: TextCardLayoutDirection; spacingMode: GraphState['layoutSpacingMode'] },
+): Node[] {
+  const isStored = (id: string) =>
+    typeof stored?.[id]?.x === 'number' && typeof stored?.[id]?.y === 'number'
+  const placed = new Set(nodes.filter((node) => isStored(node.id)).map((node) => node.id))
+  for (const node of nodes) {
+    if (node.type === 'testNode' && edges.some((edge) => edge.target === node.id && placed.has(edge.source))) {
+      placed.add(node.id)
+    }
+  }
+  if (placed.size === nodes.length) return nodes
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const outgoingOf = (source: Node): Edge[] => {
+    const choices = (source.data?.choices ?? []) as Array<{ choiceId?: string } | undefined>
+    const outgoing = edges.filter((edge) => edge.source === source.id && byId.has(edge.target))
+    const rank = (edge: Edge) => {
+      const index = choices.findIndex(
+        (choice, choiceIndex) => edge.sourceHandle === `choice:${choice?.choiceId ?? `__idx_${choiceIndex}`}`,
+      )
+      return index < 0 ? choices.length + outgoing.indexOf(edge) : index
+    }
+    return [...outgoing].sort((a, b) => rank(a) - rank(b))
+  }
+  let progressed = true
+  while (progressed) {
+    progressed = false
+    for (const node of nodes) {
+      if (placed.has(node.id)) continue
+      const parentEdge = edges.find((edge) => edge.target === node.id && placed.has(edge.source))
+      const parent = parentEdge && byId.get(parentEdge.source)
+      if (!parent) continue
+      const siblings = outgoingOf(parent)
+      const siblingIndex = Math.max(0, siblings.findIndex((edge) => edge.target === node.id))
+      const position = options.textCards
+        ? textCardChildPosition({
+            parent,
+            siblingIndex,
+            siblingHeights: siblings.map((edge) => textCardNodeSize(byId.get(edge.target)!).height),
+            spacingMode: options.spacingMode,
+            direction: options.direction,
+          })
+        : {
+            x: childNodeTopLeftX({
+              parentX: parent.position.x,
+              parentWidth: graphParentNodeWidth(parent.type),
+              childWidth: node.type === 'testNode' ? GRAPH_TEST_NODE_WIDTH : GRAPH_DIALOGUE_NODE_WIDTH,
+              siblingIndex,
+              siblingCount: siblings.length,
+            }),
+            y: childNodeTopLeftY({ parentY: parent.position.y, parentHeight: getLayoutNodeHeight(parent) }),
+          }
+      const moved = { ...node, position }
+      byId.set(node.id, moved)
+      placed.add(node.id)
+      progressed = true
+    }
+  }
+  const placedNodes = nodes.filter((node) => placed.has(node.id)).map((node) => byId.get(node.id)!)
+  const right = Math.max(0, ...placedNodes.map((node) => node.position.x + TEXT_CARD_WIDTH))
+  let nextY = Math.min(0, ...placedNodes.map((node) => node.position.y))
+  return nodes.map((node) => {
+    if (placed.has(node.id)) return byId.get(node.id)!
+    const position = { x: right + GRAPH_SIBLING_GAP_X, y: nextY }
+    nextY += getLayoutNodeHeight(node) + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
+    return { ...node, position }
+  })
+}
+
+function autoLayoutForLoad(
+  nodes: Node[],
+  edges: Edge[],
+  spacingMode: GraphState['layoutSpacingMode'],
+  textCards: boolean,
+): Node[] {
+  return textCards
+    ? calculateTextCardLayout(nodes, edges, { spacingMode })
+    : calculateDagreLayout(nodes, edges, { direction: 'TB', spacingMode })
+}
+
+/**
+ * Première ouverture en scène : la disposition des cartes qui vient d'être calculée se range
+ * tout de suite sous `nodesLR`, sans réécrire le document, pour que l'ouverture suivante la
+ * reprenne. Rien pour qui ne peut pas écrire (invité, lecture seule).
+ */
+function persistFirstTextCardsLayout(
+  get: () => GraphState,
+  set: (partial: Partial<GraphState>) => void,
+  documentId: string,
+  loadSeq: number,
+): void {
+  const state = get()
+  if (state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest' || !state.layout) {
+    return
+  }
+  void documentsAPI
+    .putLayout(documentId, {
+      layout: toPersistedLayout(state.layout),
+      revision: state.layoutRevision ?? 1,
+    })
+    .then(({ revision }) => {
+      if (get().activeLoadSeq === loadSeq && get().documentId === documentId) {
+        set({ layoutRevision: revision })
+      }
+    })
+    .catch((error: unknown) => console.warn('Disposition des cartes non enregistrée :', error))
+}
+
+/** Document et layout serveur projetés comme le graphe les tient (positions des cartes en scène). */
 function projectStoredDialogue(
   doc: Record<string, unknown>,
   serverLayout: Record<string, unknown>,
@@ -111,7 +248,7 @@ function projectStoredDialogue(
   layoutPositions: { nodes: Record<string, { x: number; y: number }> } | undefined
   textCards: boolean
 } {
-  const textCards = useUiLayoutStore.getState().textCardsPrototype
+  const textCards = useUiLayoutStore.getState().textCards
   const layoutBlob = textCards ? toTextCardsWorkingLayout(serverLayout) : serverLayout
   const layoutPositions = layoutBlob?.nodes
     ? { nodes: layoutBlob.nodes as Record<string, { x: number; y: number }> }
@@ -123,6 +260,7 @@ function projectStoredDialogue(
     get,
     layoutPositions,
     textCards,
+    textCardsDirection(layoutBlob),
   )
   return {
     ...normalized,
@@ -334,11 +472,12 @@ export type PersistenceSlice = Pick<
   | 'setDeletingDocument'
   | 'resumeJournal'
   | 'discardJournalRecovery'
+  | 'setTextCardsMode'
 >
 
 let saveQueue: Promise<void> | null = null
 
-/** Prototype 20.2 : la validation qui suit un enregistrement attend une pause. */
+/** Cartes de la scène (20.2) : la validation qui suit un enregistrement attend une pause. */
 const quietValidation = createQuietTask(QUIET_WORK_DELAY_MS)
 
 /** Révision envoyée par chaque PUT en vol : celle qu'une sauvegarde keepalive doit attendre + 1. */
@@ -468,7 +607,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       } catch {
         // Fallback sessionStorage removed as per plan
       }
-      const textCards = useUiLayoutStore.getState().textCardsPrototype
+      const textCards = useUiLayoutStore.getState().textCards
       if (textCards) serverLayout = toTextCardsWorkingLayout(serverLayout)
       const storedNodes = serverLayout.nodes as Record<string, { x: number; y: number }> | undefined
       if (storedNodes && typeof storedNodes === 'object' && Object.keys(storedNodes).length > 0) {
@@ -482,6 +621,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         get,
         layoutPositions,
         textCards,
+        textCardsDirection(serverLayout),
       )
       const layoutBlob = mergeLayoutWithNodePositions(serverLayout, normalized.nodes)
       const nodeCount = normalized.nodes.filter((n) => n.type !== 'testNode').length
@@ -605,19 +745,8 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           console.warn('Journal local illisible :', error),
         )
       }
-      // Prototype 20.2 : la disposition `LR` qui vient d'être calculée se range tout de
-      // suite, sans réécrire le document, pour que l'ouverture suivante la reprenne.
-      const hasStoredPositions = hasLayoutPositions(layoutPositions)
-      if (applied && textCards && !hasStoredPositions) {
-        void documentsAPI
-          .putLayout(documentId, {
-            layout: toPersistedLayout(hydratedLayout),
-            revision: layoutRevision,
-          })
-          .then(({ revision }) => {
-            if (get().activeLoadSeq === loadSeq) set({ layoutRevision: revision })
-          })
-          .catch((error: unknown) => console.warn('Disposition LR non enregistrée:', error))
+      if (applied && textCards && !hasLayoutPositions(layoutPositions)) {
+        persistFirstTextCardsLayout(get, set, documentId, loadSeq)
       }
     } catch (error: unknown) {
       if (get().activeLoadSeq !== loadSeq) return
@@ -628,6 +757,45 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   },
 
   setDeletingDocument: (deleting) => set({ isDeletingDocument: deleting }),
+
+  setTextCardsMode: (on) => {
+    useUiLayoutStore.getState().setTextCards(on)
+    const state = get()
+    if (!state.layout || state.isLoading || isTextCardsWorkingLayout(state.layout) === on) return
+    // Le dialogue ouvert passe d'une vue à l'autre : ses positions sont celles de l'autre clé.
+    // Les nœuds restent ceux du store (état « à valider » compris), seules leurs positions changent.
+    const persisted = toPersistedLayout(state.layout)
+    const layoutBlob = on ? toTextCardsWorkingLayout(persisted) : persisted
+    const stored = layoutBlob.nodes as Record<string, { x: number; y: number }> | undefined
+    const hasStored = hasLayoutPositions({ nodes: stored })
+    let nodes = state.nodes.map((node) => {
+      const position = stored?.[node.id]
+      return position ? { ...node, position } : node
+    })
+    if (hasStored) {
+      nodes = placeNodesBesideParents(nodes, state.edges, stored, {
+        textCards: on,
+        direction: textCardsDirection(layoutBlob),
+        spacingMode: state.layoutSpacingMode,
+      })
+    } else if (nodes.length > 1) {
+      nodes = normalizeTestBarsAfterLayout(
+        autoLayoutForLoad(nodes, state.edges, state.layoutSpacingMode, on),
+        state.edges,
+      ).nodes
+    }
+    useGraphViewStore.getState().setDragPositions(null)
+    // Un instantané d'annulation porte les positions de l'autre vue : l'historique repart de zéro.
+    set({
+      nodes,
+      layout: mergeLayoutWithNodePositions(layoutBlob, nodes),
+      undoStack: [],
+      redoStack: [],
+    })
+    if (on && !hasStored && state.documentPersisted && state.documentId) {
+      persistFirstTextCardsLayout(get, set, state.documentId, state.activeLoadSeq)
+    }
+  },
 
   resumeJournal: () => {
     const state = get()
@@ -938,7 +1106,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           }
         }
         if (isTextCardsWorkingLayout(layoutPayload)) {
-          // Prototype 20.2 : la validation ne retient pas la saisie.
+          // Cartes de la scène (20.2) : la validation ne retient pas la saisie.
           quietValidation.schedule(() => {
             // La saisie a repris (le prochain enregistrement replanifie), ou le graphe a été
             // vidé ou remplacé : ne rien lancer.

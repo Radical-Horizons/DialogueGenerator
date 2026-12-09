@@ -4,7 +4,7 @@
  * après une écriture est renvoyée au classeur.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as dialogueLoader from '../hooks/useDialogueLoader'
 import * as graphToolbar from '../hooks/useGraphToolbar'
@@ -13,6 +13,7 @@ import * as narrowHook from '../hooks/useNarrowInlineSize'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
 import { useGraphStore } from '../store/graphStore'
+import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { LEGACY_INSPECTOR_OPENS_STORAGE_KEY, useUiLayoutStore } from '../store/uiLayoutStore'
 
@@ -23,7 +24,12 @@ vi.mock('../components/scene/SceneSheetBar', () => ({
   SceneSheetBar: () => <section data-testid="scene-sheet" />,
 }))
 
-function mountGraphEditor(props: Parameters<typeof GraphEditor>[0]) {
+const realUseGraphToolbar = graphToolbar.useGraphToolbar
+
+function mountGraphEditor(
+  props: Parameters<typeof GraphEditor>[0],
+  { realToolbar = false }: { realToolbar?: boolean } = {},
+) {
   const dialogueListRef: { current: { refresh: () => void } | null } = { current: null }
   vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
     selectedDialogue: null,
@@ -35,7 +41,15 @@ function mountGraphEditor(props: Parameters<typeof GraphEditor>[0]) {
     handleSave: async () => {},
     dialogueListRef,
   } as unknown as ReturnType<typeof dialogueLoader.useDialogueLoader>)
-  vi.spyOn(graphToolbar, 'useGraphToolbar').mockReturnValue(makeMockGraphToolbar())
+  if (realToolbar) {
+    // Vrai hook (direction suivie), menu « Disposer ▾ » ouvert.
+    vi.spyOn(graphToolbar, 'useGraphToolbar').mockImplementation((...args) => ({
+      ...realUseGraphToolbar(...args),
+      showAutoLayoutDropdown: true,
+    }))
+  } else {
+    vi.spyOn(graphToolbar, 'useGraphToolbar').mockReturnValue(makeMockGraphToolbar())
+  }
   vi.spyOn(batchOps, 'useBatchOperations').mockReturnValue({
     selectedNodeIdsToDelete: null,
     handleBatchDeleteSelection: () => {},
@@ -118,6 +132,37 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(screen.getByTestId('graph-canvas')).toContainElement(
       screen.getByTestId('journal-recovery-banner'),
     )
+  })
+
+  it('cartes de texte en scène seulement (20.7) : posé au montage, retiré au démontage', () => {
+    mountGraphEditor({ mode: 'scene' })
+    expect(useUiLayoutStore.getState().textCards).toBe(true)
+    cleanup()
+    expect(useUiLayoutStore.getState().textCards).toBe(false)
+
+    mountGraphEditor({ mode: 'standalone' })
+    expect(useUiLayoutStore.getState().textCards).toBe(false)
+  })
+
+  it.each([
+    ['LR', 'De gauche à droite'],
+    ['TB', "De haut en bas (ordre d'avant)"],
+  ] as const)('« Disposer ▾ » en scène : deux options, direction enregistrée %s choisie', (direction, label) => {
+    useGraphStore.setState({
+      layout: toTextCardsWorkingLayout({ nodes: {}, nodesLR: {}, nodesLRDirection: direction }),
+    })
+    mountGraphEditor({ mode: 'scene' }, { realToolbar: true })
+
+    // Le menu porte aussi l'espacement (Compact / Normal / Large) avant les directions.
+    const options = within(screen.getByRole('listbox', { name: 'Direction du layout' })).getAllByRole('option')
+    const directions = options.slice(3)
+    expect(directions.map((option) => option.textContent?.trim())).toEqual([
+      'De gauche à droite',
+      "De haut en bas (ordre d'avant)",
+    ])
+    expect(directions.filter((option) => option.getAttribute('aria-selected') === 'true')).toEqual([
+      screen.getByRole('option', { name: label }),
+    ])
   })
 
   it('drapeau legacyInspector vrai (défaut) : inspecteur monté dans la scène', () => {

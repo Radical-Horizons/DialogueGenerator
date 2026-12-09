@@ -3,7 +3,15 @@
  * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés.
  * Structure : Liste de dialogues à gauche, graphe à droite.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
@@ -47,6 +55,7 @@ import { BatchValidationReportModal } from './BatchValidationReportModal'
 import { DialogueCostModal } from './DialogueCostModal'
 import { GraphExportFormatDialog } from './GraphExportFormatDialog'
 import { useGraphStore } from '../../store/graphStore'
+import { textCardsDirection } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useGenerationStore } from '../../store/generationStore'
 import { useToast, ConfirmDialog } from '../shared'
@@ -113,6 +122,15 @@ export function GraphEditor({
   const isStandalone = mode === 'standalone'
   const isScene = mode === 'scene'
   const legacyInspector = useUiLayoutStore((s) => s.legacyInspector)
+
+  // Cartes de texte et positions de la scène (story 20.7) en scène seulement. Effet de mise en
+  // page : il passe avant le chargement du dialogue, que lancent les effets ordinaires.
+  useLayoutEffect(() => {
+    useGraphStore.getState().setTextCardsMode(isScene)
+    return () => {
+      if (isScene) useGraphStore.getState().setTextCardsMode(false)
+    }
+  }, [isScene])
   const toast = useToast()
   const queryClient = useQueryClient()
   const contextDroppingWarning = useGenerationStore((s) => s.contextDroppingWarning)
@@ -207,7 +225,14 @@ export function GraphEditor({
   }, [nodeEditRequest, selectedNodeId, openNodeEditor])
 
   const canvasHidden = isScene && sceneView !== 'graphe'
-  const toolbar = useGraphToolbar(toast, activeDialogueFilename, isLoadingDialogue, canvasHidden)
+  const savedCardsDirection = useGraphStore((s) => textCardsDirection(s.layout))
+  const toolbar = useGraphToolbar(
+    toast,
+    activeDialogueFilename,
+    isLoadingDialogue,
+    canvasHidden,
+    isScene ? savedCardsDirection : 'TB'
+  )
   const { ref: workspaceRef, isNarrow: isWorkspaceNarrow } = useNarrowInlineSize(
     GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX,
     { measureParentClientWidth: true }

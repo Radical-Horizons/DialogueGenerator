@@ -1,36 +1,54 @@
 /**
- * Carte de réplique de 360 px (Story 20.2, prototype derrière `textCardsPrototype`).
- * Trois paliers de zoom (boards `Carte` et `Paliers`) : écrire (réplique bornée à 12 lignes,
- * réponses entières, un port par réponse, 4 issues de test), lire (2 lignes, une ligne par
- * réponse) et situer (titre et premiers mots). La carte en écriture reste à « écrire ».
+ * Carte de réplique de 360 px de la vue Graphe d'une scène (stories 20.2, 20.7 ; boards
+ * `Carte` et `Paliers`). Trois paliers de zoom : écrire (réplique bornée à 12 lignes avec
+ * fondu « LIRE TOUT », réponses entières, un port par réponse, pied d'une carte à valider),
+ * lire (2 lignes, une ligne par réponse) et situer (titre et premiers mots).
+ *
+ * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Un clic dans le texte ne fait que
+ * sélectionner : on écrit dans le panneau, seul écrivain jusqu'à 18.5b.
  */
-import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
+import {
+  memo,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react'
+import { createPortal } from 'react-dom'
 import { Handle, Position, type NodeProps } from 'reactflow'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { useUiLayoutStore } from '../../../store/uiLayoutStore'
 import { useAuthStore } from '../../../store/authStore'
 import { theme } from '../../../theme'
 import {
   redesignAccent,
+  redesignControl,
   redesignFont,
   redesignHairline,
   redesignNodeBorder,
   redesignNodeShadow,
   redesignRadius,
+  redesignState,
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
 import { DialogueLineText } from '../../shared/DialogueLineText'
-import { TEST_RESULT_EDGE_CONFIG } from '../../../utils/graphEdgeBuilders'
+import { RegenerateNodeModal } from '../RegenerateNodeModal'
+import type { RegenerationEntry } from '../../../types/graph'
+import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
+import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
 import {
+  estimateTextCardLineCount,
+  TEXT_CARD_DRAG_HANDLE_CLASS,
   TEXT_CARD_LINE_PX,
   TEXT_CARD_MAX_LINES,
   TEXT_CARD_WIDTH,
   textCardChips,
   type TextCardChoice,
 } from '../../../utils/textCardLayout'
-import { placeCaretAfterRestore } from '../../../utils/restoredCaret'
 
 interface TextCardData {
   id: string
@@ -40,26 +58,29 @@ interface TextCardData {
   choices?: TextCardChoice[]
   nextNode?: string
   status?: 'pending' | 'accepted'
+  visibilityConditions?: VisibilityConditionsBlock
+  lastGenerationInstructions?: string
+  regenerationHistory?: RegenerationEntry[]
   validationErrors?: Array<{ message: string }>
   validationWarnings?: Array<{ message: string }>
   [key: string]: unknown
 }
 
 const MAX_TEXT_HEIGHT_PX = Math.ceil(TEXT_CARD_MAX_LINES * TEXT_CARD_LINE_PX)
-
-/** Libellés courts et couleurs de texte des issues, dans l'ordre de `TEST_RESULT_EDGE_CONFIG`. */
-const OUTCOME_LABELS = [
-  { label: 'É. CRIT', color: '#ff6b6b' },
-  { label: 'ÉCHEC', color: '#ff6b6b' },
-  { label: 'RÉUSSITE', color: '#27ae60' },
-  { label: 'R. CRIT', color: '#3d9bff' },
-] as const
+/** Fondu sur la dernière ligne visible d'une réplique bornée (board `Carte`). */
+const READ_ALL_FADE_PX = 46
 
 const monoStyle: CSSProperties = {
   fontFamily: redesignFont.mono,
   fontSize: '10px',
   letterSpacing: '0.06em',
   color: redesignText.secondary,
+}
+
+const warningMonoStyle: CSSProperties = {
+  ...monoStyle,
+  fontStyle: 'normal',
+  color: redesignState.pending,
 }
 
 const lineStyle: CSSProperties = {
@@ -86,229 +107,308 @@ const isWritten = (target: unknown) => typeof target === 'string' && target !== 
 
 const choiceKey = (choice: TextCardChoice, index: number) => choice.choiceId ?? `__idx_${index}`
 
-/** Champ de texte brut de la carte : seul écrivain de la réplique tant qu'il est ouvert. */
-const CardTextEditor = memo(function CardTextEditor({ nodeId }: { nodeId: string }) {
-  // Lu directement dans le store du graphe : passer par les props de React Flow arrive un
-  // rendu plus tard, et le curseur sauterait en fin de texte.
-  const line = useGraphStore((s) => {
-    const value = s.nodes.find((n) => n.id === nodeId)?.data?.line
-    return typeof value === 'string' ? value : ''
-  })
-  const ref = useRef<HTMLTextAreaElement>(null)
-  /** Dernière valeur rendue, et dernière valeur tapée : un écart entre les deux vient du store (undo). */
-  const shownLineRef = useRef(line)
-  const typedLineRef = useRef(line)
+const pendingButtonStyle: CSSProperties = {
+  height: 26,
+  padding: '0 9px',
+  border: `1px solid ${redesignControl.border}`,
+  borderRadius: redesignRadius.control,
+  background: 'transparent',
+  color: redesignText.body,
+  fontFamily: 'inherit',
+  fontSize: '12px',
+  cursor: 'pointer',
+}
 
-  useLayoutEffect(() => {
-    ref.current?.focus({ preventScroll: true })
-  }, [])
+/** Port d'entrée ; « ? » dès qu'une condition de visibilité existe (board `Carte`, zone 2). */
+function EntryPort({ condition }: { condition: string }) {
+  if (!condition) {
+    return (
+      <Handle
+        type="target"
+        position={Position.Left}
+        style={{ ...portStyle(NEUTRAL_PORT, false), top: 15 }}
+      />
+    )
+  }
+  const label = `Entrée sous condition : ${condition}`
+  return (
+    <Handle
+      type="target"
+      position={Position.Left}
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid="text-card-conditional-entry"
+      style={{
+        ...portStyle(NEUTRAL_PORT, false),
+        width: 16,
+        height: 16,
+        minWidth: 16,
+        minHeight: 16,
+        top: 15,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: redesignFont.mono,
+        fontSize: '10px',
+        lineHeight: 1,
+        color: redesignText.strong,
+      }}
+    >
+      <span aria-hidden style={{ pointerEvents: 'none' }}>
+        ?
+      </span>
+    </Handle>
+  )
+}
 
-  useLayoutEffect(() => {
-    const field = ref.current
-    const previous = shownLineRef.current
-    shownLineRef.current = line
-    if (!field || line === previous || line === typedLineRef.current) return
-    typedLineRef.current = line
-    if (document.activeElement === field) placeCaretAfterRestore(field, previous)
-  }, [line])
+/** Réplique bornée à 12 lignes ; au-delà, fondu et « LIRE TOUT » tant que la carte n'est pas sélectionnée. */
+function CardLine({ line, selected }: { line: string; selected: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [overflowing, setOverflowing] = useState(
+    () => estimateTextCardLineCount(line) > TEXT_CARD_MAX_LINES
+  )
 
   useLayoutEffect(() => {
     const field = ref.current
     if (!field) return
-    field.style.height = 'auto'
-    field.style.height = `${Math.min(field.scrollHeight, MAX_TEXT_HEIGHT_PX)}px`
-  }, [line])
+    if (!selected) field.scrollTop = 0
+    // Sans mise en page (tests), l'estimation de la disposition fait foi.
+    setOverflowing(
+      field.clientHeight > 0
+        ? field.scrollHeight > field.clientHeight + 1
+        : estimateTextCardLineCount(line) > TEXT_CARD_MAX_LINES
+    )
+  }, [line, selected])
 
+  if (!line.trim()) {
+    return (
+      <span data-testid="text-card-empty-line" style={warningMonoStyle}>
+        ▲ RÉPLIQUE VIDE
+      </span>
+    )
+  }
   return (
-    <textarea
-      ref={ref}
-      data-testid="text-card-editor"
-      data-store-undo
-      aria-label="Texte de la réplique"
-      className="nodrag nopan nowheel"
-      value={line}
-      onChange={(event) => {
-        const { nodes, updateNode } = useGraphStore.getState()
-        const node = nodes.find((n) => n.id === nodeId)
-        typedLineRef.current = event.target.value
-        if (node) updateNode(nodeId, { data: { ...node.data, line: event.target.value } })
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return
-        event.stopPropagation()
-        useGraphViewStore.getState().setWritingNode(null)
-      }}
-      onClick={(event) => event.stopPropagation()}
-      style={{
-        ...lineStyle,
-        display: 'block',
-        width: '100%',
-        boxSizing: 'border-box',
-        resize: 'none',
-        padding: 0,
-        border: 'none',
-        borderRadius: redesignRadius.control,
-        outline: `1px solid ${redesignAccent.base}`,
-        outlineOffset: 5,
-        background: redesignSurface.base,
-        whiteSpace: 'pre-wrap',
-      }}
-    />
+    <div style={{ position: 'relative' }}>
+      <div
+        ref={ref}
+        data-testid="text-card-line"
+        // `nowheel` seulement quand la carte est sélectionnée : sinon la molette zoome.
+        className={selected ? 'nowheel nodrag' : undefined}
+        style={{
+          ...lineStyle,
+          maxHeight: MAX_TEXT_HEIGHT_PX,
+          overflowY: selected ? 'auto' : 'hidden',
+        }}
+      >
+        <DialogueLineText text={line} />
+      </div>
+      {overflowing && !selected && (
+        <div
+          data-testid="text-card-read-all"
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: READ_ALL_FADE_PX,
+            display: 'flex',
+            alignItems: 'flex-end',
+            background: `linear-gradient(to bottom, transparent, ${redesignSurface.node} 78%)`,
+            pointerEvents: 'none',
+          }}
+        >
+          <span style={monoStyle}>▾ LIRE TOUT · CLIC</span>
+        </div>
+      )}
+    </div>
   )
-})
+}
 
-function WriteBody({
-  nodeId,
-  data,
-  selected,
-  writing,
-  showTestBars,
-}: {
-  nodeId: string
-  data: TextCardData
-  selected: boolean
-  writing: boolean
-  showTestBars: boolean
-}) {
-  const isGuest = useAuthStore((s) => s.user?.role === 'guest')
-  const choices = data.choices ?? []
+/** Pied d'une carte à valider (board `Carte`, zone 8) : Garder, Régénérer, Rejeter. */
+function PendingFooter({ data }: { data: TextCardData }) {
+  const acceptNode = useGraphStore((s) => s.acceptNode)
+  const rejectNode = useGraphStore((s) => s.rejectNode)
+  const regenerateNode = useGraphStore((s) => s.regenerateNode)
+  const [busy, setBusy] = useState(false)
+  const [regenerating, setRegenerating] = useState(false)
 
-  const startWriting = (event: MouseEvent) => {
-    if (isGuest || event.shiftKey) return
-    useGraphStore.getState().setSelectedNode(nodeId)
-    // Un seul écrivain : l'inspecteur se replie avant que la carte n'écrive.
-    useUiLayoutStore.getState().setInspectorTab(null)
-    useGraphViewStore.getState().setWritingNode(nodeId)
+  const run = (action: (nodeId: string) => Promise<void>) => async (event: MouseEvent) => {
+    event.stopPropagation()
+    if (busy) return
+    setBusy(true)
+    try {
+      await action(data.id)
+    } catch (error) {
+      console.error('Action sur la carte à valider :', error)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <>
-      <div style={{ padding: '12px 14px 13px' }}>
-        {writing ? (
-          <CardTextEditor nodeId={nodeId} />
+    <div
+      data-testid="text-card-pending-actions"
+      className="nodrag"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 9,
+        padding: '9px 14px',
+        borderTop: `1px solid ${redesignHairline.standard}`,
+      }}
+    >
+      <button type="button" disabled={busy} onClick={run(acceptNode)} style={pendingButtonStyle}>
+        Garder
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={(event) => {
+          event.stopPropagation()
+          setRegenerating(true)
+        }}
+        style={pendingButtonStyle}
+      >
+        Régénérer
+      </button>
+      <button type="button" disabled={busy} onClick={run(rejectNode)} style={pendingButtonStyle}>
+        Rejeter
+      </button>
+      {/* Hors du nœud : le canvas est transformé, une modale `fixed` y serait décalée. Les
+          événements React d'un portail remontent quand même jusqu'au nœud React Flow
+          (sélection au clic, focus au double-clic, touches) : ils s'arrêtent ici. */}
+      {createPortal(
+        <div
+          onClick={stopPropagation}
+          onDoubleClick={stopPropagation}
+          onMouseDown={stopPropagation}
+          onKeyDown={stopPropagation}
+          onContextMenu={stopPropagation}
+        >
+          <RegenerateNodeModal
+            isOpen={regenerating}
+            nodeId={data.id}
+            initialInstructions={data.lastGenerationInstructions ?? ''}
+            history={data.regenerationHistory ?? []}
+            onRegenerate={regenerateNode}
+            onClose={() => setRegenerating(false)}
+          />
+        </div>,
+        document.body
+      )}
+    </div>
+  )
+}
+
+const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
+
+/** Texte que la carte affiche d'une réponse : vide s'il ne reste que des blancs ou des `*`. */
+const displayedChoiceText = (choice: TextCardChoice) => (choice.text ?? '').replace(/\*/g, '').trim()
+
+function ChoiceRow({ choice, index }: { choice: TextCardChoice; index: number }) {
+  const key = choiceKey(choice, index)
+  const chips = textCardChips(choice)
+  const displayed = displayedChoiceText(choice)
+  return (
+    <li
+      data-testid="text-card-choice"
+      style={{
+        position: 'relative',
+        display: 'grid',
+        gridTemplateColumns: '22px minmax(0, 1fr)',
+        columnGap: 9,
+        padding: '9px 18px 10px 14px',
+        borderTop: `1px solid ${redesignHairline.standard}`,
+      }}
+    >
+      <span style={{ ...monoStyle, fontSize: '11px', lineHeight: '20px', color: redesignText.muted }}>
+        {String(index + 1).padStart(2, '0')}
+      </span>
+      <div style={{ minWidth: 0 }}>
+        {displayed ? (
+          <div style={{ fontSize: '13.5px', lineHeight: 1.5, color: redesignText.body }}>
+            <DialogueLineText text={choice.text ?? ''} />
+          </div>
         ) : (
-          <div
-            data-testid="text-card-line"
-            // `nowheel` seulement quand la carte est sélectionnée : sinon la molette zoome.
-            className={selected ? 'nowheel nodrag' : undefined}
-            onClick={startWriting}
+          <p
             style={{
-              ...lineStyle,
-              maxHeight: MAX_TEXT_HEIGHT_PX,
-              overflowY: selected ? 'auto' : 'hidden',
-              cursor: isGuest ? 'default' : 'text',
+              margin: 0,
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '13px',
+              lineHeight: '20px',
+              fontStyle: 'italic',
+              color: redesignText.muted,
             }}
           >
-            <DialogueLineText text={data.line ?? ''} />
+            Réponse vide
+            <span style={warningMonoStyle}>▲ RÉPONSE VIDE</span>
+          </p>
+        )}
+        {chips.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
+            {chips.map((chip, chipIndex) => (
+              <span
+                key={`${chipIndex}-${chip}`}
+                style={{
+                  ...monoStyle,
+                  fontSize: '10.5px',
+                  height: 24,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0 9px',
+                  borderRadius: redesignRadius.chip,
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  color: redesignText.muted,
+                  textTransform: 'uppercase',
+                }}
+              >
+                {chip}
+              </span>
+            ))}
           </div>
         )}
+      </div>
+      {/* Une réponse testée garde un port unique, vers son nœud de test (20.8 les retire). */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        id={`choice:${key}`}
+        role="img"
+        title={displayed || undefined}
+        aria-label={displayed || `Réponse ${index + 1}`}
+        style={{
+          ...portStyle(NEUTRAL_PORT, !choice.test && !isWritten(choice.targetNode)),
+          top: 19,
+        }}
+      />
+    </li>
+  )
+}
+
+function WriteBody({
+  data,
+  selected,
+  showPendingActions,
+}: {
+  data: TextCardData
+  selected: boolean
+  showPendingActions: boolean
+}) {
+  const choices = data.choices ?? []
+  return (
+    <>
+      <div style={{ padding: '12px 14px 13px' }}>
+        <CardLine line={data.line ?? ''} selected={selected} />
       </div>
 
       {choices.length > 0 && (
         <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {choices.map((choice, index) => {
-            const key = choiceKey(choice, index)
-            const chips = textCardChips(choice)
-            const showOutcomes = Boolean(choice.test) && !showTestBars
-            return (
-              <li
-                key={key}
-                data-testid="text-card-choice"
-                style={{
-                  position: 'relative',
-                  display: 'grid',
-                  gridTemplateColumns: '22px minmax(0, 1fr)',
-                  columnGap: 9,
-                  padding: '9px 18px 10px 14px',
-                  borderTop: `1px solid ${redesignHairline.standard}`,
-                }}
-              >
-                <span style={{ ...monoStyle, fontSize: '11px', lineHeight: '20px' }}>
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '13.5px', lineHeight: 1.5, color: redesignText.body }}>
-                    {choice.text ? (
-                      <DialogueLineText text={choice.text} />
-                    ) : (
-                      <span style={{ fontStyle: 'italic', color: redesignText.secondary }}>
-                        Réponse vide
-                      </span>
-                    )}
-                  </div>
-                  {chips.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
-                      {chips.map((chip, chipIndex) => (
-                        <span
-                          key={`${chipIndex}-${chip}`}
-                          style={{
-                            ...monoStyle,
-                            fontSize: '10.5px',
-                            height: 24,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            padding: '0 9px',
-                            borderRadius: redesignRadius.chip,
-                            border: '1px solid rgba(255, 255, 255, 0.12)',
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          {chip}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {showOutcomes && (
-                    <div style={{ marginTop: 7, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      {OUTCOME_LABELS.map((outcome, outcomeIndex) => {
-                        const config = TEST_RESULT_EDGE_CONFIG[outcomeIndex]
-                        const written = isWritten(choice[config.field])
-                        return (
-                          <div
-                            key={config.handleId}
-                            style={{
-                              ...monoStyle,
-                              position: 'relative',
-                              display: 'flex',
-                              justifyContent: 'flex-end',
-                              gap: 7,
-                              lineHeight: '18px',
-                              marginRight: -18,
-                              paddingRight: 18,
-                            }}
-                          >
-                            {!written && <span>À ÉCRIRE</span>}
-                            <span style={{ color: outcome.color }}>{outcome.label}</span>
-                            <Handle
-                              type="source"
-                              position={Position.Right}
-                              id={`test:${key}:${config.handleId}`}
-                              isConnectable={false}
-                              aria-label={`Réponse ${index + 1}, ${config.label}`}
-                              style={portStyle(written ? config.color : NEUTRAL_PORT, !written)}
-                            />
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-                {!showOutcomes && (
-                  <Handle
-                    type="source"
-                    position={Position.Right}
-                    id={`choice:${key}`}
-                    title={choice.text}
-                    aria-label={choice.text || `Réponse ${index + 1}`}
-                    style={{
-                      ...portStyle(NEUTRAL_PORT, !choice.test && !isWritten(choice.targetNode)),
-                      top: 19,
-                    }}
-                  />
-                )}
-              </li>
-            )
-          })}
+          {choices.map((choice, index) => (
+            <ChoiceRow key={choiceKey(choice, index)} choice={choice} index={index} />
+          ))}
         </ol>
       )}
 
@@ -322,74 +422,50 @@ function WriteBody({
           />
         </div>
       )}
+
+      {showPendingActions && <PendingFooter data={data} />}
     </>
   )
 }
 
-/** Ports d'une carte réduite : mêmes identifiants, empilés sur le bord droit. */
+/** Port d'une carte réduite : même identifiant qu'au palier « écrire ». */
 function CompactRow({
   choice,
   index,
-  showTestBars,
   children,
 }: {
   choice: TextCardChoice
   index: number
-  showTestBars: boolean
-  children?: React.ReactNode
+  children?: ReactNode
 }) {
-  const key = choiceKey(choice, index)
-  const showOutcomes = Boolean(choice.test) && !showTestBars
   return (
     <div style={{ position: 'relative' }}>
       {children}
-      {showOutcomes ? (
-        TEST_RESULT_EDGE_CONFIG.map((config, outcomeIndex) => (
-          <Handle
-            key={config.handleId}
-            type="source"
-            position={Position.Right}
-            id={`test:${key}:${config.handleId}`}
-            isConnectable={false}
-            style={{
-              width: 6,
-              height: 6,
-              minWidth: 6,
-              minHeight: 6,
-              border: 'none',
-              background: config.color,
-              top: `${(outcomeIndex + 1) * 20}%`,
-            }}
-          />
-        ))
-      ) : (
-        <Handle
-          type="source"
-          position={Position.Right}
-          id={`choice:${key}`}
-          style={portStyle(NEUTRAL_PORT, false)}
-        />
-      )}
+      <Handle
+        type="source"
+        position={Position.Right}
+        id={`choice:${choiceKey(choice, index)}`}
+        style={portStyle(NEUTRAL_PORT, false)}
+      />
     </div>
   )
 }
 
-function ReadBody({ data, showTestBars }: { data: TextCardData; showTestBars: boolean }) {
+function ReadBody({ data }: { data: TextCardData }) {
   const choices = data.choices ?? []
   return (
     <>
       <div style={{ padding: '10px 14px' }}>
-        <div style={{ ...lineStyle, fontSize: '21px', lineHeight: '30px', height: 60, overflow: 'hidden' }}>
-          <DialogueLineText text={data.line ?? ''} />
-        </div>
+        {data.line?.trim() ? (
+          <div style={{ ...lineStyle, fontSize: '21px', lineHeight: '30px', height: 60, overflow: 'hidden' }}>
+            <DialogueLineText text={data.line} />
+          </div>
+        ) : (
+          <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲ RÉPLIQUE VIDE</span>
+        )}
       </div>
       {choices.map((choice, index) => (
-        <CompactRow
-          key={choiceKey(choice, index)}
-          choice={choice}
-          index={index}
-          showTestBars={showTestBars}
-        >
+        <CompactRow key={choiceKey(choice, index)} choice={choice} index={index}>
           <div
             data-testid="text-card-choice"
             style={{
@@ -409,8 +485,13 @@ function ReadBody({ data, showTestBars }: { data: TextCardData; showTestBars: bo
               {String(index + 1).padStart(2, '0')}
             </span>
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {choice.text?.replace(/\*/g, '') || 'Réponse vide'}
+              {displayedChoiceText(choice) || (
+                <span style={{ fontStyle: 'italic', color: redesignText.muted }}>Réponse vide</span>
+              )}
             </span>
+            {!displayedChoiceText(choice) && (
+              <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲</span>
+            )}
           </div>
         </CompactRow>
       ))}
@@ -421,7 +502,7 @@ function ReadBody({ data, showTestBars }: { data: TextCardData; showTestBars: bo
   )
 }
 
-function SituateBody({ data, showTestBars }: { data: TextCardData; showTestBars: boolean }) {
+function SituateBody({ data }: { data: TextCardData }) {
   const choices = data.choices ?? []
   const words = (data.line ?? '').replace(/\*/g, '').trim().split(/\s+/).slice(0, 5).join(' ')
   return (
@@ -430,13 +511,13 @@ function SituateBody({ data, showTestBars }: { data: TextCardData; showTestBars:
         style={{
           fontSize: '35px',
           lineHeight: '43px',
-          color: redesignText.strong,
+          color: words ? redesignText.strong : redesignState.pending,
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
         }}
       >
-        {data.title || data.speaker || 'PNJ'}
+        {words ? data.title || data.speaker || 'PNJ' : '▲ Réplique vide'}
       </div>
       <div
         style={{
@@ -449,16 +530,11 @@ function SituateBody({ data, showTestBars }: { data: TextCardData; showTestBars:
           textOverflow: 'ellipsis',
         }}
       >
-        {words ? `« ${words}… »` : '▲ Réplique vide'}
+        {words ? `« ${words}… »` : data.title || data.speaker || 'PNJ'}
       </div>
       <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
         {choices.map((choice, index) => (
-          <CompactRow
-            key={choiceKey(choice, index)}
-            choice={choice}
-            index={index}
-            showTestBars={showTestBars}
-          >
+          <CompactRow key={choiceKey(choice, index)} choice={choice} index={index}>
             <div style={{ height: 8, width: 1 }} />
           </CompactRow>
         ))}
@@ -476,25 +552,20 @@ export const TextCardNode = memo(function TextCardNode({
   selected,
 }: NodeProps<TextCardData>) {
   // Un sélecteur par carte : seules celles dont le palier change sont rendues à nouveau.
-  const writing = useGraphViewStore((s) => s.writingNodeId === id)
-  const tier = useGraphViewStore((s) => (s.writingNodeId === id ? 'write' : s.zoomTier))
-  const showTestBars = useUiLayoutStore((s) => s.textCardsTestBars)
+  const tier = useGraphViewStore((s) => s.zoomTier)
+  const canWrite = useAuthStore((s) => !!s.user && s.user.role !== 'guest')
+  const canEditDocument = useGraphStore((s) => s.canEditDocument)
   const errors = data.validationErrors ?? []
   const warnings = data.validationWarnings ?? []
   const choiceCount = data.choices?.length ?? 0
+  const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
+  const pending = data.status === 'pending'
 
   const borderColor = errors.length
     ? theme.state.error.border
     : warnings.length
       ? theme.state.warning.color
       : redesignNodeBorder.strong
-  const stateLabel = writing
-    ? 'En écriture'
-    : data.status === 'pending'
-      ? 'À valider'
-      : selected
-        ? 'Sélectionné'
-        : null
 
   return (
     <article
@@ -513,39 +584,55 @@ export const TextCardNode = memo(function TextCardNode({
         width: TEXT_CARD_WIDTH,
         boxSizing: 'border-box',
         background: redesignSurface.node,
-        border: `1px solid ${selected || writing ? redesignAccent.base : borderColor}`,
+        border: `1px solid ${selected ? redesignAccent.base : borderColor}`,
         borderRadius: redesignRadius.node,
-        boxShadow:
-          selected || writing ? `0 0 0 3px ${redesignAccent.ring}, ${redesignNodeShadow}` : undefined,
+        boxShadow: selected ? `0 0 0 3px ${redesignAccent.ring}, ${redesignNodeShadow}` : undefined,
         textAlign: 'left',
       }}
     >
-      <Handle
-        type="target"
-        position={Position.Left}
-        style={{ ...portStyle(NEUTRAL_PORT, false), top: 15 }}
-      />
+      <EntryPort condition={condition} />
       <header
+        data-testid="text-card-header"
+        className={TEXT_CARD_DRAG_HANDLE_CLASS}
         style={{
           ...monoStyle,
           display: 'flex',
           alignItems: 'center',
           gap: 9,
           padding: tier === 'situate' ? '9px 14px' : '7px 11px',
-          background: redesignSurface.nodeHeader,
+          background: selected ? redesignSurface.nodeHeaderSelected : redesignSurface.nodeHeader,
           borderBottom: `1px solid ${redesignHairline.standard}`,
           borderRadius: `${redesignRadius.node - 1}px ${redesignRadius.node - 1}px 0 0`,
           letterSpacing: '0.09em',
           textTransform: 'uppercase',
           fontSize: tier === 'write' ? '10px' : '15px',
           lineHeight: tier === 'write' ? '16px' : '20px',
+          cursor: canWrite ? 'grab' : 'default',
         }}
       >
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {selected && canWrite && (
+          <span
+            data-testid="text-card-grip"
+            aria-hidden
+            style={{ fontSize: '12px', lineHeight: 1, color: redesignText.secondary, letterSpacing: '-2px' }}
+          >
+            ⋮⋮
+          </span>
+        )}
+        <span
+          style={{
+            flex: 1,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            color: selected ? redesignAccent.light : undefined,
+          }}
+        >
           {data.speaker || 'PNJ'}
           {tier === 'write' && data.title ? ` · ${data.title}` : ''}
         </span>
-        {stateLabel && <span style={{ color: redesignAccent.light }}>{stateLabel}</span>}
+        {pending && <span style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>À valider</span>}
         {tier === 'read' && <span>{choiceCount} RÉP.</span>}
         {errors.length > 0 && (
           <span title={errors.map((e) => e.message).join('\n')} style={{ color: theme.state.error.color }}>
@@ -561,16 +648,14 @@ export const TextCardNode = memo(function TextCardNode({
 
       {tier === 'write' ? (
         <WriteBody
-          nodeId={id}
           data={data}
           selected={selected}
-          writing={writing}
-          showTestBars={showTestBars}
+          showPendingActions={pending && canWrite && canEditDocument !== false}
         />
       ) : tier === 'read' ? (
-        <ReadBody data={data} showTestBars={showTestBars} />
+        <ReadBody data={data} />
       ) : (
-        <SituateBody data={data} showTestBars={showTestBars} />
+        <SituateBody data={data} />
       )}
     </article>
   )

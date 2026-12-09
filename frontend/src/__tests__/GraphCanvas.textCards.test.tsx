@@ -1,5 +1,6 @@
 /**
- * Story 20.2 : le canvas passe au prototype derrière le drapeau et pose le palier à `onMoveEnd`.
+ * Stories 20.2 et 20.7 : en scène, le canvas dessine les cartes de texte, pose le palier à
+ * `onMoveEnd` et ne glisse une carte que par son en-tête.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
 import React from 'react'
@@ -20,6 +21,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { documentToGraph } from '../utils/documentToGraph'
+import { revealTallCardViewportY, TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
 
 interface CapturedProps {
   nodes: Node[]
@@ -79,8 +81,9 @@ const zoomTo = (zoom: number) => {
 }
 
 const gesture = { type: 'wheel' }
+const byId = (id: string) => captured.nodes.find((n) => n.id === id) as Node
 
-describe('GraphCanvas — prototype cartes de texte (Story 20.2)', () => {
+describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', () => {
   beforeAll(() => {
     globalThis.ResizeObserver ??= class {
       observe = vi.fn()
@@ -92,31 +95,38 @@ describe('GraphCanvas — prototype cartes de texte (Story 20.2)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
     useGraphStore.setState(documentToGraph(document, undefined))
-    useGraphViewStore.setState({ zoomTier: 'write', writingNodeId: null })
-    useUiLayoutStore.setState({ textCardsPrototype: true, textCardsTestBars: false })
+    useGraphViewStore.setState({ zoomTier: 'write' })
+    useUiLayoutStore.setState({ textCards: true })
   })
 
   afterEach(() => {
-    useUiLayoutStore.setState({ textCardsPrototype: false, textCardsTestBars: false })
+    useUiLayoutStore.setState({ textCards: false })
     vi.useRealTimers()
   })
 
-  it('drapeau éteint : carte actuelle, nœuds de test et aucun onMoveEnd', () => {
-    useUiLayoutStore.setState({ textCardsPrototype: false })
+  it('hors scène : carte actuelle, nœuds de test, aucune poignée ni onMoveEnd', () => {
+    useUiLayoutStore.setState({ textCards: false })
     renderCanvas()
     expect(captured.nodeTypes.dialogueNode).toBe(DialogueNode)
     expect(captured.nodes.some((n) => n.type === 'testNode')).toBe(true)
+    expect(captured.nodes.every((n) => n.dragHandle === undefined)).toBe(true)
     expect(captured.onMoveEnd).toBeUndefined()
   })
 
-  it('drapeau actif : cartes de texte, issues sans nœud de test, store intact', () => {
+  it('en scène : cartes de texte glissées par l’en-tête, nœuds de test gardés, liens sans étiquette', () => {
     renderCanvas()
     expect(captured.nodeTypes.dialogueNode).toBe(TextCardNode)
-    expect(captured.nodes.map((n) => n.id)).toEqual(['START', 'node-a'])
-    expect(captured.edges.map((e) => [e.source, e.sourceHandle, e.target])).toEqual([
-      ['START', 'test:c0:success', 'node-a'],
+    const testNodeId = 'test-node-START-choice-0'
+    expect(captured.nodes.map((n) => n.id).sort()).toEqual(['START', 'node-a', testNodeId].sort())
+    const card = captured.nodes.find((n) => n.id === 'START')
+    expect(card?.dragHandle).toBe(`.${TEXT_CARD_DRAG_HANDLE_CLASS}`)
+    expect(captured.nodes.find((n) => n.id === testNodeId)?.dragHandle).toBeUndefined()
+    expect(captured.edges.map((e) => [e.source, e.sourceHandle, e.target])).toContainEqual([
+      'START',
+      'choice:c0',
+      testNodeId,
     ])
-    expect(useGraphStore.getState().nodes.some((n) => n.type === 'testNode')).toBe(true)
+    expect(captured.edges.every((e) => e.label == null)).toBe(true)
   })
 
   it('onMove sans onMoveEnd : palier inchangé ; onMoveEnd le pose', () => {
@@ -147,13 +157,15 @@ describe('GraphCanvas — prototype cartes de texte (Story 20.2)', () => {
 
   it('une sélection ne reconstruit que les nœuds touchés, une validation tous les concernés', () => {
     renderCanvas()
-    const [start, other] = captured.nodes
+    const start = byId('START')
+    const other = byId('node-a')
     const edges = captured.edges
 
     act(() => useGraphStore.getState().setSelectedNode('START'))
-    expect(captured.nodes[0]).not.toBe(start)
-    expect(captured.nodes[0].selected).toBe(true)
-    expect(captured.nodes[1]).toBe(other)
+    expect(byId('START')).not.toBe(start)
+    expect(byId('START').selected).toBe(true)
+    expect(byId('START').dragHandle).toBe(`.${TEXT_CARD_DRAG_HANDLE_CLASS}`)
+    expect(byId('node-a')).toBe(other)
     expect(captured.edges.map((e) => e.id)).toEqual(edges.map((e) => e.id))
 
     act(() =>
@@ -163,53 +175,44 @@ describe('GraphCanvas — prototype cartes de texte (Story 20.2)', () => {
         ],
       })
     )
-    expect(captured.nodes[1].data.validationErrors).toHaveLength(1)
+    expect(byId('node-a').data.validationErrors).toHaveLength(1)
     act(() => useGraphStore.setState({ highlightedNodeIds: ['node-a'] }))
-    expect(captured.nodes[1].data.isHighlighted).toBe(true)
+    expect(byId('node-a').data.isHighlighted).toBe(true)
 
     act(() => useGraphStore.setState({ highlightedCycleNodes: ['START'] }))
-    expect(captured.nodes[0].style?.border).toBe('3px solid orange')
+    expect(byId('START').style?.border).toBe('3px solid orange')
     act(() => useGraphStore.setState({ highlightedCycleNodes: [] }))
-    expect(captured.nodes[0].style?.border).toBeUndefined()
+    expect(byId('START').style?.border).toBeUndefined()
 
     const storeEdges = useGraphStore.getState().edges
-    const color = captured.nodes[1].data.incomingEdgeColor
+    const color = byId('node-a').data.incomingEdgeColor
     expect(color).toBeDefined()
     act(() => useGraphStore.setState({ edges: storeEdges.filter((e) => e.target !== 'node-a') }))
-    expect(captured.nodes[1].data.incomingEdgeColor).toBeUndefined()
+    expect(byId('node-a').data.incomingEdgeColor).toBeUndefined()
     act(() => useGraphStore.setState({ edges: storeEdges }))
-    expect(captured.nodes[1].data.incomingEdgeColor).toBe(color)
+    expect(byId('node-a').data.incomingEdgeColor).toBe(color)
   })
 
   it('les positions du glisser en cours ne changent que les nœuds déplacés', () => {
     renderCanvas()
     const before = captured.nodes
+    const beforeById = (id: string) => before.find((n) => n.id === id) as Node
     act(() => useGraphViewStore.getState().setDragPositions({ START: { x: 42, y: 24 } }))
 
-    expect(captured.nodes[0]).toMatchObject({ id: 'START', position: { x: 42, y: 24 } })
-    expect(captured.nodes[0].data).toBe(before[0].data)
-    expect(captured.nodes[1]).toBe(before[1])
+    expect(byId('START')).toMatchObject({ id: 'START', position: { x: 42, y: 24 } })
+    expect(byId('START').data).toBe(beforeById('START').data)
+    expect(byId('node-a')).toBe(beforeById('node-a'))
 
     act(() => useGraphViewStore.getState().setDragPositions(null))
     expect(captured.nodes).toBe(before)
   })
 
-  it("changer de nœud, de dialogue ou rouvrir l'inspecteur met fin à l'écriture", () => {
-    useGraphStore.setState({ documentId: 'premier' })
-    renderCanvas()
-    const endsWriting = (change: () => void) => {
-      act(() => {
-        useGraphStore.getState().setSelectedNode('START')
-        useUiLayoutStore.getState().setInspectorTab(null)
-        useGraphViewStore.getState().setWritingNode('START')
-      })
-      expect(useGraphViewStore.getState().writingNodeId).toBe('START')
-      act(change)
-      expect(useGraphViewStore.getState().writingNodeId).toBeNull()
-    }
-
-    endsWriting(() => useUiLayoutStore.getState().setInspectorTab('node'))
-    endsWriting(() => useGraphStore.getState().setSelectedNode('node-a'))
-    endsWriting(() => useGraphStore.setState({ documentId: 'second' }))
+  it('une carte plus haute que la vue défile en vue, son haut sous le bord', () => {
+    const base = { cardHeight: 1200, zoom: 1, paneHeight: 800 }
+    expect(revealTallCardViewportY({ ...base, cardY: 500, viewportY: -900 })).toBe(-480)
+    expect(revealTallCardViewportY({ ...base, cardY: 500, viewportY: 100 })).toBe(-480)
+    expect(revealTallCardViewportY({ ...base, cardY: 500, viewportY: -400 })).toBeNull()
+    expect(revealTallCardViewportY({ ...base, cardHeight: 600, cardY: 500, viewportY: -900 })).toBeNull()
+    expect(revealTallCardViewportY({ ...base, paneHeight: 0, cardY: 500, viewportY: -900 })).toBeNull()
   })
 })

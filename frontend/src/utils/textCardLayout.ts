@@ -1,13 +1,15 @@
 /**
- * Géométrie et projection du prototype de cartes de texte (Story 20.2) : hauteur au palier
- * « écrire » (le plus haut, donc celui de la disposition), disposition gauche → droite et
- * liens d'issue de test partant des ports de la carte. Rien ne touche au document.
+ * Géométrie des cartes de texte de la vue Graphe d'une scène (stories 20.2, 20.7) : hauteur
+ * au palier « écrire » (le plus haut, donc celui de la disposition), dispositions gauche →
+ * droite et haut → bas, liens sans étiquette. Rien ne touche au document.
  */
 import type { Edge, Node } from 'reactflow'
 import { calculateDagreLayout, type DagreSpacingMode } from './dagreLayout'
 import { parseDialogueLine, visibleDialogueBlocks } from './dialogueLineBlocks'
 
 export const TEXT_CARD_WIDTH = 360
+/** Zone qui glisse une carte (son en-tête), posée en `dragHandle` sur le nœud par le canvas. */
+export const TEXT_CARD_DRAG_HANDLE_CLASS = 'text-card-drag-handle'
 export const TEXT_CARD_MAX_LINES = 12
 export const TEXT_CARD_LINE_PX = 22.72
 const HEADER_PX = 31
@@ -18,10 +20,59 @@ const CHOICE_LINE_PX = 20.25
 const CHOICE_CHARS_PER_LINE = 44
 const CHIP_ROW_PX = 29
 const CHIP_ROW_CHARS = 34
-const OUTCOMES_PX = 7 + 4 * 18 + 3 * 3
 const NEXT_FOOTER_PX = 28
-/** `nodesep` (vertical en `LR`) puis `ranksep` (horizontal). */
+/** Pied d'une carte à valider (board `Carte`, zone 8) : 9 + 26 + 9 px et son filet. */
+export const TEXT_CARD_PENDING_FOOTER_PX = 45
+/** `nodesep` puis `ranksep` : en `LR`, `nodesep` est l'écart vertical entre cartes d'un rang. */
 const TEXT_CARD_SPACING = { x: 48, y: 160 }
+const SPACING_SCALE: Record<DagreSpacingMode, number> = { compact: 0.75, normal: 1, large: 1.5 }
+
+export type TextCardLayoutDirection = 'LR' | 'TB'
+
+/** Clé du layout persisté qui garde la direction choisie dans « Disposer ▾ » ; absente = `LR`. */
+export const TEXT_CARDS_DIRECTION_KEY = 'nodesLRDirection'
+
+export function textCardsDirection(
+  layout: Record<string, unknown> | null | undefined
+): TextCardLayoutDirection {
+  return layout?.[TEXT_CARDS_DIRECTION_KEY] === 'TB' ? 'TB' : 'LR'
+}
+
+/**
+ * Place d'une carte posée sous une carte de la scène, avant toute redisposition. `LR` : un rang
+ * à droite du parent, frères empilés de haut en bas. `TB` : un rang sous le parent, frères côte
+ * à côte. Ordre des frères = ordre des réponses ; `siblingHeights` donne la hauteur estimée de
+ * chaque frère (`estimateTextCardHeight`), pour qu'aucune carte n'en chevauche une autre.
+ */
+export function textCardChildPosition(params: {
+  parent: Pick<Node, 'position' | 'type' | 'data'>
+  siblingIndex: number
+  siblingHeights: number[]
+  spacingMode: DagreSpacingMode
+  direction?: TextCardLayoutDirection
+}): { x: number; y: number } {
+  const { parent, siblingHeights, spacingMode, direction = 'LR' } = params
+  const scale = SPACING_SCALE[spacingMode]
+  const nodesep = TEXT_CARD_SPACING.x * scale
+  const ranksep = TEXT_CARD_SPACING.y * scale
+  const parentSize = textCardNodeSize(parent)
+  const count = Math.max(1, siblingHeights.length)
+  const index = Math.min(Math.max(0, params.siblingIndex), count - 1)
+  if (direction === 'TB') {
+    const step = TEXT_CARD_WIDTH + nodesep
+    return {
+      x: parent.position.x + (parentSize.width - TEXT_CARD_WIDTH) / 2 + (index - (count - 1) / 2) * step,
+      y: parent.position.y + parentSize.height + ranksep,
+    }
+  }
+  const heights = siblingHeights.length > 0 ? siblingHeights : [parentSize.height]
+  const stackHeight = heights.reduce((total, height) => total + height, 0) + nodesep * (count - 1)
+  const above = heights.slice(0, index).reduce((total, height) => total + height + nodesep, 0)
+  return {
+    x: parent.position.x + parentSize.width + ranksep,
+    y: parent.position.y + parentSize.height / 2 - stackHeight / 2 + above,
+  }
+}
 
 export interface TextCardChoice {
   choiceId?: string
@@ -53,12 +104,17 @@ function wrappedLines(text: string, charsPerLine: number): number {
     .reduce((total, part) => total + Math.max(1, Math.ceil(part.length / charsPerLine)), 0)
 }
 
-export function estimateTextCardHeight(node: Node, showTestBars: boolean): number {
-  const data = (node.data ?? {}) as { line?: string; choices?: TextCardChoice[] }
-  const textLines = visibleDialogueBlocks(parseDialogueLine(data.line ?? '')).reduce(
+/** Lignes estimées de la réplique à 360 px, avant la borne des 12 lignes. */
+export function estimateTextCardLineCount(line: string): number {
+  return visibleDialogueBlocks(parseDialogueLine(line)).reduce(
     (total, block) => total + wrappedLines(block.text, CHARS_PER_LINE),
     0
   )
+}
+
+export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
+  const data = (node.data ?? {}) as { line?: string; choices?: TextCardChoice[]; status?: string }
+  const textLines = estimateTextCardLineCount(data.line ?? '')
   const lineHeight = Math.min(TEXT_CARD_MAX_LINES, Math.max(1, textLines)) * TEXT_CARD_LINE_PX
   const choices = data.choices ?? []
   const choicesHeight = choices.reduce((total, choice) => {
@@ -68,78 +124,119 @@ export function estimateTextCardHeight(node: Node, showTestBars: boolean): numbe
       total +
       CHOICE_PADDING_PX +
       wrappedLines(choice.text ?? '', CHOICE_CHARS_PER_LINE) * CHOICE_LINE_PX +
-      chipRows * CHIP_ROW_PX +
-      (choice.test && !showTestBars ? OUTCOMES_PX : 0)
+      chipRows * CHIP_ROW_PX
     )
   }, 0)
   return Math.ceil(
     HEADER_PX +
       LINE_BLOCK_PADDING_PX +
       lineHeight +
-      (choices.length > 0 ? choicesHeight : NEXT_FOOTER_PX)
+      (choices.length > 0 ? choicesHeight : NEXT_FOOTER_PX) +
+      (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX : 0)
   )
 }
-
-const isTestBarId = (id: string) => id.startsWith('test-node-')
 
 const withoutLabel = (edge: Edge): Edge =>
   edge.label == null ? edge : { ...edge, label: undefined }
 
-/**
- * Liens tels que le canvas du prototype les dessine : sans étiquette (les réponses sont
- * écrites en entier sur la carte) et, sans nœuds de test, chaque issue partant du port
- * `test:<choiceId>:<issue>` de la réplique. L'identifiant du lien reste celui du store.
- */
-export function toTextCardEdges(edges: Edge[], showTestBars: boolean): Edge[] {
-  if (showTestBars) return edges.map(withoutLabel)
-  const barOrigins = new Map<string, { source: string; choiceId: string }>()
-  for (const edge of edges) {
-    if (!isTestBarId(edge.target) || !edge.sourceHandle?.startsWith('choice:')) continue
-    barOrigins.set(edge.target, {
-      source: edge.source,
-      choiceId: edge.sourceHandle.slice('choice:'.length),
-    })
-  }
-  const projected: Edge[] = []
-  for (const edge of edges) {
-    if (isTestBarId(edge.target)) continue
-    if (!isTestBarId(edge.source)) {
-      projected.push(withoutLabel(edge))
-      continue
-    }
-    const origin = barOrigins.get(edge.source)
-    if (!origin) continue
-    projected.push({
-      ...edge,
-      source: origin.source,
-      sourceHandle: `test:${origin.choiceId}:${edge.sourceHandle}`,
-      label: undefined,
-      // Le lien n'existe pas sous cette forme dans le store : le supprimer n'aurait pas de sens.
-      deletable: false,
-    })
-  }
-  return projected
+/** Liens tels que les cartes les dessinent : sans étiquette, la réponse est écrite sur la carte. */
+export function toTextCardEdges(edges: Edge[]): Edge[] {
+  return edges.map(withoutLabel)
 }
 
-/** Disposition gauche → droite des cartes, aux hauteurs du palier « écrire ». */
+/** Boîte d'un nœud du canvas des cartes (barre de test, fin, carte au palier « écrire »). */
+export function textCardNodeSize(node: Pick<Node, 'type' | 'data'>): { width: number; height: number } {
+  if (node.type === 'testNode') return { width: 200, height: 44 }
+  if (node.type === 'endNode') return { width: 200, height: 80 }
+  return { width: TEXT_CARD_WIDTH, height: estimateTextCardHeight(node) }
+}
+
+/**
+ * Ordre d'entrée dans dagre : sur un arbre, il garde l'ordre d'insertion des liens entre frères.
+ * Trier par l'abscisse d'avant y range donc les frères de gauche à droite comme ils l'étaient ;
+ * un nœud sans position d'avant passe après ses frères.
+ */
+function byPreviousX<T>(items: T[], idOf: (item: T) => string, previous: Record<string, { x: number }>): T[] {
+  const xOf = (item: T) => previous[idOf(item)]?.x ?? Number.POSITIVE_INFINITY
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => xOf(a.item) - xOf(b.item) || a.index - b.index)
+    .map(({ item }) => item)
+}
+
+/**
+ * Disposition des cartes aux hauteurs du palier « écrire ». `LR` : flux de la scène. `TB` :
+ * « De haut en bas (ordre d'avant) », frères dans l'ordre de `previousPositions`.
+ */
 export function calculateTextCardLayout(
   nodes: Node[],
   edges: Edge[],
-  options: { spacingMode: DagreSpacingMode; showTestBars: boolean }
+  options: {
+    spacingMode: DagreSpacingMode
+    direction?: TextCardLayoutDirection
+    previousPositions?: Record<string, { x: number; y: number }>
+  }
 ): Node[] {
-  const { spacingMode, showTestBars } = options
-  const laidOutNodes = showTestBars ? nodes : nodes.filter((node) => node.type !== 'testNode')
-  const laidOut = calculateDagreLayout(laidOutNodes, toTextCardEdges(edges, showTestBars), {
-    direction: 'LR',
-    spacingMode,
-    nodeSpacing: TEXT_CARD_SPACING,
-    redistributeSiblings: false,
-    nodeSize: (node) => {
-      if (node.type === 'testNode') return { width: 200, height: 44 }
-      if (node.type === 'endNode') return { width: 200, height: 80 }
-      return { width: TEXT_CARD_WIDTH, height: estimateTextCardHeight(node, showTestBars) }
-    },
-  })
+  const { spacingMode, direction = 'LR', previousPositions } = options
+  const scale = SPACING_SCALE[spacingMode]
+  const ordered = direction === 'TB' && previousPositions
+  const laidOut = calculateDagreLayout(
+    ordered ? byPreviousX(nodes, (node) => node.id, previousPositions) : nodes,
+    ordered ? byPreviousX(edges, (edge) => edge.target, previousPositions) : edges,
+    {
+      direction,
+      spacingMode,
+      nodeSpacing: { x: TEXT_CARD_SPACING.x * scale, y: TEXT_CARD_SPACING.y * scale },
+      redistributeSiblings: false,
+      nodeSize: textCardNodeSize,
+    }
+  )
   const positions = new Map(laidOut.map((node) => [node.id, node.position]))
   return nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? node.position }))
+}
+
+/**
+ * Redisposition des cartes dans la direction enregistrée sous `nodesLRDirection` (ou celle
+ * donnée) ; en `TB`, l'ordre des frères suit les positions du graphe d'avant (`nodesTB`).
+ */
+export function relayoutTextCards(
+  nodes: Node[],
+  edges: Edge[],
+  layout: Record<string, unknown> | null | undefined,
+  spacingMode: DagreSpacingMode,
+  direction: TextCardLayoutDirection = textCardsDirection(layout)
+): Node[] {
+  return calculateTextCardLayout(
+    nodes,
+    edges,
+    direction === 'TB'
+      ? {
+          spacingMode,
+          direction,
+          previousPositions: (layout?.nodesTB ?? {}) as Record<string, { x: number; y: number }>,
+        }
+      : { spacingMode, direction }
+  )
+}
+
+/** Marge laissée au-dessus d'une carte ramenée en vue. */
+export const CARD_REVEAL_MARGIN_PX = 20
+
+/**
+ * Ordonnée du viewport qui amène le haut d'une carte plus haute que le canvas sous son bord
+ * supérieur, quand ce haut est sorti par le dessus ou tombe dans le bas de la vue ; `null`
+ * sinon (carte qui tient, ou haut déjà près du bord).
+ */
+export function revealTallCardViewportY(params: {
+  cardY: number
+  cardHeight: number
+  zoom: number
+  viewportY: number
+  paneHeight: number
+}): number | null {
+  const { cardY, cardHeight, zoom, viewportY, paneHeight } = params
+  if (paneHeight <= 0 || cardHeight * zoom <= paneHeight) return null
+  const top = cardY * zoom + viewportY
+  if (top >= 0 && top <= paneHeight / 3) return null
+  return CARD_REVEAL_MARGIN_PX - cardY * zoom
 }

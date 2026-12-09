@@ -38,7 +38,7 @@ project: DialogueGenerator
 project_key: dialogue-generator
 tracking_system: file-system
 story_location: '{project-root}/_bmad-output/implementation-artifacts'
-last_updated: '2026-12-04T21:00:00+01:00'
+last_updated: '2026-12-09T10:07:00+01:00'
 development_status:
   # Flat list (not nested YAML): each epic block = epic → stories → retrospective, then the NEXT epic starts.
   # Order = delivery sequence (see epic-list.md): 0 → 16 → 1–3 → 17 → 4–15 — not strict epic ID sort.
@@ -211,7 +211,7 @@ development_status:
   20-28-reprise-du-journal-apres-plantage: done  # avant 20-25 (décision de l'auteur, 2026-12-03)
   20-25-tiroir-contexte-fiches-du-gdd-palette: done  # lots A (spec-20-25a), B (spec-20-25b), C (spec-20-25c)
   20-6-vue-script-fr132: done  # lot A (spec-20-6a) + lot B (spec-20-6b)
-  20-7-graphe-cartes-de-texte-et-flux-gauche-droite-fr136: backlog
+  20-7-graphe-cartes-de-texte-et-flux-gauche-droite-fr136: in-progress  # lot A (spec-20-7a) ; lot B dans deferred-work.md
   18-5b-monter-le-champ-dans-le-bloc-et-la-carte-verrouiller-le-panneau-fr122-fr127: backlog  # remplace 18-5 (découpée en 18-5a / 18-5b)
   18-6-editer-le-texte-des-reponses-pj-dans-le-noeud-fr124-fr126: backlog
   18-7-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-fr126: backlog
