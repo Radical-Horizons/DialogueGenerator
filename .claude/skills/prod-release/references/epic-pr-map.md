@@ -25,10 +25,14 @@
 | `v1.9.4` | 1.9.4 | #93 | patch — guillemets doublés des répliques à didascalie | `aa472ff8` | 2026-11-18 |
 | `v1.9.5` | 1.9.5 | #94 | patch — titres dans la bibliothèque | `3a80d410` | 2026-11-18 |
 | `v1.10.0` | 1.10.0 | #95–#98 | suites de dialogue depuis le graphe (PJ/PNJ du dialogue, reste du dialogue lu, contexte GDD, cache de prompt) | `2809a302` | 2026-11-19 |
+| `v1.10.1` | 1.10.1 | #100 | patch — action du PJ « *[Vous …]* » recollée | `a5680ed9` | 2026-11-19 |
+| `v1.11.0` | 1.11.0 | #101 | modèles GPT-6.x par rôles, défaut GPT-6.2 Sol | `a853c503` | 2026-11-19 |
+| `v1.12.0` | 1.12.0 | #102 | disposition et tracé des fils du graphe (Voknir) | `f9aa1515` | 2026-11-19 |
+| `v1.13.0` | 1.13.0 | #103–#162 | Epic 20 en cours (refonte « Scène » : fiche, enveloppe, Script, cartes de texte, écriture dans la carte) + correctifs lot/export | merge de `release/v1.13.0` | 2026-12-09 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
-Prochaine mineure → **1.11.0**. Patches entre deux mineures → **1.10.1**, **1.10.2**, …
+Prochaine mineure → **1.14.0**. Patches entre deux mineures → **1.13.1**, **1.13.2**, …
 
 ```powershell
 git log --oneline --merges --grep="Epic" -20
