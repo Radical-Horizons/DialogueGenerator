@@ -181,6 +181,11 @@ export interface GraphState {
   createEmptyNode: (position?: { x: number; y: number }) => Node
   /** @param skipMarkDirty Si true, n'appelle pas markDirty (batch: appeler markDirty une fois après). */
   updateNode: (nodeId: string, updates: Partial<Node>, skipMarkDirty?: boolean) => void
+  /**
+   * Texte d'une réponse (story 18.6) : `choices` reconstruit depuis le store courant, un seul
+   * `text` changé. `choiceKey` = `choiceId`, sinon `__idx_<index>`.
+   */
+  updateChoiceText: (nodeId: string, choiceKey: string, text: string) => void
   /** Aligner `data.id` sur l'id React Flow (correctif validation missing_stable_id / data.id). */
   syncNodeDocumentId: (nodeId: string) => void
   /** Remplir `data.displayName` depuis la première ligne ou l'id (correctif missing_display_name). */

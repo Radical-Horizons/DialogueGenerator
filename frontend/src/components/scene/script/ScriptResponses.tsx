@@ -1,8 +1,10 @@
 /**
  * Réponses d'un bloc de script (board `Main`) : numéro et état mono suivent la réponse, les
- * marges aussi ; le texte reste sélectionnable et ne suit pas (son champ arrive avec 18.6).
+ * marges aussi ; un clic dans le texte ne suit pas, il y monte le champ d'écriture (story 18.6).
  */
-import { DialogueLineText } from '../../shared/DialogueLineText'
+import { useId, type CSSProperties } from 'react'
+import { DialogueChoiceField } from '../DialogueChoiceField'
+import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import {
   redesignAccent,
   redesignHairline,
@@ -24,17 +26,37 @@ import {
 import { ScriptOutcomeSelector } from './ScriptOutcomeSelector'
 import { monoText } from './scriptModel'
 
+/** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
+export const SCRIPT_EMPTY_RESPONSE_DESCRIPTION = '▲ RÉPONSE VIDE'
+
+const visuallyHidden: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+}
+
 export function ScriptResponses({
+  nodeId,
+  readOnly,
+  onEditingChange,
   choices,
   step,
   playerName,
   onFollow,
 }: {
+  nodeId: string
+  /** Invité ou sans droit : le texte se lit, rien ne s'y écrit. */
+  readOnly: boolean
+  onEditingChange: (field: string, editing: boolean) => void
   choices: ScriptChoice[]
   step: ScriptStep | null
   playerName: string
   onFollow: (choiceIndex: number, outcome?: ScriptOutcome) => void
 }) {
+  const idPrefix = useId()
   return (
     <div style={{ margin: '20px 0 34px' }}>
       <span
@@ -63,6 +85,9 @@ export function ScriptResponses({
               : state.label
           const follow = () => onFollow(index, tested ? (selected ? step?.outcome : undefined) : undefined)
           const chips = scriptChoiceChips(choice)
+          const key = choiceKeyOf(choice, index)
+          const emptyId = `${idPrefix}-empty-${index}`
+          const empty = choiceIsEmpty(choice)
           return (
             <li
               key={index}
@@ -103,29 +128,29 @@ export function ScriptResponses({
                 >
                   {num}
                 </button>
-                <span style={{ minWidth: 0 }}>
-                  <span
+                <div style={{ minWidth: 0 }}>
+                  <div
                     data-testid="script-response-text"
                     onClick={(event) => event.stopPropagation()}
                     style={{ display: 'block', cursor: 'text' }}
                   >
-                    {choiceIsEmpty(choice) ? (
-                      <span style={{ fontSize: '14.5px', lineHeight: '23px', fontStyle: 'italic', color: redesignText.muted }}>
-                        Réponse vide
-                      </span>
-                    ) : (
-                      <span
-                        style={{
-                          display: 'block',
-                          fontSize: '15px',
-                          lineHeight: 1.55,
-                          color: selected ? redesignText.strong : redesignText.body,
-                        }}
-                      >
-                        <DialogueLineText text={choice.text ?? ''} />
+                    <div style={{ display: 'block', color: selected ? redesignText.strong : redesignText.body }}>
+                      <DialogueChoiceField
+                        nodeId={nodeId}
+                        choiceKey={key}
+                        readOnly={readOnly}
+                        variant="script"
+                        label={`Réponse ${num}`}
+                        describedBy={empty ? emptyId : undefined}
+                        onEditingChange={(editing) => onEditingChange(`choice:${key}`, editing)}
+                      />
+                    </div>
+                    {empty && (
+                      <span id={emptyId} style={visuallyHidden}>
+                        {SCRIPT_EMPTY_RESPONSE_DESCRIPTION}
                       </span>
                     )}
-                  </span>
+                  </div>
                   {chips.length > 0 && (
                     <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
                       {chips.map((chip, chipIndex) => (
@@ -148,7 +173,7 @@ export function ScriptResponses({
                       ))}
                     </span>
                   )}
-                </span>
+                </div>
                 <button
                   type="button"
                   aria-label={`Suivre la réponse ${num} · ${shownState}`}

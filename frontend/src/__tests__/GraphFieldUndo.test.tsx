@@ -167,17 +167,20 @@ describe('panneau du nœud', () => {
     expect(announcement()).toBe(message)
   })
 
-  it('le texte d\'une réponse suit le même chemin', async () => {
+  // Story 18.6 : le texte d'une réponse s'écrit dans la scène ; le panneau le lit dans le store.
+  it('le texte d\'une réponse, en lecture seule, garde la valeur du store après un CTRL+Z', async () => {
     renderPanel()
     await waitDebounce()
-    const choice = screen.getByPlaceholderText('Texte du choix...') as HTMLTextAreaElement
+    act(() => useGraphStore.getState().updateChoiceText('START', '__idx_0', 'Oui, bien sûr'))
+    expect(screen.getByTestId('choice-text-0')).toHaveTextContent(/^Oui, bien sûr$/)
 
-    fireEvent.change(choice, { target: { value: 'Oui, bien sûr' } })
-    expect(ctrl(choice, 'z')).toBe(false)
+    expect(ctrl(speakerField(), 'z')).toBe(false)
     await waitDebounce()
 
-    // Le reset regénère les lignes du tableau de choix : relire le champ.
-    expect((screen.getByPlaceholderText('Texte du choix...') as HTMLTextAreaElement).value).toBe('Oui')
+    const choices = useGraphStore.getState().nodes[0].data.choices as Array<{ text: string }>
+    expect(choices[0].text).toBe('Oui')
+    expect(screen.getByTestId('choice-text-0')).toHaveTextContent(/^Oui$/)
+    expect(screen.getByTestId('choice-text-0')).not.toHaveAttribute('data-store-undo')
     expect(announcement()).toBe('Annulé : réponse 1 — « Oui »')
   })
 

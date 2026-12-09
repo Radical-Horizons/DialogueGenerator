@@ -19,7 +19,9 @@ export const traitRequirementSchema = z.object({
  */
 export const choiceSchema = z.object({
   choiceId: z.string().optional(), // ADR-008 / v1.1.0 : identité stable pour handles et edges
-  text: z.string().min(1, 'Le texte du choix est requis'),
+  // Écrit dans la scène, pas dans le formulaire (story 18.6) : vide, c'est un avertissement
+  // (« ▲ RÉPONSE VIDE »), et une valeur que le panneau n'écrit pas ne doit pas bloquer son envoi.
+  text: z.string(),
   targetNode: z.string().optional(),
   condition: z.string().optional(),
   visibilityConditions: visibilityConditionsBlockSchema.optional(),

@@ -73,7 +73,7 @@ describe('NodeEditorPanel - écriture du store pendant le changement de nœud', 
       </ReactFlowProvider>,
     )
     await pause(250)
-    expect(container.querySelector('[placeholder="Texte du choix..."]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="choice-text-0"]')).not.toBeNull()
 
     useGraphStore.getState().setSelectedNode('n2')
     // Rendu synchrone puis effet (`reset`) : ses mises à jour d'état ne sont pas encore rendues.
@@ -83,6 +83,6 @@ describe('NodeEditorPanel - écriture du store pendant le changement de nœud', 
 
     const selected = useGraphStore.getState().nodes.find((n) => n.id === 'n2')
     expect(selected?.data.choices).toEqual([])
-    expect(container.querySelector('[placeholder="Texte du choix..."]')).toBeNull()
+    expect(container.querySelector('[data-testid="choice-text-0"]')).toBeNull()
   })
 })

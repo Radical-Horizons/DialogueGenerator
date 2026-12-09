@@ -81,7 +81,7 @@ describe('NodeEditorPanel — verrou de la réplique (story 18.5b, A14)', () => 
     expect(lineView()).toHaveTextContent('Bonjour')
     expect(lineView()).not.toHaveAttribute('data-store-undo')
     expect(screen.getByRole('textbox', { name: 'Dialogue' })).toBe(lineView())
-    expect(screen.getByRole('link', { name: 'Écrire dans la scène' })).toHaveAttribute(
+    expect(screen.getByTestId('node-editor-write-in-scene')).toHaveAttribute(
       'href',
       '/scene?scene=grish_porte&vue=script',
     )

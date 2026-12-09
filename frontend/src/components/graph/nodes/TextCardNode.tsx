@@ -5,13 +5,15 @@
  * lire (2 lignes, une ligne par réponse) et situer (titre et premiers mots).
  *
  * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Au palier « écrire », un clic dans
- * la réplique sélectionne la carte et y monte le champ d'écriture (story 18.5b), sauf quand
- * plusieurs cartes étaient sélectionnées ; l'en-tête dit alors « EN ÉCRITURE ».
+ * la réplique (story 18.5b) ou dans le texte d'une réponse (story 18.6) sélectionne la carte et
+ * y monte le champ d'écriture, sauf quand plusieurs cartes étaient sélectionnées ; l'en-tête dit
+ * alors « EN ÉCRITURE ».
  */
 import {
   memo,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -41,6 +43,9 @@ import {
 } from '../../../theme/redesignTokens'
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { DialogueLineField } from '../../scene/DialogueLineField'
+import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
+import { choiceKeyOf } from '../../../utils/stableChoiceId'
+import { useEditingFields } from '../../scene/useEditingFields'
 import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
 import { RegenerateNodeModal } from '../RegenerateNodeModal'
 import type { RegenerationEntry } from '../../../types/graph'
@@ -113,7 +118,6 @@ const NEUTRAL_PORT = 'rgba(255, 255, 255, 0.55)'
 
 const isWritten = (target: unknown) => typeof target === 'string' && target !== '' && target !== 'END'
 
-const choiceKey = (choice: TextCardChoice, index: number) => choice.choiceId ?? `__idx_${index}`
 
 const pendingButtonStyle: CSSProperties = {
   height: 26,
@@ -341,10 +345,24 @@ const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
 /** Texte que la carte affiche d'une réponse : vide s'il ne reste que des blancs ou des `*`. */
 const displayedChoiceText = (choice: TextCardChoice) => (choice.text ?? '').replace(/\*/g, '').trim()
 
-function ChoiceRow({ choice, index }: { choice: TextCardChoice; index: number }) {
-  const key = choiceKey(choice, index)
+/** Le texte d'une réponse s'écrit sur place (story 18.6) ; vide, il porte « ▲ RÉPONSE VIDE ». */
+function ChoiceRow({
+  nodeId,
+  choice,
+  index,
+  readOnly,
+  onEditingChange,
+}: {
+  nodeId: string
+  choice: TextCardChoice
+  index: number
+  readOnly: boolean
+  onEditingChange: (field: string, editing: boolean) => void
+}) {
+  const key = choiceKeyOf(choice, index)
   const chips = textCardChips(choice)
   const displayed = displayedChoiceText(choice)
+  const emptyId = useId()
   return (
     <li
       data-testid="text-card-choice"
@@ -361,26 +379,29 @@ function ChoiceRow({ choice, index }: { choice: TextCardChoice; index: number })
         {String(index + 1).padStart(2, '0')}
       </span>
       <div style={{ minWidth: 0 }}>
-        {displayed ? (
-          <div style={{ fontSize: '13.5px', lineHeight: 1.5, color: redesignText.body }}>
-            <DialogueLineText text={choice.text ?? ''} />
+        <div data-testid="text-card-choice-text" style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
+          <div style={{ flex: 1, minWidth: 0, color: redesignText.body }}>
+            <DialogueChoiceField
+              nodeId={nodeId}
+              choiceKey={key}
+              readOnly={readOnly}
+              variant="card"
+              label={`Réponse ${String(index + 1).padStart(2, '0')}`}
+              describedBy={displayed ? undefined : emptyId}
+              canStartEditing={atMostOneCardSelected}
+              onEditingChange={(editing) => onEditingChange(`choice:${key}`, editing)}
+            />
           </div>
-        ) : (
-          <p
-            style={{
-              margin: 0,
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '13px',
-              lineHeight: '20px',
-              fontStyle: 'italic',
-              color: redesignText.muted,
-            }}
-          >
-            Réponse vide
-            <span style={warningMonoStyle}>▲ RÉPONSE VIDE</span>
-          </p>
-        )}
+          {!displayed && (
+            <span
+              id={emptyId}
+              data-testid="text-card-empty-choice"
+              style={{ ...warningMonoStyle, lineHeight: '20px', whiteSpace: 'nowrap' }}
+            >
+              ▲ RÉPONSE VIDE
+            </span>
+          )}
+        </div>
         {chips.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
             {chips.map((chip, chipIndex) => (
@@ -435,7 +456,7 @@ function WriteBody({
   selected: boolean
   readOnly: boolean
   showPendingActions: boolean
-  onEditingChange: (editing: boolean) => void
+  onEditingChange: (field: string, editing: boolean) => void
 }) {
   const choices = data.choices ?? []
   return (
@@ -447,14 +468,21 @@ function WriteBody({
           speaker={data.speaker || 'PNJ'}
           selected={selected}
           readOnly={readOnly}
-          onEditingChange={onEditingChange}
+          onEditingChange={(editing) => onEditingChange('line', editing)}
         />
       </div>
 
       {choices.length > 0 && (
         <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {choices.map((choice, index) => (
-            <ChoiceRow key={choiceKey(choice, index)} choice={choice} index={index} />
+            <ChoiceRow
+              key={choiceKeyOf(choice, index)}
+              nodeId={nodeId}
+              choice={choice}
+              index={index}
+              readOnly={readOnly}
+              onEditingChange={onEditingChange}
+            />
           ))}
         </ol>
       )}
@@ -491,7 +519,7 @@ function CompactRow({
       <Handle
         type="source"
         position={Position.Right}
-        id={`choice:${choiceKey(choice, index)}`}
+        id={`choice:${choiceKeyOf(choice, index)}`}
         style={portStyle(NEUTRAL_PORT, false)}
       />
     </div>
@@ -512,7 +540,7 @@ function ReadBody({ data }: { data: TextCardData }) {
         )}
       </div>
       {choices.map((choice, index) => (
-        <CompactRow key={choiceKey(choice, index)} choice={choice} index={index}>
+        <CompactRow key={choiceKeyOf(choice, index)} choice={choice} index={index}>
           <div
             data-testid="text-card-choice"
             style={{
@@ -581,7 +609,7 @@ function SituateBody({ data }: { data: TextCardData }) {
       </div>
       <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
         {choices.map((choice, index) => (
-          <CompactRow key={choiceKey(choice, index)} choice={choice} index={index}>
+          <CompactRow key={choiceKeyOf(choice, index)} choice={choice} index={index}>
             <div style={{ height: 8, width: 1 }} />
           </CompactRow>
         ))}
@@ -608,11 +636,12 @@ export const TextCardNode = memo(function TextCardNode({
   const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const pending = data.status === 'pending'
   const readOnly = useSceneReadOnly()
-  // Le champ ne se signale pas en se démontant (changement de palier) : l'en-tête suit le palier.
-  const [editing, setEditing] = useState(false)
+  // Un seul état « en écriture » par carte, réplique ou réponse. Le champ ne se signale pas en
+  // se démontant (changement de palier) : l'en-tête suit le palier.
+  const { editing, onFieldEditingChange, resetEditingFields } = useEditingFields()
   useEffect(() => {
-    if (tier !== 'write') setEditing(false)
-  }, [tier])
+    if (tier !== 'write') resetEditingFields()
+  }, [tier, resetEditingFields])
   const writing = editing && tier === 'write'
 
   const borderColor = errors.length
@@ -713,7 +742,7 @@ export const TextCardNode = memo(function TextCardNode({
           selected={selected}
           readOnly={readOnly}
           showPendingActions={pending && canWrite && canEditDocument !== false}
-          onEditingChange={setEditing}
+          onEditingChange={onFieldEditingChange}
         />
       ) : tier === 'read' ? (
         <ReadBody data={data} />

@@ -185,13 +185,10 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
       `/scene?${new URLSearchParams({ scene: fixtureId, vue: 'script' })}`,
     )
 
-    const choice0 = page.locator('textarea[name="choices.0.text"]')
-    const hasChoice = await choice0.isVisible({ timeout: E2E_MS.tiny }).catch(() => false)
-    const choiceVal = `CHO_${stamp}`
-    if (hasChoice) {
-      await choice0.fill(choiceVal)
-      await expect(choice0).toHaveValue(choiceVal, { timeout: E2E_MS.control })
-    }
+    // Story 18.6 : le texte des réponses aussi (la fixture a une réponse « Go »).
+    await expect(page.getByTestId('choice-text-0')).toHaveAttribute('aria-readonly', 'true')
+    await expect(page.getByTestId('choice-text-0')).toHaveText('Go')
+    await expect(page.locator('textarea[name="choices.0.text"]')).toHaveCount(0)
 
     // Sauvegarder : vérifier que la requête réseau réussit
     await triggerSave(page)

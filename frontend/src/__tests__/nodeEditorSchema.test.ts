@@ -99,3 +99,9 @@ describe('nodeEditorSchema - 4 résultats de test', () => {
     })
   })
 })
+
+describe('choiceSchema - texte d’une réponse (story 18.6)', () => {
+  it('accepte une réponse vide : le texte s’écrit dans la scène, le vide est un avertissement', () => {
+    expect(choiceSchema.safeParse({ text: '', targetNode: 'node-a' }).success).toBe(true)
+  })
+})

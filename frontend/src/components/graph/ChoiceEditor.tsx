@@ -1,11 +1,16 @@
 /**
- * Composant pour éditer un choix de dialogue avec conditions et mécaniques RPG.
+ * Composant pour éditer un choix de dialogue avec conditions et mécaniques RPG. Le texte de la
+ * réponse se lit ici et s'écrit dans la scène (story 18.6, A14) : il vient du store, jamais du
+ * formulaire.
  */
-import { memo, useMemo } from 'react'
+import { memo, useId, useMemo } from 'react'
 import { useFormContext, Controller } from 'react-hook-form'
 import { theme } from '../../theme'
+import { readonlyFieldInputStyle, readonlyFieldLabelStyle } from '../../theme/fieldTokens'
 import { useGraphStore } from '../../store/graphStore'
 import { InlineFieldError, fieldErrorBorder } from '../shared/InlineFieldError'
+import { DialogueLineText } from '../shared/DialogueLineText'
+import { WriteInSceneLink } from './OpenInSceneLink'
 import { AttributeSkillTestEditor } from './AttributeSkillTestEditor'
 import type { DialogueNodeData } from '../../schemas/nodeEditorSchema'
 import { ConnectionTargetSelect } from './ConnectionTargetSelect'
@@ -21,6 +26,18 @@ export interface ChoiceEditorProps {
   onCreateEmptyNodeForChoice?: (choiceIndex: number) => void
 }
 
+type StoreChoice = { choiceId?: string; text?: unknown }
+
+/** Texte du choix dans le store, résolu comme la fusion du flush : `choiceId`, sinon l'index. */
+const readStoreChoiceText =
+  (nodeId: string, choiceId: string | undefined, index: number) =>
+  (state: ReturnType<typeof useGraphStore.getState>): string => {
+    const choices = (state.nodes.find((n) => n.id === nodeId)?.data?.choices ?? []) as StoreChoice[]
+    const choice =
+      (choiceId ? choices.find((c) => c.choiceId === choiceId) : undefined) ?? choices[index]
+    return typeof choice?.text === 'string' ? choice.text : ''
+  }
+
 export const ChoiceEditor = memo(function ChoiceEditor({
   dialogueNodeId,
   choiceIndex,
@@ -28,22 +45,24 @@ export const ChoiceEditor = memo(function ChoiceEditor({
   onGenerateForChoice,
   onCreateEmptyNodeForChoice,
 }: ChoiceEditorProps) {
-  const { register, formState: { errors }, control, watch } = useFormContext<DialogueNodeData>()
+  const { register, control, watch } = useFormContext<DialogueNodeData>()
   const isGenerating = useGraphStore((state) => state.isGenerating)
   const documentFieldErrors = useGraphStore((state) => state.documentFieldErrors ?? [])
   const firstFieldError = documentFieldErrors[0]
   const clearDocumentFieldError = useGraphStore((state) => state.clearDocumentFieldError ?? (() => {}))
-  const choicesErrors = errors.choices?.[choiceIndex]
   const choices = watch('choices') || []
   const currentChoice = choices[choiceIndex]
+  const documentId = useGraphStore((state) => state.documentId)
+  const storeText = useGraphStore(
+    readStoreChoiceText(dialogueNodeId, currentChoice?.choiceId, choiceIndex)
+  )
+  const textLabelId = useId()
   const isConnected = currentChoice?.targetNode && currentChoice.targetNode !== 'END'
 
   const apiFieldError = (subfield: string): string | undefined =>
     documentFieldErrors.find(
       (e) => e.nodeId === dialogueNodeId && e.field === `choices.${choiceIndex}.${subfield}`,
     )?.message
-
-  const textReg = register(`choices.${choiceIndex}.text` as const, { required: true })
 
   const testSourceNodeId = useMemo(
     () => `test-node-${dialogueNodeId}-choice-${choiceIndex}`,
@@ -133,49 +152,35 @@ export const ChoiceEditor = memo(function ChoiceEditor({
         </div>
       </div>
       
-      {/* Texte du choix */}
+      {/* Texte du choix : lu dans le store, écrit dans la scène (story 18.6, A14). */}
       <div style={{ marginBottom: '0.75rem' }}>
-        <label
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 9 }}>
+          <span id={textLabelId} style={readonlyFieldLabelStyle()}>
+            Texte du choix
+          </span>
+          <WriteInSceneLink filename={documentId} testId={`choice-write-in-scene-${choiceIndex}`} />
+        </div>
+        <div
+          data-testid={`choice-text-${choiceIndex}`}
+          role="textbox"
+          aria-readonly="true"
+          aria-multiline="true"
+          aria-labelledby={textLabelId}
+          aria-invalid={Boolean(apiFieldError('text'))}
           style={{
-            display: 'block',
-            marginBottom: '0.5rem',
-            fontSize: '0.85rem',
-            fontWeight: 'bold',
-            color: theme.text.primary,
+            ...readonlyFieldInputStyle(),
+            minHeight: '3rem',
+            lineHeight: 1.45,
+            color: theme.text.secondary,
+            border: `1px dashed ${fieldErrorBorder(Boolean(apiFieldError('text')), theme.border.primary)}`,
           }}
         >
-          Texte du choix *
-        </label>
-        <textarea
-          {...textReg}
-          data-store-undo
-          onChange={(e) => {
-            void textReg.onChange(e)
-            clearDocumentFieldError(dialogueNodeId, `choices.${choiceIndex}.text`)
-          }}
-          placeholder="Texte du choix..."
-          rows={3}
-          aria-invalid={Boolean(choicesErrors?.text || apiFieldError('text'))}
-          style={{
-            width: '100%',
-            padding: '0.5rem',
-            border: `1px solid ${fieldErrorBorder(
-              Boolean(choicesErrors?.text || apiFieldError('text')),
-              theme.border.primary,
-            )}`,
-            borderRadius: 4,
-            backgroundColor: theme.background.tertiary,
-            color: theme.text.primary,
-            fontSize: '0.9rem',
-            fontFamily: 'inherit',
-            resize: 'vertical',
-          }}
-        />
-        {choicesErrors?.text && (
-          <div style={{ marginTop: '0.25rem', fontSize: '0.75rem', color: theme.state.error.color }}>
-            {choicesErrors.text.message}
-          </div>
-        )}
+          {storeText.replace(/\*/g, '').trim() ? (
+            <DialogueLineText text={storeText} />
+          ) : (
+            <span style={{ fontStyle: 'italic' }}>Réponse vide</span>
+          )}
+        </div>
         <InlineFieldError message={apiFieldError('text')} />
       </div>
       

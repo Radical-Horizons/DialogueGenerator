@@ -1,6 +1,7 @@
 /**
  * Éditeur Unity JSON pour dialogues (édition partielle + round-trip).
- * Permet d'éditer speaker, line, choices[].text, choices[].targetNode.
+ * Permet d'éditer speaker, line, choices[].text, choices[].targetNode (line et choices[].text en
+ * lecture quand le dialogue a une scène : ils s'y écrivent, stories 18.5b et 18.6).
  * Préserve tous les autres champs en lecture seule.
  *
  * Un dialogue existant (`filename`) se sauvegarde seul : pause de saisie, renommage,
@@ -1131,36 +1132,79 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                           }}
                         >
                           <div style={{ marginBottom: '0.5rem' }}>
-                            <label
+                            <div
                               style={{
-                                display: 'block',
+                                display: 'flex',
+                                alignItems: 'baseline',
+                                justifyContent: 'space-between',
+                                gap: 9,
                                 marginBottom: '0.25rem',
-                                color: theme.text.primary,
-                                fontSize: '0.85rem',
                               }}
                             >
-                              Texte du choix:
-                            </label>
-                            <textarea
-                              value={choice.text}
-                              onChange={(e) =>
-                                updateChoice(node.id, choiceIndex, { text: e.target.value })
-                              }
-                              placeholder="Texte du choix..."
-                              rows={3}
-                              aria-invalid={Boolean(textErr)}
-                              style={{
-                                width: '100%',
-                                padding: '0.5rem',
-                                boxSizing: 'border-box',
-                                backgroundColor: theme.input.background,
-                                border: `1px solid ${fieldErrorBorder(Boolean(textErr), theme.input.border)}`,
-                                color: theme.input.color,
-                                borderRadius: '6px',
-                                fontFamily: 'inherit',
-                                resize: 'vertical',
-                              }}
-                            />
+                              <label
+                                id={`edition-choice-label-${node.id}-${choiceIndex}`}
+                                style={{
+                                  display: 'block',
+                                  color: theme.text.primary,
+                                  fontSize: '0.85rem',
+                                }}
+                              >
+                                Texte du choix:
+                              </label>
+                              {openInSceneFilename && (
+                                <WriteInSceneLink
+                                  filename={openInSceneFilename}
+                                  testId={`edition-choice-write-in-scene-${choiceIndex}`}
+                                />
+                              )}
+                            </div>
+                            {/* Avec une scène, le texte d'une réponse s'y écrit (story 18.6, A14). */}
+                            {openInSceneFilename ? (
+                              <div
+                                data-testid="edition-choice-readonly"
+                                role="textbox"
+                                aria-readonly="true"
+                                aria-labelledby={`edition-choice-label-${node.id}-${choiceIndex}`}
+                                aria-invalid={Boolean(textErr)}
+                                style={{
+                                  padding: '0.5rem',
+                                  border: `1px dashed ${fieldErrorBorder(Boolean(textErr), theme.border.primary)}`,
+                                  borderRadius: '6px',
+                                  color: theme.text.primary,
+                                  lineHeight: 1.5,
+                                  minWidth: 0,
+                                }}
+                              >
+                                {choice.text?.replace(/\*/g, '').trim() ? (
+                                  <DialogueLineText text={choice.text} />
+                                ) : (
+                                  <span style={{ fontStyle: 'italic', color: theme.text.secondary }}>
+                                    Réponse vide
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <textarea
+                                value={choice.text}
+                                onChange={(e) =>
+                                  updateChoice(node.id, choiceIndex, { text: e.target.value })
+                                }
+                                placeholder="Texte du choix..."
+                                rows={3}
+                                aria-invalid={Boolean(textErr)}
+                                style={{
+                                  width: '100%',
+                                  padding: '0.5rem',
+                                  boxSizing: 'border-box',
+                                  backgroundColor: theme.input.background,
+                                  border: `1px solid ${fieldErrorBorder(Boolean(textErr), theme.input.border)}`,
+                                  color: theme.input.color,
+                                  borderRadius: '6px',
+                                  fontFamily: 'inherit',
+                                  resize: 'vertical',
+                                }}
+                              />
+                            )}
                             <InlineFieldError message={textErr} />
                           </div>
 

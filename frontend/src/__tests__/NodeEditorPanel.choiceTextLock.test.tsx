@@ -1,0 +1,224 @@
+/**
+ * Story 18.6 (A14) : le texte des réponses s'écrit dans la scène, le panneau le montre en lecture.
+ * Scénarios A, B et C de 18.3 appliqués à une réponse : la saisie in-situ n'est jamais réécrite
+ * par un flush du panneau, et `targetNode` reste posé.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, act, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import type { Node } from 'reactflow'
+import { ReactFlowProvider } from 'reactflow'
+import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
+import { useGraphStore } from '../store/graphStore'
+import { useContextStore } from '../store/contextStore'
+import { buildSavePayload } from '../store/slices/persistenceSlice'
+import { useGraphViewStore } from '../store/graphViewStore'
+import { buildChoiceEdge } from '../utils/graphEdgeBuilders'
+
+vi.mock('../store/contextStore', () => ({
+  useContextStore: vi.fn(),
+}))
+
+vi.mock('../api/config', () => ({
+  listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
+}))
+
+vi.mock('../components/shared', () => ({
+  useToast: () => vi.fn(),
+}))
+
+vi.mock('../hooks/useEstimation', () => ({
+  useEstimation: () => ({
+    result: null, state: 'idle', error: null,
+    runEstimate: vi.fn(), budgetExceeded: false, budgetWarning90: false,
+  }),
+}))
+
+function dialogueNode(id: string, line: string, choices: Record<string, unknown>[] = []): Node {
+  return {
+    id,
+    type: 'dialogueNode',
+    position: { x: 0, y: 0 },
+    data: { id, title: '', speaker: 'PNJ', line, choices, nextNode: '' },
+  }
+}
+
+type StoreChoice = { text?: string; choiceId?: string; targetNode?: string }
+
+const dataOf = (nodeId: string) => useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data
+const choicesOf = (nodeId: string) => (dataOf(nodeId)?.choices ?? []) as StoreChoice[]
+/** Ce qu'écrit le champ in-situ (`DialogueChoiceField`). */
+const writeInSitu = (nodeId: string, choiceKey: string, text: string) =>
+  act(() => useGraphStore.getState().updateChoiceText(nodeId, choiceKey, text))
+const waitDebounce = () => act(() => new Promise((r) => setTimeout(r, 200)))
+const speakerField = () => screen.getByPlaceholderText('Nom du personnage')
+const choiceView = (index: number) => screen.getByTestId(`choice-text-${index}`)
+
+function renderPanel() {
+  return render(
+    <MemoryRouter>
+      <ReactFlowProvider>
+        <NodeEditorPanel />
+      </ReactFlowProvider>
+    </MemoryRouter>
+  )
+}
+
+describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', () => {
+  beforeEach(() => {
+    useGraphViewStore.getState().resetFlush()
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({
+      documentId: 'grish_porte.json',
+      nodes: [
+        dialogueNode('n1', 'Bonjour', [
+          { text: 'Partir', choiceId: 'c0', targetNode: 'n2' },
+          { text: 'Rester', choiceId: 'c1', targetNode: 'n3' },
+        ]),
+        dialogueNode('n2', 'Au revoir'),
+        dialogueNode('n3', 'Bienvenue'),
+      ],
+      edges: [],
+      selectedNodeId: 'n1',
+      undoStack: [],
+      redoStack: [],
+    })
+    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
+  })
+
+  it('texte en lecture seule, sans champ du formulaire, lien « Écrire dans la scène »', () => {
+    renderPanel()
+    expect(choiceView(0)).toHaveAttribute('aria-readonly', 'true')
+    expect(choiceView(0)).toHaveTextContent('Partir')
+    expect(choiceView(0)).not.toHaveAttribute('data-store-undo')
+    expect(screen.getAllByRole('textbox', { name: 'Texte du choix' })).toHaveLength(2)
+    expect(document.querySelector('textarea[name^="choices."]')).toBeNull()
+    expect(screen.getByTestId('choice-write-in-scene-1')).toHaveAttribute(
+      'href',
+      '/scene?scene=grish_porte&vue=script',
+    )
+  })
+
+  it('réponse vide : « Réponse vide », didascalies sans astérisques', () => {
+    writeInSitu('n1', 'c0', '')
+    writeInSitu('n1', 'c1', '*Il hésite.* Rester')
+    renderPanel()
+    expect(choiceView(0)).toHaveTextContent('Réponse vide')
+    expect(choiceView(1)).toHaveTextContent('Il hésite.')
+    expect(choiceView(1).textContent).not.toContain('*')
+  })
+
+  it('scénario A : panneau ouvert sur n1, frappe dans une réponse de la carte n1 — le panneau suit, aucun flush ne la réécrit', async () => {
+    renderPanel()
+    await waitDebounce()
+    // Saisie en attente dans le panneau (locuteur) : son flush partira après la saisie in-situ.
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    writeInSitu('n1', 'c1', 'Rester un peu')
+    expect(choiceView(1)).toHaveTextContent('Rester un peu')
+
+    await waitDebounce()
+    expect(dataOf('n1')?.speaker).toBe('Grish')
+    expect(choicesOf('n1')).toEqual([
+      expect.objectContaining({ choiceId: 'c0', text: 'Partir', targetNode: 'n2' }),
+      expect.objectContaining({ choiceId: 'c1', text: 'Rester un peu', targetNode: 'n3' }),
+    ])
+    expect(choiceView(1)).toHaveTextContent('Rester un peu')
+  })
+
+  it('scénario B : frappe dans n1 puis clic sur n2 — n1 garde la saisie, liens intacts', async () => {
+    renderPanel()
+    await waitDebounce()
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    writeInSitu('n1', 'c0', 'Partir vite')
+    act(() => useGraphStore.getState().setSelectedNode('n2'))
+    await waitDebounce()
+
+    expect(dataOf('n1')?.speaker).toBe('Grish')
+    expect(choicesOf('n1').map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
+      ['c0', 'Partir vite', 'n2'],
+      ['c1', 'Rester', 'n3'],
+    ])
+  })
+
+  it('scénario C : frappe dans n1 puis sauvegarde — le document enregistré porte la saisie et les cibles', async () => {
+    // Réponses reliées comme après `connectNodes` : la sauvegarde relit les cibles sur les arêtes.
+    useGraphStore.setState({
+      edges: [
+        buildChoiceEdge({ sourceId: 'n1', targetId: 'n2', choiceIndex: 0, choiceText: 'Partir', choiceId: 'c0' }),
+        buildChoiceEdge({ sourceId: 'n1', targetId: 'n3', choiceIndex: 1, choiceText: 'Rester', choiceId: 'c1' }),
+      ],
+    })
+    const { unmount } = renderPanel()
+    await waitDebounce()
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    writeInSitu('n1', 'c1', 'Rester dormir')
+    // Démontage = flush synchrone du panneau, comme avant un enregistrement ou un changement de vue.
+    unmount()
+
+    const payload = buildSavePayload(useGraphStore.getState())
+    const saved = (payload.document as { nodes: { id: string; choices?: StoreChoice[] }[] }).nodes.find(
+      (n) => n.id === 'n1',
+    )
+    expect(saved?.choices?.map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
+      ['c0', 'Partir', 'n2'],
+      ['c1', 'Rester dormir', 'n3'],
+    ])
+  })
+
+  it('flush demandé (requestFlush → handleSubmit) avec une réponse vide : la saisie du panneau passe, la réponse reste vide', async () => {
+    // Réponses sinon valides au schéma (deltas, conditions) : seul le texte vide est en jeu.
+    const valid = {
+      influenceDelta: 0,
+      respectDelta: 0,
+      visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'porte_ouverte', equals: true }] },
+    }
+    useGraphStore.setState({
+      nodes: [
+        dialogueNode('n1', 'Bonjour', [
+          { text: '', choiceId: 'c0', targetNode: 'n2', ...valid },
+          { text: 'Rester', choiceId: 'c1', targetNode: 'n3', ...valid },
+        ]),
+        dialogueNode('n2', 'Au revoir'),
+        dialogueNode('n3', 'Bienvenue'),
+      ],
+    })
+    // Vidée dans la scène avant l'ouverture du panneau : le formulaire porte lui aussi ''.
+    renderPanel()
+    await waitDebounce()
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    act(() => useGraphViewStore.getState().requestFlush())
+
+    await waitFor(() => expect(useGraphViewStore.getState().flushRequested).toBe(false))
+    expect(dataOf('n1')?.speaker).toBe('Grish')
+    expect(choicesOf('n1')[0].text).toBe('')
+    expect(choicesOf('n1')[0].targetNode).toBe('n2')
+  })
+
+  it('pré-flush de CTRL+Z : le panneau pousse sa saisie sans toucher au texte des réponses', async () => {
+    renderPanel()
+    await waitDebounce()
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    writeInSitu('n1', 'c0', 'Partir vite')
+    fireEvent.keyDown(speakerField(), { key: 'z', ctrlKey: true })
+    expect(choicesOf('n1')[0].text).toBe('Partir vite')
+  })
+
+  it('suppression d’un choix dans le panneau : les textes des autres réponses viennent du store', async () => {
+    renderPanel()
+    await waitDebounce()
+    writeInSitu('n1', 'c1', 'Rester écrit dans la carte')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Supprimer le choix' })[0])
+
+    expect(choicesOf('n1').map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
+      ['c1', 'Rester écrit dans la carte', 'n3'],
+    ])
+  })
+
+  it('une réponse vidée dans la scène reste vide : la suppression d’un autre choix ne la remplit pas', async () => {
+    renderPanel()
+    await waitDebounce()
+    writeInSitu('n1', 'c1', '')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Supprimer le choix' })[0])
+    expect(choicesOf('n1')).toEqual([expect.objectContaining({ choiceId: 'c1', text: '', targetNode: 'n3' })])
+  })
+})
