@@ -13,6 +13,7 @@ import { useAuthStore } from '../store/authStore'
 import { documentToGraph, graphToDocument, type UnityDocument } from '../utils/documentToGraph'
 import { toPersistedLayout, toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import {
+  ADD_CHOICE_ROW_PX,
   calculateTextCardLayout,
   estimateTextCardHeight,
   TEXT_CARD_PENDING_FOOTER_PX,
@@ -183,6 +184,17 @@ describe('cartes de texte — layout', () => {
     expect(estimateTextCardHeight({ ...card, data: { ...card.data, status: 'pending' } })).toBe(
       kept + TEXT_CARD_PENDING_FOOTER_PX
     )
+  })
+
+  it('la rangée « + Réponse » (30 px, board `Carte`) compte dans la hauteur, avec ou sans réponses', () => {
+    expect(ADD_CHOICE_ROW_PX).toBe(30)
+    // En-tête 31 + marges de la réplique 38 + 1 ligne 22,72, puis « SUITE → » 28 ou une réponse 20 + 20,25.
+    const suite = { data: { line: 'Oui.' } }
+    expect(estimateTextCardHeight(suite)).toBe(Math.ceil(31 + 38 + 22.72 + 28 + ADD_CHOICE_ROW_PX))
+    expect(estimateTextCardHeight(suite)).toBe(150)
+    const withChoice = { data: { line: 'Oui.', choices: [{ text: 'Bien.' }] } }
+    expect(estimateTextCardHeight(withChoice)).toBe(Math.ceil(31 + 38 + 22.72 + 20 + 20.25 + ADD_CHOICE_ROW_PX))
+    expect(estimateTextCardHeight(withChoice)).toBe(162)
   })
 
   it("de haut en bas (ordre d'avant) : frères rangés comme avant, sans position d'avant en dernier", () => {

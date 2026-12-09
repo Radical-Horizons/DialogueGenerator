@@ -7,7 +7,8 @@
  * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Au palier « écrire », un clic dans
  * la réplique (story 18.5b) ou dans le texte d'une réponse (story 18.6) sélectionne la carte et
  * y monte le champ d'écriture, sauf quand plusieurs cartes étaient sélectionnées ; l'en-tête dit
- * alors « EN ÉCRITURE ».
+ * alors « EN ÉCRITURE ». Au même palier, « + Réponse » sous la liste et, au survol ou au focus
+ * d'une réponse, son bouton de suppression (story 18.6, lot B).
  */
 import {
   memo,
@@ -44,8 +45,10 @@ import {
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { DialogueLineField } from '../../scene/DialogueLineField'
 import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
-import { choiceKeyOf } from '../../../utils/stableChoiceId'
+import { choiceKeyOf, maxChoicesOf } from '../../../utils/stableChoiceId'
 import { useEditingFields } from '../../scene/useEditingFields'
+import { useChoiceGestures } from '../../scene/useChoiceGestures'
+import { removeChoiceButtonStyle, useFocusAddAfterRemoval, useRowReveal } from '../../scene/choiceRowGestures'
 import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
 import { RegenerateNodeModal } from '../RegenerateNodeModal'
 import type { RegenerationEntry } from '../../../types/graph'
@@ -342,8 +345,36 @@ function PendingFooter({ data }: { data: TextCardData }) {
 
 const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
 
+/** « + Réponse » (board `Carte`) : 30 px sous la liste, aligné sur le texte des réponses. */
+const addChoiceButtonStyle: CSSProperties = {
+  display: 'block',
+  width: '100%',
+  height: 30,
+  padding: '0 14px 0 45px',
+  border: 'none',
+  borderTop: `1px solid ${redesignHairline.standard}`,
+  background: 'transparent',
+  textAlign: 'left',
+  fontFamily: 'inherit',
+  fontSize: '12.5px',
+  color: redesignText.secondary,
+  cursor: 'pointer',
+}
+
 /** Texte que la carte affiche d'une réponse : vide s'il ne reste que des blancs ou des `*`. */
 const displayedChoiceText = (choice: TextCardChoice) => (choice.text ?? '').replace(/\*/g, '').trim()
+
+/** Bouton de suppression d'une réponse, à la place du numéro tant qu'il est montré. */
+const cardRemoveChoiceButtonStyle = (shown: boolean): CSSProperties => ({
+  ...removeChoiceButtonStyle(shown),
+  position: 'absolute',
+  left: 12,
+  top: 7,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  background: redesignSurface.node,
+})
 
 /** Le texte d'une réponse s'écrit sur place (story 18.6) ; vide, il porte « ▲ RÉPONSE VIDE ». */
 function ChoiceRow({
@@ -352,20 +383,28 @@ function ChoiceRow({
   index,
   readOnly,
   onEditingChange,
+  onRemove,
 }: {
   nodeId: string
   choice: TextCardChoice
   index: number
   readOnly: boolean
   onEditingChange: (field: string, editing: boolean) => void
+  /** Absent : pas de suppression (lecture seule, multi-sélection). */
+  onRemove?: (choiceKey: string) => void
 }) {
   const key = choiceKeyOf(choice, index)
   const chips = textCardChips(choice)
   const displayed = displayedChoiceText(choice)
   const emptyId = useId()
+  const canvasHidden = useContext(TextCardCanvasHiddenContext)
+  const removable = onRemove !== undefined
+  const { shown, rowProps } = useRowReveal(removable)
+  const num = String(index + 1).padStart(2, '0')
   return (
     <li
       data-testid="text-card-choice"
+      {...rowProps}
       style={{
         position: 'relative',
         display: 'grid',
@@ -376,8 +415,21 @@ function ChoiceRow({
       }}
     >
       <span style={{ ...monoStyle, fontSize: '11px', lineHeight: '20px', color: redesignText.muted }}>
-        {String(index + 1).padStart(2, '0')}
+        {num}
       </span>
+      {removable && (
+        <button
+          type="button"
+          className="nodrag nopan"
+          data-testid="text-card-remove-choice"
+          aria-label={`Supprimer la réponse ${num}`}
+          title={`Supprimer la réponse ${num}`}
+          onClick={() => onRemove(key)}
+          style={cardRemoveChoiceButtonStyle(shown)}
+        >
+          ×
+        </button>
+      )}
       <div style={{ minWidth: 0 }}>
         <div data-testid="text-card-choice-text" style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
           <div style={{ flex: 1, minWidth: 0, color: redesignText.body }}>
@@ -389,6 +441,7 @@ function ChoiceRow({
               label={`Réponse ${String(index + 1).padStart(2, '0')}`}
               describedBy={displayed ? undefined : emptyId}
               canStartEditing={atMostOneCardSelected}
+              acceptEditRequest={!canvasHidden}
               onEditingChange={(editing) => onEditingChange(`choice:${key}`, editing)}
             />
           </div>
@@ -459,6 +512,14 @@ function WriteBody({
   onEditingChange: (field: string, editing: boolean) => void
 }) {
   const choices = data.choices ?? []
+  // Mêmes gardes que le champ : jamais en lecture seule ni pendant une multi-sélection.
+  const multiSelected = useGraphStore((s) => s.selectedNodeIds.length > 1)
+  const gestures = !readOnly && !multiSelected
+  const { addChoice, removeChoice } = useChoiceGestures(nodeId)
+  const { addButtonRef, afterRemoval } = useFocusAddAfterRemoval()
+  const removeAndRefocus = (choiceKey: string) => {
+    if (removeChoice(choiceKey)) afterRemoval()
+  }
   return (
     <>
       <div style={{ padding: '12px 14px 13px' }}>
@@ -482,6 +543,7 @@ function WriteBody({
               index={index}
               readOnly={readOnly}
               onEditingChange={onEditingChange}
+              onRemove={gestures ? removeAndRefocus : undefined}
             />
           ))}
         </ol>
@@ -496,6 +558,19 @@ function WriteBody({
             style={portStyle(NEUTRAL_PORT, !isWritten(data.nextNode))}
           />
         </div>
+      )}
+
+      {gestures && choices.length < maxChoicesOf(data) && (
+        <button
+          ref={addButtonRef}
+          type="button"
+          className="nodrag nopan"
+          data-testid="text-card-add-choice"
+          onClick={addChoice}
+          style={addChoiceButtonStyle}
+        >
+          + Réponse
+        </button>
       )}
 
       {showPendingActions && <PendingFooter data={data} />}

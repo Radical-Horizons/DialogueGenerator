@@ -2,11 +2,14 @@
  * Bloc de script (board `Main`) : lien depuis la réponse suivie, en-tête (locuteur, état,
  * titre), réplique en serif, puis les réponses du PJ. Un clic dans la réplique (story 18.5b) ou
  * dans le texte d'une réponse (story 18.6) y monte le champ d'écriture ; l'en-tête dit alors
- * « EN ÉCRITURE ».
+ * « EN ÉCRITURE ». « + Réponse » et la suppression d'une réponse s'y font aussi (lot B).
  */
 import type { Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { useEditingFields } from '../useEditingFields'
+import { useChoiceGestures } from '../useChoiceGestures'
+import { useFocusAddAfterRemoval } from '../choiceRowGestures'
+import { maxChoicesOf } from '../../../utils/stableChoiceId'
 import {
   redesignAccent,
   redesignHairline,
@@ -15,7 +18,7 @@ import {
 } from '../../../theme/redesignTokens'
 import type { ScriptBlock as ScriptBlockModel, ScriptOutcome } from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
-import { monoText } from './scriptModel'
+import { monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
 export function ScriptLinkLine({ text }: { text: string }) {
   return (
@@ -113,6 +116,12 @@ export function ScriptBlock({
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
   const choices = Array.isArray(node.choices) ? node.choices : []
   const { editing: writing, onFieldEditingChange } = useEditingFields()
+  const { addChoice, removeChoice } = useChoiceGestures(node.id)
+  const { addButtonRef, afterRemoval } = useFocusAddAfterRemoval()
+  const removeAndRefocus = (choiceKey: string) => {
+    if (removeChoice(choiceKey)) afterRemoval()
+  }
+  const canAdd = !readOnly && choices.length < maxChoicesOf(node)
   return (
     <article
       ref={articleRef}
@@ -160,9 +169,25 @@ export function ScriptBlock({
           step={step}
           playerName={playerName}
           onFollow={(choiceIndex, outcome) => onFollow(stepIndex, choiceIndex, outcome)}
+          onAdd={canAdd ? addChoice : undefined}
+          addButtonRef={addButtonRef}
+          onRemove={readOnly ? undefined : removeAndRefocus}
         />
       ) : (
-        <p style={{ ...monoText(), margin: '20px 0 34px', color: redesignText.label }}>AUCUNE RÉPONSE</p>
+        <div style={{ margin: '20px 0 34px' }}>
+          <p style={{ ...monoText(), margin: 0, color: redesignText.label }}>AUCUNE RÉPONSE</p>
+          {canAdd && (
+            <button
+              ref={addButtonRef}
+              type="button"
+              data-testid="script-add-choice"
+              onClick={addChoice}
+              style={{ ...scriptAddChoiceButtonStyle, marginTop: 9, paddingLeft: 0 }}
+            >
+              + Réponse
+            </button>
+          )}
+        </div>
       )}
     </article>
   )

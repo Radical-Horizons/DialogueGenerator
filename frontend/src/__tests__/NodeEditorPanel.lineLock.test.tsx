@@ -141,7 +141,7 @@ describe('NodeEditorPanel — verrou de la réplique (story 18.5b, A14)', () => 
     expect(lineView().textContent).not.toContain('*')
   })
 
-  it('suppression d’un choix dans le panneau : la réplique écrite dans la carte est gardée', async () => {
+  it('suppression d’une réponse dans la scène puis flush du panneau : la réplique écrite dans la carte est gardée', async () => {
     act(() =>
       useGraphStore.setState({
         nodes: [
@@ -156,7 +156,12 @@ describe('NodeEditorPanel — verrou de la réplique (story 18.5b, A14)', () => 
     renderPanel()
     await waitDebounce()
     writeInSitu('n1', 'Saisie in-situ')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Supprimer le choix' })[1])
+    // Depuis 18.6 lot B, une réponse se supprime dans la scène ; le flush du panneau suit.
+    act(() => {
+      useGraphStore.getState().removeChoice('n1', 'c1')
+    })
+    fireEvent.change(screen.getByPlaceholderText('Nom du personnage'), { target: { value: 'Grish' } })
+    await waitDebounce()
 
     expect(dataOf('n1')?.line).toBe('Saisie in-situ')
     expect((dataOf('n1')?.choices as { text: string }[]).map((c) => c.text)).toEqual(['Partir'])

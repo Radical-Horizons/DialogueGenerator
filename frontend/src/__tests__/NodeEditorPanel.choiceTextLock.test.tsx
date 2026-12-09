@@ -203,22 +203,46 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
     expect(choicesOf('n1')[0].text).toBe('Partir vite')
   })
 
-  it('suppression d’un choix dans le panneau : les textes des autres réponses viennent du store', async () => {
+  it('lot B : aucun bouton du panneau n’ajoute ni ne supprime une réponse', async () => {
+    renderPanel()
+    await waitDebounce()
+    expect(screen.queryByRole('button', { name: /ajouter un choix/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /supprimer (le|ce) choix/i })).not.toBeInTheDocument()
+    expect(screen.getByTestId('node-editor-choices-in-scene')).toHaveTextContent(/écrire dans la scène/i)
+  })
+
+  it('lot B : réponse supprimée dans la scène, le flush du panneau ne la recrée pas', async () => {
     renderPanel()
     await waitDebounce()
     writeInSitu('n1', 'c1', 'Rester écrit dans la carte')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Supprimer le choix' })[0])
+    act(() => {
+      useGraphStore.getState().removeChoice('n1', 'c0')
+    })
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    await waitDebounce()
 
+    expect(dataOf('n1')?.speaker).toBe('Grish')
     expect(choicesOf('n1').map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
       ['c1', 'Rester écrit dans la carte', 'n3'],
     ])
+    expect(screen.getAllByTestId(/^choice-text-/)).toHaveLength(1)
   })
 
-  it('une réponse vidée dans la scène reste vide : la suppression d’un autre choix ne la remplit pas', async () => {
+  it('lot B : réponse ajoutée dans la scène, le panneau la montre et son flush la garde', async () => {
     renderPanel()
     await waitDebounce()
-    writeInSitu('n1', 'c1', '')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Supprimer le choix' })[0])
-    expect(choicesOf('n1')).toEqual([expect.objectContaining({ choiceId: 'c1', text: '', targetNode: 'n3' })])
+    let key: string | null = null
+    act(() => {
+      key = useGraphStore.getState().addChoice('n1')
+    })
+    expect(key).toBe('choice_n1_0')
+    await waitFor(() => expect(screen.getAllByTestId(/^choice-text-/)).toHaveLength(3))
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    await waitDebounce()
+    expect(choicesOf('n1').map((c) => [c.choiceId, c.targetNode])).toEqual([
+      ['c0', 'n2'],
+      ['c1', 'n3'],
+      ['choice_n1_0', 'END'],
+    ])
   })
 })

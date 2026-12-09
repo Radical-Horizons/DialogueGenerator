@@ -96,3 +96,18 @@ export function writeOpening(speaker: string): string {
   })
   return OPENING_NODE_ID
 }
+
+/** « + Réponse » du bloc : 30 px, aligné sur le texte des réponses (10 + 28 + 9 px). */
+export const scriptAddChoiceButtonStyle: CSSProperties = {
+  display: 'block',
+  width: '100%',
+  height: 30,
+  padding: '0 12px 0 47px',
+  border: 'none',
+  background: 'transparent',
+  textAlign: 'left',
+  fontFamily: 'inherit',
+  fontSize: '13px',
+  color: redesignText.secondary,
+  cursor: 'pointer',
+}

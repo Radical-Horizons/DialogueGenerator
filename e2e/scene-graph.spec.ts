@@ -8,7 +8,8 @@
  * des répliques jamais atteintes au palier « situer », un seul chemin entre Script et Graphe,
  * `/graph-editor` redirigé vers la scène.
  * Story 18.5b : un clic dans la réplique d'une carte y pose le curseur ; la saisie survit au rechargement.
- * Story 18.6 : de même pour le texte d'une réponse ; liens et document restent valides.
+ * Story 18.6 : de même pour le texte d'une réponse ; liens et document restent valides. Lot B :
+ * « + Réponse » et la suppression au survol (toast « Annuler »), après rechargement.
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -272,6 +273,66 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     })
     await focusAtFullZoom(page, 'START')
     await expect(response()).toContainText('Il tend la main.')
+  })
+
+  test('ajouter et supprimer une réponse dans la carte : « + Réponse », toast « Annuler », rechargement (18.6 lot B)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    await focusAtFullZoom(page, 'START')
+    const card = page.locator('.react-flow__node[data-id="START"]')
+    const responses = () => card.getByTestId('dialogue-choice-read')
+    const startChoices = async () => {
+      const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+      const body = (await res.json()) as {
+        document?: { nodes?: Array<{ id: string; choices?: Array<Record<string, unknown>> }> }
+      }
+      return { nodes: body.document?.nodes?.map((n) => n.id) ?? [], choices: body.document?.nodes?.find((n) => n.id === 'START')?.choices }
+    }
+
+    await card.getByRole('button', { name: '+ Réponse' }).click()
+    const field = card.getByRole('textbox', { name: 'Réponse 03' })
+    await expect(field).toBeFocused()
+    await page.keyboard.type('Je reviendrai.')
+    await page.keyboard.press('Escape')
+    await expect(responses().nth(2)).toHaveText('Je reviendrai.')
+    await expect
+      .poll(async () => (await startChoices()).choices?.[2], { timeout: E2E_MS.graphLoad })
+      .toEqual({ choiceId: 'choice_START_0', text: 'Je reviendrai.', targetNode: 'END' })
+    const validation = await request.post(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/validate-schema`)
+    expect(((await validation.json()) as { is_valid?: boolean }).is_valid).toBe(true)
+
+    // Supprimer au survol, puis « Annuler » du toast : la réponse revient avec sa suite.
+    await card.getByTestId('text-card-choice').nth(0).hover()
+    await card.getByRole('button', { name: 'Supprimer la réponse 01' }).click()
+    await expect(responses()).toHaveCount(2)
+    const toast = page.getByText('Réponse supprimée')
+    await expect(toast).toBeVisible()
+    // Le bouton ↶ de la barre porte aussi le nom « Annuler CTRL+Z » : viser le libellé du toast.
+    await page.getByRole('button').filter({ hasText: /^AnnulerCTRL\+Z$/ }).click()
+    await expect(responses()).toHaveCount(3)
+    await expect(responses().nth(0)).toHaveText('Montrez-moi la lame.')
+    await expect(page.locator('.react-flow__edge')).not.toHaveCount(0)
+
+    // Supprimer pour de bon : la suite reste dans le graphe, détachée.
+    await card.getByTestId('text-card-choice').nth(0).hover()
+    await card.getByRole('button', { name: 'Supprimer la réponse 01' }).click()
+    await expect(responses()).toHaveCount(2)
+    await expect
+      .poll(async () => startChoices(), { timeout: E2E_MS.graphLoad })
+      .toEqual({
+        nodes: ['START', 'node-a', 'node-b'],
+        choices: [
+          { choiceId: 'c-2', text: 'Parlez-moi du marteau.', targetNode: 'node-b' },
+          { choiceId: 'choice_START_0', text: 'Je reviendrai.', targetNode: 'END' },
+        ],
+      })
+
+    await page.reload()
+    await expect(page.locator('.react-flow__node[data-id="START"] [data-card="text"]')).toBeVisible({
+      timeout: E2E_MS.graphLoad,
+    })
+    await focusAtFullZoom(page, 'START')
+    await expect(responses()).toHaveText(['Parlez-moi du marteau.', 'Je reviendrai.'])
   })
 
   test('carte à valider : « Garder » depuis son pied', async ({ page, request }, testInfo) => {

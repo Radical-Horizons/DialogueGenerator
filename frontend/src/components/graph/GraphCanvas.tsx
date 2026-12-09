@@ -86,6 +86,9 @@ import {
 import { parseTestNodeId } from '../../utils/testNodeSync'
 import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 
+const sameViewport = (a: Viewport, b: Viewport) =>
+  Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.001
+
 /** Module-level so React keeps the same component identity across GraphCanvas re-renders. */
 const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: boolean }) {
   const reactFlowInstance = useReactFlow()
@@ -98,6 +101,39 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
   const documentId = useGraphStore((s) => s.documentId)
   const alreadyFitForDocumentIdRef = useRef<string | null>(null)
 
+  /**
+   * Garde des ajustements automatiques (chargement, mesure des nœuds) : un ajustement différé ne
+   * se joue plus si la vue a bougé depuis le dernier ajustement automatique (zoom, recentrage,
+   * AJUSTER) ou si un recentrage (`focusNode`) a été servi pour ce document. Vécu en 18.6 : un
+   * `pendingFitView` repassait la vue au palier « lire » et démontait le champ en pleine frappe.
+   */
+  const autoFitGuardRef = useRef<{ viewport: Viewport | null; focusServed: boolean }>({
+    viewport: null,
+    focusServed: false,
+  })
+  useEffect(() => {
+    autoFitGuardRef.current = { viewport: null, focusServed: false }
+  }, [documentId])
+
+  /** `reference` : la vue au moment de la demande, tant qu'aucun ajustement automatique n'a eu lieu. */
+  const runAutoFit = useCallback((reference: Viewport | null) => {
+    const instance = instanceRef.current
+    if (!instance) return
+    const guard = autoFitGuardRef.current
+    if (guard.focusServed) return
+    const readViewport = typeof instance.getViewport === 'function' ? () => instance.getViewport() : null
+    const expected = guard.viewport ?? reference
+    if (readViewport && expected && !sameViewport(readViewport(), expected)) return
+    // Durée 0 : la vue de référence se relève juste après, sans animation en cours.
+    instance.fitView({ padding: 0.2, duration: 0 })
+    if (readViewport) guard.viewport = readViewport()
+  }, [])
+
+  const currentViewport = useCallback((): Viewport | null => {
+    const instance = instanceRef.current
+    return instance && typeof instance.getViewport === 'function' ? instance.getViewport() : null
+  }, [])
+
   // Fit view once per dialogue when load has finished. Signal: !isGraphLoading + documentId (not nodesLength).
   // Double rAF runs after layout so React Flow has measured nodes; ref prevents duplicate fit per document.
   // Masqué (vue Script), le canvas mesure 0×0 : l'ajustement attend qu'il s'affiche.
@@ -108,16 +144,16 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
     // Affiché pour une réplique demandée (CTRL+CLIC du Script) : son centrage prime.
     if (useGraphViewStore.getState().focusQueue.length > 0) return
     const documentIdToFit = documentId
+    const reference = currentViewport()
     const runFitView = () => {
       if (useGraphStore.getState().documentId !== documentIdToFit) return
-      const instance = instanceRef.current
-      if (instance) instance.fitView({ padding: 0.2, duration: 0 })
+      runAutoFit(reference)
     }
     requestAnimationFrame(() => {
       requestAnimationFrame(runFitView)
     })
     window.setTimeout(runFitView, 150)
-  }, [isGraphLoading, documentId, hidden])
+  }, [isGraphLoading, documentId, hidden, runAutoFit, currentViewport])
 
   const focusHeadId = useGraphViewStore((s) => s.focusQueue[0] ?? null)
   const fitViewTimeoutRef = useRef<number | null>(null)
@@ -134,6 +170,7 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
     }
     const node = getNode(focusHeadId)
     if (node) {
+      autoFitGuardRef.current.focusServed = true
       setHighlightedNodesInner([focusHeadId])
       setSelectedNodeInner(focusHeadId)
       fitViewTimeoutRef.current = window.setTimeout(() => {
@@ -165,16 +202,13 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
   useEffect(() => {
     if (!pendingFitView || hidden) return
     useGraphViewStore.getState().clearFitView()
+    const reference = currentViewport()
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        instanceRef.current?.fitView({ padding: 0.2, duration: 200 })
-      })
+      requestAnimationFrame(() => runAutoFit(reference))
     })
-    const timeoutId = window.setTimeout(() => {
-      instanceRef.current?.fitView({ padding: 0.2, duration: 200 })
-    }, 120)
+    const timeoutId = window.setTimeout(() => runAutoFit(reference), 120)
     return () => window.clearTimeout(timeoutId)
-  }, [pendingFitView, hidden])
+  }, [pendingFitView, hidden, runAutoFit, currentViewport])
 
   return null
 })

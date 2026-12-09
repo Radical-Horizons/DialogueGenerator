@@ -9,9 +9,10 @@ import { useState } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
+import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
+import { toastManager } from '../../shared/Toast'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
 
 vi.mock('../../../api/documents', () => ({
@@ -731,5 +732,108 @@ describe('ScriptView — écrire une réponse dans le bloc (story 18.6)', () => 
       fireEvent.click(read)
     })
     expect(screen.queryByRole('textbox')).toBeNull()
+  })
+})
+
+describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 18.6, lot B)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphViewStore.getState().clearChoiceEditRequest()
+    toastManager.clear()
+    setWriter()
+  })
+
+  const opening = () => block('Réplique Ouverture de Grish')
+  const docChoices = (id = 'START') => docNodes().find((n) => n.id === id)!.choices as Array<Record<string, unknown>> | undefined
+
+  it('« + Réponse » sous les réponses : réponse 04 vide vers END, champ ouvert, chemin suivi gardé', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(within(opening()).getByRole('button', { name: '+ Réponse' }))
+    expect(docChoices()).toHaveLength(4)
+    expect(docChoices()![3]).toEqual({ choiceId: 'choice_START_0', text: '', targetNode: 'END' })
+    const field = within(opening()).getByRole('textbox', { name: 'Réponse 04' })
+    expect(field).toHaveFocus()
+    expect(blockIds()).toEqual(['START', 'node-a'])
+  })
+
+  it('suppression : bouton « Supprimer la réponse 02 », toast, « Annuler » rattache la suite', async () => {
+    await loadDoc()
+    renderScript()
+    const button = within(opening()).getByRole('button', { name: 'Supprimer la réponse 02' })
+    expect(button.style.opacity).toBe('0')
+    fireEvent.mouseEnter(button.closest('li')!)
+    expect(button.style.opacity).toBe('1')
+    fireEvent.click(button)
+
+    expect(docChoices()!.map((c) => c.choiceId)).toEqual(['c-test', 'c-vide'])
+    expect(docNodes().some((n) => n.id === 'node-b')).toBe(true)
+    expect(blockIds()).toEqual(['START', 'node-a'])
+    const toast = toastManager.getToasts().at(-1)!
+    expect(toast.message).toBe('Réponse supprimée')
+
+    act(() => toast.actions![0].action())
+    expect(docChoices()![1]).toEqual({ choiceId: 'c-b', text: 'Vers B.', targetNode: 'node-b' })
+  })
+
+  it('supprimer la réponse suivie : le chemin gardé s’arrête au bloc', async () => {
+    await loadDoc()
+    useScriptPathStore.getState().setPath(SCENE, [{ choiceIndex: 0, outcome: 1 }, { choiceIndex: 0 }])
+    renderScript()
+    expect(blockIds()).toEqual(['START', 'node-f'])
+    fireEvent.click(within(opening()).getByRole('button', { name: 'Supprimer la réponse 01' }))
+    expect(docChoices()!.map((c) => c.choiceId)).toEqual(['c-b', 'c-vide'])
+    expect(readScriptPath(SCENE)).toEqual([])
+    expect(blockIds()).toEqual(['START', 'node-b'])
+  })
+
+  it('suppression au clavier : le focus passe à « + Réponse » du bloc, même sans réponse restante', async () => {
+    await loadDoc({ ...DOC, nodes: [{ id: 'START', speaker: 'Grish', line: 'Seul.', choices: [{ choiceId: 'c-x', text: 'Unique.' }] }] })
+    renderScript()
+    const button = within(opening()).getByRole('button', { name: 'Supprimer la réponse 01' })
+    button.focus()
+    fireEvent.click(button)
+    expect(within(opening()).getByText('AUCUNE RÉPONSE')).toBeInTheDocument()
+    expect(within(opening()).getByRole('button', { name: '+ Réponse' })).toHaveFocus()
+  })
+
+  it('supprimer une réponse au-dessus de la réponse suivie : le chemin passe toujours par elle', async () => {
+    await loadDoc()
+    useScriptPathStore.getState().setPath(SCENE, [{ choiceIndex: 1 }, { choiceIndex: 0 }])
+    renderScript()
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    fireEvent.click(within(opening()).getByRole('button', { name: 'Supprimer la réponse 01' }))
+    expect(readScriptPath(SCENE)).toEqual([{ choiceIndex: 0 }, { choiceIndex: 0 }])
+    expect(blockIds()).toEqual(['START', 'node-b'])
+  })
+
+  it('supprimer une réponse sous la réponse suivie : le chemin ne bouge pas', async () => {
+    await loadDoc()
+    useScriptPathStore.getState().setPath(SCENE, [{ choiceIndex: 1 }])
+    renderScript()
+    fireEvent.click(within(opening()).getByRole('button', { name: 'Supprimer la réponse 03' }))
+    expect(readScriptPath(SCENE)).toEqual([{ choiceIndex: 1 }])
+    expect(blockIds()).toEqual(['START', 'node-b'])
+  })
+
+  it('« AUCUNE RÉPONSE » : « + Réponse » crée la première, qui prend la suite écrite (2a)', async () => {
+    await loadDoc({
+      ...DOC,
+      nodes: [{ id: 'START', speaker: 'Grish', line: 'Seul.', nextNode: 'node-b' }, DOC.nodes[3]],
+    })
+    renderScript()
+    fireEvent.click(within(opening()).getByRole('button', { name: '+ Réponse' }))
+    expect(docChoices()).toEqual([{ choiceId: 'choice_START_0', text: '', targetNode: 'node-b' }])
+    expect(docNodes().find((n) => n.id === 'START')!.nextNode).toBeUndefined()
+  })
+
+  it('invité : ni « + Réponse » ni suppression', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc()
+    renderScript()
+    expect(screen.queryByRole('button', { name: '+ Réponse' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Supprimer la réponse/ })).toBeNull()
   })
 })

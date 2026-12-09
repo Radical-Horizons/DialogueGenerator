@@ -15,7 +15,7 @@ import {
   syncChoiceFromTestNode,
 } from '../../utils/testNodeSync'
 import { truncateChoiceLabel } from '../../utils/graphEdgeBuilders'
-import { choiceKeyOf } from '../../utils/stableChoiceId'
+import { choiceKeyOf, maxChoicesOf, nextFreeChoiceId } from '../../utils/stableChoiceId'
 import { normalizeTestBars } from '../../utils/graphNormalizers'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { documentToGraph } from '../../utils/documentToGraph'
@@ -36,6 +36,8 @@ export type NodeSlice = Pick<
   | 'createEmptyNode'
   | 'updateNode'
   | 'updateChoiceText'
+  | 'addChoice'
+  | 'removeChoice'
   | 'syncNodeDocumentId'
   | 'syncNodeDisplayName'
   | 'syncMissingDisplayNames'
@@ -147,6 +149,11 @@ function updateTestNodeInDocumentSoT(
     choices[parent.choiceIndex] = updatedChoice as unknown as Record<string, unknown>
   }
 
+  return reprojectDocument(doc, state)
+}
+
+/** Graphe, layout et compteurs reprojetés depuis un document modifié (document source de vérité). */
+function reprojectDocument(doc: Record<string, unknown>, state: GraphState): Partial<GraphState> {
   const layoutPositions = state.layout as { nodes?: Record<string, { x: number; y: number }> }
   const { nodes: projectedNodes, edges: projectedEdges } = documentToGraph(doc, layoutPositions)
   const normalized = normalizeTestBars(projectedNodes, projectedEdges, layoutPositions)
@@ -204,19 +211,51 @@ function updateDialogueNodeInDocumentSoT(
     }
   }
 
-  const layoutPositions = state.layout as { nodes?: Record<string, { x: number; y: number }> }
-  const { nodes: projectedNodes, edges: projectedEdges } = documentToGraph(doc, layoutPositions)
-  const normalized = normalizeTestBars(projectedNodes, projectedEdges, layoutPositions)
+  return reprojectDocument(doc, state)
+}
+
+type ChoiceListHolder = { choices?: unknown; nextNode?: unknown; [key: string]: unknown }
+
+/**
+ * Ajout ou retrait d'une réponse (story 18.6, lot B) : `edit` modifie la liste des réponses (et
+ * `nextNode`) du nœud du document, puis tout est reprojeté — arêtes, barres de test et issues
+ * suivent l'index des réponses. Sans document, même édition sur les données du nœud.
+ */
+function editChoiceList(
+  node: Node,
+  state: GraphState,
+  edit: (holder: ChoiceListHolder) => void
+): Partial<GraphState> | null {
+  if (state.document != null && state.layout != null) {
+    const doc = JSON.parse(JSON.stringify(state.document)) as Record<string, unknown>
+    const docNode = ((doc.nodes as ChoiceListHolder[] | undefined) ?? []).find((n) => n.id === node.id)
+    if (!docNode) return null
+    edit(docNode)
+    return reprojectDocument(doc, state)
+  }
+  const data = JSON.parse(JSON.stringify(node.data ?? {})) as ChoiceListHolder
+  edit(data)
+  const patch = updateDialogueNodeDirectly(node.id, { data }, state)
+  if (data.nextNode !== undefined || !patch.edges) return patch
+  const edges = patch.edges.filter(
+    (e) => !(e.source === node.id && (e.data as { edgeType?: string } | undefined)?.edgeType === 'nextNode')
+  )
+  return { ...patch, edges, dialogueMetadata: { ...state.dialogueMetadata, node_count: (patch.nodes ?? state.nodes).length, edge_count: edges.length } }
+}
+
+/** Une sélection qui visait un nœud disparu (barre de test d'une réponse retirée) revient à la réplique. */
+function keepSelectionOnSurvivors(nodeId: string, patch: Partial<GraphState>, state: GraphState): Partial<GraphState> {
+  const survivors = new Set((patch.nodes ?? state.nodes).map((n) => n.id))
+  if (state.selectedNodeIds.every((id) => survivors.has(id)) && (!state.selectedNodeId || survivors.has(state.selectedNodeId))) {
+    return patch
+  }
+  const fellBack = state.selectedNodeId !== null && !survivors.has(state.selectedNodeId)
+  const kept = state.selectedNodeIds.filter((id) => survivors.has(id))
   return {
-    document: doc,
-    layout: mergeLayoutWithNodePositions(state.layout, normalized.nodes),
-    nodes: normalized.nodes,
-    edges: normalized.edges,
-    dialogueMetadata: {
-      ...state.dialogueMetadata,
-      node_count: normalized.nodes.length,
-      edge_count: normalized.edges.length,
-    },
+    ...patch,
+    selectedNodeId: fellBack ? nodeId : state.selectedNodeId,
+    // Les deux champs de la sélection restent d'accord : la réplique reprise y figure.
+    selectedNodeIds: fellBack && !kept.includes(nodeId) ? [...kept, nodeId] : kept,
   }
 }
 
@@ -777,6 +816,52 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
           )
     // Clé propre à la réponse : une autre réponse, ou la réplique, ouvre une autre étape d'undo.
     commitFieldEdit(get, set, `${nodeId}:choice:${choiceKey}:text`, patch, false)
+  },
+
+  addChoice: (nodeId: string) => {
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode') return null
+    const choices = (node.data?.choices ?? []) as unknown[]
+    if (choices.length >= maxChoicesOf(node.data)) return null
+    let choiceId = ''
+    const patch = editChoiceList(node, state, (holder) => {
+      const list = Array.isArray(holder.choices) ? holder.choices : []
+      // Ids du document et des données du nœud : aucun doublon, même avec une réponse sans id.
+      choiceId = nextFreeChoiceId(nodeId, [...list, ...choices])
+      const next = holder.nextNode
+      // 2a : la première réponse d'une réplique prend sa suite écrite, rien ne se détache.
+      const inheritsNext = list.length === 0 && typeof next === 'string' && next.trim() !== ''
+      holder.choices = [...list, { choiceId, text: '', targetNode: inheritsNext ? next : 'END' }]
+      if (list.length === 0) delete holder.nextNode
+    })
+    if (!patch || !choiceId) return null
+    // Une étape à elle : la frappe qui suit, même dans le champ d'avant, en ouvre une autre.
+    lastFieldEdit = null
+    runGraphTransaction(get, set, () => patch, { skipSyncDoc: true })
+    return choiceId
+  },
+
+  removeChoice: (nodeId: string, choiceKey: string) => {
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode') return false
+    const choices = (node.data?.choices ?? []) as unknown[]
+    if (!choices.some((c, i) => choiceKeyOf(c, i) === choiceKey)) return false
+    const patch = editChoiceList(node, state, (holder) => {
+      const list = Array.isArray(holder.choices) ? holder.choices : []
+      // La suite de la réponse reste dans le graphe, détachée ; l'undo la raccroche.
+      const kept = list.filter((c, i) => choiceKeyOf(c, i) !== choiceKey)
+      // 3a : la dernière réponse partie, la carte redevient « SUITE → » (sans suite écrite).
+      if (kept.length > 0) holder.choices = kept
+      else delete holder.choices
+    })
+    if (!patch) return false
+    lastFieldEdit = null
+    runGraphTransaction(get, set, (current) => keepSelectionOnSurvivors(nodeId, patch, current), {
+      skipSyncDoc: true,
+    })
+    return true
   },
 
   deleteNode: (nodeId: string, skipMarkDirty = false, skipPushUndoSnapshot = false) => {

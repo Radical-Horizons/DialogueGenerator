@@ -278,6 +278,30 @@ export function followStep(
   return next
 }
 
+/**
+ * Chemin gardé après la suppression de la réponse `removedIndex` du bloc `nodeId` (18.6 lot B) :
+ * les étapes rangent un index, qui glisserait sinon sur la réponse voisine. Réponse suivie retirée :
+ * le chemin s'arrête à ce bloc ; réponse suivie plus bas : son index recule d'un cran. `null` :
+ * le bloc n'est pas sur le chemin, ou la suppression ne touche pas la réponse suivie.
+ * `rawNodesBefore` : les nœuds du document **avant** la suppression.
+ */
+export function pathAfterChoiceRemoved(
+  rawNodesBefore: unknown,
+  saved: readonly ScriptStep[],
+  nodeId: string,
+  removedIndex: number,
+): ScriptStep[] | null {
+  const { blocks, steps } = resolveScriptPath(rawNodesBefore, saved)
+  const block = blocks.find((b) => b.node.id === nodeId && b.stepIndex !== null)
+  if (!block || block.stepIndex === null || !block.step) return null
+  const { stepIndex, step } = block
+  if (step.choiceIndex === removedIndex) return steps.slice(0, stepIndex)
+  if (step.choiceIndex < removedIndex) return null
+  const next = [...steps]
+  next[stepIndex] = { ...step, choiceIndex: step.choiceIndex - 1 }
+  return next
+}
+
 export interface ScriptCounters {
   replies: number
   words: number

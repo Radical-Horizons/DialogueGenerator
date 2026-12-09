@@ -113,7 +113,7 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
     expect(line).toHaveAttribute('aria-readonly', 'true')
     expect(line).toHaveTextContent(/^Hello$/)
     expect(line).not.toHaveAttribute('data-store-undo')
-    expect(screen.getByRole('link', { name: 'Écrire dans la scène' })).toBeInTheDocument()
+    expect(screen.getByTestId('node-editor-write-in-scene')).toHaveTextContent('Écrire dans la scène')
     expect(screen.queryByPlaceholderText('Texte du dialogue...')).not.toBeInTheDocument()
   })
 

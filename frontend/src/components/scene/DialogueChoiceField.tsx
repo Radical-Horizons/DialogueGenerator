@@ -2,10 +2,12 @@
  * Champ d'écriture du texte d'une réponse (story 18.6) sur `InSituTextField`, mêmes règles que
  * la réplique. Chaque frappe passe par `updateChoiceText` : `choices` reconstruit depuis le store
  * courant avec un seul `text` changé (garde-fou 3). C'est l'écrivain de `choices[].text` dans la
- * scène, que `NodeEditorPanel` et `UnityDialogueEditor` montrent en lecture (A14).
+ * scène, que `NodeEditorPanel` et `UnityDialogueEditor` montrent en lecture (A14). Une demande
+ * d'édition de la réponse (`choiceEditRequest`, posée par « + Réponse ») ouvre ce champ.
  */
 import { memo } from 'react'
 import { useGraphStore } from '../../store/graphStore'
+import { useGraphViewStore } from '../../store/graphViewStore'
 import { choiceKeyOf } from '../../utils/stableChoiceId'
 import { InSituTextField } from './InSituTextField'
 
@@ -24,6 +26,8 @@ export interface DialogueChoiceFieldProps {
   describedBy?: string
   onEditingChange?: (editing: boolean) => void
   canStartEditing?: () => boolean
+  /** L'hôte est affiché : une demande d'édition (`requestChoiceEdit`) de cette réponse ouvre le champ. */
+  acceptEditRequest?: boolean
 }
 
 type ChoiceLike = { choiceId?: unknown; text?: unknown }
@@ -44,6 +48,8 @@ function commitChoiceText(nodeId: string, choiceKey: string, text: string): void
   clearDocumentFieldError(nodeId, `choices.${index}.text`)
 }
 
+const serveEditRequest = () => useGraphViewStore.getState().clearChoiceEditRequest()
+
 export const DialogueChoiceField = memo(function DialogueChoiceField({
   nodeId,
   choiceKey,
@@ -53,8 +59,12 @@ export const DialogueChoiceField = memo(function DialogueChoiceField({
   describedBy,
   onEditingChange,
   canStartEditing,
+  acceptEditRequest = false,
 }: DialogueChoiceFieldProps) {
   const text = useGraphStore(readChoiceText(nodeId, choiceKey))
+  const editRequested = useGraphViewStore(
+    (state) => state.choiceEditRequest?.nodeId === nodeId && state.choiceEditRequest.choiceKey === choiceKey
+  )
   return (
     <InSituTextField
       value={text}
@@ -72,6 +82,8 @@ export const DialogueChoiceField = memo(function DialogueChoiceField({
       canStartEditing={canStartEditing}
       // Une réponse n'est jamais bornée en hauteur : la molette doit rester au canvas.
       readScrollable={false}
+      editRequested={editRequested && acceptEditRequest}
+      onEditRequestServed={serveEditRequest}
     />
   )
 })

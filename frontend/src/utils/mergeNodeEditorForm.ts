@@ -4,7 +4,8 @@
  * La réplique (`line`, story 18.5b) et le texte des réponses (`choices[].text`, story 18.6) ne
  * sont jamais écrits par le formulaire : ils s'écrivent dans la carte et le bloc de script (A14),
  * le panneau les montre en lecture. Tous les chemins de flush passent par ici, ce qui ferme d'un
- * coup les scénarios A, B et C de 18.3.
+ * coup les scénarios A, B et C de 18.3. La liste des réponses elle-même est celle du store
+ * (lot B) : le panneau n'en ajoute ni n'en retire.
  */
 import type { Edge } from 'reactflow'
 import type { Choice, DialogueNodeData, EndNodeData, TestNodeData } from '../schemas/nodeEditorSchema'
@@ -27,7 +28,32 @@ export function pickTestConnectionField(storeVal: unknown, formVal: unknown): st
 }
 
 /**
- * Fusionne les données dialogue du store avec le form pour un push store.
+ * Ligne du formulaire qui porte la mécanique d'une réponse du store : même `choiceId`, sinon la
+ * ligne de même index quand un côté au moins n'a pas d'id (repli de toujours, pour ne pas perdre
+ * une cible). Deux ids différents désignent deux réponses : une ligne retirée dans la scène ne
+ * prête jamais sa mécanique à sa voisine (18.6, lot B).
+ */
+function formChoiceFor(storeChoice: Choice, index: number, formChoices: Choice[]): Choice | undefined {
+  const id = choiceIdOf(storeChoice)
+  if (id !== null) {
+    const byId = formChoices.find((fc) => choiceIdOf(fc) === id)
+    if (byId) return byId
+  }
+  const sameIndex = formChoices[index]
+  if (!sameIndex) return undefined
+  const formId = choiceIdOf(sameIndex)
+  return id !== null && formId !== null && formId !== id ? undefined : sameIndex
+}
+
+function choiceIdOf(choice: Choice): string | null {
+  return typeof choice.choiceId === 'string' && choice.choiceId.trim() !== '' ? choice.choiceId : null
+}
+
+/**
+ * Fusionne les données dialogue du store avec le form pour un push store. La liste des réponses
+ * est celle du store (18.6, lot B : elles s'ajoutent et se suppriment dans la scène) : une ligne
+ * du formulaire absente du store est abandonnée, la mécanique de chaque réponse est reprise de sa
+ * ligne (`formChoiceFor`), texte et connexions restent ceux du store.
  */
 export function mergeDialogueNodeFormIntoStoreData(
   nodeData: Record<string, unknown>,
@@ -35,48 +61,33 @@ export function mergeDialogueNodeFormIntoStoreData(
 ): Record<string, unknown> {
   const storeChoices = (nodeData.choices || []) as Choice[]
   const formChoices = formValues.choices || []
-  const storeChoicesById = new Map(
-    storeChoices
-      .filter((choice): choice is Choice & { choiceId: string } => typeof choice.choiceId === 'string')
-      .map((choice) => [choice.choiceId, choice] as const)
-  )
-  const mergedChoices: Choice[] = formChoices.map((fc, i) => {
-    // choiceId en map ; si absent (form/store désalignés), repli index pour ne pas perdre targetNode.
-    const storeChoice =
-      typeof fc.choiceId === 'string' && fc.choiceId.trim() !== ''
-        ? (storeChoicesById.get(fc.choiceId) ?? storeChoices[i])
-        : storeChoices[i]
+  const mergedChoices: Choice[] = storeChoices.map((storeChoice, i) => {
+    const fc = formChoiceFor(storeChoice, i, formChoices)
+    if (!fc) return storeChoice
     const targetNode =
-      storeChoice?.targetNode !== undefined && storeChoice.targetNode !== ''
+      storeChoice.targetNode !== undefined && storeChoice.targetNode !== ''
         ? storeChoice.targetNode
         : fc.targetNode
     const resolvedTest =
-      storeChoice?.test !== undefined && storeChoice.test !== null && storeChoice.test !== ''
+      storeChoice.test !== undefined && storeChoice.test !== null && storeChoice.test !== ''
         ? storeChoice.test
         : fc.test
     const { test: _formTest, ...fcWithoutTest } = fc
     void _formTest
     return {
       ...fcWithoutTest,
-      // Texte du store, résolu comme `targetNode` ; une ligne pas encore dans le store reste vide.
-      text: storeChoice?.text ?? '',
-      choiceId: storeChoice?.choiceId ?? fc.choiceId,
+      text: storeChoice.text ?? '',
+      choiceId: storeChoice.choiceId ?? fc.choiceId,
       targetNode,
       ...(resolvedTest !== undefined && resolvedTest !== null && resolvedTest !== ''
         ? { test: resolvedTest }
         : {}),
-      testCriticalFailureNode: storeChoice?.testCriticalFailureNode ?? fc.testCriticalFailureNode,
-      testFailureNode: storeChoice?.testFailureNode ?? fc.testFailureNode,
-      testSuccessNode: storeChoice?.testSuccessNode ?? fc.testSuccessNode,
-      testCriticalSuccessNode: storeChoice?.testCriticalSuccessNode ?? fc.testCriticalSuccessNode,
+      testCriticalFailureNode: storeChoice.testCriticalFailureNode ?? fc.testCriticalFailureNode,
+      testFailureNode: storeChoice.testFailureNode ?? fc.testFailureNode,
+      testSuccessNode: storeChoice.testSuccessNode ?? fc.testSuccessNode,
+      testCriticalSuccessNode: storeChoice.testCriticalSuccessNode ?? fc.testCriticalSuccessNode,
     }
   })
-  // Le formulaire peut avoir moins de lignes que le store (RHF désaligné) : ne pas tronquer les choix en queue.
-  if (storeChoices.length > mergedChoices.length) {
-    for (let j = mergedChoices.length; j < storeChoices.length; j++) {
-      mergedChoices.push(storeChoices[j])
-    }
-  }
   const storeNext = (nodeData as { nextNode?: string }).nextNode
   const resolvedNext =
     storeNext !== undefined ? (storeNext ?? '') : (formValues.nextNode ?? '')
@@ -219,23 +230,17 @@ export function textFingerprintFromNodeData(
 }
 
 /**
- * Applique les champs de connexion du store sur les valeurs form (dialogue).
+ * Lignes du formulaire alignées sur les réponses du store (dialogue) : une réponse ajoutée ou
+ * retirée dans la scène y apparaît ou en disparaît ; chaque ligne garde sa mécanique saisie et
+ * reprend les champs de connexion du store.
  */
 export function applyStoreConnectionFieldsToDialogueFormChoices(
   storeChoices: Choice[],
   formChoices: Choice[]
 ): Choice[] {
-  const storeChoicesById = new Map(
-    storeChoices
-      .filter((choice): choice is Choice & { choiceId: string } => typeof choice.choiceId === 'string')
-      .map((choice) => [choice.choiceId, choice] as const)
-  )
-  return formChoices.map((fc, i) => {
-    const sc =
-      typeof fc.choiceId === 'string' && fc.choiceId.trim() !== ''
-        ? storeChoicesById.get(fc.choiceId)
-        : storeChoices[i]
-    if (!sc) return fc
+  return storeChoices.map((sc, i) => {
+    const fc = formChoiceFor(sc, i, formChoices)
+    if (!fc) return sc
     return {
       ...fc,
       choiceId: sc.choiceId ?? fc.choiceId,

@@ -1,0 +1,123 @@
+/**
+ * Story 18.6 (lot B) : un ajustement automatique différé (chargement, `pendingFitView` après la
+ * mesure des nœuds) ne se joue plus une fois la vue déplacée par autre chose que lui, ni après un
+ * recentrage servi pour ce document. Vécu : la scène tout juste ouverte, l'auteur zoome à 100 %
+ * et tape dans une carte ; le `pendingFitView` repassait la vue au palier « lire » et démontait
+ * le champ (« Et son fourreau. » enregistré « Et son four »).
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import React from 'react'
+import { render, act } from '@testing-library/react'
+import { ReactFlowProvider } from 'reactflow'
+import type { Node, Viewport } from 'reactflow'
+import { GraphCanvas } from '../components/graph/GraphCanvas'
+import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+
+const FITTED: Viewport = { x: 40, y: 30, zoom: 0.4 }
+let viewport: Viewport = { x: 0, y: 120, zoom: 1 }
+
+const fitViewSpy = vi.fn((options?: { nodes?: unknown[] }) => {
+  if (!options?.nodes) viewport = { ...FITTED }
+  return true
+})
+
+vi.mock('reactflow', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('reactflow')>()
+  return {
+    ...mod,
+    useReactFlow: () => ({
+      ...mod.useReactFlow(),
+      fitView: fitViewSpy,
+      getViewport: () => viewport,
+    }),
+  }
+})
+
+vi.mock('../api/graph', () => ({
+  getNodePrompt: vi.fn(),
+  loadGraph: vi.fn(),
+  saveGraph: vi.fn(),
+  saveGraphAndWrite: vi.fn(),
+  generateNode: vi.fn(),
+  validateGraph: vi.fn(),
+  calculateLayout: vi.fn(),
+}))
+
+function dialogueNode(id: string, x: number): Node {
+  return { id, type: 'dialogueNode', position: { x, y: 0 }, data: { id, speaker: 'A', line: `Réplique ${id}` } }
+}
+
+function renderCanvas() {
+  return render(React.createElement(ReactFlowProvider, null, React.createElement(GraphCanvas)))
+}
+
+async function settle(ms = 250) {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+}
+
+/** Ajustements d'ensemble (sans `nodes`) : ceux que la garde doit retenir. */
+const wholeGraphFits = () => fitViewSpy.mock.calls.filter(([options]) => !options?.nodes).length
+
+describe('GraphCanvas — garde des ajustements automatiques', () => {
+  beforeEach(() => {
+    viewport = { x: 0, y: 120, zoom: 1 }
+    useGraphStore.getState().resetGraph()
+    useGraphViewStore.getState().clearFocus()
+    useGraphViewStore.getState().clearFitView()
+    useGraphStore.getState().addNode(dialogueNode('n1', 0))
+    useGraphStore.getState().addNode(dialogueNode('n2', 900))
+    useGraphStore.setState({ documentId: 'scene.json', isLoading: false })
+    fitViewSpy.mockClear()
+  })
+
+  it('ajuste la vue au chargement, puis après la mesure des nœuds si rien n’a bougé', async () => {
+    renderCanvas()
+    await settle()
+    expect(wholeGraphFits()).toBeGreaterThan(0)
+
+    const before = wholeGraphFits()
+    await act(async () => useGraphViewStore.getState().requestFitView())
+    await settle()
+    expect(wholeGraphFits()).toBeGreaterThan(before)
+  })
+
+  it('zoom à 100 % puis mesure des nœuds : la vue reste à 100 %', async () => {
+    renderCanvas()
+    await settle()
+    const before = wholeGraphFits()
+
+    viewport = { x: -300, y: 80, zoom: 1 }
+    await act(async () => useGraphViewStore.getState().requestFitView())
+    await settle()
+
+    expect(wholeGraphFits()).toBe(before)
+    expect(viewport).toEqual({ x: -300, y: 80, zoom: 1 })
+  })
+
+  it('régression : recentrage puis dimensions mesurées → pas d’ajustement d’ensemble', async () => {
+    renderCanvas()
+    await settle()
+    const before = wholeGraphFits()
+
+    await act(async () => useGraphViewStore.getState().focusNode('n2'))
+    // Le recentrage n'a pas encore bougé la vue (délai de 100 ms) quand la mesure arrive.
+    await act(async () => useGraphViewStore.getState().requestFitView())
+    await settle()
+
+    expect(wholeGraphFits()).toBe(before)
+    expect(fitViewSpy.mock.calls.some(([options]) => options?.nodes?.length === 1)).toBe(true)
+  })
+
+  it('un autre document remet la garde à zéro', async () => {
+    renderCanvas()
+    await settle()
+    viewport = { x: -300, y: 80, zoom: 1 }
+
+    await act(async () => useGraphStore.setState({ documentId: 'autre.json' }))
+    await settle()
+    expect(viewport).toEqual(FITTED)
+  })
+})
