@@ -4,11 +4,14 @@
  * fondu « LIRE TOUT », réponses entières, un port par réponse, pied d'une carte à valider),
  * lire (2 lignes, une ligne par réponse) et situer (titre et premiers mots).
  *
- * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Un clic dans le texte ne fait que
- * sélectionner : on écrit dans le panneau, seul écrivain jusqu'à 18.5b.
+ * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Au palier « écrire », un clic dans
+ * la réplique sélectionne la carte et y monte le champ d'écriture (story 18.5b), sauf quand
+ * plusieurs cartes étaient sélectionnées ; l'en-tête dit alors « EN ÉCRITURE ».
  */
 import {
   memo,
+  useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,6 +22,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Handle, Position, type NodeProps } from 'reactflow'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useAuthStore } from '../../../store/authStore'
@@ -36,6 +40,8 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { DialogueLineText } from '../../shared/DialogueLineText'
+import { DialogueLineField } from '../../scene/DialogueLineField'
+import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
 import { RegenerateNodeModal } from '../RegenerateNodeModal'
 import type { RegenerationEntry } from '../../../types/graph'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
@@ -67,6 +73,8 @@ interface TextCardData {
 }
 
 const MAX_TEXT_HEIGHT_PX = Math.ceil(TEXT_CARD_MAX_LINES * TEXT_CARD_LINE_PX)
+/** Boîte du champ (board `Carte`, l. 35) : 8 + 9 px autour des 12 lignes, en lecture comme en écriture. */
+const MAX_FIELD_HEIGHT_PX = MAX_TEXT_HEIGHT_PX + 17
 /** Fondu sur la dernière ligne visible d'une réplique bornée (board `Carte`). */
 const READ_ALL_FADE_PX = 46
 
@@ -162,26 +170,50 @@ function EntryPort({ condition }: { condition: string }) {
   )
 }
 
-/** Réplique bornée à 12 lignes ; au-delà, fondu et « LIRE TOUT » tant que la carte n'est pas sélectionnée. */
-function CardLine({ line, selected }: { line: string; selected: boolean }) {
+/**
+ * Un clic n'écrit que si au plus une carte était sélectionnée (elle ou une autre : passer d'une
+ * carte à l'autre reste un seul clic, D1) ; jamais pendant une multi-sélection.
+ */
+const atMostOneCardSelected = () => useGraphStore.getState().selectedNodeIds.length <= 1
+
+/**
+ * Réplique bornée à 12 lignes, dans le champ d'écriture (story 18.5b) ; au-delà, fondu et
+ * « LIRE TOUT » tant que la carte n'est pas sélectionnée, et la molette zoome.
+ */
+function CardLine({
+  nodeId,
+  line,
+  speaker,
+  selected,
+  readOnly,
+  onEditingChange,
+}: {
+  nodeId: string
+  line: string
+  speaker: string
+  selected: boolean
+  readOnly: boolean
+  onEditingChange: (editing: boolean) => void
+}) {
   const ref = useRef<HTMLDivElement>(null)
+  const canvasHidden = useContext(TextCardCanvasHiddenContext)
+  const [editing, setEditing] = useState(false)
   const [overflowing, setOverflowing] = useState(
     () => estimateTextCardLineCount(line) > TEXT_CARD_MAX_LINES
   )
 
   useLayoutEffect(() => {
-    const field = ref.current
-    if (!field) return
-    if (!selected) field.scrollTop = 0
+    const read = ref.current?.querySelector<HTMLElement>('[data-testid="dialogue-line-read"]')
+    if (!read) return
     // Sans mise en page (tests), l'estimation de la disposition fait foi.
     setOverflowing(
-      field.clientHeight > 0
-        ? field.scrollHeight > field.clientHeight + 1
+      read.clientHeight > 0
+        ? read.scrollHeight > read.clientHeight + 1
         : estimateTextCardLineCount(line) > TEXT_CARD_MAX_LINES
     )
-  }, [line, selected])
+  }, [line, selected, editing])
 
-  if (!line.trim()) {
+  if (readOnly && !line.trim()) {
     return (
       <span data-testid="text-card-empty-line" style={warningMonoStyle}>
         ▲ RÉPLIQUE VIDE
@@ -189,32 +221,34 @@ function CardLine({ line, selected }: { line: string; selected: boolean }) {
     )
   }
   return (
-    <div style={{ position: 'relative' }}>
-      <div
-        ref={ref}
-        data-testid="text-card-line"
-        // `nowheel` seulement quand la carte est sélectionnée : sinon la molette zoome.
-        className={selected ? 'nowheel nodrag' : undefined}
-        style={{
-          ...lineStyle,
-          maxHeight: MAX_TEXT_HEIGHT_PX,
-          overflowY: selected ? 'auto' : 'hidden',
+    <div ref={ref} data-testid="text-card-line" style={{ position: 'relative' }}>
+      <DialogueLineField
+        nodeId={nodeId}
+        readOnly={readOnly}
+        label={`Réplique de ${speaker}`}
+        maxHeight={MAX_FIELD_HEIGHT_PX}
+        readScrollable={selected}
+        canStartEditing={atMostOneCardSelected}
+        acceptEditRequest={!canvasHidden}
+        onEditingChange={(next) => {
+          setEditing(next)
+          onEditingChange(next)
         }}
-      >
-        <DialogueLineText text={line} />
-      </div>
-      {overflowing && !selected && (
+      />
+      {overflowing && !selected && !editing && (
         <div
           data-testid="text-card-read-all"
           aria-hidden
           style={{
             position: 'absolute',
-            left: 0,
-            right: 0,
+            left: -6,
+            right: -6,
             bottom: 0,
             height: READ_ALL_FADE_PX,
             display: 'flex',
             alignItems: 'flex-end',
+            padding: '0 9px 9px',
+            boxSizing: 'border-box',
             background: `linear-gradient(to bottom, transparent, ${redesignSurface.node} 78%)`,
             pointerEvents: 'none',
           }}
@@ -389,19 +423,32 @@ function ChoiceRow({ choice, index }: { choice: TextCardChoice; index: number })
 }
 
 function WriteBody({
+  nodeId,
   data,
   selected,
+  readOnly,
   showPendingActions,
+  onEditingChange,
 }: {
+  nodeId: string
   data: TextCardData
   selected: boolean
+  readOnly: boolean
   showPendingActions: boolean
+  onEditingChange: (editing: boolean) => void
 }) {
   const choices = data.choices ?? []
   return (
     <>
       <div style={{ padding: '12px 14px 13px' }}>
-        <CardLine line={data.line ?? ''} selected={selected} />
+        <CardLine
+          nodeId={nodeId}
+          line={data.line ?? ''}
+          speaker={data.speaker || 'PNJ'}
+          selected={selected}
+          readOnly={readOnly}
+          onEditingChange={onEditingChange}
+        />
       </div>
 
       {choices.length > 0 && (
@@ -560,6 +607,13 @@ export const TextCardNode = memo(function TextCardNode({
   const choiceCount = data.choices?.length ?? 0
   const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const pending = data.status === 'pending'
+  const readOnly = useSceneReadOnly()
+  // Le champ ne se signale pas en se démontant (changement de palier) : l'en-tête suit le palier.
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (tier !== 'write') setEditing(false)
+  }, [tier])
+  const writing = editing && tier === 'write'
 
   const borderColor = errors.length
     ? theme.state.error.border
@@ -632,7 +686,13 @@ export const TextCardNode = memo(function TextCardNode({
           {data.speaker || 'PNJ'}
           {tier === 'write' && data.title ? ` · ${data.title}` : ''}
         </span>
-        {pending && <span style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>À valider</span>}
+        {writing ? (
+          <span data-testid="text-card-writing" style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>
+            EN ÉCRITURE
+          </span>
+        ) : (
+          pending && <span style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>À valider</span>
+        )}
         {tier === 'read' && <span>{choiceCount} RÉP.</span>}
         {errors.length > 0 && (
           <span title={errors.map((e) => e.message).join('\n')} style={{ color: theme.state.error.color }}>
@@ -648,9 +708,12 @@ export const TextCardNode = memo(function TextCardNode({
 
       {tier === 'write' ? (
         <WriteBody
+          nodeId={id}
           data={data}
           selected={selected}
+          readOnly={readOnly}
           showPendingActions={pending && canWrite && canEditDocument !== false}
+          onEditingChange={setEditing}
         />
       ) : tier === 'read' ? (
         <ReadBody data={data} />

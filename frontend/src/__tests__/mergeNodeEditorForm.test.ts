@@ -9,6 +9,7 @@ import {
   connectionFingerprintFromNodeData,
   applyStoreConnectionFieldsToDialogueFormChoices,
   applyLinearNextNodeFromGraphEdges,
+  textFingerprintFromNodeData,
 } from '../utils/mergeNodeEditorForm'
 import type { Choice, DialogueNodeData, TestNodeData } from '../schemas/nodeEditorSchema'
 
@@ -82,7 +83,8 @@ describe('mergeDialogueNodeFormIntoStoreData', () => {
     const out = mergeDialogueNodeFormIntoStoreData(nodeData, formValues) as DialogueNodeData
     expect(out.choices?.[0]?.targetNode).toBe('TGT')
     expect(out.choices?.[0]?.choiceId).toBe('0')
-    expect(out.line).toBe('edited')
+    // Story 18.5b (A14) : la réplique vient du store, jamais du formulaire.
+    expect(out.line).toBe('x')
   })
 
   it('falls back to store choice by index when form choiceId is absent from map', () => {
@@ -206,6 +208,45 @@ describe('mergeDialogueNodeFormIntoStoreData', () => {
 
     expect(out.choices?.[0]?.targetNode).toBe('NODE_B')
     expect(out.choices?.[1]?.targetNode).toBe('NODE_A')
+  })
+})
+
+describe('verrou de la réplique (story 18.5b, A14)', () => {
+  const formOf = (line: string): DialogueNodeData => ({
+    id: 'D1',
+    speaker: 'Grish',
+    line,
+    choices: [{ text: 'c0', choiceId: '0', targetNode: '' }],
+  })
+
+  it('dialogue : la réplique du store gagne sur un formulaire périmé, les autres champs suivent le formulaire', () => {
+    const store = { id: 'D1', speaker: 'Ancien', line: 'Saisie in-situ', choices: [{ text: 'c0', choiceId: '0', targetNode: 'TGT' }] }
+    const out = mergeDialogueNodeFormIntoStoreData(store, formOf('Périmé'))
+    expect(out.line).toBe('Saisie in-situ')
+    expect(out.speaker).toBe('Grish')
+    expect((out.choices as Choice[])[0].targetNode).toBe('TGT')
+  })
+
+  it('dialogue : réplique absente du store, absente du résultat (aucune clé inventée)', () => {
+    const out = mergeDialogueNodeFormIntoStoreData({ id: 'D1', choices: [] }, formOf('Écrit dans le panneau'))
+    expect('line' in out).toBe(false)
+  })
+
+  it('test : la réplique du store gagne aussi', () => {
+    const store = { id: 'T1', test: 'Raison:10', line: 'Du store' }
+    const form = { id: 'T1', test: 'Raison:10', line: 'Du formulaire' } as TestNodeData
+    expect(mergeTestNodeFormIntoStoreData(store, form).line).toBe('Du store')
+  })
+
+  it('dispatcher : même règle pour chaque type porteur de réplique', () => {
+    const store = { id: 'D1', line: 'Store', choices: [] }
+    expect(mergeNodeFormIntoStoreData('dialogueNode', store, formOf('Form')).line).toBe('Store')
+  })
+
+  it('empreinte texte : la réplique n’en fait plus partie', () => {
+    const a = textFingerprintFromNodeData('dialogueNode', { speaker: 'G', line: 'A' })
+    const b = textFingerprintFromNodeData('dialogueNode', { speaker: 'G', line: 'B' })
+    expect(a).toBe(b)
   })
 })
 

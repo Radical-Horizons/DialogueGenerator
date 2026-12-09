@@ -1,11 +1,12 @@
 /**
  * Bloc de script (board `Main`) : lien depuis la réponse suivie, en-tête (locuteur, état,
- * titre), réplique en serif, puis les réponses du PJ.
+ * titre), réplique en serif, puis les réponses du PJ. Un clic dans la réplique y monte le
+ * champ d'écriture (story 18.5b) ; l'en-tête dit alors « EN ÉCRITURE ».
  */
-import type { Ref } from 'react'
-import { DialogueLineText } from '../../shared/DialogueLineText'
+import { useState, type Ref } from 'react'
+import { DialogueLineField } from '../DialogueLineField'
 import {
-  redesignFont,
+  redesignAccent,
   redesignHairline,
   redesignState,
   redesignText,
@@ -13,8 +14,6 @@ import {
 import type { ScriptBlock as ScriptBlockModel, ScriptOutcome } from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
 import { monoText } from './scriptModel'
-
-export const EMPTY_LINE_HINT = 'Réplique vide — elle s’écrit dans le graphe jusqu’à l’écriture dans le Script'
 
 export function ScriptLinkLine({ text }: { text: string }) {
   return (
@@ -81,6 +80,8 @@ export function ScriptSpeakerHeader({
   )
 }
 
+const WRITING_STATUS = { label: 'EN ÉCRITURE', color: redesignAccent.text }
+
 function statusOf(status: unknown): { label: string; color: string } | null {
   if (status === 'accepted') return { label: 'VALIDÉ', color: redesignState.ok }
   if (status === 'pending') return { label: 'À VALIDER', color: redesignState.pending }
@@ -94,10 +95,13 @@ export function ScriptBlock({
   onFollow,
   onOpenInGraph,
   articleRef,
+  readOnly,
 }: {
   block: ScriptBlockModel
   speakerColor: string
   playerName: string
+  /** Invité ou sans droit : la réplique se lit, rien ne s'y écrit. */
+  readOnly: boolean
   onFollow: (stepIndex: number, choiceIndex: number, outcome?: ScriptOutcome) => void
   /** CTRL+CLIC (hors bouton) : ouvrir la réplique dans le graphe. */
   onOpenInGraph?: (nodeId: string) => void
@@ -105,8 +109,8 @@ export function ScriptBlock({
 }) {
   const { node, title, link, stepIndex, step } = block
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
-  const line = typeof node.line === 'string' ? node.line : ''
   const choices = Array.isArray(node.choices) ? node.choices : []
+  const [writing, setWriting] = useState(false)
   return (
     <article
       ref={articleRef}
@@ -128,25 +132,22 @@ export function ScriptBlock({
         </div>
       )}
       <div style={{ marginBottom: 11 }}>
-        <ScriptSpeakerHeader speaker={speaker} color={speakerColor} status={statusOf(node.status)} title={title} />
+        <ScriptSpeakerHeader
+          speaker={speaker}
+          color={speakerColor}
+          status={writing ? WRITING_STATUS : statusOf(node.status)}
+          title={title}
+        />
       </div>
-      <div
-        style={{
-          margin: '0 0 14px',
-          fontFamily: redesignFont.serif,
-          fontSize: '19px',
-          lineHeight: 1.6,
-          color: line.trim() ? redesignText.dialogue : redesignText.muted,
-        }}
-      >
-        {line.trim() ? (
-          <DialogueLineText
-            text={line}
-            narrationStyle={{ margin: '3px 0', fontFamily: redesignFont.sans, fontSize: '15px' }}
-          />
-        ) : (
-          EMPTY_LINE_HINT
-        )}
+      <div style={{ margin: '0 0 14px' }}>
+        <DialogueLineField
+          nodeId={node.id}
+          readOnly={readOnly}
+          variant="script"
+          label={`Réplique de ${speaker || 'locuteur à préciser'}`}
+          acceptEditRequest
+          onEditingChange={setWriting}
+        />
       </div>
       {choices.length > 0 && stepIndex !== null ? (
         <ScriptResponses

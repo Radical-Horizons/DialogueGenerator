@@ -1,12 +1,12 @@
 /**
- * Premier emplacement à écrire d'une scène sans réplique (board `Fiche`). Son geste crée
- * la réplique d'ouverture vide et l'ouvre dans l'éditeur de nœud : on n'écrit pas ici.
+ * Premier emplacement à écrire d'une scène sans réplique (board `Fiche`). Son geste crée la
+ * réplique d'ouverture vide et l'amène en vue : le zoom sur la carte la met au palier « écrire »,
+ * où son champ sert la demande d'édition (story 18.5b). On n'écrit pas ici.
  */
 import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { isDialogueGraphNode } from '../../utils/sceneDramatis'
 import {
   redesignAccent,
@@ -50,8 +50,6 @@ function SceneFirstSlotCard() {
       position: { x: 0, y: 0 },
       data: { id: OPENING_NODE_ID, speaker: npc, line: '', choices: [] },
     })
-    useUiLayoutStore.getState().setInspectorTab('node')
-    // Avant la sélection : l'inspecteur lit la demande au changement de nœud.
     useGraphViewStore.getState().requestNodeEdit(OPENING_NODE_ID)
     store.setSelectedNode(OPENING_NODE_ID)
     useGraphViewStore.getState().focusNode(OPENING_NODE_ID)

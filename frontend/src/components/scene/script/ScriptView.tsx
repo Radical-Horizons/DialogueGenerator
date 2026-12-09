@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
@@ -221,10 +222,14 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
     setTabTarget(null)
     const id = writeContinuation(ending)
     setPendingScroll(id)
+    // La réplique créée s'écrit dans son bloc, curseur en fin (story 18.5b).
+    if (id) useGraphViewStore.getState().requestNodeEdit(id)
   }, [ending, reading.steps, sceneId, setPath])
 
   const writeFirst = useCallback(() => {
-    setPendingScroll(writeOpening(firstNpc))
+    const id = writeOpening(firstNpc)
+    setPendingScroll(id)
+    useGraphViewStore.getState().requestNodeEdit(id)
   }, [firstNpc])
 
   const [threadOpen, setThreadOpen] = useState(false)
@@ -355,6 +360,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
                   playerName={playerName}
                   onFollow={follow}
                   onOpenInGraph={onOpenInGraph}
+                  readOnly={readOnly}
                   articleRef={(element) => {
                     if (element) blockRefs.current.set(block.node.id, element)
                     else blockRefs.current.delete(block.node.id)

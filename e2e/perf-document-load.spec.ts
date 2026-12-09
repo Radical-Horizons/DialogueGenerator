@@ -510,11 +510,18 @@ async function openWitness(page: Page, documentId: string, variant: Variant) {
 }
 
 /**
- * Met le curseur dans le champ « réplique » de l'inspecteur : la carte de la scène ne s'écrit
- * pas encore (story 18.5b), les deux variantes écrivent donc au même endroit.
+ * Met le curseur dans un champ du nœud. Scène : la réplique s'écrit dans la carte (story 18.5b).
+ * Graphe historique : l'inspecteur n'a plus la réplique qu'en lecture, on tape dans le titre.
  */
-async function startTyping(page: Page, card: Locator): Promise<Locator> {
-  const field = page.getByTestId('graph-inspector').locator('textarea[name="line"]')
+async function startTyping(page: Page, card: Locator, variant: Variant): Promise<Locator> {
+  if (variant.scene) {
+    await card.getByTestId('dialogue-line-read').click()
+    const field = card.getByTestId('dialogue-line-field').locator('textarea')
+    await expect(field).toBeFocused({ timeout: E2E_MS.graphField })
+    await page.waitForTimeout(500)
+    return field
+  }
+  const field = page.getByTestId('graph-inspector').locator('input[name="title"]')
   await card.click({ position: { x: 100, y: 12 } })
   await page
     .getByTestId('graph-inspector-node-summary')
@@ -793,7 +800,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           await openAndTime(page, documentId, variant)
           await page.waitForTimeout(1500)
           const card = await zoomToWorkingView(page)
-          const field = await startTyping(page, card)
+          const field = await startTyping(page, card, variant)
           loads.typing = await machineLoad(page)
           results.typing = await measureTyping(page, field)
           results.typingWork = await typingWork(browser, page, `frappe-${runName}`)
@@ -827,7 +834,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           if (wants('typing')) {
             await openWitness(page, witnessId, variant)
             const card = await zoomToWorkingView(page)
-            const field = await startTyping(page, card)
+            const field = await startTyping(page, card, variant)
             witness.typing = await measureTyping(page, field)
             witness.typingWork = await typingWork(browser, page, `temoin-frappe-${runName}`)
           }

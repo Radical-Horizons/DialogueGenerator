@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useState } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { useAuthStore } from '../../../store/authStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
 import { scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
@@ -207,7 +208,12 @@ describe('ScriptView (story 20.6, lot A)', () => {
     expect(docNodes().find((n) => n.id === newId)).toMatchObject({ speaker: 'Grish', line: '' })
     expect(useGraphStore.getState().undoStack.length).toBe(undoDepth + 1)
     expect(blockIds()).toEqual(['START', 'node-a', newId])
-    expect(screen.getByText(/Réplique vide — elle s’écrit dans le graphe/)).toBeInTheDocument()
+    // Story 18.5b : la réplique créée s'écrit dans son bloc, curseur posé, sans panneau.
+    const created = screen.getAllByRole('article').find((a) => a.getAttribute('data-block') === newId)!
+    const field = within(created).getByRole('textbox', { name: 'Réplique de Grish' })
+    expect(field).toHaveFocus()
+    expect(within(created).getByText('EN ÉCRITURE')).toBeInTheDocument()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
 
     act(() => useGraphStore.getState().undo())
     expect(docNodes().some((n) => n.id === newId)).toBe(false)
@@ -329,6 +335,9 @@ describe('ScriptView (story 20.6, lot A)', () => {
     fireEvent.click(within(slot).getByRole('button', { name: /Écrire la réplique/ }))
     expect(docNodes().map((n) => n.id)).toEqual(['START'])
     expect(blockIds()).toEqual(['START'])
+    const start = screen.getAllByRole('article').find((a) => a.getAttribute('data-block') === 'START')!
+    expect(within(start).getByRole('textbox', { name: /^Réplique/ })).toHaveFocus()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
 
     act(() => useGraphStore.getState().undo())
     expect(docNodes()).toEqual([])
@@ -549,5 +558,75 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
     pressTab()
     expect(blockIds()).toEqual(['START', 'n2'])
     expect(banner()).toBeNull()
+  })
+})
+
+describe('ScriptView — écrire dans le bloc (story 18.5b)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphViewStore.getState().clearNodeEditRequest()
+    setWriter()
+  })
+
+  const readOf = (name: string) => within(block(name)).getByTestId('dialogue-line-read')
+
+  it('un clic dans la réplique monte le champ, « EN ÉCRITURE » ; chaque frappe va au document', async () => {
+    await loadDoc()
+    renderScript()
+    const success = block('Réplique Réussite de Grish')
+    expect(within(success).getByText('VALIDÉ')).toBeInTheDocument()
+    fireEvent.click(readOf('Réplique Réussite de Grish'))
+
+    const field = within(success).getByRole('textbox', { name: 'Réplique de Grish' })
+    expect(field).toHaveFocus()
+    expect(field.style.fontSize).toBe('19px')
+    expect(field.style.lineHeight).toBe('1.6')
+    expect(within(success).getByText('EN ÉCRITURE')).toBeInTheDocument()
+    expect(within(success).queryByText('VALIDÉ')).toBeNull()
+
+    fireEvent.change(field, { target: { value: 'Bien joué.' } })
+    expect(docNodes().find((n) => n.id === 'node-a')).toMatchObject({ line: 'Bien joué.' })
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(within(success).queryByRole('textbox')).toBeNull()
+    expect(within(success).getByText('Bien joué.')).toBeInTheDocument()
+    expect(within(success).getByText('VALIDÉ')).toBeInTheDocument()
+  })
+
+  it('lecture : didascalie en sans-serif 15 px, comme avant le champ', async () => {
+    await loadDoc()
+    renderScript()
+    const narration = within(block('Réplique Ouverture de Grish')).getByText('Il incline sa masse.')
+    expect(narration.style.fontSize).toBe('15px')
+  })
+
+  it('CTRL+CLIC garde « ouvrir dans le graphe » et ne monte aucun champ', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(within(block('Réplique Réussite de Grish')).getByText('Bien.'), { ctrlKey: true })
+    expect(openInGraph).toHaveBeenLastCalledWith('node-a')
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('invité : la réplique se lit, aucun champ, aucun curseur texte', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc()
+    renderScript()
+    const read = readOf('Réplique Réussite de Grish')
+    expect(read.style.cursor).toBe('default')
+    fireEvent.click(read)
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('une demande d’édition (« Nouveau nœud », « Éditer ») ouvre le champ du bloc, curseur en fin', async () => {
+    await loadDoc()
+    renderScript()
+    act(() => useGraphViewStore.getState().requestNodeEdit('node-a'))
+    const field = within(block('Réplique Réussite de Grish')).getByRole('textbox')
+    expect(field).toHaveFocus()
+    expect((field as HTMLTextAreaElement).selectionStart).toBe('Bien.'.length)
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
   })
 })

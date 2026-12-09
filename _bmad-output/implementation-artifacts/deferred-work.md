@@ -506,6 +506,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-4-annulation-updatenode-transactionnel-et-coalescence-undo-fr126.md`
   summary: Le bouton Annuler / Rétablir (et CTRL+Z hors champ) ne pousse pas la saisie en attente du panneau : cliqué moins de 100 ms après une frappe, le debounce réécrit ensuite l'ancien texte par-dessus l'undo.
   evidence: le flush avant undo de la 18.4 est sur le `<form onKeyDown>` de `NodeEditorPanel` ; les autres chemins appellent `undo()` directement. Préexistant ; disparaît quand le panneau passe en lecture seule pour le texte (18.5b).
+  status: done pour la réplique (18.5b) — le panneau ne l'écrit plus, aucun flush ne la réécrit (`NodeEditorPanel.lineLock.test.tsx`). Reste vrai pour le titre, le locuteur et les réponses jusqu'à 18.6 et 18.7.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-8-indicateur-de-synchronisation-et-annonce-accessible.md`
   summary: Le journal IndexedDB du graphe n'est jamais relu : une saisie non acquittée ne survit pas à un plantage ou à une fermeture du navigateur hors ligne.
@@ -519,6 +520,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
   summary: Lecture seule de `NodeEditorPanel` / `UnityDialogueEditor` pour le texte dès qu'un champ in-situ écrit (A14, tests A, B, C de 18.3) : sortie du lot D de 20.5, elle n'a d'objet qu'avec le champ en service.
   evidence: décidé le 2026-12-03 (spec 20.5 lot D, « Never ») ; portée par 18.5b, 18.6 et 18.7 (`epic-18.md`), avec ses tests.
+  status: done pour la réplique (18.5b : `NodeEditorPanel`, `UnityDialogueEditor` avec scène, `mergeNodeEditorForm.ts`, scénarios A, B, C) ; réponses (18.6), titre et locuteur (18.7) à suivre.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
   summary: Sous 1024 px, les boutons de la barre d'état (PROBLÈMES, MODÈLE, ?) restent à 20 px de haut dans une barre de 28 px, sous la cible de 44 px du README § 11 ; le rail, le tiroir, « Classeur » et la recherche en icône la tiennent.
@@ -586,6 +588,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
   summary: L'aide de gestes de la barre d'état (« CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE », texte de la maquette choisi par l'auteur) annonce l'écriture dans la carte et la touche L avant 18.5b et 20.9 : ces deux stories doivent la vérifier.
   evidence: `GRAPH_GESTURE_HINT` (`SceneStatusBar.tsx`) ; clic dans le texte = sélection jusqu'à 18.5b ; L et TECHNIQUE inactifs jusqu'à 20.9.
+  status: partiellement done (18.5b) — « CLIC DANS LE TEXTE : ÉCRIRE » est vrai (carte au palier « écrire ») ; « L : TECHNIQUE » reste à vérifier par 20.9.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
   summary: (non vérifié, medium si vrai) Une réouverture de la scène de 500 répliques sur environ 200 n'a pas affiché le graphe en 90 s (chrome de la scène présent, aucun viewport React Flow), même symptôme que l'échec intermittent noté en 20.2.
@@ -599,3 +602,31 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
   summary: À 1440 px, quand la barre d'état est pleine (état, branche déconnectée, contexte, tokens, modèle), l'aide de gestes est tronquée (« … L : TEC… »).
   evidence: capture headless du 2026-12-09, vue Graphe d'une scène, 1440 × 900 ; à revoir avec la vérification du libellé par 18.5b et 20.9.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+  summary: Dans la section Graphe de `/` (`DialogueNode`, haut → bas), la réplique ne s'écrit plus nulle part sur place : le panneau la montre en lecture seule et renvoie par « Écrire dans la scène ».
+  evidence: voulu par A14 (un seul écrivain du texte) et par le périmètre « Never : `DialogueNode` » de 18.5b ; `e2e/graph-authoring-journey.spec.ts` écrit désormais les répliques dans les cartes de la scène. À trancher avec le retrait de la section Graphe de `/` (20.15).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+  summary: En scène, une demande d'édition (« Éditer » du menu de la carte, « Nouveau nœud ») sur un nœud sans champ in-situ (nœud de test, carte hors palier « écrire » ou hors du rendu) reste en attente jusqu'à ce que la carte soit affichée au palier « écrire », sans retour visible.
+  evidence: le formulaire de l'inspecteur ne la consomme plus en scène (`GraphEditor.tsx`) ; la carte la sert dès qu'elle est rendue au palier « écrire ». Un indice (« Zoomez pour écrire ») ou un zoom automatique serait à décider avec 20.9.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+  summary: `CHARS_PER_LINE` (estimation de hauteur des cartes) n'a pas été recalé sur la largeur de texte du champ (326 px au lieu de 332 px) : l'estimation peut sous-compter d'une ligne sur les répliques longues.
+  evidence: `LINE_BLOCK_PADDING_PX` a pris les +13 px de la boîte du champ ; la largeur utile a perdu 6 px (marges négatives et padding du board `Carte`). À mesurer sur Voknir avant de toucher la constante.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+  summary: Une demande d'édition jamais servie (carte hors écran ou aux paliers « lire »/« situer ») n'expire pas : elle ouvre le champ et prend le focus dès que la carte repasse au palier « écrire », parfois bien plus tard, après un zoom sans rapport.
+  evidence: `graphViewStore.nodeEditRequest` n'est vidé que par le champ qui la sert ; ni changement de sélection ni délai ne l'efface. À trancher avec 20.9 (indice « Zoomez pour écrire », zoom automatique ou expiration au changement de sélection).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+  summary: Le lien « Écrire dans la scène » ouvre le Script sur le chemin enregistré, pas sur la réplique du nœud sélectionné : l'auteur doit la retrouver, et aucune demande d'édition n'est posée.
+  evidence: `WriteInSceneLink` construit `/scene?scene=<id>&vue=script` sans nœud (contrat de la spec 18.5b). Il faudrait un paramètre de nœud dans `sceneRoute.ts`, qui ferait défiler le Script jusqu'au bloc (chemin le plus court, `shortestScriptPaths`) et poserait `requestNodeEdit`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+  summary: La mesure `legacyInspectorOpens` (critère de retrait de l'inspecteur, 20.15) change de sens à partir de 18.5b : en scène, « Éditer » et « Nouveau nœud » sur une réplique n'ouvrent plus l'inspecteur et ne comptent donc plus.
+  evidence: `GraphEditor.openNodeEditor` n'est plus appelé pour un nœud de dialogue en scène. Les comptes d'avant et d'après 18.5b ne sont pas comparables : 20.15 doit dater sa fenêtre de mesure après cette story.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+  summary: (préexistant) `e2e/scene-script.spec.ts` « TAB va à la suite vide suivante ; CTRL+CLIC ouvre la réplique centrée dans le graphe » échoue en local sur ce poste chargé : après CTRL+CLIC, la vue garde l'ajustement d'ensemble (zoom 0,53) au lieu de centrer START (écart 274,86 px).
+  evidence: le même test échoue 4 fois sur 4 avec les sources de `main` (3070def91), même écart, et passe par intermittence avec celles de 18.5b. Piste : un `fitView` d'ensemble différé pendant que le canvas était masqué (`pendingFitView`, minuteur de 120 ms dans `GraphCanvas`) se joue après le recentrage (100 ms + 300 ms d'animation).

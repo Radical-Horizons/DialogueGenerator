@@ -1,9 +1,10 @@
 /**
  * E2E : parcours d'écriture complet dans le graphe, sans LLM.
  *
- * Création d'un dialogue au titre accentué → 4 nœuds manuels → texte via l'inspecteur →
- * choix reliés → autosave (« ENREGISTRÉ ») → F5 → tout est relu → export Unity téléchargé.
- * Le second test couvre l'annulation (Ctrl+Z) d'une saisie de texte.
+ * Création d'un dialogue au titre accentué → 4 nœuds manuels (locuteur via l'inspecteur) →
+ * répliques écrites dans les cartes de la scène (story 18.5b : la réplique ne s'écrit plus dans
+ * le panneau) → choix reliés → autosave (« ENREGISTRÉ ») → F5 → tout est relu → export Unity.
+ * Le second test couvre l'annulation (Ctrl+Z) d'une saisie dans un champ de l'inspecteur.
  */
 import { test, expect, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
@@ -124,10 +125,68 @@ async function expectNoInheritedChoices(page: Page, inspector: Locator, nodeId: 
   await expect(inspector.getByText('Choix (0)', { exact: true })).toBeVisible()
 }
 
-async function writeNodeText(inspector: Locator, speaker: string, line: string): Promise<void> {
+async function writeSpeaker(inspector: Locator, speaker: string): Promise<void> {
   await inspector.locator('input[name="speaker"]').fill(speaker)
-  await inspector.locator('textarea[name="line"]').fill(line)
-  await inspector.locator('textarea[name="line"]').press('Tab')
+  await inspector.locator('input[name="speaker"]').press('Tab')
+}
+
+/** Centre la vue sur une carte à 100 % : palier « écrire », champ disponible. */
+async function focusCardAtFullZoom(page: Page, nodeId: string): Promise<Locator> {
+  await page.evaluate((id) => {
+    const view = (globalThis as unknown as {
+      __graphViewStoreE2E?: {
+        getState: () => { reactFlowInstance: { fitView: (options: Record<string, unknown>) => void } | null }
+      }
+    }).__graphViewStoreE2E
+    view?.getState().reactFlowInstance?.fitView({ nodes: [{ id }], minZoom: 1, maxZoom: 1 })
+  }, nodeId)
+  const card = page.locator(`.react-flow__node[data-id="${nodeId}"]`)
+  await expect(card.locator('[data-card="text"]')).toHaveAttribute('data-tier', 'write', { timeout: E2E_MS.ui })
+  return card
+}
+
+/**
+ * Vue Graphe de la scène : un clic dans la réplique de chaque carte, la frappe, ÉCHAP (story 18.5b).
+ * Première ouverture en scène : la disposition des cartes est calculée puis ajustée à la vue ; on
+ * attend qu'elle soit enregistrée (`nodesLR`) pour que cet ajustement ne passe pas après le zoom à 100 %.
+ */
+async function writeLinesInScene(
+  page: Page,
+  request: APIRequestContext,
+  documentId: string,
+  lines: Array<[string, string]>,
+): Promise<void> {
+  await page.goto(`/scene?${new URLSearchParams({ scene: documentId, vue: 'graphe' })}`)
+  await expect(page.locator('[data-card="text"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(documentId)}/layout`)
+        const layout = ((await res.json()) as { layout?: { nodesLR?: Record<string, unknown> } }).layout
+        return lines.every(([id]) => Boolean(layout?.nodesLR?.[id]))
+      },
+      { timeout: E2E_MS.graphLoad, message: 'disposition des cartes enregistrée sous nodesLR' },
+    )
+    .toBe(true)
+  for (const [nodeId, line] of lines) {
+    const card = await focusCardAtFullZoom(page, nodeId)
+    await card.getByTestId('dialogue-line-read').click()
+    await expect(card.getByRole('textbox')).toBeFocused()
+    await page.keyboard.type(line)
+    await page.keyboard.press('Escape')
+    await expect(card.getByTestId('dialogue-line-read')).toContainText(line)
+  }
+}
+
+/**
+ * Section Graphe de `/` : sélectionne le nœud et ouvre l'inspecteur en édition.
+ * Les nœuds créés à la main se chevauchent dans ce graphe : un clic réel toucherait celui du
+ * dessus, d'où l'événement envoyé au nœud visé.
+ */
+async function editNode(page: Page, graphEditor: Locator, nodeId: string): Promise<Locator> {
+  await graphEditor.locator(`.react-flow__node[data-id="${nodeId}"]`).dispatchEvent('click')
+  await expect.poll(() => readStore(page, (api) => api.getState().selectedNodeId)).toBe(nodeId)
+  return openNodeEditor(page)
 }
 
 async function addChoiceTo(
@@ -189,18 +248,46 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     const graphEditor = await createDialogueFromGraphSection(page, title)
     await expect.poll(() => readStore(page, (api) => api.getState().documentId)).toBe(documentId)
 
-    // Cibles d'abord : un choix ne peut viser qu'un nœud déjà présent dans le graphe.
     const d = await addManualNode(page, graphEditor)
-    await writeNodeText(d.inspector, 'Aubergiste', LINES.d)
+    await writeSpeaker(d.inspector, 'Aubergiste')
     const c = await addManualNode(page, graphEditor)
-    await writeNodeText(c.inspector, 'Aubergiste', LINES.c)
+    await writeSpeaker(c.inspector, 'Aubergiste')
     const b = await addManualNode(page, graphEditor)
-    await writeNodeText(b.inspector, 'Aubergiste', LINES.b)
-    await addChoiceTo(page, b.inspector, 0, 'Je paie.', { id: d.id, line: LINES.d })
+    await writeSpeaker(b.inspector, 'Aubergiste')
     const a = await addManualNode(page, graphEditor)
-    await writeNodeText(a.inspector, 'Aubergiste', LINES.a)
-    await addChoiceTo(page, a.inspector, 0, 'Une chambre.', { id: b.id, line: LINES.b })
-    await addChoiceTo(page, a.inspector, 1, 'Des nouvelles ?', { id: c.id, line: LINES.c })
+    await writeSpeaker(a.inspector, 'Aubergiste')
+    // Le locuteur part au store après son debounce : attendre l'enregistrement avant de quitter `/`.
+    await expect
+      .poll(
+        async () => (await readPersistedDocument(request, documentId as string)).nodes.map((n) => n.speaker),
+        { timeout: E2E_MS.savePut, message: 'les quatre locuteurs doivent être enregistrés' },
+      )
+      .toEqual(['Aubergiste', 'Aubergiste', 'Aubergiste', 'Aubergiste'])
+
+    await writeLinesInScene(page, request, documentId, [
+      [a.id, LINES.a],
+      [b.id, LINES.b],
+      [c.id, LINES.c],
+      [d.id, LINES.d],
+    ])
+    await expect
+      .poll(
+        async () => (await readPersistedDocument(request, documentId as string)).nodes.map((n) => n.line).sort(),
+        { timeout: E2E_MS.savePut, message: 'les répliques écrites dans la scène doivent être enregistrées' },
+      )
+      .toEqual(Object.values(LINES).sort())
+
+    // Retour à la section Graphe de `/` pour relier les réponses depuis l'inspecteur.
+    await page.goto(`/?section=graph&dialogue=${encodeURIComponent(`${documentId}.json`)}`)
+    await expect.poll(() => readStore(page, (api) => api.getState().documentId)).toBe(documentId)
+    await expect(graphEditor.locator('.react-flow__node').filter({ hasText: 'Chambre au fond' })).toBeVisible({
+      timeout: E2E_MS.graphCanvas,
+    })
+    const inspectorB = await editNode(page, graphEditor, b.id)
+    await addChoiceTo(page, inspectorB, 0, 'Je paie.', { id: d.id, line: LINES.d })
+    const inspectorA = await editNode(page, graphEditor, a.id)
+    await addChoiceTo(page, inspectorA, 0, 'Une chambre.', { id: b.id, line: LINES.b })
+    await addChoiceTo(page, inspectorA, 1, 'Des nouvelles ?', { id: c.id, line: LINES.c })
 
     await graphEditor.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
 
@@ -277,35 +364,36 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     expect(linksByLine(exported.nodes!)).toEqual(expectedLinks.sort())
   })
 
-  test('Ctrl+Z après une saisie de texte restaure le texte précédent', async ({ page, request }, testInfo) => {
+  test('Ctrl+Z après une saisie dans l’inspecteur restaure le texte précédent', async ({ page, request }, testInfo) => {
     const title = `${uniqueTitle(testInfo)} annulation`
     documentId = titleToDocumentId(title)
     await deleteDocument(request, documentId)
 
     const graphEditor = await createDialogueFromGraphSection(page, title)
     const node = await addManualNode(page, graphEditor)
-    await writeNodeText(node.inspector, 'Aubergiste', 'Texte initial')
+    await writeSpeaker(node.inspector, 'Aubergiste')
     await expect
       .poll(() => readStore(page, (api) => api.getState().hasUnsavedChanges), { timeout: E2E_MS.savePut })
       .toBe(false)
 
     // Une pause d'au moins 1 s clôt l'étape d'annulation (nodeSlice UNDO_COALESCE_WINDOW_MS) :
     // sans elle, la réécriture se fond dans la même rafale que la saisie initiale.
+    // Story 18.5b : la réplique est en lecture seule dans le panneau, le locuteur sert de témoin.
     await page.waitForTimeout(1200)
-    const lineField = node.inspector.locator('textarea[name="line"]')
-    await lineField.fill('Texte réécrit')
-    await lineField.press('Tab')
-    const lineInStore = (): Promise<string | undefined> =>
+    const speakerField = node.inspector.locator('input[name="speaker"]')
+    await speakerField.fill('Tavernier')
+    await speakerField.press('Tab')
+    const speakerInStore = (): Promise<string | undefined> =>
       readStore(page, (api) => {
         const st = api.getState()
-        return st.nodes.find((n) => n.id === st.selectedNodeId)?.data.line
+        return st.nodes.find((n) => n.id === st.selectedNodeId)?.data.speaker
       })
-    await expect.poll(lineInStore).toBe('Texte réécrit')
+    await expect.poll(speakerInStore).toBe('Tavernier')
 
     // Hors champ de saisie : c'est l'annulation du graphe qui est visée, pas celle du navigateur.
     await page.locator('body').press('Control+z')
 
-    await expect.poll(lineInStore).toBe('Texte initial')
-    await expect(lineField).toHaveValue('Texte initial')
+    await expect.poll(speakerInStore).toBe('Aubergiste')
+    await expect(speakerField).toHaveValue('Aubergiste')
   })
 })

@@ -4,7 +4,7 @@
  * après une écriture est renvoyée au classeur.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as dialogueLoader from '../hooks/useDialogueLoader'
 import * as graphToolbar from '../hooks/useGraphToolbar'
@@ -15,6 +15,7 @@ import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
 import { useGraphStore } from '../store/graphStore'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useGraphViewStore } from '../store/graphViewStore'
+import { useAuthStore } from '../store/authStore'
 import { LEGACY_INSPECTOR_OPENS_STORAGE_KEY, useUiLayoutStore } from '../store/uiLayoutStore'
 
 vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
@@ -81,6 +82,7 @@ describe('GraphEditor — mode scène (20.5)', () => {
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+    useAuthStore.setState({ user: null, isAuthenticated: false })
   })
 
   it('témoin : intégré, bibliothèque et fiche sont rendues', () => {
@@ -185,19 +187,120 @@ describe('GraphEditor — mode scène (20.5)', () => {
   it("compteur : chaque passage en édition de nœud incrémente `ui.legacyInspectorOpens`", () => {
     window.localStorage.clear()
     useGraphStore.getState().resetGraph()
+    const node = (id: string) => ({
+      id,
+      type: 'dialogueNode',
+      position: { x: 0, y: 0 },
+      data: { id, speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Oui.' }] },
+    })
+    useGraphStore.setState({ nodes: [node('START'), node('node-2')] })
+    mountGraphEditor({ mode: 'scene' })
+    const openEditor = () =>
+      fireEvent.click(within(screen.getByTestId('graph-inspector')).getAllByRole('button', { name: 'éditer' })[0])
+    act(() => useGraphStore.setState({ selectedNodeId: 'START' }))
+    openEditor()
+    const stored = JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')
+    expect(stored?.count).toBe(1)
+    expect(typeof stored?.lastOpenedAt).toBe('string')
+    act(() => useGraphStore.setState({ selectedNodeId: 'node-2' }))
+    openEditor()
+    expect(JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')?.count).toBe(2)
+    act(() => {
+      useGraphStore.setState({ selectedNodeId: null })
+    })
+  })
+
+  it('scène : une demande d’édition va au champ de la carte, pas au formulaire de l’inspecteur (18.5b)', () => {
+    window.localStorage.clear()
+    useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer' } as never, isAuthenticated: true })
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [] },
+        },
+      ],
+    })
     mountGraphEditor({ mode: 'scene' })
     act(() => {
       useGraphViewStore.setState({ nodeEditRequest: 'START' })
       useGraphStore.setState({ selectedNodeId: 'START' })
     })
-    const stored = JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')
-    expect(stored?.count).toBe(1)
-    expect(typeof stored?.lastOpenedAt).toBe('string')
+    expect(screen.queryByTestId('graph-inspector-node-editor')).toBeNull()
+    // La carte de START, au palier « écrire », a servi la demande : son champ a le focus.
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+    // jsdom ne mesure pas les nœuds : React Flow les garde en `visibility: hidden`, sans nom calculé.
+    expect(document.querySelector('textarea[aria-label="Réplique de Grish"]')).toHaveFocus()
+    expect(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)).toBeNull()
     act(() => {
-      useGraphViewStore.setState({ nodeEditRequest: 'node-2' })
-      useGraphStore.setState({ selectedNodeId: 'node-2' })
+      useGraphStore.setState({ selectedNodeId: null })
     })
-    expect(JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')?.count).toBe(2)
+  })
+
+  it('scène, canvas masqué (vue Script) : la carte ne sert pas la demande, qui reste au bloc (18.5b)', () => {
+    useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer' } as never, isAuthenticated: true })
+    useGraphViewStore.setState({ zoomTier: 'write' })
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [] },
+        },
+      ],
+    })
+    mountGraphEditor({ mode: 'scene', sceneView: 'script' })
+    act(() => {
+      useGraphViewStore.getState().requestNodeEdit('START')
+    })
+    expect(screen.getByTestId('graph-canvas').querySelector('textarea[aria-label="Réplique de Grish"]')).toBeNull()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
+  })
+
+  it('scène : une demande d’édition sur un nœud de test ouvre le formulaire (pas de champ in situ)', () => {
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'test-node-START-choice-0',
+          type: 'testNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'test-node-START-choice-0', line: '', test: 'Force+Rhétorique:8' },
+        },
+      ],
+    })
+    mountGraphEditor({ mode: 'scene' })
+    act(() => {
+      useGraphViewStore.setState({ nodeEditRequest: 'test-node-START-choice-0' })
+      useGraphStore.setState({ selectedNodeId: 'test-node-START-choice-0' })
+    })
+    expect(screen.getByTestId('graph-inspector-node-editor')).toBeInTheDocument()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+    act(() => {
+      useGraphStore.setState({ selectedNodeId: null })
+    })
+  })
+
+  it('hors scène : la demande d’édition ouvre toujours le formulaire', () => {
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [] },
+        },
+      ],
+    })
+    mountGraphEditor({ mode: 'embedded' })
+    act(() => {
+      useGraphViewStore.setState({ nodeEditRequest: 'START' })
+      useGraphStore.setState({ selectedNodeId: 'START' })
+    })
+    expect(screen.getByTestId('graph-inspector-node-editor')).toBeInTheDocument()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
     act(() => {
       useGraphStore.setState({ selectedNodeId: null })
     })

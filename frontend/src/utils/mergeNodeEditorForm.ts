@@ -1,9 +1,22 @@
 /**
  * Fusion pure formulaire d'édition → données nœud pour le store (ADR-006).
  * Les champs de connexion (edges) ne doivent pas être écrasés par un form stale.
+ * La réplique (`line`) n'est jamais écrite par le formulaire : elle s'écrit dans la carte et
+ * le bloc de script (story 18.5b, A14), le panneau la montre en lecture. Tous les chemins de
+ * flush passent par ici, ce qui ferme d'un coup les scénarios A, B et C de 18.3.
  */
 import type { Edge } from 'reactflow'
 import type { Choice, DialogueNodeData, EndNodeData, TestNodeData } from '../schemas/nodeEditorSchema'
+
+/** La réplique du store, telle quelle : absente, elle le reste. */
+function withStoreLine(
+  merged: Record<string, unknown>,
+  nodeData: Record<string, unknown>
+): Record<string, unknown> {
+  const { line: _formLine, ...rest } = merged
+  void _formLine
+  return 'line' in nodeData ? { ...rest, line: nodeData.line } : rest
+}
 
 /** Priorité au store non vide, sinon valeur form (évite écrasement post-génération). */
 export function pickTestConnectionField(storeVal: unknown, formVal: unknown): string {
@@ -65,7 +78,10 @@ export function mergeDialogueNodeFormIntoStoreData(
   const resolvedNext =
     storeNext !== undefined ? (storeNext ?? '') : (formValues.nextNode ?? '')
 
-  return { ...nodeData, ...formValues, choices: mergedChoices, nextNode: resolvedNext }
+  return withStoreLine(
+    { ...nodeData, ...formValues, choices: mergedChoices, nextNode: resolvedNext },
+    nodeData
+  )
 }
 
 /**
@@ -102,14 +118,17 @@ export function mergeTestNodeFormIntoStoreData(
   nodeData: Record<string, unknown>,
   formValues: TestNodeData
 ): Record<string, unknown> {
-  return {
-    ...nodeData,
-    ...formValues,
-    criticalFailureNode: pickTestConnectionField(nodeData.criticalFailureNode, formValues.criticalFailureNode),
-    failureNode: pickTestConnectionField(nodeData.failureNode, formValues.failureNode),
-    successNode: pickTestConnectionField(nodeData.successNode, formValues.successNode),
-    criticalSuccessNode: pickTestConnectionField(nodeData.criticalSuccessNode, formValues.criticalSuccessNode),
-  }
+  return withStoreLine(
+    {
+      ...nodeData,
+      ...formValues,
+      criticalFailureNode: pickTestConnectionField(nodeData.criticalFailureNode, formValues.criticalFailureNode),
+      failureNode: pickTestConnectionField(nodeData.failureNode, formValues.failureNode),
+      successNode: pickTestConnectionField(nodeData.successNode, formValues.successNode),
+      criticalSuccessNode: pickTestConnectionField(nodeData.criticalSuccessNode, formValues.criticalSuccessNode),
+    },
+    nodeData
+  )
 }
 
 /**
@@ -176,6 +195,7 @@ export function connectionFingerprintFromNodeData(
 /**
  * Empreinte des champs texte saisis dans le panneau. Même forme pour les données store et
  * les valeurs formulaire : les deux se comparent directement (vide et absent sont égaux).
+ * Sans la réplique : le panneau ne l'écrit pas et la lit dans le store (story 18.5b).
  */
 export function textFingerprintFromNodeData(
   nodeType: string,
@@ -183,14 +203,13 @@ export function textFingerprintFromNodeData(
 ): string {
   const text = (v: unknown) => (typeof v === 'string' ? v : '')
   if (nodeType === 'testNode') {
-    return JSON.stringify({ test: text(values.test), line: text(values.line) })
+    return JSON.stringify({ test: text(values.test) })
   }
   if (nodeType === 'dialogueNode') {
     const choices = (values.choices || []) as Choice[]
     return JSON.stringify({
       title: text(values.title),
       speaker: text(values.speaker),
-      line: text(values.line),
       choices: choices.map((c) => text(c.text)),
     })
   }

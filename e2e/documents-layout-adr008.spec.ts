@@ -11,7 +11,7 @@ import { triggerGraphSave } from './trigger-graph-save'
 import { uniqueE2EDocumentId, openDashboardGraphTabAndSelectDocument, openNodeEditor } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-adr008'
 
 const FIXTURE_DOC = {
@@ -169,7 +169,6 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
 
     const stamp = Date.now()
     const speakerVal = `SPK_${stamp}`
-    const lineVal = `LINE_${stamp}`
 
     // Cliquer sur le premier nœud pour l'éditer
     await page.locator('.react-flow__node').first().click()
@@ -178,8 +177,13 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     // Remplir les champs — l'UI doit refléter immédiatement les nouvelles valeurs
     await page.locator('input[name="speaker"]').fill(speakerVal)
     await expect(page.locator('input[name="speaker"]')).toHaveValue(speakerVal, { timeout: E2E_MS.control })
-    await page.locator('textarea[name="line"]').fill(lineVal)
-    await expect(page.locator('textarea[name="line"]')).toHaveValue(lineVal, { timeout: E2E_MS.control })
+    // Story 18.5b : la réplique s'écrit dans la scène ; le panneau la montre en lecture seule.
+    const lineView = page.getByTestId('node-editor-line')
+    await expect(lineView).toHaveAttribute('aria-readonly', 'true')
+    await expect(page.getByTestId('node-editor-write-in-scene')).toHaveAttribute(
+      'href',
+      `/scene?${new URLSearchParams({ scene: fixtureId, vue: 'script' })}`,
+    )
 
     const choice0 = page.locator('textarea[name="choices.0.text"]')
     const hasChoice = await choice0.isVisible({ timeout: E2E_MS.tiny }).catch(() => false)

@@ -13,7 +13,8 @@ export const TEXT_CARD_DRAG_HANDLE_CLASS = 'text-card-drag-handle'
 export const TEXT_CARD_MAX_LINES = 12
 export const TEXT_CARD_LINE_PX = 22.72
 const HEADER_PX = 31
-const LINE_BLOCK_PADDING_PX = 25
+/** 12 + 13 px autour de la réplique, plus la boîte du champ (marge -4, 8 + 9 px : 13 px, story 18.5b). */
+const LINE_BLOCK_PADDING_PX = 38
 const CHARS_PER_LINE = 42
 const CHOICE_PADDING_PX = 20
 const CHOICE_LINE_PX = 20.25

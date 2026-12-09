@@ -102,49 +102,39 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
     )
   })
 
-  it('should push line (dialogue) input to store after debounce (≤ 100 ms)', async () => {
+  it('réplique en lecture seule (story 18.5b) : valeur du store, aucune saisie, lien vers la scène', () => {
     render(
       <ReactFlowProvider>
         <NodeEditorPanel />
       </ReactFlowProvider>
     )
 
-    const lineInput = screen.getByPlaceholderText('Texte du dialogue...')
-    await userEvent.type(lineInput, '!')
-
-    await waitFor(
-      () => {
-        expect(updateNodeMock).toHaveBeenCalledWith(
-          'START',
-          expect.objectContaining({
-            data: expect.objectContaining({
-              line: 'Hello!',
-            }),
-          })
-        )
-      },
-      { timeout: 300 }
-    )
+    const line = screen.getByTestId('node-editor-line')
+    expect(line).toHaveAttribute('aria-readonly', 'true')
+    expect(line).toHaveTextContent(/^Hello$/)
+    expect(line).not.toHaveAttribute('data-store-undo')
+    expect(screen.getByRole('link', { name: 'Écrire dans la scène' })).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Texte du dialogue...')).not.toBeInTheDocument()
   })
 
-  it('should flush line input to store when the panel unmounts before debounce fires', () => {
+  it('flush au démontage : la saisie du locuteur part, la réplique reste celle du store', () => {
     const { unmount } = render(
       <ReactFlowProvider>
         <NodeEditorPanel />
       </ReactFlowProvider>
     )
 
-    const lineInput = screen.getByPlaceholderText('Texte du dialogue...')
-    fireEvent.change(lineInput, { target: { value: 'Unsaved line' } })
+    fireEvent.change(screen.getByPlaceholderText('Nom du personnage'), { target: { value: 'Grish' } })
+    // Écrite dans la scène pendant que le panneau attendait son debounce.
+    mockDialogueNode.data.line = 'Saisie in-situ'
     unmount()
 
     expect(updateNodeMock).toHaveBeenCalledWith(
       'START',
       expect.objectContaining({
-        data: expect.objectContaining({
-          line: 'Unsaved line',
-        }),
+        data: expect.objectContaining({ speaker: 'Grish', line: 'Saisie in-situ' }),
       })
     )
+    mockDialogueNode.data.line = 'Hello'
   })
 })

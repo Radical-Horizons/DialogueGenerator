@@ -89,49 +89,64 @@ describe('panneau du nœud', () => {
         <NodeEditorPanel />
       </UndoShortcuts>,
     )
-  const lineField = () => screen.getByPlaceholderText('Texte du dialogue...') as HTMLTextAreaElement
+  // Story 18.5b : la réplique du panneau est en lecture seule ; le champ témoin est le locuteur.
+  const speakerField = () => screen.getByPlaceholderText('Nom du personnage') as HTMLInputElement
+  const speakerOf = (nodeId: string) =>
+    useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data.speaker
 
-  it('pousse la saisie en attente puis l\'annule avec sa rafale ; la frappe suivante part du texte restauré', async () => {
+  it('pousse la saisie en attente puis l’annule avec sa rafale ; la frappe suivante part du texte restauré', async () => {
     renderPanel()
     await waitDebounce()
 
-    fireEvent.change(lineField(), { target: { value: 'Bonjour toi' } })
+    fireEvent.change(speakerField(), { target: { value: 'PNJ toi' } })
     await waitDebounce()
     // Saisie encore dans le debounce au moment du CTRL+Z.
-    fireEvent.change(lineField(), { target: { value: 'Bonjour toi et moi' } })
-    expect(lineOf('START')).toBe('Bonjour toi')
+    fireEvent.change(speakerField(), { target: { value: 'PNJ toi et moi' } })
+    expect(speakerOf('START')).toBe('PNJ toi')
 
-    expect(ctrl(lineField(), 'z')).toBe(false)
-    expect(lineOf('START')).toBe('Bonjour')
+    expect(ctrl(speakerField(), 'z')).toBe(false)
+    expect(speakerOf('START')).toBe('PNJ')
     await waitDebounce()
-    expect(lineField().value).toBe('Bonjour')
-    expect(lineOf('START')).toBe('Bonjour')
-    expect(announcement()).toBe('Annulé : réplique de PNJ — « Bonjour »')
+    expect(speakerField().value).toBe('PNJ')
+    expect(speakerOf('START')).toBe('PNJ')
+    expect(announcement()).toBe('Annulé : locuteur — « PNJ »')
 
-    expect(ctrl(lineField(), 'y')).toBe(false)
+    expect(ctrl(speakerField(), 'y')).toBe(false)
     await waitDebounce()
-    expect(lineField().value).toBe('Bonjour toi et moi')
-    expect(announcement()).toBe('Rétabli : réplique de PNJ — « Bonjour toi et moi »')
+    expect(speakerField().value).toBe('PNJ toi et moi')
+    expect(announcement()).toBe('Rétabli : locuteur — « PNJ toi et moi »')
 
     act(() => useGraphStore.getState().undo())
     await waitDebounce()
-    fireEvent.change(lineField(), { target: { value: `${lineField().value} !` } })
+    fireEvent.change(speakerField(), { target: { value: `${speakerField().value} !` } })
     await waitDebounce()
-    expect(lineOf('START')).toBe('Bonjour !')
+    expect(speakerOf('START')).toBe('PNJ !')
   })
 
   it('le champ qui a le focus garde son curseur en fin de zone restaurée', async () => {
     renderPanel()
     await waitDebounce()
-    lineField().focus()
-    fireEvent.change(lineField(), { target: { value: 'Bon toi jour' } })
+    speakerField().focus()
+    fireEvent.change(speakerField(), { target: { value: 'P toi NJ' } })
 
-    ctrl(lineField(), 'z')
+    ctrl(speakerField(), 'z')
     await waitDebounce()
 
-    expect(lineField().value).toBe('Bonjour')
-    expect(document.activeElement).toBe(lineField())
-    expect(lineField().selectionStart).toBe(3)
+    expect(speakerField().value).toBe('PNJ')
+    expect(document.activeElement).toBe(speakerField())
+    expect(speakerField().selectionStart).toBe(1)
+  })
+
+  it('la réplique, en lecture seule, garde la valeur du store après un CTRL+Z', async () => {
+    renderPanel()
+    await waitDebounce()
+    // Comme `DialogueLineField` : toutes les données du nœud, réplique remplacée.
+    const { data } = useGraphStore.getState().nodes[0]
+    act(() => useGraphStore.getState().updateNode('START', { data: { ...data, line: 'Bonjour toi' } }))
+    expect(ctrl(speakerField(), 'z')).toBe(false)
+    await waitDebounce()
+    expect(lineOf('START')).toBe('Bonjour')
+    expect(screen.getByTestId('node-editor-line')).toHaveTextContent(/^Bonjour$/)
   })
 
   it.each([
@@ -169,7 +184,7 @@ describe('panneau du nœud', () => {
   it('« Instructions » garde l\'undo natif et ne touche pas au store', async () => {
     renderPanel()
     await waitDebounce()
-    fireEvent.change(lineField(), { target: { value: 'Bonjour toi' } })
+    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
     await waitDebounce()
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
 
@@ -177,7 +192,7 @@ describe('panneau du nœud', () => {
     const instructions = screen.getByPlaceholderText('Décrivez ce que vous voulez générer...')
     expect(ctrl(instructions, 'z')).toBe(true)
 
-    expect(lineOf('START')).toBe('Bonjour toi')
+    expect(speakerOf('START')).toBe('Grish')
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
   })
 })

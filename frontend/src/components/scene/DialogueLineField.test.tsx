@@ -7,6 +7,7 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
+import { useGraphViewStore } from '../../store/graphViewStore'
 import { useKeyboardShortcuts, type KeyboardShortcut } from '../../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
 import {
@@ -340,5 +341,111 @@ describe('DialogueLineField — états', () => {
     expect(onDoubleClick).not.toHaveBeenCalled()
     expect(onContextMenu).not.toHaveBeenCalled()
     expect(contextMenuNotPrevented).toBe(true)
+  })
+})
+
+describe('DialogueLineField — hôtes de la scène (story 18.5b)', () => {
+  it('garde de l’hôte lue au clic : refus = aucun champ, accord = champ', () => {
+    let allowed = false
+    renderField({ canStartEditing: () => allowed })
+    clickInSegment('speech', 0)
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    allowed = true
+    clickInSegment('speech', 0)
+    expect(field()).toHaveFocus()
+  })
+
+  it('garde de l’hôte lue à ENTRÉE et F2 : refus = aucun champ', () => {
+    let allowed = false
+    renderField({ canStartEditing: () => allowed })
+    const read = screen.getByTestId('dialogue-line-read')
+    fireEvent.keyDown(read, { key: 'Enter' })
+    fireEvent.keyDown(read, { key: 'F2' })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    allowed = true
+    fireEvent.keyDown(read, { key: 'F2' })
+    expect(field()).toHaveFocus()
+  })
+
+  it('une frappe efface l’erreur de validation de la réplique du nœud, pas les autres', () => {
+    useGraphStore.getState().setDocumentFieldErrors([
+      { nodeId: 'N1', field: 'line', message: 'Réplique vide' },
+      { nodeId: 'N1', field: 'speaker', message: 'Locuteur requis' },
+    ])
+    renderField()
+    clickInSegment('speech', 0)
+    fireEvent.change(field(), { target: { value: `${LINE} Bien.` } })
+    expect(useGraphStore.getState().documentFieldErrors).toEqual([
+      { nodeId: 'N1', field: 'speaker', message: 'Locuteur requis' },
+    ])
+  })
+
+  it('CTRL+clic et ⌘+clic ne montent pas le champ (ouvrir dans le graphe)', () => {
+    renderField()
+    fireEvent.click(screen.getByTestId('dialogue-line-read'), { ctrlKey: true })
+    fireEvent.click(screen.getByTestId('dialogue-line-read'), { metaKey: true })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('survol : filet discret sur la lecture, retiré à la sortie et à l’entrée en écriture', () => {
+    renderField()
+    const read = screen.getByTestId('dialogue-line-read')
+    fireEvent.mouseEnter(read)
+    expect(read.style.boxShadow).toContain('inset 0 0 0 1px')
+    fireEvent.mouseLeave(read)
+    expect(read.style.boxShadow).toBe('')
+    fireEvent.mouseEnter(read)
+    clickInSegment('speech', 0)
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    expect(screen.getByTestId('dialogue-line-read').style.boxShadow).toBe('')
+  })
+
+  it('variante Script : 19 px, interligne 1,6, en lecture comme en écriture', () => {
+    renderField({ variant: 'script' })
+    const read = screen.getByTestId('dialogue-line-read')
+    expect(read.style.fontSize).toBe('19px')
+    expect(read.style.lineHeight).toBe('1.6')
+    clickInSegment('speech', 0)
+    expect(field().style.fontSize).toBe('19px')
+    expect(field().style.lineHeight).toBe('1.6')
+  })
+
+  it('demande d’édition acceptée : champ monté, curseur en fin, demande consommée', () => {
+    renderField({ acceptEditRequest: true })
+    act(() => useGraphViewStore.getState().requestNodeEdit('N1'))
+    expect(field()).toHaveFocus()
+    expect(field().selectionStart).toBe(LINE.length)
+    expect(field().selectionEnd).toBe(LINE.length)
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+  })
+
+  it('demande d’édition sans `acceptEditRequest` ou pour un autre nœud : rien, la demande reste', () => {
+    renderField()
+    act(() => useGraphViewStore.getState().requestNodeEdit('N1'))
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBe('N1')
+    cleanup()
+    act(() => useGraphViewStore.getState().clearNodeEditRequest())
+
+    renderField({ acceptEditRequest: true })
+    act(() => useGraphViewStore.getState().requestNodeEdit('N2'))
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBe('N2')
+    act(() => useGraphViewStore.getState().clearNodeEditRequest())
+  })
+
+  it('demande d’édition en lecture seule : consommée, aucun champ', () => {
+    renderField({ acceptEditRequest: true, readOnly: true })
+    act(() => useGraphViewStore.getState().requestNodeEdit('N1'))
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+  })
+
+  it('`readScrollable` faux : lecture tronquée sans défilement ni `nowheel`', () => {
+    renderField({ maxHeight: 100, readScrollable: false })
+    const read = screen.getByTestId('dialogue-line-read')
+    expect(read.style.overflowY).toBe('hidden')
+    expect(read.className).not.toContain('nowheel')
+    expect(read.className).toContain('nodrag')
   })
 })

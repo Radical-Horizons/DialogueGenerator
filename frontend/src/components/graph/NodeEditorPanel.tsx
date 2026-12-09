@@ -5,8 +5,11 @@
  * Story 16.4 Task 3 (AC 4) : Lecture depuis la projection (nodes), écriture via updateNode
  * qui en mode document SoT met à jour le document puis recalcule la projection. Les identités
  * stables (node.id, choiceId) évitent un reset du panel après édition. Debounce/throttle inchangés.
+ *
+ * Story 18.5b (A14) : la réplique se lit ici, elle s'écrit dans la scène (carte, bloc de
+ * script). Aucun flush n'écrit `line` (`mergeNodeFormIntoStoreData`).
  */
-import { memo, useEffect, useState, useCallback, useRef, useMemo } from 'react'
+import { memo, useEffect, useId, useState, useCallback, useRef, useMemo } from 'react'
 import { useForm, FormProvider, useFormContext, useFieldArray, Controller, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useShallow } from 'zustand/react/shallow'
@@ -20,7 +23,6 @@ import { remSize } from '../../theme/uiTypography'
 import {
   editableFieldInputStyle,
   editableFieldLabelStyle,
-  editableFieldTextareaStyle,
   readonlyFieldInputStyle,
   readonlyFieldLabelStyle,
 } from '../../theme/fieldTokens'
@@ -65,6 +67,8 @@ import {
   applyLinearNextNodeFromGraphEdges,
 } from '../../utils/mergeNodeEditorForm'
 import { ChoiceEditor } from './ChoiceEditor'
+import { DialogueLineText } from '../shared/DialogueLineText'
+import { WriteInSceneLink } from './OpenInSceneLink'
 import { isStoreUndoField, isStoreUndoShortcut } from '../../hooks/useKeyboardShortcuts'
 import { placeCaretAfterRestore } from '../../utils/restoredCaret'
 import { AttributeSkillTestEditor } from './AttributeSkillTestEditor'
@@ -139,21 +143,13 @@ function formValuesFromNode(
   return { id: node.id }
 }
 
-interface NodeEditorPanelProps {
-  /** Place le curseur en fin de réplique dès que le champ existe, puis appelle `onLineFocused`. */
-  focusLine?: boolean
-  onLineFocused?: () => void
-}
-
-export const NodeEditorPanel = memo(function NodeEditorPanel({
-  focusLine = false,
-  onLineFocused,
-}: NodeEditorPanelProps) {
+export const NodeEditorPanel = memo(function NodeEditorPanel() {
   const selectedNodeId = useGraphStore((s) => s.selectedNodeId)
   const selectedNode = useGraphStore(
     useShallow((s) => s.nodes.find((n) => n.id === s.selectedNodeId) ?? null)
   )
   const graphNodes = useGraphStore((s) => s.nodes)
+  const documentId = useGraphStore((s) => s.documentId)
   const {
     updateNode,
     generateFromNode,
@@ -224,6 +220,8 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
   }, [firstValidationFieldError, selectedNodeId, listsReady])
   
   const nodeType = selectedNode?.type || 'dialogueNode'
+  const storeLine = typeof selectedNode?.data?.line === 'string' ? selectedNode.data.line : ''
+  const lineFieldId = useId()
 
   const nodeFieldError = useCallback(
     (field: string): string | undefined =>
@@ -269,7 +267,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
   
   const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = form
   const speakerRegister = register('speaker')
-  const lineRegister = register('line')
   const isFlushingRef = useRef(false)
   const previousSelectedNodeIdRef = useRef<string | null>(null)
   const debouncePushRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -416,18 +413,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
       : ''
   }, [selectedNodeId, selectedNode, nodeType, reset, form, updateNode])
 
-  const lineFieldRef = useRef<HTMLTextAreaElement | null>(null)
-  const hasLineField = selectedNode != null && (nodeType === 'dialogueNode' || nodeType === 'testNode')
-  useEffect(() => {
-    if (!focusLine || !hasLineField) return
-    const field = lineFieldRef.current
-    if (!field) return
-    field.focus()
-    const end = field.value.length
-    field.setSelectionRange(end, end)
-    onLineFocused?.()
-  }, [focusLine, hasLineField, onLineFocused])
-
   // Même nœud sélectionné : le store peut mettre à jour les connexions (génération, edges) sans resélection.
   useEffect(() => {
     if (!selectedNodeId || !selectedNode?.data) return
@@ -467,12 +452,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
 
   const onSubmit = useCallback((data: DialogueNodeData | TestNodeData | EndNodeData) => {
     if (!selectedNodeId || formNodeIdRef.current !== selectedNodeId) return
-    if (nodeType === 'dialogueNode') {
-      const line = (data as DialogueNodeData).line ?? ''
-      if (typeof line === 'string' && line.trim() === '') {
-        toast('Nœud vide - ajouter du texte', 'warning')
-      }
-    }
     const st = useGraphStore.getState()
     const liveNode = st.nodes.find((n) => n.id === selectedNodeId)
     let merged = mergeNodeFormIntoStoreData(
@@ -489,7 +468,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
     if (!isFlushingRef.current) {
       useGraphViewStore.getState().requestSave()
     }
-  }, [selectedNodeId, nodeType, updateNode, toast])
+  }, [selectedNodeId, nodeType, updateNode])
 
   const flushRequested = useGraphViewStore((s) => s.flushRequested)
   useEffect(() => {
@@ -864,34 +843,45 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
           </div>
         )}
         
-        {/* Line (dialogue) */}
+        {/* Réplique : lue dans le store, écrite dans la scène (story 18.5b, A14). */}
         {(nodeType === 'dialogueNode' || nodeType === 'testNode') && (
           <div>
-            <label style={editableFieldLabelStyle()}>Dialogue</label>
-            <textarea
-              {...lineRegister}
-              data-store-undo
-              ref={(el) => {
-                lineRegister.ref(el)
-                lineFieldRef.current = el
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                gap: 9,
               }}
-              onChange={(e) => {
-                void lineRegister.onChange(e)
-                if (selectedNodeId) clearValidationFieldError(selectedNodeId, 'line')
-              }}
-              placeholder="Texte du dialogue..."
-              rows={9}
+            >
+              <span id={lineFieldId} style={readonlyFieldLabelStyle()}>
+                Dialogue
+              </span>
+              <WriteInSceneLink filename={documentId} testId="node-editor-write-in-scene" />
+            </div>
+            <div
+              data-testid="node-editor-line"
+              role="textbox"
+              aria-readonly="true"
+              aria-multiline="true"
+              aria-labelledby={lineFieldId}
               aria-invalid={Boolean(nodeFieldError('line'))}
               style={{
-                ...editableFieldTextareaStyle('9rem'),
-                border: `1px solid ${fieldErrorBorder(
-                  Boolean(nodeFieldError('line') || (errors as FieldErrors<DialogueNodeData>).line),
-                  (errors as FieldErrors<DialogueNodeData>).line
-                    ? theme.state.error.border
-                    : theme.border.secondary,
-                )}`,
+                ...readonlyFieldInputStyle(),
+                minHeight: '9rem',
+                maxHeight: '24rem',
+                overflowY: 'auto',
+                lineHeight: 1.45,
+                color: theme.text.secondary,
+                border: `1px dashed ${fieldErrorBorder(Boolean(nodeFieldError('line')), theme.border.primary)}`,
               }}
-            />
+            >
+              {storeLine.trim() ? (
+                <DialogueLineText text={storeLine} />
+              ) : (
+                <span style={{ fontStyle: 'italic' }}>Réplique vide</span>
+              )}
+            </div>
             <InlineFieldError message={nodeFieldError('line')} />
           </div>
         )}
@@ -1330,15 +1320,17 @@ function ChoicesEditor({ onGenerateForChoice, onCreateEmptyNodeForChoice }: Choi
     const storeChoices = (selectedNode.data?.choices || []) as Choice[]
     if (index < 0 || index >= storeChoices.length) return
     
-    // Obtenir les données du formulaire avant suppression
-    const formData = getValues() as DialogueNodeData
+    // Obtenir les données du formulaire avant suppression. La réplique n'en vient jamais :
+    // elle s'écrit dans la scène, le store a la dernière (story 18.5b, A14).
+    const { line: _staleFormLine, ...formData } = getValues() as DialogueNodeData
+    void _staleFormLine
     
     // Supprimer le choix du tableau des choix du store
     const updatedChoices = storeChoices.filter((_, i) => i !== index)
     
     // Construire les données mises à jour en fusionnant les données du formulaire avec les choix mis à jour
-    // (pour préserver les champs du formulaire comme line, speaker, etc.)
-    const updatedData: DialogueNodeData = {
+    // (pour préserver les champs du formulaire comme speaker, title, etc.)
+    const updatedData: Omit<DialogueNodeData, 'line'> = {
       ...formData,
       choices: updatedChoices.map((sc, i) => {
         // Fusionner avec les données du formulaire pour les choix restants
