@@ -164,7 +164,7 @@ test.describe('Graph — cible de connexion (dropdown)', () => {
     // NodeEditorPanel doit être monté pour le flush avant sauvegarde (handleSave → requestFlush).
     await openNodeEditor(page)
 
-    await expect(page.locator('textarea[name="line"]')).toBeVisible({ timeout: E2E_MS.graphField })
+    await expect(page.getByTestId('node-editor-line')).toBeVisible({ timeout: E2E_MS.graphField })
 
     const combobox = page.getByTestId('connection-target-next-node')
     await expect(combobox).toBeVisible({ timeout: E2E_MS.graphField })

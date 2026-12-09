@@ -1,9 +1,9 @@
 /**
- * Stories 20.2 et 20.7 : carte de 360 px par palier (board `Carte`), un port par réponse,
- * clic qui sélectionne sans écrire, carte à valider, entrée sous condition.
+ * Stories 20.2, 20.7 et 18.5b : carte de 360 px par palier (board `Carte`), un port par réponse,
+ * clic qui monte le champ d'écriture au palier « écrire », carte à valider, entrée sous condition.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ComponentProps, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
@@ -12,6 +12,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
+import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 
 // `Handle` exige le contexte d'un nœud React Flow : un témoin suffit pour lire ses ids.
 vi.mock('reactflow', async (importOriginal) => {
@@ -58,18 +59,23 @@ const baseData = {
 function renderCard(
   selected = false,
   data: Record<string, unknown> = baseData,
-  wrapper: { onClick?: () => void; onDoubleClick?: () => void } = {}
+  wrapper: { onClick?: () => void; onDoubleClick?: () => void } = {},
+  canvasHidden = false
 ) {
   const props = { id: 'START', data, selected } as unknown as ComponentProps<typeof TextCardNode>
   // Le `div` tient la place du nœud React Flow, qui sélectionne au clic et focalise au double-clic.
   return render(
     <ReactFlowProvider>
-      <div {...wrapper}>
-        <TextCardNode {...props} />
-      </div>
+      <TextCardCanvasHiddenContext.Provider value={canvasHidden}>
+        <div {...wrapper}>
+          <TextCardNode {...props} />
+        </div>
+      </TextCardCanvasHiddenContext.Provider>
     </ReactFlowProvider>
   )
 }
+
+const readBox = () => screen.getByTestId('dialogue-line-read')
 
 const card = () => screen.getByTestId('graph-node-content')
 const handleIds = () =>
@@ -95,10 +101,12 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
   it('palier écrire : 360 px, réplique bornée à 12 lignes avec « LIRE TOUT », réponses entières', () => {
     renderCard()
     expect(card().style.width).toBe('360px')
-    const line = screen.getByTestId('text-card-line')
-    expect(line.style.maxHeight).toBe('273px')
-    expect(line.style.overflowY).toBe('hidden')
-    expect(line.textContent?.length).toBeGreaterThan(2300)
+    // 12 lignes de 22,72 px (273 px) dans la boîte du champ (8 + 9 px, board `Carte`).
+    expect(readBox().style.maxHeight).toBe('290px')
+    expect(readBox().style.overflowY).toBe('hidden')
+    // Hors sélection, la molette zoome : la lecture ne la retient pas.
+    expect(readBox().className).not.toContain('nowheel')
+    expect(screen.getByTestId('text-card-line').textContent?.length).toBeGreaterThan(2300)
     expect(screen.getByTestId('text-card-read-all')).toHaveTextContent('▾ LIRE TOUT · CLIC')
     expect(screen.getByTestId('text-card-read-all').style.height).toBe('46px')
     expect(screen.getByText('Réponse testée entière')).toBeInTheDocument()
@@ -113,9 +121,8 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
 
   it('carte sélectionnée : défilement interne sans fondu, poignée « ⋮⋮ »', () => {
     renderCard(true)
-    const line = screen.getByTestId('text-card-line')
-    expect(line.style.overflowY).toBe('auto')
-    expect(line.className).toContain('nowheel')
+    expect(readBox().style.overflowY).toBe('auto')
+    expect(readBox().className).toContain('nowheel')
     expect(screen.queryByTestId('text-card-read-all')).not.toBeInTheDocument()
     expect(screen.getByTestId('text-card-grip')).toHaveTextContent('⋮⋮')
   })
@@ -135,19 +142,22 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     expect(handleIds()).toEqual(EXPECTED_HANDLES)
   })
 
-  it('un clic dans le texte n’ouvre aucun champ d’écriture', () => {
-    renderCard()
-    fireEvent.click(screen.getByTestId('text-card-line'))
-    expect(card().querySelector('textarea')).toBeNull()
-    expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
-    expect(useGraphStore.getState().nodes[0].data.line).toBe(longLine)
-  })
-
-  it('réplique vide et réponse vide sont signalées', () => {
-    renderCard(false, { ...baseData, line: '', choices: [{ text: '' }] })
-    expect(screen.getByTestId('text-card-empty-line')).toHaveTextContent('▲ RÉPLIQUE VIDE')
+  it('réplique vide et réponse vide sont signalées ; vide et écrivable, la réplique invite à écrire', () => {
+    const data = { ...baseData, line: '', choices: [{ text: '' }] }
+    // Le champ lit la réplique dans le store, la carte dans ses données : les deux à jour.
+    useGraphStore.setState({ nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }] })
+    renderCard(false, data)
+    expect(screen.queryByTestId('text-card-empty-line')).not.toBeInTheDocument()
+    expect(readBox()).toHaveTextContent('Écrire la réplique…')
     expect(screen.getByText('Réponse vide')).toBeInTheDocument()
     expect(screen.getByText('▲ RÉPONSE VIDE')).toBeInTheDocument()
+  })
+
+  it('réplique vide en lecture seule : « ▲ RÉPLIQUE VIDE », sans champ', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+    renderCard(false, { ...baseData, line: '' })
+    expect(screen.getByTestId('text-card-empty-line')).toHaveTextContent('▲ RÉPLIQUE VIDE')
+    expect(screen.queryByTestId('dialogue-line-read')).not.toBeInTheDocument()
   })
 
   it.each(['   ', '**'])('réponse « %s » : vide à l’affichage, signalée comme telle à chaque palier', (text) => {
@@ -260,5 +270,139 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       .find((h) => h.dataset.handleType === 'target') as HTMLElement
     expect(entry).not.toHaveTextContent('?')
     expect(entry.getAttribute('aria-label')).toBeNull()
+  })
+
+  describe('écrire dans la carte (story 18.5b)', () => {
+    // Le nœud React Flow sélectionne au clic, après le gestionnaire du champ (bulle).
+    const selectOnClick = { onClick: () => useGraphStore.getState().setSelectedNode('START') }
+    const field = () => screen.getByRole('textbox', { name: 'Réplique de Grish' }) as HTMLTextAreaElement
+
+    beforeEach(() => {
+      useGraphViewStore.getState().clearNodeEditRequest()
+      useGraphStore.setState({ selectedNodeId: null, selectedNodeIds: [] })
+    })
+
+    it('un clic dans la réplique d’une carte non sélectionnée : sélection, champ, « EN ÉCRITURE »', () => {
+      renderCard(false, baseData, selectOnClick)
+      expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
+      fireEvent.click(readBox())
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(field()).toHaveFocus()
+      expect(field().value).toBe(longLine)
+      expect(field().className).toContain('nowheel')
+      expect(field().style.overflowY).toBe('auto')
+      expect(screen.getByTestId('text-card-writing')).toHaveTextContent('EN ÉCRITURE')
+      // Le panneau n'est ni ouvert ni sollicité.
+      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+      expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
+    })
+
+    it('chaque frappe part au store, seule la réplique change', () => {
+      renderCard(false, baseData, selectOnClick)
+      fireEvent.click(readBox())
+      fireEvent.change(field(), { target: { value: 'Nouvelle réplique.' } })
+      const data = useGraphStore.getState().nodes[0].data
+      expect(data.line).toBe('Nouvelle réplique.')
+      expect(data.choices).toEqual(baseData.choices)
+    })
+
+    it('plusieurs cartes sélectionnées au clic : seule la carte reste sélectionnée, aucun champ', () => {
+      useGraphStore.setState({ selectedNodeId: 'START', selectedNodeIds: ['START', 'n1', 'n2'] })
+      renderCard(true, baseData, selectOnClick)
+      fireEvent.click(readBox())
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(card().querySelector('textarea')).toBeNull()
+    })
+
+    it('une autre carte seule sélectionnée : le clic monte le champ', () => {
+      useGraphStore.setState({ selectedNodeId: 'n1', selectedNodeIds: ['n1'] })
+      renderCard(false, baseData, selectOnClick)
+      fireEvent.click(readBox())
+      expect(field()).toHaveFocus()
+    })
+
+    it.each(['read', 'situate'] as const)('palier %s : la carte se sélectionne, aucun champ', (tier) => {
+      useGraphViewStore.setState({ zoomTier: tier })
+      renderCard(false, baseData, selectOnClick)
+      fireEvent.click(card())
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(card().querySelector('textarea')).toBeNull()
+    })
+
+    it('ÉCHAP : texte gardé, focus sur la lecture, « EN ÉCRITURE » retiré', () => {
+      renderCard(true, baseData, selectOnClick)
+      fireEvent.click(readBox())
+      fireEvent.change(field(), { target: { value: 'Gardé.' } })
+      fireEvent.keyDown(field(), { key: 'Escape' })
+      expect(card().querySelector('textarea')).toBeNull()
+      expect(readBox()).toHaveFocus()
+      expect(readBox()).toHaveTextContent('Gardé.')
+      expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+    })
+
+    it('carte à valider en écriture : « EN ÉCRITURE » remplace « À valider »', () => {
+      renderCard(true, { ...baseData, status: 'pending' }, selectOnClick)
+      expect(screen.getByText('À valider')).toBeInTheDocument()
+      fireEvent.click(readBox())
+      expect(screen.queryByText('À valider')).not.toBeInTheDocument()
+      expect(screen.getByTestId('text-card-writing')).toBeInTheDocument()
+    })
+
+    it('le palier change pendant l’écriture : l’en-tête ne dit plus « EN ÉCRITURE »', () => {
+      renderCard(true, baseData, selectOnClick)
+      fireEvent.click(readBox())
+      act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
+      expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
+      act(() => useGraphViewStore.setState({ zoomTier: 'write' }))
+      expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
+      expect(card().querySelector('textarea')).toBeNull()
+    })
+
+    it('invité ou document en lecture seule : lecture, aucun champ, aucun curseur texte', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      const { unmount } = renderCard(true, baseData, selectOnClick)
+      expect(readBox().style.cursor).toBe('default')
+      fireEvent.click(readBox())
+      expect(card().querySelector('textarea')).toBeNull()
+      unmount()
+
+      useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
+      useGraphStore.setState({ canEditDocument: false })
+      renderCard(true, baseData, selectOnClick)
+      fireEvent.click(readBox())
+      expect(card().querySelector('textarea')).toBeNull()
+    })
+
+    it('survol sans champ : filet discret, sans changer la mise en page', () => {
+      renderCard()
+      const before = readBox().style.padding
+      fireEvent.mouseEnter(readBox())
+      expect(readBox().style.boxShadow).toContain('inset 0 0 0 1px')
+      expect(readBox().style.padding).toBe(before)
+      fireEvent.mouseLeave(readBox())
+      expect(readBox().style.boxShadow).toBe('')
+    })
+
+    it('demande d’édition : servie au palier « écrire », curseur en fin ; attend sinon', () => {
+      useGraphViewStore.setState({ zoomTier: 'read' })
+      renderCard(true)
+      act(() => useGraphViewStore.getState().requestNodeEdit('START'))
+      expect(card().querySelector('textarea')).toBeNull()
+      expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
+
+      act(() => useGraphViewStore.setState({ zoomTier: 'write' }))
+      expect(field()).toHaveFocus()
+      expect(field().selectionStart).toBe(longLine.length)
+      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+      expect(screen.getByTestId('text-card-writing')).toBeInTheDocument()
+    })
+
+    it('canvas masqué (vue Script) : la demande reste pour la vue affichée', () => {
+      renderCard(true, baseData, {}, true)
+      act(() => useGraphViewStore.getState().requestNodeEdit('START'))
+      expect(card().querySelector('textarea')).toBeNull()
+      expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
+    })
   })
 })

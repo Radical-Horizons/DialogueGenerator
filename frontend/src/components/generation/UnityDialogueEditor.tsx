@@ -18,7 +18,8 @@ import { mechanicalFormClass } from '../../theme/fieldTokens'
 import { useToast } from '../shared'
 import { InlineFieldError, fieldErrorBorder } from '../shared/InlineFieldError'
 import { AttributeSkillTestEditor } from '../graph/AttributeSkillTestEditor'
-import { OpenInSceneLink } from '../graph/OpenInSceneLink'
+import { OpenInSceneLink, WriteInSceneLink } from '../graph/OpenInSceneLink'
+import { DialogueLineText } from '../shared/DialogueLineText'
 import { TraitRequirementsEditor } from '../shared/TraitRequirementsEditor'
 import { useDialogueEditionNarrow } from '../unityDialogues/DialogueEditionNarrowContext'
 import { useAuthStore } from '../../store/authStore'
@@ -92,7 +93,10 @@ export interface UnityDialogueEditorProps {
    * scroll + focus le nœud concerné (deep-link léger).
    */
   focusNodeId?: string
-  /** Dialogue enregistré : lien « OUVRIR DANS LA SCÈNE » vers la même scène (story 20.5). */
+  /**
+   * Dialogue enregistré : lien « OUVRIR DANS LA SCÈNE » vers la même scène (story 20.5). Sa
+   * réplique s'écrit alors dans la scène et se lit ici (story 18.5b, A14).
+   */
   openInSceneFilename?: string
 }
 
@@ -981,19 +985,52 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                 <InlineFieldError message={getFieldError(node.id, 'speaker')} />
               </div>
 
-              {/* Line (éditable) */}
+              {/* Réplique : écrite dans la scène quand le dialogue en a une (A14), sinon ici. */}
               <div style={{ marginBottom: '1rem' }}>
-                <label
+                <div
                   style={{
-                    display: 'block',
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    gap: 9,
                     marginBottom: '0.5rem',
-                    color: theme.text.primary,
-                    fontSize: `${chrome.labelFontRem}rem`,
-                    fontWeight: 500,
                   }}
                 >
-                  Dialogue (texte):
-                </label>
+                  <label
+                    id={`edition-line-label-${node.id}`}
+                    style={{
+                      display: 'block',
+                      color: theme.text.primary,
+                      fontSize: `${chrome.labelFontRem}rem`,
+                      fontWeight: 500,
+                    }}
+                  >
+                    Dialogue (texte):
+                  </label>
+                  {openInSceneFilename && (
+                    <WriteInSceneLink filename={openInSceneFilename} testId="edition-write-in-scene" />
+                  )}
+                </div>
+                {openInSceneFilename ? (
+                  <div
+                    data-testid="edition-line-readonly"
+                    aria-labelledby={`edition-line-label-${node.id}`}
+                    style={{
+                      padding: chrome.inputPadding,
+                      border: `1px dashed ${fieldErrorBorder(Boolean(getFieldError(node.id, 'line')), theme.border.primary)}`,
+                      borderRadius: '4px',
+                      color: theme.text.primary,
+                      lineHeight: 1.5,
+                      minWidth: 0,
+                    }}
+                  >
+                    {node.line?.trim() ? (
+                      <DialogueLineText text={node.line} />
+                    ) : (
+                      <span style={{ fontStyle: 'italic', color: theme.text.secondary }}>Réplique vide</span>
+                    )}
+                  </div>
+                ) : (
                 <textarea
                   value={node.line || ''}
                   onChange={(e) => updateNodeLine(node.id, e.target.value)}
@@ -1013,6 +1050,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                     resize: 'vertical',
                   }}
                 />
+                )}
                 <InlineFieldError message={getFieldError(node.id, 'line')} />
               </div>
 

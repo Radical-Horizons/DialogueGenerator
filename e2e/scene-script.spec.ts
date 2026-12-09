@@ -1,7 +1,9 @@
 /**
  * Story 20.6 lot A : vue Script d'une scène seedée — ALT+1, suivre une réponse, choisir une
  * issue, Écrire la suite (réplique vide reliée, enregistrée, retirée par CTRL+Z). Lot B : TAB
- * vers la suite vide suivante, CTRL+CLIC ouvre la réplique dans le graphe. Aucun appel LLM.
+ * vers la suite vide suivante, CTRL+CLIC ouvre la réplique dans le graphe.
+ * Story 18.5b : la réplique s'écrit dans son bloc (un clic, ÉCHAP) et survit au rechargement ;
+ * « Écrire » ouvre le champ de la réplique créée. Aucun appel LLM.
  */
 import { test, expect, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -78,7 +80,10 @@ test.describe('Vue Script (story 20.6)', () => {
     const slot = page.getByRole('region', { name: 'Suite à écrire' })
     await expect(slot).toContainText('SUITE DE LA RÉPONSE 01 — À ÉCRIRE')
     await slot.getByRole('button', { name: /Écrire la réplique de Forgeron…/ }).click()
-    await expect(page.getByRole('article', { name: 'Réplique Sans titre de Forgeron' })).toBeVisible()
+    const created = page.getByRole('article', { name: 'Réplique Sans titre de Forgeron' })
+    await expect(created).toBeVisible()
+    // Story 18.5b : le champ de la réplique créée est ouvert, curseur posé.
+    await expect(created.getByRole('textbox', { name: 'Réplique de Forgeron' })).toBeFocused()
     let newId = ''
     await expect
       .poll(async () => {
@@ -111,6 +116,55 @@ test.describe('Vue Script (story 20.6)', () => {
     await page.reload()
     await expect(page.getByRole('article', { name: 'Réplique Échec de Forgeron' })).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect(page.getByTestId('script-crumb')).toHaveText('START › 02 › ÉCHEC › 01')
+  })
+
+  test('écrire dans le bloc : un clic, la frappe, ÉCHAP, rechargement — le texte est gardé (18.5b) @smoke', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Script e2e ${id}`,
+      nodes: [
+        {
+          id: 'START',
+          speaker: 'Forgeron',
+          line: 'Bienvenue à la forge.',
+          choices: [{ choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' }],
+        },
+        { id: 'node-lame', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-2', text: 'Belle.' }] },
+      ],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    const block = page.getByRole('article', { name: 'Réplique La lame de Forgeron' })
+    await expect(block).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    await block.getByText('Elle chante encore.').click()
+    const field = block.getByRole('textbox', { name: 'Réplique de Forgeron' })
+    await expect(field).toBeFocused()
+    await expect(block.getByText('EN ÉCRITURE')).toBeVisible()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' Écoutez.')
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveCount(0)
+    await expect(block).toContainText('Elle chante encore. Écoutez.')
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as { document?: { nodes?: Array<{ id: string; line?: string }> } }
+          return body.document?.nodes?.find((n) => n.id === 'node-lame')?.line
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toBe('Elle chante encore. Écoutez.')
+
+    await page.reload()
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toContainText(
+      'Elle chante encore. Écoutez.',
+      { timeout: E2E_MS.graphLoad },
+    )
   })
 
   test('ouverte en vue Script, Écrire puis ALT+2 : la réplique est mesurée et dans le cadre du graphe', async ({ page, request }, testInfo) => {

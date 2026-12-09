@@ -7,6 +7,7 @@
  * Lot B : chrome du board (barrette de zoom à palier, carte, lentille, aide de gestes), cadre
  * des répliques jamais atteintes au palier « situer », un seul chemin entre Script et Graphe,
  * `/graph-editor` redirigé vers la scène.
+ * Story 18.5b : un clic dans la réplique d'une carte y pose le curseur ; la saisie survit au rechargement.
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -141,7 +142,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     // L'ouverture sélectionne START : sa réplique défile, sans fondu ; désélectionnée, le fondu revient.
     await focusAtFullZoom(page, 'START')
     await expect(start.getByTestId('text-card-grip')).toHaveText('⋮⋮')
-    await expect(start.getByTestId('text-card-line')).toHaveCSS('overflow-y', 'auto')
+    await expect(start.getByTestId('dialogue-line-read')).toHaveCSS('overflow-y', 'auto')
     await expect(start.getByTestId('text-card-read-all')).toHaveCount(0)
     await page.locator('.react-flow__pane').click({ position: { x: 8, y: 8 } })
     await expect(start.getByTestId('text-card-read-all')).toHaveText('▾ LIRE TOUT · CLIC')
@@ -184,6 +185,46 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect(page.locator('[data-card="text"]')).toHaveCount(0)
     await expect.poll(() => storePosition(page, 'node-a')).toEqual(topToBottom['node-a'])
+  })
+
+  test('écrire dans la carte : un clic, la frappe, ÉCHAP, rechargement — le texte est gardé (18.5b)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    await focusAtFullZoom(page, 'node-a')
+    const card = page.locator('.react-flow__node[data-id="node-a"]')
+
+    await card.getByTestId('dialogue-line-read').click()
+    const field = card.getByRole('textbox', { name: 'Réplique de Forgeron' })
+    await expect(field).toBeFocused()
+    await expect(card.getByTestId('text-card-writing')).toHaveText('EN ÉCRITURE')
+    // L'inspecteur reste en lecture : le formulaire du nœud n'est pas ouvert.
+    await expect(page.getByTestId('graph-inspector-node-editor')).toHaveCount(0)
+
+    await page.keyboard.press('End')
+    await page.keyboard.type(' *Il sourit.*')
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveCount(0)
+    await expect(card.getByTestId('text-card-writing')).toHaveCount(0)
+    await expect(card.getByTestId('dialogue-line-read')).toContainText('Il sourit.')
+
+    const expected = 'Elle chante encore. *Il sourit.*'
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as { document?: { nodes?: Array<{ id: string; line?: string }> } }
+          return body.document?.nodes?.find((n) => n.id === 'node-a')?.line
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toBe(expected)
+
+    await page.reload()
+    await expect(page.locator('.react-flow__node[data-id="START"] [data-card="text"]')).toBeVisible({
+      timeout: E2E_MS.graphLoad,
+    })
+    await focusAtFullZoom(page, 'node-a')
+    await expect(card.getByTestId('dialogue-line-read')).toContainText('Il sourit.')
   })
 
   test('carte à valider : « Garder » depuis son pied', async ({ page, request }, testInfo) => {

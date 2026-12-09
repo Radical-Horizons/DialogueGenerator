@@ -141,10 +141,9 @@ vi.mock('../../store/graphViewStore', () => ({
   ),
 }))
 
+// Story 18.5b : la réplique du panneau est en lecture seule, plus de curseur à y poser.
 vi.mock('./NodeEditorPanel', () => ({
-  NodeEditorPanel: ({ focusLine }: { focusLine?: boolean }) => (
-    <div data-testid="node-editor-panel-mock" data-focus-line={String(Boolean(focusLine))} />
-  ),
+  NodeEditorPanel: () => <div data-testid="node-editor-panel-mock" />,
 }))
 
 vi.mock('./GraphInspectorNodeSummary', () => ({
@@ -308,7 +307,7 @@ describe('GraphEditor — inspecteur du nœud sélectionné (2e)', () => {
     mockGraphView.nodeEditRequest = 'n1'
     render(<GraphEditor />)
 
-    expect(await screen.findByTestId('node-editor-panel-mock')).toHaveAttribute('data-focus-line', 'true')
+    expect(await screen.findByTestId('node-editor-panel-mock')).toBeInTheDocument()
     expect(screen.queryByTestId('node-summary-mock')).not.toBeInTheDocument()
     expect(mockGraphView.clearNodeEditRequest).toHaveBeenCalled()
   })
@@ -324,7 +323,7 @@ describe('GraphEditor — inspecteur du nœud sélectionné (2e)', () => {
     expect(mockGraphView.clearNodeEditRequest).toHaveBeenCalled()
   })
 
-  it('« Éditer » depuis un autre onglet ramène sur NŒUD et place le curseur dans la réplique', async () => {
+  it('« Éditer » depuis un autre onglet ramène sur NŒUD en édition', async () => {
     useUiLayoutStore.setState({ inspectorTab: 'health' })
     const { rerender } = render(<GraphEditor />)
     expect(screen.queryByTestId('node-summary-mock')).not.toBeInTheDocument()
@@ -332,9 +331,8 @@ describe('GraphEditor — inspecteur du nœud sélectionné (2e)', () => {
     mockGraphView.nodeEditRequest = 'n1'
     rerender(<GraphEditor />)
 
-    const panel = await screen.findByTestId('node-editor-panel-mock')
+    expect(await screen.findByTestId('node-editor-panel-mock')).toBeInTheDocument()
     expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
-    expect(panel).toHaveAttribute('data-focus-line', 'true')
   })
 
   it('une demande pour un autre nœud laisse la lecture', async () => {

@@ -354,7 +354,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
     })
     renderShell('/scene?scene=forgeron&vue=script')
     const opening = await screen.findByRole('article', { name: 'Réplique Ouverture de Grish' })
-    fireEvent.click(within(opening).getByText('Bonjour.'), { ctrlKey: true })
+    // Absente du graphe, la réplique n'a pas de champ à lire : le CTRL+CLIC vise l'en-tête du bloc.
+    fireEvent.click(within(opening).getByText('Grish'), { ctrlKey: true })
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
     expect(useGraphStore.getState().selectedNodeId).toBe('START')
     // Le canvas (ici un bouchon) sert la demande une fois affiché.
@@ -381,7 +382,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
     })
     renderShell('/scene?scene=forgeron&vue=script')
     const opening = await screen.findByRole('article', { name: 'Réplique Ouverture de Grish' })
-    fireEvent.click(within(opening).getByText('Bonjour.'), { ctrlKey: true })
+    // Absente du graphe, la réplique n'a pas de champ à lire : le CTRL+CLIC vise l'en-tête du bloc.
+    fireEvent.click(within(opening).getByText('Grish'), { ctrlKey: true })
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
     expect(useGraphViewStore.getState().focusQueue).toEqual([])
   })
@@ -925,7 +927,11 @@ describe('SceneShell — un seul chemin entre Script et Graphe (story 20.7, lot 
     useGraphStore.setState({
       documentId: 'forgeron.json',
       document: { title: 'Forgeron', nodes: DOC_NODES },
-      nodes: [...DOC_NODES.map((n) => canvasNode(n.id)), canvasNode('test-node-A-choice-0', 'testNode')],
+      // La réplique d'un bloc se lit dans la projection du graphe (champ de 18.5b).
+      nodes: [
+        ...DOC_NODES.map((n) => ({ ...canvasNode(n.id), data: n })),
+        canvasNode('test-node-A-choice-0', 'testNode'),
+      ],
     })
     scrolled.length = 0
     Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {

@@ -177,12 +177,11 @@ export function GraphEditor({
   /**
    * 2e : l'onglet NŒUD s'ouvre en lecture ; « éditer » bascule sur le formulaire.
    * Changer de nœud ramène la lecture — on regarde d'abord, on modifie ensuite.
-   * Exception : une demande d'édition (`nodeEditRequest` — nœud créé à la main, « Éditer »
-   * du menu contextuel) ouvre le formulaire, y compris sur le nœud déjà sélectionné.
+   * Hors scène, une demande d'édition (`nodeEditRequest` — nœud créé à la main, « Éditer »
+   * du menu contextuel) ouvre le formulaire, y compris sur le nœud déjà sélectionné. En scène,
+   * elle va au champ d'écriture de la carte ou du bloc (story 18.5b) : jamais au panneau.
    */
   const [nodeInspectorEditing, setNodeInspectorEditing] = useState(false)
-  const [focusNodeLine, setFocusNodeLine] = useState(false)
-  /** Éditer, c'est pouvoir écrire tout de suite : onglet NŒUD visible, curseur dans la réplique. */
   // Mesure du retrait de l'inspecteur (20.15) : un passage en édition compte une fois par nœud,
   // même quand la sélection et la demande d'édition déclenchent toutes deux `openNodeEditor`.
   // Seule une édition dans l'inspecteur affiché compte (posé à chaque rendu, plus bas).
@@ -197,27 +196,34 @@ export function GraphEditor({
     }
     layout.setInspectorTab('node')
     setNodeInspectorEditing(true)
-    setFocusNodeLine(true)
   }, [])
-  const handleNodeLineFocused = useCallback(() => setFocusNodeLine(false), [])
   const nodeEditRequest = useGraphViewStore((s) => s.nodeEditRequest)
+  // En scène, la réplique d'un nœud de dialogue s'écrit dans son champ (carte ou bloc du Script),
+  // qui sert la demande ; les autres nœuds (test…) n'ont que le formulaire.
+  const editRequestGoesToForm = useCallback(
+    (nodeId: string) =>
+      !isScene ||
+      useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.type !== 'dialogueNode',
+    [isScene]
+  )
   useEffect(() => {
     const { nodeEditRequest, clearNodeEditRequest } = useGraphViewStore.getState()
-    if (nodeEditRequest != null) clearNodeEditRequest()
-    if (nodeEditRequest != null && nodeEditRequest === selectedNodeId) {
+    const toForm = nodeEditRequest != null && editRequestGoesToForm(nodeEditRequest)
+    if (toForm) clearNodeEditRequest()
+    if (toForm && nodeEditRequest === selectedNodeId) {
       openNodeEditor()
     } else {
       countedEditNodeRef.current = undefined
       setNodeInspectorEditing(false)
-      setFocusNodeLine(false)
     }
-  }, [selectedNodeId, openNodeEditor])
+  }, [selectedNodeId, openNodeEditor, editRequestGoesToForm])
   // Une demande visant un autre nœud attend sa sélection : l'effet ci-dessus la traitera.
   useEffect(() => {
     if (nodeEditRequest == null || nodeEditRequest !== selectedNodeId) return
+    if (!editRequestGoesToForm(nodeEditRequest)) return
     useGraphViewStore.getState().clearNodeEditRequest()
     openNodeEditor()
-  }, [nodeEditRequest, selectedNodeId, openNodeEditor])
+  }, [nodeEditRequest, selectedNodeId, openNodeEditor, editRequestGoesToForm])
 
   const canvasHidden = isScene && sceneView !== 'graphe'
   const savedCardsDirection = useGraphStore((s) => textCardsDirection(s.layout))
@@ -396,7 +402,7 @@ export function GraphEditor({
           {nodeInspectorEditing ? (
             // Même gouttière que l'en-tête et la vue lecture : sinon les champs collent au bord.
             <div data-testid="graph-inspector-node-editor" style={{ padding: '0 18px 14px' }}>
-              <NodeEditorPanel focusLine={focusNodeLine} onLineFocused={handleNodeLineFocused} />
+              <NodeEditorPanel />
             </div>
           ) : (
             <GraphInspectorNodeSummary

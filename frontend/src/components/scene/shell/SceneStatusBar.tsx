@@ -24,7 +24,7 @@ import type { SceneView } from './sceneRoute'
 
 type StatusPopover = 'health' | 'model' | 'shortcuts'
 
-/** Aide de gestes du board `Graphe`, telle quelle (libellé cible de 18.5b et 20.9). */
+/** Aide de gestes du board `Graphe`, telle quelle : le clic dans le texte écrit depuis 18.5b, L attend 20.9. */
 export const GRAPH_GESTURE_HINT = 'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE'
 
 export interface SceneStatusBarProps {

@@ -21,9 +21,10 @@ vi.mock('../unityDialogues/DialogueSharingModal', () => ({ DialogueSharingModal:
 vi.mock('../unityDialogues/DialoguePermissionsPanel', () => ({ DialoguePermissionsPanel: () => null }))
 vi.mock('../unityDialogues/DialogueMetadataPanel', () => ({ DialogueMetadataPanel: () => null }))
 
-function documentAt(line: string, revision: number) {
+// Story 18.5b : la réplique est en lecture seule ici, le champ témoin est le locuteur.
+function documentAt(speaker: string, revision: number) {
   return {
-    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker: 'NPC', line }] },
+    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker, line: 'Bonjour.' }] },
     schemaVersion: '1.2.0',
     revision,
     capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true },

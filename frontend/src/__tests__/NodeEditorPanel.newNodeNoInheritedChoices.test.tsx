@@ -71,6 +71,6 @@ describe('NodeEditorPanel - nouveau nœud sélectionné avant son ajout au store
     const created = useGraphStore.getState().nodes.find((n) => n.id === 'n3')
     expect(created?.data.choices).toEqual([])
     expect(created?.data.line).toBe('')
-    expect((screen.getByPlaceholderText('Texte du dialogue...') as HTMLTextAreaElement).value).toBe('')
+    expect(screen.getByTestId('node-editor-line')).toHaveTextContent('Réplique vide')
   })
 })

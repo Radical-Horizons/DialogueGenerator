@@ -29,6 +29,7 @@ import ReactFlow, {
 import 'reactflow/dist/style.css'
 import { DialogueNode, TestNode, EndNode } from './nodes'
 import { TextCardNode } from './nodes/TextCardNode'
+import { TextCardCanvasHiddenContext } from './nodes/textCardCanvasContext'
 import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
@@ -868,6 +869,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     <div ref={ref} style={{ width: '100%', height: '100%', position: 'relative' }}>
       <GraphCanvasInner hidden={hidden} />
       {textCards && <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />}
+      <TextCardCanvasHiddenContext.Provider value={hidden}>
       <ReactFlow
         nodes={shownNodes}
         edges={edges}
@@ -1029,6 +1031,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           </>
         )}
       </ReactFlow>
+      </TextCardCanvasHiddenContext.Provider>
       {menu && (
         <NodeContextMenu
           {...menu}

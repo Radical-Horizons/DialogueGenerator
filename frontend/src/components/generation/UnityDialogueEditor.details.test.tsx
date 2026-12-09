@@ -21,9 +21,9 @@ vi.mock('../unityDialogues/DialogueSharingModal', () => ({ DialogueSharingModal:
 vi.mock('../unityDialogues/DialoguePermissionsPanel', () => ({ DialoguePermissionsPanel: () => null }))
 vi.mock('../unityDialogues/DialogueMetadataPanel', () => ({ DialogueMetadataPanel: () => null }))
 
-function documentFor(line: string) {
+function documentFor(line: string, speaker = 'NPC') {
   return {
-    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker: 'NPC', line }] },
+    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker, line }] },
     schemaVersion: '1.2.0',
     revision: 1,
     capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true },
@@ -39,21 +39,23 @@ describe('Éditer — changement de dialogue', () => {
     })
   })
 
+  // Story 18.5b : la réplique s'écrit dans la scène ; le locuteur reste éditable ici.
   it('enregistre la frappe en cours dans le dialogue quitté, pas dans le suivant', async () => {
     vi.mocked(documentsAPI.getDocument).mockImplementation(async (id: string) =>
-      documentFor(id === 'A' ? 'Ligne A' : 'Ligne B'),
+      id === 'A' ? documentFor('Ligne A', 'Grish') : documentFor('Ligne B', 'Valkazer'),
     )
     const { rerender } = render(<UnityDialogueDetails filename="A.json" onClose={vi.fn()} />)
-    const field = await screen.findByDisplayValue('Ligne A')
-    fireEvent.change(field, { target: { value: 'Ligne A ceci est un test' } })
+    const field = await screen.findByDisplayValue('Grish')
+    fireEvent.change(field, { target: { value: 'Grish le forgeron' } })
 
     rerender(<UnityDialogueDetails filename="B.json" onClose={vi.fn()} />)
 
     await waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1))
     const [docId, body] = vi.mocked(documentsAPI.putDocument).mock.calls[0]
     expect(docId).toBe('A')
-    expect((body.document.nodes as UnityDialogueNode[])[0].line).toBe('Ligne A ceci est un test')
-    expect(await screen.findByDisplayValue('Ligne B')).toBeInTheDocument()
+    expect((body.document.nodes as UnityDialogueNode[])[0].speaker).toBe('Grish le forgeron')
+    expect((body.document.nodes as UnityDialogueNode[])[0].line).toBe('Ligne A')
+    expect(await screen.findByDisplayValue('Valkazer')).toBeInTheDocument()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
@@ -66,6 +68,17 @@ describe('Éditer — changement de dialogue', () => {
     const link = await screen.findByTestId('edition-open-in-scene')
     expect(link).toHaveAttribute('href', '/scene?scene=forgeron&vue=graphe')
     expect(link).toHaveTextContent('OUVRIR DANS LA SCÈNE')
+  })
+
+  it('réplique en lecture seule avec un lien « Écrire dans la scène » vers la vue Script (story 18.5b)', async () => {
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue(documentFor('*Il pose le marteau.* Bonjour.'))
+    render(<UnityDialogueDetails filename="forgeron.json" onClose={vi.fn()} />)
+    const line = await screen.findByTestId('edition-line-readonly')
+    expect(line).toHaveTextContent('Il pose le marteau.')
+    expect(line).toHaveTextContent('Bonjour.')
+    expect(line.querySelector('textarea')).toBeNull()
+    expect(screen.queryByDisplayValue('*Il pose le marteau.* Bonjour.')).not.toBeInTheDocument()
+    expect(screen.getByTestId('edition-write-in-scene')).toHaveAttribute('href', '/scene?scene=forgeron&vue=script')
   })
 
   it('scène neuve sans réplique : le lien vers la scène reste là', async () => {
@@ -110,7 +123,8 @@ describe('Éditer — changement de dialogue', () => {
       capabilities: { can_read: true, can_edit: false, can_delete: false, is_owner: false },
     })
     render(<UnityDialogueDetails filename="A.json" onClose={vi.fn()} />)
-    expect(await screen.findByDisplayValue('Ligne A')).toBeDisabled()
+    expect(await screen.findByDisplayValue('NPC')).toBeDisabled()
+    expect(screen.getByTestId('edition-line-readonly')).toHaveTextContent('Ligne A')
     expect(screen.getByTestId('unity-dialogue-editor-readonly')).toHaveTextContent(/mode invité/i)
   })
 })
