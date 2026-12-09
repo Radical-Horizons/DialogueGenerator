@@ -461,7 +461,7 @@ function updateDialogueNodeDirectly(
 }
 
 /**
- * Prototype 20.2 : une frappe dans une carte ne touche que la réplique. On l'écrit dans le
+ * Cartes de la scène (20.2) : une frappe ne touche que la réplique. On l'écrit dans le
  * nœud et dans le document sans reprojeter le graphe ni comparer tout son contenu.
  */
 function patchLineOnly(nodeId: string, line: unknown, state: GraphState): Partial<GraphState> {

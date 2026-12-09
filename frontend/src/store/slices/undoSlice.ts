@@ -32,7 +32,7 @@ function cloneSnapshot(state: {
   document: Record<string, unknown> | null
   layout: Record<string, unknown> | null
 }): GraphSnapshot {
-  // Prototype 20.2 : même copie, sans repasser par le texte JSON.
+  // Cartes de la scène (20.2) : même copie, sans repasser par le texte JSON.
   const clone = isTextCardsWorkingLayout(state.layout)
     ? cloneJson
     : <T>(value: T) => JSON.parse(JSON.stringify(value)) as T

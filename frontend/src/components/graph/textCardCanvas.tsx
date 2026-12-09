@@ -1,23 +1,24 @@
 /**
- * Comportements du canvas propres au prototype de cartes de texte (Story 20.2) : palier de
- * zoom posé à la fin des mouvements et sortie de l'écriture.
+ * Comportements du canvas propres aux cartes de texte de la scène (stories 20.2, 20.7) :
+ * palier de zoom posé à la fin des mouvements, carte sélectionnée ramenée en vue.
  */
 import { useEffect } from 'react'
-import { useStore } from 'reactflow'
+import { useReactFlow, useStore, useStoreApi } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { zoomTierForZoom } from '../../utils/zoomTiers'
+import { revealTallCardViewportY } from '../../utils/textCardLayout'
 
 /** Délai de stabilité d'un zoom programmé, que React Flow ne signale pas par `onMoveEnd`. */
 const PROGRAMMATIC_ZOOM_SETTLE_MS = 120
-
 export function TextCardCanvasEffects({
   gestureRef,
 }: {
   gestureRef: React.MutableRefObject<boolean>
 }) {
   const zoom = useStore((s) => s.transform[2])
+  const storeApi = useStoreApi()
+  const { getNode, setViewport } = useReactFlow()
 
   // Pendant un geste, rien : c'est `onMoveEnd` qui pose le palier. Les zooms programmés
   // (ajuster, boutons, recentrage) n'émettent pas `onMoveEnd` : ils sont repris ici.
@@ -31,20 +32,27 @@ export function TextCardCanvasEffects({
     return () => window.clearTimeout(timer)
   }, [zoom, gestureRef])
 
-  const writingNodeId = useGraphViewStore((s) => s.writingNodeId)
+  // Une carte peut dépasser l'écran (réponses jamais coupées) : la sélectionner la fait
+  // défiler en vue, son haut sous le bord du canvas (README § 14, écart 3).
   const selectedNodeId = useGraphStore((s) => s.selectedNodeId)
-  const documentId = useGraphStore((s) => s.documentId)
-  const inspectorTab = useUiLayoutStore((s) => s.inspectorTab)
-
-  // Rouvrir l'inspecteur ou changer de nœud rend la main : un seul écrivain à la fois.
   useEffect(() => {
-    const { writingNodeId: current, setWritingNode } = useGraphViewStore.getState()
-    if (current != null && (selectedNodeId !== current || inspectorTab !== null)) {
-      setWritingNode(null)
-    }
-  }, [writingNodeId, selectedNodeId, inspectorTab])
-
-  useEffect(() => () => useGraphViewStore.getState().setWritingNode(null), [documentId])
+    if (!selectedNodeId) return
+    const frame = window.requestAnimationFrame(() => {
+      const node = getNode(selectedNodeId)
+      if (!node || node.type !== 'dialogueNode' || !node.height) return
+      const { transform, height: paneHeight } = storeApi.getState()
+      const [x, viewportY, currentZoom] = transform
+      const y = revealTallCardViewportY({
+        cardY: node.positionAbsolute?.y ?? node.position.y,
+        cardHeight: node.height,
+        zoom: currentZoom,
+        viewportY,
+        paneHeight,
+      })
+      if (y !== null) setViewport({ x, y, zoom: currentZoom }, { duration: 200 })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [selectedNodeId, getNode, setViewport, storeApi])
 
   return null
 }

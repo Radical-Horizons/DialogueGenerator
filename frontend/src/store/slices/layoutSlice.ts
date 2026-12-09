@@ -12,7 +12,7 @@ import {
   mergeLayoutWithNodePositions,
   syncDocAndLayout,
 } from '../../utils/syncDocLayout'
-import { useUiLayoutStore } from '../uiLayoutStore'
+import { relayoutTextCards, TEXT_CARDS_DIRECTION_KEY } from '../../utils/textCardLayout'
 
 export type LayoutSlice = Pick<
   GraphState,
@@ -32,15 +32,18 @@ export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = 
         get()._pushUndoSnapshot()
         const { calculateDagreLayout } = await import('../../utils/dagreLayout')
         // Comme au chargement : les barres de test gardent la place que dagre leur donne.
-        // Un layout du prototype (20.2) se redispose toujours en cartes, gauche → droite.
-        const disposed = isTextCardsWorkingLayout(state.layout)
-          ? (await import('../../utils/textCardLayout')).calculateTextCardLayout(
+        // Les cartes de la scène se redisposent de gauche à droite, ou de haut en bas dans
+        // l'ordre des frères du graphe d'avant (`nodesTB`) ; le résultat reste sous `nodesLR`,
+        // la direction sous `nodesLRDirection`, que suivent les générations suivantes.
+        const textCards = isTextCardsWorkingLayout(state.layout)
+        const cardsDirection = direction === 'TB' ? 'TB' : 'LR'
+        const disposed = textCards
+          ? relayoutTextCards(
               state.nodes,
               state.edges,
-              {
-                spacingMode: state.layoutSpacingMode,
-                showTestBars: useUiLayoutStore.getState().textCardsTestBars,
-              }
+              state.layout,
+              state.layoutSpacingMode,
+              cardsDirection
             )
           : calculateDagreLayout(state.nodes, state.edges, {
               direction: direction as 'TB' | 'LR' | 'BT' | 'RL',
@@ -49,16 +52,23 @@ export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = 
         const layoutedNodes = normalizeTestBarsAfterLayout(disposed, state.edges).nodes
         // `layout` est la source des positions projetées : sans ce sync, le déplacement
         // suivant rejoue les anciennes positions et annule la disposition.
+        const baseLayout =
+          textCards && state.layout
+            ? { ...state.layout, [TEXT_CARDS_DIRECTION_KEY]: cardsDirection }
+            : state.layout
         const synced =
-          state.document != null && state.layout != null
+          state.document != null && baseLayout != null
             ? syncDocAndLayout(
                 layoutedNodes,
                 state.edges,
-                state.layout as Record<string, unknown>,
+                baseLayout as Record<string, unknown>,
                 state.document as Record<string, unknown>
               )
             : null
-        set({ nodes: layoutedNodes, ...(synced ?? {}) })
+        set({
+          nodes: layoutedNodes,
+          ...(synced ?? (baseLayout !== state.layout ? { layout: baseLayout } : {})),
+        })
         get().markDirty()
         return
       }
@@ -114,9 +124,10 @@ export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = 
     if (pushUndoSnapshot) get()._pushUndoSnapshot()
     const state = get()
 
-    // Prototype 20.2 sans barres de test : rien d'autre ne dépend de la position, et
-    // reprojeter tout le document à chaque image du glisser coûtait ~250 ms à 500 répliques.
-    if (isTextCardsWorkingLayout(state.layout) && !useUiLayoutStore.getState().textCardsTestBars) {
+    // Cartes de la scène (voie courte de 20.2) : rien d'autre ne dépend de la position (les
+    // barres de test ont la leur dans le layout), et reprojeter tout le document à chaque
+    // image du glisser coûtait ~250 ms à 500 répliques.
+    if (isTextCardsWorkingLayout(state.layout)) {
       get().moveNodes({ [nodeId]: position })
       if (!skipMarkDirty) get().markDirty()
       return

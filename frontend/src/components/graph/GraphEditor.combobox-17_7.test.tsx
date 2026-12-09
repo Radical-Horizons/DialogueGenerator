@@ -109,6 +109,7 @@ const graphStoreState = {
   setSelectedNode: vi.fn(),
   setHighlightedNodes: vi.fn(),
   exportToUnity: vi.fn(() => '[]'),
+  setTextCardsMode: vi.fn(),
 }
 
 vi.mock('../../store/graphStore', () => ({

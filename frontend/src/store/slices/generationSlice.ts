@@ -22,7 +22,13 @@ import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
 import { normalizeTestBars, normalizeTestBarsAfterLayout } from '../../utils/graphNormalizers'
-import { syncDocAndLayout } from '../../utils/syncDocLayout'
+import { isTextCardsWorkingLayout, syncDocAndLayout } from '../../utils/syncDocLayout'
+import {
+  estimateTextCardHeight,
+  relayoutTextCards,
+  textCardChildPosition,
+  textCardsDirection,
+} from '../../utils/textCardLayout'
 import {
   childNodeTopLeftX,
   childNodeTopLeftY,
@@ -449,6 +455,26 @@ export const createGenerationSlice: StateCreator<
       const parentChoicesCount = Array.isArray(parentNode.data?.choices)
         ? parentNode.data.choices.length
         : 0
+      // Cartes de la scène : hauteurs estimées des frères, pour les poser sans chevauchement.
+      const textCards = isTextCardsWorkingLayout(state.layout)
+      const generatedHeights = textCards
+        ? nodesToAdd.map(({ node }) =>
+            estimateTextCardHeight({
+              data: { ...node, status: totalToAdd === 1 ? 'pending' : 'accepted' },
+            })
+          )
+        : []
+      const cardSiblingHeights = (choiceSpecific: boolean, index: number): number[] => {
+        if (!choiceSpecific) return generatedHeights
+        const parentChoices = (parentNode.data?.choices ?? []) as Array<{ targetNode?: string }>
+        return parentChoices.map((choice, choiceIndex) => {
+          const existing =
+            choiceIndex === targetChoiceIndex
+              ? undefined
+              : state.nodes.find((node) => node.id === choice?.targetNode)
+          return existing ? estimateTextCardHeight(existing) : generatedHeights[index]
+        })
+      }
       nodesToAdd.forEach(({ node: generatedNode }, index) => {
         const isBatchOrTestNode = isBatch || (isTestNode && totalToAdd > 1)
         const isChoiceSpecific = !isBatchOrTestNode && targetChoiceIndex !== null && parentChoicesCount > 0
@@ -495,16 +521,27 @@ export const createGenerationSlice: StateCreator<
             data: nodeData,
           })
         }
+        // Cartes de la scène : dans la direction enregistrée (`nodesLRDirection`).
+        const position = textCards
+          ? textCardChildPosition({
+              parent: parentNode,
+              siblingIndex,
+              siblingHeights: cardSiblingHeights(isChoiceSpecific, index),
+              spacingMode: state.layoutSpacingMode,
+              direction: textCardsDirection(state.layout),
+            })
+          : {
+              x: childX + branchOffset.dx,
+              y:
+                childNodeTopLeftY({
+                  parentY: parentNode.position.y,
+                  parentHeight,
+                }) + branchOffset.dy,
+            }
         const newNode: Node = {
           id: generatedNode.id,
           type: 'dialogueNode',
-          position: {
-            x: childX + branchOffset.dx,
-            y: childNodeTopLeftY({
-              parentY: parentNode.position.y,
-              parentHeight,
-            }) + branchOffset.dy,
-          },
+          position,
           data: nodeData,
         }
         nodesToAddBatch.push(newNode)
@@ -624,10 +661,17 @@ export const createGenerationSlice: StateCreator<
         totalToAdd > 1 || outgoingFromParentCount > 1 || generateAllChoices || writesTestOutcomes
 
       if (shouldAutoLayoutForReadability) {
-        const layoutedNodes = calculateDagreLayout(normalized.nodes, normalized.edges, {
-          direction: 'TB',
-          spacingMode: stateAfterConnections.layoutSpacingMode,
-        })
+        const layoutedNodes = isTextCardsWorkingLayout(stateAfterConnections.layout)
+          ? relayoutTextCards(
+              normalized.nodes,
+              normalized.edges,
+              stateAfterConnections.layout,
+              stateAfterConnections.layoutSpacingMode
+            )
+          : calculateDagreLayout(normalized.nodes, normalized.edges, {
+              direction: 'TB',
+              spacingMode: stateAfterConnections.layoutSpacingMode,
+            })
         const anchoredNodes = translateNodesToAnchor(
           layoutedNodes,
           parentNodeId,

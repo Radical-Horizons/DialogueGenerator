@@ -1,8 +1,26 @@
-/** Menu déroulant auto-layout : espacement et direction Dagre (Story 17.9). */
+/**
+ * Menu déroulant auto-layout : espacement et direction Dagre (Story 17.9). Dans la scène
+ * (story 20.7), deux directions seulement, pour les cartes de texte.
+ */
 import { theme } from '../../theme'
 import { GRAPH_TOOLBAR_DROPDOWN_Z_INDEX } from './graphToolbarConstants'
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
+
+type LayoutDirection = GraphToolbarToolsRowProps['layoutDirection']
+
+const GRAPH_DIRECTIONS: ReadonlyArray<{ value: LayoutDirection; label: string }> = [
+  { value: 'TB', label: 'TB (Haut-Bas)' },
+  { value: 'LR', label: 'LR (Gauche-Droite)' },
+  { value: 'BT', label: 'BT (Bas-Haut)' },
+  { value: 'RL', label: 'RL (Droite-Gauche)' },
+]
+
+/** « Ordre d'avant » : frères rangés comme dans le graphe d'avant, cartes recalculées sans chevauchement. */
+const SCENE_DIRECTIONS: ReadonlyArray<{ value: LayoutDirection; label: string }> = [
+  { value: 'LR', label: 'De gauche à droite' },
+  { value: 'TB', label: "De haut en bas (ordre d'avant)" },
+]
 
 export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
   const {
@@ -14,6 +32,7 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
     setShowAutoLayoutDropdown,
     autoLayoutDropdownRef,
     layoutDirection,
+    textCardsLayout = false,
     layoutSpacingMode,
     setLayoutSpacingMode,
     handleAutoLayout,
@@ -138,14 +157,7 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
           >
             Direction
           </div>
-          {(
-            [
-              { value: 'TB' as const, label: 'TB (Haut-Bas)' },
-              { value: 'LR' as const, label: 'LR (Gauche-Droite)' },
-              { value: 'BT' as const, label: 'BT (Bas-Haut)' },
-              { value: 'RL' as const, label: 'RL (Droite-Gauche)' },
-            ] as const
-          ).map(({ value, label }) => (
+          {(textCardsLayout ? SCENE_DIRECTIONS : GRAPH_DIRECTIONS).map(({ value, label }) => (
             <button
               key={value}
               type="button"

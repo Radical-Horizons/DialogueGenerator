@@ -161,6 +161,11 @@ export function useGraphToolbar(
   activeDialogueFilename: string | null,
   isLoadingDialogue: boolean,
   canvasHidden = false,
+  /**
+   * Direction que « Disposer ▾ » montre choisie : en scène, celle enregistrée avec les cartes
+   * (`nodesLRDirection`), suivie quand un autre dialogue s'ouvre.
+   */
+  initialLayoutDirection: 'TB' | 'LR' = 'TB',
 ): UseGraphToolbarReturn {
   const [showAutoLayoutDropdown, setShowAutoLayoutDropdown] = useState(false)
   const [showActionsDropdown, setShowActionsDropdown] = useState(false)
@@ -188,7 +193,12 @@ export function useGraphToolbar(
   const [showSearchBar, setShowSearchBar] = useState(false)
   const [showJumpToNodeModal, setShowJumpToNodeModal] = useState(false)
   const [showFiltersPanel, setShowFiltersPanel] = useState(false)
-  const [layoutDirection, setLayoutDirection] = useState<'TB' | 'LR' | 'BT' | 'RL'>('TB')
+  const [layoutDirection, setLayoutDirection] = useState<'TB' | 'LR' | 'BT' | 'RL'>(initialLayoutDirection)
+  const [followedDirection, setFollowedDirection] = useState(initialLayoutDirection)
+  if (followedDirection !== initialLayoutDirection) {
+    setFollowedDirection(initialLayoutDirection)
+    setLayoutDirection(initialLayoutDirection)
+  }
   const autoLayoutDropdownRef = useRef<HTMLDivElement>(null)
   const actionsDropdownRef = useRef<HTMLDivElement>(null)
   const actionsDropdownBtnRef = useRef<HTMLButtonElement>(null)

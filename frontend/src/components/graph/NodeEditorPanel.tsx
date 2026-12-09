@@ -50,6 +50,12 @@ import {
   GRAPH_DIALOGUE_NODE_WIDTH,
 } from '../../utils/graphNodeLayout'
 import { getLayoutNodeHeight } from '../../utils/dagreLayout'
+import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import {
+  estimateTextCardHeight,
+  textCardChildPosition,
+  textCardsDirection,
+} from '../../utils/textCardLayout'
 import {
   mergeNodeFormIntoStoreData,
   mergeDialogueNodeFormIntoStoreData,
@@ -571,19 +577,35 @@ export const NodeEditorPanel = memo(function NodeEditorPanel({
       state.edges.some((e) => e.id === oldEdgeId)
     const pos = parentAfterSync?.position ?? selectedNode.position
     const parentNode = parentAfterSync ?? selectedNode
-    const position = {
-      x: childNodeTopLeftX({
-        parentX: pos.x,
-        parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-        childWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-        siblingIndex: choiceIndex,
-        siblingCount: Math.max(choices.length, 1),
-      }),
-      y: childNodeTopLeftY({
-        parentY: pos.y,
-        parentHeight: getLayoutNodeHeight(parentNode),
-      }),
-    }
+    // Cartes de la scène : dans la direction enregistrée (`nodesLRDirection`), frères
+    // existants à leur hauteur estimée, la nouvelle carte vide à la sienne.
+    const position = isTextCardsWorkingLayout(state.layout)
+      ? textCardChildPosition({
+          parent: { ...parentNode, position: pos },
+          siblingIndex: choiceIndex,
+          siblingHeights: choices.map((choice, index) => {
+            const existing =
+              index === choiceIndex
+                ? undefined
+                : state.nodes.find((n) => n.id === choice?.targetNode)
+            return estimateTextCardHeight(existing ?? { data: {} })
+          }),
+          spacingMode: state.layoutSpacingMode,
+          direction: textCardsDirection(state.layout),
+        })
+      : {
+          x: childNodeTopLeftX({
+            parentX: pos.x,
+            parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
+            childWidth: GRAPH_DIALOGUE_NODE_WIDTH,
+            siblingIndex: choiceIndex,
+            siblingCount: Math.max(choices.length, 1),
+          }),
+          y: childNodeTopLeftY({
+            parentY: pos.y,
+            parentHeight: getLayoutNodeHeight(parentNode),
+          }),
+        }
     const node = createEmptyNode(position)
     state.runAsSingleUndoStep(() => {
       if (replacesExistingEdge) disconnectNodes(oldEdgeId)

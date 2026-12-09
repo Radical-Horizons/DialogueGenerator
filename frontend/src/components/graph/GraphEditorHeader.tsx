@@ -207,6 +207,7 @@ export function GraphEditorHeader({
     setShowAutoLayoutDropdown,
     autoLayoutDropdownRef,
     layoutDirection,
+    textCardsLayout: inScene,
     layoutSpacingMode,
     setLayoutSpacingMode,
     handleAutoLayout,

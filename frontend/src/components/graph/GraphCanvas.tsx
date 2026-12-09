@@ -27,7 +27,7 @@ import { DialogueNode, TestNode, EndNode } from './nodes'
 import { TextCardNode } from './nodes/TextCardNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
-import { toTextCardEdges } from '../../utils/textCardLayout'
+import { TEXT_CARD_DRAG_HANDLE_CLASS, toTextCardEdges, textCardsDirection } from '../../utils/textCardLayout'
 import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 import { StableLabelSmoothStepEdge } from './edges/StableLabelSmoothStepEdge'
 import { NodeContextMenu } from './NodeContextMenu'
@@ -243,8 +243,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
   const showGraphMinimap = useUiLayoutStore((s) => s.showGraphMinimap)
   const toggleGraphMinimap = useUiLayoutStore((s) => s.toggleGraphMinimap)
-  const textCards = useUiLayoutStore((s) => s.textCardsPrototype)
-  const textCardsTestBars = useUiLayoutStore((s) => s.textCardsTestBars)
+  // Cartes de texte de la scène (story 20.7), posé par `GraphEditor mode="scene"`.
+  const textCards = useUiLayoutStore((s) => s.textCards)
   const zoomTierHandlers = useZoomTierMoveHandlers()
 
   const visibleStoreNodes = useMemo(
@@ -254,7 +254,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const previousNodeIdsRef = useRef<Set<string> | null>(null)
   const visibleStoreNodeIds = useMemo(() => {
     const ids = new Set(visibleStoreNodes.map((n) => n.id))
-    // Prototype 20.2 : mêmes nœuds visibles, mêmes liens visibles.
+    // Cartes : mêmes nœuds visibles, mêmes liens visibles (20.2).
     previousNodeIdsRef.current = textCards ? sameSetOr(previousNodeIdsRef.current, ids) : ids
     return previousNodeIdsRef.current
   }, [textCards, visibleStoreNodes])
@@ -529,11 +529,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   // Dériver nodes du store avec enrichissement (validation, highlight, sélection)
   const enrichedCacheRef = useRef<ReuseCache<ReactFlowNode, ReactFlowNode>>(new WeakMap())
   const nodes = useMemo(() => {
-    // Prototype 20.2 : les issues de test sont des ports de la carte, les barres sortent.
-    const canvasNodes =
-      textCards && !textCardsTestBars
-        ? visibleStoreNodes.filter((node) => node.type !== 'testNode')
-        : visibleStoreNodes
+    // Les nœuds de test restent sur le canvas des cartes jusqu'à 20.8 : une réponse testée
+    // garde son port unique vers sa barre de test.
+    const canvasNodes = visibleStoreNodes
     const enrich = (node: (typeof canvasNodes)[number]) => {
       const nodeErrors = validationErrors.filter((err) => err.node_id === node.id)
       const errors = nodeErrors.filter((err) => err.severity === 'error')
@@ -581,7 +579,13 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       }
     }
     if (!textCards) return canvasNodes.map(enrich)
-    // Prototype 20.2 : une sélection ou un déplacement ne reconstruit que les nœuds touchés,
+    // Seul l'en-tête d'une carte la glisse : un glisser dans le texte ou les réponses ne la
+    // déplace pas (et ne fait pas défiler le canvas, React Flow posant `nopan` sur le nœud).
+    const enrichCard = (node: (typeof canvasNodes)[number]) =>
+      node.type === 'dialogueNode'
+        ? { ...enrich(node), dragHandle: `.${TEXT_CARD_DRAG_HANDLE_CLASS}` }
+        : enrich(node)
+    // Cartes (20.2) : une sélection ou un déplacement ne reconstruit que les nœuds touchés,
     // les autres cartes ne se redessinent pas.
     return canvasNodes.map((node) =>
       reuseUnchanged(
@@ -594,12 +598,12 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           validationErrors,
           incomingEdgeColorByTarget.get(node.id),
         ],
-        () => enrich(node)
+        () => enrichCard(node)
       )
     )
-  }, [textCards, textCardsTestBars, visibleStoreNodes, selectedNodeIds, validationErrors, highlightedNodeIds, highlightedCycleNodes, incomingEdgeColorByTarget])
+  }, [textCards, visibleStoreNodes, selectedNodeIds, validationErrors, highlightedNodeIds, highlightedCycleNodes, incomingEdgeColorByTarget])
 
-  // Prototype 20.2 : positions du glisser en cours, posées par-dessus les nœuds déjà dérivés.
+  // Cartes (20.2) : positions du glisser en cours, posées par-dessus les nœuds déjà dérivés.
   // Seuls les nœuds déplacés changent d'identité, donc seules leurs cartes se redessinent.
   const dragPositions = useGraphViewStore((s) => s.dragPositions)
   const shownNodes = useMemo(
@@ -629,12 +633,11 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         .map((edge) => toRestingCanvasEdge(edge, brokenEdgeTargets.has(edge.target))),
     [visibleStoreEdges, brokenEdgeTargets]
   )
-  // Écran 2e : le chemin sortant du nœud sélectionné passe à l'accent.
-  // Projeter avant d'accentuer : en prototype, les liens d'issue ne partent de la réplique
-  // sélectionnée qu'une fois projetés.
+  // Écran 2e : le chemin sortant du nœud sélectionné passe à l'accent. Les cartes dessinent
+  // leurs liens sans étiquette : la réponse est écrite en entier sur la carte.
   const canvasEdges = useMemo(
-    () => (textCards ? toTextCardEdges(restingEdges, textCardsTestBars) : restingEdges),
-    [textCards, textCardsTestBars, restingEdges]
+    () => (textCards ? toTextCardEdges(restingEdges) : restingEdges),
+    [textCards, restingEdges]
   )
   const edges = useMemo(
     () => highlightSelectedOutgoingEdges(canvasEdges, selectedNodeId, brokenEdgeTargets),
@@ -843,10 +846,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
             setPaneMenu(null)
           }}
           onAutoLayout={() => {
-            // La direction suit le layout ouvert, pas le drapeau : `LR` ne s'écrit que là où
-            // les positions `TB` sont mises de côté.
+            // Les cartes de la scène gardent la direction choisie dans « Disposer ▾ ».
             const { layout } = useGraphStore.getState()
-            applyAutoLayout('dagre', isTextCardsWorkingLayout(layout) ? 'LR' : 'TB')
+            applyAutoLayout('dagre', isTextCardsWorkingLayout(layout) ? textCardsDirection(layout) : 'TB')
             setPaneMenu(null)
           }}
           onClose={() => setPaneMenu(null)}

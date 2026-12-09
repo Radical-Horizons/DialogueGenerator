@@ -143,6 +143,13 @@ export interface GraphState {
     filename?: string
   ) => Promise<void>
   loadDialogueByDocumentId: (documentId: string) => Promise<void>
+  /**
+   * Cartes de texte de la scène (story 20.7), posé par `GraphEditor` selon son mode : vrai en
+   * scène, faux ailleurs. Le dialogue déjà ouvert reprend les positions de la vue demandée
+   * (`nodesLR` en scène, `nodes` ailleurs) ; une première ouverture en scène les calcule et
+   * les enregistre.
+   */
+  setTextCardsMode: (on: boolean) => void
   /** Charge depuis le JSON brut (projection frontend uniquement). Utilisé quand l’API documents renvoie 404. */
   loadDialogueFromRawJson: (jsonContent: string, documentId: string) => Promise<void>
   /**

@@ -67,6 +67,8 @@ export interface GraphToolbarToolsRowProps {
   setShowAutoLayoutDropdown: React.Dispatch<React.SetStateAction<boolean>>
   autoLayoutDropdownRef: React.RefObject<HTMLDivElement>
   layoutDirection: 'TB' | 'LR' | 'BT' | 'RL'
+  /** Cartes de texte de la scène (story 20.7) : « De gauche à droite » et « De haut en bas (ordre d'avant) » seulement. */
+  textCardsLayout?: boolean
   layoutSpacingMode: 'compact' | 'normal' | 'large'
   setLayoutSpacingMode: (mode: 'compact' | 'normal' | 'large') => void
   handleAutoLayout: (direction: 'TB' | 'LR' | 'BT' | 'RL') => void | Promise<void>
