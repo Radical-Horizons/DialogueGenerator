@@ -16,6 +16,13 @@ import {
   ADD_CHOICE_ROW_PX,
   calculateTextCardLayout,
   estimateTextCardHeight,
+  firstSentence,
+  READ_CHOICE_ROW_PX,
+  READ_LINE_PX,
+  readTierLineCount,
+  SITUATE_LINE_PX,
+  SITUATE_TITLE_ROW_PX,
+  situateTierLineCount,
   TEXT_CARD_PENDING_FOOTER_PX,
   TEXT_CARD_WIDTH,
   textCardChildPosition,
@@ -582,5 +589,48 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     const positions = positionsOf(useGraphStore.getState().nodes)
     expect(positions['node-c'].x).toBeGreaterThan(500 + TEXT_CARD_WIDTH)
     expect(positions['node-c']).not.toEqual(topToBottom['node-c'])
+  })
+})
+
+
+describe('paliers « lire » et « situer » : texte sur la place réservée à la carte', () => {
+  const card = (line: string, choices = [{ text: 'Oui.' }, { text: 'Non.' }]) => ({ data: { line, choices } })
+
+  it('lire : la réplique occupe la place que la carte garde de son palier « écrire », jamais plus', () => {
+    const long = card('Une phrase assez longue pour remplir des lignes. '.repeat(10))
+    const lines = readTierLineCount(long)
+    expect(lines).toBeGreaterThan(2)
+    expect(35 + 20 + lines * READ_LINE_PX + 2 * READ_CHOICE_ROW_PX).toBeLessThanOrEqual(
+      estimateTextCardHeight(long)
+    )
+  })
+
+  it('lire : deux lignes au moins, même pour une carte courte', () => {
+    expect(readTierLineCount(card('Bonjour.'))).toBe(2)
+  })
+
+  it('situer : sans titre, la rangée du titre revient au texte', () => {
+    const node = card('Une phrase assez longue pour remplir des lignes. '.repeat(10))
+    const withTitle = situateTierLineCount(node, true)
+    const withoutTitle = situateTierLineCount(node, false)
+    expect(withoutTitle).toBeGreaterThanOrEqual(withTitle)
+    expect(39 + 24 + withoutTitle * SITUATE_LINE_PX).toBeLessThanOrEqual(estimateTextCardHeight(node))
+    expect(39 + 24 + SITUATE_TITLE_ROW_PX + withTitle * SITUATE_LINE_PX).toBeLessThanOrEqual(
+      estimateTextCardHeight(node)
+    )
+  })
+
+  it.each([
+    [
+      '*La cloche de la nef se tait enfin, très lentement.* « Écoutez. » Puis rien.',
+      'La cloche de la nef se tait enfin, très lentement.',
+    ],
+    ['Ha. Vous parlerez de respect, et moi de prix. Puis rien.', 'Ha. Vous parlerez de respect, et moi de prix.'],
+    ['« Qui va là, à cette heure de la nuit ? » demande-t-il.', '« Qui va là, à cette heure de la nuit ? »'],
+    ['Trois points de suspension, puis plus rien du tout… la suite.', 'Trois points de suspension, puis plus rien du tout…'],
+    ['Court. Sans autre point final ensuite', 'Court. Sans autre point final ensuite'],
+    ['', ''],
+  ])('première phrase de « %s »', (line, expected) => {
+    expect(firstSentence(line)).toBe(expected)
   })
 })

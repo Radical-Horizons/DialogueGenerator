@@ -140,6 +140,63 @@ export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
   )
 }
 
+/** Palier « lire » : en-tête (7 + 20 + 7 px et son filet), 10 px autour de la réplique, rangée de réponse. */
+const READ_HEADER_PX = 35
+const READ_LINE_PADDING_PX = 20
+export const READ_LINE_PX = 30
+export const READ_CHOICE_ROW_PX = 34
+/** Palier « situer » : en-tête (9 + 20 + 9 px et son filet), 10 + 14 px autour du texte, rangée du titre. */
+const SITUATE_HEADER_PX = 39
+const SITUATE_BODY_PADDING_PX = 24
+export const SITUATE_TITLE_ROW_PX = 43
+export const SITUATE_LINE_PX = 46
+
+/**
+ * Lignes de réplique qu'une carte montre au palier « lire » : toute la place que sa hauteur au
+ * palier « écrire » (celle de la disposition) laisse après l'en-tête et les réponses, deux au moins.
+ * La carte ne dépasse donc jamais sa place et ne chevauche aucune voisine.
+ */
+export function readTierLineCount(node: Pick<Node, 'data'>): number {
+  const choices = ((node.data ?? {}) as { choices?: unknown[] }).choices ?? []
+  const room =
+    estimateTextCardHeight(node) - READ_HEADER_PX - READ_LINE_PADDING_PX - choices.length * READ_CHOICE_ROW_PX
+  return Math.min(TEXT_CARD_MAX_LINES, Math.max(2, Math.floor(room / READ_LINE_PX)))
+}
+
+/** Lignes de texte qu'une carte montre au palier « situer », sous le titre s'il y en a un. */
+export function situateTierLineCount(node: Pick<Node, 'data'>, withTitle: boolean): number {
+  const room =
+    estimateTextCardHeight(node) -
+    SITUATE_HEADER_PX -
+    SITUATE_BODY_PADDING_PX -
+    (withTitle ? SITUATE_TITLE_ROW_PX : 0)
+  return Math.min(TEXT_CARD_MAX_LINES, Math.max(1, Math.floor(room / SITUATE_LINE_PX)))
+}
+
+/** Sous cette longueur, une phrase (« Ha. », « Hmpf. ») ne dit pas de quoi parle la carte. */
+const SITUATE_MIN_SENTENCE_CHARS = 40
+
+/**
+ * Première phrase du texte visible d'une réplique (didascalies comprises, sans leurs `*`) : ce que
+ * le palier « situer » montre pour dire de quoi parle la carte. Une interjection seule ne suffit
+ * pas : les phrases s'enchaînent jusqu'à 40 caractères. Sans fin de phrase, tout le texte.
+ */
+export function firstSentence(line: string): string {
+  const text = visibleDialogueBlocks(parseDialogueLine(line))
+    .map((block) => block.text)
+    .join(' ')
+    .replace(/\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  // Le guillemet fermant suit l'espace (insécable ou non) de la typographie française.
+  const sentenceEnd = /[.!?…]+(?:[\s\u00a0\u202f]?[»"”])?(?=\s|$)/g
+  for (const end of text.matchAll(sentenceEnd)) {
+    const stop = (end.index ?? 0) + end[0].length
+    if (stop >= SITUATE_MIN_SENTENCE_CHARS) return text.slice(0, stop)
+  }
+  return text
+}
+
 const withoutLabel = (edge: Edge): Edge =>
   edge.label == null ? edge : { ...edge, label: undefined }
 

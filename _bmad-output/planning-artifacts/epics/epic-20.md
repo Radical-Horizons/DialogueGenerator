@@ -391,7 +391,9 @@ README § 7 « Carte de réplique », boards `Graphe`, `Carte`, `Paliers`)
 - **Given** une carte au palier « écrire », **Then** elle fait 360 px (ou 280 px si plan B), réplique bornée à
   12 lignes avec fondu « LIRE TOUT », défilement interne une fois sélectionnée, un port par réponse.
 - **Given** les paliers « écrire » (≥ 75 %), « lire » (≥ 40 % et < 75 %) et « situer » (< 40 %), sans trou entre
-  eux (A10), **Then** les cartes passent à 2 lignes puis au titre et aux premiers mots, sans bouger (disposition
+  eux (A10), **Then** au palier « lire », la réplique occupe toute la place que la carte garde de son palier
+  « écrire » (deux lignes au moins) ; au palier « situer », le titre s'il y en a un, puis la première phrase (allongée
+  jusqu'à 40 caractères) sur les lignes que cette place permet ; les cartes ne bougent pas (disposition
   calculée sur la hauteur au palier « écrire ») ; au palier « situer », les répliques jamais atteintes sont réunies
   sous « ▲ JAMAIS ATTEINTES — n » (cadre, sans redisposition), et une réplique vide est marquée ▲.
 - **Given** une carte `pending` (générée, à valider), **Then** son pied « à valider » porte Garder, Régénérer et

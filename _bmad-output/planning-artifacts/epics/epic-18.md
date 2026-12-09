@@ -630,6 +630,14 @@ So that **renommer un locuteur ne me coûte pas un aller-retour vers le panneau*
 **When** il dépasse la largeur du nœud
 **Then** l'ellipse est conservée en affichage, et le champ montre la valeur complète pendant l'édition
 
+**Given** une génération de réplique dans le graphe (suite, régénération, lot)
+**When** l'IA renvoie la réplique
+**Then** elle propose avec elle un titre de nœud de 3 à 5 mots, qui dit de quoi parle la réplique, écrit dans `title`
+**And** ce titre s'édite comme un titre écrit à la main ; une réplique sans titre (écrite à la main ou plus ancienne) n'en reçoit aucun d'office
+**And** le palier « situer » le montre au-dessus de la première phrase (board `Paliers`)
+
+> Ajout du 2026-12-09, sur retour d'usage : au palier « situer », une carte sans titre ne disait pas de quoi elle parlait. Aujourd'hui, `UnityDialogueGenerationResponse.title` est le titre **du dialogue**, pas du nœud : le titre de nœud est un champ de sortie à ajouter au schéma de génération et à son prompt (`.claude/rules/structured_output.md`).
+
 **Dimensionnement :** 1 session, le titre étant rendu par 20.6 et 20.7.
 
 **References:** FR125, FR126, garde-fou 3, stories 18.5a, 18.5b, 20.4, 20.6, 20.7, `epic-01.md:311-314`

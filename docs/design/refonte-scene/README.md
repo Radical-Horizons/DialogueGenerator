@@ -266,7 +266,8 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
   - Écart 3 : **pas de hauteur maximale de carte** (Epic 18 : 440 px et défilement interne). Seule la réplique est
     bornée (12 lignes, défilement interne une fois sélectionnée) ; les réponses ne sont jamais coupées, parce que
     chacune porte le port de son lien. Une carte peut donc dépasser l'écran à 100 % : la sélectionner la fait défiler
-    en vue, et le palier « lire » la montre entière.
+    en vue ; aux paliers « lire » et « situer », le texte remplit la place qu'elle garde de son palier « écrire », et la
+    vue Script la montre entière.
 - **Epic 19 (squelette)** : **remplacée**. Elle demandait un retour d'usage d'Epic 18 et la réversibilité. Réponse :
   le panneau de droite reste disponible **derrière un drapeau** pendant toute la tranche 2 ; il n'est retiré qu'en
   tranche 3, après un mois d'usage du Script et du Graphe sans recours au panneau (mesuré par un compteur d'ouverture).
@@ -280,7 +281,11 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
    redisposition par dialogue, positions précédentes conservées.
 3. **Paliers de zoom** — **prise** : trois paliers contigus, écrire ≥ 75 %, lire ≥ 40 % et < 75 %, situer < 40 % (A10) ;
    calculés à la fin du zoom, une valeur dans le store, carte en écriture exemptée ; la disposition se calcule sur
-   la hauteur au palier « écrire » et les cartes ne bougent pas d'un palier à l'autre (board `Paliers`). **Plan B si la preuve 20.2 échoue** : cartes de 280 px et dépliage à la sélection
+   la hauteur au palier « écrire » et les cartes ne bougent pas d'un palier à l'autre (board `Paliers`). Contenu
+   (2026-12-09, sur retour d'usage) : au palier « lire », la réplique occupe toute la place que la carte garde de son
+   palier « écrire » (deux lignes au moins) ; au palier « situer », le titre s'il y en a un, puis la première phrase,
+   allongée jusqu'à 40 caractères pour ne pas montrer une interjection seule (« Ha. »), sur les lignes que la place
+   permet. **Plan B si la preuve 20.2 échoue** : cartes de 280 px et dépliage à la sélection
    (Epic 18 D3 inchangée), le texte complet restant lisible dans la vue Script. **Plan B non retenu** : la preuve
    20.2 tient les seuils à 360 px
    (`_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`).
