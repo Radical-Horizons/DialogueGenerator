@@ -338,7 +338,7 @@ Chemin critique : tranche 1 → 2 → 3 → 4 ≈ 77 sessions (tranche 1 bis en 
 | Mesure | Aujourd'hui (2026-11-19) | Cible |
 |---|---|---|
 | Largeur du graphe à 1 440 px | ≈ 720 px (mesuré sur capture) | 1 188 px classeur ouvert, 1 384 px replié |
-| Texte lisible dans le graphe sans ouvrir de panneau | tronqué (« carav… ») | réplique sur 12 lignes au palier « écrire », 2 au palier « lire », entière en défilant ou en vue Script |
+| Texte lisible dans le graphe sans ouvrir de panneau | tronqué (« carav… ») | réplique sur 12 lignes au palier « écrire », sur toute la place de la carte au palier « lire », première phrase au palier « situer », entière en défilant ou en vue Script |
 | Répliques jamais atteintes visibles | non (8 sur 19 dans la scène du forgeron) | encadrées au palier « situer », comptées dans PROBLÈMES |
 | Clics pour corriger une réponse depuis le graphe | sélectionner, « éditer », trouver le champ, taper (≥ 3) | 1 clic dans le texte |
 | Décompte affiché pour 19 répliques | « 67 NŒUDS » | « 19 RÉPLIQUES » |

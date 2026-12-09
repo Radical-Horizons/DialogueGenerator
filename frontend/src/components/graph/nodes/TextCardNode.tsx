@@ -2,7 +2,8 @@
  * Carte de réplique de 360 px de la vue Graphe d'une scène (stories 20.2, 20.7 ; boards
  * `Carte` et `Paliers`). Trois paliers de zoom : écrire (réplique bornée à 12 lignes avec
  * fondu « LIRE TOUT », réponses entières, un port par réponse, pied d'une carte à valider),
- * lire (2 lignes, une ligne par réponse) et situer (titre et premiers mots).
+ * lire (la réplique sur toute la place réservée à la carte, une ligne par réponse) et situer
+ * (titre s'il y en a un, puis la première phrase).
  *
  * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Au palier « écrire », un clic dans
  * la réplique (story 18.5b) ou dans le texte d'une réponse (story 18.6) sélectionne la carte et
@@ -56,6 +57,13 @@ import type { VisibilityConditionsBlock } from '../../../types/visibilityConditi
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
 import {
   estimateTextCardLineCount,
+  firstSentence,
+  READ_CHOICE_ROW_PX,
+  READ_LINE_PX,
+  readTierLineCount,
+  SITUATE_LINE_PX,
+  SITUATE_TITLE_ROW_PX,
+  situateTierLineCount,
   TEXT_CARD_DRAG_HANDLE_CLASS,
   TEXT_CARD_LINE_PX,
   TEXT_CARD_MAX_LINES,
@@ -603,11 +611,22 @@ function CompactRow({
 
 function ReadBody({ data }: { data: TextCardData }) {
   const choices = data.choices ?? []
+  const lines = readTierLineCount({ data })
   return (
     <>
       <div style={{ padding: '10px 14px' }}>
         {data.line?.trim() ? (
-          <div style={{ ...lineStyle, fontSize: '21px', lineHeight: '30px', height: 60, overflow: 'hidden' }}>
+          <div
+            data-testid="text-card-read-line"
+            data-lines={lines}
+            style={{
+              ...lineStyle,
+              fontSize: '21px',
+              lineHeight: `${READ_LINE_PX}px`,
+              maxHeight: lines * READ_LINE_PX,
+              overflow: 'hidden',
+            }}
+          >
             <DialogueLineText text={data.line} />
           </div>
         ) : (
@@ -619,7 +638,7 @@ function ReadBody({ data }: { data: TextCardData }) {
           <div
             data-testid="text-card-choice"
             style={{
-              height: 34,
+              height: READ_CHOICE_ROW_PX,
               boxSizing: 'border-box',
               display: 'flex',
               alignItems: 'center',
@@ -654,34 +673,47 @@ function ReadBody({ data }: { data: TextCardData }) {
 
 function SituateBody({ data }: { data: TextCardData }) {
   const choices = data.choices ?? []
-  const words = (data.line ?? '').replace(/\*/g, '').trim().split(/\s+/).slice(0, 5).join(' ')
+  const sentence = firstSentence(data.line ?? '')
+  const title = data.title?.trim()
+  const lines = situateTierLineCount({ data }, Boolean(title))
   return (
     <div style={{ padding: '10px 21px 14px' }}>
-      <div
-        style={{
-          fontSize: '35px',
-          lineHeight: '43px',
-          color: words ? redesignText.strong : redesignState.pending,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-      >
-        {words ? data.title || data.speaker || 'PNJ' : '▲ Réplique vide'}
-      </div>
-      <div
-        style={{
-          fontFamily: redesignFont.serif,
-          fontSize: '37px',
-          lineHeight: '46px',
-          color: redesignText.secondary,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-      >
-        {words ? `« ${words}… »` : data.title || data.speaker || 'PNJ'}
-      </div>
+      {title && (
+        <div
+          style={{
+            fontSize: '35px',
+            lineHeight: `${SITUATE_TITLE_ROW_PX}px`,
+            color: redesignText.strong,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {title}
+        </div>
+      )}
+      {sentence ? (
+        <div
+          data-testid="text-card-situate-line"
+          data-lines={lines}
+          style={{
+            fontFamily: redesignFont.serif,
+            fontSize: '37px',
+            lineHeight: `${SITUATE_LINE_PX}px`,
+            color: redesignText.secondary,
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: lines,
+            overflow: 'hidden',
+          }}
+        >
+          {sentence}
+        </div>
+      ) : (
+        <div style={{ ...warningMonoStyle, fontSize: '35px', lineHeight: `${SITUATE_TITLE_ROW_PX}px` }}>
+          ▲ Réplique vide
+        </div>
+      )}
       <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
         {choices.map((choice, index) => (
           <CompactRow key={choiceKeyOf(choice, index)} choice={choice} index={index}>

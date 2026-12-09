@@ -136,6 +136,31 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     expect(screen.queryByTestId('text-card-grip')).not.toBeInTheDocument()
   })
 
+  it('palier lire : la réplique prend toute la place de la carte, au-delà de deux lignes', () => {
+    useGraphViewStore.setState({ zoomTier: 'read' })
+    renderCard()
+    const line = screen.getByTestId('text-card-read-line')
+    const lines = Number(line.dataset.lines)
+    expect(lines).toBeGreaterThan(2)
+    expect(line.style.maxHeight).toBe(`${lines * 30}px`)
+  })
+
+  it('palier situer : titre puis première phrase, sur plusieurs lignes', () => {
+    useGraphViewStore.setState({ zoomTier: 'situate' })
+    renderCard()
+    expect(screen.getByText('Ouverture')).toBeInTheDocument()
+    const line = screen.getByTestId('text-card-situate-line')
+    expect(line).toHaveTextContent(/^Une très longue réplique\. Une très longue réplique\.$/)
+    expect(Number(line.dataset.lines)).toBeGreaterThan(1)
+  })
+
+  it('palier situer sans titre : le locuteur n’est pas répété sous l’en-tête', () => {
+    useGraphViewStore.setState({ zoomTier: 'situate' })
+    renderCard(false, { ...baseData, title: undefined })
+    expect(screen.getAllByText('Grish')).toHaveLength(1)
+    expect(screen.getByTestId('text-card-situate-line')).toHaveTextContent('Une très longue réplique.')
+  })
+
   it.each(['read', 'situate'] as const)('palier %s : mêmes ids de ports', (tier) => {
     useGraphViewStore.setState({ zoomTier: tier })
     renderCard()
