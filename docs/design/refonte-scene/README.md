@@ -237,10 +237,10 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
 | Options ×N, comparaison Liste / Côte à côte | `‹ 1/4 ›` dans l'emplacement + « comparer les 4 côte à côte » (vue 2b conservée) | 20.11 | ☐ |
 | Section Éditer (liste, métadonnées, partage, permissions, suppression) | Classeur ; Script ; titre dans la fiche ; « fiche de scène ▾ » (métadonnées, partage, permissions, supprimer) | 20.4, 20.5, 20.15 | ☐ |
 | Titre et locuteur d'un nœud | En-tête du bloc et de la carte, éditables (Epic 18.7) | 18.7 | ☐ |
-| Graphe : inspecteur 5 onglets, panneaux flottants | Nœud → la carte ; Santé → barre d'état ; Qualité, Slop → relecture en marge ; Coût → « Actions ▾ » ; simulation, règles de contexte, systèmes de jeu : fenêtres ponctuelles inchangées, ouvertes depuis « Actions ▾ » | 20.7, 20.9, 20.14, 20.5 | ☐ |
+| Graphe : inspecteur 5 onglets, panneaux flottants | Nœud → la carte ; Santé → barre d'état ; Qualité, Slop → relecture en marge ; Coût → « Actions ▾ » ; simulation, règles de contexte, systèmes de jeu : fenêtres ponctuelles inchangées, ouvertes depuis « Actions ▾ » | 20.7, 20.9, 20.14, 20.5 | ☐ (cartes, chrome du Graphe, cadre « jamais atteintes », chemin Script ↔ Graphe, `/graph-editor` redirigé vers la scène : ☑ `scene-graph.spec.ts`) |
 | Nœud de test, nœud Fin | Sorties de la réponse (4 issues), puce ■ FIN | 20.8 | ☐ |
 | Sélection multiple, opérations par lot, génération de lot | Lasso du graphe + barre de lot actuelle ; tiroir Lot (`Lot`) | 20.12, 18.11 | ☐ |
-| Accepter / Rejeter / Régénérer, historique, Voir le prompt | Pied de carte « à valider », revue en série, Versions, Contexte | 20.7, 20.12, 20.17, 20.25 | ☐ |
+| Accepter / Rejeter / Régénérer, historique, Voir le prompt | Pied de carte « à valider », revue en série, Versions, Contexte | 20.7, 20.12, 20.17, 20.25 | ☐ (pied de carte « Garder » : ☑ `scene-graph.spec.ts`) |
 | Tags de nœud, badge GDD↑, COND. | Puces ; lentille Technique | 20.9 | ☐ |
 | Export PNG/SVG, export Unity, filtres, CTRL+J, carte | « Actions ▾ » dans la barre de vue des trois vues, et palette ; inchangés | 20.5, 20.1 | ☐ (palette : ☑ `scene-palette.spec.ts`, spec `spec-20-25c-palette-ctrl-k.md`) |
 | Aperçu de scénario (P) | Vue Jouer | 20.24 | ☐ |

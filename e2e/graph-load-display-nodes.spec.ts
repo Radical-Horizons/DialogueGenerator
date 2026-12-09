@@ -2,16 +2,18 @@
  * Test E2E : ouvrir un dialogue avec des nœuds et vérifier que les nœuds s'affichent.
  *
  * Régressions : bug "aucun nœud ne s'affiche au chargement du graphe".
+ * Le dialogue s'ouvre dans sa scène, vue Graphe (cartes de texte, story 20.7) : une carte se
+ * glisse par son en-tête.
  *
  * Prérequis :
  * - API et frontend démarrés (playwright les lance si besoin).
  * - Au moins un dialogue Unity existant avec des nœuds (ex. Dialogue_Unity.json).
  */
 import { test, expect, type Page } from '@playwright/test'
-import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoGraphEditorAndWaitForDocument } from './helpers'
+import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoSceneGraphAndWaitForDocument } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-graph-load'
 const FIXTURE_DOC = {
   schemaVersion: '1.1.0',
@@ -67,7 +69,7 @@ test.describe('Graph load – affichage des nœuds', { tag: '@smoke' }, () => {
     await page.goto('/')
     await login(page)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
-    await gotoGraphEditorAndWaitForDocument(page, fixtureId)
+    await gotoSceneGraphAndWaitForDocument(page, fixtureId)
 
     // Vérifier qu'au moins un nœud est affiché à l'écran (régression : bug "aucun nœud au chargement")
     // On exige toBeVisible : si les nœuds ne s'affichent pas, le test doit échouer.
@@ -85,7 +87,7 @@ test.describe('Graph load – affichage des nœuds', { tag: '@smoke' }, () => {
     await page.goto('/')
     await login(page)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
-    await gotoGraphEditorAndWaitForDocument(page, fixtureId)
+    await gotoSceneGraphAndWaitForDocument(page, fixtureId)
     const nodeElements = page.locator('[data-testid="graph-node-content"]:visible')
     await expect(nodeElements.first()).toBeVisible({ timeout: E2E_MS.graphField })
 
@@ -98,18 +100,29 @@ test.describe('Graph load – affichage des nœuds', { tag: '@smoke' }, () => {
       }
     })
 
-    const firstNode = nodeElements.first()
-    const box = await firstNode.boundingBox()
+    const nodeId = 'START'
+    const firstNode = page.locator(`.react-flow__node[data-id="${nodeId}"] [data-testid="graph-node-content"]`)
+    const header = firstNode.getByTestId('text-card-header')
+    const box = await header.boundingBox()
     if (!box) {
-      throw new Error('First node has no bounding box')
+      throw new Error('First card header has no bounding box')
     }
     const centerX = box.x + box.width / 2
     const centerY = box.y + box.height / 2
+    const positionOf = () =>
+      page.evaluate((id) => {
+        const api = (window as unknown as {
+          __graphStoreE2E?: { getState: () => { nodes: Array<{ id: string; position: { x: number; y: number } }> } }
+        }).__graphStoreE2E
+        return api?.getState().nodes.find((n) => n.id === id)?.position ?? null
+      }, nodeId)
+    const before = await positionOf()
     await page.mouse.move(centerX, centerY)
     await page.mouse.down()
     await page.mouse.move(centerX + 80, centerY + 40, { steps: 5 })
     await page.mouse.up()
     await firstNode.waitFor({ state: 'visible', timeout: E2E_MS.control })
+    await expect.poll(async () => (await positionOf())?.x).toBeGreaterThan((before?.x ?? 0) + 20)
 
     const errorCount = consoleErrors.length
     const repeated = consoleErrors.filter(

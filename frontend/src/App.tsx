@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { LoginForm } from './components/auth/LoginForm'
 import { Dashboard } from './components/layout/Dashboard'
 import { UnityDialoguesPage } from './components/unityDialogues/UnityDialoguesPage'
 import { UsageDashboard } from './components/usage/UsageDashboard'
-import { GraphEditorPage } from './pages/GraphEditorPage'
 import { SceneShell } from './components/scene/shell/SceneShell'
+import { SCENE_HOME_HREF } from './components/scene/shell/legacyRoutes'
+import { buildSceneHref } from './components/scene/shell/sceneRoute'
 import { GddFichesPage } from './components/fiches/GddFichesPage'
 import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
@@ -50,6 +51,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   ) : (
     <Navigate to="/login" replace />
   )
+}
+
+/** `/graph-editor/:id` → `/scene?scene=<id>&vue=graphe`, sans entrée d'historique. */
+function LegacyGraphEditorRedirect() {
+  const { dialogueId } = useParams<{ dialogueId?: string }>()
+  return <Navigate to={buildSceneHref(dialogueId ?? null, 'graphe')} replace />
 }
 
 export function AdminRoute({ children }: { children: React.ReactNode }) {
@@ -127,22 +134,9 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/graph-editor"
-          element={
-            <ProtectedRoute>
-              <GraphEditorPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/graph-editor/:dialogueId"
-          element={
-            <ProtectedRoute>
-              <GraphEditorPage />
-            </ProtectedRoute>
-          }
-        />
+        {/* Story 20.7, lot B : le graphe d'un dialogue n'a plus qu'une porte, sa scène. */}
+        <Route path="/graph-editor" element={<Navigate to={SCENE_HOME_HREF} replace />} />
+        <Route path="/graph-editor/:dialogueId" element={<LegacyGraphEditorRedirect />} />
         <Route
           path="/scene"
           element={

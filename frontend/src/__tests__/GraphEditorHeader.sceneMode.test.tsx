@@ -7,6 +7,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
+import { TECHNICAL_LENS_PENDING_REASON } from '../components/graph/SceneLensToggle'
 
 describe('GraphEditorHeader — mode scène (20.5)', () => {
   beforeEach(() => {
@@ -15,7 +16,7 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     useGraphStore.setState({ lastSavedAt: Date.now() })
   })
 
-  function renderInScene(canEditGraph = true) {
+  function renderInScene(canEditGraph = true, canvasHidden = false) {
     const slot = document.createElement('div')
     slot.setAttribute('data-testid', 'view-bar-slot')
     document.body.appendChild(slot)
@@ -27,7 +28,7 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
       activeDialogueFilename: 'forgeron.json',
       canEditGraph,
       canOpenGraphActions: true,
-      scene: { viewBarSlot: slot },
+      scene: { viewBarSlot: slot, canvasHidden },
     })
     return { ...utils, slot, setShowActionsDropdown }
   }
@@ -70,6 +71,34 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
       scene: { viewBarSlot: slot },
     })
     expect(within(slot).getByRole('menu')).toHaveStyle({ position: 'fixed' })
+    slot.remove()
+  })
+
+  it('vue Graphe (20.7 lot B) : lentille TEXTE enfoncée, TECHNIQUE et TOUCHE L inactifs, après Actions ▾', () => {
+    const { slot } = renderInScene()
+    const lens = within(slot).getByRole('group', { name: 'Lentille' })
+    const text = within(lens).getByRole('button', { name: 'TEXTE' })
+    const technical = within(lens).getByRole('button', { name: 'TECHNIQUE' })
+    expect(text).toHaveAttribute('aria-pressed', 'true')
+    expect(text).toHaveStyle({ height: '26px' })
+    expect(technical).toHaveAttribute('aria-pressed', 'false')
+    expect(technical).toHaveAttribute('aria-disabled', 'true')
+    expect(technical).toHaveAttribute('title', TECHNICAL_LENS_PENDING_REASON)
+    expect(TECHNICAL_LENS_PENDING_REASON).toBe('Lentille Technique : story 20.9')
+    const keyHint = within(lens).getByText('TOUCHE L')
+    expect(keyHint).not.toHaveAttribute('aria-disabled')
+    expect(keyHint).toHaveAttribute('title', TECHNICAL_LENS_PENDING_REASON)
+    const actions = within(slot).getByRole('button', { name: /^Actions/ })
+    expect(actions.compareDocumentPosition(lens) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Un espace flexible la cale à droite de la barre.
+    expect((lens.previousElementSibling as HTMLElement).style.flex).toMatch(/^1/)
+    slot.remove()
+  })
+
+  it('vue Script : pas de lentille, ↶ ↷ et Actions ▾ restent', () => {
+    const { slot } = renderInScene(true, true)
+    expect(within(slot).queryByRole('group', { name: 'Lentille' })).toBeNull()
+    expect(within(slot).getByRole('button', { name: /^Actions/ })).toBeInTheDocument()
     slot.remove()
   })
 

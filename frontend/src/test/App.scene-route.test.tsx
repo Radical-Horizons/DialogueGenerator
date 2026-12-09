@@ -1,6 +1,6 @@
 /**
  * Story 20.5, lot A — la route `/scene` monte l'enveloppe de la scène, sans `MainLayout` ;
- * `/` et `/graph-editor` restent inchangés.
+ * `/` reste inchangé. Story 20.7, lot B : `/graph-editor(/:id)` redirige vers la scène.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -45,10 +45,6 @@ vi.mock('../components/fiches/GddFichesPage', () => ({
 
 vi.mock('../components/usage/UsageDashboard', () => ({
   UsageDashboard: () => <div>usage</div>,
-}))
-
-vi.mock('../pages/GraphEditorPage', () => ({
-  GraphEditorPage: () => <div>graph</div>,
 }))
 
 vi.mock('../components/admin/UserManagementPanel', () => ({
@@ -104,11 +100,34 @@ describe('Route /scene', () => {
     expect(screen.queryByText('scene-shell')).toBeNull()
   })
 
-  it('laisse `/graph-editor/:id` à la page du graphe', async () => {
+  it('`/graph-editor/:id` → `/scene?scene=<id>&vue=graphe`, sans entrée d’historique', async () => {
+    window.history.pushState({}, '', '/usage')
     window.history.pushState({}, '', '/graph-editor/forgeron')
+    const length = window.history.length
     const { default: App } = await import('../App')
     render(<App />)
-    expect(await screen.findByText('graph')).toBeInTheDocument()
-    expect(screen.queryByText('scene-shell')).toBeNull()
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('?scene=forgeron&vue=graphe')
+    expect(window.history.length).toBe(length)
+  })
+
+  it('`/graph-editor/:id.json` : l’id de la scène perd son extension', async () => {
+    window.history.pushState({}, '', '/graph-editor/forgeron.json')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.search).toBe('?scene=forgeron&vue=graphe')
+  })
+
+  it('`/graph-editor` → Accueil des scènes', async () => {
+    window.history.pushState({}, '', '/graph-editor')
+    const length = window.history.length
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('')
+    expect(window.history.length).toBe(length)
   })
 })

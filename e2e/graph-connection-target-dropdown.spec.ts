@@ -1,7 +1,7 @@
 /**
  * E2E : changement de cible via le combobox (ConnectionTargetSelect) — flux « Nœud suivant ».
  *
- * Le panneau d’édition (`NodeEditorPanel`) n’est pas monté sur `/graph-editor` (standalone) :
+ * Le panneau d’édition (`NodeEditorPanel`) n’est monté que par la section Graphe de `/` (`/graph-editor` redirige vers la scène) :
  * le test passe par la section « Graphe » du Dashboard, puis « éditer » dans l'inspecteur.
  */
 import { test, expect, type Page, type Response } from '@playwright/test'

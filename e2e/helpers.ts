@@ -57,16 +57,18 @@ export function matchDocumentJsonGetResponse(documentId: string, response: Respo
 }
 
 /**
- * Navigation vers ``/graph-editor/{id}`` en attendant le GET document JSON (pas le layout).
+ * Ouvre le dialogue dans sa scène, vue Graphe (cartes de texte), en attendant le GET du
+ * document JSON (pas le layout). `/graph-editor/{id}` n'est plus qu'une redirection vers ici
+ * (story 20.7, lot B).
  *
  * @param page Page Playwright.
  * @param documentId Identifiant document (stem, sans extension obligatoire).
  */
-export async function gotoGraphEditorAndWaitForDocument(page: Page, documentId: string): Promise<void> {
+export async function gotoSceneGraphAndWaitForDocument(page: Page, documentId: string): Promise<void> {
   const stem = documentId.replace(/\.json$/i, '')
   await Promise.all([
     page.waitForResponse((r) => matchDocumentJsonGetResponse(stem, r), { timeout: E2E_MS.documentLoad }),
-    page.goto(`/graph-editor/${encodeURIComponent(stem)}`, { waitUntil: 'domcontentloaded' }),
+    page.goto(`/scene?scene=${encodeURIComponent(stem)}&vue=graphe`, { waitUntil: 'domcontentloaded' }),
   ])
   await expect(page.getByText(/Chargement du graphe/i)).toBeHidden({ timeout: E2E_MS.documentLoad })
 }

@@ -12,7 +12,7 @@ import { uniqueE2EDocumentId, seedDocumentWithRetry, matchDocumentJsonGetRespons
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const COMFORT_LOAD_MS = 3000 // p95 load < 3s pour cible confort (N < 500)
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-perf'
 const FIXTURE_DOC = {
   schemaVersion: '1.1.0',
@@ -58,7 +58,7 @@ test.describe('ADR-008 Perf (Story 16.6)', () => {
     const start = Date.now()
     await Promise.all([
       page.waitForResponse((r) => matchDocumentJsonGetResponse(fixtureId, r), { timeout: E2E_MS.documentLoad }),
-      page.goto(`/graph-editor/${encodeURIComponent(fixtureId)}`, { waitUntil: 'domcontentloaded' }),
+      page.goto(`/scene?scene=${encodeURIComponent(fixtureId)}&vue=graphe`, { waitUntil: 'domcontentloaded' }),
     ])
     await expect(page.getByText(/Chargement du graphe/i)).toBeHidden({ timeout: E2E_MS.graphLoad })
     await expect(page.locator('[data-testid="graph-node-content"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
@@ -78,6 +78,10 @@ test.describe('ADR-008 Perf (Story 16.6)', () => {
  * passages de chaque, charge consignée, témoin de 2 répliques joué avec le même geste, travail
  * du fil principal lu dans la trace. Le résumé retient la médiane des p95 par passage.
  * `PERF_VARIANTS` choisit les variantes, `PERF_STEPS` les étapes.
+ *
+ * Variantes (story 20.7, lot B) : `scene`, la vue Graphe d'une scène (cartes de texte), seule
+ * jugée ; `historic`, le graphe historique de la section Graphe de `/`, pour comparaison.
+ * `/graph-editor` n'est plus qu'une redirection vers la scène.
  */
 const PERF_500 = {
   loadMs: 3000,
@@ -106,16 +110,27 @@ const wants = (step: string) => STEPS == null || STEPS.includes(step)
 
 interface Variant {
   name: string
-  textCards: boolean
-  testBars: boolean
+  /** Vue Graphe de la scène (cartes de texte) ; sinon section Graphe de `/`. */
+  scene: boolean
   judged: boolean
 }
 
 const VARIANTS: Variant[] = [
-  { name: 'cards', textCards: true, testBars: false, judged: true },
-  { name: 'cards-testbars', textCards: true, testBars: true, judged: false },
-  { name: 'baseline', textCards: false, testBars: false, judged: false },
+  { name: 'scene', scene: true, judged: true },
+  { name: 'historic', scene: false, judged: false },
 ]
+const JUDGED_VARIANT: Variant = (() => {
+  const judged = VARIANTS.find((v) => v.judged)
+  if (!judged) throw new Error('Aucune variante jugée dans VARIANTS')
+  return judged
+})()
+
+/** Adresse qui ouvre le document dans la variante. */
+function documentPath(documentId: string, variant: Variant): string {
+  return variant.scene
+    ? `/scene?scene=${encodeURIComponent(documentId)}&vue=graphe`
+    : `/?section=graph&dialogue=${encodeURIComponent(`${documentId}.json`)}`
+}
 
 const CARD = '[data-testid="graph-node-content"][data-node-type="dialogue"]'
 
@@ -155,24 +170,24 @@ async function wheelToZoom(page: Page, target: number): Promise<void> {
 
 /** Ouvre le document et rend les durées jusqu'à l'affichage stable. */
 async function openAndTime(page: Page, documentId: string, variant: Variant) {
-  await page.goto(`/graph-editor/${encodeURIComponent(documentId)}`, {
+  await page.goto(documentPath(documentId, variant), {
     waitUntil: 'commit',
   })
   await page.waitForFunction(() => document.readyState !== 'loading')
   return page.evaluate(
-    ({ id, card, textCards }) =>
+    ({ id, card, scene }) =>
       new Promise<{ fromGetMs: number; fromNavigationMs: number }>((resolve, reject) => {
         const deadline = performance.now() + 90_000
         const check = () => {
           const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')
           const match = /scale\(([\d.]+)\)/.exec(viewport?.style.transform ?? '')
           const node = document.querySelector<HTMLElement>(card)
-          // Fini : cartes à l'écran, vue ajustée et, en prototype, palier posé.
+          // Fini : cartes à l'écran, vue ajustée et, en scène, palier posé.
           const done =
             node != null &&
             match != null &&
             Number(match[1]) < 0.99 &&
-            (!textCards || node.dataset.tier === 'situate')
+            (!scene || node.dataset.tier === 'situate')
           if (done) {
             requestAnimationFrame(() =>
               setTimeout(() => {
@@ -196,7 +211,7 @@ async function openAndTime(page: Page, documentId: string, variant: Variant) {
         }
         check()
       }),
-    { id: encodeURIComponent(documentId), card: CARD, textCards: variant.textCards }
+    { id: encodeURIComponent(documentId), card: CARD, scene: variant.scene }
   )
 }
 
@@ -487,30 +502,26 @@ function witnessDocument(fixture: Record<string, unknown>): Record<string, unkno
   }
 }
 
-async function openWitness(page: Page, documentId: string) {
+async function openWitness(page: Page, documentId: string, variant: Variant) {
   await page.goto('about:blank')
-  await page.goto(`/graph-editor/${encodeURIComponent(documentId)}`)
+  await page.goto(documentPath(documentId, variant))
   await expect(page.locator(CARD).first()).toBeVisible({ timeout: E2E_MS.graphLoad })
   await page.waitForTimeout(1500)
 }
 
-/** Met le curseur dans le texte d'une carte (prototype) ou dans l'inspecteur (graphe actuel). */
-async function startTyping(page: Page, card: Locator, textCards: boolean): Promise<Locator> {
-  const field = textCards
-    ? card.getByTestId('text-card-editor')
-    : page.getByTestId('graph-inspector').locator('textarea[name="line"]')
-  if (textCards) {
-    await card.getByTestId('text-card-line').click({ position: { x: 20, y: 10 } })
-    await expect(field).toBeFocused()
-  } else {
-    await card.click({ position: { x: 100, y: 12 } })
-    await page
-      .getByTestId('graph-inspector-node-summary')
-      .getByRole('button', { name: 'éditer' })
-      .first()
-      .click()
-    await field.click()
-  }
+/**
+ * Met le curseur dans le champ « réplique » de l'inspecteur : la carte de la scène ne s'écrit
+ * pas encore (story 18.5b), les deux variantes écrivent donc au même endroit.
+ */
+async function startTyping(page: Page, card: Locator): Promise<Locator> {
+  const field = page.getByTestId('graph-inspector').locator('textarea[name="line"]')
+  await card.click({ position: { x: 100, y: 12 } })
+  await page
+    .getByTestId('graph-inspector-node-summary')
+    .getByRole('button', { name: 'éditer' })
+    .first()
+    .click()
+  await field.click()
   await page.waitForTimeout(500)
   return field
 }
@@ -572,7 +583,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
   const selected = process.env.PERF_VARIANTS?.split(',')
 
   const runs: Array<{ variant: Variant; build: Build; pass: number }> = []
-  const judgedVariant = VARIANTS[0]
+  const judgedVariant = JUDGED_VARIANT
   const builds: Build[] = process.env.PERF_BEFORE_DIST ? ['avant', 'apres'] : ['apres']
   for (let pass = 1; pass <= PASSES; pass++) {
     // Ordre inversé un passage sur deux : une charge qui monte ne pèse pas toujours du même côté.
@@ -580,7 +591,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       runs.push({ variant: judgedVariant, build, pass })
     }
   }
-  for (const variant of VARIANTS.slice(1)) runs.push({ variant, build: 'apres', pass: 1 })
+  for (const variant of VARIANTS.filter((v) => v !== judgedVariant)) runs.push({ variant, build: 'apres', pass: 1 })
 
   for (const { variant, build, pass } of runs) {
     test.describe(`${variant.name}, ${build}, passage ${pass}`, () => {
@@ -598,16 +609,11 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       const target = process.env.PERF_TARGET === 'dev' ? 'dev' : 'prod'
       fs.mkdirSync(RUN_DIR, { recursive: true })
 
-      await page.addInitScript(
-        ({ textCards, testBars }) => {
-          // Le serveur de développement charge des centaines de modules : sans cette marge,
-          // l'entrée du GET document sort du tampon des mesures de ressources.
-          performance.setResourceTimingBufferSize(10_000)
-          if (textCards) localStorage.setItem('ui.textCardsPrototype', '1')
-          if (testBars) localStorage.setItem('ui.textCardsTestBars', '1')
-        },
-        { textCards: variant.textCards, testBars: variant.testBars }
-      )
+      await page.addInitScript(() => {
+        // Le serveur de développement charge des centaines de modules : sans cette marge,
+        // l'entrée du GET document sort du tampon des mesures de ressources.
+        performance.setResourceTimingBufferSize(10_000)
+      })
       // Identifiants de test du seed local : un invité ne pourrait ni écrire ni enregistrer.
       await page.goto('/login')
       await page.getByLabel(/nom d'utilisateur/i).fill('admin')
@@ -681,7 +687,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           for (let i = 0; i < REPS; i++) {
             await page.goto('about:blank')
             await reseed()
-            const layoutSaved = variant.textCards
+            const layoutSaved = variant.scene
               ? page.waitForResponse(
                   (r) => r.request().method() === 'PUT' && r.url().endsWith('/layout'),
                   { timeout: 120_000 }
@@ -697,7 +703,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
 
           // Ouvertures suivantes : positions enregistrées. Le graphe actuel ne les écrit qu'au
           // premier changement : un glisser les pose.
-          if (!variant.textCards) {
+          if (!variant.scene) {
             const saved = page.waitForResponse(
               (r) => r.request().method() === 'PUT' && r.url().endsWith('/layout'),
               { timeout: 120_000 }
@@ -787,7 +793,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           await openAndTime(page, documentId, variant)
           await page.waitForTimeout(1500)
           const card = await zoomToWorkingView(page)
-          const field = await startTyping(page, card, variant.textCards)
+          const field = await startTyping(page, card)
           loads.typing = await machineLoad(page)
           results.typing = await measureTyping(page, field)
           results.typingWork = await typingWork(browser, page, `frappe-${runName}`)
@@ -811,7 +817,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           results.dragWorkAtFit = await dragWork(browser, page, fittedCard, `glisser-vue-${runName}`)
           save()
         }
-        if (variant.textCards && (wants('typing') || wants('drag'))) {
+        if (variant.scene && (wants('typing') || wants('drag'))) {
           // Témoin : les mêmes gestes sur 2 répliques, le plancher de la mesure sur ce poste.
           await page.goto('about:blank')
           await request.delete(`${API_BASE}/api/v1/documents/${witnessId}`)
@@ -819,14 +825,14 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           const witness: Record<string, unknown> = {}
           results.witness = witness
           if (wants('typing')) {
-            await openWitness(page, witnessId)
+            await openWitness(page, witnessId, variant)
             const card = await zoomToWorkingView(page)
-            const field = await startTyping(page, card, true)
+            const field = await startTyping(page, card)
             witness.typing = await measureTyping(page, field)
             witness.typingWork = await typingWork(browser, page, `temoin-frappe-${runName}`)
           }
           if (wants('drag')) {
-            await openWitness(page, witnessId)
+            await openWitness(page, witnessId, variant)
             const card = await zoomToWorkingView(page)
             witness.drag = await measureDrags(page, card)
             witness.dragWork = await dragWork(browser, page, card, `temoin-glisser-${runName}`)
@@ -946,7 +952,7 @@ function summarize(target: string, judged: boolean) {
       },
     ])
   )
-  const results = groups['cards-apres'] ?? []
+  const results = groups[`${JUDGED_VARIANT.name}-apres`] ?? []
   type Criterion = [string, string, (r: PassResult) => number | undefined, number, string?]
   const criteria: Criterion[] = [
     ['load', 'p95 première ouverture (ms)', (r) => read(r, 'firstOpen.fromGet.p95'), PERF_500.loadMs],

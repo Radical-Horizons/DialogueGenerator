@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS } from './timeouts'
 
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 
 type DocNode = { id: string; choices?: Array<Record<string, unknown>> }
 

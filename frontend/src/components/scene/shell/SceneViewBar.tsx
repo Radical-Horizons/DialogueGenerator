@@ -142,10 +142,11 @@ export function SceneViewBar({
       <div
         ref={actionsSlotRef}
         data-testid="scene-view-bar-actions"
-        // Étroite : les commandes gardent leur largeur et c'est la barre qui défile.
-        style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: compact ? 'none' : undefined }}
+        // Étroite : les commandes gardent leur largeur et c'est la barre qui défile. Large :
+        // l'emplacement prend la place libre, où la vue Graphe cale sa lentille à droite.
+        style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: compact ? 'none' : '1 1 auto' }}
       />
-      <span style={{ flex: 1 }} />
+      {compact && <span style={{ flex: 1 }} />}
       {toolsSlotRef && <div ref={toolsSlotRef} style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />}
       <a
         href={generateHref}

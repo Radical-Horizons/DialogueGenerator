@@ -185,7 +185,6 @@ describe('FR119 touch targets — chrome', () => {
           handleBatchValidateSelection={() => {}}
           handleBatchDeleteSelection={() => {}}
           canEditGraph={true}
-          isStandalone={false}
         />
       </div>
     )
@@ -211,7 +210,6 @@ describe('FR119 touch targets — chrome', () => {
           handleBatchValidateSelection={() => {}}
           handleBatchDeleteSelection={() => {}}
           canEditGraph={true}
-          isStandalone={false}
         />
       </div>
     )

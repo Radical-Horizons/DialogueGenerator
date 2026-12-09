@@ -1,7 +1,8 @@
 /**
  * Tests E2E pour accept/reject nodes (Story 1.4).
  *
- * - AC#1: Boutons Accept/Reject visibles au survol pour nœuds pending
+ * - AC#1: Boutons Accept/Reject visibles au survol pour nœuds pending (carte de la scène :
+ *   « Garder » / « Rejeter » au pied, story 20.7 ; `/graph-editor` redirige vers la scène)
  * - AC#2: Accept change le statut à "accepted" et sauvegarde
  * - AC#3: Reject supprime le nœud et affiche toast
  * - AC#5: Session recovery pour nœuds pending
@@ -16,7 +17,7 @@ import { resolve } from 'node:path'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 // 127.0.0.1 pour éviter résolution IPv6 (::1) qui peut donner ECONNREFUSED si l'API n'écoute qu'en IPv4
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const SOURCE_FIXTURE_FILENAME = 'Dialogue_Unity.json'
 const UNITY_DIALOGUES_DIR = resolve(process.cwd(), 'Assets', 'Dialogue')
 
@@ -135,7 +136,7 @@ test.describe('Graph Node Accept/Reject (Story 1.4) @e2e-llm', () => {
         }),
       })
     })
-    await page.goto(`/graph-editor/${encodeURIComponent(stem)}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`/scene?scene=${encodeURIComponent(stem)}&vue=graphe`, { waitUntil: 'domcontentloaded' })
     await expect(page.getByText(/Chargement du graphe/i)).toBeHidden({ timeout: E2E_MS.graphFirstNode })
     const nodes = page.locator('.react-flow__node')
     await expect(nodes.first()).toBeVisible({ timeout: E2E_MS.graphFlow })
@@ -219,7 +220,7 @@ test.describe('Graph Node Accept/Reject (Story 1.4) @e2e-llm', () => {
     const pendingNode = page.locator('.react-flow__node:has([data-status="pending"])').first()
     await expect(pendingNode).toBeVisible({ timeout: E2E_MS.short })
     await pendingNode.hover({ force: true })
-    const accept = page.locator('button:has-text("Accepter")').first()
+    const accept = page.locator('button:has-text("Garder")').first()
     const reject = page.locator('button:has-text("Rejeter")').first()
     await expect(accept).toBeVisible({ timeout: E2E_MS.probe })
     await expect(reject).toBeVisible({ timeout: E2E_MS.probe })
@@ -233,7 +234,7 @@ test.describe('Graph Node Accept/Reject (Story 1.4) @e2e-llm', () => {
     const pendingNode = page.locator('.react-flow__node:has([data-status="pending"])').first()
     await expect(pendingNode).toBeVisible({ timeout: E2E_MS.short })
     await pendingNode.hover({ force: true })
-    const accept = page.locator('button:has-text("Accepter")').first()
+    const accept = page.locator('button:has-text("Garder")').first()
     await expect(accept).toBeVisible({ timeout: E2E_MS.probe })
     await accept.click()
     await expect(page.locator('.react-flow__node:has([data-status="pending"])')).toHaveCount(
@@ -284,8 +285,24 @@ test.describe('Graph Node Accept/Reject (Story 1.4) @e2e-llm', () => {
       node,
       'AC#5 : nœud pending introuvable après reload. Vérifier que l\'auto-save a bien persisté le graphe sur le backend.'
     ).toBeVisible({ timeout: E2E_MS.graphCanvas })
+    // Au rechargement le canvas cadre tout le graphe : la carte est au palier « lire », sans
+    // son pied « Garder ». On la cadre à 100 % (palier « écrire »).
+    const pendingId = await node.getAttribute('data-id')
+    await page.evaluate((id) => {
+      const view = (window as unknown as {
+        __graphViewStoreE2E?: {
+          getState: () => { reactFlowInstance: { fitView: (options: Record<string, unknown>) => void } | null }
+        }
+      }).__graphViewStoreE2E
+      view?.getState().reactFlowInstance?.fitView({ nodes: [{ id }], minZoom: 1, maxZoom: 1 })
+    }, pendingId)
+    await expect(page.locator(`.react-flow__node[data-id="${pendingId}"] [data-card="text"]`)).toHaveAttribute(
+      'data-tier',
+      'write',
+      { timeout: E2E_MS.ui },
+    )
     await node.hover({ force: true })
-    const accept = page.locator('button:has-text("Accepter")').first()
+    const accept = page.locator('button:has-text("Garder")').first()
     await expect(accept).toBeVisible({ timeout: E2E_MS.control })
   })
 })

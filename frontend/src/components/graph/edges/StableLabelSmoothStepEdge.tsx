@@ -11,6 +11,7 @@ import {
   type SmoothStepEdgeProps,
 } from 'reactflow'
 import { routeSmoothStepEdge, type RoutingBox } from '../../../utils/edgeRouting'
+import { UNREACHED_FRAME_NODE_TYPE } from '../../../utils/unreachedGroups'
 import { theme } from '../../../theme'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import {
@@ -131,6 +132,8 @@ function StableLabelSmoothStepEdgeComponent(props: SmoothStepEdgeProps) {
     const obstacles: RoutingBox[] = []
     nodeInternals.forEach((node) => {
       if (node.id === source || node.id === target || node.hidden) return
+      // Cadre « jamais atteintes » : un repère dessiné, pas un obstacle.
+      if (node.type === UNREACHED_FRAME_NODE_TYPE) return
       const position = node.positionAbsolute ?? node.position
       if (!node.width || !node.height) return
       obstacles.push({ x: position.x, y: position.y, width: node.width, height: node.height })

@@ -1,7 +1,8 @@
 /**
  * Anciennes routes et leur place dans la scène (story 20.5, lot C ; README § « où va chaque
- * fonction »). Aucune redirection n'est active : chacune s'active avec la story qui livre sa
- * cible. D'ici là, chaque écran porte un lien « OUVRIR DANS LA SCÈNE » ou « SCÈNES ».
+ * fonction »). Chaque redirection s'active avec la story qui livre sa cible (`/graph-editor` :
+ * 20.7, routes de `App.tsx`). D'ici là, chaque écran porte un lien « OUVRIR DANS LA SCÈNE » ou
+ * « SCÈNES ».
  */
 import { SCENE_PATH, buildSceneHref, type SceneView } from './sceneRoute'
 
@@ -14,16 +15,16 @@ export interface LegacyRoute {
   target: LegacySceneTarget
   /** Story qui active la redirection. */
   redirectStory: string
-  redirectActive: false
+  redirectActive: boolean
 }
 
 export const LEGACY_ROUTES: readonly LegacyRoute[] = [
-  { route: '/graph-editor', target: { kind: 'view', view: 'graphe' }, redirectStory: '20.7', redirectActive: false },
+  { route: '/graph-editor', target: { kind: 'home' }, redirectStory: '20.7', redirectActive: true },
   {
     route: '/graph-editor/:dialogueId',
     target: { kind: 'view', view: 'graphe' },
     redirectStory: '20.7',
-    redirectActive: false,
+    redirectActive: true,
   },
   { route: '/ (onglet Générer)', target: { kind: 'view', view: 'script' }, redirectStory: '20.11', redirectActive: false },
   {

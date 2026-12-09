@@ -100,7 +100,7 @@ function renderGraphEditor(props?: Partial<React.ComponentProps<typeof GraphEdit
   )
 }
 
-describe('GraphEditor standalone mode', () => {
+describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     toastMock.mockReset()
@@ -113,7 +113,7 @@ describe('GraphEditor standalone mode', () => {
     vi.restoreAllMocks()
   })
 
-  it("charge un dialogue depuis l'URL standalone", async () => {
+  it("charge un dialogue depuis l'adresse de la scène", async () => {
     const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue({
       response: { status: 404 },
     })
@@ -140,7 +140,7 @@ describe('GraphEditor standalone mode', () => {
     )
 
     renderGraphEditor({
-      mode: 'standalone',
+      mode: 'scene',
       routeDialogueId: 'route%20dialogue.json',
     })
 
@@ -155,7 +155,7 @@ describe('GraphEditor standalone mode', () => {
     expect(validateGraphMock).toHaveBeenCalled()
   })
 
-  it("fallback vers un dialogue Unity legacy quand l'URL standalone est sans extension", async () => {
+  it("fallback vers un dialogue Unity legacy quand l'adresse est sans extension", async () => {
     const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue({
       response: { status: 404 },
     })
@@ -182,7 +182,7 @@ describe('GraphEditor standalone mode', () => {
     )
 
     renderGraphEditor({
-      mode: 'standalone',
+      mode: 'scene',
       routeDialogueId: 'route-dialogue',
     })
 

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
 import React from 'react'
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import {
   ReactFlowProvider,
   useReactFlow,
@@ -17,11 +17,13 @@ import {
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { DialogueNode } from '../components/graph/nodes'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
+import { UnreachedFrameNode } from '../components/graph/nodes/UnreachedFrameNode'
+import { UNREACHED_FRAME_NODE_TYPE } from '../utils/unreachedGroups'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { documentToGraph } from '../utils/documentToGraph'
-import { revealTallCardViewportY, TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
+import { revealTallCardViewportY, textCardNodeSize, TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
 
 interface CapturedProps {
   nodes: Node[]
@@ -214,5 +216,132 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     expect(revealTallCardViewportY({ ...base, cardY: 500, viewportY: -400 })).toBeNull()
     expect(revealTallCardViewportY({ ...base, cardHeight: 600, cardY: 500, viewportY: -900 })).toBeNull()
     expect(revealTallCardViewportY({ ...base, paneHeight: 0, cardY: 500, viewportY: -900 })).toBeNull()
+  })
+
+  describe('chrome de la scène (lot B, board `Graphe`)', () => {
+    // jsdom mesure 0 px : sans largeur, le canvas passe pour étroit (compteur seul, pas de carte).
+    const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1400 })
+    })
+    afterEach(() => {
+      if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth)
+    })
+
+    it('barrette « 100 % · ÉCRIRE », carte « CARTE · n RÉPLIQUES » du document, pas de bouton Carte', () => {
+      act(() => useGraphStore.setState({ document }))
+      renderCanvas()
+      expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('100 % · ÉCRIRE')
+      expect(screen.getByRole('button', { name: 'AJUSTER' })).toBeInTheDocument()
+      // Deux répliques au document, trois nœuds au canvas (la barre de test en plus).
+      expect(captured.nodes).toHaveLength(3)
+      expect(screen.getByTestId('graph-scene-minimap-title')).toHaveTextContent('CARTE · 2 RÉPLIQUES')
+      expect(screen.queryByTestId('graph-minimap-toggle')).toBeNull()
+    })
+
+    it('le palier suit `zoomTier`', () => {
+      renderCanvas()
+      act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
+      expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('· LIRE')
+      act(() => useGraphViewStore.setState({ zoomTier: 'situate' }))
+      expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('· SITUER')
+    })
+
+    it('hors scène : barrette d’origine avec « Carte », sans palier', () => {
+      useUiLayoutStore.setState({ textCards: false })
+      renderCanvas()
+      expect(screen.getByTestId('graph-zoom-level').textContent).toBe('100 %')
+      expect(screen.getByTestId('graph-minimap-toggle')).toBeInTheDocument()
+      expect(screen.queryByTestId('graph-scene-minimap')).toBeNull()
+    })
+
+    it('canvas étroit : compteur et palier seuls, ni boutons ni carte', () => {
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 320 })
+      renderCanvas()
+      expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('100 % · ÉCRIRE')
+      expect(screen.queryByRole('button', { name: 'AJUSTER' })).toBeNull()
+      expect(screen.queryByTestId('graph-scene-minimap')).toBeNull()
+    })
+  })
+
+  describe('jamais atteintes (lot B, board `Paliers`)', () => {
+    const withOrphans = {
+      schemaVersion: '1.1.0',
+      nodes: [
+        ...document.nodes,
+        { id: 'lost-1', line: 'Perdue', choices: [{ choiceId: 'l1', text: 'Encore', targetNode: 'lost-2' }] },
+        { id: 'lost-2', line: 'Perdue aussi' },
+      ],
+    }
+
+    beforeEach(() => {
+      useGraphStore.setState({ ...documentToGraph(withOrphans, undefined), document: withOrphans })
+    })
+
+    const frames = () => captured.nodes.filter((n) => n.type === UNREACHED_FRAME_NODE_TYPE)
+
+    it('palier « situer » : un cadre par paquet, libellé « ▲ JAMAIS ATTEINTES — 2 », inerte', () => {
+      renderCanvas()
+      expect(captured.nodeTypes[UNREACHED_FRAME_NODE_TYPE]).toBe(UnreachedFrameNode)
+      expect(frames()).toEqual([])
+      act(() => useGraphViewStore.setState({ zoomTier: 'situate' }))
+      expect(frames()).toHaveLength(1)
+      expect(frames()[0]).toMatchObject({ data: { count: 2 }, selectable: false, draggable: false, connectable: false })
+      expect(screen.getByText('▲ JAMAIS ATTEINTES — 2')).toBeInTheDocument()
+    })
+
+    it('paliers « écrire » et « lire » : aucun cadre', () => {
+      renderCanvas()
+      act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
+      expect(frames()).toEqual([])
+    })
+
+    it('tout atteint : aucun cadre, même au palier « situer »', () => {
+      useGraphStore.setState({ ...documentToGraph(document, undefined), document })
+      useGraphViewStore.setState({ zoomTier: 'situate' })
+      renderCanvas()
+      expect(frames()).toEqual([])
+    })
+
+    it('réplique non atteinte à choix testé : le cadre englobe aussi sa barre de test', () => {
+      const withTestedOrphan = {
+        schemaVersion: '1.1.0',
+        nodes: [
+          ...document.nodes,
+          {
+            id: 'lost-t',
+            line: 'Perdue, avec un test',
+            choices: [{ choiceId: 't1', text: 'Tenter', test: 'Raison+Artisanat:12' }],
+          },
+        ],
+      }
+      useGraphStore.setState({ ...documentToGraph(withTestedOrphan, undefined), document: withTestedOrphan })
+      useGraphViewStore.setState({ zoomTier: 'situate' })
+      renderCanvas()
+      const bar = captured.nodes.find((n) => n.id === 'test-node-lost-t-choice-0')
+      const card = captured.nodes.find((n) => n.id === 'lost-t')
+      expect(bar).toBeDefined()
+      expect(card).toBeDefined()
+      const [frame] = frames()
+      expect(frame).toBeDefined()
+      const style = frame.style as { width: number; height: number }
+      const cardSize = textCardNodeSize(card!)
+      const barSize = textCardNodeSize(bar!)
+      const right = Math.max(card!.position.x + cardSize.width, bar!.position.x + barSize.width)
+      const bottom = Math.max(card!.position.y + cardSize.height, bar!.position.y + barSize.height)
+      expect(frame.position.x + style.width).toBe(right)
+      expect(frame.position.y + style.height).toBe(bottom)
+      // La barre déborde de la carte seule : sans elle, le cadre serait plus petit.
+      expect(bottom > card!.position.y + cardSize.height || right > card!.position.x + cardSize.width).toBe(true)
+    })
+
+    it('les changements de React Flow sur un cadre n’atteignent pas le store', () => {
+      useGraphViewStore.setState({ zoomTier: 'situate' })
+      renderCanvas()
+      const onNodesChange = (captured as unknown as { onNodesChange: (c: unknown[]) => void }).onNodesChange
+      const before = useGraphStore.getState().selectedNodeIds
+      act(() => onNodesChange([{ type: 'select', id: frames()[0].id, selected: true }]))
+      expect(useGraphStore.getState().selectedNodeIds).toBe(before)
+    })
   })
 })

@@ -295,7 +295,7 @@ Les specs sous `e2e/*.spec.ts` lancent API + frontend (voir `playwright.config.t
 - **Chargement / drag** : `e2e/graph-load-display-nodes.spec.ts`
 - **ADR-008 / documents** : `e2e/documents-layout-adr008.spec.ts`
 - **Combobox de cible (Nœud suivant) + persistance document** : `e2e/graph-connection-target-dropdown.spec.ts`  
-  - Le panneau **`NodeEditorPanel`** n’est **pas** monté sur `/graph-editor` standalone : ce scénario passe par le **Dashboard** (bouton « Éditeur de Graphe ») puis sélection du document seedé. Détails : [`docs/architecture/adr-graph-connection-targets-ui-shell.md`](../architecture/adr-graph-connection-targets-ui-shell.md).
+  - Le panneau **`NodeEditorPanel`** n’est monté que par le Dashboard (`/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7)) : ce scénario passe par le **Dashboard** (bouton « Éditeur de Graphe ») puis sélection du document seedé. Détails : [`docs/architecture/adr-graph-connection-targets-ui-shell.md`](../architecture/adr-graph-connection-targets-ui-shell.md).
 
 ```bash
 npx playwright test e2e/graph-connection-target-dropdown.spec.ts --project=chromium

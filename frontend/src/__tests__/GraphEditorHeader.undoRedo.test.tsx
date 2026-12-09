@@ -28,7 +28,6 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
     expect(screen.getByTestId('btn-undo')).toBeInTheDocument()
@@ -47,7 +46,6 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
     expect(screen.getByTestId('btn-undo')).toBeDisabled()
@@ -65,7 +63,6 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
       handleBatchValidateSelection: () => {},
       handleBatchDeleteSelection: () => {},
       canEditGraph: true,
-      isStandalone: false,
     }
     const { rerender } = render(<GraphEditorHeader {...props} />)
     act(() => {
@@ -106,7 +103,6 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
 
@@ -134,7 +130,6 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
 
@@ -206,7 +201,6 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
 

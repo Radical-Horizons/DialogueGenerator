@@ -11,3 +11,10 @@ export function zoomTierForZoom(zoom: number): ZoomTier {
   if (zoom >= ZOOM_TIER_WRITE_MIN) return 'write'
   return zoom >= ZOOM_TIER_READ_MIN ? 'read' : 'situate'
 }
+
+/** Palier lu dans la barrette de zoom de la scène (board `Graphe`) : « 100 % · ÉCRIRE ». */
+export const ZOOM_TIER_LABELS: Record<ZoomTier, string> = {
+  write: 'ÉCRIRE',
+  read: 'LIRE',
+  situate: 'SITUER',
+}

@@ -389,7 +389,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
   summary: La story 20.7 doit retirer ou reprendre le prototype 20.2 (carte 360 px, drapeaux localStorage, clés `nodesLR`, voies courtes `patchLineOnly` et glisser).
   evidence: Code livré derrière un drapeau sans interface ; les voies courtes doublent la synchronisation document et layout, et des `nodesLR` peuvent exister dans des layouts enregistrés. La reprise de 20.2 y ajoute, sous le même marqueur, les positions du glisser hors du store (`graphViewStore.dragPositions`), le journal et la validation différés (`utils/quietWork.ts`), la copie d'annulation (`utils/cloneJson.ts`) et la réutilisation des nœuds du canvas (`utils/reuseUnchanged.ts`).
-  status: fait — story 20.7 lot A (`spec-20-7a`) : drapeaux `localStorage` retirés, cartes posées par `GraphEditor mode="scene"` (`uiLayoutStore.textCards`, `graphStore.setTextCardsMode`), clés `nodesLR` reprises comme positions des cartes de la scène, voies courtes gardées et branchées sur le seul marqueur du layout en mémoire. Reste mort côté e2e : `e2e/perf-document-load.spec.ts` pose encore les deux anciennes clés (lot B migre le harnais).
+  status: fait — story 20.7 lot A (`spec-20-7a`) : drapeaux `localStorage` retirés, cartes posées par `GraphEditor mode="scene"` (`uiLayoutStore.textCards`, `graphStore.setTextCardsMode`), clés `nodesLR` reprises comme positions des cartes de la scène, voies courtes gardées et branchées sur le seul marqueur du layout en mémoire. Harnais de perf migré au lot B (`spec-20-7b`) : variantes `scene` et `historic`, plus aucune clé `ui.textCards*`.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
   summary: Le journal IndexedDB du graphe (ADR-006) n'est relu par aucun code de production ; chaque modification y lit puis réécrit tout le graphe.
@@ -573,12 +573,29 @@
   evidence: Revue 20.25 lot B — `data/GDD_categories/**` change à chaque fusion ; la date affichée devient celle du pull pour des fiches que personne n'a synchronisées.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
-  summary: Story 20.7, lot B — chrome du Graphe (zoom « − 100 % · ÉCRIRE + AJUSTER », minimap « CARTE · n RÉPLIQUES », bascule TEXTE / TECHNIQUE avec l'indication « TOUCHE L », aide de gestes « CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE » dans la barre d'état sans retirer ses compteurs), cadre « ▲ JAMAIS ATTEINTES — n » au palier « situer » (atteignabilité calculée dans le front, sans redisposition), chemin Script ↔ Graphe (ALT+2 sélectionne et centre la dernière réplique du chemin ; ALT+1 montre le plus court chemin de l'ouverture jusqu'à la carte sélectionnée, une seule source : `scriptPathStore`), redirection de `/graph-editor(/:id)` vers la vue Graphe de la scène (`legacyRoutes.ts`, migration des 11 fichiers e2e qui l'ouvrent, dont `e2e/helpers.ts` et le harnais de perf), critères de performance (NFR-P1 sur la plus grande fixture ; glisser et frappe à 500 répliques, jugés après 20.8).
-  evidence: Découpage de 20.7 (2 sessions) au checkpoint de la spec, choisi par l'auteur le 2026-12-09 : « Lots A puis B ».
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
   summary: En scène, une barre de test créée sur une réponse se place sous la carte avec la hauteur et la largeur d'un `DialogueNode` (`testNodeSync.ts:264-277`) et peut mordre sur une carte plus haute.
   evidence: placement par `childNodeTopLeftX/Y` avec `getLayoutNodeHeight(dialogueNode)` ; à traiter avec 20.8, qui retire les barres de test du canevas des cartes.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
   summary: Le premier `PUT layout` des cartes (`persistFirstTextCardsLayout`) part hors de `saveQueue` ; un autosave simultané peut faire échouer l'un des deux en 409, et l'échec n'est que journalisé (non vérifié, medium si vrai).
   evidence: repris du prototype 20.2 ; à trancher en provoquant un autosave pendant le premier PUT et en lisant les révisions.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+  summary: `.claude/agents/playwright-e2e-specialist.md` nomme encore `gotoGraphEditorAndWaitForDocument` et la page autonome `/graph-editor`, retirés par 20.7 lot B.
+  evidence: lignes 48 et 55 ; le helper est devenu `gotoSceneGraphAndWaitForDocument` et `/graph-editor(/:id)` redirige vers la scène.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+  summary: L'aide de gestes de la barre d'état (« CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE », texte de la maquette choisi par l'auteur) annonce l'écriture dans la carte et la touche L avant 18.5b et 20.9 : ces deux stories doivent la vérifier.
+  evidence: `GRAPH_GESTURE_HINT` (`SceneStatusBar.tsx`) ; clic dans le texte = sélection jusqu'à 18.5b ; L et TECHNIQUE inactifs jusqu'à 20.9.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+  summary: (non vérifié, medium si vrai) Une réouverture de la scène de 500 répliques sur environ 200 n'a pas affiché le graphe en 90 s (chrome de la scène présent, aucun viewport React Flow), même symptôme que l'échec intermittent noté en 20.2.
+  evidence: un passage du harnais de perf sous charge, non reproduit au passage complet suivant ; à établir en relançant `PERF_STEPS=load` plusieurs fois et en capturant la console et l'état du store au moment de l'échec.
+
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+  summary: Au palier « situer », la marge haute du cadre « ▲ JAMAIS ATTEINTES » (42 px écran, donc ~120 px de canvas à 34 %) recouvre une carte atteinte placée juste au-dessus du groupe : le cadre passe sur le bas de cette carte.
+  evidence: capture headless du 2026-12-09 (5 répliques, 2 orphelines, 34 %) : le haut du cadre coupe la carte « Le marteau ». Sans redisposition (exigence du lot B), piste : borner la marge haute à l'espace libre au-dessus du groupe, ou poser le libellé dans le cadre.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+  summary: À 1440 px, quand la barre d'état est pleine (état, branche déconnectée, contexte, tokens, modèle), l'aide de gestes est tronquée (« … L : TEC… »).
+  evidence: capture headless du 2026-12-09, vue Graphe d'une scène, 1440 × 900 ; à revoir avec la vérification du libellé par 18.5b et 20.9.

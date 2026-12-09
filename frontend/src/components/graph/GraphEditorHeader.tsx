@@ -9,14 +9,12 @@ import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { buildGraphToolbarRootStyle, useGraphToolbarLayoutMode } from '../../hooks/useGraphToolbarLayoutMode'
 import { GraphSearchBar } from './GraphSearchBar'
 import { GraphToolbarTitleBlock } from './GraphToolbarTitleBlock'
-import {
-  GraphToolbarStandaloneBackButton,
-  GraphToolbarStatusRow,
-} from './GraphToolbarStatusRow'
+import { GraphToolbarStatusRow } from './GraphToolbarStatusRow'
 import { GraphToolbarToolsGroup, GraphToolbarToolsRow } from './GraphToolbarToolsRow'
 import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
 import { GraphActionsDropdown } from './GraphActionsDropdown'
 import { OpenInSceneLink, ScenesHomeLink } from './OpenInSceneLink'
+import { SceneLensToggle } from './SceneLensToggle'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 
 interface GraphEditorHeaderProps {
@@ -31,10 +29,8 @@ interface GraphEditorHeaderProps {
   canEditGraph: boolean
   /** Ouverture menu Actions (export) même en lecture seule invité. */
   canOpenGraphActions?: boolean
-  isStandalone: boolean
   /** Bureau : les outils du menu Qualités s'ouvrent dans l'inspecteur. */
   inspectorAvailable?: boolean
-  onBack?: () => void
   /** Story 9.4 — preview scénario mode VN. */
   scenarioPlaythroughActive?: boolean
   onToggleScenarioPlaythrough?: () => void
@@ -59,9 +55,7 @@ export function GraphEditorHeader({
   handleBatchDeleteSelection,
   canEditGraph,
   canOpenGraphActions,
-  isStandalone,
   inspectorAvailable = false,
-  onBack,
   onToggleDialoguePreview,
   scenarioPlaythroughActive = false,
   onToggleScenarioPlaythrough,
@@ -194,8 +188,6 @@ export function GraphEditorHeader({
     canOpenGraphActions: canOpenGraphActions ?? canEditGraph,
     omitActionsMenu: inScene,
     hasActiveDialogue,
-    isStandalone,
-    onBack,
     canUndoNow,
     canRedoNow,
     undo,
@@ -310,6 +302,8 @@ export function GraphEditorHeader({
                 triggerVariant="text"
                 fixedMenu
               />
+              {/* Vue Graphe seulement : la vue Script garde ↶ ↷ et Actions ▾, pas de lentille. */}
+              {!scene.canvasHidden && <SceneLensToggle />}
             </>,
             viewBarSlot,
           )}
@@ -327,8 +321,6 @@ export function GraphEditorHeader({
       <GraphToolbarTitleBlock
         isNarrowToolbar={isNarrowToolbar}
         headerSelector={headerSelector}
-        isStandalone={isStandalone}
-        onBack={onBack}
         chrome={chrome}
         chromeStyles={chromeStyles}
         canEditGraph={canEditGraph}
@@ -375,7 +367,6 @@ export function GraphEditorHeader({
           </>
         ) : (
           <>
-            {isStandalone && onBack && <GraphToolbarStandaloneBackButton onBack={onBack} />}
             <GraphToolbarStatusRow {...statusRowProps} segments={['batch']} />
             <GraphToolbarToolsRow {...toolsRowProps} mode="comfort-tools" />
             {/* Écran 2e : santé + save calés à droite de la rangée. */}

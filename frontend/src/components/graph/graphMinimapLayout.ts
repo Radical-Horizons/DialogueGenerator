@@ -50,3 +50,8 @@ export function computeGraphMinimapSizePx(
   const height = Math.max(1, Math.floor(REACT_FLOW_MINIMAP_DEFAULT_HEIGHT * scale))
   return { width, height }
 }
+
+/** Titre de la carte de la scène (board `Graphe`) : répliques du document, pas nœuds du canvas. */
+export function sceneMinimapTitle(replyCount: number): string {
+  return `CARTE · ${replyCount} ${replyCount > 1 ? 'RÉPLIQUES' : 'RÉPLIQUE'}`
+}

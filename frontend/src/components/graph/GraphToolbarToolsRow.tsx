@@ -123,8 +123,6 @@ export function GraphToolbarToolsRow(props: GraphToolbarToolsRowProps) {
     chromeStyles,
     canEditGraph,
     hasActiveDialogue,
-    isStandalone,
-    onBack,
     canUndoNow,
     canRedoNow,
     undo,
@@ -153,30 +151,6 @@ export function GraphToolbarToolsRow(props: GraphToolbarToolsRowProps) {
           minWidth: 0,
         }}
       >
-        {isStandalone && onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            style={{
-              ...graphChromeTouchNarrow,
-              padding: chrome.buttonPadding,
-              border: `1px solid ${theme.border.primary}`,
-              borderRadius: '6px',
-              backgroundColor: theme.button.default.background,
-              color: theme.button.default.color,
-              cursor: 'pointer',
-              fontSize: `${chrome.buttonFontSizeRem}rem`,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-            }}
-            aria-label="Retour"
-            title="Retour"
-          >
-            <span aria-hidden>←</span>
-            Retour
-          </button>
-        )}
         {canEditGraph && (
           <GraphToolbarUndoRedoButtons
             variant="narrow-labeled"
