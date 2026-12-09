@@ -55,7 +55,7 @@ test.describe('Graph Manual Node (Story 1.6)', () => {
   test('AC#1–#2: Nouveau nœud → panneau d\'édition s\'ouvre', async ({ page, request }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
-    // NodeEditorPanel (champs speaker/line) n’est rendu que dans le Dashboard, pas en page /graph-editor standalone.
+    // NodeEditorPanel (champs speaker/line) est rendu par la section Graphe de `/` (`/graph-editor` redirige vers la scène).
     await openDashboardGraphTabAndSelectDocument(page, fixtureId)
     await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: E2E_MS.graphCanvas })
 

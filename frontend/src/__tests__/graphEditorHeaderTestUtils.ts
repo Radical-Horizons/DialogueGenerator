@@ -42,7 +42,6 @@ export const defaultGraphEditorHeaderProps = {
   handleBatchValidateSelection: () => {},
   handleBatchDeleteSelection: () => {},
   canEditGraph: true,
-  isStandalone: false,
 } satisfies Omit<ComponentProps<typeof GraphEditorHeader>, 'toolbar'>
 
 type RenderGraphEditorHeaderOptions = Partial<

@@ -14,6 +14,7 @@ import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import {
   redesignAccent,
   redesignHairline,
@@ -133,6 +134,14 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   const slotSectionRef = useRef<HTMLElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [pendingScroll, setPendingScroll] = useState<string | null>(null)
+  // Passage Graphe → Script : la réplique sélectionnée dans le graphe, amenée en vue.
+  const scrollRequest = useScriptPathStore((s) => s.scrollRequest)
+  useEffect(() => {
+    if (!scrollRequest) return
+    useScriptPathStore.getState().clearScrollRequest(scrollRequest.seq)
+    // Une demande restée pour une autre scène est périmée : effacée, sans défilement.
+    if (scrollRequest.sceneId === normalizeDialogueFilenameKey(sceneId)) setPendingScroll(scrollRequest.nodeId)
+  }, [scrollRequest, sceneId])
   useEffect(() => {
     if (!pendingScroll) return
     const element = blockRefs.current.get(pendingScroll)

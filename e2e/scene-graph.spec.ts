@@ -2,14 +2,18 @@
  * Story 20.7 lot A : la vue Graphe d'une scène dessine les cartes de texte (360 px, flux
  * gauche → droite, liens sans étiquette, en-tête seul glissable) ; une carte à valider se
  * garde depuis son pied ; « De haut en bas (ordre d'avant) » range les cartes sous `nodesLR`
- * sans toucher aux positions du graphe historique, que `/graph-editor` continue d'afficher.
+ * sans toucher aux positions du graphe historique, que la section Graphe de `/` continue
+ * d'afficher.
+ * Lot B : chrome du board (barrette de zoom à palier, carte, lentille, aide de gestes), cadre
+ * des répliques jamais atteintes au palier « situer », un seul chemin entre Script et Graphe,
+ * `/graph-editor` redirigé vers la scène.
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS } from './timeouts'
 
-const API_BASE = process.env.E2E_API_BASE ?? 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const PREFIX = 'e2e-scene-graph'
 
 type Point = { x: number; y: number }
@@ -17,7 +21,7 @@ type Layout = { nodes?: Record<string, Point>; nodesLR?: Record<string, Point>; 
 
 const longLine = `${'Le forgeron parle longuement de la lame et de son histoire. '.repeat(40)}*Il se tait.*`
 
-const document = (id: string) => ({
+const document = (id: string, extraNodes: Array<Record<string, unknown>> = []) => ({
   schemaVersion: '1.2.0',
   title: `Graphe e2e ${id}`,
   nodes: [
@@ -32,8 +36,15 @@ const document = (id: string) => ({
     },
     { id: 'node-a', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-3', text: 'Belle.' }] },
     { id: 'node-b', title: 'Le marteau', speaker: 'Forgeron', line: 'Il pèse son poids.', choices: [{ choiceId: 'c-4', text: 'Merci.' }] },
+    ...extraNodes,
   ],
 })
+
+/** Deux répliques reliées entre elles, qu'aucun chemin depuis l'ouverture n'atteint. */
+const orphans = [
+  { id: 'node-x', title: 'Perdue', speaker: 'Forgeron', line: 'Personne ne vient ici.', choices: [{ choiceId: 'c-5', text: 'Et après ?', targetNode: 'node-y' }] },
+  { id: 'node-y', title: 'Perdue aussi', speaker: 'Forgeron', line: 'Ni là.', choices: [{ choiceId: 'c-6', text: 'Fin.' }] },
+]
 
 /** Positions du graphe historique : `node-b` à gauche de `node-a`. */
 const topToBottom: Record<string, Point> = {
@@ -89,8 +100,14 @@ async function focusAtFullZoom(page: Page, nodeId: string): Promise<void> {
   )
 }
 
-async function openSceneGraph(page: Page, request: APIRequestContext, id: string, layout?: Layout) {
-  await seedDocumentWithRetry(request, API_BASE, id, document(id))
+async function openSceneGraph(
+  page: Page,
+  request: APIRequestContext,
+  id: string,
+  layout?: Layout,
+  extraNodes: Array<Record<string, unknown>> = [],
+) {
+  await seedDocumentWithRetry(request, API_BASE, id, document(id, extraNodes))
   if (layout) await seedLayout(request, id, layout)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
@@ -105,7 +122,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
   })
 
-  test('cartes de 360 px de gauche à droite ; seul l’en-tête glisse ; /graph-editor garde ses positions', async ({ page, request }, testInfo) => {
+  test('cartes de 360 px de gauche à droite ; seul l’en-tête glisse ; la section Graphe de / garde ses positions', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id, { nodes: topToBottom })
 
@@ -162,8 +179,8 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       .toEqual(moved)
     expect((await serverLayout(request, id)).nodes).toMatchObject(topToBottom)
 
-    // Même dialogue hors scène : graphe historique, positions `nodes`.
-    await page.goto(`/graph-editor/${encodeURIComponent(id)}`)
+    // Même dialogue hors scène (section Graphe de `/`) : graphe historique, positions `nodes`.
+    await page.goto(`/?section=graph&dialogue=${encodeURIComponent(`${id}.json`)}`)
     await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect(page.locator('[data-card="text"]')).toHaveCount(0)
     await expect.poll(() => storePosition(page, 'node-a')).toEqual(topToBottom['node-a'])
@@ -235,5 +252,115 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
         .getByRole('listbox', { name: 'Direction du layout' })
         .getByRole('option', { name: "De haut en bas (ordre d'avant)" })
     ).toHaveAttribute('aria-selected', 'true', { timeout: E2E_MS.graphLoad })
+  })
+
+  test('chrome du board : « 100 % · ÉCRIRE », carte, lentille TEXTE, aide de gestes en Graphe seulement', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    await focusAtFullZoom(page, 'START')
+
+    await expect(page.getByTestId('graph-zoom-level')).toHaveText('100 % · ÉCRIRE')
+    await expect(page.getByRole('button', { name: 'AJUSTER' })).toBeVisible()
+    await expect(page.getByTestId('graph-scene-minimap-title')).toHaveText('CARTE · 3 RÉPLIQUES')
+    const minimap = (await page.getByTestId('graph-scene-minimap').boundingBox())!
+    expect([Math.round(minimap.width), Math.round(minimap.height)]).toEqual([196, 118])
+    await expect(page.getByTestId('graph-minimap-toggle')).toHaveCount(0)
+
+    const viewBar = page.getByTestId('scene-view-bar')
+    const lens = viewBar.getByRole('group', { name: 'Lentille' })
+    await expect(lens.getByRole('button', { name: 'TEXTE' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(lens.getByRole('button', { name: 'TECHNIQUE' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(lens.getByText('TOUCHE L')).toBeVisible()
+
+    await expect(page.getByTestId('scene-gesture-hint')).toHaveText(
+      'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE',
+    )
+    await expect(page.getByTestId('scene-word-count')).toBeVisible()
+
+    await page.getByRole('button', { name: 'SCRIPT' }).click()
+    await expect(page).toHaveURL(/vue=script/)
+    await expect(page.getByTestId('scene-gesture-hint')).toHaveCount(0)
+    await expect(viewBar.getByRole('group', { name: 'Lentille' })).toHaveCount(0)
+  })
+
+  test('palier « situer » : cadre pointillé « ▲ JAMAIS ATTEINTES — 2 » autour des répliques orphelines', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id, undefined, orphans)
+    // Première ouverture : laisser la disposition des cartes s'enregistrer (elle recentre la vue).
+    await expect
+      .poll(async () => Boolean((await serverLayout(request, id)).nodesLR?.START), { timeout: E2E_MS.graphLoad })
+      .toBe(true)
+
+    await focusAtFullZoom(page, 'START')
+    await expect(page.getByTestId('unreached-frame')).toHaveCount(0)
+
+    // « − » de la barrette jusqu'au palier « situer » (sous 40 %).
+    const level = page.getByTestId('graph-zoom-level')
+    for (let i = 0; i < 12 && !/SITUER$/.test((await level.textContent()) ?? ''); i++) {
+      await page.getByRole('button', { name: 'Dézoomer' }).click()
+      await page.waitForTimeout(250)
+    }
+    await expect(level).toHaveText(/^\d+ % · SITUER$/, { timeout: E2E_MS.ui })
+    expect(Number((await level.textContent())?.split(' ')[0])).toBeLessThan(40)
+    const frame = page.getByTestId('unreached-frame')
+    await expect(frame).toHaveCount(1)
+    await expect(frame).toContainText('▲ JAMAIS ATTEINTES — 2')
+    await expect(page.getByTestId('graph-scene-minimap-title')).toHaveText('CARTE · 5 RÉPLIQUES')
+
+    // Le cadre englobe les deux cartes et ne se sélectionne pas.
+    const box = (await frame.boundingBox())!
+    for (const nodeId of ['node-x', 'node-y']) {
+      const card = (await page.locator(`.react-flow__node[data-id="${nodeId}"]`).boundingBox())!
+      expect(card.x).toBeGreaterThanOrEqual(box.x - 1)
+      expect(card.y).toBeGreaterThanOrEqual(box.y - 1)
+      expect(card.x + card.width).toBeLessThanOrEqual(box.x + box.width + 1)
+      expect(card.y + card.height).toBeLessThanOrEqual(box.y + box.height + 1)
+    }
+    await expect(page.locator('.react-flow__node-unreachedFrame')).toHaveCSS('pointer-events', 'none')
+  })
+
+  test('un seul chemin : ALT+2 sélectionne la dernière réplique lue, ALT+1 vers une carte hors du chemin lu prend le plus court', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, document(id))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible({
+      timeout: E2E_MS.graphLoad,
+    })
+
+    const selected = () =>
+      page.evaluate(() => {
+        const api = (window as unknown as { __graphStoreE2E?: { getState: () => { selectedNodeId: string | null } } })
+          .__graphStoreE2E
+        return api?.getState().selectedNodeId ?? null
+      })
+
+    // Chemin par défaut : 01 partout → START › La lame.
+    await page.keyboard.press('Alt+2')
+    await expect(page).toHaveURL(/vue=graphe/)
+    await expect.poll(selected).toBe('node-a')
+
+    // Choisir « Le marteau » à la souris, par l'en-tête de sa carte.
+    await focusAtFullZoom(page, 'node-b')
+    await page.locator('.react-flow__node[data-id="node-b"]').getByTestId('text-card-header').click()
+    await expect.poll(selected).toBe('node-b')
+    await page.keyboard.press('Alt+1')
+    await expect(page).toHaveURL(/vue=script/)
+    await expect(page.getByRole('article', { name: 'Réplique Le marteau de Forgeron' })).toBeInViewport()
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toHaveCount(0)
+  })
+
+  test('/graph-editor/:id redirige vers la scène en vue Graphe, /graph-editor vers l’Accueil', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, document(id))
+    await page.goto(`/graph-editor/${encodeURIComponent(id)}`)
+    await expect(page).toHaveURL(new RegExp(`/scene\\?scene=${id}&vue=graphe$`))
+    await expect(page.locator('.react-flow__node[data-id="START"] [data-card="text"]')).toBeVisible({
+      timeout: E2E_MS.graphLoad,
+    })
+
+    await page.goto('/graph-editor')
+    await expect(page).toHaveURL(/\/scene(\?vue=graphe)?$/)
+    await expect(page.getByTestId('scene-home')).toBeVisible({ timeout: E2E_MS.ui })
   })
 })

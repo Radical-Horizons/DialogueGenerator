@@ -16,6 +16,7 @@ import {
   scriptCounters,
   scriptNodeTitle,
   scriptSlotKey,
+  shortestScriptPaths,
   type ScriptChoice,
   type ScriptNode,
 } from './scriptPath'
@@ -289,5 +290,41 @@ describe('suites vides atteignables (TAB, lot B)', () => {
     const nodes = readFixture('forgeron-itinerant.json')
     expect(scriptCounters(nodes).openSlots).toBe(209)
     expect(listOpenSlots(nodes).length).toBe(125)
+  })
+})
+
+describe('shortestScriptPaths (chemin Graphe → Script, story 20.7 lot B)', () => {
+  it('plus court chemin par réplique, réponses puis issues ; suite directe sans étape', () => {
+    const paths = shortestScriptPaths(DOC)
+    expect([...paths.keys()]).toEqual(['START', 'F', 'A', 'B', 'N', 'M'])
+    expect(paths.get('START')).toEqual([])
+    expect(paths.get('F')).toEqual([{ choiceIndex: 0, outcome: 1 }])
+    expect(paths.get('A')).toEqual([{ choiceIndex: 0, outcome: 2 }])
+    expect(paths.get('B')).toEqual([{ choiceIndex: 1 }])
+    expect(paths.get('N')).toEqual([{ choiceIndex: 0, outcome: 1 }, { choiceIndex: 0 }])
+    expect(paths.get('M')).toEqual(paths.get('N'))
+  })
+
+  it('réplique atteinte par deux chemins : le plus court ; à égalité, la première réponse', () => {
+    const nodes: ScriptNode[] = [
+      { id: 'START', line: 'a', choices: [{ text: '1', targetNode: 'L' }, { text: '2', targetNode: 'X' }, { text: '3', targetNode: 'X' }] },
+      { id: 'L', line: 'l', choices: [{ text: 'vers X', targetNode: 'X' }] },
+      { id: 'X', line: 'x', choices: [] },
+    ]
+    expect(shortestScriptPaths(nodes).get('X')).toEqual([{ choiceIndex: 1 }])
+  })
+
+  it('réplique jamais atteinte : absente ; le chemin trouvé mène bien la lecture jusqu’à elle', () => {
+    const nodes: ScriptNode[] = [...DOC, { id: 'ORPHAN', line: 'o', choices: [{ text: 'x', targetNode: 'A' }] }]
+    const paths = shortestScriptPaths(nodes)
+    expect(paths.has('ORPHAN')).toBe(false)
+    for (const [id, steps] of paths) {
+      expect(resolveScriptPath(nodes, steps).blocks.map((block) => block.node.id)).toContain(id)
+    }
+  })
+
+  it('sans réplique : table vide', () => {
+    expect(shortestScriptPaths([]).size).toBe(0)
+    expect(shortestScriptPaths(null).size).toBe(0)
   })
 })

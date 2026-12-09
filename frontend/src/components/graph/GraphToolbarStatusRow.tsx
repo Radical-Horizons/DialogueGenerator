@@ -330,25 +330,3 @@ export function GraphToolbarStatusRow({
     </>
   )
 }
-
-/** Bouton Retour standalone pour la rangée confort outils (legacy isStandalone). */
-export function GraphToolbarStandaloneBackButton({ onBack }: { onBack: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onBack}
-      style={{
-        padding: '0.45rem 0.8rem',
-        border: `1px solid ${theme.border.primary}`,
-        borderRadius: '6px',
-        backgroundColor: theme.button.default.background,
-        color: theme.button.default.color,
-        cursor: 'pointer',
-        fontSize: '0.85rem',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      ← Retour
-    </button>
-  )
-}

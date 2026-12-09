@@ -90,10 +90,8 @@ interface GraphEditorProps {
    * la fiche et l'état d'enregistrement appartiennent à l'enveloppe ; ↶ ↷ et Actions ▾
    * vont dans `sceneViewBarSlot`.
    */
-  mode?: 'embedded' | 'standalone' | 'scene'
+  mode?: 'embedded' | 'scene'
   routeDialogueId?: string
-  onBack?: () => void
-  onDialogueSelected?: (filename: string) => void
   onActiveDialogueDeleted?: () => void
   /** Mode `scene` : emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
   sceneViewBarSlot?: HTMLElement | null
@@ -111,15 +109,12 @@ interface GraphEditorProps {
 export function GraphEditor({
   mode = 'embedded',
   routeDialogueId,
-  onBack,
-  onDialogueSelected,
   onActiveDialogueDeleted,
   sceneViewBarSlot = null,
   sceneView = 'graphe',
   onShowGraphView,
   onDialogueListChanged,
 }: GraphEditorProps) {
-  const isStandalone = mode === 'standalone'
   const isScene = mode === 'scene'
   const legacyInspector = useUiLayoutStore((s) => s.legacyInspector)
 
@@ -488,13 +483,8 @@ export function GraphEditor({
   ) : null
 
   const handleSelectDialogue = useCallback(
-    (dialogue: UnityDialogueMetadata | null) => {
-      setSelectedDialogue(dialogue)
-      if (dialogue) {
-        onDialogueSelected?.(dialogue.filename)
-      }
-    },
-    [onDialogueSelected, setSelectedDialogue]
+    (dialogue: UnityDialogueMetadata | null) => setSelectedDialogue(dialogue),
+    [setSelectedDialogue]
   )
 
   return (
@@ -544,9 +534,7 @@ export function GraphEditor({
           handleBatchDeleteSelection={handleBatchDeleteSelection}
           canEditGraph={canEditGraph}
           canOpenGraphActions={canOpenGraphActions}
-          isStandalone={isStandalone}
           inspectorAvailable={!isGraphEditorNarrow}
-          onBack={onBack}
           scenarioPlaythroughActive={scenarioPlaythroughActive}
           onToggleScenarioPlaythrough={handleToggleDialoguePreview}
           onToggleDialoguePreview={handleToggleDialoguePreview}
@@ -625,7 +613,7 @@ export function GraphEditor({
                 color: redesignText.secondary,
               }}
             >
-              {isStandalone ? 'Chargez un dialogue Unity' : 'Sélectionnez un dialogue Unity'} dans
+              Sélectionnez un dialogue Unity dans
               la liste à gauche pour le visualiser et l'éditer sous forme de graphe.
             </p>
           </div>

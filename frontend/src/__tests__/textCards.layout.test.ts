@@ -445,7 +445,7 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     })
   })
 
-  it('passer de la scène à /graph-editor et retour : positions de chaque vue, état « à valider » gardé', async () => {
+  it('passer de la scène à la section Graphe de / et retour : positions de chaque vue, état « à valider » gardé', async () => {
     const stored = {
       START: { x: 11, y: 12 },
       'node-a': { x: 700, y: 1 },
@@ -545,7 +545,7 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     }
   )
 
-  it('/graph-editor : une réplique créée en scène (absente de nodes) se pose sous son parent, jamais à x = 0', async () => {
+  it('section Graphe de / : une réplique créée en scène (absente de nodes) se pose sous son parent, jamais à x = 0', async () => {
     useUiLayoutStore.setState({ textCards: false })
     const withoutC = {
       START: { x: 500, y: 0 },

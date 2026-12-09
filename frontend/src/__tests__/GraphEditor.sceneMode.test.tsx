@@ -140,7 +140,7 @@ describe('GraphEditor — mode scène (20.5)', () => {
     cleanup()
     expect(useUiLayoutStore.getState().textCards).toBe(false)
 
-    mountGraphEditor({ mode: 'standalone' })
+    mountGraphEditor({ mode: 'embedded' })
     expect(useUiLayoutStore.getState().textCards).toBe(false)
   })
 
@@ -178,7 +178,7 @@ describe('GraphEditor — mode scène (20.5)', () => {
 
   it('drapeau faux : le graphe hors scène garde son inspecteur', () => {
     useUiLayoutStore.getState().setLegacyInspector(false)
-    mountGraphEditor({ mode: 'standalone' })
+    mountGraphEditor({ mode: 'embedded' })
     expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
   })
 

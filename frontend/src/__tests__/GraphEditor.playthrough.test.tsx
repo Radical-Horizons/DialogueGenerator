@@ -23,7 +23,6 @@ function buildMinimalToolsProps(
     },
     canEditGraph: true,
     hasActiveDialogue: true,
-    isStandalone: false,
     canUndoNow: false,
     canRedoNow: false,
     undo: vi.fn(),

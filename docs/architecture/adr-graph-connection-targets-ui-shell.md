@@ -11,7 +11,7 @@ Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre o
 
 - Les champs « qui pointe vers quel nœud » sont portés par le **graphe** (edges + projection document), pas seulement par des champs texte du formulaire React Hook Form.
 - Un écart temporaire form ↔ store (flush au changement de sélection, génération IA) avait causé des régressions ; des garde-fous (merge pur, resync) et des sélecteurs dédiés ont été introduits.
-- La page **`/graph-editor`** (mode standalone) et l’onglet **Dashboard « Éditeur de Graphe »** n’exposent pas le même chrome : le panneau d’édition de nœud n’est pas au même endroit.
+- La page **`/graph-editor`** (mode standalone ; `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7)) et l’onglet **Dashboard « Éditeur de Graphe »** n’exposent pas le même chrome : le panneau d’édition de nœud n’est pas au même endroit.
 
 ## Décisions
 
@@ -28,7 +28,7 @@ Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre o
    Quand le nœud sélectionné est inchangé mais que les connexions en store évoluent (génération, normalisation), le formulaire est réaligné via une **empreinte** des champs de connexion dans **`NodeEditorPanel`** (décision produit : pour ces clés, la **vérité graphe** l’emporte sur une saisie form concurrente).
 
 5. **Coque UI : standalone vs Dashboard**  
-   - **`GraphEditorPage` (`/graph-editor`, `mode="standalone"`)** : canvas + liste Unity + header ; **pas de `NodeEditorPanel`** monté dans cette vue.  
+   - **`GraphEditorPage` (`/graph-editor`, `mode="standalone"`)** : canvas + liste Unity + header ; **pas de `NodeEditorPanel`** monté dans cette vue. *Retirée par la story 20.7 : `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7).*  
    - **Dashboard** (onglet central **« Éditeur de Graphe »**) : même `GraphEditor` embedded + panneau droit avec **`NodeEditorPanel`** (onglet « Édition de nœud »).  
    Toute doc / test Playwright qui suppose des champs `input[name="speaker"]`, combobox de cible, etc. sur **standalone** est **incorrecte** : utiliser le **Dashboard** ou documenter l’écart.
 
@@ -46,4 +46,4 @@ Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre o
 - `frontend/src/components/graph/ConnectionTargetSelect.tsx`
 - `frontend/src/utils/mergeNodeEditorForm.ts`, `nodeTargetLabel.ts`, `targetPickerOptions.ts`
 - `frontend/src/hooks/useDialogueLoader.ts` (autosave / normalisation id)
-- `frontend/src/pages/GraphEditorPage.tsx`, `frontend/src/components/layout/Dashboard.tsx`
+- `frontend/src/pages/GraphEditorPage.tsx` (retirée, story 20.7), `frontend/src/components/layout/Dashboard.tsx`

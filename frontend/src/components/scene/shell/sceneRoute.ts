@@ -1,6 +1,6 @@
 /**
  * Adresse d'une scène ouverte (story 20.5) : `/scene?scene=<id>&vue=graphe`.
- * L'id est le nom du dialogue sans `.json`, comme `/graph-editor/:id`.
+ * L'id est le nom du dialogue sans `.json` ; `/graph-editor/:id` y redirige (story 20.7).
  */
 
 import type { UnityDialogueMetadata } from '../../../types/api'

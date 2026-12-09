@@ -15,6 +15,7 @@ import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useUiLayoutStore } from '../../../store/uiLayoutStore'
+import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
 import { SceneShell } from './SceneShell'
@@ -895,5 +896,169 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
 
     expect(screen.queryByText('Palette')).toBeNull()
     expect(window.getSelection()?.toString()).toBe('Forgeron')
+  })
+})
+
+describe('SceneShell — un seul chemin entre Script et Graphe (story 20.7, lot B)', () => {
+  /**
+   * START : 01 → A, 02 → D. A : 01 testée (réussite → C, échec → D). D est atteinte par deux
+   * chemins : `[02]` (le plus court) et `[01, 01 · ÉCHEC]`. ORPHAN n'est jamais atteinte.
+   */
+  const reply = (id: string, title: string, choices: unknown[] = []) => ({ id, title, speaker: 'Grish', line: `${title}.`, choices })
+  const DOC_NODES = [
+    reply('START', 'Ouverture', [{ text: 'Vers A', targetNode: 'A' }, { text: 'Vers D', targetNode: 'D' }]),
+    reply('A', 'Atelier', [{ text: 'Tester', test: 'Raison+Artisanat:12', testSuccessNode: 'C', testFailureNode: 'D' }]),
+    reply('C', 'Couture'),
+    reply('D', 'Départ'),
+    reply('ORPHAN', 'Orpheline', [{ text: 'Vers C', targetNode: 'C' }]),
+  ]
+  const canvasNode = (id: string, type = 'dialogueNode') => ({ id, type, position: { x: 0, y: 0 }, data: { id } })
+  const scrolled: Element[] = []
+  const originalScrollIntoView = Element.prototype.scrollIntoView
+
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useScriptPathStore.getState().reset()
+    window.localStorage.removeItem(`${SCRIPT_PATH_STORAGE_PREFIX}forgeron`)
+    useGraphViewStore.getState().clearFocus()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: DOC_NODES },
+      nodes: [...DOC_NODES.map((n) => canvasNode(n.id)), canvasNode('test-node-A-choice-0', 'testNode')],
+    })
+    scrolled.length = 0
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this)
+    }
+  })
+
+  afterEach(() => {
+    Element.prototype.scrollIntoView = originalScrollIntoView
+    viewport.restore()
+    window.localStorage.removeItem(`${SCRIPT_PATH_STORAGE_PREFIX}forgeron`)
+    vi.clearAllMocks()
+  })
+
+  const path = () => useScriptPathStore.getState().paths.forgeron
+  const altKey = (digit: 1 | 2) =>
+    fireEvent.keyDown(window, { key: digit === 1 ? '&' : 'é', code: `Digit${digit}`, altKey: true })
+
+  it('Script → Graphe (ALT+2) : la dernière réplique du chemin lu est sélectionnée et centrée', async () => {
+    useScriptPathStore.getState().setPath('forgeron', [{ choiceIndex: 0 }, { choiceIndex: 0, outcome: 2 }])
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByRole('article', { name: 'Réplique Couture de Grish' })
+    altKey(2)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(useGraphStore.getState().selectedNodeId).toBe('C')
+    expect(useGraphViewStore.getState().focusQueue).toEqual(['C'])
+  })
+
+  it('Script → Graphe par la barre de vue : même synchronisation', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    fireEvent.click(screen.getByRole('button', { name: 'GRAPHE' }))
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    // Sans chemin gardé : 01 partout, donc START › A › issue RÉUSSITE par défaut → C.
+    expect(useGraphStore.getState().selectedNodeId).toBe('C')
+  })
+
+  it('Graphe → Script (ALT+1) : carte hors du chemin lu → le plus court, Script défile jusqu’à elle', async () => {
+    // Chemin lu par défaut : START › A › RÉUSSITE → C. D n'y est pas.
+    useGraphStore.getState().setSelectedNode('D')
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    altKey(1)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    expect(path()).toEqual([{ choiceIndex: 1 }])
+    const target = await screen.findByRole('article', { name: 'Réplique Départ de Grish' })
+    await waitFor(() => expect(scrolled).toContain(target))
+    expect(useScriptPathStore.getState().scrollRequest).toBeNull()
+  })
+
+  it('Graphe → Script : carte déjà sur le chemin lu (même plus long) → chemin gardé, Script défile jusqu’à elle', async () => {
+    const reading = [{ choiceIndex: 0 }, { choiceIndex: 0, outcome: 1 as const }]
+    useScriptPathStore.getState().setPath('forgeron', reading)
+    useGraphStore.getState().setSelectedNode('D')
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    altKey(1)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    expect(path()).toEqual(reading)
+    const target = await screen.findByRole('article', { name: 'Réplique Départ de Grish' })
+    await waitFor(() => expect(scrolled).toContain(target))
+    expect(useScriptPathStore.getState().scrollRequest).toBeNull()
+  })
+
+  it('aller-retour Script → Graphe → Script sans changer de sélection : le chemin lu reste', async () => {
+    const reading = [{ choiceIndex: 0 }, { choiceIndex: 0, outcome: 1 as const }]
+    useScriptPathStore.getState().setPath('forgeron', reading)
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByRole('article', { name: 'Réplique Départ de Grish' })
+    altKey(2)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(useGraphStore.getState().selectedNodeId).toBe('D')
+    altKey(1)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    expect(path()).toEqual(reading)
+  })
+
+  it('Graphe → Script par la palette : une barre de test sélectionnée vaut sa réplique', async () => {
+    useGraphStore.getState().setSelectedNode('test-node-A-choice-0')
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const option = within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+      .getAllByRole('listitem')
+      .find((li) => li.textContent === 'Vue Script')
+    fireEvent.click(option as HTMLElement)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    // A est sur le chemin lu par défaut : rien n'est écrit, le Script défile seulement.
+    expect(path()).toBeUndefined()
+    const target = await screen.findByRole('article', { name: 'Réplique Atelier de Grish' })
+    await waitFor(() => expect(scrolled).toContain(target))
+  })
+
+  it('Graphe → Script : carte jamais atteinte ou aucune sélection → chemin et défilement inchangés', async () => {
+    const kept = [{ choiceIndex: 0 }, { choiceIndex: 0, outcome: 2 as const }]
+    useScriptPathStore.getState().setPath('forgeron', kept)
+    useGraphStore.getState().setSelectedNode('ORPHAN')
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    altKey(1)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    await screen.findByRole('article', { name: 'Réplique Couture de Grish' })
+    expect(path()).toEqual(kept)
+    expect(scrolled).toEqual([])
+    expect(useScriptPathStore.getState().scrollRequest).toBeNull()
+
+    altKey(2)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    act(() => useGraphStore.getState().clearSelection())
+    altKey(1)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    expect(path()).toEqual(kept)
+    expect(scrolled).toEqual([])
+  })
+
+  it('barre d’état : aide de gestes en vue Graphe (écrivain), absente après ALT+1', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(await screen.findByTestId('scene-gesture-hint')).toBeInTheDocument()
+    altKey(1)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
+  })
+
+  it('« Aller à » (CTRL+CLIC) garde sa cible et ne touche pas au chemin', async () => {
+    const kept = [{ choiceIndex: 0 }, { choiceIndex: 0, outcome: 2 as const }]
+    useScriptPathStore.getState().setPath('forgeron', kept)
+    renderShell('/scene?scene=forgeron&vue=script')
+    const atelier = await screen.findByRole('article', { name: 'Réplique Atelier de Grish' })
+    fireEvent.click(within(atelier).getByText('Atelier.'), { ctrlKey: true })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(useGraphStore.getState().selectedNodeId).toBe('A')
+    expect(useGraphViewStore.getState().focusQueue).toEqual(['A'])
+    expect(path()).toEqual(kept)
   })
 })

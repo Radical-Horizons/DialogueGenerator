@@ -7,8 +7,11 @@ import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState, useCallbac
 import type { CSSProperties } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
+  redesignAccent,
+  redesignControl,
   redesignFont,
   redesignHairline,
+  redesignNodeBorder,
   redesignRadius,
   redesignSurface,
   redesignText,
@@ -17,6 +20,7 @@ import ReactFlow, {
   Background,
   MiniMap,
   useReactFlow,
+  type NodeChange,
   type ReactFlowInstance,
   type Node as ReactFlowNode,
   type NodeTypes,
@@ -25,6 +29,7 @@ import ReactFlow, {
 import 'reactflow/dist/style.css'
 import { DialogueNode, TestNode, EndNode } from './nodes'
 import { TextCardNode } from './nodes/TextCardNode'
+import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
 import { TEXT_CARD_DRAG_HANDLE_CLASS, toTextCardEdges, textCardsDirection } from '../../utils/textCardLayout'
@@ -66,10 +71,19 @@ import {
   graphMinimapNodeColor,
   REACT_FLOW_MINIMAP_DEFAULT_HEIGHT,
   REACT_FLOW_MINIMAP_DEFAULT_WIDTH,
+  sceneMinimapTitle,
 } from './graphMinimapLayout'
 import { GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { getValidationHighlightKind } from '../../utils/graphStructuralValidation'
 import { reuseUnchanged, sameSetOr, type ReuseCache } from '../../utils/reuseUnchanged'
+import {
+  findUnreachedGroups,
+  isUnreachedFrameId,
+  UNREACHED_FRAME_NODE_TYPE,
+  unreachedFrameNodes,
+} from '../../utils/unreachedGroups'
+import { parseTestNodeId } from '../../utils/testNodeSync'
+import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 
 /** Module-level so React keeps the same component identity across GraphCanvas re-renders. */
 const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: boolean }) {
@@ -192,6 +206,153 @@ const graphZoomBarTextButtonStyle: CSSProperties = {
   textTransform: 'uppercase',
 }
 
+/** Barrette de zoom de la scène (board `Graphe`) : à droite, au-dessus de la carte. */
+const sceneZoomBarButtonStyle: CSSProperties = {
+  width: 30,
+  height: 28,
+  border: 'none',
+  background: 'transparent',
+  color: redesignText.body,
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  fontSize: 'inherit',
+}
+
+/** Carte de la scène : cadre 196 × 118, 9 px de marge, titre mono puis le plan. */
+const SCENE_MINIMAP = { right: 20, bottom: 20, width: 196, height: 118, padding: 9, titleHeight: 13, gap: 5 }
+const SCENE_ZOOM_BAR_BOTTOM_ABOVE_MINIMAP = SCENE_MINIMAP.bottom + SCENE_MINIMAP.height + 10
+
+/** Couleur d'un nœud sur la carte de la scène : neutre, accent pour la sélection, cadres absents. */
+function sceneMinimapNodeColor(node: ReactFlowNode): string {
+  if (node.type === UNREACHED_FRAME_NODE_TYPE) return 'transparent'
+  if (node.selected) return redesignAccent.base
+  return redesignNodeBorder.strong
+}
+
+interface SceneCanvasChromeProps {
+  zoom: number
+  tierLabel: string
+  /** Canvas étroit : compteur seul (le pincement fait le reste, FR119), pas de carte. */
+  narrow: boolean
+  /** Répliques du document. */
+  replyCount: number
+  onZoomOut: () => void
+  onZoomIn: () => void
+  onFit: () => void
+}
+
+/**
+ * Chrome du canvas de la scène (story 20.7, lot B ; board `Graphe`) : barrette
+ * « − 100 % · ÉCRIRE + │ AJUSTER » à droite, au-dessus de la carte « CARTE · n RÉPLIQUES »,
+ * toujours affichée. Le palier est celui posé à la fin du geste, jamais image par image.
+ */
+function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomOut, onZoomIn, onFit }: SceneCanvasChromeProps) {
+  const inner = SCENE_MINIMAP.padding + 1
+  return (
+    <>
+      <div
+        data-testid="graph-zoom-bar"
+        aria-label="Zoom"
+        style={{
+          position: 'absolute',
+          right: SCENE_MINIMAP.right,
+          bottom: narrow ? SCENE_MINIMAP.bottom : SCENE_ZOOM_BAR_BOTTOM_ABOVE_MINIMAP,
+          zIndex: 5,
+          display: 'flex',
+          alignItems: 'center',
+          height: 30,
+          boxSizing: 'border-box',
+          border: `1px solid ${redesignControl.border}`,
+          borderRadius: redesignRadius.control,
+          background: redesignSurface.canvasOverlay,
+          fontFamily: redesignFont.mono,
+          fontSize: '10.5px',
+          letterSpacing: '0.05em',
+          color: redesignText.body,
+          overflow: 'hidden',
+        }}
+      >
+        {!narrow && (
+          <button type="button" aria-label="Dézoomer" onClick={onZoomOut} style={sceneZoomBarButtonStyle}>
+            −
+          </button>
+        )}
+        <span data-testid="graph-zoom-level" style={{ padding: narrow ? '0 9px' : '0 5px', whiteSpace: 'nowrap' }}>
+          {`${Math.round(zoom * 100)} % · ${tierLabel}`}
+        </span>
+        {!narrow && (
+          <>
+            <button type="button" aria-label="Zoomer" onClick={onZoomIn} style={sceneZoomBarButtonStyle}>
+              +
+            </button>
+            <span aria-hidden="true" style={{ width: 1, height: 18, background: redesignControl.border }} />
+            <button
+              type="button"
+              onClick={onFit}
+              style={{ ...sceneZoomBarButtonStyle, width: 'auto', padding: '0 9px', letterSpacing: 'inherit' }}
+            >
+              AJUSTER
+            </button>
+          </>
+        )}
+      </div>
+      {!narrow && (
+        <>
+          <div
+            data-testid="graph-scene-minimap"
+            aria-label="Carte du graphe"
+            role="group"
+            style={{
+              position: 'absolute',
+              right: SCENE_MINIMAP.right,
+              bottom: SCENE_MINIMAP.bottom,
+              zIndex: 4,
+              width: SCENE_MINIMAP.width,
+              height: SCENE_MINIMAP.height,
+              boxSizing: 'border-box',
+              padding: SCENE_MINIMAP.padding,
+              border: `1px solid ${redesignControl.border}`,
+              borderRadius: redesignRadius.control,
+              background: redesignSurface.canvasOverlayStrong,
+              pointerEvents: 'none',
+            }}
+          >
+            <span
+              data-testid="graph-scene-minimap-title"
+              style={{
+                display: 'block',
+                fontFamily: redesignFont.mono,
+                fontSize: '10px',
+                lineHeight: `${SCENE_MINIMAP.titleHeight}px`,
+                letterSpacing: '0.1em',
+                color: redesignText.label,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {sceneMinimapTitle(replyCount)}
+            </span>
+          </div>
+          <MiniMap
+            nodeColor={sceneMinimapNodeColor}
+            nodeBorderRadius={2}
+            maskColor={redesignSurface.canvasMask}
+            style={{
+              position: 'absolute',
+              right: SCENE_MINIMAP.right + inner,
+              bottom: SCENE_MINIMAP.bottom + inner,
+              margin: 0,
+              zIndex: 5,
+              width: SCENE_MINIMAP.width - 2 * inner,
+              height: SCENE_MINIMAP.height - 2 * inner - SCENE_MINIMAP.titleHeight - SCENE_MINIMAP.gap,
+              background: 'transparent',
+            }}
+          />
+        </>
+      )}
+    </>
+  )
+}
+
 const SNAP_GRID: [number, number] = [15, 15]
 const NODE_DRAG_THRESHOLD_PX = 2
 
@@ -246,6 +407,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   // Cartes de texte de la scène (story 20.7), posé par `GraphEditor mode="scene"`.
   const textCards = useUiLayoutStore((s) => s.textCards)
   const zoomTierHandlers = useZoomTierMoveHandlers()
+  const zoomTier = useGraphViewStore((s) => s.zoomTier)
+  // Nœuds du document, pas ceux du canvas : répliques comptées sur la carte, jamais atteintes.
+  const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
+  const documentReplyCount = Array.isArray(documentNodes) ? documentNodes.length : 0
 
   const visibleStoreNodes = useMemo(
     () => applyNodeFilters(storeNodes, graphFilters),
@@ -606,7 +771,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   // Cartes (20.2) : positions du glisser en cours, posées par-dessus les nœuds déjà dérivés.
   // Seuls les nœuds déplacés changent d'identité, donc seules leurs cartes se redessinent.
   const dragPositions = useGraphViewStore((s) => s.dragPositions)
-  const shownNodes = useMemo(
+  const positionedNodes = useMemo(
     () =>
       dragPositions
         ? nodes.map((node) =>
@@ -614,6 +779,26 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           )
         : nodes,
     [nodes, dragPositions]
+  )
+  // Palier « situer » (board `Paliers`) : un cadre par paquet de répliques jamais atteintes,
+  // calculé dans le document, sans redisposition. Dessous les cartes, rien ne s'y clique.
+  const unreachedGroups = useMemo(
+    () => (textCards && zoomTier === 'situate' ? findUnreachedGroups(documentNodes) : []),
+    [textCards, zoomTier, documentNodes]
+  )
+  const shownNodes = useMemo(() => {
+    if (!textCards || zoomTier !== 'situate' || unreachedGroups.length === 0) return positionedNodes
+    const frames = unreachedFrameNodes(
+      unreachedGroups,
+      positionedNodes,
+      (testNodeId) => parseTestNodeId(testNodeId, visibleStoreNodes)?.dialogueNodeId ?? null
+    )
+    return frames.length > 0 ? [...frames, ...positionedNodes] : positionedNodes
+  }, [textCards, zoomTier, unreachedGroups, positionedNodes, visibleStoreNodes])
+  const onCanvasNodesChange = useCallback(
+    (changes: NodeChange[]) =>
+      onNodesChange(changes.filter((change) => !('id' in change && isUnreachedFrameId(change.id)))),
+    [onNodesChange]
   )
 
   // Dériver edges du store — Story 2.9 FR30, ADR-008
@@ -649,6 +834,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       dialogueNode: textCards ? TextCardNode : DialogueNode,
       testNode: TestNode,
       endNode: EndNode,
+      ...(textCards ? { [UNREACHED_FRAME_NODE_TYPE]: UnreachedFrameNode } : {}),
     }),
     [textCards]
   )
@@ -704,7 +890,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           reactFlowInstanceRef.current = instance
           useGraphViewStore.getState().registerReactFlowInstance(instance)
         }}
-        onNodesChange={onNodesChange}
+        onNodesChange={onCanvasNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         onConnectStart={onConnectStart}
@@ -735,98 +921,112 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         style={reactFlowStyle}
       >
         <Background color="rgba(255,255,255,0.055)" gap={22} size={1} />
-        {/* Écran 2e : « − 72 % + AJUSTER » sur une seule barrette, au lieu de la
-            pile de quatre pastilles de React Flow doublée d'un badge de zoom.
-            Mêmes actions, un seul objet à l'écran. En canvas étroit la barrette
-            garde son compteur mais perd ses boutons : 28 px n'est pas une cible
-            tactile (FR119), et le pincement fait le travail — y compris pour la vue
-            d'ensemble que donnerait « CARTE ». */}
-        <div
-            data-testid="graph-zoom-bar"
-            aria-label="Zoom"
-            style={{
-              position: 'absolute',
-              bottom: 12,
-              left: 12,
-              zIndex: 5,
-              display: 'flex',
-              alignItems: 'center',
-              height: 30,
-              borderRadius: redesignRadius.control,
-              border: `1px solid ${theme.button.default.border}`,
-              backgroundColor: theme.background.primary,
-              overflow: 'hidden',
-            }}
-          >
-            {!isNarrowCanvas && (
-              <button
-                type="button"
-                aria-label="Dézoomer"
-                onClick={() => reactFlowInstanceRef.current?.zoomOut()}
-                style={graphZoomBarButtonStyle}
+        {textCards ? (
+          <SceneCanvasChrome
+            zoom={viewport.zoom}
+            tierLabel={ZOOM_TIER_LABELS[zoomTier]}
+            narrow={isNarrowCanvas}
+            replyCount={documentReplyCount}
+            onZoomOut={() => reactFlowInstanceRef.current?.zoomOut()}
+            onZoomIn={() => reactFlowInstanceRef.current?.zoomIn()}
+            onFit={() => reactFlowInstanceRef.current?.fitView({ padding: 0.2, duration: 220 })}
+          />
+        ) : (
+          <>
+            {/* Écran 2e : « − 72 % + AJUSTER » sur une seule barrette, au lieu de la
+                pile de quatre pastilles de React Flow doublée d'un badge de zoom.
+                Mêmes actions, un seul objet à l'écran. En canvas étroit la barrette
+                garde son compteur mais perd ses boutons : 28 px n'est pas une cible
+                tactile (FR119), et le pincement fait le travail — y compris pour la vue
+                d'ensemble que donnerait « CARTE ». */}
+            <div
+                data-testid="graph-zoom-bar"
+                aria-label="Zoom"
+                style={{
+                  position: 'absolute',
+                  bottom: 12,
+                  left: 12,
+                  zIndex: 5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  height: 30,
+                  borderRadius: redesignRadius.control,
+                  border: `1px solid ${theme.button.default.border}`,
+                  backgroundColor: theme.background.primary,
+                  overflow: 'hidden',
+                }}
               >
-                −
-              </button>
-            )}
-            <span
-              data-testid="graph-zoom-level"
-              style={{
-                fontFamily: redesignFont.mono,
-                fontSize: '10.5px',
-                letterSpacing: '0.06em',
-                color: redesignText.secondary,
-                padding: '0 6px',
-                minWidth: 44,
-                textAlign: 'center',
-              }}
-            >
-              {Math.round(viewport.zoom * 100)} %
-            </span>
-            {!isNarrowCanvas && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Zoomer"
-                  onClick={() => reactFlowInstanceRef.current?.zoomIn()}
-                  style={graphZoomBarButtonStyle}
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    reactFlowInstanceRef.current?.fitView({ padding: 0.2, duration: 220 })
-                  }
-                  style={graphZoomBarTextButtonStyle}
-                >
-                  Ajuster
-                </button>
-                <button
-                  type="button"
-                  data-testid="graph-minimap-toggle"
-                  aria-pressed={showGraphMinimap}
-                  title={showGraphMinimap ? 'Masquer la carte du graphe' : 'Afficher la carte du graphe'}
-                  onClick={toggleGraphMinimap}
+                {!isNarrowCanvas && (
+                  <button
+                    type="button"
+                    aria-label="Dézoomer"
+                    onClick={() => reactFlowInstanceRef.current?.zoomOut()}
+                    style={graphZoomBarButtonStyle}
+                  >
+                    −
+                  </button>
+                )}
+                <span
+                  data-testid="graph-zoom-level"
                   style={{
-                    ...graphZoomBarTextButtonStyle,
-                    color: showGraphMinimap ? redesignText.strong : redesignText.secondary,
+                    fontFamily: redesignFont.mono,
+                    fontSize: '10.5px',
+                    letterSpacing: '0.06em',
+                    color: redesignText.secondary,
+                    padding: '0 6px',
+                    minWidth: 44,
+                    textAlign: 'center',
                   }}
                 >
-                  Carte
-                </button>
-              </>
+                  {Math.round(viewport.zoom * 100)} %
+                </span>
+                {!isNarrowCanvas && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Zoomer"
+                      onClick={() => reactFlowInstanceRef.current?.zoomIn()}
+                      style={graphZoomBarButtonStyle}
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        reactFlowInstanceRef.current?.fitView({ padding: 0.2, duration: 220 })
+                      }
+                      style={graphZoomBarTextButtonStyle}
+                    >
+                      Ajuster
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="graph-minimap-toggle"
+                      aria-pressed={showGraphMinimap}
+                      title={showGraphMinimap ? 'Masquer la carte du graphe' : 'Afficher la carte du graphe'}
+                      onClick={toggleGraphMinimap}
+                      style={{
+                        ...graphZoomBarTextButtonStyle,
+                        color: showGraphMinimap ? redesignText.strong : redesignText.secondary,
+                      }}
+                    >
+                      Carte
+                    </button>
+                  </>
+                )}
+              </div>
+            {/* À la demande seulement : la maquette 2e n'a pas de minimap, et affichée
+                d'office elle recouvrait le coin bas-droit, où atterrissent les nœuds
+                générés, en y captant les clics. */}
+            {showGraphMinimap && (
+              <MiniMap
+                nodeColor={(node) => graphMinimapNodeColor(node.type)}
+                nodeBorderRadius={8}
+                style={minimapStyle}
+                maskColor={redesignSurface.canvasMask}
+              />
             )}
-          </div>
-        {/* À la demande seulement : la maquette 2e n'a pas de minimap, et affichée
-            d'office elle recouvrait le coin bas-droit, où atterrissent les nœuds
-            générés, en y captant les clics. */}
-        {showGraphMinimap && (
-          <MiniMap
-            nodeColor={(node) => graphMinimapNodeColor(node.type)}
-            nodeBorderRadius={8}
-            style={minimapStyle}
-            maskColor={redesignSurface.canvasMask}
-          />
+          </>
         )}
       </ReactFlow>
       {menu && (

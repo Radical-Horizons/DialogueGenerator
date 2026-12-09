@@ -7,10 +7,10 @@
 import * as fs from 'node:fs'
 import { test, expect } from '@playwright/test'
 
-import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoGraphEditorAndWaitForDocument } from './helpers'
+import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoSceneGraphAndWaitForDocument } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-graph-export-image'
 const FIXTURE_DOC = {
   schemaVersion: '1.1.0',
@@ -39,7 +39,7 @@ test.describe('Graphe — export en image', () => {
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
-    await gotoGraphEditorAndWaitForDocument(page, fixtureId)
+    await gotoSceneGraphAndWaitForDocument(page, fixtureId)
     await expect(page.locator('.react-flow__edge-path')).toHaveCount(1, { timeout: E2E_MS.graphField })
 
     await page.getByRole('button', { name: /^Actions/ }).click()

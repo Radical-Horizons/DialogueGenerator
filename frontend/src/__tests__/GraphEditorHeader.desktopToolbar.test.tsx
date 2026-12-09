@@ -21,7 +21,6 @@ describe('GraphEditorHeader - Desktop toolbar density', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
 
@@ -51,7 +50,6 @@ describe('GraphEditorHeader - Desktop toolbar density', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
 
@@ -94,7 +92,6 @@ describe('GraphEditorHeader - Desktop toolbar density', () => {
         handleBatchValidateSelection={() => {}}
         handleBatchDeleteSelection={() => {}}
         canEditGraph={true}
-        isStandalone={false}
       />
     )
 

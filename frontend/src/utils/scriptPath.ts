@@ -109,7 +109,7 @@ export function scriptNodeTitle(node: Pick<ScriptNode, 'id' | 'title' | 'display
   return 'Sans titre'
 }
 
-function readNodes(raw: unknown): ScriptNode[] {
+export function readNodes(raw: unknown): ScriptNode[] {
   if (!Array.isArray(raw)) return []
   return raw.filter(
     (node): node is ScriptNode =>
@@ -330,30 +330,29 @@ export function endingSlotKey(ending: ScriptEnding): string | null {
 }
 
 /**
- * Suites vides atteignables depuis l'ouverture, en largeur : par profondeur, puis réponses dans
- * l'ordre, puis issues É. CRIT → R. CRIT. Les suites directes (`nextNode`) n'en sont pas.
+ * Plus court chemin de l'ouverture à chaque réplique atteignable, en largeur : par profondeur,
+ * puis réponses dans l'ordre, puis issues É. CRIT → R. CRIT ; une réplique sans réponses mène à
+ * son `nextNode` sans étape. Ordre d'insertion = ordre de découverte. Absente de la table : la
+ * réplique n'est jamais atteinte.
  */
-export function listOpenSlots(rawNodes: unknown): ScriptOpenSlot[] {
+export function shortestScriptPaths(rawNodes: unknown): Map<string, ScriptStep[]> {
   const nodes = readNodes(rawNodes)
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const start = byId.get(OPENING_NODE_ID) ?? nodes[0]
-  if (!start) return []
-  const pathTo = new Map<string, ScriptStep[]>([[start.id, []]])
+  const paths = new Map<string, ScriptStep[]>()
+  if (!start) return paths
+  paths.set(start.id, [])
   const queue: ScriptNode[] = [start]
-  const slots: ScriptOpenSlot[] = []
-  const reach = (targetId: unknown, steps: ScriptStep[]): boolean => {
-    if (typeof targetId !== 'string' || isOpenTarget(targetId)) return false
+  const reach = (targetId: unknown, steps: ScriptStep[]) => {
+    if (typeof targetId !== 'string' || isOpenTarget(targetId)) return
     const target = byId.get(targetId)
-    if (!target) return false
-    if (!pathTo.has(target.id)) {
-      pathTo.set(target.id, steps)
-      queue.push(target)
-    }
-    return true
+    if (!target || paths.has(target.id)) return
+    paths.set(target.id, steps)
+    queue.push(target)
   }
   for (let head = 0; head < queue.length; head += 1) {
     const node = queue[head]
-    const base = pathTo.get(node.id) as ScriptStep[]
+    const base = paths.get(node.id) as ScriptStep[]
     const choices = choicesOf(node)
     if (choices.length === 0) {
       reach(node.nextNode, base)
@@ -363,15 +362,41 @@ export function listOpenSlots(rawNodes: unknown): ScriptOpenSlot[] {
       if (choiceIsTested(choice)) {
         TEST_RESULT_EDGE_CONFIG.forEach((_, rank) => {
           const outcome = rank as ScriptOutcome
-          const steps = [...base, { choiceIndex, outcome }]
-          if (!reach(choice[outcomeField(outcome)], steps)) {
-            slots.push({ parentNodeId: node.id, choiceIndex, outcome, steps })
+          reach(choice[outcomeField(outcome)], [...base, { choiceIndex, outcome }])
+        })
+        return
+      }
+      reach(choice.targetNode, [...base, { choiceIndex }])
+    })
+  }
+  return paths
+}
+
+/**
+ * Suites vides atteignables depuis l'ouverture, en largeur : par profondeur, puis réponses dans
+ * l'ordre, puis issues É. CRIT → R. CRIT. Les suites directes (`nextNode`) n'en sont pas.
+ */
+export function listOpenSlots(rawNodes: unknown): ScriptOpenSlot[] {
+  const nodes = readNodes(rawNodes)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const leadsSomewhere = (targetId: unknown): boolean =>
+    typeof targetId === 'string' && !isOpenTarget(targetId) && byId.has(targetId)
+  const slots: ScriptOpenSlot[] = []
+  for (const [nodeId, base] of shortestScriptPaths(nodes)) {
+    const node = byId.get(nodeId) as ScriptNode
+    choicesOf(node).forEach((choice, choiceIndex) => {
+      if (choiceIsTested(choice)) {
+        TEST_RESULT_EDGE_CONFIG.forEach((_, rank) => {
+          const outcome = rank as ScriptOutcome
+          if (!leadsSomewhere(choice[outcomeField(outcome)])) {
+            slots.push({ parentNodeId: node.id, choiceIndex, outcome, steps: [...base, { choiceIndex, outcome }] })
           }
         })
         return
       }
-      const steps = [...base, { choiceIndex }]
-      if (!reach(choice.targetNode, steps)) slots.push({ parentNodeId: node.id, choiceIndex, outcome: null, steps })
+      if (!leadsSomewhere(choice.targetNode)) {
+        slots.push({ parentNodeId: node.id, choiceIndex, outcome: null, steps: [...base, { choiceIndex }] })
+      }
     })
   }
   return slots

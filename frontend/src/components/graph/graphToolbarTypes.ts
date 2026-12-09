@@ -18,8 +18,6 @@ export interface GraphToolbarChromeStyles {
 export interface GraphToolbarTitleBlockProps {
   isNarrowToolbar: boolean
   headerSelector?: ReactNode
-  isStandalone: boolean
-  onBack?: () => void
   chrome: GraphToolbarChromeTokens
   chromeStyles: GraphToolbarChromeStyles
   canEditGraph: boolean
@@ -54,8 +52,6 @@ export interface GraphToolbarToolsRowProps {
   /** Vue Graphe de la scène (story 20.5) : Actions ▾ vit dans la barre de vue, pas ici. */
   omitActionsMenu?: boolean
   hasActiveDialogue: boolean
-  isStandalone: boolean
-  onBack?: () => void
   canUndoNow: boolean
   canRedoNow: boolean
   undo: () => void

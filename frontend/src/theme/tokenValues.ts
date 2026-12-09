@@ -44,6 +44,9 @@ export const nightTokens = {
     canvas: '#101013',
     /** Voile de la minimap hors de la zone visible : `canvas` à 50 %. */
     canvasMask: '#10101380',
+    /** Barrette de zoom et carte posées sur le canvas de la scène (board `Graphe`). */
+    canvasOverlay: 'rgba(18, 18, 20, 0.9)',
+    canvasOverlayStrong: 'rgba(18, 18, 20, 0.92)',
   },
 
   control: {

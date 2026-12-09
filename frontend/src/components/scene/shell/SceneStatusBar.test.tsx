@@ -13,7 +13,7 @@ import type { ValidationErrorDetail } from '../../../types/graph'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
 import { formatGraphWarningBadgeLabel, summarizeGraphValidationWarnings } from '../../../utils/graphValidationSummary'
-import { SceneStatusBar } from './SceneStatusBar'
+import { GRAPH_GESTURE_HINT, SceneStatusBar } from './SceneStatusBar'
 import { formatTokensPerReply } from './statusBarStyles'
 import { summarizeSceneHealth } from './sceneHealth'
 
@@ -377,6 +377,32 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     })
     expect(screen.queryByTestId('scene-tokens-per-reply')).not.toBeInTheDocument()
     expect(footer()).not.toHaveTextContent('TOKENS')
+  })
+
+  it('vue Graphe (20.7 lot B) : aide de gestes entre l’espace flexible et MOTS · LECTURE ; jamais en Script', () => {
+    setScene()
+    const { rerender } = render(<SceneStatusBar hasScene view="graphe" />)
+    const hint = screen.getByTestId('scene-gesture-hint')
+    expect(hint).toHaveTextContent('CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE')
+    expect(hint.textContent).toBe(GRAPH_GESTURE_HINT)
+    const words = screen.getByTestId('scene-word-count')
+    expect(hint.compareDocumentPosition(words) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect((hint.previousElementSibling as HTMLElement | null)?.style.flex).toMatch(/^1/)
+
+    rerender(<SceneStatusBar hasScene view="script" />)
+    expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
+    expect(screen.getByTestId('scene-word-count')).toBeInTheDocument()
+
+    rerender(<SceneStatusBar hasScene view="graphe" compact />)
+    expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
+  })
+
+  it('invité en vue Graphe : pas d’aide de gestes (écrire est impossible)', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest', is_active: true }, isAuthenticated: true })
+    setScene()
+    render(<SceneStatusBar hasScene view="graphe" />)
+    expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
+    expect(screen.getByTestId('scene-word-count')).toBeInTheDocument()
   })
 
   it('invité : LECTURE SEULE · CONTEXTE ··· MOTS, aucun appel d’estimation', () => {

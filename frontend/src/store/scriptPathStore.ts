@@ -48,6 +48,13 @@ function writeStored(sceneId: string, steps: readonly ScriptStep[]): void {
   }
 }
 
+/** Bloc à amener en vue à la prochaine lecture du Script (passage Graphe → Script). */
+export interface ScriptScrollRequest {
+  sceneId: string
+  nodeId: string
+  seq: number
+}
+
 interface ScriptPathState {
   /** Chemins posés pendant la session ; une scène absente se lit dans `localStorage`. */
   paths: Record<string, ScriptStep[]>
@@ -55,6 +62,10 @@ interface ScriptPathState {
   /** Demandes de « suite vide suivante » venues d'ailleurs (palette) ; la vue Script les sert. */
   nextSlotRequests: number
   requestNextSlot: () => void
+  /** Demande servie par la vue Script, montée ou pas encore : elle la lit puis l'efface. */
+  scrollRequest: ScriptScrollRequest | null
+  requestScrollTo: (sceneId: string, nodeId: string) => void
+  clearScrollRequest: (seq: number) => void
   /** Tests : oublie la session (le stockage reste). */
   reset: () => void
 }
@@ -70,8 +81,24 @@ export const useScriptPathStore = create<ScriptPathState>((set) => ({
   },
   nextSlotRequests: 0,
   requestNextSlot: () => set((state) => ({ nextSlotRequests: state.nextSlotRequests + 1 })),
-  reset: () => set({ paths: {}, nextSlotRequests: 0 }),
+  scrollRequest: null,
+  requestScrollTo: (sceneId, nodeId) =>
+    set((state) => ({
+      scrollRequest: {
+        sceneId: normalizeDialogueFilenameKey(sceneId),
+        nodeId,
+        seq: (state.scrollRequest?.seq ?? 0) + 1,
+      },
+    })),
+  clearScrollRequest: (seq) =>
+    set((state) => (state.scrollRequest?.seq === seq ? { scrollRequest: null } : state)),
+  reset: () => set({ paths: {}, nextSlotRequests: 0, scrollRequest: null }),
 }))
+
+/** Chemin gardé de la scène, hors rendu : celui de la session, sinon celui du stockage. */
+export function readScriptPath(sceneId: string): ScriptStep[] {
+  return useScriptPathStore.getState().paths[normalizeDialogueFilenameKey(sceneId)] ?? readStored(sceneId)
+}
 
 /** Chemin gardé de la scène, réactif : celui de la session, sinon celui du stockage. */
 export function useScriptPath(sceneId: string | null): ScriptStep[] {

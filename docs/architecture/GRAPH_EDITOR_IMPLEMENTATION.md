@@ -73,7 +73,7 @@ Implémentation réussie d'un éditeur de graphe narratif inspiré d'Articy:Draf
   - Background avec grille
 
 #### Interface Principale
-- ✅ `pages/GraphEditorPage.tsx`
+- ✅ `pages/GraphEditorPage.tsx` (retirée par la story 20.7 : `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7))
   - Layout complet (header, canvas, panel, footer)
   - Édition inline du titre
   - Actions globales (Auto-layout, Valider, Sauvegarder, Exporter)
@@ -92,6 +92,7 @@ Implémentation réussie d'un éditeur de graphe narratif inspiré d'Articy:Draf
 - ✅ Intégration dans `App.tsx`
   - Route `/graph-editor`
   - Route `/graph-editor/:dialogueId`
+  - Story 20.7 : `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7)
   - Raccourci `Ctrl+4`
   - Protection par authentification
 
@@ -222,7 +223,7 @@ cd frontend && npm run build
 ### 3. Accès
 
 - **Dashboard** : http://localhost:3000
-- **Éditeur de Graphe** : http://localhost:3000/graph-editor
+- **Éditeur de Graphe** : http://localhost:3000/graph-editor (redirige vers la scène depuis la story 20.7)
 - **API Docs** : http://localhost:4242/api/docs
 
 ### 4. Test Workflow
@@ -275,7 +276,7 @@ cd frontend && npm run build
 11. `frontend/src/components/graph/nodes/index.ts` (5 lignes)
 12. `frontend/src/components/graph/GraphCanvas.tsx` (163 lignes)
 13. `frontend/src/components/graph/NodeEditorPanel.tsx` (303 lignes)
-14. `frontend/src/pages/GraphEditorPage.tsx` (457 lignes)
+14. `frontend/src/pages/GraphEditorPage.tsx` (457 lignes ; retirée par la story 20.7)
 
 #### Documentation (2 fichiers)
 15. `docs/GRAPH_EDITOR.md` (Guide utilisateur)

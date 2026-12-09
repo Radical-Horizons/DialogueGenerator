@@ -62,7 +62,7 @@ async function loginAndGotoGraph(page: Page, documentId: string): Promise<void> 
     await page.getByRole('button', { name: /se connecter/i }).click()
     await expect(page).toHaveURL(/\//, { timeout: E2E_MS.ui })
   }
-  // NodeEditorPanel n’est monté que dans le Dashboard (pas sur /graph-editor standalone).
+  // NodeEditorPanel est monté par la section Graphe de `/` (`/graph-editor` redirige vers la scène).
   await openDashboardGraphTabAndSelectDocument(page, documentId)
 }
 

@@ -6,7 +6,7 @@ L'éditeur de graphe narratif permet de visualiser, éditer et gérer les dialog
 
 ## Accès
 
-- **URL** : `/graph-editor` (vue **standalone** : canvas + liste des dialogues, **sans** panneau d’édition de nœud intégré au même layout que ci-dessous)
+- **URL** : historiquement `/graph-editor` (vue standalone) ; `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7), et `GraphEditorPage` n'existe plus. Le graphe historique reste dans la section Graphe de `/`.
 - **Dashboard** : onglet central **« 📊 Éditeur de Graphe »** — graphe au centre, **panneau droit « Édition de nœud »** pour speaker, ligne, choix, **comboboxes de cibles**, etc.
 - **Raccourci clavier** : `Ctrl+4` depuis n'importe quelle page
 
@@ -29,7 +29,7 @@ L'éditeur de graphe narratif permet de visualiser, éditer et gérer les dialog
 +--------------------------------------------------+
 ```
 
-**Page `/graph-editor` (standalone)** : pas de colonne « Panel Édition » dans cette vue ; édition texte/connexions via le **Dashboard** (voir ADR ci-dessus).
+**Page `/graph-editor` (standalone, retirée)** : `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7). Édition texte/connexions via le **Dashboard** ou l'inspecteur de la scène (voir ADR ci-dessus).
 
 ### Header
 
@@ -63,7 +63,7 @@ Mesure : hook `useGraphToolbarLayoutMode` (`frontend/src/hooks/useGraphToolbarLa
 
 ### Panel Édition
 
-*(Visible dans le Dashboard, onglet « Édition de nœud », pas sur la page standalone `/graph-editor`.)*
+*(Visible dans le Dashboard, onglet « Édition de nœud ». `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7).)*
 
 - **ID du nœud** : Identifiant unique (readonly)
 - **Type** : dialogueNode, testNode, endNode
@@ -213,7 +213,7 @@ Option A : Depuis UnityDialogueViewer
 - Cliquer "Ouvrir dans l'Éditeur de Graphe"
 
 Option B : Depuis l'URL
-- Naviguer vers `/graph-editor`
+- Ouvrir une scène en vue Graphe (`/scene?scene=<id>&vue=graphe` ; `/graph-editor` y redirige depuis la story 20.7)
 - Le dialogue sera chargé depuis l'état de navigation
 
 ### 2. Visualiser le Graphe
@@ -304,7 +304,7 @@ Option B : Depuis l'URL
   - `nodes/TestNode.tsx` : Nœud de test
   - `nodes/EndNode.tsx` : Nœud de fin
   - `NodeEditorPanel.tsx` : Panel d'édition
-- **Page** : `GraphEditorPage.tsx`
+- **Page** : `GraphEditorPage.tsx` retirée (story 20.7) ; le graphe vit dans `SceneShell` (`GraphEditor mode="scene"`) et la section Graphe de `/`
 
 ## API REST (graphe et validation)
 

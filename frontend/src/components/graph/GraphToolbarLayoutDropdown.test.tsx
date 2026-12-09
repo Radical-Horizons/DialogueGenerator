@@ -22,7 +22,6 @@ function props(overrides: Partial<GraphToolbarToolsRowProps> = {}): GraphToolbar
     },
     canEditGraph: true,
     hasActiveDialogue: true,
-    isStandalone: false,
     canUndoNow: false,
     canRedoNow: false,
     undo: vi.fn(),

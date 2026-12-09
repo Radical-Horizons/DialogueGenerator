@@ -39,10 +39,6 @@ vi.mock('../components/usage/UsageDashboard', () => ({
   UsageDashboard: () => <div>usage</div>,
 }))
 
-vi.mock('../pages/GraphEditorPage', () => ({
-  GraphEditorPage: () => <div>graph</div>,
-}))
-
 vi.mock('../components/scene/shell/SceneShell', () => ({
   SceneShell: () => <div>scene</div>,
 }))

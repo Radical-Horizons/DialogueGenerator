@@ -4,6 +4,8 @@
  * graphe existant. Route `/scene?scene=<id>&vue=graphe` : l'adresse fait foi.
  * Story 20.6 : vue Script ; le graphe reste monté (document, autosave, ↶ ↷, Actions ▾) mais masqué.
  * Lot D : classeur en rail ou en tiroir selon la largeur, CTRL+\ (classeur et fiche repliés).
+ * Story 20.7, lot B : changer de vue (barre, ALT+1/2, palette) garde le même chemin — la
+ * dernière réplique lue est sélectionnée dans le graphe, la carte sélectionnée devient le chemin.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -35,7 +37,9 @@ import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
 import { ScriptView } from '../script/ScriptView'
-import { useScriptPathStore } from '../../../store/scriptPathStore'
+import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
+import { resolveScriptPath, shortestScriptPaths } from '../../../utils/scriptPath'
+import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
@@ -67,6 +71,41 @@ function focusIsInField(): boolean {
     el.tagName === 'SELECT' ||
     el.isContentEditable
   )
+}
+
+/**
+ * Script → Graphe : la dernière réplique du chemin lu est sélectionnée et centrée. Graphe →
+ * Script : le Script défile jusqu'à la carte sélectionnée (une barre de test vaut sa réplique).
+ * Si elle est déjà sur le chemin lu, ce chemin reste (décision de l'auteur, 20.7 lot B) ; sinon
+ * le plus court chemin depuis l'ouverture le remplace. Carte jamais atteinte : rien ne change.
+ */
+function syncScriptPath(sceneId: string, from: SceneView, to: SceneView): void {
+  const graph = useGraphStore.getState()
+  if (!graph.documentId || normalizeDialogueFilenameKey(graph.documentId) !== normalizeDialogueFilenameKey(sceneId)) {
+    return
+  }
+  const documentNodes = (graph.document as { nodes?: unknown } | null)?.nodes
+  if (from === 'script' && to === 'graphe') {
+    const reading = resolveScriptPath(documentNodes, readScriptPath(sceneId))
+    const last = reading.blocks[reading.blocks.length - 1]
+    if (last) graph.jumpToNode(last.node.id)
+    return
+  }
+  if (from === 'graphe' && to === 'script') {
+    const selected = graph.selectedNodeId
+    if (!selected) return
+    const nodeId = parseTestNodeId(selected, graph.nodes)?.dialogueNodeId ?? selected
+    const paths = useScriptPathStore.getState()
+    const reading = resolveScriptPath(documentNodes, readScriptPath(sceneId))
+    if (reading.blocks.some((block) => block.node.id === nodeId)) {
+      paths.requestScrollTo(sceneId, nodeId)
+      return
+    }
+    const steps = shortestScriptPaths(documentNodes).get(nodeId)
+    if (!steps) return
+    paths.setPath(sceneId, steps)
+    paths.requestScrollTo(sceneId, nodeId)
+  }
 }
 
 const loadingStateStyle: CSSProperties = {
@@ -147,6 +186,17 @@ export function SceneShell() {
     [searchParams, setSearchParams, view],
   )
 
+  // Changement de vue explicite (barre, ALT, palette) : Script et Graphe suivent le même chemin.
+  // « Aller à » (palette, PROBLÈMES, CTRL+CLIC) passe par `selectView` seul et garde sa cible.
+  const switchView = useCallback(
+    (nextView: SceneView) => {
+      if (!AVAILABLE_SCENE_VIEWS.has(nextView) || nextView === view) return
+      if (sceneId) syncScriptPath(sceneId, view, nextView)
+      selectView(nextView)
+    },
+    [sceneId, view, selectView],
+  )
+
   // Enregistrement refusé avant de changer de scène : l'adresse revient à la scène affichée.
   const routeDialogueRevert = useGraphViewStore((s) => s.routeDialogueRevert)
   useEffect(() => {
@@ -186,19 +236,19 @@ export function SceneShell() {
       },
       {
         key: 'alt+1',
-        handler: () => selectView('script'),
+        handler: () => switchView('script'),
         description: 'Vue Script de la scène',
         enabled: () => viewShortcutEnabled('script'),
       },
       {
         key: 'alt+2',
-        handler: () => selectView('graphe'),
+        handler: () => switchView('graphe'),
         description: 'Vue Graphe de la scène',
         enabled: () => viewShortcutEnabled('graphe'),
       },
       {
         key: 'alt+3',
-        handler: () => selectView('jouer'),
+        handler: () => switchView('jouer'),
         description: 'Vue Jouer de la scène',
         enabled: () => viewShortcutEnabled('jouer'),
       },
@@ -211,7 +261,7 @@ export function SceneShell() {
         enabled: false,
       },
     ],
-    [openSettings, isGuest, selectView],
+    [openSettings, isGuest, switchView],
   )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
@@ -318,8 +368,8 @@ export function SceneShell() {
     () =>
       sceneOpen
         ? [
-            { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => selectView('script') },
-            { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => selectView('graphe') },
+            { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => switchView('script') },
+            { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => switchView('graphe') },
             ...(view === 'script'
               ? [
                   {
@@ -333,7 +383,7 @@ export function SceneShell() {
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
         : [],
-    [sceneOpen, selectView, toggleFocus, view],
+    [sceneOpen, switchView, toggleFocus, view],
   )
   const createNewScene = newScene.createNewScene
   const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {
@@ -402,7 +452,7 @@ export function SceneShell() {
               {storeHoldsScene && !layout.sheetHidden && <SceneSheetBar />}
               <SceneViewBar
                 view={view}
-                onSelectView={selectView}
+                onSelectView={switchView}
                 actionsSlotRef={setViewBarSlot}
                 crumbSlotRef={view === 'script' ? setCrumbSlot : undefined}
                 toolsSlotRef={view === 'script' ? setToolsSlot : undefined}
@@ -476,6 +526,7 @@ export function SceneShell() {
         contextOpen={contextDrawerShown}
         onToggleContext={sceneReadOnly || layout.compact ? undefined : toggleContext}
         contextButtonRef={contextButtonRef}
+        view={view}
       />
       </div>
       {contextDrawerShown && (

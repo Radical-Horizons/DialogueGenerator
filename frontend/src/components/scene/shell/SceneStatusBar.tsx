@@ -5,6 +5,7 @@
  * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25), tenu par `SceneShell` ; un
  * seul tiroir ou popover de la barre à la fois.
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?.
+ * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
  */
 import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
@@ -19,8 +20,12 @@ import { SceneShortcutsPopover } from './SceneShortcutsPopover'
 import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle } from './statusBarStyles'
 import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
 import { redesignSurface } from '../../../theme/redesignTokens'
+import type { SceneView } from './sceneRoute'
 
 type StatusPopover = 'health' | 'model' | 'shortcuts'
+
+/** Aide de gestes du board `Graphe`, telle quelle (libellé cible de 18.5b et 20.9). */
+export const GRAPH_GESTURE_HINT = 'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE'
 
 export interface SceneStatusBarProps {
   hasScene: boolean
@@ -30,6 +35,8 @@ export interface SceneStatusBarProps {
   /** Absent : CONTEXTE reste un texte. */
   onToggleContext?: () => void
   contextButtonRef?: RefObject<HTMLButtonElement>
+  /** Vue affichée : la vue Graphe ajoute l'aide de gestes. */
+  view?: SceneView
 }
 
 export function SceneStatusBar({
@@ -38,6 +45,7 @@ export function SceneStatusBar({
   contextOpen = false,
   onToggleContext,
   contextButtonRef,
+  view,
 }: SceneStatusBarProps) {
   // Nœuds du document, pas ceux du canvas : leurs positions changent à chaque image d'un glisser.
   const documentNodes = useGraphStore((s) => s.document?.nodes)
@@ -169,6 +177,11 @@ export function SceneStatusBar({
         />
       )}
       <span style={{ flex: 1 }} />
+      {writer && !compact && view === 'graphe' && (
+        <span data-testid="scene-gesture-hint" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {GRAPH_GESTURE_HINT}
+        </span>
+      )}
       {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
       {writer && (
         <SceneShortcutsPopover
