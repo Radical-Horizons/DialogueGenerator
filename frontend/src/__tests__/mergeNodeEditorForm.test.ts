@@ -67,6 +67,28 @@ describe('mergeTestNodeFormIntoStoreData', () => {
 })
 
 describe('mergeDialogueNodeFormIntoStoreData', () => {
+  it('fin voulue (story 20.8 lot B) : lue dans le store, jamais posée ni retirée par le formulaire', () => {
+    const nodeData: Record<string, unknown> = {
+      id: 'D1',
+      line: 'x',
+      choices: [
+        { text: 'c0', choiceId: '0', targetNode: 'END', intendedEnd: true },
+        { text: 'c1', choiceId: '1', targetNode: 'END' },
+      ] as Choice[],
+    }
+    const formValues: DialogueNodeData = {
+      id: 'D1',
+      line: 'x',
+      choices: [
+        { text: 'c0', choiceId: '0', targetNode: 'END' },
+        { text: 'c1', choiceId: '1', targetNode: 'END', intendedEnd: true },
+      ],
+    }
+    const out = mergeDialogueNodeFormIntoStoreData(nodeData, formValues) as DialogueNodeData
+    expect(out.choices?.[0]?.intendedEnd).toBe(true)
+    expect(out.choices?.[1]).not.toHaveProperty('intendedEnd')
+  })
+
   it('takes targetNode only from store', () => {
     const nodeData: Record<string, unknown> = {
       id: 'D1',

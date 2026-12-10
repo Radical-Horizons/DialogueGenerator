@@ -36,6 +36,8 @@ export const choiceSchema = z.object({
   influenceThreshold: z.number().int().optional(),
   influenceDelta: z.number().int().optional(),
   respectDelta: z.number().int().optional(),
+  /** Fin voulue (story 20.8 lot B) : posée dans la scène, jamais par le formulaire. */
+  intendedEnd: z.boolean().optional(),
 })
 
 /**

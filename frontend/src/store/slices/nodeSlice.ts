@@ -16,6 +16,7 @@ import {
 } from '../../utils/testNodeSync'
 import { truncateChoiceLabel } from '../../utils/graphEdgeBuilders'
 import { choiceKeyOf, maxChoicesOf, nextFreeChoiceId } from '../../utils/stableChoiceId'
+import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
 import { normalizeTestBars } from '../../utils/graphNormalizers'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { documentToGraph } from '../../utils/documentToGraph'
@@ -38,6 +39,7 @@ export type NodeSlice = Pick<
   | 'updateChoiceText'
   | 'addChoice'
   | 'removeChoice'
+  | 'setChoiceIntendedEnd'
   | 'syncNodeDocumentId'
   | 'syncNodeDisplayName'
   | 'syncMissingDisplayNames'
@@ -875,6 +877,33 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     runGraphTransaction(get, set, (current) => keepSelectionOnSurvivors(nodeId, patch, current), {
       skipSyncDoc: true,
     })
+    return true
+  },
+
+  setChoiceIntendedEnd: (nodeId: string, choiceKey: string, intended: boolean) => {
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode') return false
+    const choices = (node.data?.choices ?? []) as SlotChoice[]
+    const choice = choices.find((c, i) => choiceKeyOf(c, i) === choiceKey)
+    if (!choice || (choice.intendedEnd === true) === intended) return false
+    // Une cible vers une carte disparue compte comme « à écrire » (story 20.8, lot A).
+    const leadsToCard =
+      !isOpenTarget(choice.targetNode) && state.nodes.some((n) => n.id === choice.targetNode)
+    if (intended && (choiceHasNonemptyTest(choice) || leadsToCard)) return false
+    const patch = editChoiceList(node, state, (holder) => {
+      const list = Array.isArray(holder.choices) ? (holder.choices as Record<string, unknown>[]) : []
+      holder.choices = list.map((c, i) => {
+        if (choiceKeyOf(c, i) !== choiceKey) return c
+        const { intendedEnd: _previous, ...rest } = c
+        void _previous
+        // La cible reste `END` : c'est ce que le jeu lit comme une fin.
+        return intended ? { ...rest, targetNode: 'END', intendedEnd: true } : rest
+      })
+    })
+    if (!patch) return false
+    lastFieldEdit = null
+    runGraphTransaction(get, set, () => patch, { skipSyncDoc: true })
     return true
   },
 

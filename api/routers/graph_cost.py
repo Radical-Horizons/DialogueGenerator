@@ -223,6 +223,7 @@ def _calls_from_request(request_data: EstimateCostRequest) -> int:
         target_choice_index=request_data.target_choice_index,
         generate_all_choices=request_data.generate_all_choices,
         dialogue_nodes=request_data.dialogue_nodes,
+        target_outcome=request_data.target_outcome,
     )
 
 

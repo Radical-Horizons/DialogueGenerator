@@ -16,6 +16,15 @@ describe('useGraphToolbar — panneau de génération', () => {
     })
   })
 
+  it('issue seule (story 20.8 lot B) : gardée avec la réponse, oubliée à la fermeture', () => {
+    const { result } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, false))
+    act(() => useGraphViewStore.getState().openAIGeneration('START', 1, 'failure'))
+    expect(result.current).toMatchObject({ aiGenerationChoiceIndex: 1, aiGenerationOutcome: 'failure' })
+    expect(useGraphViewStore.getState().aiGenerationOutcome).toBeNull()
+    act(() => result.current.setShowAIGenerationPanel(false))
+    expect(result.current.aiGenerationOutcome).toBeNull()
+  })
+
   it('garde la réponse tant que le panneau est ouvert, l’oublie à sa fermeture', () => {
     const { result } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, false))
     act(() => useGraphViewStore.getState().openAIGeneration('START', 1))

@@ -308,6 +308,116 @@ class TestGraphNodeOrchestrator:
         mock_generation_service.generate_nodes_for_choice_with_test.assert_not_called()
         mock_generation_service.generate_dialogue_node.assert_called_once()
 
+    # --- Une seule issue (story 20.8 lot B) ---
+
+    @pytest.mark.asyncio
+    async def test_generate_choice_with_test_single_outcome(
+        self, orchestrator, mock_generation_service, mock_llm_client
+    ) -> None:
+        """``target_outcome`` n'écrit que cette issue, même si d'autres sont vides ; ``END`` = à écrire."""
+        mock_generation_service.generate_nodes_for_choice_with_test.return_value = {
+            "nodes": [{"id": "NODE_F"}],
+            "connections": [{"testFailureNode": "NODE_F"}],
+        }
+
+        result = await orchestrator.generate(
+            llm_client=mock_llm_client,
+            parent_node_id="NODE_P",
+            parent_node_content={
+                "speaker": "PNJ",
+                "line": "Q",
+                "choices": [
+                    {
+                        "text": "A",
+                        "test": "Raison+Rhétorique:8",
+                        "testSuccessNode": "NODE_S",
+                        "testFailureNode": "END",
+                    },
+                ],
+            },
+            user_instructions="Go",
+            target_choice_index=0,
+            target_outcome="failure",
+        )
+
+        kwargs = mock_generation_service.generate_nodes_for_choice_with_test.call_args.kwargs
+        assert kwargs["outcomes"] == ["failure"]
+        assert [c["connection_type"] for c in result.suggested_connections] == ["test-failure"]
+
+    @pytest.mark.asyncio
+    async def test_generate_written_outcome_raises_without_llm_call(
+        self, orchestrator, mock_generation_service, mock_llm_client
+    ) -> None:
+        """Une issue visée déjà écrite est refusée avant tout appel."""
+        with pytest.raises(ValueError, match="ÉCHEC de ce test est déjà écrite"):
+            await orchestrator.generate(
+                llm_client=mock_llm_client,
+                parent_node_id="NODE_P",
+                parent_node_content={
+                    "speaker": "PNJ",
+                    "line": "Q",
+                    "choices": [
+                        {"text": "A", "test": "Raison+Rhétorique:8", "testFailureNode": "NODE_F"},
+                    ],
+                },
+                user_instructions="Go",
+                target_choice_index=0,
+                target_outcome="failure",
+            )
+        mock_generation_service.generate_nodes_for_choice_with_test.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_generate_target_outcome_on_choice_without_test_raises(
+        self, orchestrator, mock_generation_service, mock_llm_client
+    ) -> None:
+        """Une issue demandée sur une réponse sans test est refusée, sans appel."""
+        with pytest.raises(ValueError, match="réponse à test"):
+            await orchestrator.generate(
+                llm_client=mock_llm_client,
+                parent_node_id="NODE_P",
+                parent_node_content={
+                    "speaker": "PNJ",
+                    "line": "Q",
+                    "choices": [{"text": "A", "targetNode": "END"}],
+                },
+                user_instructions="Go",
+                target_choice_index=0,
+                target_outcome="success",
+            )
+        mock_generation_service.generate_dialogue_node.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_generate_from_test_node_single_outcome(
+        self, orchestrator, mock_generation_service, mock_llm_client
+    ) -> None:
+        """Depuis la barre de test, l'issue visée est lue sur la réponse de son dialogue."""
+        mock_generation_service.generate_nodes_for_choice_with_test.return_value = {
+            "nodes": [{"id": "NODE_CS"}],
+            "connections": [{"testCriticalSuccessNode": "NODE_CS"}],
+        }
+
+        await orchestrator.generate(
+            llm_client=mock_llm_client,
+            parent_node_id="test-node-NODE_START-choice-0",
+            parent_node_content={"type": "testNode", "test": "Raison+Rhétorique:8"},
+            user_instructions="Go",
+            dialogue_nodes=[
+                {
+                    "id": "NODE_START",
+                    "speaker": "PNJ",
+                    "line": "Hello",
+                    "choices": [
+                        {"text": "A", "test": "Raison+Rhétorique:8", "testSuccessNode": "NODE_S"},
+                    ],
+                },
+                {"id": "NODE_S", "speaker": "PNJ", "line": "Oui"},
+            ],
+            target_outcome="critical-success",
+        )
+
+        kwargs = mock_generation_service.generate_nodes_for_choice_with_test.call_args.kwargs
+        assert kwargs["outcomes"] == ["critical-success"]
+
     # --- Test node generation ---
 
     @pytest.mark.asyncio

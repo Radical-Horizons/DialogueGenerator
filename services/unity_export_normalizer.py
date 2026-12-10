@@ -2,7 +2,8 @@
 
 Retire les emplacements de choix vides (``__idx_N``), les champs ``null`` rejetés
 par le schéma JSON et les chaînes legacy vides (``condition``, ``test``), ainsi que
-la fiche de scène (``scene``), métadonnée d'auteur qui ne part pas dans le jeu.
+la fiche de scène (``scene``) et la fin voulue d'une réponse (``intendedEnd``), métadonnées
+d'auteur qui ne partent pas dans le jeu.
 Ajoute ``choiceId`` manquants et ``targetNode`` par défaut (``END``) pour l'export graphe.
 
 Les retraits de choix et la mise au format des conditions valent pour la copie qui part
@@ -16,6 +17,7 @@ import unicodedata
 from typing import Any, Dict, List, Union
 
 from services.document_choice_id_service import ensure_document_choice_ids
+from services.graph_choice_slots import INTENDED_END_FIELD
 
 _PLACEHOLDER_CHOICE_ID = re.compile(r"^__idx_\d+$")
 _NULLABLE_INT_FIELDS = ("influenceDelta", "respectDelta")
@@ -131,6 +133,9 @@ def _clean_choice(choice: Dict[str, Any], *, keep_author_input: bool) -> Dict[st
     test_value = cleaned.get("test")
     if test_value is None or (isinstance(test_value, str) and not test_value.strip()):
         cleaned.pop("test", None)
+    if not keep_author_input:
+        # Fin voulue : métadonnée d'éditeur, le jeu lit ``END``.
+        cleaned.pop(INTENDED_END_FIELD, None)
     target = cleaned.get("targetNode")
     if not isinstance(target, str) or not target.strip():
         cleaned["targetNode"] = "END"

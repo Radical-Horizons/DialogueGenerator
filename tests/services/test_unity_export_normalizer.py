@@ -269,3 +269,37 @@ class TestUnityExportNormalizer:
         assert errors[0]["path"] == "nodes.0.choices"
         assert errors[0]["message"] == "Trop de choix : maximum 4 choix autorisés en mode cutscene."
         assert "choice_START_0" not in errors[0]["message"]
+
+
+def _document_with_intended_end() -> dict:
+    """Document dont une réponse porte une fin voulue (story 20.8 lot B)."""
+    return {
+        "schemaVersion": "1.1.0",
+        "nodes": [
+            {
+                "id": "START",
+                "speaker": "PNJ",
+                "line": "Adieu.",
+                "choices": [
+                    {"choiceId": "c1", "text": "Je m'en vais", "targetNode": "END", "intendedEnd": True},
+                ],
+            }
+        ],
+    }
+
+
+def test_intended_end_removed_from_export_copy() -> None:
+    """La fin voulue ne part pas dans le jeu : retirée, ``END`` gardé, schéma valide."""
+    exported = normalize_unity_export_document(_document_with_intended_end())
+
+    choice = exported["nodes"][0]["choices"][0]
+    assert "intendedEnd" not in choice
+    assert choice["targetNode"] == "END"
+    assert validate_unity_export_document(_document_with_intended_end()).is_valid
+
+
+def test_intended_end_kept_on_author_save() -> None:
+    """À l'enregistrement, la marque de l'auteur reste dans le fichier."""
+    saved = normalize_unity_export_document(_document_with_intended_end(), keep_author_input=True)
+
+    assert saved["nodes"][0]["choices"][0]["intendedEnd"] is True

@@ -317,6 +317,7 @@ async def generate_node(
                 author_profile=request_data.author_profile,
                 llm_model_identifier=request_data.llm_model_identifier,
                 max_context_tokens=request_data.max_context_tokens,
+                target_outcome=request_data.target_outcome,
             )
 
         suggested_connections = [

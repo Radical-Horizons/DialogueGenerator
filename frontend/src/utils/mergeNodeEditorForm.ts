@@ -78,10 +78,13 @@ export function mergeDialogueNodeFormIntoStoreData(
       storeChoice.test !== undefined && storeChoice.test !== null && storeChoice.test !== ''
         ? storeChoice.test
         : fc.test
-    const { test: _formTest, ...fcWithoutTest } = fc
+    // La fin voulue ne s'écrit que dans la scène (story 20.8 lot B) : celle du store.
+    const { test: _formTest, intendedEnd: _formEnd, ...fcWithoutTest } = fc
     void _formTest
+    void _formEnd
     return {
       ...fcWithoutTest,
+      ...(storeChoice.intendedEnd === true ? { intendedEnd: true } : {}),
       text: storeChoice.text ?? '',
       choiceId: storeChoice.choiceId ?? fc.choiceId,
       targetNode,

@@ -6,7 +6,12 @@
 import type { Edge, Node } from 'reactflow'
 import { calculateDagreLayout, type DagreSpacingMode } from './dagreLayout'
 import { parseDialogueLine, visibleDialogueBlocks } from './dialogueLineBlocks'
-import { choiceHasNonemptyTest, countOpenTestOutcomes } from './graphChoiceLabels'
+import {
+  choiceHasNonemptyTest,
+  countOpenTestOutcomes,
+  INTENDED_END_LABEL,
+  isIntendedEnd,
+} from './graphChoiceLabels'
 import { EDGE_NEUTRAL_COLOR, outcomeOfHandle, TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { cardIdOf, findFarEdgeIds, projectTextCardGraph, sortByPortOrder } from './textCardGraph'
 
@@ -102,7 +107,7 @@ export interface TextCardChoice {
 
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
 
-/** Puces mécaniques d'une réponse (board `Carte`, zone 5). */
+/** Puces mécaniques d'une réponse (board `Carte`, zone 5), puis « ■ FIN » d'une fin voulue (board `Graphe`). */
 export function textCardChips(choice: TextCardChoice): string[] {
   const chips = (choice.traitRequirements ?? []).map(
     (requirement) => `${requirement.trait ?? ''} ≥ ${requirement.minValue ?? 0}`
@@ -110,6 +115,7 @@ export function textCardChips(choice: TextCardChoice): string[] {
   if (typeof choice.test === 'string' && choice.test) chips.push(`Test ${choice.test}`)
   if (choice.respectDelta) chips.push(`Respect ${signed(choice.respectDelta)}`)
   if (choice.influenceDelta) chips.push(`Influence ${signed(choice.influenceDelta)}`)
+  if (isIntendedEnd(choice)) chips.push(INTENDED_END_LABEL)
   return chips
 }
 

@@ -51,14 +51,21 @@ import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
 import { DialogueSpeakerField } from '../../scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../../scene/DialogueTitleField'
 import { choicePortId, outcomePortId } from '../../../utils/choiceHandleIndex'
-import { choiceHasNonemptyTest } from '../../../utils/graphChoiceLabels'
+import { choiceHasNonemptyTest, INTENDED_END_LABEL, isIntendedEnd } from '../../../utils/graphChoiceLabels'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../../utils/graphEdgeBuilders'
 import { choiceKeyOf, maxChoicesOf } from '../../../utils/stableChoiceId'
 import { isOutcomeWritten } from '../../../utils/textCardGraph'
 import { OUTCOME_TEXT_COLORS } from '../outcomeColors'
 import { useEditingFields } from '../../scene/useEditingFields'
 import { useChoiceGestures } from '../../scene/useChoiceGestures'
-import { removeChoiceButtonStyle, useFocusAddAfterRemoval, useRowReveal } from '../../scene/choiceRowGestures'
+import { IntendedEndChip } from '../../scene/intendedEnd'
+import {
+  intendedEndButtonStyle,
+  removeChoiceButtonStyle,
+  setIntendedEnd,
+  useFocusAddAfterRemoval,
+  useRowReveal,
+} from '../../scene/choiceRowGestures'
 import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
 import { RegenerateNodeModal } from '../RegenerateNodeModal'
 import type { RegenerationEntry } from '../../../types/graph'
@@ -157,12 +164,15 @@ const writtenOutcomesOf = (choice: TextCardChoice, absentTargets: readonly strin
 function ToWrite({
   nodeId,
   choiceIndex,
+  outcome,
   label,
   readOnly,
   style,
 }: {
   nodeId: string
   choiceIndex: number
+  /** Issue seule à écrire (ligne d'issue, story 20.8 lot B) ; absente : toutes les issues vides. */
+  outcome?: TestOutcomeHandle
   label: string
   readOnly: boolean
   style?: CSSProperties
@@ -183,7 +193,7 @@ function ToWrite({
       title={label}
       onClick={(event) => {
         event.stopPropagation()
-        useGraphViewStore.getState().openAIGeneration(nodeId, choiceIndex)
+        useGraphViewStore.getState().openAIGeneration(nodeId, choiceIndex, outcome)
       }}
       onKeyDown={stopPropagation}
       style={{
@@ -291,8 +301,9 @@ function OutcomeRows({
               <ToWrite
                 nodeId={nodeId}
                 choiceIndex={index}
+                outcome={outcome.handleId}
                 readOnly={readOnly}
-                label={`Écrire les issues vides de la réponse ${num} (${outcome.label})`}
+                label={`Écrire l’issue ${outcome.label} de la réponse ${num}`}
                 style={{ color: redesignText.muted }}
               />
             )}
@@ -570,6 +581,23 @@ const cardRemoveChoiceButtonStyle = (shown: boolean): CSSProperties => ({
   background: redesignSurface.node,
 })
 
+/** Puce mécanique d'une réponse (board `Carte`, zone 5 ; « ■ FIN » du board `Graphe`). */
+const cardChipStyle: CSSProperties = {
+  ...monoStyle,
+  fontSize: '10.5px',
+  height: 24,
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '0 9px',
+  borderRadius: redesignRadius.chip,
+  border: '1px solid rgba(255, 255, 255, 0.12)',
+  background: 'transparent',
+  color: redesignText.muted,
+  textTransform: 'uppercase',
+}
+
+const hiddenPortStyle: CSSProperties = { opacity: 0, pointerEvents: 'none' }
+
 /** Le texte d'une réponse s'écrit sur place (story 18.6) ; vide, il porte « ▲ RÉPONSE VIDE ». */
 function ChoiceRow({
   nodeId,
@@ -593,9 +621,12 @@ function ChoiceRow({
   const chips = textCardChips(choice)
   const displayed = displayedChoiceText(choice)
   const tested = choiceHasNonemptyTest(choice)
+  const intendedEnd = isIntendedEnd(choice)
   const emptyId = useId()
   const canvasHidden = useContext(TextCardCanvasHiddenContext)
   const removable = onRemove !== undefined
+  // « ■ Fin » : réponse sans test et sans suite, mêmes gestes que la suppression.
+  const canEnd = removable && !tested && !intendedEnd && !hasWrittenFollowUp(choice, absentTargets)
   const { shown, rowProps } = useRowReveal(removable)
   const num = String(index + 1).padStart(2, '0')
   return (
@@ -627,6 +658,20 @@ function ChoiceRow({
           ×
         </button>
       )}
+      {canEnd && (
+        <button
+          type="button"
+          className="nodrag nopan"
+          data-testid="text-card-intended-end"
+          aria-label={`Terminer la scène sur la réponse ${num}`}
+          title={`Terminer la scène sur la réponse ${num}`}
+          onClick={() => setIntendedEnd(nodeId, key, true)}
+          onKeyDown={stopPropagation}
+          style={{ ...intendedEndButtonStyle(shown), position: 'absolute', right: 12, top: 7, background: redesignSurface.node }}
+        >
+          ■ Fin
+        </button>
+      )}
       <div style={{ minWidth: 0 }}>
         <div data-testid="text-card-choice-text" style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
           <div style={{ flex: 1, minWidth: 0, color: redesignText.body }}>
@@ -654,25 +699,23 @@ function ChoiceRow({
         </div>
         {chips.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
-            {chips.map((chip, chipIndex) => (
-              <span
-                key={`${chipIndex}-${chip}`}
-                style={{
-                  ...monoStyle,
-                  fontSize: '10.5px',
-                  height: 24,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '0 9px',
-                  borderRadius: redesignRadius.chip,
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  color: redesignText.muted,
-                  textTransform: 'uppercase',
-                }}
-              >
-                {chip}
-              </span>
-            ))}
+            {chips.map((chip, chipIndex) =>
+              chip === INTENDED_END_LABEL ? (
+                <IntendedEndChip
+                  key="intended-end"
+                  nodeId={nodeId}
+                  choiceKey={key}
+                  num={num}
+                  readOnly={readOnly || !removable}
+                  className="nodrag nopan"
+                  style={{ ...cardChipStyle, cursor: readOnly || !removable ? 'default' : 'pointer' }}
+                />
+              ) : (
+                <span key={`${chipIndex}-${chip}`} style={cardChipStyle}>
+                  {chip}
+                </span>
+              )
+            )}
           </div>
         )}
         {tested && (
@@ -694,11 +737,13 @@ function ChoiceRow({
           role="img"
           title={displayed || undefined}
           aria-label={displayed || `Réponse ${index + 1}`}
-          isConnectable={!readOnly}
+          isConnectable={!readOnly && !intendedEnd}
           style={{
             ...portStyle(NEUTRAL_PORT, !hasWrittenFollowUp(choice, absentTargets)),
             top: 19,
             right: PORT_RIGHT_PX,
+            // Fin voulue : pas de port de suite (board `Graphe`) ; gardé, invisible, pour React Flow.
+            ...(intendedEnd ? hiddenPortStyle : {}),
           }}
         />
       )}
@@ -892,8 +937,8 @@ function CompactRow({
         type="source"
         position={Position.Right}
         id={choicePortId(key)}
-        isConnectable={!readOnly}
-        style={portStyle(NEUTRAL_PORT, dashed)}
+        isConnectable={!readOnly && !isIntendedEnd(choice)}
+        style={{ ...portStyle(NEUTRAL_PORT, dashed), ...(isIntendedEnd(choice) ? hiddenPortStyle : {}) }}
       />
     </div>
   )
@@ -924,7 +969,8 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
         )}
       </div>
       {choices.map((choice, index) => {
-        const toWrite = !hasWrittenFollowUp(choice, data.absentTargets)
+        const intendedEnd = isIntendedEnd(choice)
+        const toWrite = !intendedEnd && !hasWrittenFollowUp(choice, data.absentTargets)
         const toWriteName = choiceHasNonemptyTest(choice) ? 'les 4 issues' : 'la suite'
         return (
           <CompactRow
@@ -959,6 +1005,11 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
               </span>
               {!displayedChoiceText(choice) && (
                 <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲</span>
+              )}
+              {intendedEnd && (
+                <span data-testid="text-card-read-intended-end" style={{ ...monoStyle, fontSize: '15px' }}>
+                  {INTENDED_END_LABEL}
+                </span>
               )}
               {toWrite && (
                 <span style={{ ...monoStyle, fontSize: '15px' }}>
@@ -1077,7 +1128,7 @@ export const TextCardNode = memo(function TextCardNode({
     .map((choice, index) =>
       choiceHasNonemptyTest(choice)
         ? `${choiceKeyOf(choice, index)}:${hasWrittenFollowUp(choice, data.absentTargets) ? 4 : 1}`
-        : choiceKeyOf(choice, index)
+        : `${choiceKeyOf(choice, index)}${isIntendedEnd(choice) ? ':fin' : ''}`
     )
     .join('|')
   const measuredPortsRef = useRef(ports)

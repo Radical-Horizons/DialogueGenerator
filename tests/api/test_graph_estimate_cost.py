@@ -176,3 +176,42 @@ def test_estimate_cost_eur_is_converted_from_usd(client, valid_estimate_body):
     cost_usd = (tokens_in / 1_000_000) * 2.50 + (tokens_out / 1_000_000) * 10.00
     cost_eur_expected = round(cost_usd * 0.92, 6)
     assert abs(data["estimated_cost_eur"] - cost_eur_expected) < 1e-5
+
+
+def test_estimate_cost_single_test_outcome(client, valid_estimate_body):
+    """Story 20.8 lot B : une issue visée compte 1 appel, un test vide en compte 4."""
+    valid_estimate_body["parent_node_content"]["choices"] = [
+        {"text": "Convaincre", "test": "Raison+Rhétorique:8", "targetNode": "END"},
+    ]
+    valid_estimate_body["target_choice_index"] = 0
+    url = "/api/v1/unity-dialogues/graph/estimate-cost"
+
+    all_outcomes = client.post(url, json=valid_estimate_body).json()
+    one = client.post(url, json={**valid_estimate_body, "target_outcome": "failure"}).json()
+
+    assert all_outcomes["batch_count"] == 4
+    assert one["batch_count"] is None
+    assert one["prompt_tokens"] < all_outcomes["prompt_tokens"]
+
+
+def test_estimate_cost_rejects_unknown_outcome(client, valid_estimate_body):
+    """Une issue inconnue est refusée par le schéma."""
+    response = client.post(
+        "/api/v1/unity-dialogues/graph/estimate-cost",
+        json={**valid_estimate_body, "target_outcome": "draw"},
+    )
+    assert response.status_code == 422
+
+
+def test_estimate_cost_batch_skips_intended_end(client, valid_estimate_body):
+    """Lot de choix : une réponse en fin voulue n'est ni écrite ni comptée."""
+    valid_estimate_body["parent_node_content"]["choices"] = [
+        {"text": "A", "targetNode": None},
+        {"text": "B", "targetNode": None},
+        {"text": "Partir", "targetNode": "END", "intendedEnd": True},
+    ]
+    valid_estimate_body["generate_all_choices"] = True
+    data = client.post(
+        "/api/v1/unity-dialogues/graph/estimate-cost", json=valid_estimate_body
+    ).json()
+    assert data["batch_count"] == 2

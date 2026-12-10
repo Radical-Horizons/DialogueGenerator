@@ -198,6 +198,12 @@ export interface GraphState {
    * détachée. La dernière partie, la réplique redevient « SUITE → ». Faux si introuvable.
    */
   removeChoice: (nodeId: string, choiceKey: string) => boolean
+  /**
+   * Pose ou retire la fin voulue d'une réponse (story 20.8 lot B) : `intendedEnd: true`, cible
+   * `END` gardée. Seulement sur une réponse sans test et sans suite écrite ; une étape d'undo.
+   * Faux si rien ne change.
+   */
+  setChoiceIntendedEnd: (nodeId: string, choiceKey: string, intended: boolean) => boolean
   /** Aligner `data.id` sur l'id React Flow (correctif validation missing_stable_id / data.id). */
   syncNodeDocumentId: (nodeId: string) => void
   /** Remplir `data.displayName` depuis la première ligne ou l'id (correctif missing_display_name). */

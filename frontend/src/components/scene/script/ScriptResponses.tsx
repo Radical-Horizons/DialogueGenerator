@@ -2,11 +2,15 @@
  * Réponses d'un bloc de script (board `Main`) : numéro et état mono suivent la réponse, les
  * marges aussi ; un clic dans le texte ne suit pas, il y monte le champ d'écriture (story 18.6).
  * Au survol ou au focus d'une réponse, son bouton de suppression ; « + Réponse » sous la liste
- * (lot B). Ni l'un ni l'autre ne suit la réponse.
+ * (lot B). Ni l'un ni l'autre ne suit la réponse. Une réponse sans test ni suite se termine par
+ * « ■ Fin », montré de la même façon ; sa puce « ■ FIN » prend la place de « SUITE À ÉCRIRE » et
+ * retire la fin d'un clic (story 20.8, lot B).
  */
 import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
-import { removeChoiceButtonStyle, useRowReveal } from '../choiceRowGestures'
+import { intendedEndButtonStyle, removeChoiceButtonStyle, setIntendedEnd, useRowReveal } from '../choiceRowGestures'
+import { IntendedEndChip } from '../intendedEnd'
+import { isIntendedEnd, isOpenTarget } from '../../../utils/graphChoiceLabels'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import {
   redesignAccent,
@@ -127,6 +131,9 @@ export function ScriptResponses({
           const key = choiceKeyOf(choice, index)
           const emptyId = `${idPrefix}-empty-${index}`
           const empty = choiceIsEmpty(choice)
+          // Mêmes conditions que la carte : réponse sans test et sans suite écrite.
+          const canEnd =
+            onRemove !== undefined && !tested && !isIntendedEnd(choice) && isOpenTarget(choice.targetNode)
           return (
             <ResponseRow key={key} removable={onRemove !== undefined} selected={selected}>
               {(removeShown) => (
@@ -135,7 +142,9 @@ export function ScriptResponses({
                 onClick={follow}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: onRemove ? '28px minmax(0, 1fr) auto 24px' : '28px minmax(0, 1fr) auto',
+                  gridTemplateColumns: onRemove
+                    ? '28px minmax(0, 1fr) auto auto 24px'
+                    : '28px minmax(0, 1fr) auto',
                   columnGap: 9,
                   alignItems: 'start',
                   padding: '11px 12px 11px 10px',
@@ -207,23 +216,66 @@ export function ScriptResponses({
                     </span>
                   )}
                 </div>
-                <button
-                  type="button"
-                  aria-label={`Suivre la réponse ${num} · ${shownState}`}
-                  data-script-response-state
-                  style={{
-                    ...monoText(),
-                    border: 'none',
-                    background: 'transparent',
-                    padding: 0,
-                    lineHeight: '23px',
-                    color: state.pending ? redesignState.pending : redesignText.muted,
-                    whiteSpace: 'nowrap',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {shownState}
-                </button>
+                {state.intendedEnd ? (
+                  <span data-script-response-state style={{ display: 'flex', alignItems: 'center', height: 23 }}>
+                    <IntendedEndChip
+                      nodeId={nodeId}
+                      choiceKey={key}
+                      num={num}
+                      readOnly={onRemove === undefined}
+                      style={{
+                        ...monoText(),
+                        height: 24,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '0 8px',
+                        borderRadius: 99,
+                        border: `1px solid ${redesignPalette.border}`,
+                        background: 'transparent',
+                        color: redesignText.muted,
+                        whiteSpace: 'nowrap',
+                        cursor: onRemove === undefined ? 'inherit' : 'pointer',
+                      }}
+                    />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Suivre la réponse ${num} · ${shownState}`}
+                    data-script-response-state
+                    style={{
+                      ...monoText(),
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 0,
+                      lineHeight: '23px',
+                      color: state.pending ? redesignState.pending : redesignText.muted,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {shownState}
+                  </button>
+                )}
+                {onRemove && (
+                  <span style={{ display: 'flex', alignItems: 'center', height: 23 }}>
+                    {canEnd && (
+                      <button
+                        type="button"
+                        data-testid="script-intended-end"
+                        aria-label={`Terminer la scène sur la réponse ${num}`}
+                        title={`Terminer la scène sur la réponse ${num}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setIntendedEnd(nodeId, key, true)
+                        }}
+                        style={{ ...intendedEndButtonStyle(removeShown), background: 'transparent' }}
+                      >
+                        ■ Fin
+                      </button>
+                    )}
+                  </span>
+                )}
                 {onRemove && (
                   <button
                     type="button"

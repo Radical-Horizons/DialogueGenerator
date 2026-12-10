@@ -17,7 +17,7 @@ import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { openSceneGeneration } from './sceneSlice'
 import { currentGraphGenerationSettings } from '../../utils/graphGenerationSettings'
 import { useLLMStore } from '../llmStore'
-import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
+import { choiceHasNonemptyTest, isTestOutcomeName } from '../../utils/graphChoiceLabels'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
@@ -265,6 +265,7 @@ export const createGenerationSlice: StateCreator<
           ? options.target_choice_index
           : null
       const generateAllChoices = options.generate_all_choices === true
+      const targetOutcome = isTestOutcomeName(options.target_outcome) ? options.target_outcome : undefined
       const choicesMode =
         options.choices_mode === 'free' || options.choices_mode === 'capped'
           ? options.choices_mode
@@ -300,6 +301,7 @@ export const createGenerationSlice: StateCreator<
           author_profile: authorProfile,
           llm_model_identifier: llmModelIdentifier,
           target_choice_index: targetChoiceIndex,
+          ...(targetOutcome ? { target_outcome: targetOutcome } : {}),
           generate_all_choices: generateAllChoices,
           choices_mode: choicesMode,
           dialogue_id: dialogueIdForCosts,

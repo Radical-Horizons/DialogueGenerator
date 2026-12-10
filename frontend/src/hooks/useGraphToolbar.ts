@@ -13,6 +13,7 @@ import { GRAPH_SHORTCUT_KEYS } from '../components/graph/graphToolbarConstants'
 import { getErrorMessage } from '../types/errors'
 import type { UseToastFn } from '../components/shared'
 import type { GraphLayoutSpacingMode } from '../store/types/graphState'
+import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 import * as graphAPI from '../api/graph'
 import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
 import {
@@ -37,6 +38,8 @@ export interface UseGraphToolbarReturn {
   showAIGenerationPanel: boolean
   /** Réponse déjà choisie dans le panneau de génération, tant qu'il reste ouvert. */
   aiGenerationChoiceIndex: number | null
+  /** Issue seule à écrire de cette réponse ; null : toutes les issues vides. */
+  aiGenerationOutcome: TestOutcomeHandle | null
   setShowAIGenerationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   showExportFormatDialog: boolean
   setShowExportFormatDialog: (v: boolean | ((prev: boolean) => boolean)) => void
@@ -174,8 +177,11 @@ export function useGraphToolbar(
   const [showValidationToolsDropdown, setShowValidationToolsDropdown] = useState(false)
   const [showAIGenerationPanel, setShowAIGenerationPanel] = useState(false)
   const [aiGenerationChoiceIndex, setAIGenerationChoiceIndex] = useState<number | null>(null)
+  const [aiGenerationOutcome, setAIGenerationOutcome] = useState<TestOutcomeHandle | null>(null)
   useEffect(() => {
-    if (!showAIGenerationPanel) setAIGenerationChoiceIndex(null)
+    if (showAIGenerationPanel) return
+    setAIGenerationChoiceIndex(null)
+    setAIGenerationOutcome(null)
   }, [showAIGenerationPanel])
   const [showExportFormatDialog, setShowExportFormatDialog] = useState(false)
   const [showValidationPanel, setShowValidationPanel] = useState(false)
@@ -232,6 +238,7 @@ export function useGraphToolbar(
   useEffect(() => {
     if (!aiGenerationNodeId) return
     setAIGenerationChoiceIndex(useGraphViewStore.getState().aiGenerationChoiceIndex)
+    setAIGenerationOutcome(useGraphViewStore.getState().aiGenerationOutcome)
     useGraphViewStore.getState().closeAIGeneration()
     setSelectedNode(aiGenerationNodeId)
     setShowAIGenerationPanel(true)
@@ -576,6 +583,7 @@ export function useGraphToolbar(
     setShowValidationToolsDropdown,
     showAIGenerationPanel,
     aiGenerationChoiceIndex,
+    aiGenerationOutcome,
     setShowAIGenerationPanel,
     showExportFormatDialog,
     setShowExportFormatDialog,

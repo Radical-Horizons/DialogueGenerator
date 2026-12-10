@@ -83,6 +83,9 @@ export interface GraphGenerationSettings {
   reasoning_effort?: string
 }
 
+/** Issue d'un test (miroir de `TestOutcome` dans `api/schemas/graph.py`). */
+export type TestOutcomeName = 'critical-failure' | 'failure' | 'success' | 'critical-success'
+
 export interface GenerateNodeRequest extends GraphGenerationSettings {
   parent_node_id: string
   parent_node_content: Record<string, unknown>
@@ -96,6 +99,11 @@ export interface GenerateNodeRequest extends GraphGenerationSettings {
   author_profile?: string
   llm_model_identifier?: string
   target_choice_index?: number | null
+  /**
+   * Issue seule à écrire d'un choix testé ou d'une barre de test (story 20.8 lot B) ; absente,
+   * toutes les issues vides. Issue déjà écrite ou choix sans test : 422.
+   */
+  target_outcome?: TestOutcomeName | null
   generate_all_choices?: boolean
   choices_mode?: 'free' | 'capped'
   dialogue_id?: string
@@ -123,6 +131,11 @@ export interface EstimateCostRequest extends GraphGenerationSettings {
   author_profile?: string
   llm_model_identifier?: string
   target_choice_index?: number | null
+  /**
+   * Issue seule à écrire d'un choix testé ou d'une barre de test (story 20.8 lot B) ; absente,
+   * toutes les issues vides. Issue déjà écrite ou choix sans test : 422.
+   */
+  target_outcome?: TestOutcomeName | null
   generate_all_choices?: boolean
   dialogue_nodes?: GenerateNodeRequest['dialogue_nodes']
 }

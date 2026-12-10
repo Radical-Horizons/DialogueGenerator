@@ -23,10 +23,34 @@ _TEST_NODE_FIELDS: Tuple[Tuple[str, str], ...] = (
     ("criticalSuccessNode", "testCriticalSuccessNode"),
 )
 
+# Libellés du board ``Graphe`` (miroir ``SCRIPT_OUTCOME_LABELS`` de ``frontend/src/utils/scriptPath.ts``).
+_OUTCOME_LABELS: Dict[str, str] = {
+    "critical-failure": "É. CRIT",
+    "failure": "ÉCHEC",
+    "success": "RÉUSSITE",
+    "critical-success": "R. CRIT",
+}
+
+# Fin voulue (story 20.8 lot B) : métadonnée d'éditeur sur une réponse sans test, retirée à l'export.
+INTENDED_END_FIELD = "intendedEnd"
+
 ALL_OUTCOMES_WRITTEN = (
     "Les quatre issues de ce test sont déjà écrites : rien à générer. "
     "Pour en réécrire une, supprimez son nœud puis relancez."
 )
+
+TARGET_OUTCOME_WITHOUT_TEST = (
+    "Une issue ne se demande que pour une réponse à test : cette réponse n'en a pas."
+)
+
+
+def outcome_already_written(outcome: str) -> str:
+    """Message du refus d'une issue visée déjà écrite."""
+    label = _OUTCOME_LABELS.get(outcome, outcome)
+    return (
+        f"L'issue {label} de ce test est déjà écrite : rien à générer. "
+        "Pour la réécrire, supprimez son nœud puis relancez."
+    )
 
 
 def _is_open_target(target: Any) -> bool:
@@ -45,12 +69,33 @@ def open_test_outcomes(choice: Mapping[str, Any]) -> List[str]:
     return [name for field, name in TEST_OUTCOMES if _is_open_target(choice.get(field))]
 
 
+def requested_test_outcomes(
+    choice: Mapping[str, Any], target_outcome: Optional[str] = None
+) -> List[str]:
+    """Issues qu'une demande écrit : toutes les vides, ou la seule visée si elle l'est encore."""
+    open_outcomes = open_test_outcomes(choice)
+    if target_outcome is None:
+        return open_outcomes
+    return [target_outcome] if target_outcome in open_outcomes else []
+
+
+def is_intended_end(choice: Mapping[str, Any]) -> bool:
+    """Vrai si l'auteur a dit que cette réponse termine la scène (sans test, sans suite écrite)."""
+    return (
+        choice.get(INTENDED_END_FIELD) is True
+        and not choice_has_test(choice)
+        and _is_open_target(choice.get("targetNode"))
+    )
+
+
 def count_open_slots(choice: Mapping[str, Any]) -> int:
     """Nombre de nœuds qu'un lot écrit sous ce choix (un appel LLM chacun)."""
     if not _is_open_target(choice.get("targetNode")):
         return 0
     if choice_has_test(choice):
         return len(open_test_outcomes(choice))
+    if is_intended_end(choice):
+        return 0
     return 1
 
 
@@ -101,10 +146,12 @@ def count_generation_calls(
     target_choice_index: Optional[int],
     generate_all_choices: bool,
     dialogue_nodes: Optional[List[Dict[str, Any]]] = None,
+    target_outcome: Optional[str] = None,
 ) -> int:
     """Appels LLM (un par nœud) d'une demande ``generate-node`` ; 0 s'il n'y a rien à écrire.
 
     Même aiguillage que ``GraphNodeOrchestrator`` : lot, barre de test, choix visé, suite.
+    ``target_outcome`` réduit un choix testé à cette seule issue.
     """
     if generate_all_choices:
         return count_parent_open_slots(parent_node_content)
@@ -112,9 +159,9 @@ def count_generation_calls(
     if not choices:
         if split_test_node_id(parent_node_id) and parent_node_content.get("test"):
             choice = read_test_node_choice(parent_node_id, parent_node_content, dialogue_nodes)
-            return len(open_test_outcomes(choice))
+            return len(requested_test_outcomes(choice, target_outcome))
         return 1
     if target_choice_index is not None and 0 <= target_choice_index < len(choices):
         if choice_has_test(choices[target_choice_index]):
-            return len(open_test_outcomes(choices[target_choice_index]))
+            return len(requested_test_outcomes(choices[target_choice_index], target_outcome))
     return 1

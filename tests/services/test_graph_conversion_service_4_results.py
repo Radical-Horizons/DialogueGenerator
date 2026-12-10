@@ -318,3 +318,67 @@ def test_graph_to_unity_json_exports_2_test_results_retrocompatibilite():
     # Les champs critiques peuvent être absents (rétrocompatibilité)
     assert choice.get("testCriticalFailureNode") is None or choice.get("testCriticalFailureNode") == ""
     assert choice.get("testCriticalSuccessNode") is None or choice.get("testCriticalSuccessNode") == ""
+
+
+def test_graph_to_unity_json_keeps_end_outcome_without_edge() -> None:
+    """Une issue de test à ``END`` n'a pas d'arête : la réponse la garde (story 20.8 lot B).
+
+    Les arêtes remplacent les issues qu'elles portent ; une issue sans arête reste celle de
+    la réponse, comme ``graphToDocument`` côté front.
+    """
+    nodes = [
+        {
+            "id": "START",
+            "type": "dialogueNode",
+            "data": {
+                "id": "START",
+                "speaker": "PNJ",
+                "line": "Bonjour",
+                "choices": [
+                    {
+                        "choiceId": "c1",
+                        "text": "Tenter de convaincre",
+                        "test": "Raison+Diplomatie:8",
+                        "targetNode": "END",
+                        "testCriticalFailureNode": "END",
+                        "testSuccessNode": "NODE_OLD",
+                        "testCriticalSuccessNode": "NODE_GONE",
+                    },
+                    {"choiceId": "c2", "text": "Partir", "targetNode": "END", "testFailureNode": "NODE_S"},
+                ],
+            },
+        },
+        {
+            "id": "test-node-START-choice-0",
+            "type": "testNode",
+            "data": {"test": "Raison+Diplomatie:8"},
+        },
+        {"id": "NODE_S", "type": "dialogueNode", "data": {"id": "NODE_S", "speaker": "PNJ", "line": "Oui"}},
+    ]
+    edges = [
+        {
+            "id": "START-choice-0-to-test",
+            "source": "START",
+            "target": "test-node-START-choice-0",
+            "sourceHandle": "choice:c1",
+            "data": {"edgeType": "choice", "choiceIndex": 0},
+        },
+        {
+            "id": "test-success",
+            "source": "test-node-START-choice-0",
+            "target": "NODE_S",
+            "sourceHandle": "success",
+            "data": {"edgeType": "test-result", "resultType": "success"},
+        },
+    ]
+
+    doc = json.loads(GraphConversionService.graph_to_unity_json(nodes, edges))
+    choices = next(n for n in doc["nodes"] if n["id"] == "START")["choices"]
+
+    assert choices[0]["testCriticalFailureNode"] == "END"
+    assert choices[0]["testSuccessNode"] == "NODE_S"
+    assert "testFailureNode" not in choices[0]
+    # Id d'une carte supprimée, sans arête : pas de référence pendante dans l'export.
+    assert "testCriticalSuccessNode" not in choices[0]
+    # Une réponse sans test ne garde aucune issue.
+    assert "testFailureNode" not in choices[1]

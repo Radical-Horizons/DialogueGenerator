@@ -413,12 +413,16 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(choice(1).testFailureNode).toBeUndefined()
     })
 
-    it('port d’issue lâché dans le vide, « Générer » : le panneau s’ouvre, réponse choisie', () => {
+    it('port d’issue lâché dans le vide, « Générer » : le panneau s’ouvre sur cette issue seule', () => {
       renderCanvas()
       drop('choice:c1')
       fireEvent.click(screen.getByRole('button', { name: 'Échec' }))
-      fireEvent.click(screen.getByRole('button', { name: /Générer les 4 issues à écrire/ }))
-      expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationNodeId: 'START', aiGenerationChoiceIndex: 1 })
+      fireEvent.click(screen.getByRole('button', { name: /Générer l’issue Échec/ }))
+      expect(useGraphViewStore.getState()).toMatchObject({
+        aiGenerationNodeId: 'START',
+        aiGenerationChoiceIndex: 1,
+        aiGenerationOutcome: 'failure',
+      })
     })
 
     it('tout écrit : le menu ne propose pas de générer', () => {

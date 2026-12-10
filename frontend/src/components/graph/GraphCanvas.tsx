@@ -81,7 +81,7 @@ import { useToast } from '../shared'
 import { getErrorMessage } from '../../types/errors'
 import { useLLMStore } from '../../store/llmStore'
 import { outcomePortId, parseChoicePort } from '../../utils/choiceHandleIndex'
-import { choiceHasNonemptyTest, countOpenTestOutcomes, type SlotChoice } from '../../utils/graphChoiceLabels'
+import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
 import { choiceKeyOf } from '../../utils/stableChoiceId'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import {
@@ -634,10 +634,12 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     : undefined
   const choiceIndexFromDrop = dropPort?.choiceIndex
   const dropOutcome = dropPort?.outcome
-  const dropOpenOutcomes =
-    dropChoiceMenu && dropPort?.outcome
-      ? countOpenTestOutcomes(shownChoice(dropChoiceMenu.sourceNodeId, dropPort.choiceIndex) ?? {})
-      : 0
+  // Tirer d'un port d'issue n'écrit que cette issue (story 20.8 lot B) ; déjà écrite, rien à générer.
+  const dropOutcomeConfig = TEST_RESULT_EDGE_CONFIG.find(({ handleId }) => handleId === dropPort?.outcome)
+  const dropOutcomeOpen =
+    dropChoiceMenu && dropPort && dropOutcomeConfig
+      ? isOpenTarget(shownChoice(dropChoiceMenu.sourceNodeId, dropPort.choiceIndex)?.[dropOutcomeConfig.field])
+      : false
   const requestedChoice = outcomeRequest
     ? shownChoice(outcomeRequest.sourceNodeId, outcomeRequest.choiceIndex)
     : undefined
@@ -693,9 +695,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const handleDropChoiceGenerate = useCallback(async () => {
     if (!dropChoiceMenu || choiceIndexFromDrop === undefined) return
     if (dropOutcome) {
-      // Le serveur écrit toutes les issues vides : le panneau en dit le nombre et le coût avant.
+      // L'issue tirée seule (story 20.8 lot B) : le panneau en dit le coût avant.
       setDropChoiceMenu(null)
-      useGraphViewStore.getState().openAIGeneration(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop)
+      useGraphViewStore.getState().openAIGeneration(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome)
       return
     }
     try {
@@ -1243,11 +1245,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         generateLabel={
           dropOutcome === undefined
             ? undefined
-            : dropOpenOutcomes === 0
-              ? null
-              : dropOpenOutcomes === 1
-                ? 'Générer l’issue à écrire (IA)…'
-                : `Générer les ${dropOpenOutcomes} issues à écrire (IA)…`
+            : dropOutcomeOpen
+              ? `Générer l’issue ${dropOutcomeConfig?.label ?? ''} (IA)…`
+              : null
         }
       />
       <OutcomePickerModal

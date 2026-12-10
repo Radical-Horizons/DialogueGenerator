@@ -192,6 +192,30 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(screen.getByRole('button', { name: 'Générer : Forcer' })).toBeInTheDocument()
   })
 
+  it('« À ÉCRIRE » d’une ligne d’issue : le panneau s’ouvre sur cette issue seule (20.8 lot B)', () => {
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: {
+            id: 'START',
+            line: 's',
+            choices: [{ choiceId: 'c0', text: 'Saluer' }, { choiceId: 'c1', text: 'Forcer', test: 'Force:12' }],
+          },
+        },
+      ],
+      selectedNodeId: 'START',
+      selectedNodeIds: ['START'],
+    })
+    mountGraphEditor(
+      { mode: 'scene' },
+      { toolbar: { showAIGenerationPanel: true, aiGenerationChoiceIndex: 1, aiGenerationOutcome: 'failure' } }
+    )
+    expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent('1 issue à écrire : Échec')
+  })
+
   it.each([
     ['scene', true],
     ['embedded', false],

@@ -4,6 +4,7 @@ import logging
 import re
 from typing import List, Dict, Any, Tuple, Optional
 
+from services.graph_choice_slots import TEST_OUTCOMES, choice_has_test
 from services.unity_export_normalizer import normalize_unity_export_document
 
 logger = logging.getLogger(__name__)
@@ -323,6 +324,7 @@ class GraphConversionService:
         """
         try:
             unity_nodes: List[Dict[str, Any]] = []
+            kept_outcomes: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
             
             # Reconstruire les nœuds Unity depuis ReactFlow
             # Exclure les TestNodes (ils ne sont pas dans le JSON Unity, seulement les champs test*Node dans les choix)
@@ -357,19 +359,32 @@ class GraphConversionService:
                 unity_node.pop("lastGenerationInstructions", None)
                 unity_node.pop("regenerationHistory", None)
                 
-                # Nettoyer les targetNode et test*Node des choix (seront recréés depuis les edges)
+                # Cibles recréées depuis les edges. Les issues d'un choix testé sont gardées à
+                # part : une issue sans arête (``END``) reste celle de la réponse.
                 if "choices" in unity_node:
+                    unity_node["choices"] = [dict(choice) for choice in unity_node["choices"]]
                     for choice in unity_node["choices"]:
                         choice.pop("targetNode", None)
-                        choice.pop("testCriticalFailureNode", None)
-                        choice.pop("testFailureNode", None)
-                        choice.pop("testSuccessNode", None)
-                        choice.pop("testCriticalSuccessNode", None)
+                        outcomes = {
+                            field: choice.pop(field)
+                            for field, _outcome in TEST_OUTCOMES
+                            if field in choice
+                        }
+                        if outcomes and choice_has_test(choice):
+                            kept_outcomes.append((choice, outcomes))
                 
                 unity_nodes.append(unity_node)
             
             # Reconstruire les connexions depuis les edges
             GraphConversionService._rebuild_connections(unity_nodes, edges)
+            # Après les arêtes, qui priment : même ordre de clés qu'avant pour les issues reliées.
+            # Une issue sans arête ne revient qu'ouverte (``END``, vide) ou vers un nœud exporté :
+            # l'id d'une carte supprimée ou déliée ne doit pas partir en référence pendante.
+            exported_ids = {node.get("id") for node in unity_nodes}
+            for choice, outcomes in kept_outcomes:
+                for field, value in outcomes.items():
+                    if value in (None, "", "END") or value in exported_ids:
+                        choice.setdefault(field, value)
 
             # Format canonique : même format que document DialogueGenerator / Unity (schemaVersion + nodes)
             document = normalize_unity_export_document(
