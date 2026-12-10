@@ -33,7 +33,6 @@ interface DraftData {
   maxCompletionTokens: number | null
   llmModel: string
   reasoningEffort: ReasoningEffort | null
-  topP: number | null
   maxChoices: number | null
   choicesMode: 'free' | 'capped'
   narrativeTags: string[]
@@ -71,8 +70,6 @@ export interface UseGenerationDraftOptions {
   llmModel: string
   /** Reasoning effort */
   reasoningEffort: ReasoningEffort | null
-  /** Top_p (nucleus sampling) */
-  topP: number | null
   /** Nombre max de choix */
   maxChoices: number | null
   /** Mode de choix */
@@ -91,8 +88,6 @@ export interface UseGenerationDraftOptions {
   setReasoningEffort: (
     value: ReasoningEffort | null
   ) => void
-  /** Callback pour mettre à jour topP */
-  setTopP: (value: number | null) => void
   /** Callback pour mettre à jour maxChoices */
   setMaxChoices: (value: number | null) => void
   /** Callback pour mettre à jour narrativeTags */
@@ -118,7 +113,6 @@ export function useGenerationDraft(
     maxCompletionTokens,
     llmModel,
     reasoningEffort,
-    topP,
     maxChoices,
     choicesMode,
     narrativeTags,
@@ -127,7 +121,6 @@ export function useGenerationDraft(
     setMaxCompletionTokens,
     setLlmModel,
     setReasoningEffort,
-    setTopP,
     setMaxChoices,
     setNarrativeTags,
     updateAuthorProfile,
@@ -170,7 +163,6 @@ export function useGenerationDraft(
       maxCompletionTokens,
       llmModel: normalizedLlmModel,
       reasoningEffort,
-      topP,
       maxChoices,
       choicesMode,
       narrativeTags,
@@ -199,7 +191,6 @@ export function useGenerationDraft(
     llmModel,
     setLlmModel,
     reasoningEffort,
-    topP,
     maxChoices,
     choicesMode,
     narrativeTags,
@@ -258,9 +249,6 @@ export function useGenerationDraft(
         if (draft.reasoningEffort !== undefined) {
           setReasoningEffort(draft.reasoningEffort)
         }
-        if (draft.topP !== undefined) {
-          setTopP(draft.topP)
-        }
         if (draft.maxChoices !== undefined) {
           setMaxChoices(draft.maxChoices)
         }
@@ -301,7 +289,6 @@ export function useGenerationDraft(
     setMaxCompletionTokens,
     setLlmModel,
     setReasoningEffort,
-    setTopP,
     setMaxChoices,
     setNarrativeTags,
     restoreContextState,

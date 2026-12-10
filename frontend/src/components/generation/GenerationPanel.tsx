@@ -107,7 +107,6 @@ export function GenerationPanel() {
   const [reasoningEffort, setReasoningEffort] = useState<
     ReasoningEffort | null
   >(null)
-  const [topP, setTopP] = useState<number | null>(null)
   const [temperature, setTemperature] = useState<number | null>(null)
   const [maxChoices, setMaxChoices] = useState<number | null>(null)
   const choicesMode: 'free' | 'capped' = maxChoices !== null ? 'capped' : 'free'
@@ -168,7 +167,6 @@ export function GenerationPanel() {
     maxCompletionTokens,
     llmModel,
     reasoningEffort,
-    topP,
     maxChoices,
     choicesMode,
     narrativeTags,
@@ -177,7 +175,6 @@ export function GenerationPanel() {
     setMaxCompletionTokens,
     setLlmModel,
     setReasoningEffort,
-    setTopP,
     setMaxChoices,
     setNarrativeTags,
     updateAuthorProfile,
@@ -191,8 +188,6 @@ export function GenerationPanel() {
       // Draft hook gère saveStatus en interne - on peut appeler markDirty qui met à jour saveStatus
     },
     toast,
-    topP,
-    setTopP,
     reasoningEffort,
     setReasoningEffort,
     maxCompletionTokens,
@@ -219,7 +214,6 @@ export function GenerationPanel() {
     maxCompletionTokens,
     llmModel,
     reasoningEffort,
-    topP,
     maxChoices,
     choicesMode,
     narrativeTags,
@@ -920,7 +914,7 @@ export function GenerationPanel() {
           }}
         >
           {/* Colonne Modèle */}
-          <div style={{ flex: isGenerationNarrow ? '1 1 100%' : '1', minWidth: 0 }}>
+          <div style={{ flex: isGenerationNarrow ? '1 1 100%' : '1 1 0', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
               <label
                 htmlFor="model-select"
@@ -956,12 +950,17 @@ export function GenerationPanel() {
                 </button>
               </div>
             </div>
-            <ModelSelector />
+            <ModelSelector
+              style={{
+                padding: genChrome.selectTriggerPadding,
+                fontSize: `${genChrome.selectTextFontRem}rem`,
+              }}
+            />
           </div>
 
           {/* Colonne Niveau de raisonnement */}
           {(REASONING_EFFORT_MODELS as readonly string[]).includes(llmModel) && (
-            <div style={{ flex: isGenerationNarrow ? '1 1 100%' : '1', minWidth: 0 }}>
+            <div style={{ flex: isGenerationNarrow ? '1 1 100%' : '1 1 0', minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
                 <label
                   htmlFor="reasoning-effort-select"
@@ -1026,120 +1025,6 @@ export function GenerationPanel() {
               </StyledSelect>
             </div>
           )}
-          
-          {/* Contrôle Top_p */}
-          <div
-            style={{
-              marginTop: isGenerationNarrow ? 0 : '1rem',
-              flex: isGenerationNarrow ? '1 1 100%' : undefined,
-              minWidth: isGenerationNarrow ? 0 : undefined,
-              width: isGenerationNarrow ? '100%' : undefined,
-            }}
-          >
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '0.5rem', 
-              fontSize: `${genChrome.labelFontRem}rem`,
-              color: theme.text.secondary,
-              fontWeight: 500
-            }}>
-              Top_p (Nucleus Sampling)
-              <span style={{ 
-                marginLeft: '0.5rem', 
-                fontSize: '0.8rem', 
-                color: theme.text.tertiary,
-                fontWeight: 'normal'
-              }}>
-                {topP !== null && topP !== undefined ? `(${topP.toFixed(1)})` : '(non utilisé)'}
-              </span>
-            </label>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: `${genChrome.controlGapRem}rem`,
-                flexWrap: isGenerationNarrow ? 'wrap' : 'nowrap',
-              }}
-            >
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.1"
-                value={topP ?? 0.5}
-                onChange={(e) => {
-                  const value = parseFloat(e.target.value)
-                  setTopP(value === 0.5 ? null : value)
-                  draft.markDirty()
-                }}
-                style={{ 
-                  flex: 1,
-                  height: '6px',
-                  borderRadius: '3px',
-                  background: theme.input.background,
-                  outline: 'none',
-                }}
-              />
-              <input
-                type="number"
-                min="0"
-                max="1"
-                step="0.1"
-                value={topP ?? ''}
-                placeholder="Auto"
-                onChange={(e) => {
-                  const value = e.target.value === '' ? null : parseFloat(e.target.value)
-                  if (value === null || (value >= 0 && value <= 1)) {
-                    setTopP(value)
-                    draft.markDirty()
-                  }
-                }}
-                style={{ 
-                  width: '80px', 
-                  padding: genChrome.selectTriggerPadding, 
-                  boxSizing: 'border-box',
-                  backgroundColor: theme.input.background,
-                  border: `1px solid ${theme.input.border}`,
-                  color: theme.input.color,
-                  borderRadius: '4px',
-                  fontSize: `${genChrome.selectTextFontRem}rem`,
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setTopP(null)
-                  draft.markDirty()
-                }}
-                style={{
-                  padding: genChrome.buttonPadding,
-                  backgroundColor: theme.button.secondary.background,
-                  color: theme.button.secondary.color,
-                  border: `1px solid ${theme.button.secondary.border}`,
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                  fontSize: `${genChrome.buttonFontRem}rem`,
-                }}
-              >
-                Réinitialiser
-              </button>
-            </div>
-            <div style={{ 
-              marginTop: '0.25rem', 
-              fontSize: '0.75rem', 
-              color: theme.text.tertiary 
-            }}>
-              {topP === null ? (
-                'Non utilisé — les modèles GPT actuels n\'acceptent ni temperature ni top_p ; régler le niveau de raisonnement.'
-              ) : topP < 0.3 ? (
-                'Focalisé (réponses plus déterministes)'
-              ) : topP > 0.7 ? (
-                'Diversifié (réponses plus créatives)'
-              ) : (
-                'Équilibré'
-              )}
-            </div>
-          </div>
         </div>
       </div>
 
