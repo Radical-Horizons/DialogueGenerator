@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { GraphFiltersPanel } from '../components/graph/GraphFiltersPanel'
 import { useGraphStore } from '../store/graphStore'
+import { useUiLayoutStore } from '../store/uiLayoutStore'
 
 vi.mock('../api/graph', () => ({
   loadGraph: vi.fn(),
@@ -62,6 +63,19 @@ describe('GraphFiltersPanel', () => {
     expect(screen.getByLabelText(/Afficher nœuds Dialogue/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Afficher nœuds Test/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Afficher nœuds Fin/i)).toBeInTheDocument()
+  })
+
+  it('cartes de la scène : ni filtre « Test » ni barre de test comptée (story 20.8)', () => {
+    addDialogueWithTestChoice('d1')
+    useGraphStore.getState().setFilters({ hiddenTypes: ['test'] })
+    useUiLayoutStore.setState({ textCards: true })
+    try {
+      render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
+      expect(screen.queryByLabelText(/Afficher nœuds Test/i)).toBeNull()
+      expect(screen.queryByText(/masqué/)).toBeNull()
+    } finally {
+      useUiLayoutStore.setState({ textCards: false })
+    }
   })
 
   it('calls setFilters with hiddenTypes when type checkbox is toggled', () => {

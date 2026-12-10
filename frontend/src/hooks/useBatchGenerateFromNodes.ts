@@ -30,6 +30,8 @@ import { getErrorMessage } from '../types/errors'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
 import { composeSceneInstructions, sceneAuthorProfileId, sceneTones } from '../utils/sceneSheet'
+import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
+import { withoutAbsentOutcomes } from '../utils/textCardGraph'
 
 export interface BatchGenerateProgress {
   current: number
@@ -52,6 +54,15 @@ export interface UseBatchGenerateFromNodesResult {
 function hasUnconnectedChoice(node: Node | undefined): boolean {
   const choices = node?.data?.choices
   return Array.isArray(choices) && (choices as SlotChoice[]).some(choiceHasOpenSlot)
+}
+
+/** Parent tel que la vue le montre : sur les cartes, une suite vers une carte disparue est à écrire. */
+function shownParent(parentId: string): Node | undefined {
+  const { nodes, layout } = useGraphStore.getState()
+  const node = nodes.find((n) => n.id === parentId)
+  return node && isTextCardsWorkingLayout(layout)
+    ? withoutAbsentOutcomes(node, new Set(nodes.map((n) => n.id)))
+    : node
 }
 
 /** Contexte, PNJ, PJ et brief d'un parent du lot : ceux de la fiche de scène. */
@@ -94,8 +105,7 @@ function summarizeLocal(items: BatchGenerateParentItem[], cancelled: boolean): B
 }
 
 function buildParentSpec(parentId: string): BatchGenerateParentSpec | null {
-  const nodes = useGraphStore.getState().nodes
-  const node = nodes.find((n) => n.id === parentId)
+  const node = shownParent(parentId)
   if (!node) return null
   const generation = sceneGenerationFor(parentId)
   return {
@@ -268,7 +278,7 @@ export function useBatchGenerateFromNodes(
           detail: `Nœud ${index + 1}/${nParents}`,
         })
 
-        const node = useGraphStore.getState().nodes.find((n) => n.id === parentId)
+        const node = shownParent(parentId)
         if (!node) {
           collected.push({
             parent_node_id: parentId,

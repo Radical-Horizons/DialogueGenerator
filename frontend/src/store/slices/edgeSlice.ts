@@ -19,10 +19,12 @@ import {
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { graphDevWarn } from '../../utils/graphDevLog'
 import { isConnectionAllowed } from '../../utils/graphConnectionRules'
+import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
+import { testBarIdOf } from '../../utils/textCardGraph'
 
 export type EdgeSlice = Pick<
   GraphState,
-  'connectNodes' | 'disconnectNodes' | 'updateChoiceEdgeLabel' | 'normalizeEdgeColors'
+  'connectNodes' | 'linkTestOutcome' | 'disconnectNodes' | 'updateChoiceEdgeLabel' | 'normalizeEdgeColors'
 >
 
 export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set, get) => ({
@@ -178,7 +180,7 @@ export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set
           if (sourceNode.data?.choices && sourceNode.data.choices[choiceIndex]) {
             const choice = sourceNode.data.choices[choiceIndex] as Choice
             const isTargetTestBar = targetId.startsWith('test-node-')
-            const choiceHasTest = !!choice.test
+            const choiceHasTest = choiceHasNonemptyTest(choice)
 
             if (!isTargetTestBar && !choiceHasTest) {
               const newChoices = (sourceNode.data.choices as Choice[]).map((c, idx) =>
@@ -221,6 +223,21 @@ export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set
         skipMarkDirty: txOptions?.skipMarkDirty,
       },
     )
+  },
+
+  linkTestOutcome: (cardId, choiceIndex, outcome, targetId) => {
+    const state = get()
+    const choice = (state.nodes.find((n) => n.id === cardId)?.data?.choices as Choice[] | undefined)?.[choiceIndex]
+    if (!choice || choice[TEST_HANDLE_TO_CHOICE_FIELD[outcome] as keyof Choice] === targetId) return
+    if (!isConnectionAllowed(cardId, targetId)) return
+    const barId = testBarIdOf(cardId, choiceIndex)
+    state.runAsSingleUndoStep(() => {
+      // Une issue n'a qu'une suite : sans cela, l'ancien lien resterait dans le graphe historique.
+      state.edges
+        .filter((e) => e.source === barId && e.sourceHandle === outcome)
+        .forEach((e) => get().disconnectNodes(e.id))
+      get().connectNodes(barId, targetId, undefined, `test-${outcome}`, outcome)
+    })
   },
 
   disconnectNodes: (edgeId: string, skipMarkDirty?: boolean) => {

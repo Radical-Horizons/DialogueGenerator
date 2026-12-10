@@ -12,6 +12,8 @@ import * as graphAPI from '../../api/graph'
 import { useGraphViewStore } from '../graphViewStore'
 import { nodeTargetDisplayLabel } from '../../utils/nodeTargetLabel'
 import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary'
+import { isTestBarId, isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import { cardIdOf } from '../../utils/textCardGraph'
 import { openSceneContext } from './sceneSlice'
 
 /** Types lore renvoyés par validate-lore-explicit (erreurs + avertissements AC #4). */
@@ -20,6 +22,17 @@ const LORE_VALIDATION_TYPES = new Set<string>([
   'lore_contradiction_potential',
   'lore_potential_ambiguity',
 ])
+
+/**
+ * Nœuds que la vue montre : les cartes de la scène n'ont pas de barre de test (story 20.8), elles
+ * ne s'y sélectionnent, ne s'y cherchent et ne s'y comptent pas.
+ */
+const shownNodes = (state: GraphState) =>
+  isTextCardsWorkingLayout(state.layout) ? state.nodes.filter((node) => !isTestBarId(node.id)) : state.nodes
+
+/** Nœud à sélectionner : sur les cartes, une barre de test renvoie à la carte de sa réponse. */
+const selectableId = (state: GraphState, nodeId: string) =>
+  isTextCardsWorkingLayout(state.layout) ? cardIdOf(nodeId, state.nodes) : nodeId
 
 export type UISlice = Pick<
   GraphState,
@@ -159,8 +172,9 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     }
   },
 
-  setSelectedNode: (nodeId) => {
+  setSelectedNode: (requestedId) => {
     const state = get()
+    const nodeId = requestedId === null ? null : selectableId(state, requestedId)
     if (nodeId === null) {
       if (state.selectedNodeId === null && state.selectedNodeIds.length === 0) return
       set({ selectedNodeId: null, selectedNodeIds: [] })
@@ -171,8 +185,9 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
   },
 
   /** Story 2.10 FR31: multi-sélection. selectedNodeId = premier de la liste pour NodeEditorPanel. */
-  setSelectedNodes: (nodeIds) => {
+  setSelectedNodes: (requestedIds) => {
     const state = get()
+    const nodeIds = [...new Set(requestedIds.map((id) => selectableId(state, id)))]
     const same = state.selectedNodeIds.length === nodeIds.length && nodeIds.every((id, i) => state.selectedNodeIds[i] === id)
     if (same) return
     const selectedNodeId = nodeIds.length === 0 ? null : nodeIds[0]
@@ -218,7 +233,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     const qLower = q.toLowerCase()
     const exact: Array<{ id: string; label: string }> = []
     const partial: Array<{ id: string; label: string }> = []
-    for (const node of state.nodes) {
+    for (const node of shownNodes(state)) {
       const label = nodeTargetDisplayLabel(node)
       const labelLower = label.toLowerCase()
       if (node.id === q) {
@@ -240,7 +255,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     const state = get()
     const q = query.trim().toLowerCase()
     const speakerFilter = filters?.speaker?.trim().toLowerCase() ?? null
-    return state.nodes.filter((node) => {
+    return shownNodes(state).filter((node) => {
       const data = node.data as { line?: string; speaker?: string }
       const line = (data.line ?? '').toLowerCase()
       const speaker = (data.speaker ?? '').trim().toLowerCase()
@@ -253,7 +268,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
   getUniqueSpeakers: () => {
     const state = get()
     const speakerSet = new Set<string>()
-    state.nodes.forEach((node) => {
+    shownNodes(state).forEach((node) => {
       const speaker = (node.data as { speaker?: string })?.speaker?.trim()
       if (speaker) speakerSet.add(speaker)
     })

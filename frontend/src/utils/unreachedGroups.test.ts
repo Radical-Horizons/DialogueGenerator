@@ -81,15 +81,14 @@ describe('unreachedFrameNodes', () => {
     data: { id, line: id, choices: [], ...data },
   })
 
-  it('un cadre par paquet, englobant cartes et barres de test, ni sélection ni glisser', () => {
+  it('un cadre par paquet, englobant ses cartes, ni sélection ni glisser', () => {
     const canvas: Node[] = [
       card('START', 0, 0),
       card('a1', 1000, 100),
       card('a2', 1500, 400),
-      { id: 'test-node-a2-choice-0', type: 'testNode', position: { x: 1500, y: 700 }, data: {} },
       card('b1', -800, 2000),
     ]
-    const frames = unreachedFrameNodes([['a1', 'a2'], ['b1']], canvas, (id) => (id === 'test-node-a2-choice-0' ? 'a2' : null))
+    const frames = unreachedFrameNodes([['a1', 'a2'], ['b1']], canvas)
     expect(frames).toHaveLength(2)
     const [a, b] = frames
     expect(a.type).toBe(UNREACHED_FRAME_NODE_TYPE)
@@ -97,7 +96,7 @@ describe('unreachedFrameNodes', () => {
     expect(a.data.count).toBe(2)
     expect(a.position).toEqual({ x: 1000, y: 100 })
     const a2Height = textCardNodeSize(canvas[2]).height
-    expect(a.style).toMatchObject({ width: 1500 + 360 - 1000, height: Math.max(400 + a2Height, 700 + 44) - 100 })
+    expect(a.style).toMatchObject({ width: 1500 + 360 - 1000, height: 400 + a2Height - 100 })
     expect(a).toMatchObject({ selectable: false, draggable: false, connectable: false, deletable: false })
     expect(a.style?.pointerEvents).toBe('none')
     expect(b.data.count).toBe(1)
@@ -105,8 +104,8 @@ describe('unreachedFrameNodes', () => {
   })
 
   it('paquet sans carte sur le canvas (filtré) : pas de cadre', () => {
-    expect(unreachedFrameNodes([['ghost']], [card('START', 0, 0)], () => null)).toEqual([])
-    expect(unreachedFrameNodes([], [card('START', 0, 0)], () => null)).toEqual([])
+    expect(unreachedFrameNodes([['ghost']], [card('START', 0, 0)])).toEqual([])
+    expect(unreachedFrameNodes([], [card('START', 0, 0)])).toEqual([])
   })
 
   it('libellé mono du board', () => {

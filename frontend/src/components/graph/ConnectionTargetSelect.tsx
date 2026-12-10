@@ -8,6 +8,8 @@ import { theme } from '../../theme'
 import { Combobox, type ComboboxOption } from '../shared/Combobox'
 import { stableChoiceEdgeId } from '../../utils/graphEdgeBuilders'
 import { listTargetPickerOptions } from '../../utils/targetPickerOptions'
+import { getParentChoiceForTestNode, TEST_HANDLE_TO_CHOICE_FIELD } from '../../utils/testNodeSync'
+import type { Choice } from '../../schemas/nodeEditorSchema'
 
 export type TestResultHandleId =
   | 'critical-failure'
@@ -60,6 +62,7 @@ export const ConnectionTargetSelect = memo(function ConnectionTargetSelect(
   const nodes = useGraphStore((s) => s.nodes)
   const connectNodes = useGraphStore((s) => s.connectNodes)
   const disconnectNodes = useGraphStore((s) => s.disconnectNodes)
+  const updateNode = useGraphStore((s) => s.updateNode)
   const runAsSingleUndoStep = useGraphStore((s) => s.runAsSingleUndoStep)
 
   const excludeIds = useMemo((): string[] => {
@@ -74,10 +77,13 @@ export const ConnectionTargetSelect = memo(function ConnectionTargetSelect(
     }
   }, [props])
 
-  const options: ComboboxOption[] = useMemo(
-    () => listTargetPickerOptions(nodes, { excludeIds, includeEnd: true }),
-    [nodes, excludeIds]
-  )
+  const options: ComboboxOption[] = useMemo(() => {
+    const listed = listTargetPickerOptions(nodes, { excludeIds, includeEnd: true })
+    // Sans option, la liste paraîtrait vide et n'offrirait pas d'effacer la cible disparue.
+    return props.variant === 'testHandle' && value?.trim() && !listed.some((option) => option.value === value)
+      ? [...listed, { value, label: `${value} (carte absente)` }]
+      : listed
+  }, [nodes, excludeIds, props.variant, value])
 
   const applyChoiceTarget = useCallback(
     (newVal: string | null) => {
@@ -153,9 +159,21 @@ export const ConnectionTargetSelect = memo(function ConnectionTargetSelect(
       )
 
       if (!v) {
-        if (existing) {
-          disconnectNodes(existing.id)
-        }
+        runAsSingleUndoStep(() => {
+          // La réponse fait foi, son arête suit (`END` ou une carte disparue n'en a pas). Vide et
+          // non absent, sinon le formulaire du panneau y remettrait son ancienne valeur.
+          const parent = getParentChoiceForTestNode(testSourceNodeId, useGraphStore.getState().nodes)
+          if (!parent) return
+          const { data } = parent.dialogueNode
+          updateNode(parent.dialogueNodeId, {
+            data: {
+              ...data,
+              choices: (data.choices as Choice[]).map((choice, index) =>
+                index === parent.choiceIndex ? { ...choice, [TEST_HANDLE_TO_CHOICE_FIELD[handle]]: '' } : choice
+              ),
+            },
+          })
+        })
         return
       }
 
@@ -170,7 +188,7 @@ export const ConnectionTargetSelect = memo(function ConnectionTargetSelect(
         connectNodes(testSourceNodeId, v, undefined, TEST_CONNECTION_TYPE[handle])
       })
     },
-    [props, connectNodes, disconnectNodes, runAsSingleUndoStep]
+    [props, connectNodes, disconnectNodes, updateNode, runAsSingleUndoStep]
   )
 
   const onChange = useCallback(

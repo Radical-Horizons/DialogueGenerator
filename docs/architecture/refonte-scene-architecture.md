@@ -140,7 +140,7 @@ Toutes passent par l'estimation (`…/graph/estimate-cost`) avant l'appel et aff
 parent → nouveau nœud reste faite par le front (`connectNodes` dans `generationSlice`), jamais déléguée à l'API.
 
 Ajouts décidés le 2026-11-28 : dans l'emplacement, le texte tapé est la réplique et la consigne a un champ distinct ;
-`generate-node` sait n'écrire qu'une issue d'une réponse à test (20.8) ; le graphe diffuse texte et trace en direct,
+`generate-node` sait n'écrire qu'une issue d'une réponse à test (20.8 lot B) ; le graphe diffuse texte et trace en direct,
 avec interruption (20.11).
 
 ### A6 — Diagnostics continus

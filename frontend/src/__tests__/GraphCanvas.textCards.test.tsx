@@ -4,11 +4,12 @@
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import {
   ReactFlowProvider,
   useReactFlow,
   useStoreApi,
+  type Connection,
   type Edge,
   type Node,
   type ReactFlowInstance,
@@ -20,9 +21,11 @@ import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { UnreachedFrameNode } from '../components/graph/nodes/UnreachedFrameNode'
 import { UNREACHED_FRAME_NODE_TYPE } from '../utils/unreachedGroups'
 import { useGraphStore } from '../store/graphStore'
+import { buildSavePayload } from '../store/slices/persistenceSlice'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { documentToGraph } from '../utils/documentToGraph'
+import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { revealTallCardViewportY, textCardNodeSize, TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
 
 interface CapturedProps {
@@ -31,6 +34,9 @@ interface CapturedProps {
   nodeTypes: Record<string, unknown>
   onMove: (event: unknown, viewport: Viewport) => void
   onMoveEnd?: (event: unknown, viewport: Viewport) => void
+  onConnect: (connection: Connection) => void
+  onConnectStart: (event: unknown, params: { nodeId: string; handleId: string }) => void
+  onConnectEnd: (event: unknown) => void
 }
 
 let captured: CapturedProps
@@ -115,19 +121,19 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     expect(captured.onMoveEnd).toBeUndefined()
   })
 
-  it('en scène : cartes de texte glissées par l’en-tête, nœuds de test gardés, liens sans étiquette', () => {
+  it('en scène : cartes de texte glissées par l’en-tête, aucune barre de test, liens sans étiquette', () => {
     renderCanvas()
     expect(captured.nodeTypes.dialogueNode).toBe(TextCardNode)
-    const testNodeId = 'test-node-START-choice-0'
-    expect(captured.nodes.map((n) => n.id).sort()).toEqual(['START', 'node-a', testNodeId].sort())
+    expect(captured.nodes.map((n) => n.id).sort()).toEqual(['START', 'node-a'])
     const card = captured.nodes.find((n) => n.id === 'START')
     expect(card?.dragHandle).toBe(`.${TEXT_CARD_DRAG_HANDLE_CLASS}`)
-    expect(captured.nodes.find((n) => n.id === testNodeId)?.dragHandle).toBeUndefined()
-    expect(captured.edges.map((e) => [e.source, e.sourceHandle, e.target])).toContainEqual([
-      'START',
-      'choice:c0',
-      testNodeId,
+    expect(captured.edges.map((e) => [e.source, e.sourceHandle, e.target])).toEqual([
+      ['START', 'choice:c0:success', 'node-a'],
     ])
+    // La barre reste dans le store, d'où l'id du lien dessiné.
+    const { nodes, edges } = useGraphStore.getState()
+    expect(nodes.some((n) => n.type === 'testNode')).toBe(true)
+    expect(edges.some((e) => e.id === captured.edges[0].id)).toBe(true)
     expect(captured.edges.every((e) => e.label == null)).toBe(true)
   })
 
@@ -218,6 +224,242 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     expect(revealTallCardViewportY({ ...base, paneHeight: 0, cardY: 500, viewportY: -900 })).toBeNull()
   })
 
+  describe('issues de test et liens lointains (story 20.8)', () => {
+    const doc = {
+      schemaVersion: '1.1.0',
+      nodes: [
+        {
+          id: 'START',
+          line: 'Bonjour',
+          choices: [
+            {
+              choiceId: 'c0',
+              text: 'Tester',
+              test: 'Raison:12',
+              testCriticalFailureNode: 'a',
+              testFailureNode: 'a',
+              testSuccessNode: 'b',
+              testCriticalSuccessNode: 'c',
+            },
+            { choiceId: 'c1', text: 'Vide', test: 'Force:9' },
+          ],
+        },
+        { id: 'a', title: 'Raté', line: 'Raté' },
+        { id: 'b', title: 'Réussi', line: 'Réussi', choices: [{ choiceId: 'b0', text: 'Encore', targetNode: 'START' }] },
+        { id: 'c', title: 'Brillant', line: 'Brillant' },
+      ],
+    }
+    const choice = (index = 0) =>
+      (useGraphStore.getState().nodes.find((n) => n.id === 'START')!.data.choices as Array<Record<string, unknown>>)[index]
+    const outcomes = () =>
+      captured.edges
+        .filter((e) => e.source === 'START')
+        .map((e) => [e.sourceHandle, e.target, e.style?.stroke])
+    const drop = (handleId: string) => {
+      // jsdom ne sait pas dire ce qui est sous le pointeur : ici, le vide.
+      window.document.elementFromPoint = () => null
+      act(() => captured.onConnectStart({}, { nodeId: 'START', handleId }))
+      act(() => captured.onConnectEnd(new MouseEvent('mouseup', { clientX: 5, clientY: 5 })))
+    }
+
+    beforeEach(() => {
+      const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
+      useGraphStore.setState({
+        ...documentToGraph(doc, layout as never),
+        document: doc,
+        layout,
+        undoStack: [],
+        redoStack: [],
+      })
+      useGraphViewStore.getState().closeAIGeneration()
+      useGraphViewStore.getState().clearFocus()
+    })
+
+    it('4 liens colorés, deux vers la même carte restent distincts', () => {
+      renderCanvas()
+      expect(outcomes()).toEqual([
+        ['choice:c0:critical-failure', 'a', '#C0392B'],
+        ['choice:c0:failure', 'a', '#E74C3C'],
+        ['choice:c0:success', 'b', '#27AE60'],
+        ['choice:c0:critical-success', 'c', '#0088FF'],
+      ])
+      expect(new Set(captured.edges.map((e) => e.id)).size).toBe(captured.edges.length)
+      expect(byId('a').data.incomingOutcomes).toEqual(['critical-failure', 'failure'])
+    })
+
+    it.each(['write', 'read', 'situate'] as const)('palier %s : aucun lien ne disparaît', (zoomTier) => {
+      useGraphViewStore.setState({ zoomTier })
+      renderCanvas()
+      expect(captured.edges).toHaveLength(5)
+      const strokes = new Set(outcomes().map(([, , stroke]) => stroke))
+      expect(strokes.size).toBe(zoomTier === 'situate' ? 1 : 4)
+    })
+
+    it('palier « situer », carte sélectionnée : ses issues restent neutres', () => {
+      useGraphViewStore.setState({ zoomTier: 'situate' })
+      renderCanvas()
+      const before = outcomes()
+      act(() => useGraphStore.getState().setSelectedNode('START'))
+      expect(outcomes()).toEqual(before)
+    })
+
+    it('renvoi vers l’ouverture : bout de gouttière nommé d’après la carte, qui suit son titre', () => {
+      renderCanvas()
+      const far = () => captured.edges.find((e) => e.source === 'b')!
+      expect(far().type).toBe('gutter')
+      expect(captured.edges.filter((e) => e.type === 'gutter')).toHaveLength(1)
+      act(() => useGraphStore.getState().updateNode('START', { data: { title: 'Le seuil' } } as never))
+      expect((far().data as { gutter: { title: string } }).gutter.title).toBe('Le seuil')
+    })
+
+    it('carte d’arrivée supprimée : l’issue se vide, CTRL+Z la rétablit', () => {
+      renderCanvas()
+      act(() => useGraphStore.getState().deleteNode('b'))
+      expect(outcomes().map(([, target]) => target)).toEqual(['a', 'a', 'c'])
+      expect(choice().testSuccessNode).toBeUndefined()
+      const saved = (buildSavePayload(useGraphStore.getState()).document as typeof doc).nodes[0].choices![0]
+      expect(saved).toMatchObject({ testCriticalFailureNode: 'a', testFailureNode: 'a', testCriticalSuccessNode: 'c' })
+      expect(saved).not.toHaveProperty('testSuccessNode')
+      act(() => useGraphStore.getState().undo())
+      expect(outcomes()).toHaveLength(4)
+      expect(choice().testSuccessNode).toBe('b')
+      expect(byId('START').data.absentTargets).toEqual([])
+    })
+
+    it('lien d’issue supprimé : seule cette issue se vide', () => {
+      renderCanvas()
+      const edge = captured.edges.find((e) => e.sourceHandle === 'choice:c0:failure')!
+      act(() => useGraphStore.getState().disconnectNodes(edge.id))
+      expect(choice()).toMatchObject({ testCriticalFailureNode: 'a', testSuccessNode: 'b', testCriticalSuccessNode: 'c' })
+      expect(choice().testFailureNode).toBeUndefined()
+      expect(outcomes()).toHaveLength(3)
+    })
+
+    it('tirer un port d’issue vers une carte relie cette issue, en une étape d’annulation', () => {
+      renderCanvas()
+      act(() => captured.onConnect({ source: 'START', sourceHandle: 'choice:c0:failure', target: 'c', targetHandle: null }))
+      expect(choice()).toMatchObject({ testFailureNode: 'c', testCriticalFailureNode: 'a' })
+      act(() => useGraphStore.getState().undo())
+      expect(choice().testFailureNode).toBe('a')
+    })
+
+    it('port unique « 4 ISSUES » vers une carte : l’issue se demande, puis se relie', () => {
+      renderCanvas()
+      act(() => captured.onConnect({ source: 'START', sourceHandle: 'choice:c1', target: 'b', targetHandle: null }))
+      expect(choice(1).testSuccessNode).toBeUndefined()
+      expect(choice(1).targetNode).toBeUndefined()
+      expect(screen.getByRole('dialog', { name: 'Quelle issue du test relier ?' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Réussite' }))
+      expect(choice(1).testSuccessNode).toBe('b')
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('réponse en partie écrite : l’issue écrite annonce qu’elle sera remplacée', () => {
+      useGraphViewStore.setState({ zoomTier: 'read' })
+      renderCanvas()
+      act(() => useGraphStore.getState().linkTestOutcome('START', 1, 'success', 'a'))
+      act(() => captured.onConnect({ source: 'START', sourceHandle: 'choice:c1', target: 'b', targetHandle: null }))
+      const names = screen.getAllByRole('button', { name: /^(Échec|Réussite)/ }).map((b) => b.getAttribute('aria-label'))
+      expect(names).toEqual([
+        'Échec critique',
+        'Échec',
+        'Réussite, déjà écrite : sa suite sera remplacée',
+        'Réussite critique',
+      ])
+    })
+
+    it('choix de l’issue au clavier : SUPPR et RETOUR ARRIÈRE y restent, ÉCHAP ferme et rend le focus', () => {
+      const onWindowKey = vi.fn()
+      const previous = window.document.createElement('button')
+      window.document.body.appendChild(previous)
+      previous.focus()
+      renderCanvas()
+      act(() => useGraphStore.getState().setSelectedNode('c'))
+      window.addEventListener('keydown', onWindowKey)
+      try {
+        act(() => captured.onConnect({ source: 'START', sourceHandle: 'choice:c1', target: 'b', targetHandle: null }))
+        const first = screen.getByRole('button', { name: 'Échec critique' })
+        expect(first).toHaveFocus()
+        for (const key of ['Delete', 'Backspace']) {
+          fireEvent.keyDown(first, { key, code: key })
+          fireEvent.keyUp(first, { key, code: key })
+        }
+        expect(onWindowKey).not.toHaveBeenCalled()
+        expect(useGraphStore.getState().nodes.some((n) => n.id === 'c')).toBe(true)
+
+        fireEvent.keyDown(first, { key: 'Escape', code: 'Escape' })
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(previous).toHaveFocus()
+
+        // Témoin : hors de la fenêtre, la même touche supprime bien la carte sélectionnée.
+        fireEvent.keyDown(window.document.body, { key: 'Backspace', code: 'Backspace' })
+        expect(useGraphStore.getState().nodes.some((n) => n.id === 'c')).toBe(false)
+      } finally {
+        window.removeEventListener('keydown', onWindowKey)
+        previous.remove()
+      }
+    })
+
+    it('port unique lâché dans le vide : l’issue, puis le menu ; nœud vide relié en une étape', () => {
+      renderCanvas()
+      const count = useGraphStore.getState().nodes.length
+      drop('choice:c1')
+      fireEvent.click(screen.getByRole('button', { name: 'Échec' }))
+      fireEvent.click(screen.getByRole('button', { name: /nœud vide/i }))
+      const target = choice(1).testFailureNode as string
+      expect(useGraphStore.getState().nodes.some((n) => n.id === target)).toBe(true)
+      act(() => useGraphStore.getState().undo())
+      expect(useGraphStore.getState().nodes).toHaveLength(count)
+      expect(choice(1).testFailureNode).toBeUndefined()
+    })
+
+    it('port d’issue lâché dans le vide, « Générer » : le panneau s’ouvre, réponse choisie', () => {
+      renderCanvas()
+      drop('choice:c1')
+      fireEvent.click(screen.getByRole('button', { name: 'Échec' }))
+      fireEvent.click(screen.getByRole('button', { name: /Générer les 4 issues à écrire/ }))
+      expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationNodeId: 'START', aiGenerationChoiceIndex: 1 })
+    })
+
+    it('tout écrit : le menu ne propose pas de générer', () => {
+      renderCanvas()
+      drop('choice:c0:failure')
+      expect(screen.getByRole('button', { name: /nœud vide/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Générer/ })).toBeNull()
+    })
+
+    it('une barre ne se sélectionne pas : sa carte la remplace, et porte ses problèmes', () => {
+      renderCanvas()
+      act(() => useGraphStore.getState().setSelectedNode('test-node-START-choice-0'))
+      expect(useGraphStore.getState().selectedNodeId).toBe('START')
+      act(() =>
+        useGraphStore.setState({
+          validationErrors: [
+            { type: 'x', node_id: 'test-node-START-choice-0', message: 'x', severity: 'error' } as never,
+          ],
+        })
+      )
+      expect(byId('START').data.validationErrors).toHaveLength(1)
+    })
+
+    it('problème d’une barre nommée d’après la réponse (`test:<choiceId>`) : sur sa carte', () => {
+      renderCanvas()
+      act(() =>
+        useGraphStore.setState({
+          validationErrors: [{ type: 'x', node_id: 'test:c0', message: 'x', severity: 'error' } as never],
+        })
+      )
+      expect(byId('START').data.validationErrors).toHaveLength(1)
+    })
+
+    it('écrire dans une réplique ne refait aucun lien (20.2)', () => {
+      renderCanvas()
+      const before = captured.edges
+      act(() => useGraphStore.getState().updateNode('c', { data: { line: 'Brillant !' } } as never))
+      captured.edges.forEach((edge, index) => expect(edge).toBe(before[index]))
+    })
+  })
+
   describe('chrome de la scène (lot B, board `Graphe`)', () => {
     // jsdom mesure 0 px : sans largeur, le canvas passe pour étroit (compteur seul, pas de carte).
     const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
@@ -233,8 +475,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       renderCanvas()
       expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('100 % · ÉCRIRE')
       expect(screen.getByRole('button', { name: 'AJUSTER' })).toBeInTheDocument()
-      // Deux répliques au document, trois nœuds au canvas (la barre de test en plus).
-      expect(captured.nodes).toHaveLength(3)
+      expect(captured.nodes).toHaveLength(2)
       expect(screen.getByTestId('graph-scene-minimap-title')).toHaveTextContent('CARTE · 2 RÉPLIQUES')
       expect(screen.queryByTestId('graph-minimap-toggle')).toBeNull()
     })
@@ -303,7 +544,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(frames()).toEqual([])
     })
 
-    it('réplique non atteinte à choix testé : le cadre englobe aussi sa barre de test', () => {
+    it('réplique non atteinte à choix testé : le cadre s’arrête à la carte', () => {
       const withTestedOrphan = {
         schemaVersion: '1.1.0',
         nodes: [
@@ -318,21 +559,14 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       useGraphStore.setState({ ...documentToGraph(withTestedOrphan, undefined), document: withTestedOrphan })
       useGraphViewStore.setState({ zoomTier: 'situate' })
       renderCanvas()
-      const bar = captured.nodes.find((n) => n.id === 'test-node-lost-t-choice-0')
       const card = captured.nodes.find((n) => n.id === 'lost-t')
-      expect(bar).toBeDefined()
       expect(card).toBeDefined()
       const [frame] = frames()
       expect(frame).toBeDefined()
       const style = frame.style as { width: number; height: number }
       const cardSize = textCardNodeSize(card!)
-      const barSize = textCardNodeSize(bar!)
-      const right = Math.max(card!.position.x + cardSize.width, bar!.position.x + barSize.width)
-      const bottom = Math.max(card!.position.y + cardSize.height, bar!.position.y + barSize.height)
-      expect(frame.position.x + style.width).toBe(right)
-      expect(frame.position.y + style.height).toBe(bottom)
-      // La barre déborde de la carte seule : sans elle, le cadre serait plus petit.
-      expect(bottom > card!.position.y + cardSize.height || right > card!.position.x + cardSize.width).toBe(true)
+      expect(frame.position).toEqual(card!.position)
+      expect(style).toMatchObject(cardSize)
     })
 
     it('les changements de React Flow sur un cadre n’atteignent pas le store', () => {

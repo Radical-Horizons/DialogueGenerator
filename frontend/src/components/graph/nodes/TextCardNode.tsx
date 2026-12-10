@@ -3,7 +3,8 @@
  * `Carte` et `Paliers`). Trois paliers de zoom : écrire (réplique bornée à 12 lignes avec
  * fondu « LIRE TOUT », réponses entières, un port par réponse, pied d'une carte à valider),
  * lire (la réplique sur toute la place réservée à la carte, une ligne par réponse) et situer
- * (titre s'il y en a un, puis la première phrase).
+ * (titre s'il y en a un, puis la première phrase). Les 4 issues d'un test sont des sorties de la
+ * réponse (story 20.8) : une ligne et un port chacune au palier « écrire », un port commun ensuite.
  *
  * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Au palier « écrire », un clic dans
  * la réplique (story 18.5b), dans le texte d'une réponse (story 18.6), sur le locuteur ou le titre
@@ -26,7 +27,7 @@ import {
   type SyntheticEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Handle, Position, type NodeProps } from 'reactflow'
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
@@ -49,7 +50,12 @@ import { DialogueLineField } from '../../scene/DialogueLineField'
 import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
 import { DialogueSpeakerField } from '../../scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../../scene/DialogueTitleField'
+import { choicePortId, outcomePortId } from '../../../utils/choiceHandleIndex'
+import { choiceHasNonemptyTest } from '../../../utils/graphChoiceLabels'
+import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../../utils/graphEdgeBuilders'
 import { choiceKeyOf, maxChoicesOf } from '../../../utils/stableChoiceId'
+import { isOutcomeWritten } from '../../../utils/textCardGraph'
+import { OUTCOME_TEXT_COLORS } from '../outcomeColors'
 import { useEditingFields } from '../../scene/useEditingFields'
 import { useChoiceGestures } from '../../scene/useChoiceGestures'
 import { removeChoiceButtonStyle, useFocusAddAfterRemoval, useRowReveal } from '../../scene/choiceRowGestures'
@@ -61,6 +67,9 @@ import { formatVisibilityConditionsSummary } from '../../../utils/visibilityCond
 import {
   estimateTextCardLineCount,
   firstSentence,
+  OUTCOME_GAP_PX,
+  OUTCOME_LIST_MARGIN_PX,
+  OUTCOME_ROW_PX,
   READ_CHOICE_ROW_PX,
   READ_LINE_PX,
   readTierLineCount,
@@ -88,6 +97,9 @@ interface TextCardData {
   regenerationHistory?: RegenerationEntry[]
   validationErrors?: Array<{ message: string }>
   validationWarnings?: Array<{ message: string }>
+  /** Posés par le canvas : issues qui mènent ici depuis la colonne d'avant, suites vers rien. */
+  incomingOutcomes?: TestOutcomeHandle[]
+  absentTargets?: string[]
   [key: string]: unknown
 }
 
@@ -129,9 +141,178 @@ const portStyle = (color: string, dashed: boolean): CSSProperties => ({
 })
 
 const NEUTRAL_PORT = 'rgba(255, 255, 255, 0.55)'
+/** Port d'une issue à écrire (board `Graphe`). */
+const OPEN_OUTCOME_PORT = 'rgba(255, 255, 255, 0.4)'
+/** Décalage des ports de sortie : centrés sur le bord de la carte (board `Graphe`). */
+const PORT_RIGHT_PX = -6
+const CHOICE_PADDING_RIGHT_PX = 18
 
-const isWritten = (target: unknown) => typeof target === 'string' && target !== '' && target !== 'END'
+const writtenOutcomesOf = (choice: TextCardChoice, absentTargets: readonly string[] | undefined) =>
+  TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOutcomeWritten(choice[field], absentTargets))
 
+/**
+ * « À ÉCRIRE » ouvre le panneau de génération, réponse déjà choisie. Texte seul pour qui ne peut
+ * pas écrire.
+ */
+function ToWrite({
+  nodeId,
+  choiceIndex,
+  label,
+  readOnly,
+  style,
+}: {
+  nodeId: string
+  choiceIndex: number
+  label: string
+  readOnly: boolean
+  style?: CSSProperties
+}) {
+  if (readOnly) {
+    return (
+      <span data-testid="text-card-to-write" style={style}>
+        À ÉCRIRE
+      </span>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className="nodrag nopan"
+      data-testid="text-card-to-write"
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        event.stopPropagation()
+        useGraphViewStore.getState().openAIGeneration(nodeId, choiceIndex)
+      }}
+      onKeyDown={stopPropagation}
+      style={{
+        flex: 'none',
+        padding: 0,
+        border: 'none',
+        background: 'transparent',
+        font: 'inherit',
+        letterSpacing: 'inherit',
+        color: 'inherit',
+        cursor: 'pointer',
+        ...style,
+      }}
+    >
+      À ÉCRIRE
+    </button>
+  )
+}
+
+const outcomeRowStyle: CSSProperties = {
+  ...monoStyle,
+  position: 'relative',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: 7,
+  height: OUTCOME_ROW_PX,
+  lineHeight: `${OUTCOME_ROW_PX}px`,
+}
+
+/** Port d'une ligne d'issue : la ligne s'arrête au retrait de la réponse, le port au bord de la carte. */
+const outcomePortStyle = (color: string, dashed: boolean): CSSProperties => ({
+  ...portStyle(color, dashed),
+  right: PORT_RIGHT_PX - CHOICE_PADDING_RIGHT_PX,
+})
+
+/** Issues d'une réponse testée (board `Graphe`) : 4 lignes, ou une seule tant que rien n'est écrit. */
+function OutcomeRows({
+  nodeId,
+  choice,
+  index,
+  choiceName,
+  absentTargets,
+  readOnly,
+}: {
+  nodeId: string
+  choice: TextCardChoice
+  index: number
+  choiceName: string
+  absentTargets: readonly string[] | undefined
+  readOnly: boolean
+}) {
+  const key = choiceKeyOf(choice, index)
+  const written = writtenOutcomesOf(choice, absentTargets)
+  const num = String(index + 1).padStart(2, '0')
+  if (written.length === 0) {
+    return (
+      <div
+        data-testid="text-card-outcomes-empty"
+        style={{ ...outcomeRowStyle, gap: 0, marginTop: OUTCOME_LIST_MARGIN_PX, whiteSpace: 'pre' }}
+      >
+        {'4 ISSUES · '}
+        <ToWrite
+          nodeId={nodeId}
+          choiceIndex={index}
+          readOnly={readOnly}
+          label={`Écrire les 4 issues de la réponse ${num}`}
+        />
+        <Handle
+          type="source"
+          position={Position.Right}
+          id={choicePortId(key)}
+          role="img"
+          title={choiceName}
+          aria-label={`4 issues à écrire : ${choiceName}`}
+          isConnectable={!readOnly}
+          style={outcomePortStyle(OPEN_OUTCOME_PORT, true)}
+        />
+      </div>
+    )
+  }
+  return (
+    <ul
+      aria-label={`Issues de la réponse ${num}`}
+      style={{
+        listStyle: 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: OUTCOME_GAP_PX,
+        margin: `${OUTCOME_LIST_MARGIN_PX}px 0 0`,
+        padding: 0,
+      }}
+    >
+      {TEST_RESULT_EDGE_CONFIG.map((outcome) => {
+        const isOutcomeFilled = written.includes(outcome)
+        return (
+          <li
+            key={outcome.handleId}
+            data-testid="text-card-outcome"
+            data-outcome={outcome.handleId}
+            data-written={isOutcomeFilled}
+            style={outcomeRowStyle}
+          >
+            {!isOutcomeFilled && (
+              <ToWrite
+                nodeId={nodeId}
+                choiceIndex={index}
+                readOnly={readOnly}
+                label={`Écrire les issues vides de la réponse ${num} (${outcome.label})`}
+                style={{ color: redesignText.muted }}
+              />
+            )}
+            <span style={{ color: OUTCOME_TEXT_COLORS[outcome.handleId] }}>{outcome.shortLabel}</span>
+            <Handle
+              type="source"
+              position={Position.Right}
+              id={outcomePortId(key, outcome.handleId)}
+              role="img"
+              title={outcome.label}
+              aria-label={`${outcome.label} : ${choiceName}`}
+              isConnectable={!readOnly}
+              style={outcomePortStyle(isOutcomeFilled ? outcome.color : OPEN_OUTCOME_PORT, !isOutcomeFilled)}
+            />
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 const pendingButtonStyle: CSSProperties = {
   height: 26,
@@ -146,12 +327,13 @@ const pendingButtonStyle: CSSProperties = {
 }
 
 /** Port d'entrée ; « ? » dès qu'une condition de visibilité existe (board `Carte`, zone 2). */
-function EntryPort({ condition }: { condition: string }) {
+function EntryPort({ condition, readOnly }: { condition: string; readOnly: boolean }) {
   if (!condition) {
     return (
       <Handle
         type="target"
         position={Position.Left}
+        isConnectable={!readOnly}
         style={{ ...portStyle(NEUTRAL_PORT, false), top: 15 }}
       />
     )
@@ -161,6 +343,7 @@ function EntryPort({ condition }: { condition: string }) {
     <Handle
       type="target"
       position={Position.Left}
+      isConnectable={!readOnly}
       role="img"
       aria-label={label}
       title={label}
@@ -392,6 +575,7 @@ function ChoiceRow({
   nodeId,
   choice,
   index,
+  absentTargets,
   readOnly,
   onEditingChange,
   onRemove,
@@ -399,6 +583,7 @@ function ChoiceRow({
   nodeId: string
   choice: TextCardChoice
   index: number
+  absentTargets: readonly string[] | undefined
   readOnly: boolean
   onEditingChange: (field: string, editing: boolean) => void
   /** Absent : pas de suppression (lecture seule, multi-sélection). */
@@ -407,6 +592,7 @@ function ChoiceRow({
   const key = choiceKeyOf(choice, index)
   const chips = textCardChips(choice)
   const displayed = displayedChoiceText(choice)
+  const tested = choiceHasNonemptyTest(choice)
   const emptyId = useId()
   const canvasHidden = useContext(TextCardCanvasHiddenContext)
   const removable = onRemove !== undefined
@@ -421,7 +607,7 @@ function ChoiceRow({
         display: 'grid',
         gridTemplateColumns: '22px minmax(0, 1fr)',
         columnGap: 9,
-        padding: '9px 18px 10px 14px',
+        padding: `9px ${CHOICE_PADDING_RIGHT_PX}px 10px 14px`,
         borderTop: `1px solid ${redesignHairline.standard}`,
       }}
     >
@@ -489,20 +675,33 @@ function ChoiceRow({
             ))}
           </div>
         )}
+        {tested && (
+          <OutcomeRows
+            nodeId={nodeId}
+            choice={choice}
+            index={index}
+            choiceName={displayed || `Réponse ${index + 1}`}
+            absentTargets={absentTargets}
+            readOnly={readOnly}
+          />
+        )}
       </div>
-      {/* Une réponse testée garde un port unique, vers son nœud de test (20.8 les retire). */}
-      <Handle
-        type="source"
-        position={Position.Right}
-        id={`choice:${key}`}
-        role="img"
-        title={displayed || undefined}
-        aria-label={displayed || `Réponse ${index + 1}`}
-        style={{
-          ...portStyle(NEUTRAL_PORT, !choice.test && !isWritten(choice.targetNode)),
-          top: 19,
-        }}
-      />
+      {!tested && (
+        <Handle
+          type="source"
+          position={Position.Right}
+          id={choicePortId(key)}
+          role="img"
+          title={displayed || undefined}
+          aria-label={displayed || `Réponse ${index + 1}`}
+          isConnectable={!readOnly}
+          style={{
+            ...portStyle(NEUTRAL_PORT, !hasWrittenFollowUp(choice, absentTargets)),
+            top: 19,
+            right: PORT_RIGHT_PX,
+          }}
+        />
+      )}
     </li>
   )
 }
@@ -612,6 +811,7 @@ function WriteBody({
               nodeId={nodeId}
               choice={choice}
               index={index}
+              absentTargets={data.absentTargets}
               readOnly={readOnly}
               onEditingChange={onEditingChange}
               onRemove={gestures ? removeAndRefocus : undefined}
@@ -626,7 +826,8 @@ function WriteBody({
           <Handle
             type="source"
             position={Position.Right}
-            style={portStyle(NEUTRAL_PORT, !isWritten(data.nextNode))}
+            isConnectable={!readOnly}
+            style={{ ...portStyle(NEUTRAL_PORT, !isOutcomeWritten(data.nextNode)), right: PORT_RIGHT_PX }}
           />
         </div>
       )}
@@ -649,30 +850,56 @@ function WriteBody({
   )
 }
 
-/** Port d'une carte réduite : même identifiant qu'au palier « écrire ». */
+/** Une suite au moins est-elle écrite sous cette réponse ? */
+const hasWrittenFollowUp = (choice: TextCardChoice, absentTargets: readonly string[] | undefined) =>
+  choiceHasNonemptyTest(choice)
+    ? writtenOutcomesOf(choice, absentTargets).length > 0
+    : isOutcomeWritten(choice.targetNode, absentTargets)
+
+/**
+ * Port d'une carte réduite : mêmes identifiants qu'au palier « écrire ». Les 4 liens d'un test
+ * partent du même point ; un lien qu'on en tire est celui de la réponse entière, l'issue se demande.
+ */
 function CompactRow({
   choice,
   index,
+  readOnly,
+  dashed = false,
   children,
 }: {
   choice: TextCardChoice
   index: number
+  readOnly: boolean
+  dashed?: boolean
   children?: ReactNode
 }) {
+  const key = choiceKeyOf(choice, index)
   return (
     <div style={{ position: 'relative' }}>
       {children}
+      {choiceHasNonemptyTest(choice) &&
+        TEST_RESULT_EDGE_CONFIG.map(({ handleId }) => (
+          <Handle
+            key={handleId}
+            type="source"
+            position={Position.Right}
+            id={outcomePortId(key, handleId)}
+            isConnectable={false}
+            style={{ ...portStyle(NEUTRAL_PORT, false), opacity: 0, pointerEvents: 'none' }}
+          />
+        ))}
       <Handle
         type="source"
         position={Position.Right}
-        id={`choice:${choiceKeyOf(choice, index)}`}
-        style={portStyle(NEUTRAL_PORT, false)}
+        id={choicePortId(key)}
+        isConnectable={!readOnly}
+        style={portStyle(NEUTRAL_PORT, dashed)}
       />
     </div>
   )
 }
 
-function ReadBody({ data }: { data: TextCardData }) {
+function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardData; readOnly: boolean }) {
   const choices = data.choices ?? []
   const lines = readTierLineCount({ data })
   return (
@@ -696,45 +923,70 @@ function ReadBody({ data }: { data: TextCardData }) {
           <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲ RÉPLIQUE VIDE</span>
         )}
       </div>
-      {choices.map((choice, index) => (
-        <CompactRow key={choiceKeyOf(choice, index)} choice={choice} index={index}>
-          <div
-            data-testid="text-card-choice"
-            style={{
-              height: READ_CHOICE_ROW_PX,
-              boxSizing: 'border-box',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 9,
-              padding: '0 14px',
-              borderTop: `1px solid ${redesignHairline.standard}`,
-              fontSize: '18px',
-              color: redesignText.body,
-              whiteSpace: 'nowrap',
-            }}
+      {choices.map((choice, index) => {
+        const toWrite = !hasWrittenFollowUp(choice, data.absentTargets)
+        const toWriteName = choiceHasNonemptyTest(choice) ? 'les 4 issues' : 'la suite'
+        return (
+          <CompactRow
+            key={choiceKeyOf(choice, index)}
+            choice={choice}
+            index={index}
+            readOnly={readOnly}
+            dashed={toWrite}
           >
-            <span style={{ ...monoStyle, fontSize: '15px' }}>
-              {String(index + 1).padStart(2, '0')}
-            </span>
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {displayedChoiceText(choice) || (
-                <span style={{ fontStyle: 'italic', color: redesignText.muted }}>Réponse vide</span>
+            <div
+              data-testid="text-card-choice"
+              style={{
+                height: READ_CHOICE_ROW_PX,
+                boxSizing: 'border-box',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 9,
+                padding: '0 14px',
+                borderTop: `1px solid ${redesignHairline.standard}`,
+                fontSize: '18px',
+                color: redesignText.body,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span style={{ ...monoStyle, fontSize: '15px' }}>
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {displayedChoiceText(choice) || (
+                  <span style={{ fontStyle: 'italic', color: redesignText.muted }}>Réponse vide</span>
+                )}
+              </span>
+              {!displayedChoiceText(choice) && (
+                <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲</span>
               )}
-            </span>
-            {!displayedChoiceText(choice) && (
-              <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲</span>
-            )}
-          </div>
-        </CompactRow>
-      ))}
+              {toWrite && (
+                <span style={{ ...monoStyle, fontSize: '15px' }}>
+                  <ToWrite
+                    nodeId={nodeId}
+                    choiceIndex={index}
+                    readOnly={readOnly}
+                    label={`Écrire ${toWriteName} de la réponse ${String(index + 1).padStart(2, '0')}`}
+                  />
+                </span>
+              )}
+            </div>
+          </CompactRow>
+        )
+      })}
       {choices.length === 0 && (
-        <Handle type="source" position={Position.Right} style={portStyle(NEUTRAL_PORT, false)} />
+        <Handle
+          type="source"
+          position={Position.Right}
+          isConnectable={!readOnly}
+          style={portStyle(NEUTRAL_PORT, false)}
+        />
       )}
     </>
   )
 }
 
-function SituateBody({ data }: { data: TextCardData }) {
+function SituateBody({ data, readOnly }: { data: TextCardData; readOnly: boolean }) {
   const choices = data.choices ?? []
   const sentence = firstSentence(data.line ?? '')
   const title = data.title?.trim()
@@ -779,13 +1031,18 @@ function SituateBody({ data }: { data: TextCardData }) {
       )}
       <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
         {choices.map((choice, index) => (
-          <CompactRow key={choiceKeyOf(choice, index)} choice={choice} index={index}>
+          <CompactRow key={choiceKeyOf(choice, index)} choice={choice} index={index} readOnly={readOnly}>
             <div style={{ height: 8, width: 1 }} />
           </CompactRow>
         ))}
       </div>
       {choices.length === 0 && (
-        <Handle type="source" position={Position.Right} style={portStyle(NEUTRAL_PORT, false)} />
+        <Handle
+          type="source"
+          position={Position.Right}
+          isConnectable={!readOnly}
+          style={portStyle(NEUTRAL_PORT, false)}
+        />
       )}
     </div>
   )
@@ -813,6 +1070,22 @@ export const TextCardNode = memo(function TextCardNode({
     if (tier !== 'write') resetEditingFields()
   }, [tier, resetEditingFields])
   const writing = editing && tier === 'write'
+  // Un test posé ou retiré, une première issue écrite : les ports changent sans que la carte
+  // change forcément de hauteur, et React Flow ne les mesure à nouveau que sur demande.
+  const updateNodeInternals = useUpdateNodeInternals()
+  const ports = (data.choices ?? [])
+    .map((choice, index) =>
+      choiceHasNonemptyTest(choice)
+        ? `${choiceKeyOf(choice, index)}:${hasWrittenFollowUp(choice, data.absentTargets) ? 4 : 1}`
+        : choiceKeyOf(choice, index)
+    )
+    .join('|')
+  const measuredPortsRef = useRef(ports)
+  useEffect(() => {
+    if (measuredPortsRef.current === ports) return
+    measuredPortsRef.current = ports
+    updateNodeInternals(id)
+  }, [ports, id, updateNodeInternals])
 
   const borderColor = errors.length
     ? theme.state.error.border
@@ -843,7 +1116,7 @@ export const TextCardNode = memo(function TextCardNode({
         textAlign: 'left',
       }}
     >
-      <EntryPort condition={condition} />
+      <EntryPort condition={condition} readOnly={readOnly} />
       <header
         data-testid="text-card-header"
         className={TEXT_CARD_DRAG_HANDLE_CLASS}
@@ -902,6 +1175,22 @@ export const TextCardNode = memo(function TextCardNode({
           pending && <span style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>À valider</span>
         )}
         {tier === 'read' && <span>{choiceCount} RÉP.</span>}
+        {tier === 'read' &&
+          TEST_RESULT_EDGE_CONFIG.filter(({ handleId }) => data.incomingOutcomes?.includes(handleId)).map(
+            ({ handleId, shortLabel, label }) => (
+              <span
+                key={handleId}
+                data-testid="text-card-incoming-outcome"
+                title={`Suite de l'issue : ${label}`}
+                style={{
+                  whiteSpace: 'nowrap',
+                  color: selected ? redesignAccent.light : OUTCOME_TEXT_COLORS[handleId],
+                }}
+              >
+                {shortLabel}
+              </span>
+            )
+          )}
         {errors.length > 0 && (
           <span title={errors.map((e) => e.message).join('\n')} style={{ color: theme.state.error.color }}>
             ▲ {errors.length}
@@ -924,9 +1213,9 @@ export const TextCardNode = memo(function TextCardNode({
           onEditingChange={onFieldEditingChange}
         />
       ) : tier === 'read' ? (
-        <ReadBody data={data} />
+        <ReadBody nodeId={id} data={data} readOnly={readOnly} />
       ) : (
-        <SituateBody data={data} />
+        <SituateBody data={data} readOnly={readOnly} />
       )}
     </article>
   )

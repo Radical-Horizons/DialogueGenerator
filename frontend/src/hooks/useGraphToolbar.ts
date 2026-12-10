@@ -35,6 +35,8 @@ export interface UseGraphToolbarReturn {
   showValidationToolsDropdown: boolean
   setShowValidationToolsDropdown: (v: boolean | ((prev: boolean) => boolean)) => void
   showAIGenerationPanel: boolean
+  /** Réponse déjà choisie dans le panneau de génération, tant qu'il reste ouvert. */
+  aiGenerationChoiceIndex: number | null
   setShowAIGenerationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   showExportFormatDialog: boolean
   setShowExportFormatDialog: (v: boolean | ((prev: boolean) => boolean)) => void
@@ -171,6 +173,10 @@ export function useGraphToolbar(
   const [showActionsDropdown, setShowActionsDropdown] = useState(false)
   const [showValidationToolsDropdown, setShowValidationToolsDropdown] = useState(false)
   const [showAIGenerationPanel, setShowAIGenerationPanel] = useState(false)
+  const [aiGenerationChoiceIndex, setAIGenerationChoiceIndex] = useState<number | null>(null)
+  useEffect(() => {
+    if (!showAIGenerationPanel) setAIGenerationChoiceIndex(null)
+  }, [showAIGenerationPanel])
   const [showExportFormatDialog, setShowExportFormatDialog] = useState(false)
   const [showValidationPanel, setShowValidationPanel] = useState(false)
   const [showQualityLlmPanel, setShowQualityLlmPanel] = useState(false)
@@ -225,6 +231,7 @@ export function useGraphToolbar(
   const aiGenerationNodeId = useGraphViewStore((s) => s.aiGenerationNodeId)
   useEffect(() => {
     if (!aiGenerationNodeId) return
+    setAIGenerationChoiceIndex(useGraphViewStore.getState().aiGenerationChoiceIndex)
     useGraphViewStore.getState().closeAIGeneration()
     setSelectedNode(aiGenerationNodeId)
     setShowAIGenerationPanel(true)
@@ -568,6 +575,7 @@ export function useGraphToolbar(
     showValidationToolsDropdown,
     setShowValidationToolsDropdown,
     showAIGenerationPanel,
+    aiGenerationChoiceIndex,
     setShowAIGenerationPanel,
     showExportFormatDialog,
     setShowExportFormatDialog,

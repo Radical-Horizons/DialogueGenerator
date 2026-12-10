@@ -22,19 +22,27 @@ function countLineAndChoices(line: unknown, choices: unknown): number {
   return words
 }
 
+/** Par `data` de nœud, remplacée à chaque modification : une frappe ne recompte que sa carte. */
+const wordsByNodeData = new WeakMap<object, number>()
+
 /** Mots des répliques et des réponses ; les barres de test et la fin ne sont pas du texte. */
 export function countSceneWords(nodes: readonly DramatisGraphNode[]): number {
   let words = 0
   for (const node of nodes) {
-    if (!isDialogueGraphNode(node)) continue
-    words += countLineAndChoices(node.data?.line, node.data?.choices)
+    if (!isDialogueGraphNode(node) || !node.data) continue
+    let count = wordsByNodeData.get(node.data)
+    if (count === undefined) {
+      count = countLineAndChoices(node.data.line, node.data.choices)
+      wordsByNodeData.set(node.data, count)
+    }
+    words += count
   }
   return words
 }
 
 /**
- * Même compte sur les nœuds du document Unity (`document.nodes`) : sans positions, il ne
- * change pas à chaque image d'un glisser. Le document ne contient ni barres de test ni fin.
+ * Même compte sur les nœuds du document Unity (`document.nodes`), qui ne contient ni barres de
+ * test ni fin : référence des tests de `scriptCounters`.
  */
 export function countDocumentWords(nodes: unknown): number {
   if (!Array.isArray(nodes)) return 0

@@ -471,6 +471,15 @@ describe('SceneShell (story 20.5, lot A)', () => {
           { id: 'node-1', line: 'Bien.' },
         ],
       },
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { line: 'Bonjour à vous, voyageuse.', choices: [{ text: 'Salut' }] },
+        },
+        { id: 'node-1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { line: 'Bien.' } },
+      ],
       lastSavedAt: new Date(2026, 11, 3, 11, 24).getTime(),
       hasUnsavedChanges: false,
       isSaving: false,

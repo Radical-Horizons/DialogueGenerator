@@ -204,6 +204,33 @@ describe('cartes de texte — layout', () => {
     expect(estimateTextCardHeight(withChoice)).toBe(162)
   })
 
+  it('issues d’un test : 25 px tant que rien n’est écrit, 88 px pour les 4 lignes', () => {
+    const height = (outcomes: Record<string, string>) =>
+      estimateTextCardHeight({ data: { line: 'Oui.', choices: [{ text: 'Bien.', test: 'Force:12', ...outcomes }] } })
+    // Réponse simple 162, rangée de puces 29, puis 7 + 18 ou 7 + 4 × 18 + 3 × 3.
+    expect(height({})).toBe(162 + 29 + 25)
+    expect(height({ testFailureNode: 'END' })).toBe(162 + 29 + 25)
+    expect(height({ testSuccessNode: 'a' })).toBe(162 + 29 + 88)
+  })
+
+  it('carte atteinte par deux chemins : dans la colonne du plus court', () => {
+    const { nodes, edges } = documentToGraph(
+      {
+        schemaVersion: '1.1.0',
+        nodes: [
+          { id: 'START', line: 's', choices: [{ text: '1', targetNode: 'a' }, { text: '2', targetNode: 'd' }] },
+          { id: 'a', line: 'a', choices: [{ text: '1', targetNode: 'b' }] },
+          { id: 'b', line: 'b', choices: [{ text: '1', targetNode: 'd' }] },
+          { id: 'd', line: 'd' },
+        ],
+      },
+      undefined
+    )
+    const at = positionsOf(calculateTextCardLayout(nodes, edges, { spacingMode: 'normal' }))
+    expect(at.d.x).toBe(at.a.x)
+    expect(at.b.x).toBeGreaterThan(at.d.x)
+  })
+
   it("de haut en bas (ordre d'avant) : frères rangés comme avant, sans position d'avant en dernier", () => {
     const card = (id: string): Node => ({
       id,
@@ -589,6 +616,8 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     const positions = positionsOf(useGraphStore.getState().nodes)
     expect(positions['node-c'].x).toBeGreaterThan(500 + TEXT_CARD_WIDTH)
     expect(positions['node-c']).not.toEqual(topToBottom['node-c'])
+    // Suite d'une issue : à côté de la carte de la réponse, la barre n'est pas son parent.
+    expect(positions['node-b'].x).toBe(positions['node-c'].x)
   })
 })
 

@@ -12,7 +12,7 @@ pytest dans `npm run test:backend:smoke`.
 
 ## Entrées (`inputs/`)
 
-Copies octet pour octet, renommées en ASCII. `inputs/.gitattributes` les soustrait à la
+Copies octet pour octet, renommées en ASCII, sauf `passeur-du-gue.json`, écrit pour le golden. `inputs/.gitattributes` les soustrait à la
 normalisation `eol=lf` du dépôt : le forgeron et les Plis d'ossements sont en CRLF.
 
 | Fichier | Source (dépôt principal) | Ce qu'il couvre |
@@ -22,6 +22,7 @@ normalisation `eol=lf` du dépôt : le forgeron et les Plis d'ossements sont en 
 | `rencontre-plis-ossements.json` | `Assets/Dialogue/rencontre_dans_les_plis_dossements.json` | 11 nœuds, 21 tests, espace insécable |
 | `offre-sous-les-braises.json` | `Assets/Dialogue/Loffre_sous_les_braises.json` | instantané de contexte GDD (`gddContextSelectionsSnapshot`, empreintes) |
 | `nef-centrale.json` | `data/interactions/rencontre_dans_la_nef_centrale_unity.json`, blob versionné dans git (LF) | artefact d'un seul nœud (id uuid) dont `line` contient un tableau JSON sous forme de chaîne ; gardé pour l'enveloppe du tableau nu (forme legacy, sans `schemaVersion`) |
+| `passeur-du-gue.json` | écrit pour la story 20.8, au modèle actuel (réponses uniques, test = 4 issues) | une issue à `END`, un test en partie écrit, un test sans aucune suite |
 
 Toute nouvelle entrée déposée dans `inputs/` est prise d'office par les deux tests ; sans
 attendu, ils échouent en demandant `UPDATE_GOLDEN=1`.
@@ -78,6 +79,10 @@ ont été régénérés par la PR des écarts d'export (`fix/export-unity-golden
 - « Exporter » d'un dialogue enregistré sert `python-apercu`, identique octet pour octet à
   `python-lot` et `python-lot-valide`.
 
+La story 20.8 a ajouté `passeur-du-gue.json` sans changer aucun attendu existant :
+`graphToDocument` lit désormais les issues `test*Node` dans la réponse, plus sur les arêtes des
+barres de test, où une issue à `END` se perdait à chaque enregistrement.
+
 Voulu, figé tel quel :
 
 - **Nef centrale refusée** : artefact de l'ancien stockage `data/interactions/` (obsolète),
@@ -95,7 +100,8 @@ Voulu, figé tel quel :
   (`GET preview-export` lui est ouvert). L'ancien chemin `front-invite`, qui figeait le
   document stocké (réponses vides comprises), a été retiré.
 
-Reste ouvert (`deferred-work.md`) : métadonnées éditeur (`status`, `contextGddHash`…)
+Reste ouvert (`deferred-work.md`) : `python-graphe` (« Exporter » d'un dialogue sans `documentId`)
+perd encore une issue à `END`, parce que le serveur relit les issues sur les arêtes ; métadonnées éditeur (`status`, `contextGddHash`…)
 retirées par `python-graphe`, gardées par le lot et l'aperçu, à ramener à une seule liste
 avant 20.4.
 

@@ -25,7 +25,7 @@ export function mergeLayoutWithNodePositions(
   const presentIds = new Set(nodes.map((node) => node.id))
   const keptPositions = Object.fromEntries(
     Object.entries(layoutNodes ?? {}).filter(
-      ([id]) => !isTestBarLayoutKey(id) || presentIds.has(id)
+      ([id]) => !isTestBarId(id) || presentIds.has(id)
     )
   )
   return {
@@ -72,7 +72,7 @@ export function toPersistedLayout(layout: Record<string, unknown>): Record<strin
   return { ...rest, nodes: nodesTB ?? {}, nodesLR: nodes ?? {} }
 }
 
-function isTestBarLayoutKey(id: string): boolean {
+export function isTestBarId(id: string): boolean {
   return id.startsWith('test-node-') || id.startsWith('test:')
 }
 

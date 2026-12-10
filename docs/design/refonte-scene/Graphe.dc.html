@@ -111,6 +111,10 @@
           </sc-if>
         </div>
 
+        <sc-for list="{{ends}}" as="g" hint-placeholder-count="0">
+          <button type="button" aria-label="Aller à la carte {{g.title}}" title="{{g.title}}" style="position: absolute; left: {{g.x}}px; top: {{g.y}}px; z-index: 1; max-width: 46px; height: 18px; padding: 0; border: none; background: #101013; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; line-height: 18px; color: #dcdce4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer">→ {{g.title}}</button>
+        </sc-for>
+
         <sc-for list="{{columns}}" as="col" hint-placeholder-count="3">
           <div style="position: absolute; left: {{col.x}}px; top: {{col.y}}px; width: 360px; display: flex; flex-direction: column; gap: 56px; z-index: 1">
             <sc-for list="{{col.nodes}}" as="n" hint-placeholder-count="2">
@@ -264,7 +268,7 @@
           </svg>
         </div>
       </div>
-      <p style="flex: none; margin: 0; padding: 6px 40px 7px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 12px; line-height: 1.4; color: #9a9aa4">Exemple : coût en € de la suite, heure d'enregistrement et fin voulue posée sur « Je m'en vais… ».<sc-if value="{{pop.unknown}}" hint-placeholder-val="{{false}}"> La saisie « Empatique » est inventée.</sc-if> Répliques et réponses réelles (scène du forgeron).</p>
+      <p style="flex: none; margin: 0; padding: 6px 40px 7px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 12px; line-height: 1.4; color: #9a9aa4">Exemple : coût en € de la suite, heure d'enregistrement, liens lointains « → TITRE » et fin voulue posée sur « Je m'en vais… ».<sc-if value="{{pop.unknown}}" hint-placeholder-val="{{false}}"> La saisie « Empatique » est inventée.</sc-if> Répliques et réponses réelles (scène du forgeron).</p>
     </main>
   </div>
 
@@ -285,7 +289,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     const p0 = props || this.props || {};
-    this.state = { lens: p0.lens === 'technique' ? 'technique' : 'texte', selected: 'START', pop: p0.popover ? 'start-test' : null, popXY: null, edges: [], cadrage: p0.cadrage === 'fin' ? 'fin' : 'ouverture', pan: 0 };
+    this.state = { lens: p0.lens === 'technique' ? 'technique' : 'texte', selected: 'START', pop: p0.popover ? 'start-test' : null, popXY: null, edges: [], ends: [], cadrage: p0.cadrage === 'fin' ? 'fin' : 'ouverture', pan: 0 };
     this.canvasEl = null;
     this.setCanvas = (el) => { this.canvasEl = el; };
     this.raf = 0;
@@ -294,10 +298,10 @@ class Component extends DCLogic {
       this.raf = requestAnimationFrame(() => { this.raf = 0; this.measure(); });
     };
     this.OUT = [
-      { key: 'ec', label: 'É. CRIT', color: '#ff6b6b', edge: '#c0392b' },
-      { key: 'ko', label: 'ÉCHEC', color: '#ff6b6b', edge: '#e74c3c' },
-      { key: 'ok', label: 'RÉUSSITE', color: '#27ae60', edge: '#27ae60' },
-      { key: 'rc', label: 'R. CRIT', color: '#3d9bff', edge: '#0088ff' }
+      { key: 'ec', label: 'É. CRIT', title: 'ÉCHEC CRITIQUE', color: '#ff6b6b', edge: '#c0392b' },
+      { key: 'ko', label: 'ÉCHEC', title: 'ÉCHEC', color: '#ff6b6b', edge: '#e74c3c' },
+      { key: 'ok', label: 'RÉUSSITE', title: 'RÉUSSITE', color: '#27ae60', edge: '#27ae60' },
+      { key: 'rc', label: 'R. CRIT', title: 'RÉUSSITE CRITIQUE', color: '#3d9bff', edge: '#0088ff' }
     ];
     this.N = {
       'START': { title: 'Ouverture', st: null, flag: 'MetGrish',
@@ -378,6 +382,7 @@ class Component extends DCLogic {
       if (Math.abs(pan - this.state.pan) > 1) { this.setState({ pan: pan }); return; }
     }
     const edges = [];
+    const ends = [];
     root.querySelectorAll('[data-port]').forEach((el) => {
       const target = el.getAttribute('data-target');
       const id = el.getAttribute('data-port');
@@ -386,9 +391,8 @@ class Component extends DCLogic {
       const p1 = at(el);
       let p2;
       if (spec.to === '@') {
-        const gx = p1.x + 18 + (spec.k || 0) * 6;
-        const y1 = p1.y;
-        edges.push({ src: spec.src, color: spec.color || null, dash: spec.dash || 'none', d: 'M' + (p1.x + 4).toFixed(1) + ',' + y1.toFixed(1) + ' Q' + gx.toFixed(1) + ',' + y1.toFixed(1) + ' ' + gx.toFixed(1) + ',' + (y1 + 16).toFixed(1) + ' L' + gx.toFixed(1) + ',' + (H + 40).toFixed(1) });
+        edges.push({ src: spec.src, color: spec.color || null, dash: spec.dash || 'none', d: 'M' + (p1.x + 4).toFixed(1) + ',' + p1.y.toFixed(1) + ' L' + (p1.x + 18).toFixed(1) + ',' + p1.y.toFixed(1) });
+        ends.push({ x: Math.round(p1.x + 22), y: Math.round(p1.y - 9), title: spec.title });
         return target;
       }
       if (spec.to) {
@@ -413,10 +417,10 @@ class Component extends DCLogic {
         popXY = { x: Math.round(x), y: Math.round(y) };
       }
     }
-    const sig = JSON.stringify([edges, popXY]);
+    const sig = JSON.stringify([edges, ends, popXY]);
     if (sig !== this.lastEdges) {
       this.lastEdges = sig;
-      this.setState({ edges: edges, popXY: popXY });
+      this.setState({ edges: edges, ends: ends, popXY: popXY });
     }
   }
 
@@ -476,7 +480,7 @@ class Component extends DCLogic {
             const p = port + ':' + o.key;
             const writable = !target;
             if (target === 'ghost') this.portSpec[p] = { src: id, to: 'ghost-1', color: '#8fb0ff', dash: '4 4' };
-            else if (target === '@') this.portSpec[p] = { src: id, to: '@', k: oi, color: o.edge };
+            else if (target === '@') this.portSpec[p] = { src: id, to: '@', title: o.title, color: o.edge };
             else if (target) this.portSpec[p] = { src: id, to: target, color: o.edge };
             return {
               label: o.label, color: o.color, edge: writable ? 'rgba(255,255,255,0.4)' : o.edge,
@@ -546,6 +550,7 @@ class Component extends DCLogic {
       columns: columns,
       edges: edges,
       hasEdges: edges.length > 0,
+      ends: this.state.ends,
       pop: { open: Boolean(this.state.pop && p), x: p ? p.x : 0, y: p ? p.y : 0, known: !this.props.inconnu, unknown: Boolean(this.props.inconnu) },
       closePop: (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); this.setState({ pop: null }); }
     };

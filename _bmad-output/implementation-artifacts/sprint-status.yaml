@@ -38,7 +38,7 @@ project: DialogueGenerator
 project_key: dialogue-generator
 tracking_system: file-system
 story_location: '{project-root}/_bmad-output/implementation-artifacts'
-last_updated: '2026-12-10T15:24:00+01:00'
+last_updated: '2026-12-10T20:42:00+01:00'
 development_status:
   # Flat list (not nested YAML): each epic block = epic → stories → retrospective, then the NEXT epic starts.
   # Order = delivery sequence (see epic-list.md): 0 → 16 → 1–3 → 17 → 4–15 — not strict epic ID sort.
@@ -215,7 +215,7 @@ development_status:
   18-5b-monter-le-champ-dans-le-bloc-et-la-carte-verrouiller-le-panneau-fr122-fr127: done  # remplace 18-5 (découpée en 18-5a / 18-5b)
   18-6-editer-le-texte-des-reponses-pj-dans-le-noeud-fr124-fr126: done
   18-7-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-fr126: done
-  20-8-tests-en-sorties-et-liens-hors-champ-fr136: backlog
+  20-8-tests-en-sorties-et-liens-hors-champ-fr136: in-progress
   18-9-clavier-pattern-composite-focus-visible-curseur-a-la-creation-fr128: backlog  # absorbe 14-1 et 14-2 pour le graphe et le Script
   20-9-lentille-technique-et-popovers-ancres-fr136: backlog
   18-11-non-regression-perf-export-selection-multiple-noeuds-pending: backlog

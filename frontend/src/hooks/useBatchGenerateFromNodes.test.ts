@@ -7,6 +7,7 @@ import { useBatchGenerateFromNodes } from './useBatchGenerateFromNodes'
 import * as batchApi from '../api/batchNodeGeneration'
 import { SCENE_DEFAULT_INSTRUCTION } from '../utils/sceneSheet'
 import { useLLMStore } from '../store/llmStore'
+import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
 vi.mock('../api/batchNodeGeneration', async () => {
   const actual = await vi.importActual<typeof import('../api/batchNodeGeneration')>(
@@ -60,6 +61,7 @@ const graphState = {
   applyGenerateNodeResponse,
   scene: null as Record<string, unknown> | null,
   ensureSceneStored: vi.fn(),
+  layout: null as Record<string, unknown> | null,
 }
 
 vi.mock('../store/graphStore', () => ({
@@ -112,6 +114,7 @@ describe('useBatchGenerateFromNodes', () => {
     graphState.nodes = defaultNodes
     graphState.dialogueMetadata = { filename: 'demo.json', node_count: 3, edge_count: 0 }
     graphState.scene = null
+    graphState.layout = null
     useLLMStore.setState({ model: 'gpt-6-luna', reasoningEffort: 'default' })
     generateFromNode.mockResolvedValue({
       nodeId: 'new-1',
@@ -181,6 +184,58 @@ describe('useBatchGenerateFromNodes', () => {
 
     expect(generateFromNode.mock.calls.map((call) => call[0])).toEqual(['fin', 'test-a-moitie'])
     expect(result.current.report?.skipped_count).toBe(1)
+  })
+
+  describe('suites vers une carte disparue', () => {
+    const parents = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `p${index}`,
+        type: 'dialogueNode',
+        position: { x: 0, y: 0 },
+        data: {
+          choices: [
+            {
+              text: '1',
+              test: 'Raison+Logique:8',
+              testCriticalFailureNode: 'p0',
+              testFailureNode: 'p0',
+              testSuccessNode: index === 0 ? 'p1' : 'disparue',
+              testCriticalSuccessNode: 'p0',
+            },
+          ],
+        },
+      })) as unknown as typeof defaultNodes
+    const layoutOf = (cards: boolean) =>
+      cards ? toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) : { nodes: {} }
+
+    it.each([
+      ['cartes de la scène : à écrire', true, ['p1', 'p2']],
+      ['graphe historique : inchangé', false, []],
+    ])('petit lot, %s', async (_name, cards, expected) => {
+      graphState.nodes = parents(3)
+      graphState.layout = layoutOf(cards)
+      const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => {
+        await result.current.startBatchGenerate(['p0', 'p1', 'p2'])
+      })
+      expect(generateFromNode.mock.calls.map((call) => call[0])).toEqual(expected)
+    })
+
+    it.each([
+      [true, false],
+      [false, true],
+    ])('job serveur, cartes = %s : cible disparue envoyée = %s', async (cards, sent) => {
+      graphState.nodes = parents(batchApi.BATCH_GENERATE_JOB_MIN)
+      graphState.layout = layoutOf(cards)
+      vi.mocked(batchApi.startBatchGenerateFromNodesJob).mockResolvedValue({ job_id: 'j', total: 1 } as never)
+      const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => {
+        await result.current.startBatchGenerate(graphState.nodes.map((n) => n.id))
+      })
+      const [request] = vi.mocked(batchApi.startBatchGenerateFromNodesJob).mock.calls[0]
+      expect(request.parents).toHaveLength(batchApi.BATCH_GENERATE_JOB_MIN)
+      expect(JSON.stringify(request.parents.map((p) => p.parent_node_content)).includes('disparue')).toBe(sent)
+    })
   })
 
   it('met à jour le detail Nœud i/N — j/k via onBatchProgress', async () => {

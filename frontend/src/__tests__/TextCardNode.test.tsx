@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
@@ -26,11 +26,14 @@ vi.mock('reactflow', async (importOriginal) => {
       id,
       type,
       children,
+      isConnectable = true,
       ...rest
     }: {
       id?: string
       type: string
       children?: ReactNode
+      isConnectable?: boolean
+      style?: CSSProperties
       'aria-label'?: string
       role?: string
     }) => (
@@ -38,6 +41,8 @@ vi.mock('reactflow', async (importOriginal) => {
         data-testid="handle"
         data-handle-type={type}
         data-handle-id={id ?? ''}
+        data-connectable={isConnectable}
+        style={rest.style}
         role={rest.role}
         aria-label={rest['aria-label']}
       >
@@ -86,8 +91,16 @@ const handleIds = () =>
     .queryAllByTestId('handle')
     .filter((h) => h.dataset.handleType === 'source')
     .map((h) => h.dataset.handleId)
-/** Une réponse testée garde un port unique, vers sa barre de test (20.8 dessinera les issues). */
-const EXPECTED_HANDLES = ['choice:c0', 'choice:__idx_1']
+/** Une issue écrite au moins : un port par issue (20.8). */
+const OUTCOME_HANDLES = [
+  'choice:c0:critical-failure',
+  'choice:c0:failure',
+  'choice:c0:success',
+  'choice:c0:critical-success',
+]
+const EXPECTED_HANDLES = [...OUTCOME_HANDLES, 'choice:__idx_1']
+/** Aux paliers réduits, la réponse testée garde en plus un port d'ensemble, celui qu'on tire. */
+const COMPACT_HANDLES = [...OUTCOME_HANDLES, 'choice:c0', 'choice:__idx_1']
 
 describe('TextCardNode (stories 20.2, 20.7)', () => {
   beforeEach(() => {
@@ -167,7 +180,163 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     renderCard()
     expect(card().dataset.tier).toBe(tier)
     expect(screen.queryByTestId('text-card-line')).not.toBeInTheDocument()
-    expect(handleIds()).toEqual(EXPECTED_HANDLES)
+    expect(handleIds()).toEqual(COMPACT_HANDLES)
+  })
+
+  describe('issues de test, sorties de la réponse (story 20.8)', () => {
+    const tested = (fields: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
+      ...baseData,
+      choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', ...fields }],
+      ...extra,
+    })
+    const ALL = {
+      testCriticalFailureNode: 'n1',
+      testFailureNode: 'n2',
+      testSuccessNode: 'n3',
+      testCriticalSuccessNode: 'n4',
+    }
+    const rows = () => screen.queryAllByTestId('text-card-outcome')
+    const states = () => rows().map((row) => [row.textContent, row.dataset.written])
+
+    beforeEach(() => useGraphViewStore.getState().closeAIGeneration())
+
+    it('test entièrement écrit : 4 lignes dans l’ordre du board, aucun « À ÉCRIRE »', () => {
+      renderCard(false, tested(ALL))
+      expect(states()).toEqual([
+        ['É. CRIT', 'true'],
+        ['ÉCHEC', 'true'],
+        ['RÉUSSITE', 'true'],
+        ['R. CRIT', 'true'],
+      ])
+      expect(handleIds()).toEqual(OUTCOME_HANDLES)
+      expect(screen.queryByTestId('text-card-to-write')).toBeNull()
+    })
+
+    it('réussite seule, une issue à `END`, une vers une carte disparue : 3 « À ÉCRIRE »', () => {
+      renderCard(
+        false,
+        tested(
+          { testSuccessNode: 'n3', testCriticalFailureNode: 'END', testFailureNode: 'disparue' },
+          { absentTargets: ['disparue'] }
+        )
+      )
+      expect(states()).toEqual([
+        ['À ÉCRIREÉ. CRIT', 'false'],
+        ['À ÉCRIREÉCHEC', 'false'],
+        ['RÉUSSITE', 'true'],
+        ['À ÉCRIRER. CRIT', 'false'],
+      ])
+    })
+
+    it('rien d’écrit : une ligne « 4 ISSUES · À ÉCRIRE » et un seul port', () => {
+      renderCard(false, tested({ testFailureNode: 'END' }))
+      expect(screen.getByTestId('text-card-outcomes-empty')).toHaveTextContent('4 ISSUES · À ÉCRIRE')
+      expect(rows()).toEqual([])
+      expect(handleIds()).toEqual(['choice:c0'])
+    })
+
+    it('test retiré : un seul port, aucune ligne d’issue, même si les champs traînent', () => {
+      renderCard(false, tested({ ...ALL, test: undefined }))
+      expect(handleIds()).toEqual(['choice:c0'])
+      expect(rows()).toEqual([])
+    })
+
+    it('« À ÉCRIRE » est un bouton qui ouvre le panneau, réponse déjà choisie, sans sélectionner la carte', () => {
+      const onClick = vi.fn()
+      renderCard(false, { ...baseData, choices: [{ text: 'Avant', targetNode: 'n2' }, ...tested().choices] }, { onClick })
+      const button = screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 02' })
+      expect(button.tagName).toBe('BUTTON')
+      fireEvent.click(button)
+      expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationNodeId: 'START', aiGenerationChoiceIndex: 1 })
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it.each(['write', 'read'] as const)('invité, palier %s : « À ÉCRIRE » en texte seul', (tier) => {
+      useGraphViewStore.setState({ zoomTier: tier })
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      renderCard(false, tested())
+      expect(screen.getByTestId('text-card-to-write').tagName).toBe('SPAN')
+    })
+
+    it('document sans droit d’édition : texte seul', () => {
+      useGraphStore.setState({ canEditDocument: false })
+      renderCard(false, tested({ testSuccessNode: 'n3' }))
+      expect(screen.getAllByTestId('text-card-to-write').map((el) => el.tagName)).toEqual(['SPAN', 'SPAN', 'SPAN'])
+    })
+
+    it('réponse sans test vers une carte disparue : port en pointillé, « À ÉCRIRE » au palier lire', () => {
+      const data = {
+        ...baseData,
+        choices: [{ text: 'Perdue', targetNode: 'disparue' }, { text: 'Écrite', targetNode: 'n2' }],
+        absentTargets: ['disparue'],
+      }
+      const borders = () =>
+        screen
+          .getAllByTestId('handle')
+          .filter((h) => h.dataset.handleType === 'source')
+          .map((h) => h.style.borderStyle)
+      const view = renderCard(false, data)
+      expect(borders()).toEqual(['dashed', 'solid'])
+      view.unmount()
+      useGraphViewStore.setState({ zoomTier: 'read' })
+      renderCard(false, data)
+      expect(borders()).toEqual(['dashed', 'solid'])
+      expect(screen.getAllByTestId('text-card-to-write')).toHaveLength(1)
+      expect(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' })).toBeInTheDocument()
+    })
+
+    it('palier lire, test sans issue écrite : le bouton annonce les 4 issues', () => {
+      useGraphViewStore.setState({ zoomTier: 'read' })
+      renderCard(false, tested())
+      expect(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' })).toBeInTheDocument()
+    })
+
+    describe.each(['write', 'read', 'situate'] as const)('ports au palier %s', (zoomTier) => {
+      const CARDS = {
+        réponses: { ...baseData, choices: [...baseData.choices, { text: 'Rien d’écrit', test: 'Force:9' }] },
+        'sans réponse': { ...baseData, choices: [] },
+        'entrée sous condition': {
+          ...baseData,
+          visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'F', equals: true }] },
+        },
+      }
+      const connectable = () => screen.getAllByTestId('handle').map((h) => h.dataset.connectable)
+
+      it.each(Object.entries(CARDS))('%s : rien à tirer ni à relier en lecture seule', (_name, data) => {
+        useGraphViewStore.setState({ zoomTier })
+        const writer = renderCard(false, data)
+        expect(connectable()).toContain('true')
+        writer.unmount()
+
+        useGraphStore.setState({ canEditDocument: false })
+        const reader = renderCard(false, data)
+        expect(new Set(connectable())).toEqual(new Set(['false']))
+        reader.unmount()
+
+        useGraphStore.setState({ canEditDocument: true })
+        useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+        renderCard(false, data)
+        expect(new Set(connectable())).toEqual(new Set(['false']))
+      })
+    })
+
+    it('palier lire : la carte d’arrivée dit son issue, l’accent clair si elle est sélectionnée', () => {
+      useGraphViewStore.setState({ zoomTier: 'read' })
+      const data = { ...baseData, incomingOutcomes: ['failure', 'success'] }
+      const view = renderCard(false, data)
+      const labels = () => screen.getAllByTestId('text-card-incoming-outcome')
+      expect(labels().map((el) => el.textContent)).toEqual(['ÉCHEC', 'RÉUSSITE'])
+      const resting = labels().map((el) => el.style.color)
+      expect(new Set(resting).size).toBe(2)
+      view.unmount()
+      renderCard(true, data)
+      expect(new Set(labels().map((el) => el.style.color)).size).toBe(1)
+    })
+
+    it('palier écrire : l’en-tête ne répète pas l’issue', () => {
+      renderCard(false, { ...baseData, incomingOutcomes: ['success'] })
+      expect(screen.queryByTestId('text-card-incoming-outcome')).toBeNull()
+    })
   })
 
   it('réplique vide et réponse vide sont signalées ; vide et écrivable, la réplique invite à écrire', () => {

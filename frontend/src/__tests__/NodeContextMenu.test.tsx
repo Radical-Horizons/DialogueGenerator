@@ -87,6 +87,26 @@ describe('NodeContextMenu — Story 2.12', () => {
     expect(editIdx).toBeLessThan(genIdx)
   })
 
+  it('barre de test (section Graphe de /) : « Générer » appelle son handler avec l’id de la barre', () => {
+    mockGetNode.mockReturnValue({ type: 'testNode' })
+    const onClose = vi.fn()
+    const onGenerateFromTestNode = vi.fn()
+    render(
+      <ReactFlowProvider>
+        <NodeContextMenu
+          id="test-node-START-choice-0"
+          top={0}
+          left={0}
+          onClose={onClose}
+          onGenerateFromTestNode={onGenerateFromTestNode}
+        />
+      </ReactFlowProvider>
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Générer' }))
+    expect(onGenerateFromTestNode).toHaveBeenCalledWith('test-node-START-choice-0')
+    expect(onClose).toHaveBeenCalled()
+  })
+
   it('AC #4.4 (non-régression) : options existantes toujours présentes', () => {
     renderMenu()
     expect(screen.getByText('Générer')).toBeTruthy()

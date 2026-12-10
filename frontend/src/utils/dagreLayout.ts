@@ -106,7 +106,15 @@ export function resolveDagreNodeSpacing(mode: DagreSpacingMode): { x: number; y:
 /** En deçà, la cible d'un renvoi est une sortie partagée : elle reste sous ses sources. */
 const RETURN_TARGET_MIN_DESCENDANTS = 3
 
-function breadthFirstDepths(nodes: Node[], edges: Edge[]): Map<string, number> {
+/**
+ * Rang de chaque nœud par le chemin le plus court depuis une entrée. `openingId` passe avant les
+ * autres : sans lui, une carte détachée qui mène dans la suite en fausserait les rangs.
+ */
+export function breadthFirstDepths(
+  nodes: ReadonlyArray<Pick<Node, 'id'>>,
+  edges: Edge[],
+  openingId?: string
+): Map<string, number> {
   const successors = new Map<string, string[]>()
   const incoming = new Set<string>()
   for (const edge of edges) {
@@ -130,6 +138,7 @@ function breadthFirstDepths(nodes: Node[], edges: Edge[]): Map<string, number> {
       }
     }
   }
+  if (openingId !== undefined) visit(openingId)
   nodes.filter((node) => !incoming.has(node.id)).forEach((node) => visit(node.id))
   // Composantes sans racine (tout en boucle) : on part du premier nœud écrit.
   nodes.forEach((node) => visit(node.id))

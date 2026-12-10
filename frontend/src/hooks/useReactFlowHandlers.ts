@@ -3,14 +3,16 @@
  * Extrait de GraphCanvas pour isoler la logique événementielle du rendu JSX.
  */
 import { useState, useRef, useCallback, useEffect, type RefObject } from 'react'
-import type { Connection, Node, NodeChange, EdgeChange } from 'reactflow'
+import type { Connection, Edge, Node, NodeChange, EdgeChange } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
-import { getChoiceIndexFromSourceHandle } from '../utils/choiceHandleIndex'
+import { getChoiceIndexFromSourceHandle, parseChoicePort } from '../utils/choiceHandleIndex'
+import { choiceHasNonemptyTest, type SlotChoice } from '../utils/graphChoiceLabels'
 import { isConnectionAllowed } from '../utils/graphConnectionRules'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { collectOutgoingDescendantIds } from '../utils/collectOutgoingDescendantIds'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
+import { findFarEdgeIds, projectTextCardGraph } from '../utils/textCardGraph'
 
 type DragGroupMode = 'multi' | 'with-children' | null
 
@@ -29,6 +31,8 @@ export interface PendingChoiceConnection {
 export interface UseReactFlowHandlersOptions {
   getFlowPosition: (event: MouseEvent | TouchEvent) => { x: number; y: number }
   onChoiceDropOnPane: (position: { x: number; y: number }, pending: PendingChoiceConnection) => void
+  /** Cartes : lien tiré du port d'une réponse testée entière vers une carte, il manque l'issue. */
+  onOutcomeNeeded?: (pending: { sourceNodeId: string; choiceIndex: number }, targetNodeId: string) => void
   /** Wrapper du graphe : pour rattacher un choix lâché sur le corps d'un nœud (hors rayon de la poignée). */
   flowContainerRef?: RefObject<HTMLElement>
 }
@@ -57,6 +61,10 @@ export interface UseReactFlowHandlersReturn {
 const isValidConnection = (connection: Connection): boolean =>
   isConnectionAllowed(connection.source, connection.target)
 
+function findChoice(nodes: Node[], nodeId: string, choiceIndex: number): SlotChoice | undefined {
+  return (nodes.find((node) => node.id === nodeId)?.data?.choices as SlotChoice[] | undefined)?.[choiceIndex]
+}
+
 function isChoiceHandle(handleId: string | null): boolean {
   if (!handleId) return false
   if (handleId.startsWith('choice:')) return true
@@ -71,6 +79,11 @@ function isChoiceHandle(handleId: string | null): boolean {
  */
 function usesDragOverlay(): boolean {
   return isTextCardsWorkingLayout(useGraphStore.getState().layout)
+}
+
+function farEdgeIdsOf(nodes: Node[], edges: Edge[]): Set<string> {
+  const drawn = projectTextCardGraph(nodes, edges)
+  return findFarEdgeIds(drawn.nodes, drawn.edges)
 }
 
 export function useReactFlowHandlers(
@@ -103,6 +116,7 @@ export function useReactFlowHandlers(
     markDirty,
     _pushUndoSnapshot,
     connectNodes,
+    linkTestOutcome,
     deleteNode,
     disconnectNodes,
     updateChoiceEdgeLabel,
@@ -312,11 +326,26 @@ export function useReactFlowHandlers(
     clearSelection()
   }, [clearSelection])
 
+  const onOutcomeNeeded = options?.onOutcomeNeeded
   const onConnect = useCallback(
     (connection: Connection) => {
       pendingChoiceConnectionRef.current = null
       if (!connection.source || !connection.target) return
       const sourceHandle = connection.sourceHandle || ''
+      // Cartes : les issues partent de la réponse, sa barre de test n'est pas à l'écran.
+      const { nodes, layout } = useGraphStore.getState()
+      const port = isTextCardsWorkingLayout(layout)
+        ? parseChoicePort(connection.source, sourceHandle, nodes)
+        : undefined
+      if (port?.outcome) {
+        linkTestOutcome(connection.source, port.choiceIndex, port.outcome, connection.target)
+        return
+      }
+      const choice = port && findChoice(nodes, connection.source, port.choiceIndex)
+      if (port && choice && choiceHasNonemptyTest(choice)) {
+        onOutcomeNeeded?.({ sourceNodeId: connection.source, choiceIndex: port.choiceIndex }, connection.target)
+        return
+      }
       let connectionType = 'default'
       let choiceIndex: number | undefined
       if (sourceHandle.startsWith('choice:') || sourceHandle.startsWith('choice-')) {
@@ -343,7 +372,7 @@ export function useReactFlowHandlers(
         connection.sourceHandle ?? undefined
       )
     },
-    [connectNodes]
+    [connectNodes, linkTestOutcome, onOutcomeNeeded]
   )
 
   const onConnectStart = useCallback(
@@ -431,7 +460,12 @@ export function useReactFlowHandlers(
         return
       }
 
-      const descendantIds = collectOutgoingDescendantIds(node.id, edges)
+      // Cartes : un lien lointain n'a pas de fil jusqu'à sa cible, elle ne suit donc pas.
+      const farEdgeIds = overlayDragRef.current ? farEdgeIdsOf(nodes, edges) : null
+      const descendantIds = collectOutgoingDescendantIds(
+        node.id,
+        farEdgeIds ? edges.filter((edge) => !farEdgeIds.has(edge.id)) : edges
+      )
       const dragIds = [node.id, ...descendantIds]
       const positions: Record<string, { x: number; y: number }> = {}
       for (const id of dragIds) {
