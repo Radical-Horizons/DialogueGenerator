@@ -21,10 +21,10 @@ vi.mock('../unityDialogues/DialogueSharingModal', () => ({ DialogueSharingModal:
 vi.mock('../unityDialogues/DialoguePermissionsPanel', () => ({ DialoguePermissionsPanel: () => null }))
 vi.mock('../unityDialogues/DialogueMetadataPanel', () => ({ DialogueMetadataPanel: () => null }))
 
-// Story 18.5b : la réplique est en lecture seule ici, le champ témoin est le locuteur.
-function documentAt(speaker: string, revision: number) {
+// Stories 18.5b et 18.7 : les textes sont en lecture seule ici, le champ témoin est le flag.
+function documentAt(flag: string, revision: number) {
   return {
-    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker, line: 'Bonjour.' }] },
+    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', consequences: { flag } }] },
     schemaVersion: '1.2.0',
     revision,
     capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true },
@@ -44,11 +44,11 @@ describe('Éditer ↔ graphe — enregistrements croisés', () => {
 
   it('le graphe enregistre le dialogue ouvert dans Éditer : Éditer recharge contenu et révision', async () => {
     vi.mocked(documentsAPI.getDocument)
-      .mockResolvedValueOnce(documentAt('Avant', 3))
-      .mockResolvedValueOnce(documentAt('Écrit dans le graphe', 4))
+      .mockResolvedValueOnce(documentAt('AVANT', 3))
+      .mockResolvedValueOnce(documentAt('DU_GRAPHE', 4))
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 5 })
     render(<UnityDialogueDetails filename="A.json" onClose={vi.fn()} />)
-    await screen.findByDisplayValue('Avant')
+    await screen.findByDisplayValue('AVANT')
 
     act(() => {
       useGraphViewStore
@@ -56,20 +56,20 @@ describe('Éditer ↔ graphe — enregistrements croisés', () => {
         .notifyDocumentSaved({ documentId: 'A', revision: 4, source: 'graph' })
     })
 
-    const field = await screen.findByDisplayValue('Écrit dans le graphe')
-    fireEvent.change(field, { target: { value: 'Écrit dans le graphe puis ici' } })
+    const field = await screen.findByDisplayValue('DU_GRAPHE')
+    fireEvent.change(field, { target: { value: 'DU_GRAPHE_PUIS_ICI' } })
     fireEvent.blur(field)
     await waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalled(), { timeout: 3000 })
     expect(vi.mocked(documentsAPI.putDocument).mock.calls[0][1].revision).toBe(4)
   })
 
   it('Éditer annonce chaque enregistrement au graphe', async () => {
-    vi.mocked(documentsAPI.getDocument).mockResolvedValue(documentAt('Avant', 3))
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue(documentAt('AVANT', 3))
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 4 })
     render(<UnityDialogueDetails filename="A.json" onClose={vi.fn()} />)
-    const field = await screen.findByDisplayValue('Avant')
+    const field = await screen.findByDisplayValue('AVANT')
 
-    fireEvent.change(field, { target: { value: 'Après' } })
+    fireEvent.change(field, { target: { value: 'APRES' } })
 
     await waitFor(
       () =>

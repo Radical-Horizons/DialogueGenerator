@@ -5,7 +5,7 @@
  * Story 18.5b : la réplique s'écrit dans son bloc (un clic, ÉCHAP) et survit au rechargement ;
  * « Écrire » ouvre le champ de la réplique créée. Story 18.6 : le texte d'une réponse aussi, sans
  * suivre la réponse ; lot B : « + Réponse » sous les réponses et la suppression, gardées au
- * rechargement. Aucun appel LLM.
+ * rechargement. Story 18.7 : locuteur et titre dans l'en-tête du bloc. Aucun appel LLM.
  */
 import { test, expect, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -227,6 +227,66 @@ test.describe('Vue Script (story 20.6)', () => {
       'Au revoir. À bientôt.',
       { timeout: E2E_MS.graphLoad },
     )
+  })
+
+  test('locuteur et titre dans l’en-tête du bloc : suggestion cliquée, rechargement, CTRL+CLIC (18.7)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    const opening = {
+      id: 'START',
+      speaker: 'Forgeron',
+      line: 'Bienvenue à la forge.',
+      choices: [{ choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' }],
+    }
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Script e2e ${id}`,
+      nodes: [
+        opening,
+        { id: 'node-lame', title: 'La lame', speaker: "Grish T'vok", line: 'Elle chante encore.', choices: [{ choiceId: 'c-2', text: 'Belle.' }] },
+      ],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    const block = page.locator('[data-block="START"]')
+    await expect(block).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    await block.getByTestId('dialogue-speaker-read').click()
+    await expect(block.getByRole('combobox', { name: 'Locuteur' })).toBeFocused()
+    await expect(block.getByText('EN ÉCRITURE')).toBeVisible()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('grish tvok')
+    await page.getByRole('option', { name: "Grish T'vok" }).click()
+    await expect(block.getByTestId('dialogue-speaker-read')).toHaveText("Grish T'vok")
+
+    await expect(block.getByTestId('dialogue-title-read')).toHaveText('Ouverture')
+    await block.getByTestId('dialogue-title-read').click()
+    await expect(block.getByRole('textbox', { name: 'Titre' })).toHaveValue('')
+    await page.keyboard.type('Seuil de la forge')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('article', { name: "Réplique Seuil de la forge de Grish T'vok" })).toBeVisible()
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as { document?: { nodes?: DocNode[] } }
+          return body.document?.nodes?.find((n) => n.id === 'START')
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toEqual({ ...opening, speaker: "Grish T'vok", title: 'Seuil de la forge' })
+    const validation = await request.post(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/validate-schema`)
+    expect(((await validation.json()) as { is_valid?: boolean }).is_valid).toBe(true)
+
+    await page.reload()
+    await expect(page.getByRole('article', { name: "Réplique Seuil de la forge de Grish T'vok" })).toBeVisible({
+      timeout: E2E_MS.graphLoad,
+    })
+
+    await block.getByTestId('dialogue-title-read').click({ modifiers: ['Control'] })
+    await expect(page).toHaveURL(/vue=graphe/)
+    await expect(page.getByRole('textbox', { name: 'Titre' })).toHaveCount(0)
   })
 
   test('ajouter et supprimer une réponse dans le bloc, rechargement (18.6 lot B)', async ({ page, request }, testInfo) => {

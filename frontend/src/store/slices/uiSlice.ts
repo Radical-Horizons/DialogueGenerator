@@ -243,7 +243,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     return state.nodes.filter((node) => {
       const data = node.data as { line?: string; speaker?: string }
       const line = (data.line ?? '').toLowerCase()
-      const speaker = (data.speaker ?? '').toLowerCase()
+      const speaker = (data.speaker ?? '').trim().toLowerCase()
       const textMatch = q === '' || line.includes(q)
       const speakerMatch = speakerFilter === null || speakerFilter === '' || speaker === speakerFilter
       return textMatch && speakerMatch

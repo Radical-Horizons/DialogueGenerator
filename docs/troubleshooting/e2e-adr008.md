@@ -20,7 +20,7 @@ Après avoir cliqué sur l’onglet « Éditeur de Graphe », utiliser ce locato
 
 ## 2. react-hook-form et Playwright `fill()`
 
-**Constat** : En E2E, après `page.locator('input[name="speaker"]').fill(valeur)`, l’input affiche la valeur mais le fichier sauvegardé contient parfois l’ancienne valeur.
+**Constat** : En E2E, après `page.locator('input[name="choices.0.influenceDelta"]').fill(valeur)`, l’input affiche la valeur mais le fichier sauvegardé contient parfois l’ancienne valeur.
 
 **Cause** : react-hook-form met à jour son store interne principalement via l’événement natif `change`. Playwright `fill()` déclenche surtout `input`. Lors du flush avant save (`flush-node-editor-form` → `form.getValues()`), les valeurs peuvent être encore anciennes.
 

@@ -511,7 +511,8 @@ async function openWitness(page: Page, documentId: string, variant: Variant) {
 
 /**
  * Met le curseur dans un champ du nœud. Scène : la réplique s'écrit dans la carte (story 18.5b).
- * Graphe historique : l'inspecteur n'a plus la réplique qu'en lecture, on tape dans le titre.
+ * Graphe historique : l'inspecteur n'a plus les textes qu'en lecture (18.7), on tape des chiffres
+ * dans l'influence d'une réponse.
  */
 async function startTyping(page: Page, card: Locator, variant: Variant): Promise<Locator> {
   if (variant.scene) {
@@ -521,7 +522,7 @@ async function startTyping(page: Page, card: Locator, variant: Variant): Promise
     await page.waitForTimeout(500)
     return field
   }
-  const field = page.getByTestId('graph-inspector').locator('input[name="title"]')
+  const field = page.getByTestId('graph-inspector').locator('input[name="choices.0.influenceDelta"]')
   await card.click({ position: { x: 100, y: 12 } })
   await page
     .getByTestId('graph-inspector-node-summary')
@@ -533,12 +534,15 @@ async function startTyping(page: Page, card: Locator, variant: Variant): Promise
   return field
 }
 
+/** Un champ numérique ignore les lettres : le graphe historique reçoit autant de chiffres. */
+const typedIn = (variant: Variant, text: string) => (variant.scene ? text : text.replace(/./g, '1'))
+
 const TYPED = 'Une suite tapée au clavier pour la mesure. '
 
-async function measureTyping(page: Page, field: Locator) {
+async function measureTyping(page: Page, field: Locator, variant: Variant) {
   const valueBefore = await field.inputValue()
   await installLatencyProbe(page, 'keydown', 'input')
-  await page.keyboard.type(TYPED.slice(0, Math.max(REPS * 2, 20)), { delay: 90 })
+  await page.keyboard.type(typedIn(variant, TYPED.slice(0, Math.max(REPS * 2, 20))), { delay: 90 })
   await page.waitForTimeout(1000)
   const typing = await readProbe(page)
   await expect(field, 'la frappe a changé le champ').not.toHaveValue(valueBefore)
@@ -565,8 +569,8 @@ async function dragWork(browser: Browser, page: Page, card: Locator, name: strin
 }
 
 /** Travail du fil principal par frappe, enregistrement automatique compris. */
-async function typingWork(browser: Browser, page: Page, name: string) {
-  const keys = 'abcdefghij klmnopqrs'
+async function typingWork(browser: Browser, page: Page, name: string, variant: Variant) {
+  const keys = typedIn(variant, 'abcdefghij klmnopqrs')
   const work = await mainThreadWork(browser, page, name, async () => {
     await page.keyboard.type(keys, { delay: 90 })
     await page.waitForTimeout(2500)
@@ -802,8 +806,8 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           const card = await zoomToWorkingView(page)
           const field = await startTyping(page, card, variant)
           loads.typing = await machineLoad(page)
-          results.typing = await measureTyping(page, field)
-          results.typingWork = await typingWork(browser, page, `frappe-${runName}`)
+          results.typing = await measureTyping(page, field, variant)
+          results.typingWork = await typingWork(browser, page, `frappe-${runName}`, variant)
           save()
         }
         if (wants('drag')) {
@@ -835,8 +839,8 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
             await openWitness(page, witnessId, variant)
             const card = await zoomToWorkingView(page)
             const field = await startTyping(page, card, variant)
-            witness.typing = await measureTyping(page, field)
-            witness.typingWork = await typingWork(browser, page, `temoin-frappe-${runName}`)
+            witness.typing = await measureTyping(page, field, variant)
+            witness.typingWork = await typingWork(browser, page, `temoin-frappe-${runName}`, variant)
           }
           if (wants('drag')) {
             await openWitness(page, witnessId, variant)

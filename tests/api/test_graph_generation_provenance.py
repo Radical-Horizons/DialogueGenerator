@@ -393,6 +393,8 @@ def test_regenerate_annotates_with_path_node_id(
     assert response.status_code == 200, response.text
     node = response.json()["node"]
     assert node["id"] == "NODE_KEPT"
+    # Story 18.7 : le titre est régénéré avec la réplique.
+    assert node["title"] == "Nœud 1"
     entries = _generation_logs(client, "current")
     assert [entry["node_id"] for entry in entries] == ["NODE_KEPT"]
     assert _line_of_record(entries[0]) == node["line"]

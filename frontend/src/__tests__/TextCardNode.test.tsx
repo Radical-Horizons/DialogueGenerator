@@ -1,7 +1,8 @@
 /**
  * Stories 20.2, 20.7, 18.5b et 18.6 : carte de 360 px par palier (board `Carte`), un port par
  * réponse, clic qui monte le champ d'écriture (réplique ou réponse) au palier « écrire », carte à
- * valider, entrée sous condition ; ajouter et supprimer une réponse (18.6, lot B).
+ * valider, entrée sous condition ; ajouter et supprimer une réponse (18.6, lot B) ; locuteur et titre
+ * écrits dans l'en-tête (18.7).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -297,6 +298,99 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       .find((h) => h.dataset.handleType === 'target') as HTMLElement
     expect(entry).not.toHaveTextContent('?')
     expect(entry.getAttribute('aria-label')).toBeNull()
+  })
+
+  describe('locuteur et titre dans l’en-tête (story 18.7)', () => {
+    const selectOnClick = { onClick: () => useGraphStore.getState().setSelectedNode('START') }
+    const speaker = () => screen.getByTestId('dialogue-speaker-read')
+    const title = () => screen.getByTestId('dialogue-title-read')
+    const input = () => card().querySelector('input') as HTMLInputElement
+    const renderWith = (data: Record<string, unknown>, selected = false) => {
+      useGraphStore.setState({ nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }] })
+      return renderCard(selected, data, selectOnClick)
+    }
+
+    beforeEach(() => {
+      useGraphStore.setState({ selectedNodeId: null, selectedNodeIds: [] })
+    })
+
+    it.each([
+      ['dialogue-speaker', 'Grish', 'speaker'],
+      ['dialogue-title', 'Ouverture', 'title'],
+    ])('%s : un clic sélectionne la carte et monte le champ, « EN ÉCRITURE »', (prefix, before, key) => {
+      renderWith(baseData)
+      fireEvent.click(screen.getByTestId(`${prefix}-read`))
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(input()).toHaveFocus()
+      expect(input().value).toBe(before)
+      expect(screen.getByTestId('text-card-writing')).toHaveTextContent('EN ÉCRITURE')
+      fireEvent.change(input(), { target: { value: 'Écrit' } })
+      expect(useGraphStore.getState().nodes[0].data).toEqual({ ...baseData, [key]: 'Écrit' })
+      fireEvent.keyDown(input(), { key: 'Escape' })
+      expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
+    })
+
+    it('en lecture, nom et titre restent dans la zone qui se glisse ; seul le champ ouvert en sort', () => {
+      renderWith(baseData)
+      const header = screen.getByTestId('text-card-header')
+      expect(header).toContainElement(speaker())
+      expect(header).toContainElement(title())
+      expect(header.querySelector('.nodrag')).toBeNull()
+      fireEvent.click(title())
+      expect(input().className).toContain('nodrag')
+    })
+
+    it('sans titre : « Sans titre » pour qui peut écrire, rien pour un invité', () => {
+      const data = { ...baseData, title: undefined }
+      const { unmount } = renderWith(data)
+      expect(title()).toHaveTextContent('Sans titre')
+      fireEvent.click(title())
+      expect(input().value).toBe('')
+      expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
+      unmount()
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      renderWith(data)
+      expect(screen.queryByTestId('dialogue-title-read')).not.toBeInTheDocument()
+      expect(screen.getByTestId('text-card-header-text')).toHaveTextContent(/^Grish$/)
+    })
+
+    it('le titre ne reprend pas le `displayName` dans la carte', () => {
+      renderWith({ ...baseData, title: undefined, displayName: 'Échec critique' })
+      expect(title()).toHaveTextContent('Sans titre')
+    })
+
+    it('plusieurs cartes sélectionnées : aucun champ', () => {
+      useGraphStore.setState({ selectedNodeId: 'START', selectedNodeIds: ['START', 'n1'] })
+      renderWith(baseData, true)
+      fireEvent.click(title())
+      expect(input()).toBeNull()
+    })
+
+    it('invité ou sans droit : lecture seule, aucun rôle de bouton', () => {
+      useGraphStore.setState({ canEditDocument: false })
+      renderWith(baseData)
+      for (const read of [speaker(), title()]) {
+        expect(read).not.toHaveAttribute('role')
+        fireEvent.click(read)
+      }
+      expect(input()).toBeNull()
+    })
+
+    it.each(['read', 'situate'] as const)('palier %s : ni champ ni « Sans titre »', (tier) => {
+      useGraphViewStore.setState({ zoomTier: tier })
+      renderWith({ ...baseData, title: undefined })
+      expect(screen.queryByTestId('dialogue-speaker-read')).not.toBeInTheDocument()
+      expect(screen.queryByText('Sans titre')).not.toBeInTheDocument()
+      expect(screen.getByTestId('text-card-header')).toHaveTextContent('Grish')
+    })
+
+    it('du locuteur au titre : un seul « EN ÉCRITURE », toujours affiché', () => {
+      renderWith(baseData)
+      fireEvent.click(speaker())
+      fireEvent.click(title())
+      expect(card().querySelectorAll('input')).toHaveLength(1)
+      expect(screen.getAllByTestId('text-card-writing')).toHaveLength(1)
+    })
   })
 
   describe('écrire dans la carte (story 18.5b)', () => {

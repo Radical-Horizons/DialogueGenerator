@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -45,5 +45,38 @@ describe('UnityDialogueEditor — dialogue line editing', () => {
     expect(screen.queryByPlaceholderText('Texte du dialogue...')).not.toBeInTheDocument()
     expect(screen.getByTestId('edition-line-readonly')).toHaveTextContent('Première ligne')
     expect(screen.getByTestId('edition-write-in-scene')).toHaveAttribute('href', '/scene?scene=forgeron&vue=script')
+  })
+
+  it('locuteur : écrit ici sans scène, en lecture avec « Écrire dans la scène » sinon (story 18.7)', async () => {
+    const user = userEvent.setup()
+    const onContentChange = vi.fn()
+    const { unmount } = render(
+      <UnityDialogueEditor json_content={minimalJson} onContentChange={onContentChange} />
+    )
+    const speaker = screen.getByRole('textbox', { name: 'Speaker (ID du personnage):' })
+    expect(speaker).toHaveValue('A')
+    await user.clear(speaker)
+    await user.type(speaker, 'Korga')
+    expect(speaker).toHaveValue('Korga')
+    expect(JSON.parse(onContentChange.mock.lastCall![0])).toMatchObject([
+      { id: 'START', speaker: 'Korga', line: 'Première ligne' },
+    ])
+    expect(screen.queryByTestId('edition-write-speaker-in-scene')).not.toBeInTheDocument()
+    unmount()
+
+    render(
+      <MemoryRouter>
+        <UnityDialogueEditor json_content={minimalJson} openInSceneFilename="forgeron.json" />
+      </MemoryRouter>
+    )
+    expect(screen.queryByPlaceholderText('ex: NPC_1, Player, Narrator')).not.toBeInTheDocument()
+    const readOnlySpeaker = screen.getByRole('textbox', { name: 'Speaker (ID du personnage):' })
+    expect(readOnlySpeaker).toBe(screen.getByTestId('edition-speaker-readonly'))
+    expect(readOnlySpeaker).toHaveAttribute('aria-readonly', 'true')
+    expect(readOnlySpeaker).toHaveTextContent(/^A$/)
+    expect(screen.getByTestId('edition-write-speaker-in-scene')).toHaveAttribute(
+      'href',
+      '/scene?scene=forgeron&vue=script',
+    )
   })
 })

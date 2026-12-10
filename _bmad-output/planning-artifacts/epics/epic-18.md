@@ -638,6 +638,8 @@ So that **renommer un locuteur ne me coûte pas un aller-retour vers le panneau*
 
 > Ajout du 2026-12-09, sur retour d'usage : au palier « situer », une carte sans titre ne disait pas de quoi elle parlait. Aujourd'hui, `UnityDialogueGenerationResponse.title` est le titre **du dialogue**, pas du nœud : le titre de nœud est un champ de sortie à ajouter au schéma de génération et à son prompt (`.claude/rules/structured_output.md`).
 
+> **Implémentée le 2026-12-10** (`spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`). Aucun champ de sortie ajouté : l'IA renvoyait déjà un libellé court par réplique (`displayName`), désormais demandé en 3 à 5 mots et écrit dans `title` par `enrich_with_ids`. Sans libellé, pas de titre. L'onglet Éditer n'a jamais eu de champ de titre de nœud : seul le locuteur y passe en lecture, quand le dialogue a une scène.
+
 **Dimensionnement :** 1 session, le titre étant rendu par 20.6 et 20.7.
 
 **References:** FR125, FR126, garde-fou 3, stories 18.5a, 18.5b, 20.4, 20.6, 20.7, `epic-01.md:311-314`

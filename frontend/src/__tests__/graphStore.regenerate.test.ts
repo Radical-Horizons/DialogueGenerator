@@ -158,6 +158,35 @@ describe('graphStore - Regeneration & history (Story 1.10)', () => {
       expect(restored!.data.line).toBe('Old line')
     })
 
+    it.each([
+      ['remplacé par celui de la réponse', { title: 'Le refus' }, 'Le refus'],
+      ['retiré quand l’IA n’en donne pas', {}, undefined],
+    ])('titre de la réplique régénérée : %s (18.7)', async (_, generated, expected) => {
+      useGraphStore.getState().addNode({
+        id: 'parent-1',
+        type: 'dialogueNode',
+        position: { x: 0, y: 0 },
+        data: { id: 'parent-1', speaker: 'Parent', line: 'Parent line', choices: [{ text: 'Choice' }] },
+      })
+      useGraphStore.getState().addNode({
+        id: 'pending-1',
+        type: 'dialogueNode',
+        position: { x: 300, y: 0 },
+        data: { id: 'pending-1', speaker: 'Old', title: 'Ancien titre', line: 'Old line', status: 'pending' as const },
+      })
+      useGraphStore.getState().connectNodes('parent-1', 'pending-1', 0)
+      vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
+        node: { id: 'pending-1', speaker: 'Old', line: 'New line', ...generated },
+        suggested_connections: [],
+      })
+
+      await useGraphStore.getState().regenerateNode('pending-1', 'Autrement')
+
+      const updated = useGraphStore.getState().nodes.find((n) => n.id === 'pending-1')
+      expect(updated!.data.line).toBe('New line')
+      expect(updated!.data.title).toBe(expected)
+    })
+
     it('should throw when node not found', async () => {
       await expect(useGraphStore.getState().regenerateNode('non-existent', 'Instructions')).rejects.toThrow(
         'Nœud non-existent introuvable'

@@ -460,7 +460,8 @@ Instructions pour la suite:
         1. Génère un ID unique (START par défaut)
         2. Ajoute targetNode: "END" pour chaque choix (champ technique géré par l'application)
         3. Garantit un ``displayName`` (LLM, override, title, line, ou id)
-        4. Convertit en dict pour UnityJsonRenderer
+        4. Écrit le libellé de l'IA dans ``title``, sans aucun repli (story 18.7)
+        5. Convertit en dict pour UnityJsonRenderer
         
         Note: Les champs techniques (targetNode, nextNode, successNode, etc.) ne sont jamais
         générés par l'IA. Ils sont gérés uniquement par l'application.
@@ -502,6 +503,11 @@ Instructions pour la suite:
                 fallback_title=display_name_override,
             ),
         }
+        # Seul le libellé de l'IA titre la réplique : un repli (titre du dialogue, première phrase,
+        # issue du test) répéterait dans la scène ce qui s'y lit déjà.
+        ai_title = " ".join((node_content.displayName or "").split())
+        if ai_title:
+            node_dict["title"] = ai_title
         
         # Ajouter les champs du contenu
         if node_content.speaker:

@@ -1,7 +1,7 @@
 /**
  * Éditeur Unity JSON pour dialogues (édition partielle + round-trip).
- * Permet d'éditer speaker, line, choices[].text, choices[].targetNode (line et choices[].text en
- * lecture quand le dialogue a une scène : ils s'y écrivent, stories 18.5b et 18.6).
+ * Permet d'éditer speaker, line, choices[].text, choices[].targetNode (les trois premiers en
+ * lecture quand le dialogue a une scène : ils s'y écrivent, stories 18.5b, 18.6 et 18.7).
  * Préserve tous les autres champs en lecture seule.
  *
  * Un dialogue existant (`filename`) se sauvegarde seul : pause de saisie, renommage,
@@ -953,36 +953,74 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
                 disabled={readOnly}
                 style={{ margin: 0, padding: 0, border: 'none', minWidth: 0 }}
               >
-              {/* Speaker (éditable) */}
+              {/* Locuteur : écrit dans la scène quand le dialogue en a une (A14), sinon ici. */}
               <div style={{ marginBottom: '1rem' }}>
-                <label
+                <div
                   style={{
-                    display: 'block',
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    justifyContent: 'space-between',
+                    gap: 9,
                     marginBottom: '0.5rem',
-                    color: theme.text.primary,
-                    fontSize: `${chrome.labelFontRem}rem`,
-                    fontWeight: 500,
                   }}
                 >
-                  Speaker (ID du personnage):
-                </label>
-                <input
-                  type="text"
-                  value={node.speaker || ''}
-                  onChange={(e) => updateNodeSpeaker(node.id, e.target.value)}
-                  placeholder="ex: NPC_1, Player, Narrator"
-                  aria-invalid={Boolean(getFieldError(node.id, 'speaker'))}
-                  style={{
-                    width: '100%',
-                    minWidth: 0,
-                    padding: chrome.inputPadding,
-                    boxSizing: 'border-box',
-                    backgroundColor: theme.input.background,
-                    border: `1px solid ${fieldErrorBorder(Boolean(getFieldError(node.id, 'speaker')), theme.input.border)}`,
-                    color: theme.input.color,
-                    borderRadius: '4px',
-                  }}
-                />
+                  <label
+                    id={`edition-speaker-label-${node.id}`}
+                    style={{
+                      display: 'block',
+                      color: theme.text.primary,
+                      fontSize: `${chrome.labelFontRem}rem`,
+                      fontWeight: 500,
+                    }}
+                  >
+                    Speaker (ID du personnage):
+                  </label>
+                  {openInSceneFilename && (
+                    <WriteInSceneLink filename={openInSceneFilename} testId="edition-write-speaker-in-scene" />
+                  )}
+                </div>
+                {openInSceneFilename ? (
+                  <div
+                    data-testid="edition-speaker-readonly"
+                    role="textbox"
+                    aria-readonly="true"
+                    aria-labelledby={`edition-speaker-label-${node.id}`}
+                    aria-invalid={Boolean(getFieldError(node.id, 'speaker'))}
+                    style={{
+                      padding: chrome.inputPadding,
+                      border: `1px dashed ${fieldErrorBorder(Boolean(getFieldError(node.id, 'speaker')), theme.border.primary)}`,
+                      borderRadius: '4px',
+                      color: theme.text.primary,
+                      minWidth: 0,
+                      overflowWrap: 'break-word',
+                    }}
+                  >
+                    {node.speaker?.trim() ? (
+                      node.speaker
+                    ) : (
+                      <span style={{ fontStyle: 'italic', color: theme.text.secondary }}>Locuteur à préciser</span>
+                    )}
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    value={node.speaker || ''}
+                    onChange={(e) => updateNodeSpeaker(node.id, e.target.value)}
+                    placeholder="ex: NPC_1, Player, Narrator"
+                    aria-labelledby={`edition-speaker-label-${node.id}`}
+                    aria-invalid={Boolean(getFieldError(node.id, 'speaker'))}
+                    style={{
+                      width: '100%',
+                      minWidth: 0,
+                      padding: chrome.inputPadding,
+                      boxSizing: 'border-box',
+                      backgroundColor: theme.input.background,
+                      border: `1px solid ${fieldErrorBorder(Boolean(getFieldError(node.id, 'speaker')), theme.input.border)}`,
+                      color: theme.input.color,
+                      borderRadius: '4px',
+                    }}
+                  />
+                )}
                 <InlineFieldError message={getFieldError(node.id, 'speaker')} />
               </div>
 

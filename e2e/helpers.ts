@@ -139,7 +139,7 @@ export async function openNodeEditor(page: Page): Promise<Locator> {
     .getByRole('button', { name: 'éditer' })
     .first()
     .click()
-  await expect(inspector.locator('input[name="speaker"]')).toBeVisible({ timeout: E2E_MS.graphField })
+  await expect(inspector.getByTestId('node-editor-speaker')).toBeVisible({ timeout: E2E_MS.graphField })
   return inspector
 }
 

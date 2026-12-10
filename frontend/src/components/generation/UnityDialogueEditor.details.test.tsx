@@ -21,9 +21,9 @@ vi.mock('../unityDialogues/DialogueSharingModal', () => ({ DialogueSharingModal:
 vi.mock('../unityDialogues/DialoguePermissionsPanel', () => ({ DialoguePermissionsPanel: () => null }))
 vi.mock('../unityDialogues/DialogueMetadataPanel', () => ({ DialogueMetadataPanel: () => null }))
 
-function documentFor(line: string, speaker = 'NPC') {
+function documentFor(line: string, flag = 'FLAG_A') {
   return {
-    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker, line }] },
+    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker: 'NPC', line, consequences: { flag } }] },
     schemaVersion: '1.2.0',
     revision: 1,
     capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true },
@@ -39,23 +39,23 @@ describe('Éditer — changement de dialogue', () => {
     })
   })
 
-  // Story 18.5b : la réplique s'écrit dans la scène ; le locuteur reste éditable ici.
+  // Stories 18.5b et 18.7 : les textes s'écrivent dans la scène ; le flag reste éditable ici.
   it('enregistre la frappe en cours dans le dialogue quitté, pas dans le suivant', async () => {
     vi.mocked(documentsAPI.getDocument).mockImplementation(async (id: string) =>
-      id === 'A' ? documentFor('Ligne A', 'Grish') : documentFor('Ligne B', 'Valkazer'),
+      id === 'A' ? documentFor('Ligne A', 'FLAG_A') : documentFor('Ligne B', 'FLAG_B'),
     )
     const { rerender } = render(<UnityDialogueDetails filename="A.json" onClose={vi.fn()} />)
-    const field = await screen.findByDisplayValue('Grish')
-    fireEvent.change(field, { target: { value: 'Grish le forgeron' } })
+    const field = await screen.findByDisplayValue('FLAG_A')
+    fireEvent.change(field, { target: { value: 'FLAG_A_SUITE' } })
 
     rerender(<UnityDialogueDetails filename="B.json" onClose={vi.fn()} />)
 
     await waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1))
     const [docId, body] = vi.mocked(documentsAPI.putDocument).mock.calls[0]
     expect(docId).toBe('A')
-    expect((body.document.nodes as UnityDialogueNode[])[0].speaker).toBe('Grish le forgeron')
+    expect((body.document.nodes as UnityDialogueNode[])[0].consequences?.flag).toBe('FLAG_A_SUITE')
     expect((body.document.nodes as UnityDialogueNode[])[0].line).toBe('Ligne A')
-    expect(await screen.findByDisplayValue('Valkazer')).toBeInTheDocument()
+    expect(await screen.findByDisplayValue('FLAG_B')).toBeInTheDocument()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
@@ -123,7 +123,8 @@ describe('Éditer — changement de dialogue', () => {
       capabilities: { can_read: true, can_edit: false, can_delete: false, is_owner: false },
     })
     render(<UnityDialogueDetails filename="A.json" onClose={vi.fn()} />)
-    expect(await screen.findByDisplayValue('NPC')).toBeDisabled()
+    expect(await screen.findByDisplayValue('FLAG_A')).toBeDisabled()
+    expect(screen.getByTestId('edition-speaker-readonly')).toHaveTextContent('NPC')
     expect(screen.getByTestId('edition-line-readonly')).toHaveTextContent('Ligne A')
     expect(screen.getByTestId('unity-dialogue-editor-readonly')).toHaveTextContent(/mode invité/i)
   })

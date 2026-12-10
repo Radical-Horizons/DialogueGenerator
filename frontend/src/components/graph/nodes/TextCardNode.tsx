@@ -6,8 +6,9 @@
  * (titre s'il y en a un, puis la première phrase).
  *
  * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Au palier « écrire », un clic dans
- * la réplique (story 18.5b) ou dans le texte d'une réponse (story 18.6) sélectionne la carte et
- * y monte le champ d'écriture, sauf quand plusieurs cartes étaient sélectionnées ; l'en-tête dit
+ * la réplique (story 18.5b), dans le texte d'une réponse (story 18.6), sur le locuteur ou le titre
+ * (story 18.7, sans déplacement : un glisser parti de là bouge la carte) sélectionne la carte et y
+ * monte le champ d'écriture, sauf quand plusieurs cartes étaient sélectionnées ; l'en-tête dit
  * alors « EN ÉCRITURE ». Au même palier, « + Réponse » sous la liste et, au survol ou au focus
  * d'une réponse, son bouton de suppression (story 18.6, lot B).
  */
@@ -46,6 +47,8 @@ import {
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { DialogueLineField } from '../../scene/DialogueLineField'
 import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
+import { DialogueSpeakerField } from '../../scene/DialogueSpeakerField'
+import { DialogueTitleField } from '../../scene/DialogueTitleField'
 import { choiceKeyOf, maxChoicesOf } from '../../../utils/stableChoiceId'
 import { useEditingFields } from '../../scene/useEditingFields'
 import { useChoiceGestures } from '../../scene/useChoiceGestures'
@@ -504,6 +507,66 @@ function ChoiceRow({
   )
 }
 
+/**
+ * Locuteur et titre du palier « écrire », écrits sur place (story 18.7). Trop longs, le titre cède
+ * la place avant le nom ; en écriture, un champ qui n'a plus la place passe à la ligne au lieu
+ * d'être coupé.
+ */
+function WriteHeaderText({
+  nodeId,
+  hasTitle,
+  selected,
+  readOnly,
+  onEditingChange,
+}: {
+  nodeId: string
+  hasTitle: boolean
+  selected: boolean
+  readOnly: boolean
+  onEditingChange: (field: string, editing: boolean) => void
+}) {
+  const { editing, onFieldEditingChange } = useEditingFields()
+  const report = (field: string) => (next: boolean) => {
+    onFieldEditingChange(field, next)
+    onEditingChange(field, next)
+  }
+  return (
+    <div
+      data-testid="text-card-header-text"
+      style={{
+        flex: 1,
+        minWidth: 0,
+        display: 'flex',
+        flexWrap: editing ? 'wrap' : 'nowrap',
+        whiteSpace: 'nowrap',
+        color: selected ? redesignAccent.light : undefined,
+      }}
+    >
+      <DialogueSpeakerField
+        nodeId={nodeId}
+        readOnly={readOnly}
+        placeholder="PNJ"
+        style={{ flex: '0 1 auto', minWidth: 0 }}
+        canStartEditing={atMostOneCardSelected}
+        onEditingChange={report('speaker')}
+      />
+      {(hasTitle || !readOnly) && (
+        <span aria-hidden style={{ flex: 'none', whiteSpace: 'pre' }}>
+          {' · '}
+        </span>
+      )}
+      <DialogueTitleField
+        nodeId={nodeId}
+        readOnly={readOnly}
+        uppercase
+        style={{ flex: '0 1000 auto', minWidth: 48 }}
+        canStartEditing={atMostOneCardSelected}
+        onEditingChange={report('title')}
+      />
+    </div>
+  )
+}
+
 function WriteBody({
   nodeId,
   data,
@@ -809,19 +872,28 @@ export const TextCardNode = memo(function TextCardNode({
             ⋮⋮
           </span>
         )}
-        <span
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            color: selected ? redesignAccent.light : undefined,
-          }}
-        >
-          {data.speaker || 'PNJ'}
-          {tier === 'write' && data.title ? ` · ${data.title}` : ''}
-        </span>
+        {tier === 'write' ? (
+          <WriteHeaderText
+            nodeId={id}
+            hasTitle={Boolean(data.title?.trim())}
+            selected={selected}
+            readOnly={readOnly}
+            onEditingChange={onFieldEditingChange}
+          />
+        ) : (
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              color: selected ? redesignAccent.light : undefined,
+            }}
+          >
+            {data.speaker || 'PNJ'}
+          </span>
+        )}
         {writing ? (
           <span data-testid="text-card-writing" style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>
             EN ÉCRITURE

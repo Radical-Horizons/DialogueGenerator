@@ -976,11 +976,18 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       }
 
       const titleOf = (source: unknown) => (source as Record<string, unknown> | null)?.title
-      /** Titre retapé pendant le PUT : la copie envoyée ne doit pas l'écraser dans le store. */
+      const nodesOf = (source: unknown) => (source as Record<string, unknown> | null)?.nodes
+      /**
+       * Titre ou répliques écrits pendant le PUT : la copie envoyée ne doit pas les écraser dans le
+       * store, une réponse ajoutée ensuite reprojetterait le graphe depuis ce document en retard.
+       */
       const savedDocument = (): Record<string, unknown> => {
+        const latestNodes = nodesOf(get().document)
+        const editedSince = latestNodes !== nodesOf(state.document) && latestNodes !== doc.nodes
+        const saved = editedSince ? { ...doc, nodes: latestNodes } : doc
         const latest = titleOf(get().document)
-        if (latest === titleOf(state.document)) return doc
-        const next = { ...doc, title: latest }
+        if (latest === titleOf(state.document)) return saved
+        const next: Record<string, unknown> = { ...saved, title: latest }
         if (latest === undefined) delete next.title
         return next
       }

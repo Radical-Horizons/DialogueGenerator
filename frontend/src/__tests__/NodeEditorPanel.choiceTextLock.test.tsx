@@ -43,7 +43,7 @@ function dialogueNode(id: string, line: string, choices: Record<string, unknown>
   }
 }
 
-type StoreChoice = { text?: string; choiceId?: string; targetNode?: string }
+type StoreChoice = { text?: string; choiceId?: string; targetNode?: string; influenceDelta?: number }
 
 const dataOf = (nodeId: string) => useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data
 const choicesOf = (nodeId: string) => (dataOf(nodeId)?.choices ?? []) as StoreChoice[]
@@ -51,7 +51,11 @@ const choicesOf = (nodeId: string) => (dataOf(nodeId)?.choices ?? []) as StoreCh
 const writeInSitu = (nodeId: string, choiceKey: string, text: string) =>
   act(() => useGraphStore.getState().updateChoiceText(nodeId, choiceKey, text))
 const waitDebounce = () => act(() => new Promise((r) => setTimeout(r, 200)))
-const speakerField = () => screen.getByPlaceholderText('Nom du personnage')
+/** Champ témoin du panneau depuis 18.7 (locuteur en lecture seule) : l'influence d'une réponse. */
+const influenceField = () =>
+  document.querySelector('input[name="choices.0.influenceDelta"]') as HTMLInputElement
+const typeInPanel = () => fireEvent.change(influenceField(), { target: { value: '2' } })
+const influenceOf = (nodeId: string) => choicesOf(nodeId)[0].influenceDelta
 const choiceView = (index: number) => screen.getByTestId(`choice-text-${index}`)
 
 function renderPanel() {
@@ -111,13 +115,13 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
   it('scénario A : panneau ouvert sur n1, frappe dans une réponse de la carte n1 — le panneau suit, aucun flush ne la réécrit', async () => {
     renderPanel()
     await waitDebounce()
-    // Saisie en attente dans le panneau (locuteur) : son flush partira après la saisie in-situ.
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    // Saisie en attente dans le panneau : son flush partira après la saisie in-situ.
+    typeInPanel()
     writeInSitu('n1', 'c1', 'Rester un peu')
     expect(choiceView(1)).toHaveTextContent('Rester un peu')
 
     await waitDebounce()
-    expect(dataOf('n1')?.speaker).toBe('Grish')
+    expect(influenceOf('n1')).toBe(2)
     expect(choicesOf('n1')).toEqual([
       expect.objectContaining({ choiceId: 'c0', text: 'Partir', targetNode: 'n2' }),
       expect.objectContaining({ choiceId: 'c1', text: 'Rester un peu', targetNode: 'n3' }),
@@ -128,12 +132,12 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
   it('scénario B : frappe dans n1 puis clic sur n2 — n1 garde la saisie, liens intacts', async () => {
     renderPanel()
     await waitDebounce()
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    typeInPanel()
     writeInSitu('n1', 'c0', 'Partir vite')
     act(() => useGraphStore.getState().setSelectedNode('n2'))
     await waitDebounce()
 
-    expect(dataOf('n1')?.speaker).toBe('Grish')
+    expect(influenceOf('n1')).toBe(2)
     expect(choicesOf('n1').map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
       ['c0', 'Partir vite', 'n2'],
       ['c1', 'Rester', 'n3'],
@@ -150,7 +154,7 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
     })
     const { unmount } = renderPanel()
     await waitDebounce()
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    typeInPanel()
     writeInSitu('n1', 'c1', 'Rester dormir')
     // Démontage = flush synchrone du panneau, comme avant un enregistrement ou un changement de vue.
     unmount()
@@ -185,22 +189,23 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
     // Vidée dans la scène avant l'ouverture du panneau : le formulaire porte lui aussi ''.
     renderPanel()
     await waitDebounce()
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    typeInPanel()
     act(() => useGraphViewStore.getState().requestFlush())
 
     await waitFor(() => expect(useGraphViewStore.getState().flushRequested).toBe(false))
-    expect(dataOf('n1')?.speaker).toBe('Grish')
+    expect(influenceOf('n1')).toBe(2)
     expect(choicesOf('n1')[0].text).toBe('')
     expect(choicesOf('n1')[0].targetNode).toBe('n2')
   })
 
-  it('pré-flush de CTRL+Z : le panneau pousse sa saisie sans toucher au texte des réponses', async () => {
+  it('CTRL+Z dans un champ du panneau reste natif et ne touche pas au texte des réponses', async () => {
     renderPanel()
     await waitDebounce()
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    typeInPanel()
     writeInSitu('n1', 'c0', 'Partir vite')
-    fireEvent.keyDown(speakerField(), { key: 'z', ctrlKey: true })
-    expect(choicesOf('n1')[0].text).toBe('Partir vite')
+    expect(fireEvent.keyDown(influenceField(), { key: 'z', ctrlKey: true })).toBe(true)
+    await waitDebounce()
+    expect(choicesOf('n1')[0]).toMatchObject({ text: 'Partir vite', influenceDelta: 2 })
   })
 
   it('lot B : aucun bouton du panneau n’ajoute ni ne supprime une réponse', async () => {
@@ -218,10 +223,10 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
     act(() => {
       useGraphStore.getState().removeChoice('n1', 'c0')
     })
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    typeInPanel()
     await waitDebounce()
 
-    expect(dataOf('n1')?.speaker).toBe('Grish')
+    expect(influenceOf('n1')).toBe(2)
     expect(choicesOf('n1').map((c) => [c.choiceId, c.text, c.targetNode])).toEqual([
       ['c1', 'Rester écrit dans la carte', 'n3'],
     ])
@@ -237,7 +242,7 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
     })
     expect(key).toBe('choice_n1_0')
     await waitFor(() => expect(screen.getAllByTestId(/^choice-text-/)).toHaveLength(3))
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
+    typeInPanel()
     await waitDebounce()
     expect(choicesOf('n1').map((c) => [c.choiceId, c.targetNode])).toEqual([
       ['c0', 'n2'],

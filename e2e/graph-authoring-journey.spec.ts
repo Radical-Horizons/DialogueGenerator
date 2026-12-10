@@ -1,10 +1,9 @@
 /**
  * E2E : parcours d'écriture complet dans le graphe, sans LLM.
  *
- * Création d'un dialogue au titre accentué → 4 nœuds manuels (locuteur via l'inspecteur) →
- * répliques écrites dans les cartes de la scène (story 18.5b : la réplique ne s'écrit plus dans
- * le panneau) → choix reliés → autosave (« ENREGISTRÉ ») → F5 → tout est relu → export Unity.
- * Le second test couvre l'annulation (Ctrl+Z) d'une saisie dans un champ de l'inspecteur.
+ * Création d'un dialogue au titre accentué → 4 nœuds manuels → locuteurs et répliques écrits dans
+ * les cartes de la scène (stories 18.5b et 18.7 : ils ne s'écrivent plus dans le panneau) → choix reliés → autosave (« ENREGISTRÉ ») → F5 → tout est relu → export Unity.
+ * Le second test couvre l'annulation (Ctrl+Z), hors du champ, d'un locuteur écrit dans la carte.
  */
 import { test, expect, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
@@ -91,7 +90,7 @@ async function addManualNode(page: Page, graphEditor: Locator): Promise<{ id: st
   await graphEditor.getByTestId('btn-actions-dropdown').click()
   await page.getByTestId('btn-new-manual-node').click()
   const inspector = page.getByTestId('graph-inspector')
-  await expect(inspector.locator('input[name="speaker"]')).toBeVisible({ timeout: E2E_MS.graphField })
+  await expect(inspector.getByTestId('node-editor-speaker')).toBeVisible({ timeout: E2E_MS.graphField })
   const id = await readStore(page, (api) => api.getState().selectedNodeId)
   expect(id, 'le nœud créé doit être sélectionné').toBeTruthy()
   await expectNoInheritedChoices(page, inspector, id as string)
@@ -125,9 +124,21 @@ async function expectNoInheritedChoices(page: Page, inspector: Locator, nodeId: 
   await expect(inspector.getByText('Choix (0)', { exact: true })).toBeVisible()
 }
 
-async function writeSpeaker(inspector: Locator, speaker: string): Promise<void> {
-  await inspector.locator('input[name="speaker"]').fill(speaker)
-  await inspector.locator('input[name="speaker"]').press('Tab')
+/** En-tête de la carte : un clic sur le locuteur, tout remplacer, ENTRÉE (story 18.7). */
+async function writeSpeaker(page: Page, card: Locator, speaker: string): Promise<void> {
+  await card.getByTestId('dialogue-speaker-read').click()
+  await expect(card.getByRole('combobox', { name: 'Locuteur' })).toBeFocused()
+  await page.keyboard.press('Control+a')
+  await page.keyboard.type(speaker)
+  await page.keyboard.press('Enter')
+  await expect(card.getByTestId('dialogue-speaker-read')).toHaveText(speaker)
+}
+
+/** Attend l'enregistrement du document ouvert avant de quitter la page. */
+async function expectSaved(page: Page): Promise<void> {
+  await expect
+    .poll(() => readStore(page, (api) => api.getState().hasUnsavedChanges), { timeout: E2E_MS.savePut })
+    .toBe(false)
 }
 
 /** Centre la vue sur une carte à 100 % : palier « écrire », champ disponible. */
@@ -146,15 +157,14 @@ async function focusCardAtFullZoom(page: Page, nodeId: string): Promise<Locator>
 }
 
 /**
- * Vue Graphe de la scène : un clic dans la réplique de chaque carte, la frappe, ÉCHAP (story 18.5b).
  * Première ouverture en scène : la disposition des cartes est calculée puis ajustée à la vue ; on
  * attend qu'elle soit enregistrée (`nodesLR`) pour que cet ajustement ne passe pas après le zoom à 100 %.
  */
-async function writeLinesInScene(
+async function openSceneCards(
   page: Page,
   request: APIRequestContext,
   documentId: string,
-  lines: Array<[string, string]>,
+  nodeIds: string[],
 ): Promise<void> {
   await page.goto(`/scene?${new URLSearchParams({ scene: documentId, vue: 'graphe' })}`)
   await expect(page.locator('[data-card="text"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
@@ -163,13 +173,28 @@ async function writeLinesInScene(
       async () => {
         const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(documentId)}/layout`)
         const layout = ((await res.json()) as { layout?: { nodesLR?: Record<string, unknown> } }).layout
-        return lines.every(([id]) => Boolean(layout?.nodesLR?.[id]))
+        return nodeIds.every((id) => Boolean(layout?.nodesLR?.[id]))
       },
       { timeout: E2E_MS.graphLoad, message: 'disposition des cartes enregistrée sous nodesLR' },
     )
     .toBe(true)
+}
+
+/**
+ * Vue Graphe de la scène : locuteur dans l'en-tête de chaque carte (story 18.7), puis un clic dans
+ * sa réplique, la frappe, ÉCHAP (story 18.5b).
+ */
+async function writeCardsInScene(
+  page: Page,
+  request: APIRequestContext,
+  documentId: string,
+  speaker: string,
+  lines: Array<[string, string]>,
+): Promise<void> {
+  await openSceneCards(page, request, documentId, lines.map(([id]) => id))
   for (const [nodeId, line] of lines) {
     const card = await focusCardAtFullZoom(page, nodeId)
+    await writeSpeaker(page, card, speaker)
     await card.getByTestId('dialogue-line-read').click()
     await expect(card.getByRole('textbox')).toBeFocused()
     await page.keyboard.type(line)
@@ -263,22 +288,17 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     await expect.poll(() => readStore(page, (api) => api.getState().documentId)).toBe(documentId)
 
     const d = await addManualNode(page, graphEditor)
-    await writeSpeaker(d.inspector, 'Aubergiste')
     const c = await addManualNode(page, graphEditor)
-    await writeSpeaker(c.inspector, 'Aubergiste')
     const b = await addManualNode(page, graphEditor)
-    await writeSpeaker(b.inspector, 'Aubergiste')
     const a = await addManualNode(page, graphEditor)
-    await writeSpeaker(a.inspector, 'Aubergiste')
-    // Le locuteur part au store après son debounce : attendre l'enregistrement avant de quitter `/`.
     await expect
       .poll(
-        async () => (await readPersistedDocument(request, documentId as string)).nodes.map((n) => n.speaker),
-        { timeout: E2E_MS.savePut, message: 'les quatre locuteurs doivent être enregistrés' },
+        async () => (await readPersistedDocument(request, documentId as string)).nodes.length,
+        { timeout: E2E_MS.savePut, message: 'les quatre nœuds doivent être enregistrés avant de quitter `/`' },
       )
-      .toEqual(['Aubergiste', 'Aubergiste', 'Aubergiste', 'Aubergiste'])
+      .toBe(4)
 
-    await writeLinesInScene(page, request, documentId, [
+    await writeCardsInScene(page, request, documentId, 'Aubergiste', [
       [a.id, LINES.a],
       [b.id, LINES.b],
       [c.id, LINES.c],
@@ -290,6 +310,12 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
         { timeout: E2E_MS.savePut, message: 'les répliques écrites dans la scène doivent être enregistrées' },
       )
       .toEqual(Object.values(LINES).sort())
+    await expect
+      .poll(
+        async () => (await readPersistedDocument(request, documentId as string)).nodes.map((n) => n.speaker),
+        { timeout: E2E_MS.savePut, message: 'les quatre locuteurs doivent être enregistrés' },
+      )
+      .toEqual(['Aubergiste', 'Aubergiste', 'Aubergiste', 'Aubergiste'])
 
     // Story 18.6 lot B : les réponses s'ajoutent et s'écrivent dans les cartes de la scène.
     await addResponsesInScene(page, documentId, [
@@ -352,9 +378,7 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     ).toEqual(Object.values(RESPONSES).sort())
 
     // Pas l'indicateur visuel : à 1280 px la barre passe en mode étroit et n'affiche pas le libellé mono.
-    await expect
-      .poll(() => readStore(page, (api) => api.getState().hasUnsavedChanges), { timeout: E2E_MS.savePut })
-      .toBe(false)
+    await expectSaved(page)
     const persistedBeforeReload = await readPersistedDocument(request, documentId)
     expect(persistedBeforeReload.title).toBe(title)
 
@@ -398,36 +422,30 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     expect(linksByLine(exported.nodes!)).toEqual(expectedLinks.sort())
   })
 
-  test('Ctrl+Z après une saisie dans l’inspecteur restaure le texte précédent', async ({ page, request }, testInfo) => {
+  test('Ctrl+Z après une saisie dans la carte restaure le texte précédent', async ({ page, request }, testInfo) => {
     const title = `${uniqueTitle(testInfo)} annulation`
     documentId = titleToDocumentId(title)
     await deleteDocument(request, documentId)
 
     const graphEditor = await createDialogueFromGraphSection(page, title)
     const node = await addManualNode(page, graphEditor)
-    await writeSpeaker(node.inspector, 'Aubergiste')
-    await expect
-      .poll(() => readStore(page, (api) => api.getState().hasUnsavedChanges), { timeout: E2E_MS.savePut })
-      .toBe(false)
+    await expectSaved(page)
+    await openSceneCards(page, request, documentId, [node.id])
+    const card = await focusCardAtFullZoom(page, node.id)
+    await writeSpeaker(page, card, 'Aubergiste')
 
     // Une pause d'au moins 1 s clôt l'étape d'annulation (nodeSlice UNDO_COALESCE_WINDOW_MS) :
     // sans elle, la réécriture se fond dans la même rafale que la saisie initiale.
-    // Story 18.5b : la réplique est en lecture seule dans le panneau, le locuteur sert de témoin.
     await page.waitForTimeout(1200)
-    const speakerField = node.inspector.locator('input[name="speaker"]')
-    await speakerField.fill('Tavernier')
-    await speakerField.press('Tab')
+    await writeSpeaker(page, card, 'Tavernier')
     const speakerInStore = (): Promise<string | undefined> =>
-      readStore(page, (api) => {
-        const st = api.getState()
-        return st.nodes.find((n) => n.id === st.selectedNodeId)?.data.speaker
-      })
+      readStore(page, (api) => api.getState().nodes.find((n) => n.type === 'dialogueNode')?.data.speaker)
     await expect.poll(speakerInStore).toBe('Tavernier')
 
     // Hors champ de saisie : c'est l'annulation du graphe qui est visée, pas celle du navigateur.
     await page.locator('body').press('Control+z')
 
     await expect.poll(speakerInStore).toBe('Aubergiste')
-    await expect(speakerField).toHaveValue('Aubergiste')
+    await expect(card.getByTestId('dialogue-speaker-read')).toHaveText('Aubergiste')
   })
 })

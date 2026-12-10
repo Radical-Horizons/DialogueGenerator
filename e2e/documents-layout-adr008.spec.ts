@@ -167,17 +167,20 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     await loginAndGotoGraph(page, fixtureId)
     const selectedFile = await selectFirst(page, fixtureFilename)
 
-    const stamp = Date.now()
-    const speakerVal = `SPK_${stamp}`
-
     // Cliquer sur le premier nœud pour l'éditer
     await page.locator('.react-flow__node').first().click()
     await openNodeEditor(page)
 
-    // Remplir les champs — l'UI doit refléter immédiatement les nouvelles valeurs
-    await page.locator('input[name="speaker"]').fill(speakerVal)
-    await expect(page.locator('input[name="speaker"]')).toHaveValue(speakerVal, { timeout: E2E_MS.control })
-    // Story 18.5b : la réplique s'écrit dans la scène ; le panneau la montre en lecture seule.
+    // Un champ que le panneau écrit encore : l'UI doit refléter immédiatement la nouvelle valeur.
+    const influence = page.locator('input[name="choices.0.influenceDelta"]')
+    await influence.fill('2')
+    await expect(influence).toHaveValue('2', { timeout: E2E_MS.control })
+    await influence.press('Tab')
+    // Stories 18.5b et 18.7 : réplique, locuteur et titre s'écrivent dans la scène ; le panneau
+    // les montre en lecture seule.
+    await expect(page.getByTestId('node-editor-speaker')).toHaveText('E2E')
+    await expect(page.getByTestId('node-editor-title')).toHaveText('Sans titre')
+    await expect(page.locator('input[name="speaker"], input[name="title"]')).toHaveCount(0)
     const lineView = page.getByTestId('node-editor-line')
     await expect(lineView).toHaveAttribute('aria-readonly', 'true')
     await expect(page.getByTestId('node-editor-write-in-scene')).toHaveAttribute(
@@ -196,6 +199,8 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     // Vérifier que le fichier sur disque contient des nœuds valides
     const nodes = await readDialogueViaApi(request, selectedFile)
     expect(nodes.length).toBeGreaterThanOrEqual(1)
+    expect(nodes[0]).toMatchObject({ speaker: 'E2E', choices: [{ text: 'Go', influenceDelta: 2 }] })
+    expect(nodes[0]).not.toHaveProperty('title')
     // Chaque nœud doit avoir un id (structure Unity minimale valide)
     for (const node of nodes) {
       expect((node as { id?: string }).id).toBeTruthy()

@@ -515,6 +515,51 @@ describe('graphStore - document SoT load/save', () => {
       expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
     })
 
+    it('textes écrits pendant l’envoi : le retour du PUT ne remet pas la copie envoyée, « + Réponse » les garde (18.7)', async () => {
+      vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+        document: sampleDocument,
+        schemaVersion: '1.1.0',
+        revision: 1,
+      })
+      vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: sampleLayout, revision: 1 })
+      let resolveDocumentSave!: (value: { revision: number }) => void
+      let resolveLayoutSave!: (value: { revision: number }) => void
+      vi.mocked(documentsAPI.putDocument).mockImplementation(
+        () => new Promise((resolve) => { resolveDocumentSave = resolve }),
+      )
+      vi.mocked(documentsAPI.putLayout).mockImplementation(
+        () => new Promise((resolve) => { resolveLayoutSave = resolve }),
+      )
+      const store = () => useGraphStore.getState()
+      const write = (patch: Record<string, unknown>) =>
+        store().updateNode('START', {
+          data: { ...store().nodes.find((n) => n.id === 'START')!.data, ...patch },
+        })
+      const started = () =>
+        (store().document as { nodes: Array<Record<string, unknown>> }).nodes.find((n) => n.id === 'START')!
+
+      await store().loadDialogueByDocumentId('test-doc')
+      write({ line: 'Envoyée' })
+      const savePromise = store().saveDialogue()
+      write({ speaker: 'Korga' })
+      resolveDocumentSave({ revision: 2 })
+      await vi.waitFor(() => expect(documentsAPI.putLayout).toHaveBeenCalled())
+      expect(started()).toMatchObject({ line: 'Envoyée', speaker: 'Korga' })
+
+      write({ title: 'Le pacte' })
+      resolveLayoutSave({ revision: 2 })
+      await savePromise
+      expect(started()).toMatchObject({ line: 'Envoyée', speaker: 'Korga', title: 'Le pacte' })
+
+      store().addChoice('START')
+      expect(store().nodes.find((n) => n.id === 'START')!.data).toMatchObject({
+        line: 'Envoyée',
+        speaker: 'Korga',
+        title: 'Le pacte',
+      })
+      expect(store().hasUnsavedChanges).toBe(true)
+    })
+
     it('ignore un échec tardif après navigation et nettoie isSaving via le nouveau chargement', async () => {
       vi.mocked(documentsAPI.getDocument).mockResolvedValue({
         document: sampleDocument,
