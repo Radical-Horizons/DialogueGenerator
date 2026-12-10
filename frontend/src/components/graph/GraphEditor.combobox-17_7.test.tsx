@@ -335,6 +335,15 @@ describe('GraphEditor — inspecteur du nœud sélectionné (2e)', () => {
     expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
   })
 
+  it('en scène, la demande d’une carte créée va à son champ : le panneau reste en lecture (story 18.9)', async () => {
+    mockGraphView.nodeEditRequest = 'n1'
+    render(<GraphEditor mode="scene" />)
+
+    expect(await screen.findByTestId('node-summary-mock')).toBeInTheDocument()
+    expect(screen.queryByTestId('node-editor-panel-mock')).not.toBeInTheDocument()
+    expect(mockGraphView.clearNodeEditRequest).not.toHaveBeenCalled()
+  })
+
   it('une demande pour un autre nœud laisse la lecture', async () => {
     mockGraphView.nodeEditRequest = 'autre'
     render(<GraphEditor />)

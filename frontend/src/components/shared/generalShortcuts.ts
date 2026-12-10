@@ -10,6 +10,10 @@
  * ALT+1 et ALT+2 sont écoutées par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe ;
  * ALT+3 n'entrera ici qu'avec la vue Jouer. TAB et CTRL+CLIC sont écoutés par la vue Script
  * (`ScriptView`), seulement quand aucun contrôle n'a le focus pour TAB.
+ *
+ * Dans une scène (story 18.9), TAB, MAJ+TAB, ENTRÉE et ÉCHAP sont aussi les touches de la carte et
+ * du bloc (`GraphCanvas`, `fieldChain`) ; l'aide dédoublonne par touche, d'où une seule entrée par
+ * touche qui dit les deux vues.
  */
 export interface ShortcutHelpEntry {
   key: string
@@ -23,12 +27,28 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: '/', description: 'Filtrer dans le panneau de gauche' },
   { key: 'ctrl+,', description: 'Ouvrir les options' },
   { key: 'ctrl+\\', description: 'Entrer / sortir du mode écriture' },
-  { key: 'escape', description: 'Fermer les modals/panels' },
+  {
+    key: 'escape',
+    description: 'Fermer les modals/panels ; scène : sortir du champ vers la carte, puis désélectionner la carte',
+  },
   { key: 'alt+n', description: 'Nouvelle scène' },
   { key: 'ctrl+j', description: 'Aller à une réplique' },
   { key: 'alt+1', description: 'Vue Script de la scène' },
   { key: 'alt+2', description: 'Vue Graphe de la scène' },
-  { key: 'tab', description: 'Suite vide suivante (vue Script)' },
+  {
+    key: 'tab',
+    description:
+      'Scène : champ ou bouton suivant de la carte ou du bloc, puis carte suivante (Graphe) ou suite vide suivante (Script)',
+  },
+  {
+    key: 'shift+tab',
+    description: 'Scène : champ précédent ; avant le locuteur, retour à la carte (Graphe) ou suite vide précédente (Script)',
+  },
+  {
+    key: 'enter',
+    description:
+      'Scène : sur une carte (ou ESPACE), la sélectionner et écrire sa réplique, curseur en fin ; aperçu de scénario : continuer',
+  },
   { key: 'ctrl+clic', description: 'Ouvrir la réplique dans le graphe (vue Script)' },
 ]
 

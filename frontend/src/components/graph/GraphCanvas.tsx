@@ -4,7 +4,7 @@
  * Les handlers événementiels sont délégués à useReactFlowHandlers.
  */
 import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
   redesignAccent,
@@ -32,9 +32,12 @@ import { TextCardNode } from './nodes/TextCardNode'
 import { TextCardCanvasHiddenContext } from './nodes/textCardCanvasContext'
 import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
+import { enterCreatedTextCard, enterTextCard } from './enterTextCard'
+import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
 import {
   TEXT_CARD_DRAG_HANDLE_CLASS,
+  TEXT_CARD_NODE_CLASS,
   textCardLabel,
   textCardsDirection,
   toTextCardEdges,
@@ -433,6 +436,15 @@ export interface GraphCanvasProps {
   hidden?: boolean
 }
 
+/** Focus venu du clavier (`:focus-visible`) ; un moteur qui ignore le sélecteur compte comme clavier. */
+function hasKeyboardFocus(element: HTMLElement): boolean {
+  try {
+    return element.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
+
 export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCanvasProps) {
   const {
     nodes: storeNodes,
@@ -476,6 +488,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     }))
   )
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
+  const sceneReadOnly = useSceneReadOnly()
   const showGraphMinimap = useUiLayoutStore((s) => s.showGraphMinimap)
   const toggleGraphMinimap = useUiLayoutStore((s) => s.toggleGraphMinimap)
   // Cartes de texte de la scène (story 20.7), posé par `GraphEditor mode="scene"`.
@@ -688,7 +701,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       addNode(node)
       connectNodes(dropChoiceMenu.sourceNodeId, node.id, choiceIndexFromDrop, 'choice', dropChoiceMenu.sourceHandleId)
     })
-    setSelectedNode(node.id)
+    if (!enterCreatedTextCard(node.id)) setSelectedNode(node.id)
     setDropChoiceMenu(null)
   }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, createEmptyNode, addNode, connectNodes, linkTestOutcome, disconnectNodes, setSelectedNode])
 
@@ -901,6 +914,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       if (node.type !== 'dialogueNode') return enriched
       return {
         ...enriched,
+        // Porte l'anneau de focus de la carte (story 18.9, `index.css`).
+        className: TEXT_CARD_NODE_CLASS,
         dragHandle: `.${TEXT_CARD_DRAG_HANDLE_CLASS}`,
         data: { ...enriched.data, incomingOutcomes, absentTargets },
       }
@@ -1033,13 +1048,46 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     [minimapSize.height, minimapSize.width]
   )
 
+  /**
+   * Carte focalisée au clavier (story 18.9), avant React Flow, qui ferait d'ENTRÉE et d'ESPACE une
+   * bascule de sélection et d'ÉCHAP une désélection suivie d'une perte du focus. ENTRÉE ou ESPACE :
+   * la carte seule sélectionnée, sa réplique ouverte (invité : sélection seule). ÉCHAP : désélection,
+   * le focus reste sur la carte. Recevoir le focus ne change rien (WCAG 3.2.1).
+   */
+  const onCardKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape') return
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return
+    const wrapper = event.target as HTMLElement
+    if (!wrapper.classList?.contains(TEXT_CARD_NODE_CLASS)) return
+    const nodeId = wrapper.getAttribute('data-id')
+    if (!nodeId) return
+    if (event.key === 'Escape') {
+      // Rien de sélectionné : ÉCHAP reste aux gestionnaires globaux (popover, tiroir).
+      if (useGraphStore.getState().selectedNodeIds.length === 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      useGraphStore.getState().clearSelection()
+      return
+    }
+    // Carte focalisée par un clic : ESPACE reste la touche de panoramique de React Flow.
+    if (event.key === ' ' && !hasKeyboardFocus(wrapper)) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.repeat) return
+    enterTextCard(nodeId, !sceneReadOnly)
+  }
+
   const onMove = (event: unknown, newViewport: Viewport) => {
     setViewport(newViewport)
     if (textCards) zoomTierHandlers.onGestureMove(event)
   }
 
   return (
-    <div ref={ref} style={{ width: '100%', height: '100%', position: 'relative' }}>
+    <div
+      ref={ref}
+      style={{ width: '100%', height: '100%', position: 'relative' }}
+      onKeyDownCapture={textCards && !hidden ? onCardKeyDownCapture : undefined}
+    >
       <GraphCanvasInner hidden={hidden} />
       {textCards && <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />}
       <TextCardCanvasHiddenContext.Provider value={hidden}>
@@ -1220,6 +1268,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
             const node = createEmptyNode(paneMenu.position ?? undefined)
             addNode(node)
             setPaneMenu(null)
+            enterCreatedTextCard(node.id)
           }}
           onAutoLayout={() => {
             // Les cartes de la scène gardent la direction choisie dans « Disposer ▾ ».

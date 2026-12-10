@@ -25,6 +25,8 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { placeCaretAfterRestore } from '../../utils/restoredCaret'
+import { lastInteractionWasKeyboard } from '../../utils/inputModality'
+import { chainStopProps, focusOpenedField, useChainLeave, useChainOpen, useFieldChainHost } from './fieldChain'
 import { InSituSuggestionList } from './InSituSuggestionList'
 import { useInSituEditing } from './useInSituEditing'
 
@@ -115,7 +117,12 @@ export function InSituLineField({
 }: InSituLineFieldProps) {
   const [hovered, setHovered] = useState(false)
   const { active, open, close } = useInSituEditing(targetKey, readOnly, onEditingChange)
+  const host = useFieldChainHost()
+  const inChain = host.chain && !readOnly
+  /** Ouvert au clavier : seul cas où le champ porte l'anneau de focus (story 18.9). */
+  const [keyboardRing, setKeyboardRing] = useState(false)
   const readRef = useRef<HTMLSpanElement>(null)
+  const activeRef = useRef<HTMLSpanElement>(null)
   const fieldRef = useRef<HTMLInputElement>(null)
   const pendingCaretRef = useRef<number | null>(null)
   const focusReadRef = useRef(false)
@@ -147,10 +154,23 @@ export function InSituLineField({
     setActiveIndex(-1)
     setDraft(shown)
     setHovered(false)
+    setKeyboardRing(lastInteractionWasKeyboard())
     open()
   }
 
+  // Atteint par TAB dans la chaîne de l'hôte : curseur en fin (story 18.9).
+  useChainOpen(readRef, inChain && !active, () => {
+    if (canStartEditing && !canStartEditing()) return
+    startEditing(shown.length)
+  })
+
+  /** ENTRÉE ou ÉCHAP : le focus revient à l'hôte (la carte) s'il le demande, sinon à la lecture. */
   const leave = () => {
+    if (host.onExit) {
+      close()
+      host.onExit()
+      return
+    }
     focusReadRef.current = true
     close()
   }
@@ -162,6 +182,12 @@ export function InSituLineField({
     setActiveIndex(-1)
     onCommit(text)
   }
+
+  // TAB vers l'arrêt suivant : la suggestion surlignée est prise, comme avec ENTRÉE.
+  useChainLeave(activeRef, inChain && active, () => {
+    const option = options[activeIndex]
+    if (option !== undefined) commit(option)
+  })
 
   // Non contrôlé, comme `InSituTextField` : seul un changement venu du store (undo, redo) remplace
   // le texte affiché. Vidé par l'auteur, le champ reste vide au lieu de reprendre le repli.
@@ -190,8 +216,8 @@ export function InSituLineField({
     const caret = pendingCaretRef.current
     if (!field || caret === null) return
     pendingCaretRef.current = null
-    field.focus({ preventScroll: true })
     field.setSelectionRange(caret, caret)
+    focusOpenedField(field)
   }, [active])
 
   // Un appui ailleurs retire le focus dès le `mousedown`. Fermer là replierait l'en-tête de la carte,
@@ -303,9 +329,9 @@ export function InSituLineField({
   }
 
   const onReadKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
-    if (event.key !== 'Enter' && event.key !== 'F2') return
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'F2') return
     // ENTRÉE tenue en sortant du champ : sa répétition arrive ici, elle ne doit pas le rouvrir.
-    if (event.key === 'Enter' && event.repeat) {
+    if (event.key !== 'F2' && event.repeat) {
       event.preventDefault()
       event.stopPropagation()
       return
@@ -329,8 +355,10 @@ export function InSituLineField({
     }
     return (
       <span
+        ref={activeRef}
         data-testid={`${testIdPrefix}-field`}
         data-editing="true"
+        {...(inChain ? chainStopProps : {})}
         style={{
           ...boxStyle,
           ...style,
@@ -348,7 +376,8 @@ export function InSituLineField({
           ref={fieldRef}
           type="text"
           data-store-undo
-          className="nodrag nopan"
+          data-focus-ring={keyboardRing ? '' : undefined}
+          className="nodrag nopan dg-in-situ-field"
           aria-label={label}
           aria-describedby={hintId}
           {...(suggest
@@ -376,7 +405,6 @@ export function InSituLineField({
             margin: 0,
             padding: 0,
             border: 'none',
-            outline: 'none',
             background: 'transparent',
             color: redesignText.strong,
             caretColor: redesignAccent.base,
@@ -408,8 +436,9 @@ export function InSituLineField({
     <span
       ref={readRef}
       data-testid={`${testIdPrefix}-read`}
+      {...(inChain ? chainStopProps : {})}
       role={readOnly ? undefined : 'button'}
-      tabIndex={readOnly ? undefined : 0}
+      tabIndex={readOnly ? undefined : host.tabbable ? 0 : -1}
       aria-label={readOnly ? undefined : `${label} : ${shown || placeholder}, Entrée pour écrire`}
       title={shown || undefined}
       onPointerDown={

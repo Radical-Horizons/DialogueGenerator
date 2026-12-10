@@ -11,6 +11,7 @@ import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { matchingSpeakers, sceneCastNames } from '../../utils/speakerSuggestions'
 import { DialogueSpeakerField } from './DialogueSpeakerField'
 import { DialogueTitleField } from './DialogueTitleField'
+import { FieldChainContext, FIELD_CHAIN_ATTR, chainStopProps, handleFieldChainKeyDown } from './fieldChain'
 
 const ref = (name: string) => ({ entryId: null, name })
 const SHEET = {
@@ -118,6 +119,30 @@ describe('DialogueSpeakerField', () => {
     expect(input()).toBeNull()
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(speakerRead()).toHaveFocus()
+  })
+
+  it('suggestion surlignée puis TAB dans la chaîne : la suggestion est prise, l’arrêt suivant reçoit le focus (story 18.9)', () => {
+    render(
+      <FieldChainContext.Provider value={{ chain: true, tabbable: false }}>
+        <article
+          {...{ [FIELD_CHAIN_ATTR]: '' }}
+          onKeyDownCapture={(event) =>
+            handleFieldChainKeyDown(event, { fromReads: true, onBoundary: () => false })
+          }
+        >
+          <DialogueSpeakerField nodeId="N1" readOnly={false} placeholder="PNJ" />
+          <button type="button" tabIndex={-1} {...chainStopProps}>
+            Suivant
+          </button>
+        </article>
+      </FieldChainContext.Provider>
+    )
+    fireEvent.click(speakerRead())
+    type('grish tvok')
+    key('ArrowDown')
+    key('Tab')
+    expect(dataOf()).toEqual({ ...DATA, speaker: "Grish T'vok" })
+    expect(screen.getByRole('button', { name: 'Suivant' })).toHaveFocus()
   })
 
   it('« grish tvok » puis clic sur la suggestion : même résultat, le clic ne remonte pas à la carte', () => {
@@ -348,6 +373,16 @@ describe('DialogueTitleField', () => {
     expect(input()).toHaveAccessibleDescription('Entrée ou Échap pour sortir')
     expect(input().selectionStart).toBe('Le pacte'.length)
     expect(within(screen.getByTestId('dialogue-title-field')).queryByRole('listbox')).toBeNull()
+  })
+
+  it('ESPACE ouvre aussi, curseur en fin ; tenue, sa répétition ne rouvre pas (story 18.9)', () => {
+    renderTitle()
+    fireEvent.keyDown(titleRead(), { key: ' ' })
+    expect(input()).toHaveFocus()
+    expect(input().selectionStart).toBe('Le pacte'.length)
+    key('Escape')
+    expect(fireEvent.keyDown(titleRead(), { key: ' ', repeat: true })).toBe(false)
+    expect(input()).toBeNull()
   })
 
   it('ENTRÉE tenue : la répétition ne rouvre pas le champ et ne remonte pas à l’hôte', () => {

@@ -4,8 +4,12 @@
  * le texte d'une réponse (story 18.6), sur le locuteur ou le titre (story 18.7) y monte le champ
  * d'écriture ; l'en-tête dit alors « EN ÉCRITURE ». « + Réponse » et la suppression d'une réponse
  * s'y font aussi (lot B).
+ *
+ * Au clavier (story 18.9), TAB dans un champ ouvert ou sur un bouton du bloc suit la même chaîne que
+ * la carte : locuteur, titre, réplique, chaque réponse et ses boutons, « + Réponse ». Au-delà des
+ * bouts, TAB garde le sens du Script (suite vide suivante, `onChainBoundary`).
  */
-import type { ReactNode, Ref } from 'react'
+import { useMemo, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { DialogueSpeakerField } from '../DialogueSpeakerField'
 import { DialogueTitleField } from '../DialogueTitleField'
@@ -13,6 +17,13 @@ import { useGraphStore } from '../../../store/graphStore'
 import { useEditingFields } from '../useEditingFields'
 import { useChoiceGestures } from '../useChoiceGestures'
 import { useFocusAddAfterRemoval } from '../choiceRowGestures'
+import {
+  chainStopProps,
+  FIELD_CHAIN_ATTR,
+  FieldChainContext,
+  handleFieldChainKeyDown,
+  type FieldChainHost,
+} from '../fieldChain'
 import { maxChoicesOf } from '../../../utils/stableChoiceId'
 import {
   redesignAccent,
@@ -103,6 +114,7 @@ export function ScriptBlock({
   playerName,
   onFollow,
   onOpenInGraph,
+  onChainBoundary,
   articleRef,
   readOnly,
 }: {
@@ -115,6 +127,8 @@ export function ScriptBlock({
   /** CTRL+CLIC (hors bouton) : ouvrir la réplique dans le graphe. */
   onOpenInGraph?: (nodeId: string) => void
   articleRef?: Ref<HTMLElement>
+  /** TAB au-delà du premier ou du dernier arrêt de la chaîne : vrai si le Script l'a pris. */
+  onChainBoundary?: (backwards: boolean) => boolean
 }) {
   const { node, title, link, stepIndex, step } = block
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
@@ -129,7 +143,9 @@ export function ScriptBlock({
     if (removeChoice(choiceKey)) afterRemoval()
   }
   const canAdd = !readOnly && choices.length < maxChoicesOf(node)
+  const chainHost = useMemo<FieldChainHost>(() => ({ chain: true, tabbable: true }), [])
   return (
+    <FieldChainContext.Provider value={chainHost}>
     <article
       ref={articleRef}
       data-block={node.id}
@@ -142,6 +158,13 @@ export function ScriptBlock({
         event.stopPropagation()
         onOpenInGraph(node.id)
       }}
+      {...{ [FIELD_CHAIN_ATTR]: '' }}
+      onKeyDownCapture={(event) =>
+        handleFieldChainKeyDown(event, {
+          fromReads: false,
+          onBoundary: (backwards) => onChainBoundary?.(backwards) ?? false,
+        })
+      }
       style={{ scrollMarginTop: 34 }}
     >
       {link && (
@@ -212,6 +235,7 @@ export function ScriptBlock({
               ref={addButtonRef}
               type="button"
               data-testid="script-add-choice"
+              {...chainStopProps}
               onClick={addChoice}
               style={{ ...scriptAddChoiceButtonStyle, marginTop: 9, paddingLeft: 0 }}
             >
@@ -221,5 +245,6 @@ export function ScriptBlock({
         </div>
       )}
     </article>
+    </FieldChainContext.Provider>
   )
 }

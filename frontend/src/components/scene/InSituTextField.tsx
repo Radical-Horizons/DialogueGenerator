@@ -27,6 +27,8 @@ import {
 } from '../../theme/redesignTokens'
 import { parseDialogueLine, visibleDialogueBlocks } from '../../utils/dialogueLineBlocks'
 import { placeCaretAfterRestore } from '../../utils/restoredCaret'
+import { lastInteractionWasKeyboard } from '../../utils/inputModality'
+import { chainStopProps, focusOpenedField, useChainOpen, useFieldChainHost } from './fieldChain'
 import { useInSituEditing } from './useInSituEditing'
 
 /** Écrit en minuscules : c'est aussi la description lue par le lecteur d'écran. */
@@ -182,6 +184,11 @@ export function InSituTextField({
 }: InSituTextFieldProps) {
   const [hovered, setHovered] = useState(false)
   const { active, open, close } = useInSituEditing(targetKey, readOnly, onEditingChange)
+  const host = useFieldChainHost()
+  // Anneau de focus du champ ouvert : seulement s'il a été ouvert au clavier (`:focus-visible`
+  // vaut toujours pour un champ de texte, même ouvert au clic).
+  const [keyboardRing, setKeyboardRing] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
   const readRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<[number, number] | null>(null)
@@ -194,11 +201,18 @@ export function InSituTextField({
     pendingSelectionRef.current = selection
     pendingScrollRef.current = readRef.current?.scrollTop ?? 0
     setHovered(false)
+    setKeyboardRing(lastInteractionWasKeyboard())
     open()
   }
 
   const valueRef = useRef(value)
   valueRef.current = value
+
+  // Atteint par TAB dans la chaîne de l'hôte : curseur en fin (story 18.9).
+  useChainOpen(containerRef, host.chain && !readOnly && !active, () => {
+    if (canStartEditing && !canStartEditing()) return
+    startEditing([valueRef.current.length, valueRef.current.length])
+  })
   const onEditRequestServedRef = useRef(onEditRequestServed)
   onEditRequestServedRef.current = onEditRequestServed
   useEffect(() => {
@@ -209,6 +223,7 @@ export function InSituTextField({
     pendingSelectionRef.current = [end, end]
     pendingScrollRef.current = readRef.current?.scrollHeight ?? 0
     setHovered(false)
+    setKeyboardRing(lastInteractionWasKeyboard())
     open()
   }, [editRequested, readOnly, open])
 
@@ -246,9 +261,9 @@ export function InSituTextField({
     const selection = pendingSelectionRef.current
     if (!field || selection === null) return
     pendingSelectionRef.current = null
-    field.focus({ preventScroll: true })
-    field.scrollTop = pendingScrollRef.current
     field.setSelectionRange(selection[0], selection[1])
+    focusOpenedField(field)
+    field.scrollTop = pendingScrollRef.current
   }, [active])
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -277,7 +292,13 @@ export function InSituTextField({
   }
 
   const onReadKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' && event.key !== 'F2') return
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'F2') return
+    // Touche tenue : le champ s'ouvre une fois, ses répétitions n'écrivent rien dedans.
+    if (event.key !== 'F2' && event.repeat) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
     if (canStartEditing && !canStartEditing()) return
     event.preventDefault()
     event.stopPropagation()
@@ -292,13 +313,19 @@ export function InSituTextField({
     undefined
 
   return (
-    <div data-testid={`${testIdPrefix}-field`} data-editing={active ? 'true' : undefined}>
+    <div
+      ref={containerRef}
+      data-testid={`${testIdPrefix}-field`}
+      data-editing={active ? 'true' : undefined}
+      {...(host.chain && !readOnly ? chainStopProps : {})}
+    >
       {active ? (
         <>
           <textarea
             ref={fieldRef}
             data-store-undo
-            className="nodrag nopan nowheel"
+            data-focus-ring={keyboardRing ? '' : undefined}
+            className="nodrag nopan nowheel dg-in-situ-field"
             aria-label={label}
             aria-describedby={describedBy ? `${hintId} ${describedBy}` : hintId}
             placeholder={fieldPlaceholder}
@@ -315,7 +342,6 @@ export function InSituTextField({
               ...boxStyle,
               resize: 'none',
               border: 'none',
-              outline: 'none',
               background: redesignSurface.panel,
               boxShadow: `inset 0 0 0 1px ${redesignAccent.base}`,
               caretColor: redesignAccent.base,
@@ -332,7 +358,7 @@ export function InSituTextField({
           data-testid={`${testIdPrefix}-read`}
           role={readOnly ? undefined : 'button'}
           className={readClassName}
-          tabIndex={readOnly ? undefined : 0}
+          tabIndex={readOnly ? undefined : host.tabbable ? 0 : -1}
           aria-label={readOnly ? undefined : `${label}, Entrée pour écrire`}
           aria-describedby={describedBy}
           onClick={onReadClick}

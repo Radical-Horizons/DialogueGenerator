@@ -24,6 +24,7 @@ import { useGraphStore } from '../store/graphStore'
 import { buildSavePayload } from '../store/slices/persistenceSlice'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
+import { useAuthStore } from '../store/authStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { revealTallCardViewportY, textCardNodeSize, TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
@@ -413,6 +414,20 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(choice(1).testFailureNode).toBeUndefined()
     })
 
+    it('lâché dans le vide, « Nœud vide » : la carte créée seule sélectionnée, curseur dans sa réplique (story 18.9)', () => {
+      useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
+      useGraphStore.setState({ canEditDocument: true, selectedNodeId: 'START', selectedNodeIds: ['START', 'a'] })
+      renderCanvas()
+      drop('choice:c1')
+      fireEvent.click(screen.getByRole('button', { name: 'Échec' }))
+      fireEvent.click(screen.getByRole('button', { name: /nœud vide/i }))
+      const target = choice(1).testFailureNode as string
+      expect(useGraphStore.getState().selectedNodeIds).toEqual([target])
+      const field = window.document.querySelector('textarea[aria-label^="Réplique"]') as HTMLTextAreaElement
+      expect(field).toHaveFocus()
+      expect(window.document.querySelector(`.react-flow__node[data-id="${target}"]`)).toContainElement(field)
+    })
+
     it('port d’issue lâché dans le vide, « Générer » : le panneau s’ouvre sur cette issue seule', () => {
       renderCanvas()
       drop('choice:c1')
@@ -580,6 +595,156 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       const before = useGraphStore.getState().selectedNodeIds
       act(() => onNodesChange([{ type: 'select', id: frames()[0].id, selected: true }]))
       expect(useGraphStore.getState().selectedNodeIds).toBe(before)
+    })
+  })
+
+  describe('clavier sur la carte et création (story 18.9)', () => {
+    const wrapper = (id = 'START') =>
+      window.document.querySelector(`.react-flow__node[data-id="${id}"]`) as HTMLElement
+    const openLine = () => window.document.querySelector('textarea[aria-label^="Réplique"]')
+    // jsdom ne mesure pas le canvas, `onInit` ne part pas : l'instance se pose à la main.
+    const spyCenter = () => {
+      act(() => useGraphViewStore.getState().registerReactFlowInstance(instance))
+      return vi.spyOn(instance, 'setCenter')
+    }
+
+    beforeEach(() => {
+      useGraphStore.setState({ selectedNodeId: null, selectedNodeIds: [], canEditDocument: true })
+      useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
+      useGraphViewStore.getState().clearNodeEditRequest()
+    })
+    afterEach(() => useGraphViewStore.getState().registerReactFlowInstance(null))
+
+    it('la carte porte la classe de son anneau de focus ; recevoir le focus ne change rien', () => {
+      renderCanvas()
+      expect(byId('START').className).toBe('dg-text-card')
+      act(() => wrapper().focus())
+      expect(wrapper()).toHaveFocus()
+      expect(useGraphStore.getState().selectedNodeIds).toEqual([])
+      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+    })
+
+    it('ENTRÉE à 50 % : vue à 100 % centrée sur la carte, carte seule sélectionnée, réplique ouverte curseur en fin', () => {
+      renderCanvas()
+      zoomTo(0.5)
+      useGraphStore.setState({ selectedNodeId: 'node-a', selectedNodeIds: ['node-a', 'START'] })
+      const setCenter = spyCenter()
+      act(() => wrapper().focus())
+      expect(fireEvent.keyDown(wrapper(), { key: 'Enter' })).toBe(false)
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(setCenter).toHaveBeenCalledTimes(1)
+      expect(setCenter.mock.calls[0][2]).toEqual({ zoom: 1, duration: 0 })
+      const field = openLine() as HTMLTextAreaElement
+      expect(field).toHaveFocus()
+      expect(field.selectionStart).toBe(field.value.length)
+    })
+
+    it('ESPACE au palier « écrire » : même entrée, la vue ne bouge pas', () => {
+      renderCanvas()
+      const setCenter = spyCenter()
+      act(() => wrapper().focus())
+      fireEvent.keyDown(wrapper(), { key: ' ' })
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(setCenter).not.toHaveBeenCalled()
+      expect(openLine()).toHaveFocus()
+    })
+
+    it('ESPACE sur une carte focalisée par un clic : la touche reste au panoramique, rien ne s’ouvre', () => {
+      renderCanvas()
+      const card = wrapper()
+      act(() => card.focus())
+      const matches = Element.prototype.matches
+      vi.spyOn(card, 'matches').mockImplementation(function (this: Element, selector: string) {
+        return selector === ':focus-visible' ? false : matches.call(this, selector)
+      })
+      fireEvent.keyDown(card, { key: ' ' })
+      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+      expect(openLine()).toBeNull()
+      // ENTRÉE n'est pas concernée.
+      fireEvent.keyDown(card, { key: 'Enter' })
+      expect(openLine()).toHaveFocus()
+    })
+
+    it('ÉCHAP sur la carte sans rien de sélectionné : la touche continue vers les gestionnaires globaux', () => {
+      renderCanvas()
+      const seen = vi.fn()
+      window.addEventListener('keydown', seen)
+      try {
+        act(() => wrapper().focus())
+        expect(fireEvent.keyDown(wrapper(), { key: 'Escape' })).toBe(true)
+        expect(seen).toHaveBeenCalledTimes(1)
+      } finally {
+        window.removeEventListener('keydown', seen)
+      }
+    })
+
+    it('ENTRÉE tenue en sortant du locuteur : la répétition sur la carte ne rouvre rien', () => {
+      renderCanvas()
+      act(() => useGraphStore.getState().setSelectedNode('START'))
+      fireEvent.click(wrapper().querySelector('[data-testid="dialogue-speaker-read"]') as HTMLElement)
+      const speaker = wrapper().querySelector('input') as HTMLInputElement
+      expect(speaker).toHaveFocus()
+      fireEvent.keyDown(speaker, { key: 'Enter' })
+      expect(wrapper()).toHaveFocus()
+      fireEvent.keyDown(wrapper(), { key: 'Enter', repeat: true })
+      expect(wrapper().querySelector('input, textarea')).toBeNull()
+      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+    })
+
+    it('ÉCHAP sur la carte : désélection, le focus reste sur la carte', () => {
+      renderCanvas()
+      fireEvent.keyDown(wrapper(), { key: 'Enter' })
+      fireEvent.keyDown(openLine() as HTMLElement, { key: 'Escape' })
+      expect(wrapper()).toHaveFocus()
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      fireEvent.keyDown(wrapper(), { key: 'Escape' })
+      expect(useGraphStore.getState().selectedNodeIds).toEqual([])
+      expect(wrapper()).toHaveFocus()
+    })
+
+    it('invité : ENTRÉE sélectionne, n’ouvre rien, la vue ne bouge pas même à 50 %', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      renderCanvas()
+      zoomTo(0.5)
+      const setCenter = spyCenter()
+      fireEvent.keyDown(wrapper(), { key: 'Enter' })
+      expect(setCenter).not.toHaveBeenCalled()
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+      expect(openLine()).toBeNull()
+    })
+
+    it('la carte en écriture reste au palier « écrire » ; les autres suivent le zoom', () => {
+      renderCanvas()
+      fireEvent.keyDown(wrapper(), { key: 'Enter' })
+      act(() => useGraphViewStore.setState({ zoomTier: 'situate' }))
+      const tierOf = (id: string) =>
+        wrapper(id).querySelector('[data-testid="graph-node-content"]')?.getAttribute('data-tier')
+      expect(tierOf('START')).toBe('write')
+      expect(tierOf('node-a')).toBe('situate')
+      expect(openLine()).toHaveFocus()
+    })
+
+    it('menu du fond, « Nouveau nœud » : la carte créée seule sélectionnée, curseur dans sa réplique', () => {
+      renderCanvas()
+      const before = new Set(useGraphStore.getState().nodes.map((n) => n.id))
+      const onPaneContextMenu = (captured as unknown as { onPaneContextMenu: (e: unknown) => void }).onPaneContextMenu
+      act(() => onPaneContextMenu({ preventDefault: () => {}, clientX: 40, clientY: 40 }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Nouveau nœud' }))
+      const created = useGraphStore.getState().nodes.find((n) => !before.has(n.id))!
+      expect(useGraphStore.getState().selectedNodeIds).toEqual([created.id])
+      expect(openLine()).toHaveFocus()
+      expect(wrapper(created.id)).toContainElement(openLine() as HTMLElement)
+    })
+
+    it('hors scène : « Nouveau nœud » du fond garde son comportement (rien de sélectionné)', () => {
+      useUiLayoutStore.setState({ textCards: false })
+      renderCanvas()
+      const onPaneContextMenu = (captured as unknown as { onPaneContextMenu: (e: unknown) => void }).onPaneContextMenu
+      act(() => onPaneContextMenu({ preventDefault: () => {}, clientX: 40, clientY: 40 }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Nouveau nœud' }))
+      expect(useGraphStore.getState().selectedNodeIds).toEqual([])
+      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
     })
   })
 })

@@ -962,3 +962,79 @@ describe('ScriptView — fin voulue (story 20.8 lot B)', () => {
     expect(screen.queryByRole('button', { name: /Terminer la scène|Retirer la fin/ })).toBeNull()
   })
 })
+
+describe('ScriptView — chaîne de champs du bloc (story 18.9)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useCommandPaletteStore.setState({ isOpen: false })
+    useGraphStore.getState().resetGraph()
+    setWriter()
+  })
+
+  const opening = () => document.querySelector('[data-block="START"]') as HTMLElement
+  const focused = () => document.activeElement as HTMLElement
+  const tab = (shiftKey = false) => fireEvent.keyDown(focused(), { key: 'Tab', shiftKey })
+
+  it('TAB dans un champ ouvert : même ordre que la carte, jusqu’à « + Réponse »', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(within(opening()).getByTestId('dialogue-speaker-read'))
+    expect(focused()).toHaveAccessibleName('Locuteur')
+    const names: string[] = []
+    for (let step = 0; step < 9; step += 1) {
+      expect(tab()).toBe(false)
+      names.push(focused().getAttribute('aria-label') ?? focused().textContent ?? '')
+    }
+    expect(names).toEqual([
+      'Titre',
+      'Réplique de Grish',
+      'Réponse 01',
+      'Supprimer la réponse 01',
+      'Réponse 02',
+      'Supprimer la réponse 02',
+      'Réponse 03',
+      'Terminer la scène sur la réponse 03',
+      'Supprimer la réponse 03',
+    ])
+    tab()
+    expect(focused()).toHaveTextContent('+ Réponse')
+    // Un champ atteint s'ouvre curseur en fin.
+    tab(true)
+    tab(true)
+    tab(true)
+    expect(focused()).toHaveAccessibleName('Réponse 03')
+    expect(opening().querySelectorAll('input, textarea')).toHaveLength(1)
+  })
+
+  it('au-delà des bouts de la chaîne, TAB garde le sens du Script : suite vide suivante', async () => {
+    await loadDoc()
+    renderScript()
+    within(opening()).getByTestId('script-add-choice').focus()
+    expect(tab()).toBe(false)
+    expect(screen.getByTestId('script-slot')).toHaveFocus()
+    expect(screen.getByTestId('script-tab-banner')).toBeInTheDocument()
+  })
+
+  it('MAJ+TAB dans le locuteur ouvert : suite vide précédente', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(within(opening()).getByTestId('dialogue-speaker-read'))
+    expect(tab(true)).toBe(false)
+    expect(screen.getByTestId('script-slot')).toHaveFocus()
+  })
+
+  it('sur une lecture focalisée, TAB reste natif ; ESPACE ouvre le champ ; ÉCHAP rend le focus à la lecture', async () => {
+    await loadDoc()
+    renderScript()
+    const read = within(opening()).getByTestId('dialogue-line-read')
+    read.focus()
+    expect(tab()).toBe(true)
+    fireEvent.keyDown(read, { key: ' ' })
+    const field = focused() as HTMLTextAreaElement
+    expect(field).toHaveAccessibleName('Réplique de Grish')
+    expect(field.selectionStart).toBe(field.value.length)
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(within(opening()).getByTestId('dialogue-line-read')).toHaveFocus()
+  })
+})

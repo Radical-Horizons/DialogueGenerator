@@ -163,17 +163,20 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   }, [tabTarget, currentSlotKey, openSlots])
 
   const jumpToSlot = useCallback(
-    (backwards: boolean) => {
+    (backwards: boolean): boolean => {
       const next = nextOpenSlot(openSlots, currentSlotKey, backwards)
-      if (!next) return
+      if (!next) return false
       setPath(sceneId, next.slot.steps)
       setTabTarget(scriptSlotKey(next.slot))
       setFocusSlot((count) => count + 1)
+      return true
     },
     [openSlots, currentSlotKey, sceneId, setPath],
   )
   const jumpRef = useRef(jumpToSlot)
   jumpRef.current = jumpToSlot
+  // Au-delà des bouts de la chaîne d'un bloc (story 18.9), TAB garde son sens : la suite vide suivante.
+  const chainBoundary = useCallback((backwards: boolean) => jumpRef.current(backwards), [])
 
   useEffect(() => {
     if (!focusSlot) return
@@ -360,6 +363,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
                   playerName={playerName}
                   onFollow={follow}
                   onOpenInGraph={onOpenInGraph}
+                  onChainBoundary={chainBoundary}
                   readOnly={readOnly}
                   articleRef={(element) => {
                     if (element) blockRefs.current.set(block.node.id, element)

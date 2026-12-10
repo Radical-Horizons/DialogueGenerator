@@ -696,6 +696,8 @@ So that **écrire un nœud complet reste une séquence de frappe continue**.
 
 **Objectif US (référence Articy):** Articy:draft X place le curseur **avant même le premier clic** et enchaîne les champs au `Tab`. C'est le gain de friction le plus élevé et le moins cher de l'epic. Mais `Tab` est chez nous une ressource partagée avec Epic 14 — d'où D5.
 
+> **Découpage (2026-12-10) :** **lot A livré** (spec `spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`) — carte et bloc en widget composite, chaîne de champs, ÉCHAP, palier tenu par la carte en écriture, zoom à 100 % à l'entrée sous 75 %, curseur à la création, ESPACE (reliquat 18.7), token `focus`, aide clavier. **Lot B à venir** — ordre de `Tab` entre cartes selon le flux, carte amenée en vue au focus, entrée et sortie du canvas, liens hors des arrêts de tabulation. Dans le lot A, `Tab` après le dernier arrêt suit l'ordre du DOM.
+>
 > **Tranche 2 d'Epic 20, après 18.5b–18.7 et 20.8 ; révisée le 2026-11-20 (constats B1, C4).** « Nœud » se lit « carte » (20.7) ; « déplié » se lit « au palier écrire ». **Epic 14 n'est plus attendue** : cette story livre elle-même `Tab` entre cartes (14.1) et les tokens de focus (14.2) pour le graphe et la vue Script ; 14.1 et 14.2 sont absorbées pour ce périmètre. Aucun traitement de `Tab` entre nœuds n'existe aujourd'hui dans `frontend/src/components/graph` (vérifié par le contrôle de readiness).
 
 **Acceptance Criteria:**
@@ -720,9 +722,10 @@ So that **écrire un nœud complet reste une séquence de frappe continue**.
 
 **Given** le focus dans la chaîne de champs
 **When** je presse `Tab` ou `Shift+Tab`
-**Then** le focus circule : **Titre → Speaker → Réplique → Réponse 1 → … → Réponse N**
-**And** `Tab` depuis la réplique atteint le champ suivant nativement — un `<textarea>` ne capture pas `Tab`, donc **aucun `Ctrl+Tab` n'est requis** (D5)
-**And** `Enter` dans la réplique insère un retour à la ligne
+**Then** le focus circule dans l'ordre visuel de la carte (maquette : locuteur puis titre, corrigé le 2026-12-10) : **Locuteur → Titre → Réplique → Réponse 1 (et ses boutons ×, ■ FIN) → … → Réponse N → « + Réponse »** ; un champ atteint s'ouvre curseur en fin, un bouton prend le focus
+**And** `Tab` depuis la réplique atteint le champ suivant — un `<textarea>` ne capture pas `Tab`, donc **aucun `Ctrl+Tab` n'est requis** (D5)
+**And** `Enter` dans la réplique insère un retour à la ligne ; dans le locuteur et le titre, `Enter` sort vers la carte
+**And** jamais de piège : `Tab` après « + Réponse » quitte la chaîne vers la carte suivante, `Shift+Tab` avant le locuteur revient sur la carte (décision Q2, 2026-12-10)
 
 **Given** le focus dans la chaîne
 **When** je presse `Échap`
@@ -737,12 +740,15 @@ So that **écrire un nœud complet reste une séquence de frappe continue**.
 **When** j'entre dans la chaîne (`Enter`)
 **Then** la carte passe au palier « écrire » **à l'entrée explicite dans la chaîne**, pas à la réception du focus sur le wrapper
 **And** ce choix satisfait **WCAG 3.2.1 *On Focus* (niveau A)** : recevoir le focus ne change pas le contexte
+**And** sous 75 %, l'entrée (ou la création) zoome la vue à 100 % centrée sur la carte ; ensuite, une carte qui a un champ ouvert ou une demande d'édition reste au palier « écrire » quel que soit le zoom (décision Q1, 2026-12-10, board `Paliers`)
 
 **Given** que je crée un nœud manuellement ou par drag depuis un handle de réponse
 **When** la carte apparaît
 **Then** elle est seule sélectionnée, au palier « écrire », et le **curseur est déjà dans la réplique** — je peux écrire sans aucun clic
 **And** `requestNodeEdit` (routé vers l'in-situ depuis 18.5b) le reste : le panneau ne s'ouvre pas en édition
 **And** les tests existants de ce comportement (`graphViewStore.nodeEdit.test.ts`, `GraphEditor.combobox-17_7.test.tsx`) sont mis à jour, pas supprimés
+
+> **Déjà livré** (commit `20e30714c`) : l'entrée « Éditer » appelle `requestNodeEdit` et l'effet de `GraphEditor` honore la demande sur le nœud déjà sélectionné. Le critère ci-dessous reste pour mémoire ; en scène, la demande va au champ de la carte, jamais au panneau.
 
 **Given** l'entrée « Éditer » du menu contextuel d'un nœud
 **When** je la clique
@@ -755,7 +761,7 @@ So that **écrire un nœud complet reste une séquence de frappe continue**.
 
 **Given** l'aide clavier de la story 12.3
 **When** la chaîne de champs est livrée
-**Then** la dépendance est déclarée auprès d'Epic 12 et le contenu de l'aide est amendé — pas modifié en effet de bord
+**Then** la dépendance est déclarée auprès d'Epic 12 et le contenu de l'aide est amendé — pas modifié en effet de bord (lot A : `generalShortcuts.ts` décrit `Tab`, `Shift+Tab`, `Enter` et `Échap` de la scène, une entrée par touche pour les deux vues)
 
 **Dimensionnement :** 2 sessions. Le non-piégeage du focus dans un canvas React Flow est un chantier a11y à part entière, et la restructuration de l'effet `nodeEditRequest` s'y ajoute. ⚠️ L'absorption de 14.1 et 14.2 peut porter la story au-delà ; à recaler à sa création.
 

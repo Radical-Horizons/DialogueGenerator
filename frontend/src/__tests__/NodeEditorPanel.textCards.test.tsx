@@ -8,6 +8,8 @@ import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useContextStore } from '../store/contextStore'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { estimateTextCardHeight, TEXT_CARD_WIDTH } from '../utils/textCardLayout'
@@ -88,5 +90,19 @@ describe('NodeEditorPanel — nœud vide d’une réponse en scène', () => {
     const position = await createEmptyForSecondChoice('TB')
     expect(position.y).toBeGreaterThan(parent.position.y + estimateTextCardHeight(parent))
     expect(position.x).toBeGreaterThan(parent.position.x)
+  })
+
+  it('en scène : la carte créée seule sélectionnée, curseur demandé dans sa réplique (story 18.9)', async () => {
+    useUiLayoutStore.setState({ textCards: true })
+    useGraphViewStore.getState().clearNodeEditRequest()
+    try {
+      await createEmptyForSecondChoice()
+      const created = useGraphStore.getState().nodes.find((n) => n.id !== 'n1') as Node
+      expect(useGraphStore.getState().selectedNodeIds).toEqual([created.id])
+      expect(useGraphViewStore.getState().nodeEditRequest).toBe(created.id)
+    } finally {
+      useUiLayoutStore.setState({ textCards: false })
+      useGraphViewStore.getState().clearNodeEditRequest()
+    }
   })
 })

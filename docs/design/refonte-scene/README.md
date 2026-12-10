@@ -151,6 +151,12 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | Clic sur le locuteur ou le titre (en-tête de la carte au palier « écrire », ou du bloc) | Curseur au point cliqué, champ d'une ligne ; ↵ ou ÉCHAP sort ; un glisser parti de là déplace toujours la carte | Epic 18.7 |
 | ↓ / ↑, puis ↵, dans le champ du locuteur | Prend une suggestion de la fiche (PNJ puis PJ, sans casse, accents ni apostrophes) ; sans flèche, ↵ garde ce qui est tapé | rien n'est présélectionné |
 | ÉCHAP | Sort du texte / ferme le popover ou tiroir le plus proche, puis le Focus | `stopPropagation` (Epic 18 D2) |
+| Carte au clavier (Graphe) | La carte est **un seul arrêt de TAB** (widget composite, Epic 18 D5). ENTRÉE ou ESPACE : la carte seule sélectionnée, réplique ouverte, curseur en fin (invité : sélection seule) ; sous 75 %, la vue passe à 100 % centrée sur la carte. Recevoir le focus ne change rien (WCAG 3.2.1) | Epic 18.9 |
+| TAB / MAJ+TAB dans une carte | Chaîne : locuteur → titre → réplique → réponse 1 (puis ses boutons ×, ■ FIN) → … → « + Réponse ». Un champ atteint s'ouvre curseur en fin, un bouton prend le focus ; après « + Réponse », TAB va à la carte suivante (pas de piège) ; MAJ+TAB avant le locuteur revient à la carte. Lectures et boutons de la carte hors de l'ordre de TAB (`tabIndex=-1`), toujours cliquables | Epic 18.9 |
+| ÉCHAP dans une carte | Dans la chaîne (champ ou bouton) : sortie, focus sur la carte, qui reste sélectionnée ; sur la carte : désélection, le focus reste | Epic 18.9 |
+| ENTRÉE dans un champ | Réplique et réponses : retour à la ligne. Locuteur et titre : sortie (vers la carte dans le graphe) | Epic 18.7, 18.9 |
+| ESPACE sur une lecture focalisée | Ouvre le champ, comme ENTRÉE (carte et Script) | Epic 18.9 |
+| Création à la main (barre, menu du fond, glisser d'un port vers le vide, « Nœud vide ») | Carte seule sélectionnée, curseur dans la réplique, aucune frappe perdue ; le panneau n'entre jamais en édition en scène | Epic 18.9 |
 | ÉCHAP sur une génération | Pendant : interrompre ; après : replier les options sans les rejeter | « Rejeter » est un bouton |
 | ↵ sur des options | Garder la courante | CTRL+Z retire tout |
 | CTRL+→ (diff de réécriture) | Accepter le changement suivant | TAB accepte tout |
@@ -161,7 +167,7 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | ALT+1 / 2 / 3 | Vue Script / Graphe / Jouer | **pas CTRL+1–3** : CTRL+1–9 changent d'onglet dans les navigateurs |
 | CTRL+\ | Mode Focus | existe : `frontend/src/components/layout/Dashboard.tsx:1085` (mode écriture) |
 | L | Lentille Technique, hors champ de texte | **pas ALT** : sous Windows, ALT relâché seul donne la main aux menus du navigateur (barre de menus de Firefox, menu de Chrome et d'Edge) |
-| TAB (vue Script) | Suite vide suivante (aucun contrôle focalisé), chemin le plus court ; « k / N », N = suites atteignables depuis l'ouverture (125 sur 209 pour le forgeron) ; MAJ+TAB : la précédente ; flèches : réponses et issues | en Graphe, TAB reste la navigation entre nœuds (Epic 14.1) |
+| TAB (vue Script) | Suite vide suivante (aucun contrôle focalisé), chemin le plus court ; « k / N », N = suites atteignables depuis l'ouverture (125 sur 209 pour le forgeron) ; MAJ+TAB : la précédente ; flèches : réponses et issues. Dans un champ ouvert ou sur un bouton du bloc, TAB suit la chaîne du bloc (même ordre que la carte) ; au-delà de ses bouts, il reprend ce sens | en Graphe, TAB reste la navigation entre cartes (Epic 14.1, ordre entre cartes : 18.9 lot B) |
 | CTRL+Z / CTRL+Y | Annuler / rétablir, frappes regroupées | Epic 18.4 |
 | CTRL+J · CTRL+, | Aller à une réplique · Réglages | existent |
 | ALT+N | Nouvelle scène | **pas CTRL+N** (nouvelle fenêtre, non interceptable) |
@@ -198,8 +204,14 @@ Sources : [`research/ux-refonte-scene-2026-11-19.md`](../../../_bmad-output/plan
 | accent / bouton plein | `#2f5bd3` (texte blanc 5,9:1) | 5,3:1 |
 | validé · à valider · erreur | `#1d7a44` · `#9a5b06` · `#b83232` | 4,8 · 4,9 · 5,3:1 |
 | contour de champ | `#8a8477` | 3,3:1 |
+| anneau de focus | `#2f5bd3` (Nuit : `#8fb0ff`, token `focus.ring`) | 5,3 · 5,6 · 4,7:1 |
 
 ⚠ Sur le fond relief `#ebe6da`, validé et à valider tombent à 4,3:1 : n'y poser que du texte fort, corps ou secondaire.
+
+**Anneau de focus** (story 18.9, absorbe 14.2) : `outline` 2 px, décalé de 2 px, en `:focus-visible` seulement, jamais
+au clic de souris ; sur la carte, ses lectures, ses champs ouverts au clavier et ses boutons, et dans le bloc du Script.
+Nuit : `#8fb0ff`, 8,9:1 sur le canvas, 7,7:1 sur une carte, 5,5:1 sur un en-tête de carte sélectionnée (≥ 3:1,
+WCAG 1.4.11). Papier (story 20.16) : la valeur du tableau ci-dessus.
 
 **Mode Focus** : les blocs hors focus passent à l'opacité 0,5. La réplique atténuée garde 4,7:1 et le corps 4,2:1.
 Didascalies et puces atténuées descendent à 2,6:1, **volontairement** : elles ne se lisent pas pendant le premier

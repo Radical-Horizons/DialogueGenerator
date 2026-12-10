@@ -47,6 +47,23 @@ describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
     expect(merged.filter((s) => s.key === 'ctrl+/')).toHaveLength(1)
   })
 
+  it('story 18.9 : TAB, MAJ+TAB, ENTRÉE et ÉCHAP de la scène, une entrée par touche pour les deux vues', () => {
+    const byKey = new Map(GENERAL_SHORTCUTS.map((s) => [s.key, s.description]))
+    for (const key of ['tab', 'shift+tab', 'enter', 'escape']) {
+      expect(GENERAL_SHORTCUTS.filter((s) => s.key === key), key).toHaveLength(1)
+    }
+    expect(byKey.get('tab')).toMatch(/carte suivante \(Graphe\)/)
+    expect(byKey.get('tab')).toMatch(/suite vide suivante \(Script\)/)
+    expect(byKey.get('shift+tab')).toMatch(/retour à la carte/)
+    expect(byKey.get('enter')).toMatch(/écrire sa réplique/)
+    // L'entrée globale masque « Continuer » de l'aperçu de scénario : elle le redit.
+    expect(byKey.get('enter')).toMatch(/aperçu de scénario : continuer/)
+    expect(byKey.get('escape')).toMatch(/Fermer les modals\/panels/)
+    expect(byKey.get('escape')).toMatch(/vers la carte/)
+    const labels = shownKeyLabels()
+    for (const label of ['Tab', 'Shift + Tab', 'Enter', 'Esc']) expect(labels).toContain(label)
+  })
+
   it('la liste globale prime sur un raccourci dynamique de même touche', () => {
     const merged = collectHelpShortcuts([
       { key: 'alt+n', description: 'Créer une scène' },

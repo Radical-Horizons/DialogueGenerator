@@ -10,6 +10,7 @@ import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
 import { intendedEndButtonStyle, removeChoiceButtonStyle, setIntendedEnd, useRowReveal } from '../choiceRowGestures'
 import { IntendedEndChip } from '../intendedEnd'
+import { chainStopProps } from '../fieldChain'
 import { isIntendedEnd, isOpenTarget } from '../../../utils/graphChoiceLabels'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import {
@@ -263,6 +264,7 @@ export function ScriptResponses({
                       <button
                         type="button"
                         data-testid="script-intended-end"
+                        {...chainStopProps}
                         aria-label={`Terminer la scène sur la réponse ${num}`}
                         title={`Terminer la scène sur la réponse ${num}`}
                         onClick={(event) => {
@@ -280,6 +282,7 @@ export function ScriptResponses({
                   <button
                     type="button"
                     data-testid="script-remove-choice"
+                    {...chainStopProps}
                     aria-label={`Supprimer la réponse ${num}`}
                     title={`Supprimer la réponse ${num}`}
                     onClick={(event) => {
@@ -302,7 +305,14 @@ export function ScriptResponses({
         })}
       </ol>
       {onAdd && (
-        <button ref={addButtonRef} type="button" data-testid="script-add-choice" onClick={onAdd} style={scriptAddChoiceButtonStyle}>
+        <button
+          ref={addButtonRef}
+          type="button"
+          data-testid="script-add-choice"
+          {...chainStopProps}
+          onClick={onAdd}
+          style={scriptAddChoiceButtonStyle}
+        >
           + Réponse
         </button>
       )}

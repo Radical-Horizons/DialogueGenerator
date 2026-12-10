@@ -26,6 +26,16 @@ export const nightTokens = {
     ring: 'rgba(79, 127, 255, 0.18)',
   },
 
+  /**
+   * Anneau de focus (story 18.9, absorbe 14.2) : `outline` 2 px, décalé de 2 px, en
+   * `:focus-visible` seulement, sur une carte de la scène, ses champs et ses boutons, et dans le
+   * bloc du Script. `#8fb0ff` tient 8,9:1 sur le canvas, 7,7:1 sur une carte, 5,5:1 sur un
+   * en-tête de carte sélectionnée (WCAG 1.4.11 : 3:1). Papier : `#2f5bd3` (README § 10).
+   */
+  focus: {
+    ring: '#8fb0ff',
+  },
+
   /** Filets remplaçant cartes/ombres sur les rangées de liste. */
   hairline: {
     standard: 'rgba(255, 255, 255, 0.06)',
