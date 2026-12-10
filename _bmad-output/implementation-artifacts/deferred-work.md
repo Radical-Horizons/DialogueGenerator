@@ -376,6 +376,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Ajouter au golden, avant 20.8, une fixture écrite sous le modèle actuel (réponses uniques, test = 4 issues) avec au moins une issue à `END`.
   evidence: Sur les 5 fixtures, 13 choix testés seulement portent des issues, dont 6 sur Voknir (import Notion hors modèle) ; aucune issue ne vaut `END`. C'est précisément ce que 20.8 risque de perdre.
+  status: done (story 20.8 lot A) — `passeur-du-gue.json` ; la perte, réelle avant la story, est corrigée dans `graphToDocument`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: (non vérifié, medium si vrai) « Exporter depuis l'aperçu » d'un dialogue déjà enregistré enverrait `document_id` à `save-and-write`, qui répond 409 `canonical_revision_required`.
   evidence: `frontend/src/hooks/useUnityExportPreview.ts:102-106` et `:193` n'ont pas la branche `documentId` de `useUnityExport.ts:98-110` ; route `api/routers/graph_io.py:277-283`. À trancher en lançant l'aperçu sur un dialogue persisté.
@@ -577,6 +578,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
   summary: En scène, une barre de test créée sur une réponse se place sous la carte avec la hauteur et la largeur d'un `DialogueNode` (`testNodeSync.ts:264-277`) et peut mordre sur une carte plus haute.
   evidence: placement par `childNodeTopLeftX/Y` avec `getLayoutNodeHeight(dialogueNode)` ; à traiter avec 20.8, qui retire les barres de test du canevas des cartes.
+  status: done (story 20.8 lot A) — sans objet : le canvas des cartes ne rend plus aucune barre.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
   summary: Le premier `PUT layout` des cartes (`persistFirstTextCardsLayout`) part hors de `saveQueue` ; un autosave simultané peut faire échouer l'un des deux en 409, et l'échec n'est que journalisé (non vérifié, medium si vrai).
   evidence: repris du prototype 20.2 ; à trancher en provoquant un autosave pendant le premier PUT et en lisant les révisions.
@@ -654,3 +656,35 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
   summary: ESPACE n'ouvre aucun champ d'écriture de la scène (réplique, réponse, locuteur, titre), dont la lecture a pourtant `role="button"` ; seuls ENTRÉE et F2 l'ouvrent.
   evidence: `onReadKeyDown` d'`InSituTextField` (18.5b) et d'`InSituLineField` (18.7). À traiter pour tous les champs avec la story clavier 18.9.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Story 20.8, lot B — écrire une seule issue d'un test (`generate-node` accepte une issue précise) et déclarer une fin voulue « ■ FIN » (métadonnée d'éditeur retirée à l'export).
+  evidence: hors du lot A par décision de la spec. D'ici là, « À ÉCRIRE » écrit toutes les issues vides de la réponse, et le panneau le dit avec le coût ; `END` s'affiche « À ÉCRIRE ».
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: (préexistant, serveur) « Exporter » un dialogue sans `documentId` (`save-and-write`) perd une issue de test à `END`.
+  evidence: golden `python-graphe/passeur-du-gue.json` : `graph_to_unity_json` relit les issues sur les arêtes, et une issue à `END` n'en a pas. Les autres chemins la gardent. Le lot A ne touche pas au serveur ; à corriger en lisant les `test*Node` de la réponse, comme `graphToDocument`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Glisser à 500 répliques au-dessus de 200 ms quand le poste est chargé ; rejouer `PERF_STRICT=1 npm run test:perf:graph` poste calme sur le code final.
+  evidence: 186 et 194 ms à 2 cœurs occupés, 227 et 300 ms à 15 cœurs (avant la story : 357 et 455). Plus gros poste restant à la frappe, préexistant : la fiche de scène déduite, refaite à chaque touche (~18 ms, build non minifié).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: (préexistant, cause inconnue) une ouverture du graphe de 500 répliques reste parfois sans carte pendant 90 s dans le harnais de perf.
+  evidence: une fois en 20.8 (passage 2 du premier lancement) et trois fois en 20.2, dont deux sur le build de référence.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Une réponse testée prend jusqu'à 88 px de plus sur sa carte ; dans une scène déjà disposée, une carte peut donc recouvrir celle du dessous jusqu'au prochain « Disposer ».
+  evidence: `outcomesHeight` (7 + 4 × 18 + 3 × 3) contre 48 px d'écart vertical (36 en compact), et la spec interdit de déplacer à l'ouverture une carte déjà placée. Relevé en revue à la lecture, non mesuré sur les scènes réelles.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Le graphe de mesure à 500 répliques n'a aucun lien lointain : le coût de `GutterEdge` et de `gutterKey` n'est pas mesuré.
+  evidence: `scripts/generate-perf-graph.mjs` construit un arbre strict. Ajouter des renvois dans une fixture à part, pour garder comparables les chiffres de 20.2.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Une issue reliée depuis une carte dont l'id contient `-choice-` n'est pas enregistrée.
+  evidence: `parseTestNodeId` (`testNodeSync.ts`, figé par la spec) découpe sur `-choice-` et refuse plus de deux morceaux ; l'ancien `graphToDocument` relisait l'arête. Aucun id de ce genre dans les 63 dialogues du dépôt le 2026-12-10. Correctif : découper sur le dernier `-choice-`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: (préexistant) Juste après l'ouverture d'une scène, l'ajustement automatique peut reprendre un zoom posé entre-temps ; `e2e/graph-authoring-journey.spec.ts` en devient instable.
+  evidence: page à « 53 % · LIRE » après un zoom à 100 %, 1 échec sur 4 passages sur `2494f89e9` et 1 sur 7 avec la story. Cause probable, non prouvée : `runAutoFit` (`GraphCanvas`) relève sa vue de référence après le zoom, donc ne voit aucun mouvement.

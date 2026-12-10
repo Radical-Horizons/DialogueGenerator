@@ -29,7 +29,10 @@ const realUseGraphToolbar = graphToolbar.useGraphToolbar
 
 function mountGraphEditor(
   props: Parameters<typeof GraphEditor>[0],
-  { realToolbar = false }: { realToolbar?: boolean } = {},
+  {
+    realToolbar = false,
+    toolbar,
+  }: { realToolbar?: boolean; toolbar?: Parameters<typeof makeMockGraphToolbar>[0] } = {},
 ) {
   const dialogueListRef: { current: { refresh: () => void } | null } = { current: null }
   vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
@@ -49,7 +52,7 @@ function mountGraphEditor(
       showAutoLayoutDropdown: true,
     }))
   } else {
-    vi.spyOn(graphToolbar, 'useGraphToolbar').mockReturnValue(makeMockGraphToolbar())
+    vi.spyOn(graphToolbar, 'useGraphToolbar').mockReturnValue(makeMockGraphToolbar(toolbar))
   }
   vi.spyOn(batchOps, 'useBatchOperations').mockReturnValue({
     selectedNodeIdsToDelete: null,
@@ -165,6 +168,50 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(directions.filter((option) => option.getAttribute('aria-selected') === 'true')).toEqual([
       screen.getByRole('option', { name: label }),
     ])
+  })
+
+  it('« À ÉCRIRE » : le panneau de génération s’ouvre sur la réponse choisie (20.8)', () => {
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: {
+            id: 'START',
+            line: 's',
+            choices: [{ choiceId: 'c0', text: 'Saluer' }, { choiceId: 'c1', text: 'Forcer', test: 'Force:12' }],
+          },
+        },
+      ],
+      selectedNodeId: 'START',
+      selectedNodeIds: ['START'],
+    })
+    mountGraphEditor({ mode: 'scene' }, { toolbar: { showAIGenerationPanel: true, aiGenerationChoiceIndex: 1 } })
+    expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent(/^4 issues à écrire/)
+    expect(screen.getByRole('button', { name: 'Générer : Forcer' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['scene', true],
+    ['embedded', false],
+  ] as const)('problèmes d’une barre de test, mode %s : comptés sur la carte sélectionnée = %s', (mode, counted) => {
+    const issue = (severity: string, node_id: string) => ({ type: 'x', node_id, message: 'x', severity }) as never
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'START', line: 's', choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }] },
+        },
+      ],
+      selectedNodeId: 'START',
+      selectedNodeIds: ['START'],
+      validationErrors: [issue('error', 'test-node-START-choice-0'), issue('warning', 'test:c0')],
+    })
+    mountGraphEditor({ mode })
+    expect(/1 erreur · 1 avertissement/.test(screen.getByTestId('graph-inspector').textContent ?? '')).toBe(counted)
   })
 
   it('drapeau legacyInspector vrai (défaut) : inspecteur monté dans la scène', () => {

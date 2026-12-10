@@ -99,6 +99,20 @@ describe('génération depuis une carte de la scène', () => {
     expect(child.x).toBeGreaterThan(parent.position.x + TEXT_CARD_WIDTH)
   })
 
+  it('suite vers une carte disparue : elle part vide, les autres restent', async () => {
+    const choices = [
+      { choiceId: 'c0', text: 'Choix 1', targetNode: 'disparue' },
+      { choiceId: 'c1', text: 'Choix 2', test: 'Force:12', testSuccessNode: 'parent-1', testFailureNode: 'perdue' },
+    ]
+    openScene()
+    useGraphStore.setState({ nodes: [{ ...parent, data: { ...parent.data, choices } }] })
+    await generateForChoice(0)
+    const [request] = vi.mocked(graphAPI.generateNode).mock.calls[0]
+    const sent = JSON.stringify(request.parent_node_content)
+    expect(sent).not.toMatch(/disparue|perdue/)
+    expect(sent).toContain('"testSuccessNode":"parent-1"')
+  })
+
   it('direction TB enregistrée : la carte générée se pose sous son parent, à la place de sa réponse', async () => {
     openScene('TB')
     await generateForChoice(1)

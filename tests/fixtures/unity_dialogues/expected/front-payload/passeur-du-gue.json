@@ -1,0 +1,405 @@
+{
+  "nodes": [
+    {
+      "id": "START",
+      "type": "dialogueNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "START",
+        "title": "Le passeur compte ses cordes",
+        "speaker": "Orvan Teil",
+        "line": "*Le passeur noue une corde à son poignet sans lever les yeux.* « Le gué est pris par la brume. Personne ne traverse avant demain. »",
+        "choices": [
+          {
+            "choiceId": "choice_START_0",
+            "text": "« La brume s’ouvre par l’est. Je la lis mieux que toi. »",
+            "test": "Raison+Perception:9",
+            "testCriticalFailureNode": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+            "testFailureNode": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+            "testSuccessNode": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+            "testCriticalSuccessNode": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43"
+          },
+          {
+            "choiceId": "choice_START_1",
+            "text": "« Alors vends-moi la corde, et garde ton conseil. »",
+            "test": "Sociabilité+Affaires:7",
+            "testCriticalFailureNode": "END",
+            "testSuccessNode": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44"
+          },
+          {
+            "choiceId": "choice_START_2",
+            "text": "« Qui as-tu laissé de l’autre côté ? »",
+            "targetNode": "node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45"
+          },
+          {
+            "choiceId": "choice_START_3",
+            "text": "*[Vous posez la main sur la barque]*",
+            "test": "Corps+Force:8"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+      "type": "dialogueNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+        "title": "La brume se referme",
+        "speaker": "Orvan Teil",
+        "line": "« L’est ? C’est là qu’ils sont tombés, les trois derniers. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40_0",
+            "text": "« Montre-moi où. »",
+            "targetNode": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+      "type": "dialogueNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+        "title": "Un haussement d’épaules",
+        "speaker": "Orvan Teil",
+        "line": "« Tu lis surtout ce qui t’arrange. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41_0",
+            "text": "« Attendons l’aube, alors. »",
+            "targetNode": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+      "type": "dialogueNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+        "title": "Il défait le nœud",
+        "speaker": "Orvan Teil",
+        "line": "*Il défait le nœud de son poignet.* « Par l’est, soit. Mais tu marches devant. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42_0",
+            "text": "« Donne-moi la corde. »",
+            "targetNode": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43",
+      "type": "dialogueNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43",
+        "title": "Le gué s’ouvre",
+        "speaker": "Orvan Teil",
+        "line": "« Vingt ans que j’attends quelqu’un qui voie le passage. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43_0",
+            "text": "« Vingt ans, pour qui ? »",
+            "targetNode": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+      "type": "dialogueNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+        "title": "La corde change de main",
+        "speaker": "Orvan Teil",
+        "line": "« Trois pièces. Elle a déjà servi, elle sait tenir. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44_0",
+            "text": "« Deux, et tu me dis à qui elle a servi. »",
+            "targetNode": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45",
+      "type": "dialogueNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45",
+        "title": "Le nom qu’il tait",
+        "speaker": "Orvan Teil",
+        "line": "*Ses doigts s’arrêtent sur la corde.* « Ma sœur. Et ce n’est pas une question qu’on pose au bord de l’eau. »",
+        "choices": [
+          {
+            "choiceId": "choice_node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45_0",
+            "text": "« Je la poserai de l’autre côté. »",
+            "targetNode": "END"
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-node-START-choice-0",
+      "type": "testNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "test-node-START-choice-0",
+        "test": "Raison+Perception:9",
+        "line": "« La brume s’ouvre par l’est. Je la lis mieux que toi. »",
+        "criticalFailureNode": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+        "failureNode": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+        "successNode": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+        "criticalSuccessNode": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43"
+      }
+    },
+    {
+      "id": "test-node-START-choice-1",
+      "type": "testNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "test-node-START-choice-1",
+        "test": "Sociabilité+Affaires:7",
+        "line": "« Alors vends-moi la corde, et garde ton conseil. »",
+        "criticalFailureNode": "END",
+        "successNode": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44"
+      }
+    },
+    {
+      "id": "test-node-START-choice-3",
+      "type": "testNode",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "id": "test-node-START-choice-3",
+        "test": "Corps+Force:8",
+        "line": "*[Vous posez la main sur la barque]*"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e:START:choice:choice_START_0:test",
+      "source": "START",
+      "target": "test-node-START-choice-0",
+      "sourceHandle": "choice:choice_START_0",
+      "type": "smoothstep",
+      "label": "« La brume s’ouvre par l’est. ...",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 0,
+        "choiceId": "choice_START_0",
+        "choiceText": "« La brume s’ouvre par l’est. Je la lis mieux que toi. »"
+      }
+    },
+    {
+      "id": "test-node-START-choice-0-critical-failure-node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+      "source": "test-node-START-choice-0",
+      "target": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+      "sourceHandle": "critical-failure",
+      "type": "smoothstep",
+      "label": "Échec critique"
+    },
+    {
+      "id": "test-node-START-choice-0-failure-node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+      "source": "test-node-START-choice-0",
+      "target": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+      "sourceHandle": "failure",
+      "type": "smoothstep",
+      "label": "Échec"
+    },
+    {
+      "id": "test-node-START-choice-0-success-node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+      "source": "test-node-START-choice-0",
+      "target": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+      "sourceHandle": "success",
+      "type": "smoothstep",
+      "label": "Réussite"
+    },
+    {
+      "id": "test-node-START-choice-0-critical-success-node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43",
+      "source": "test-node-START-choice-0",
+      "target": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43",
+      "sourceHandle": "critical-success",
+      "type": "smoothstep",
+      "label": "Réussite critique"
+    },
+    {
+      "id": "e:START:choice:choice_START_1:test",
+      "source": "START",
+      "target": "test-node-START-choice-1",
+      "sourceHandle": "choice:choice_START_1",
+      "type": "smoothstep",
+      "label": "« Alors vends-moi la corde, et...",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 1,
+        "choiceId": "choice_START_1",
+        "choiceText": "« Alors vends-moi la corde, et garde ton conseil. »"
+      }
+    },
+    {
+      "id": "test-node-START-choice-1-success-node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+      "source": "test-node-START-choice-1",
+      "target": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+      "sourceHandle": "success",
+      "type": "smoothstep",
+      "label": "Réussite"
+    },
+    {
+      "id": "e:START:choice:choice_START_2",
+      "source": "START",
+      "target": "node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45",
+      "sourceHandle": "choice:choice_START_2",
+      "type": "smoothstep",
+      "label": "« Qui as-tu laissé de l’autre ...",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 2,
+        "choiceId": "choice_START_2",
+        "choiceText": "« Qui as-tu laissé de l’autre côté ? »"
+      }
+    },
+    {
+      "id": "e:START:choice:choice_START_3:test",
+      "source": "START",
+      "target": "test-node-START-choice-3",
+      "sourceHandle": "choice:choice_START_3",
+      "type": "smoothstep",
+      "label": "[Vous posez la main sur la bar...",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 3,
+        "choiceId": "choice_START_3",
+        "choiceText": "*[Vous posez la main sur la barque]*"
+      }
+    },
+    {
+      "id": "e:node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40:choice:choice_node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40_0",
+      "source": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+      "target": "END",
+      "sourceHandle": "choice:choice_node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40_0",
+      "type": "smoothstep",
+      "label": "« Montre-moi où. »",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 0,
+        "choiceId": "choice_node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40_0",
+        "choiceText": "« Montre-moi où. »"
+      }
+    },
+    {
+      "id": "e:node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41:choice:choice_node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41_0",
+      "source": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+      "target": "END",
+      "sourceHandle": "choice:choice_node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41_0",
+      "type": "smoothstep",
+      "label": "« Attendons l’aube, alors. »",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 0,
+        "choiceId": "choice_node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41_0",
+        "choiceText": "« Attendons l’aube, alors. »"
+      }
+    },
+    {
+      "id": "e:node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42:choice:choice_node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42_0",
+      "source": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+      "target": "END",
+      "sourceHandle": "choice:choice_node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42_0",
+      "type": "smoothstep",
+      "label": "« Donne-moi la corde. »",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 0,
+        "choiceId": "choice_node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42_0",
+        "choiceText": "« Donne-moi la corde. »"
+      }
+    },
+    {
+      "id": "e:node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43:choice:choice_node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43_0",
+      "source": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43",
+      "target": "END",
+      "sourceHandle": "choice:choice_node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43_0",
+      "type": "smoothstep",
+      "label": "« Vingt ans, pour qui ? »",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 0,
+        "choiceId": "choice_node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43_0",
+        "choiceText": "« Vingt ans, pour qui ? »"
+      }
+    },
+    {
+      "id": "e:node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44:choice:choice_node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44_0",
+      "source": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+      "target": "END",
+      "sourceHandle": "choice:choice_node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44_0",
+      "type": "smoothstep",
+      "label": "« Deux, et tu me dis à qui ell...",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 0,
+        "choiceId": "choice_node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44_0",
+        "choiceText": "« Deux, et tu me dis à qui elle a servi. »"
+      }
+    },
+    {
+      "id": "e:node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45:choice:choice_node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45_0",
+      "source": "node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45",
+      "target": "END",
+      "sourceHandle": "choice:choice_node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45_0",
+      "type": "smoothstep",
+      "label": "« Je la poserai de l’autre côt...",
+      "data": {
+        "edgeType": "choice",
+        "choiceIndex": 0,
+        "choiceId": "choice_node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45_0",
+        "choiceText": "« Je la poserai de l’autre côté. »"
+      }
+    }
+  ],
+  "metadata": {
+    "title": "Dialogue Unity",
+    "node_count": 7,
+    "edge_count": 15,
+    "filename": "passeur-du-gue"
+  }
+}

@@ -33,9 +33,27 @@ import { TextCardCanvasHiddenContext } from './nodes/textCardCanvasContext'
 import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
-import { TEXT_CARD_DRAG_HANDLE_CLASS, toTextCardEdges, textCardsDirection } from '../../utils/textCardLayout'
-import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import {
+  TEXT_CARD_DRAG_HANDLE_CLASS,
+  textCardLabel,
+  textCardsDirection,
+  toTextCardEdges,
+} from '../../utils/textCardLayout'
+import { isTestBarId, isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import {
+  absentOutcomeTargets,
+  cardIdOf,
+  GUTTER_EDGE_TYPE,
+  gutterEnds,
+  isOutcomeWritten,
+  toGutterEdges,
+  withoutAbsentOutcomes,
+  type GutterEnd,
+} from '../../utils/textCardGraph'
+import { useTextCardGraph } from '../../hooks/useTextCardGraph'
 import { StableLabelSmoothStepEdge } from './edges/StableLabelSmoothStepEdge'
+import { GutterEdge } from './edges/GutterEdge'
+import { OutcomePickerModal } from './OutcomePickerModal'
 import { NodeContextMenu } from './NodeContextMenu'
 import { PaneContextMenu } from './PaneContextMenu'
 import { EdgeLabelEditModal } from './EdgeLabelEditModal'
@@ -55,12 +73,16 @@ import {
   EDGE_STROKE_WIDTH,
   highlightSelectedOutgoingEdges,
   stableChoiceEdgeId,
+  TEST_RESULT_EDGE_CONFIG,
   toRestingCanvasEdge,
+  type TestOutcomeHandle,
 } from '../../utils/graphEdgeBuilders'
 import { useToast } from '../shared'
 import { getErrorMessage } from '../../types/errors'
 import { useLLMStore } from '../../store/llmStore'
-import { getChoiceIndexFromSourceHandle } from '../../utils/choiceHandleIndex'
+import { outcomePortId, parseChoicePort } from '../../utils/choiceHandleIndex'
+import { choiceHasNonemptyTest, countOpenTestOutcomes, type SlotChoice } from '../../utils/graphChoiceLabels'
+import { choiceKeyOf } from '../../utils/stableChoiceId'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import {
   useCoarsePointerMatch,
@@ -83,11 +105,26 @@ import {
   UNREACHED_FRAME_NODE_TYPE,
   unreachedFrameNodes,
 } from '../../utils/unreachedGroups'
-import { parseTestNodeId } from '../../utils/testNodeSync'
 import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 
 const sameViewport = (a: Viewport, b: Viewport) =>
   Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.001
+
+/** Nœud à centrer : sur les cartes, une barre de test vise la carte de sa réponse. */
+const shownNodeId = (nodeId: string) =>
+  useUiLayoutStore.getState().textCards ? cardIdOf(nodeId, useGraphStore.getState().nodes) : nodeId
+
+const choicesOfNode = (nodeId: string): SlotChoice[] =>
+  (useGraphStore.getState().nodes.find((node) => node.id === nodeId)?.data?.choices ?? []) as SlotChoice[]
+
+/** Réponse telle que sa carte la montre : une issue vers une carte disparue y est vide. */
+function shownChoice(nodeId: string, choiceIndex: number): SlotChoice | undefined {
+  const { nodes } = useGraphStore.getState()
+  const node = nodes.find((candidate) => candidate.id === nodeId)
+  if (!node) return undefined
+  const shown = withoutAbsentOutcomes(node, new Set(nodes.map((candidate) => candidate.id)))
+  return (shown.data?.choices as SlotChoice[] | undefined)?.[choiceIndex]
+}
 
 /** Module-level so React keeps the same component identity across GraphCanvas re-renders. */
 const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: boolean }) {
@@ -168,11 +205,11 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
       window.clearTimeout(fitViewTimeoutRef.current)
       fitViewTimeoutRef.current = null
     }
-    const node = getNode(focusHeadId)
+    const node = getNode(shownNodeId(focusHeadId))
     if (node) {
       autoFitGuardRef.current.focusServed = true
-      setHighlightedNodesInner([focusHeadId])
-      setSelectedNodeInner(focusHeadId)
+      setHighlightedNodesInner([node.id])
+      setSelectedNodeInner(node.id)
       fitViewTimeoutRef.current = window.setTimeout(() => {
         fitViewTimeoutRef.current = null
         fitView({ nodes: [node], duration: 300, padding: 0.3 })
@@ -191,7 +228,7 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
     if (!pendingFitViewNodeIds || pendingFitViewNodeIds.length === 0) return
     useGraphViewStore.getState().clearFitViewNodeIdsRequest()
     const nodeObjects = pendingFitViewNodeIds
-      .map((id) => getNode(id))
+      .map((id) => getNode(shownNodeId(id)))
       .filter((n): n is ReactFlowNode => n != null)
     if (nodeObjects.length > 0) {
       fitView({ nodes: nodeObjects, padding: 0.2, duration: 300 })
@@ -411,6 +448,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     addNode,
     applyAutoLayout,
     connectNodes,
+    linkTestOutcome,
     disconnectNodes,
     setSelectedNode,
     generateFromNode,
@@ -430,6 +468,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       addNode: s.addNode,
       applyAutoLayout: s.applyAutoLayout,
       connectNodes: s.connectNodes,
+      linkTestOutcome: s.linkTestOutcome,
       disconnectNodes: s.disconnectNodes,
       setSelectedNode: s.setSelectedNode,
       generateFromNode: s.generateFromNode,
@@ -447,9 +486,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const documentReplyCount = Array.isArray(documentNodes) ? documentNodes.length : 0
 
+  const cardGraph = useTextCardGraph(textCards, storeNodes, storeEdges)
   const visibleStoreNodes = useMemo(
-    () => applyNodeFilters(storeNodes, graphFilters),
-    [storeNodes, graphFilters]
+    () => applyNodeFilters(cardGraph.nodes, graphFilters),
+    [cardGraph.nodes, graphFilters]
   )
   const previousNodeIdsRef = useRef<Set<string> | null>(null)
   const visibleStoreNodeIds = useMemo(() => {
@@ -459,8 +499,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     return previousNodeIdsRef.current
   }, [textCards, visibleStoreNodes])
   const visibleStoreEdges = useMemo(
-    () => applyEdgeFilters(storeEdges, visibleStoreNodeIds),
-    [storeEdges, visibleStoreNodeIds]
+    () => applyEdgeFilters(cardGraph.edges, visibleStoreNodeIds),
+    [cardGraph.edges, visibleStoreNodeIds]
   )
   const incomingEdgeColorByTarget = useMemo(() => {
     const byTarget = new Map<string, string>()
@@ -507,6 +547,12 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     sourceHandleId: string
     position: { x: number; y: number }
   } | null>(null)
+  /** Lien tiré d'une réponse testée entière : sa cible attend que l'auteur dise quelle issue. */
+  const [outcomeRequest, setOutcomeRequest] = useState<{
+    sourceNodeId: string
+    choiceIndex: number
+    target: { nodeId: string } | { position: { x: number; y: number } }
+  } | null>(null)
   const [showContextMenuGenerationLoader, setShowContextMenuGenerationLoader] = useState(false)
 
   const fitViewRequestedAfterDimensionsRef = useRef(false)
@@ -534,8 +580,21 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   const handleChoiceDropOnPane = useCallback(
     (position: { x: number; y: number }, pending: { sourceNodeId: string; sourceHandleId: string }) => {
+      const port = textCards
+        ? parseChoicePort(pending.sourceNodeId, pending.sourceHandleId, useGraphStore.getState().nodes)
+        : undefined
+      const choice = port && choicesOfNode(pending.sourceNodeId)[port.choiceIndex]
+      if (port && !port.outcome && choice && choiceHasNonemptyTest(choice)) {
+        setOutcomeRequest({ sourceNodeId: pending.sourceNodeId, choiceIndex: port.choiceIndex, target: { position } })
+        return
+      }
       setDropChoiceMenu({ ...pending, position })
     },
+    [textCards]
+  )
+  const handleOutcomeNeeded = useCallback(
+    (pending: { sourceNodeId: string; choiceIndex: number }, nodeId: string) =>
+      setOutcomeRequest({ ...pending, target: { nodeId } }),
     []
   )
 
@@ -566,16 +625,45 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   } = useReactFlowHandlers(fitViewRequestedAfterDimensionsRef, {
     getFlowPosition,
     onChoiceDropOnPane: handleChoiceDropOnPane,
+    onOutcomeNeeded: handleOutcomeNeeded,
     flowContainerRef: ref,
   })
 
-  const choiceIndexFromDrop = dropChoiceMenu
-    ? getChoiceIndexFromSourceHandle(
-        dropChoiceMenu.sourceNodeId,
-        dropChoiceMenu.sourceHandleId,
-        storeNodes
-      )
+  const dropPort = dropChoiceMenu
+    ? parseChoicePort(dropChoiceMenu.sourceNodeId, dropChoiceMenu.sourceHandleId, storeNodes)
     : undefined
+  const choiceIndexFromDrop = dropPort?.choiceIndex
+  const dropOutcome = dropPort?.outcome
+  const dropOpenOutcomes =
+    dropChoiceMenu && dropPort?.outcome
+      ? countOpenTestOutcomes(shownChoice(dropChoiceMenu.sourceNodeId, dropPort.choiceIndex) ?? {})
+      : 0
+  const requestedChoice = outcomeRequest
+    ? shownChoice(outcomeRequest.sourceNodeId, outcomeRequest.choiceIndex)
+    : undefined
+  const writtenOutcomes = TEST_RESULT_EDGE_CONFIG.filter(({ field }) =>
+    isOutcomeWritten(requestedChoice?.[field])
+  ).map(({ handleId }) => handleId)
+
+  const handleOutcomePicked = useCallback(
+    (outcome: TestOutcomeHandle) => {
+      if (!outcomeRequest) return
+      const { sourceNodeId, choiceIndex, target } = outcomeRequest
+      setOutcomeRequest(null)
+      if ('nodeId' in target) {
+        linkTestOutcome(sourceNodeId, choiceIndex, outcome, target.nodeId)
+        return
+      }
+      const choice = choicesOfNode(sourceNodeId)[choiceIndex] as { choiceId?: string } | undefined
+      if (!choice) return
+      setDropChoiceMenu({
+        sourceNodeId,
+        sourceHandleId: outcomePortId(choiceKeyOf(choice, choiceIndex), outcome),
+        position: target.position,
+      })
+    },
+    [outcomeRequest, linkTestOutcome]
+  )
 
   const handleDropChoiceCreateEmpty = useCallback(() => {
     if (!dropChoiceMenu || choiceIndexFromDrop === undefined) return
@@ -587,6 +675,11 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     const edgeId = stableChoiceEdgeId(dropChoiceMenu.sourceNodeId, stableId)
     const node = createEmptyNode(dropChoiceMenu.position)
     state.runAsSingleUndoStep(() => {
+      if (dropOutcome) {
+        addNode(node)
+        linkTestOutcome(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome, node.id)
+        return
+      }
       if (currentChoice?.targetNode && currentChoice.targetNode !== 'END' && state.edges.some((e) => e.id === edgeId)) {
         disconnectNodes(edgeId)
       }
@@ -595,10 +688,16 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     })
     setSelectedNode(node.id)
     setDropChoiceMenu(null)
-  }, [dropChoiceMenu, choiceIndexFromDrop, createEmptyNode, addNode, connectNodes, disconnectNodes, setSelectedNode])
+  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, createEmptyNode, addNode, connectNodes, linkTestOutcome, disconnectNodes, setSelectedNode])
 
   const handleDropChoiceGenerate = useCallback(async () => {
     if (!dropChoiceMenu || choiceIndexFromDrop === undefined) return
+    if (dropOutcome) {
+      // Le serveur écrit toutes les issues vides : le panneau en dit le nombre et le coût avant.
+      setDropChoiceMenu(null)
+      useGraphViewStore.getState().openAIGeneration(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop)
+      return
+    }
     try {
       const instructions = 'Continue la conversation de manière naturelle'
       const result = await generateFromNode(dropChoiceMenu.sourceNodeId, instructions, {
@@ -614,7 +713,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     } catch (err) {
       toast(`Erreur lors de la génération: ${getErrorMessage(err)}`, 'error')
     }
-  }, [dropChoiceMenu, choiceIndexFromDrop, generateFromNode, setSelectedNode, toast])
+  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, generateFromNode, setSelectedNode, toast])
 
   const handleGenerateFromTestNode = useCallback(
     async (testNodeId: string) => {
@@ -684,6 +783,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         setMenu(null)
         setPaneMenu(null)
         setDropChoiceMenu(null)
+        setOutcomeRequest(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -696,6 +796,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         setMenu(null)
         setPaneMenu(null)
         setDropChoiceMenu(null)
+        setOutcomeRequest(null)
       }
     }
     document.addEventListener('mousedown', handleDown)
@@ -726,14 +827,22 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     onNodeDragStart(e, node)
   }
 
+  // Cartes : le problème d'une barre de test se lit sur la carte de sa réponse.
+  const shownErrors = useMemo(() => {
+    if (!textCards || !validationErrors.some((err) => err.node_id && isTestBarId(err.node_id))) return validationErrors
+    // Lus à la validation, pas suivis : une dépendance aux nœuds referait toutes les cartes à chaque frappe.
+    const { nodes: validatedNodes } = useGraphStore.getState()
+    return validationErrors.map((err) =>
+      err.node_id ? { ...err, node_id: cardIdOf(err.node_id, validatedNodes) } : err
+    )
+  }, [textCards, validationErrors])
+
   // Dériver nodes du store avec enrichissement (validation, highlight, sélection)
   const enrichedCacheRef = useRef<ReuseCache<ReactFlowNode, ReactFlowNode>>(new WeakMap())
   const nodes = useMemo(() => {
-    // Les nœuds de test restent sur le canvas des cartes jusqu'à 20.8 : une réponse testée
-    // garde son port unique vers sa barre de test.
     const canvasNodes = visibleStoreNodes
     const enrich = (node: (typeof canvasNodes)[number]) => {
-      const nodeErrors = validationErrors.filter((err) => err.node_id === node.id)
+      const nodeErrors = shownErrors.filter((err) => err.node_id === node.id)
       const errors = nodeErrors.filter((err) => err.severity === 'error')
       const warnings = nodeErrors.filter((err) => err.severity === 'warning')
       const highlightKind = getValidationHighlightKind(nodeErrors.map((e) => e.type))
@@ -781,27 +890,40 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     if (!textCards) return canvasNodes.map(enrich)
     // Seul l'en-tête d'une carte la glisse : un glisser dans le texte ou les réponses ne la
     // déplace pas (et ne fait pas défiler le canvas, React Flow posant `nopan` sur le nœud).
-    const enrichCard = (node: (typeof canvasNodes)[number]) =>
-      node.type === 'dialogueNode'
-        ? { ...enrich(node), dragHandle: `.${TEXT_CARD_DRAG_HANDLE_CLASS}` }
-        : enrich(node)
+    const enrichCard = (
+      node: (typeof canvasNodes)[number],
+      incomingOutcomes: TestOutcomeHandle[] | undefined,
+      absentTargets: string[]
+    ) => {
+      const enriched = enrich(node)
+      if (node.type !== 'dialogueNode') return enriched
+      return {
+        ...enriched,
+        dragHandle: `.${TEXT_CARD_DRAG_HANDLE_CLASS}`,
+        data: { ...enriched.data, incomingOutcomes, absentTargets },
+      }
+    }
     // Cartes (20.2) : une sélection ou un déplacement ne reconstruit que les nœuds touchés,
     // les autres cartes ne se redessinent pas.
-    return canvasNodes.map((node) =>
-      reuseUnchanged(
+    return canvasNodes.map((node) => {
+      const incomingOutcomes = cardGraph.incomingOutcomes.get(node.id)
+      const absentTargets = absentOutcomeTargets(node, cardGraph.nodeIds)
+      return reuseUnchanged(
         enrichedCacheRef.current,
         node,
         [
           selectedNodeIds.includes(node.id),
           highlightedNodeIds.includes(node.id),
           highlightedCycleNodes.includes(node.id),
-          validationErrors,
+          shownErrors,
           incomingEdgeColorByTarget.get(node.id),
+          incomingOutcomes?.join(),
+          absentTargets.join(),
         ],
-        () => enrichCard(node)
+        () => enrichCard(node, incomingOutcomes, absentTargets)
       )
-    )
-  }, [textCards, visibleStoreNodes, selectedNodeIds, validationErrors, highlightedNodeIds, highlightedCycleNodes, incomingEdgeColorByTarget])
+    })
+  }, [textCards, visibleStoreNodes, selectedNodeIds, shownErrors, highlightedNodeIds, highlightedCycleNodes, incomingEdgeColorByTarget, cardGraph.incomingOutcomes, cardGraph.nodeIds])
 
   // Cartes (20.2) : positions du glisser en cours, posées par-dessus les nœuds déjà dérivés.
   // Seuls les nœuds déplacés changent d'identité, donc seules leurs cartes se redessinent.
@@ -823,13 +945,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   )
   const shownNodes = useMemo(() => {
     if (!textCards || zoomTier !== 'situate' || unreachedGroups.length === 0) return positionedNodes
-    const frames = unreachedFrameNodes(
-      unreachedGroups,
-      positionedNodes,
-      (testNodeId) => parseTestNodeId(testNodeId, visibleStoreNodes)?.dialogueNodeId ?? null
-    )
+    const frames = unreachedFrameNodes(unreachedGroups, positionedNodes)
     return frames.length > 0 ? [...frames, ...positionedNodes] : positionedNodes
-  }, [textCards, zoomTier, unreachedGroups, positionedNodes, visibleStoreNodes])
+  }, [textCards, zoomTier, unreachedGroups, positionedNodes])
   const onCanvasNodesChange = useCallback(
     (changes: NodeChange[]) =>
       onNodesChange(changes.filter((change) => !('id' in change && isUnreachedFrameId(change.id)))),
@@ -853,11 +971,27 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         .map((edge) => toRestingCanvasEdge(edge, brokenEdgeTargets.has(edge.target))),
     [visibleStoreEdges, brokenEdgeTargets]
   )
+  // Clé de contenu : écrire dans une carte ne refait pas les bouts de lien, sauf s'ils la nomment.
+  const gutterKey = useMemo(
+    () =>
+      textCards
+        ? JSON.stringify(gutterEnds(visibleStoreNodes, visibleStoreEdges, cardGraph.farEdgeIds, textCardLabel))
+        : '[]',
+    [textCards, visibleStoreNodes, visibleStoreEdges, cardGraph.farEdgeIds]
+  )
+  const gutterEndById = useMemo(
+    () => new Map(JSON.parse(gutterKey) as Array<[string, GutterEnd]>),
+    [gutterKey]
+  )
   // Écran 2e : le chemin sortant du nœud sélectionné passe à l'accent. Les cartes dessinent
   // leurs liens sans étiquette : la réponse est écrite en entier sur la carte.
+  const neutralOutcomes = textCards && zoomTier === 'situate'
   const canvasEdges = useMemo(
-    () => (textCards ? toTextCardEdges(restingEdges) : restingEdges),
-    [textCards, restingEdges]
+    () =>
+      textCards
+        ? toGutterEdges(toTextCardEdges(restingEdges, { neutralOutcomes }), gutterEndById)
+        : restingEdges,
+    [textCards, restingEdges, neutralOutcomes, gutterEndById]
   )
   const edges = useMemo(
     () => highlightSelectedOutgoingEdges(canvasEdges, selectedNodeId, brokenEdgeTargets),
@@ -873,7 +1007,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     }),
     [textCards]
   )
-  const edgeTypes = useMemo(() => ({ smoothstep: StableLabelSmoothStepEdge }), [])
+  const edgeTypes = useMemo(
+    () => ({ smoothstep: StableLabelSmoothStepEdge, [GUTTER_EDGE_TYPE]: GutterEdge }),
+    []
+  )
   const defaultEdgeOptions = useMemo(
     () => ({
       type: 'smoothstep' as const,
@@ -1103,6 +1240,21 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         onCreateEmpty={handleDropChoiceCreateEmpty}
         onGenerate={handleDropChoiceGenerate}
         isGenerating={isGenerating}
+        generateLabel={
+          dropOutcome === undefined
+            ? undefined
+            : dropOpenOutcomes === 0
+              ? null
+              : dropOpenOutcomes === 1
+                ? 'Générer l’issue à écrire (IA)…'
+                : `Générer les ${dropOpenOutcomes} issues à écrire (IA)…`
+        }
+      />
+      <OutcomePickerModal
+        isOpen={outcomeRequest != null && requestedChoice !== undefined}
+        writtenOutcomes={writtenOutcomes}
+        onPick={handleOutcomePicked}
+        onClose={() => setOutcomeRequest(null)}
       />
       {showContextMenuGenerationLoader && (
         <div

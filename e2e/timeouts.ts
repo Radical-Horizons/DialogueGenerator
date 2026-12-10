@@ -11,6 +11,8 @@ export const E2E_MS = {
   probe: 2_000,
   /** Micro (menu, clic conditionnel). */
   micro: 1_000,
+  /** Fin d’un recentrage automatique du canvas (~400 ms). */
+  viewSettle: 600,
   /** Transition très courte. */
   tiny: 1_500,
   /** Modale / champ court. */

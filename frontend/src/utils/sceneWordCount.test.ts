@@ -18,6 +18,8 @@ describe('sceneWordCount (barre d’état, story 20.5)', () => {
       { id: 'legacy', data: { line: 'Sans type' } },
     ]
     expect(countSceneWords(nodes)).toBe(6)
+    const edited = nodes.map((n) => (n.id === 'START' ? { ...n, data: { ...n.data, line: 'Bonjour' } } : n))
+    expect(countSceneWords(edited)).toBe(4)
   })
 
   it('compte les nœuds du document Unity (répliques et réponses)', () => {

@@ -14,6 +14,8 @@ export interface DropChoiceModalProps {
   onCreateEmpty: () => void
   onGenerate: () => void
   isGenerating?: boolean
+  /** Libellé du bouton de génération ; `null` : rien à générer, le bouton n'est pas proposé. */
+  generateLabel?: string | null
 }
 
 export const DropChoiceModal = memo(function DropChoiceModal({
@@ -22,6 +24,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
   onCreateEmpty,
   onGenerate,
   isGenerating = false,
+  generateLabel = 'Générer un nœud (IA)',
 }: DropChoiceModalProps) {
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
@@ -135,22 +138,24 @@ export const DropChoiceModal = memo(function DropChoiceModal({
             >
               Créer un nœud vide
             </button>
-            <button
-              type="button"
-              onClick={() => onGenerate()}
-              style={{
-                padding: '0.5rem 1rem',
-                border: `1px solid ${theme.button.primary.background}`,
-                borderRadius: 6,
-                backgroundColor: theme.button.primary.background,
-                color: theme.button.primary.color,
-                cursor: 'pointer',
-                fontSize: `${typo.bodyFontRem}rem`,
-                textAlign: 'left',
-              }}
-            >
-              Générer un nœud (IA)
-            </button>
+            {generateLabel !== null && (
+              <button
+                type="button"
+                onClick={() => onGenerate()}
+                style={{
+                  padding: '0.5rem 1rem',
+                  border: `1px solid ${theme.button.primary.background}`,
+                  borderRadius: 6,
+                  backgroundColor: theme.button.primary.background,
+                  color: theme.button.primary.color,
+                  cursor: 'pointer',
+                  fontSize: `${typo.bodyFontRem}rem`,
+                  textAlign: 'left',
+                }}
+              >
+                {generateLabel}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

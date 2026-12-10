@@ -17,11 +17,16 @@ import * as configAPI from '../../api/config'
 import type { LLMModelResponse } from '../../types/api'
 import {
   choiceHasOpenSlot,
+  choiceHasNonemptyTest,
   countExpandedBatchNodesForChoices,
   countOpenTestOutcomes,
   getChoiceDisplayLabel,
+  isOpenTarget,
   type SlotChoice,
 } from '../../utils/graphChoiceLabels'
+import { TEST_RESULT_EDGE_CONFIG } from '../../utils/graphEdgeBuilders'
+import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import { withoutAbsentOutcomes } from '../../utils/textCardGraph'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
 import { graphGenerationSettings } from '../../utils/graphGenerationSettings'
@@ -33,12 +38,15 @@ import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 
 interface AIGenerationPanelProps {
   parentNodeId: string | null
+  /** Réponse déjà choisie (« À ÉCRIRE » d'une carte de la scène). */
+  initialChoiceIndex?: number | null
   onClose: () => void
   onGenerated?: () => void
 }
 
 export function AIGenerationPanel({
   parentNodeId,
+  initialChoiceIndex = null,
   onClose,
   onGenerated,
 }: AIGenerationPanelProps) {
@@ -52,7 +60,9 @@ export function AIGenerationPanel({
   const [userInstructions, setUserInstructions] = useState('')
   const [showBudgetBlockModal, setShowBudgetBlockModal] = useState(false)
   const [budgetBlockMessage, setBudgetBlockMessage] = useState<string>('')
-  const [generationMode, setGenerationMode] = useState<'continuation' | 'branch'>('continuation')
+  const [generationMode, setGenerationMode] = useState<'continuation' | 'branch'>(
+    initialChoiceIndex === null ? 'continuation' : 'branch'
+  )
   // Modèle de session (barre d'état) : la liste locale part de lui et le suit quand il change.
   const sessionModel = useLLMStore((s) => s.model)
   const reasoningEffort = useLLMStore((s) => s.reasoningEffort)
@@ -62,7 +72,7 @@ export function AIGenerationPanel({
   }, [sessionModel])
   const [maxChoices, setMaxChoices] = useState<number | null>(null)
   const [availableModels, setAvailableModels] = useState<LLMModelResponse[]>([])
-  const [targetChoiceIndex, setTargetChoiceIndex] = useState<number | null>(null)
+  const [targetChoiceIndex, setTargetChoiceIndex] = useState<number | null>(initialChoiceIndex)
   const [generateAllChoices, setGenerateAllChoices] = useState(false)
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null)
   const [budgetExceededByEstimate, setBudgetExceededByEstimate] = useState(false)
@@ -79,7 +89,25 @@ export function AIGenerationPanel({
   }, [])
 
   // Trouver le nœud parent
-  const parentNode = parentNodeId ? nodes.find((n) => n.id === parentNodeId) : null
+  const textCards = useGraphStore((s) => isTextCardsWorkingLayout(s.layout))
+  const parentNode = useMemo(() => {
+    const node = nodes.find((n) => n.id === parentNodeId)
+    if (!node) return null
+    // Même lecture que la carte : une issue vers une carte disparue est à écrire.
+    return textCards ? withoutAbsentOutcomes(node, new Set(nodes.map((n) => n.id))) : node
+  }, [nodes, parentNodeId, textCards])
+  const targetChoice =
+    targetChoiceIndex === null
+      ? undefined
+      : (parentNode?.data?.choices as SlotChoice[] | undefined)?.[targetChoiceIndex]
+  /** Issues que le serveur écrira pour la réponse choisie ; null si elle ne porte pas de test. */
+  const openOutcomes = useMemo(
+    () =>
+      targetChoice && choiceHasNonemptyTest(targetChoice)
+        ? TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOpenTarget(targetChoice[field]))
+        : null,
+    [targetChoice]
+  )
 
   const batchAllNodesCount = useMemo(() => {
     return countExpandedBatchNodesForChoices(parentNode?.data?.choices as SlotChoice[] | undefined)
@@ -170,7 +198,14 @@ export function AIGenerationPanel({
           nodes,
           edges
         )
-        toast(`Nœud généré pour : ${lbl}`, 'success', 2000)
+        const writtenCount = generationResult.generatedCount ?? openOutcomes?.length ?? 1
+        toast(
+          openOutcomes && writtenCount > 1
+            ? `${writtenCount} issues générées pour : ${lbl}`
+            : `Nœud généré pour : ${lbl}`,
+          'success',
+          2000
+        )
       } else {
         toast('Nœud généré avec succès', 'success', 2000)
       }
@@ -200,6 +235,7 @@ export function AIGenerationPanel({
     targetChoiceIndex,
     generateAllChoices,
     parentNode,
+    openOutcomes,
     checkBudget,
     nodes,
     edges,
@@ -267,6 +303,7 @@ export function AIGenerationPanel({
       return true
     }
     if (hasChoices && generationMode === 'branch') {
+      if (openOutcomes?.length === 0) return true
       return targetChoiceIndex === null && !generateAllChoices
     }
     return false
@@ -690,6 +727,20 @@ export function AIGenerationPanel({
           La fiche de scène, en tête du graphe, fixe les personnages, le lieu, le brief, les fiches liées, les tons et le profil d’auteur ; le serveur peut joindre un figurant.
         </div>
       </div>
+
+      {openOutcomes && (
+        <div
+          data-testid="ai-generation-outcomes"
+          role="status"
+          style={{ fontSize: '0.85rem', lineHeight: 1.5, color: theme.text.primary }}
+        >
+          {openOutcomes.length === 0
+            ? 'Les 4 issues de cette réponse sont écrites. Pour en réécrire une, supprimez d’abord sa carte.'
+            : openOutcomes.length === 1
+              ? `1 issue à écrire : ${openOutcomes[0].label}. Le coût estimé la couvre.`
+              : `${openOutcomes.length} issues à écrire : ${openOutcomes.map(({ label }) => label).join(', ')}. Elles sont générées ensemble ; le coût estimé les couvre toutes.`}
+        </div>
+      )}
 
       {/* Estimation coût (Story 1.11) */}
       <CostEstimationBadge

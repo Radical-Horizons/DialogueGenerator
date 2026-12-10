@@ -42,31 +42,47 @@ export const TEST_RESULT_EDGE_CONFIG = [
     field: 'testCriticalFailureNode' as const,
     handleId: 'critical-failure',
     label: 'Échec critique',
+    shortLabel: 'É. CRIT',
     color: TEST_RESULT_EDGE_COLORS.criticalFailure,
   },
   {
     field: 'testFailureNode' as const,
     handleId: 'failure',
     label: 'Échec',
+    shortLabel: 'ÉCHEC',
     color: TEST_RESULT_EDGE_COLORS.failure,
   },
   {
     field: 'testSuccessNode' as const,
     handleId: 'success',
     label: 'Réussite',
+    shortLabel: 'RÉUSSITE',
     color: TEST_RESULT_EDGE_COLORS.success,
   },
   {
     field: 'testCriticalSuccessNode' as const,
     handleId: 'critical-success',
     label: 'Réussite critique',
+    shortLabel: 'R. CRIT',
     color: TEST_RESULT_EDGE_COLORS.criticalSuccess,
   },
 ] as const
 
-export function testResultEdgeColor(sourceHandle?: string | null): string | undefined {
+export type TestOutcome = (typeof TEST_RESULT_EDGE_CONFIG)[number]
+export type TestOutcomeHandle = TestOutcome['handleId']
+
+/** Issue que désigne un port : celui de la barre de test, ou `choice:<clé>:<issue>` sur une carte. */
+export function outcomeOfHandle(sourceHandle?: string | null): TestOutcome | undefined {
   if (!sourceHandle) return undefined
-  return TEST_RESULT_EDGE_CONFIG.find((c) => c.handleId === sourceHandle)?.color
+  return TEST_RESULT_EDGE_CONFIG.find(
+    ({ handleId }) =>
+      sourceHandle === handleId ||
+      (sourceHandle.startsWith('choice:') && sourceHandle.endsWith(`:${handleId}`))
+  )
+}
+
+export function testResultEdgeColor(sourceHandle?: string | null): string | undefined {
+  return outcomeOfHandle(sourceHandle)?.color
 }
 
 export function edgeStrokeFromSourceHandle(sourceHandle?: string): string | undefined {
@@ -144,6 +160,8 @@ export function highlightSelectedOutgoingEdges(
   if (selectedNodeId === null) return edges
   return edges.map((edge) => {
     if (edge.source !== selectedNodeId || brokenTargets.has(edge.target)) return edge
+    // Une issue garde la couleur du palier : la sienne, ou le neutre au palier « situer ».
+    if (outcomeOfHandle(edge.sourceHandle)) return edge
     const stroke = canvasEdgeStroke(edge, selectedNodeId)
     if (edge.style?.stroke === stroke) return edge
     return { ...edge, style: { ...edge.style, stroke } }

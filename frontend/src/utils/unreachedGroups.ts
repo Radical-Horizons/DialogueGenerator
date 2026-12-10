@@ -70,26 +70,24 @@ export function unreachedFrameLabel(count: number): string {
 }
 
 export interface UnreachedFrameData {
-  /** Répliques du paquet (barres de test non comptées). */
+  /** Répliques du paquet. */
   count: number
 }
 
 /**
  * Nœuds de cadre du canvas, un par paquet : la boîte englobe ses cartes (hauteur du palier
- * « écrire ») et leurs barres de test. Ni sélection, ni glisser, ni lien, ni clic.
+ * « écrire »). Ni sélection, ni glisser, ni lien, ni clic.
  */
 export function unreachedFrameNodes(
   groups: readonly string[][],
   canvasNodes: ReadonlyArray<Pick<Node, 'id' | 'type' | 'data' | 'position'>>,
-  testParentOf: (testNodeId: string) => string | null,
 ): Node<UnreachedFrameData>[] {
   if (groups.length === 0) return []
   const groupOf = new Map<string, number>()
   groups.forEach((group, index) => group.forEach((id) => groupOf.set(id, index)))
   const boxes = groups.map(() => ({ minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }))
   for (const node of canvasNodes) {
-    const owner = node.type === 'testNode' ? testParentOf(node.id) : node.id
-    const index = owner === null ? undefined : groupOf.get(owner)
+    const index = groupOf.get(node.id)
     if (index === undefined) continue
     const size = textCardNodeSize(node)
     const box = boxes[index]

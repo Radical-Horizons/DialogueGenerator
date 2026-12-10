@@ -8,6 +8,7 @@ import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import type { DocumentFieldError } from '../../utils/documentValidationFieldErrors'
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { JournalEntry } from '../../utils/graphJournal'
+import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 
 /** Story 20.28 : journal local différent du serveur, proposé à la reprise. */
 export interface JournalRecovery {
@@ -223,6 +224,13 @@ export interface GraphState {
     /** Batch génération : un snapshot undo + markDirty une fois pour tout le lot. */
     txOptions?: { skipUndo?: boolean; skipMarkDirty?: boolean }
   ) => void
+  /** Cartes de la scène : relie une issue de la réponse testée, à la place de sa suite d'avant. */
+  linkTestOutcome: (
+    cardId: string,
+    choiceIndex: number,
+    outcome: TestOutcomeHandle,
+    targetId: string
+  ) => void
   /** @param skipMarkDirty Si true, n'appelle pas markDirty (utilisé pour batch : appeler markDirty une fois après). */
   disconnectNodes: (edgeId: string, skipMarkDirty?: boolean) => void
   /** Met à jour le libellé d'une edge de type choice (Story 2.5 AC #4). */
@@ -274,6 +282,8 @@ export interface GraphState {
     options: Record<string, unknown>
   ) => Promise<{
     nodeId: string | null
+    /** Nœuds réellement ajoutés au graphe. */
+    generatedCount?: number
     batchInfo?: {
       generatedChoices: number
       connectedChoices: number
@@ -310,6 +320,7 @@ export interface GraphState {
     options?: Record<string, unknown>
   ) => Promise<{
     nodeId: string | null
+    generatedCount?: number
     batchInfo?: {
       generatedChoices: number
       connectedChoices: number

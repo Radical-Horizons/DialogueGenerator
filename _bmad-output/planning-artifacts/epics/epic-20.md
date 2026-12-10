@@ -419,34 +419,40 @@ README § 7 « Carte de réplique », boards `Graphe`, `Carte`, `Paliers`)
   actuels, le glisser prend 7 à 10 s), sur le prototype, en sortant du chemin du glisser et de la frappe : la
   reprojection du document, le journal local, la validation d'après enregistrement, les positions du glisser (hors du
   store du graphe jusqu'au lâcher), la reconstruction des nœuds inchangés du canvas (réutilisés) et la copie
-  d'annulation coûteuse (ses `## Implementation Notes`) : le graphe réel doit en faire autant.
+  d'annulation coûteuse (ses `## Implementation Notes`) : le graphe réel doit en faire autant. Rejoué en 20.8 lot A :
+  frappe tenue ; glisser tenu poste calme (186 et 194 ms), dépassé poste chargé (227 et 300 ms à 15 cœurs occupés).
 
 #### Story 20.8 : Tests en sorties et liens hors champ — 2,5 sessions (estimation)
 
 **En tant qu'** auteur, **je veux** voir les 4 issues d'un test comme sorties de la réponse. (FR136, A9, board
 `Graphe`)
 
+Deux lots : **A**, l'affichage, les gestes et l'enregistrement (`spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`) ;
+**B**, écrire une seule issue (« Lot serveur ») et la fin voulue « ■ FIN ».
+
 - **Given** une réponse à test, **Then** ses 4 issues (É. CRIT, ÉCHEC, RÉUSSITE, R. CRIT) sont 4 handles colorés de
-  la réponse ; plus aucun `TestNode` n'est rendu ; `testNodeSync.ts` et l'export sont inchangés (fixtures 20.1).
+  la réponse ; plus aucun `TestNode` n'est rendu sur les cartes de la scène (il reste dans le store, dérivé de la
+  réponse, et à l'écran dans la section Graphe de `/`) ; `testNodeSync.ts` et l'export sont inchangés (fixtures 20.1).
 - **Given** les `TestNode` qui ne sont plus rendus, **When** on exporte, **Then** les 4 issues `test*Node` de chaque
-  réponse à test restent dans l'export : `graphToDocument` les relit depuis les handles de la réponse, et non plus
-  depuis les arêtes sortant d'un `TestNode` (`documentToGraph.ts`, filtre `edge.source.startsWith('test-node-')`). Le
-  golden Vitest de 20.1 échoue tant que ce n'est pas fait ; un contrôle par mutation (retirer cette lecture fait
+  réponse à test restent dans l'export, `END` compris : `graphToDocument` les lit dans les champs de la réponse, leur
+  source de vérité, et non plus sur les arêtes sortant d'un `TestNode`. Le golden Vitest de 20.1 échoue tant que ce n'est pas fait ; un contrôle par mutation (retirer cette lecture fait
   échouer le golden) est fait une fois.
 - **Given** les specs `e2e/graph-4-test-results.spec.ts` et `e2e/graph-test-node-generation-4results.spec.ts`, qui
   pilotent le `TestNode`, **Then** elles sont migrées vers les handles d'issue dans la même PR, pas supprimées.
 - **Given** une issue sans suite, **Then** elle porte « À ÉCRIRE » ; jusqu'à 20.11 elle ouvre le panneau de génération
-  actuel.
+  actuel, réponse déjà choisie, qui annonce combien d'issues il écrira (toutes celles qui sont vides, jusqu'au lot B).
 - **Given** un test sans aucune suite, **Then** il tient en une ligne « 4 ISSUES · À ÉCRIRE » qui garde un port : il
-  génère les 4 issues d'un coup (coût annoncé) ; ensuite chaque issue se génère seule (lot serveur ci-dessous).
-- **Lot serveur** (ajouté le 2026-11-28) : `generate-node` accepte une issue précise d'une réponse à test et n'écrit
+  génère les 4 issues d'un coup (coût annoncé) ; ensuite chaque issue se génère seule (lot serveur ci-dessous). Un lien
+  tiré de ce port demande d'abord quelle issue relier.
+- **Lot serveur** (lot B, ajouté le 2026-11-28) : `generate-node` accepte une issue précise d'une réponse à test et n'écrit
   qu'elle (aujourd'hui une réponse à test produit toujours 4 nœuds et `GenerateNodeRequest` n'a pas de paramètre
   d'issue) ; une issue déjà écrite n'est ni écrasée ni repayée ; tests pytest.
-- **Given** une réponse que l'auteur déclare « fin voulue », **Then** une métadonnée d'éditeur, retirée à l'export,
+- **Given** une réponse que l'auteur déclare « fin voulue » (lot B), **Then** une métadonnée d'éditeur, retirée à l'export,
   la marque « ■ FIN » ; elle sort des comptes « à écrire » et des lots. `END` posé par défaut reste « à écrire ».
 - **Given** le début de la story, **Then** une fixture golden avec une issue à `END` existe (`deferred-work.md`).
-- **Given** un renvoi (`findReturnEdges`) ou une cible lointaine, **Then** le lien part par la gouttière droite de la
-  carte avec un bout cliquable libellé, qui centre la cible (critère de structure, pas de fenêtre).
+- **Given** un renvoi, une boucle ou une cible hors de la colonne suivante, **Then** le lien s'arrête dans la gouttière
+  droite de la carte sur un bout court « → TITRE DE LA CARTE », bouton qui centre la cible ; aucun long fil ne traverse
+  le graphe (décision de l'auteur, 2026-12-10 ; critère de structure, pas de fenêtre).
 
 #### Story 20.9 : Lentille technique et popovers ancrés — 1,5 session
 

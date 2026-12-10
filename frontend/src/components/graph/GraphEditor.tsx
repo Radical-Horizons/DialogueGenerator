@@ -55,6 +55,7 @@ import { BatchValidationReportModal } from './BatchValidationReportModal'
 import { DialogueCostModal } from './DialogueCostModal'
 import { GraphExportFormatDialog } from './GraphExportFormatDialog'
 import { useGraphStore } from '../../store/graphStore'
+import { cardIdOf } from '../../utils/textCardGraph'
 import { textCardsDirection } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useGenerationStore } from '../../store/generationStore'
@@ -270,6 +271,7 @@ export function GraphEditor({
     showCostBreakdown,
     setShowCostBreakdown,
     showAIGenerationPanel,
+    aiGenerationChoiceIndex,
     setShowAIGenerationPanel,
     showExportFormatDialog,
     setShowExportFormatDialog,
@@ -358,14 +360,14 @@ export function GraphEditor({
   const healthIssueCount =
     graphValidationErrors.length + (schemaValidationErrorCount ?? 0)
 
-  const selectedNodeErrorCount = selectedNodeId
-    ? graphValidationErrors.filter((e) => e.node_id === selectedNodeId && e.severity === 'error')
-        .length
-    : 0
-  const selectedNodeWarningCount = selectedNodeId
-    ? graphValidationErrors.filter((e) => e.node_id === selectedNodeId && e.severity !== 'error')
-        .length
-    : 0
+  // Scène : le problème d'une barre de test, jamais dessinée, est celui de la carte de sa réponse.
+  const selectedNodeIssues = selectedNodeId
+    ? graphValidationErrors.filter(
+        (e) => e.node_id && (isScene ? cardIdOf(e.node_id, nodes) : e.node_id) === selectedNodeId
+      )
+    : []
+  const selectedNodeErrorCount = selectedNodeIssues.filter((e) => e.severity === 'error').length
+  const selectedNodeWarningCount = selectedNodeIssues.length - selectedNodeErrorCount
 
   const schemaValidationPanelProps = {
     isLoading: schemaValidationLoading,
@@ -761,8 +763,9 @@ export function GraphEditor({
                 >
                   <AIGenerationPanel
                     // Remonté par nœud : le choix ciblé et le mode ne suivent pas la sélection.
-                    key={selectedNodeId ?? 'none'}
+                    key={`${selectedNodeId ?? 'none'}:${aiGenerationChoiceIndex ?? ''}`}
                     parentNodeId={selectedNodeId}
+                    initialChoiceIndex={aiGenerationChoiceIndex}
                     onClose={() => setShowAIGenerationPanel(false)}
                     onGenerated={() => {
                       dialogueListRef.current?.refresh()

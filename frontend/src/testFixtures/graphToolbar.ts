@@ -23,6 +23,7 @@ export function makeMockGraphToolbar(
     showValidationToolsDropdown: false,
     setShowValidationToolsDropdown: () => {},
     showAIGenerationPanel: false,
+    aiGenerationChoiceIndex: null,
     setShowAIGenerationPanel: () => {},
     showExportFormatDialog: false,
     setShowExportFormatDialog: () => {},

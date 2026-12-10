@@ -6,6 +6,9 @@
 import type { Edge, Node } from 'reactflow'
 import { calculateDagreLayout, type DagreSpacingMode } from './dagreLayout'
 import { parseDialogueLine, visibleDialogueBlocks } from './dialogueLineBlocks'
+import { choiceHasNonemptyTest, countOpenTestOutcomes } from './graphChoiceLabels'
+import { EDGE_NEUTRAL_COLOR, outcomeOfHandle, TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
+import { cardIdOf, findFarEdgeIds, projectTextCardGraph, sortByPortOrder } from './textCardGraph'
 
 export const TEXT_CARD_WIDTH = 360
 /** Zone qui glisse une carte (son en-tête), posée en `dragHandle` sur le nœud par le canvas. */
@@ -22,6 +25,10 @@ const CHOICE_CHARS_PER_LINE = 44
 const CHIP_ROW_PX = 29
 const CHIP_ROW_CHARS = 34
 const NEXT_FOOTER_PX = 28
+/** Issues d'un test (board `Graphe`) : 7 px sous la réponse, lignes de 18 px espacées de 3 px. */
+export const OUTCOME_LIST_MARGIN_PX = 7
+export const OUTCOME_ROW_PX = 18
+export const OUTCOME_GAP_PX = 3
 /** « + Réponse » sous la liste ou sous « SUITE → » (board `Carte`, story 18.6 lot B). */
 export const ADD_CHOICE_ROW_PX = 30
 /** Pied d'une carte à valider (board `Carte`, zone 8) : 9 + 26 + 9 px et son filet. */
@@ -31,6 +38,11 @@ const TEXT_CARD_SPACING = { x: 48, y: 160 }
 const SPACING_SCALE: Record<DagreSpacingMode, number> = { compact: 0.75, normal: 1, large: 1.5 }
 
 export type TextCardLayoutDirection = 'LR' | 'TB'
+
+/** Place d'un bout de lien lointain : l'écart entre deux colonnes, moins 5 px d'air de chaque côté. */
+export function gutterWidth(spacingMode: DagreSpacingMode): number {
+  return TEXT_CARD_SPACING.y * SPACING_SCALE[spacingMode] - 10
+}
 
 /** Clé du layout persisté qui garde la direction choisie dans « Disposer ▾ » ; absente = `LR`. */
 export const TEXT_CARDS_DIRECTION_KEY = 'nodesLRDirection'
@@ -115,6 +127,14 @@ export function estimateTextCardLineCount(line: string): number {
   )
 }
 
+/** Lignes d'issue sous une réponse testée : 4, ou une seule tant qu'aucune n'est écrite. */
+function outcomesHeight(choice: TextCardChoice): number {
+  if (!choiceHasNonemptyTest(choice)) return 0
+  const count = TEST_RESULT_EDGE_CONFIG.length
+  const rows = countOpenTestOutcomes(choice) === count ? 1 : count
+  return OUTCOME_LIST_MARGIN_PX + rows * OUTCOME_ROW_PX + (rows - 1) * OUTCOME_GAP_PX
+}
+
 export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
   const data = (node.data ?? {}) as { line?: string; choices?: TextCardChoice[]; status?: string }
   const textLines = estimateTextCardLineCount(data.line ?? '')
@@ -127,7 +147,8 @@ export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
       total +
       CHOICE_PADDING_PX +
       wrappedLines(choice.text ?? '', CHOICE_CHARS_PER_LINE) * CHOICE_LINE_PX +
-      chipRows * CHIP_ROW_PX
+      chipRows * CHIP_ROW_PX +
+      outcomesHeight(choice)
     )
   }, 0)
   return Math.ceil(
@@ -197,17 +218,36 @@ export function firstSentence(line: string): string {
   return text
 }
 
-const withoutLabel = (edge: Edge): Edge =>
-  edge.label == null ? edge : { ...edge, label: undefined }
-
-/** Liens tels que les cartes les dessinent : sans étiquette, la réponse est écrite sur la carte. */
-export function toTextCardEdges(edges: Edge[]): Edge[] {
-  return edges.map(withoutLabel)
+/** Nom d'une carte au bout d'un lien lointain : son titre, sinon ce que la carte montre d'elle. */
+export function textCardLabel(node: Pick<Node, 'id' | 'data'>): string {
+  const { title, displayName, line } = (node.data ?? {}) as { title?: string; displayName?: string; line?: string }
+  return (
+    title?.trim() ||
+    displayName?.trim() ||
+    (node.id === 'START' ? 'Ouverture' : firstSentence(line ?? '') || node.id)
+  )
 }
 
-/** Boîte d'un nœud du canvas des cartes (barre de test, fin, carte au palier « écrire »). */
+/**
+ * Liens tels que les cartes les dessinent : sans étiquette, la réponse est écrite sur la carte. Au
+ * palier « situer », tous du même trait neutre (board `Paliers`).
+ */
+export function toTextCardEdges(edges: Edge[], options: { neutralOutcomes?: boolean } = {}): Edge[] {
+  return edges.map((edge) => {
+    // Un lien cassé garde sa couleur d'erreur.
+    const neutral =
+      options.neutralOutcomes === true && edge.style?.stroke === (outcomeOfHandle(edge.sourceHandle)?.color ?? null)
+    if (edge.label == null && !neutral) return edge
+    return {
+      ...edge,
+      label: undefined,
+      ...(neutral && { style: { ...edge.style, stroke: EDGE_NEUTRAL_COLOR } }),
+    }
+  })
+}
+
+/** Boîte d'un nœud du canvas des cartes (fin, carte au palier « écrire »). */
 export function textCardNodeSize(node: Pick<Node, 'type' | 'data'>): { width: number; height: number } {
-  if (node.type === 'testNode') return { width: 200, height: 44 }
   if (node.type === 'endNode') return { width: 200, height: 80 }
   return { width: TEXT_CARD_WIDTH, height: estimateTextCardHeight(node) }
 }
@@ -228,6 +268,10 @@ function byPreviousX<T>(items: T[], idOf: (item: T) => string, previous: Record<
 /**
  * Disposition des cartes aux hauteurs du palier « écrire ». `LR` : flux de la scène. `TB` :
  * « De haut en bas (ordre d'avant) », frères dans l'ordre de `previousPositions`.
+ *
+ * Les barres de test n'y comptent pas : une suite d'issue est l'enfant direct de sa réponse, et la
+ * barre se range sur sa carte, hors de vue. Un lien lointain, dessiné en bout court, ne tire pas
+ * sa cible : chaque carte reste dans la colonne qui suit la première à y mener.
  */
 export function calculateTextCardLayout(
   nodes: Node[],
@@ -241,19 +285,32 @@ export function calculateTextCardLayout(
   const { spacingMode, direction = 'LR', previousPositions } = options
   const scale = SPACING_SCALE[spacingMode]
   const ordered = direction === 'TB' && previousPositions
+  const { nodes: cards, edges: cardEdges } = projectTextCardGraph(nodes, edges)
+  const farEdgeIds = findFarEdgeIds(cards, cardEdges)
+  const links = sortByPortOrder(
+    cards,
+    cardEdges.filter((edge) => !farEdgeIds.has(edge.id))
+  )
   const laidOut = calculateDagreLayout(
-    ordered ? byPreviousX(nodes, (node) => node.id, previousPositions) : nodes,
-    ordered ? byPreviousX(edges, (edge) => edge.target, previousPositions) : edges,
+    ordered ? byPreviousX(cards, (node) => node.id, previousPositions) : cards,
+    ordered ? byPreviousX(links, (edge) => edge.target, previousPositions) : links,
     {
       direction,
       spacingMode,
-      nodeSpacing: { x: TEXT_CARD_SPACING.x * scale, y: TEXT_CARD_SPACING.y * scale },
+      nodeSpacing: {
+        // De haut en bas, la gouttière droite est l'écart entre frères : les bouts y tiennent.
+        x: (direction === 'TB' && farEdgeIds.size > 0 ? TEXT_CARD_SPACING.y : TEXT_CARD_SPACING.x) * scale,
+        y: TEXT_CARD_SPACING.y * scale,
+      },
       redistributeSiblings: false,
       nodeSize: textCardNodeSize,
     }
   )
   const positions = new Map(laidOut.map((node) => [node.id, node.position]))
-  return nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? node.position }))
+  return nodes.map((node) => ({
+    ...node,
+    position: positions.get(node.type === 'testNode' ? cardIdOf(node.id, cards) : node.id) ?? node.position,
+  }))
 }
 
 /**

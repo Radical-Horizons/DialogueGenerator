@@ -7,6 +7,8 @@ import type { NodeChange } from 'reactflow'
 
 import { useGraphStore } from '../store/graphStore'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
+import { documentToGraph } from '../utils/documentToGraph'
+import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useReactFlowHandlers } from './useReactFlowHandlers'
 
 vi.mock('../api/graph', () => ({
@@ -116,6 +118,44 @@ describe('useReactFlowHandlers', () => {
       { x: 10, y: 20 },
       { sourceNodeId: 'a', sourceHandleId: 'choice:c1' }
     )
+  })
+
+  it.each([
+    ['cartes : la carte et sa suite, sans la cible du renvoi', true, ['a', 'b']],
+    ['graphe historique : tout ce que les liens atteignent', false, ['START', 'a', 'b', 'c']],
+  ])('glisser une carte qui porte un renvoi, %s', (_name, cards, moved) => {
+    const choice = (choiceId: string, targetNode: string) => ({ choiceId, text: choiceId, targetNode })
+    const doc = {
+      schemaVersion: '1.1.0',
+      nodes: [
+        { id: 'START', line: 's', choices: [choice('s0', 'a'), choice('s1', 'c')] },
+        // L'issue de test mène à `b`, l'autre réponse renvoie à l'ouverture.
+        {
+          id: 'a',
+          line: 'a',
+          choices: [{ choiceId: 'a0', text: 'T', test: 'Force:12', testSuccessNode: 'b' }, choice('a1', 'START')],
+        },
+        { id: 'b', line: 'b' },
+        { id: 'c', line: 'c' },
+      ],
+    }
+    const layout = cards ? toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) : { nodes: {} }
+    useGraphStore.setState({ ...documentToGraph(doc, undefined), layout })
+    const before = new Map(useGraphStore.getState().nodes.map((n) => [n.id, n.position]))
+    const { result } = renderHandlers()
+    const dragged = useGraphStore.getState().nodes.find((n) => n.id === 'a')!
+    const event = {} as React.MouseEvent
+
+    act(() => result.current.onNodeDragStart(event, dragged))
+    act(() =>
+      result.current.onNodeDragStop(event, {
+        ...dragged,
+        position: { x: dragged.position.x + 100, y: dragged.position.y + 40 },
+      })
+    )
+
+    const after = useGraphStore.getState().nodes.filter((n) => n.type === 'dialogueNode')
+    expect(after.filter((n) => n.position.x !== before.get(n.id)!.x).map((n) => n.id)).toEqual(moved)
   })
 
   it('supprimer plusieurs nœuds d’un coup ne pousse qu’un snapshot', () => {

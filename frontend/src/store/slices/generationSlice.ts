@@ -22,6 +22,7 @@ import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
 import { normalizeTestBars, normalizeTestBarsAfterLayout } from '../../utils/graphNormalizers'
+import { cardIdOf, withoutAbsentOutcomes } from '../../utils/textCardGraph'
 import { isTextCardsWorkingLayout, syncDocAndLayout } from '../../utils/syncDocLayout'
 import {
   estimateTextCardHeight,
@@ -210,7 +211,9 @@ export const createGenerationSlice: StateCreator<
       }
 
       // Si on génère depuis un TestNode, enrichir le contenu avec les infos du DialogueNode parent
-      let parentNodeContent = parentNode.data
+      let parentNodeContent = isTextCardsWorkingLayout(state.layout)
+        ? withoutAbsentOutcomes(parentNode, new Set(state.nodes.map((n) => n.id))).data
+        : parentNode.data
       if (
         parentNode.type === 'testNode' ||
         parentNodeId.startsWith('test-node-') ||
@@ -672,10 +675,12 @@ export const createGenerationSlice: StateCreator<
               direction: 'TB',
               spacingMode: stateAfterConnections.layoutSpacingMode,
             })
+        // Les cartes n'ont pas de barre de test : c'est la carte de la réponse qui ne bouge pas.
+        const anchorId = textCards ? cardIdOf(parentNodeId, state.nodes) : parentNodeId
         const anchoredNodes = translateNodesToAnchor(
           layoutedNodes,
-          parentNodeId,
-          parentNode.position
+          anchorId,
+          state.nodes.find((node) => node.id === anchorId)?.position ?? parentNode.position
         )
         normalized = normalizeTestBarsAfterLayout(anchoredNodes, normalized.edges)
       }
@@ -745,7 +750,7 @@ export const createGenerationSlice: StateCreator<
         toastManager.show(response.warnings.join('\n'), 'warning', 8000)
       }
 
-      return { nodeId: firstNodeId ?? null, batchInfo }
+      return { nodeId: firstNodeId ?? null, generatedCount: generatedNodeIds.length, batchInfo }
     } catch (error: unknown) {
       console.error('Erreur lors de l\'application de la génération:', error)
       releaseGenerating(origin, get, set)

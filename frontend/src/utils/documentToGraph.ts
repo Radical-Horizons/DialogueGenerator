@@ -11,6 +11,7 @@ import {
   truncateChoiceLabel,
 } from './graphEdgeBuilders'
 import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
+import { choiceHasNonemptyTest } from './graphChoiceLabels'
 import {
   childNodeTopLeftX,
   childNodeTopLeftY,
@@ -129,14 +130,14 @@ export function documentToGraph(
 
     const choices = unityNode.choices ?? []
     const testedChoiceIndices = choices
-      .map((c, idx) => (c.test ? idx : -1))
+      .map((c, idx) => (choiceHasNonemptyTest(c) ? idx : -1))
       .filter((idx) => idx >= 0)
     for (let choiceIndex = 0; choiceIndex < choices.length; choiceIndex++) {
       const choice = choices[choiceIndex]
       const cid = choiceStableId(choice, choiceIndex)
       const legacyTestNodeId = `test-node-${nodeId}-choice-${choiceIndex}`
       const sourceHandle = `choice:${cid}`
-      if (choice.test) {
+      if (choiceHasNonemptyTest(choice)) {
         const testNodeId = legacyTestNodeId
         const storedTestPosition =
           layoutPositions?.nodes?.[legacyTestNodeId] ??
@@ -249,7 +250,9 @@ export function buildLayoutFromNodes(nodes: Node[]): LayoutPositions {
 
 /**
  * Reconstruit le document Unity (schemaVersion, nodes) à partir des nodes/edges React Flow.
- * Exclut les TestNodes ; reconstruit nextNode/choices[].targetNode et test*Node depuis les edges.
+ * Exclut les TestNodes ; reconstruit nextNode/choices[].targetNode depuis les edges. Les issues
+ * `test*Node` se lisent dans la réponse, leur source de vérité : une issue à `END` ou vers une carte
+ * absente n'a pas d'arête et s'y perdrait. Une réponse sans test n'en garde aucune.
  */
 export function graphToDocument(nodes: Node[], edges: Edge[]): UnityDocument {
   const unityNodes: Record<string, unknown>[] = []
@@ -265,12 +268,15 @@ export function graphToDocument(nodes: Node[], edges: Edge[]): UnityDocument {
         const cleanChoice = { ...choice }
         removeEmptyVisibilityConditions(cleanChoice)
         delete cleanChoice.targetNode
-        delete cleanChoice.testCriticalFailureNode
-        delete cleanChoice.testFailureNode
-        delete cleanChoice.testSuccessNode
-        delete cleanChoice.testCriticalSuccessNode
+        for (const { field } of TEST_RESULT_EDGE_CONFIG) delete cleanChoice[field]
         const existing = (cleanChoice.choiceId as string)?.trim()
         if (!existing) cleanChoice.choiceId = stableChoiceId(node.id, idx)
+        if (choiceHasNonemptyTest(choice)) {
+          for (const { field } of TEST_RESULT_EDGE_CONFIG) {
+            const target = choice[field]
+            if (typeof target === 'string' && target.trim() !== '') cleanChoice[field] = target
+          }
+        }
         return cleanChoice
       })
     }
@@ -286,36 +292,6 @@ export function graphToDocument(nodes: Node[], edges: Edge[]): UnityDocument {
   }
 
   for (const edge of edges) {
-    // Edges from TestNode: source is test-node-{dialogueId}-choice-{index}; unityNodes has no test nodes, so handle first.
-    if (edge.sourceHandle && edge.source.startsWith('test-node-')) {
-      const match = edge.source.match(/^test-node-(.+)-choice-(\d+)$/)
-      if (match) {
-        const [, sourceId, idxStr] = match
-        const choiceIndex = parseInt(idxStr, 10)
-        const sourceUnity = unityNodes.find((n) => n.id === sourceId)
-        const choices = sourceUnity?.choices as Record<string, unknown>[] | undefined
-        const config = TEST_RESULT_EDGE_CONFIG.find((c) => c.handleId === edge.sourceHandle)
-        if (config && choices?.[choiceIndex]) {
-          choices[choiceIndex][config.field] = edge.target
-        }
-      }
-      continue
-    }
-    if (edge.sourceHandle && edge.source.startsWith('test:')) {
-      const choiceId = edge.source.slice(5)
-      for (const u of unityNodes) {
-        const choiceIndex = findChoiceIndexByChoiceId(u, choiceId)
-        if (choiceIndex < 0) continue
-        const choices = u.choices as Record<string, unknown>[] | undefined
-        const config = TEST_RESULT_EDGE_CONFIG.find((c) => c.handleId === edge.sourceHandle)
-        if (config && choices?.[choiceIndex]) {
-          choices[choiceIndex][config.field] = edge.target
-        }
-        break
-      }
-      continue
-    }
-
     const sourceNode = unityNodes.find((n) => n.id === edge.source)
     if (!sourceNode) continue
     if (edge.sourceHandle?.startsWith('choice:')) {
@@ -346,7 +322,7 @@ export function graphToDocument(nodes: Node[], edges: Edge[]): UnityDocument {
     const choices = u.choices as Record<string, unknown>[] | undefined
     if (!choices) continue
     for (const c of choices) {
-      if (c.test !== undefined && c.test !== null && c.test !== '') {
+      if (choiceHasNonemptyTest(c)) {
         delete c.targetNode
         continue
       }

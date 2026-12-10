@@ -14,6 +14,9 @@ import type { Node } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
+import { useUiLayoutStore } from '../store/uiLayoutStore'
+import { documentToGraph } from '../utils/documentToGraph'
+import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
 const fitViewSpy = vi.fn()
 
@@ -96,6 +99,29 @@ describe('GraphCanvas — focusNode recentre la vue', () => {
 
     expect(fittedNodeIds()).toEqual([['n2']])
     expect(useGraphStore.getState().selectedNodeId).toBe('n2')
+  })
+
+  it('cartes de la scène : viser une barre de test centre la carte de sa réponse', async () => {
+    const doc = {
+      schemaVersion: '1.1.0',
+      nodes: [{ id: 'START', line: 's', choices: [{ choiceId: 'c0', text: 'T', test: 'Force:12' }] }],
+    }
+    useGraphStore.setState({
+      ...documentToGraph(doc, undefined),
+      layout: toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }),
+    })
+    useUiLayoutStore.setState({ textCards: true })
+    try {
+      renderGraphCanvas()
+      await act(async () => {
+        useGraphViewStore.getState().focusNode('test-node-START-choice-0')
+      })
+      await settleFocus()
+      expect(fittedNodeIds().at(-1)).toEqual(['START'])
+      expect(useGraphStore.getState().selectedNodeId).toBe('START')
+    } finally {
+      useUiLayoutStore.setState({ textCards: false })
+    }
   })
 
   it('aucun fitView après démontage du canvas', async () => {

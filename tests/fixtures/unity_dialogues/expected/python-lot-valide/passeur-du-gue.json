@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1.1.0",
+  "nodes": [
+    {
+      "id": "START",
+      "title": "Le passeur compte ses cordes",
+      "speaker": "Orvan Teil",
+      "line": "*Le passeur noue une corde à son poignet sans lever les yeux.* « Le gué est pris par la brume. Personne ne traverse avant demain. »",
+      "choices": [
+        {
+          "choiceId": "choice_START_0",
+          "text": "« La brume s’ouvre par l’est. Je la lis mieux que toi. »",
+          "test": "Raison+Perception:9",
+          "testCriticalFailureNode": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+          "testFailureNode": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+          "testSuccessNode": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+          "testCriticalSuccessNode": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43",
+          "targetNode": "END"
+        },
+        {
+          "choiceId": "choice_START_1",
+          "text": "« Alors vends-moi la corde, et garde ton conseil. »",
+          "test": "Sociabilité+Affaires:7",
+          "testCriticalFailureNode": "END",
+          "testSuccessNode": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+          "targetNode": "END"
+        },
+        {
+          "choiceId": "choice_START_2",
+          "text": "« Qui as-tu laissé de l’autre côté ? »",
+          "targetNode": "node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45"
+        },
+        {
+          "choiceId": "choice_START_3",
+          "text": "*[Vous posez la main sur la barque]*",
+          "test": "Corps+Force:8",
+          "targetNode": "END"
+        }
+      ]
+    },
+    {
+      "id": "node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40",
+      "title": "La brume se referme",
+      "speaker": "Orvan Teil",
+      "line": "« L’est ? C’est là qu’ils sont tombés, les trois derniers. »",
+      "choices": [
+        {
+          "choiceId": "choice_node-0f3a6c1d2b4e4f5a8c7d9e0b1a2c3d40_0",
+          "text": "« Montre-moi où. »",
+          "targetNode": "END"
+        }
+      ]
+    },
+    {
+      "id": "node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41",
+      "title": "Un haussement d’épaules",
+      "speaker": "Orvan Teil",
+      "line": "« Tu lis surtout ce qui t’arrange. »",
+      "choices": [
+        {
+          "choiceId": "choice_node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41_0",
+          "text": "« Attendons l’aube, alors. »",
+          "targetNode": "END"
+        }
+      ]
+    },
+    {
+      "id": "node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42",
+      "title": "Il défait le nœud",
+      "speaker": "Orvan Teil",
+      "line": "*Il défait le nœud de son poignet.* « Par l’est, soit. Mais tu marches devant. »",
+      "choices": [
+        {
+          "choiceId": "choice_node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42_0",
+          "text": "« Donne-moi la corde. »",
+          "targetNode": "END"
+        }
+      ]
+    },
+    {
+      "id": "node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43",
+      "title": "Le gué s’ouvre",
+      "speaker": "Orvan Teil",
+      "line": "« Vingt ans que j’attends quelqu’un qui voie le passage. »",
+      "choices": [
+        {
+          "choiceId": "choice_node-3f3a6c1d2b4e4f5a8c7d9e0b1a2c3d43_0",
+          "text": "« Vingt ans, pour qui ? »",
+          "targetNode": "END"
+        }
+      ]
+    },
+    {
+      "id": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+      "title": "La corde change de main",
+      "speaker": "Orvan Teil",
+      "line": "« Trois pièces. Elle a déjà servi, elle sait tenir. »",
+      "choices": [
+        {
+          "choiceId": "choice_node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44_0",
+          "text": "« Deux, et tu me dis à qui elle a servi. »",
+          "targetNode": "END"
+        }
+      ]
+    },
+    {
+      "id": "node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45",
+      "title": "Le nom qu’il tait",
+      "speaker": "Orvan Teil",
+      "line": "*Ses doigts s’arrêtent sur la corde.* « Ma sœur. Et ce n’est pas une question qu’on pose au bord de l’eau. »",
+      "choices": [
+        {
+          "choiceId": "choice_node-5f3a6c1d2b4e4f5a8c7d9e0b1a2c3d45_0",
+          "text": "« Je la poserai de l’autre côté. »",
+          "targetNode": "END"
+        }
+      ]
+    }
+  ]
+}

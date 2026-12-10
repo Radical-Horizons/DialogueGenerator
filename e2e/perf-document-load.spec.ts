@@ -361,7 +361,10 @@ async function dragCard(page: Page, card: Locator, direction: number): Promise<v
   const box = (await card.boundingBox())!
   const zoom = await currentZoom(page)
   const x = box.x + box.width / 2
-  const y = box.y + Math.max(3, 12 * zoom)
+  // Une carte de texte ne se glisse que par son en-tête, haut de 4 px à 10 % : viser son milieu.
+  const header = card.locator('.text-card-drag-handle')
+  const headerBox = (await header.count()) > 0 ? await header.boundingBox() : null
+  const y = headerBox ? headerBox.y + headerBox.height / 2 : box.y + Math.max(3, 12 * zoom)
   await page.mouse.move(x, y)
   await page.mouse.down()
   for (let i = 1; i <= 10; i++) await page.mouse.move(x + direction * i * 6, y + direction * i * 3)

@@ -18,6 +18,7 @@ import {
   toPersistedLayout,
   toTextCardsWorkingLayout,
 } from '../../utils/syncDocLayout'
+import { projectTextCardGraph, sortByPortOrder } from '../../utils/textCardGraph'
 import {
   calculateTextCardLayout,
   textCardChildPosition,
@@ -133,6 +134,14 @@ function placeNodesBesideParents(
 ): Node[] {
   const isStored = (id: string) =>
     typeof stored?.[id]?.x === 'number' && typeof stored?.[id]?.y === 'number'
+  if (options.textCards && nodes.some((node) => node.type === 'testNode')) {
+    // Le canvas des cartes n'a pas de barre : une suite d'issue se pose à côté de sa carte.
+    const cardGraph = projectTextCardGraph(nodes, edges)
+    const cards = new Map(
+      placeNodesBesideParents(cardGraph.nodes, cardGraph.edges, stored, options).map((card) => [card.id, card]),
+    )
+    return nodes.map((node) => cards.get(node.id) ?? node)
+  }
   const placed = new Set(nodes.filter((node) => isStored(node.id)).map((node) => node.id))
   for (const node of nodes) {
     if (node.type === 'testNode' && edges.some((edge) => edge.target === node.id && placed.has(edge.source))) {
@@ -144,6 +153,7 @@ function placeNodesBesideParents(
   const outgoingOf = (source: Node): Edge[] => {
     const choices = (source.data?.choices ?? []) as Array<{ choiceId?: string } | undefined>
     const outgoing = edges.filter((edge) => edge.source === source.id && byId.has(edge.target))
+    if (options.textCards) return sortByPortOrder([source], outgoing)
     const rank = (edge: Edge) => {
       const index = choices.findIndex(
         (choice, choiceIndex) => edge.sourceHandle === `choice:${choice?.choiceId ?? `__idx_${choiceIndex}`}`,

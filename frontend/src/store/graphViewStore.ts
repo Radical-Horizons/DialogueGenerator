@@ -133,6 +133,8 @@ export interface GraphViewState {
 
   // --- AI generation panel ---
   aiGenerationNodeId: string | null
+  /** Réponse déjà choisie à l'ouverture (« À ÉCRIRE » d'une carte) ; null : l'auteur la choisit. */
+  aiGenerationChoiceIndex: number | null
   /**
    * « Générer la suite » depuis la section Éditer : dialogue à ouvrir dans le graphe,
    * puis nœud sur lequel ouvrir la génération. Consommé par `useDialogueLoader`.
@@ -206,7 +208,7 @@ export interface GraphViewState {
   closePromptViewer: () => void
 
   // --- Actions : AI generation ---
-  openAIGeneration: (nodeId: string) => void
+  openAIGeneration: (nodeId: string, choiceIndex?: number) => void
   closeAIGeneration: () => void
   requestContinuation: (filename: string, nodeId: string) => void
   clearContinuationRequest: () => void
@@ -287,6 +289,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   contextMenuRequest: null,
   promptViewerNodeId: null,
   aiGenerationNodeId: null,
+  aiGenerationChoiceIndex: null,
   continuationRequest: null,
   flushRequested: false,
   flushCompleted: false,
@@ -339,8 +342,9 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   openPromptViewer: (nodeId) => set({ promptViewerNodeId: nodeId }),
   closePromptViewer: () => set({ promptViewerNodeId: null }),
 
-  openAIGeneration: (nodeId) => set({ aiGenerationNodeId: nodeId }),
-  closeAIGeneration: () => set({ aiGenerationNodeId: null }),
+  openAIGeneration: (nodeId, choiceIndex) =>
+    set({ aiGenerationNodeId: nodeId, aiGenerationChoiceIndex: choiceIndex ?? null }),
+  closeAIGeneration: () => set({ aiGenerationNodeId: null, aiGenerationChoiceIndex: null }),
   requestContinuation: (filename, nodeId) => set({ continuationRequest: { filename, nodeId } }),
   clearContinuationRequest: () => set({ continuationRequest: null }),
 

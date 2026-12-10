@@ -11,8 +11,9 @@ import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
-import { countDocumentWords, formatSceneReading } from '../../../utils/sceneWordCount'
+import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCount'
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
+import { selectContentNodes } from '../../../hooks/useSceneSheet'
 import { GraphSaveStatusIndicator } from '../../graph/GraphToolbarStatusRow'
 import { SceneHealthPopover } from './SceneHealthPopover'
 import { SceneModelPopover } from './SceneModelPopover'
@@ -47,8 +48,7 @@ export function SceneStatusBar({
   contextButtonRef,
   view,
 }: SceneStatusBarProps) {
-  // Nœuds du document, pas ceux du canvas : leurs positions changent à chaque image d'un glisser.
-  const documentNodes = useGraphStore((s) => s.document?.nodes)
+  const contentNodes = useGraphStore(selectContentNodes)
   const isSaving = useGraphStore((s) => s.isSaving)
   const hasUnsavedChanges = useGraphStore((s) => s.hasUnsavedChanges)
   const lastSaveError = useGraphStore((s) => s.lastSaveError)
@@ -58,7 +58,7 @@ export function SceneStatusBar({
   // Même règle que `SceneShell` : sans session écrivain, lecture seule.
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
-  const words = useMemo(() => countDocumentWords(documentNodes), [documentNodes])
+  const words = useMemo(() => countSceneWords(contentNodes), [contentNodes])
   const shown = hasScene && Boolean(filename)
   const writer = shown && !isGuest
 
