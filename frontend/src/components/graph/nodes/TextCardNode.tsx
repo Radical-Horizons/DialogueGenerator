@@ -12,16 +12,24 @@
  * monte le champ d'écriture, sauf quand plusieurs cartes étaient sélectionnées ; l'en-tête dit
  * alors « EN ÉCRITURE ». Au même palier, « + Réponse » sous la liste et, au survol ou au focus
  * d'une réponse, son bouton de suppression (story 18.6, lot B).
+ *
+ * Au clavier (story 18.9), la carte est un widget composite : un seul arrêt de TAB (le nœud React
+ * Flow), ENTRÉE ou ESPACE y entrent (canvas), TAB circule dans la chaîne de ses champs et boutons
+ * (`fieldChain`), ÉCHAP rend le focus à la carte. Une carte qui a un champ ouvert ou une demande
+ * d'édition en attente reste au palier « écrire », quel que soit le zoom (board `Paliers`).
  */
 import {
   memo,
+  useCallback,
   useContext,
+  useMemo,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
@@ -59,6 +67,14 @@ import { OUTCOME_TEXT_COLORS } from '../outcomeColors'
 import { useEditingFields } from '../../scene/useEditingFields'
 import { useChoiceGestures } from '../../scene/useChoiceGestures'
 import { IntendedEndChip } from '../../scene/intendedEnd'
+import {
+  chainStopProps,
+  FIELD_CHAIN_ATTR,
+  FieldChainContext,
+  handleFieldChainKeyDown,
+  type FieldChainHost,
+} from '../../scene/fieldChain'
+import type { ZoomTier } from '../../../utils/zoomTiers'
 import {
   intendedEndButtonStyle,
   removeChoiceButtonStyle,
@@ -189,6 +205,8 @@ function ToWrite({
       type="button"
       className="nodrag nopan"
       data-testid="text-card-to-write"
+      tabIndex={-1}
+      {...chainStopProps}
       aria-label={label}
       title={label}
       onClick={(event) => {
@@ -382,6 +400,9 @@ function EntryPort({ condition, readOnly }: { condition: string; readOnly: boole
   )
 }
 
+/** Délai au-delà duquel une carte lâche le palier « écrire » d'une demande qu'aucun champ n'a servie. */
+const EDIT_REQUEST_HOLD_MS = 1000
+
 /**
  * Un clic n'écrit que si au plus une carte était sélectionnée (elle ou une autre : passer d'une
  * carte à l'autre reste un seul clic, D1) ; jamais pendant une multi-sélection.
@@ -505,11 +526,20 @@ function PendingFooter({ data }: { data: TextCardData }) {
         borderTop: `1px solid ${redesignHairline.standard}`,
       }}
     >
-      <button type="button" disabled={busy} onClick={run(acceptNode)} style={pendingButtonStyle}>
+      <button
+        type="button"
+        tabIndex={-1}
+        {...chainStopProps}
+        disabled={busy}
+        onClick={run(acceptNode)}
+        style={pendingButtonStyle}
+      >
         Garder
       </button>
       <button
         type="button"
+        tabIndex={-1}
+        {...chainStopProps}
         disabled={busy}
         onClick={(event) => {
           event.stopPropagation()
@@ -519,7 +549,14 @@ function PendingFooter({ data }: { data: TextCardData }) {
       >
         Régénérer
       </button>
-      <button type="button" disabled={busy} onClick={run(rejectNode)} style={pendingButtonStyle}>
+      <button
+        type="button"
+        tabIndex={-1}
+        {...chainStopProps}
+        disabled={busy}
+        onClick={run(rejectNode)}
+        style={pendingButtonStyle}
+      >
         Rejeter
       </button>
       {/* Hors du nœud : le canvas est transformé, une modale `fixed` y serait décalée. Les
@@ -645,33 +682,6 @@ function ChoiceRow({
       <span style={{ ...monoStyle, fontSize: '11px', lineHeight: '20px', color: redesignText.muted }}>
         {num}
       </span>
-      {removable && (
-        <button
-          type="button"
-          className="nodrag nopan"
-          data-testid="text-card-remove-choice"
-          aria-label={`Supprimer la réponse ${num}`}
-          title={`Supprimer la réponse ${num}`}
-          onClick={() => onRemove(key)}
-          style={cardRemoveChoiceButtonStyle(shown)}
-        >
-          ×
-        </button>
-      )}
-      {canEnd && (
-        <button
-          type="button"
-          className="nodrag nopan"
-          data-testid="text-card-intended-end"
-          aria-label={`Terminer la scène sur la réponse ${num}`}
-          title={`Terminer la scène sur la réponse ${num}`}
-          onClick={() => setIntendedEnd(nodeId, key, true)}
-          onKeyDown={stopPropagation}
-          style={{ ...intendedEndButtonStyle(shown), position: 'absolute', right: 12, top: 7, background: redesignSurface.node }}
-        >
-          ■ Fin
-        </button>
-      )}
       <div style={{ minWidth: 0 }}>
         <div data-testid="text-card-choice-text" style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
           <div style={{ flex: 1, minWidth: 0, color: redesignText.body }}>
@@ -707,6 +717,7 @@ function ChoiceRow({
                   choiceKey={key}
                   num={num}
                   readOnly={readOnly || !removable}
+                  tabIndex={-1}
                   className="nodrag nopan"
                   style={{ ...cardChipStyle, cursor: readOnly || !removable ? 'default' : 'pointer' }}
                 />
@@ -729,6 +740,38 @@ function ChoiceRow({
           />
         )}
       </div>
+      {/* Après le texte : dans la chaîne de champs, la réponse puis ses boutons (story 18.9). */}
+      {removable && (
+        <button
+          type="button"
+          className="nodrag nopan"
+          data-testid="text-card-remove-choice"
+          {...chainStopProps}
+          tabIndex={-1}
+          aria-label={`Supprimer la réponse ${num}`}
+          title={`Supprimer la réponse ${num}`}
+          onClick={() => onRemove(key)}
+          style={cardRemoveChoiceButtonStyle(shown)}
+        >
+          ×
+        </button>
+      )}
+      {canEnd && (
+        <button
+          type="button"
+          className="nodrag nopan"
+          data-testid="text-card-intended-end"
+          {...chainStopProps}
+          tabIndex={-1}
+          aria-label={`Terminer la scène sur la réponse ${num}`}
+          title={`Terminer la scène sur la réponse ${num}`}
+          onClick={() => setIntendedEnd(nodeId, key, true)}
+          onKeyDown={stopPropagation}
+          style={{ ...intendedEndButtonStyle(shown), position: 'absolute', right: 12, top: 7, background: redesignSurface.node }}
+        >
+          ■ Fin
+        </button>
+      )}
       {!tested && (
         <Handle
           type="source"
@@ -883,6 +926,8 @@ function WriteBody({
           type="button"
           className="nodrag nopan"
           data-testid="text-card-add-choice"
+          {...chainStopProps}
+          tabIndex={-1}
           onClick={addChoice}
           style={addChoiceButtonStyle}
         >
@@ -1105,7 +1150,16 @@ export const TextCardNode = memo(function TextCardNode({
   selected,
 }: NodeProps<TextCardData>) {
   // Un sélecteur par carte : seules celles dont le palier change sont rendues à nouveau.
-  const tier = useGraphViewStore((s) => s.zoomTier)
+  const zoomTier = useGraphViewStore((s) => s.zoomTier)
+  const canvasHidden = useContext(TextCardCanvasHiddenContext)
+  /** Demande d'édition en attente pour cette carte : `line`, `choice:<clé>`, ou rien. */
+  const editRequest = useGraphViewStore((s) =>
+    s.nodeEditRequest === id
+      ? 'line'
+      : s.choiceEditRequest?.nodeId === id
+        ? `choice:${s.choiceEditRequest.choiceKey}`
+        : null
+  )
   const canWrite = useAuthStore((s) => !!s.user && s.user.role !== 'guest')
   const canEditDocument = useGraphStore((s) => s.canEditDocument)
   const errors = data.validationErrors ?? []
@@ -1114,13 +1168,68 @@ export const TextCardNode = memo(function TextCardNode({
   const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const pending = data.status === 'pending'
   const readOnly = useSceneReadOnly()
-  // Un seul état « en écriture » par carte, réplique ou réponse. Le champ ne se signale pas en
-  // se démontant (changement de palier) : l'en-tête suit le palier.
+  // Un seul état « en écriture » par carte, réplique ou réponse.
   const { editing, onFieldEditingChange, resetEditingFields } = useEditingFields()
+  // La carte en écriture ne change jamais de palier (board `Paliers`, story 18.9) : un champ ouvert
+  // ou une demande d'édition à servir la gardent au palier « écrire », quel que soit le zoom.
+  // Le champ sert la demande (elle s'efface) avant de se dire ouvert, par un effet qui peut passer
+  // après une image : la carte tient le palier entre les deux. Le délai vaut une fois par demande :
+  // une demande qu'aucun champ ne sert (réponse retirée avant le montage) ne fige pas la carte.
+  const [heldRequest, setHeldRequest] = useState<string | null>(null)
+  const [expiredRequest, setExpiredRequest] = useState<string | null>(null)
+  // Pendant le rendu : l'effacement de la demande rend la carte aussitôt, avant tout effet.
+  if (expiredRequest !== null && editRequest !== expiredRequest) setExpiredRequest(null)
+  const servesEditRequest =
+    editRequest !== null && editRequest !== expiredRequest && !canvasHidden && !readOnly
+  if (servesEditRequest && heldRequest !== editRequest) setHeldRequest(editRequest)
+  useEffect(() => {
+    if (heldRequest === null) return
+    if (editing) {
+      setHeldRequest(null)
+      return
+    }
+    const timer = setTimeout(() => {
+      setExpiredRequest(heldRequest)
+      setHeldRequest(null)
+    }, EDIT_REQUEST_HOLD_MS)
+    return () => clearTimeout(timer)
+  }, [heldRequest, editing])
+  const tier: ZoomTier = editing || servesEditRequest || heldRequest !== null ? 'write' : zoomTier
   useEffect(() => {
     if (tier !== 'write') resetEditingFields()
   }, [tier, resetEditingFields])
   const writing = editing && tier === 'write'
+
+  // Chaîne de champs (story 18.9) : ÉCHAP et MAJ+TAB au premier arrêt rendent le focus à la carte
+  // (le nœud React Flow) ; TAB au dernier n'est pas pris, le TAB natif va à la carte suivante.
+  const articleRef = useRef<HTMLElement>(null)
+  const focusCard = useCallback(() => {
+    articleRef.current?.closest<HTMLElement>('.react-flow__node')?.focus({ preventScroll: true })
+  }, [])
+  const chainHost = useMemo<FieldChainHost>(
+    () => ({ chain: true, tabbable: false, onExit: focusCard }),
+    [focusCard]
+  )
+  // ENTRÉE ou ESPACE sur un bouton de la carte l'active seulement : le nœud React Flow en ferait
+  // aussi une bascule de sélection. RETOUR ARRIÈRE ou SUPPR sur un bouton atteint par la chaîne ne
+  // supprime pas la carte (touche de suppression de React Flow, écoutée sur le document).
+  const stopActivationKeys = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return
+    if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+    if ((event.key === 'Backspace' || event.key === 'Delete') && (event.target as HTMLElement).tagName === 'BUTTON') {
+      event.stopPropagation()
+    }
+  }
+  const onChainKeyDown = (event: KeyboardEvent<HTMLElement>) =>
+    handleFieldChainKeyDown(event, {
+      fromReads: true,
+      onEscape: focusCard,
+      onBoundary: (backwards) => {
+        if (!backwards) return false
+        focusCard()
+        return true
+      },
+    })
   // Un test posé ou retiré, une première issue écrite : les ports changent sans que la carte
   // change forcément de hauteur, et React Flow ne les mesure à nouveau que sur demande.
   const updateNodeInternals = useUpdateNodeInternals()
@@ -1145,12 +1254,17 @@ export const TextCardNode = memo(function TextCardNode({
       : redesignNodeBorder.strong
 
   return (
+    <FieldChainContext.Provider value={chainHost}>
     <article
+      ref={articleRef}
       data-testid="graph-node-content"
       data-node-type="dialogue"
       data-card="text"
       data-tier={tier}
       data-status={data.status}
+      {...{ [FIELD_CHAIN_ATTR]: '' }}
+      onKeyDownCapture={onChainKeyDown}
+      onKeyDown={stopActivationKeys}
       onContextMenu={(event) => {
         event.preventDefault()
         event.stopPropagation()
@@ -1269,5 +1383,6 @@ export const TextCardNode = memo(function TextCardNode({
         <SituateBody data={data} readOnly={readOnly} />
       )}
     </article>
+    </FieldChainContext.Provider>
   )
 })

@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { Node } from 'reactflow'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
+import { useGraphStore } from '../../store/graphStore'
+import { useGraphViewStore } from '../../store/graphViewStore'
+import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
 import {
   GRAPH_ACTIONS_PALETTE_SOURCE,
@@ -113,6 +116,34 @@ describe('useGraphToolbarMenuItems — palette', () => {
     published().find((c) => c.id === 'graph.jump-to-node')?.run()
     expect(p.setShowJumpToNodeModal).toHaveBeenNthCalledWith(1, true)
     expect(p.setShowJumpToNodeModal).toHaveBeenNthCalledWith(2, true)
+  })
+
+  it('« Nouveau nœud » en scène : la carte seule sélectionnée, sa réplique demandée à la carte (story 18.9)', () => {
+    useUiLayoutStore.setState({ textCards: true })
+    useGraphViewStore.getState().clearNodeEditRequest()
+    try {
+      const p = params()
+      renderHook(() => useGraphToolbarMenuItems(p))
+      published().find((c) => c.id === 'graph.new-node')?.run()
+      expect(p.addNode).toHaveBeenCalledTimes(1)
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['node-new'])
+      expect(useGraphViewStore.getState().nodeEditRequest).toBe('node-new')
+      expect(p.setSelectedNode).not.toHaveBeenCalled()
+    } finally {
+      useUiLayoutStore.setState({ textCards: false })
+      useGraphViewStore.getState().clearNodeEditRequest()
+      useGraphStore.getState().clearSelection()
+    }
+  })
+
+  it('« Nouveau nœud » hors scène : demande d’édition au panneau, puis sélection (inchangé)', () => {
+    useGraphViewStore.getState().clearNodeEditRequest()
+    const p = params()
+    renderHook(() => useGraphToolbarMenuItems(p))
+    published().find((c) => c.id === 'graph.new-node')?.run()
+    expect(p.setSelectedNode).toHaveBeenCalledWith('node-new')
+    expect(useGraphViewStore.getState().nodeEditRequest).toBe('node-new')
+    useGraphViewStore.getState().clearNodeEditRequest()
   })
 
   it('invité ou sans sélection : les commandes d’écriture et « Générer nœud » ne sont pas listées', () => {

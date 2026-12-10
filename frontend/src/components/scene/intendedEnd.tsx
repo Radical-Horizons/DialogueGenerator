@@ -6,6 +6,7 @@
 import type { CSSProperties } from 'react'
 import { INTENDED_END_LABEL } from '../../utils/graphChoiceLabels'
 import { setIntendedEnd } from './choiceRowGestures'
+import { chainStopProps } from './fieldChain'
 
 /** Puce « ■ FIN » : un bouton qui retire la fin, ou un simple libellé en lecture seule. */
 export function IntendedEndChip({
@@ -15,6 +16,7 @@ export function IntendedEndChip({
   readOnly,
   className,
   style,
+  tabIndex,
 }: {
   nodeId: string
   choiceKey: string
@@ -23,6 +25,8 @@ export function IntendedEndChip({
   readOnly: boolean
   className?: string
   style: CSSProperties
+  /** -1 dans la carte : hors de l'ordre de TAB, atteinte par la chaîne de champs (story 18.9). */
+  tabIndex?: number
 }) {
   if (readOnly) {
     return (
@@ -37,6 +41,8 @@ export function IntendedEndChip({
       type="button"
       className={className}
       data-testid="intended-end-chip"
+      {...chainStopProps}
+      tabIndex={tabIndex}
       aria-label={label}
       title={label}
       onClick={(event) => {

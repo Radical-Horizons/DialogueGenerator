@@ -71,11 +71,12 @@ function renderCard(
   canvasHidden = false
 ) {
   const props = { id: 'START', data, selected } as unknown as ComponentProps<typeof TextCardNode>
-  // Le `div` tient la place du nœud React Flow, qui sélectionne au clic et focalise au double-clic.
+  // Le `div` tient la place du nœud React Flow, qui sélectionne au clic et focalise au double-clic ;
+  // il est l'arrêt de TAB de la carte, où ÉCHAP rend le focus (story 18.9).
   return render(
     <ReactFlowProvider>
       <TextCardCanvasHiddenContext.Provider value={canvasHidden}>
-        <div {...wrapper}>
+        <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START" {...wrapper}>
           <TextCardNode {...props} />
         </div>
       </TextCardCanvasHiddenContext.Provider>
@@ -86,6 +87,7 @@ function renderCard(
 const readBox = () => screen.getByTestId('dialogue-line-read')
 
 const card = () => screen.getByTestId('graph-node-content')
+const cardWrapper = () => card().closest('.react-flow__node') as HTMLElement
 const handleIds = () =>
   screen
     .queryAllByTestId('handle')
@@ -619,13 +621,13 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(card().querySelector('textarea')).toBeNull()
     })
 
-    it('ÉCHAP : texte gardé, focus sur la lecture, « EN ÉCRITURE » retiré', () => {
+    it('ÉCHAP : texte gardé, focus sur la carte (story 18.9), « EN ÉCRITURE » retiré', () => {
       renderCard(true, baseData, selectOnClick)
       fireEvent.click(readBox())
       fireEvent.change(field(), { target: { value: 'Gardé.' } })
       fireEvent.keyDown(field(), { key: 'Escape' })
       expect(card().querySelector('textarea')).toBeNull()
-      expect(readBox()).toHaveFocus()
+      expect(cardWrapper()).toHaveFocus()
       expect(readBox()).toHaveTextContent('Gardé.')
       expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
       expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
@@ -639,14 +641,19 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(screen.getByTestId('text-card-writing')).toBeInTheDocument()
     })
 
-    it('le palier change pendant l’écriture : l’en-tête ne dit plus « EN ÉCRITURE »', () => {
+    it('le palier change pendant l’écriture : la carte reste au palier « écrire » (story 18.9)', () => {
       renderCard(true, baseData, selectOnClick)
       fireEvent.click(readBox())
-      act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
+      fireEvent.change(field(), { target: { value: 'En cours' } })
+      act(() => useGraphViewStore.setState({ zoomTier: 'situate' }))
+      expect(card()).toHaveAttribute('data-tier', 'write')
+      expect(field()).toHaveFocus()
+      expect(field().value).toBe('En cours')
+      expect(screen.getByTestId('text-card-writing')).toBeInTheDocument()
+      // Sortie du champ : la carte rejoint le palier global.
+      fireEvent.keyDown(field(), { key: 'Escape' })
+      expect(card()).toHaveAttribute('data-tier', 'situate')
       expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
-      act(() => useGraphViewStore.setState({ zoomTier: 'write' }))
-      expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
-      expect(card().querySelector('textarea')).toBeNull()
     })
 
     it('invité ou document en lecture seule : lecture, aucun champ, aucun curseur texte', () => {
@@ -674,18 +681,36 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(readBox().style.boxShadow).toBe('')
     })
 
-    it('demande d’édition : servie au palier « écrire », curseur en fin ; attend sinon', () => {
+    it('demande d’édition : la carte passe au palier « écrire » quel que soit le zoom, curseur en fin (story 18.9)', () => {
       useGraphViewStore.setState({ zoomTier: 'read' })
       renderCard(true)
       act(() => useGraphViewStore.getState().requestNodeEdit('START'))
-      expect(card().querySelector('textarea')).toBeNull()
-      expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
-
-      act(() => useGraphViewStore.setState({ zoomTier: 'write' }))
+      expect(card()).toHaveAttribute('data-tier', 'write')
       expect(field()).toHaveFocus()
       expect(field().selectionStart).toBe(longLine.length)
       expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
       expect(screen.getByTestId('text-card-writing')).toBeInTheDocument()
+    })
+
+    it('demande qu’aucun champ ne sert : « écrire » tenu 1 s, puis la carte rend le palier du zoom', () => {
+      vi.useFakeTimers()
+      try {
+        useGraphViewStore.setState({ zoomTier: 'situate' })
+        renderCard(true)
+        act(() => useGraphViewStore.getState().requestChoiceEdit('START', 'réponse-retirée'))
+        expect(card()).toHaveAttribute('data-tier', 'write')
+        act(() => vi.advanceTimersByTime(999))
+        expect(card()).toHaveAttribute('data-tier', 'write')
+        act(() => vi.advanceTimersByTime(1))
+        expect(card()).toHaveAttribute('data-tier', 'situate')
+        // La même demande, toujours en attente, ne réarme pas le maintien.
+        act(() => vi.advanceTimersByTime(3000))
+        expect(card()).toHaveAttribute('data-tier', 'situate')
+        expect(useGraphViewStore.getState().choiceEditRequest).not.toBeNull()
+      } finally {
+        act(() => useGraphViewStore.getState().clearChoiceEditRequest())
+        vi.useRealTimers()
+      }
     })
 
     it('canvas masqué (vue Script) : la demande reste pour la vue affichée', () => {
@@ -738,7 +763,9 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       }
       render(
         <ReactFlowProvider>
-          <StoreCard />
+          <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
+            <StoreCard />
+          </div>
         </ReactFlowProvider>
       )
       fireEvent.click(choiceReads()[1])
@@ -1038,6 +1065,190 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       renderStoreCard()
       fireEvent.click(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' }))
       expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationChoiceIndex: 0, aiGenerationOutcome: null })
+    })
+  })
+
+  describe('clavier : widget composite et chaîne de champs (story 18.9)', () => {
+    const chainData = {
+      id: 'START',
+      speaker: 'Grish',
+      title: 'Ouverture',
+      line: 'Bonjour.',
+      choices: [
+        { choiceId: 'c0', text: 'Un' },
+        { choiceId: 'c1', text: 'Deux' },
+      ],
+    }
+    const selectOnClick = { onClick: () => useGraphStore.getState().setSelectedNode('START') }
+    const renderChain = () => {
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: chainData }],
+        selectedNodeId: 'START',
+        selectedNodeIds: ['START'],
+      })
+      return renderCard(true, chainData, selectOnClick)
+    }
+    const focused = () => document.activeElement as HTMLElement
+    const tab = (shiftKey = false) => fireEvent.keyDown(focused(), { key: 'Tab', shiftKey })
+    const openedValue = () => (focused() as HTMLInputElement | HTMLTextAreaElement).value
+    const caretAtEnd = () => {
+      const field = focused() as HTMLInputElement | HTMLTextAreaElement
+      expect(field.selectionStart).toBe(field.value.length)
+      expect(field.selectionEnd).toBe(field.value.length)
+    }
+
+    it('un seul arrêt de TAB : lectures et boutons de la carte en `tabIndex=-1`, toujours cliquables', () => {
+      renderChain()
+      expect(cardWrapper().tabIndex).toBe(0)
+      const reads = [
+        screen.getByTestId('dialogue-speaker-read'),
+        screen.getByTestId('dialogue-title-read'),
+        readBox(),
+        ...screen.getAllByTestId('dialogue-choice-read'),
+      ]
+      for (const read of reads) expect(read.tabIndex).toBe(-1)
+      const buttons = card().querySelectorAll('button')
+      expect(buttons.length).toBeGreaterThan(0)
+      for (const button of buttons) expect(button.tabIndex).toBe(-1)
+      fireEvent.click(screen.getByTestId('dialogue-title-read'))
+      expect(card().querySelector('input')).toHaveFocus()
+    })
+
+    it('« À ÉCRIRE », « Garder », « Régénérer », « Rejeter » : hors de l’ordre de TAB, mais arrêts de la chaîne', () => {
+      renderCard(false, { ...baseData, status: 'pending' })
+      const buttons = [
+        ...screen.getAllByTestId('text-card-to-write'),
+        ...['Garder', 'Régénérer', 'Rejeter'].map((name) => screen.getByRole('button', { name })),
+      ]
+      expect(buttons.length).toBeGreaterThan(3)
+      for (const button of buttons) {
+        expect(button.tagName).toBe('BUTTON')
+        expect(button.tabIndex).toBe(-1)
+        expect(button).toHaveAttribute('data-chain-stop')
+      }
+    })
+
+    it('TAB : locuteur → titre → réplique → réponse 1, ×, ■ Fin → réponse 2… → « + Réponse », puis la carte suivante', () => {
+      renderChain()
+      const speaker = screen.getByTestId('dialogue-speaker-read')
+      speaker.focus()
+      fireEvent.keyDown(speaker, { key: ' ' })
+      expect(focused()).toHaveAccessibleName('Locuteur')
+      expect(openedValue()).toBe('Grish')
+      caretAtEnd()
+
+      expect(tab()).toBe(false)
+      expect(openedValue()).toBe('Ouverture')
+      caretAtEnd()
+      expect(card().querySelectorAll('input, textarea')).toHaveLength(1)
+
+      tab()
+      expect(focused()).toHaveAccessibleName('Réplique de Grish')
+      expect(openedValue()).toBe('Bonjour.')
+      caretAtEnd()
+
+      tab()
+      expect(focused()).toHaveAccessibleName('Réponse 01')
+      caretAtEnd()
+      tab()
+      expect(focused()).toHaveAccessibleName('Supprimer la réponse 01')
+      tab()
+      expect(focused()).toHaveAccessibleName('Terminer la scène sur la réponse 01')
+      tab()
+      expect(focused()).toHaveAccessibleName('Réponse 02')
+      expect(openedValue()).toBe('Deux')
+      tab()
+      tab()
+      tab()
+      expect(focused()).toHaveTextContent('+ Réponse')
+      // Pas de piège : le TAB natif part vers la carte suivante.
+      expect(tab()).toBe(true)
+    })
+
+    it('MAJ+TAB : remonte la chaîne, et avant le locuteur revient à la carte', () => {
+      renderChain()
+      fireEvent.click(readBox())
+      tab(true)
+      expect(openedValue()).toBe('Ouverture')
+      tab(true)
+      expect(openedValue()).toBe('Grish')
+      expect(tab(true)).toBe(false)
+      expect(cardWrapper()).toHaveFocus()
+      expect(card().querySelector('input, textarea')).toBeNull()
+    })
+
+    it('ÉCHAP dans le titre ouvert : focus sur la carte, titre gardé, carte toujours sélectionnée', () => {
+      renderChain()
+      fireEvent.click(screen.getByTestId('dialogue-title-read'))
+      fireEvent.change(focused(), { target: { value: 'Nouveau titre' } })
+      fireEvent.keyDown(focused(), { key: 'Escape' })
+      expect(cardWrapper()).toHaveFocus()
+      expect(card().querySelector('input')).toBeNull()
+      expect(useGraphStore.getState().nodes[0].data.title).toBe('Nouveau titre')
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+    })
+
+    it('ÉCHAP sur un bouton de la chaîne : focus sur la carte', () => {
+      renderChain()
+      fireEvent.click(screen.getAllByTestId('dialogue-choice-read')[0])
+      tab()
+      expect(focused()).toHaveAccessibleName('Supprimer la réponse 01')
+      fireEvent.keyDown(focused(), { key: 'Escape' })
+      expect(cardWrapper()).toHaveFocus()
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+    })
+
+    it('ENTRÉE : retour à la ligne dans la réplique, sortie vers la carte depuis le locuteur', () => {
+      renderChain()
+      fireEvent.click(readBox())
+      expect(fireEvent.keyDown(focused(), { key: 'Enter' })).toBe(true)
+      expect(focused()).toHaveAccessibleName('Réplique de Grish')
+      fireEvent.click(screen.getByTestId('dialogue-speaker-read'))
+      fireEvent.keyDown(focused(), { key: 'Enter' })
+      expect(cardWrapper()).toHaveFocus()
+      expect(card().querySelector('input')).toBeNull()
+    })
+
+    it('ESPACE sur une lecture focalisée ouvre le champ, curseur en fin (reliquat de 18.7)', () => {
+      renderChain()
+      readBox().focus()
+      fireEvent.keyDown(readBox(), { key: ' ' })
+      expect(focused()).toHaveAccessibleName('Réplique de Grish')
+      caretAtEnd()
+    })
+
+    it('anneau de focus : champ ouvert au clavier seulement, jamais au clic', () => {
+      renderChain()
+      fireEvent.mouseDown(readBox())
+      fireEvent.click(readBox())
+      expect(focused()).not.toHaveAttribute('data-focus-ring')
+      fireEvent.keyDown(focused(), { key: 'Escape' })
+      fireEvent.keyDown(cardWrapper(), { key: 'Tab' })
+      readBox().focus()
+      fireEvent.keyDown(readBox(), { key: 'Enter' })
+      expect(focused()).toHaveAttribute('data-focus-ring')
+      expect(focused().className).toContain('dg-in-situ-field')
+    })
+
+    it('sur un bouton de la carte, ENTRÉE, ESPACE, RETOUR ARRIÈRE et SUPPR ne remontent pas au nœud React Flow', () => {
+      const onNodeKeyDown = vi.fn()
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: chainData }],
+        selectedNodeId: 'START',
+        selectedNodeIds: ['START'],
+      })
+      renderCard(true, chainData, { ...selectOnClick, onKeyDown: onNodeKeyDown } as never)
+      const add = screen.getByTestId('text-card-add-choice')
+      for (const key of ['Enter', ' ', 'Backspace', 'Delete']) fireEvent.keyDown(add, { key })
+      expect(onNodeKeyDown).not.toHaveBeenCalled()
+      fireEvent.keyDown(add, { key: 'ArrowLeft' })
+      expect(onNodeKeyDown).toHaveBeenCalledTimes(1)
+    })
+
+    it('invité : aucun arrêt de chaîne dans la carte', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      renderChain()
+      expect(card().querySelectorAll('[data-chain-stop]')).toHaveLength(0)
     })
   })
 })

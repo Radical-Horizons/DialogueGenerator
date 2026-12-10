@@ -255,5 +255,7 @@ So that **je peux travailler plus rapidement sans utiliser la souris pour chaque
 - Aide : Modal `KeyboardShortcutsHelp` (existant) avec liste complète raccourcis
 - Tests : Unit (raccourcis logique), Integration (raccourcis UI), E2E (workflow raccourcis)
 
-**References:** FR111 (raccourcis clavier), Story 11.2 (documentation), Story 11.3 (aide contextuelle), NFR-A1 (Keyboard Navigation)
+**Dépendance déclarée (story 18.9 lot A, 2026-12-10) :** la chaîne de champs de la scène amende l'aide de cette story, sans la modifier en effet de bord. `generalShortcuts.ts` (lu par l'aide et la palette, dédoublonné par touche) décrit `Tab` (champ ou bouton suivant de la carte ou du bloc, puis carte suivante en Graphe ou suite vide suivante en Script), `Shift+Tab`, `Enter` (entrer dans une carte ; aperçu de scénario : continuer) et `Échap` (sortir du champ vers la carte, puis désélectionner). ⚠️ Les raccourcis navigateur de cette liste (Ctrl+N, Ctrl+1–3) ne sont plus annoncés (story 20.5, lot C).
+
+**References:** FR111 (raccourcis clavier), Story 11.2 (documentation), Story 11.3 (aide contextuelle), NFR-A1 (Keyboard Navigation), Story 18.9 (chaîne de champs de la scène)
 

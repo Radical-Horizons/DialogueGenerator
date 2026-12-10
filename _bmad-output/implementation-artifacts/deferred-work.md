@@ -656,6 +656,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
   summary: ESPACE n'ouvre aucun champ d'écriture de la scène (réplique, réponse, locuteur, titre), dont la lecture a pourtant `role="button"` ; seuls ENTRÉE et F2 l'ouvrent.
   evidence: `onReadKeyDown` d'`InSituTextField` (18.5b) et d'`InSituLineField` (18.7). À traiter pour tous les champs avec la story clavier 18.9.
+  status: done (story 18.9 lot A) — ESPACE ouvre la lecture focalisée comme ENTRÉE, carte et Script ; sa répétition (touche tenue) ne rouvre pas le champ.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Story 20.8, lot B — écrire une seule issue d'un test (`generate-node` accepte une issue précise) et déclarer une fin voulue « ■ FIN » (métadonnée d'éditeur retirée à l'export).
@@ -698,3 +699,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`
   summary: Le texte de 20.8 (lots A et B) est recopié presque à l'identique dans `CLAUDE.md` et `.claude/rules/graph_editor.md` ; garder le détail dans la règle et une ligne de renvoi dans `CLAUDE.md`.
   evidence: puce « Cartes de texte de la scène » de `CLAUDE.md` et puce « Issue seule et fin voulue » de `graph_editor.md`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
+  summary: Story 18.9, lot B — TAB / MAJ+TAB entre cartes du graphe dans l'ordre du flux (rang gauche → droite, puis ordre vertical), carte hors champ amenée en vue quand elle reçoit le focus, entrée et sortie du canvas au clavier, liens et gouttière « → TITRE » hors des arrêts de TAB.
+  evidence: découpage validé par l'utilisateur le 2026-12-10. Le lot A laisse l'ordre du DOM de React Flow (`onlyRenderVisibleElements` : une carte hors champ n'est pas dans le DOM, donc inatteignable par TAB). Pistes : `breadthFirstDepths` (`utils/dagreLayout.ts:113`) sur le graphe projeté, `graphViewStore.reactFlowInstance` pour centrer sans changer de zoom, `edgesFocusable` en scène.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
+  summary: Le paragraphe « Clavier de la scène » ajouté à `CLAUDE.md` par 18.9 devrait vivre dans `.claude/rules/graph_editor.md`, avec une ligne de renvoi dans `CLAUDE.md`.
+  evidence: relevé en revue de 18.9 ; `graph_editor.md` se charge déjà quand on lit `GraphCanvas.tsx` ou `TextCardNode.tsx`. Correctif sur un fichier de contexte d'agent, à faire avec l'allègement de `CLAUDE.md` déjà demandé plus haut.

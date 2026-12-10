@@ -244,11 +244,21 @@ describe('DialogueLineField — clavier', () => {
     expect(field().value).toBe(typed)
   })
 
-  it.each(['Enter', 'F2'])('%s sur la réplique rendue ouvre le champ, curseur en fin', (key) => {
+  it.each(['Enter', 'F2', ' '])('« %s » sur la réplique rendue ouvre le champ, curseur en fin (ESPACE : story 18.9)', (key) => {
     renderField()
     fireEvent.keyDown(screen.getByRole('button', { name: /Entrée pour écrire/ }), { key })
     expect(field()).toHaveFocus()
     expect(field().selectionStart).toBe(LINE.length)
+  })
+
+  it.each([' ', 'Enter'])('« %s » tenue sur la réplique rendue : le champ s’ouvre une fois, la répétition n’écrit rien (story 18.9)', (key) => {
+    renderField()
+    const read = screen.getByRole('button', { name: /Entrée pour écrire/ })
+    expect(fireEvent.keyDown(read, { key, repeat: true })).toBe(false)
+    expect(screen.queryByRole('textbox', { name: 'Texte de la réplique' })).toBeNull()
+    fireEvent.keyDown(read, { key })
+    expect(field()).toHaveFocus()
+    expect(lineInStore()).toBe(LINE)
   })
 })
 

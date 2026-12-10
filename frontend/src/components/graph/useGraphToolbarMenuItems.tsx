@@ -10,6 +10,7 @@ import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
 import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
+import { enterCreatedTextCard } from './enterTextCard'
 import type { GraphToolbarChromeTokens } from './graphToolbarTypes'
 
 /**
@@ -189,6 +190,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           )
           const node = createEmptyNode(position)
           addNode(node)
+          // En scène : la carte seule sélectionnée, curseur dans sa réplique (story 18.9).
+          if (enterCreatedTextCard(node.id)) return
           // Avant la sélection : l'inspecteur lit la demande au changement de nœud.
           useGraphViewStore.getState().requestNodeEdit(node.id)
           setSelectedNode(node.id)

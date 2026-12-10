@@ -140,9 +140,37 @@ button:disabled {
 button:focus-visible,
 a:focus-visible,
 [role='tab']:focus-visible {
-  outline: 2px solid rgba(79, 127, 255, 0.75);
+  outline: 2px solid var(--dg-focus-ring);
   outline-offset: 2px;
   border-radius: 3px;
+}
+
+/**
+ * Scene (story 18.9) : anneau sur la carte focalisee (le noeud React Flow, dont la feuille de
+ * `reactflow` retire l'outline), sur les arrets de la chaine de champs (lectures, boutons, puces),
+ * de la carte comme du bloc du Script. Un champ de texte correspond toujours a `:focus-visible`,
+ * meme ouvert au clic : il ne porte l'anneau que s'il a ete ouvert au clavier (`data-focus-ring`).
+ */
+.react-flow .react-flow__node.dg-text-card:focus-visible {
+  outline: 2px solid var(--dg-focus-ring);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+[data-chain-stop]:focus-visible,
+[data-chain-stop] [role='button']:focus-visible {
+  outline: 2px solid var(--dg-focus-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.dg-in-situ-field {
+  outline: none;
+}
+
+.dg-in-situ-field[data-focus-ring]:focus-visible {
+  outline: 2px solid var(--dg-focus-ring);
+  outline-offset: 2px;
 }
 
 /**
@@ -163,7 +191,7 @@ button[data-list-row]:focus {
 
 [role='option']:focus-visible,
 button[data-list-row]:focus-visible {
-  outline: 2px solid rgba(79, 127, 255, 0.75);
+  outline: 2px solid var(--dg-focus-ring);
   outline-offset: -2px;
   border-radius: 0;
 }
@@ -174,7 +202,7 @@ button[data-list-row]:focus-visible {
  * flottant sous le libelle. Pose a l'interieur, il reste entier et a plat.
  */
 button[data-options-tab]:focus-visible {
-  outline: 2px solid rgba(79, 127, 255, 0.75);
+  outline: 2px solid var(--dg-focus-ring);
   outline-offset: -2px;
   border-radius: 0;
 }
@@ -209,7 +237,7 @@ button[data-options-tab]:focus-visible {
  */
 button.context-gdd-tab:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px rgba(79, 127, 255, 0.75);
+  box-shadow: inset 0 0 0 2px var(--dg-focus-ring);
 }
 
 .dg-mechanical-trait-row {

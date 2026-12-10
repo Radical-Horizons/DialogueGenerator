@@ -78,6 +78,7 @@ import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
 import { graphGenerationSettings } from '../../utils/graphGenerationSettings'
+import { enterCreatedTextCard } from './enterTextCard'
 
 /** Texte du nœud lu dans le store : il s'écrit dans la scène, jamais ici (A14). */
 function SceneTextView({
@@ -617,7 +618,8 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
       addNode(node)
       connectNodes(selectedNodeId, node.id, choiceIndex)
     })
-    setSelectedNode(node.id)
+    // En scène : la carte créée seule sélectionnée, curseur dans sa réplique (story 18.9).
+    if (!enterCreatedTextCard(node.id)) setSelectedNode(node.id)
   }, [selectedNodeId, selectedNode, nodeType, form, updateNode, createEmptyNode, addNode, connectNodes, disconnectNodes, setSelectedNode])
   
   // Handler pour générer pour un choix spécifique

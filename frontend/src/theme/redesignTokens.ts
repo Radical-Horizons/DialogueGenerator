@@ -15,6 +15,7 @@ import { tokenRef, tokenRefs } from './publishTokens'
 import { nightTokens } from './tokenValues'
 
 export const redesignAccent = tokenRefs('accent', nightTokens.accent)
+export const redesignFocus = tokenRefs('focus', nightTokens.focus)
 export const redesignHairline = tokenRefs('hairline', nightTokens.hairline)
 export const redesignSurface = tokenRefs('surface', nightTokens.surface)
 export const redesignControl = tokenRefs('control', nightTokens.control)
