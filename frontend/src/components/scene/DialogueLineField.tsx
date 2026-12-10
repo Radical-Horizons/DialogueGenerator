@@ -8,6 +8,7 @@ import { memo } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
+import { commitNodeText, readNodeText } from './nodeTextField'
 
 export const DIALOGUE_LINE_FIELD_HINT = IN_SITU_FIELD_HINT
 export const DIALOGUE_LINE_FIELD_PLACEHOLDER =
@@ -36,20 +37,6 @@ export interface DialogueLineFieldProps {
 
 export type DialogueLineFieldVariant = 'card' | 'script'
 
-const readLine = (nodeId: string) => (state: ReturnType<typeof useGraphStore.getState>) => {
-  const value = state.nodes.find((n) => n.id === nodeId)?.data?.line
-  return typeof value === 'string' ? value : ''
-}
-
-/** Écrit la réplique sur les données courantes du nœud : jamais une copie périmée (garde-fou 3). */
-function commitLine(nodeId: string, line: string): void {
-  const { nodes, updateNode, clearDocumentFieldError } = useGraphStore.getState()
-  const node = nodes.find((n) => n.id === nodeId)
-  if (!node || node.data?.line === line) return
-  updateNode(nodeId, { data: { ...node.data, line } })
-  clearDocumentFieldError(nodeId, 'line')
-}
-
 const serveEditRequest = () => useGraphViewStore.getState().clearNodeEditRequest()
 
 export const DialogueLineField = memo(function DialogueLineField({
@@ -63,12 +50,12 @@ export const DialogueLineField = memo(function DialogueLineField({
   readScrollable = true,
   acceptEditRequest = false,
 }: DialogueLineFieldProps) {
-  const line = useGraphStore(readLine(nodeId))
+  const line = useGraphStore(readNodeText(nodeId, 'line'))
   const editRequested = useGraphViewStore((state) => state.nodeEditRequest === nodeId)
   return (
     <InSituTextField
       value={line}
-      onCommit={(text) => commitLine(nodeId, text)}
+      onCommit={(text) => commitNodeText(nodeId, 'line', text)}
       targetKey={nodeId}
       readOnly={readOnly}
       label={label}

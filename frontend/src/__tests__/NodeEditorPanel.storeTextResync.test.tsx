@@ -2,7 +2,8 @@
  * Story 18.3 : le formulaire suit les champs texte du store tant qu'il n'a pas de saisie en attente,
  * sinon le flush (debounce ou changement de sélection) réécrit l'ancien texte par-dessus.
  * Store réel : le bug n'existe que parce que le store re-rend le panneau sans changer la sélection.
- * Depuis 18.5b, la réplique est en lecture seule : le champ témoin est le locuteur.
+ * Depuis 18.5b et 18.7, réplique, locuteur et titre se lisent dans le store : le champ témoin est le
+ * test d'une barre de test, dernier texte que le formulaire écrit encore.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act, screen, fireEvent } from '@testing-library/react'
@@ -31,22 +32,32 @@ vi.mock('../hooks/useEstimation', () => ({
   }),
 }))
 
-function dialogueNode(id: string, speaker: string): Node {
-  return {
-    id,
-    type: 'dialogueNode',
-    position: { x: 0, y: 0 },
-    data: { id, title: '', speaker, line: `Réplique ${id}`, choices: [], nextNode: '' },
-  }
+const BAR_1 = 'test-node-d1-choice-0'
+const BAR_2 = 'test-node-d1-choice-1'
+const TESTS = ['Raison+Artisanat:8', 'Force+Athlétisme:15']
+
+/** Les barres de test ne s'écrivent qu'à travers la réponse dont elles dérivent. */
+function graphNodes(): Node[] {
+  const position = { x: 0, y: 0 }
+  const choices = TESTS.map((test, i) => ({ choiceId: `c${i}`, text: `Réponse ${i}`, test }))
+  return [
+    { id: 'd1', type: 'dialogueNode', position, data: { id: 'd1', speaker: 'Grish', line: 'Bonjour', choices } },
+    ...[BAR_1, BAR_2].map((id, i) => ({
+      id,
+      type: 'testNode',
+      position,
+      data: { id, test: TESTS[i], line: `Réponse ${i}` },
+    })),
+  ]
 }
 
-const speakerOf = (nodeId: string) =>
-  useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data.speaker
+const testOf = (nodeId: string) =>
+  useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data.test
 
 /** Écriture externe au panneau (undo, génération) sur le nœud sélectionné. */
-function writeSpeakerFromOutside(nodeId: string, speaker: string) {
+function writeTestFromOutside(nodeId: string, test: string) {
   useGraphStore.setState((s) => ({
-    nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, speaker } } : n)),
+    nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, test } } : n)),
   }))
 }
 
@@ -56,9 +67,9 @@ describe('NodeEditorPanel - store → form resync of text fields (story 18.3)', 
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({
-      nodes: [dialogueNode('n1', 'Grish'), dialogueNode('n2', 'Valkazer')],
+      nodes: graphNodes(),
       edges: [],
-      selectedNodeId: 'n1',
+      selectedNodeId: BAR_1,
     })
     vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
@@ -69,41 +80,41 @@ describe('NodeEditorPanel - store → form resync of text fields (story 18.3)', 
         <NodeEditorPanel />
       </ReactFlowProvider>
     )
-  const speakerField = () => screen.getByPlaceholderText('Nom du personnage') as HTMLInputElement
+  const dcField = () => screen.getByLabelText('DD') as HTMLInputElement
 
   it('reloads the form when the selected node text changes in the store, without writing it back', async () => {
     renderPanel()
     await waitDebounce()
-    expect(speakerField().value).toBe('Grish')
+    expect(dcField().value).toBe('8')
 
-    act(() => writeSpeakerFromOutside('n1', 'Uresaïr'))
+    act(() => writeTestFromOutside(BAR_1, 'Raison+Artisanat:12'))
     await waitDebounce()
 
-    expect(speakerField().value).toBe('Uresaïr')
-    expect(speakerOf('n1')).toBe('Uresaïr')
+    expect(dcField().value).toBe('12')
+    expect(testOf(BAR_1)).toBe('Raison+Artisanat:12')
   })
 
   it('does not write the stale text back when the selection changes afterwards', async () => {
     renderPanel()
     await waitDebounce()
 
-    act(() => writeSpeakerFromOutside('n1', 'Uresaïr'))
-    act(() => useGraphStore.getState().setSelectedNode('n2'))
+    act(() => writeTestFromOutside(BAR_1, 'Raison+Artisanat:12'))
+    act(() => useGraphStore.getState().setSelectedNode(BAR_2))
     await waitDebounce()
 
-    expect(speakerOf('n1')).toBe('Uresaïr')
-    expect(speakerField().value).toBe('Valkazer')
+    expect(testOf(BAR_1)).toBe('Raison+Artisanat:12')
+    expect(dcField().value).toBe('15')
   })
 
   it('keeps unflushed user input when the store changes underneath', async () => {
     renderPanel()
     await waitDebounce()
 
-    fireEvent.change(speakerField(), { target: { value: 'Ma saisie' } })
-    act(() => writeSpeakerFromOutside('n1', 'Autre écriture'))
-    expect(speakerField().value).toBe('Ma saisie')
+    fireEvent.change(dcField(), { target: { value: '20' } })
+    act(() => writeTestFromOutside(BAR_1, 'Raison+Artisanat:12'))
+    expect(dcField().value).toBe('20')
 
     await waitDebounce()
-    expect(speakerOf('n1')).toBe('Ma saisie')
+    expect(testOf(BAR_1)).toBe('Raison+Artisanat:20')
   })
 })

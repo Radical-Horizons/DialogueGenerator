@@ -79,6 +79,13 @@ describe('graphStore - searchNodes & getUniqueSpeakers (Story 2.7)', () => {
       expect(useGraphStore.getState().searchNodes('', { speaker: 'akthar' })).toEqual(['n1'])
     })
 
+    it('un locuteur suivi d’un espace se retrouve par le nom que la liste propose', () => {
+      useGraphStore.getState().addNode(makeDialogueNode('n1', 'Line', 'Korga '))
+      const [speaker] = useGraphStore.getState().getUniqueSpeakers()
+      expect(speaker).toBe('Korga')
+      expect(useGraphStore.getState().searchNodes('', { speaker })).toEqual(['n1'])
+    })
+
     it('ignores nodes without data.line / data.speaker (undefined treated as empty string)', () => {
       useGraphStore.getState().addNode({
         id: 'no-line',

@@ -14,7 +14,7 @@ import {
 } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-manual-node'
 const FIXTURE_DOC = {
   schemaVersion: '1.1.0',
@@ -66,7 +66,7 @@ test.describe('Graph Manual Node (Story 1.6)', () => {
     await expect(newNodeBtn).toBeVisible({ timeout: E2E_MS.medium })
     await newNodeBtn.click()
 
-    // Le panneau d'édition doit s'afficher (champ speaker, line ou titre "Édition")
-    await expect(page.locator('input[name="speaker"]')).toBeVisible({ timeout: E2E_MS.graphField })
+    // Le panneau d'édition doit s'afficher (locuteur en lecture depuis la story 18.7).
+    await expect(page.getByTestId('node-editor-speaker')).toBeVisible({ timeout: E2E_MS.graphField })
   })
 })

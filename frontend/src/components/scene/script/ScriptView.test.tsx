@@ -837,3 +837,81 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     expect(screen.queryByRole('button', { name: /Supprimer la réponse/ })).toBeNull()
   })
 })
+
+describe('ScriptView — locuteur et titre dans l’en-tête du bloc (story 18.7)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    openInGraph.mockClear()
+    setWriter()
+  })
+
+  const opening = () => document.querySelector('[data-block="START"]') as HTMLElement
+  const read = (prefix: string, host = opening()) => within(host).getByTestId(`${prefix}-read`)
+  const input = () => opening().querySelector('input') as HTMLInputElement
+
+  it('locuteur : la frappe va au document, « EN ÉCRITURE », le nom du bloc suit', async () => {
+    await loadDoc()
+    renderScript()
+    const before = docNodes().find((n) => n.id === 'START')
+    fireEvent.click(read('dialogue-speaker'))
+    expect(input()).toHaveFocus()
+    expect(within(opening()).getByText('EN ÉCRITURE')).toBeInTheDocument()
+    fireEvent.change(input(), { target: { value: 'Uresaïr' } })
+    expect(docNodes().find((n) => n.id === 'START')).toEqual({ ...before, speaker: 'Uresaïr' })
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    expect(opening()).toHaveAccessibleName('Réplique Ouverture de Uresaïr')
+    expect(within(opening()).queryByText('EN ÉCRITURE')).toBeNull()
+  })
+
+  it('titre : « Ouverture » n’est qu’un repli, le champ s’ouvre vide et n’écrit rien', async () => {
+    await loadDoc()
+    renderScript()
+    expect(read('dialogue-title')).toHaveTextContent('Ouverture')
+    const before = docNodes().find((n) => n.id === 'START')
+    fireEvent.click(read('dialogue-title'))
+    expect(input().value).toBe('')
+    expect(docNodes().find((n) => n.id === 'START')).toEqual(before)
+    fireEvent.change(input(), { target: { value: 'La forge' } })
+    expect(docNodes().find((n) => n.id === 'START')).toEqual({ ...before, title: 'La forge' })
+    fireEvent.keyDown(input(), { key: 'Escape' })
+    expect(opening()).toHaveAccessibleName('Réplique La forge de Grish')
+  })
+
+  it('titre : sans `title`, le `displayName` s’affiche et préremplit le champ, sans rien écrire', async () => {
+    await loadDoc({
+      ...DOC,
+      nodes: DOC.nodes.map((n) => (n.id === 'node-a' ? { ...n, title: undefined, displayName: 'Échec critique' } : n)),
+    })
+    renderScript()
+    const before = useGraphStore.getState().document
+    const host = document.querySelector('[data-block="node-a"]') as HTMLElement
+    expect(read('dialogue-title', host)).toHaveTextContent('Échec critique')
+    fireEvent.click(read('dialogue-title', host))
+    expect(within(host).getByRole('textbox', { name: 'Titre' })).toHaveValue('Échec critique')
+    expect(useGraphStore.getState().document).toBe(before)
+    expect(docNodes().find((n) => n.id === 'node-a')).not.toHaveProperty('title')
+  })
+
+  it.each(['dialogue-speaker', 'dialogue-title'])('CTRL+CLIC sur %s ouvre le graphe, aucun champ', async (prefix) => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(read(prefix), { ctrlKey: true })
+    expect(openInGraph).toHaveBeenLastCalledWith('START')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
+  it('invité : nom et titre se lisent, replis compris, aucun champ', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc()
+    renderScript()
+    expect(read('dialogue-title')).toHaveTextContent('Ouverture')
+    for (const prefix of ['dialogue-speaker', 'dialogue-title']) {
+      expect(read(prefix)).not.toHaveAttribute('role')
+      fireEvent.click(read(prefix))
+    }
+    expect(input()).toBeNull()
+  })
+})

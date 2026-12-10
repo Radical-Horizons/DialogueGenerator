@@ -9,6 +9,8 @@ import type { ReactNode } from 'react'
 import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
+import { DialogueSpeakerField } from '../components/scene/DialogueSpeakerField'
+import { DialogueTitleField } from '../components/scene/DialogueTitleField'
 import { GraphHistoryAnnouncer } from '../components/graph/GraphHistoryAnnouncer'
 import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
@@ -82,6 +84,81 @@ beforeEach(() => {
   useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
 })
 
+const speakerOf = (nodeId: string) =>
+  useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data.speaker
+
+// Story 18.7 : locuteur et titre s'écrivent dans la scène, plus dans le panneau.
+describe('champs de la scène : locuteur et titre', () => {
+  const renderFields = () =>
+    render(
+      <UndoShortcuts>
+        <DialogueSpeakerField nodeId="START" readOnly={false} placeholder="PNJ" />
+        <DialogueTitleField nodeId="START" readOnly={false} />
+        <NodeEditorPanel />
+      </UndoShortcuts>,
+    )
+  const openField = (prefix: string) => {
+    fireEvent.click(screen.getByTestId(`${prefix}-read`))
+    return screen.getByTestId(`${prefix}-field`).querySelector('input') as HTMLInputElement
+  }
+
+  it('annule la rafale entière ; la frappe suivante part du texte restauré', async () => {
+    renderFields()
+    await waitDebounce()
+    const field = openField('dialogue-speaker')
+
+    fireEvent.change(field, { target: { value: 'PNJ toi' } })
+    fireEvent.change(field, { target: { value: 'PNJ toi et moi' } })
+    expect(speakerOf('START')).toBe('PNJ toi et moi')
+
+    expect(ctrl(field, 'z')).toBe(false)
+    expect(speakerOf('START')).toBe('PNJ')
+    await waitDebounce()
+    expect(field.value).toBe('PNJ')
+    expect(speakerOf('START')).toBe('PNJ')
+    expect(announcement()).toBe('Annulé : locuteur — « PNJ »')
+
+    expect(ctrl(field, 'y')).toBe(false)
+    await waitDebounce()
+    expect(field.value).toBe('PNJ toi et moi')
+    expect(announcement()).toBe('Rétabli : locuteur — « PNJ toi et moi »')
+
+    act(() => useGraphStore.getState().undo())
+    fireEvent.change(field, { target: { value: `${field.value} !` } })
+    await waitDebounce()
+    expect(speakerOf('START')).toBe('PNJ !')
+  })
+
+  it('le champ qui a le focus garde son curseur en fin de zone restaurée', () => {
+    renderFields()
+    const field = openField('dialogue-speaker')
+    fireEvent.change(field, { target: { value: 'P toi NJ' } })
+
+    ctrl(field, 'z')
+
+    expect(field.value).toBe('PNJ')
+    expect(document.activeElement).toBe(field)
+    expect(field.selectionStart).toBe(1)
+  })
+
+  it.each([
+    ['title', 'dialogue-title', 'Ouverture', 'Annulé : titre — vidé'],
+    ['speaker', 'dialogue-speaker', 'Grish', 'Annulé : locuteur — « PNJ »'],
+  ])('%s : CTRL+Z annule le store, pas le DOM seul', async (key, prefix, typed, message) => {
+    renderFields()
+    const field = openField(prefix)
+    const before = field.value
+
+    fireEvent.change(field, { target: { value: typed } })
+    expect(ctrl(field, 'z')).toBe(false)
+    await waitDebounce()
+
+    expect(field.value).toBe(before)
+    expect(useGraphStore.getState().nodes[0].data[key] ?? '').toBe(before)
+    expect(announcement()).toBe(message)
+  })
+})
+
 describe('panneau du nœud', () => {
   const renderPanel = () =>
     render(
@@ -89,53 +166,6 @@ describe('panneau du nœud', () => {
         <NodeEditorPanel />
       </UndoShortcuts>,
     )
-  // Story 18.5b : la réplique du panneau est en lecture seule ; le champ témoin est le locuteur.
-  const speakerField = () => screen.getByPlaceholderText('Nom du personnage') as HTMLInputElement
-  const speakerOf = (nodeId: string) =>
-    useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data.speaker
-
-  it('pousse la saisie en attente puis l’annule avec sa rafale ; la frappe suivante part du texte restauré', async () => {
-    renderPanel()
-    await waitDebounce()
-
-    fireEvent.change(speakerField(), { target: { value: 'PNJ toi' } })
-    await waitDebounce()
-    // Saisie encore dans le debounce au moment du CTRL+Z.
-    fireEvent.change(speakerField(), { target: { value: 'PNJ toi et moi' } })
-    expect(speakerOf('START')).toBe('PNJ toi')
-
-    expect(ctrl(speakerField(), 'z')).toBe(false)
-    expect(speakerOf('START')).toBe('PNJ')
-    await waitDebounce()
-    expect(speakerField().value).toBe('PNJ')
-    expect(speakerOf('START')).toBe('PNJ')
-    expect(announcement()).toBe('Annulé : locuteur — « PNJ »')
-
-    expect(ctrl(speakerField(), 'y')).toBe(false)
-    await waitDebounce()
-    expect(speakerField().value).toBe('PNJ toi et moi')
-    expect(announcement()).toBe('Rétabli : locuteur — « PNJ toi et moi »')
-
-    act(() => useGraphStore.getState().undo())
-    await waitDebounce()
-    fireEvent.change(speakerField(), { target: { value: `${speakerField().value} !` } })
-    await waitDebounce()
-    expect(speakerOf('START')).toBe('PNJ !')
-  })
-
-  it('le champ qui a le focus garde son curseur en fin de zone restaurée', async () => {
-    renderPanel()
-    await waitDebounce()
-    speakerField().focus()
-    fireEvent.change(speakerField(), { target: { value: 'P toi NJ' } })
-
-    ctrl(speakerField(), 'z')
-    await waitDebounce()
-
-    expect(speakerField().value).toBe('PNJ')
-    expect(document.activeElement).toBe(speakerField())
-    expect(speakerField().selectionStart).toBe(1)
-  })
 
   it('la réplique, en lecture seule, garde la valeur du store après un CTRL+Z', async () => {
     renderPanel()
@@ -143,28 +173,25 @@ describe('panneau du nœud', () => {
     // Comme `DialogueLineField` : toutes les données du nœud, réplique remplacée.
     const { data } = useGraphStore.getState().nodes[0]
     act(() => useGraphStore.getState().updateNode('START', { data: { ...data, line: 'Bonjour toi' } }))
-    expect(ctrl(speakerField(), 'z')).toBe(false)
+    expect(ctrl(document.body, 'z')).toBe(false)
     await waitDebounce()
     expect(lineOf('START')).toBe('Bonjour')
     expect(screen.getByTestId('node-editor-line')).toHaveTextContent(/^Bonjour$/)
   })
 
   it.each([
-    ['title', 'Libellé du nœud (affichage)', 'Ouverture', 'Annulé : titre — vidé'],
-    ['speaker', 'Nom du personnage', 'Grish', 'Annulé : locuteur — « PNJ »'],
-  ])('%s : CTRL+Z annule le store, pas le DOM seul', async (key, placeholder, typed, message) => {
+    ['speaker', 'Grish', 'PNJ', 'PNJ'],
+    ['title', 'Ouverture', '', 'Sans titre'],
+  ])('%s, en lecture seule, garde la valeur du store après un CTRL+Z (18.7)', async (key, written, before, shown) => {
     renderPanel()
     await waitDebounce()
-    const input = () => screen.getByPlaceholderText(placeholder) as HTMLInputElement
-    const before = input().value
-
-    fireEvent.change(input(), { target: { value: typed } })
-    expect(ctrl(input(), 'z')).toBe(false)
+    const { data } = useGraphStore.getState().nodes[0]
+    act(() => useGraphStore.getState().updateNode('START', { data: { ...data, [key]: written } }))
+    expect(screen.getByTestId(`node-editor-${key}`)).toHaveTextContent(written)
+    expect(ctrl(document.body, 'z')).toBe(false)
     await waitDebounce()
-
-    expect(input().value).toBe(before)
     expect(useGraphStore.getState().nodes[0].data[key] ?? '').toBe(before)
-    expect(announcement()).toBe(message)
+    expect(screen.getByTestId(`node-editor-${key}`)).toHaveTextContent(shown)
   })
 
   // Story 18.6 : le texte d'une réponse s'écrit dans la scène ; le panneau le lit dans le store.
@@ -174,7 +201,7 @@ describe('panneau du nœud', () => {
     act(() => useGraphStore.getState().updateChoiceText('START', '__idx_0', 'Oui, bien sûr'))
     expect(screen.getByTestId('choice-text-0')).toHaveTextContent(/^Oui, bien sûr$/)
 
-    expect(ctrl(speakerField(), 'z')).toBe(false)
+    expect(ctrl(document.body, 'z')).toBe(false)
     await waitDebounce()
 
     const choices = useGraphStore.getState().nodes[0].data.choices as Array<{ text: string }>
@@ -187,8 +214,8 @@ describe('panneau du nœud', () => {
   it('« Instructions » garde l\'undo natif et ne touche pas au store', async () => {
     renderPanel()
     await waitDebounce()
-    fireEvent.change(speakerField(), { target: { value: 'Grish' } })
-    await waitDebounce()
+    const { data } = useGraphStore.getState().nodes[0]
+    act(() => useGraphStore.getState().updateNode('START', { data: { ...data, speaker: 'Grish' } }))
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'Afficher' }))

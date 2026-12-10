@@ -1,5 +1,6 @@
 /**
  * Tests ADR-006 : panneau Détails pousse les champs éditables vers le store à la saisie (debounce ≤ 100 ms).
+ * Depuis 18.7, le locuteur se lit seulement : le champ témoin est l'influence d'une réponse.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -41,10 +42,13 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
       id: 'START',
       speaker: 'NPC',
       line: 'Hello',
-      choices: [] as { text: string; targetNode?: string }[],
+      choices: [{ text: 'Oui', choiceId: 'c0' }] as { text: string; choiceId?: string; targetNode?: string }[],
       nextNode: '',
     },
   }
+
+  const influenceField = () =>
+    document.querySelector('input[name="choices.0.influenceDelta"]') as HTMLInputElement
 
   let updateNodeMock: ReturnType<typeof vi.fn>
   let mockState: ReturnType<typeof useGraphStore>
@@ -77,15 +81,15 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
     } as ReturnType<typeof useContextStore>)
   })
 
-  it('should push speaker input to store after debounce (≤ 100 ms)', async () => {
+  it('should push panel input to store after debounce (≤ 100 ms)', async () => {
     render(
       <ReactFlowProvider>
         <NodeEditorPanel />
       </ReactFlowProvider>
     )
 
-    const speakerInput = screen.getByPlaceholderText('Nom du personnage')
-    await userEvent.type(speakerInput, 'X')
+    await userEvent.clear(influenceField())
+    await userEvent.type(influenceField(), '2')
 
     await waitFor(
       () => {
@@ -93,7 +97,8 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
           'START',
           expect.objectContaining({
             data: expect.objectContaining({
-              speaker: 'NPCX',
+              speaker: 'NPC',
+              choices: [expect.objectContaining({ text: 'Oui', influenceDelta: 2 })],
             }),
           })
         )
@@ -117,24 +122,30 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
     expect(screen.queryByPlaceholderText('Texte du dialogue...')).not.toBeInTheDocument()
   })
 
-  it('flush au démontage : la saisie du locuteur part, la réplique reste celle du store', () => {
+  it('flush au démontage : la saisie du panneau part, les textes restent ceux du store', () => {
     const { unmount } = render(
       <ReactFlowProvider>
         <NodeEditorPanel />
       </ReactFlowProvider>
     )
 
-    fireEvent.change(screen.getByPlaceholderText('Nom du personnage'), { target: { value: 'Grish' } })
+    fireEvent.change(influenceField(), { target: { value: '2' } })
     // Écrite dans la scène pendant que le panneau attendait son debounce.
     mockDialogueNode.data.line = 'Saisie in-situ'
+    mockDialogueNode.data.speaker = 'Grish'
     unmount()
 
     expect(updateNodeMock).toHaveBeenCalledWith(
       'START',
       expect.objectContaining({
-        data: expect.objectContaining({ speaker: 'Grish', line: 'Saisie in-situ' }),
+        data: expect.objectContaining({
+          speaker: 'Grish',
+          line: 'Saisie in-situ',
+          choices: [expect.objectContaining({ influenceDelta: 2 })],
+        }),
       })
     )
     mockDialogueNode.data.line = 'Hello'
+    mockDialogueNode.data.speaker = 'NPC'
   })
 })

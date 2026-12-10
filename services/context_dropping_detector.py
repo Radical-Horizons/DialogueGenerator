@@ -225,7 +225,7 @@ def _check_explicit_mechanics(
             ContextDroppingCaseInternal(
                 kind="too_subtle",
                 node_id=node_id,
-                node_display_id=str(data.get("displayName") or node_id),
+                node_display_id=str(data.get("title") or "").strip() or str(data.get("displayName") or node_id),
                 context_label="DD / deltas de réputation",
                 message=(
                     "Aucun DD de test ni delta d'influence/respect numérique "

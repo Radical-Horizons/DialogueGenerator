@@ -10,6 +10,8 @@
  * Story 18.5b : un clic dans la réplique d'une carte y pose le curseur ; la saisie survit au rechargement.
  * Story 18.6 : de même pour le texte d'une réponse ; liens et document restent valides. Lot B :
  * « + Réponse » et la suppression au survol (toast « Annuler »), après rechargement.
+ * Story 18.7 : locuteur (suggestions de la fiche) et titre dans l'en-tête de la carte, qui reste la
+ * zone qui se glisse ; titre au palier « situer ».
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -335,6 +337,134 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(responses()).toHaveText(['Parlez-moi du marteau.', 'Je reviendrai.'])
   })
 
+  test('locuteur et titre dans l’en-tête : un clic écrit, un glisser déplace, rechargement (18.7)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    await expect
+      .poll(async () => Boolean((await serverLayout(request, id)).nodesLR?.START), { timeout: E2E_MS.graphLoad })
+      .toBe(true)
+    await focusAtFullZoom(page, 'START')
+    const card = page.locator('.react-flow__node[data-id="START"]')
+    const speaker = card.getByTestId('dialogue-speaker-read')
+    const title = card.getByTestId('dialogue-title-read')
+    const savedStart = async () => {
+      const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+      const body = (await res.json()) as { document?: { nodes?: Array<Record<string, unknown>> } }
+      return body.document?.nodes?.find((n) => n.id === 'START')
+    }
+    const before = await savedStart()
+
+    // Titre : « Sans titre » s'écrit en un clic ; un tremblement de souris reste un clic.
+    await expect(title).toHaveText('Sans titre')
+    const titleBox = (await title.boundingBox())!
+    await page.mouse.move(titleBox.x + 20, titleBox.y + titleBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(titleBox.x + 21, titleBox.y + titleBox.height / 2)
+    await page.mouse.up()
+    const titleField = card.getByRole('textbox', { name: 'Titre' })
+    await expect(titleField).toBeFocused()
+    await expect(titleField).toHaveValue('')
+    await expect(card.getByTestId('text-card-writing')).toHaveText('EN ÉCRITURE')
+    await page.keyboard.type('Le marteau fendu')
+    await page.keyboard.press('Enter')
+    await expect(titleField).toHaveCount(0)
+    await expect(title).toHaveText('Le marteau fendu')
+
+    // Le curseur se pose au point cliqué, pas en fin de texte.
+    const written = (await title.boundingBox())!
+    await page.mouse.click(written.x + 6, written.y + written.height / 2)
+    await expect(titleField).toBeFocused()
+    expect(await titleField.evaluate((el) => (el as HTMLInputElement).selectionStart)).toBeLessThanOrEqual(1)
+    await page.keyboard.press('Escape')
+
+    // Locuteur : la suggestion de la fiche, au clavier, rend sa graphie.
+    await speaker.click()
+    const speakerField = card.getByRole('combobox', { name: 'Locuteur' })
+    await expect(speakerField).toBeFocused()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('passante')
+    await page.keyboard.press('Enter')
+    await expect(speaker).toHaveText('passante')
+    await expect(speaker).toHaveCSS('text-transform', 'uppercase')
+    await speaker.click()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('FORGE')
+    const option = page.getByRole('option', { name: 'Forgeron', exact: true })
+    await expect(option).toBeInViewport()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(speaker).toHaveText('Forgeron')
+    await speaker.click()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('Korga')
+    await page.keyboard.press('Escape')
+
+    await expect
+      .poll(savedStart, { timeout: E2E_MS.graphLoad })
+      .toEqual({ ...before, speaker: 'Korga', title: 'Le marteau fendu' })
+    const validation = await request.post(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/validate-schema`)
+    expect(validation.status()).toBe(200)
+    expect(((await validation.json()) as { is_valid?: boolean }).is_valid).toBe(true)
+
+    // Un glisser parti du titre déplace la carte, sans ouvrir de champ.
+    const from = (await storePosition(page, 'START'))!
+    const grip = (await title.boundingBox())!
+    await page.mouse.move(grip.x + 20, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 60, grip.y + 40, { steps: 6 })
+    await page.mouse.move(grip.x + 100, grip.y + 80, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(async () => (await storePosition(page, 'START'))!.x).toBeGreaterThan(from.x + 40)
+    await expect(card.locator('input')).toHaveCount(0)
+
+    await page.reload()
+    await expect(card.locator('[data-card="text"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await focusAtFullZoom(page, 'START')
+    await expect(speaker).toHaveText('Korga')
+    await expect(title).toHaveText('Le marteau fendu')
+  })
+
+  test('en-tête sur deux lignes : un appui sur le titre, puis dans la réplique, ouvre ce qui est visé (18.7)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    const longTitle = 'Le marteau fendu de la vieille forge du nord'
+    await openSceneGraph(page, request, id, undefined, [
+      { id: 'node-long', title: longTitle, speaker: 'Seigneuresse Uresaïr', line: 'Courte.', choices: [{ choiceId: 'c-9', text: 'Oui.' }] },
+    ])
+    await expect
+      .poll(async () => Boolean((await serverLayout(request, id)).nodesLR?.['node-long']), { timeout: E2E_MS.graphLoad })
+      .toBe(true)
+    await focusAtFullZoom(page, 'node-long')
+    const card = page.locator('.react-flow__node[data-id="node-long"]')
+    const speakerRead = card.getByTestId('dialogue-speaker-read')
+    const titleRead = card.getByTestId('dialogue-title-read')
+    /** Appui tenu le temps que la page se redessine, puis relâché sans bouger. */
+    const press = async (x: number, y: number) => {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await page.mouse.up()
+    }
+
+    const oneLine = (await titleRead.boundingBox())!
+    await speakerRead.click()
+    await expect(card.getByRole('combobox', { name: 'Locuteur' })).toBeFocused()
+    // Nom hors fiche : sans suggestion, rien ne couvre le titre passé à la ligne.
+    await card.getByRole('combobox', { name: 'Locuteur' }).fill('Vieille passante du nord')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    const secondLine = (await titleRead.boundingBox())!
+    expect(secondLine.y).toBeGreaterThan(oneLine.y + 8)
+    await press(secondLine.x + 40, secondLine.y + secondLine.height - 3)
+    await expect(card.getByRole('textbox', { name: 'Titre' })).toBeFocused()
+    await expect(card.getByRole('combobox')).toHaveCount(0)
+
+    // Bas de la réplique : l'en-tête ne se replie pas sous l'appui, elle reste sous le pointeur.
+    const line = (await card.getByTestId('dialogue-line-read').boundingBox())!
+    await press(line.x + 20, line.y + line.height - 3)
+    await expect(card.getByRole('textbox', { name: /^Réplique/ })).toBeFocused()
+    await expect(card.locator('input')).toHaveCount(0)
+    await expect(titleRead).toHaveText(longTitle)
+  })
+
   test('carte à valider : « Garder » depuis son pied', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id)
@@ -451,6 +581,8 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     }
     await expect(level).toHaveText(/^\d+ % · SITUER$/, { timeout: E2E_MS.ui })
     expect(Number((await level.textContent())?.split(' ')[0])).toBeLessThan(40)
+    // Story 18.7 : le titre, puis la première phrase.
+    await expect(page.locator('.react-flow__node[data-id="node-a"]')).toContainText(/La lame[\s\S]*Elle chante encore\./)
     const frame = page.getByTestId('unreached-frame')
     await expect(frame).toHaveCount(1)
     await expect(frame).toContainText('▲ JAMAIS ATTEINTES — 2')

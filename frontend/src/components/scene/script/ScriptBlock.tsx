@@ -1,11 +1,15 @@
 /**
  * Bloc de script (board `Main`) : lien depuis la réponse suivie, en-tête (locuteur, état,
- * titre), réplique en serif, puis les réponses du PJ. Un clic dans la réplique (story 18.5b) ou
- * dans le texte d'une réponse (story 18.6) y monte le champ d'écriture ; l'en-tête dit alors
- * « EN ÉCRITURE ». « + Réponse » et la suppression d'une réponse s'y font aussi (lot B).
+ * titre), réplique en serif, puis les réponses du PJ. Un clic dans la réplique (story 18.5b), dans
+ * le texte d'une réponse (story 18.6), sur le locuteur ou le titre (story 18.7) y monte le champ
+ * d'écriture ; l'en-tête dit alors « EN ÉCRITURE ». « + Réponse » et la suppression d'une réponse
+ * s'y font aussi (lot B).
  */
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
+import { DialogueSpeakerField } from '../DialogueSpeakerField'
+import { DialogueTitleField } from '../DialogueTitleField'
+import { useGraphStore } from '../../../store/graphStore'
 import { useEditingFields } from '../useEditingFields'
 import { useChoiceGestures } from '../useChoiceGestures'
 import { useFocusAddAfterRemoval } from '../choiceRowGestures'
@@ -16,7 +20,11 @@ import {
   redesignState,
   redesignText,
 } from '../../../theme/redesignTokens'
-import type { ScriptBlock as ScriptBlockModel, ScriptOutcome } from '../../../utils/scriptPath'
+import {
+  scriptTitleFallback,
+  type ScriptBlock as ScriptBlockModel,
+  type ScriptOutcome,
+} from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
 import { monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
@@ -37,16 +45,19 @@ export function ScriptLinkLine({ text }: { text: string }) {
   )
 }
 
+const NO_SPEAKER = 'Locuteur à préciser'
+
 export function ScriptSpeakerHeader({
   speaker,
   color,
   status,
   title,
 }: {
-  speaker: string
+  /** Nom en lecture (emplacement à écrire), ou champ du bloc. */
+  speaker: ReactNode
   color: string
   status?: { label: string; color: string } | null
-  title?: string
+  title?: ReactNode
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
@@ -58,28 +69,21 @@ export function ScriptSpeakerHeader({
       <span
         style={{
           ...monoText(10.5, '0.09em'),
+          display: 'flex',
+          minWidth: 0,
           color: redesignText.secondary,
           textTransform: 'uppercase',
           whiteSpace: 'nowrap',
         }}
       >
-        {speaker || 'Locuteur à préciser'}
+        {speaker || NO_SPEAKER}
       </span>
-      {status && <span style={{ ...monoText(), color: status.color, whiteSpace: 'nowrap' }}>{status.label}</span>}
+      {status && (
+        <span style={{ ...monoText(), flex: 'none', color: status.color, whiteSpace: 'nowrap' }}>{status.label}</span>
+      )}
       <span style={{ flex: 1 }} />
       {title && (
-        <span
-          style={{
-            minWidth: 0,
-            fontSize: '12px',
-            color: redesignText.muted,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
-        >
-          {title}
-        </span>
+        <span style={{ display: 'flex', minWidth: 0, fontSize: '12px', color: redesignText.muted }}>{title}</span>
       )}
     </div>
   )
@@ -114,6 +118,9 @@ export function ScriptBlock({
 }) {
   const { node, title, link, stepIndex, step } = block
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
+  const titleFallback = scriptTitleFallback(node)
+  /** Les champs écrivent dans le graphe : une réplique qui n'y est pas garde un en-tête en lecture. */
+  const inGraph = useGraphStore((state) => state.nodes.some((n) => n.id === node.id))
   const choices = Array.isArray(node.choices) ? node.choices : []
   const { editing: writing, onFieldEditingChange } = useEditingFields()
   const { addChoice, removeChoice } = useChoiceGestures(node.id)
@@ -144,10 +151,34 @@ export function ScriptBlock({
       )}
       <div style={{ marginBottom: 11 }}>
         <ScriptSpeakerHeader
-          speaker={speaker}
+          speaker={
+            inGraph ? (
+              <DialogueSpeakerField
+                nodeId={node.id}
+                readOnly={readOnly}
+                placeholder={NO_SPEAKER}
+                onEditingChange={(editing) => onFieldEditingChange('speaker', editing)}
+              />
+            ) : (
+              speaker
+            )
+          }
           color={speakerColor}
           status={writing ? WRITING_STATUS : statusOf(node.status)}
-          title={title}
+          title={
+            inGraph ? (
+              <DialogueTitleField
+                nodeId={node.id}
+                readOnly={readOnly}
+                fallbackText={titleFallback.text}
+                placeholder={titleFallback.placeholder}
+                emptyReadOnly={titleFallback.placeholder}
+                onEditingChange={(editing) => onFieldEditingChange('title', editing)}
+              />
+            ) : (
+              title
+            )
+          }
         />
       </div>
       <div style={{ margin: '0 0 14px' }}>

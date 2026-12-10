@@ -506,7 +506,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-4-annulation-updatenode-transactionnel-et-coalescence-undo-fr126.md`
   summary: Le bouton Annuler / Rétablir (et CTRL+Z hors champ) ne pousse pas la saisie en attente du panneau : cliqué moins de 100 ms après une frappe, le debounce réécrit ensuite l'ancien texte par-dessus l'undo.
   evidence: le flush avant undo de la 18.4 est sur le `<form onKeyDown>` de `NodeEditorPanel` ; les autres chemins appellent `undo()` directement. Préexistant ; disparaît quand le panneau passe en lecture seule pour le texte (18.5b).
-  status: done pour la réplique (18.5b) et le texte des réponses (18.6 lot A) — le panneau ne les écrit plus, aucun flush ne les réécrit (`NodeEditorPanel.lineLock.test.tsx`, `NodeEditorPanel.choiceTextLock.test.tsx`). Reste vrai pour le titre et le locuteur jusqu'à 18.7.
+  status: done pour la réplique (18.5b) et le texte des réponses (18.6 lot A) — le panneau ne les écrit plus, aucun flush ne les réécrit (`NodeEditorPanel.lineLock.test.tsx`, `NodeEditorPanel.choiceTextLock.test.tsx`). Done aussi pour le titre et le locuteur (18.7) : le panneau n'écrit plus aucun texte d'une réplique, et le flush avant undo, devenu sans objet, est retiré.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-8-indicateur-de-synchronisation-et-annonce-accessible.md`
   summary: Le journal IndexedDB du graphe n'est jamais relu : une saisie non acquittée ne survit pas à un plantage ou à une fermeture du navigateur hors ligne.
@@ -520,7 +520,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
   summary: Lecture seule de `NodeEditorPanel` / `UnityDialogueEditor` pour le texte dès qu'un champ in-situ écrit (A14, tests A, B, C de 18.3) : sortie du lot D de 20.5, elle n'a d'objet qu'avec le champ en service.
   evidence: décidé le 2026-12-03 (spec 20.5 lot D, « Never ») ; portée par 18.5b, 18.6 et 18.7 (`epic-18.md`), avec ses tests.
-  status: done pour la réplique (18.5b : `NodeEditorPanel`, `UnityDialogueEditor` avec scène, `mergeNodeEditorForm.ts`, scénarios A, B, C) et le texte des réponses (18.6 lot A : `ChoiceEditor` en lecture, `UnityDialogueEditor` avec scène, `mergeDialogueNodeFormIntoStoreData` reprend `choices[].text` du store, `handleRemoveChoice` aussi, scénarios A, B, C dans `NodeEditorPanel.choiceTextLock.test.tsx`) ; titre et locuteur (18.7) à suivre.
+  status: done pour la réplique (18.5b : `NodeEditorPanel`, `UnityDialogueEditor` avec scène, `mergeNodeEditorForm.ts`, scénarios A, B, C) et le texte des réponses (18.6 lot A : `ChoiceEditor` en lecture, `UnityDialogueEditor` avec scène, `mergeDialogueNodeFormIntoStoreData` reprend `choices[].text` du store, `handleRemoveChoice` aussi, scénarios A, B, C dans `NodeEditorPanel.choiceTextLock.test.tsx`), et pour le titre et le locuteur (18.7 : `NodeEditorPanel.lineLock.test.tsx`, locuteur de `UnityDialogueEditor` avec scène).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
   summary: Sous 1024 px, les boutons de la barre d'état (PROBLÈMES, MODÈLE, ?) restent à 20 px de haut dans une barre de 28 px, sous la cible de 44 px du README § 11 ; le rail, le tiroir, « Classeur » et la recherche en icône la tiennent.
@@ -638,3 +638,19 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-6b-ajouter-supprimer-une-reponse-dans-la-scene.md`
   summary: Le toast « Réponse supprimée · Annuler CTRL+Z » s'affiche dans le conteneur global des toasts (en haut à droite), alors que le board `Gestes` (n° 02) le pose en bas au centre de la surface d'écriture.
   evidence: capture headless de 18.6 lot B (`tmp/shots/3-toast-annuler.png`) ; la position est celle de `ToastContainer` pour toute l'app. À trancher avec 20.10 (états transverses) : toasts d'annulation de la scène ancrés au canvas ou position globale revue.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+  summary: (préexistant) Une carte glissée pendant un enregistrement peut revenir à sa place d'avant : au retour des PUT, `performSave` remet dans `layout` la copie envoyée.
+  evidence: même cause que la perte de texte corrigée en 18.7 pour `document` (`savedDocument`, `persistenceSlice.ts`) ; relevé à la lecture, non reproduit. `reprojectDocument` (ajout ou retrait d'une réponse) place les cartes d'après `state.layout`. À corriger de la même façon : garder le layout du store s'il a changé depuis l'envoi.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+  summary: `e2e/graph-node-generation.spec.ts` (AC#7) échoue par moments en local : `selectNode` clique START pendant que la vue se recentre sur le nœud généré, START sort du cadre et du DOM (`onlyRenderVisibleElements`), le clic attend jusqu'au délai.
+  evidence: 2 échecs sur 6 passages le 2026-12-10, client LLM simulé ; non rejoué sur `main` sans 18.7. À corriger dans le test : attendre la fin du recentrage, ou ramener START dans la vue avant de cliquer.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+  summary: (préexistant) Le formulaire de `NodeEditorPanel` ne se recale pas quand un undo ou une régénération change un champ de réponse qu'il écrit encore (`influenceDelta` et voisins) ; changer de nœud peut réécrire l'ancienne valeur.
+  evidence: relevé en revue de 18.7, à la lecture, non reproduit. `textFingerprintFromNodeData` et `connectionFingerprintFromNodeData` n'ont jamais couvert ces champs. À prouver par un test « influence tapée, flush, undo, changement de nœud ».
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+  summary: ESPACE n'ouvre aucun champ d'écriture de la scène (réplique, réponse, locuteur, titre), dont la lecture a pourtant `role="button"` ; seuls ENTRÉE et F2 l'ouvrent.
+  evidence: `onReadKeyDown` d'`InSituTextField` (18.5b) et d'`InSituLineField` (18.7). À traiter pour tous les champs avec la story clavier 18.9.

@@ -101,12 +101,26 @@ export function scriptChoiceChips(choice: ScriptChoice): string[] {
   return textCardChips(choice as TextCardChoice).map((chip) => chip.toUpperCase().replace(/-(?=\d)/g, '−'))
 }
 
+/**
+ * Ce que le Script montre d'une réplique sans titre : son `displayName`, qui se reprend en
+ * ouvrant le champ du titre, sinon un libellé qui ne s'écrit pas (« Ouverture », « Sans titre »).
+ */
+export function scriptTitleFallback(node: Pick<ScriptNode, 'id' | 'displayName'>): {
+  text: string
+  placeholder: string
+} {
+  if (node.id === OPENING_NODE_ID) return { text: '', placeholder: 'Ouverture' }
+  return {
+    text: hasText(node.displayName) ? (node.displayName as string).trim() : '',
+    placeholder: 'Sans titre',
+  }
+}
+
 /** Titre de la réplique ; l'ouverture sans titre s'appelle « Ouverture ». */
 export function scriptNodeTitle(node: Pick<ScriptNode, 'id' | 'title' | 'displayName'>): string {
   if (hasText(node.title)) return (node.title as string).trim()
-  if (node.id === OPENING_NODE_ID) return 'Ouverture'
-  if (hasText(node.displayName)) return (node.displayName as string).trim()
-  return 'Sans titre'
+  const fallback = scriptTitleFallback(node)
+  return fallback.text || fallback.placeholder
 }
 
 export function readNodes(raw: unknown): ScriptNode[] {

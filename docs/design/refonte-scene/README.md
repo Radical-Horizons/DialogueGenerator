@@ -148,6 +148,8 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 |---|---|---|
 | Clic dans le texte | Curseur ; toute la réplique passe en texte brut ; sauvegarde au fil de la saisie | Epic 18 D1, D4 |
 | Clic sur l'en-tête d'une carte | Sélection ; glisser = déplacer | zones `nodrag`/`nowheel` sur le texte |
+| Clic sur le locuteur ou le titre (en-tête de la carte au palier « écrire », ou du bloc) | Curseur au point cliqué, champ d'une ligne ; ↵ ou ÉCHAP sort ; un glisser parti de là déplace toujours la carte | Epic 18.7 |
+| ↓ / ↑, puis ↵, dans le champ du locuteur | Prend une suggestion de la fiche (PNJ puis PJ, sans casse, accents ni apostrophes) ; sans flèche, ↵ garde ce qui est tapé | rien n'est présélectionné |
 | ÉCHAP | Sort du texte / ferme le popover ou tiroir le plus proche, puis le Focus | `stopPropagation` (Epic 18 D2) |
 | ÉCHAP sur une génération | Pendant : interrompre ; après : replier les options sans les rejeter | « Rejeter » est un bouton |
 | ↵ sur des options | Garder la courante | CTRL+Z retire tout |
@@ -236,7 +238,7 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
 | Colonne droite (Prompt, Dialogue, Détails, Trace) | Tiroir Contexte (« Voir le prompt complet › » : prompt de la prochaine suite, construit comme la génération par `POST /graph/prompt-preview`), emplacement à écrire (en direct + « TRACE ▸ »), aperçu de fiche, Versions | 20.25, 20.11, 20.17 | ☐ (tiroir : ☑ `scene-context-drawer.spec.ts`) |
 | Options ×N, comparaison Liste / Côte à côte | `‹ 1/4 ›` dans l'emplacement + « comparer les 4 côte à côte » (vue 2b conservée) | 20.11 | ☐ |
 | Section Éditer (liste, métadonnées, partage, permissions, suppression) | Classeur ; Script ; titre dans la fiche ; « fiche de scène ▾ » (métadonnées, partage, permissions, supprimer) | 20.4, 20.5, 20.15 | ☐ |
-| Titre et locuteur d'un nœud | En-tête du bloc et de la carte, éditables (Epic 18.7) | 18.7 | ☐ |
+| Titre et locuteur d'un nœud | En-tête du bloc et de la carte, éditables (Epic 18.7) ; le panneau (titre, locuteur) et l'onglet Éditer d'un dialogue avec scène (locuteur) les montrent en lecture seule, avec « Écrire dans la scène » ; une réplique générée arrive avec un titre de 3 à 5 mots | 18.7 | ☑ `scene-graph.spec.ts`, `scene-script.spec.ts` |
 | Graphe : inspecteur 5 onglets, panneaux flottants | Nœud → la carte (la réplique et le texte des réponses s'écrivent dans la carte et dans le bloc du Script, où « + Réponse » ajoute une réponse et le bouton de 24 px au survol la supprime, toast « Annuler » ; le panneau et l'onglet Éditer les montrent en lecture seule, avec « Écrire dans la scène », sans ajout ni suppression) ; Santé → barre d'état ; Qualité, Slop → relecture en marge ; Coût → « Actions ▾ » ; simulation, règles de contexte, systèmes de jeu : fenêtres ponctuelles inchangées, ouvertes depuis « Actions ▾ » | 20.7, 18.5b, 18.6, 20.9, 20.14, 20.5 | ☐ (cartes, chrome du Graphe, cadre « jamais atteintes », chemin Script ↔ Graphe, `/graph-editor` redirigé vers la scène, réplique et réponse écrites dans la carte : ☑ `scene-graph.spec.ts` ; réplique et réponse écrites dans le bloc : ☑ `scene-script.spec.ts` ; ajouter ou supprimer une réponse, carte et bloc : ☑ `scene-graph.spec.ts`, `scene-script.spec.ts`) |
 | Nœud de test, nœud Fin | Sorties de la réponse (4 issues), puce ■ FIN | 20.8 | ☐ |
 | Sélection multiple, opérations par lot, génération de lot | Lasso du graphe + barre de lot actuelle ; tiroir Lot (`Lot`) | 20.12, 18.11 | ☐ |

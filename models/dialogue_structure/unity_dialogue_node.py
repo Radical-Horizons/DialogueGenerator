@@ -65,9 +65,10 @@ class UnityDialogueNodeContent(BaseModel):
     displayName: Optional[str] = Field(
         None,
         description=(
-            "Libellé court du nœud pour l'éditeur de graphe (2–6 mots). "
-            "Ex: 'Accueil du tavernier', 'Menace voilée'. Obligatoire côté produit : "
-            "toujours le fournir ; le système complète seulement en secours."
+            "Titre court de la réplique (3 à 5 mots) : il dit de quoi elle parle, pour la "
+            "retrouver d'un coup d'œil dans le graphe. Ex : 'Refus du pacte', "
+            "'Accueil froid du tavernier'. Jamais le résultat d'un test ('Échec critique') "
+            "ni les premiers mots de la réplique. Toujours le fournir."
         ),
     )
     speaker: Optional[str] = Field(None, description="ID du personnage qui parle (contrôlé par l'auteur)")

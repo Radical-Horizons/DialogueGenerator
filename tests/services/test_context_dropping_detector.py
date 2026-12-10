@@ -81,6 +81,30 @@ def test_strict_choices_without_numeric_mechanics_warns() -> None:
     assert any(c.kind == "too_subtle" and "DD" in c.message for c in raw.cases)
 
 
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        ({"title": " Le pacte ", "displayName": "Refus"}, "Le pacte"),
+        ({"title": "  ", "displayName": "Refus"}, "Refus"),
+        ({}, "n1"),
+    ],
+)
+def test_strict_case_names_node_by_author_title_first(names: dict, expected: str) -> None:
+    """Nom du nœud signalé : ``title`` de l'auteur, puis ``displayName``, puis l'id."""
+    from services.context_dropping_detector import ContextDroppingOptionsData
+
+    node = _dialogue_node("n1", "Rencontre avec Entité Alpine Zeta ici.")
+    node["data"].update(names, choices=[{"text": "Continuer", "test": None}])
+    raw = ContextDroppingDetector.detect(
+        [node],
+        [],
+        {"characters_full": ["Entité Alpine Zeta"]},
+        options=ContextDroppingOptionsData(rules_profile="strict"),
+    )
+    case = next(c for c in raw.cases if "DD" in c.message)
+    assert case.node_display_id == expected
+
+
 def test_strict_choices_with_dd_skip_mechanic_warning() -> None:
     """Un test numérique évite le warning DD."""
     from services.context_dropping_detector import ContextDroppingOptionsData

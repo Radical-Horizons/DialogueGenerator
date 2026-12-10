@@ -213,7 +213,7 @@ describe('mergeDialogueNodeFormIntoStoreData', () => {
   })
 })
 
-describe('verrou de la réplique (story 18.5b, A14)', () => {
+describe('verrou de la réplique, du locuteur et du titre (stories 18.5b, 18.7, A14)', () => {
   const formOf = (line: string): DialogueNodeData => ({
     id: 'D1',
     speaker: 'Grish',
@@ -221,17 +221,26 @@ describe('verrou de la réplique (story 18.5b, A14)', () => {
     choices: [{ text: 'c0', choiceId: '0', targetNode: '' }],
   })
 
-  it('dialogue : la réplique du store gagne sur un formulaire périmé, les autres champs suivent le formulaire', () => {
-    const store = { id: 'D1', speaker: 'Ancien', line: 'Saisie in-situ', choices: [{ text: 'c0', choiceId: '0', targetNode: 'TGT' }] }
-    const out = mergeDialogueNodeFormIntoStoreData(store, formOf('Périmé'))
-    expect(out.line).toBe('Saisie in-situ')
-    expect(out.speaker).toBe('Grish')
-    expect((out.choices as Choice[])[0].targetNode).toBe('TGT')
+  it('dialogue : réplique, locuteur et titre du store gagnent sur un formulaire périmé (18.5b, 18.7)', () => {
+    const store = {
+      id: 'D1',
+      speaker: 'Uresaïr',
+      title: 'Le pacte',
+      line: 'Saisie in-situ',
+      choices: [{ text: 'c0', choiceId: '0', targetNode: 'TGT', influenceDelta: 0 }],
+    }
+    const form = { ...formOf('Périmé'), title: 'Périmé' }
+    form.choices = [{ text: 'c0', choiceId: '0', targetNode: '', influenceDelta: 2 } as Choice]
+    const out = mergeDialogueNodeFormIntoStoreData(store, form)
+    expect(out).toMatchObject({ line: 'Saisie in-situ', speaker: 'Uresaïr', title: 'Le pacte' })
+    // Les champs que le panneau écrit encore suivent le formulaire.
+    expect((out.choices as Choice[])[0]).toMatchObject({ targetNode: 'TGT', influenceDelta: 2 })
   })
 
-  it('dialogue : réplique absente du store, absente du résultat (aucune clé inventée)', () => {
-    const out = mergeDialogueNodeFormIntoStoreData({ id: 'D1', choices: [] }, formOf('Écrit dans le panneau'))
-    expect('line' in out).toBe(false)
+  it('dialogue : textes absents du store, absents du résultat (aucune clé inventée)', () => {
+    const form = { ...formOf('Écrit dans le panneau'), title: '' }
+    const out = mergeDialogueNodeFormIntoStoreData({ id: 'D1', choices: [] }, form)
+    expect('line' in out || 'speaker' in out || 'title' in out).toBe(false)
   })
 
   it('test : la réplique du store gagne aussi', () => {
@@ -245,9 +254,9 @@ describe('verrou de la réplique (story 18.5b, A14)', () => {
     expect(mergeNodeFormIntoStoreData('dialogueNode', store, formOf('Form')).line).toBe('Store')
   })
 
-  it('empreinte texte : la réplique n’en fait plus partie', () => {
-    const a = textFingerprintFromNodeData('dialogueNode', { speaker: 'G', line: 'A' })
-    const b = textFingerprintFromNodeData('dialogueNode', { speaker: 'G', line: 'B' })
+  it('empreinte texte : réplique, locuteur et titre n’en font plus partie', () => {
+    const a = textFingerprintFromNodeData('dialogueNode', { speaker: 'G', title: 'T', line: 'A' })
+    const b = textFingerprintFromNodeData('dialogueNode', { speaker: 'H', title: 'U', line: 'B' })
     expect(a).toBe(b)
   })
 })

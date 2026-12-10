@@ -6,10 +6,10 @@
  * qui en mode document SoT met à jour le document puis recalcule la projection. Les identités
  * stables (node.id, choiceId) évitent un reset du panel après édition. Debounce/throttle inchangés.
  *
- * Story 18.5b (A14) : la réplique se lit ici, elle s'écrit dans la scène (carte, bloc de
- * script). Aucun flush n'écrit `line` (`mergeNodeFormIntoStoreData`).
+ * Stories 18.5b et 18.7 (A14) : réplique, locuteur et titre se lisent ici, ils s'écrivent dans la
+ * scène (carte, bloc de script). Aucun flush ne les écrit (`mergeNodeFormIntoStoreData`).
  */
-import { memo, useEffect, useId, useState, useCallback, useRef, useMemo } from 'react'
+import { memo, useEffect, useId, useState, useCallback, useRef, useMemo, type ReactNode } from 'react'
 import { useForm, FormProvider, useFormContext, useFieldArray, Controller, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useShallow } from 'zustand/react/shallow'
@@ -69,8 +69,6 @@ import {
 import { ChoiceEditor } from './ChoiceEditor'
 import { DialogueLineText } from '../shared/DialogueLineText'
 import { WriteInSceneLink } from './OpenInSceneLink'
-import { isStoreUndoField, isStoreUndoShortcut } from '../../hooks/useKeyboardShortcuts'
-import { placeCaretAfterRestore } from '../../utils/restoredCaret'
 import { AttributeSkillTestEditor } from './AttributeSkillTestEditor'
 import { ConditionEditor } from './conditions/ConditionEditor'
 import { ConnectionTargetSelect } from './ConnectionTargetSelect'
@@ -81,35 +79,64 @@ import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../..
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
 import { graphGenerationSettings } from '../../utils/graphGenerationSettings'
 
-/**
- * Undo / redo appliqué au formulaire par `reset` : le curseur du champ qui avait le focus va à la fin
- * de la zone restaurée, comme l'undo natif. Le reset regénère les lignes des choix (le `<textarea>`
- * d'une réponse est remonté) : le champ est retrouvé par son nom, après le rendu.
- */
-function captureFocusedStoreUndoField(form: HTMLFormElement | null): () => void {
-  const focused = document.activeElement
-  if (
-    !form ||
-    !(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) ||
-    !focused.name ||
-    !form.contains(focused) ||
-    !isStoreUndoField(focused)
-  ) {
-    return () => {}
-  }
-  const { name } = focused
-  const previous = focused.value
-  return () => {
-    setTimeout(() => {
-      const field = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-        `[name="${name}"]`,
-      )
-      if (!field || field.value === previous) return
-      if (document.activeElement !== field) field.focus({ preventScroll: true })
-      placeCaretAfterRestore(field, previous)
-    }, 0)
-  }
+/** Texte du nœud lu dans le store : il s'écrit dans la scène, jamais ici (A14). */
+function SceneTextView({
+  label,
+  testId,
+  linkTestId,
+  filename,
+  error,
+  multiline = false,
+  children,
+}: {
+  label: string
+  testId: string
+  linkTestId: string
+  filename: string | null | undefined
+  error?: string
+  multiline?: boolean
+  children: ReactNode
+}) {
+  const labelId = useId()
+  return (
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          gap: 9,
+        }}
+      >
+        <span id={labelId} style={readonlyFieldLabelStyle()}>
+          {label}
+        </span>
+        <WriteInSceneLink filename={filename} testId={linkTestId} />
+      </div>
+      <div
+        data-testid={testId}
+        role="textbox"
+        aria-readonly="true"
+        aria-multiline={multiline || undefined}
+        aria-labelledby={labelId}
+        aria-invalid={Boolean(error)}
+        style={{
+          ...readonlyFieldInputStyle(),
+          ...(multiline ? { minHeight: '9rem', maxHeight: '24rem', overflowY: 'auto' } : {}),
+          lineHeight: 1.45,
+          overflowWrap: 'break-word',
+          color: theme.text.secondary,
+          border: `1px dashed ${fieldErrorBorder(Boolean(error), theme.border.primary)}`,
+        }}
+      >
+        {children}
+      </div>
+      <InlineFieldError message={error} />
+    </div>
+  )
 }
+
+const emptySceneText = (text: string) => <span style={{ fontStyle: 'italic' }}>{text}</span>
 
 function formValuesFromNode(
   nodeType: string,
@@ -220,8 +247,11 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
   }, [firstValidationFieldError, selectedNodeId, listsReady])
   
   const nodeType = selectedNode?.type || 'dialogueNode'
-  const storeLine = typeof selectedNode?.data?.line === 'string' ? selectedNode.data.line : ''
-  const lineFieldId = useId()
+  const storeText = (field: 'line' | 'speaker' | 'title') => {
+    const value: unknown = selectedNode?.data?.[field]
+    return typeof value === 'string' && value.trim() ? value : null
+  }
+  const storeLine = storeText('line')
 
   const nodeFieldError = useCallback(
     (field: string): string | undefined =>
@@ -266,7 +296,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
   })
   
   const { register, handleSubmit, formState: { errors }, reset, watch, setValue } = form
-  const speakerRegister = register('speaker')
   const isFlushingRef = useRef(false)
   const previousSelectedNodeIdRef = useRef<string | null>(null)
   const debouncePushRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -281,7 +310,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
    * sélection) : un flush vers un autre nœud lui ferait hériter du texte et des choix de l'ancien.
    */
   const formNodeIdRef = useRef<string | null>(null)
-  const formRef = useRef<HTMLFormElement | null>(null)
   const DEBOUNCE_MS = 100
 
   nodeTypeRef.current = nodeType
@@ -302,7 +330,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
     }
     if (JSON.stringify(merged) === JSON.stringify(node.data)) return
     updateNode(nodeId, { data: merged })
-    // Le store porte maintenant la saisie : un undo qui suit immédiatement (CTRL+Z dans le champ)
+    // Le store porte maintenant la saisie : un undo qui suit immédiatement
     // doit être vu comme une écriture externe, et le formulaire se recaler sur le texte restauré.
     const written = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
     if (written?.data) {
@@ -399,9 +427,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
         form.getValues() as Record<string, unknown>
       )
       if (storeText !== formText && formText === lastSeenStoreTextRef.current) {
-        const restoreCaret = captureFocusedStoreUndoField(formRef.current)
         reset(formValuesFromNode(nodeType, selectedNode))
-        restoreCaret()
         prevConnectionFingerprintRef.current = connectionFingerprintFromNodeData(
           nodeType,
           selectedNode.data as Record<string, unknown>
@@ -761,18 +787,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
   return (
     <FormProvider {...form}>
       <form
-        ref={formRef}
         onSubmit={handleSubmit(onSubmit)}
-        onKeyDown={(event) => {
-          // Passe avant l'écouteur global qui applique l'undo : la saisie en attente (debounce)
-          // entre d'abord dans le store, pour être annulée avec sa rafale.
-          if (!isStoreUndoShortcut(event) || !isStoreUndoField(event.target)) return
-          if (debouncePushRef.current) {
-            clearTimeout(debouncePushRef.current)
-            debouncePushRef.current = null
-          }
-          flushCurrentFormToStoreRef.current()
-        }}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -795,18 +810,17 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
           />
         </div>
 
-        {/* Titre (éditable, pour dialogueNode) */}
+        {/* Titre, locuteur et réplique : lus dans le store, écrits dans la scène (18.5b, 18.7, A14). */}
         {nodeType === 'dialogueNode' && (
-          <div>
-            <label style={editableFieldLabelStyle()}>Titre</label>
-            <input
-              type="text"
-              {...register('title')}
-              data-store-undo
-              placeholder="Libellé du nœud (affichage)"
-              style={editableFieldInputStyle()}
-            />
-          </div>
+          <SceneTextView
+            label="Titre"
+            testId="node-editor-title"
+            linkTestId="node-editor-write-title-in-scene"
+            filename={documentId}
+            error={nodeFieldError('title')}
+          >
+            {storeText('title') ?? emptySceneText('Sans titre')}
+          </SceneTextView>
         )}
 
         {/* Type de nœud */}
@@ -815,75 +829,29 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
           <input type="text" value={nodeType} readOnly style={readonlyFieldInputStyle()} />
         </div>
         
-        {/* Speaker (pour dialogue nodes) */}
         {nodeType === 'dialogueNode' && (
-          <div>
-            <label style={editableFieldLabelStyle()}>Speaker</label>
-            <input
-              type="text"
-              {...speakerRegister}
-              data-store-undo
-              onChange={(e) => {
-                void speakerRegister.onChange(e)
-                if (selectedNodeId) clearValidationFieldError(selectedNodeId, 'speaker')
-              }}
-              placeholder="Nom du personnage"
-              aria-invalid={Boolean(nodeFieldError('speaker'))}
-              style={{
-                ...editableFieldInputStyle(),
-                border: `1px solid ${fieldErrorBorder(
-                  Boolean(nodeFieldError('speaker') || (errors as FieldErrors<DialogueNodeData>).speaker),
-                  (errors as FieldErrors<DialogueNodeData>).speaker
-                    ? theme.state.error.border
-                    : theme.border.secondary,
-                )}`,
-              }}
-            />
-            <InlineFieldError message={nodeFieldError('speaker')} />
-          </div>
+          <SceneTextView
+            label="Speaker"
+            testId="node-editor-speaker"
+            linkTestId="node-editor-write-speaker-in-scene"
+            filename={documentId}
+            error={nodeFieldError('speaker')}
+          >
+            {storeText('speaker') ?? emptySceneText('Locuteur à préciser')}
+          </SceneTextView>
         )}
-        
-        {/* Réplique : lue dans le store, écrite dans la scène (story 18.5b, A14). */}
+
         {(nodeType === 'dialogueNode' || nodeType === 'testNode') && (
-          <div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                justifyContent: 'space-between',
-                gap: 9,
-              }}
-            >
-              <span id={lineFieldId} style={readonlyFieldLabelStyle()}>
-                Dialogue
-              </span>
-              <WriteInSceneLink filename={documentId} testId="node-editor-write-in-scene" />
-            </div>
-            <div
-              data-testid="node-editor-line"
-              role="textbox"
-              aria-readonly="true"
-              aria-multiline="true"
-              aria-labelledby={lineFieldId}
-              aria-invalid={Boolean(nodeFieldError('line'))}
-              style={{
-                ...readonlyFieldInputStyle(),
-                minHeight: '9rem',
-                maxHeight: '24rem',
-                overflowY: 'auto',
-                lineHeight: 1.45,
-                color: theme.text.secondary,
-                border: `1px dashed ${fieldErrorBorder(Boolean(nodeFieldError('line')), theme.border.primary)}`,
-              }}
-            >
-              {storeLine.trim() ? (
-                <DialogueLineText text={storeLine} />
-              ) : (
-                <span style={{ fontStyle: 'italic' }}>Réplique vide</span>
-              )}
-            </div>
-            <InlineFieldError message={nodeFieldError('line')} />
-          </div>
+          <SceneTextView
+            label="Dialogue"
+            testId="node-editor-line"
+            linkTestId="node-editor-write-in-scene"
+            filename={documentId}
+            error={nodeFieldError('line')}
+            multiline
+          >
+            {storeLine ? <DialogueLineText text={storeLine} /> : emptySceneText('Réplique vide')}
+          </SceneTextView>
         )}
 
         {/* Conséquences (nœuds générés avec flag) */}

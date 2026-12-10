@@ -501,20 +501,35 @@ function updateDialogueNodeDirectly(
   }
 }
 
+/** Textes d'une réplique écrits sur place dans la scène, sans effet sur les arêtes ni les barres. */
+const IN_SITU_TEXT_FIELDS = ['line', 'speaker', 'title'] as const
+type InSituTextField = (typeof IN_SITU_TEXT_FIELDS)[number]
+
+/** Le seul champ modifié, s'il est un de ces textes ; sinon `null`. */
+function soleInSituTextField(changed: string[]): InSituTextField | null {
+  if (changed.length !== 1) return null
+  return IN_SITU_TEXT_FIELDS.find((field) => changed[0] === `data.${field}`) ?? null
+}
+
 /**
- * Cartes de la scène (20.2) : une frappe ne touche que la réplique. On l'écrit dans le
- * nœud et dans le document sans reprojeter le graphe ni comparer tout son contenu.
+ * Cartes de la scène (20.2, 18.7) : une frappe ne touche que la réplique, le locuteur ou le titre.
+ * On l'écrit dans le nœud et dans le document sans reprojeter le graphe ni comparer tout son contenu.
  */
-function patchLineOnly(nodeId: string, line: unknown, state: GraphState): Partial<GraphState> {
+function patchTextFieldOnly(
+  nodeId: string,
+  field: InSituTextField,
+  value: unknown,
+  state: GraphState
+): Partial<GraphState> {
   const doc = state.document as Record<string, unknown>
   return {
     document: {
       ...doc,
       nodes: (doc.nodes as Record<string, unknown>[]).map((n) =>
-        n.id === nodeId ? { ...n, line } : n
+        n.id === nodeId ? { ...n, [field]: value } : n
       ),
     },
-    nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, line } } : n)),
+    nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, [field]: value } } : n)),
   }
 }
 
@@ -775,20 +790,19 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     if (!node) return
     const changed = changedFieldKeys(node, updates)
     if (changed.length === 0) return
-    const lineOnly =
-      changed.join() === 'data.line' &&
-      node.type === 'dialogueNode' &&
-      state.document != null &&
-      isTextCardsWorkingLayout(state.layout)
-    const patch = lineOnly
-      ? patchLineOnly(nodeId, (updates.data as Record<string, unknown>).line, state)
+    const textField =
+      node.type === 'dialogueNode' && state.document != null && isTextCardsWorkingLayout(state.layout)
+        ? soleInSituTextField(changed)
+        : null
+    const patch = textField
+      ? patchTextFieldOnly(nodeId, textField, (updates.data as Record<string, unknown>)[textField], state)
       : computeNodeUpdate(node, updates, state)
     // Le flush du panneau réécrit en continu des valeurs que le store ne conserve pas (défauts
     // du formulaire, ligne d'un TestNode reconstruite depuis le choix) : sans changement effectif,
     // ni étape d'undo, ni redo vidé, ni document marqué modifié.
     const touchesNodeOutsideData = changed.some((key) => !key.startsWith('data.'))
     if (
-      !lineOnly &&
+      !textField &&
       !touchesNodeOutsideData &&
       graphContentKey(patch.nodes ?? state.nodes, patch.edges ?? state.edges, patch.document ?? state.document) ===
         graphContentKey(state.nodes, state.edges, state.document)

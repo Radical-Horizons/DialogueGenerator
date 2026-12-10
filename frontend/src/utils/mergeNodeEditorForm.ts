@@ -1,23 +1,29 @@
 /**
  * Fusion pure formulaire d'édition → données nœud pour le store (ADR-006).
  * Les champs de connexion (edges) ne doivent pas être écrasés par un form stale.
- * La réplique (`line`, story 18.5b) et le texte des réponses (`choices[].text`, story 18.6) ne
- * sont jamais écrits par le formulaire : ils s'écrivent dans la carte et le bloc de script (A14),
- * le panneau les montre en lecture. Tous les chemins de flush passent par ici, ce qui ferme d'un
- * coup les scénarios A, B et C de 18.3. La liste des réponses elle-même est celle du store
- * (lot B) : le panneau n'en ajoute ni n'en retire.
+ * La réplique (`line`, story 18.5b), le texte des réponses (`choices[].text`, story 18.6), le
+ * locuteur et le titre (`speaker`, `title`, story 18.7) ne sont jamais écrits par le formulaire :
+ * ils s'écrivent dans la carte et le bloc de script (A14), le panneau les montre en lecture. Tous
+ * les chemins de flush passent par ici, ce qui ferme d'un coup les scénarios A, B et C de 18.3. La
+ * liste des réponses elle-même est celle du store (lot B) : le panneau n'en ajoute ni n'en retire.
  */
 import type { Edge } from 'reactflow'
 import type { Choice, DialogueNodeData, EndNodeData, TestNodeData } from '../schemas/nodeEditorSchema'
 
-/** La réplique du store, telle quelle : absente, elle le reste. */
-function withStoreLine(
+/** Textes du nœud écrits dans la scène, jamais par le formulaire. */
+const SCENE_TEXT_FIELDS = ['line', 'speaker', 'title'] as const
+
+/** Les textes du store, tels quels : absents, ils le restent. */
+function withStoreTexts(
   merged: Record<string, unknown>,
   nodeData: Record<string, unknown>
 ): Record<string, unknown> {
-  const { line: _formLine, ...rest } = merged
-  void _formLine
-  return 'line' in nodeData ? { ...rest, line: nodeData.line } : rest
+  const result = { ...merged }
+  for (const field of SCENE_TEXT_FIELDS) {
+    if (field in nodeData) result[field] = nodeData[field]
+    else delete result[field]
+  }
+  return result
 }
 
 /** Priorité au store non vide, sinon valeur form (évite écrasement post-génération). */
@@ -92,7 +98,7 @@ export function mergeDialogueNodeFormIntoStoreData(
   const resolvedNext =
     storeNext !== undefined ? (storeNext ?? '') : (formValues.nextNode ?? '')
 
-  return withStoreLine(
+  return withStoreTexts(
     { ...nodeData, ...formValues, choices: mergedChoices, nextNode: resolvedNext },
     nodeData
   )
@@ -132,7 +138,7 @@ export function mergeTestNodeFormIntoStoreData(
   nodeData: Record<string, unknown>,
   formValues: TestNodeData
 ): Record<string, unknown> {
-  return withStoreLine(
+  return withStoreTexts(
     {
       ...nodeData,
       ...formValues,
@@ -209,8 +215,8 @@ export function connectionFingerprintFromNodeData(
 /**
  * Empreinte des champs texte saisis dans le panneau. Même forme pour les données store et
  * les valeurs formulaire : les deux se comparent directement (vide et absent sont égaux).
- * Sans la réplique ni le texte des réponses : le panneau ne les écrit pas et les lit dans le
- * store (stories 18.5b, 18.6).
+ * Rien pour une réplique : le panneau n'écrit aucun de ses textes et les lit dans le store
+ * (stories 18.5b, 18.6, 18.7).
  */
 export function textFingerprintFromNodeData(
   nodeType: string,
@@ -219,12 +225,6 @@ export function textFingerprintFromNodeData(
   const text = (v: unknown) => (typeof v === 'string' ? v : '')
   if (nodeType === 'testNode') {
     return JSON.stringify({ test: text(values.test) })
-  }
-  if (nodeType === 'dialogueNode') {
-    return JSON.stringify({
-      title: text(values.title),
-      speaker: text(values.speaker),
-    })
   }
   return ''
 }

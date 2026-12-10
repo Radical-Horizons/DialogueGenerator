@@ -3,7 +3,7 @@
  * s'écrit en texte brut, `*…*` compris (D4). Un clic dans le texte rendu monte un `<textarea>`
  * non contrôlé, curseur posé à l'endroit cliqué ; chaque frappe part à l'écrivain de l'hôte,
  * sans brouillon. Deux enveloppes : `DialogueLineField` (réplique) et `DialogueChoiceField`
- * (texte d'une réponse).
+ * (texte d'une réponse). Locuteur et titre, d'une ligne, passent par `InSituLineField`.
  */
 import {
   useEffect,
@@ -27,6 +27,7 @@ import {
 } from '../../theme/redesignTokens'
 import { parseDialogueLine, visibleDialogueBlocks } from '../../utils/dialogueLineBlocks'
 import { placeCaretAfterRestore } from '../../utils/restoredCaret'
+import { useInSituEditing } from './useInSituEditing'
 
 /** Écrit en minuscules : c'est aussi la description lue par le lecteur d'écran. */
 export const IN_SITU_FIELD_HINT = 'Texte brut · Échap pour sortir'
@@ -180,9 +181,7 @@ export function InSituTextField({
   onEditRequestServed,
 }: InSituTextFieldProps) {
   const [hovered, setHovered] = useState(false)
-  /** Cible en écriture : un changement de `targetKey` ferme le champ dès ce rendu. */
-  const [editingFor, setEditingFor] = useState<string | null>(null)
-  const active = editingFor === targetKey && !readOnly
+  const { active, open, close } = useInSituEditing(targetKey, readOnly, onEditingChange)
   const readRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<[number, number] | null>(null)
@@ -190,32 +189,12 @@ export function InSituTextField({
   const focusReadRef = useRef(false)
   const hintId = useId()
 
-  useEffect(() => {
-    if (editingFor !== null && (readOnly || editingFor !== targetKey)) setEditingFor(null)
-  }, [editingFor, targetKey, readOnly])
-
-  const onEditingChangeRef = useRef(onEditingChange)
-  onEditingChangeRef.current = onEditingChange
-  const reportedRef = useRef(false)
-  useEffect(() => {
-    if (reportedRef.current === active) return
-    reportedRef.current = active
-    onEditingChangeRef.current?.(active)
-  }, [active])
-  // Démonté ouvert (ligne retirée par un undo, nœud supprimé) : l'hôte doit lâcher « EN ÉCRITURE ».
-  useEffect(
-    () => () => {
-      if (reportedRef.current) onEditingChangeRef.current?.(false)
-    },
-    []
-  )
-
   const startEditing = (selection: [number, number]) => {
     if (readOnly) return
     pendingSelectionRef.current = selection
     pendingScrollRef.current = readRef.current?.scrollTop ?? 0
     setHovered(false)
-    setEditingFor(targetKey)
+    open()
   }
 
   const valueRef = useRef(value)
@@ -230,8 +209,8 @@ export function InSituTextField({
     pendingSelectionRef.current = [end, end]
     pendingScrollRef.current = readRef.current?.scrollHeight ?? 0
     setHovered(false)
-    setEditingFor(targetKey)
-  }, [editRequested, readOnly, targetKey])
+    open()
+  }, [editRequested, readOnly, open])
 
   // Lecture qui ne défile pas : elle reprend au début (carte désélectionnée).
   useLayoutEffect(() => {
@@ -277,7 +256,7 @@ export function InSituTextField({
     event.stopPropagation()
     event.preventDefault()
     focusReadRef.current = true
-    setEditingFor(null)
+    close()
   }
 
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -329,7 +308,7 @@ export function InSituTextField({
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             // Sans toucher au focus demandé par ÉCHAP, si le retrait du champ émet aussi un blur.
-            onBlur={() => setEditingFor(null)}
+            onBlur={() => close()}
             onDoubleClick={stopEvent}
             onContextMenu={stopEvent}
             style={{
