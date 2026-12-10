@@ -28,6 +28,7 @@ import {
 } from '../utils/scenarioPlaythroughEngine'
 import type { Edge, Node } from 'reactflow'
 import type { ZoomTier } from '../utils/zoomTiers'
+import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 
 /** Catalogue flags pour clamp preview (Story 9.4) — réglé par DialoguePreviewPanel. */
 export type PreviewCatalogMap = Record<string, FlagDefinition>
@@ -135,6 +136,8 @@ export interface GraphViewState {
   aiGenerationNodeId: string | null
   /** Réponse déjà choisie à l'ouverture (« À ÉCRIRE » d'une carte) ; null : l'auteur la choisit. */
   aiGenerationChoiceIndex: number | null
+  /** Issue seule à écrire de cette réponse (« À ÉCRIRE » d'une ligne d'issue) ; null : toutes les vides. */
+  aiGenerationOutcome: TestOutcomeHandle | null
   /**
    * « Générer la suite » depuis la section Éditer : dialogue à ouvrir dans le graphe,
    * puis nœud sur lequel ouvrir la génération. Consommé par `useDialogueLoader`.
@@ -208,7 +211,7 @@ export interface GraphViewState {
   closePromptViewer: () => void
 
   // --- Actions : AI generation ---
-  openAIGeneration: (nodeId: string, choiceIndex?: number) => void
+  openAIGeneration: (nodeId: string, choiceIndex?: number, outcome?: TestOutcomeHandle) => void
   closeAIGeneration: () => void
   requestContinuation: (filename: string, nodeId: string) => void
   clearContinuationRequest: () => void
@@ -290,6 +293,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   promptViewerNodeId: null,
   aiGenerationNodeId: null,
   aiGenerationChoiceIndex: null,
+  aiGenerationOutcome: null,
   continuationRequest: null,
   flushRequested: false,
   flushCompleted: false,
@@ -342,9 +346,14 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   openPromptViewer: (nodeId) => set({ promptViewerNodeId: nodeId }),
   closePromptViewer: () => set({ promptViewerNodeId: null }),
 
-  openAIGeneration: (nodeId, choiceIndex) =>
-    set({ aiGenerationNodeId: nodeId, aiGenerationChoiceIndex: choiceIndex ?? null }),
-  closeAIGeneration: () => set({ aiGenerationNodeId: null, aiGenerationChoiceIndex: null }),
+  openAIGeneration: (nodeId, choiceIndex, outcome) =>
+    set({
+      aiGenerationNodeId: nodeId,
+      aiGenerationChoiceIndex: choiceIndex ?? null,
+      aiGenerationOutcome: choiceIndex === undefined ? null : (outcome ?? null),
+    }),
+  closeAIGeneration: () =>
+    set({ aiGenerationNodeId: null, aiGenerationChoiceIndex: null, aiGenerationOutcome: null }),
   requestContinuation: (filename, nodeId) => set({ continuationRequest: { filename, nodeId } }),
   clearContinuationRequest: () => set({ continuationRequest: null }),
 

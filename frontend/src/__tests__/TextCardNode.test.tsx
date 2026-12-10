@@ -941,4 +941,103 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(screen.queryByRole('button', { name: /Supprimer la réponse/ })).not.toBeInTheDocument()
     })
   })
+
+  describe('fin voulue et issue seule (story 20.8 lot B)', () => {
+    function StoreCard() {
+      const data = useGraphStore((st) => st.nodes.find((n) => n.id === 'START')?.data)
+      const props = { id: 'START', data, selected: true } as unknown as ComponentProps<typeof TextCardNode>
+      return <TextCardNode {...props} />
+    }
+    const renderStoreCard = () =>
+      render(
+        <ReactFlowProvider>
+          <StoreCard />
+        </ReactFlowProvider>
+      )
+    const storeChoice = (index: number) =>
+      (useGraphStore.getState().nodes.find((n) => n.id === 'START')!.data.choices as Array<Record<string, unknown>>)[
+        index
+      ]
+    const setChoices = (choices: Array<Record<string, unknown>>) =>
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices } }],
+        selectedNodeId: 'START',
+        selectedNodeIds: ['START'],
+        undoStack: [],
+        redoStack: [],
+      })
+    const endButton = (num: string) => screen.queryByRole('button', { name: `Terminer la scène sur la réponse ${num}` })
+
+    beforeEach(() => useGraphViewStore.getState().closeAIGeneration())
+
+    it('« ■ Fin » : seulement sur une réponse sans test ni suite ; pose la fin en une étape d’undo', () => {
+      setChoices([
+        { choiceId: 'c0', text: 'Partir', targetNode: 'END' },
+        { choiceId: 'c1', text: 'Forcer', test: 'Force:12' },
+        { choiceId: 'c2', text: 'Suivre', targetNode: 'n2' },
+      ])
+      useGraphStore.setState({
+        nodes: [
+          ...useGraphStore.getState().nodes,
+          { id: 'n2', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'n2', line: 'x' } },
+        ],
+      })
+      renderStoreCard()
+      expect(endButton('02')).toBeNull()
+      expect(endButton('03')).toBeNull()
+      fireEvent.click(endButton('01')!)
+      expect(storeChoice(0)).toMatchObject({ intendedEnd: true, targetNode: 'END' })
+      expect(useGraphStore.getState().undoStack).toHaveLength(1)
+      expect(screen.getByTestId('intended-end-chip')).toHaveTextContent('■ FIN')
+      expect(endButton('01')).toBeNull()
+    })
+
+    it('« ■ FIN » : pas de port de suite ; un clic sur la puce retire la fin', () => {
+      setChoices([{ choiceId: 'c0', text: 'Partir', targetNode: 'END', intendedEnd: true }])
+      renderStoreCard()
+      const port = screen.getAllByTestId('handle').find((h) => h.dataset.handleId === 'choice:c0')!
+      expect(port.dataset.connectable).toBe('false')
+      expect(port.style.opacity).toBe('0')
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer la fin de la réponse 01' }))
+      expect(storeChoice(0).intendedEnd).toBeUndefined()
+      expect(storeChoice(0).targetNode).toBe('END')
+    })
+
+    it('invité : la puce se lit, rien ne se pose ni ne se retire', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      setChoices([
+        { choiceId: 'c0', text: 'Partir', targetNode: 'END', intendedEnd: true },
+        { choiceId: 'c1', text: 'Rester', targetNode: 'END' },
+      ])
+      renderStoreCard()
+      expect(screen.getByTestId('intended-end-chip').tagName).toBe('SPAN')
+      expect(screen.queryByRole('button', { name: /fin/i })).toBeNull()
+    })
+
+    it('palier lire : « ■ FIN » à la place de « À ÉCRIRE »', () => {
+      useGraphViewStore.setState({ zoomTier: 'read' })
+      setChoices([{ choiceId: 'c0', text: 'Partir', targetNode: 'END', intendedEnd: true }])
+      renderStoreCard()
+      expect(screen.getByTestId('text-card-read-intended-end')).toHaveTextContent('■ FIN')
+      expect(screen.queryByTestId('text-card-to-write')).toBeNull()
+    })
+
+    it('« À ÉCRIRE » d’une ligne d’issue ouvre le panneau sur cette issue seule', () => {
+      setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', testSuccessNode: 'n3' }])
+      renderStoreCard()
+      fireEvent.click(screen.getByRole('button', { name: 'Écrire l’issue Échec de la réponse 01' }))
+      expect(useGraphViewStore.getState()).toMatchObject({
+        aiGenerationNodeId: 'START',
+        aiGenerationChoiceIndex: 0,
+        aiGenerationOutcome: 'failure',
+      })
+    })
+
+    it('« 4 ISSUES · À ÉCRIRE » ouvre le panneau sur toutes les issues', () => {
+      setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }])
+      renderStoreCard()
+      fireEvent.click(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' }))
+      expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationChoiceIndex: 0, aiGenerationOutcome: null })
+    })
+  })
 })

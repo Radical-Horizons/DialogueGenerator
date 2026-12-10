@@ -328,3 +328,42 @@ describe('shortestScriptPaths (chemin Graphe → Script, story 20.7 lot B)', () 
     expect(shortestScriptPaths(null).size).toBe(0)
   })
 })
+
+describe('fin voulue (story 20.8 lot B)', () => {
+  const ENDED: ScriptNode[] = [
+    {
+      id: 'START',
+      line: 'Bonjour',
+      choices: [
+        { text: 'Partir', targetNode: 'END', intendedEnd: true },
+        { text: 'Fuir', targetNode: 'END' },
+        { text: 'Rester' },
+      ],
+    },
+  ]
+
+  it('« ■ FIN » au lieu de « SUITE À ÉCRIRE », hors des puces', () => {
+    expect(choiceState(ENDED[0].choices![0])).toEqual({ label: '■ FIN', pending: false, intendedEnd: true })
+    expect(choiceState(ENDED[0].choices![1]).label).toBe('SUITE À ÉCRIRE')
+    expect(scriptChoiceChips(ENDED[0].choices![0])).not.toContain('■ FIN')
+  })
+
+  it('hors de TAB et des compteurs ; un `END` sans la marque reste à écrire', () => {
+    expect(listOpenSlots(ENDED).map(scriptSlotKey)).toEqual(['START|1|-', 'START|2|-'])
+    expect(scriptCounters(ENDED).openSlots).toBe(2)
+  })
+
+  it('suivie, la réponse finit la lecture sans emplacement à écrire', () => {
+    expect(resolveScriptPath(ENDED, [{ choiceIndex: 0 }]).ending).toEqual({ kind: 'none' })
+    expect(resolveScriptPath(ENDED, [{ choiceIndex: 1 }]).ending.kind).toBe('slot')
+  })
+
+  it('marque périmée (réponse reliée ou testée) : sans effet', () => {
+    const stale: ScriptChoice[] = [
+      { text: 'Relié', targetNode: 'START', intendedEnd: true },
+      { ...tested(), intendedEnd: true },
+    ]
+    expect(choiceState(stale[0]).intendedEnd).toBeUndefined()
+    expect(choiceState(stale[1]).intendedEnd).toBeUndefined()
+  })
+})

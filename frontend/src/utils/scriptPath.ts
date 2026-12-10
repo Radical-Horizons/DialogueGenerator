@@ -7,6 +7,8 @@ import {
   choiceHasNonemptyTest,
   countExpandedBatchNodesForChoices,
   countOpenTestOutcomes,
+  INTENDED_END_LABEL,
+  isIntendedEnd,
   isOpenTarget,
 } from './graphChoiceLabels'
 import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
@@ -21,6 +23,7 @@ export interface ScriptChoice {
   testFailureNode?: string | null
   testSuccessNode?: string | null
   testCriticalSuccessNode?: string | null
+  intendedEnd?: boolean
   traitRequirements?: Array<{ trait?: string; minValue?: number }>
   respectDelta?: number | null
   influenceDelta?: number | null
@@ -83,11 +86,14 @@ export interface ChoiceState {
   label: string
   /** `pend` (▲ RÉPONSE VIDE) ; les autres états sont neutres. */
   pending: boolean
+  /** Fin voulue (story 20.8 lot B) : la puce « ■ FIN » prend la place de « SUITE À ÉCRIRE ». */
+  intendedEnd?: boolean
 }
 
 /** État mono d'une réponse ; `RÉPONSE VIDE` prime sur tout le reste. */
 export function choiceState(choice: ScriptChoice): ChoiceState {
   if (choiceIsEmpty(choice)) return { label: '▲ RÉPONSE VIDE', pending: true }
+  if (isIntendedEnd(choice)) return { label: INTENDED_END_LABEL, pending: false, intendedEnd: true }
   if (choiceIsTested(choice)) {
     const written = TEST_RESULT_EDGE_CONFIG.length - countOpenTestOutcomes(choice)
     if (written === 0) return { label: '4 ISSUES · À ÉCRIRE', pending: false }
@@ -96,9 +102,11 @@ export function choiceState(choice: ScriptChoice): ChoiceState {
   return { label: isOpenTarget(choice.targetNode) ? 'SUITE À ÉCRIRE' : 'SUITE ÉCRITE', pending: false }
 }
 
-/** Puces mécaniques en mono capitales, signe moins typographique. */
+/** Puces mécaniques en mono capitales, signe moins typographique ; « ■ FIN » a sa place à part. */
 export function scriptChoiceChips(choice: ScriptChoice): string[] {
-  return textCardChips(choice as TextCardChoice).map((chip) => chip.toUpperCase().replace(/-(?=\d)/g, '−'))
+  return textCardChips(choice as TextCardChoice)
+    .filter((chip) => chip !== INTENDED_END_LABEL)
+    .map((chip) => chip.toUpperCase().replace(/-(?=\d)/g, '−'))
 }
 
 /**
@@ -251,6 +259,10 @@ export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[
 
     const target = step.outcome !== undefined ? choice[outcomeField(step.outcome)] : choice.targetNode
     const targetNode = typeof target === 'string' && !isOpenTarget(target) ? byId.get(target) : undefined
+    // Fin voulue : la lecture s'arrête là, aucune suite à écrire.
+    if (!targetNode && step.outcome === undefined && isIntendedEnd(choice)) {
+      return { blocks, ending: { kind: 'none' }, steps, crumbs }
+    }
     if (!targetNode) {
       return {
         blocks,
@@ -320,7 +332,7 @@ export interface ScriptCounters {
   replies: number
   words: number
   minutes: number
-  /** Emplacements de suite : une issue sans suite compte 1, une réponse sans suite compte 1. */
+  /** Emplacements de suite : une issue sans suite compte 1, une réponse sans suite compte 1, une fin voulue 0. */
   openSlots: number
   emptyResponses: number
 }
@@ -412,7 +424,8 @@ export function shortestScriptPaths(rawNodes: unknown): Map<string, ScriptStep[]
 
 /**
  * Suites vides atteignables depuis l'ouverture, en largeur : par profondeur, puis réponses dans
- * l'ordre, puis issues É. CRIT → R. CRIT. Les suites directes (`nextNode`) n'en sont pas.
+ * l'ordre, puis issues É. CRIT → R. CRIT. Les suites directes (`nextNode`) n'en sont pas, ni une
+ * réponse en fin voulue.
  */
 export function listOpenSlots(rawNodes: unknown): ScriptOpenSlot[] {
   const nodes = readNodes(rawNodes)
@@ -432,7 +445,7 @@ export function listOpenSlots(rawNodes: unknown): ScriptOpenSlot[] {
         })
         return
       }
-      if (!leadsSomewhere(choice.targetNode)) {
+      if (!leadsSomewhere(choice.targetNode) && !isIntendedEnd(choice)) {
         slots.push({ parentNodeId: node.id, choiceIndex, outcome: null, steps: [...base, { choiceIndex }] })
       }
     })

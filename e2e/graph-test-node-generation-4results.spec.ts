@@ -5,6 +5,9 @@
  * qui annonce combien d'issues il écrira. Les 4 cartes arrivent reliées aux ports d'issue, et les
  * connexions sont persistées dans le document (choice.test*Node).
  *
+ * Lot B (story 20.8) : « À ÉCRIRE » d'une ligne d'issue n'écrit que cette issue ; les autres
+ * restent à écrire.
+ *
  * Stratégie : fixture document avec choix ayant un test → mock de l’API generate-node → aucun
  * appel LLM.
  */
@@ -169,5 +172,93 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
       .poll(async () => (await persistedNodes(request, fixtureId)).length, { timeout: E2E_MS.documentLoad })
       .toBe(FIXTURE_DOC.nodes.length + 4)
     expectStartChoiceTestConnections(await persistedNodes(request, fixtureId))
+  })
+
+  test('« À ÉCRIRE » sur la ligne ÉCHEC, réussite déjà écrite : 1 issue générée, les autres restent à écrire', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
+    const startNode = FIXTURE_DOC.nodes[0]
+    await seedDocumentWithRetry(request, API_BASE, fixtureId, {
+      ...FIXTURE_DOC,
+      nodes: [
+        { ...startNode, choices: [{ ...startNode.choices[0], testSuccessNode: 'node-written' }] },
+        { id: 'node-written', speaker: 'E2E', line: 'Réussite déjà écrite.', choices: [] },
+        FIXTURE_DOC.nodes[1],
+      ],
+    })
+
+    const requests: Array<Record<string, unknown>> = []
+    await page.route('**/api/v1/unity-dialogues/graph/generate-node', async (route) => {
+      requests.push(route.request().postDataJSON() as Record<string, unknown>)
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          nodes: [{ id: 'node-f', speaker: 'E2E', line: 'Échec seul' }],
+          suggested_connections: [
+            { from: 'test-node-START-choice-0', to: 'node-f', connection_type: 'test-failure' },
+          ],
+          parent_node_id: 'test-node-START-choice-0',
+        }),
+      })
+    })
+
+    await gotoSceneGraphAndWaitForDocument(page, fixtureId)
+    const start = page.locator('[data-testid="graph-editor"] .react-flow__node[data-id="START"]')
+    await expect(start.getByTestId('text-card-to-write')).toHaveCount(3, { timeout: E2E_MS.graphField })
+
+    await start.getByRole('button', { name: 'Écrire l’issue Échec de la réponse 01' }).click()
+    await expect(page.getByTestId('ai-generation-outcomes')).toContainText('1 issue à écrire : Échec', {
+      timeout: E2E_MS.ui,
+    })
+    await page.getByRole('button', { name: 'Générer : Tenter de convaincre' }).click()
+
+    await expect.poll(() => requests.length, { timeout: E2E_MS.graphCanvas }).toBe(1)
+    expect(requests[0]).toMatchObject({ target_choice_index: 0, target_outcome: 'failure' })
+
+    await expect
+      .poll(
+        async () => {
+          const choice = ((await persistedNodes(request, fixtureId)).find((n) => n.id === 'START') as {
+            choices: Array<Record<string, unknown>>
+          }).choices[0]
+          return typeof choice.testFailureNode === 'string' && choice.testFailureNode !== 'END'
+        },
+        { timeout: E2E_MS.documentLoad }
+      )
+      .toBe(true)
+    const choice = ((await persistedNodes(request, fixtureId)).find((n) => n.id === 'START') as {
+      choices: Array<Record<string, unknown>>
+    }).choices[0]
+    expect(choice.testSuccessNode).toBe('node-written')
+    for (const field of ['testCriticalFailureNode', 'testCriticalSuccessNode']) {
+      expect([undefined, null, 'END']).toContain(choice[field])
+    }
+    // La vue s'est posée sur la carte générée : on revient sur START à 100 % (palier « écrire »,
+    // le seul qui montre les lignes d'issue), redemandé tant que le recentrage de l'app l'emporte.
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => {
+            const api = (
+              window as unknown as {
+                __graphViewStoreE2E?: {
+                  getState: () => {
+                    reactFlowInstance: {
+                      fitView: (options: { nodes: Array<{ id: string }>; minZoom: number; maxZoom: number }) => void
+                    } | null
+                  }
+                }
+              }
+            ).__graphViewStoreE2E
+            api?.getState().reactFlowInstance?.fitView({ nodes: [{ id: 'START' }], minZoom: 1, maxZoom: 1 })
+          })
+          return start.getByTestId('text-card-to-write').count()
+        },
+        { timeout: E2E_MS.pollNodes }
+      )
+      .toBe(2)
   })
 })

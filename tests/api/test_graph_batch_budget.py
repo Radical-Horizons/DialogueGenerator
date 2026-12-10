@@ -224,6 +224,35 @@ def test_choices_batch_on_generate_node_is_refused_before_any_llm_call(
     assert not services["orchestrator"].generate.called
 
 
+def test_single_outcome_on_generate_node_is_priced_one_call(
+    services: Dict[str, MagicMock],
+) -> None:
+    """``target_outcome`` (story 20.8 lot B) : budget au prix d'un appel, pas des 4 issues vides."""
+    one_call = (PROMPT_TOKENS + COMPLETION_TOKENS) / 1_000_000
+    services["cost"].check_budget.side_effect = lambda **kwargs: {
+        "allowed": kwargs["estimated_cost"] < 2 * one_call,
+        "percentage": 90.0,
+        "warning": "Monthly quota reached",
+    }
+    services["orchestrator"].generate = AsyncMock(side_effect=ValueError("arrêt après le budget"))
+
+    response = TestClient(app).post(
+        f"{BASE}/generate-node",
+        json={
+            "parent_node_id": "n0",
+            "parent_node_content": _parent_content([{"text": "Forcer.", "test": "Force:12"}]),
+            "user_instructions": "Continue.",
+            "context_selections": {},
+            "target_choice_index": 0,
+            "target_outcome": "failure",
+        },
+    )
+
+    assert response.status_code != 429, response.text
+    assert services["cost"].check_budget.call_args.kwargs["estimated_cost"] == pytest.approx(one_call)
+    assert services["orchestrator"].generate.await_args.kwargs["target_outcome"] == "failure"
+
+
 def test_batch_budget_builds_a_shared_context_once(
     services: Dict[str, MagicMock],
 ) -> None:

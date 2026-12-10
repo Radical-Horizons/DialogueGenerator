@@ -428,7 +428,8 @@ README § 7 « Carte de réplique », boards `Graphe`, `Carte`, `Paliers`)
 `Graphe`)
 
 Deux lots : **A**, l'affichage, les gestes et l'enregistrement (`spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`) ;
-**B**, écrire une seule issue (« Lot serveur ») et la fin voulue « ■ FIN ».
+**B**, écrire une seule issue (« Lot serveur ») et la fin voulue « ■ FIN »
+(`spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`). Les deux sont faits.
 
 - **Given** une réponse à test, **Then** ses 4 issues (É. CRIT, ÉCHEC, RÉUSSITE, R. CRIT) sont 4 handles colorés de
   la réponse ; plus aucun `TestNode` n'est rendu sur les cartes de la scène (il reste dans le store, dérivé de la
@@ -444,11 +445,13 @@ Deux lots : **A**, l'affichage, les gestes et l'enregistrement (`spec-20-8a-issu
 - **Given** un test sans aucune suite, **Then** il tient en une ligne « 4 ISSUES · À ÉCRIRE » qui garde un port : il
   génère les 4 issues d'un coup (coût annoncé) ; ensuite chaque issue se génère seule (lot serveur ci-dessous). Un lien
   tiré de ce port demande d'abord quelle issue relier.
-- **Lot serveur** (lot B, ajouté le 2026-11-28) : `generate-node` accepte une issue précise d'une réponse à test et n'écrit
-  qu'elle (aujourd'hui une réponse à test produit toujours 4 nœuds et `GenerateNodeRequest` n'a pas de paramètre
-  d'issue) ; une issue déjà écrite n'est ni écrasée ni repayée ; tests pytest.
+- **Lot serveur** (lot B, ajouté le 2026-11-28, fait) : `generate-node` et `estimate-cost` acceptent `target_outcome`
+  (une issue précise d'une réponse à test ou d'une barre) et n'écrivent qu'elle, compté 1 appel ; une issue déjà écrite
+  n'est ni écrasée ni repayée (422 sans appel) ; tests pytest.
 - **Given** une réponse que l'auteur déclare « fin voulue » (lot B), **Then** une métadonnée d'éditeur, retirée à l'export,
   la marque « ■ FIN » ; elle sort des comptes « à écrire » et des lots. `END` posé par défaut reste « à écrire ».
+  Fait : `intendedEnd: true` sur la réponse (cible `END`), posé par « ■ Fin » au survol, retiré par un clic sur la
+  puce ou en reliant la réponse ; retiré de toute copie d'export, gardé à l'enregistrement.
 - **Given** le début de la story, **Then** une fixture golden avec une issue à `END` existe (`deferred-work.md`).
 - **Given** un renvoi, une boucle ou une cible hors de la colonne suivante, **Then** le lien s'arrête dans la gouttière
   droite de la carte sur un bout court « → TITRE DE LA CARTE », bouton qui centre la cible ; aucun long fil ne traverse

@@ -915,3 +915,50 @@ describe('ScriptView — locuteur et titre dans l’en-tête du bloc (story 18.7
     expect(input()).toBeNull()
   })
 })
+
+describe('ScriptView — fin voulue (story 20.8 lot B)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    toastManager.clear()
+    setWriter()
+  })
+
+  const reached = () => block('Réplique Réussite de Grish')
+  const docChoice = (id: string, index: number) =>
+    (docNodes().find((n) => n.id === id)!.choices as Array<Record<string, unknown>>)[index]
+
+  it('« ■ Fin » pose la fin : puce « ■ FIN » au lieu de « SUITE À ÉCRIRE », un CTRL+Z la retire', async () => {
+    await loadDoc()
+    renderScript()
+    expect(within(reached()).queryByRole('button', { name: 'Terminer la scène sur la réponse 02' })).toBeNull()
+    fireEvent.click(within(reached()).getByRole('button', { name: 'Terminer la scène sur la réponse 01' }))
+    expect(docChoice('node-a', 0)).toMatchObject({ intendedEnd: true, targetNode: 'END' })
+    expect(within(reached()).getByTestId('intended-end-chip')).toHaveTextContent('■ FIN')
+    expect(within(reached()).queryByRole('button', { name: /Suivre la réponse 01 · / })).toBeNull()
+    act(() => useGraphStore.getState().undo())
+    expect(docChoice('node-a', 0).intendedEnd).toBeUndefined()
+    expect(within(reached()).getByRole('button', { name: /Suivre la réponse 01 · SUITE À ÉCRIRE/ })).toBeInTheDocument()
+  })
+
+  it('un clic sur « ■ FIN » retire la fin', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(within(reached()).getByRole('button', { name: 'Terminer la scène sur la réponse 01' }))
+    fireEvent.click(within(reached()).getByRole('button', { name: 'Retirer la fin de la réponse 01' }))
+    expect(docChoice('node-a', 0).intendedEnd).toBeUndefined()
+    expect(docChoice('node-a', 0).targetNode).toBe('END')
+  })
+
+  it('invité : la puce se lit, aucun bouton de fin', async () => {
+    const doc = structuredClone(DOC)
+    ;(doc.nodes[1].choices![0] as Record<string, unknown>).intendedEnd = true
+    ;(doc.nodes[1].choices![0] as Record<string, unknown>).targetNode = 'END'
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc(doc)
+    renderScript()
+    expect(within(reached()).getByTestId('intended-end-chip').tagName).toBe('SPAN')
+    expect(screen.queryByRole('button', { name: /Terminer la scène|Retirer la fin/ })).toBeNull()
+  })
+})

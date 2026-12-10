@@ -16,6 +16,10 @@ from services.ai_slop_detector import (
 )
 
 
+# Issues d'un test (noms de ``TEST_OUTCOMES`` dans ``services/graph_choice_slots.py``).
+TestOutcome = Literal["critical-failure", "failure", "success", "critical-success"]
+
+
 class LoadGraphRequest(BaseModel):
     """Requête pour charger un dialogue Unity JSON et le convertir en graphe."""
     json_content: str = Field(..., description="Contenu JSON Unity (tableau de nœuds)")
@@ -87,6 +91,10 @@ class EstimateCostRequest(GraphGenerationSettings):
     llm_model_identifier: Optional[str] = Field(None, description="Identifiant du modèle LLM")
     target_choice_index: Optional[int] = Field(None, description="Index du choix spécifique (si None, tous les choix sans targetNode)")
     generate_all_choices: bool = Field(False, description="Si True, estimation pour un nœud par choix sans targetNode")
+    target_outcome: Optional[TestOutcome] = Field(
+        None,
+        description="Issue seule à estimer d'un choix testé ou d'une barre de test (absente = toutes les issues vides)",
+    )
     dialogue_nodes: Optional[List[Dict[str, Any]]] = Field(
         None,
         description="Nœuds du graphe pour reconstruire le chemin ancêtre dans le prompt",
@@ -179,6 +187,13 @@ class GenerateNodeRequest(GraphGenerationSettings):
     llm_model_identifier: Optional[str] = Field(None, description="Identifiant du modèle LLM")
     target_choice_index: Optional[int] = Field(None, description="Index du choix spécifique à connecter (si None, génère pour tous les choix sans targetNode)")
     generate_all_choices: bool = Field(False, description="Si True, génère un nœud pour chaque choix sans targetNode")
+    target_outcome: Optional[TestOutcome] = Field(
+        None,
+        description=(
+            "Issue seule à écrire d'un choix testé (target_choice_index) ou d'une barre de test ; "
+            "absente = toutes les issues vides. Issue déjà écrite ou choix sans test : 422."
+        ),
+    )
     dialogue_id: Optional[str] = Field(None, description="ID du dialogue (pour annotation post-hoc des coûts)")
     template_id: Optional[str] = Field(
         None,

@@ -22,6 +22,7 @@
           "text": "« Alors vends-moi la corde, et garde ton conseil. »",
           "test": "Sociabilité+Affaires:7",
           "testSuccessNode": "node-4f3a6c1d2b4e4f5a8c7d9e0b1a2c3d44",
+          "testCriticalFailureNode": "END",
           "targetNode": "END"
         },
         {

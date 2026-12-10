@@ -1,10 +1,12 @@
 /**
  * Ce que la carte et le bloc du Script partagent autour d'une ligne de réponse (story 18.6, lot B) :
  * le bouton de suppression montré au survol ou au focus, et le focus rendu à « + Réponse » après
- * une suppression (sinon la ligne démontée le laisse tomber sur `document.body`).
+ * une suppression (sinon la ligne démontée le laisse tomber sur `document.body`). Aussi « ■ Fin »,
+ * la fin voulue d'une réponse (story 20.8 lot B), montré de la même façon.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
-import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
+import { redesignControl, redesignFont, redesignRadius, redesignText } from '../../theme/redesignTokens'
+import { useGraphStore } from '../../store/graphStore'
 
 /** Survol ou focus dans la ligne : ce qui montre le bouton de suppression. `enabled` faux : rien. */
 export function useRowReveal(enabled = true) {
@@ -39,6 +41,22 @@ export const removeChoiceButtonStyle = (shown: boolean): CSSProperties => ({
   // Caché, il ne capte rien : un toucher sans survol ne supprime pas à l'aveugle.
   pointerEvents: shown ? 'auto' : 'none',
 })
+
+/** « ■ Fin » : 24 px de haut comme le bouton de suppression, libellé mono ; chaque hôte le place. */
+export const intendedEndButtonStyle = (shown: boolean): CSSProperties => ({
+  ...removeChoiceButtonStyle(shown),
+  width: 'auto',
+  padding: '0 8px',
+  fontFamily: redesignFont.mono,
+  fontSize: '10.5px',
+  letterSpacing: '0.06em',
+  whiteSpace: 'nowrap',
+})
+
+/** Pose ou retire la fin voulue d'une réponse, une étape d'undo ; faux si rien n'a changé. */
+export function setIntendedEnd(nodeId: string, choiceKey: string, intended: boolean): boolean {
+  return useGraphStore.getState().setChoiceIntendedEnd(nodeId, choiceKey, intended)
+}
 
 /**
  * Focus sur « + Réponse » une fois la suppression rendue. `addButtonRef` va sur le bouton (celui

@@ -22,6 +22,13 @@ import { isConnectionAllowed } from '../../utils/graphConnectionRules'
 import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
 import { testBarIdOf } from '../../utils/textCardGraph'
 
+function withoutIntendedEnd<T extends object>(choice: T): T {
+  if (!('intendedEnd' in choice)) return choice
+  const { intendedEnd: _end, ...rest } = choice as T & { intendedEnd?: unknown }
+  void _end
+  return rest as T
+}
+
 export type EdgeSlice = Pick<
   GraphState,
   'connectNodes' | 'linkTestOutcome' | 'disconnectNodes' | 'updateChoiceEdgeLabel' | 'normalizeEdgeColors'
@@ -183,8 +190,9 @@ export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set
             const choiceHasTest = choiceHasNonemptyTest(choice)
 
             if (!isTargetTestBar && !choiceHasTest) {
+              // Relier la réponse retire sa fin voulue (story 20.8 lot B) : elle a une suite.
               const newChoices = (sourceNode.data.choices as Choice[]).map((c, idx) =>
-                idx === choiceIndex ? { ...c, targetNode: targetId } : c
+                idx === choiceIndex ? withoutIntendedEnd({ ...c, targetNode: targetId }) : c
               )
               updatedNodes[sourceNodeIndex] = {
                 ...sourceNode,

@@ -446,3 +446,89 @@ async def test_generate_node_batch_returns_choice_counts(
         assert data["failed_choices_count"] == 0
         assert "total_choices_count" in data
         assert data["total_choices_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_generate_node_written_outcome_returns_422_without_llm(
+    client, mock_generation_service
+):
+    """Story 20.8 lot B : issue visée déjà écrite → 422 avec message, aucun appel."""
+    mock_generation_service.generate_nodes_for_choice_with_test = AsyncMock()
+    request_data = {
+        "parent_node_id": "NODE_PARENT_1",
+        "parent_node_content": {
+            "id": "NODE_PARENT_1",
+            "speaker": "PNJ",
+            "line": "Alors ?",
+            "choices": [
+                {"text": "Convaincre", "test": "Raison+Rhétorique:8", "testFailureNode": "NODE_F"},
+            ],
+        },
+        "user_instructions": "Test",
+        "context_selections": {},
+        "target_choice_index": 0,
+        "target_outcome": "failure",
+    }
+
+    response = client.post("/api/v1/unity-dialogues/graph/generate-node", json=request_data)
+
+    assert response.status_code == 422
+    assert "ÉCHEC" in response.json()["error"]["message"]
+    mock_generation_service.generate_nodes_for_choice_with_test.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_generate_node_target_outcome_without_test_returns_422(
+    client, sample_parent_node_with_choices
+):
+    """Une issue demandée sur une réponse sans test → 422."""
+    request_data = {
+        "parent_node_id": "NODE_PARENT_1",
+        "parent_node_content": sample_parent_node_with_choices,
+        "user_instructions": "Test",
+        "context_selections": {},
+        "target_choice_index": 0,
+        "target_outcome": "success",
+    }
+
+    response = client.post("/api/v1/unity-dialogues/graph/generate-node", json=request_data)
+
+    assert response.status_code == 422
+    assert "réponse à test" in response.json()["error"]["message"]
+
+
+@pytest.mark.asyncio
+async def test_generate_node_single_outcome_writes_one_node(client, mock_generation_service):
+    """« À ÉCRIRE » d'une issue : un seul nœud, relié à cette issue."""
+    mock_generation_service.generate_nodes_for_choice_with_test = AsyncMock(
+        return_value={
+            "nodes": [{"id": "NODE_F", "speaker": "PNJ", "line": "Raté."}],
+            "connections": [{"testFailureNode": "NODE_F"}],
+        }
+    )
+    request_data = {
+        "parent_node_id": "NODE_PARENT_1",
+        "parent_node_content": {
+            "id": "NODE_PARENT_1",
+            "speaker": "PNJ",
+            "line": "Alors ?",
+            "choices": [
+                {"text": "Convaincre", "test": "Raison+Rhétorique:8", "testSuccessNode": "NODE_S"},
+            ],
+        },
+        "user_instructions": "Test",
+        "context_selections": {},
+        "target_choice_index": 0,
+        "target_outcome": "failure",
+    }
+
+    with patch("factories.llm_factory.LLMClientFactory") as mock_factory:
+        mock_factory.create_client.return_value = MagicMock()
+        response = client.post("/api/v1/unity-dialogues/graph/generate-node", json=request_data)
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["node"]["id"] == "NODE_F"
+    assert [c["connection_type"] for c in data["suggested_connections"]] == ["test-failure"]
+    kwargs = mock_generation_service.generate_nodes_for_choice_with_test.call_args.kwargs
+    assert kwargs["outcomes"] == ["failure"]

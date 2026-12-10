@@ -660,10 +660,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Story 20.8, lot B — écrire une seule issue d'un test (`generate-node` accepte une issue précise) et déclarer une fin voulue « ■ FIN » (métadonnée d'éditeur retirée à l'export).
   evidence: hors du lot A par décision de la spec. D'ici là, « À ÉCRIRE » écrit toutes les issues vides de la réponse, et le panneau le dit avec le coût ; `END` s'affiche « À ÉCRIRE ».
+  status: done (story 20.8 lot B, `spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`) — `target_outcome` sur `generate-node` et `estimate-cost` ; `intendedEnd` sur la réponse, « ■ FIN », retiré à l'export.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: (préexistant, serveur) « Exporter » un dialogue sans `documentId` (`save-and-write`) perd une issue de test à `END`.
   evidence: golden `python-graphe/passeur-du-gue.json` : `graph_to_unity_json` relit les issues sur les arêtes, et une issue à `END` n'en a pas. Les autres chemins la gardent. Le lot A ne touche pas au serveur ; à corriger en lisant les `test*Node` de la réponse, comme `graphToDocument`.
+  status: done (story 20.8 lot B) — `graph_to_unity_json` garde les `test*Node` de la réponse testée quand aucune arête ne les donne ; golden `python-graphe/passeur-du-gue.json` régénéré (seul écart : `testCriticalFailureNode: "END"` retrouvé).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Glisser à 500 répliques au-dessus de 200 ms quand le poste est chargé ; rejouer `PERF_STRICT=1 npm run test:perf:graph` poste calme sur le code final.
@@ -688,3 +690,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: (préexistant) Juste après l'ouverture d'une scène, l'ajustement automatique peut reprendre un zoom posé entre-temps ; `e2e/graph-authoring-journey.spec.ts` en devient instable.
   evidence: page à « 53 % · LIRE » après un zoom à 100 %, 1 échec sur 4 passages sur `2494f89e9` et 1 sur 7 avec la story. Cause probable, non prouvée : `runAutoFit` (`GraphCanvas`) relève sa vue de référence après le zoom, donc ne voit aucun mouvement.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`
+  summary: « Exporter » un graphe neuf (`save-and-write`) enregistre le document de l'auteur sans `intendedEnd`, comme il retire déjà `scene` et les autres métadonnées d'auteur ; la marque ne revient qu'au prochain enregistrement automatique.
+  evidence: `save-and-write` écrit le fichier normalisé sans `keep_author_input` (test `test_save_and_write_drops_intended_end`). À régler avec la liste unique des métadonnées éditeur (fixtures README).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`
+  summary: Le texte de 20.8 (lots A et B) est recopié presque à l'identique dans `CLAUDE.md` et `.claude/rules/graph_editor.md` ; garder le détail dans la règle et une ligne de renvoi dans `CLAUDE.md`.
+  evidence: puce « Cartes de texte de la scène » de `CLAUDE.md` et puce « Issue seule et fin voulue » de `graph_editor.md`.

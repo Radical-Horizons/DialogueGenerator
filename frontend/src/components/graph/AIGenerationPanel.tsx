@@ -24,7 +24,7 @@ import {
   isOpenTarget,
   type SlotChoice,
 } from '../../utils/graphChoiceLabels'
-import { TEST_RESULT_EDGE_CONFIG } from '../../utils/graphEdgeBuilders'
+import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 import { withoutAbsentOutcomes } from '../../utils/textCardGraph'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
@@ -36,10 +36,15 @@ import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { DialogueLineText } from '../shared/DialogueLineText'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 
+const outcomeLabel = (handle: TestOutcomeHandle): string =>
+  TEST_RESULT_EDGE_CONFIG.find(({ handleId }) => handleId === handle)?.label ?? handle
+
 interface AIGenerationPanelProps {
   parentNodeId: string | null
   /** Réponse déjà choisie (« À ÉCRIRE » d'une carte de la scène). */
   initialChoiceIndex?: number | null
+  /** Issue seule à écrire de cette réponse (« À ÉCRIRE » d'une ligne d'issue) ; null : toutes les vides. */
+  initialOutcome?: TestOutcomeHandle | null
   onClose: () => void
   onGenerated?: () => void
 }
@@ -47,6 +52,7 @@ interface AIGenerationPanelProps {
 export function AIGenerationPanel({
   parentNodeId,
   initialChoiceIndex = null,
+  initialOutcome = null,
   onClose,
   onGenerated,
 }: AIGenerationPanelProps) {
@@ -72,7 +78,15 @@ export function AIGenerationPanel({
   }, [sessionModel])
   const [maxChoices, setMaxChoices] = useState<number | null>(null)
   const [availableModels, setAvailableModels] = useState<LLMModelResponse[]>([])
-  const [targetChoiceIndex, setTargetChoiceIndex] = useState<number | null>(initialChoiceIndex)
+  const [targetChoiceIndex, setTargetChoiceIndexState] = useState<number | null>(initialChoiceIndex)
+  // L'issue visée ne vaut que pour la réponse ouverte : en choisir une autre l'oublie.
+  const [targetOutcome, setTargetOutcome] = useState<TestOutcomeHandle | null>(
+    initialChoiceIndex === null ? null : initialOutcome
+  )
+  const setTargetChoiceIndex = useCallback((index: number | null) => {
+    setTargetChoiceIndexState(index)
+    setTargetOutcome(null)
+  }, [])
   const [generateAllChoices, setGenerateAllChoices] = useState(false)
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null)
   const [budgetExceededByEstimate, setBudgetExceededByEstimate] = useState(false)
@@ -100,13 +114,19 @@ export function AIGenerationPanel({
     targetChoiceIndex === null
       ? undefined
       : (parentNode?.data?.choices as SlotChoice[] | undefined)?.[targetChoiceIndex]
+  /** Issue visée, si la réponse choisie porte un test (sinon le serveur la refuserait). */
+  const requestedOutcome =
+    targetOutcome && targetChoice && choiceHasNonemptyTest(targetChoice) ? targetOutcome : null
   /** Issues que le serveur écrira pour la réponse choisie ; null si elle ne porte pas de test. */
   const openOutcomes = useMemo(
     () =>
       targetChoice && choiceHasNonemptyTest(targetChoice)
-        ? TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOpenTarget(targetChoice[field]))
+        ? TEST_RESULT_EDGE_CONFIG.filter(
+            ({ field, handleId }) =>
+              isOpenTarget(targetChoice[field]) && (requestedOutcome === null || handleId === requestedOutcome)
+          )
         : null,
-    [targetChoice]
+    [targetChoice, requestedOutcome]
   )
 
   const batchAllNodesCount = useMemo(() => {
@@ -167,6 +187,7 @@ export function AIGenerationPanel({
             max_choices: maxChoices,
             llm_model_identifier: llmModel,
             target_choice_index: targetChoiceIndex ?? null,
+            target_outcome: requestedOutcome,
             generate_all_choices: generateAllChoices,
             onBatchProgress: (current: number, total: number) => {
               setBatchProgress({ current, total })
@@ -236,6 +257,7 @@ export function AIGenerationPanel({
     generateAllChoices,
     parentNode,
     openOutcomes,
+    requestedOutcome,
     checkBudget,
     nodes,
     edges,
@@ -268,6 +290,7 @@ export function AIGenerationPanel({
         max_choices: maxChoices ?? undefined,
         llm_model_identifier: llmModel,
         target_choice_index: targetChoiceIndex ?? undefined,
+        ...(requestedOutcome ? { target_outcome: requestedOutcome } : {}),
         generate_all_choices: generateAllChoices,
         dialogue_nodes: serializeDialogueNodesForApi(nodes),
         npc_speaker_id: sceneGeneration.npcSpeakerId,
@@ -281,7 +304,7 @@ export function AIGenerationPanel({
         }),
       }
     },
-    [parentNodeId, parentNode, userInstructions, sceneGeneration, maxChoices, llmModel, reasoningEffort, targetChoiceIndex, generateAllChoices, nodes]
+    [parentNodeId, parentNode, userInstructions, sceneGeneration, maxChoices, llmModel, reasoningEffort, targetChoiceIndex, requestedOutcome, generateAllChoices, nodes]
   )
 
   if (!parentNodeId || !parentNode) {
@@ -734,7 +757,9 @@ export function AIGenerationPanel({
           role="status"
           style={{ fontSize: '0.85rem', lineHeight: 1.5, color: theme.text.primary }}
         >
-          {openOutcomes.length === 0
+          {openOutcomes.length === 0 && requestedOutcome
+            ? `L’issue ${outcomeLabel(requestedOutcome)} de cette réponse est déjà écrite. Pour la réécrire, supprimez d’abord sa carte.`
+            : openOutcomes.length === 0
             ? 'Les 4 issues de cette réponse sont écrites. Pour en réécrire une, supprimez d’abord sa carte.'
             : openOutcomes.length === 1
               ? `1 issue à écrire : ${openOutcomes[0].label}. Le coût estimé la couvre.`

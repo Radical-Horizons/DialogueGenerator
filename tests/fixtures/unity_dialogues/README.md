@@ -100,8 +100,12 @@ Voulu, figé tel quel :
   (`GET preview-export` lui est ouvert). L'ancien chemin `front-invite`, qui figeait le
   document stocké (réponses vides comprises), a été retiré.
 
-Reste ouvert (`deferred-work.md`) : `python-graphe` (« Exporter » d'un dialogue sans `documentId`)
-perd encore une issue à `END`, parce que le serveur relit les issues sur les arêtes ; métadonnées éditeur (`status`, `contextGddHash`…)
+Le lot B de 20.8 a régénéré `python-graphe/passeur-du-gue.json`, seul attendu changé : « Exporter »
+d'un dialogue sans `documentId` y garde l'issue à `END` (`testCriticalFailureNode`), que le serveur
+perdait en relisant les issues sur les arêtes ; il les lit désormais dans la réponse testée. Il
+retire aussi `intendedEnd` (fin voulue, métadonnée d'éditeur) de toute copie livrée.
+
+Reste ouvert (`deferred-work.md`) : métadonnées éditeur (`status`, `contextGddHash`…)
 retirées par `python-graphe`, gardées par le lot et l'aperçu, à ramener à une seule liste
 avant 20.4.
 

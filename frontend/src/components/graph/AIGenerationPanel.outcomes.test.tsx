@@ -36,7 +36,11 @@ const card = (id: string, data: Record<string, unknown> = {}) => ({
   data: { id, speaker: 'PNJ', line: id, ...data },
 })
 
-function open(outcomes: Record<string, string>, choiceIndex: number | null = 1) {
+function open(
+  outcomes: Record<string, string>,
+  choiceIndex: number | null = 1,
+  outcome: 'critical-failure' | 'failure' | 'success' | 'critical-success' | null = null
+) {
   useGraphStore.setState({
     nodes: [
       card('START', {
@@ -49,7 +53,14 @@ function open(outcomes: Record<string, string>, choiceIndex: number | null = 1) 
     ],
     edges: [],
   })
-  render(<AIGenerationPanel parentNodeId="START" initialChoiceIndex={choiceIndex} onClose={() => {}} />)
+  render(
+    <AIGenerationPanel
+      parentNodeId="START"
+      initialChoiceIndex={choiceIndex}
+      initialOutcome={outcome}
+      onClose={() => {}}
+    />
+  )
 }
 
 const submit = () => screen.getByRole('button', { name: /^Générer : / })
@@ -106,6 +117,46 @@ describe('AIGenerationPanel — issues de test', () => {
     open({ testCriticalFailureNode: 'a', testFailureNode: 'a', testSuccessNode: 'a', testCriticalSuccessNode: 'a' })
     expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent('supprimez d’abord sa carte')
     expect(submit()).toBeDisabled()
+  })
+
+  // Story 20.8 lot B : « À ÉCRIRE » d'une ligne d'issue n'écrit qu'elle.
+  it('une issue visée (Échec, la réussite écrite) : 1 issue annoncée, estimation et demande la portent', async () => {
+    open({ testSuccessNode: 'a' }, 1, 'failure')
+    expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent('1 issue à écrire : Échec.')
+    const [request] = estimated.mock.calls[estimated.mock.calls.length - 1] as [Record<string, unknown>]
+    expect(request).toMatchObject({ target_choice_index: 1, target_outcome: 'failure' })
+    vi.mocked(graphAPI.generateNode).mockResolvedValue({
+      nodes: [{ id: 'gen-failure', speaker: 'PNJ', line: 'x' }],
+      suggested_connections: [
+        { from: 'test-node-START-choice-1', to: 'gen-failure', connection_type: 'test-failure' },
+      ],
+      parent_node_id: 'START',
+    } as never)
+    fireEvent.click(submit())
+    await waitFor(() => expect(vi.mocked(graphAPI.generateNode)).toHaveBeenCalled())
+    expect(vi.mocked(graphAPI.generateNode).mock.calls.at(-1)![0]).toMatchObject({
+      target_choice_index: 1,
+      target_outcome: 'failure',
+    })
+  })
+
+  it('« 4 ISSUES » : aucune issue visée, la demande n’en porte pas', () => {
+    open({}, 1, null)
+    const [request] = estimated.mock.calls[estimated.mock.calls.length - 1] as [Record<string, unknown>]
+    expect(request).not.toHaveProperty('target_outcome')
+  })
+
+  it('issue visée déjà écrite : le panneau le dit et ne génère pas', () => {
+    open({ testFailureNode: 'a' }, 1, 'failure')
+    expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent('L’issue Échec de cette réponse est déjà écrite')
+    expect(submit()).toBeDisabled()
+  })
+
+  it('choisir une autre réponse oublie l’issue visée', () => {
+    open({}, 1, 'failure')
+    fireEvent.click(screen.getByTestId('ai-gen-choice-0'))
+    fireEvent.click(screen.getByTestId('ai-gen-choice-1'))
+    expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent(/^4 issues à écrire/)
   })
 
   it('réponse sans test, ou panneau ouvert sans réponse : aucune annonce', () => {

@@ -272,6 +272,7 @@ export function GraphEditor({
     setShowCostBreakdown,
     showAIGenerationPanel,
     aiGenerationChoiceIndex,
+    aiGenerationOutcome,
     setShowAIGenerationPanel,
     showExportFormatDialog,
     setShowExportFormatDialog,
@@ -763,9 +764,10 @@ export function GraphEditor({
                 >
                   <AIGenerationPanel
                     // Remonté par nœud : le choix ciblé et le mode ne suivent pas la sélection.
-                    key={`${selectedNodeId ?? 'none'}:${aiGenerationChoiceIndex ?? ''}`}
+                    key={`${selectedNodeId ?? 'none'}:${aiGenerationChoiceIndex ?? ''}:${aiGenerationOutcome ?? ''}`}
                     parentNodeId={selectedNodeId}
                     initialChoiceIndex={aiGenerationChoiceIndex}
+                    initialOutcome={aiGenerationOutcome}
                     onClose={() => setShowAIGenerationPanel(false)}
                     onGenerated={() => {
                       dialogueListRef.current?.refresh()

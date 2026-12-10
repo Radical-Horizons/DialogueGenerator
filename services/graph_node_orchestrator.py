@@ -22,7 +22,10 @@ from models.dialogue_structure.unity_dialogue_node import UnityDialogueChoiceCon
 from constants import Defaults, PlayableCharacters
 from services.graph_choice_slots import (
     ALL_OUTCOMES_WRITTEN,
-    open_test_outcomes,
+    TARGET_OUTCOME_WITHOUT_TEST,
+    choice_has_test,
+    outcome_already_written,
+    requested_test_outcomes,
     read_test_node_choice,
     split_test_node_id,
 )
@@ -79,6 +82,35 @@ class GenerationResult:
     failed_choices_count: Optional[int] = None
     total_choices_count: Optional[int] = None
     warnings: List[str] = field(default_factory=list)
+
+
+def _outcomes_to_write(choice: Dict[str, Any], target_outcome: Optional[str]) -> List[str]:
+    """Issues à écrire pour ce choix testé ; refus (sans appel LLM) s'il n'y a rien à écrire."""
+    outcomes = requested_test_outcomes(choice, target_outcome)
+    if not outcomes:
+        raise ValueError(
+            outcome_already_written(target_outcome) if target_outcome else ALL_OUTCOMES_WRITTEN
+        )
+    return outcomes
+
+
+def _targets_tested_choice(
+    *,
+    parent_node_id: str,
+    parent_node_content: Dict[str, Any],
+    parent_choices: list,
+    target_choice_index: Optional[int],
+    generate_all_choices: bool,
+) -> bool:
+    """Vrai si la demande vise une barre de test ou un choix testé (seuls à avoir des issues)."""
+    if generate_all_choices:
+        return False
+    if not parent_choices:
+        return bool(split_test_node_id(parent_node_id)) and bool(parent_node_content.get("test"))
+    if target_choice_index is None or not (0 <= target_choice_index < len(parent_choices)):
+        return False
+    choice = parent_choices[target_choice_index]
+    return isinstance(choice, dict) and choice_has_test(choice)
 
 
 def _resolve_instructions(raw: Optional[str]) -> str:
@@ -266,16 +298,27 @@ class GraphNodeOrchestrator:
         llm_model_identifier: Optional[str] = None,
         author_profile: Optional[str] = None,
         max_context_tokens: Optional[int] = None,
+        target_outcome: Optional[str] = None,
     ) -> GenerationResult:
         """Point d'entrée unique – dispatche vers le bon mode de génération.
 
         ``context_selections`` (sélection enrichie pour la scène) est rendu en contexte
         GDD + catalogues dans chaque prompt, comme pour le flux « Générer ».
+        ``target_outcome`` n'écrit que cette issue d'un choix testé (ou d'une barre de test).
 
         Raises:
-            ValueError: Paramètres incohérents (pas de choix pour batch, index invalide…).
+            ValueError: Paramètres incohérents (pas de choix pour batch, index invalide,
+                issue visée sur un choix sans test…).
         """
         parent_choices: list = parent_node_content.get("choices", [])
+        if target_outcome is not None and not _targets_tested_choice(
+            parent_node_id=parent_node_id,
+            parent_node_content=parent_node_content,
+            parent_choices=parent_choices,
+            target_choice_index=target_choice_index,
+            generate_all_choices=generate_all_choices,
+        ):
+            raise ValueError(TARGET_OUTCOME_WITHOUT_TEST)
         raw_instructions = _resolve_instructions(user_instructions)
         test_node_ref = split_test_node_id(parent_node_id)
         history_parent_id = test_node_ref[0] if test_node_ref else parent_node_id
@@ -350,6 +393,7 @@ class GraphNodeOrchestrator:
                     path_steps=path_steps,
                     player_choice_label=choice_label,
                     render_prompt=render_prompt,
+                    target_outcome=target_outcome,
                 )
                 if result is not None:
                     return result
@@ -370,6 +414,7 @@ class GraphNodeOrchestrator:
                     choices_mode=effective_choices_mode,
                     path_steps=path_steps,
                     render_prompt=render_prompt,
+                    target_outcome=target_outcome,
                 )
 
             if target_choice_index is not None and not parent_choices:
@@ -472,6 +517,7 @@ class GraphNodeOrchestrator:
         path_steps: Optional[List[DialoguePathStep]] = None,
         player_choice_label: str = DEFAULT_PLAYER_CHARACTER,
         render_prompt: Optional[PromptRenderer] = None,
+        target_outcome: Optional[str] = None,
     ) -> Optional[GenerationResult]:
         """Retourne ``None`` si l'ID du test-node n'est pas parseable (fallback normal).
 
@@ -502,11 +548,10 @@ class GraphNodeOrchestrator:
             or parent_node_content.get("line")
             or ""
         )
-        outcomes = open_test_outcomes(
-            read_test_node_choice(test_node_id, parent_node_content, dialogue_nodes)
+        outcomes = _outcomes_to_write(
+            read_test_node_choice(test_node_id, parent_node_content, dialogue_nodes),
+            target_outcome,
         )
-        if not outcomes:
-            raise ValueError(ALL_OUTCOMES_WRITTEN)
         tested_choice_text = _tested_choice_text(dialogue_nodes, parent_dialogue_id, choice_index)
 
         choice_content = UnityDialogueChoiceContent.model_validate(
@@ -562,6 +607,7 @@ class GraphNodeOrchestrator:
         choices_mode: ChoicesMode = "capped",
         path_steps: Optional[List[DialoguePathStep]] = None,
         render_prompt: Optional[PromptRenderer] = None,
+        target_outcome: Optional[str] = None,
     ) -> GenerationResult:
         if not (0 <= target_choice_index < len(parent_choices)):
             raise ValueError(f"Index de choix invalide: {target_choice_index}.")
@@ -583,6 +629,7 @@ class GraphNodeOrchestrator:
                 path_steps=path_steps,
                 player_choice_label=player_choice_label,
                 render_prompt=render_prompt,
+                target_outcome=target_outcome,
             )
 
         choice_text = choice_data.get("text", "")
@@ -622,10 +669,9 @@ class GraphNodeOrchestrator:
         path_steps: Optional[List[DialoguePathStep]] = None,
         player_choice_label: str = DEFAULT_PLAYER_CHARACTER,
         render_prompt: Optional[PromptRenderer] = None,
+        target_outcome: Optional[str] = None,
     ) -> GenerationResult:
-        outcomes = open_test_outcomes(choice_data)
-        if not outcomes:
-            raise ValueError(ALL_OUTCOMES_WRITTEN)
+        outcomes = _outcomes_to_write(choice_data, target_outcome)
         choice_content = UnityDialogueChoiceContent.model_validate(choice_data)
         result = await self._generation_service.generate_nodes_for_choice_with_test(
             llm_client=llm_client,
