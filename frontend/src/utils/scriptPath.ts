@@ -13,7 +13,7 @@ import {
 } from './graphChoiceLabels'
 import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { countWords, readingMinutes } from './sceneWordCount'
-import { textCardChips, type TextCardChoice } from './textCardLayout'
+import { mechanicChipItems, type MechanicChipItem, type TextCardChoice } from './textCardLayout'
 
 export interface ScriptChoice {
   text?: string
@@ -102,11 +102,16 @@ export function choiceState(choice: ScriptChoice): ChoiceState {
   return { label: isOpenTarget(choice.targetNode) ? 'SUITE À ÉCRIRE' : 'SUITE ÉCRITE', pending: false }
 }
 
+export function scriptChoiceChipItems(choice: ScriptChoice): MechanicChipItem[] {
+  return mechanicChipItems(choice as TextCardChoice).map((item) => ({
+    ...item,
+    label: item.label.toUpperCase().replace(/-(?=\d)/g, '−'),
+  }))
+}
+
 /** Puces mécaniques en mono capitales, signe moins typographique ; « ■ FIN » a sa place à part. */
 export function scriptChoiceChips(choice: ScriptChoice): string[] {
-  return textCardChips(choice as TextCardChoice)
-    .filter((chip) => chip !== INTENDED_END_LABEL)
-    .map((chip) => chip.toUpperCase().replace(/-(?=\d)/g, '−'))
+  return scriptChoiceChipItems(choice).map((item) => item.label)
 }
 
 /**

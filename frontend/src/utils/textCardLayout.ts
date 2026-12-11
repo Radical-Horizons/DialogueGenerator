@@ -12,6 +12,7 @@ import {
   INTENDED_END_LABEL,
   isIntendedEnd,
 } from './graphChoiceLabels'
+import { parseAttributeSkillTest } from './attributeSkillTest'
 import { EDGE_NEUTRAL_COLOR, outcomeOfHandle, TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { cardIdOf, findFarEdgeIds, projectTextCardGraph, sortByPortOrder } from './textCardGraph'
 
@@ -109,17 +110,47 @@ export interface TextCardChoice {
 
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
 
+/** Puce mécanique d'une réponse : `anchor` la désigne quand elle ouvre le popover (story 20.9 lot A). */
+export interface MechanicChipItem {
+  anchor: string
+  label: string
+}
+
+/** Puce de test du board `Carte` (« TEST ARTISANAT · DD 12 ») ; un test sans compétence ou sans DD reste brut. */
+function testChipLabel(test: string): string {
+  const { skill, dc } = parseAttributeSkillTest(test)
+  return skill && dc ? `Test ${skill} · DD ${dc}` : `Test ${test}`
+}
+
+/**
+ * Puces mécaniques d'une réponse (board `Carte`, zone 5), sans « ■ FIN ». Une ligne de trait sans
+ * nom (en cours d'écriture) n'a pas de puce ; l'ancre d'un trait garde l'index de sa ligne.
+ */
+export function mechanicChipItems(choice: TextCardChoice): MechanicChipItem[] {
+  const items: MechanicChipItem[] = []
+  ;(choice.traitRequirements ?? []).forEach((requirement, index) => {
+    const trait = requirement.trait?.trim()
+    if (trait) items.push({ anchor: `trait-${index}`, label: `${trait} ≥ ${requirement.minValue ?? 0}` })
+  })
+  if (typeof choice.test === 'string' && choice.test.trim()) items.push({ anchor: 'test', label: testChipLabel(choice.test) })
+  if (choice.respectDelta) items.push({ anchor: 'respect', label: `Respect ${signed(choice.respectDelta)}` })
+  if (choice.influenceDelta) items.push({ anchor: 'influence', label: `Influence ${signed(choice.influenceDelta)}` })
+  return items
+}
+
 /** Puces mécaniques d'une réponse (board `Carte`, zone 5), puis « ■ FIN » d'une fin voulue (board `Graphe`). */
 export function textCardChips(choice: TextCardChoice): string[] {
-  const chips = (choice.traitRequirements ?? []).map(
-    (requirement) => `${requirement.trait ?? ''} ≥ ${requirement.minValue ?? 0}`
-  )
-  if (typeof choice.test === 'string' && choice.test) chips.push(`Test ${choice.test}`)
-  if (choice.respectDelta) chips.push(`Respect ${signed(choice.respectDelta)}`)
-  if (choice.influenceDelta) chips.push(`Influence ${signed(choice.influenceDelta)}`)
+  const chips = mechanicChipItems(choice).map((item) => item.label)
   if (isIntendedEnd(choice)) chips.push(INTENDED_END_LABEL)
   return chips
 }
+
+/** Texte que la carte affiche d'une réponse : vide s'il ne reste que des blancs ou des `*`. */
+export const displayedChoiceText = (choice: Pick<TextCardChoice, 'text'>): string =>
+  (choice.text ?? '').replace(/\*/g, '').trim()
+
+/** « + » au bout de la rangée de puces (story 20.9 lot A) : il compte comme une puce de plus. */
+const ADD_MECHANIC_CHIP = '+'
 
 function wrappedLines(text: string, charsPerLine: number): number {
   return text
@@ -149,7 +180,8 @@ export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
   const lineHeight = Math.min(TEXT_CARD_MAX_LINES, Math.max(1, textLines)) * TEXT_CARD_LINE_PX
   const choices = data.choices ?? []
   const choicesHeight = choices.reduce((total, choice) => {
-    const chips = textCardChips(choice)
+    // Toute réponse non vide porte une rangée : ses puces, puis « + » (story 20.9 lot A).
+    const chips = [...textCardChips(choice), ...(displayedChoiceText(choice) ? [ADD_MECHANIC_CHIP] : [])]
     const chipRows = chips.length === 0 ? 0 : Math.ceil(chips.join('     ').length / CHIP_ROW_CHARS)
     return (
       total +

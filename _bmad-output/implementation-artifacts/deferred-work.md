@@ -718,3 +718,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-9b-tab-entre-cartes-ordre-du-flux.md`
   summary: Le paragraphe « Clavier de la scène » de `CLAUDE.md` a encore grossi avec le lot B ; à déplacer dans `.claude/rules/graph_editor.md` avec une ligne de renvoi.
   evidence: `CLAUDE.md` est chargé à chaque session ; entrée déjà ouverte plus haut dans ce fichier pour le lot A.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
+  summary: Story 20.9, lot B — lentille Technique (touche L hors champ de texte, bascule TEXTE / TECHNIQUE cliquable : conditions, effets, flags, ids, tags de nœud, badge GDD↑, COND. ; réplique sur 2 lignes sans mise en forme, réponses sur 1 ligne, pied « ENTRÉE / POSE ») et mécaniques de la réplique (condition d'entrée, flag posé) dans un popover ancré.
+  evidence: découpage en trois lots décidé le 2026-12-11 (spec 20.9a). Le lot A livre les puces et le popover d'une réponse (`components/scene/mechanics/`), réutilisables pour la réplique. L'aide de gestes de la barre d'état annonce déjà « L : TECHNIQUE » (entrée plus haut) ; à vérifier avec ce lot.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
+  summary: Story 20.9, lot C — `uiLayoutStore.legacyInspector` passe à faux par défaut (A14) ; les specs e2e qui passent par le panneau de droite (`documents-layout-adr008`, `graph-authoring-journey` @smoke, `graph-connection-target-dropdown`, `graph-manual-node`, `e2e/helpers.ts`) sont migrées vers la carte et les popovers dans la même PR, pas supprimées.
+  evidence: critère de la story 20.9 (`epic-20.md`) ; reporté pour que les lots A et B arrivent avant le retrait du panneau. La story reste `in-progress` jusqu'à ce lot. Relevé en 20.9a : ces specs passent par le panneau dans la section Graphe de `/` (`mode="embedded"`, où le drapeau ne joue pas) — elles restent vertes ; il faut plutôt couvrir en scène ce qu'elles vérifient. Suites du drapeau à faux en scène : onglets Santé, Qualité, Slop et Coût visés par « Actions ▾ » sans panneau rendu (`GraphEditor.tsx`, `inspectorAvailable`), `requestFlush` qui attend 5 s un `NodeEditorPanel` absent (`useDialogueLoader.ts`, `FLUSH_WAIT_MS`), demandes d'édition des nœuds non-dialogue (`editRequestGoesToForm`), tests `uiLayoutStore.legacyInspector.test.ts` et `GraphEditor.combobox-17_7.test.tsx`.
+
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
+  summary: Le PUT d'un document remet `targetNode: 'END'` sur une réponse testée, alors que le store (20.9 lot A) n'en écrit plus.
+  evidence: `api/routers/documents.py:730` appelle `normalize_unity_export_document(doc, keep_author_input=True)`, dont `_clean_choice` (`services/unity_export_normalizer.py` l. 141) pose `END` sur toute réponse sans cible, testée comprise ; préexistant, sans effet visible (`documentToGraph` retire `targetNode` d'un choix testé au chargement). Les e2e 20.9 vérifient l'absence de `targetNode` dans le store et gardent `END` dans le GET. À trancher : ne plus poser `END` quand `test` est non vide.

@@ -67,6 +67,8 @@ import { OUTCOME_TEXT_COLORS } from '../outcomeColors'
 import { useEditingFields } from '../../scene/useEditingFields'
 import { useChoiceGestures } from '../../scene/useChoiceGestures'
 import { IntendedEndChip } from '../../scene/intendedEnd'
+import { MechanicChips } from '../../scene/mechanics/MechanicChips'
+import { addMechanicChipStyle } from '../../scene/mechanics/mechanicChipsModel'
 import {
   chainStopProps,
   FIELD_CHAIN_ATTR,
@@ -104,7 +106,8 @@ import {
   TEXT_CARD_LINE_PX,
   TEXT_CARD_MAX_LINES,
   TEXT_CARD_WIDTH,
-  textCardChips,
+  displayedChoiceText,
+  mechanicChipItems,
   type TextCardChoice,
 } from '../../../utils/textCardLayout'
 
@@ -604,9 +607,6 @@ const addChoiceButtonStyle: CSSProperties = {
   cursor: 'pointer',
 }
 
-/** Texte que la carte affiche d'une réponse : vide s'il ne reste que des blancs ou des `*`. */
-const displayedChoiceText = (choice: TextCardChoice) => (choice.text ?? '').replace(/\*/g, '').trim()
-
 /** Bouton de suppression d'une réponse, à la place du numéro tant qu'il est montré. */
 const cardRemoveChoiceButtonStyle = (shown: boolean): CSSProperties => ({
   ...removeChoiceButtonStyle(shown),
@@ -656,7 +656,6 @@ function ChoiceRow({
   onRemove?: (choiceKey: string) => void
 }) {
   const key = choiceKeyOf(choice, index)
-  const chips = textCardChips(choice)
   const displayed = displayedChoiceText(choice)
   const tested = choiceHasNonemptyTest(choice)
   const intendedEnd = isIntendedEnd(choice)
@@ -708,28 +707,34 @@ function ChoiceRow({
             </span>
           )}
         </div>
-        {chips.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
-            {chips.map((chip, chipIndex) =>
-              chip === INTENDED_END_LABEL ? (
-                <IntendedEndChip
-                  key="intended-end"
-                  nodeId={nodeId}
-                  choiceKey={key}
-                  num={num}
-                  readOnly={readOnly || !removable}
-                  tabIndex={-1}
-                  className="nodrag nopan"
-                  style={{ ...cardChipStyle, cursor: readOnly || !removable ? 'default' : 'pointer' }}
-                />
-              ) : (
-                <span key={`${chipIndex}-${chip}`} style={cardChipStyle}>
-                  {chip}
-                </span>
-              )
-            )}
-          </div>
-        )}
+        {/* Puces et « + » (story 20.9 lot A) : arrêts de la chaîne après le texte, avant × et ■ Fin. */}
+        <MechanicChips
+          nodeId={nodeId}
+          choiceKey={key}
+          num={num}
+          items={mechanicChipItems(choice)}
+          readOnly={readOnly || !removable}
+          canAdd={Boolean(displayed)}
+          active={!canvasHidden}
+          chipStyle={cardChipStyle}
+          addStyle={addMechanicChipStyle}
+          buttonProps={{ tabIndex: -1, className: 'nodrag nopan' }}
+          extra={
+            intendedEnd ? (
+              <IntendedEndChip
+                key="intended-end"
+                nodeId={nodeId}
+                choiceKey={key}
+                num={num}
+                readOnly={readOnly || !removable}
+                tabIndex={-1}
+                className="nodrag nopan"
+                style={{ ...cardChipStyle, cursor: readOnly || !removable ? 'default' : 'pointer' }}
+              />
+            ) : undefined
+          }
+          style={{ marginTop: 5 }}
+        />
         {tested && (
           <OutcomeRows
             nodeId={nodeId}

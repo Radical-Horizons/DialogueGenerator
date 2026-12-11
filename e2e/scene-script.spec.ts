@@ -5,7 +5,9 @@
  * Story 18.5b : la réplique s'écrit dans son bloc (un clic, ÉCHAP) et survit au rechargement ;
  * « Écrire » ouvre le champ de la réplique créée. Story 18.6 : le texte d'une réponse aussi, sans
  * suivre la réponse ; lot B : « + Réponse » sous les réponses et la suppression, gardées au
- * rechargement. Story 18.7 : locuteur et titre dans l'en-tête du bloc. Aucun appel LLM.
+ * rechargement. Story 18.7 : locuteur et titre dans l'en-tête du bloc. Story 20.9 lot A : « + »
+ * d'une réponse ouvre le popover de mécaniques sans la suivre ; un test posé sur une réponse suivie
+ * fait de sa suite l'issue « Réussite ». Aucun appel LLM.
  */
 import { test, expect, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -227,6 +229,72 @@ test.describe('Vue Script (story 20.6)', () => {
       'Au revoir. À bientôt.',
       { timeout: E2E_MS.graphLoad },
     )
+  })
+
+  test('mécaniques d’une réponse dans le bloc : « + » sans suivre, delta et test, ÉCHAP, relu par GET (20.9 lot A)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Script e2e ${id}`,
+      nodes: [
+        {
+          id: 'START',
+          speaker: 'Forgeron',
+          line: 'Bienvenue à la forge.',
+          choices: [
+            { choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' },
+            { choiceId: 'c-2', text: 'Au revoir.', targetNode: 'node-fin' },
+          ],
+        },
+        { id: 'node-lame', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-3', text: 'Belle.' }] },
+        { id: 'node-fin', title: 'Adieu', speaker: 'Forgeron', line: 'Bonne route.', choices: [{ choiceId: 'c-4', text: 'Merci.' }] },
+      ],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    const opening = page.getByRole('article', { name: /Réplique .* de Forgeron/ }).first()
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    const add = opening.getByRole('button', { name: 'Ajouter une mécanique' }).nth(1)
+    await add.click()
+    const popover = page.getByRole('dialog', { name: 'Mécaniques de la réponse' })
+    await expect(popover).toContainText(/réponse 02/i)
+    // Le « + » ne suit pas la réponse : la lame reste le bloc suivant.
+    await expect(page.getByRole('article', { name: 'Réplique La lame de Forgeron' })).toBeVisible()
+
+    await popover.getByRole('button', { name: 'Ajouter : Influence' }).click()
+    await popover.getByRole('spinbutton', { name: 'Influence' }).fill('-2')
+    await expect(opening.getByRole('button', { name: 'INFLUENCE −2' })).toBeVisible()
+    await popover.getByRole('button', { name: 'Ajouter : Test' }).click()
+    await popover.getByLabel('Caractéristique').fill('Volonté')
+    await popover.getByLabel('Compétence').fill('Commandement')
+    await popover.getByLabel('Difficulté').fill('10')
+    await page.keyboard.press('Escape')
+    await expect(popover).toHaveCount(0)
+    await expect(add).toBeFocused()
+    // Dans le store, la réponse testée n'a pas de `targetNode` : sa suite est l'issue « Réussite ».
+    expect((await storeNodes(page)).find((n) => n.id === 'START')?.choices?.[1]).toEqual({
+      choiceId: 'c-2',
+      text: 'Au revoir.',
+      influenceDelta: -2,
+      test: 'Volonté+Commandement:10',
+      testSuccessNode: 'node-fin',
+    })
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as {
+            document?: { nodes?: Array<{ id: string; choices?: Array<Record<string, unknown>> }> }
+          }
+          return body.document?.nodes?.find((n) => n.id === 'START')?.choices?.[1]
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      // Le PUT de document normalise : toute réponse sans cible y reçoit `END` (`_clean_choice`), testée comprise.
+      .toEqual({ choiceId: 'c-2', text: 'Au revoir.', targetNode: 'END', influenceDelta: -2, test: 'Volonté+Commandement:10', testSuccessNode: 'node-fin' })
   })
 
   test('locuteur et titre dans l’en-tête du bloc : suggestion cliquée, rechargement, CTRL+CLIC (18.7)', async ({ page, request }, testInfo) => {

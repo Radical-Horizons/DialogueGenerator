@@ -17,6 +17,10 @@ import { TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { toastManager } from '../components/shared/Toast'
 
+vi.mock('../api/skillCheckCatalog', () => ({
+  getSkillCheckCatalog: vi.fn().mockResolvedValue({ attributes: [], skills: [] }),
+}))
+
 // `Handle` exige le contexte d'un nœud React Flow : un témoin suffit pour lire ses ids.
 vi.mock('reactflow', async (importOriginal) => {
   const mod = await importOriginal<typeof import('reactflow')>()
@@ -1128,7 +1132,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       }
     })
 
-    it('TAB : locuteur → titre → réplique → réponse 1, ×, ■ Fin → réponse 2… → « + Réponse », puis la carte suivante', () => {
+    it('TAB : locuteur → titre → réplique → réponse 1, « + » mécanique, ×, ■ Fin → réponse 2… → « + Réponse », puis la carte suivante', () => {
       renderChain()
       const speaker = screen.getByTestId('dialogue-speaker-read')
       speaker.focus()
@@ -1151,12 +1155,15 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(focused()).toHaveAccessibleName('Réponse 01')
       caretAtEnd()
       tab()
+      expect(focused()).toHaveAccessibleName('Ajouter une mécanique')
+      tab()
       expect(focused()).toHaveAccessibleName('Supprimer la réponse 01')
       tab()
       expect(focused()).toHaveAccessibleName('Terminer la scène sur la réponse 01')
       tab()
       expect(focused()).toHaveAccessibleName('Réponse 02')
       expect(openedValue()).toBe('Deux')
+      tab()
       tab()
       tab()
       tab()
@@ -1229,6 +1236,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       renderChain()
       fireEvent.click(screen.getAllByTestId('dialogue-choice-read')[0])
       tab()
+      tab()
       expect(focused()).toHaveAccessibleName('Supprimer la réponse 01')
       fireEvent.keyDown(focused(), { key: 'Escape' })
       expect(cardWrapper()).toHaveFocus()
@@ -1286,6 +1294,133 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
       renderChain()
       expect(card().querySelectorAll('[data-chain-stop]')).toHaveLength(0)
+    })
+  })
+
+  describe('puces et popover « Mécaniques de la réponse » (story 20.9 lot A)', () => {
+    function StoreCard() {
+      const data = useGraphStore((st) => st.nodes.find((n) => n.id === 'START')?.data)
+      const props = { id: 'START', data, selected: true } as unknown as ComponentProps<typeof TextCardNode>
+      return <TextCardNode {...props} />
+    }
+    const renderStoreCard = (hidden = false) =>
+      render(
+        <ReactFlowProvider>
+          <TextCardCanvasHiddenContext.Provider value={hidden}>
+            <StoreCard />
+          </TextCardCanvasHiddenContext.Provider>
+        </ReactFlowProvider>
+      )
+    const setChoices = (choices: Array<Record<string, unknown>>) =>
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices } }],
+        selectedNodeId: 'START',
+        selectedNodeIds: ['START'],
+        undoStack: [],
+        redoStack: [],
+      })
+    const storeChoice = (index: number) =>
+      (useGraphStore.getState().nodes.find((n) => n.id === 'START')!.data.choices as Array<Record<string, unknown>>)[
+        index
+      ]
+    const popover = () => screen.queryByRole('dialog', { name: 'Mécaniques de la réponse' })
+
+    beforeEach(() => useGraphViewStore.setState({ choiceMechanicsPopover: null }))
+
+    it('puces et « + » : boutons de 24 px, hors TAB du canvas, arrêts de chaîne entre le texte et ×', () => {
+      setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', respectDelta: 1 }])
+      renderStoreCard()
+      const chips = screen.getAllByTestId('mechanic-chip')
+      const add = screen.getByRole('button', { name: 'Ajouter une mécanique' })
+      for (const button of [...chips, add]) {
+        expect(button.tagName).toBe('BUTTON')
+        expect(button.tabIndex).toBe(-1)
+        expect(button).toHaveAttribute('data-chain-stop')
+        expect(button.className).toContain('nodrag')
+      }
+      expect(chips.map((c) => c.textContent)).toEqual(['Test Force:12', 'Respect +1'])
+      const stops = Array.from(card().querySelectorAll('[data-chain-stop]'))
+      const remove = screen.getByRole('button', { name: 'Supprimer la réponse 01' })
+      expect(stops.indexOf(add)).toBeLessThan(stops.indexOf(remove))
+      expect(stops.indexOf(chips[0])).toBeLessThan(stops.indexOf(add))
+    })
+
+    it('critère : « + », test posé, ÉCHAP → 4 issues à écrire, focus sur « + », test dans la réponse', () => {
+      setChoices([{ choiceId: 'c0', text: 'Forcer' }])
+      renderStoreCard()
+      const add = screen.getByRole('button', { name: 'Ajouter une mécanique' })
+      fireEvent.click(add)
+      fireEvent.click(screen.getByRole('button', { name: 'Ajouter : Test' }))
+      fireEvent.change(screen.getByLabelText('Caractéristique'), { target: { value: 'Raison' } })
+      fireEvent.change(screen.getByLabelText('Compétence'), { target: { value: 'Artisanat' } })
+      fireEvent.change(screen.getByLabelText('Difficulté'), { target: { value: '12' } })
+      fireEvent.keyDown(screen.getByLabelText('Difficulté'), { key: 'Escape' })
+      expect(popover()).toBeNull()
+      expect(add).toHaveFocus()
+      expect(storeChoice(0).test).toBe('Raison+Artisanat:12')
+      expect(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' })).toBeInTheDocument()
+      expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+    })
+
+    it('un clic dans le popover ne remonte pas à la carte', () => {
+      const onClick = vi.fn()
+      setChoices([{ choiceId: 'c0', text: 'Forcer', respectDelta: 1 }])
+      render(
+        <ReactFlowProvider>
+          <div onClick={onClick}>
+            <StoreCard />
+          </div>
+        </ReactFlowProvider>
+      )
+      fireEvent.click(screen.getByTestId('mechanic-chip'))
+      onClick.mockClear()
+      fireEvent.click(screen.getByRole('button', { name: 'Ajouter : Influence' }))
+      expect(onClick).not.toHaveBeenCalled()
+    })
+
+    it('« ■ FIN » : un clic retire la fin, sans ouvrir le popover', () => {
+      setChoices([{ choiceId: 'c0', text: 'Partir', targetNode: 'END', intendedEnd: true }])
+      renderStoreCard()
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer la fin de la réponse 01' }))
+      expect(storeChoice(0).intendedEnd).toBeUndefined()
+      expect(popover()).toBeNull()
+    })
+
+    it('réponse vide : pas de « + » ; canvas masqué : le popover ouvert de la carte se ferme', () => {
+      setChoices([
+        { choiceId: 'c0', text: '' },
+        { choiceId: 'c1', text: 'Partir', respectDelta: 2 },
+      ])
+      const { rerender } = renderStoreCard()
+      expect(screen.getAllByRole('button', { name: 'Ajouter une mécanique' })).toHaveLength(1)
+      fireEvent.click(screen.getByTestId('mechanic-chip'))
+      expect(popover()).not.toBeNull()
+      rerender(
+        <ReactFlowProvider>
+          <TextCardCanvasHiddenContext.Provider value={true}>
+            <StoreCard />
+          </TextCardCanvasHiddenContext.Provider>
+        </ReactFlowProvider>
+      )
+      expect(popover()).toBeNull()
+      expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+    })
+
+    it('palier « lire » : la carte n’a plus de rangée de puces, le popover se ferme', () => {
+      setChoices([{ choiceId: 'c0', text: 'Partir', respectDelta: 2 }])
+      renderStoreCard()
+      fireEvent.click(screen.getByTestId('mechanic-chip'))
+      expect(popover()).not.toBeNull()
+      act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
+      expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+    })
+
+    it('invité : puces en texte, ni « + » ni popover', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }])
+      renderStoreCard()
+      expect(screen.getByTestId('mechanic-chip').tagName).toBe('SPAN')
+      expect(screen.queryByRole('button', { name: 'Ajouter une mécanique' })).toBeNull()
     })
   })
 })

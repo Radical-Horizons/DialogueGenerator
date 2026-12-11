@@ -195,19 +195,31 @@ describe('cartes de texte — layout', () => {
 
   it('la rangée « + Réponse » (30 px, board `Carte`) compte dans la hauteur, avec ou sans réponses', () => {
     expect(ADD_CHOICE_ROW_PX).toBe(30)
-    // En-tête 31 + marges de la réplique 38 + 1 ligne 22,72, puis « SUITE → » 28 ou une réponse 20 + 20,25.
+    // En-tête 31 + marges de la réplique 38 + 1 ligne 22,72, puis « SUITE → » 28 ou une réponse
+    // 20 + 20,25 et sa rangée de puces 29 (« + » seul, story 20.9 lot A).
     const suite = { data: { line: 'Oui.' } }
     expect(estimateTextCardHeight(suite)).toBe(Math.ceil(31 + 38 + 22.72 + 28 + ADD_CHOICE_ROW_PX))
     expect(estimateTextCardHeight(suite)).toBe(150)
     const withChoice = { data: { line: 'Oui.', choices: [{ text: 'Bien.' }] } }
-    expect(estimateTextCardHeight(withChoice)).toBe(Math.ceil(31 + 38 + 22.72 + 20 + 20.25 + ADD_CHOICE_ROW_PX))
-    expect(estimateTextCardHeight(withChoice)).toBe(162)
+    expect(estimateTextCardHeight(withChoice)).toBe(Math.ceil(31 + 38 + 22.72 + 20 + 20.25 + 29 + ADD_CHOICE_ROW_PX))
+    expect(estimateTextCardHeight(withChoice)).toBe(191)
+  })
+
+  it('rangée de puces (story 20.9 lot A) : sur toute réponse non vide, jamais sur une réponse vide sans mécanique', () => {
+    const height = (choice: Record<string, unknown>) => estimateTextCardHeight({ data: { line: 'Oui.', choices: [choice] } })
+    expect(height({ text: 'Bien.' }) - height({ text: '' })).toBe(29)
+    expect(height({ text: '**' })).toBe(height({ text: '' }))
+    // Une réponse vide garde la rangée de ses puces existantes.
+    expect(height({ text: '', respectDelta: 1 }) - height({ text: '' })).toBe(29)
+    // Puces et « + » au-delà d'une ligne : une rangée de plus.
+    const many = { text: 'Bien.', traitRequirements: [{ trait: 'Empathique', minValue: 5 }, { trait: 'Loyal', minValue: 5 }], respectDelta: 1 }
+    expect(height(many) - height({ text: 'Bien.' })).toBe(29)
   })
 
   it('issues d’un test : 25 px tant que rien n’est écrit, 88 px pour les 4 lignes', () => {
     const height = (outcomes: Record<string, string>) =>
       estimateTextCardHeight({ data: { line: 'Oui.', choices: [{ text: 'Bien.', test: 'Force:12', ...outcomes }] } })
-    // Réponse simple 162, rangée de puces 29, puis 7 + 18 ou 7 + 4 × 18 + 3 × 3.
+    // Réponse simple sans puce 162, rangée de puces 29, puis 7 + 18 ou 7 + 4 × 18 + 3 × 3.
     expect(height({})).toBe(162 + 29 + 25)
     expect(height({ testFailureNode: 'END' })).toBe(162 + 29 + 25)
     expect(height({ testSuccessNode: 'a' })).toBe(162 + 29 + 88)
@@ -635,7 +647,9 @@ describe('paliers « lire » et « situer » : texte sur la place réservée à 
   })
 
   it('lire : deux lignes au moins, même pour une carte courte', () => {
-    expect(readTierLineCount(card('Bonjour.'))).toBe(2)
+    // Depuis 20.9, la rangée de puces de chaque réponse agrandit la carte : plus de lignes qu'avant (2).
+    expect(readTierLineCount(card('Bonjour.', []))).toBe(3)
+    expect(readTierLineCount(card('Bonjour.'))).toBe(4)
   })
 
   it('situer : sans titre, la rangée du titre revient au texte', () => {
