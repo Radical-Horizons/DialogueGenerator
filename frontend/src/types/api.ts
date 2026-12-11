@@ -578,12 +578,27 @@ export interface UnityDialogueMetadata {
   edge_count?: number
   /** Répliques écrites (nœuds dont `line` n'est pas vide) — « N RÉPLIQUES » du classeur. */
   reply_count?: number | null
+  /** Réplique d'ouverture, 280 caractères au plus (Accueil, story 20.26). */
+  excerpt?: string | null
+  /** Nœuds `status: 'pending'` — « À VALIDER ». */
+  pending_count?: number | null
+  /** Suites à écrire, miroir de `scriptCounters().openSlots`. */
+  open_slot_count?: number | null
+  /** Réponses au texte vide, miroir de `scriptCounters().emptyResponses`. */
+  empty_choice_count?: number | null
+  /** Distribution lue dans la fiche de scène (PNJ puis PJ) ; `null` sans fiche. */
+  cast?: SceneCastMember[] | null
   capabilities?: {
     can_read: boolean
     can_edit: boolean
     can_delete: boolean
     is_owner: boolean
   }
+}
+
+export interface SceneCastMember {
+  name: string
+  role: 'npc' | 'pc'
 }
 
 export interface UnityDialogueListResponse {

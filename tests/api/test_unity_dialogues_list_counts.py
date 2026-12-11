@@ -5,9 +5,19 @@ que le poids du fichier : ces compteurs viennent du JSON déjà parsé pour le t
 """
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
+import pytest
+from fastapi.testclient import TestClient
+
+from api.dependencies import get_config_service
+from api.main import app
 from api.routers.unity_dialogues import _count_nodes_and_edges
+from services.configuration_service import ConfigurationService
 from services.unity_dialogue_search_fields import count_replies
 
 
@@ -83,3 +93,114 @@ def test_repliques_ecrites_seulement() -> None:
         {"id": "E", "line": "*Il se tait.*"},
     ]
     assert count_replies(nodes) == 2
+
+
+# --- Accueil des scènes (story 20.26 lot A) : comptes, extrait et distribution au listing ---
+
+
+@pytest.fixture
+def dialogues_dir(tmp_path: Path) -> Iterator[Path]:
+    """Dossier ``Dialogue`` servi par le listing ; les fiches vont dans ``../Scenes``."""
+    directory = tmp_path / "Dialogue"
+    directory.mkdir()
+    config = MagicMock(spec=ConfigurationService)
+    config.get_unity_dialogues_path.return_value = str(directory)
+    app.dependency_overrides[get_config_service] = lambda: config
+    yield directory
+    app.dependency_overrides.pop(get_config_service, None)
+
+
+def _listed(name: str) -> dict[str, Any]:
+    """Ligne du listing pour ce fichier."""
+    response = TestClient(app).get("/api/v1/unity-dialogues")
+    assert response.status_code == 200
+    return next(d for d in response.json()["dialogues"] if d["filename"] == name)
+
+
+SCENE_DOCUMENT: dict[str, Any] = {
+    "schemaVersion": "1.2.0",
+    "title": "Le forgeron",
+    "nodes": [
+        {
+            "id": "START",
+            "speaker": "Grish T'vok",
+            "status": "pending",
+            "line": "*Il lève les yeux.* Ah, une présence.",
+            "choices": [
+                {"text": "", "targetNode": "n1"},
+                {"text": "Partir"},
+            ],
+        },
+        {"id": "n1", "speaker": "Uresaïr", "line": "Bonjour.", "status": "pending"},
+    ],
+}
+
+
+def test_listing_comptes_extrait_et_distribution_de_la_fiche(dialogues_dir: Path) -> None:
+    """Avec fiche : comptes, extrait d'ouverture et distribution PNJ puis PJ."""
+    (dialogues_dir / "forgeron.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    scenes = dialogues_dir.parent / "Scenes"
+    scenes.mkdir()
+    (scenes / "forgeron.scene.json").write_text(
+        json.dumps({"pc": {"entryId": None, "name": "Uresaïr"}, "npcs": [{"entryId": "g", "name": "Grish T'vok"}]}),
+        encoding="utf-8",
+    )
+
+    item = _listed("forgeron.json")
+
+    assert item["pending_count"] == 2
+    assert item["open_slot_count"] == 1
+    assert item["empty_choice_count"] == 1
+    assert item["excerpt"] == "*Il lève les yeux.* Ah, une présence."
+    assert item["cast"] == [
+        {"name": "Grish T'vok", "role": "npc"},
+        {"name": "Uresaïr", "role": "pc"},
+    ]
+
+
+def test_listing_sans_fiche_distribution_nulle(dialogues_dir: Path) -> None:
+    """Sans fiche : comptes présents, ``cast`` à null (le front retombe sur ``speakers``)."""
+    (dialogues_dir / "nu.json").write_text(json.dumps(SCENE_DOCUMENT["nodes"]), encoding="utf-8")
+
+    item = _listed("nu.json")
+
+    assert item["cast"] is None
+    assert item["open_slot_count"] == 1
+    assert item["speakers"] == ["Grish T'vok", "Uresaïr"]
+
+
+def test_listing_fiche_illisible_distribution_nulle(dialogues_dir: Path) -> None:
+    """Fiche ``Scenes/{id}.scene.json`` corrompue : ``cast`` à null, le document reste listé avec ses comptes."""
+    (dialogues_dir / "abime.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    scenes = dialogues_dir.parent / "Scenes"
+    scenes.mkdir()
+    (scenes / "abime.scene.json").write_text("{pas du json", encoding="utf-8")
+
+    item = _listed("abime.json")
+
+    assert item["cast"] is None
+    assert item["pending_count"] == 2
+    assert item["open_slot_count"] == 1
+    assert item["empty_choice_count"] == 1
+
+
+def test_listing_json_illisible_comptes_nuls(dialogues_dir: Path) -> None:
+    """JSON illisible : agrégats et extrait null, la ligne reste listée."""
+    (dialogues_dir / "casse.json").write_text("pas du json", encoding="utf-8")
+
+    item = _listed("casse.json")
+
+    for field in ("excerpt", "pending_count", "open_slot_count", "empty_choice_count"):
+        assert item[field] is None
+
+
+def test_listing_suit_l_enregistrement(dialogues_dir: Path) -> None:
+    """Les comptes sont recalculés à chaque listing : un fichier réécrit se relit à jour."""
+    path = dialogues_dir / "suite.json"
+    path.write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    assert _listed("suite.json")["open_slot_count"] == 1
+
+    written = json.loads(json.dumps(SCENE_DOCUMENT))
+    written["nodes"][0]["choices"][1]["targetNode"] = "n1"
+    path.write_text(json.dumps(written), encoding="utf-8")
+    assert _listed("suite.json")["open_slot_count"] == 0

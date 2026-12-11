@@ -5,7 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from services.graph_choice_slots import count_open_slots
+
 SEARCH_TEXT_MAX_CHARS = 2000
+
+# Extrait de la bibliothèque (story 20.26) : l'Accueil n'en montre que deux lignes.
+EXCERPT_MAX_CHARS = 280
+OPENING_NODE_ID = "START"
+PENDING_STATUS = "pending"
 
 
 @dataclass(frozen=True)
@@ -117,6 +124,129 @@ def count_edges(nodes: list[Any]) -> int:
                 continue
             edge_count += sum(1 for field in _EDGE_TARGET_FIELDS if choice.get(field))
     return edge_count
+
+
+@dataclass(frozen=True)
+class SceneAggregates:
+    """Comptes d'état d'une scène pour l'Accueil (story 20.26).
+
+    Miroir de ``scriptCounters`` (``frontend/src/utils/scriptPath.ts``) : mêmes nœuds
+    retenus (objet à ``id`` texte), mêmes réponses (objets), mêmes définitions.
+    """
+
+    pending_count: int
+    open_slot_count: int
+    empty_choice_count: int
+
+
+def _script_nodes(nodes: list[Any]) -> list[dict[str, Any]]:
+    """Nœuds que lit la vue Script : objets dont l'``id`` est une chaîne (``readNodes``)."""
+    return [
+        node
+        for node in nodes
+        if isinstance(node, dict) and isinstance(node.get("id"), str)
+    ]
+
+
+def _choices_of(node: dict[str, Any]) -> list[dict[str, Any]]:
+    """Réponses objets d'un nœud (``choicesOf`` côté front)."""
+    choices = node.get("choices")
+    if not isinstance(choices, list):
+        return []
+    return [choice for choice in choices if isinstance(choice, dict)]
+
+
+def _choice_is_empty(choice: dict[str, Any]) -> bool:
+    """Réponse vide : texte absent, non textuel ou blanc (``choiceIsEmpty``)."""
+    text = choice.get("text")
+    return not (isinstance(text, str) and text.strip())
+
+
+def count_scene_aggregates(nodes: list[Any]) -> SceneAggregates:
+    """Compte répliques à valider, suites à écrire et réponses vides d'une scène.
+
+    Args:
+        nodes: Nœuds du document Unity déjà parsé.
+
+    Returns:
+        Les trois comptes ; une suite à écrire suit ``count_open_slots`` (fin voulue exclue).
+    """
+    pending = 0
+    open_slots = 0
+    empty_choices = 0
+    for node in _script_nodes(nodes):
+        if node.get("status") == PENDING_STATUS:
+            pending += 1
+        for choice in _choices_of(node):
+            open_slots += count_open_slots(choice)
+            if _choice_is_empty(choice):
+                empty_choices += 1
+    return SceneAggregates(
+        pending_count=pending,
+        open_slot_count=open_slots,
+        empty_choice_count=empty_choices,
+    )
+
+
+def extract_excerpt(nodes: list[Any]) -> str | None:
+    """Réplique d'ouverture (``START``, sinon premier nœud), bornée à ``EXCERPT_MAX_CHARS``.
+
+    Une réplique plus longue est coupée et finit par « … » ; le front referme une
+    didascalie que la coupe a laissée ouverte.
+
+    Args:
+        nodes: Nœuds du document Unity déjà parsé.
+
+    Returns:
+        L'extrait, ou ``None`` si l'ouverture n'a pas de réplique écrite.
+    """
+    script_nodes = _script_nodes(nodes)
+    opening = next(
+        (node for node in script_nodes if node.get("id") == OPENING_NODE_ID),
+        script_nodes[0] if script_nodes else None,
+    )
+    if opening is None:
+        return None
+    line = opening.get("line")
+    if not isinstance(line, str) or not line.strip():
+        return None
+    text = line.strip()
+    if len(text) <= EXCERPT_MAX_CHARS:
+        return text
+    return text[: EXCERPT_MAX_CHARS - 1].rstrip() + "…"
+
+
+def _sheet_ref_name(ref: Any) -> str | None:
+    """Nom d'une référence de fiche (``{entryId, name}``), ``None`` s'il est vide."""
+    if not isinstance(ref, dict):
+        return None
+    name = ref.get("name")
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return None
+
+
+def extract_scene_cast(sheet: dict[str, Any] | None) -> list[dict[str, str]] | None:
+    """Distribution de la fiche de scène : PNJ (``npcs``) puis PJ (``pc``).
+
+    Args:
+        sheet: Fiche ``Scenes/{id}.scene.json`` déjà lue, ou ``None``.
+
+    Returns:
+        ``[{"name", "role"}]`` (``role`` : ``npc`` ou ``pc``), ``None`` sans fiche.
+    """
+    if sheet is None:
+        return None
+    cast: list[dict[str, str]] = []
+    npcs = sheet.get("npcs")
+    for ref in npcs if isinstance(npcs, list) else []:
+        name = _sheet_ref_name(ref)
+        if name:
+            cast.append({"name": name, "role": "npc"})
+    pc_name = _sheet_ref_name(sheet.get("pc"))
+    if pc_name:
+        cast.append({"name": pc_name, "role": "pc"})
+    return cast
 
 
 def extract_speakers_and_text(

@@ -22,6 +22,9 @@ from services.unity_dialogue_search_fields import (
     count_edges as _count_edges,
     count_nodes as _count_nodes,
     count_replies as _count_replies,
+    count_scene_aggregates as _count_scene_aggregates,
+    extract_excerpt as _extract_excerpt,
+    extract_scene_cast as _extract_scene_cast,
     extract_speakers_and_text as _extract_speakers_and_text,
     extract_document_title as _extract_document_title,
     extract_explicit_title as _extract_explicit_title,
@@ -305,6 +308,8 @@ async def list_unity_dialogues(
                 reply_count = None
                 speakers = None
                 search_text = None
+                excerpt = None
+                aggregates = None
                 try:
                     with open(json_file, 'r', encoding='utf-8') as f:
                         json_data = json.load(f)
@@ -323,6 +328,8 @@ async def list_unity_dialogues(
                         )
                         edge_count = _count_edges(nodes_for_title)
                         reply_count = _count_replies(nodes_for_title)
+                        excerpt = _extract_excerpt(nodes_for_title)
+                        aggregates = _count_scene_aggregates(nodes_for_title)
                 except (json.JSONDecodeError, IOError) as parse_error:
                     logger.warning(
                         "JSON Unity illisible lors du listing (%s): %s",
@@ -388,6 +395,15 @@ async def list_unity_dialogues(
                     title=title,
                     speakers=speakers,
                     search_text=search_text,
+                    excerpt=excerpt,
+                    pending_count=aggregates.pending_count if aggregates else None,
+                    open_slot_count=aggregates.open_slot_count if aggregates else None,
+                    empty_choice_count=(
+                        aggregates.empty_choice_count if aggregates else None
+                    ),
+                    cast=_extract_scene_cast(
+                        persistence_service.read_scene_sheet(unity_dir, document_id)
+                    ),
                     owner_id=owner_id,
                     owner_username=owner_username,
                     share_count=share_counts.get(document_id, 0),

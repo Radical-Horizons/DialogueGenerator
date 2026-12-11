@@ -428,6 +428,20 @@ class DocumentPersistenceService:
             return None
         return payload
 
+    def read_scene_sheet(
+        self, base_dir: Path, document_id: str
+    ) -> dict[str, object] | None:
+        """Fiche de scène d'un document, sans contrôle d'accès (l'appelant l'a fait).
+
+        Args:
+            base_dir: Dossier des documents (``Assets/Dialogue``).
+            document_id: Identifiant du document (stem du fichier).
+
+        Returns:
+            La fiche, ou ``None`` si elle est absente ou illisible.
+        """
+        return self._read_scene(scene_sheet_path(base_dir, document_id))
+
     def read_document(
         self,
         base_dir: Path,
