@@ -86,7 +86,6 @@ function renderPendingNode(
 
 describe('DialogueNode — actions d’un nœud à valider', () => {
   beforeEach(() => {
-    useGraphViewStore.setState({ dialoguePreviewActive: false })
     apiPost.mockReset()
   })
 
@@ -157,7 +156,6 @@ describe('DialogueNode — actions d’un nœud à valider', () => {
 
 describe('DialogueNode — badge GDD↑', () => {
   beforeEach(() => {
-    useGraphViewStore.setState({ dialoguePreviewActive: false })
     apiPost.mockReset()
   })
 
@@ -195,7 +193,6 @@ describe('DialogueNode — badge GDD↑', () => {
 describe('DialogueNode FR94 preview affordances', () => {
   beforeEach(() => {
     useGraphViewStore.setState({
-      dialoguePreviewActive: true,
       previewGameSystemsState: {
         attributes: { sociabilite: 0 },
         skills: { tromperie: 1 },
@@ -205,7 +202,6 @@ describe('DialogueNode FR94 preview affordances', () => {
         simulationLimits: [],
       },
       visibilityEvalState: { flags: {}, reputation: {} },
-      previewEffectHistory: [],
     })
   })
 

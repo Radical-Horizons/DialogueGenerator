@@ -59,7 +59,6 @@ export function GraphToolbarToolsGroup(props: GraphToolbarToolsRowProps) {
           isNarrowToolbar={false}
           chromeStyles={chromeStyles}
           hasActiveDialogue={hasActiveDialogue}
-          active={Boolean(props.scenarioPlaythroughActive)}
           onToggle={props.onToggleScenarioPlaythrough}
         />
       )}
@@ -198,7 +197,6 @@ export function GraphToolbarToolsRow(props: GraphToolbarToolsRowProps) {
           isNarrowToolbar
           chromeStyles={chromeStyles}
           hasActiveDialogue={hasActiveDialogue}
-          active={Boolean(props.scenarioPlaythroughActive)}
           onToggle={props.onToggleScenarioPlaythrough}
         />
         <GraphToolbarFocusNodeButton

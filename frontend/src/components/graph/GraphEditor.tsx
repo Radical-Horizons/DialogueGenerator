@@ -48,7 +48,9 @@ import { GraphQualityLlmPanel } from './GraphQualityLlmPanel'
 import { GraphAiSlopPanel } from './GraphAiSlopPanel'
 import { GraphContextDroppingPanel } from './GraphContextDroppingPanel'
 import { FlowSimulationPanel } from './FlowSimulationPanel'
-import { ScenarioPlaythroughOverlay } from './playthrough/ScenarioPlaythroughOverlay'
+import { ScenePlayRedirect } from './ScenePlayRedirect'
+import { useInRouterContext } from 'react-router-dom'
+import { buildSceneHref } from '../scene/shell/sceneRoute'
 import { GameSystemsIntegrationPanel } from './systems/GameSystemsIntegrationPanel'
 import { SchemaValidationPanel } from './SchemaValidationPanel'
 import { BatchValidationReportModal } from './BatchValidationReportModal'
@@ -69,7 +71,6 @@ import {
 import { resolveGraphRouteTarget } from './graphEditorStandalone'
 import { useDialogueLoader } from '../../hooks/useDialogueLoader'
 import { useGraphToolbar } from '../../hooks/useGraphToolbar'
-import { useDialoguePreview } from '../../hooks/useDialoguePreview'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useBatchOperations } from '../../hooks/useBatchOperations'
 import { useBatchGenerateFromNodes } from '../../hooks/useBatchGenerateFromNodes'
@@ -250,9 +251,6 @@ export function GraphEditor({
   const inspectorShown = !isGraphEditorNarrow && (!isScene || legacyInspector)
   inspectorShownRef.current = inspectorShown
 
-  const { enterDialoguePreview, exitDialoguePreview } = useDialoguePreview()
-  const scenarioPlaythroughActive = useGraphViewStore((s) => s.scenarioPlaythrough.active)
-  const showGraphPeek = useGraphViewStore((s) => s.scenarioPlaythrough.showGraphPeek)
 
   const {
     showValidationPanel,
@@ -260,7 +258,6 @@ export function GraphEditor({
     showAiSlopPanel,
     showContextDroppingPanel,
     showFlowSimulationPanel,
-    setShowDialoguePreviewPanel,
     showGameSystemsIntegrationPanel,
     setShowGameSystemsIntegrationPanel,
     showSchemaValidationPanel,
@@ -295,32 +292,28 @@ export function GraphEditor({
   const canOpenGraphActions =
     hasActiveDialogue && !isGraphLoading && !isLoadingDialogue
 
-  const handleToggleDialoguePreview = useCallback(() => {
-    if (scenarioPlaythroughActive) {
-      exitDialoguePreview()
-      setShowDialoguePreviewPanel(false)
-    } else {
-      enterDialoguePreview()
-      setShowDialoguePreviewPanel(true)
+  // P, « Jouer » et « Preview scénario » ouvrent la vue Jouer de la scène (story 20.24, lot C) :
+  // l'enveloppe de scène sert la demande, `ScenePlayRedirect` y mène depuis `/`. Invité compris.
+  const inRouter = useInRouterContext()
+  const openPlayView = useCallback(() => {
+    if (!isScene && !inRouter) {
+      if (activeDialogueFilename) window.location.assign(buildSceneHref(activeDialogueFilename, 'jouer'))
+      return
     }
-  }, [
-    scenarioPlaythroughActive,
-    exitDialoguePreview,
-    enterDialoguePreview,
-    setShowDialoguePreviewPanel,
-  ])
+    useGraphViewStore.getState().requestPlayView()
+  }, [isScene, inRouter, activeDialogueFilename])
 
   useKeyboardShortcuts(
     [
       {
         key: 'p',
-        handler: () => handleToggleDialoguePreview(),
-        description: 'Jouer / quitter preview scénario',
-        enabled: hasActiveDialogue && canEditGraph && !canvasHidden,
+        handler: () => openPlayView(),
+        description: 'Vue Jouer de la scène',
+        enabled: canOpenGraphActions && (!isScene || sceneView !== 'jouer'),
         preventDefault: true,
       },
     ],
-    [handleToggleDialoguePreview, hasActiveDialogue, canEditGraph, canvasHidden],
+    [openPlayView, canOpenGraphActions, isScene, sceneView],
   )
 
   const {
@@ -548,9 +541,8 @@ export function GraphEditor({
           canEditGraph={canEditGraph}
           canOpenGraphActions={canOpenGraphActions}
           inspectorAvailable={inspectorShown}
-          scenarioPlaythroughActive={scenarioPlaythroughActive}
-          onToggleScenarioPlaythrough={handleToggleDialoguePreview}
-          onToggleDialoguePreview={handleToggleDialoguePreview}
+          onToggleScenarioPlaythrough={openPlayView}
+          onToggleDialoguePreview={openPlayView}
           scene={isScene ? { viewBarSlot: sceneViewBarSlot, canvasHidden, revealCanvas: onShowGraphView } : undefined}
           headerSelector={
             isGraphEditorNarrow && !isScene ? (
@@ -670,8 +662,6 @@ export function GraphEditor({
                     minWidth: 0,
                     overflow: 'hidden',
                     position: 'relative',
-                    visibility:
-                      scenarioPlaythroughActive && !showGraphPeek ? 'hidden' : 'visible',
                   }}
                 >
                 {toolbar.showSearchBar && !isWorkspaceNarrow && (
@@ -849,12 +839,7 @@ export function GraphEditor({
         onCancel={cancelBatchGenerate}
         onRetryFailed={() => void retryFailedParents()}
       />
-      {scenarioPlaythroughActive ? (
-        <ScenarioPlaythroughOverlay
-          dialogueTitle={activeDialogueFilename ?? 'Dialogue'}
-          onExit={() => setShowDialoguePreviewPanel(false)}
-        />
-      ) : null}
+      {!isScene && inRouter && <ScenePlayRedirect filename={activeDialogueFilename ?? null} />}
     </div>
   )
 }

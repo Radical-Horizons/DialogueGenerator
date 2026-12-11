@@ -431,6 +431,19 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     usePlayStore.getState().reset()
   })
 
+  it('vue Jouer au téléphone (20.24 lot C) : « PARTIE · N’ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls', () => {
+    usePlayStore.getState().reset()
+    setScene()
+    render(<SceneStatusBar hasScene compact view="jouer" />)
+    const bar = footer()
+    expect(within(bar).getByTestId('scene-play-notice')).toHaveTextContent("PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE")
+    expect(within(bar).getByTestId('scene-play-count')).toHaveTextContent('AUCUN CHOIX')
+    expect(within(bar).queryByTestId('scene-word-count')).toBeNull()
+    act(() => usePlayStore.getState().choose('forgeron.json', { choiceIndex: 0 }, 'START::0'))
+    expect(within(bar).getByTestId('scene-play-count')).toHaveTextContent('1 CHOIX')
+    usePlayStore.getState().reset()
+  })
+
   it('invité : LECTURE SEULE · CONTEXTE ··· MOTS, aucun appel d’estimation', () => {
     vi.useFakeTimers()
     useAuthStore.setState({ user: null, isAuthenticated: false })

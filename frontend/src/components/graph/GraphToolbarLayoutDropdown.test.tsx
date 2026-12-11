@@ -48,7 +48,6 @@ function props(overrides: Partial<GraphToolbarToolsRowProps> = {}): GraphToolbar
     showShortcutsTooltip: false,
     setShowShortcutsTooltip: vi.fn(),
     selectedNodeId: null,
-    scenarioPlaythroughActive: false,
     onToggleScenarioPlaythrough: vi.fn(),
     ...overrides,
   }

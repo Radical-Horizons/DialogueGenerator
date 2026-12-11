@@ -20,13 +20,6 @@ import type { ChoiceEffect } from '../types/choiceEffects'
 import type { VisibilityEvalState } from '../types/visibilityConditions'
 import { applyChoiceEffectsToEvalState } from '../utils/choiceEffects'
 import { DEFAULT_EFFORT_POOL } from '../utils/effortPreview'
-import type { SkillCheckIssue } from '../utils/skillChecks'
-import {
-  findPlaythroughStartNode,
-  type PlaythroughHistoryEntry,
-  type PlaythroughStateSnapshot,
-} from '../utils/scenarioPlaythroughEngine'
-import type { Edge, Node } from 'reactflow'
 import type { ZoomTier } from '../utils/zoomTiers'
 import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 
@@ -49,31 +42,6 @@ const DEFAULT_GAME_SYSTEMS_PREVIEW_STATE: PreviewGameSystemsState = {
   reputationValues: {},
   factionTitles: {},
   simulationLimits: [],
-}
-
-export interface ScenarioPlaythroughState {
-  active: boolean
-  currentNodeId: string | null
-  history: PlaythroughHistoryEntry[]
-  visitedNodeIds: Record<string, true>
-  visitedChoiceKeys: Record<string, true>
-  forcedSkillCheckIssue: SkillCheckIssue | null
-  showDevDrawer: boolean
-  showGraphPeek: boolean
-  /** Message éphémère (résultat test) affiché dans l'overlay. */
-  transientMessage: string | null
-}
-
-const DEFAULT_SCENARIO_PLAYTHROUGH: ScenarioPlaythroughState = {
-  active: false,
-  currentNodeId: null,
-  history: [],
-  visitedNodeIds: {},
-  visitedChoiceKeys: {},
-  forcedSkillCheckIssue: null,
-  showDevDrawer: false,
-  showGraphPeek: false,
-  transientMessage: null,
 }
 
 export interface DocumentSavedSignal {
@@ -146,6 +114,8 @@ export interface GraphViewState {
    * d'enregistrement, validation) ne change jamais la vue.
    */
   revealGraphRequests: number
+  /** Demandes d'ouvrir la vue Jouer de la scène (P, « Jouer », « Preview scénario »). */
+  playViewRequests: number
 
   // --- Edge label edit ---
   edgeLabelEditRequest: { edgeId: string } | null
@@ -216,17 +186,10 @@ export interface GraphViewState {
   /** Story 9.2 — valeurs simulées pour prévisualiser visibilité (flags / réputation). */
   visibilityEvalState: VisibilityEvalState
 
-  /** Story 9.4 — mode preview scénario (simulation, pas de persistance document). */
-  dialoguePreviewActive: boolean
-  /** Lignes d'historique des effets appliqués en navigation preview. */
-  previewEffectHistory: string[]
   /** Catalogue pour clamp effets (aligné EffectEditor). */
   previewCatalogById: PreviewCatalogMap | undefined
   /** Story 9.6 — état simulé stats FR94 pour rendu preview local. */
   previewGameSystemsState: PreviewGameSystemsState
-
-  /** Mode Visual Novel — playthrough scénario. */
-  scenarioPlaythrough: ScenarioPlaythroughState
 
   // --- Actions : instance ---
   /** `null` réinitialise la référence — l'état la porte déjà comme valeur initiale. */
@@ -239,6 +202,7 @@ export interface GraphViewState {
   dequeueFocus: () => void
   clearFocus: () => void
   requestRevealGraph: () => void
+  requestPlayView: () => void
   requestFitView: () => void
   clearFitView: () => void
   /** Centre la vue sur les nœuds donnés (ids graphe), consommé par GraphCanvasInner. */
@@ -298,38 +262,10 @@ export interface GraphViewState {
     catalogById?: Record<string, FlagDefinition>,
   ) => void
 
-  /** Story 9.4 : entre en preview avec état initial (isolé du document). */
-  enterDialoguePreview: (initial: VisibilityEvalState) => void
-  /** Story 9.4 : quitte le preview et efface simulation + historique. */
-  exitDialoguePreview: () => void
-  appendPreviewEffectHistory: (lines: string[]) => void
-  clearPreviewEffectHistory: () => void
   setPreviewCatalogById: (catalog: PreviewCatalogMap | undefined) => void
   setPreviewAttribute: (attributeId: string, value: number) => void
   setPreviewSkill: (skillId: string, value: number) => void
-  setPreviewEffortPool: (value: number) => void
-  setPreviewSimulationLimits: (limits: string[]) => void
-  consumePreviewEffort: (cost: number) => void
 
-  /** Entre en mode playthrough VN avec état initial et nœud START. */
-  enterScenarioPlaythrough: (
-    initial: VisibilityEvalState,
-    nodes: Node[],
-    edges: Edge[],
-  ) => void
-  exitScenarioPlaythrough: () => void
-  resetScenarioPlaythrough: (nodes: Node[], edges: Edge[]) => void
-  setPlaythroughCurrentNode: (nodeId: string | null) => void
-  pushPlaythroughHistory: (entry: PlaythroughHistoryEntry) => void
-  popPlaythroughHistory: () => PlaythroughHistoryEntry | undefined
-  markPlaythroughVisitedNode: (nodeId: string) => void
-  markPlaythroughVisitedChoice: (choiceKey: string) => void
-  setForcedSkillCheckIssue: (issue: SkillCheckIssue | null) => void
-  togglePlaythroughDevDrawer: () => void
-  togglePlaythroughGraphPeek: () => void
-  setPlaythroughTransientMessage: (message: string | null) => void
-  restorePlaythroughSnapshot: (snapshot: PlaythroughStateSnapshot) => void
-  setScenarioPlaythroughPartial: (partial: Partial<ScenarioPlaythroughState>) => void
 }
 
 export const useGraphViewStore = create<GraphViewState>()((set) => ({
@@ -344,6 +280,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   pendingFitView: false,
   pendingFitViewNodeIds: null,
   revealGraphRequests: 0,
+  playViewRequests: 0,
   edgeLabelEditRequest: null,
   nodeEditRequest: null,
   choiceEditRequest: null,
@@ -373,11 +310,8 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   documentSaved: null,
   routeDialogueRevert: null,
   visibilityEvalState: { flags: {}, reputation: {} },
-  dialoguePreviewActive: false,
-  previewEffectHistory: [],
   previewCatalogById: undefined,
   previewGameSystemsState: DEFAULT_GAME_SYSTEMS_PREVIEW_STATE,
-  scenarioPlaythrough: { ...DEFAULT_SCENARIO_PLAYTHROUGH },
 
   registerReactFlowInstance: (instance) => set({ reactFlowInstance: instance }),
   registerCanvasElement: (element) => set({ canvasElement: element }),
@@ -392,6 +326,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
     })),
   clearFocus: () => set({ focusQueue: [] }),
   requestRevealGraph: () => set((s) => ({ revealGraphRequests: s.revealGraphRequests + 1 })),
+  requestPlayView: () => set((s) => ({ playViewRequests: s.playViewRequests + 1 })),
 
   requestFitView: () => set({ pendingFitView: true }),
   clearFitView: () => set({ pendingFitView: false }),
@@ -486,78 +421,6 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
       ),
     })),
 
-  enterDialoguePreview: (initial) =>
-    set({
-      dialoguePreviewActive: true,
-      previewEffectHistory: [],
-      visibilityEvalState: {
-        flags: { ...initial.flags },
-        reputation: { ...initial.reputation },
-      },
-    }),
-
-  enterScenarioPlaythrough: (initial, nodes, edges) => {
-    const startId = findPlaythroughStartNode(nodes, edges)
-    set({
-      dialoguePreviewActive: true,
-      previewEffectHistory: [],
-      visibilityEvalState: {
-        flags: { ...initial.flags },
-        reputation: { ...initial.reputation },
-      },
-      previewGameSystemsState: DEFAULT_GAME_SYSTEMS_PREVIEW_STATE,
-      scenarioPlaythrough: {
-        ...DEFAULT_SCENARIO_PLAYTHROUGH,
-        active: true,
-        currentNodeId: startId,
-        visitedNodeIds: startId ? { [startId]: true } : {},
-      },
-    })
-  },
-
-  exitDialoguePreview: () =>
-    set({
-      dialoguePreviewActive: false,
-      previewEffectHistory: [],
-      previewCatalogById: undefined,
-      previewGameSystemsState: DEFAULT_GAME_SYSTEMS_PREVIEW_STATE,
-      visibilityEvalState: { flags: {}, reputation: {} },
-      scenarioPlaythrough: { ...DEFAULT_SCENARIO_PLAYTHROUGH },
-    }),
-
-  exitScenarioPlaythrough: () =>
-    set({
-      dialoguePreviewActive: false,
-      previewEffectHistory: [],
-      previewCatalogById: undefined,
-      previewGameSystemsState: DEFAULT_GAME_SYSTEMS_PREVIEW_STATE,
-      visibilityEvalState: { flags: {}, reputation: {} },
-      scenarioPlaythrough: { ...DEFAULT_SCENARIO_PLAYTHROUGH },
-    }),
-
-  resetScenarioPlaythrough: (nodes, edges) =>
-    set((s) => {
-      const startId = findPlaythroughStartNode(nodes, edges)
-      return {
-        previewEffectHistory: [],
-        previewGameSystemsState: DEFAULT_GAME_SYSTEMS_PREVIEW_STATE,
-        scenarioPlaythrough: {
-          ...DEFAULT_SCENARIO_PLAYTHROUGH,
-          active: true,
-          currentNodeId: startId,
-          visitedNodeIds: startId ? { [startId]: true } : {},
-          showDevDrawer: s.scenarioPlaythrough.showDevDrawer,
-        },
-      }
-    }),
-
-  appendPreviewEffectHistory: (lines) =>
-    set((s) => ({
-      previewEffectHistory: [...s.previewEffectHistory, ...lines],
-    })),
-
-  clearPreviewEffectHistory: () => set({ previewEffectHistory: [] }),
-
   setPreviewCatalogById: (catalog) => set({ previewCatalogById: catalog }),
 
   setPreviewAttribute: (attributeId, value) =>
@@ -574,131 +437,6 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
         ...s.previewGameSystemsState,
         skills: { ...s.previewGameSystemsState.skills, [skillId]: value },
       },
-    })),
-
-  setPreviewEffortPool: (value) =>
-    set((s) => ({
-      previewGameSystemsState: {
-        ...s.previewGameSystemsState,
-        effortPool: Number.isFinite(value) ? value : DEFAULT_EFFORT_POOL,
-      },
-    })),
-
-  setPreviewSimulationLimits: (limits) =>
-    set((s) => ({
-      previewGameSystemsState: {
-        ...s.previewGameSystemsState,
-        simulationLimits: [...limits],
-      },
-    })),
-
-  consumePreviewEffort: (cost) =>
-    set((s) => ({
-      previewGameSystemsState: {
-        ...s.previewGameSystemsState,
-        effortPool: Math.max(0, s.previewGameSystemsState.effortPool - Math.max(0, cost)),
-      },
-    })),
-
-  setPlaythroughCurrentNode: (nodeId) =>
-    set((s) => ({
-      scenarioPlaythrough: { ...s.scenarioPlaythrough, currentNodeId: nodeId },
-    })),
-
-  pushPlaythroughHistory: (entry) =>
-    set((s) => ({
-      scenarioPlaythrough: {
-        ...s.scenarioPlaythrough,
-        history: [...s.scenarioPlaythrough.history, entry],
-      },
-    })),
-
-  popPlaythroughHistory: () => {
-    let popped: PlaythroughHistoryEntry | undefined
-    useGraphViewStore.setState((s) => {
-      const history = [...s.scenarioPlaythrough.history]
-      popped = history.pop()
-      return {
-        scenarioPlaythrough: { ...s.scenarioPlaythrough, history },
-      }
-    })
-    return popped
-  },
-
-  markPlaythroughVisitedNode: (nodeId) =>
-    set((s) => ({
-      scenarioPlaythrough: {
-        ...s.scenarioPlaythrough,
-        visitedNodeIds: { ...s.scenarioPlaythrough.visitedNodeIds, [nodeId]: true },
-      },
-    })),
-
-  markPlaythroughVisitedChoice: (choiceKey) =>
-    set((s) => ({
-      scenarioPlaythrough: {
-        ...s.scenarioPlaythrough,
-        visitedChoiceKeys: { ...s.scenarioPlaythrough.visitedChoiceKeys, [choiceKey]: true },
-      },
-    })),
-
-  setForcedSkillCheckIssue: (issue) =>
-    set((s) => ({
-      scenarioPlaythrough: { ...s.scenarioPlaythrough, forcedSkillCheckIssue: issue },
-    })),
-
-  togglePlaythroughDevDrawer: () =>
-    set((s) => ({
-      scenarioPlaythrough: {
-        ...s.scenarioPlaythrough,
-        showDevDrawer: !s.scenarioPlaythrough.showDevDrawer,
-      },
-    })),
-
-  togglePlaythroughGraphPeek: () =>
-    set((s) => {
-      const nextPeek = !s.scenarioPlaythrough.showGraphPeek
-      if (nextPeek && s.scenarioPlaythrough.currentNodeId) {
-        return {
-          scenarioPlaythrough: {
-            ...s.scenarioPlaythrough,
-            showGraphPeek: nextPeek,
-          },
-          focusQueue: [...s.focusQueue, s.scenarioPlaythrough.currentNodeId],
-        }
-      }
-      return {
-        scenarioPlaythrough: {
-          ...s.scenarioPlaythrough,
-          showGraphPeek: nextPeek,
-        },
-      }
-    }),
-
-  setPlaythroughTransientMessage: (message) =>
-    set((s) => ({
-      scenarioPlaythrough: { ...s.scenarioPlaythrough, transientMessage: message },
-    })),
-
-  restorePlaythroughSnapshot: (snapshot) =>
-    set({
-      visibilityEvalState: {
-        flags: { ...snapshot.visibilityEvalState.flags },
-        reputation: { ...snapshot.visibilityEvalState.reputation },
-      },
-      previewGameSystemsState: {
-        attributes: { ...snapshot.previewGameSystemsState.attributes },
-        skills: { ...snapshot.previewGameSystemsState.skills },
-        effortPool: snapshot.previewGameSystemsState.effortPool,
-        reputationValues: { ...snapshot.previewGameSystemsState.reputationValues },
-        factionTitles: { ...snapshot.previewGameSystemsState.factionTitles },
-        simulationLimits: [...snapshot.previewGameSystemsState.simulationLimits],
-      },
-      previewEffectHistory: [...snapshot.previewEffectHistory],
-    }),
-
-  setScenarioPlaythroughPartial: (partial) =>
-    set((s) => ({
-      scenarioPlaythrough: { ...s.scenarioPlaythrough, ...partial },
     })),
 }))
 

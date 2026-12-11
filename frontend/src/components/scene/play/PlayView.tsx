@@ -8,27 +8,42 @@
  * édités dans le rail), respect et influence par locuteur, flags posés à l'entrée d'une réplique
  * et condition d'entrée signalée. Tout reste dans la partie (`playStore`).
  *
+ * Lot C : sections de simulation du rail (effort, réputation, autres flags, issue des tests à
+ * venir, visibilité, historique des effets, couverture), J (aller à une réplique) et G (ouvrir dans
+ * le graphe) ; au téléphone, ni rail ni outils de barre : puces d'état et choix au bas de l'écran.
+ *
  * Touches (hors champ, rien d'ouvert par-dessus) : 1–9 choisissent (position de la touche : la
  * rangée du haut d'un clavier AZERTY compte), RETOUR ARRIÈRE revient, R rejoue, D replie le rail,
- * ENTRÉE continue une réplique sans réponse.
+ * J va à une réplique, G l'ouvre dans le graphe, ENTRÉE continue une réplique sans réponse.
  */
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
+import { listFlags } from '../../../api/flags'
 import { getTraitAxes, traitAxesQueryKey } from '../../../api/gddFiches'
 import { useGraphStore } from '../../../store/graphStore'
-import { useGraphViewStore } from '../../../store/graphViewStore'
+import { useGraphViewStore, type PreviewCatalogMap } from '../../../store/graphViewStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
-import { usePlayGame, usePlayStore } from '../../../store/playStore'
+import { setPlayingAt, usePlayGame, usePlayStore } from '../../../store/playStore'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useNarrowInlineSize } from '../../../hooks/useNarrowInlineSize'
-import { buildInitialEvalState } from '../../../hooks/useScenarioPlaythrough'
-import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
+import { buildInitialEvalState } from '../../../utils/playInitialState'
+import { redesignFont, redesignHairline, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { parseAttributeSkillTest } from '../../../utils/attributeSkillTest'
-import { playthroughTestDetail, traitBlockReason } from '../../../utils/scenarioPlaythroughEngine'
+import { collectKeysFromGraphNodes } from '../../../utils/collectPreviewKeys'
+import { computeDialoguePreviewCounts } from '../../../utils/dialoguePreviewStats'
+import { classifyPlayFlag, counterBounds } from '../../../utils/playFlagKinds'
+import { collectPreviewSimulationLimits } from '../../../utils/previewSimulationLimits'
+import {
+  computePlaythroughCoverage,
+  listUntestedChoices,
+  playthroughTestDetail,
+  traitBlockReason,
+} from '../../../utils/scenarioPlaythroughEngine'
 import {
   outcomeOfIssue,
+  playPathTo,
   replayPlaythrough,
   type PlayChoiceView,
   type PlayStep as PlayStepModel,
@@ -43,6 +58,7 @@ import {
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
 import { traitValueFromAxes } from '../../../utils/traitAxes'
+import { JumpToNodeModal } from '../../graph/JumpToNodeModal'
 import { SceneLoading } from '../shell/SceneLoading'
 import { isModalOpen } from '../script/scriptKeyboard'
 import { monoText, speakerColor } from '../script/scriptModel'
@@ -57,6 +73,7 @@ import {
   type PlayRailTraceEntry,
 } from './PlayRail'
 import { PlayEntryLines, PlayMarkerLine, PlayNodeLine, PlayStep, PlayStepSection } from './PlayStep'
+import { PlaySimulation, type PlaySimFlag, type PlaySimUntested } from './PlaySimulation'
 
 export interface PlayViewProps {
   sceneId: string
@@ -69,6 +86,10 @@ export interface PlayViewProps {
   toolsSlot: HTMLElement | null
   /** Ouvre le Script sur une réplique (le chemin joué y est déjà recopié). */
   onOpenInScript: (nodeId: string | null) => void
+  /** G : ouvre le graphe sur une réplique. */
+  onOpenInGraph?: (nodeId: string | null) => void
+  /** Téléphone (< 768 px, board `Mobile`) : ni rail ni outils de barre, choix au bas de l'écran. */
+  compact?: boolean
 }
 
 const scrollerStyle: CSSProperties = {
@@ -85,6 +106,57 @@ const columnStyle: CSSProperties = {
   boxSizing: 'border-box',
   margin: '0 auto',
   padding: '34px 20px',
+}
+
+const compactColumnStyle: CSSProperties = { ...columnStyle, padding: '20px 14px' }
+
+const chipStyle: CSSProperties = {
+  height: 22,
+  boxSizing: 'border-box',
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '0 8px',
+  borderRadius: 99,
+  border: `1px solid ${redesignHairline.chip}`,
+  fontFamily: redesignFont.mono,
+  fontSize: '10px',
+  letterSpacing: '0.06em',
+  color: redesignText.secondary,
+  whiteSpace: 'nowrap',
+}
+
+const squareButtonStyle: CSSProperties = {
+  width: 44,
+  height: 44,
+  flex: 'none',
+  border: 'none',
+  borderRadius: 6,
+  background: 'transparent',
+  color: redesignText.body,
+  fontSize: '18px',
+  cursor: 'pointer',
+}
+
+const pinnedStyle: CSSProperties = {
+  flex: 'none',
+  maxHeight: '55%',
+  overflowY: 'auto',
+  boxSizing: 'border-box',
+  padding: '9px 14px 14px',
+  borderTop: `1px solid ${redesignHairline.standard}`,
+  background: redesignSurface.base,
+}
+
+const srOnly: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
 }
 
 /**
@@ -156,13 +228,31 @@ export function PlayView(props: PlayViewProps) {
   return <PlayGame {...props} />
 }
 
-function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewProps) {
+function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph, compact = false }: PlayViewProps) {
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
   const bindings = useGraphStore((s) => s.dialogueFlagBindings)
   const gameSystemsState = useGraphViewStore((s) => s.previewGameSystemsState)
   const catalogById = useGraphViewStore((s) => s.previewCatalogById)
   const game = usePlayGame(sceneId)
+
+  // Catalogue des flags : nature (compteur, énumération) et bornes des compteurs.
+  useEffect(() => {
+    let cancelled = false
+    listFlags()
+      .then((res) => {
+        if (cancelled) return
+        const map: PreviewCatalogMap = {}
+        for (const flag of res.flags) map[flag.id] = flag
+        useGraphViewStore.getState().setPreviewCatalogById(map)
+      })
+      .catch(() => {
+        // Sans catalogue, la nature d'un flag se déduit de sa liaison ou de sa valeur.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const railOpen = usePlayStore((s) => s.railOpen)
   const { sheet } = useSceneSheet()
   const { ref: hintsRef, isNarrow: noHints } = useNarrowInlineSize(TOOL_HINTS_MIN_WIDTH)
@@ -194,23 +284,55 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
   const pcName = sheet.pc?.name?.trim() || undefined
 
   const initialEvalState = useMemo(() => buildInitialEvalState(bindings, nodes), [bindings, nodes])
+  const initialGameSystems = useMemo(
+    () => (game.effortBase === null ? gameSystemsState : { ...gameSystemsState, effortPool: game.effortBase }),
+    [gameSystemsState, game.effortBase],
+  )
   const replay = useMemo(
     () =>
       replayPlaythrough(
         { nodes, edges },
         game.steps,
-        { evalState: initialEvalState, gameSystemsState, catalogById, traits: traitValues, playerName: pcName },
+        { evalState: initialEvalState, gameSystemsState: initialGameSystems, catalogById, traits: traitValues, playerName: pcName },
         game.flagOverrides,
+        { reputation: game.reputationOverrides, startNodeId: game.startNodeId },
       ),
-    [nodes, edges, game.steps, game.flagOverrides, initialEvalState, gameSystemsState, catalogById, traitValues, pcName],
+    [
+      nodes,
+      edges,
+      game.steps,
+      game.flagOverrides,
+      game.reputationOverrides,
+      game.startNodeId,
+      initialEvalState,
+      initialGameSystems,
+      catalogById,
+      traitValues,
+      pcName,
+    ],
   )
+
+  useEffect(() => {
+    usePlayStore.getState().markVisited(sceneId, replay.reachedNodeIds)
+  }, [replay.reachedNodeIds, sceneId])
+
+  useEffect(() => {
+    setPlayingAt(sceneId, replay.currentNodeId)
+  }, [replay.currentNodeId, sceneId])
+
+  // Départ de J supprimé ailleurs : ses pas ne valent rien depuis l'ouverture, la partie repart.
+  const startMissing = Boolean(game.startNodeId) && nodes.length > 0 && !nodes.some((node) => node.id === game.startNodeId)
+  useEffect(() => {
+    if (startMissing) usePlayStore.getState().jumpTo(sceneId, [], null)
+  }, [startMissing, sceneId])
 
   // Un pas devenu invalide (édition ailleurs) tronque la partie : le store et le Script suivent.
   useEffect(() => {
+    if (startMissing) return
     if (JSON.stringify(replay.validSteps) !== JSON.stringify(game.steps)) {
       usePlayStore.getState().replaceSteps(sceneId, replay.validSteps)
     }
-  }, [replay.validSteps, game.steps, sceneId])
+  }, [replay.validSteps, game.steps, sceneId, startMissing])
 
   const playerName = upper(pcName ?? 'PJ')
   const place = sheet.place?.name ?? ''
@@ -232,14 +354,17 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
       if (choice.status !== 'playable') return
       const step: Omit<Extract<PlayStepModel, { kind: 'choice' }>, 'kind'> = { choiceIndex: choice.index }
       if (choiceIsTested(choice.choice)) {
-        // Le score du moment est figé dans le pas ; l'issue calculée, sans dé.
+        // Le score du moment est figé dans le pas ; l'issue calculée, sans dé, sauf issue imposée.
         const detail = playthroughTestDetail(String(choice.choice.test), replay.gameSystemsState)
-        step.outcome = detail ? outcomeOfIssue(detail.issue) : DEFAULT_SCRIPT_OUTCOME
+        const calculated = detail ? outcomeOfIssue(detail.issue) : DEFAULT_SCRIPT_OUTCOME
+        const imposed = game.forcedIssue
+        step.outcome = imposed ?? calculated
+        if (imposed !== null && imposed !== calculated) step.forced = true
         if (detail) step.scores = { a: detail.a, b: detail.b }
       }
       store().choose(sceneId, step, choice.key)
     },
-    [store, sceneId, replay.gameSystemsState],
+    [store, sceneId, replay.gameSystemsState, game.forcedIssue],
   )
   const continueLinear = useCallback(() => {
     if (tail.kind === 'continue') store().continueLinear(sceneId)
@@ -247,6 +372,52 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
   const openInScript = useCallback(
     (nodeId: string | null) => onOpenInScript(nodeId ?? replay.currentNodeId),
     [onOpenInScript, replay.currentNodeId],
+  )
+  const openInGraph = useCallback(
+    () => onOpenInGraph?.(replay.currentNodeId),
+    [onOpenInGraph, replay.currentNodeId],
+  )
+
+  // J : la partie devient le plus court chemin jusqu'à la réplique ; jamais atteinte, elle en est le début.
+  const [jumpOpen, setJumpOpen] = useState(false)
+  const openJump = useCallback(() => setJumpOpen(true), [])
+  const jump = useCallback(
+    (nodeId: string) => {
+      setJumpOpen(false)
+      const graph = { nodes, edges }
+      const path = playPathTo(graph, nodeId)
+      if (path) {
+        // Le plus court chemin ignore conditions et effort : on le rejoue avec les réglages de
+        // l'ouverture ; s'il n'y mène pas, la réplique devient le départ de la partie.
+        const opening = <T,>(overrides: Record<number, T>): Record<number, T> =>
+          overrides[0] ? { 0: overrides[0] } : {}
+        const trial = replayPlaythrough(
+          graph,
+          path,
+          { evalState: initialEvalState, gameSystemsState: initialGameSystems, catalogById, traits: traitValues, playerName: pcName },
+          opening(game.flagOverrides),
+          { reputation: opening(game.reputationOverrides) },
+        )
+        if (trial.currentNodeId === nodeId && trial.validSteps.length === path.length) {
+          // Issue imposée par le chemin : forcée seulement si elle diffère du calcul, scores figés.
+          const steps = trial.validSteps.map((step, index): PlayStepModel => {
+            const resolution = trial.steps.find((replayed) => replayed.index === index)?.resolution
+            if (step.kind !== 'choice' || !resolution) return step
+            return {
+              kind: 'choice',
+              choiceIndex: step.choiceIndex,
+              outcome: resolution.outcome,
+              ...(resolution.detail ? { scores: { a: resolution.detail.a, b: resolution.detail.b } } : {}),
+              ...(resolution.outcome !== resolution.calculated ? { forced: true } : {}),
+            }
+          })
+          store().jumpTo(sceneId, steps, null)
+          return
+        }
+      }
+      store().jumpTo(sceneId, [], nodeId)
+    },
+    [nodes, edges, store, sceneId, game.flagOverrides, game.reputationOverrides, initialEvalState, initialGameSystems, catalogById, traitValues, pcName],
   )
 
   const keyRef = useRef<(event: KeyboardEvent) => void>(() => {})
@@ -261,7 +432,13 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
       }
       if (tail.kind !== 'choices') return
       const choice = tail.choices[digit - 1]
-      if (!choice || choice.status !== 'playable') return
+      if (!choice) return
+      if (choice.status === 'empty') {
+        event.preventDefault()
+        openInScript(tail.node.id)
+        return
+      }
+      if (choice.status !== 'playable') return
       event.preventDefault()
       choose(choice)
       return
@@ -277,9 +454,19 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
       restart()
       return
     }
-    if (letter === 'd' && !event.repeat) {
+    if (letter === 'd' && !event.repeat && !compact) {
       event.preventDefault()
       toggleRail()
+      return
+    }
+    if ((event.code === 'KeyJ' || letter === 'j') && !event.repeat) {
+      event.preventDefault()
+      openJump()
+      return
+    }
+    if ((event.code === 'KeyG' || letter === 'g') && !event.repeat && onOpenInGraph) {
+      event.preventDefault()
+      openInGraph()
       return
     }
     if (event.key === 'Enter' && tail.kind === 'continue') {
@@ -351,19 +538,45 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
     [nodeById],
   )
 
-  // Seuls les flags booléens se cochent ; compteurs et chaînes relèvent du tiroir de simulation (lot C).
+  // Les booléens se cochent dans FLAGS ; compteurs, énumérations et textes vont dans AUTRES FLAGS.
+  const bindingById = useMemo(() => new Map(bindings.map((binding) => [binding.flagId, binding])), [bindings])
+  const flagEntries = useMemo(
+    () =>
+      Object.entries(replay.evalState.flags).map(([id, value]) => {
+        const meta = catalogById?.[id]
+        return { id, value, meta, kind: classifyPlayFlag(value, bindingById.get(id), meta) }
+      }),
+    [replay.evalState.flags, catalogById, bindingById],
+  )
   const flags = useMemo<PlayRailFlag[]>(
     () =>
-      Object.entries(replay.evalState.flags)
-        .filter(([, value]) => typeof value === 'boolean')
-        .map(([id, value]) => {
+      flagEntries
+        .filter((entry) => entry.kind === 'bool')
+        .map(({ id, value }) => {
           const on = value === true
           const source = replay.flagSources[id]
           return { id, on, state: !on ? 'NON POSÉ' : source ? `POSÉ · ${upper(titleOf(source))}` : 'POSÉ' }
         }),
-    [replay.evalState.flags, replay.flagSources, titleOf],
+    [flagEntries, replay.flagSources, titleOf],
   )
-  const setFlag = useCallback((flagId: string, value: boolean) => store().setFlag(sceneId, flagId, value), [store, sceneId])
+  const otherFlags = useMemo<PlaySimFlag[]>(
+    () =>
+      flagEntries
+        .filter((entry) => entry.kind !== 'bool')
+        .map(({ id, value, meta, kind }) => {
+          if (kind === 'compteur') {
+            const numeric = typeof value === 'number' ? value : Number(value)
+            return { id, kind, value: Number.isFinite(numeric) ? numeric : 0, ...counterBounds(meta) }
+          }
+          if (kind === 'enum') return { id, kind, value: String(value), options: meta?.enumValues ?? [] }
+          return { id, kind: 'texte' as const, value: String(value) }
+        }),
+    [flagEntries],
+  )
+  const setFlag = useCallback(
+    (flagId: string, value: boolean | number | string) => store().setFlag(sceneId, flagId, value),
+    [store, sceneId],
+  )
 
   // Respect et influence du locuteur de la réplique courante : base éditée + deltas joués.
   const currentSpeaker = (() => {
@@ -444,8 +657,105 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
     return entries
   }, [replay.steps, tail])
 
+  // Simulation (lot C) : ce que réglait le tiroir de l'ancien aperçu de scénario.
+  const graphKeys = useMemo(() => collectKeysFromGraphNodes(nodes), [nodes])
+  const effortShown = replay.gameSystemsState.effortPool
+  const setEffort = useCallback(
+    (shown: number) => {
+      const base = game.effortBase ?? gameSystemsState.effortPool
+      store().setEffortBase(sceneId, base + (shown - effortShown))
+    },
+    [store, sceneId, game.effortBase, gameSystemsState.effortPool, effortShown],
+  )
+  const reputation = useMemo(
+    () =>
+      graphKeys.reputationKeys.map((key) => {
+        const [axis = key, faction = ''] = key.split('::')
+        return { key, axis, faction, value: replay.evalState.reputation[key] ?? 0 }
+      }),
+    [graphKeys.reputationKeys, replay.evalState.reputation],
+  )
+  const setReputation = useCallback(
+    (key: string, value: number) => store().setReputation(sceneId, key, value),
+    [store, sceneId],
+  )
+  const hasTests = useMemo(() => nodes.some((node) => choicesOfNode(node).some((choice) => choiceIsTested(choice))), [nodes])
+  const setForcedIssue = useCallback(
+    (outcome: ScriptOutcome | null) => store().setForcedIssue(sceneId, outcome),
+    [store, sceneId],
+  )
+  const hasConditions = useMemo(
+    () =>
+      nodes.some((node) => {
+        const data = node.data as { visibilityConditions?: { items?: unknown[] } } | undefined
+        if (data?.visibilityConditions?.items?.length) return true
+        return choicesOfNode(node).some(
+          (choice) => ((choice as { visibilityConditions?: { items?: unknown[] } }).visibilityConditions?.items?.length ?? 0) > 0,
+        )
+      }),
+    [nodes],
+  )
+  const visibility = useMemo(
+    () => (hasConditions ? computeDialoguePreviewCounts(nodes, replay.evalState, true) : null),
+    [hasConditions, nodes, replay.evalState],
+  )
+  const limits = useMemo(
+    () => collectPreviewSimulationLimits({ reputation_values: replay.gameSystemsState.reputationValues }),
+    [replay.gameSystemsState.reputationValues],
+  )
+  const history = useMemo(() => {
+    const clearedAt = game.historyClearedAt
+    if (replay.effects.length === 0 && clearedAt === null) return null
+    const lines = replay.effects.filter((entry) => clearedAt === null || entry.position >= clearedAt).flatMap((entry) => entry.lines)
+    return { lines, cleared: clearedAt !== null }
+  }, [replay.effects, game.historyClearedAt])
+  const clearHistory = useCallback(() => store().clearHistory(sceneId), [store, sceneId])
+
+  const graph = useMemo(() => ({ nodes, edges }), [nodes, edges])
+  const coverageStats = useMemo(
+    () => computePlaythroughCoverage(graph, replay.evalState, game.visited, game.tested),
+    [graph, replay.evalState, game.visited, game.tested],
+  )
+  const testedCount = coverageStats.totalAccessibleChoiceCount - coverageStats.untestedChoiceCount
+  const coverage = useMemo(() => {
+    if (coverageStats.totalDialogueNodes === 0) return null
+    const untested: PlaySimUntested[] = listUntestedChoices(graph, replay.evalState, game.tested).map((ref) => ({
+      key: ref.key,
+      nodeId: ref.nodeId,
+      label: `${upper(titleOf(ref.nodeId))} · RÉPONSE ${pad2(ref.choiceIndex + 1)}`,
+    }))
+    return {
+      seen: coverageStats.visitedNodeCount,
+      total: coverageStats.totalDialogueNodes,
+      tested: testedCount,
+      testable: coverageStats.totalAccessibleChoiceCount,
+      untested,
+    }
+  }, [coverageStats, testedCount, graph, replay.evalState, game.tested, titleOf])
+  const goToUntested = useCallback((item: PlaySimUntested) => jump(item.nodeId), [jump])
+
   const lastStep = replay.steps[replay.steps.length - 1]
   const colorOf = (speaker: string) => speakerColor(speaker, npcs)
+  const startTitle = replay.startOverridden && replay.startId ? upper(titleOf(replay.startId)) : null
+
+  // Annonce polie : la réplique atteinte, précédée de la résolution du dernier pas.
+  const announcement = (() => {
+    const resolved = lastStep ? `${traceSub(lastStep)}. ` : ''
+    if (tail.kind === 'choices' || tail.kind === 'continue')
+      return `${resolved}${tail.node.title}, ${tail.node.speaker || 'locuteur à préciser'}.`
+    if (tail.kind === 'missing') return `${resolved}Suite à écrire.`
+    if (tail.kind === 'end') return `${resolved}Fin de la scène.`
+    return ''
+  })()
+
+  const buttonHeight = compact ? 44 : 30
+
+  const chips = useMemo(() => {
+    const list: string[] = []
+    if (relation) for (const row of relation.rows) list.push(`${upper(row.name)} ${row.value}`)
+    for (const flag of flags) if (flag.on) list.push(`FLAG ${flag.id}`)
+    return list
+  }, [relation, flags])
 
   return (
     <div ref={rootRef} data-testid="play-view" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -469,6 +779,7 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
           crumbSlot,
         )}
       {toolsSlot &&
+        !compact &&
         createPortal(
           <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <button
@@ -504,9 +815,38 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
           </span>,
           toolsSlot,
         )}
-      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <div role="status" aria-live="polite" data-testid="play-announcer" style={srOnly}>
+        {announcement}
+      </div>
+      {compact && (
+        <div
+          data-testid="play-chips"
+          style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 5, padding: '0 9px 0 14px' }}
+        >
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 5, padding: '9px 0' }}>
+            {chips.map((chip) => (
+              <span key={chip} style={chipStyle}>
+                {chip}
+              </span>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label="Revenir d'un choix"
+            aria-disabled={!canGoBack || undefined}
+            onClick={back}
+            style={{ ...squareButtonStyle, color: canGoBack ? redesignText.body : redesignText.label }}
+          >
+            ↶
+          </button>
+          <button type="button" aria-label="Rejouer la partie" aria-keyshortcuts="R" onClick={restart} style={squareButtonStyle}>
+            ↺
+          </button>
+        </div>
+      )}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: compact ? 'column' : 'row' }}>
         <div ref={scrollerRef} data-testid="play-scroller" style={scrollerStyle}>
-          <div style={columnStyle}>
+          <div style={compact ? compactColumnStyle : columnStyle}>
             {tail.kind === 'empty' ? (
               <p data-testid="play-empty" style={{ ...endTextStyle, fontSize: '17px' }}>
                 Cette scène n'a encore aucune réplique : rien à jouer. Écrivez l'ouverture dans le script.
@@ -514,7 +854,7 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
             ) : (
               <>
                 <PlayMarkerLine
-                  prefix="DÉBUT DE LA SCÈNE"
+                  prefix={startTitle ? `DÉBUT DE LA PARTIE À ${startTitle}` : 'DÉBUT DE LA SCÈNE'}
                   flag={(replay.steps.length > 0 ? replay.steps[0].entry : replay.currentEntry)?.flag}
                 />
                 {replay.steps.map((step) => (
@@ -527,6 +867,7 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
                     onForce={force}
                     onOpenInScript={openInScript}
                     resolutionRef={step === lastStep ? lastResolutionRef : undefined}
+                    compact={compact}
                   />
                 ))}
                 {(tail.kind === 'choices' || tail.kind === 'continue') && (
@@ -539,25 +880,26 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
                     <div data-testid="play-current">
                       <PlayEntryLines entry={replay.currentEntry} opening={replay.steps.length === 0} />
                       <PlayNodeLine node={tail.node} color={colorOf(tail.node.speaker)} place={place} />
-                      {tail.kind === 'choices' ? (
-                        <PlayChoices
-                          playerName={playerName}
-                          choices={tail.choices}
-                          tested={game.tested}
-                          traits={traitValues}
-                          onChoose={choose}
-                          onOpenEmpty={() => openInScript(tail.node.id)}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          aria-keyshortcuts="Enter"
-                          onClick={continueLinear}
-                          style={{ ...toolButtonStyle(30), gap: 9, padding: '0 12px', marginTop: 14 }}
-                        >
-                          Continuer<span style={keyHintStyle}>ENTRÉE</span>
-                        </button>
-                      )}
+                      {!compact &&
+                        (tail.kind === 'choices' ? (
+                          <PlayChoices
+                            playerName={playerName}
+                            choices={tail.choices}
+                            tested={game.tested}
+                            traits={traitValues}
+                            onChoose={choose}
+                            onOpenEmpty={() => openInScript(tail.node.id)}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            aria-keyshortcuts="Enter"
+                            onClick={continueLinear}
+                            style={{ ...toolButtonStyle(30), gap: 9, padding: '0 12px', marginTop: 14 }}
+                          >
+                            Continuer<span style={keyHintStyle}>ENTRÉE</span>
+                          </button>
+                        ))}
                     </div>
                   </PlayStepSection>
                 )}
@@ -577,13 +919,13 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
                       <button
                         type="button"
                         onClick={() => openInScript(tail.parentNodeId)}
-                        style={{ ...toolButtonStyle(30), gap: 9, padding: '0 12px' }}
+                        style={{ ...toolButtonStyle(buttonHeight), gap: 9, padding: '0 12px' }}
                       >
-                        Écrire la suite dans le script<span style={keyHintStyle}>CTRL+CLIC</span>
+                        Écrire la suite dans le script{!compact && <span style={keyHintStyle}>CTRL+CLIC</span>}
                       </button>
                       {canGoBack && (
-                        <button type="button" onClick={back} style={{ ...toolButtonStyle(30), gap: 9, padding: '0 12px' }}>
-                          ↶ Revenir d'un choix
+                        <button type="button" onClick={back} style={{ ...toolButtonStyle(buttonHeight), gap: 9, padding: '0 12px' }}>
+                          {compact ? 'Choisir une autre réponse' : "↶ Revenir d'un choix"}
                         </button>
                       )}
                     </div>
@@ -596,9 +938,14 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
                   <section ref={tailRef} aria-label="Fin de la scène" data-testid="play-end" style={endBoxStyle}>
                     <span style={{ ...monoText(10, '0.08em'), color: redesignText.label }}>FIN DE LA SCÈNE</span>
                     <p style={endTextStyle}>La scène se termine ici.</p>
+                    {coverage && coverage.testable > 0 && (
+                      <span data-testid="play-end-coverage" style={{ ...monoText(10, '0.08em'), color: redesignText.secondary }}>
+                        RÉPONSES TESTÉES {coverage.tested} / {coverage.testable}
+                      </span>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 5 }}>
-                      <button type="button" onClick={restart} style={{ ...toolButtonStyle(30), gap: 9, padding: '0 12px' }}>
-                        Rejouer depuis le début<span style={keyHintStyle}>R</span>
+                      <button type="button" onClick={restart} style={{ ...toolButtonStyle(buttonHeight), gap: 9, padding: '0 12px' }}>
+                        Rejouer depuis le début{!compact && <span style={keyHintStyle}>R</span>}
                       </button>
                     </div>
                   </section>
@@ -607,21 +954,69 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript }: PlayViewPro
             )}
           </div>
         </div>
-        <PlayRail
-          open={railOpen}
-          onToggle={toggleRail}
-          flags={flags}
-          onFlag={setFlag}
-          relation={relation}
-          onRelation={setRelation}
-          playerName={playerName}
-          traits={traits}
-          onTrait={setTrait}
-          scores={scores}
-          onScore={setScore}
-          trace={trace}
-        />
+        {compact && (tail.kind === 'choices' || tail.kind === 'continue') && (
+          <div data-testid="play-pinned" style={pinnedStyle}>
+            {tail.kind === 'choices' ? (
+              <PlayChoices
+                compact
+                playerName={playerName}
+                choices={tail.choices}
+                tested={game.tested}
+                traits={traitValues}
+                onChoose={choose}
+                onOpenEmpty={() => openInScript(tail.node.id)}
+              />
+            ) : (
+              <button
+                type="button"
+                aria-keyshortcuts="Enter"
+                onClick={continueLinear}
+                style={{ ...toolButtonStyle(44), width: '100%', justifyContent: 'center' }}
+              >
+                Continuer
+              </button>
+            )}
+          </div>
+        )}
+        {!compact && (
+          <PlayRail
+            open={railOpen}
+            onToggle={toggleRail}
+            flags={flags}
+            onFlag={setFlag}
+            relation={relation}
+            onRelation={setRelation}
+            playerName={playerName}
+            traits={traits}
+            onTrait={setTrait}
+            scores={scores}
+            onScore={setScore}
+            trace={trace}
+            onJump={openJump}
+            onOpenGraph={openInGraph}
+            simulation={
+              <PlaySimulation
+                effort={graphKeys.usesEffort ? effortShown : null}
+                onEffort={setEffort}
+                reputation={reputation}
+                onReputation={setReputation}
+                otherFlags={otherFlags}
+                onFlag={setFlag}
+                hasTests={hasTests}
+                forcedIssue={game.forcedIssue}
+                onForcedIssue={setForcedIssue}
+                visibility={visibility}
+                limits={limits}
+                history={history}
+                onClearHistory={clearHistory}
+                coverage={coverage}
+                onUntested={goToUntested}
+              />
+            }
+          />
+        )}
       </div>
+      <JumpToNodeModal isOpen={jumpOpen} onClose={() => setJumpOpen(false)} onSelectNodeId={jump} />
     </div>
   )
 }

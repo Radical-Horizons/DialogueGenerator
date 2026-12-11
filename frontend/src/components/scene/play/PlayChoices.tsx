@@ -3,7 +3,11 @@
  * (SUITE ÉCRITE…) et « ✓ TESTÉ » pour un choix déjà joué dans la session. Un choix verrouillé est
  * grisé, cadenas et raison en clair ; une réponse vide renvoie au Script. Une puce de trait
  * satisfaite devient « EMPATHIQUE ≥ 5 ✓ » (lot B, vue Jouer seulement).
+ *
+ * Lot C : au téléphone (`compact`, board `Mobile`), « RÉPONDRE — n CHOIX », rangées de 52 px au
+ * moins, mécaniques sur une ligne mono ; la raison d'un verrou est liée à sa rangée.
  */
+import { useId } from 'react'
 import {
   redesignAccent,
   redesignControl,
@@ -45,6 +49,18 @@ const rowGrid = {
   fontFamily: 'inherit',
 }
 
+/** Rangée du téléphone (board `Mobile`) : 52 px au moins, numéro dans une colonne de 18 px. */
+const compactRow = {
+  ...rowGrid,
+  minHeight: 52,
+  gridTemplateColumns: '18px minmax(0, 1fr)',
+  columnGap: 9,
+  alignItems: 'center',
+  padding: '9px 12px',
+}
+
+const compactKey = { ...monoText(11, '0'), color: redesignText.label }
+
 /** Puce de trait (`trait-<index>`) satisfaite par les traits du PJ. */
 function traitChipSatisfied(choice: ScriptChoice, anchor: string, traits: Record<string, number>): boolean {
   const match = /^trait-(\d+)$/.exec(anchor)
@@ -70,6 +86,7 @@ export function PlayChoices({
   traits,
   onChoose,
   onOpenEmpty,
+  compact = false,
 }: {
   playerName: string
   choices: PlayChoiceView[]
@@ -79,21 +96,35 @@ export function PlayChoices({
   onChoose: (choice: PlayChoiceView) => void
   /** Réponse vide : l'écrire dans le Script. */
   onOpenEmpty: () => void
+  /** Téléphone (< 768 px, board `Mobile`). */
+  compact?: boolean
 }) {
   const keyed = Math.min(choices.length, 9)
+  const reasonBase = useId()
+  const row = compact ? compactRow : rowGrid
   return (
-    <div style={{ marginTop: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 9 }}>
-        <span style={{ ...monoText(10, '0.12em'), color: redesignText.label, textTransform: 'uppercase' }}>
-          {`${playerName} — CHOISIR UNE RÉPONSE`}
-        </span>
-        <span style={{ ...monoText(10, '0.06em'), color: redesignText.label }}>
-          {keyed > 1 ? `1–${keyed} AU CLAVIER` : '1 AU CLAVIER'}
-        </span>
-      </div>
-      <ol aria-label="Réponses" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 9 }}>
+    <div style={compact ? undefined : { marginTop: 14 }}>
+      {compact ? (
+        <div style={{ ...monoText(10, '0.12em'), color: redesignText.label, marginBottom: 5 }}>
+          {`RÉPONDRE — ${choices.length} CHOIX`}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 9 }}>
+          <span style={{ ...monoText(10, '0.12em'), color: redesignText.label, textTransform: 'uppercase' }}>
+            {`${playerName} — CHOISIR UNE RÉPONSE`}
+          </span>
+          <span style={{ ...monoText(10, '0.06em'), color: redesignText.label }}>
+            {keyed > 1 ? `1–${keyed} AU CLAVIER` : '1 AU CLAVIER'}
+          </span>
+        </div>
+      )}
+      <ol
+        aria-label="Réponses"
+        style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: compact ? 5 : 9 }}
+      >
         {choices.map((choice) => {
           const key = choice.index < 9 ? String(choice.index + 1) : ''
+          const reasonId = `${reasonBase}-${choice.index}`
           if (choice.status === 'empty') {
             return (
               <li key={choice.key} data-testid="play-choice" data-status="empty">
@@ -101,16 +132,16 @@ export function PlayChoices({
                   type="button"
                   onClick={onOpenEmpty}
                   style={{
-                    ...rowGrid,
-                    gridTemplateColumns: '26px minmax(0, 1fr) auto',
+                    ...row,
+                    gridTemplateColumns: compact ? '18px minmax(0, 1fr) auto' : '26px minmax(0, 1fr) auto',
                     alignItems: 'center',
-                    padding: '9px 14px',
+                    padding: compact ? '9px 12px' : '9px 14px',
                     border: `1px dashed ${redesignPalette.border}`,
                     background: 'transparent',
                     cursor: 'pointer',
                   }}
                 >
-                  <span aria-hidden="true" style={keyBox(true)}>{key}</span>
+                  <span aria-hidden="true" style={compact ? compactKey : keyBox(true)}>{key}</span>
                   <span style={{ fontSize: '14.5px', fontStyle: 'italic', color: redesignText.muted }}>
                     Réponse vide — rien à jouer ici, l'écrire dans le script ›
                   </span>
@@ -126,11 +157,13 @@ export function PlayChoices({
               <li key={choice.key} data-testid="play-choice" data-status="locked">
                 <div
                   role="button"
+                  tabIndex={0}
                   aria-disabled="true"
+                  aria-describedby={reasonId}
                   title="Réponse verrouillée"
-                  style={{ ...rowGrid, border: `1px solid ${redesignHairline.strong}`, cursor: 'not-allowed' }}
+                  style={{ ...row, border: `1px solid ${redesignHairline.strong}`, cursor: 'not-allowed' }}
                 >
-                  <span aria-hidden="true" style={keyBox(true)}>{key}</span>
+                  <span aria-hidden="true" style={compact ? compactKey : keyBox(true)}>{key}</span>
                   <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 9 }}>
                     <span style={{ fontSize: '15px', lineHeight: 1.5, color: redesignText.label }}>
                       <DialogueLineText text={choice.text} narrationColor={redesignText.label} />
@@ -145,7 +178,9 @@ export function PlayChoices({
                       }}
                     >
                       <LockIcon />
-                      <span data-testid="play-choice-reason">{choice.reason ?? 'Condition non satisfaite'}</span>
+                      <span id={reasonId} data-testid="play-choice-reason">
+                        {choice.reason ?? 'Condition non satisfaite'}
+                      </span>
                       <span style={{ flex: 1 }} />
                       <span style={{ color: redesignText.label, whiteSpace: 'nowrap' }}>VERROUILLÉE</span>
                     </span>
@@ -162,18 +197,25 @@ export function PlayChoices({
                 type="button"
                 onClick={() => onChoose(choice)}
                 style={{
-                  ...rowGrid,
+                  ...row,
                   border: `1px solid ${redesignControl.border}`,
                   background: 'transparent',
                   color: 'inherit',
                   cursor: 'pointer',
                 }}
               >
-                <span aria-hidden="true" style={keyBox(false)}>{key}</span>
-                <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                  <span style={{ fontSize: '15px', lineHeight: 1.5, color: redesignText.body }}>
+                <span aria-hidden="true" style={compact ? compactKey : keyBox(false)}>{key}</span>
+                <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: compact ? 3 : 9 }}>
+                  <span style={{ fontSize: '15px', lineHeight: compact ? 1.45 : 1.5, color: redesignText.body }}>
                     <DialogueLineText text={choice.text} />
                   </span>
+                  {compact ? (
+                    (chips.length > 0 || tested[choice.key]) && (
+                      <span style={{ ...monoText(10, '0.04em'), color: redesignText.muted }}>
+                        {[...chips.map((chip) => chip.label), ...(tested[choice.key] ? ['✓ TESTÉ'] : [])].join(' · ')}
+                      </span>
+                    )
+                  ) : (
                   <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
                     {chips.map((chip) => {
                       const ok = traitChipSatisfied(choice.choice, chip.anchor, traits)
@@ -205,6 +247,7 @@ export function PlayChoices({
                       {state.label}
                     </span>
                   </span>
+                  )}
                 </span>
               </button>
             </li>

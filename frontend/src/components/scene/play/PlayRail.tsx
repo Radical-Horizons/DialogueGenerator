@@ -2,19 +2,22 @@
  * Rail « ÉTAT DE LA PARTIE » (board `Jouer`), 260 px, replié en 40 px par son bouton ou par D :
  * flags (cocher en impose un à la position courante ; « POSÉ · TITRE » quand une réplique l'a
  * posé), respect et influence du locuteur courant envers le PJ, traits du PJ, scores des tests de
- * la réplique courante (éditables, partagés avec l'aperçu de scénario), trace des choix et aide.
+ * la réplique courante (éditables), trace des choix et aide.
+ *
+ * Lot C : les sections de simulation (`PlaySimulation`) s'insèrent sous les scores ; l'aide gagne
+ * J et G, cliquables.
  */
 import {
   redesignAccent,
   redesignControl,
-  redesignFont,
   redesignHairline,
   redesignState,
-  redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { useId, useState } from 'react'
+import { useId, type ReactNode } from 'react'
 import { monoText } from '../script/scriptModel'
+import { sectionLabel, sectionStyle } from './playModel'
+import { CenteredBar, RailNumberInput } from './playRailParts'
 
 export interface PlayRailFlag {
   id: string
@@ -57,97 +60,15 @@ export interface PlayRailTraceEntry {
   forced: boolean
 }
 
-const sectionStyle = {
-  display: 'flex',
-  flexDirection: 'column' as const,
-  gap: 5,
-  paddingTop: 9,
-  borderTop: `1px solid ${redesignHairline.standard}`,
-}
-
-const sectionLabel = { ...monoText(10, '0.1em'), color: redesignText.label }
-
-const numberInputStyle = {
-  width: 40,
-  height: 22,
-  flex: 'none',
-  boxSizing: 'border-box' as const,
-  padding: '0 3px',
-  borderRadius: 6,
-  border: `1px solid ${redesignControl.inputBorder}`,
-  background: redesignSurface.panel,
-  color: redesignText.strong,
-  fontFamily: redesignFont.mono,
-  fontSize: '11px',
-  textAlign: 'right' as const,
-}
-
-/**
- * Nombre éditable du rail : le brouillon reste tel que tapé (vide, « - ») ; seule une valeur finie
- * part dans l'état de la partie (ramenée dans `[min, max]`), et une saisie invalide reprend la
- * valeur courante en quittant le champ. Hors saisie, le champ montre la valeur du rendu même :
- * recopiée par un effet, elle avait une image de retard après un choix.
- */
-function RailNumberInput({
-  label,
-  value,
-  onValue,
-  width = 40,
-  min,
-  max,
-}: {
-  label: string
-  value: number
-  onValue: (value: number) => void
-  width?: number
-  min?: number
-  max?: number
-}) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const parse = (text: string) => (text.trim() === '' ? NaN : Number(text))
-  const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n))
-  return (
-    <input
-      type="number"
-      className="dg-rail-number"
-      aria-label={label}
-      min={min}
-      max={max}
-      value={draft ?? String(value)}
-      onChange={(event) => {
-        const text = event.target.value
-        setDraft(text)
-        const parsed = parse(text)
-        if (Number.isFinite(parsed)) onValue(clamp(parsed))
-      }}
-      onBlur={() => setDraft(null)}
-      style={{ ...numberInputStyle, width }}
-    />
-  )
-}
-
-/**
- * Barre centrée sur 0 (board `Jouer`) : graduation au milieu, remplissage vers la droite pour une
- * valeur positive, vers la gauche pour une négative, borné à `limit`.
- */
-function CenteredBar({ value, limit, color }: { value: number; limit: number; color: string }) {
-  const span = (Math.min(limit, Math.abs(value)) / limit) * 50
-  return (
-    <span aria-hidden="true" style={{ position: 'relative', height: 4, borderRadius: 99, background: redesignHairline.strong }}>
-      <span style={{ position: 'absolute', left: '50%', top: -3, width: 1, height: 10, background: redesignHairline.keycap }} />
-      <span
-        style={{
-          position: 'absolute',
-          top: 0,
-          height: 4,
-          borderRadius: 99,
-          left: `${value >= 0 ? 50 : 50 - span}%`,
-          width: `${span}%`,
-          background: color,
-        }}
-      />
-    </span>
-  )
+const helpButtonStyle = {
+  ...monoText(10, '0.05em'),
+  minHeight: 24,
+  padding: 0,
+  border: 'none',
+  background: 'transparent',
+  color: redesignText.secondary,
+  textAlign: 'left' as const,
+  cursor: 'pointer',
 }
 
 /** Échelle des traits : celle des données (`traitRequirements[].minValue`, −100 à +100). */
@@ -169,6 +90,9 @@ export function PlayRail({
   scores,
   onScore,
   trace,
+  simulation,
+  onJump,
+  onOpenGraph,
 }: {
   open: boolean
   onToggle: () => void
@@ -184,6 +108,12 @@ export function PlayRail({
   scores: PlayRailScore[]
   onScore: (score: PlayRailScore, value: number) => void
   trace: PlayRailTraceEntry[]
+  /** Sections de simulation (lot C), sous les scores. */
+  simulation?: ReactNode
+  /** J : aller à une réplique. */
+  onJump: () => void
+  /** G : la réplique courante dans le graphe. */
+  onOpenGraph: () => void
 }) {
   const relationLabelId = useId()
   return (
@@ -385,6 +315,8 @@ export function PlayRail({
             </div>
           )}
 
+          {simulation}
+
           <div style={{ ...sectionStyle, flex: 'none' }}>
             <span style={sectionLabel}>TRACE DES CHOIX</span>
             <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
@@ -427,6 +359,12 @@ export function PlayRail({
               RETOUR ARRIÈRE · REVENIR · R · REJOUER
               <br />D · REPLIER CE PANNEAU
             </span>
+            <button type="button" onClick={onJump} aria-keyshortcuts="J" style={helpButtonStyle}>
+              J · ALLER À UNE RÉPLIQUE
+            </button>
+            <button type="button" onClick={onOpenGraph} aria-keyshortcuts="G" style={helpButtonStyle}>
+              G · OUVRIR DANS LE GRAPHE
+            </button>
           </div>
         </div>
       ) : (

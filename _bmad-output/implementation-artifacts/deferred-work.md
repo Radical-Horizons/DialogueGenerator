@@ -746,12 +746,12 @@
   summary: `CLAUDE.md` (« Faits techniques appris ») ne dit rien du routage des toasts de scène (`placement: 'scene'`, `registerSceneRegion`, repli global au démontage de la dernière région).
   evidence: revue de 20.10 (blind hunter) ; fichier de contexte agent, hors du diff d'une story.
 
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-24c-jouer-parite.md`
+  summary: Entre 768 et 1023 px, les contrôles de la vue Jouer (outils de la barre de vue, champs du rail, liens d'aide, réponses non testées) restent à 22–30 px de haut, sous les 44 px du README § 11 ; au téléphone (< 768 px) le rail n'est pas monté et les cibles font 44 px.
+  evidence: revue 20.24c, constat 4 ; même arbitrage que la barre d'état de 20.5d (hauteur du chrome du board `Main`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: Jouer ne simule pas le forçage par l'influence (`allowInfluenceForcing`, `influenceThreshold`) : une réponse verrouillée qui se forcerait avec assez d'influence reste verrouillée dans la partie.
   evidence: hors du lot B par décision de spec (« Never ») ; l'influence par locuteur existe désormais dans le rejeu (`replayPlaythrough`, `relations`), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
-  summary: "Story 20.24, lot C (parité avec l'aperçu actuel, téléphone, bouton P), pour que rien de l'aperçu de scénario ne disparaisse. Tiroir D de l'état éditable : effort, réputation FR94 et `axis::faction`, flags compteur et énumération, issue imposée aux tests à venir, synthèse de visibilité, limites de simulation, historique des effets effaçable. Liste des choix non testés et couverture. J (aller à une réplique, `JumpToNodeModal`) et G (ouvrir dans le graphe, `openInGraph`). Téléphone < 768 px d'après le board `Mobile` : choix en bas, cibles ≥ 44 px, « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE », preuve Playwright 375 px. En scène, « Aperçu de scénario (P) », le bouton « Jouer » de la barre du graphe et « Preview scénario » de Qualités ▾ ouvrent la vue Jouer ; spec e2e et ligne du README § 13 (« Aperçu de scénario (P) → Vue Jouer ») cochée ; décider du sort de la surimpression de `/`."
-  evidence: découpage décidé par l'auteur le 2026-12-11. Inventaire de l'aperçu : `components/graph/playthrough/*` (touches 1–4, ENTRÉE et ESPACE, RETOUR ARRIÈRE et ALT+←, R, D, G, J, ?, ÉCHAP) ; bug connu, les nœuds de test avancent deux fois (`useScenarioPlaythrough.ts:90-94` et `ScenarioPlaythroughOverlay.tsx:118-127`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Réponse à test structuré FR94 (`skillCheck`, sans chaîne `test`) — Jouer suit la branche calculée par les scores du rail, le Script suit `targetNode` : les deux vues divergent (non vérifié en usage réel, gravité medium si avéré).
   evidence: `playthroughReplay.ts` (branche `result.nextNodeId`) contre `resolveScriptPath` ; trancher en ouvrant une scène qui porte un `skillCheck` structuré et en comparant ALT+3 puis ALT+1.
@@ -761,9 +761,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Après un renvoi vers une réplique déjà lue, le Script s'arrête (fin « return ») alors que la partie continue : les choix joués au-delà ne s'y voient pas.
   evidence: `resolveScriptPath` finit sur un nœud déjà montré ; `replayPlaythrough` n'a pas cette borne.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
-  summary: Accessibilité de Jouer — annonce de la nouvelle réplique et de la résolution (`aria-live`), raison du verrou liée à la rangée (`aria-describedby`), chiffre d'une réponse vide sans effet alors que le clic ouvre le Script ; ALT+1 depuis Jouer ne fait pas défiler le Script jusqu'à la réplique courante.
-  evidence: revue 20.24a, constats 14 et 16.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: "`read_trait_axes` (route `GET /api/v1/gdd-fiches/trait-axes/{id}`) ne lit que le monolithe `Axes_de_caractère.json` : découpée en shards, la base rendrait une liste vide sans rien dire (traits à 0)."
   evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."

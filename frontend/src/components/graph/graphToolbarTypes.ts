@@ -80,8 +80,7 @@ export interface GraphToolbarToolsRowProps {
   showShortcutsTooltip: boolean
   setShowShortcutsTooltip: React.Dispatch<React.SetStateAction<boolean>>
   selectedNodeId: string | null
-  /** Mode playthrough VN actif. */
-  scenarioPlaythroughActive?: boolean
+  /** « Jouer » : ouvre la vue Jouer de la scène. */
   onToggleScenarioPlaythrough?: () => void
 }
 

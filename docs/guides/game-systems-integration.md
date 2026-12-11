@@ -46,7 +46,7 @@ La logique d'évaluation est **déterministe** (services Python + utilitaires Ty
 
 ## Preview scénario avec stats simulées
 
-Le panneau **Preview** (`DialoguePreviewPanel`) et le store `graphViewStore.previewGameSystemsState` permettent de simuler :
+Le store `graphViewStore.previewGameSystemsState` (et la vue Jouer, qui en part) permet de simuler :
 
 | Champ | Défaut | Usage |
 |-------|--------|-------|
@@ -213,35 +213,27 @@ Kind `faction_title` : doit référencer `Flag_faction_titre_{faction}` ou un `t
 
 ---
 
-## Preview scénario (mode Visual Novel)
+## Vue Jouer (ancien « Preview scénario »)
 
-Le menu **Actions → 👁 Preview scénario** (toolbar graphe) ouvre un overlay plein écran qui simule le parcours joueur sans sauvegarder le document.
+**P**, le bouton **Jouer** de la barre du graphe et **Qualités ▾ → Preview scénario** ouvrent la vue
+Jouer de la scène (story 20.24) ; la surimpression plein écran a été retirée au lot C. La partie est
+une suite de pas rejouée par `replayPlaythrough` (`utils/playthroughReplay.ts`) sur les mêmes
+évaluateurs (`skillChecks`, `effortPreview`, `visibilityConditions`, `choiceEffects`) ; rien n'est
+écrit dans le document.
 
-| Composant | Rôle |
-|-----------|------|
-| `ScenarioPlaythroughOverlay` | Coque VN (portail React, z-index dédié) |
-| `scenarioPlaythroughEngine.ts` | Moteur pur : résolution d'étape, skill checks, visibilité, effort |
-| `useScenarioPlaythrough` | Navigation (choix, continuer, retour, jump, reset) |
-| `graphViewStore.scenarioPlaythrough` | État session (nœud courant, historique, couverture) |
+**État simulé, réglable dans le rail :** scores du test (attributs, compétences), traits du PJ,
+respect et influence par locuteur, flags (booléens, compteurs bornés par le catalogue, énumérations),
+effort, réputation FR94 et `axis::faction`, issue imposée aux tests à venir. Le rail affiche aussi la
+synthèse de visibilité (`computeDialoguePreviewCounts`), les limites de simulation, l'historique des
+effets (effaçable) et la couverture (réponses accessibles non testées, `listUntestedChoices`).
 
-**État simulé au démarrage :**
+**Raccourcis :** `1–9` choix · `Entrée` continuer · `Retour arrière` · `R` rejouer · `D` tiroir ·
+`J` aller à une réplique · `G` ouvrir dans le graphe.
 
-- `visibilityEvalState` : flags catalogue + réputation initialisés depuis `dialogueFlagBindings` et clés du graphe.
-- `previewGameSystemsState` : stats FR94 (attributs, compétences, effort, réputation) — réglables dans le **tiroir dev** (`ScenarioPlaythroughDevDrawer`).
+**Tests :** `scenarioPlaythroughEngine.test.ts`, `playthroughReplay.test.ts`, `playStore.test.ts`,
+`PlayView.test.tsx`, `e2e/scene-play.spec.ts`.
 
-**Comportement clé :**
-
-- Nœud de départ : id `START`, sinon racine sans arête entrante.
-- Choix masqués si `visibilityConditions` non satisfaites ; grisés si `effortCost` > pool simulé.
-- Skill checks : choix visibles, issue tirée de `evaluateSkillCheck` (ou forcée via tiroir dev) → branche `branches[issue]`.
-- **Graph peek** (`G`) : retour canvas avec focus sur le nœud courant.
-- **Jump** (`J`) : `JumpToNodeModal` pour sauter à un nœud (debug / QA).
-
-**Raccourcis overlay :** `1–4` choix · `Entrée` continuer · `Retour arrière` · `R` reset · `D` dev · `G` graphe · `J` jump · `?` aide · `Échap` quitter.
-
-**Tests :** `scenarioPlaythroughEngine.test.ts`, `graphViewStore.playthrough.test.ts`, `ScenarioPlaythroughOverlay.test.tsx`, `GraphEditor.playthrough.test.tsx`.
-
-Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDITOR.md#preview-scénario-mode-visual-novel).
+Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDITOR.md#vue-jouer-de-la-scène-ancien--preview-scénario-).
 
 ---
 
@@ -259,7 +251,7 @@ Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDI
 | Playthrough VN | `frontend/src/components/graph/playthrough/*`, `frontend/src/utils/scenarioPlaythroughEngine.ts` |
 | Éditeur tests | `frontend/src/components/graph/AttributeSkillTestEditor.tsx` |
 | API preview | `api/routers/documents.py`, `api/schemas/dialogue_preview.py`, `api/schemas/game_systems.py` |
-| UI | `GameSystemsIntegrationPanel.tsx`, `DialoguePreviewPanel.tsx`, `DialogueNode.tsx` |
+| UI | `GameSystemsIntegrationPanel.tsx`, `scene/play/PlaySimulation.tsx`, `DialogueNode.tsx` |
 | Tests | `tests/api/test_mechanics_systems_integration.py`, `tests/api/test_documents_preview_game_systems.py`, `tests/services/test_game_systems_*.py` |
 
 Contrats HTTP détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md).

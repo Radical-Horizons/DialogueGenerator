@@ -23,7 +23,6 @@ import {
   evaluateVisibilityConditions,
   formatVisibilityConditionsSummary,
 } from '../../../utils/visibilityConditions'
-import { linesForAppliedChoiceEffects } from '../../../utils/previewEffectHistory'
 import type { ChoiceEffect } from '../../../types/choiceEffects'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
 import {
@@ -177,22 +176,16 @@ export const DialogueNode = memo(function DialogueNode({
   const [hoveredChoiceIndex, setHoveredChoiceIndex] = useState<number | null>(null)
 
   const visibilityEvalState = useGraphViewStore((s) => s.visibilityEvalState)
-  const dialoguePreviewActive = useGraphViewStore((s) => s.dialoguePreviewActive)
-  const scenarioPlaythroughActive = useGraphViewStore((s) => s.scenarioPlaythrough.active)
-  const playthroughReaderActive = dialoguePreviewActive && scenarioPlaythroughActive
   const previewGameSystemsState = useGraphViewStore((s) => s.previewGameSystemsState)
-  const applyChoiceEffectsSimulation = useGraphViewStore((s) => s.applyChoiceEffectsSimulation)
-  const appendPreviewEffectHistory = useGraphViewStore((s) => s.appendPreviewEffectHistory)
-  const previewCatalogById = useGraphViewStore((s) => s.previewCatalogById)
   const nodeVisibility = (data as { visibilityConditions?: VisibilityConditionsBlock })
     .visibilityConditions
+  // Les scores du test (rail de la vue Jouer) ne masquent rien : seuls flags, réputation et effort
+  // simulés allument l'évaluation de visibilité.
   const simActive =
     Object.keys(visibilityEvalState.flags).length > 0 ||
     Object.keys(visibilityEvalState.reputation).length > 0 ||
-    Object.keys(previewGameSystemsState.attributes).length > 0 ||
-    Object.keys(previewGameSystemsState.skills).length > 0 ||
     previewGameSystemsState.effortPool !== 10
-  const visibilityEvalMode = dialoguePreviewActive || simActive
+  const visibilityEvalMode = simActive
   const nodeVisOk = !visibilityEvalMode || !nodeVisibility?.items?.length
     ? true
     : evaluateVisibilityConditions(nodeVisibility, visibilityEvalState).satisfied
@@ -774,7 +767,6 @@ export const DialogueNode = memo(function DialogueNode({
               : evaluateVisibilityConditions(choiceVisibility, visibilityEvalState).satisfied
           const dimChoice =
             visibilityEvalMode && Boolean(choiceVisibility?.items?.length) && !choiceVisOk
-          const choiceFx = (choice as { choiceEffects?: ChoiceEffect[] }).choiceEffects
           const choiceSkillPreview = getChoiceSkillCheckPreview(
             choice as { skillCheck?: SkillCheckDefinition },
             {
@@ -790,7 +782,6 @@ export const DialogueNode = memo(function DialogueNode({
             choice as { effortCost?: number },
             { availablePool: previewGameSystemsState.effortPool },
           )
-          const dimByEffort = dialoguePreviewActive && !effortAccess.accessible
           const choiceAriaParts = [
             label,
             choiceSkillSummary,
@@ -806,24 +797,7 @@ export const DialogueNode = memo(function DialogueNode({
               type="source"
               position={Position.Bottom}
               id={handleId}
-              isConnectable={!playthroughReaderActive}
               title={label}
-              onPointerDown={(e) => {
-                if (!dialoguePreviewActive || playthroughReaderActive) return
-                e.stopPropagation()
-                e.preventDefault()
-                if (!effortAccess.accessible) {
-                  appendPreviewEffectHistory(
-                    effortAccess.disabledReason ? [effortAccess.disabledReason] : [],
-                  )
-                  return
-                }
-                const prev = useGraphViewStore.getState().visibilityEvalState
-                const catalog = previewCatalogById ?? undefined
-                applyChoiceEffectsSimulation(choiceFx ?? [], catalog)
-                const lines = linesForAppliedChoiceEffects(prev, choiceFx, catalog)
-                appendPreviewEffectHistory(lines)
-              }}
               onMouseEnter={() => setHoveredChoiceIndex(index)}
               onMouseLeave={() => setHoveredChoiceIndex((prev) => (prev === index ? null : prev))}
               style={{
@@ -835,8 +809,8 @@ export const DialogueNode = memo(function DialogueNode({
                 left: `${leftPercent}%`,
                 bottom: 10,
                 transform: 'translateX(-50%)',
-                opacity: dimChoice || dimByEffort ? 0.48 : 1,
-                filter: dimChoice || dimByEffort ? 'grayscale(45%)' : undefined,
+                opacity: dimChoice ? 0.48 : 1,
+                filter: dimChoice ? 'grayscale(45%)' : undefined,
                 boxShadow: hasChoiceEffects
                   ? `0 0 0 2px ${CHOICE_EFFECTS_RING_COLOR}`
                   : undefined,
@@ -851,7 +825,6 @@ export const DialogueNode = memo(function DialogueNode({
         <Handle
           type="source"
           position={Position.Bottom}
-          isConnectable={!playthroughReaderActive}
           style={{
             background: NEXT_EDGE_COLOR,
             width: 12,

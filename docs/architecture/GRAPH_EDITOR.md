@@ -137,61 +137,43 @@ Mesure : hook `useGraphToolbarLayoutMode` (`frontend/src/hooks/useGraphToolbarLa
 2. Cliquer sur 🗑️ dans le panel
 3. Confirmer
 
-## Preview scénario (mode Visual Novel)
+## Vue Jouer de la scène (ancien « Preview scénario »)
 
-Simule le parcours joueur dans un overlay plein écran, sans persister le document.
+La surimpression plein écran (`ScenarioPlaythroughOverlay`) a été retirée par la story 20.24 lot C :
+le parcours joueur se fait dans la **vue Jouer** de la scène (`/scene?scene=<id>&vue=jouer`, ALT+3),
+qui n'écrit rien dans le document.
 
 ### Accès
 
-- Toolbar graphe → menu **Actions** → **👁 Preview scénario**
-- Raccourci disponible via la toolbar (bouton playthrough dans `GraphToolbarToolsRow` quand le dialogue est actif)
-
-### Interface
-
-```
-+--------------------------------------------------+
-| TopBar (titre, couverture, dev, graphe, reset)   |
-+--------------------------------------------------+
-| Stage (speaker + réplique / écran fin)           |
-| Choices (boutons choix ou Continuer)             |
-+--------------------------------------------------+
-| [Dev drawer optionnel] stats FR94 + flags        |
-+--------------------------------------------------+
-```
-
-- **Stage** : affiche speaker et ligne du nœud courant ; écran de fin avec statistiques de couverture.
-- **Choices** : choix accessibles selon visibilité, effort et skill checks ; numéros clavier `1–4`.
-- **Dev drawer** (`D`) : réglage `previewGameSystemsState`, forçage issue skill check, compteurs flags.
-- **Graph peek** (`G`) : canvas visible derrière l'overlay avec focus sur le nœud courant ; bouton « Retour au jeu ».
+- `P` (hors champ), le bouton **Jouer** de la barre du graphe et **Qualités ▾ → Preview scénario** :
+  `graphViewStore.requestPlayView()`. En scène, `SceneShell` sert la demande ; dans la section Graphe
+  de `/`, `ScenePlayRedirect` mène à la scène en vue Jouer.
 
 ### Moteur et état
 
 | Couche | Fichiers |
 |--------|----------|
-| UI overlay | `frontend/src/components/graph/playthrough/ScenarioPlaythroughOverlay.tsx` |
-| Navigation | `frontend/src/hooks/useScenarioPlaythrough.ts` |
-| Logique pure | `frontend/src/utils/scenarioPlaythroughEngine.ts` |
-| Store | `graphViewStore.scenarioPlaythrough` + `previewGameSystemsState` |
+| Vue | `frontend/src/components/scene/play/` (`PlayView`, `PlayRail`, `PlaySimulation`, `PlayChoices`) |
+| Partie (pas, réglages, par scène) | `frontend/src/store/playStore.ts` |
+| Rejeu | `frontend/src/utils/playthroughReplay.ts` (`replayPlaythrough`, `playPathTo`) |
+| Logique pure | `frontend/src/utils/scenarioPlaythroughEngine.ts` (résolution, couverture) |
 
-Au démarrage, `enterScenarioPlaythrough` hydrate `visibilityEvalState` depuis `dialogueFlagBindings` et les clés présentes dans le graphe, puis positionne le nœud `START` (ou racine).
-
-### Raccourcis (overlay actif)
+### Raccourcis (vue Jouer)
 
 | Touche | Action |
 |--------|--------|
-| `1`–`4` | Sélectionner un choix |
+| `1`–`9` | Choisir une réponse (le chiffre d'une réponse vide ouvre le Script) |
 | `Entrée` | Continuer (flux linéaire `nextNode`) |
-| `Retour arrière` | Revenir au nœud précédent |
-| `R` | Reset session |
-| `D` | Tiroir dev |
-| `G` | Aperçu graphe |
-| `J` | Jump vers un nœud |
-| `?` | Aide raccourcis |
-| `Échap` | Quitter le mode preview |
+| `Retour arrière` | Revenir d'un choix |
+| `R` | Rejouer depuis le début |
+| `D` | Tiroir de l'état (bureau) |
+| `J` | Aller à une réplique (`JumpToNodeModal`, plus court chemin) |
+| `G` | Ouvrir la réplique en cours dans le graphe |
 
-### Intégration systèmes de jeu
-
-Le playthrough réutilise les mêmes évaluateurs que la preview document (`skillChecks`, `effortPreview`, `visibilityConditions`, `choiceEffects`). Détail FR94 : [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md).
+Le rail porte l'état éditable : scores du test, traits du PJ, respect et influence, flags (booléens,
+compteurs, énumérations), effort, réputation FR94, issue imposée aux tests à venir, synthèse de
+visibilité, limites de simulation, historique des effets effaçable et couverture (réponses non testées).
+Au téléphone (< 768 px), pas de rail : choix épinglés en bas, cibles de 44 px.
 
 ## Raccourcis Clavier
 

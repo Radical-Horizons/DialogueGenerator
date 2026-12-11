@@ -251,7 +251,7 @@ Dans l'onglet **Éditeur de Graphe**, avec un dialogue actif :
 
 ### Preview scénario
 
-Le panneau **Preview** (`DialoguePreviewPanel`) permet de simuler attributs, compétences, pool d'Effort (défaut 10 PE) et valeurs de réputation FR94. L'état vit dans `graphViewStore.previewGameSystemsState`.
+La vue Jouer de la scène (rail, tiroir D) permet de simuler attributs, compétences, pool d'Effort (défaut 10 PE) et valeurs de réputation FR94. L'état vit dans `graphViewStore.previewGameSystemsState`.
 
 En mode preview actif sur le canvas :
 

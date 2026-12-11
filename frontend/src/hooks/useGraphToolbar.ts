@@ -54,8 +54,6 @@ export interface UseGraphToolbarReturn {
   showFlowSimulationPanel: boolean
   setShowFlowSimulationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   /** Story 9.4 — panneau preview scénario (variables / historique). */
-  showDialoguePreviewPanel: boolean
-  setShowDialoguePreviewPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   showGameSystemsIntegrationPanel: boolean
   setShowGameSystemsIntegrationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   showSchemaValidationPanel: boolean
@@ -189,7 +187,6 @@ export function useGraphToolbar(
   const [showAiSlopPanel, setShowAiSlopPanel] = useState(false)
   const [showContextDroppingPanel, setShowContextDroppingPanel] = useState(false)
   const [showFlowSimulationPanel, setShowFlowSimulationPanel] = useState(false)
-  const [showDialoguePreviewPanel, setShowDialoguePreviewPanel] = useState(false)
   const [showGameSystemsIntegrationPanel, setShowGameSystemsIntegrationPanel] = useState(false)
   const [showSchemaValidationPanel, setShowSchemaValidationPanel] = useState(false)
   const [schemaValidationLoading, setSchemaValidationLoading] = useState(false)
@@ -597,8 +594,6 @@ export function useGraphToolbar(
     setShowContextDroppingPanel,
     showFlowSimulationPanel,
     setShowFlowSimulationPanel,
-    showDialoguePreviewPanel,
-    setShowDialoguePreviewPanel,
     showGameSystemsIntegrationPanel,
     setShowGameSystemsIntegrationPanel,
     showSchemaValidationPanel,

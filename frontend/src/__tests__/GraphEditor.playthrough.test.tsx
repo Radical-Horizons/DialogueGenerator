@@ -49,7 +49,6 @@ function buildMinimalToolsProps(
     showShortcutsTooltip: false,
     setShowShortcutsTooltip: vi.fn(),
     selectedNodeId: null,
-    scenarioPlaythroughActive: false,
     onToggleScenarioPlaythrough: vi.fn(),
     ...overrides,
   }

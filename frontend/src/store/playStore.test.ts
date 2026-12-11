@@ -3,7 +3,7 @@
  * chemin joué dans `scriptPathStore`.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
-import { EMPTY_GAME, usePlayStore } from './playStore'
+import { EMPTY_GAME, playingAt, setPlayingAt, usePlayStore } from './playStore'
 import { useScriptPathStore } from './scriptPathStore'
 
 const game = (sceneId = 'forgeron') => usePlayStore.getState().games[sceneId] ?? EMPTY_GAME
@@ -138,5 +138,80 @@ describe('playStore (story 20.24)', () => {
     store.setTrait('forgeron', 'Loyal', 10)
     expect(scriptPath()).toBe(path)
     expect(game().steps).toEqual([{ kind: 'choice', choiceIndex: 0 }])
+  })
+})
+
+describe('playStore — réglages du lot C', () => {
+  beforeEach(() => {
+    usePlayStore.getState().reset()
+    useScriptPathStore.getState().reset()
+  })
+
+  it('réputation, effort et issue imposée : réglages de la partie, jamais des pas', () => {
+    const store = usePlayStore.getState()
+    store.choose('forgeron', { choiceIndex: 1 }, 'START::1')
+    store.setReputation('forgeron', 'estime::forge', 4)
+    store.setEffortBase('forgeron', 6)
+    store.setForcedIssue('forgeron', 1)
+    expect(game().steps).toHaveLength(1)
+    expect(game().reputationOverrides).toEqual({ 1: { 'estime::forge': 4 } })
+    expect(game().effortBase).toBe(6)
+    expect(game().forcedIssue).toBe(1)
+    store.back('forgeron')
+    expect(game().reputationOverrides).toEqual({})
+  })
+
+  it('effacer l’historique, puis revenir avant : l’effacement tombe', () => {
+    const store = usePlayStore.getState()
+    store.choose('forgeron', { choiceIndex: 0 }, 'START::0')
+    store.choose('forgeron', { choiceIndex: 0 }, 'n-b::0')
+    store.clearHistory('forgeron')
+    expect(game().historyClearedAt).toBe(2)
+    store.back('forgeron')
+    expect(game().historyClearedAt).toBeNull()
+  })
+
+  it('répliques vues : ajoutées une fois, rien d’écrit si rien de neuf', () => {
+    const store = usePlayStore.getState()
+    store.markVisited('forgeron', ['START', 'n-b'])
+    const before = usePlayStore.getState().games
+    store.markVisited('forgeron', ['START'])
+    expect(usePlayStore.getState().games).toBe(before)
+    expect(game().visited).toEqual({ START: true, 'n-b': true })
+  })
+
+  it('aller à : pas remplacés, réglages positionnels oubliés ; début imposé sans chemin de Script ; R revient', () => {
+    const store = usePlayStore.getState()
+    store.choose('forgeron', { choiceIndex: 1 }, 'START::1')
+    store.setFlag('forgeron', 'MetGrish', true)
+    store.jumpTo('forgeron', [{ kind: 'choice', choiceIndex: 0 }], null)
+    expect(game().steps).toEqual([{ kind: 'choice', choiceIndex: 0 }])
+    expect(game().flagOverrides).toEqual({})
+    expect(scriptPath()).toEqual([{ choiceIndex: 0 }])
+    store.jumpTo('forgeron', [], 'n-isole')
+    expect(game().startNodeId).toBe('n-isole')
+    expect(scriptPath()).toEqual([])
+    store.restart('forgeron')
+    expect(game().startNodeId).toBeNull()
+  })
+
+
+  it('aller à : les réglages de l’ouverture restent', () => {
+    const store = usePlayStore.getState()
+    store.setFlag('forgeron', 'Aide', true)
+    store.choose('forgeron', { choiceIndex: 0 }, 'START::0')
+    store.setFlag('forgeron', 'Tard', true)
+    store.jumpTo('forgeron', [{ kind: 'choice', choiceIndex: 1 }], null)
+    expect(game().flagOverrides).toEqual({ 0: { Aide: true } })
+  })
+
+  it('réplique où la partie attend : posée par la vue, lue par scène, vidée au reset', () => {
+    setPlayingAt('Forgeron.json', 'n-b')
+    expect(playingAt('forgeron')).toBe('n-b')
+    setPlayingAt('forgeron', null)
+    expect(playingAt('forgeron')).toBeNull()
+    setPlayingAt('forgeron', 'n-c')
+    usePlayStore.getState().reset()
+    expect(playingAt('forgeron')).toBeNull()
   })
 })

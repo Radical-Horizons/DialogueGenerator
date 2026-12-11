@@ -38,8 +38,6 @@ export function makeMockGraphToolbar(
     setShowContextDroppingPanel: () => {},
     showFlowSimulationPanel: false,
     setShowFlowSimulationPanel: () => {},
-    showDialoguePreviewPanel: false,
-    setShowDialoguePreviewPanel: () => {},
     showGameSystemsIntegrationPanel: false,
     setShowGameSystemsIntegrationPanel: () => {},
     showSchemaValidationPanel: false,

@@ -43,6 +43,8 @@ export const nightTokens = {
     rowHover: 'rgba(255, 255, 255, 0.03)',
     /** Touche de choix de la vue Jouer (board `Jouer`), bordure basse doublée. */
     keycap: 'rgba(255, 255, 255, 0.22)',
+    /** Puce d'état de la vue Jouer au téléphone (board `Mobile`). */
+    chip: 'rgba(255, 255, 255, 0.12)',
   },
 
   surface: {

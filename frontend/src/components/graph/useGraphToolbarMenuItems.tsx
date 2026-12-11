@@ -64,7 +64,6 @@ export interface GraphToolbarMenuItemsParams {
   revealCanvas?: () => void
   /** Bureau : l'inspecteur est visible, les outils s'y ouvrent au lieu d'une fenêtre flottante. */
   inspectorAvailable: boolean
-  showDialoguePreviewPanel: boolean
   onToggleDialoguePreview?: () => void
   nodes: Node[]
   selectedNodeId: string | null
@@ -125,7 +124,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     canvasHidden = false,
     revealCanvas,
     inspectorAvailable,
-    showDialoguePreviewPanel,
     onToggleDialoguePreview,
     nodes,
     selectedNodeId,
@@ -427,18 +425,15 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             onToggleDialoguePreview?.()
           }}
           disabled={!hasActiveDialogue || !onToggleDialoguePreview}
-          aria-pressed={showDialoguePreviewPanel}
-          style={dropdownItemStyle(chrome, showDialoguePreviewPanel, !hasActiveDialogue || !onToggleDialoguePreview)}
-          title="Preview scénario — simuler variables et effets sans sauvegarder"
+          style={dropdownItemStyle(chrome, false, !hasActiveDialogue || !onToggleDialoguePreview)}
+          title="Preview scénario — ouvre la vue Jouer de la scène (P)"
           onMouseEnter={(e) => {
             if (hasActiveDialogue && onToggleDialoguePreview) {
               e.currentTarget.style.backgroundColor = theme.state.hover.background
             }
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showDialoguePreviewPanel
-              ? theme.button.default.background
-              : 'transparent'
+            e.currentTarget.style.backgroundColor = 'transparent'
           }}
         >
           Preview scénario
@@ -478,7 +473,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     setShowQualityLlmPanel,
     setShowValidationToolsDropdown,
     showContextDroppingPanel,
-    showDialoguePreviewPanel,
     showSchemaValidationPanel,
     slopActive,
   ])

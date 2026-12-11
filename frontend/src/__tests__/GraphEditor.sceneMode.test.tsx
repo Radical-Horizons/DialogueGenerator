@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import * as dialogueLoader from '../hooks/useDialogueLoader'
 import * as graphToolbar from '../hooks/useGraphToolbar'
 import * as batchOps from '../hooks/useBatchOperations'
@@ -31,6 +32,11 @@ vi.mock('../components/usage/DialogueCostBreakdown', () => ({
 
 const realUseGraphToolbar = graphToolbar.useGraphToolbar
 
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
+}
+
 function mountGraphEditor(
   props: Parameters<typeof GraphEditor>[0],
   {
@@ -38,8 +44,10 @@ function mountGraphEditor(
     realToolbarOverrides = { showAutoLayoutDropdown: true },
     toolbar,
     loader,
+    router = false,
   }: {
     loader?: Partial<ReturnType<typeof dialogueLoader.useDialogueLoader>>
+    router?: boolean
     realToolbar?: boolean
     realToolbarOverrides?: Parameters<typeof makeMockGraphToolbar>[0]
     toolbar?: Parameters<typeof makeMockGraphToolbar>[0]
@@ -78,10 +86,23 @@ function mountGraphEditor(
   })
   vi.spyOn(narrowHook, 'useNarrowInlineSize').mockReturnValue({ ref: () => {}, isNarrow: false })
 
-  render(
+  const editor = (
     <QueryClientProvider client={new QueryClient()}>
       <GraphEditor {...props} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
+  )
+  render(
+    router ? (
+      <MemoryRouter initialEntries={['/']}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/" element={editor} />
+          <Route path="/scene" element={<div data-testid="scene-route" />} />
+        </Routes>
+      </MemoryRouter>
+    ) : (
+      editor
+    ),
   )
   return dialogueListRef
 }
@@ -480,6 +501,32 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)).toBeNull()
     act(() => {
       useGraphStore.setState({ selectedNodeId: null })
+    })
+  })
+
+  describe('P, « Jouer » et « Preview scénario » ouvrent la vue Jouer (20.24 lot C)', () => {
+    const pressP = () => fireEvent.keyDown(window, { key: 'p', code: 'KeyP' })
+
+    it('scène, vue Script : P demande la vue Jouer, invité compris', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest', is_active: true }, isAuthenticated: true })
+      useGraphViewStore.setState({ playViewRequests: 0 })
+      mountGraphEditor({ mode: 'scene', sceneView: 'script' })
+      pressP()
+      expect(useGraphViewStore.getState().playViewRequests).toBe(1)
+      expect(screen.queryByTestId('scenario-playthrough-overlay')).toBeNull()
+    })
+
+    it('scène, déjà en vue Jouer : P ne fait rien', () => {
+      useGraphViewStore.setState({ playViewRequests: 0 })
+      mountGraphEditor({ mode: 'scene', sceneView: 'jouer' })
+      pressP()
+      expect(useGraphViewStore.getState().playViewRequests).toBe(0)
+    })
+
+    it('section Graphe de `/` : P mène à `/scene?scene=…&vue=jouer`', () => {
+      mountGraphEditor({ mode: 'embedded' }, { router: true })
+      pressP()
+      expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=forgeron&vue=jouer')
     })
   })
 })

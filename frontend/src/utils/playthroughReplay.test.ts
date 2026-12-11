@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Edge, Node } from 'reactflow'
 import {
   playCountLabel,
+  playPathTo,
   projectScriptSteps,
   replayPlaythrough,
   type PlayInitialState,
@@ -387,5 +388,78 @@ describe('replayPlaythrough — moteur (story 20.24 lot B)', () => {
     const replay = replayPlaythrough(graph, [choose(0)], initial())
     expect(replay.evalState.flags.MetGrish).toBe(false)
     expect(replay.flagSources).toEqual({})
+  })
+})
+
+describe('rejeu — lot C : chemin vers une réplique, début imposé, réputation, effets', () => {
+  it('playPathTo : plus court chemin, « Continuer » inséré, issue imposée sur un test', () => {
+    const graph = forge()
+    expect(playPathTo(graph, 'START')).toEqual([])
+    expect(playPathTo(graph, 'n-caravane')).toEqual([{ kind: 'choice', choiceIndex: 1 }])
+    expect(playPathTo(graph, 'n-suite')).toEqual([{ kind: 'choice', choiceIndex: 0, outcome: 2, forced: true }, { kind: 'choice', choiceIndex: 0 }])
+    expect(playPathTo(graph, 'n-inconnue')).toBeNull()
+  })
+
+  it('playPathTo puis rejeu : la partie arrive sur la réplique visée', () => {
+    const graph = forge()
+    const steps = playPathTo(graph, 'n-suite') as PlayStep[]
+    const replay = replayPlaythrough(graph, steps, initial())
+    expect(replay.currentNodeId).toBe('n-suite')
+    expect(replay.validSteps).toEqual(steps)
+  })
+
+  it('début imposé : la partie part de la réplique jamais atteinte, marquée', () => {
+    const graph = forge()
+    graph.nodes.push(dialogue('n-isole', { title: 'Isolé', choices: [{ text: 'Seul.', targetNode: 'END' }] }))
+    const replay = replayPlaythrough(graph, [], initial(), {}, { startNodeId: 'n-isole' })
+    expect(replay.startOverridden).toBe(true)
+    expect(replay.currentNodeId).toBe('n-isole')
+    expect(replayPlaythrough(graph, [], initial(), {}, { startNodeId: 'n-absente' }).startOverridden).toBe(false)
+  })
+
+  it('réputation imposée à une position : lue par les conditions à partir de là', () => {
+    const graph = {
+      nodes: [
+        dialogue('START', {
+          choices: [
+            {
+              text: 'Saluer.',
+              targetNode: 'END',
+              visibilityConditions: {
+                combinator: 'AND',
+                items: [{ kind: 'reputation', axisId: 'estime', factionId: 'forge', operator: '>=', threshold: 5 }],
+              },
+            },
+          ],
+        }),
+      ],
+      edges: [],
+    }
+    const locked = replayPlaythrough(graph, [], initial())
+    const unlocked = replayPlaythrough(graph, [], initial(), {}, { reputation: { 0: { 'estime::forge': 6 } } })
+    expect(unlocked.evalState.reputation['estime::forge']).toBe(6)
+    expect(locked.tail.kind === 'choices' && locked.tail.choices[0].status).not.toBe(
+      unlocked.tail.kind === 'choices' && unlocked.tail.choices[0].status,
+    )
+  })
+
+  it('effets : une entrée par pas qui en produit, à sa position ; répliques atteintes listées', () => {
+    const graph = {
+      nodes: [
+        dialogue('START', { choices: [{ text: 'A.', targetNode: 'n-b', choiceEffects: [{ kind: 'set_bool', flagId: 'Vu', value: true }] }] }),
+        dialogue('n-b', { choices: [{ text: 'B.', targetNode: 'n-c' }] }),
+        dialogue('n-c', { choices: [{ text: 'C.', targetNode: 'END', choiceEffects: [{ kind: 'set_bool', flagId: 'Parti', value: true }] }] }),
+      ],
+      edges: [],
+    }
+    const steps: PlayStep[] = [
+      { kind: 'choice', choiceIndex: 0 },
+      { kind: 'choice', choiceIndex: 0 },
+      { kind: 'choice', choiceIndex: 0 },
+    ]
+    const replay = replayPlaythrough(graph, steps, initial())
+    expect(replay.effects.map((entry) => entry.position)).toEqual([0, 2])
+    expect(replay.effects.every((entry) => entry.lines.length > 0)).toBe(true)
+    expect(replay.reachedNodeIds).toEqual(['START', 'n-b', 'n-c'])
   })
 })
