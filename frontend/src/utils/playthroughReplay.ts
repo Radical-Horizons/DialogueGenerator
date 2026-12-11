@@ -10,6 +10,10 @@
  * à la même position) et sa condition de visibilité est évaluée (signalée, jamais bloquante) ;
  * respect et influence se cumulent par locuteur ; les traits du PJ ne verrouillent que les choix
  * de la réplique courante (un pas déjà joué n'est pas revérifié).
+ *
+ * Lot C : flags compteur ou texte et réputation imposés à une position, comme les cases du rail ;
+ * départ ailleurs qu'à l'ouverture (J vers une réplique jamais atteinte) ; lignes d'effet par pas
+ * et répliques atteintes (couverture).
  */
 import type { Node } from 'reactflow'
 import type { FlagDefinition } from '../types/flags'
@@ -29,9 +33,11 @@ import {
 } from './scenarioPlaythroughEngine'
 import {
   choiceIsEmpty,
+  shortestScriptPaths,
   choiceIsTested,
   DEFAULT_SCRIPT_OUTCOME,
   isScriptOutcome,
+  OPENING_NODE_ID,
   outcomeField,
   pad2,
   SCRIPT_OUTCOME_LABELS,
@@ -59,8 +65,26 @@ export type PlayStep =
     }
   | { kind: 'continue' }
 
-/** Flags imposés par la case du rail, rangés par position (nombre de pas avant la réplique). */
-export type PlayFlagOverrides = Record<number, Record<string, boolean>>
+/** Valeur d'un flag : booléen, compteur ou texte (énumération). */
+export type PlayFlagValue = boolean | number | string
+
+/** Flags imposés par le rail, rangés par position (nombre de pas avant la réplique). */
+export type PlayFlagOverrides = Record<number, Record<string, PlayFlagValue>>
+
+/** Réputations `axe::faction` imposées par le rail, rangées par position. */
+export type PlayReputationOverrides = Record<number, Record<string, number>>
+
+export interface PlayReplayOptions {
+  reputation?: PlayReputationOverrides
+  /** Départ de la partie (J vers une réplique jamais atteinte) ; absent : l'ouverture. */
+  startNodeId?: string | null
+}
+
+/** Lignes d'effet d'un pas joué (`effectLines` du moteur). */
+export interface PlayEffectLines {
+  position: number
+  lines: string[]
+}
 
 export interface PlayInitialState {
   evalState: VisibilityEvalState
@@ -167,6 +191,12 @@ export interface PlaythroughReplay {
   relations: Record<string, PlayRelation>
   /** Flag → id de la réplique qui l'a posé (absent si la case du rail l'a retiré depuis). */
   flagSources: Record<string, string>
+  /** La partie part d'ailleurs que l'ouverture (départ de J). */
+  startOverridden: boolean
+  /** Lignes d'effet de chaque pas joué, dans l'ordre. */
+  effects: PlayEffectLines[]
+  /** Répliques où la partie est entrée, dans l'ordre. */
+  reachedNodeIds: string[]
 }
 
 const hasText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
@@ -186,9 +216,19 @@ function choicesOf(node: Node): ScriptChoice[] {
   return Array.isArray(raw) ? (raw as ScriptChoice[]) : []
 }
 
-function applyOverrides(state: VisibilityEvalState, overrides: Record<string, boolean> | undefined): VisibilityEvalState {
-  if (!overrides || Object.keys(overrides).length === 0) return state
-  return { ...state, flags: { ...state.flags, ...overrides } }
+function applyOverrides(
+  state: VisibilityEvalState,
+  overrides: Record<string, PlayFlagValue> | undefined,
+  reputation?: Record<string, number>,
+): VisibilityEvalState {
+  const hasFlags = overrides && Object.keys(overrides).length > 0
+  const hasReputation = reputation && Object.keys(reputation).length > 0
+  if (!hasFlags && !hasReputation) return state
+  return {
+    ...state,
+    flags: hasFlags ? { ...state.flags, ...overrides } : state.flags,
+    reputation: hasReputation ? { ...state.reputation, ...reputation } : state.reputation,
+  }
 }
 
 /** Flag que pose une réplique à l'entrée (`consequences.flag`), s'il est écrit. */
@@ -236,10 +276,14 @@ export function replayPlaythrough(
   steps: readonly PlayStep[],
   initial: PlayInitialState,
   overrides: PlayFlagOverrides = {},
+  options: PlayReplayOptions = {},
 ): PlaythroughReplay {
   const byId = new Map(graph.nodes.map((node) => [node.id, node]))
+  const reputationOverrides = options.reputation ?? {}
   const startId = graph.nodes.length ? findPlaythroughStartNode(graph.nodes, graph.edges) : null
-  const start = startId ? resolveTarget(byId, startId) : null
+  const chosenStart = options.startNodeId ? resolveTarget(byId, options.startNodeId) : null
+  const start = chosenStart ?? (startId ? resolveTarget(byId, startId) : null)
+  const startOverridden = Boolean(chosenStart && chosenStart.id !== startId)
 
   // Les flags posés par une réplique figurent dans l'état (et le rail) dès l'ouverture, à faux.
   let evalState = initial.evalState
@@ -254,14 +298,16 @@ export function replayPlaythrough(
   const validSteps: PlayStep[] = []
   const relations: Record<string, PlayRelation> = {}
   const flagSources: Record<string, string> = {}
+  const effects: PlayEffectLines[] = []
+  const reachedNodeIds: string[] = []
   let currentEntry: PlayEntry | null = null
 
-  /** Cases du rail à cette position : elles l'emportent ; décocher retire la source du flag. */
+  /** Réglages du rail à cette position : ils l'emportent ; un flag qui n'est plus vrai perd sa source. */
   const override = (position: number) => {
     const flags = overrides[position]
-    evalState = applyOverrides(evalState, flags)
+    evalState = applyOverrides(evalState, flags, reputationOverrides[position])
     for (const [flagId, value] of Object.entries(flags ?? {})) {
-      if (!value) delete flagSources[flagId]
+      if (value !== true) delete flagSources[flagId]
     }
   }
 
@@ -272,7 +318,11 @@ export function replayPlaythrough(
    */
   const enter = (node: Node, position: number): PlayEntry => {
     const block = (node.data as { visibilityConditions?: VisibilityConditionsBlock } | undefined)?.visibilityConditions
-    const warning = choiceBlockReason(block, applyOverrides(evalState, overrides[position]))
+    reachedNodeIds.push(node.id)
+    const warning = choiceBlockReason(
+      block,
+      applyOverrides(evalState, overrides[position], reputationOverrides[position]),
+    )
     const flag = consequenceFlag(node)
     if (flag) {
       evalState = { ...evalState, flags: { ...evalState.flags, [flag]: true } }
@@ -298,6 +348,9 @@ export function replayPlaythrough(
     currentEntry,
     relations,
     flagSources,
+    startOverridden,
+    effects,
+    reachedNodeIds,
   })
 
   /** Ce qui attend le joueur sur `node` : ses choix, « Continuer », une suite à écrire ou la fin. */
@@ -414,6 +467,7 @@ export function replayPlaythrough(
       resolution,
       entry,
     })
+    if (result.effectLines.length > 0) effects.push({ position: index, lines: result.effectLines })
     evalState = result.nextEvalState
     for (const flagId of Object.keys(flagSources)) {
       if (evalState.flags[flagId] !== true) delete flagSources[flagId]
@@ -457,4 +511,45 @@ function buildCrumbs(startId: string, steps: readonly PlayStep[]): string[] {
     if (step.outcome !== undefined) crumbs.push(SCRIPT_OUTCOME_LABELS[step.outcome])
   }
   return crumbs
+}
+
+/**
+ * Pas qui mènent de l'ouverture à `targetId` par le plus court chemin du Script
+ * (`shortestScriptPaths`), « Continuer » insérés sur les répliques sans réponse, issues imposées.
+ * `null` : réplique jamais atteinte depuis l'ouverture.
+ */
+export function playPathTo(graph: PlaythroughGraphContext, targetId: string): PlayStep[] | null {
+  const scriptNodes = graph.nodes
+    .filter((node) => node.type !== 'testNode')
+    .map((node) => ({ ...(node.data as ScriptNode), id: node.id }))
+  const path = shortestScriptPaths(scriptNodes).get(targetId)
+  if (!path) return null
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]))
+  const start = scriptNodes.find((node) => node.id === OPENING_NODE_ID) ?? scriptNodes[0]
+  let node = start ? byId.get(start.id) : undefined
+  const steps: PlayStep[] = []
+  let next = 0
+  for (let guard = 0; node && node.id !== targetId && guard <= graph.nodes.length; guard += 1) {
+    const choices = choicesOf(node)
+    if (choices.length === 0) {
+      const target = resolveTarget(byId, (node.data as { nextNode?: unknown }).nextNode)
+      if (!target) return steps
+      steps.push({ kind: 'continue' })
+      node = target
+      continue
+    }
+    const scriptStep = path[next]
+    next += 1
+    if (!scriptStep) return steps
+    const choice = choices[scriptStep.choiceIndex]
+    if (!choice) return steps
+    if (scriptStep.outcome !== undefined) {
+      steps.push({ kind: 'choice', choiceIndex: scriptStep.choiceIndex, outcome: scriptStep.outcome, forced: true })
+      node = resolveTarget(byId, choice[outcomeField(scriptStep.outcome)]) ?? undefined
+    } else {
+      steps.push({ kind: 'choice', choiceIndex: scriptStep.choiceIndex })
+      node = resolveTarget(byId, choice.targetNode) ?? undefined
+    }
+  }
+  return steps
 }

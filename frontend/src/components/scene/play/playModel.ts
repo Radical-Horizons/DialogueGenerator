@@ -2,7 +2,14 @@
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : libellés, couleurs et styles partagés.
  */
 import type { CSSProperties } from 'react'
-import { redesignControl, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import {
+  redesignControl,
+  redesignFont,
+  redesignHairline,
+  redesignState,
+  redesignSurface,
+  redesignText,
+} from '../../../theme/redesignTokens'
 import type { PlayResolution, ReplayedStep } from '../../../utils/playthroughReplay'
 import { SCRIPT_OUTCOME_LABELS } from '../../../utils/scriptPath'
 import { monoText } from '../script/scriptModel'
@@ -96,3 +103,29 @@ export const avatarStyle = (size: number, background: string): CSSProperties => 
   justifyContent: 'center',
   ...monoText(size > 30 ? 11.5 : 10, '0.04em'),
 })
+
+/** Section du rail « ÉTAT DE LA PARTIE » : filet haut, libellé mono, nombre éditable. */
+export const sectionStyle = {
+  display: 'flex',
+  flexDirection: 'column' as const,
+  gap: 5,
+  paddingTop: 9,
+  borderTop: `1px solid ${redesignHairline.standard}`,
+}
+
+export const sectionLabel = { ...monoText(10, '0.1em'), color: redesignText.label }
+
+export const numberInputStyle = {
+  width: 40,
+  height: 22,
+  flex: 'none',
+  boxSizing: 'border-box' as const,
+  padding: '0 3px',
+  borderRadius: 6,
+  border: `1px solid ${redesignControl.inputBorder}`,
+  background: redesignSurface.panel,
+  color: redesignText.strong,
+  fontFamily: redesignFont.mono,
+  fontSize: '11px',
+  textAlign: 'right' as const,
+}

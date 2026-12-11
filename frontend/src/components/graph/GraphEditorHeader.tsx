@@ -31,9 +31,9 @@ interface GraphEditorHeaderProps {
   canOpenGraphActions?: boolean
   /** Bureau : les outils du menu Qualités s'ouvrent dans l'inspecteur. */
   inspectorAvailable?: boolean
-  /** Story 9.4 — preview scénario mode VN. */
-  scenarioPlaythroughActive?: boolean
+  /** « Jouer » de la barre : ouvre la vue Jouer de la scène (story 20.24, lot C). */
   onToggleScenarioPlaythrough?: () => void
+  /** « Preview scénario » de Qualités ▾ : même destination. */
   onToggleDialoguePreview?: () => void
   /** Slot titre narrow — sélecteur dialogue (Story 17.7). */
   headerSelector?: ReactNode
@@ -57,7 +57,6 @@ export function GraphEditorHeader({
   canOpenGraphActions,
   inspectorAvailable = false,
   onToggleDialoguePreview,
-  scenarioPlaythroughActive = false,
   onToggleScenarioPlaythrough,
   headerSelector,
   scene,
@@ -147,7 +146,6 @@ export function GraphEditorHeader({
     canvasHidden: scene?.canvasHidden,
     revealCanvas: scene?.revealCanvas,
     inspectorAvailable,
-    showDialoguePreviewPanel: scenarioPlaythroughActive,
     onToggleDialoguePreview,
     nodes,
     selectedNodeId,
@@ -215,7 +213,6 @@ export function GraphEditorHeader({
     showShortcutsTooltip,
     setShowShortcutsTooltip,
     selectedNodeId,
-    scenarioPlaythroughActive,
     onToggleScenarioPlaythrough:
       onToggleScenarioPlaythrough ?? onToggleDialoguePreview,
   }

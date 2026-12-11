@@ -42,6 +42,9 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'backspace', description: 'Scène, vue Jouer : revenir d’un choix' },
   { key: 'r', description: 'Scène, vue Jouer : rejouer depuis le début' },
   { key: 'd', description: 'Scène, vue Jouer : replier ou déplier l’état de la partie' },
+  { key: 'j', description: 'Scène, vue Jouer : aller à une réplique (la partie suit le plus court chemin)' },
+  { key: 'g', description: 'Scène, vue Jouer : ouvrir la réplique en cours dans le graphe' },
+  { key: 'p', description: 'Graphe ou Script : ouvrir la vue Jouer de la scène' },
   { key: 'l', description: 'Scène, vue Graphe : lentille Technique (bascule TEXTE / TECHNIQUE), hors d’un champ' },
   {
     key: 'tab',
@@ -56,7 +59,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   {
     key: 'enter',
     description:
-      'Scène : sur une carte (ou ESPACE), la sélectionner et écrire sa réplique, curseur en fin ; vue Jouer et aperçu de scénario : continuer',
+      'Scène : sur une carte (ou ESPACE), la sélectionner et écrire sa réplique, curseur en fin ; vue Jouer : continuer',
   },
   { key: 'ctrl+clic', description: 'Ouvrir la réplique dans le graphe (vue Script), dans le script (vue Jouer)' },
 ]

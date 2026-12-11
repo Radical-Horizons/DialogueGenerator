@@ -44,18 +44,6 @@ export interface PlaythroughStep {
   autoAdvanceTarget?: string
 }
 
-export interface PlaythroughStateSnapshot {
-  visibilityEvalState: VisibilityEvalState
-  previewGameSystemsState: PreviewGameSystemsState
-  previewEffectHistory: string[]
-}
-
-export interface PlaythroughHistoryEntry {
-  nodeId: string
-  snapshot: PlaythroughStateSnapshot
-  choiceKey?: string
-}
-
 export interface PlaythroughCoverage {
   visitedNodeCount: number
   totalDialogueNodes: number
@@ -344,28 +332,6 @@ function resolveChoiceTarget(
   return { nextNodeId: null }
 }
 
-export function createPlaythroughSnapshot(
-  evalState: VisibilityEvalState,
-  gameSystemsState: PreviewGameSystemsState,
-  effectHistory: string[],
-): PlaythroughStateSnapshot {
-  return {
-    visibilityEvalState: {
-      flags: { ...evalState.flags },
-      reputation: { ...evalState.reputation },
-    },
-    previewGameSystemsState: {
-      attributes: { ...gameSystemsState.attributes },
-      skills: { ...gameSystemsState.skills },
-      effortPool: gameSystemsState.effortPool,
-      reputationValues: { ...gameSystemsState.reputationValues },
-      factionTitles: { ...gameSystemsState.factionTitles },
-      simulationLimits: [...gameSystemsState.simulationLimits],
-    },
-    previewEffectHistory: [...effectHistory],
-  }
-}
-
 export function getChoicePresentation(
   nodeId: string,
   choiceIndex: number,
@@ -596,8 +562,63 @@ export function applyPlaythroughChoice(
   }
 }
 
+/** Réponse jouable de la scène (vue Jouer, couverture). */
+export interface PlaythroughChoiceRef {
+  nodeId: string
+  choiceIndex: number
+  key: string
+}
+
+/** Couverture : l'effort ne retire aucune réponse du compte (une réponse coûteuse reste à tester). */
+const COVERAGE_GAME_SYSTEMS: PreviewGameSystemsState = {
+  attributes: {},
+  skills: {},
+  effortPool: Number.POSITIVE_INFINITY,
+  reputationValues: {},
+  factionTitles: {},
+  simulationLimits: [],
+}
+
 /**
- * Calcule les métriques de couverture pour la session.
+ * Réponses qui comptent pour la couverture : écrites, et ni masquées par une condition ni
+ * bloquées par l'effort ou un trait sur `evalState`. Ordre des répliques, puis des réponses.
+ */
+export function listAccessibleChoices(
+  graph: PlaythroughGraphContext,
+  evalState: VisibilityEvalState,
+): PlaythroughChoiceRef[] {
+  const ctx: PlaythroughRuntimeContext = {
+    evalState,
+    gameSystemsState: COVERAGE_GAME_SYSTEMS,
+    visitedChoiceKeys: {},
+    forcedSkillCheckIssue: null,
+  }
+  const out: PlaythroughChoiceRef[] = []
+  for (const n of graph.nodes) {
+    if (n.type !== 'dialogueNode') continue
+    const choices = (dialogueData(n).choices ?? []) as Array<{ text?: unknown }>
+    choices.forEach((ch, idx) => {
+      if (typeof ch?.text !== 'string' || !ch.text.trim()) return
+      const pres = getChoicePresentation(n.id, idx, ch as Parameters<typeof getChoicePresentation>[2], ctx)
+      if (pres.status === 'masked' || pres.status === 'effort_blocked' || pres.status === 'trait_blocked') return
+      out.push({ nodeId: n.id, choiceIndex: idx, key: playthroughChoiceKey(n.id, idx) })
+    })
+  }
+  return out
+}
+
+/** Réponses accessibles pas encore jouées dans la session. */
+export function listUntestedChoices(
+  graph: PlaythroughGraphContext,
+  evalState: VisibilityEvalState,
+  visitedChoiceKeys: Record<string, true>,
+): PlaythroughChoiceRef[] {
+  return listAccessibleChoices(graph, evalState).filter((ref) => !visitedChoiceKeys[ref.key])
+}
+
+/**
+ * Métriques de couverture de la session : répliques vues sur répliques de la scène, réponses
+ * accessibles pas encore jouées.
  */
 export function computePlaythroughCoverage(
   graph: PlaythroughGraphContext,
@@ -605,48 +626,12 @@ export function computePlaythroughCoverage(
   visitedNodeIds: Record<string, true>,
   visitedChoiceKeys: Record<string, true>,
 ): PlaythroughCoverage {
-  let totalDialogueNodes = 0
-  let untestedChoiceCount = 0
-  let totalAccessibleChoiceCount = 0
-
-  const ctxBase: PlaythroughRuntimeContext = {
-    evalState,
-    gameSystemsState: {
-      attributes: {},
-      skills: {},
-      effortPool: 0,
-      reputationValues: {},
-      factionTitles: {},
-      simulationLimits: [],
-    },
-    visitedChoiceKeys,
-    forcedSkillCheckIssue: null,
-  }
-
-  for (const n of graph.nodes) {
-    if (n.type === 'dialogueNode') {
-      totalDialogueNodes += 1
-      const choices = (dialogueData(n).choices ?? []) as unknown[]
-      choices.forEach((ch, idx) => {
-        const pres = getChoicePresentation(
-          n.id,
-          idx,
-          ch as Parameters<typeof getChoicePresentation>[2],
-          ctxBase,
-        )
-        if (pres.status !== 'masked' && pres.status !== 'effort_blocked' && pres.status !== 'trait_blocked') {
-          totalAccessibleChoiceCount += 1
-          const key = playthroughChoiceKey(n.id, idx)
-          if (!visitedChoiceKeys[key]) untestedChoiceCount += 1
-        }
-      })
-    }
-  }
-
+  const dialogueIds = new Set(graph.nodes.filter((n) => n.type === 'dialogueNode').map((n) => n.id))
+  const accessible = listAccessibleChoices(graph, evalState)
   return {
-    visitedNodeCount: Object.keys(visitedNodeIds).length,
-    totalDialogueNodes,
-    untestedChoiceCount,
-    totalAccessibleChoiceCount,
+    visitedNodeCount: Object.keys(visitedNodeIds).filter((id) => dialogueIds.has(id)).length,
+    totalDialogueNodes: dialogueIds.size,
+    untestedChoiceCount: accessible.filter((ref) => !visitedChoiceKeys[ref.key]).length,
+    totalAccessibleChoiceCount: accessible.length,
   }
 }

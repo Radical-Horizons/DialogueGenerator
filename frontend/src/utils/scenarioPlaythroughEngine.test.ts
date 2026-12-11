@@ -8,6 +8,8 @@ import {
   playthroughChoiceKey,
   applyPlaythroughChoice,
   computePlaythroughCoverage,
+  listAccessibleChoices,
+  listUntestedChoices,
   resolvePlaythroughStep,
   getChoicePresentation,
   playthroughTestDetail,
@@ -205,5 +207,39 @@ describe('scenarioPlaythroughEngine', () => {
         expect(refused).toEqual({ error: 'LOYAL ≥ 2 — PJ : 0' })
       })
     })
+  })
+})
+
+describe('couverture de la vue Jouer (story 20.24, lot C)', () => {
+  it('listUntestedChoices : réponses accessibles non jouées, sans les vides ni les masquées', () => {
+    const nodes = [
+      dialogueNode('START', 'Hi', [
+        { text: 'A', targetNode: 'X' },
+        { text: '', targetNode: 'Y' },
+        { text: 'B', targetNode: 'Y' },
+      ]),
+    ]
+    ;(nodes[0].data as { choices: Array<Record<string, unknown>> }).choices[2].visibilityConditions = {
+      combinator: 'AND',
+      items: [{ kind: 'flag_bool', flagId: 'F', equals: true }],
+    }
+    const evalState = { flags: { F: false }, reputation: {} }
+    expect(listAccessibleChoices({ nodes, edges: [] }, evalState).map((ref) => ref.key)).toEqual(['START::0'])
+    expect(listUntestedChoices({ nodes, edges: [] }, evalState, { 'START::0': true })).toEqual([])
+    expect(listUntestedChoices({ nodes, edges: [] }, { flags: { F: true }, reputation: {} }, {}).map((ref) => ref.choiceIndex)).toEqual([0, 2])
+  })
+
+  it('les répliques vues ne comptent que les répliques de dialogue', () => {
+    const nodes = [dialogueNode('START', 'Hi', [{ text: 'A', targetNode: 'X' }])]
+    const coverage = computePlaythroughCoverage({ nodes, edges: [] }, { flags: {}, reputation: {} }, { START: true, END: true }, {})
+    expect(coverage.visitedNodeCount).toBe(1)
+    expect(coverage.totalDialogueNodes).toBe(1)
+  })
+
+
+  it('une réponse qui coûte de l’effort compte dans la couverture', () => {
+    const nodes = [dialogueNode('START', 'Hi', [{ text: 'Cher', targetNode: 'X' }])]
+    ;(nodes[0].data as { choices: Array<Record<string, unknown>> }).choices[0].effortCost = 3
+    expect(listAccessibleChoices({ nodes, edges: [] }, { flags: {}, reputation: {} })).toHaveLength(1)
   })
 })

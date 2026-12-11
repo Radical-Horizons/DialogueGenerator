@@ -18,6 +18,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
+import { playingAt } from '../../../store/playStore'
 import { useUiLayoutStore, SECTION_URL_PARAM } from '../../../store/uiLayoutStore'
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
@@ -98,6 +99,7 @@ function focusIsInField(): boolean {
  * Script : le Script défile jusqu'à la carte sélectionnée (une barre de test vaut sa réplique).
  * Si elle est déjà sur le chemin lu, ce chemin reste (décision de l'auteur, 20.7 lot B) ; sinon
  * le plus court chemin depuis l'ouverture le remplace. Carte jamais atteinte : rien ne change.
+ * Jouer → Script : le Script défile jusqu'à la réplique où la partie attend.
  */
 function syncScriptPath(sceneId: string, from: SceneView, to: SceneView): void {
   const graph = useGraphStore.getState()
@@ -108,11 +110,29 @@ function syncScriptPath(sceneId: string, from: SceneView, to: SceneView): void {
   // Jouer recopie la partie dans le chemin du Script : même règle vers le Graphe, mais la carte
   // visée est la réplique où la partie attend un choix, pas la fin du chemin prolongé par défaut.
   if ((from === 'script' || from === 'jouer') && to === 'graphe') {
+    const playing = from === 'jouer' ? playingAt(sceneId) : null
+    if (playing && graph.nodes.some((node) => node.id === playing)) {
+      graph.jumpToNode(playing)
+      return
+    }
     const saved = readScriptPath(sceneId)
     const reading = resolveScriptPath(documentNodes, saved)
     const waiting = from === 'jouer' ? reading.blocks.find((block) => block.stepIndex === (saved?.length ?? 0)) : undefined
     const target = waiting ?? reading.blocks[reading.blocks.length - 1]
     if (target) graph.jumpToNode(target.node.id)
+    return
+  }
+  // Jouer → Script : le Script défile jusqu'à la réplique où la partie attend (une réplique
+  // linéaire comprise), sinon jusqu'à la dernière du chemin lu.
+  if (from === 'jouer' && to === 'script') {
+    const saved = readScriptPath(sceneId)
+    const reading = resolveScriptPath(documentNodes, saved)
+    const playing = playingAt(sceneId)
+    const target =
+      reading.blocks.find((block) => block.node.id === playing) ??
+      reading.blocks.find((block) => block.stepIndex === (saved?.length ?? 0)) ??
+      reading.blocks[reading.blocks.length - 1]
+    if (target) useScriptPathStore.getState().requestScrollTo(sceneId, target.node.id)
     return
   }
   if (from === 'graphe' && to === 'script') {
@@ -302,6 +322,14 @@ export function SceneShell() {
     servedRevealRequests.current = revealGraphRequests
     selectView('graphe')
   }, [revealGraphRequests, selectView])
+  // P, « Jouer » de la barre du graphe et « Preview scénario » de Qualités ▾ ouvrent la vue Jouer.
+  const playViewRequests = useGraphViewStore((s) => s.playViewRequests)
+  const servedPlayRequests = useRef(playViewRequests)
+  useEffect(() => {
+    if (playViewRequests === servedPlayRequests.current) return
+    servedPlayRequests.current = playViewRequests
+    switchView('jouer')
+  }, [playViewRequests, switchView])
   // CTRL+CLIC du Script ; réplique absente : la vue Graphe seule.
   const openInGraph = useCallback(
     (nodeId: string) => {
@@ -309,6 +337,14 @@ export function SceneShell() {
       useGraphStore.getState().jumpToNode(nodeId)
     },
     [selectView],
+  )
+  // G de la vue Jouer : le graphe sur la réplique courante.
+  const openPlayedInGraph = useCallback(
+    (nodeId: string | null) => {
+      if (nodeId) openInGraph(nodeId)
+      else selectView('graphe')
+    },
+    [openInGraph, selectView],
   )
   // Vue Jouer : le Script sur une réplique jouée, la suite à écrire ou une réponse vide.
   const openInScript = useCallback(
@@ -555,6 +591,8 @@ export function SceneShell() {
                     crumbSlot={crumbSlot}
                     toolsSlot={toolsSlot}
                     onOpenInScript={openInScript}
+                    onOpenInGraph={openPlayedInGraph}
+                    compact={layout.compact}
                   />
                 )}
                 <SceneToastRegion />

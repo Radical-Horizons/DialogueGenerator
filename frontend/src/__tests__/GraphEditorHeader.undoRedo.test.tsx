@@ -116,7 +116,6 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
   it('keeps toolbar dropdowns above graph side and floating panels', () => {
     const toolbar = makeMockToolbar({
       showActionsDropdown: true,
-      showDialoguePreviewPanel: true,
       showGameSystemsIntegrationPanel: true,
       showQualityLlmPanel: true,
     })

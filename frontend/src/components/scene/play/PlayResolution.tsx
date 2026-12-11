@@ -12,9 +12,12 @@ import { OUTCOME_COLORS, resolutionScoreLabel, resolutionTestLabel } from './pla
 export function PlayResolution({
   resolution,
   onForce,
+  compact = false,
 }: {
   resolution: PlayResolutionModel
   onForce: (outcome: ScriptOutcome) => void
+  /** Téléphone : pastilles de 44 px de haut. */
+  compact?: boolean
 }) {
   const score = resolutionScoreLabel(resolution)
   const { calculated, outcome, forced } = resolution
@@ -75,7 +78,7 @@ export function PlayResolution({
               onClick={() => onForce(rank as ScriptOutcome)}
               style={{
                 ...monoText(10, '0.06em'),
-                height: 24,
+                height: compact ? 44 : 24,
                 padding: '0 9px',
                 borderRadius: 99,
                 border: `1px solid ${on ? color : redesignPalette.border}`,

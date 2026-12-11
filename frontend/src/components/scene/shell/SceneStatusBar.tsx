@@ -7,6 +7,7 @@
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?.
  * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : « PARTIE · n CHOIX » avant MOTS, invité compris.
+ * Au téléphone (lot C, board `Mobile`) : « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls.
  */
 import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
@@ -105,98 +106,110 @@ export function SceneStatusBar({
         whiteSpace: 'nowrap',
       }}
     >
-      {shown && isGuest && (
-        <span
-          data-testid="scene-read-only"
-          style={{ display: 'flex', alignItems: 'center', gap: 7, color: redesignText.body }}
-        >
-          <span
-            aria-hidden="true"
-            style={{
-              width: 6,
-              height: 6,
-              boxSizing: 'border-box',
-              borderRadius: 99,
-              border: `1.5px solid ${redesignText.secondary}`,
-            }}
-          />
-          LECTURE SEULE
-        </span>
-      )}
-      {writer && (
-        <GraphSaveStatusIndicator
-          activeDialogueFilename={filename}
-          lastSaveError={lastSaveError}
-          isGraphSaving={isSaving}
-          hasUnsavedChanges={hasUnsavedChanges}
-          lastSavedAt={lastSavedAt}
-          syncStatus={syncStatus}
-        />
-      )}
-      {writer && (
-        <SceneHealthPopover
-          open={openPopover === 'health'}
-          onToggle={toggleHealth}
-          onClose={close}
-          compact={compact}
-        />
-      )}
-      {shown && !compact && writer && onToggleContext ? (
-        <button
-          ref={contextButtonRef}
-          type="button"
-          data-testid="scene-context-count"
-          aria-expanded={contextOpen}
-          aria-controls={CONTEXT_DRAWER_ID}
-          aria-haspopup="dialog"
-          onClick={toggleContext}
-          style={{
-            ...statusBarButtonStyle,
-            height: 20,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-            margin: '0 -9px',
-            padding: '0 9px',
-            borderRadius: 6,
-            background: contextOpen ? redesignSurface.nodeHeader : 'transparent',
-            color: contextOpen ? redesignText.strong : redesignText.muted,
-          }}
-        >
-          {formatContextFiches(ficheCount)}
-          {contextOpen && <span aria-hidden="true" style={{ color: redesignText.muted }}>▸</span>}
-        </button>
+      {shown && compact && view === 'jouer' ? (
+        <>
+          <span data-testid="scene-play-notice" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE
+          </span>
+          <span style={{ flex: 1 }} />
+          <span data-testid="scene-play-count">{playCountLabel(countPlayedChoices(game.steps))}</span>
+        </>
       ) : (
-        shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
-      )}
-      {writer && !compact && tokensPerReply !== null && (
-        <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
-      )}
-      {writer && (
-        <SceneModelPopover
-          open={openPopover === 'model'}
-          onToggle={toggleModel}
-          onClose={close}
-          compact={compact}
-        />
-      )}
-      <span style={{ flex: 1 }} />
-      {writer && !compact && view === 'graphe' && (
-        <span data-testid="scene-gesture-hint" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {GRAPH_GESTURE_HINT}
-        </span>
-      )}
-      {shown && !compact && view === 'jouer' && (
-        <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
-      )}
-      {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
-      {writer && (
-        <SceneShortcutsPopover
-          open={openPopover === 'shortcuts'}
-          onToggle={toggleShortcuts}
-          onClose={close}
-          compact={compact}
-        />
+        <>
+          {shown && isGuest && (
+            <span
+              data-testid="scene-read-only"
+              style={{ display: 'flex', alignItems: 'center', gap: 7, color: redesignText.body }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 6,
+                  height: 6,
+                  boxSizing: 'border-box',
+                  borderRadius: 99,
+                  border: `1.5px solid ${redesignText.secondary}`,
+                }}
+              />
+              LECTURE SEULE
+            </span>
+          )}
+          {writer && (
+            <GraphSaveStatusIndicator
+              activeDialogueFilename={filename}
+              lastSaveError={lastSaveError}
+              isGraphSaving={isSaving}
+              hasUnsavedChanges={hasUnsavedChanges}
+              lastSavedAt={lastSavedAt}
+              syncStatus={syncStatus}
+            />
+          )}
+          {writer && (
+            <SceneHealthPopover
+              open={openPopover === 'health'}
+              onToggle={toggleHealth}
+              onClose={close}
+              compact={compact}
+            />
+          )}
+          {shown && !compact && writer && onToggleContext ? (
+            <button
+              ref={contextButtonRef}
+              type="button"
+              data-testid="scene-context-count"
+              aria-expanded={contextOpen}
+              aria-controls={CONTEXT_DRAWER_ID}
+              aria-haspopup="dialog"
+              onClick={toggleContext}
+              style={{
+                ...statusBarButtonStyle,
+                height: 20,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+                margin: '0 -9px',
+                padding: '0 9px',
+                borderRadius: 6,
+                background: contextOpen ? redesignSurface.nodeHeader : 'transparent',
+                color: contextOpen ? redesignText.strong : redesignText.muted,
+              }}
+            >
+              {formatContextFiches(ficheCount)}
+              {contextOpen && <span aria-hidden="true" style={{ color: redesignText.muted }}>▸</span>}
+            </button>
+          ) : (
+            shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
+          )}
+          {writer && !compact && tokensPerReply !== null && (
+            <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
+          )}
+          {writer && (
+            <SceneModelPopover
+              open={openPopover === 'model'}
+              onToggle={toggleModel}
+              onClose={close}
+              compact={compact}
+            />
+          )}
+          <span style={{ flex: 1 }} />
+          {writer && !compact && view === 'graphe' && (
+            <span data-testid="scene-gesture-hint" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {GRAPH_GESTURE_HINT}
+            </span>
+          )}
+          {shown && !compact && view === 'jouer' && (
+            <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
+          )}
+          {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
+          {writer && (
+            <SceneShortcutsPopover
+              open={openPopover === 'shortcuts'}
+              onToggle={toggleShortcuts}
+              onClose={close}
+              compact={compact}
+            />
+          )}
+        </>
       )}
     </footer>
   )

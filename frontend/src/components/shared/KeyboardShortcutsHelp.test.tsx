@@ -62,8 +62,8 @@ describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
     expect(byKey.get('shift+tab')).toMatch(/retour à la carte/)
     expect(byKey.get('shift+tab')).toMatch(/Graphe : carte précédente dans l’ordre du flux/)
     expect(byKey.get('enter')).toMatch(/écrire sa réplique/)
-    // L'entrée globale masque « Continuer » de l'aperçu de scénario : elle le redit.
-    expect(byKey.get('enter')).toMatch(/aperçu de scénario : continuer/)
+    // L'entrée globale masque « Continuer » de la vue Jouer : elle le redit.
+    expect(byKey.get('enter')).toMatch(/vue Jouer : continuer/)
     expect(byKey.get('escape')).toMatch(/Fermer les modals\/panels/)
     expect(byKey.get('escape')).toMatch(/vers la carte/)
     const labels = shownKeyLabels()

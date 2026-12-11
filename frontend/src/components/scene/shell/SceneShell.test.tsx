@@ -1107,7 +1107,7 @@ describe('SceneShell — un seul chemin entre Script et Graphe (story 20.7, lot 
   it('Jouer → Graphe (ALT+2) : la réplique où la partie attend un choix, pas la fin du chemin prolongé', async () => {
     usePlayStore.getState().reset()
     // Partie arrêtée sur A (START › 01) ; le chemin prolongé par défaut irait jusqu'à C.
-    useScriptPathStore.getState().setPath('forgeron', [{ choiceIndex: 0 }])
+    usePlayStore.getState().choose('forgeron', { choiceIndex: 0 }, 'START::0')
     renderShell('/scene?scene=forgeron&vue=jouer')
     await screen.findByTestId('play-view')
     altKey(2)
@@ -1128,6 +1128,26 @@ describe('SceneShell — un seul chemin entre Script et Graphe (story 20.7, lot 
     await waitFor(() => expect(scrolled).toContain(target))
     expect(path()).toEqual([{ choiceIndex: 0 }])
     usePlayStore.getState().reset()
+  })
+
+  it('Jouer → Script (ALT+1) : le Script défile jusqu’à la réplique où la partie attend', async () => {
+    usePlayStore.getState().reset()
+    usePlayStore.getState().choose('forgeron', { choiceIndex: 0 }, 'START::0')
+    renderShell('/scene?scene=forgeron&vue=jouer')
+    await screen.findByTestId('play-view')
+    altKey(1)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    const target = await screen.findByRole('article', { name: 'Réplique Atelier de Grish' })
+    await waitFor(() => expect(scrolled).toContain(target))
+    usePlayStore.getState().reset()
+  })
+
+  it('P, « Jouer » ou « Preview scénario » (requestPlayView) ouvrent la vue Jouer depuis le Script', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    act(() => useGraphViewStore.getState().requestPlayView())
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=jouer'))
+    expect(await screen.findByTestId('play-view')).toBeInTheDocument()
   })
 
   it('Script → Graphe (ALT+2) : la dernière réplique du chemin lu est sélectionnée et centrée', async () => {

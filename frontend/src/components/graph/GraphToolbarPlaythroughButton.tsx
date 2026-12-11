@@ -1,4 +1,4 @@
-/** Bouton bascule du mode playthrough VN (Story 17.9) — entrée texte « Jouer » en confort (2e). */
+/** « Jouer » de la barre du graphe (Story 17.9) : ouvre la vue Jouer de la scène (story 20.24, lot C). */
 import { theme } from '../../theme'
 import { graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import type { GraphToolbarChromeStyles } from './graphToolbarTypes'
@@ -7,13 +7,11 @@ export function GraphToolbarPlaythroughButton({
   isNarrowToolbar,
   chromeStyles,
   hasActiveDialogue,
-  active,
   onToggle,
 }: {
   isNarrowToolbar: boolean
   chromeStyles: GraphToolbarChromeStyles
   hasActiveDialogue: boolean
-  active: boolean
   onToggle?: () => void
 }) {
   const { graphChromeTouch, graphChromeTouchNarrow, effectiveButtonPadding, effectiveButtonFontSizeRem } =
@@ -24,7 +22,6 @@ export function GraphToolbarPlaythroughButton({
     <button
       type="button"
       data-testid="btn-scenario-playthrough"
-      aria-pressed={active}
       disabled={disabled}
       onClick={() => onToggle?.()}
       style={
@@ -32,11 +29,9 @@ export function GraphToolbarPlaythroughButton({
           ? {
               ...graphChromeTouchNarrow,
               padding: effectiveButtonPadding,
-              border: `2px solid ${active ? theme.border.focus : theme.button.primary.background}`,
+              border: `2px solid ${theme.button.primary.background}`,
               borderRadius: '6px',
-              backgroundColor: active
-                ? theme.button.selected.background
-                : theme.button.primary.background,
+              backgroundColor: theme.button.primary.background,
               color: theme.button.primary.color,
               cursor: disabled ? 'not-allowed' : 'pointer',
               opacity: disabled ? 0.55 : 1,
@@ -47,9 +42,9 @@ export function GraphToolbarPlaythroughButton({
               fontWeight: 700,
               whiteSpace: 'nowrap',
             }
-          : graphToolbarTextEntryStyle({ touch: graphChromeTouch, disabled, active })
+          : graphToolbarTextEntryStyle({ touch: graphChromeTouch, disabled })
       }
-      title="Jouer le dialogue — preview scénario (P)"
+      title="Jouer la scène — vue Jouer (P)"
     >
       <span>Jouer</span>
     </button>

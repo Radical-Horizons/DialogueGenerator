@@ -27,7 +27,6 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
     canEditGraph: true,
     publishToPalette: true,
     inspectorAvailable: false,
-    showDialoguePreviewPanel: false,
     nodes: [node],
     selectedNodeId: 'START',
     createEmptyNode: vi.fn(() => ({ ...node, id: 'node-new' })),

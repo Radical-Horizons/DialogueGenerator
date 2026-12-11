@@ -14,6 +14,11 @@ import { useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { PlayView } from './PlayView'
 
+const flagCatalog = vi.hoisted(() => ({ flags: [] as unknown[] }))
+vi.mock('../../../api/flags', () => ({
+  listFlags: vi.fn(async () => ({ flags: flagCatalog.flags, total: flagCatalog.flags.length })),
+}))
+
 vi.mock('../../../api/gddFiches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/gddFiches')>()),
   getTraitAxes: vi.fn(async (entryId: string) => ({ entryId, axes: [] })),
@@ -91,14 +96,25 @@ function setScores(attributes: Record<string, number>, skills: Record<string, nu
   })
 }
 
-function renderPlay() {
+const onOpenInGraph = vi.fn()
+
+function renderPlay({ compact = false }: { compact?: boolean } = {}) {
   const crumb = document.createElement('div')
   const tools = document.createElement('div')
   document.body.append(crumb, tools)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const utils = render(
     <QueryClientProvider client={client}>
-      <PlayView sceneId={SCENE} loaded replyCount={8} crumbSlot={crumb} toolsSlot={tools} onOpenInScript={onOpenInScript} />
+      <PlayView
+        sceneId={SCENE}
+        loaded
+        replyCount={8}
+        crumbSlot={crumb}
+        toolsSlot={tools}
+        onOpenInScript={onOpenInScript}
+        onOpenInGraph={onOpenInGraph}
+        compact={compact}
+      />
     </QueryClientProvider>,
   )
   return { ...utils, crumb, tools }
@@ -172,7 +188,7 @@ describe('PlayView (story 20.24, lot A)', () => {
   it('choix verrouillé : sa touche ne fait rien ; cocher le flag le débloque', () => {
     renderPlay()
     press('3', 'Digit3')
-    expect(usePlayStore.getState().games.forgeron).toBeUndefined()
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([])
     fireEvent.click(within(screen.getByTestId('play-rail')).getByRole('checkbox'))
     expect(choices()[2].getAttribute('data-status')).toBe('playable')
     expect(within(screen.getByTestId('play-rail')).getByText('POSÉ')).toBeInTheDocument()
@@ -230,12 +246,12 @@ describe('PlayView (story 20.24, lot A)', () => {
     document.body.appendChild(field)
     field.focus()
     fireEvent.keyDown(field, { key: '1', code: 'Digit1' })
-    expect(usePlayStore.getState().games.forgeron).toBeUndefined()
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([])
     field.remove()
 
     act(() => useCommandPaletteStore.getState().open())
     press('1', 'Digit1')
-    expect(usePlayStore.getState().games.forgeron).toBeUndefined()
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([])
     act(() => useCommandPaletteStore.getState().close())
 
     press('d')
@@ -266,7 +282,7 @@ describe('PlayView (story 20.24, lot A)', () => {
     expect(screen.getByTestId('play-resolution-line')).not.toHaveTextContent('ISSUE FORCÉE')
   })
 
-  it('FLAGS : seuls les flags booléens se cochent (compteurs et chaînes : lot C)', () => {
+  it('FLAGS : seuls les flags booléens se cochent ; compteurs et chaînes vont dans AUTRES FLAGS', () => {
     useGraphStore.setState({
       dialogueFlagBindings: [
         { flagId: 'Visites', type: 'counter', initialValue: 2 },
@@ -280,8 +296,9 @@ describe('PlayView (story 20.24, lot A)', () => {
       'Rencontre',
       'MetGrish',
     ])
-    expect(within(rail).queryByText('Visites')).toBeNull()
-    expect(within(rail).queryByText('Humeur')).toBeNull()
+    const others = screen.getByTestId('play-sim-flags')
+    expect(within(others).getByRole('spinbutton', { name: 'Compteur Visites' })).toHaveValue(2)
+    expect(within(others).getByRole('textbox', { name: 'Valeur Humeur' })).toHaveValue('calme')
   })
 
   it('score du rail : le champ se vide sans rien écrire, une valeur valide part, l’invalide revient au départ', () => {
@@ -504,3 +521,235 @@ describe('PlayView — moteur (story 20.24, lot B)', () => {
   })
 })
 
+describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, lot C)', () => {
+  beforeEach(() => {
+    usePlayStore.getState().reset()
+    useScriptPathStore.getState().reset()
+    useCommandPaletteStore.getState().close()
+    useGraphViewStore.setState({ previewCatalogById: undefined })
+    flagCatalog.flags = []
+    window.localStorage.clear()
+    setGraph()
+    setScores({ Raison: 8 }, { Artisanat: 6 })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.clearAllMocks()
+  })
+
+  const game = () => usePlayStore.getState().games.forgeron
+
+  it('issue imposée ÉCHEC contre une RÉUSSITE calculée : pas forcé, branche Échec', () => {
+    renderPlay()
+    const issue = screen.getByTestId('play-forced-issue')
+    issue.focus()
+    fireEvent.change(issue, { target: { value: '1' } })
+    expect(document.activeElement).not.toBe(issue)
+    press('1', 'Digit1')
+    expect(game().steps[0]).toMatchObject({ kind: 'choice', choiceIndex: 0, outcome: 1, forced: true })
+    expect(within(screen.getByTestId('play-current')).getByText('J’accepte.')).toBeInTheDocument()
+  })
+
+  it('issue imposée égale à la calculée : le pas n’est pas forcé', () => {
+    renderPlay()
+    fireEvent.change(screen.getByTestId('play-forced-issue'), { target: { value: '2' } })
+    press('1', 'Digit1')
+    expect(game().steps[0]).toMatchObject({ outcome: 2 })
+    expect(game().steps[0]).not.toHaveProperty('forced')
+  })
+
+  it('effort : 9 après un coût de 1 ; saisir 5 règle la base à 6 et affiche 5', () => {
+    setGraph([
+      dialogue('START', { choices: [{ text: 'Pousser.', targetNode: 'n-b', effortCost: 1 }] }),
+      dialogue('n-b', { title: 'B', choices: [{ text: 'Encore.', targetNode: 'END', effortCost: 1 }] }),
+    ])
+    renderPlay()
+    press('1', 'Digit1')
+    const field = within(screen.getByTestId('play-sim-effort')).getByRole('spinbutton', { name: "Points d'effort" })
+    expect(field).toHaveValue(9)
+    fireEvent.change(field, { target: { value: '5' } })
+    expect(game().effortBase).toBe(6)
+    fireEvent.blur(field)
+    expect(field).toHaveValue(5)
+  })
+
+  it('compteur du catalogue borné : 9 tapé dans [0, 3] enregistre 3', async () => {
+    flagCatalog.flags = [{ id: 'Visites', type: 'int', semanticType: 'compteur', minValue: 0, maxValue: 3 }]
+    useGraphStore.setState({ dialogueFlagBindings: [{ flagId: 'Visites', type: 'compteur', initialValue: 1 }] })
+    renderPlay()
+    const field = await waitFor(() =>
+      within(screen.getByTestId('play-sim-flags')).getByRole('spinbutton', { name: 'Compteur Visites' }),
+    )
+    await waitFor(() => expect(field).toHaveAttribute('max', '3'))
+    fireEvent.change(field, { target: { value: '9' } })
+    expect(game().flagOverrides[0]).toEqual({ Visites: 3 })
+    expect(field).toHaveValue(3)
+  })
+
+  it('historique : Effacer masque les lignes ; revenir avant l’effacement les rend', () => {
+    setGraph([
+      dialogue('START', {
+        choices: [{ text: 'A.', targetNode: 'n-b', choiceEffects: [{ kind: 'set_bool', flagId: 'Vu', value: true }] }],
+      }),
+      dialogue('n-b', {
+        title: 'B',
+        choices: [{ text: 'B.', targetNode: 'n-c', choiceEffects: [{ kind: 'set_bool', flagId: 'Parti', value: true }] }],
+      }),
+      dialogue('n-c', { title: 'C', choices: [{ text: 'Fin.', targetNode: 'END' }] }),
+    ])
+    renderPlay()
+    press('1', 'Digit1')
+    press('1', 'Digit1')
+    const history = () => screen.getByTestId('play-sim-history')
+    expect(within(history()).getAllByRole('listitem')).toHaveLength(2)
+    fireEvent.click(within(history()).getByRole('button', { name: 'Effacer' }))
+    expect(within(history()).getByText("Aucun effet depuis l'effacement.")).toBeInTheDocument()
+    press('Backspace')
+    expect(within(history()).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('réplique atteignable choisie dans la couverture : la partie suit le plus court chemin, le Script aussi', () => {
+    renderPlay()
+    expect(screen.getByTestId('play-coverage')).toHaveTextContent('RÉPLIQUES VUES 1 / 8')
+    const target = screen.getAllByTestId('play-untested').find((button) => button.textContent === '› RÉUSSITE · RÉPONSE 01')
+    expect(target).toBeDefined()
+    fireEvent.click(target as HTMLElement)
+    // RÉUSSITE est aussi le calcul (8 + 6 contre 12) : pas forcé, scores figés.
+    expect(game().steps).toEqual([{ kind: 'choice', choiceIndex: 0, outcome: 2, scores: { a: 8, b: 6 } }])
+    expect(useScriptPathStore.getState().paths.forgeron).toEqual([{ choiceIndex: 0, outcome: 2 }])
+    expect(within(screen.getByTestId('play-current')).getByText('Oui.')).toBeInTheDocument()
+  })
+
+  it('J ouvre « aller à une réplique » ; une réplique jamais atteinte devient le début, R revient à l’ouverture', async () => {
+    setGraph([...NODES, dialogue('n-isole', { title: 'Isolé', choices: [{ text: 'Seul.', targetNode: 'END' }] })])
+    renderPlay()
+    press('j', 'KeyJ')
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'n-isole' } })
+    const option = await within(dialog).findByRole('option', { name: /n-isole|Isolé/ })
+    fireEvent.click(option)
+    expect(game().startNodeId).toBe('n-isole')
+    expect(screen.getByText('DÉBUT DE LA PARTIE À ISOLÉ', { exact: false })).toBeInTheDocument()
+    expect(within(screen.getByTestId('play-current')).getByText('Seul.')).toBeInTheDocument()
+    press('r')
+    expect(game().startNodeId).toBeNull()
+    expect(screen.getByText('DÉBUT DE LA SCÈNE', { exact: false })).toBeInTheDocument()
+  })
+
+  it('G ouvre la réplique en cours dans le graphe', () => {
+    renderPlay()
+    press('2', 'Digit2')
+    press('g', 'KeyG')
+    expect(onOpenInGraph).toHaveBeenCalledWith('n-caravane')
+  })
+
+  it('aide : J et G en boutons ; le chiffre d’une réponse vide ouvre le Script', () => {
+    renderPlay()
+    const rail = screen.getByTestId('play-rail')
+    expect(within(rail).getByRole('button', { name: /J · ALLER À UNE RÉPLIQUE/ })).toBeInTheDocument()
+    fireEvent.click(within(rail).getByRole('button', { name: /G · OUVRIR DANS LE GRAPHE/ }))
+    expect(onOpenInGraph).toHaveBeenCalledWith('START')
+    press('4', 'Digit4')
+    expect(onOpenInScript).toHaveBeenCalledWith('START')
+  })
+
+  it('visibilité et annonce polie de la réplique atteinte', () => {
+    renderPlay()
+    expect(screen.getByTestId('play-sim-visibility')).toHaveTextContent('RÉPLIQUES 8 ACCESSIBLES · 0 MASQUÉES')
+    press('2', 'Digit2')
+    const announcer = screen.getByTestId('play-announcer')
+    expect(announcer).toHaveAttribute('aria-live', 'polite')
+    expect(announcer).toHaveTextContent('RÉPONSE 2. Caravane, Grish.')
+  })
+
+  it('fin : « RÉPONSES TESTÉES n / N » dans le bloc de fin', () => {
+    renderPlay()
+    press('1', 'Digit1')
+    press('2', 'Digit2')
+    expect(screen.getByTestId('play-end-coverage')).toHaveTextContent(/RÉPONSES TESTÉES \d+ \/ \d+/)
+  })
+
+  it('téléphone : ni rail ni outils de barre, puces et ↶ ↺ de 44 px, choix épinglés en bas', () => {
+    const { tools } = renderPlay({ compact: true })
+    expect(screen.queryByTestId('play-rail')).toBeNull()
+    expect(tools).toBeEmptyDOMElement()
+    const pinned = screen.getByTestId('play-pinned')
+    expect(within(pinned).getByText('RÉPONDRE — 4 CHOIX')).toBeInTheDocument()
+    expect(within(screen.getByTestId('play-scroller')).queryAllByTestId('play-choice')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Rejouer la partie' })).toHaveStyle({ width: '44px', height: '44px' })
+    expect(screen.getByRole('button', { name: "Revenir d'un choix" })).toHaveStyle({ height: '44px' })
+    press('1', 'Digit1')
+    press('2', 'Digit2')
+    expect(screen.getByTestId('play-chips')).toHaveTextContent('RESPECT 0')
+  })
+
+
+  it('J derrière une réponse conditionnelle : la case de l’ouverture reste, le chemin y mène', async () => {
+    setGraph([
+      dialogue('START', {
+        choices: [
+          { text: 'A.', targetNode: 'END' },
+          {
+            text: 'Aidé.',
+            targetNode: 'n-cible',
+            visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'Aide', equals: true }] },
+          },
+        ],
+      }),
+      dialogue('n-cible', { title: 'Cible', choices: [{ text: 'Là.', targetNode: 'END' }] }),
+    ])
+    useGraphStore.setState({ dialogueFlagBindings: [{ flagId: 'Aide', type: 'bool', initialValue: false }] })
+    renderPlay()
+    fireEvent.click(within(screen.getByTestId('play-rail')).getByRole('checkbox', { name: /Aide/ }))
+    press('j', 'KeyJ')
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'n-cible' } })
+    fireEvent.click(await within(dialog).findByRole('option', { name: /n-cible|Cible/ }))
+    expect(game().steps).toEqual([{ kind: 'choice', choiceIndex: 1 }])
+    expect(game().startNodeId).toBeNull()
+    expect(within(screen.getByTestId('play-current')).getByText('Là.')).toBeInTheDocument()
+  })
+
+  it('J derrière une réponse fermée : la réplique devient le départ de la partie', async () => {
+    setGraph([
+      dialogue('START', {
+        choices: [
+          {
+            text: 'Aidé.',
+            targetNode: 'n-cible',
+            visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'Aide', equals: true }] },
+          },
+        ],
+      }),
+      dialogue('n-cible', { title: 'Cible', choices: [{ text: 'Là.', targetNode: 'END' }] }),
+    ])
+    renderPlay()
+    press('j', 'KeyJ')
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'n-cible' } })
+    fireEvent.click(await within(dialog).findByRole('option', { name: /n-cible|Cible/ }))
+    expect(game().steps).toEqual([])
+    expect(game().startNodeId).toBe('n-cible')
+  })
+
+  it('départ de J supprimé du graphe : la partie repart de l’ouverture', () => {
+    usePlayStore.getState().jumpTo(SCENE, [{ kind: 'choice', choiceIndex: 0 }], 'n-disparue')
+    renderPlay()
+    expect(game().startNodeId).toBeNull()
+    expect(game().steps).toEqual([])
+  })
+
+  it('téléphone : les pastilles « FORCER L’ISSUE » font 44 px de haut', () => {
+    renderPlay({ compact: true })
+    press('1', 'Digit1')
+    expect(screen.getAllByRole('button', { name: /Forcer l'issue/ })[0]).toHaveStyle({ height: '44px' })
+  })
+
+  it('réponse verrouillée : atteignable au TAB, sa raison liée', () => {
+    renderPlay()
+    const locked = within(choices()[2]).getByRole('button')
+    expect(locked).toHaveAttribute('tabindex', '0')
+    expect(locked).toHaveAttribute('aria-describedby')
+  })
+})

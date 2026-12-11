@@ -7,6 +7,11 @@
  * Lot B : flag posé par l'ouverture (ligne de début, rail « POSÉ · OUVERTURE ») ; une réponse
  * verrouillée par un trait s'ouvre quand on monte le trait dans le rail, se joue, et les deltas
  * de respect arrivent chez le locuteur ; le trait survit à l'aller-retour Script, le document non.
+ *
+ * Lot C : P depuis le Script, « Jouer » de la barre du graphe et « Preview scénario » de
+ * Qualités ▾ ouvrent la vue Jouer ; l'issue imposée aux tests à venir donne la branche Échec ;
+ * J va à une réplique (plus court chemin), G l'ouvre dans le graphe ; à 375 px, ni rail ni
+ * outils, choix au bas de l'écran de 44 px au moins. Le document ne bouge pas.
  */
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -235,6 +240,127 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await expect(page.getByTestId('play-current')).toContainText('La cicatrice tient.', { timeout: E2E_MS.ui })
     await expect(page.getByTestId('play-rail').getByRole('spinbutton', { name: 'Trait Empathique' })).toHaveValue('60')
     await expect(page.getByTestId('play-rail').getByTestId('play-flag-state').first()).toHaveText('POSÉ · OUVERTURE')
+
+    const after = await readDocument(request, id)
+    expect(after.revision).toBe(before.revision)
+    expect(after.document.nodes).toEqual(before.document.nodes)
+  })
+
+  test('lot C : P, « Jouer », « Preview scénario », issue imposée, J, G, puis téléphone 375 px', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-play', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Jouer lot C ${id}`,
+      nodes: [
+        {
+          id: 'START',
+          speaker: 'Grish',
+          line: 'Ah. Une présence.',
+          choices: [
+            {
+              choiceId: 'c-1',
+              text: 'Suturer sans effacer.',
+              test: 'Raison+Artisanat:12',
+              testCriticalFailureNode: 'node-echec',
+              testFailureNode: 'node-echec',
+              testSuccessNode: 'node-reussite',
+              testCriticalSuccessNode: 'node-reussite',
+            },
+            { choiceId: 'c-2', text: 'Répare la caravane.', targetNode: 'node-suite' },
+          ],
+        },
+        { id: 'node-echec', title: 'Échec', speaker: 'Grish', line: 'Pas comme ça.', choices: [{ choiceId: 'c-3', text: 'J’accepte.' }] },
+        {
+          id: 'node-reussite',
+          title: 'Réussite',
+          speaker: 'Grish',
+          line: 'La cicatrice tient.',
+          choices: [{ choiceId: 'c-4', text: 'Et maintenant ?', targetNode: 'node-suite' }],
+        },
+        {
+          id: 'node-suite',
+          title: 'Suite',
+          speaker: 'Grish',
+          line: 'Maintenant, tu paies.',
+          choices: [
+            { choiceId: 'c-5', text: 'Combien ?' },
+            { choiceId: 'c-6', text: 'Rien du tout.' },
+          ],
+        },
+      ],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    await expect(page.getByTestId('scene-context-count')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    const before = await readDocument(request, id)
+
+    // P depuis le Script (hors champ) : la vue Jouer, sans surimpression.
+    await page.getByTestId('scene-status-bar').click({ position: { x: 2, y: 2 } })
+    await page.keyboard.press('p')
+    await expect(page).toHaveURL(/vue=jouer/)
+    await expect(page.getByTestId('play-view')).toBeVisible()
+    await expect(page.getByTestId('scenario-playthrough-overlay')).toHaveCount(0)
+
+    // « Jouer » de la barre du graphe, puis « Preview scénario » de Qualités ▾.
+    await page.keyboard.press('Alt+2')
+    await expect(page).toHaveURL(/vue=graphe/)
+    await expect(page.getByTestId('play-view')).toBeHidden()
+    await page.getByTestId('btn-scenario-playthrough').click()
+    await expect(page).toHaveURL(/vue=jouer/)
+    await expect(page.getByTestId('play-view')).toBeVisible()
+    await page.keyboard.press('Alt+2')
+    await expect(page).toHaveURL(/vue=graphe/)
+    await page.getByTestId('btn-quality-dropdown').click()
+    await page.getByTestId('btn-dialogue-preview').click()
+    await expect(page).toHaveURL(/vue=jouer/)
+    await expect(page.getByTestId('play-view')).toBeVisible()
+
+    // Issue imposée : ÉCHEC contre une RÉUSSITE calculée (8 + 6 contre DD 12).
+    const rail = page.getByTestId('play-rail')
+    const current = page.getByTestId('play-current')
+    await rail.getByRole('spinbutton', { name: 'Attribut Raison' }).fill('8')
+    await rail.getByRole('spinbutton', { name: 'Compétence Artisanat' }).fill('6')
+    await page.getByTestId('play-forced-issue').selectOption({ label: 'ÉCHEC' })
+    await page.getByTestId('play-scroller').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('1')
+    await expect(page.getByTestId('play-resolution-line')).toContainText('ISSUE FORCÉE')
+    await expect(current).toContainText('Pas comme ça.')
+
+    // J : la réplique « Suite » ; la partie suit le plus court chemin (réponse 2).
+    await page.keyboard.press('r')
+    await page.keyboard.press('j')
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox').fill('node-suite')
+    await dialog.getByRole('option').first().click()
+    await expect(current).toContainText('Maintenant, tu paies.')
+    await expect(page.getByTestId('play-crumb')).toHaveText('START › 02')
+    await expect(page.getByTestId('play-coverage')).toContainText('RÉPLIQUES VUES')
+
+    // G : la réplique en cours dans le graphe.
+    await page.getByTestId('play-scroller').click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('g')
+    await expect(page).toHaveURL(/vue=graphe/)
+
+    // Téléphone : ni rail ni outils de barre, choix au bas de l'écran, cibles de 44 px au moins.
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=jouer`)
+    const pinned = page.getByTestId('play-pinned')
+    await expect(pinned).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(page.getByTestId('play-rail')).toHaveCount(0)
+    await expect(page.getByTestId('scene-play-notice')).toHaveText("PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE")
+    const viewport = page.viewportSize()
+    const box = await pinned.boundingBox()
+    expect(box && viewport ? box.y + box.height : 0).toBeGreaterThan((viewport?.height ?? 0) - 80)
+    for (const row of await pinned.getByTestId('play-choice').all()) {
+      const rowBox = await row.locator('button').first().boundingBox()
+      expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    for (const name of ['Rejouer la partie', "Revenir d'un choix"]) {
+      const buttonBox = await page.getByRole('button', { name }).boundingBox()
+      expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 
     const after = await readDocument(request, id)
     expect(after.revision).toBe(before.revision)
