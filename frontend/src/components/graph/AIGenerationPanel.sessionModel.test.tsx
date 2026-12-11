@@ -7,6 +7,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useGraphStore } from '../../store/graphStore'
 import { useLLMStore } from '../../store/llmStore'
 
+// Budget lu à l'ouverture du panneau (story 20.10) : sous le plafond.
+vi.mock('../../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 0, percentage: 0, remaining: 20 }),
+}))
 vi.mock('../../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
 }))

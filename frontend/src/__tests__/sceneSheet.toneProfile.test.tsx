@@ -17,6 +17,10 @@ import { SceneContextLine } from '../components/scene/SceneContextLine'
 import type { EstimateCostRequest } from '../types/graph'
 import type { SceneSheet } from '../utils/sceneSheet'
 
+// Budget lu à l'ouverture du panneau (story 20.10) : sous le plafond.
+vi.mock('../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 0, percentage: 0, remaining: 20 }),
+}))
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   regenerateNode: vi.fn(),

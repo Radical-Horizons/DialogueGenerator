@@ -6,7 +6,15 @@ import type { CSSProperties } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { speakerKey } from '../../../utils/sceneDramatis'
-import { outcomeHandle, OPENING_NODE_ID, type ScriptOutcome } from '../../../utils/scriptPath'
+import {
+  choiceIsEmpty,
+  choiceIsTested,
+  outcomeHandle,
+  OPENING_NODE_ID,
+  type ScriptChoice,
+  type ScriptOutcome,
+} from '../../../utils/scriptPath'
+import { isIntendedEnd, isOpenTarget } from '../../../utils/graphChoiceLabels'
 import type { SceneRef } from '../../../utils/sceneSheet'
 import { redesignFont, redesignSpeaker, redesignText } from '../../../theme/redesignTokens'
 
@@ -16,6 +24,29 @@ export function speakerColor(speaker: string | undefined, npcs: readonly SceneRe
   if (key && npcs[0] && speakerKey(npcs[0].name) === key) return redesignSpeaker.first
   if (key && npcs[1] && speakerKey(npcs[1].name) === key) return redesignSpeaker.second
   return redesignText.label
+}
+
+/**
+ * Scène à deux PNJ (board `Etats` 07, story 20.10) : le locuteur de la suite écrite d'une réponse
+ * quand ce n'est pas celui du bloc ; `null` sinon (suite à écrire, test, fin voulue, même locuteur).
+ */
+export function choiceNextSpeaker(
+  choice: ScriptChoice,
+  blockSpeaker: string | undefined,
+  speakerOf: (nodeId: string) => unknown,
+): string | null {
+  if (choiceIsEmpty(choice) || isIntendedEnd(choice) || choiceIsTested(choice)) return null
+  if (isOpenTarget(choice.targetNode)) return null
+  // Données brutes du document : `readNodes` ne vérifie que l'id.
+  const raw = speakerOf(choice.targetNode as string)
+  const next = typeof raw === 'string' ? raw.trim() : ''
+  if (!next || speakerKey(next) === speakerKey(blockSpeaker)) return null
+  return next
+}
+
+/** « → GRISH T’VOK » : remplace « SUITE ÉCRITE ». */
+export function nextSpeakerLabel(name: string): string {
+  return `→ ${name.toLocaleUpperCase('fr-FR')}`
 }
 
 /** « de Grish T’vok », « d’Uresaïr ». */

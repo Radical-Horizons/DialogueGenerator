@@ -4,7 +4,8 @@
  * Au survol ou au focus d'une réponse, son bouton de suppression ; « + Réponse » sous la liste
  * (lot B). Ni l'un ni l'autre ne suit la réponse. Une réponse sans test ni suite se termine par
  * « ■ Fin », montré de la même façon ; sa puce « ■ FIN » prend la place de « SUITE À ÉCRIRE » et
- * retire la fin d'un clic (story 20.8, lot B).
+ * retire la fin d'un clic (story 20.8, lot B). Scène à deux PNJ : « → NOM » à la place de « SUITE
+ * ÉCRITE » quand la suite est dite par un autre locuteur (story 20.10, board `Etats` 07).
  */
 import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
@@ -34,7 +35,7 @@ import {
 import { ScriptOutcomeSelector } from './ScriptOutcomeSelector'
 import { MechanicChips } from '../mechanics/MechanicChips'
 import { addMechanicChipStyle } from '../mechanics/mechanicChipsModel'
-import { monoText, scriptAddChoiceButtonStyle } from './scriptModel'
+import { monoText, nextSpeakerLabel, scriptAddChoiceButtonStyle } from './scriptModel'
 
 /** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
 export const SCRIPT_EMPTY_RESPONSE_DESCRIPTION = '▲ RÉPONSE VIDE'
@@ -101,6 +102,7 @@ export function ScriptResponses({
   onAdd,
   addButtonRef,
   onRemove,
+  nextSpeakerOf,
 }: {
   nodeId: string
   /** Invité ou sans droit : le texte se lit, rien ne s'y écrit. */
@@ -116,6 +118,8 @@ export function ScriptResponses({
   addButtonRef?: Ref<HTMLButtonElement>
   /** Absent : pas de suppression (lecture seule). */
   onRemove?: (choiceKey: string) => void
+  /** Deux PNJ ou plus : locuteur de la suite écrite s'il change, sinon `null`. */
+  nextSpeakerOf?: (choice: ScriptChoice) => string | null
 }) {
   const idPrefix = useId()
   return (
@@ -140,10 +144,13 @@ export function ScriptResponses({
           const tested = choiceIsTested(choice)
           const num = pad2(index + 1)
           const state = choiceState(choice)
+          const nextSpeaker = nextSpeakerOf?.(choice) ?? null
           const shownState =
             selected && tested && step?.outcome !== undefined && !state.pending
               ? SCRIPT_OUTCOME_LABELS[step.outcome]
-              : state.label
+              : nextSpeaker
+                ? nextSpeakerLabel(nextSpeaker)
+                : state.label
           const follow = () => onFollow(index, tested ? (selected ? step?.outcome : undefined) : undefined)
           const key = choiceKeyOf(choice, index)
           const emptyId = `${idPrefix}-empty-${index}`

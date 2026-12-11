@@ -16,6 +16,10 @@ const captured = vi.hoisted(() => ({
   editor: null as Record<string, unknown> | null,
 }))
 
+// Budget lu à l'ouverture du panneau (story 20.10) : sous le plafond.
+vi.mock('../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 0, percentage: 0, remaining: 20 }),
+}))
 vi.mock('../components/graph/CostEstimationBadge', () => ({
   CostEstimationBadge: ({ estimateRequest }: { estimateRequest: Record<string, unknown> }) => {
     captured.badge = estimateRequest

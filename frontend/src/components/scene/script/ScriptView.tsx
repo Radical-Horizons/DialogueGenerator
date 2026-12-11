@@ -4,30 +4,26 @@
  * chemin vit dans `scriptPathStore`. Fil d'Ariane et « FIL ▾ » partent dans la barre de vue.
  * Lot B : TAB (aucun contrôle focalisé) mène à la suite vide suivante, les flèches parcourent
  * réponses et issues, CTRL+CLIC ouvre la réplique dans le graphe.
+ * Story 20.10 : bandeau de lecture seule et chargement montés par `SceneShell` et partagés avec
+ * la vue Graphe.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
-import {
-  redesignAccent,
-  redesignHairline,
-  redesignText,
-} from '../../../theme/redesignTokens'
+import { redesignText } from '../../../theme/redesignTokens'
 import {
   endingSlotKey,
   followStep,
   listOpenSlots,
   nextOpenSlot,
-  groupThousands,
   pad2,
+  readNodes,
   resolveScriptPath,
   scriptCounters,
   scriptSlotKey,
@@ -35,7 +31,8 @@ import {
 } from '../../../utils/scriptPath'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
 import { ScriptBlock } from './ScriptBlock'
-import { LockIcon, ScriptSlot } from './ScriptSlot'
+import { ScriptSlot } from './ScriptSlot'
+import { SceneLoading } from '../shell/SceneLoading'
 import {
   ScriptThreadAside,
   ScriptThreadButton,
@@ -84,37 +81,8 @@ function scrollIntoView(element: HTMLElement | null | undefined) {
 
 export function ScriptView(props: ScriptViewProps) {
   const isLoading = useGraphStore((s) => s.isLoading)
-  if (!props.loaded || isLoading) return <ScriptLoading replyCount={props.replyCount} />
+  if (!props.loaded || isLoading) return <SceneLoading replyCount={props.replyCount} testId="script-loading" />
   return <ScriptReadingView {...props} />
-}
-
-function ScriptLoading({ replyCount }: { replyCount: number | null }) {
-  const count = typeof replyCount === 'number' ? ` · ${groupThousands(replyCount)} ${replyCount > 1 ? 'RÉPLIQUES' : 'RÉPLIQUE'}` : ''
-  return (
-    <div aria-busy="true" data-testid="script-loading" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-      <div
-        role="status"
-        style={{
-          height: 30,
-          flex: 'none',
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 9,
-          padding: '0 40px',
-          borderBottom: `1px solid ${redesignHairline.standard}`,
-        }}
-      >
-        <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 99, background: redesignAccent.base }} />
-        <span style={{ ...monoText(10, '0.08em'), color: redesignText.body }}>{`CHARGEMENT${count}`}</span>
-      </div>
-      <div aria-hidden="true" style={{ ...columnStyle, width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {[100, 94, 60].map((width) => (
-          <span key={width} style={{ height: 1, width: `${width}%`, background: redesignHairline.strong }} />
-        ))}
-      </div>
-    </div>
-  )
 }
 
 function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph }: ScriptViewProps) {
@@ -123,7 +91,6 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   const setPath = useScriptPathStore((s) => s.setPath)
   const { sheet } = useSceneSheet()
   const readOnly = useSceneReadOnly()
-  const isGuest = useAuthStore((s) => s.user?.role === 'guest' || !s.isAuthenticated)
 
   const reading = useMemo(() => resolveScriptPath(nodes, savedPath), [nodes, savedPath])
   const counters = useMemo(() => scriptCounters(nodes), [nodes])
@@ -273,6 +240,12 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
 
   const npcs = sheet.npcs
   const isEmpty = reading.blocks.length === 0
+  // Deux PNJ ou plus (board `Etats` 07) : une réponse dit qui parle ensuite.
+  const speakerOf = useMemo(() => {
+    if (npcs.length < 2) return undefined
+    const speakers = new Map(readNodes(nodes).map((node) => [node.id, node.speaker]))
+    return (nodeId: string) => speakers.get(nodeId)
+  }, [nodes, npcs.length])
 
   return (
     <div data-testid="script-view" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -302,36 +275,6 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
           <ScriptThreadButton open={threadOpen} onToggle={() => setThreadOpen((open) => !open)} buttonRef={threadButtonRef} />,
           threadSlot,
         )}
-      {readOnly && (
-        <div
-          role="note"
-          style={{
-            height: 30,
-            flex: 'none',
-            boxSizing: 'border-box',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 9,
-            padding: '0 18px',
-            borderBottom: `1px solid ${redesignHairline.standard}`,
-          }}
-        >
-          <LockIcon color={redesignText.secondary} />
-          <span style={{ ...monoText(10, '0.1em'), color: redesignText.secondary }}>
-            {isGuest ? 'LECTURE SEULE · MODE INVITÉ' : 'LECTURE SEULE'}
-          </span>
-          {isGuest && (
-            <>
-              <span aria-hidden="true" style={{ color: redesignText.label }}>
-                —
-              </span>
-              <Link to="/login" style={{ fontSize: '12.5px', color: redesignAccent.text, textDecoration: 'none' }}>
-                Se connecter pour écrire
-              </Link>
-            </>
-          )}
-        </div>
-      )}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
         <div
           ref={scrollerRef}
@@ -365,6 +308,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
                   onOpenInGraph={onOpenInGraph}
                   onChainBoundary={chainBoundary}
                   readOnly={readOnly}
+                  speakerOf={speakerOf}
                   articleRef={(element) => {
                     if (element) blockRefs.current.set(block.node.id, element)
                     else blockRefs.current.delete(block.node.id)

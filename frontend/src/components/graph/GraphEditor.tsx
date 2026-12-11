@@ -81,6 +81,7 @@ import {
 } from '../../theme/responsiveChrome'
 import type { UnityDialogueMetadata } from '../../types/api'
 import { usageDialogueId } from '../../utils/usageDialogueId'
+import { SceneLoading } from '../scene/shell/SceneLoading'
 
 /** Marge des outils sans cadre propre dans l'inspecteur (valeurs des rangées 2e). */
 const GRAPH_INSPECTOR_TOOL_PADDING = { padding: '0 18px 12px' } as const
@@ -105,6 +106,8 @@ interface GraphEditorProps {
   onShowGraphView?: () => void
   /** Mode `scene` : la liste des scènes est à relire (titre changé, enregistrement, génération). */
   onDialogueListChanged?: () => void
+  /** Mode `scene` : répliques annoncées par le classeur, pour « CHARGEMENT · n RÉPLIQUES ». */
+  sceneReplyCount?: number | null
 }
 
 export function GraphEditor({
@@ -115,6 +118,7 @@ export function GraphEditor({
   sceneView = 'graphe',
   onShowGraphView,
   onDialogueListChanged,
+  sceneReplyCount = null,
 }: GraphEditorProps) {
   const isScene = mode === 'scene'
   const legacyInspector = useUiLayoutStore((s) => s.legacyInspector)
@@ -587,7 +591,10 @@ export function GraphEditor({
         />
 
         {/* Contenu graphe */}
-        {!hasActiveDialogue && nodes.length === 0 ? (
+        {isScene && (isLoadingDialogue || isGraphLoading) ? (
+          /* Scène : même chargement que le Script, en filets (board `Etats` 05, story 20.10). */
+          <SceneLoading replyCount={sceneReplyCount} />
+        ) : !hasActiveDialogue && nodes.length === 0 ? (
           /* Panneau vide du design system : ni emoji ni icône — une étiquette mono,
              puis la phrase qui dit ce qui s'affichera ici. */
           <div

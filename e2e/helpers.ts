@@ -71,6 +71,8 @@ export async function gotoSceneGraphAndWaitForDocument(page: Page, documentId: s
     page.goto(`/scene?scene=${encodeURIComponent(stem)}&vue=graphe`, { waitUntil: 'domcontentloaded' }),
   ])
   await expect(page.getByText(/Chargement du graphe/i)).toBeHidden({ timeout: E2E_MS.documentLoad })
+  // En scène, le chargement est la rangée « CHARGEMENT · n RÉPLIQUES » (story 20.10).
+  await expect(page.getByTestId('scene-loading')).toBeHidden({ timeout: E2E_MS.documentLoad })
 }
 
 export async function seedDocumentWithRetry(

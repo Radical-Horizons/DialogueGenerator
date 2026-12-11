@@ -6,8 +6,10 @@
  * Lot D : classeur en rail ou en tiroir selon la largeur, CTRL+\ (classeur et fiche repliés).
  * Story 20.7, lot B : changer de vue (barre, ALT+1/2, palette) garde le même chemin — la
  * dernière réplique lue est sélectionnée dans le graphe, la carte sélectionnée devient le chemin.
+ * Story 20.10 : bandeau de lecture seule et région de toasts montés une fois au-dessus des deux
+ * vues ; chargement en filets pour la liste des scènes comme pour la scène.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
@@ -36,6 +38,9 @@ import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
+import { SceneLoading } from './SceneLoading'
+import { SceneReadOnlyNote } from './SceneReadOnlyNote'
+import { SceneToastRegion } from './SceneToastRegion'
 import { ScriptView } from '../script/ScriptView'
 import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { resolveScriptPath, shortestScriptPaths } from '../../../utils/scriptPath'
@@ -119,14 +124,6 @@ function syncScriptPath(sceneId: string, from: SceneView, to: SceneView): void {
     paths.setPath(sceneId, steps)
     paths.requestScrollTo(sceneId, nodeId)
   }
-}
-
-const loadingStateStyle: CSSProperties = {
-  flex: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 34,
 }
 
 export function SceneShell() {
@@ -354,6 +351,7 @@ export function SceneShell() {
     setContextOpen(false)
   }, [sceneId])
 
+  const replyCount = typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null
   const sceneFilename = currentEntry?.filename ?? (sceneId ? `${sceneId}.json` : null)
   const editHref = sceneFilename
     ? `/?${SECTION_URL_PARAM}=edition&dialogue=${encodeURIComponent(sceneFilename)}`
@@ -498,7 +496,8 @@ export function SceneShell() {
                 onOpenEdit={openEdit}
                 compact={layout.compact}
               />
-              <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
+              <SceneReadOnlyNote />
+              <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
                 {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène. */}
                 <div
                   data-testid="scene-graph-pane"
@@ -516,6 +515,7 @@ export function SceneShell() {
                     }
                     sceneViewBarSlot={viewBarSlot}
                     sceneView={view}
+                    sceneReplyCount={replyCount}
                     onShowGraphView={showGraphView}
                     onDialogueListChanged={refreshBinder}
                     onActiveDialogueDeleted={leaveDeletedScene}
@@ -525,22 +525,19 @@ export function SceneShell() {
                   <ScriptView
                     sceneId={sceneId}
                     loaded={storeHoldsScene}
-                    replyCount={typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null}
+                    replyCount={replyCount}
                     tier={layout.tier}
                     crumbSlot={crumbSlot}
                     threadSlot={toolsSlot}
                     onOpenInGraph={openInGraph}
                   />
                 )}
+                <SceneToastRegion />
               </div>
             </>
           ) : (
             sceneId && !sceneMissing ? (
-              <div data-testid="scene-empty-state" style={loadingStateStyle}>
-                <p style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>
-                  Chargement de la scène…
-                </p>
-              </div>
+              <SceneLoading testId="scene-empty-state" />
             ) : (
               <SceneHome
                 scenes={scenes}

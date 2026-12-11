@@ -37,7 +37,7 @@ import {
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
-import { monoText, scriptAddChoiceButtonStyle } from './scriptModel'
+import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
 export function ScriptLinkLine({ text }: { text: string }) {
   return (
@@ -117,6 +117,7 @@ export function ScriptBlock({
   onChainBoundary,
   articleRef,
   readOnly,
+  speakerOf,
 }: {
   block: ScriptBlockModel
   speakerColor: string
@@ -129,6 +130,8 @@ export function ScriptBlock({
   articleRef?: Ref<HTMLElement>
   /** TAB au-delà du premier ou du dernier arrêt de la chaîne : vrai si le Script l'a pris. */
   onChainBoundary?: (backwards: boolean) => boolean
+  /** Fiche à deux PNJ ou plus : locuteur d'une réplique, pour « → NOM » (story 20.10). */
+  speakerOf?: (nodeId: string) => unknown
 }) {
   const { node, title, link, stepIndex, step } = block
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
@@ -226,6 +229,7 @@ export function ScriptBlock({
           onAdd={canAdd ? addChoice : undefined}
           addButtonRef={addButtonRef}
           onRemove={readOnly ? undefined : removeAndRefocus}
+          nextSpeakerOf={speakerOf ? (choice) => choiceNextSpeaker(choice, speaker, speakerOf) : undefined}
         />
       ) : (
         <div style={{ margin: '20px 0 34px' }}>

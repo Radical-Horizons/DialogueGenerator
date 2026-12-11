@@ -22,6 +22,18 @@ export interface ToastAction {
   hint?: string
 }
 
+/**
+ * `scene` : région de toasts de la scène, en bas de la surface d'écriture (boards `Etats` 04 et
+ * `Gestes` 02), tant qu'une région est montée ; sinon le conteneur global, en haut à droite.
+ */
+export type ToastPlacement = 'scene'
+
+export interface ToastOptions {
+  placement?: ToastPlacement
+  /** Annonce d'état en mono capitales, une ligne par `\n` (board `Etats` 04). */
+  mono?: boolean
+}
+
 export interface Toast {
   id: string
   message: string
@@ -29,6 +41,9 @@ export interface Toast {
   duration?: number
   actions?: ToastAction[]
   count: number
+  /** Résolu à l'affichage : absent = conteneur global. */
+  placement?: ToastPlacement
+  mono?: boolean
 }
 
 interface ToastProps {
@@ -36,9 +51,9 @@ interface ToastProps {
   onRemove: (id: string) => void
 }
 
-function ToastComponent({ toast, onRemove }: ToastProps) {
+/** Retire le toast à la fin de sa durée ; les erreurs durent 30 s pour être bien vues. */
+export function useToastExpiry(toast: Toast, onRemove: (id: string) => void): void {
   useEffect(() => {
-    // Les erreurs durent plus longtemps (30 secondes) pour être bien visibles
     const defaultDuration = toast.type === 'error' ? 30000 : 5000
     const duration = toast.duration ?? defaultDuration
     const timer = setTimeout(() => {
@@ -47,6 +62,10 @@ function ToastComponent({ toast, onRemove }: ToastProps) {
 
     return () => clearTimeout(timer)
   }, [toast, onRemove])
+}
+
+function ToastComponent({ toast, onRemove }: ToastProps) {
+  useToastExpiry(toast, onRemove)
 
   const dotColor = {
     success: theme.state.success.color,
@@ -190,6 +209,7 @@ let toastIdCounter = 0
 class ToastManager {
   private listeners: Set<(toasts: Toast[]) => void> = new Set()
   private toasts: Toast[] = []
+  private sceneRegions = 0
 
   subscribe(listener: (toasts: Toast[]) => void) {
     this.listeners.add(listener)
@@ -202,9 +222,44 @@ class ToastManager {
     this.listeners.forEach((listener) => listener([...this.toasts]))
   }
 
-  show(message: string, type: ToastType = 'info', duration?: number, actions?: ToastAction[]) {
+  /**
+   * Une région de toasts de la scène vient de se monter ; la fonction rendue la retire. La
+   * dernière retirée renvoie ses toasts encore affichés au conteneur global.
+   */
+  /** Une région de toasts de la scène est montée (`SceneToastRegion`). */
+  hasSceneRegion(): boolean {
+    return this.sceneRegions > 0
+  }
+
+  registerSceneRegion(): () => void {
+    this.sceneRegions += 1
+    let registered = true
+    return () => {
+      if (!registered) return
+      registered = false
+      this.sceneRegions -= 1
+      if (this.sceneRegions > 0 || !this.toasts.some((toast) => toast.placement)) return
+      this.toasts = this.toasts.map((toast) => {
+        const global = { ...toast }
+        delete global.placement
+        return global
+      })
+      this.notify()
+    }
+  }
+
+  show(
+    message: string,
+    type: ToastType = 'info',
+    duration?: number,
+    actions?: ToastAction[],
+    options?: ToastOptions,
+  ) {
+    const placement = options?.placement && this.sceneRegions > 0 ? options.placement : undefined
     if (!actions || actions.length === 0) {
-      const existingToast = this.toasts.find((toast) => toast.message === message && toast.type === type)
+      const existingToast = this.toasts.find(
+        (toast) => toast.message === message && toast.type === type && toast.placement === placement,
+      )
       if (existingToast) {
         this.toasts = this.toasts.map((toast) =>
           toast.id === existingToast.id
@@ -223,6 +278,8 @@ class ToastManager {
       duration,
       actions,
       count: 1,
+      ...(placement ? { placement } : {}),
+      ...(options?.mono ? { mono: true } : {}),
     }
     this.toasts.push(toast)
     this.notify()
@@ -250,8 +307,7 @@ export function ToastContainer() {
   const [toasts, setToasts] = useState<Toast[]>([])
 
   useEffect(() => {
-    const unsubscribe = toastManager.subscribe(setToasts)
-    return unsubscribe
+    return toastManager.subscribe((all) => setToasts(all.filter((toast) => !toast.placement)))
   }, [])
 
   const handleRemove = useCallback((id: string) => {
@@ -292,13 +348,22 @@ export type UseToastFn = (
   message: string,
   type?: ToastType,
   duration?: number,
-  actions?: ToastAction[]
+  actions?: ToastAction[],
+  options?: ToastOptions
 ) => string
 
 export function useToast() {
   return useCallback<UseToastFn>(
-    (message: string, type: ToastType = 'info', duration?: number, actions?: ToastAction[]) => {
-      return toastManager.show(message, type, duration, actions)
+    (
+      message: string,
+      type: ToastType = 'info',
+      duration?: number,
+      actions?: ToastAction[],
+      options?: ToastOptions
+    ) => {
+      return options
+        ? toastManager.show(message, type, duration, actions, options)
+        : toastManager.show(message, type, duration, actions)
     },
     []
   )

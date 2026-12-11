@@ -3,6 +3,7 @@
  * Ajouter ouvre aussitôt le champ de la nouvelle réponse ; supprimer ne demande rien et propose
  * d'annuler dans un toast (board `Gestes` n° 02). « Annuler » ne défait que la suppression : si
  * une autre étape l'a recouverte (une frappe ailleurs, un CTRL+Z), il ne fait rien.
+ * Story 20.10 : le toast se pose dans la région de la scène, en bas de la surface d'écriture.
  */
 import { useCallback } from 'react'
 import { toastManager, useToast } from '../shared/Toast'
@@ -70,7 +71,7 @@ export function useChoiceGestures(nodeId: string): {
             }
           },
         },
-      ])
+      ], { placement: 'scene' })
       return true
     },
     [nodeId, toast]

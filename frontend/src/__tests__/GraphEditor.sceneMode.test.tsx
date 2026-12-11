@@ -37,7 +37,9 @@ function mountGraphEditor(
     realToolbar = false,
     realToolbarOverrides = { showAutoLayoutDropdown: true },
     toolbar,
+    loader,
   }: {
+    loader?: Partial<ReturnType<typeof dialogueLoader.useDialogueLoader>>
     realToolbar?: boolean
     realToolbarOverrides?: Parameters<typeof makeMockGraphToolbar>[0]
     toolbar?: Parameters<typeof makeMockGraphToolbar>[0]
@@ -53,6 +55,7 @@ function mountGraphEditor(
     hasActiveDialogue: true,
     handleSave: async () => {},
     dialogueListRef,
+    ...loader,
   } as unknown as ReturnType<typeof dialogueLoader.useDialogueLoader>)
   if (realToolbar) {
     // Vrai hook (direction suivie), un menu tenu ouvert (« Disposer ▾ » par défaut).
@@ -102,6 +105,22 @@ describe('GraphEditor — mode scène (20.5)', () => {
     mountGraphEditor({ mode: 'embedded' })
     expect(screen.getByTestId('unity-dialogue-list')).toBeInTheDocument()
     expect(screen.getAllByTestId('scene-sheet')).toHaveLength(1)
+  })
+
+  it('chargement en scène : « CHARGEMENT · n RÉPLIQUES » et filets, pas « Chargement du graphe... » (20.10)', () => {
+    mountGraphEditor(
+      { mode: 'scene', sceneReplyCount: 19 },
+      { loader: { isLoadingDialogue: true, hasActiveDialogue: false } },
+    )
+    expect(within(screen.getByTestId('scene-loading')).getByRole('status')).toHaveTextContent('CHARGEMENT · 19 RÉPLIQUES')
+    expect(screen.queryByText(/Chargement du graphe/)).toBeNull()
+    expect(screen.queryByTestId('graph-empty-state')).toBeNull()
+  })
+
+  it('chargement hors scène : « Chargement du graphe... » inchangé', () => {
+    mountGraphEditor({ mode: 'embedded' }, { loader: { isLoadingDialogue: true } })
+    expect(screen.getByText(/Chargement du graphe/)).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-loading')).toBeNull()
   })
 
   it('scène : ni bibliothèque ni fiche interne ; la relecture de liste relit le classeur', () => {

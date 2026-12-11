@@ -56,7 +56,9 @@ describe('SceneSheetBar', () => {
 
     const summary = screen.getByTestId('scene-sheet-summary')
     expect(summary).toHaveTextContent('Rencontre avec le forgeron')
-    expect(summary).toHaveTextContent("Grish T'vok face à Uresaïr")
+    // Story 20.10 : la distribution en puces (initiales, nom, rôle), plus de « face à ».
+    const chips = within(summary).getAllByTestId('scene-sheet-chip')
+    expect(chips.map((chip) => chip.textContent)).toEqual(["GTGrish T'vokPNJ", 'URUresaïrPJ'])
     expect(summary).toHaveTextContent('lieu à préciser')
     expect(summary).toHaveTextContent('sans brief')
     expect(screen.getByText('Déduite — vérifier')).toBeInTheDocument()
@@ -65,6 +67,79 @@ describe('SceneSheetBar', () => {
 
     expect(useGraphStore.getState().scene).toBeNull()
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
+  })
+
+  it('ligne repliée : puces du board, rond sur la couleur du locuteur du Script, PJ sur fond relevé (20.10)', () => {
+    useGraphStore.setState({
+      scene: {
+        npcs: [
+          { name: "Grish T'vok", entryId: null },
+          { name: 'Korga', entryId: null },
+        ],
+        pc: { name: 'Uresaïr', entryId: null },
+        place: { name: 'La Forge', entryId: null },
+        brief: 'Deux mains pour une fissure.',
+        linkedEntries: [],
+        tones: [],
+        authorProfileId: null,
+      } as never,
+    })
+    render(<SceneSheetBar />)
+
+    const summary = screen.getByTestId('scene-sheet-summary')
+    const distribution = within(summary).getByRole('group', { name: 'Distribution' })
+    const chips = within(distribution).getAllByTestId('scene-sheet-chip')
+    expect(chips.map((chip) => chip.textContent)).toEqual(["GTGrish T'vokPNJ", 'KOKorgaPNJ', 'URUresaïrPJ'])
+    const dot = (chip: HTMLElement) => chip.firstElementChild as HTMLElement
+    expect(dot(chips[0]).style.background).toBe('var(--dg-speaker-first)')
+    expect(dot(chips[1]).style.background).toBe('var(--dg-speaker-second)')
+    expect(dot(chips[2]).style.background).toBe('var(--dg-surface-node-header)')
+    expect(chips[0]).toHaveStyle({ height: '26px', borderRadius: '99px' })
+    // Lieu et brief suivent les puces.
+    expect(summary.textContent).toMatch(/UresaïrPJLa ForgeDeux mains pour une fissure\.$/)
+  })
+
+  it('ligne repliée, trois PNJ : le troisième sur fond relevé, noms tronqués sans perdre rond ni rôle', () => {
+    useGraphStore.setState({
+      scene: {
+        npcs: [
+          { name: "Grish T'vok", entryId: null },
+          { name: 'Korga', entryId: null },
+          { name: 'Valkazer le Très Long Nom de la Forge', entryId: null },
+        ],
+        pc: { name: 'Uresaïr', entryId: null },
+        place: null,
+        brief: '',
+        linkedEntries: [],
+      } as never,
+    })
+    render(<SceneSheetBar />)
+
+    const summary = screen.getByTestId('scene-sheet-summary')
+    const distribution = within(summary).getByRole('group', { name: 'Distribution' })
+    expect(distribution).toHaveStyle({ overflow: 'hidden' })
+    expect(distribution.style.minWidth).toMatch(/^0(px)?$/)
+    const chips = within(distribution).getAllByTestId('scene-sheet-chip')
+    expect(chips).toHaveLength(4)
+    const third = chips[2]
+    const dot = third.firstElementChild as HTMLElement
+    expect(dot.style.background).toBe('var(--dg-surface-node-header)')
+    expect(dot.style.color).toBe('var(--dg-text-body)')
+    const name = within(third).getByText('Valkazer le Très Long Nom de la Forge')
+    expect(name).toHaveStyle({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
+    expect(within(third).getByText('PNJ')).toHaveStyle({ flex: '0 0 auto' })
+  })
+
+  it('ligne repliée, distribution vide : « PNJ à préciser » et « PJ à préciser »', () => {
+    useGraphStore.setState({
+      scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [] } as never,
+    })
+    render(<SceneSheetBar />)
+    const summary = screen.getByTestId('scene-sheet-summary')
+    expect(within(summary).queryAllByTestId('scene-sheet-chip')).toHaveLength(0)
+    expect(within(summary).getByRole('group', { name: 'Distribution' })).toHaveTextContent(
+      'PNJ à préciserPJ à préciser',
+    )
   })
 
   it('absente sans dialogue ouvert', () => {
