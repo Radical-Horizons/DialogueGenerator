@@ -34,7 +34,11 @@ vi.mock('../../graph/GraphEditor', () => ({
     graphEditorProps.last = props
     const slot = props.sceneViewBarSlot as HTMLElement | null
     return (
-      <div data-testid="graph-editor-stub" data-route={String(props.routeDialogueId)}>
+      <div
+        data-testid="graph-editor-stub"
+        data-route={String(props.routeDialogueId)}
+        data-reply-count={String(props.sceneReplyCount)}
+      >
         <button type="button" onClick={props.onActiveDialogueDeleted as () => void}>
           scène supprimée
         </button>
@@ -153,6 +157,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
     const stub = await screen.findByTestId('graph-editor-stub')
     expect(stub).toHaveAttribute('data-route', 'forgeron')
     expect(graphEditorProps.last?.mode).toBe('scene')
+    // « CHARGEMENT · 19 RÉPLIQUES » de la vue Graphe : le compte du classeur (story 20.10).
+    expect(stub).toHaveAttribute('data-reply-count', '19')
 
     expect(screen.getByTestId('scene-breadcrumb-title')).toHaveTextContent('Rencontre avec le forgeron itinérant')
     expect(screen.getByText('TOUTES LES SCÈNES')).toBeInTheDocument()
@@ -436,6 +442,42 @@ describe('SceneShell (story 20.5, lot A)', () => {
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
     expect(screen.getByTestId('scene-graph-pane')).toHaveStyle({ display: 'flex' })
     expect(screen.queryByTestId('script-view')).toBeNull()
+  })
+
+  it('invité : un seul bandeau au-dessus des deux vues, aucun champ ; région des toasts de la scène (20.10)', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Salut.' }] }] },
+    })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const note = () => screen.getAllByRole('note')
+    expect(note()).toHaveLength(1)
+    expect(note()[0]).toHaveTextContent('LECTURE SEULE · MODE INVITÉ—Se connecter pour écrire')
+    expect(within(note()[0]).getByRole('link', { name: 'Se connecter pour écrire' })).toHaveAttribute('href', '/login')
+    expect(screen.getByTestId('scene-toast-region')).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: '&', code: 'Digit1', altKey: true })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    expect(note()).toHaveLength(1)
+    const opening = screen.getByRole('article', { name: 'Réplique Ouverture de Grish' })
+    fireEvent.click(within(opening).getByText('Réplique vide'))
+    expect(screen.queryByRole('textbox')).toBeNull()
+
+    fireEvent.keyDown(window, { key: 'é', code: 'Digit2', altKey: true })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(note()).toHaveLength(1)
+  })
+
+  it('écrivain, document modifiable : pas de bandeau ; document non modifiable : « LECTURE SEULE » seul', async () => {
+    useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: [] } })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    expect(screen.queryByRole('note')).toBeNull()
+    act(() => useGraphStore.setState({ canEditDocument: false }))
+    expect(screen.getByRole('note')).toHaveTextContent(/^LECTURE SEULE$/)
+    expect(within(screen.getByRole('note')).queryByRole('link')).toBeNull()
   })
 
   it('Script : CTRL+CLIC sur un bloc montre le graphe ; « aller à » aussi, un centrage seul non (lot B)', async () => {

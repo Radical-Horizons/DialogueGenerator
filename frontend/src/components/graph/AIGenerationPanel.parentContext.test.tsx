@@ -7,6 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { useGraphStore } from '../../store/graphStore'
 
+// Budget lu à l'ouverture du panneau (story 20.10) : sous le plafond.
+vi.mock('../../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 0, percentage: 0, remaining: 20 }),
+}))
 vi.mock('../../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
   getLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),

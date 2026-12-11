@@ -14,12 +14,14 @@ import type { UnityDialogueMetadata } from '../types/api'
 import type { SaveGraphResponse } from '../types/graph'
 import type { UnityDialogueListRef } from '../components/unityDialogues/UnityDialogueList'
 import type { UseToastFn } from '../components/shared'
+import { toastManager } from '../components/shared/Toast'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../store/slices/persistenceSlice'
 import { useJournalAvailability } from '../utils/graphJournal'
+import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
 interface RouteTarget {
   normalizedDialogueId: string
@@ -49,8 +51,11 @@ const TITLE_LIST_REFRESH_MS = 1000
 const MISSING_CHOICE_ID_INFO =
   'Choix sans identifiant stable — ouvert quand même. La prochaine sauvegarde les écrira.'
 
-const REPLACED_NEWER_VERSION_INFO =
+export const REPLACED_NEWER_VERSION_INFO =
   "Ce dialogue avait été modifié ailleurs (onglet Édition ou autre onglet) : ces modifications ont été remplacées par celles du graphe, seuls le titre et la fiche de scène que vous n'avez pas modifiés ici ont été conservés"
+
+/** Même adoption dans une scène (board `Etats` 04, story 20.10) : deux lignes mono, en bas de la surface d'écriture. */
+export const SCENE_NEWER_VERSION_ADOPTED = 'VERSION PLUS RÉCENTE ADOPTÉE\nSAISIE RÉAPPLIQUÉE'
 
 type ApiErrorShape = {
   response?: { status?: number; data?: { error?: { code?: string } } }
@@ -205,7 +210,14 @@ export function useDialogueLoader(
 
   const notifySaveOutcome = useCallback(
     (response: SaveGraphResponse | undefined) => {
-      if (response?.replacedNewerVersion) toast(REPLACED_NEWER_VERSION_INFO, 'info')
+      if (response?.replacedNewerVersion) {
+        // Sans région montée (enregistrement résolu après la sortie de la scène), le message de `/`.
+        if (isTextCardsWorkingLayout(useGraphStore.getState().layout) && toastManager.hasSceneRegion()) {
+          toast(SCENE_NEWER_VERSION_ADOPTED, 'info', undefined, undefined, { placement: 'scene', mono: true })
+        } else {
+          toast(REPLACED_NEWER_VERSION_INFO, 'info')
+        }
+      }
       if (response?.titleChanged) {
         if (titleRefreshTimerRef.current !== null) window.clearTimeout(titleRefreshTimerRef.current)
         titleRefreshTimerRef.current = window.setTimeout(() => {

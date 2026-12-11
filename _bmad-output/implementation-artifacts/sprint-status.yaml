@@ -219,7 +219,7 @@ development_status:
   18-9-clavier-pattern-composite-focus-visible-curseur-a-la-creation-fr128: done  # absorbe 14-1 et 14-2 pour le graphe et le Script
   20-9-lentille-technique-et-popovers-ancres-fr136: done
   18-11-non-regression-perf-export-selection-multiple-noeuds-pending: done
-  20-10-etats-transverses: backlog
+  20-10-etats-transverses: done
   20-24-jouer-fr146: backlog
   20-26-accueil-scenes-reprise-et-fonctions-de-liste: backlog  # avant 20-11
   20-27-reglages-voix-et-templates: backlog  # avant 20-11

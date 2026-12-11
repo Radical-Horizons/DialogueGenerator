@@ -640,6 +640,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-6b-ajouter-supprimer-une-reponse-dans-la-scene.md`
   summary: Le toast « Réponse supprimée · Annuler CTRL+Z » s'affiche dans le conteneur global des toasts (en haut à droite), alors que le board `Gestes` (n° 02) le pose en bas au centre de la surface d'écriture.
   evidence: capture headless de 18.6 lot B (`tmp/shots/3-toast-annuler.png`) ; la position est celle de `ToastContainer` pour toute l'app. À trancher avec 20.10 (états transverses) : toasts d'annulation de la scène ancrés au canvas ou position globale revue.
+  status: **tranché par 20.10** — un toast `placement: 'scene'` va dans `SceneToastRegion` (montée par `SceneShell`, centrée en bas de la surface d'écriture, au-dessus de la barre d'état) ; sans région montée, il retombe dans le conteneur global. Le toast « Réponse supprimée » et l'annonce 409 de la scène l'utilisent ; tous les autres toasts restent globaux.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
   summary: (préexistant) Une carte glissée pendant un enregistrement peut revenir à sa place d'avant : au retour des PUT, `performSave` remet dans `layout` la copie envoyée.
@@ -734,3 +735,13 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-9c-panneau-de-droite-eteint.md`
   summary: Lâcher « SUITE → » sur le corps d'une carte ne relie rien, alors que les ports de réponse le peuvent ; il faut viser le port d'entrée.
   evidence: `onConnectStart` (`useReactFlowHandlers.ts`) ne retient que les poignées de réponse (`isChoiceHandle`), donc `onConnectEnd` ne complète pas un lâcher hors poignée pour le port sans id ; l'e2e `graph-connection-target-dropdown` vise `entryPortOf` pour cette raison.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
+  summary: Le budget atteint n'est dit en place que dans le panneau de génération du graphe ; la page « Générer » (`useGenerationHandlers.ts:155`), les lots, la régénération et l'expand-tree gardent le toast générique sur un 429 `QUOTA_EXCEEDED`.
+  evidence: revue de 20.10 (blind hunter) — `toast(budgetCheck.message || 'Budget dépassé', 'error')` dans `useGenerationHandlers.ts`, aucune voie hors `AIGenerationPanel` ne lit `isQuotaExceededError`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
+  summary: Les toasts de repli du panneau de génération (budget illisible, relecture du budget en échec après un 429) n'ont pas de test ; retirer le `toast` laisserait « Générer » muet.
+  evidence: revue de 20.10 (verification gap) — aucun test de `AIGenerationPanel*.test.tsx` ne fait rejeter `getBudget` ; un `it` dans `AIGenerationPanel.budget.test.tsx` suffit.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
+  summary: `CLAUDE.md` (« Faits techniques appris ») ne dit rien du routage des toasts de scène (`placement: 'scene'`, `registerSceneRegion`, repli global au démontage de la dernière région).
+  evidence: revue de 20.10 (blind hunter) ; fichier de contexte agent, hors du diff d'une story.

@@ -13,6 +13,7 @@ import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
 import { toastManager } from '../../shared/Toast'
+import { SceneToastRegion } from '../shell/SceneToastRegion'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
 
 vi.mock('../../../api/documents', () => ({
@@ -286,13 +287,12 @@ describe('ScriptView (story 20.6, lot A)', () => {
     expect(screen.queryByRole('region', { name: 'Suite à écrire' })).toBeNull()
   })
 
-  it('invité : bandeau, « Connexion requise », aucun bouton Écrire', async () => {
+  it('invité : « Connexion requise », aucun bouton Écrire ; le bandeau est celui de l’enveloppe (20.10)', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
     await loadDoc()
     renderScript()
-    const note = screen.getByRole('note')
-    expect(note).toHaveTextContent('LECTURE SEULE · MODE INVITÉ')
-    expect(within(note).getByRole('link', { name: 'Se connecter pour écrire' })).toHaveAttribute('href', '/login')
+    // Le bandeau « LECTURE SEULE · MODE INVITÉ » est monté une fois par `SceneShell`, au-dessus des deux vues.
+    expect(screen.queryByRole('note')).toBeNull()
     expect(screen.getByText('Connexion requise pour écrire la suite.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Écrire la réplique/ })).toBeNull()
   })
@@ -326,6 +326,38 @@ describe('ScriptView (story 20.6, lot A)', () => {
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Fil de la lecture' })).getByText('Réussite'))
     expect(screen.queryByRole('dialog', { name: 'Fil de la lecture' })).toBeNull()
     expect(button).toHaveFocus()
+  })
+
+  it('deux PNJ : une suite dite par l’autre locuteur s’annonce « → NOM » au lieu de « SUITE ÉCRITE » (20.10)', async () => {
+    await loadDoc()
+    useGraphStore.setState({
+      scene: {
+        npcs: [
+          { name: 'Grish', entryId: null },
+          { name: 'Korga', entryId: null },
+        ],
+        pc: null,
+        place: null,
+        brief: '',
+        linkedEntries: [],
+      } as never,
+    })
+    renderScript()
+    const opening = block('Réplique Ouverture de Grish')
+    expect(within(opening).getByText('→ KORGA')).toBeInTheDocument()
+    // Même locuteur (« Retour. » vers l'ouverture de Grish) : rien ne change.
+    expect(within(block('Réplique Réussite de Grish')).getByText('SUITE ÉCRITE')).toBeInTheDocument()
+  })
+
+  it('un seul PNJ : « SUITE ÉCRITE » reste', async () => {
+    await loadDoc()
+    useGraphStore.setState({
+      scene: { npcs: [{ name: 'Grish', entryId: null }], pc: null, place: null, brief: '', linkedEntries: [] } as never,
+    })
+    renderScript()
+    const opening = block('Réplique Ouverture de Grish')
+    expect(within(opening).queryByText('→ KORGA')).toBeNull()
+    expect(within(opening).getByText('SUITE ÉCRITE')).toBeInTheDocument()
   })
 
   it('chargement : « CHARGEMENT · n RÉPLIQUES »', () => {
@@ -763,8 +795,9 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     expect(blockIds()).toEqual(['START', 'node-a'])
   })
 
-  it('suppression : bouton « Supprimer la réponse 02 », toast, « Annuler » rattache la suite', async () => {
+  it('suppression : bouton « Supprimer la réponse 02 », toast dans la région de la scène, « Annuler » rattache la suite', async () => {
     await loadDoc()
+    render(<SceneToastRegion />)
     renderScript()
     const button = within(opening()).getByRole('button', { name: 'Supprimer la réponse 02' })
     expect(button.style.opacity).toBe('0')
@@ -777,6 +810,8 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     expect(blockIds()).toEqual(['START', 'node-a'])
     const toast = toastManager.getToasts().at(-1)!
     expect(toast.message).toBe('Réponse supprimée')
+    // Story 20.10 : en bas de la surface d'écriture, pas dans le conteneur global.
+    expect(within(screen.getByTestId('scene-toast-region')).getByText('Réponse supprimée')).toBeInTheDocument()
 
     act(() => toast.actions![0].action())
     expect(docChoices()![1]).toEqual({ choiceId: 'c-b', text: 'Vers B.', targetNode: 'node-b' })

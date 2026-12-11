@@ -7,7 +7,10 @@ import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useToast } from '../shared'
 import { useCostGovernance } from '../../hooks/useCostGovernance'
-import { ConfirmDialog } from '../shared'
+import { getBudget, type BudgetResponse } from '../../api/costs'
+import { BudgetReachedNotice } from './BudgetReachedNotice'
+import { isBudgetReached, isQuotaExceededError } from '../../utils/budgetReached'
+import { GenerationOptionsModal } from '../generation/GenerationOptionsModal'
 import { CostEstimationBadge } from './CostEstimationBadge'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
@@ -64,8 +67,22 @@ export function AIGenerationPanel({
   const { checkBudget } = useCostGovernance()
   
   const [userInstructions, setUserInstructions] = useState('')
-  const [showBudgetBlockModal, setShowBudgetBlockModal] = useState(false)
-  const [budgetBlockMessage, setBudgetBlockMessage] = useState<string>('')
+  // Budget atteint (story 20.10) : dit en place dès l'ouverture ou sur un 429 du serveur.
+  const [reachedBudget, setReachedBudget] = useState<BudgetResponse | null>(null)
+  const [budgetSettingsOpen, setBudgetSettingsOpen] = useState(false)
+  useEffect(() => {
+    let alive = true
+    getBudget()
+      .then((budget) => {
+        if (alive && isBudgetReached(budget)) setReachedBudget(budget)
+      })
+      .catch(() => {
+        // Lecture impossible : la vérification faite au clic sur « Générer » tranchera.
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
   const [generationMode, setGenerationMode] = useState<'continuation' | 'branch'>(
     initialChoiceIndex === null ? 'continuation' : 'branch'
   )
@@ -159,8 +176,8 @@ export function AIGenerationPanel({
     // Vérifier le budget avant génération (Task 7)
     const budgetCheck = await checkBudget()
     if (!budgetCheck.allowed) {
-      setBudgetBlockMessage(budgetCheck.message || 'Budget dépassé')
-      setShowBudgetBlockModal(true)
+      if (isBudgetReached(budgetCheck.budget)) setReachedBudget(budgetCheck.budget ?? null)
+      else toast(budgetCheck.message || 'Budget dépassé', 'error')
       return
     }
     
@@ -239,6 +256,14 @@ export function AIGenerationPanel({
       onGenerated?.()
       onClose()
     } catch (err) {
+      if (isQuotaExceededError(err)) {
+        // Refus du serveur : le plafond se relit pour le dire en place, sans toast générique.
+        // Un refus « dépensé + estimation ≥ plafond » sous 100 % reste un message du serveur.
+        const budget = await getBudget().catch(() => null)
+        if (isBudgetReached(budget)) setReachedBudget(budget)
+        else toast(getErrorMessage(err), 'error')
+        return
+      }
       toast(`Erreur lors de la génération: ${getErrorMessage(err)}`, 'error')
     } finally {
       setBatchProgress(null)
@@ -318,6 +343,7 @@ export function AIGenerationPanel({
   // Fonction helper pour vérifier si le bouton doit être désactivé
   const isGenerateDisabled = () => {
     if (isGenerating) return true
+    if (reachedBudget) return true
     if (budgetExceededByEstimate) return true
     // En mode "suite (nextNode)", si le parent a des choix, il faut en sélectionner au moins un
     const parentChoices = parentNode?.data?.choices || []
@@ -767,6 +793,10 @@ export function AIGenerationPanel({
         </div>
       )}
 
+      {reachedBudget && (
+        <BudgetReachedNotice quota={reachedBudget.quota} onOpenSettings={() => setBudgetSettingsOpen(true)} />
+      )}
+
       {/* Estimation coût (Story 1.11) */}
       <CostEstimationBadge
         estimateRequest={estimateRequest}
@@ -830,17 +860,19 @@ export function AIGenerationPanel({
         </button>
       </div>
       
-      {/* Modal de blocage budget (Task 7) */}
-      <ConfirmDialog
-        isOpen={showBudgetBlockModal}
-        title="Budget dépassé"
-        message={budgetBlockMessage || "Votre quota mensuel a été atteint. Veuillez augmenter le budget ou attendre le prochain mois."}
-        confirmLabel="Fermer"
-        cancelLabel="Fermer"
-        variant="danger"
-        onConfirm={() => setShowBudgetBlockModal(false)}
-        onCancel={() => setShowBudgetBlockModal(false)}
-      />
+      {budgetSettingsOpen && (
+        <GenerationOptionsModal
+          isOpen
+          initialTab="general"
+          onClose={() => {
+            setBudgetSettingsOpen(false)
+            // Plafond changé dans les réglages : le bloc suit le budget relu.
+            void getBudget()
+              .then((budget) => setReachedBudget(isBudgetReached(budget) ? budget : null))
+              .catch(() => {})
+          }}
+        />
+      )}
     </div>
     </>
   )

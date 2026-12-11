@@ -9,6 +9,10 @@ import { toTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 
 const estimated = vi.hoisted(() => vi.fn())
 
+// Budget lu à l'ouverture du panneau (story 20.10) : sous le plafond.
+vi.mock('../../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 0, percentage: 0, remaining: 20 }),
+}))
 vi.mock('../../api/graph', () => ({ generateNode: vi.fn(), detectContextDropping: vi.fn() }))
 
 vi.mock('../../api/config', () => ({

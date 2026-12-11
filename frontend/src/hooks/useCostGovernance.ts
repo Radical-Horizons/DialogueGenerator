@@ -15,6 +15,8 @@ export interface BudgetCheckResult {
   percentage: number
   /** Message d'avertissement ou de blocage */
   message?: string
+  /** Budget lu pour cette vérification ; absent si la lecture a échoué. */
+  budget?: BudgetResponse
 }
 
 export interface UseCostGovernanceReturn {
@@ -58,6 +60,7 @@ export function useCostGovernance(): UseCostGovernanceReturn {
         return {
           allowed: false,
           percentage,
+          budget: budgetData,
           message: `Budget dépassé (${formatPercent(percentage)}) — veuillez augmenter le budget ou attendre le prochain mois`
         }
       }
@@ -70,6 +73,7 @@ export function useCostGovernance(): UseCostGovernanceReturn {
         return {
           allowed: true,
           percentage,
+          budget: budgetData,
           message: warningMessage
         }
       }
@@ -77,7 +81,8 @@ export function useCostGovernance(): UseCostGovernanceReturn {
       // Pas de warning
       return {
         allowed: true,
-        percentage
+        percentage,
+        budget: budgetData,
       }
     } catch (error) {
       console.error('Erreur lors de la vérification du budget:', error)

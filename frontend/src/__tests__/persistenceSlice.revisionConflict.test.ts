@@ -206,6 +206,52 @@ describe('saveDialogue — conflit de révision', () => {
     expect(documentsAPI.putDocument).toHaveBeenCalledTimes(2)
   })
 
+  it('409 pendant une rafale : relance à la révision serveur, la saisie suivante part au PUT d’après (20.10)', async () => {
+    await loadDirtyDialogue()
+    const type = (line: string) =>
+      useGraphStore.getState().updateNode('START', { data: { line, speaker: 'NPC' } })
+    type('')
+    let conflict!: (reason: unknown) => void
+    vi.mocked(documentsAPI.putDocument)
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            conflict = reject
+          }),
+      )
+      .mockResolvedValueOnce({ revision: 10 })
+      .mockResolvedValueOnce({ revision: 11 })
+    vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 3 })
+
+    const saving = useGraphStore.getState().saveDialogue()
+    await vi.waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1))
+    type('abc')
+    type('abcdef')
+    conflict(revisionConflict(9))
+    const response = await saving
+
+    const lineOf = (call: number) =>
+      (vi.mocked(documentsAPI.putDocument).mock.calls[call][1].document.nodes as Array<{ id: string; line?: string }>)
+        .find((node) => node.id === 'START')?.line
+    const calls = vi.mocked(documentsAPI.putDocument).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[1][1].revision).toBe(9)
+    expect(response.replacedNewerVersion).toBe(true)
+    // La frappe faite pendant le PUT n'est pas perdue : elle reste à envoyer.
+    expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
+    expect(useGraphStore.getState().nodes.find((n) => n.id === 'START')?.data.line).toBe('abcdef')
+
+    await useGraphStore.getState().saveDialogue()
+
+    expect(calls).toHaveLength(3)
+    expect(calls[2][1].revision).toBe(10)
+    expect(lineOf(2)).toBe('abcdef')
+    const state = useGraphStore.getState()
+    expect(state.hasUnsavedChanges).toBe(false)
+    expect(state.syncStatus).toBe('synced')
+    expect(state.documentRevision).toBe(11)
+  })
+
   it("l'autosave enregistre en mode brouillon : une saisie incomplète ne bloque pas toute la persistance", async () => {
     await loadDirtyDialogue()
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 4 })

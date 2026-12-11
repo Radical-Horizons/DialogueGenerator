@@ -4,6 +4,7 @@
  * Repliée en une ligne, dépliée d'office pour une scène sans réplique ; elle se corrige sur
  * place et s'enregistre seule avec le dialogue. Sa distribution, ses fiches, ses tons et son
  * profil sont les seuls envoyés aux générations. Le reste est dans « fiche de scène ▾ ».
+ * Story 20.10 : la ligne repliée montre la distribution en puces (boards `Main` et `Etats` 05, 07).
  */
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { useGraphStore } from '../../store/graphStore'
@@ -29,11 +30,13 @@ import {
   redesignAccent,
   redesignFont,
   redesignHairline,
+  redesignPalette,
   redesignRadius,
   redesignSpacing,
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { speakerColor } from './script/scriptModel'
 import { SceneBriefField } from './SceneBriefField'
 import { SceneContextLine } from './SceneContextLine'
 import { SceneEntryPreview, type ScenePreviewTarget } from './SceneEntryPreview'
@@ -73,6 +76,78 @@ function Initials({ name }: { name: string }) {
   return (
     <span aria-hidden="true" style={initialsStyle}>
       {entityInitials(name)}
+    </span>
+  )
+}
+
+/** Couleur du Script pour les deux premiers PNJ ; au-delà, le gris des libellés manquerait de contraste. */
+function chipColor(name: string, npcs: SceneSheet['npcs']): string | null {
+  const color = speakerColor(name, npcs)
+  return color === redesignText.label ? null : color
+}
+
+/**
+ * Puce de distribution de la ligne repliée : rond de 18 px aux initiales sur la couleur du
+ * locuteur (celle du Script ; le PJ sur fond relevé), nom, rôle en mono, capsule de 26 px.
+ */
+function DistributionChip({ name, role, color }: { name: string; role: 'PNJ' | 'PJ'; color: string | null }) {
+  return (
+    <span
+      data-testid="scene-sheet-chip"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 7,
+        height: 26,
+        boxSizing: 'border-box',
+        padding: '0 10px 0 4px',
+        borderRadius: redesignRadius.chip,
+        border: `1px solid ${redesignPalette.border}`,
+        flex: '0 1 auto',
+        minWidth: 0,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 18,
+          height: 18,
+          flex: 'none',
+          borderRadius: redesignRadius.chip,
+          background: color ?? redesignSurface.nodeHeader,
+          color: color ? redesignSurface.canvas : redesignText.body,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontFamily: redesignFont.mono,
+          fontSize: '10px',
+        }}
+      >
+        {entityInitials(name)}
+      </span>
+      <span
+        style={{
+          fontSize: '12.5px',
+          color: redesignText.body,
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {name}
+      </span>
+      <span
+        style={{
+          fontFamily: redesignFont.mono,
+          fontSize: '10px',
+          letterSpacing: '0.08em',
+          color: redesignText.label,
+          flex: 'none',
+        }}
+      >
+        {role}
+      </span>
     </span>
   )
 }
@@ -129,7 +204,6 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
     typeof documentTitle === 'string' && documentTitle.trim()
       ? documentTitle
       : formatDialogueTitle(documentId)
-  const npcNames = sheet.npcs.map((npc) => npc.name).join(', ')
   const brief = sheet.brief.trim()
 
   return (
@@ -179,7 +253,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
               flex: '1 1 260px',
               minWidth: 0,
               display: 'flex',
-              alignItems: 'baseline',
+              alignItems: 'center',
               gap: redesignSpacing.md,
               fontSize: '12.5px',
               whiteSpace: 'nowrap',
@@ -197,10 +271,31 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
             >
               {title}
             </span>
-            <span style={{ ...ellipsis, flex: '0 1 auto' }}>
-              {npcNames || 'PNJ à préciser'}
-              <span style={{ color: redesignText.muted }}> face à </span>
-              {sheet.pc?.name || 'PJ à préciser'}
+            <span
+              aria-hidden="true"
+              style={{ width: 1, height: 16, flex: 'none', background: redesignHairline.strong }}
+            />
+            <span
+              role="group"
+              aria-label="Distribution"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: redesignSpacing.xs,
+                flex: '0 1 auto',
+                minWidth: 0,
+                overflow: 'hidden',
+              }}
+            >
+              {sheet.npcs.map((npc, index) => (
+                <DistributionChip key={`${index}:${npc.name}`} name={npc.name} role="PNJ" color={chipColor(npc.name, sheet.npcs)} />
+              ))}
+              {sheet.npcs.length === 0 ? <span>PNJ à préciser</span> : null}
+              {sheet.pc?.name ? (
+                <DistributionChip name={sheet.pc.name} role="PJ" color={null} />
+              ) : (
+                <span>PJ à préciser</span>
+              )}
             </span>
             <span style={{ ...ellipsis, flex: '0 1 auto', color: redesignText.secondary }}>
               {sheet.place?.name || 'lieu à préciser'}
