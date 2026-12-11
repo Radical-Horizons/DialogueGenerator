@@ -17,6 +17,7 @@ import {
   type DialogueDatePeriod,
 } from '../utils/dialogueListFilters'
 import {
+  compareDialogueListEntries,
   loadDialogueListSort,
   saveDialogueListSort,
   isDialogueListSortType,
@@ -253,51 +254,7 @@ export function useDialogueListData(): UseDialogueListDataReturn {
       )
     }
 
-    return [...result].sort((a, b) => {
-      switch (sortType) {
-        case 'name-asc':
-          return (a.title || a.filename).localeCompare(
-            b.title || b.filename,
-            'fr',
-            { sensitivity: 'base' }
-          )
-        case 'name-desc':
-          return (b.title || b.filename).localeCompare(
-            a.title || a.filename,
-            'fr',
-            { sensitivity: 'base' }
-          )
-        case 'date-asc':
-          return (
-            new Date(a.modified_time).getTime() -
-            new Date(b.modified_time).getTime()
-          )
-        case 'size-desc':
-        case 'size-asc': {
-          // Nulls / absents en fin de liste ; départage stable par filename.
-          const aCount = a.node_count
-          const bCount = b.node_count
-          const aMissing = aCount == null
-          const bMissing = bCount == null
-          if (aMissing && bMissing) {
-            return a.filename.localeCompare(b.filename, 'fr')
-          }
-          if (aMissing) return 1
-          if (bMissing) return -1
-          const delta =
-            sortType === 'size-desc' ? bCount - aCount : aCount - bCount
-          return delta !== 0
-            ? delta
-            : a.filename.localeCompare(b.filename, 'fr')
-        }
-        case 'date-desc':
-        default:
-          return (
-            new Date(b.modified_time).getTime() -
-            new Date(a.modified_time).getTime()
-          )
-      }
-    })
+    return [...result].sort(compareDialogueListEntries(sortType))
   }, [
     dialogues,
     searchQuery,

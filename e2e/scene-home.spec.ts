@@ -1,7 +1,9 @@
 /**
  * Story 20.26 lot A : Accueil des scènes. On ouvre une scène en vue Jouer, on revient à
  * l'Accueil : sa ligne montre extrait, comptes et distribution, « REPRENDRE » la nomme avec sa
- * position, et ↵ la rouvre dans la vue où elle a été laissée. Aucun appel LLM.
+ * position, et ↵ la rouvre dans la vue où elle a été laissée. Lot B : barre « Filtrer et
+ * trier » (recherche, aucun résultat, « Retirer les filtres », pied de la barre d'état).
+ * Aucun appel LLM.
  */
 import { test, expect } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -13,6 +15,7 @@ test.describe('Accueil des scènes (story 20.26 lot A)', () => {
   test.afterEach(async ({ request }, testInfo) => {
     const id = uniqueE2EDocumentId('e2e-scene-home', testInfo)
     await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+    await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(`${id}-autre`)}`)
   })
 
   test('ouvrir une scène, revenir à l’Accueil : « REPRENDRE » la nomme, ↵ y ramène', async ({ page, request }, testInfo) => {
@@ -58,5 +61,51 @@ test.describe('Accueil des scènes (story 20.26 lot A)', () => {
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(new RegExp(`scene=${id}&vue=jouer`))
     await expect(page.getByTestId('play-view')).toBeVisible({ timeout: E2E_MS.graphLoad })
+  })
+
+  test('chercher un titre, aucun résultat, « Retirer les filtres »', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-scene-home', testInfo)
+    const title = `Filtres e2e ${id}`
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title,
+      nodes: [{ id: 'START', speaker: 'Korga', line: 'La voûte sonne creux.', choices: [] }],
+    })
+    // Une seconde scène : la recherche doit en écarter au moins une.
+    await seedDocumentWithRetry(request, API_BASE, `${id}-autre`, {
+      schemaVersion: '1.2.0',
+      title: `Autre e2e ${id}`,
+      nodes: [{ id: 'START', speaker: 'Grish', line: 'Rien à voir.', choices: [] }],
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/scene')
+    const home = page.getByTestId('scene-home')
+    const bar = home.getByRole('group', { name: 'Filtrer et trier' })
+    const shown = page.getByTestId('scene-home-shown')
+    await expect(bar).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(shown).toHaveText('TOUTES LES SCÈNES AFFICHÉES')
+    const summary = await home.getByTestId('scene-home-summary').textContent()
+
+    const search = bar.getByPlaceholder('Titre, personnage, réplique…')
+    await search.fill(title.toUpperCase())
+    await expect(home.getByTestId('scene-home-item')).toHaveCount(1)
+    await expect(home.getByTestId('scene-home-item')).toContainText(title)
+    await expect(shown).toHaveText(/^1 SUR \d[\d ]* AFFICHÉES$/)
+    await expect(home.getByTestId('scene-home-summary')).toHaveText(summary ?? '')
+
+    // ↵ dans le champ ne reprend aucune scène.
+    await search.press('Enter')
+    await expect(page).not.toHaveURL(/[?&]scene=/)
+    await expect(home).toBeVisible()
+
+    await search.fill(`${id}-aucune-scene-ne-porte-ce-nom`)
+    await expect(home.getByText('Aucune scène ne correspond.')).toBeVisible()
+    await expect(shown).toHaveText(/^0 SUR \d[\d ]* AFFICHÉES$/)
+
+    await home.getByRole('button', { name: 'Retirer les filtres' }).click()
+    await expect(search).toHaveValue('')
+    await expect(shown).toHaveText('TOUTES LES SCÈNES AFFICHÉES')
+    await expect(home.getByTestId('scene-home-item').filter({ hasText: title })).toHaveCount(1)
   })
 })

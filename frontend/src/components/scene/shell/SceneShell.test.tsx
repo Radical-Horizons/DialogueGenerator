@@ -19,6 +19,7 @@ import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/s
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
 import { usePlayStore } from '../../../store/playStore'
+import { resetSceneHomeStore } from '../../../store/sceneHomeStore'
 import { SceneShell } from './SceneShell'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
@@ -29,6 +30,11 @@ vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))
 // Barre d'état (lot B) : estimation et liste des modèles, hors sujet ici.
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn().mockRejectedValue(new Error('hors test')) }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
+// Barre de filtres de l'Accueil (20.26 lot B).
+vi.mock('../../../api/collections', () => ({ listCollections: vi.fn().mockResolvedValue([]) }))
+vi.mock('../../../api/dialogueSearch', () => ({
+  searchUnityDialogues: vi.fn().mockResolvedValue({ query: '', elapsed_ms: 0, document_ids: [], total: 0 }),
+}))
 
 const graphEditorProps = vi.hoisted(() => ({ last: null as null | Record<string, unknown> }))
 vi.mock('../../graph/GraphEditor', () => ({
@@ -134,6 +140,7 @@ function resetShellStores() {
 describe('SceneShell (story 20.5, lot A)', () => {
   beforeEach(() => {
     window.localStorage.removeItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)
+    resetSceneHomeStore()
     viewport = mockViewportWidth(1440)
     vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
     useAuthStore.setState({
@@ -205,6 +212,32 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(within(home).getByRole('button', { name: /Nouvelle scène/ })).toBeInTheDocument()
     expect(screen.getAllByTestId('scene-binder-item')).toHaveLength(3)
     expect(screen.queryByTestId('graph-editor-stub')).toBeNull()
+  })
+
+  it('Accueil (20.26 lot B) : pied « n SUR N AFFICHÉES » ; recherche et filtres retrouvés après une scène', async () => {
+    renderShell('/scene')
+    const home = await screen.findByTestId('scene-home')
+    const status = () => screen.getByRole('contentinfo', { name: 'État de la scène' })
+    await waitFor(() => expect(within(status()).getByTestId('scene-home-shown')).toHaveTextContent('TOUTES LES SCÈNES AFFICHÉES'))
+
+    fireEvent.change(within(home).getByTestId('scene-home-search'), { target: { value: 'korga' } })
+    expect(within(home).getAllByTestId('scene-home-item')).toHaveLength(1)
+    await waitFor(() => expect(within(status()).getByTestId('scene-home-shown')).toHaveTextContent('1 SUR 3 AFFICHÉES'), {
+      timeout: 2000,
+    })
+    expect(within(home).getByTestId('scene-home-summary')).toHaveTextContent('3 SCÈNES · 31 RÉPLIQUES')
+
+    fireEvent.click(within(home).getByTestId('scene-home-item'))
+    expect(await screen.findByTestId('graph-editor-stub')).toHaveAttribute('data-route', 'korga')
+    expect(within(status()).queryByTestId('scene-home-shown')).toBeNull()
+
+    fireEvent.click(screen.getByText('TOUTES LES SCÈNES'))
+    const back = await screen.findByTestId('scene-home')
+    expect(within(back).getByTestId('scene-home-search')).toHaveValue('korga')
+    expect(within(back).getAllByTestId('scene-home-item')).toHaveLength(1)
+    await waitFor(() => expect(within(status()).getByTestId('scene-home-shown')).toHaveTextContent('1 SUR 3 AFFICHÉES'), {
+      timeout: 2000,
+    })
   })
 
   it('Accueil : clic sur une scène = ouverture en vue Graphe', async () => {
