@@ -13,6 +13,10 @@ import {
   isIntendedEnd,
 } from './graphChoiceLabels'
 import { parseAttributeSkillTest } from './attributeSkillTest'
+import { formatVisibilityConditionsSummary } from './visibilityConditions'
+import { formatChoiceEffectsSummary } from './choiceEffects'
+import type { VisibilityConditionsBlock } from '../types/visibilityConditions'
+import type { ChoiceEffect } from '../types/choiceEffects'
 import { EDGE_NEUTRAL_COLOR, outcomeOfHandle, TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { cardIdOf, findFarEdgeIds, projectTextCardGraph, sortByPortOrder } from './textCardGraph'
 
@@ -114,6 +118,8 @@ const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
 export interface MechanicChipItem {
   anchor: string
   label: string
+  /** Puce résumé, coupée sur une ligne (vue technique, lot B) : le résumé entier. */
+  title?: string
 }
 
 /** Puce de test du board `Carte` (« TEST ARTISANAT · DD 12 ») ; un test sans compétence ou sans DD reste brut. */
@@ -124,9 +130,10 @@ function testChipLabel(test: string): string {
 
 /**
  * Puces mécaniques d'une réponse (board `Carte`, zone 5), sans « ■ FIN ». Une ligne de trait sans
- * nom (en cours d'écriture) n'a pas de puce ; l'ancre d'un trait garde l'index de sa ligne.
+ * nom (en cours d'écriture) n'a pas de puce ; l'ancre d'un trait garde l'index de sa ligne. En vue
+ * technique (story 20.9 lot B), « Cond. … » et « Effets … » résument en plus condition et effets.
  */
-export function mechanicChipItems(choice: TextCardChoice): MechanicChipItem[] {
+export function mechanicChipItems(choice: TextCardChoice, options: { technical?: boolean } = {}): MechanicChipItem[] {
   const items: MechanicChipItem[] = []
   ;(choice.traitRequirements ?? []).forEach((requirement, index) => {
     const trait = requirement.trait?.trim()
@@ -135,6 +142,12 @@ export function mechanicChipItems(choice: TextCardChoice): MechanicChipItem[] {
   if (typeof choice.test === 'string' && choice.test.trim()) items.push({ anchor: 'test', label: testChipLabel(choice.test) })
   if (choice.respectDelta) items.push({ anchor: 'respect', label: `Respect ${signed(choice.respectDelta)}` })
   if (choice.influenceDelta) items.push({ anchor: 'influence', label: `Influence ${signed(choice.influenceDelta)}` })
+  if (options.technical) {
+    const condition = formatVisibilityConditionsSummary(choice.visibilityConditions as VisibilityConditionsBlock | undefined)
+    if (condition) items.push({ anchor: 'condition', label: `Cond. ${condition}`, title: `Condition : ${condition}` })
+    const effects = formatChoiceEffectsSummary(choice.choiceEffects as ChoiceEffect[] | undefined)
+    if (effects) items.push({ anchor: 'effects', label: `Effets ${effects}`, title: `Effets : ${effects}` })
+  }
   return items
 }
 

@@ -69,6 +69,10 @@ import { useChoiceGestures } from '../../scene/useChoiceGestures'
 import { IntendedEndChip } from '../../scene/intendedEnd'
 import { MechanicChips } from '../../scene/mechanics/MechanicChips'
 import { addMechanicChipStyle } from '../../scene/mechanics/mechanicChipsModel'
+import { LineMechanicsFooter } from '../../scene/mechanics/LineMechanics'
+import { lineConditionChipStyle, useLineMechanics, type LineMechanicsControls } from '../../scene/mechanics/useLineMechanics'
+import { LINE_MECHANICS_ANCHOR, lineFlagOf } from '../../scene/mechanics/lineMechanicsModel'
+import { useGddStaleIndicator } from '../../../hooks/useGddStaleIndicator'
 import {
   chainStopProps,
   FIELD_CHAIN_ATTR,
@@ -127,6 +131,10 @@ interface TextCardData {
   /** Posés par le canvas : issues qui mènent ici depuis la colonne d'avant, suites vers rien. */
   incomingOutcomes?: TestOutcomeHandle[]
   absentTargets?: string[]
+  tag?: string
+  consequences?: { flag?: string; description?: string }
+  contextGddContentFingerprint?: unknown
+  gddContextSelectionsSnapshot?: unknown
   [key: string]: unknown
 }
 
@@ -423,6 +431,7 @@ function CardLine({
   speaker,
   selected,
   readOnly,
+  technical,
   onEditingChange,
 }: {
   nodeId: string
@@ -430,6 +439,8 @@ function CardLine({
   speaker: string
   selected: boolean
   readOnly: boolean
+  /** Lentille Technique : 2 lignes sans mise en forme, sans fondu (story 20.9 lot B). */
+  technical: boolean
   onEditingChange: (editing: boolean) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -463,8 +474,9 @@ function CardLine({
         nodeId={nodeId}
         readOnly={readOnly}
         label={`Réplique de ${speaker}`}
+        variant={technical ? 'cardTech' : 'card'}
         maxHeight={MAX_FIELD_HEIGHT_PX}
-        readScrollable={selected}
+        readScrollable={selected && !technical}
         canStartEditing={atMostOneCardSelected}
         acceptEditRequest={!canvasHidden}
         onEditingChange={(next) => {
@@ -472,7 +484,7 @@ function CardLine({
           onEditingChange(next)
         }}
       />
-      {overflowing && !selected && !editing && (
+      {overflowing && !selected && !editing && !technical && (
         <div
           data-testid="text-card-read-all"
           aria-hidden
@@ -643,6 +655,7 @@ function ChoiceRow({
   index,
   absentTargets,
   readOnly,
+  technical,
   onEditingChange,
   onRemove,
 }: {
@@ -651,6 +664,8 @@ function ChoiceRow({
   index: number
   absentTargets: readonly string[] | undefined
   readOnly: boolean
+  /** Lentille Technique : une ligne, puces « Cond. » et « Effets » en plus (story 20.9 lot B). */
+  technical: boolean
   onEditingChange: (field: string, editing: boolean) => void
   /** Absent : pas de suppression (lecture seule, multi-sélection). */
   onRemove?: (choiceKey: string) => void
@@ -689,7 +704,7 @@ function ChoiceRow({
               nodeId={nodeId}
               choiceKey={key}
               readOnly={readOnly}
-              variant="card"
+              variant={technical ? 'cardTech' : 'card'}
               label={`Réponse ${String(index + 1).padStart(2, '0')}`}
               describedBy={displayed ? undefined : emptyId}
               canStartEditing={atMostOneCardSelected}
@@ -712,7 +727,7 @@ function ChoiceRow({
           nodeId={nodeId}
           choiceKey={key}
           num={num}
-          items={mechanicChipItems(choice)}
+          items={mechanicChipItems(choice, { technical })}
           readOnly={readOnly || !removable}
           canAdd={Boolean(displayed)}
           active={!canvasHidden}
@@ -865,6 +880,7 @@ function WriteBody({
   data,
   selected,
   readOnly,
+  technical,
   showPendingActions,
   onEditingChange,
 }: {
@@ -872,6 +888,7 @@ function WriteBody({
   data: TextCardData
   selected: boolean
   readOnly: boolean
+  technical: boolean
   showPendingActions: boolean
   onEditingChange: (field: string, editing: boolean) => void
 }) {
@@ -879,6 +896,8 @@ function WriteBody({
   // Mêmes gardes que le champ : jamais en lecture seule ni pendant une multi-sélection.
   const multiSelected = useGraphStore((s) => s.selectedNodeIds.length > 1)
   const gestures = !readOnly && !multiSelected
+  const lineMechanics = useLineMechanics(nodeId, { editable: gestures, active: technical })
+  const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const { addChoice, removeChoice } = useChoiceGestures(nodeId)
   const { addButtonRef, afterRemoval } = useFocusAddAfterRemoval()
   const removeAndRefocus = (choiceKey: string) => {
@@ -886,13 +905,15 @@ function WriteBody({
   }
   return (
     <>
-      <div style={{ padding: '12px 14px 13px' }}>
+      {technical && <TechnicalIdRow nodeId={nodeId} data={data} condition={condition} controls={lineMechanics} />}
+      <div style={{ padding: technical ? '9px 14px 10px' : '12px 14px 13px' }}>
         <CardLine
           nodeId={nodeId}
           line={data.line ?? ''}
           speaker={data.speaker || 'PNJ'}
           selected={selected}
           readOnly={readOnly}
+          technical={technical}
           onEditingChange={(editing) => onEditingChange('line', editing)}
         />
       </div>
@@ -907,6 +928,7 @@ function WriteBody({
               index={index}
               absentTargets={data.absentTargets}
               readOnly={readOnly}
+              technical={technical}
               onEditingChange={onEditingChange}
               onRemove={gestures ? removeAndRefocus : undefined}
             />
@@ -941,8 +963,83 @@ function WriteBody({
         </button>
       )}
 
+      {technical && <LineMechanicsFooter condition={condition} flag={lineFlagOf(data)} controls={lineMechanics} />}
+
       {showPendingActions && <PendingFooter data={data} />}
+      {lineMechanics.popover}
     </>
+  )
+}
+
+const technicalIdRowStyle: CSSProperties = {
+  ...monoStyle,
+  letterSpacing: 'normal',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 9,
+  padding: '7px 14px',
+  borderBottom: `1px solid ${redesignHairline.standard}`,
+  color: redesignText.muted,
+  whiteSpace: 'nowrap',
+}
+
+const ellipsisStyle: CSSProperties = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }
+
+/**
+ * Rangée mono de la carte technique (board `Graphe`) : id, tag, « GDD↑ » si le contexte GDD de la
+ * génération est périmé (contrôle lancé seulement ici, en vue technique), « COND. » si la réplique
+ * a une condition d'entrée.
+ */
+function TechnicalIdRow({
+  nodeId,
+  data,
+  condition,
+  controls,
+}: {
+  nodeId: string
+  data: TextCardData
+  condition: string
+  controls: LineMechanicsControls
+}) {
+  const { stale, checking } = useGddStaleIndicator({
+    id: nodeId,
+    contextGddContentFingerprint: data.contextGddContentFingerprint,
+    gddContextSelectionsSnapshot: data.gddContextSelectionsSnapshot,
+  })
+  const tag = typeof data.tag === 'string' ? data.tag.trim() : ''
+  return (
+    <div data-testid="text-card-tech-ids" style={technicalIdRowStyle}>
+      <span data-testid="text-card-node-id" title={nodeId} style={{ ...ellipsisStyle, flex: '0 1 auto' }}>
+        {nodeId}
+      </span>
+      {tag && (
+        <span
+          data-testid="text-card-tag"
+          title={`Tag : ${tag}`}
+          style={{ ...ellipsisStyle, flex: '0 1000 auto', color: redesignText.secondary }}
+        >
+          {tag}
+        </span>
+      )}
+      {stale && !checking && (
+        <span
+          data-testid="gdd-stale-badge"
+          role="status"
+          title="GDD mis à jour depuis la génération — régénérer le nœud pour utiliser le lore à jour."
+          style={{ flex: 'none', color: redesignState.pending }}
+        >
+          GDD↑
+        </span>
+      )}
+      <span aria-hidden style={{ flex: 1 }} />
+      {condition &&
+        controls.anchor(
+          LINE_MECHANICS_ANCHOR.condition,
+          'COND.',
+          `Condition d'entrée : ${condition}`,
+          lineConditionChipStyle
+        )}
+    </div>
   )
 }
 
@@ -1205,6 +1302,10 @@ export const TextCardNode = memo(function TextCardNode({
     if (tier !== 'write') resetEditingFields()
   }, [tier, resetEditingFields])
   const writing = editing && tier === 'write'
+  // Lentille Technique (story 20.9 lot B) : seulement au palier « écrire », jamais canvas masqué.
+  // Aux paliers « lire » et « situer », la carte reste en vue texte (décision du 2026-12-11).
+  const lens = useGraphViewStore((s) => s.sceneLens)
+  const technical = lens === 'technique' && tier === 'write' && !canvasHidden
 
   // Chaîne de champs (story 18.9) : ÉCHAP et MAJ+TAB au premier arrêt rendent le focus à la carte
   // (le nœud React Flow) ; TAB au dernier va à la carte suivante du flux (lot B), comme TAB sur la carte.
@@ -1247,6 +1348,8 @@ export const TextCardNode = memo(function TextCardNode({
         : `${choiceKeyOf(choice, index)}${isIntendedEnd(choice) ? ':fin' : ''}`
     )
     .join('|')
+    // La lentille change la hauteur des réponses, donc la place de leurs ports.
+    .concat(technical ? '|tech' : '')
   const measuredPortsRef = useRef(ports)
   useEffect(() => {
     if (measuredPortsRef.current === ports) return
@@ -1268,6 +1371,7 @@ export const TextCardNode = memo(function TextCardNode({
       data-node-type="dialogue"
       data-card="text"
       data-tier={tier}
+      data-lens={technical ? 'technique' : 'texte'}
       data-status={data.status}
       {...{ [FIELD_CHAIN_ATTR]: '' }}
       onKeyDownCapture={onChainKeyDown}
@@ -1381,6 +1485,7 @@ export const TextCardNode = memo(function TextCardNode({
           data={data}
           selected={selected}
           readOnly={readOnly}
+          technical={technical}
           showPendingActions={pending && canWrite && canEditDocument !== false}
           onEditingChange={onFieldEditingChange}
         />

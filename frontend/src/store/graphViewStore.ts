@@ -83,15 +83,39 @@ export interface DocumentSavedSignal {
 }
 
 /**
- * Popover « Mécaniques de la réponse » ouvert (story 20.9 lot A) : un seul dans l'app. `owner`
- * désigne la rangée de puces qui l'a ouvert (carte ou bloc du Script, les deux pouvant montrer la
- * même réponse) ; `anchor`, la puce sous laquelle il s'ancre et où revient le focus.
+ * Popover de mécaniques ouvert (story 20.9) : un seul dans l'app, réplique et réponses confondues.
+ * `choiceKey` désigne la réponse (lot A), `null` la réplique elle-même (lot B : condition d'entrée,
+ * flag posé). `owner` désigne la rangée de boutons qui l'a ouvert (carte ou bloc du Script, les deux
+ * pouvant montrer la même réponse) ; `anchor`, le bouton sous lequel il s'ancre et où revient le focus.
  */
-export interface ChoiceMechanicsPopoverTarget {
+export interface MechanicsPopoverTarget {
   nodeId: string
-  choiceKey: string
+  choiceKey: string | null
   owner: string
   anchor: string
+}
+
+/** Lentille de la vue Graphe d'une scène (story 20.9 lot B, board `Graphe`). */
+export type SceneLens = 'texte' | 'technique'
+
+/** Clé `localStorage` de la lentille : elle survit au rechargement. */
+export const SCENE_LENS_STORAGE_KEY = 'ui.sceneLens'
+
+/** Lentille enregistrée ; stockage illisible ou valeur inconnue : TEXTE. */
+export function readStoredSceneLens(): SceneLens {
+  try {
+    return globalThis.localStorage?.getItem(SCENE_LENS_STORAGE_KEY) === 'technique' ? 'technique' : 'texte'
+  } catch {
+    return 'texte'
+  }
+}
+
+function storeSceneLens(lens: SceneLens): void {
+  try {
+    globalThis.localStorage?.setItem(SCENE_LENS_STORAGE_KEY, lens)
+  } catch {
+    // Stockage refusé (navigation privée, quota) : la lentille vaut pour la session seulement.
+  }
 }
 
 export interface GraphViewState {
@@ -138,8 +162,16 @@ export interface GraphViewState {
    */
   choiceEditRequest: { nodeId: string; choiceKey: string } | null
 
-  /** Popover de mécaniques ouvert, ou rien (story 20.9 lot A). */
-  choiceMechanicsPopover: ChoiceMechanicsPopoverTarget | null
+  /** Popover de mécaniques ouvert, réplique ou réponse, ou rien (story 20.9). */
+  mechanicsPopover: MechanicsPopoverTarget | null
+
+  /**
+   * Lentille de la vue Graphe (story 20.9 lot B) : TECHNIQUE montre ids, tags et mécaniques sur les
+   * cartes au palier « écrire ». Gardée au rechargement (`localStorage`).
+   */
+  sceneLens: SceneLens
+  setSceneLens: (lens: SceneLens) => void
+  toggleSceneLens: () => void
 
   // --- Context menu (nœud) ---
   contextMenuRequest: { nodeId: string; x: number; y: number } | null
@@ -217,9 +249,9 @@ export interface GraphViewState {
   requestChoiceEdit: (nodeId: string, choiceKey: string) => void
   clearChoiceEditRequest: () => void
   /** Ouvre le popover de mécaniques (et ferme celui qui l'était, quel qu'il soit). */
-  openChoiceMechanics: (target: ChoiceMechanicsPopoverTarget) => void
+  openMechanics: (target: MechanicsPopoverTarget) => void
   /** Ferme le popover ; avec `owner`, seulement s'il a été ouvert par cette rangée. */
-  closeChoiceMechanics: (owner?: string) => void
+  closeMechanics: (owner?: string) => void
 
   // --- Actions : context menu ---
   openContextMenu: (nodeId: string, x: number, y: number) => void
@@ -308,7 +340,18 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   edgeLabelEditRequest: null,
   nodeEditRequest: null,
   choiceEditRequest: null,
-  choiceMechanicsPopover: null,
+  mechanicsPopover: null,
+  sceneLens: readStoredSceneLens(),
+  setSceneLens: (lens) => {
+    storeSceneLens(lens)
+    set({ sceneLens: lens })
+  },
+  toggleSceneLens: () =>
+    set((s) => {
+      const lens: SceneLens = s.sceneLens === 'technique' ? 'texte' : 'technique'
+      storeSceneLens(lens)
+      return { sceneLens: lens }
+    }),
   contextMenuRequest: null,
   promptViewerNodeId: null,
   aiGenerationNodeId: null,
@@ -359,11 +402,11 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   clearNodeEditRequest: () => set({ nodeEditRequest: null }),
   requestChoiceEdit: (nodeId, choiceKey) => set({ choiceEditRequest: { nodeId, choiceKey } }),
   clearChoiceEditRequest: () => set({ choiceEditRequest: null }),
-  openChoiceMechanics: (target) => set({ choiceMechanicsPopover: target }),
-  closeChoiceMechanics: (owner) =>
+  openMechanics: (target) => set({ mechanicsPopover: target }),
+  closeMechanics: (owner) =>
     set((s) =>
-      s.choiceMechanicsPopover && (owner === undefined || s.choiceMechanicsPopover.owner === owner)
-        ? { choiceMechanicsPopover: null }
+      s.mechanicsPopover && (owner === undefined || s.mechanicsPopover.owner === owner)
+        ? { mechanicsPopover: null }
         : s
     ),
 

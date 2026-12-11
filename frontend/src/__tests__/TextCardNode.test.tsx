@@ -1325,7 +1325,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       ]
     const popover = () => screen.queryByRole('dialog', { name: 'Mécaniques de la réponse' })
 
-    beforeEach(() => useGraphViewStore.setState({ choiceMechanicsPopover: null }))
+    beforeEach(() => useGraphViewStore.setState({ mechanicsPopover: null }))
 
     it('puces et « + » : boutons de 24 px, hors TAB du canvas, arrêts de chaîne entre le texte et ×', () => {
       setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', respectDelta: 1 }])
@@ -1403,7 +1403,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         </ReactFlowProvider>
       )
       expect(popover()).toBeNull()
-      expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+      expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
     })
 
     it('palier « lire » : la carte n’a plus de rangée de puces, le popover se ferme', () => {
@@ -1412,7 +1412,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       fireEvent.click(screen.getByTestId('mechanic-chip'))
       expect(popover()).not.toBeNull()
       act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
-      expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+      expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
     })
 
     it('invité : puces en texte, ni « + » ni popover', () => {

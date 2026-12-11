@@ -25,7 +25,7 @@ export interface DialogueLineFieldProps {
   /** Hauteur au-delà de laquelle le champ défile au lieu de grandir. */
   maxHeight?: number
   onEditingChange?: (editing: boolean) => void
-  /** `script` : typographie du bloc de script (serif 19 px, interligne 1,6). */
+  /** `script` : typographie du bloc de script (serif 19 px, interligne 1,6) ; `cardTech` : lentille Technique. */
   variant?: DialogueLineFieldVariant
   /** Lu au clic : faux, le clic ne monte pas le champ (plusieurs cartes sélectionnées). */
   canStartEditing?: () => boolean
@@ -35,7 +35,7 @@ export interface DialogueLineFieldProps {
   acceptEditRequest?: boolean
 }
 
-export type DialogueLineFieldVariant = 'card' | 'script'
+export type DialogueLineFieldVariant = 'card' | 'script' | 'cardTech'
 
 const serveEditRequest = () => useGraphViewStore.getState().clearNodeEditRequest()
 

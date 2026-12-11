@@ -1,5 +1,5 @@
 /**
- * Formulaire local du popover de mécaniques (story 20.9 lot A) : `ConditionEditor` et
+ * Formulaires locaux des popovers de mécaniques (story 20.9) : `ConditionEditor` et
  * `EffectEditor` lisent `choices.N.*` par `useFormContext`. Le formulaire part des réponses du
  * store, y écrit chaque changement de conditions ou d'effets, et se réinitialise quand le store
  * change d'ailleurs (undo, autre vue).
@@ -81,6 +81,50 @@ export function ChoiceMechanicsForm({
       resetting.current = false
     }
   }, [form, choices, index, storeChoice])
+
+  return <FormProvider {...form}>{children}</FormProvider>
+}
+
+/**
+ * Même pont pour la réplique elle-même (story 20.9 lot B) : `ConditionEditor variant="node"` lit
+ * `visibilityConditions` à la racine du formulaire ; chaque changement part à `updateNodeMechanics`.
+ */
+export function NodeMechanicsForm({
+  nodeId,
+  visibilityConditions,
+  children,
+}: {
+  nodeId: string
+  /** Condition d'entrée de la réplique dans le store. */
+  visibilityConditions: unknown
+  children: ReactNode
+}) {
+  const form = useForm<DialogueNodeData>({
+    defaultValues: { visibilityConditions: detached(visibilityConditions) } as unknown as DialogueNodeData,
+  })
+  const target = useRef(nodeId)
+  target.current = nodeId
+  const resetting = useRef(false)
+
+  useEffect(() => {
+    const subscription = form.watch((values) => {
+      if (resetting.current) return
+      useGraphStore
+        .getState()
+        .updateNodeMechanics(target.current, 'visibilityConditions', detached((values as ChoiceRecord).visibilityConditions))
+    })
+    return () => subscription.unsubscribe()
+  }, [form])
+
+  useEffect(() => {
+    if (sameMechanic(form.getValues('visibilityConditions' as never), visibilityConditions)) return
+    resetting.current = true
+    try {
+      form.reset({ visibilityConditions: detached(visibilityConditions) } as unknown as DialogueNodeData)
+    } finally {
+      resetting.current = false
+    }
+  }, [form, visibilityConditions])
 
   return <FormProvider {...form}>{children}</FormProvider>
 }

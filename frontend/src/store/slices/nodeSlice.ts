@@ -5,7 +5,13 @@
  */
 import type { StateCreator } from 'zustand'
 import type { Edge, Node } from 'reactflow'
-import type { ChoiceMechanicsField, GraphState, GraphSnapshot } from '../types/graphState'
+import {
+  UNITY_FLAG_PATTERN,
+  type ChoiceMechanicsField,
+  type GraphState,
+  type GraphSnapshot,
+  type NodeMechanicsField,
+} from '../types/graphState'
 import type { Choice } from '../../schemas/nodeEditorSchema'
 import type { RegenerationEntry } from '../../types/graph'
 import {
@@ -41,6 +47,7 @@ export type NodeSlice = Pick<
   | 'removeChoice'
   | 'setChoiceIntendedEnd'
   | 'updateChoiceMechanics'
+  | 'updateNodeMechanics'
   | 'syncNodeDocumentId'
   | 'syncNodeDisplayName'
   | 'syncMissingDisplayNames'
@@ -672,6 +679,54 @@ function patchChoiceMechanicOnly(
 }
 
 /**
+ * Mécanique d'une réplique telle qu'elle s'écrit (story 20.9 lot B) ; `undefined` retire le champ,
+ * `null` refuse l'écriture (flag hors du format Unity).
+ */
+function normalizeNodeMechanicValue(
+  field: NodeMechanicsField,
+  value: unknown,
+  current: unknown
+): unknown {
+  if (field === 'visibilityConditions') {
+    const items = (value as { items?: unknown[] } | null | undefined)?.items
+    return Array.isArray(items) && items.length > 0 ? value : undefined
+  }
+  const flag = typeof value === 'string' ? value.trim() : ''
+  if (flag === '') return undefined
+  if (!UNITY_FLAG_PATTERN.test(flag)) return null
+  const description = (current as { description?: unknown } | null | undefined)?.description
+  return typeof description === 'string' && description !== '' ? { flag, description } : { flag }
+}
+
+/**
+ * Une mécanique de la réplique ne touche ni arête ni barre de test : écrite telle quelle dans le
+ * nœud du graphe et dans celui du document, sans reprojection.
+ */
+function patchNodeMechanicOnly(
+  nodeId: string,
+  field: NodeMechanicsField,
+  value: unknown,
+  state: GraphState
+): Partial<GraphState> {
+  const write = <T extends Record<string, unknown>>(holder: T): T => {
+    const next: Record<string, unknown> = { ...holder }
+    if (value === undefined) delete next[field]
+    else next[field] = value
+    return next as T
+  }
+  const doc = state.document as Record<string, unknown> | null
+  return {
+    ...(doc != null && {
+      document: {
+        ...doc,
+        nodes: (doc.nodes as Record<string, unknown>[]).map((n) => (n.id === nodeId ? write(n) : n)),
+      },
+    }),
+    nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: write(n.data ?? {}) } : n)),
+  }
+}
+
+/**
  * Une pause de saisie au moins aussi longue clôt l'étape d'undo en cours (story 18.4) :
  * coalescer évite qu'une minute de frappe vide les 50 snapshots de l'historique structurel.
  */
@@ -1028,6 +1083,18 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     }
     // Une rafale sur ce champ de cette réponse = une étape d'undo (comme `updateChoiceText`).
     commitFieldEdit(get, set, `${nodeId}:choice:${choiceKey}:${field}`, patch, false)
+    return true
+  },
+
+  updateNodeMechanics: (nodeId: string, field: NodeMechanicsField, value: unknown) => {
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode') return false
+    const current = (node.data ?? {})[field]
+    const next = normalizeNodeMechanicValue(field, value, current)
+    if (next === null || sameValue(current, next)) return false
+    // Une rafale sur ce champ de cette réplique = une étape d'undo.
+    commitFieldEdit(get, set, `${nodeId}:node:${field}`, patchNodeMechanicOnly(nodeId, field, next, state), false)
     return true
   },
 

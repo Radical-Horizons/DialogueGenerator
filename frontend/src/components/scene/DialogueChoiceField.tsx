@@ -20,8 +20,8 @@ export interface DialogueChoiceFieldProps {
   choiceKey: string
   readOnly: boolean
   label: string
-  /** `card` : sans 13,5 px ; `script` : sans 15 px. */
-  variant: 'card' | 'script'
+  /** `card` : sans 13,5 px ; `script` : sans 15 px ; `cardTech` : lentille Technique, une ligne. */
+  variant: 'card' | 'script' | 'cardTech'
   /** Id de « ▲ RÉPONSE VIDE », ajouté à la description du champ. */
   describedBy?: string
   onEditingChange?: (editing: boolean) => void
@@ -72,7 +72,7 @@ export const DialogueChoiceField = memo(function DialogueChoiceField({
       targetKey={`${nodeId}\u0000${choiceKey}`}
       readOnly={readOnly}
       label={label}
-      variant={variant === 'card' ? 'choiceCard' : 'choiceScript'}
+      variant={variant === 'card' ? 'choiceCard' : variant === 'cardTech' ? 'choiceCardTech' : 'choiceScript'}
       testIdPrefix="dialogue-choice"
       fieldPlaceholder={DIALOGUE_CHOICE_FIELD_PLACEHOLDER}
       readPlaceholder={DIALOGUE_CHOICE_EMPTY}
