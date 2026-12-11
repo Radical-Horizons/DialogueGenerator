@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class GddFicheUse(BaseModel):
@@ -92,3 +92,21 @@ class GddFicheDetailResponse(GddFicheSummary):
     aliases: str = ""
     facts: List[GddFicheFact]
     sections: List[GddFicheSection]
+
+
+class GddTraitAxis(BaseModel):
+    """Un axe de caractère d'un personnage (vue Jouer, story 20.24 lot B)."""
+
+    axis: str = Field(..., description="Titre de l'axe (« Empathique ↔ Insensible »)")
+    positive: str = Field(..., description="Pôle à +100")
+    negative: str = Field(..., description="Pôle à −100")
+    value: float = Field(..., description="Valeur signée, de −100 (pôle négatif) à +100 (pôle positif)")
+
+
+class GddTraitAxesResponse(BaseModel):
+    """Axes d'un personnage ; liste vide si la base n'est pas extraite ou s'il n'en a pas."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    entry_id: str = Field(..., alias="entryId", description="notion_page_id du personnage")
+    axes: List[GddTraitAxis]

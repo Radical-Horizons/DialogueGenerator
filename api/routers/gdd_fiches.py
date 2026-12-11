@@ -22,11 +22,13 @@ from api.schemas.gdd_fiches import (
     GddFicheDetailResponse,
     GddFichesListResponse,
     GddFichesSearchResponse,
+    GddTraitAxesResponse,
 )
 from services.configuration_service import ConfigurationService
 from services.document_persistence_service import DocumentPersistenceService
 from services.gdd_fiches_service import GddFichesService
 from services.gdd_paths import resolve_gdd_categories_path
+from services.gdd_trait_axes_service import read_trait_axes
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +91,20 @@ async def search_gdd_fiches(
     service = GddFichesService(gdd_root=gdd_root, dialogues_dir=None, can_list=lambda _id, _path: False)
     payload = await asyncio.to_thread(service.search, q, limit)
     return GddFichesSearchResponse.model_validate(payload)
+
+
+@router.get("/trait-axes/{entry_id}", response_model=GddTraitAxesResponse)
+async def get_trait_axes(
+    entry_id: str,
+    gdd_root: Annotated[Path, Depends(get_gdd_fiches_root)],
+) -> GddTraitAxesResponse:
+    """Axes de caractère d'un personnage (vue Jouer, story 20.24 lot B).
+
+    Lecture seule, ouverte à l'invité. Déclarée avant ``/{category}/{entry_id}``, qui la
+    prendrait sinon pour une catégorie. Fichier absent ou personnage sans axe : liste vide.
+    """
+    axes = await asyncio.to_thread(read_trait_axes, gdd_root, entry_id)
+    return GddTraitAxesResponse(entry_id=entry_id, axes=axes)
 
 
 @router.get("/{category}/{entry_id}", response_model=GddFicheDetailResponse)

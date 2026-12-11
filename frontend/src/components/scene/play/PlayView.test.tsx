@@ -3,14 +3,21 @@
  * figée et forçable, verrou expliqué, fins, rail, touches. Rien n'est écrit dans le document.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
+import { getTraitAxes } from '../../../api/gddFiches'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { usePlayStore } from '../../../store/playStore'
 import { useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { PlayView } from './PlayView'
+
+vi.mock('../../../api/gddFiches', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/gddFiches')>()),
+  getTraitAxes: vi.fn(async (entryId: string) => ({ entryId, axes: [] })),
+}))
 
 function dialogue(id: string, data: Record<string, unknown>): Node {
   return { id, type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id, speaker: 'Grish', line: `Ligne ${id}`, ...data } }
@@ -88,8 +95,11 @@ function renderPlay() {
   const crumb = document.createElement('div')
   const tools = document.createElement('div')
   document.body.append(crumb, tools)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const utils = render(
-    <PlayView sceneId={SCENE} loaded replyCount={8} crumbSlot={crumb} toolsSlot={tools} onOpenInScript={onOpenInScript} />,
+    <QueryClientProvider client={client}>
+      <PlayView sceneId={SCENE} loaded replyCount={8} crumbSlot={crumb} toolsSlot={tools} onOpenInScript={onOpenInScript} />
+    </QueryClientProvider>,
   )
   return { ...utils, crumb, tools }
 }
@@ -331,3 +341,166 @@ describe('PlayView (story 20.24, lot A)', () => {
     expect(usePlayStore.getState().games.forgeron).toBeUndefined()
   })
 })
+
+/** Lot B : flag d'ouverture, réponse à trait, deltas, réplique gardée par une condition. */
+const NODES_B: Node[] = [
+  dialogue('START', {
+    consequences: { flag: 'MetGrish' },
+    choices: [
+      { text: 'Suturer.', traitRequirements: [{ trait: 'Empathique', minValue: 5 }], respectDelta: 1, targetNode: 'n-a' },
+      { text: 'Partir.', respectDelta: -2, influenceDelta: 2, targetNode: 'n-garde' },
+      {
+        text: 'Je me souviens.',
+        targetNode: 'n-a',
+        visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'MetGrish', equals: true }] },
+      },
+    ],
+  }),
+  dialogue('n-a', { title: 'Accord', choices: [{ text: 'Encore.', respectDelta: -2, targetNode: 'n-garde' }] }),
+  dialogue('n-garde', {
+    title: 'Garde',
+    consequences: { flag: 'SawGarde' },
+    visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'Allie', equals: true }] },
+    choices: [{ text: 'Ok.', targetNode: 'END' }],
+  }),
+]
+
+describe('PlayView — moteur (story 20.24, lot B)', () => {
+  beforeEach(() => {
+    usePlayStore.getState().reset()
+    useScriptPathStore.getState().reset()
+    useCommandPaletteStore.getState().close()
+    window.localStorage.clear()
+    setGraph(NODES_B)
+    setScores({}, {})
+    vi.mocked(getTraitAxes).mockResolvedValue({
+      entryId: 'etheree',
+      axes: [{ axis: 'Empathique ↔ Insensible', positive: 'Empathique', negative: 'Insensible', value: 20 }],
+    })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.clearAllMocks()
+  })
+
+  const rail = () => screen.getByTestId('play-rail')
+  const traitInput = () => within(rail()).getByRole('spinbutton', { name: 'Trait Empathique' })
+
+  it('valeur de départ lue dans les axes du PJ de la fiche ; puce satisfaite « ✓ »', async () => {
+    renderPlay()
+    expect(getTraitAxes).toHaveBeenCalledWith('etheree')
+    await waitFor(() => expect(traitInput()).toHaveValue(20))
+    expect(within(rail()).getByText('L’ÉTHÉRÉE — TRAITS DU PJ')).toBeInTheDocument()
+    expect(within(choices()[0]).getByTestId('play-chip-ok')).toHaveTextContent('EMPATHIQUE ≥ 5 ✓')
+    expect(choices()[0].getAttribute('data-status')).toBe('playable')
+  })
+
+  it('route en échec : trait à 0, réponse verrouillée ; monter le trait la rend jouable sans recharger', async () => {
+    vi.mocked(getTraitAxes).mockRejectedValue(new Error('réseau'))
+    renderPlay()
+    await waitFor(() => expect(choices()[0].getAttribute('data-status')).toBe('locked'))
+    expect(traitInput()).toHaveValue(0)
+    fireEvent.change(traitInput(), { target: { value: '3' } })
+    expect(within(choices()[0]).getByTestId('play-choice-reason')).toHaveTextContent('EMPATHIQUE ≥ 5 — L’ÉTHÉRÉE : 3')
+    expect(within(rail()).getByTestId('play-trait-note')).toHaveTextContent('VERROUILLE 1 RÉPONSE ICI')
+    press('1', 'Digit1')
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([])
+    fireEvent.change(traitInput(), { target: { value: '6' } })
+    expect(choices()[0].getAttribute('data-status')).toBe('playable')
+    expect(within(rail()).queryByTestId('play-trait-note')).toBeNull()
+    expect(usePlayStore.getState().games.forgeron.traits).toEqual({ Empathique: 6 })
+  })
+
+  it('trait baissé après coup : la partie reste, seule la réplique courante relit le trait', async () => {
+    renderPlay()
+    await waitFor(() => expect(traitInput()).toHaveValue(20))
+    press('1', 'Digit1')
+    fireEvent.change(traitInput(), { target: { value: '-40' } })
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([{ kind: 'choice', choiceIndex: 0 }])
+    expect(within(screen.getByTestId('play-current')).getByText('Encore.')).toBeInTheDocument()
+  })
+
+  it('respect et influence : deltas cumulés chez le locuteur, base éditée sous la valeur affichée', async () => {
+    renderPlay()
+    await waitFor(() => expect(traitInput()).toHaveValue(20))
+    const relation = () => screen.getByTestId('play-relation')
+    expect(within(relation()).getByText('GRISH — ENVERS L’ÉTHÉRÉE')).toBeInTheDocument()
+    press('1', 'Digit1')
+    press('1', 'Digit1')
+    expect(within(relation()).getByRole('spinbutton', { name: 'Respect' })).toHaveValue(-1)
+    act(() => usePlayStore.getState().restart(SCENE))
+    press('2', 'Digit2')
+    const influence = within(relation()).getByRole('spinbutton', { name: 'Influence' })
+    expect(influence).toHaveValue(2)
+    fireEvent.change(influence, { target: { value: '5' } })
+    expect(usePlayStore.getState().games.forgeron.relationBase).toEqual({ Grish: { respect: 0, influence: 3 } })
+    expect(within(relation()).getByRole('spinbutton', { name: 'Influence' })).toHaveValue(5)
+  })
+
+  it('flag d’ouverture : ligne de début, « POSÉ · OUVERTURE », condition lue vraie ; décoché : NON POSÉ', () => {
+    renderPlay()
+    expect(screen.getAllByTestId('play-marker')[0]).toHaveTextContent('DÉBUT DE LA SCÈNE · FLAG MetGrish POSÉ')
+    const metGrish = within(rail()).getByText('MetGrish').closest('div') as HTMLElement
+    expect(within(metGrish).getByTestId('play-flag-state')).toHaveTextContent('POSÉ · OUVERTURE')
+    expect(choices()[2].getAttribute('data-status')).toBe('playable')
+    fireEvent.click(within(metGrish).getByRole('checkbox'))
+    expect(within(metGrish).getByTestId('play-flag-state')).toHaveTextContent('NON POSÉ')
+    expect(choices()[2].getAttribute('data-status')).toBe('locked')
+    expect(screen.getAllByTestId('play-marker')[0]).toHaveTextContent(/^DÉBUT DE LA SCÈNE$/)
+  })
+
+  it('condition d’entrée non remplie : réplique jouée avec le bandeau ; la case du rail la remplit', () => {
+    renderPlay()
+    press('2', 'Digit2')
+    const current = screen.getByTestId('play-current')
+    expect(within(current).getByTestId('play-entry-warning')).toHaveTextContent(
+      "▲ CONDITION D'ENTRÉE NON REMPLIE — Allie = true",
+    )
+    expect(within(current).getByTestId('play-marker')).toHaveTextContent('FLAG SawGarde POSÉ')
+    expect(within(current).getByText('Ok.')).toBeInTheDocument()
+    const sawGarde = within(rail()).getByText('SawGarde').closest('div') as HTMLElement
+    expect(within(sawGarde).getByTestId('play-flag-state')).toHaveTextContent('POSÉ · GARDE')
+
+    press('1', 'Digit1')
+    expect(usePlayStore.getState().games.forgeron.steps).toHaveLength(2)
+    const past = document.querySelector('[data-play-node="n-garde"]') as HTMLElement
+    expect(past).not.toBeNull()
+    expect(within(past).getByTestId('play-marker')).toHaveTextContent('FLAG SawGarde POSÉ')
+    expect(within(past).getByTestId('play-entry-warning')).toHaveTextContent(
+      "▲ CONDITION D'ENTRÉE NON REMPLIE — Allie = true",
+    )
+    expect(screen.getAllByTestId('play-marker')[0]).toHaveTextContent('DÉBUT DE LA SCÈNE · FLAG MetGrish POSÉ')
+  })
+
+  it('trait borné à ±100 : 150 enregistre 100, le champ affiche 100 au départ du focus', async () => {
+    renderPlay()
+    await waitFor(() => expect(traitInput()).toHaveValue(20))
+    fireEvent.change(traitInput(), { target: { value: '150' } })
+    expect(usePlayStore.getState().games.forgeron.traits).toEqual({ Empathique: 100 })
+    fireEvent.blur(traitInput())
+    expect(traitInput()).toHaveValue(100)
+  })
+
+  it('aucun trait cité : phrase d’état vide', () => {
+    setGraph(NODES)
+    renderPlay()
+    expect(within(rail()).getByText("Aucune réponse de cette scène n'exige de trait.")).toBeInTheDocument()
+  })
+
+  it('traits, bases et flags gardés quand la vue se démonte puis revient', async () => {
+    const first = renderPlay()
+    await waitFor(() => expect(traitInput()).toHaveValue(20))
+    fireEvent.change(traitInput(), { target: { value: '7' } })
+    press('2', 'Digit2')
+    fireEvent.change(within(screen.getByTestId('play-relation')).getByRole('spinbutton', { name: 'Respect' }), {
+      target: { value: '4' },
+    })
+    first.unmount()
+    renderPlay()
+    expect(traitInput()).toHaveValue(7)
+    expect(within(screen.getByTestId('play-relation')).getByRole('spinbutton', { name: 'Respect' })).toHaveValue(4)
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([{ kind: 'choice', choiceIndex: 1 }])
+  })
+})
+

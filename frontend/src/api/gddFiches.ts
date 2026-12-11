@@ -8,6 +8,7 @@ import type {
   GddFichesListResponse,
   GddFichesSearchResponse,
   GddSyncEntityResponse,
+  GddTraitAxesResponse,
 } from '../types/gddFiches'
 
 export const GDD_FICHES_QUERY_KEY = ['gdd-fiches'] as const
@@ -38,6 +39,18 @@ export async function searchGddFiches(
     params: { q, limit },
     signal,
   })
+  return data
+}
+
+export function traitAxesQueryKey(entryId: string) {
+  return [...GDD_FICHES_QUERY_KEY, 'trait-axes', entryId] as const
+}
+
+/** Axes de caractère d'un personnage (vue Jouer) ; liste vide si la base n'en a pas. */
+export async function getTraitAxes(entryId: string): Promise<GddTraitAxesResponse> {
+  const { data } = await apiClient.get<GddTraitAxesResponse>(
+    `/api/v1/gdd-fiches/trait-axes/${encodeURIComponent(entryId)}`,
+  )
   return data
 }
 

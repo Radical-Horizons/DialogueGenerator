@@ -15,6 +15,11 @@
     },
     {
       "kind": "database",
+      "notion_id": "e26d208c-ef81-44cf-84c1-0fdf0a6df4b6",
+      "category_file": "Axes_de_caractère.json"
+    },
+    {
+      "kind": "database",
       "notion_id": "1886e4d2-1b45-8151-a8a5-c1ca1d7c0861",
       "category_file": "Bible_narrative.json"
     },
@@ -605,6 +610,7 @@
   ],
   "included_categories": [
     "Actes.json",
+    "Axes_de_caractère.json",
     "Bible_narrative.json",
     "Chapitres.json",
     "Chronologie_d'Escelion.json",

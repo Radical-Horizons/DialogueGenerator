@@ -20,7 +20,7 @@ import {
 import { parseAttributeSkillTest } from './attributeSkillTest'
 import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 
-export type PlaythroughChoiceStatus = 'untested' | 'tested' | 'masked' | 'effort_blocked'
+export type PlaythroughChoiceStatus = 'untested' | 'tested' | 'masked' | 'effort_blocked' | 'trait_blocked'
 
 export interface PlaythroughChoicePresentation {
   index: number
@@ -74,6 +74,44 @@ export interface PlaythroughRuntimeContext {
   visitedChoiceKeys: Record<string, true>
   forcedSkillCheckIssue: SkillCheckIssue | null
   catalogById?: Record<string, FlagDefinition>
+  /**
+   * Valeurs des traits du PJ (vue Jouer, story 20.24 lot B). Absent : les exigences de trait
+   * ne sont pas simulées (aperçu de scénario de `/`, rejeu des pas déjà joués).
+   */
+  traits?: Record<string, number>
+  /** Nom du PJ de la fiche, dans la raison d'un verrou de trait ; « PJ » par défaut. */
+  playerName?: string
+}
+
+/** Exigence de trait d'une réponse (`traitRequirements`). */
+export interface PlaythroughTraitRequirement {
+  trait?: string
+  minValue?: number
+}
+
+/** Chiffre en mono avec le signe moins typographique (« −20 »). */
+const signedNumber = (value: number) => String(value).replace(/^-/, '−')
+
+/**
+ * Raison du verrou de trait : la première exigence en défaut (« EMPATHIQUE ≥ 5 — URESAÏR : 3 »),
+ * `undefined` si toutes sont satisfaites. Un trait sans valeur vaut 0.
+ */
+export function traitBlockReason(
+  requirements: readonly PlaythroughTraitRequirement[] | undefined,
+  traits: Record<string, number>,
+  playerName?: string,
+): string | undefined {
+  const upper = (value: string) => value.toLocaleUpperCase('fr-FR')
+  for (const requirement of requirements ?? []) {
+    const trait = requirement.trait?.trim()
+    if (!trait) continue
+    const min = requirement.minValue ?? 0
+    const value = traits[trait] ?? 0
+    if (value < min) {
+      return `${upper(trait)} ≥ ${signedNumber(min)} — ${upper(playerName?.trim() || 'PJ')} : ${signedNumber(value)}`
+    }
+  }
+  return undefined
 }
 
 /** Clé stable pour un choix visité dans la session. */
@@ -101,7 +139,11 @@ function dialogueData(node: Node): {
   }
 }
 
-function choiceBlockReason(
+/**
+ * Raison en clair d'une condition de visibilité qui échoue (atome en défaut), `undefined` si elle
+ * est remplie. Sert aux choix et, dans la vue Jouer, à la condition d'entrée d'une réplique.
+ */
+export function choiceBlockReason(
   block: VisibilityConditionsBlock | undefined,
   state: VisibilityEvalState,
 ): string | undefined {
@@ -333,6 +375,7 @@ export function getChoicePresentation(
     effortCost?: number
     choiceEffects?: ChoiceEffect[]
     skillCheck?: SkillCheckDefinition
+    traitRequirements?: PlaythroughTraitRequirement[]
   },
   ctx: PlaythroughRuntimeContext,
 ): PlaythroughChoicePresentation {
@@ -366,6 +409,19 @@ export function getChoicePresentation(
       text,
       status: 'effort_blocked',
       disabledReason: effortAccess.disabledReason,
+      skillCheckSummary,
+      hasEffects: Boolean(choice.choiceEffects?.length),
+      selectable: false,
+    }
+  }
+  // Visibilité et effort gardent la priorité sur le trait.
+  const traitReason = ctx.traits ? traitBlockReason(choice.traitRequirements, ctx.traits, ctx.playerName) : undefined
+  if (traitReason) {
+    return {
+      index: choiceIndex,
+      text,
+      status: 'trait_blocked',
+      disabledReason: traitReason,
       skillCheckSummary,
       hasEffects: Boolean(choice.choiceEffects?.length),
       selectable: false,
@@ -447,7 +503,9 @@ export interface PlaythroughChoiceResult {
 }
 
 /**
- * Applique un choix : effets, effort, résolution cible.
+ * Applique un choix : effets, effort, résolution cible. Les exigences de trait ne sont vérifiées
+ * que si `traitCheck` est passé : la vue Jouer rejoue ses pas sans lui (un pas valide quand il a
+ * été joué le reste si le trait baisse ensuite).
  */
 export function applyPlaythroughChoice(
   nodeId: string,
@@ -457,6 +515,7 @@ export function applyPlaythroughChoice(
   gameSystemsState: PreviewGameSystemsState,
   catalogById: Record<string, FlagDefinition> | undefined,
   forcedSkillCheckIssue: SkillCheckIssue | null,
+  traitCheck?: { traits: Record<string, number>; playerName?: string },
 ): PlaythroughChoiceResult | { error: string } {
   const node = nodeById(graph.nodes, nodeId)
   if (!node || node.type !== 'dialogueNode') {
@@ -475,6 +534,7 @@ export function applyPlaythroughChoice(
     testFailureNode?: string
     testSuccessNode?: string
     testCriticalSuccessNode?: string
+    traitRequirements?: PlaythroughTraitRequirement[]
   }>
   const choice = choices[choiceIndex]
   if (!choice) return { error: 'Choix invalide.' }
@@ -485,6 +545,7 @@ export function applyPlaythroughChoice(
     visitedChoiceKeys: {},
     forcedSkillCheckIssue,
     catalogById,
+    ...(traitCheck ? { traits: traitCheck.traits, playerName: traitCheck.playerName } : {}),
   }
   const presentation = getChoicePresentation(nodeId, choiceIndex, choice, ctx)
   if (!presentation.selectable) {
@@ -573,7 +634,7 @@ export function computePlaythroughCoverage(
           ch as Parameters<typeof getChoicePresentation>[2],
           ctxBase,
         )
-        if (pres.status !== 'masked' && pres.status !== 'effort_blocked') {
+        if (pres.status !== 'masked' && pres.status !== 'effort_blocked' && pres.status !== 'trait_blocked') {
           totalAccessibleChoiceCount += 1
           const key = playthroughChoiceKey(n.id, idx)
           if (!visitedChoiceKeys[key]) untestedChoiceCount += 1

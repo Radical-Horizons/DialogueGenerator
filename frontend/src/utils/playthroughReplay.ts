@@ -5,15 +5,21 @@
  * la partie là). Effets, effort et verrous passent par `scenarioPlaythroughEngine` ; la suite d'une
  * réponse testée se lit dans ses champs `test*Node`, comme dans le Script, pour que le chemin joué
  * se relise tel quel dans `scriptPathStore`.
+ *
+ * Lot B : à l'entrée d'une réplique, son flag de `consequences` est posé (la case du rail l'emporte
+ * à la même position) et sa condition de visibilité est évaluée (signalée, jamais bloquante) ;
+ * respect et influence se cumulent par locuteur ; les traits du PJ ne verrouillent que les choix
+ * de la réplique courante (un pas déjà joué n'est pas revérifié).
  */
 import type { Node } from 'reactflow'
 import type { FlagDefinition } from '../types/flags'
-import type { VisibilityEvalState } from '../types/visibilityConditions'
+import type { VisibilityConditionsBlock, VisibilityEvalState } from '../types/visibilityConditions'
 import type { PreviewGameSystemsState } from '../store/graphViewStore'
 import type { SkillCheckIssue } from './skillChecks'
 import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from './graphChoiceLabels'
 import {
   applyPlaythroughChoice,
+  choiceBlockReason,
   findPlaythroughStartNode,
   getChoicePresentation,
   playthroughChoiceKey,
@@ -61,6 +67,24 @@ export interface PlayInitialState {
   /** État courant des scores (`previewGameSystemsState`) : les tests à venir le lisent. */
   gameSystemsState: PreviewGameSystemsState
   catalogById?: Record<string, FlagDefinition>
+  /** Traits du PJ : verrouillent les choix de la réplique courante seulement (lot B). */
+  traits?: Record<string, number>
+  /** Nom du PJ dans la raison d'un verrou de trait. */
+  playerName?: string
+}
+
+/** Ce qui arrive à l'entrée d'une réplique (lot B). */
+export interface PlayEntry {
+  /** Flag posé par `consequences.flag`, s'il vaut encore `true` après la case du rail. */
+  flag?: string
+  /** Condition de visibilité de la réplique qui échoue à l'arrivée : l'atome en défaut. */
+  warning?: string
+}
+
+/** Somme des deltas joués envers un locuteur. */
+export interface PlayRelation {
+  respect: number
+  influence: number
 }
 
 /** Rang d'une issue (`ScriptOutcome`) → issue du moteur. */
@@ -97,6 +121,7 @@ export interface ReplayedStep {
   choiceIndex?: number
   choiceText?: string
   resolution?: PlayResolution
+  entry: PlayEntry
 }
 
 export interface PlayChoiceView {
@@ -106,6 +131,8 @@ export interface PlayChoiceView {
   status: 'playable' | 'locked' | 'empty'
   /** Choix verrouillé : la raison en clair (atome qui échoue, effort). */
   reason?: string
+  /** Verrouillé par un trait du PJ (et non masqué ni bloqué par l'effort, prioritaires). */
+  traitLocked?: true
   /** Clé de session : « ✓ TESTÉ ». */
   key: string
 }
@@ -134,6 +161,12 @@ export interface PlaythroughReplay {
   scriptSteps: ScriptStep[]
   /** Fil de la barre de vue : `START › 01 › RÉUSSITE › 02`. */
   crumbs: string[]
+  /** Entrée de la réplique courante (choix, continuer, fin sur la réplique) ; `null` sinon. */
+  currentEntry: PlayEntry | null
+  /** Deltas joués, par locuteur de la réplique où la réponse a été jouée. */
+  relations: Record<string, PlayRelation>
+  /** Flag → id de la réplique qui l'a posé (absent si la case du rail l'a retiré depuis). */
+  flagSources: Record<string, string>
 }
 
 const hasText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
@@ -157,6 +190,15 @@ function applyOverrides(state: VisibilityEvalState, overrides: Record<string, bo
   if (!overrides || Object.keys(overrides).length === 0) return state
   return { ...state, flags: { ...state.flags, ...overrides } }
 }
+
+/** Flag que pose une réplique à l'entrée (`consequences.flag`), s'il est écrit. */
+function consequenceFlag(node: Node): string | null {
+  const consequences = (node.data as { consequences?: { flag?: unknown } } | undefined)?.consequences
+  const flag = consequences?.flag
+  return typeof flag === 'string' && flag.trim() ? flag.trim() : null
+}
+
+const finiteDelta = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
 /** Le Script garde une issue seulement pour une réponse testée. */
 export function projectScriptSteps(steps: readonly PlayStep[]): ScriptStep[] {
@@ -199,10 +241,49 @@ export function replayPlaythrough(
   const startId = graph.nodes.length ? findPlaythroughStartNode(graph.nodes, graph.edges) : null
   const start = startId ? resolveTarget(byId, startId) : null
 
+  // Les flags posés par une réplique figurent dans l'état (et le rail) dès l'ouverture, à faux.
   let evalState = initial.evalState
+  for (const node of graph.nodes) {
+    const flag = consequenceFlag(node)
+    if (flag && evalState.flags[flag] === undefined) {
+      evalState = { ...evalState, flags: { ...evalState.flags, [flag]: false } }
+    }
+  }
   let gameSystemsState = initial.gameSystemsState
   const replayed: ReplayedStep[] = []
   const validSteps: PlayStep[] = []
+  const relations: Record<string, PlayRelation> = {}
+  const flagSources: Record<string, string> = {}
+  let currentEntry: PlayEntry | null = null
+
+  /** Cases du rail à cette position : elles l'emportent ; décocher retire la source du flag. */
+  const override = (position: number) => {
+    const flags = overrides[position]
+    evalState = applyOverrides(evalState, flags)
+    for (const [flagId, value] of Object.entries(flags ?? {})) {
+      if (!value) delete flagSources[flagId]
+    }
+  }
+
+  /**
+   * Entrée d'une réplique : sa condition d'entrée se lit sur l'état d'arrivée (avant son propre
+   * flag, cases du rail comprises — une réplique « vue une fois » ne se signale pas elle-même),
+   * puis son flag est posé et les cases du rail l'emportent.
+   */
+  const enter = (node: Node, position: number): PlayEntry => {
+    const block = (node.data as { visibilityConditions?: VisibilityConditionsBlock } | undefined)?.visibilityConditions
+    const warning = choiceBlockReason(block, applyOverrides(evalState, overrides[position]))
+    const flag = consequenceFlag(node)
+    if (flag) {
+      evalState = { ...evalState, flags: { ...evalState.flags, [flag]: true } }
+      flagSources[flag] = node.id
+    }
+    override(position)
+    const entry: PlayEntry = {}
+    if (flag && evalState.flags[flag] === true) entry.flag = flag
+    if (warning) entry.warning = warning
+    return entry
+  }
 
   const finish = (tail: PlayTail, currentNodeId: string | null): PlaythroughReplay => ({
     startId: start?.id ?? null,
@@ -214,6 +295,9 @@ export function replayPlaythrough(
     gameSystemsState,
     scriptSteps: projectScriptSteps(validSteps),
     crumbs: start ? buildCrumbs(start.id, validSteps) : [],
+    currentEntry,
+    relations,
+    flagSources,
   })
 
   /** Ce qui attend le joueur sur `node` : ses choix, « Continuer », une suite à écrire ou la fin. */
@@ -233,6 +317,7 @@ export function replayPlaythrough(
       visitedChoiceKeys: {},
       forcedSkillCheckIssue: null,
       catalogById: initial.catalogById,
+      ...(initial.traits ? { traits: initial.traits, playerName: initial.playerName } : {}),
     }
     return {
       kind: 'choices',
@@ -249,7 +334,15 @@ export function replayPlaythrough(
         )
         return presentation.selectable
           ? { index, text, choice, status: 'playable', key }
-          : { index, text, choice, status: 'locked', reason: presentation.disabledReason, key }
+          : {
+              index,
+              text,
+              choice,
+              status: 'locked',
+              reason: presentation.disabledReason,
+              key,
+              ...(presentation.status === 'trait_blocked' ? { traitLocked: true as const } : {}),
+            }
       }),
     }
   }
@@ -258,7 +351,8 @@ export function replayPlaythrough(
 
   let node: Node = start
   for (let index = 0; ; index += 1) {
-    evalState = applyOverrides(evalState, overrides[index])
+    const entry = enter(node, index)
+    currentEntry = entry
     const step = steps[index]
     const choices = choicesOf(node)
     const stop = () => finish(tailAt(node), node.id)
@@ -268,7 +362,7 @@ export function replayPlaythrough(
       if (choices.length > 0) return stop()
       const next = resolveTarget(byId, (node.data as { nextNode?: unknown }).nextNode)
       if (!next) return stop()
-      replayed.push({ index, node: nodeView(node), kind: 'continue' })
+      replayed.push({ index, node: nodeView(node), kind: 'continue', entry })
       validSteps.push({ kind: 'continue' })
       node = next
       continue
@@ -318,9 +412,21 @@ export function replayPlaythrough(
       choiceIndex: step.choiceIndex,
       choiceText: choice.text ?? '',
       resolution,
+      entry,
     })
     evalState = result.nextEvalState
+    for (const flagId of Object.keys(flagSources)) {
+      if (evalState.flags[flagId] !== true) delete flagSources[flagId]
+    }
     gameSystemsState = result.nextGameSystemsState
+    currentEntry = null
+    const speaker = nodeView(node).speaker
+    const respect = finiteDelta(choice.respectDelta)
+    const influence = finiteDelta(choice.influenceDelta)
+    if (speaker && (respect || influence)) {
+      const previous = relations[speaker] ?? { respect: 0, influence: 0 }
+      relations[speaker] = { respect: previous.respect + respect, influence: previous.influence + influence }
+    }
 
     let target: Node | null
     if (resolution) {
@@ -332,7 +438,7 @@ export function replayPlaythrough(
       target = resolveTarget(byId, choice.targetNode)
     }
     if (!target) {
-      evalState = applyOverrides(evalState, overrides[index + 1])
+      override(index + 1)
       if (!resolution && isIntendedEnd(choice)) return finish({ kind: 'end', nodeId: node.id }, node.id)
       return finish(
         { kind: 'missing', parentNodeId: node.id, choiceIndex: step.choiceIndex, outcome: resolution?.outcome ?? null },

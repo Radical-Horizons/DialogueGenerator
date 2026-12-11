@@ -252,3 +252,140 @@ describe('replayPlaythrough (story 20.24)', () => {
     expect(playCountLabel(3)).toBe('3 CHOIX')
   })
 })
+
+/** Scène du lot B : flag d'ouverture, réponses à trait et à deltas, réplique gardée par une condition. */
+function grish(): { nodes: Node[]; edges: Edge[] } {
+  return {
+    nodes: [
+      dialogue('START', {
+        consequences: { flag: 'MetGrish' },
+        choices: [
+          { text: 'Suturer.', traitRequirements: [{ trait: 'Empathique', minValue: 5 }], respectDelta: 1, targetNode: 'n-a' },
+          { text: 'Partir.', respectDelta: -2, influenceDelta: 2, targetNode: 'n-garde' },
+        ],
+      }),
+      dialogue('n-a', {
+        title: 'Accord',
+        choices: [
+          { text: 'Encore.', respectDelta: -2, targetNode: 'n-b' },
+          { text: 'Exiger.', traitRequirements: [{ trait: 'Empathique', minValue: 30 }], targetNode: 'n-b' },
+        ],
+      }),
+      dialogue('n-b', { speaker: 'Korga', title: 'Korga', consequences: { flag: 'SawKorga' }, choices: [{ text: 'Salut.', respectDelta: 4 }] }),
+      dialogue('n-garde', {
+        title: 'Garde',
+        visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'Allie', equals: true }] },
+        choices: [{ text: 'Ok.' }],
+      }),
+    ],
+    edges: [],
+  }
+}
+
+const withTraits = (traits: Record<string, number>): PlayInitialState => ({
+  ...initial(),
+  traits,
+  playerName: 'Uresaïr',
+})
+
+describe('replayPlaythrough — moteur (story 20.24 lot B)', () => {
+  it('trait suffisant : jouable ; insuffisant : verrouillé avec la raison', () => {
+    const ok = replayPlaythrough(grish(), [], withTraits({ Empathique: 20 }))
+    if (ok.tail.kind !== 'choices') throw new Error('choix attendus')
+    expect(ok.tail.choices[0].status).toBe('playable')
+    const locked = replayPlaythrough(grish(), [], withTraits({ Empathique: 3 }))
+    if (locked.tail.kind !== 'choices') throw new Error('choix attendus')
+    expect(locked.tail.choices[0]).toMatchObject({ status: 'locked', reason: 'EMPATHIQUE ≥ 5 — URESAÏR : 3' })
+  })
+
+  it('sans traits passés, aucune exigence n’est simulée', () => {
+    const replay = replayPlaythrough(grish(), [], initial())
+    if (replay.tail.kind !== 'choices') throw new Error('choix attendus')
+    expect(replay.tail.choices[0].status).toBe('playable')
+  })
+
+  it('trait baissé après coup : partie intacte, seule la réplique courante relit le trait', () => {
+    const replay = replayPlaythrough(grish(), [choose(0)], withTraits({ Empathique: 3 }))
+    expect(replay.validSteps).toEqual([choose(0)])
+    expect(replay.currentNodeId).toBe('n-a')
+    if (replay.tail.kind !== 'choices') throw new Error('choix attendus')
+    expect(replay.tail.choices.map((c) => c.status)).toEqual(['playable', 'locked'])
+  })
+
+  it('deltas cumulés par locuteur de la réplique jouée', () => {
+    const replay = replayPlaythrough(grish(), [choose(0), choose(0)], initial())
+    expect(replay.relations).toEqual({ Grish: { respect: -1, influence: 0 } })
+    const korga = replayPlaythrough(grish(), [choose(0), choose(0), choose(0)], initial())
+    expect(korga.relations).toEqual({ Grish: { respect: -1, influence: 0 }, Korga: { respect: 4, influence: 0 } })
+    expect(replayPlaythrough(grish(), [choose(1)], initial()).relations).toEqual({ Grish: { respect: -2, influence: 2 } })
+  })
+
+  it('flag d’ouverture posé à l’entrée, présent à faux avant d’être atteint ailleurs', () => {
+    const replay = replayPlaythrough(grish(), [], initial())
+    expect(replay.evalState.flags).toMatchObject({ MetGrish: true, SawKorga: false })
+    expect(replay.currentEntry).toEqual({ flag: 'MetGrish' })
+    expect(replay.flagSources).toEqual({ MetGrish: 'START' })
+    const later = replayPlaythrough(grish(), [choose(0), choose(0)], initial())
+    expect(later.steps[0].entry).toEqual({ flag: 'MetGrish' })
+    expect(later.currentEntry).toEqual({ flag: 'SawKorga' })
+    expect(later.flagSources).toEqual({ MetGrish: 'START', SawKorga: 'n-b' })
+  })
+
+  it('case décochée à l’ouverture : flag faux, sans source, et les conditions le lisent faux', () => {
+    const replay = replayPlaythrough(grish(), [], initial(), { 0: { MetGrish: false } })
+    expect(replay.evalState.flags.MetGrish).toBe(false)
+    expect(replay.flagSources).toEqual({})
+    expect(replay.currentEntry).toEqual({})
+  })
+
+  it('condition d’entrée non remplie : la réplique se joue, signalée ; la case du rail la remplit', () => {
+    const replay = replayPlaythrough(grish(), [choose(1)], initial())
+    expect(replay.currentNodeId).toBe('n-garde')
+    expect(replay.tail.kind).toBe('choices')
+    expect(replay.currentEntry).toEqual({ warning: 'Allie = true' })
+    const filled = replayPlaythrough(grish(), [choose(1)], initial(), { 1: { Allie: true } })
+    expect(filled.currentEntry).toEqual({})
+    const past = replayPlaythrough(grish(), [choose(1), choose(0)], initial())
+    expect(past.steps[1].entry).toEqual({ warning: 'Allie = true' })
+  })
+
+  it('réplique « vue une fois » : sa propre conséquence ne la signale pas à la première visite', () => {
+    const graph = {
+      nodes: [
+        dialogue('START', { choices: [{ text: 'Entrer.', targetNode: 'n-once' }] }),
+        dialogue('n-once', {
+          consequences: { flag: 'SeenOnce' },
+          visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'SeenOnce', equals: false }] },
+          choices: [{ text: 'Ok.' }],
+        }),
+      ],
+      edges: [],
+    }
+    const replay = replayPlaythrough(graph, [choose(0)], initial())
+    expect(replay.currentNodeId).toBe('n-once')
+    expect(replay.currentEntry).toEqual({ flag: 'SeenOnce' })
+    expect(replay.evalState.flags.SeenOnce).toBe(true)
+  })
+
+  it('un effet de réponse qui remet le flag à faux retire sa source', () => {
+    const graph = {
+      nodes: [
+        dialogue('START', {
+          consequences: { flag: 'MetGrish' },
+          choices: [
+            {
+              text: 'Oublier.',
+              choiceEffects: [{ kind: 'set_bool', flagId: 'MetGrish', value: false }],
+              targetNode: 'n-a',
+            },
+          ],
+        }),
+        dialogue('n-a', { choices: [{ text: 'Ok.' }] }),
+      ],
+      edges: [],
+    }
+    const replay = replayPlaythrough(graph, [choose(0)], initial())
+    expect(replay.evalState.flags.MetGrish).toBe(false)
+    expect(replay.flagSources).toEqual({})
+  })
+})
