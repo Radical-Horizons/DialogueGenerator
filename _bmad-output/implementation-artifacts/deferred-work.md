@@ -766,8 +766,5 @@
   evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-26a-accueil-liste-et-reprise.md`
-  summary: "Story 20.26, lot B (barre de filtres de l'Accueil, board `Bibliotheque`) : recherche « Titre, personnage, réplique… », Collection, Personnage, puces d'état avec comptes (À VALIDER, SUITES À ÉCRIRE), tri (« récentes d'abord » par défaut), filtres date et auteur de la liste actuelle ; aucun résultat : « Aucune scène ne correspond. » avec « Retirer les filtres » ; pied « n SUR N AFFICHÉES »."
-  evidence: "découpage de la story 20.26 en trois lots validé par l'utilisateur le 2026-12-11 ; « AVEC PROBLÈMES » et le compte d'erreurs restent pour 20.14."
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-26a-accueil-liste-et-reprise.md`
   summary: "Story 20.26, lot C (fonctions de `UnityDialogueList` dans l'Accueil) : collections (créer, modifier, supprimer, ajouter la sélection), sélection multiple et sa barre d'actions, export par lot et ses options de téléchargement, aperçu d'export, validation par lot avec ouverture de la réplique fautive, journal d'export, en réutilisant les composants existants ; `/unity-dialogues` redirige vers l'Accueil (`legacyRoutes.ts`, `redirectActive`), `e2e/unity-dialogues-crud.spec.ts` migrée, ligne « Liste des dialogues » du README § 13 cochée."
-  evidence: "découpage de la story 20.26 en trois lots validé par l'utilisateur le 2026-12-11 ; la story reste in-progress jusqu'à ce lot."
+  evidence: "découpage de la story 20.26 en trois lots validé par l'utilisateur le 2026-12-11 ; la story reste in-progress jusqu'à ce lot. Lot B livré (`spec-20-26b-accueil-filtres.md`) ; la puce « AVEC PROBLÈMES » et le compte d'erreurs de l'Accueil restent pour 20.14."

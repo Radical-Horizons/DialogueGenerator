@@ -185,6 +185,8 @@ export function SceneShell() {
 
   const layout = useSceneBinderLayout()
   const { closeDrawer } = layout
+  // Pied de l'Accueil (« n SUR N AFFICHÉES »), rapporté par `SceneHome` tant qu'il est monté.
+  const [homeShown, setHomeShown] = useState<string | null>(null)
 
   const refreshBinder = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY })
@@ -621,6 +623,7 @@ export function SceneShell() {
                 onResumeScene={resumeScene}
                 notice={sceneMissing ? MISSING_SCENE_MESSAGE : null}
                 compact={layout.compact}
+                onShownChange={setHomeShown}
               />
             )
           )}
@@ -634,6 +637,7 @@ export function SceneShell() {
         onToggleContext={sceneReadOnly || layout.compact ? undefined : toggleContext}
         contextButtonRef={contextButtonRef}
         view={view}
+        homeShown={homeShown}
       />
       </div>
       {contextDrawerShown && (

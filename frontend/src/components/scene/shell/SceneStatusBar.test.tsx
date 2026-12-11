@@ -458,6 +458,16 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     elapseDebounce()
     expect(graphAPI.estimateCost).not.toHaveBeenCalled()
   })
+
+  it('Accueil, sans scène (20.26 lot B) : le compte des scènes affichées, à droite ; jamais avec une scène', () => {
+    const { rerender } = render(<SceneStatusBar hasScene={false} homeShown="2 SUR 4 AFFICHÉES" />)
+    expect(within(footer()).getByTestId('scene-home-shown')).toHaveTextContent('2 SUR 4 AFFICHÉES')
+    expect(within(footer()).queryByTestId('scene-word-count')).toBeNull()
+
+    act(() => setScene())
+    rerender(<SceneStatusBar hasScene homeShown="2 SUR 4 AFFICHÉES" />)
+    expect(within(footer()).queryByTestId('scene-home-shown')).toBeNull()
+  })
 })
 
 describe('summarizeSceneHealth', () => {

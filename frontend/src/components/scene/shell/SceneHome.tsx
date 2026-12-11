@@ -2,14 +2,22 @@
  * Accueil de `/scene` sans scène ouverte : board `Bibliotheque`, vue Liste (story 20.26 lot A),
  * et board `Etats` 06 quand il n'y a aucune scène (story 20.5, lot C). Totaux, « REPRENDRE »
  * (dernière scène laissée, `ui.sceneResume`), puis une ligne par scène : titre, extrait,
- * comptes, date et distribution. Filtres et tri : lot B ; collections et lots : lot C.
+ * comptes, date et distribution. Barre « Filtrer et trier » (lot B) : filtrage et tri dans le
+ * front sur le listing chargé, plus les ids de la recherche plein texte du serveur ; les totaux
+ * et « REPRENDRE » portent toujours sur toute la liste. Gestion des collections et lots : lot C.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { listCollections } from '../../../api/collections'
+import { searchUnityDialogues } from '../../../api/dialogueSearch'
+import { useSceneHomeStore } from '../../../store/sceneHomeStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
-import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
+import { compareDialogueListEntries, type DialogueSizeAccessor } from '../../../utils/dialogueListSort'
+import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { formatSceneLeftAt, readSceneResume, type SceneResume } from '../../../utils/sceneResume'
 import {
   redesignAccent,
+  redesignControl,
   redesignFont,
   redesignHairline,
   redesignSpeaker,
@@ -17,7 +25,16 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { isSameScene, sortScenesForBinder } from './sceneRoute'
+import { isSameScene } from './sceneRoute'
+import { SceneHomeFilterBar } from './SceneHomeFilterBar'
+import {
+  filterScenes,
+  liftVanishedFilters,
+  sceneAuthorOptions,
+  sceneCharacterOptions,
+  sceneHomeShownLabel,
+  sceneStateCounts,
+} from './sceneHomeFilters'
 import {
   sceneCast,
   sceneExcerptView,
@@ -31,6 +48,17 @@ export const SCENE_HOME_EMPTY_TITLE = "Aucune scène pour l'instant."
 export const SCENE_HOME_EMPTY_TEXT =
   "Une scène réunit un PNJ, un PJ et ce qui doit se passer ; le dialogue s'écrit ensuite, à la main ou avec le modèle."
 export const SCENE_HOME_READ_ONLY = 'Lecture seule : la création de scènes demande un compte.'
+export const SCENE_HOME_NO_MATCH_TITLE = 'Aucune scène ne correspond.'
+export const SCENE_HOME_NO_MATCH_TEXT =
+  "Les scènes qui répondent à la recherche et aux filtres s'affichent ici. Retirer un filtre, ou créer une nouvelle scène."
+
+export const SCENE_HOME_COLLECTIONS_QUERY_KEY = ['scene-home', 'collections'] as const
+/** Même anti-rebond que la recherche plein texte de la liste des dialogues. */
+export const SCENE_HOME_SEARCH_DEBOUNCE_MS = 300
+export const SCENE_HOME_SEARCHING = 'Recherche…'
+
+/** « Plus longues / plus courtes » : les répliques que montre la ligne. */
+const sceneSize: DialogueSizeAccessor = (scene) => scene.reply_count ?? scene.node_count
 
 export interface SceneHomeProps {
   scenes: UnityDialogueMetadata[] | null
@@ -47,6 +75,8 @@ export interface SceneHomeProps {
   notice?: string | null
   /** < 768 px : distribution sous le texte, marges réduites. */
   compact?: boolean
+  /** Pied de la barre d'état : « TOUTES LES SCÈNES AFFICHÉES » ou « n SUR N AFFICHÉES » ; `null` sans liste. */
+  onShownChange?: (label: string | null) => void
 }
 
 const monoMeta: CSSProperties = {
@@ -387,8 +417,83 @@ export function SceneHome({
   onResumeScene,
   notice,
   compact = false,
+  onShownChange,
 }: SceneHomeProps) {
   const homeRef = useRef<HTMLElement>(null)
+  const filters = useSceneHomeStore((s) => s.filters)
+  const sort = useSceneHomeStore((s) => s.sort)
+  const setFilters = useSceneHomeStore((s) => s.setFilters)
+  const clearFilters = useSceneHomeStore((s) => s.clearFilters)
+  const hasList = Boolean(scenes && scenes.length > 0)
+
+  const collectionsQuery = useQuery({
+    queryKey: SCENE_HOME_COLLECTIONS_QUERY_KEY,
+    queryFn: listCollections,
+    enabled: hasList,
+    retry: false,
+  })
+  const collections = collectionsQuery.isError ? null : (collectionsQuery.data ?? null)
+
+  const trimmedQuery = filters.query.trim()
+  const [debouncedQuery, setDebouncedQuery] = useState(trimmedQuery)
+  useEffect(() => {
+    const handle = window.setTimeout(() => setDebouncedQuery(trimmedQuery), SCENE_HOME_SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(handle)
+  }, [trimmedQuery])
+  const searchQuery = useQuery({
+    queryKey: ['scene-home', 'search', debouncedQuery],
+    queryFn: () => searchUnityDialogues(debouncedQuery),
+    enabled: hasList && debouncedQuery !== '',
+    retry: false,
+  })
+  // En échec, ou pour une autre requête que celle tapée, le filtre local reste seul juge.
+  const searchIds = useMemo(
+    () =>
+      searchQuery.data && debouncedQuery === trimmedQuery
+        ? new Set(searchQuery.data.document_ids.map((id) => normalizeDialogueFilenameKey(id)))
+        : null,
+    [searchQuery.data, debouncedQuery, trimmedQuery],
+  )
+  const collectionMembers = useMemo(() => {
+    const active = collections?.find((c) => c.id === filters.collectionId)
+    return active ? new Set(active.dialogue_ids.map((id) => normalizeDialogueFilenameKey(id))) : null
+  }, [collections, filters.collectionId])
+
+  const characters = useMemo(() => (scenes ? sceneCharacterOptions(scenes) : []), [scenes])
+  const authors = useMemo(() => (scenes ? sceneAuthorOptions(scenes) : []), [scenes])
+  const counts = useMemo(() => sceneStateCounts(scenes ?? []), [scenes])
+  const visible = useMemo(
+    () =>
+      scenes
+        ? filterScenes(scenes, filters, { searchIds, collectionMembers }).sort(compareDialogueListEntries(sort, sceneSize))
+        : [],
+    [scenes, filters, searchIds, collectionMembers, sort],
+  )
+
+  // Collection supprimée ailleurs, personnage ou auteur disparu du listing : le filtre est levé.
+  const collectionsSettled = collectionsQuery.isSuccess || collectionsQuery.isError
+  useEffect(() => {
+    if (!scenes) return
+    const patch = liftVanishedFilters(useSceneHomeStore.getState().filters, {
+      collectionIds: collectionsSettled ? (collections ?? []).map((c) => c.id) : null,
+      characters: characters.map((c) => c.value),
+      authors: authors.map((a) => a.value),
+    })
+    if (patch) setFilters(patch)
+  }, [scenes, collections, collectionsSettled, characters, authors, setFilters])
+
+  // Recherche serveur en attente : son résultat peut encore ajouter des scènes.
+  const searchPending = trimmedQuery !== '' && (debouncedQuery !== trimmedQuery || searchQuery.isFetching)
+  const shownLabel = scenes && scenes.length > 0 ? sceneHomeShownLabel(visible.length, scenes.length) : null
+  useEffect(() => {
+    // Pendant l'attente, le pied garde son compte précédent plutôt qu'un compte trop bas.
+    if (searchPending && shownLabel !== null) return
+    onShownChange?.(shownLabel)
+  }, [onShownChange, shownLabel, searchPending])
+  useEffect(() => {
+    if (!onShownChange) return
+    return () => onShownChange(null)
+  }, [onShownChange])
   // Lue après montage : la scène qu'on vient de quitter écrit sa reprise en se démontant.
   const [resume, setResume] = useState<SceneResume | null>(null)
   useEffect(() => {
@@ -468,7 +573,6 @@ export function SceneHome({
     )
   }
 
-  const sorted = scenes ? sortScenesForBinder(scenes) : []
   const summary = scenes ? sceneHomeSummary(scenes) : null
 
   return (
@@ -542,13 +646,23 @@ export function SceneHome({
         )}
       </div>
 
+      {hasList ? (
+        <SceneHomeFilterBar
+          collections={collections}
+          characters={characters}
+          authors={authors}
+          counts={counts}
+          compact={compact}
+        />
+      ) : (
+        <div aria-hidden="true" style={{ flex: 'none', borderTop: `1px solid ${redesignHairline.standard}` }} />
+      )}
       <div
         style={{
           flex: 1,
           minHeight: 0,
           overflowY: 'auto',
           padding: `0 ${gutter}px`,
-          borderTop: `1px solid ${redesignHairline.standard}`,
         }}
       >
         {isLoading && !scenes && <p style={{ ...secondaryText, padding: '20px 0' }}>Chargement des scènes…</p>}
@@ -557,9 +671,45 @@ export function SceneHome({
             Les scènes n'ont pas pu être lues.
           </p>
         )}
-        {sorted.length > 0 && (
+        {hasList && visible.length === 0 && searchPending && (
+          <p data-testid="scene-home-searching" role="status" style={{ ...secondaryText, padding: '34px 0' }}>
+            {SCENE_HOME_SEARCHING}
+          </p>
+        )}
+        {hasList && visible.length === 0 && !searchPending && (
+          <div
+            data-testid="scene-home-no-match"
+            style={{ padding: '34px 0', display: 'flex', flexDirection: 'column', gap: 9, maxWidth: 520 }}
+          >
+            <span style={{ fontFamily: redesignFont.serif, fontSize: '20px', color: redesignText.strong }}>
+              {SCENE_HOME_NO_MATCH_TITLE}
+            </span>
+            <p style={secondaryText}>{SCENE_HOME_NO_MATCH_TEXT}</p>
+            <button
+              type="button"
+              data-testid="scene-home-clear-filters"
+              onClick={clearFilters}
+              style={{
+                alignSelf: 'flex-start',
+                marginTop: 5,
+                height: compact ? 44 : 30,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: `1px solid ${redesignControl.border}`,
+                background: 'transparent',
+                color: redesignText.body,
+                fontFamily: 'inherit',
+                fontSize: '12.5px',
+                cursor: 'pointer',
+              }}
+            >
+              Retirer les filtres
+            </button>
+          </div>
+        )}
+        {visible.length > 0 && (
           <ol aria-label="Toutes les scènes" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {sorted.map((scene) => (
+            {visible.map((scene) => (
               <SceneRow key={scene.filename} scene={scene} compact={compact} onOpen={() => onOpenScene(scene)} />
             ))}
           </ol>

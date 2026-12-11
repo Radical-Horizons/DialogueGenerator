@@ -8,6 +8,8 @@
  * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : « PARTIE · n CHOIX » avant MOTS, invité compris.
  * Au téléphone (lot C, board `Mobile`) : « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls.
+ * Accueil, sans scène (story 20.26 lot B, board `Bibliotheque`) : « TOUTES LES SCÈNES AFFICHÉES »
+ * ou « n SUR N AFFICHÉES » à droite.
  */
 import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
@@ -42,6 +44,8 @@ export interface SceneStatusBarProps {
   contextButtonRef?: RefObject<HTMLButtonElement>
   /** Vue affichée : la vue Graphe ajoute l'aide de gestes, la vue Jouer le compte de la partie. */
   view?: SceneView
+  /** Accueil : compte des scènes affichées, montré seulement sans scène. */
+  homeShown?: string | null
 }
 
 export function SceneStatusBar({
@@ -51,6 +55,7 @@ export function SceneStatusBar({
   onToggleContext,
   contextButtonRef,
   view,
+  homeShown = null,
 }: SceneStatusBarProps) {
   const contentNodes = useGraphStore(selectContentNodes)
   const isSaving = useGraphStore((s) => s.isSaving)
@@ -201,6 +206,7 @@ export function SceneStatusBar({
             <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
           )}
           {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
+          {!shown && homeShown && <span data-testid="scene-home-shown">{homeShown}</span>}
           {writer && (
             <SceneShortcutsPopover
               open={openPopover === 'shortcuts'}
