@@ -36,6 +36,9 @@ export default defineConfig({
       manifest: pwaManifest,
       // Ne pas mettre `/api` en cache: le backend est dynamique.
       workbox: {
+        // Le bundle principal (pas de manualChunks, voir `build`) a dépassé les 2 MiB par défaut
+        // en 20.24 : au-delà, Workbox refuse de le précacher et le build échoue.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api(?:\/|$)/],
         runtimeCaching: [
           {
