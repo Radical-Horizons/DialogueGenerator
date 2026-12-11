@@ -38,7 +38,7 @@ project: DialogueGenerator
 project_key: dialogue-generator
 tracking_system: file-system
 story_location: '{project-root}/_bmad-output/implementation-artifacts'
-last_updated: '2026-12-11T20:34:48+01:00'
+last_updated: '2026-12-11T21:30:00+01:00'
 development_status:
   # Flat list (not nested YAML): each epic block = epic → stories → retrospective, then the NEXT epic starts.
   # Order = delivery sequence (see epic-list.md): 0 → 16 → 1–3 → 17 → 4–15 — not strict epic ID sort.
@@ -221,7 +221,7 @@ development_status:
   18-11-non-regression-perf-export-selection-multiple-noeuds-pending: done
   20-10-etats-transverses: done
   20-24-jouer-fr146: done
-  20-26-accueil-scenes-reprise-et-fonctions-de-liste: backlog  # avant 20-11
+  20-26-accueil-scenes-reprise-et-fonctions-de-liste: in-progress  # avant 20-11
   20-27-reglages-voix-et-templates: backlog  # avant 20-11
   # Tranche 3 — l'IA dans le texte
   20-11-emplacement-a-ecrire-et-options-sur-place-fr133-fr134: backlog

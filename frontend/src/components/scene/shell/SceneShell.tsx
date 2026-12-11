@@ -9,6 +9,7 @@
  * Story 20.10 : bandeau de lecture seule et région de toasts montés une fois au-dessus des deux
  * vues ; chargement en filets pour la liste des scènes comme pour la scène.
  * Story 20.24 (lot A) : vue Jouer (ALT+3) ; la partie recopie son chemin dans le Script.
+ * Story 20.26 (lot A) : tant qu'une scène est ouverte, sa reprise est gardée pour l'Accueil.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -42,6 +43,7 @@ import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
 import { SceneLoading } from './SceneLoading'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
+import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
 import { ScriptView } from '../script/ScriptView'
 import { PlayView } from '../play/PlayView'
@@ -51,6 +53,7 @@ import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import type { SceneResume } from '../../../utils/sceneResume'
 import {
   AVAILABLE_SCENE_VIEWS,
   buildSceneHref,
@@ -433,6 +436,11 @@ export function SceneShell() {
     (scene: UnityDialogueMetadata) => navigate(buildSceneHref(scene.filename)),
     [navigate],
   )
+  // « REPRENDRE » : la scène dans la vue où elle a été laissée ; le Script y relit son chemin gardé.
+  const resumeScene = useCallback(
+    (resume: SceneResume) => navigate(buildSceneHref(resume.sceneId, resume.view)),
+    [navigate],
+  )
 
   const sceneOpen = canOpenScene && storeHoldsScene
   sceneOpenRef.current = sceneOpen
@@ -610,12 +618,15 @@ export function SceneShell() {
                 creating={newScene.creating}
                 createError={newScene.error}
                 onOpenScene={openSceneFromHome}
+                onResumeScene={resumeScene}
                 notice={sceneMissing ? MISSING_SCENE_MESSAGE : null}
+                compact={layout.compact}
               />
             )
           )}
         </main>
       </div>
+      {sceneOpen && sceneId && <SceneResumeRecorder key={sceneId} sceneId={sceneId} view={view} />}
       <SceneStatusBar
         hasScene={canOpenScene && storeHoldsScene}
         compact={layout.compact}

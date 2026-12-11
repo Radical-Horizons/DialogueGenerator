@@ -5,6 +5,7 @@
 
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
+import { groupThousands } from '../../../utils/scriptPath'
 
 export const SCENE_PATH = '/scene'
 
@@ -91,5 +92,5 @@ export function formatSceneModified(iso: string, now: Date = new Date()): string
 export function sceneReplyLabel(scene: UnityDialogueMetadata): string | null {
   const count = scene.reply_count
   if (typeof count !== 'number') return null
-  return `${count} ${count <= 1 ? 'RÉPLIQUE' : 'RÉPLIQUES'}`
+  return `${groupThousands(count)} ${count <= 1 ? 'RÉPLIQUE' : 'RÉPLIQUES'}`
 }

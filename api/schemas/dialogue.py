@@ -709,6 +709,13 @@ class DialogueMetadataResponse(BaseModel):
     )
 
 
+class SceneCastMember(BaseModel):
+    """Personnage de la distribution d'une scène, lu dans sa fiche (story 20.26)."""
+
+    name: str = Field(..., description="Nom du personnage tel qu'écrit dans la fiche")
+    role: Literal["npc", "pc"] = Field(..., description="PNJ (`npcs` de la fiche) ou PJ (`pc`)")
+
+
 class UnityDialogueMetadata(BaseModel):
     """Métadonnées d'un fichier de dialogue Unity JSON.
     
@@ -749,6 +756,37 @@ class UnityDialogueMetadata(BaseModel):
         description=(
             "Nombre de répliques écrites (nœuds dont `line` n'est pas vide). "
             "None si le JSON est illisible."
+        ),
+    )
+    excerpt: Optional[str] = Field(
+        default=None,
+        description=(
+            "Réplique d'ouverture (`START`, sinon premier nœud), 280 caractères au plus. "
+            "None si elle est vide ou si le JSON est illisible."
+        ),
+    )
+    pending_count: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Nœuds `status == \"pending\"` (« À VALIDER »). None si le JSON est illisible.",
+    )
+    open_slot_count: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description=(
+            "Suites à écrire (`count_open_slots`, fin voulue exclue). None si le JSON est illisible."
+        ),
+    )
+    empty_choice_count: Optional[int] = Field(
+        default=None,
+        ge=0,
+        description="Réponses au texte vide. None si le JSON est illisible.",
+    )
+    cast: Optional[List[SceneCastMember]] = Field(
+        default=None,
+        description=(
+            "Distribution lue dans la fiche `Scenes/{id}.scene.json` : PNJ puis PJ. "
+            "None sans fiche lisible."
         ),
     )
     speakers: Optional[List[str]] = Field(

@@ -21,6 +21,7 @@ import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
 import { usePlayStore } from '../../../store/playStore'
 import { SceneShell } from './SceneShell'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
+import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
 vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
@@ -1266,5 +1267,109 @@ describe('SceneShell — un seul chemin entre Script et Graphe (story 20.7, lot 
     expect(useGraphStore.getState().selectedNodeId).toBe('A')
     expect(useGraphViewStore.getState().focusQueue).toEqual(['A'])
     expect(path()).toEqual(kept)
+  })
+})
+
+describe('SceneShell — reprise de l’Accueil (story 20.26, lot A)', () => {
+  const NODES = [
+    {
+      id: 'START',
+      title: 'Ouverture',
+      speaker: 'Grish',
+      line: 'Bonjour.',
+      choices: [{ text: 'Tenter', test: 'Raison+Artisanat:12', testSuccessNode: 'END' }],
+    },
+  ]
+
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useScriptPathStore.getState().reset()
+    usePlayStore.getState().reset()
+    window.localStorage.removeItem(SCENE_RESUME_STORAGE_KEY)
+    useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: NODES } })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    window.localStorage.removeItem(SCENE_RESUME_STORAGE_KEY)
+    vi.clearAllMocks()
+  })
+
+  it('scène laissée en vue Jouer : l’Accueil la nomme, ↵ la rouvre en vue Jouer', async () => {
+    renderShell('/scene?scene=forgeron&vue=jouer')
+    await screen.findByTestId('play-view')
+    await waitFor(() =>
+      expect(readSceneResume()).toMatchObject({
+        sceneId: 'forgeron',
+        view: 'jouer',
+        position: 'réponse 01 · Réussite, suite à écrire',
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('link', { name: 'TOUTES LES SCÈNES' }))
+    await waitFor(() => expect(location()).toBe('/scene?vue=graphe'))
+    const resume = await screen.findByTestId('scene-home-resume')
+    expect(resume).toHaveTextContent('Rencontre avec le forgeron itinérant — réponse 01 · Réussite, suite à écrire')
+    expect(resume).toHaveTextContent(/LAISSÉE À \d\d:\d\d/)
+
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=jouer'))
+  })
+
+  it('le changement de vue est gardé ; rien n’est écrit sans scène chargée', async () => {
+    useGraphStore.getState().resetGraph()
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('graph-editor-stub')
+    expect(readSceneResume()).toBeNull()
+
+    act(() => {
+      useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: NODES } })
+    })
+    await waitFor(() => expect(readSceneResume()?.view).toBe('script'))
+    fireEvent.keyDown(window, { key: 'é', code: 'Digit2', altKey: true })
+    await waitFor(() => expect(readSceneResume()?.view).toBe('graphe'))
+  })
+
+  describe('heure de départ', () => {
+    const OPENED = new Date(2026, 11, 11, 11, 0)
+    const LEFT = new Date(2026, 11, 11, 11, 24)
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(OPENED)
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('quitter la scène pour l’Accueil récrit la reprise à l’heure du départ', async () => {
+      renderShell('/scene?scene=forgeron&vue=script')
+      await waitFor(() => expect(readSceneResume()?.at).toBe(OPENED.toISOString()))
+
+      vi.setSystemTime(LEFT)
+      fireEvent.click(screen.getByRole('link', { name: 'TOUTES LES SCÈNES' }))
+      await screen.findByTestId('scene-home')
+      expect(readSceneResume()).toMatchObject({ sceneId: 'forgeron', view: 'script', at: LEFT.toISOString() })
+    })
+
+    it('`pagehide` récrit la reprise à l’heure du départ', async () => {
+      renderShell('/scene?scene=forgeron&vue=script')
+      await waitFor(() => expect(readSceneResume()?.at).toBe(OPENED.toISOString()))
+
+      vi.setSystemTime(LEFT)
+      fireEvent(window, new Event('pagehide'))
+      expect(readSceneResume()).toMatchObject({ sceneId: 'forgeron', view: 'script', at: LEFT.toISOString() })
+    })
+  })
+
+  it('téléphone 375 : l’Accueil passe les lignes en colonne (distribution sous le texte)', async () => {
+    viewport.restore()
+    viewport = mockViewportWidth(375)
+    renderShell('/scene')
+    const [row] = await screen.findAllByTestId('scene-home-item')
+    expect(row).toHaveStyle({ display: 'flex', flexDirection: 'column' })
   })
 })

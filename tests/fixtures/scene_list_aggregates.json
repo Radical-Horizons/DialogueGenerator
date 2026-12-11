@@ -1,0 +1,9 @@
+{
+  "_comment": "Comptes de l'Accueil (story 20.26) par entrée de tests/fixtures/unity_dialogues/inputs : vérifiés par tests/services/test_scene_list_aggregates.py (serveur) et frontend/src/__tests__/sceneListAggregates.mirror.test.ts (scriptCounters).",
+  "forgeron-itinerant.json": { "pending_count": 0, "open_slot_count": 209, "empty_choice_count": 12 },
+  "nef-centrale.json": { "pending_count": 0, "open_slot_count": 0, "empty_choice_count": 0 },
+  "offre-sous-les-braises.json": { "pending_count": 0, "open_slot_count": 19, "empty_choice_count": 0 },
+  "passeur-du-gue.json": { "pending_count": 0, "open_slot_count": 13, "empty_choice_count": 0 },
+  "rencontre-plis-ossements.json": { "pending_count": 0, "open_slot_count": 93, "empty_choice_count": 3 },
+  "voknir-atelier-cartographe.json": { "pending_count": 0, "open_slot_count": 6, "empty_choice_count": 0 }
+}
