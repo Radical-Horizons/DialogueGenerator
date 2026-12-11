@@ -108,11 +108,54 @@ function choiceBlockReason(
   if (!block?.items?.length) return undefined
   const result = evaluateVisibilityConditions(block, state)
   if (result.satisfied) return undefined
-  const first = block.items[0]
-  if (first && 'kind' in first) {
-    return formatConditionAtomSummary(first)
+  // L'atome qui échoue (vue Jouer, story 20.24) : en ET, le premier en échec ; en OU, tous échouent.
+  const failing = block.items.find(
+    (atom) =>
+      atom &&
+      'kind' in atom &&
+      !evaluateVisibilityConditions({ combinator: 'AND', items: [atom] }, state).satisfied,
+  )
+  if (failing) {
+    return formatConditionAtomSummary(failing)
   }
   return 'Condition non satisfaite'
+}
+
+/** Détail chiffré d'un test `Attribut+Compétence:DD` (vue Jouer, story 20.24) : sans dé. */
+export interface PlaythroughTestDetail {
+  attribute: string
+  skill: string
+  /** Valeur de l'attribut lue dans l'état donné. */
+  a: number
+  /** Valeur de la compétence lue dans l'état donné. */
+  b: number
+  score: number
+  dc: number
+  issue: SkillCheckIssue
+}
+
+/**
+ * Score et issue calculée d'un test au format Unity ; `null` si le test est incomplet (attribut,
+ * compétence ou DD manquant).
+ */
+export function playthroughTestDetail(
+  test: string | undefined,
+  scores: { attributes: Record<string, number>; skills: Record<string, number> },
+): PlaythroughTestDetail | null {
+  const parts = parseAttributeSkillTest(test)
+  const dc = Number(parts.dc)
+  if (!parts.attribute || !parts.skill || !parts.dc || !Number.isFinite(dc)) return null
+  const check: SkillCheckDefinition = { attributeId: parts.attribute, skillId: parts.skill, dc }
+  const result = evaluateSkillCheck(check, scores)
+  return {
+    attribute: parts.attribute,
+    skill: parts.skill,
+    a: scores.attributes[parts.attribute] ?? 0,
+    b: scores.skills[parts.skill] ?? 0,
+    score: result.score,
+    dc,
+    issue: result.issue,
+  }
 }
 
 /**

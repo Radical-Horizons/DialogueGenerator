@@ -6,10 +6,13 @@
  * seul tiroir ou popover de la barre à la fois.
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?.
  * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
+ * Vue Jouer (story 20.24, lot A ; board `Jouer`) : « PARTIE · n CHOIX » avant MOTS, invité compris.
  */
 import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { usePlayGame } from '../../../store/playStore'
+import { countPlayedChoices, playCountLabel } from '../../../utils/playthroughReplay'
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCount'
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
@@ -36,7 +39,7 @@ export interface SceneStatusBarProps {
   /** Absent : CONTEXTE reste un texte. */
   onToggleContext?: () => void
   contextButtonRef?: RefObject<HTMLButtonElement>
-  /** Vue affichée : la vue Graphe ajoute l'aide de gestes. */
+  /** Vue affichée : la vue Graphe ajoute l'aide de gestes, la vue Jouer le compte de la partie. */
   view?: SceneView
 }
 
@@ -59,6 +62,7 @@ export function SceneStatusBar({
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
   const words = useMemo(() => countSceneWords(contentNodes), [contentNodes])
+  const game = usePlayGame(view === 'jouer' ? filename : null)
   const shown = hasScene && Boolean(filename)
   const writer = shown && !isGuest
 
@@ -181,6 +185,9 @@ export function SceneStatusBar({
         <span data-testid="scene-gesture-hint" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {GRAPH_GESTURE_HINT}
         </span>
+      )}
+      {shown && !compact && view === 'jouer' && (
+        <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
       )}
       {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
       {writer && (

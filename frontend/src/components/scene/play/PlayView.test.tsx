@@ -1,0 +1,333 @@
+/**
+ * Vue Jouer (story 20.24, lot A ; board `Jouer`) : colonne sans champ, choix numérotés, résolution
+ * figée et forçable, verrou expliqué, fins, rail, touches. Rien n'est écrit dans le document.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { Node } from 'reactflow'
+import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
+import { usePlayStore } from '../../../store/playStore'
+import { useScriptPathStore } from '../../../store/scriptPathStore'
+import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
+import { PlayView } from './PlayView'
+
+function dialogue(id: string, data: Record<string, unknown>): Node {
+  return { id, type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id, speaker: 'Grish', line: `Ligne ${id}`, ...data } }
+}
+
+const TESTED = {
+  text: 'Suturer sans effacer.',
+  test: 'Raison+Artisanat:12',
+  testCriticalFailureNode: 'n-ecrit',
+  testFailureNode: 'n-echec',
+  testSuccessNode: 'n-reussite',
+  testCriticalSuccessNode: 'n-rcrit',
+}
+
+const NODES: Node[] = [
+  dialogue('START', {
+    line: '*Il lève les yeux.* Ah. Une présence.',
+    choices: [
+      TESTED,
+      { text: 'Répare la caravane.', targetNode: 'n-caravane' },
+      {
+        text: 'Je me souviens de toi.',
+        targetNode: 'n-caravane',
+        visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'MetGrish', equals: true }] },
+      },
+      { text: '' },
+    ],
+  }),
+  dialogue('n-ecrit', { title: 'Échec critique', choices: [{ text: 'Arrachez votre main.' }] }),
+  dialogue('n-echec', { title: 'Échec', choices: [{ text: 'J’accepte.', targetNode: 'n-fin' }] }),
+  dialogue('n-reussite', {
+    title: 'Réussite',
+    choices: [
+      { text: 'Oui.', targetNode: 'n-suite' },
+      { text: 'Non.', intendedEnd: true },
+    ],
+  }),
+  dialogue('n-rcrit', { title: 'Réussite critique', choices: [{ text: 'Très bien.', targetNode: 'n-suite' }] }),
+  dialogue('n-caravane', { title: 'Caravane', nextNode: 'n-suite' }),
+  dialogue('n-suite', { title: 'Suite', choices: [{ text: 'Merci.', targetNode: 'END' }] }),
+  dialogue('n-fin', { title: 'Fin' }),
+]
+
+const SCENE = 'forgeron.json'
+const onOpenInScript = vi.fn()
+
+function setGraph(nodes: Node[] = NODES) {
+  useGraphStore.setState({
+    documentId: SCENE,
+    document: { title: 'Forgeron', nodes: [] },
+    nodes,
+    edges: [],
+    dialogueFlagBindings: [],
+    isLoading: false,
+    scene: {
+      npcs: [{ name: 'Grish', entryId: 'grish' }],
+      pc: { name: 'L’Éthérée', entryId: 'etheree' },
+      place: null,
+      linkedEntries: [],
+      brief: '',
+      tones: [],
+      authorProfileId: null,
+    } as never,
+  })
+}
+
+function setScores(attributes: Record<string, number>, skills: Record<string, number>) {
+  const view = useGraphViewStore.getState()
+  useGraphViewStore.setState({
+    previewGameSystemsState: { ...view.previewGameSystemsState, attributes, skills },
+  })
+}
+
+function renderPlay() {
+  const crumb = document.createElement('div')
+  const tools = document.createElement('div')
+  document.body.append(crumb, tools)
+  const utils = render(
+    <PlayView sceneId={SCENE} loaded replyCount={8} crumbSlot={crumb} toolsSlot={tools} onOpenInScript={onOpenInScript} />,
+  )
+  return { ...utils, crumb, tools }
+}
+
+const choices = () => screen.getAllByTestId('play-choice')
+const press = (key: string, code?: string) => fireEvent.keyDown(document.body, { key, code })
+
+describe('PlayView (story 20.24, lot A)', () => {
+  beforeEach(() => {
+    usePlayStore.getState().reset()
+    useScriptPathStore.getState().reset()
+    useCommandPaletteStore.getState().close()
+    window.localStorage.clear()
+    setGraph()
+    setScores({ Raison: 8 }, { Artisanat: 6 })
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.clearAllMocks()
+  })
+
+  it('ouverture : aucune zone de saisie dans la colonne, choix numérotés, verrou et réponse vide', () => {
+    renderPlay()
+    const column = screen.getByTestId('play-scroller')
+    expect(column.querySelector('textarea, input')).toBeNull()
+    expect(within(screen.getByTestId('play-current')).getByText('Ah. Une présence.', { exact: false })).toBeInTheDocument()
+    expect(choices().map((li) => li.getAttribute('data-status'))).toEqual(['playable', 'playable', 'locked', 'empty'])
+    expect(within(choices()[2]).getByTestId('play-choice-reason')).toHaveTextContent('MetGrish = true')
+    expect(choices()[2]).toHaveTextContent('VERROUILLÉE')
+    expect(choices()[3]).toHaveTextContent('Réponse vide — rien à jouer ici, l\'écrire dans le script ›')
+    expect(choices()[3]).toHaveTextContent('▲ RÉPONSE VIDE')
+    expect(screen.getByText('L’ÉTHÉRÉE — CHOISIR UNE RÉPONSE')).toBeInTheDocument()
+  })
+
+  it('choix testé : score figé, « RÉUSSITE », fil et chemin du Script ; rien dans le document', () => {
+    const { crumb } = renderPlay()
+    const before = useGraphStore.getState().document
+    press('&', 'Digit1')
+    expect(screen.getByTestId('play-resolution-line')).toHaveTextContent(
+      'TEST ARTISANAT · DD 12 — SCORE 14 (RAISON 8 + ARTISANAT 6) · RÉUSSITE',
+    )
+    expect(crumb).toHaveTextContent('START › 01 › RÉUSSITE')
+    expect(useScriptPathStore.getState().paths.forgeron).toEqual([{ choiceIndex: 0, outcome: 2 }])
+    expect(screen.getByText('L’ÉTHÉRÉE · RÉPONSE 1')).toBeInTheDocument()
+    expect(within(screen.getByTestId('play-current')).getByText('Oui.')).toBeInTheDocument()
+    expect(useGraphStore.getState().document).toBe(before)
+  })
+
+  it('forcer : la calculée barrée, « › ÉCHEC CRITIQUE, ISSUE FORCÉE », partie tronquée après ce pas', () => {
+    renderPlay()
+    press('1', 'Digit1')
+    press('1', 'Digit1')
+    expect(usePlayStore.getState().games.forgeron.steps).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: /Forcer l'issue É\. CRIT/ })[0])
+    const line = screen.getByTestId('play-resolution-line')
+    expect(line).toHaveTextContent('› ÉCHEC CRITIQUE, ISSUE FORCÉE')
+    expect(within(line).getByText('RÉUSSITE')).toHaveStyle({ textDecoration: 'line-through' })
+    expect(usePlayStore.getState().games.forgeron.steps).toHaveLength(1)
+    expect(within(screen.getByTestId('play-current')).getByText('Arrachez votre main.')).toBeInTheDocument()
+  })
+
+  it('score changé après coup : le pas passé garde son score figé', () => {
+    renderPlay()
+    press('1', 'Digit1')
+    act(() => setScores({ Raison: 1 }, { Artisanat: 1 }))
+    expect(screen.getByTestId('play-resolution-line')).toHaveTextContent('SCORE 14 (RAISON 8 + ARTISANAT 6) · RÉUSSITE')
+  })
+
+  it('choix verrouillé : sa touche ne fait rien ; cocher le flag le débloque', () => {
+    renderPlay()
+    press('3', 'Digit3')
+    expect(usePlayStore.getState().games.forgeron).toBeUndefined()
+    fireEvent.click(within(screen.getByTestId('play-rail')).getByRole('checkbox'))
+    expect(choices()[2].getAttribute('data-status')).toBe('playable')
+    expect(within(screen.getByTestId('play-rail')).getByText('POSÉ')).toBeInTheDocument()
+  })
+
+  it('réponse vide : le lien ouvre le Script sur la réplique', () => {
+    renderPlay()
+    fireEvent.click(within(choices()[3]).getByRole('button'))
+    expect(onOpenInScript).toHaveBeenCalledWith('START')
+  })
+
+  it('réplique sans réponse : « Continuer » (ENTRÉE), hors chemin du Script', () => {
+    renderPlay()
+    press('2', 'Digit2')
+    expect(screen.getByRole('button', { name: /Continuer/ })).toBeInTheDocument()
+    press('Enter')
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([{ kind: 'choice', choiceIndex: 1 }, { kind: 'continue' }])
+    expect(useScriptPathStore.getState().paths.forgeron).toEqual([{ choiceIndex: 1 }])
+    expect(within(screen.getByTestId('play-current')).getByText('Merci.')).toBeInTheDocument()
+  })
+
+  it('suite manquante (END) puis fin voulue', () => {
+    renderPlay()
+    press('2', 'Digit2')
+    press('Enter')
+    press('1', 'Digit1')
+    const missing = screen.getByTestId('play-missing')
+    expect(missing).toHaveTextContent('SUITE DE LA RÉPONSE 1 — À ÉCRIRE')
+    fireEvent.click(within(missing).getByRole('button', { name: /Écrire la suite dans le script/ }))
+    expect(onOpenInScript).toHaveBeenCalledWith('n-suite')
+
+    act(() => usePlayStore.getState().restart(SCENE))
+    press('1', 'Digit1')
+    press('2', 'Digit2')
+    expect(screen.getByTestId('play-end')).toHaveTextContent('FIN DE LA SCÈNE')
+  })
+
+  it('RETOUR ARRIÈRE revient, R rejoue ; au début, « Revenir » est désactivé', () => {
+    const { tools } = renderPlay()
+    const backButton = within(tools).getByRole('button', { name: /Revenir d'un choix/ })
+    expect(backButton).toHaveAttribute('aria-disabled', 'true')
+    press('1', 'Digit1')
+    press('1', 'Digit1')
+    expect(backButton).not.toHaveAttribute('aria-disabled')
+    press('Backspace')
+    expect(usePlayStore.getState().games.forgeron.steps).toHaveLength(1)
+    press('r')
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([])
+    expect(backButton).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('touches ignorées dans un champ, palette ouverte ; D replie le rail', () => {
+    renderPlay()
+    const field = document.createElement('input')
+    document.body.appendChild(field)
+    field.focus()
+    fireEvent.keyDown(field, { key: '1', code: 'Digit1' })
+    expect(usePlayStore.getState().games.forgeron).toBeUndefined()
+    field.remove()
+
+    act(() => useCommandPaletteStore.getState().open())
+    press('1', 'Digit1')
+    expect(usePlayStore.getState().games.forgeron).toBeUndefined()
+    act(() => useCommandPaletteStore.getState().close())
+
+    press('d')
+    expect(screen.getByRole('button', { name: "Déplier l'état de la partie" })).toBeInTheDocument()
+  })
+
+  it('après un clic sur une case de flag, les touches de la partie répondent encore', () => {
+    renderPlay()
+    const box = within(screen.getByTestId('play-rail')).getByRole('checkbox')
+    box.focus()
+    fireEvent.keyDown(box, { key: '1', code: 'Digit1' })
+    expect(usePlayStore.getState().games.forgeron.steps).toHaveLength(1)
+  })
+
+  it('touche de chiffre tenue : un seul choix joué', () => {
+    renderPlay()
+    press('2', 'Digit2')
+    fireEvent.keyDown(document.body, { key: '1', code: 'Digit1', repeat: true })
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([{ kind: 'choice', choiceIndex: 1 }])
+  })
+
+  it('forcer l’issue déjà suivie garde la suite de la partie', () => {
+    renderPlay()
+    press('1', 'Digit1')
+    press('1', 'Digit1')
+    fireEvent.click(screen.getAllByRole('button', { name: /Forcer l'issue RÉUSSITE/ })[0])
+    expect(usePlayStore.getState().games.forgeron.steps).toHaveLength(2)
+    expect(screen.getByTestId('play-resolution-line')).not.toHaveTextContent('ISSUE FORCÉE')
+  })
+
+  it('FLAGS : seuls les flags booléens se cochent (compteurs et chaînes : lot C)', () => {
+    useGraphStore.setState({
+      dialogueFlagBindings: [
+        { flagId: 'Visites', type: 'counter', initialValue: 2 },
+        { flagId: 'Humeur', type: 'string', initialValue: 'calme' },
+        { flagId: 'Rencontre', type: 'boolean', initialValue: true },
+      ] as never,
+    })
+    renderPlay()
+    const rail = screen.getByTestId('play-rail')
+    expect(within(rail).getAllByRole('checkbox').map((box) => box.parentElement?.textContent)).toEqual([
+      'Rencontre',
+      'MetGrish',
+    ])
+    expect(within(rail).queryByText('Visites')).toBeNull()
+    expect(within(rail).queryByText('Humeur')).toBeNull()
+  })
+
+  it('score du rail : le champ se vide sans rien écrire, une valeur valide part, l’invalide revient au départ', () => {
+    renderPlay()
+    const input = within(screen.getByTestId('play-rail')).getByRole('spinbutton', { name: 'Attribut Raison' })
+    fireEvent.change(input, { target: { value: '' } })
+    expect(input).toHaveValue(null)
+    expect(useGraphViewStore.getState().previewGameSystemsState.attributes.Raison).toBe(8)
+    fireEvent.blur(input)
+    expect(input).toHaveValue(8)
+    fireEvent.change(input, { target: { value: '-3' } })
+    expect(useGraphViewStore.getState().previewGameSystemsState.attributes.Raison).toBe(-3)
+    expect(input).toHaveValue(-3)
+  })
+
+  it('rail : scores des tests d’ici éditables, trace avec issue forcée et EN COURS', () => {
+    renderPlay()
+    const rail = screen.getByTestId('play-rail')
+    expect(within(rail).getByRole('spinbutton', { name: 'Attribut Raison' })).toHaveValue(8)
+    fireEvent.change(within(rail).getByRole('spinbutton', { name: 'Compétence Artisanat' }), { target: { value: '9' } })
+    expect(useGraphViewStore.getState().previewGameSystemsState.skills.Artisanat).toBe(9)
+    press('1', 'Digit1')
+    // 8 + 9 = 17 contre DD 12 : réussite critique.
+    const entries = within(rail).getAllByTestId('play-trace-entry')
+    expect(entries[0]).toHaveTextContent('RÉPONSE 1 · ARTISANAT 17/12 · R. CRIT')
+    expect(entries[1]).toHaveTextContent('EN COURS · 1 RÉPONSE')
+    fireEvent.click(screen.getAllByRole('button', { name: /Forcer l'issue ÉCHEC/ })[0])
+    expect(within(rail).getAllByTestId('play-trace-entry')[0]).toHaveTextContent('R. CRIT → ÉCHEC FORCÉ')
+  })
+
+  it('CTRL+CLIC sur une réplique jouée ouvre le Script sur elle', () => {
+    renderPlay()
+    press('1', 'Digit1')
+    const played = document.querySelector('[data-play-node="START"]') as HTMLElement
+    fireEvent.click(within(played).getByTestId('play-line'), { ctrlKey: true })
+    expect(onOpenInScript).toHaveBeenCalledWith('START')
+  })
+
+  it('réponse supprimée ailleurs : partie tronquée, sans erreur', () => {
+    renderPlay()
+    press('2', 'Digit2')
+    press('Enter')
+    const start = NODES[0]
+    act(() =>
+      setGraph([{ ...start, data: { ...start.data, choices: [TESTED] } }, ...NODES.slice(1)]),
+    )
+    expect(usePlayStore.getState().games.forgeron.steps).toEqual([])
+    expect(useScriptPathStore.getState().paths.forgeron).toEqual([])
+  })
+
+  it('scène vide : phrase d’état vide, aucune touche active', () => {
+    setGraph([])
+    renderPlay()
+    expect(screen.getByTestId('play-empty')).toBeInTheDocument()
+    press('r')
+    press('Backspace')
+    expect(usePlayStore.getState().games.forgeron).toBeUndefined()
+  })
+})

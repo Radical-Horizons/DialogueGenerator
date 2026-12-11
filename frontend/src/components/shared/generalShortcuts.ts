@@ -7,9 +7,10 @@
  * — `Ctrl+E` y figurait alors que seul un composant jamais monté l'enregistrait.
  *
  * La palette CTRL+K (story 20.25, lot C) lit ici le raccourci de chacune de ses commandes.
- * ALT+1 et ALT+2 sont écoutées par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe ;
- * ALT+3 n'entrera ici qu'avec la vue Jouer. TAB et CTRL+CLIC sont écoutés par la vue Script
- * (`ScriptView`), seulement quand aucun contrôle n'a le focus pour TAB.
+ * ALT+1, ALT+2 et ALT+3 sont écoutées par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe.
+ * TAB et CTRL+CLIC sont écoutés par la vue Script (`ScriptView`), seulement quand aucun contrôle
+ * n'a le focus pour TAB. 1–9, RETOUR ARRIÈRE, R, D et ENTRÉE le sont par la vue Jouer (`PlayView`,
+ * story 20.24), hors d'un champ.
  *
  * Dans une scène (story 18.9), TAB, MAJ+TAB, ENTRÉE et ÉCHAP sont aussi les touches de la carte et
  * du bloc (`GraphCanvas`, `fieldChain`) ; l'aide dédoublonne par touche, d'où une seule entrée par
@@ -36,6 +37,11 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'ctrl+j', description: 'Aller à une réplique' },
   { key: 'alt+1', description: 'Vue Script de la scène' },
   { key: 'alt+2', description: 'Vue Graphe de la scène' },
+  { key: 'alt+3', description: 'Vue Jouer de la scène' },
+  { key: '1', description: 'Scène, vue Jouer : choisir une réponse (touches 1 à 9)' },
+  { key: 'backspace', description: 'Scène, vue Jouer : revenir d’un choix' },
+  { key: 'r', description: 'Scène, vue Jouer : rejouer depuis le début' },
+  { key: 'd', description: 'Scène, vue Jouer : replier ou déplier l’état de la partie' },
   { key: 'l', description: 'Scène, vue Graphe : lentille Technique (bascule TEXTE / TECHNIQUE), hors d’un champ' },
   {
     key: 'tab',
@@ -50,9 +56,9 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   {
     key: 'enter',
     description:
-      'Scène : sur une carte (ou ESPACE), la sélectionner et écrire sa réplique, curseur en fin ; aperçu de scénario : continuer',
+      'Scène : sur une carte (ou ESPACE), la sélectionner et écrire sa réplique, curseur en fin ; vue Jouer et aperçu de scénario : continuer',
   },
-  { key: 'ctrl+clic', description: 'Ouvrir la réplique dans le graphe (vue Script)' },
+  { key: 'ctrl+clic', description: 'Ouvrir la réplique dans le graphe (vue Script), dans le script (vue Jouer)' },
 ]
 
 /**

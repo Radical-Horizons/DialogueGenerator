@@ -8,6 +8,7 @@
  * dernière réplique lue est sélectionnée dans le graphe, la carte sélectionnée devient le chemin.
  * Story 20.10 : bandeau de lecture seule et région de toasts montés une fois au-dessus des deux
  * vues ; chargement en filets pour la liste des scènes comme pour la scène.
+ * Story 20.24 (lot A) : vue Jouer (ALT+3) ; la partie recopie son chemin dans le Script.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -42,6 +43,7 @@ import { SceneLoading } from './SceneLoading'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
 import { SceneToastRegion } from './SceneToastRegion'
 import { ScriptView } from '../script/ScriptView'
+import { PlayView } from '../play/PlayView'
 import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { resolveScriptPath, shortestScriptPaths } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
@@ -103,10 +105,14 @@ function syncScriptPath(sceneId: string, from: SceneView, to: SceneView): void {
     return
   }
   const documentNodes = (graph.document as { nodes?: unknown } | null)?.nodes
-  if (from === 'script' && to === 'graphe') {
-    const reading = resolveScriptPath(documentNodes, readScriptPath(sceneId))
-    const last = reading.blocks[reading.blocks.length - 1]
-    if (last) graph.jumpToNode(last.node.id)
+  // Jouer recopie la partie dans le chemin du Script : même règle vers le Graphe, mais la carte
+  // visée est la réplique où la partie attend un choix, pas la fin du chemin prolongé par défaut.
+  if ((from === 'script' || from === 'jouer') && to === 'graphe') {
+    const saved = readScriptPath(sceneId)
+    const reading = resolveScriptPath(documentNodes, saved)
+    const waiting = from === 'jouer' ? reading.blocks.find((block) => block.stepIndex === (saved?.length ?? 0)) : undefined
+    const target = waiting ?? reading.blocks[reading.blocks.length - 1]
+    if (target) graph.jumpToNode(target.node.id)
     return
   }
   if (from === 'graphe' && to === 'script') {
@@ -304,6 +310,14 @@ export function SceneShell() {
     },
     [selectView],
   )
+  // Vue Jouer : le Script sur une réplique jouée, la suite à écrire ou une réponse vide.
+  const openInScript = useCallback(
+    (nodeId: string | null) => {
+      selectView('script')
+      if (sceneId && nodeId) useScriptPathStore.getState().requestScrollTo(sceneId, nodeId)
+    },
+    [selectView, sceneId],
+  )
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null)
 
@@ -393,6 +407,7 @@ export function SceneShell() {
         ? [
             { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => switchView('script') },
             { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => switchView('graphe') },
+            { id: 'scene.view-play', label: 'Vue Jouer', shortcut: 'alt+3', run: () => switchView('jouer') },
             ...(view === 'script'
               ? [
                   {
@@ -488,8 +503,8 @@ export function SceneShell() {
                 view={view}
                 onSelectView={switchView}
                 actionsSlotRef={setViewBarSlot}
-                crumbSlotRef={view === 'script' ? setCrumbSlot : undefined}
-                toolsSlotRef={view === 'script' ? setToolsSlot : undefined}
+                crumbSlotRef={view === 'script' || view === 'jouer' ? setCrumbSlot : undefined}
+                toolsSlotRef={view === 'script' || view === 'jouer' ? setToolsSlot : undefined}
                 generateHref="/"
                 editHref={editHref}
                 onOpenGenerate={openGenerate}
@@ -530,6 +545,16 @@ export function SceneShell() {
                     crumbSlot={crumbSlot}
                     threadSlot={toolsSlot}
                     onOpenInGraph={openInGraph}
+                  />
+                )}
+                {view === 'jouer' && sceneId && (
+                  <PlayView
+                    sceneId={sceneId}
+                    loaded={storeHoldsScene}
+                    replyCount={replyCount}
+                    crumbSlot={crumbSlot}
+                    toolsSlot={toolsSlot}
+                    onOpenInScript={openInScript}
                   />
                 )}
                 <SceneToastRegion />

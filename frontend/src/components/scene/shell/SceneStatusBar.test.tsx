@@ -9,6 +9,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useLLMStore } from '../../../store/llmStore'
+import { usePlayStore } from '../../../store/playStore'
 import type { ValidationErrorDetail } from '../../../types/graph'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
@@ -403,6 +404,31 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     render(<SceneStatusBar hasScene view="graphe" />)
     expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
     expect(screen.getByTestId('scene-word-count')).toBeInTheDocument()
+  })
+
+  it('vue Jouer (20.24) : « PARTIE · n CHOIX » juste avant MOTS, invité compris ; « Continuer » ne compte pas', () => {
+    usePlayStore.getState().reset()
+    setScene()
+    const { rerender } = render(<SceneStatusBar hasScene view="jouer" />)
+    const count = screen.getByTestId('scene-play-count')
+    expect(count).toHaveTextContent('PARTIE · AUCUN CHOIX')
+    expect(count.nextElementSibling).toBe(screen.getByTestId('scene-word-count'))
+
+    act(() => {
+      usePlayStore.getState().choose('forgeron.json', { choiceIndex: 0 }, 'START::0')
+      usePlayStore.getState().continueLinear('forgeron.json')
+    })
+    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 1 CHOIX')
+    act(() => usePlayStore.getState().choose('forgeron.json', { choiceIndex: 1 }, 'X::1'))
+    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 2 CHOIX')
+
+    rerender(<SceneStatusBar hasScene view="script" />)
+    expect(screen.queryByTestId('scene-play-count')).toBeNull()
+
+    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest', is_active: true }, isAuthenticated: true })
+    rerender(<SceneStatusBar hasScene view="jouer" />)
+    expect(screen.getByTestId('scene-play-count')).toHaveTextContent('PARTIE · 2 CHOIX')
+    usePlayStore.getState().reset()
   })
 
   it('invité : LECTURE SEULE · CONTEXTE ··· MOTS, aucun appel d’estimation', () => {

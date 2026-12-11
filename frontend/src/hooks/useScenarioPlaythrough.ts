@@ -12,7 +12,8 @@ import {
   resolvePlaythroughStep,
 } from '../utils/scenarioPlaythroughEngine'
 
-function buildInitialEvalState(
+/** Flags du dialogue à leur valeur initiale, flags et réputations lus dans le graphe à zéro (aussi la vue Jouer). */
+export function buildInitialEvalState(
   bindings: Array<{ flagId: string; initialValue: boolean | number | string }>,
   nodes: Parameters<typeof collectKeysFromGraphNodes>[0],
 ): VisibilityEvalState {

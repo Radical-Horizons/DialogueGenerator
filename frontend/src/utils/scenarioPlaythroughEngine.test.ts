@@ -9,6 +9,8 @@ import {
   applyPlaythroughChoice,
   computePlaythroughCoverage,
   resolvePlaythroughStep,
+  getChoicePresentation,
+  playthroughTestDetail,
 } from './scenarioPlaythroughEngine'
 
 function dialogueNode(
@@ -100,5 +102,53 @@ describe('scenarioPlaythroughEngine', () => {
     )
     expect(coverage.untestedChoiceCount).toBe(1)
     expect(coverage.totalAccessibleChoiceCount).toBe(2)
+  })
+
+  describe('vue Jouer (story 20.24)', () => {
+    const gameSystems = {
+      attributes: {},
+      skills: {},
+      effortPool: 10,
+      reputationValues: {},
+      factionTitles: {},
+      simulationLimits: [],
+    }
+
+    it('un choix masqué donne la raison de l’atome qui échoue, pas du premier', () => {
+      const presentation = getChoicePresentation(
+        'START',
+        0,
+        {
+          text: 'Entrer',
+          visibilityConditions: {
+            combinator: 'AND',
+            items: [
+              { kind: 'flag_bool', flagId: 'MetGrish', equals: true },
+              { kind: 'flag_counter', flagId: 'Visites', operator: '>=', value: 2 },
+            ],
+          },
+        },
+        {
+          evalState: { flags: { MetGrish: true, Visites: 1 }, reputation: {} },
+          gameSystemsState: gameSystems,
+          visitedChoiceKeys: {},
+          forcedSkillCheckIssue: null,
+        },
+      )
+      expect(presentation.selectable).toBe(false)
+      expect(presentation.status).toBe('masked')
+      expect(presentation.disabledReason).toBe('Visites >= 2')
+    })
+
+    it('expose le détail chiffré d’un test, sans dé', () => {
+      expect(
+        playthroughTestDetail('Raison+Artisanat:12', { attributes: { Raison: 8 }, skills: { Artisanat: 6 } }),
+      ).toEqual({ attribute: 'Raison', skill: 'Artisanat', a: 8, b: 6, score: 14, dc: 12, issue: 'succès' })
+      expect(playthroughTestDetail('Force+Commandement:11', { attributes: {}, skills: {} })?.issue).toBe(
+        'échec_critique',
+      )
+      expect(playthroughTestDetail('Raison+Artisanat', { attributes: {}, skills: {} })).toBeNull()
+      expect(playthroughTestDetail(undefined, { attributes: {}, skills: {} })).toBeNull()
+    })
   })
 })
