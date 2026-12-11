@@ -18,6 +18,7 @@ import { useUiLayoutStore } from '../../../store/uiLayoutStore'
 import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
+import { usePlayStore } from '../../../store/playStore'
 import { SceneShell } from './SceneShell'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
@@ -181,9 +182,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
     const viewNav = screen.getByRole('navigation', { name: 'Vue de la scène' })
     expect(within(viewNav).getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
     expect(within(viewNav).getByRole('button', { name: 'SCRIPT' })).not.toHaveAttribute('aria-disabled')
-    const jouer = within(viewNav).getByRole('button', { name: 'JOUER' })
-    expect(jouer).toHaveAttribute('aria-disabled', 'true')
-    expect(jouer.getAttribute('title')).toMatch(/pas encore disponible/)
+    // Story 20.24 : la vue Jouer est livrée.
+    expect(within(viewNav).getByRole('button', { name: 'JOUER' })).not.toHaveAttribute('aria-disabled')
     // Les commandes du graphe arrivent dans la barre de vue.
     expect(within(screen.getByTestId('scene-view-bar')).getByRole('button', { name: /^Actions/ })).toBeInTheDocument()
     expect(screen.getByRole('contentinfo', { name: 'État de la scène' })).toBeInTheDocument()
@@ -306,7 +306,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(screen.getByTestId('graph-editor-stub')).toHaveAttribute('data-route', 'plis')
   })
 
-  it('ALT+2 tire hors d’un champ, jamais depuis un champ ; ALT+3 n’est pas pris', async () => {
+  it('ALT+2 tire hors d’un champ, jamais depuis un champ ; ALT+3 ouvre la vue Jouer', async () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
@@ -319,10 +319,10 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(fireEvent.keyDown(field, { key: 'é', code: 'Digit2', altKey: true })).toBe(true)
     field.remove()
 
-    // Jouer n'existe pas encore : la touche reste au navigateur.
-    expect(fireEvent.keyDown(window, { key: '"', code: 'Digit3', altKey: true })).toBe(true)
-    expect(location()).toBe('/scene?scene=forgeron&vue=graphe')
-    expect(screen.getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
+    // Story 20.24 : ALT+3 ouvre la vue Jouer, la partie à l'ouverture.
+    expect(fireEvent.keyDown(window, { key: '"', code: 'Digit3', altKey: true })).toBe(false)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=jouer'))
+    expect(screen.getByRole('button', { name: 'JOUER' })).toHaveAttribute('aria-current', 'page')
   })
 
   describe('L : lentille Technique (story 20.9 lot B)', () => {
@@ -983,6 +983,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     expect(paletteCommands()).toEqual([
       'Vue Script',
       'Vue Graphe',
+      'Vue Jouer',
       'Lentille Technique',
       'Mode focus',
       'Nouvelle scène',
@@ -997,7 +998,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       .getAllByRole('listitem')
       .map((li) => li.getAttribute('data-shortcut'))
       .filter(Boolean)
-    expect(shortcuts).toEqual(['alt+1', 'alt+2', 'l', 'ctrl+\\', 'alt+n', 'ctrl+,'])
+    expect(shortcuts).toEqual(['alt+1', 'alt+2', 'alt+3', 'l', 'ctrl+\\', 'alt+n', 'ctrl+,'])
     for (const key of shortcuts) expect(table).toContain(key)
   })
 
@@ -1010,6 +1011,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     expect(paletteCommands()).toEqual([
       'Vue Script',
       'Vue Graphe',
+      'Vue Jouer',
       'Lentille Technique',
       'Mode focus',
       'Fiches du GDD',
@@ -1101,6 +1103,32 @@ describe('SceneShell — un seul chemin entre Script et Graphe (story 20.7, lot 
   const path = () => useScriptPathStore.getState().paths.forgeron
   const altKey = (digit: 1 | 2) =>
     fireEvent.keyDown(window, { key: digit === 1 ? '&' : 'é', code: `Digit${digit}`, altKey: true })
+
+  it('Jouer → Graphe (ALT+2) : la réplique où la partie attend un choix, pas la fin du chemin prolongé', async () => {
+    usePlayStore.getState().reset()
+    // Partie arrêtée sur A (START › 01) ; le chemin prolongé par défaut irait jusqu'à C.
+    useScriptPathStore.getState().setPath('forgeron', [{ choiceIndex: 0 }])
+    renderShell('/scene?scene=forgeron&vue=jouer')
+    await screen.findByTestId('play-view')
+    altKey(2)
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+    expect(useGraphStore.getState().selectedNodeId).toBe('A')
+    expect(useGraphViewStore.getState().focusQueue).toEqual(['A'])
+    usePlayStore.getState().reset()
+  })
+
+  it('Jouer : « Ouvrir dans le script » ouvre le Script sur la réplique en cours et y défile', async () => {
+    usePlayStore.getState().reset()
+    usePlayStore.getState().choose('forgeron', { choiceIndex: 0 }, 'START::0')
+    renderShell('/scene?scene=forgeron&vue=jouer')
+    await screen.findByTestId('play-view')
+    fireEvent.click(within(screen.getByTestId('scene-view-bar')).getByRole('button', { name: 'Ouvrir dans le script' }))
+    await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=script'))
+    const target = await screen.findByRole('article', { name: 'Réplique Atelier de Grish' })
+    await waitFor(() => expect(scrolled).toContain(target))
+    expect(path()).toEqual([{ choiceIndex: 0 }])
+    usePlayStore.getState().reset()
+  })
 
   it('Script → Graphe (ALT+2) : la dernière réplique du chemin lu est sélectionnée et centrée', async () => {
     useScriptPathStore.getState().setPath('forgeron', [{ choiceIndex: 0 }, { choiceIndex: 0, outcome: 2 }])

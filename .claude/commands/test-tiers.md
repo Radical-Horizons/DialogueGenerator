@@ -28,7 +28,7 @@ Source de vérité détaillée : **`.claude/rules/workflow.md`** (obligations ag
 | `npm run test:backend:full` | Pytest T3 |
 | `npm run test:smoke` | Pytest T0 + Vitest bail 1 |
 | `npm run test:premerge` | T2 backend + lint + Vitest défaut |
-| `npm run test:e2e:smoke` | E2E tag `@smoke` (fichiers : `e2e/auth.spec.ts`, `e2e/graph-load-display-nodes.spec.ts`, `e2e/unity-dialogues-crud.spec.ts`, `e2e/gdd-fiches.spec.ts`, `e2e/scene-script.spec.ts`) |
+| `npm run test:e2e:smoke` | E2E tag `@smoke` (fichiers : `e2e/auth.spec.ts`, `e2e/graph-load-display-nodes.spec.ts`, `e2e/unity-dialogues-crud.spec.ts`, `e2e/gdd-fiches.spec.ts`, `e2e/scene-script.spec.ts`, `e2e/scene-play.spec.ts`) |
 | `npm run test:e2e:auth` | Smoke auth seul (`chromium-auth-spec`) — **gate T3 / push main** (cold `/login`) |
 | `npm run test:all` | Version + pytest complet + script frontend (build + lint + unit) |
 

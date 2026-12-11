@@ -10,8 +10,8 @@ export const SCENE_PATH = '/scene'
 
 export type SceneView = 'script' | 'graphe' | 'jouer'
 
-/** Vues livrées (Graphe : 20.5, Script : 20.6) ; JOUER reste grisée dans la barre de vue. */
-export const AVAILABLE_SCENE_VIEWS: ReadonlySet<SceneView> = new Set<SceneView>(['script', 'graphe'])
+/** Vues livrées : Graphe (20.5), Script (20.6), Jouer (20.24). */
+export const AVAILABLE_SCENE_VIEWS: ReadonlySet<SceneView> = new Set<SceneView>(['script', 'graphe', 'jouer'])
 
 export const DEFAULT_SCENE_VIEW: SceneView = 'graphe'
 
