@@ -12,9 +12,11 @@ import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { documentToGraph, graphToDocument, type UnityDocument } from '../utils/documentToGraph'
 import { toPersistedLayout, toTextCardsWorkingLayout } from '../utils/syncDocLayout'
+import { GRAPH_PARENT_TO_CHILD_CLEARANCE_Y } from '../utils/graphNodeLayout'
 import {
   ADD_CHOICE_ROW_PX,
   calculateTextCardLayout,
+  relayoutTextCards,
   estimateTextCardHeight,
   firstSentence,
   READ_CHOICE_ROW_PX,
@@ -159,6 +161,25 @@ describe('cartes de texte — layout', () => {
     expect(last.y).toBeGreaterThan(tall.y + heights[1])
     const only = textCardChildPosition({ parent, siblingIndex: 0, siblingHeights: [estimateTextCardHeight(parent)], spacingMode: 'normal' })
     expect(only.y).toBe(parent.position.y)
+  })
+
+  // Story 18.11 : la hauteur mesurée au DOM suit le palier (et la frappe) ; elle ne place rien.
+  it('hauteur mesurée ≠ estimation : relayout et placement d’enfant ne lisent que l’estimation', () => {
+    const graph = documentToGraph(document, undefined)
+    const measuredTall = (nodes: Node[]) =>
+      nodes.map((n) => ({ ...n, height: 1500, measured: { width: 360, height: 1500 } }) as Node)
+    const positions = (nodes: Node[]) => Object.fromEntries(nodes.map((n) => [n.id, n.position]))
+    expect(positions(relayoutTextCards(measuredTall(graph.nodes), graph.edges, null, 'normal'))).toEqual(
+      positions(relayoutTextCards(graph.nodes, graph.edges, null, 'normal'))
+    )
+
+    const parent: Node = { id: 'p', type: 'dialogueNode', position: { x: 100, y: 200 }, data: { line: 'Oui.' } }
+    const tallParent = { ...parent, height: 1500, measured: { width: 360, height: 1500 } } as Node
+    for (const direction of ['LR', 'TB'] as const) {
+      const at = (p: Node) =>
+        textCardChildPosition({ parent: p, siblingIndex: 0, siblingHeights: [100], spacingMode: 'normal', direction })
+      expect(at(tallParent)).toEqual(at(parent))
+    }
   })
 
   it('direction TB : sous le parent, frères côte à côte dans l’ordre des réponses', () => {
@@ -602,6 +623,31 @@ describe('cartes de texte — ouverture et enregistrement', () => {
       }
     }
   )
+
+  it('bascule vers la scène : cartes sans parent placé empilées sur l’estimation, jamais la hauteur mesurée', async () => {
+    useUiLayoutStore.setState({ textCards: false })
+    serve({ nodes: topToBottom, nodesLR: { 'node-a': { x: 1000, y: 0 } } })
+    await open()
+    // Mesure du DOM écrite dans le store par React Flow (section Graphe de /) : 1 500 px.
+    useGraphStore.setState({
+      nodes: useGraphStore
+        .getState()
+        .nodes.map((n) => ({ ...n, height: 1500, measured: { width: 360, height: 1500 } }) as Node),
+    })
+
+    useGraphStore.getState().setTextCardsMode(true)
+    const nodes = useGraphStore.getState().nodes
+    // node-a seul est placé : START (sans parent) et ses suites forment la pile, à droite.
+    const piled = ['START', 'node-b', 'node-c']
+      .map((id) => nodes.find((n) => n.id === id) as Node)
+      .sort((a, b) => a.position.y - b.position.y)
+    expect(new Set(piled.map((n) => n.position.x)).size).toBe(1)
+    for (let i = 1; i < piled.length; i++) {
+      expect(piled[i].position.y - piled[i - 1].position.y).toBe(
+        estimateTextCardHeight(piled[i - 1]) + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
+      )
+    }
+  })
 
   it('section Graphe de / : une réplique créée en scène (absente de nodes) se pose sous son parent, jamais à x = 0', async () => {
     useUiLayoutStore.setState({ textCards: false })

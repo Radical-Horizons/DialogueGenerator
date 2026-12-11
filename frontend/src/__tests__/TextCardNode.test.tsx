@@ -723,6 +723,72 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(card().querySelector('textarea')).toBeNull()
       expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
     })
+
+    describe('non-régression (story 18.11)', () => {
+      const tenCards = ['START', ...Array.from({ length: 9 }, (_, i) => `n${i + 1}`)]
+
+      it('lasso sur dix cartes pendant l’écriture : champ fermé, focus sur la carte, texte gardé, une seule étape d’undo', () => {
+        renderCard(true, baseData, selectOnClick)
+        fireEvent.click(readBox())
+        fireEvent.change(field(), { target: { value: 'Tapé avant le lasso.' } })
+        const undoSteps = useGraphStore.getState().undoStack.length
+
+        act(() => useGraphStore.getState().setSelectedNodes(tenCards))
+        expect(card().querySelector('textarea, input')).toBeNull()
+        // Comme à la sortie d'un champ (story 18.9) : le focus revient à la carte, pas à la page.
+        expect(cardWrapper()).toHaveFocus()
+        expect(screen.queryByTestId('text-card-writing')).not.toBeInTheDocument()
+        expect(useGraphStore.getState().nodes[0].data.line).toBe('Tapé avant le lasso.')
+        expect(readBox()).toHaveTextContent('Tapé avant le lasso.')
+        expect(useGraphStore.getState().undoStack).toHaveLength(undoSteps)
+      })
+
+      it('lasso pendant l’écriture du titre : le champ d’une ligne se ferme aussi', async () => {
+        renderCard(true, baseData, selectOnClick)
+        fireEvent.click(screen.getByTestId('dialogue-title-read'))
+        expect(card().querySelector('input')).toHaveFocus()
+        act(() => useGraphStore.getState().setSelectedNodes(tenCards))
+        await waitFor(() => expect(card().querySelector('input')).toBeNull())
+        expect(cardWrapper()).toHaveFocus()
+        expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
+      })
+
+      it('demande d’édition pendant une multi-sélection : aucun champ, la demande est consommée', () => {
+        useGraphStore.setState({ selectedNodeId: 'START', selectedNodeIds: ['START', 'n1'] })
+        renderCard(true)
+        act(() => useGraphViewStore.getState().requestNodeEdit('START'))
+        expect(card().querySelector('textarea')).toBeNull()
+        expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+      })
+
+      it('carte à valider retouchée : reste à valider, pied revenu sous le champ, en flux', () => {
+        const pending = { ...baseData, status: 'pending' }
+        useGraphStore.setState({
+          nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
+        })
+        renderCard(true, pending, selectOnClick)
+        fireEvent.click(readBox())
+        fireEvent.change(field(), { target: { value: 'Retouchée.' } })
+        const footerWhileWriting = screen.getByTestId('text-card-pending-actions')
+        // Le pied suit le champ dans le flux : jamais par-dessus la zone éditable.
+        expect(field().compareDocumentPosition(footerWhileWriting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(footerWhileWriting.style.position).toBe('')
+        fireEvent.keyDown(field(), { key: 'Escape' })
+
+        expect(useGraphStore.getState().nodes[0].data).toMatchObject({ line: 'Retouchée.', status: 'pending' })
+        expect(card()).toHaveAttribute('data-status', 'pending')
+        expect(screen.getByText('À valider')).toBeInTheDocument()
+        const footer = screen.getByTestId('text-card-pending-actions')
+        expect(Array.from(footer.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
+          'Garder',
+          'Régénérer',
+          'Rejeter',
+        ])
+        expect(readBox().compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(footer.style.position).toBe('')
+        expect(card().lastElementChild).toBe(footer)
+      })
+    })
   })
 
   describe('écrire une réponse dans la carte (story 18.6)', () => {

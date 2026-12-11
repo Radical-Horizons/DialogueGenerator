@@ -590,6 +590,154 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(footer).toHaveCount(0)
   })
 
+  test('carte à valider retouchée : toujours « À valider », pied sous le champ, texte gardé au rechargement (18.11)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    // L'état « à valider » naît d'une génération (LLM) et ne vit que dans le store : posé ici.
+    await page.evaluate(() => {
+      const api = (window as unknown as {
+        __graphStoreE2E?: {
+          getState: () => { nodes: Array<{ id: string; data: Record<string, unknown> }> }
+          setState: (partial: Record<string, unknown>) => void
+        }
+      }).__graphStoreE2E
+      const nodes = api?.getState().nodes ?? []
+      api?.setState({
+        nodes: nodes.map((n) => (n.id === 'node-a' ? { ...n, data: { ...n.data, status: 'pending' } } : n)),
+      })
+    })
+    await focusAtFullZoom(page, 'node-a')
+    const card = page.locator('.react-flow__node[data-id="node-a"] [data-card="text"]')
+    const footer = card.getByTestId('text-card-pending-actions')
+
+    await card.getByTestId('dialogue-line-read').click()
+    const field = card.getByRole('textbox', { name: 'Réplique de Forgeron' })
+    await expect(field).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' Retouchée.')
+    // En écriture, le pied reste dans le flux, sous le champ : jamais par-dessus.
+    const fieldBox = (await field.boundingBox())!
+    const footerBox = (await footer.boundingBox())!
+    expect(footerBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height)
+    await page.keyboard.press('Escape')
+
+    await expect(field).toHaveCount(0)
+    await expect(card).toHaveAttribute('data-status', 'pending')
+    await expect(card.getByTestId('text-card-header')).toContainText('À valider')
+    await expect(footer.getByRole('button')).toHaveText(['Garder', 'Régénérer', 'Rejeter'])
+    const readBox = (await card.getByTestId('dialogue-line-read').boundingBox())!
+    expect((await footer.boundingBox())!.y).toBeGreaterThanOrEqual(readBox.y + readBox.height)
+
+    const expected = 'Elle chante encore. Retouchée.'
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as { document?: { nodes?: Array<{ id: string; line?: string }> } }
+          return body.document?.nodes?.find((n) => n.id === 'node-a')?.line
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toBe(expected)
+    await expect(card).toHaveAttribute('data-status', 'pending')
+
+    await page.reload()
+    await expect(page.locator('.react-flow__node[data-id="START"] [data-card="text"]')).toBeVisible({
+      timeout: E2E_MS.graphLoad,
+    })
+    await focusAtFullZoom(page, 'node-a')
+    await expect(card.getByTestId('dialogue-line-read')).toHaveText(expected)
+  })
+
+  test('lasso (MAJ + glisser) sur dix cartes pendant l’écriture : champ fermé, aucun champ monté, texte gardé (18.11)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    // Huit répliques de plus, en chaîne hors du chemin de l'ouverture : onze cartes.
+    const chain = Array.from({ length: 8 }, (_, i) => ({
+      id: `node-l${i}`,
+      title: `Suite ${i}`,
+      speaker: 'Forgeron',
+      line: `Suite numéro ${i}.`,
+      ...(i < 7 ? { nextNode: `node-l${i + 1}` } : {}),
+    }))
+    await openSceneGraph(page, request, id, undefined, chain)
+    await focusAtFullZoom(page, 'node-a')
+    const card = page.locator('.react-flow__node[data-id="node-a"]')
+    await card.getByTestId('dialogue-line-read').click()
+    const field = card.getByRole('textbox', { name: 'Réplique de Forgeron' })
+    await expect(field).toBeFocused()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' Avant le lasso.')
+
+    // Toutes les cartes dans la vue, avec une marge de pane vide autour pour le lasso.
+    await page.evaluate(() => {
+      const view = (window as unknown as {
+        __graphViewStoreE2E?: {
+          getState: () => { reactFlowInstance: { fitView: (options: Record<string, unknown>) => void } | null }
+        }
+      }).__graphViewStoreE2E
+      view?.getState().reactFlowInstance?.fitView({ padding: 0.3, duration: 0 })
+    })
+    await expect(page.locator('.react-flow__node [data-card="text"]')).toHaveCount(11, { timeout: E2E_MS.ui })
+    await expect(field).toBeVisible()
+
+    // Lasso réel. `selectionOnDrag` n'a d'effet qu'avec `panOnDrag` à faux (React Flow 11 :
+    // `selectionKeyPressed || (selectionOnDrag && panOnDrag !== true)`) : sur ce canvas, un glisser
+    // nu déplace la vue, le lasso se tire MAJ tenue. React Flow écoute MAJ même dans un champ.
+    // Départ hors de tout nœud, cadre « JAMAIS ATTEINTES » compris : sur le pane.
+    const pane = (await page.locator('.react-flow__pane').boundingBox())!
+    const bounds = await page.locator('.react-flow__node').evaluateAll((elements) =>
+      elements.reduce(
+        (acc, el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            left: Math.min(acc.left, r.left),
+            top: Math.min(acc.top, r.top),
+            right: Math.max(acc.right, r.right),
+            bottom: Math.max(acc.bottom, r.bottom),
+          }
+        },
+        { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
+      ),
+    )
+    const from = { x: Math.max(pane.x + 2, bounds.left - 12), y: Math.max(pane.y + 2, bounds.top - 12) }
+    const to = {
+      x: Math.min(pane.x + pane.width - 2, bounds.right + 12),
+      y: Math.min(pane.y + pane.height - 2, bounds.bottom + 12),
+    }
+    expect(
+      await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.classList.contains('react-flow__pane'), from),
+    ).toBe(true)
+    await page.mouse.move(from.x, from.y)
+    await page.keyboard.down('Shift')
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 20 })
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+
+    const selected = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as {
+            __graphStoreE2E?: { getState: () => { selectedNodeIds: string[] } }
+          }).__graphStoreE2E?.getState().selectedNodeIds ?? [],
+      )
+    await expect.poll(async () => (await selected()).length, { timeout: E2E_MS.ui }).toBeGreaterThanOrEqual(10)
+    expect(await selected()).toContain('node-a')
+    await expect(page.locator('.react-flow__node textarea, .react-flow__node input')).toHaveCount(0)
+    await expect(page.getByTestId('text-card-writing')).toHaveCount(0)
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as { document?: { nodes?: Array<{ id: string; line?: string }> } }
+          return body.document?.nodes?.find((n) => n.id === 'node-a')?.line
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toBe('Elle chante encore. Avant le lasso.')
+  })
+
   test("« De haut en bas (ordre d'avant) » : frères rangés comme avant, sous nodesLR", async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id, { nodes: topToBottom })

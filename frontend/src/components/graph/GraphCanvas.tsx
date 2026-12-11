@@ -336,6 +336,7 @@ function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomOut, onZ
     <>
       <div
         data-testid="graph-zoom-bar"
+        data-export-exclude
         aria-label="Zoom"
         style={{
           position: 'absolute',
@@ -384,6 +385,7 @@ function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomOut, onZ
         <>
           <div
             data-testid="graph-scene-minimap"
+            data-export-exclude
             aria-label="Carte du graphe"
             role="group"
             style={{
@@ -1214,6 +1216,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
                 d'ensemble que donnerait « CARTE ». */}
             <div
                 data-testid="graph-zoom-bar"
+                data-export-exclude
                 aria-label="Zoom"
                 style={{
                   position: 'absolute',

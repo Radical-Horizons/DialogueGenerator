@@ -1302,6 +1302,7 @@ export const TextCardNode = memo(function TextCardNode({
     if (tier !== 'write') resetEditingFields()
   }, [tier, resetEditingFields])
   const writing = editing && tier === 'write'
+  const articleRef = useRef<HTMLElement>(null)
   // Lentille Technique (story 20.9 lot B) : seulement au palier « écrire », jamais canvas masqué.
   // Aux paliers « lire » et « situer », la carte reste en vue texte (décision du 2026-12-11).
   const lens = useGraphViewStore((s) => s.sceneLens)
@@ -1309,11 +1310,25 @@ export const TextCardNode = memo(function TextCardNode({
 
   // Chaîne de champs (story 18.9) : ÉCHAP et MAJ+TAB au premier arrêt rendent le focus à la carte
   // (le nœud React Flow) ; TAB au dernier va à la carte suivante du flux (lot B), comme TAB sur la carte.
-  const articleRef = useRef<HTMLElement>(null)
   const focusCard = useCallback(() => {
     const wrapper = articleRef.current?.closest<HTMLElement>('.react-flow__node')
     if (wrapper) placeCardFocus(wrapper)
   }, [])
+  // Aucun champ pendant une multi-sélection (lasso, MAJ+clic) : le focus revient à la carte, comme à
+  // la sortie d'un champ (story 18.9), et le champ se ferme par son `blur`. Abonnement tenu seulement
+  // en écriture : un lasso ne re-rend aucune carte.
+  useEffect(() => {
+    if (!editing) return
+    const leaveIfMultiple = (selectedNodeIds: string[]) => {
+      if (selectedNodeIds.length <= 1) return
+      const active = document.activeElement
+      if (active instanceof HTMLElement && articleRef.current?.contains(active)) focusCard()
+    }
+    leaveIfMultiple(useGraphStore.getState().selectedNodeIds)
+    return useGraphStore.subscribe((state, previous) => {
+      if (state.selectedNodeIds !== previous.selectedNodeIds) leaveIfMultiple(state.selectedNodeIds)
+    })
+  }, [editing, focusCard])
   const chainHost = useMemo<FieldChainHost>(
     () => ({ chain: true, tabbable: false, onExit: focusCard }),
     [focusCard]

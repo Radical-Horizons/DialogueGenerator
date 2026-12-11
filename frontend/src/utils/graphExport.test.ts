@@ -49,4 +49,45 @@ describe.each(EXPORTS)('export %s', (_format, exportGraph, render) => {
     expect(filter(element('react-flow__controls'))).toBe(false)
     expect(filter(element('react-flow__minimap'))).toBe(false)
   })
+
+  // Story 18.11 : barrette de zoom et cadre de la carte de la scène sont du chrome.
+  it('écarte le chrome marqué `data-export-exclude`', async () => {
+    const { filter } = await options()
+    const chrome = document.createElement('div')
+    chrome.setAttribute('data-export-exclude', 'true')
+    expect(filter(chrome)).toBe(false)
+    expect(filter(document.createComment('commentaire') as unknown as HTMLElement)).toBe(true)
+  })
+
+  it('un champ ouvert dans le canvas rend son focus, et la capture attend deux images', async () => {
+    document.body.innerHTML = '<div class="react-flow"><textarea></textarea></div><input id="dehors" />'
+    const field = document.querySelector('textarea') as HTMLTextAreaElement
+    field.focus()
+    const blurred: string[] = []
+    field.addEventListener('blur', () => blurred.push('blur'))
+    let frames = 0
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames += 1
+      setTimeout(() => callback(0), 0)
+      return frames
+    })
+    render.mockImplementation(async () => {
+      blurred.push(`capture après ${frames} images`)
+      return 'data:,'
+    })
+
+    await exportGraph(null, 'graphe')
+    expect(blurred).toEqual(['blur', 'capture après 2 images'])
+    expect(document.activeElement).not.toBe(field)
+  })
+
+  it('un focus hors du canvas reste où il est, sans attente', async () => {
+    document.body.innerHTML = '<div class="react-flow"></div><input id="dehors" />'
+    const outside = document.getElementById('dehors') as HTMLInputElement
+    outside.focus()
+    const raf = vi.spyOn(window, 'requestAnimationFrame')
+    await exportGraph(null, 'graphe')
+    expect(outside).toHaveFocus()
+    expect(raf).not.toHaveBeenCalled()
+  })
 })
