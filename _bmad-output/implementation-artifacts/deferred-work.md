@@ -703,7 +703,18 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
   summary: Story 18.9, lot B — TAB / MAJ+TAB entre cartes du graphe dans l'ordre du flux (rang gauche → droite, puis ordre vertical), carte hors champ amenée en vue quand elle reçoit le focus, entrée et sortie du canvas au clavier, liens et gouttière « → TITRE » hors des arrêts de TAB.
   evidence: découpage validé par l'utilisateur le 2026-12-10. Le lot A laisse l'ordre du DOM de React Flow (`onlyRenderVisibleElements` : une carte hors champ n'est pas dans le DOM, donc inatteignable par TAB). Pistes : `breadthFirstDepths` (`utils/dagreLayout.ts:113`) sur le graphe projeté, `graphViewStore.reactFlowInstance` pour centrer sans changer de zoom, `edgesFocusable` en scène.
+  status: done (story 18.9 lot B, `spec-18-9b-tab-entre-cartes-ordre-du-flux.md`) — ordre du flux `utils/cardFlowOrder.ts`, navigation `components/graph/cardTabOrder.ts` (carte amenée en vue sans zoom, sortie vers la page, carte d'entrée), `edgesFocusable` faux en scène, « → TITRE » en `tabIndex=-1`. Limite connue : si aucune carte ne touche la vue, aucune n'est dans le DOM et TAB passe le canvas (AJUSTER ou ALT+2 y ramènent).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
   summary: Le paragraphe « Clavier de la scène » ajouté à `CLAUDE.md` par 18.9 devrait vivre dans `.claude/rules/graph_editor.md`, avec une ligne de renvoi dans `CLAUDE.md`.
   evidence: relevé en revue de 18.9 ; `graph_editor.md` se charge déjà quand on lit `GraphCanvas.tsx` ou `TextCardNode.tsx`. Correctif sur un fichier de contexte d'agent, à faire avec l'allègement de `CLAUDE.md` déjà demandé plus haut.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-9b-tab-entre-cartes-ordre-du-flux.md`
+  summary: Les cartes focalisables gardent l’annonce anglaise par défaut de React Flow (« Press enter or space to select a node… arrow keys to move ») et les flèches déplacent la carte sélectionnée, alors qu’ENTRÉE ouvre la réplique en scène.
+  evidence: NodeWrapper de `@reactflow/core` 11.11.4 pose `aria-describedby` et traite les flèches dès que `nodesFocusable` ; aucune `ariaLabel` par carte ni `disableKeyboardA11y` en scène (préexistant depuis 18.9 lot A).
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-9b-tab-entre-cartes-ordre-du-flux.md`
+  summary: `e2e/scene-keyboard.spec.ts` ne tourne dans aucune CI : c’est la seule preuve en vrai navigateur du focus d’une carte hors champ et de l’entrée au TAB natif.
+  evidence: `ci.yml` ne lance que `test:e2e:auth` et `test:e2e:pwa` ; la spec n’a pas de tag `@smoke`. L’étiqueter `@smoke` ou l’ajouter à un job e2e scène suffirait.
+- source_spec: `_bmad-output/implementation-artifacts/spec-18-9b-tab-entre-cartes-ordre-du-flux.md`
+  summary: Le paragraphe « Clavier de la scène » de `CLAUDE.md` a encore grossi avec le lot B ; à déplacer dans `.claude/rules/graph_editor.md` avec une ligne de renvoi.
+  evidence: `CLAUDE.md` est chargé à chaque session ; entrée déjà ouverte plus haut dans ce fichier pour le lot A.

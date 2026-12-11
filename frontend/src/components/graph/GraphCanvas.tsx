@@ -4,7 +4,7 @@
  * Les handlers événementiels sont délégués à useReactFlowHandlers.
  */
 import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react'
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { CSSProperties, FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
   redesignAccent,
@@ -32,7 +32,16 @@ import { TextCardNode } from './nodes/TextCardNode'
 import { TextCardCanvasHiddenContext } from './nodes/textCardCanvasContext'
 import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
-import { enterCreatedTextCard, enterTextCard } from './enterTextCard'
+import {
+  entryCardId,
+  focusCardInFlow,
+  isInCardBlock,
+  isPlacingCardFocus,
+  moveFocusFromCard,
+  precedesCardBlock,
+} from './cardTabOrder'
+import { bringCardIntoView, enterCreatedTextCard, enterTextCard } from './enterTextCard'
+import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
 import {
@@ -569,8 +578,11 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const [showContextMenuGenerationLoader, setShowContextMenuGenerationLoader] = useState(false)
 
   const fitViewRequestedAfterDimensionsRef = useRef(false)
+  /** Dernière carte qui a eu le focus (lot B 18.9) : la carte d'entrée du bloc ; les ids se répètent d'un dialogue à l'autre. */
+  const lastFocusedCardRef = useRef<string | null>(null)
   useEffect(() => {
     fitViewRequestedAfterDimensionsRef.current = false
+    lastFocusedCardRef.current = null
   }, [documentId])
 
   useLayoutEffect(() => {
@@ -1052,15 +1064,24 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
    * Carte focalisée au clavier (story 18.9), avant React Flow, qui ferait d'ENTRÉE et d'ESPACE une
    * bascule de sélection et d'ÉCHAP une désélection suivie d'une perte du focus. ENTRÉE ou ESPACE :
    * la carte seule sélectionnée, sa réplique ouverte (invité : sélection seule). ÉCHAP : désélection,
-   * le focus reste sur la carte. Recevoir le focus ne change rien (WCAG 3.2.1).
+   * le focus reste sur la carte. TAB et MAJ+TAB (lot B) : carte voisine dans l'ordre du flux, puis
+   * sortie vers la page. Recevoir le focus ne change rien (WCAG 3.2.1).
    */
   const onCardKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape') return
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape' && event.key !== 'Tab') return
+    if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return
+    if (event.shiftKey && event.key !== 'Tab') return
     const wrapper = event.target as HTMLElement
     if (!wrapper.classList?.contains(TEXT_CARD_NODE_CLASS)) return
     const nodeId = wrapper.getAttribute('data-id')
     if (!nodeId) return
+    if (event.key === 'Tab') {
+      if (moveFocusFromCard(nodeId, event.shiftKey)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      return
+    }
     if (event.key === 'Escape') {
       // Rien de sélectionné : ÉCHAP reste aux gestionnaires globaux (popover, tiroir).
       if (useGraphStore.getState().selectedNodeIds.length === 0) return
@@ -1077,6 +1098,32 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     enterTextCard(nodeId, !sceneReadOnly)
   }
 
+  /**
+   * Entrée dans le bloc des cartes (lot B) : un focus clavier venu d'hors du bloc va à la carte
+   * d'entrée (dernière focalisée, sinon sélectionnée, sinon ouverture ou dernière du flux), amenée
+   * en vue si besoin. Un clic ne redirige jamais ; un champ focalisé par programme non plus. Venu
+   * de nulle part (`relatedTarget` nul : le focus était sur le document, après une carte démontée
+   * par un déplacement de la vue, ou dans le navigateur) compte comme une entrée en avançant.
+   */
+  const onCardFocusCapture = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement
+    if (!target.classList?.contains(TEXT_CARD_NODE_CLASS)) return
+    const nodeId = target.getAttribute('data-id')
+    if (!nodeId) return
+    const from = event.relatedTarget as HTMLElement | null
+    const entering = !isInCardBlock(from) && !isPlacingCardFocus() && lastInteractionWasKeyboard()
+    if (entering) {
+      const entry = entryCardId(lastFocusedCardRef.current, from !== null && !precedesCardBlock(from))
+      if (entry !== null && entry !== nodeId) {
+        lastFocusedCardRef.current = entry
+        focusCardInFlow(entry)
+        return
+      }
+      bringCardIntoView(nodeId)
+    }
+    lastFocusedCardRef.current = nodeId
+  }
+
   const onMove = (event: unknown, newViewport: Viewport) => {
     setViewport(newViewport)
     if (textCards) zoomTierHandlers.onGestureMove(event)
@@ -1087,6 +1134,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       ref={ref}
       style={{ width: '100%', height: '100%', position: 'relative' }}
       onKeyDownCapture={textCards && !hidden ? onCardKeyDownCapture : undefined}
+      onFocusCapture={textCards && !hidden ? onCardFocusCapture : undefined}
     >
       <GraphCanvasInner hidden={hidden} />
       {textCards && <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />}
@@ -1131,6 +1179,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         nodesDraggable={!isGuest}
         nodesConnectable={!isGuest}
         elementsSelectable
+        // En scène, TAB ne va que de carte en carte (story 18.9, lot B) ; un lien reste cliquable.
+        edgesFocusable={!textCards}
         multiSelectionKeyCode="Shift"
         // Masqué, le RETOUR ARRIÈRE de React Flow supprimerait la sélection sans qu'on la voie.
         deleteKeyCode={hidden ? null : undefined}

@@ -44,6 +44,13 @@ describe('GutterEdge', () => {
     expect(useGraphViewStore.getState().focusQueue).toEqual(['START'])
   })
 
+  it('hors de l’ordre de TAB, toujours cliquable (story 18.9, lot B)', () => {
+    renderEdge()
+    const button = screen.getByTestId('gutter-link')
+    expect(button.tabIndex).toBe(-1)
+    expect(button.tagName).toBe('BUTTON')
+  })
+
   it('SUPPR et RETOUR ARRIÈRE n’atteignent pas la carte sélectionnée ; les autres raccourcis passent', () => {
     const keys: string[] = []
     const onKey = (event: KeyboardEvent) => keys.push(event.key)

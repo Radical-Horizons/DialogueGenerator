@@ -84,6 +84,7 @@ import {
 } from '../../scene/choiceRowGestures'
 import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
 import { RegenerateNodeModal } from '../RegenerateNodeModal'
+import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
 import type { RegenerationEntry } from '../../../types/graph'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
@@ -1201,10 +1202,11 @@ export const TextCardNode = memo(function TextCardNode({
   const writing = editing && tier === 'write'
 
   // Chaîne de champs (story 18.9) : ÉCHAP et MAJ+TAB au premier arrêt rendent le focus à la carte
-  // (le nœud React Flow) ; TAB au dernier n'est pas pris, le TAB natif va à la carte suivante.
+  // (le nœud React Flow) ; TAB au dernier va à la carte suivante du flux (lot B), comme TAB sur la carte.
   const articleRef = useRef<HTMLElement>(null)
   const focusCard = useCallback(() => {
-    articleRef.current?.closest<HTMLElement>('.react-flow__node')?.focus({ preventScroll: true })
+    const wrapper = articleRef.current?.closest<HTMLElement>('.react-flow__node')
+    if (wrapper) placeCardFocus(wrapper)
   }, [])
   const chainHost = useMemo<FieldChainHost>(
     () => ({ chain: true, tabbable: false, onExit: focusCard }),
@@ -1225,7 +1227,7 @@ export const TextCardNode = memo(function TextCardNode({
       fromReads: true,
       onEscape: focusCard,
       onBoundary: (backwards) => {
-        if (!backwards) return false
+        if (!backwards) return moveFocusFromCard(id, false)
         focusCard()
         return true
       },

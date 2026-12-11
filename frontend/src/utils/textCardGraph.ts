@@ -14,7 +14,7 @@ import { isTestBarId } from './syncDocLayout'
 import { parseTestNodeId } from './testNodeSync'
 
 /** Première réplique d'une scène (`OPENING_NODE_ID` de `scriptPath`, qui dépend de la disposition). */
-const OPENING_CARD_ID = 'START'
+export const OPENING_CARD_ID = 'START'
 
 export function testBarIdOf(cardId: string, choiceIndex: number): string {
   return `test-node-${cardId}-choice-${choiceIndex}`
