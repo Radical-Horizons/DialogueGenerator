@@ -1052,7 +1052,7 @@ describe('ScriptView — puces et popover de mécaniques (story 20.9 lot A)', ()
     window.localStorage.removeItem(scriptPathStorageKey(SCENE))
     useScriptPathStore.getState().reset()
     useGraphStore.getState().resetGraph()
-    useGraphViewStore.setState({ choiceMechanicsPopover: null })
+    useGraphViewStore.setState({ mechanicsPopover: null })
     setWriter()
   })
 

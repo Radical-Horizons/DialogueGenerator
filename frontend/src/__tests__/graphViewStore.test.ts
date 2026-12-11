@@ -3,8 +3,8 @@
  * Vérifie chaque commande : focus, fitView, edge-label-edit, context menu,
  * prompt viewer, AI generation, flush protocol, dialogue deleted.
  */
-import { describe, it, expect, beforeEach } from 'vitest'
-import { useGraphViewStore } from '../store/graphViewStore'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { readStoredSceneLens, SCENE_LENS_STORAGE_KEY, useGraphViewStore } from '../store/graphViewStore'
 
 function reset() {
   useGraphViewStore.setState({
@@ -191,6 +191,40 @@ describe('graphViewStore', () => {
       expect(useGraphViewStore.getState().dialoguePreviewActive).toBe(false)
       expect(useGraphViewStore.getState().scenarioPlaythrough.active).toBe(false)
       expect(useGraphViewStore.getState().visibilityEvalState.flags).toEqual({})
+    })
+  })
+
+  describe('lentille de la scène (story 20.9 lot B)', () => {
+    beforeEach(() => {
+      window.localStorage.removeItem(SCENE_LENS_STORAGE_KEY)
+      useGraphViewStore.setState({ sceneLens: 'texte' })
+    })
+
+    it('setSceneLens et toggleSceneLens : écrits et gardés pour le rechargement', () => {
+      useGraphViewStore.getState().toggleSceneLens()
+      expect(useGraphViewStore.getState().sceneLens).toBe('technique')
+      expect(readStoredSceneLens()).toBe('technique')
+      useGraphViewStore.getState().setSceneLens('texte')
+      expect(window.localStorage.getItem(SCENE_LENS_STORAGE_KEY)).toBe('texte')
+    })
+
+    it('stockage refusé ou valeur inconnue : TEXTE, la bascule marche quand même', () => {
+      window.localStorage.setItem(SCENE_LENS_STORAGE_KEY, 'autre')
+      expect(readStoredSceneLens()).toBe('texte')
+      const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('refusé')
+      })
+      const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('refusé')
+      })
+      try {
+        expect(readStoredSceneLens()).toBe('texte')
+        useGraphViewStore.getState().toggleSceneLens()
+        expect(useGraphViewStore.getState().sceneLens).toBe('technique')
+      } finally {
+        get.mockRestore()
+        set.mockRestore()
+      }
     })
   })
 })

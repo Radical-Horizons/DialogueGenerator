@@ -61,6 +61,19 @@ function viewShortcutEnabled(view: SceneView): boolean {
   return AVAILABLE_SCENE_VIEWS.has(view) && !focusIsInField()
 }
 
+/**
+ * L (lentille, story 20.9 lot B) ne part ni d'un champ, ni d'un popover, d'un menu ou d'une liste
+ * ouverts : dans ceux-là, la lettre appartient à ce qui a le focus.
+ */
+function lensShortcutAllowed(): boolean {
+  if (focusIsInField()) return false
+  if (useGraphViewStore.getState().mechanicsPopover) return false
+  const el = document.activeElement as HTMLElement | null
+  if (!el || el === document.body) return true
+  if (el.getAttribute('aria-expanded') === 'true') return false
+  return el.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="combobox"]') === null
+}
+
 /** Une touche de vue ne tire jamais depuis un champ de saisie. */
 function focusIsInField(): boolean {
   const el = document.activeElement as HTMLElement | null
@@ -215,6 +228,8 @@ export function SceneShell() {
     closeDrawer()
     setSettingsOpen(true)
   }, [closeDrawer])
+  // Lu par le raccourci L, déclaré avant que la scène ne soit résolue plus bas.
+  const sceneOpenRef = useRef(false)
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
   useEffect(() => {
     if (paletteOpen) closeDrawer()
@@ -253,6 +268,14 @@ export function SceneShell() {
         enabled: () => viewShortcutEnabled('jouer'),
       },
       {
+        key: 'l',
+        handler: (event) => {
+          if (!event.repeat) useGraphViewStore.getState().toggleSceneLens()
+        },
+        description: 'Lentille Technique (vue Graphe)',
+        enabled: () => view === 'graphe' && sceneOpenRef.current && lensShortcutAllowed(),
+      },
+      {
         // Inscrit pour l'aide « ? RACCOURCIS » seulement : l'écouteur ci-dessous le sert, lui,
         // sur la touche physique et depuis un champ, ce que le registre ne fait pas.
         key: 'ctrl+\\',
@@ -261,7 +284,7 @@ export function SceneShell() {
         enabled: false,
       },
     ],
-    [openSettings, isGuest, switchView],
+    [openSettings, isGuest, switchView, view],
   )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
@@ -364,6 +387,8 @@ export function SceneShell() {
   )
 
   const sceneOpen = canOpenScene && storeHoldsScene
+  sceneOpenRef.current = sceneOpen
+  const sceneLens = useGraphViewStore((s) => s.sceneLens)
   const paletteCommands = useMemo<PaletteCommand[]>(
     () =>
       sceneOpen
@@ -380,10 +405,21 @@ export function SceneShell() {
                   },
                 ]
               : []),
+            ...(view === 'graphe'
+              ? [
+                  {
+                    id: 'scene.lens-technical',
+                    // La commande bascule : son libellé dit la lentille où elle mène.
+                    label: sceneLens === 'technique' ? 'Lentille Texte' : 'Lentille Technique',
+                    shortcut: 'l',
+                    run: () => useGraphViewStore.getState().toggleSceneLens(),
+                  },
+                ]
+              : []),
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
         : [],
-    [sceneOpen, switchView, toggleFocus, view],
+    [sceneOpen, switchView, toggleFocus, view, sceneLens],
   )
   const createNewScene = newScene.createNewScene
   const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {

@@ -41,6 +41,12 @@ export type ChoiceMechanicsField =
   | 'visibilityConditions'
   | 'choiceEffects'
 
+/** Champs d'une réplique qu'écrit le popover « Mécaniques de la réplique » (story 20.9 lot B). */
+export type NodeMechanicsField = 'visibilityConditions' | 'consequences'
+
+/** Format Unity d'un flag posé : majuscules, chiffres et soulignés, une lettre en tête. */
+export const UNITY_FLAG_PATTERN = /^[A-Z][A-Z0-9_]*$/
+
 /** Story 2.9 FR30: filtres de vue graphe (masquage par type, restriction par speaker). */
 export interface GraphFilters {
   hiddenTypes?: NodeType[]
@@ -226,6 +232,14 @@ export interface GraphState {
     field: ChoiceMechanicsField,
     value: unknown
   ) => boolean
+  /**
+   * Une mécanique de la réplique elle-même, écrite depuis son popover (story 20.9 lot B) : une
+   * rafale sur un champ = une étape d'undo. `visibilityConditions` : bloc sans condition retiré.
+   * `consequences` : la valeur est le flag posé ; vide, `consequences` est retiré ; sinon seul un
+   * flag au format Unity (`UNITY_FLAG_PATTERN`) s'écrit, la `description` existante est gardée.
+   * Faux si rien ne change ou si le flag est refusé.
+   */
+  updateNodeMechanics: (nodeId: string, field: NodeMechanicsField, value: unknown) => boolean
   /** Aligner `data.id` sur l'id React Flow (correctif validation missing_stable_id / data.id). */
   syncNodeDocumentId: (nodeId: string) => void
   /** Remplir `data.displayName` depuis la première ligne ou l'id (correctif missing_display_name). */

@@ -37,8 +37,10 @@ export const IN_SITU_FIELD_HINT = 'Texte brut · Échap pour sortir'
 /**
  * `card` / `script` : réplique (carte : serif 16 px ; bloc : serif 19 px, 1,6).
  * `choiceCard` / `choiceScript` : réponse (carte : sans 13,5 px, 1,5 ; bloc : sans 15 px, 1,55).
+ * `cardTech` / `choiceCardTech` : carte en lentille Technique (story 20.9 lot B, board `Graphe`) ;
+ * réplique en sans 12,5 px sur 2 lignes, réponse en sans 13 px sur une ligne, sans mise en forme.
  */
-export type InSituTextVariant = 'card' | 'script' | 'choiceCard' | 'choiceScript'
+export type InSituTextVariant = 'card' | 'script' | 'choiceCard' | 'choiceScript' | 'cardTech' | 'choiceCardTech'
 
 export interface InSituTextFieldProps {
   /** Texte courant, lu dans le store par l'enveloppe. */
@@ -111,7 +113,25 @@ const variantStyle: Record<InSituTextVariant, CSSProperties> = {
   script: { ...lineBoxStyle, fontSize: '19px', lineHeight: 1.6 },
   choiceCard: { ...choiceBoxStyle, fontSize: '13.5px', lineHeight: 1.5 },
   choiceScript: { ...choiceBoxStyle, fontSize: '15px', lineHeight: 1.55 },
+  cardTech: { ...choiceBoxStyle, fontSize: '12.5px', lineHeight: '19px', color: redesignText.muted },
+  choiceCardTech: { ...choiceBoxStyle, fontSize: '13px', lineHeight: 1.5 },
 }
+
+/**
+ * Lentille Technique : la lecture, d'un seul tenant, s'arrête à ce nombre de lignes (ellipse) ; le
+ * champ monté pour écrire montre tout le texte.
+ */
+const READ_LINE_CLAMP: Partial<Record<InSituTextVariant, number>> = { cardTech: 2, choiceCardTech: 1 }
+
+const clampStyle = (lines: number): CSSProperties => ({
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: lines,
+  // Longhands : le raccourci `overflow`, retiré au retour en TEXTE, effacerait l'`overflowY` du cadre.
+  overflowX: 'hidden',
+  overflowY: 'hidden',
+  whiteSpace: 'normal',
+})
 
 /** Didascalies du bloc de script en lecture : sans-serif 15 px, comme avant le champ. */
 const scriptNarrationStyle: CSSProperties = {
@@ -308,6 +328,7 @@ export function InSituTextField({
   const stopEvent = (event: { stopPropagation: () => void }) => event.stopPropagation()
   const hasVisibleText = visibleDialogueBlocks(parseDialogueLine(value)).length > 0
   const boxStyle = variantStyle[variant]
+  const readClamp = READ_LINE_CLAMP[variant]
   const readClassName =
     [readOnly ? null : 'nodrag nopan', readScrollable ? 'nowheel' : null].filter(Boolean).join(' ') ||
     undefined
@@ -372,12 +393,14 @@ export function InSituTextField({
             boxShadow: hovered && !readOnly ? `inset 0 0 0 1px ${redesignHairline.strong}` : undefined,
             maxHeight,
             overflowY: maxHeight !== undefined ? (readScrollable ? 'auto' : 'hidden') : undefined,
+            ...(readClamp !== undefined ? clampStyle(readClamp) : null),
           }}
         >
           {hasVisibleText ? (
             <DialogueLineText
               text={value}
               narrationStyle={variant === 'script' ? scriptNarrationStyle : undefined}
+              plain={readClamp !== undefined}
             />
           ) : (
             <span style={emptyStyle}>{readOnly ? emptyReadOnly : readPlaceholder}</span>

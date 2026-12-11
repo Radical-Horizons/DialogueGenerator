@@ -104,6 +104,25 @@ describe('DialogueLineField — projection du clic', () => {
     expect(field().selectionStart).toBe(3)
   })
 
+  it('lentille Technique (`cardTech`, lecture `plain`) : passages en ligne, positions gardées, curseur au point cliqué', () => {
+    renderField({ variant: 'cardTech' })
+    const read = screen.getByTestId('dialogue-line-read')
+    expect(read.textContent).toBe('Il se lève. « Oui. »')
+    expect(
+      Array.from(read.querySelectorAll<HTMLElement>('[data-segment]')).map((el) => [
+        el.dataset.segment,
+        Number(el.dataset.textStart),
+        el.style.display,
+      ]),
+    ).toEqual([
+      ['narration', 1, ''],
+      ['speech', LINE.indexOf('«'), ''],
+    ])
+    clickInSegment('speech', '« Ou'.length)
+    expect(field().value).toBe(LINE)
+    expect(field().selectionStart).toBe(LINE.indexOf('Oui') + 2)
+  })
+
   it('un clic hors passage pose le curseur en fin de réplique', () => {
     renderField()
     window.getSelection()!.removeAllRanges()

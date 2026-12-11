@@ -36,6 +36,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'ctrl+j', description: 'Aller à une réplique' },
   { key: 'alt+1', description: 'Vue Script de la scène' },
   { key: 'alt+2', description: 'Vue Graphe de la scène' },
+  { key: 'l', description: 'Scène, vue Graphe : lentille Technique (bascule TEXTE / TECHNIQUE), hors d’un champ' },
   {
     key: 'tab',
     description:

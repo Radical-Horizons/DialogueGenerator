@@ -101,9 +101,9 @@ const row = (key: string) => within(screen.getByTestId(`row-${key}`))
 describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)', () => {
   beforeEach(() => {
     load()
-    useGraphViewStore.setState({ choiceMechanicsPopover: null })
+    useGraphViewStore.setState({ mechanicsPopover: null })
   })
-  afterEach(() => useGraphViewStore.setState({ choiceMechanicsPopover: null }))
+  afterEach(() => useGraphViewStore.setState({ mechanicsPopover: null }))
 
   it('chaque puce est un bouton, puis « + » ; la puce de test ouvre le popover, test en tête', () => {
     render(<Row choiceKey="c0" num="01" />)
@@ -113,6 +113,8 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     fireEvent.click(chips[0])
     const dialog = popover()!
     expect(dialog).toBeInTheDocument()
+    // Sans champ désigné, le focus initial va au popover, une fois placé.
+    expect(dialog).toHaveFocus()
     expect(dialog).toHaveTextContent('Mécaniques — réponse 01, Le seuil')
     expect(within(dialog).getByTestId('choice-mechanics-test')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Difficulté')).toHaveValue('12')
@@ -212,12 +214,12 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     const { rerender, unmount } = render(<Row choiceKey="c0" num="01" />)
     fireEvent.click(row('c0').getAllByTestId('mechanic-chip')[0])
     rerender(<Row choiceKey="c0" num="01" active={false} />)
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+    expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
     rerender(<Row choiceKey="c0" num="01" />)
     fireEvent.click(row('c0').getAllByTestId('mechanic-chip')[0])
     expect(popover()).not.toBeNull()
     unmount()
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+    expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
   })
 
   it('lecture seule : les puces se lisent, ni « + » ni popover', () => {
@@ -231,6 +233,24 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     expect(rowOfAnchor('respect')).toBe('respect')
     expect(rowOfAnchor('test')).toBeNull()
     expect(rowOfAnchor('add')).toBeNull()
+    expect(rowOfAnchor('condition')).toBe('condition')
+    expect(rowOfAnchor('effects')).toBe('effects')
+  })
+
+  it('vue technique (lot B) : « Cond. » et « Effets » en fin de rangée, résumé entier en title ; vue texte : non', () => {
+    const choice = {
+      text: 'Forcer',
+      respectDelta: 1,
+      visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'A', equals: true }] },
+      choiceEffects: [{ kind: 'set_bool', flagId: 'B', value: false }],
+    }
+    expect(mechanicChipItems(choice).map((i) => i.anchor)).toEqual(['respect'])
+    const items = mechanicChipItems(choice, { technical: true })
+    expect(items.map((i) => i.anchor)).toEqual(['respect', 'condition', 'effects'])
+    expect(items[1].label).toMatch(/^Cond\. .*A/)
+    expect(items[1].title).toMatch(/^Condition : .*A/)
+    expect(items[2]).toEqual({ anchor: 'effects', label: 'Effets B = false', title: 'Effets : B = false' })
+    expect(mechanicChipItems({ text: 'x', visibilityConditions: { items: [] } }, { technical: true })).toEqual([])
   })
 
   it('test incomplet : rien n’est écrit, le pied le dit ; « annuler » replie l’éditeur ouvert par « + ajouter »', () => {
@@ -288,10 +308,10 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     fireEvent.change(within(popover()!).getByRole('spinbutton', { name: 'Respect' }), { target: { value: '' } })
     expect('respectDelta' in docChoice('c2')).toBe(false)
     expect(popover()).not.toBeNull()
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).not.toBeNull()
+    expect(useGraphViewStore.getState().mechanicsPopover).not.toBeNull()
     fireEvent.keyDown(within(popover()!).getByRole('spinbutton', { name: 'Respect' }), { key: 'Escape' })
     expect(popover()).toBeNull()
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+    expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
   })
 
   it('une autre puce de la même rangée : le popover repart sur la rangée de cette puce', () => {
@@ -400,20 +420,20 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
 })
 
 describe('graphViewStore — popover de mécaniques', () => {
-  afterEach(() => useGraphViewStore.setState({ choiceMechanicsPopover: null }))
+  afterEach(() => useGraphViewStore.setState({ mechanicsPopover: null }))
 
   it('ouvrir remplace, fermer avec un propriétaire ne ferme que le sien', () => {
     const store = useGraphViewStore.getState()
-    store.openChoiceMechanics({ nodeId: 'A', choiceKey: 'c0', owner: 'r1', anchor: 'test' })
-    store.openChoiceMechanics({ nodeId: 'B', choiceKey: 'c1', owner: 'r2', anchor: 'add' })
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).toMatchObject({ nodeId: 'B', owner: 'r2' })
-    useGraphViewStore.getState().closeChoiceMechanics('r1')
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).not.toBeNull()
-    useGraphViewStore.getState().closeChoiceMechanics('r2')
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
-    store.openChoiceMechanics({ nodeId: 'B', choiceKey: 'c1', owner: 'r2', anchor: 'add' })
-    useGraphViewStore.getState().closeChoiceMechanics()
-    expect(useGraphViewStore.getState().choiceMechanicsPopover).toBeNull()
+    store.openMechanics({ nodeId: 'A', choiceKey: 'c0', owner: 'r1', anchor: 'test' })
+    store.openMechanics({ nodeId: 'B', choiceKey: 'c1', owner: 'r2', anchor: 'add' })
+    expect(useGraphViewStore.getState().mechanicsPopover).toMatchObject({ nodeId: 'B', owner: 'r2' })
+    useGraphViewStore.getState().closeMechanics('r1')
+    expect(useGraphViewStore.getState().mechanicsPopover).not.toBeNull()
+    useGraphViewStore.getState().closeMechanics('r2')
+    expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
+    store.openMechanics({ nodeId: 'B', choiceKey: 'c1', owner: 'r2', anchor: 'add' })
+    useGraphViewStore.getState().closeMechanics()
+    expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
   })
 })
 
@@ -422,7 +442,7 @@ describe('placement du popover', () => {
   const originalInnerHeight = window.innerHeight
   beforeEach(() => {
     load()
-    useGraphViewStore.setState({ choiceMechanicsPopover: null })
+    useGraphViewStore.setState({ mechanicsPopover: null })
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
       configurable: true,
       get(this: HTMLElement) {
@@ -433,7 +453,7 @@ describe('placement du popover', () => {
   afterEach(() => {
     if (originalHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalHeight)
     window.innerHeight = originalInnerHeight
-    useGraphViewStore.setState({ choiceMechanicsPopover: null })
+    useGraphViewStore.setState({ mechanicsPopover: null })
   })
 
   it('sous la puce s’il y a la place, au-dessus sinon, borné à la fenêtre si ni l’un ni l’autre', () => {

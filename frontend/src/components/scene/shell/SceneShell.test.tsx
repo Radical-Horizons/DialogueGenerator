@@ -319,6 +319,99 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(screen.getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
   })
 
+  describe('L : lentille Technique (story 20.9 lot B)', () => {
+    const openForgeron = async (view: 'graphe' | 'script' = 'graphe') => {
+      useGraphStore.setState({
+        documentId: 'forgeron.json',
+        document: { title: 'Forgeron', nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Salut.' }] }] },
+      })
+      useGraphViewStore.setState({ sceneLens: 'texte', mechanicsPopover: null })
+      renderShell(`/scene?scene=forgeron&vue=${view}`)
+      await screen.findByTestId('graph-editor-stub')
+    }
+    const lens = () => useGraphViewStore.getState().sceneLens
+
+    it('vue Graphe, hors champ : L bascule TECHNIQUE puis TEXTE, gardée au rechargement', async () => {
+      await openForgeron()
+      expect(fireEvent.keyDown(window, { key: 'l' })).toBe(false)
+      expect(lens()).toBe('technique')
+      expect(window.localStorage.getItem('ui.sceneLens')).toBe('technique')
+      fireEvent.keyDown(window, { key: 'l', repeat: true })
+      expect(lens()).toBe('technique')
+      fireEvent.keyDown(window, { key: 'l' })
+      expect(lens()).toBe('texte')
+    })
+
+    it('dans un champ, MAJ+L, CTRL+L : rien ; L reste à la frappe', async () => {
+      await openForgeron()
+      const field = document.createElement('textarea')
+      document.body.appendChild(field)
+      field.focus()
+      expect(fireEvent.keyDown(field, { key: 'l' })).toBe(true)
+      field.remove()
+      expect(fireEvent.keyDown(window, { key: 'L', shiftKey: true })).toBe(true)
+      expect(fireEvent.keyDown(window, { key: 'l', ctrlKey: true })).toBe(true)
+      expect(lens()).toBe('texte')
+    })
+
+    it('popover de mécaniques ouvert, menu ou liste déroulée : rien', async () => {
+      await openForgeron()
+      useGraphViewStore.setState({ mechanicsPopover: { nodeId: 'START', choiceKey: null, owner: 'o', anchor: 'line-flag' } })
+      fireEvent.keyDown(window, { key: 'l' })
+      expect(lens()).toBe('texte')
+      useGraphViewStore.setState({ mechanicsPopover: null })
+      const trigger = document.createElement('button')
+      trigger.setAttribute('aria-expanded', 'true')
+      document.body.appendChild(trigger)
+      trigger.focus()
+      fireEvent.keyDown(trigger, { key: 'l' })
+      expect(lens()).toBe('texte')
+      trigger.remove()
+      const menu = document.createElement('div')
+      menu.setAttribute('role', 'menu')
+      const item = document.createElement('button')
+      menu.appendChild(item)
+      document.body.appendChild(menu)
+      item.focus()
+      fireEvent.keyDown(item, { key: 'l' })
+      expect(lens()).toBe('texte')
+      menu.remove()
+    })
+
+    it('vue Script : L ne fait rien, pas de commande ; vue Graphe : « Lentille Technique » (L) dans la palette', async () => {
+      await openForgeron('script')
+      fireEvent.keyDown(window, { key: 'l' })
+      expect(lens()).toBe('texte')
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+      const labels = () =>
+        within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+          .getAllByRole('listitem')
+          .map((li) => li.textContent)
+      expect(labels()).not.toContain('Lentille Technique')
+      useCommandPaletteStore.getState().close()
+
+      fireEvent.keyDown(window, { key: 'é', code: 'Digit2', altKey: true })
+      await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+      const option = within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+        .getAllByRole('listitem')
+        .find((li) => li.textContent === 'Lentille Technique')
+      expect(option).toHaveAttribute('data-shortcut', 'l')
+      fireEvent.click(option as HTMLElement)
+      expect(lens()).toBe('technique')
+      expect(GENERAL_SHORTCUTS.map((entry) => entry.key)).toContain('l')
+      // En TECHNIQUE, la même commande ramène le texte et le dit.
+      act(() => useCommandPaletteStore.getState().close())
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+      const back = within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+        .getAllByRole('listitem')
+        .find((li) => li.textContent === 'Lentille Texte')
+      expect(back).toHaveAttribute('data-shortcut', 'l')
+      fireEvent.click(back as HTMLElement)
+      expect(lens()).toBe('texte')
+    })
+  })
+
   it('ALT+1 : vue Script, le graphe reste monté mais masqué ; ALT+2 y revient', async () => {
     useGraphStore.setState({
       documentId: 'forgeron.json',
@@ -848,6 +941,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     expect(paletteCommands()).toEqual([
       'Vue Script',
       'Vue Graphe',
+      'Lentille Technique',
       'Mode focus',
       'Nouvelle scène',
       'Réglages',
@@ -861,7 +955,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       .getAllByRole('listitem')
       .map((li) => li.getAttribute('data-shortcut'))
       .filter(Boolean)
-    expect(shortcuts).toEqual(['alt+1', 'alt+2', 'ctrl+\\', 'alt+n', 'ctrl+,'])
+    expect(shortcuts).toEqual(['alt+1', 'alt+2', 'l', 'ctrl+\\', 'alt+n', 'ctrl+,'])
     for (const key of shortcuts) expect(table).toContain(key)
   })
 
@@ -871,7 +965,14 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     await screen.findByTestId('graph-editor-stub')
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
-    expect(paletteCommands()).toEqual(['Vue Script', 'Vue Graphe', 'Mode focus', 'Fiches du GDD', 'Usage et coûts'])
+    expect(paletteCommands()).toEqual([
+      'Vue Script',
+      'Vue Graphe',
+      'Lentille Technique',
+      'Mode focus',
+      'Fiches du GDD',
+      'Usage et coûts',
+    ])
   })
 
   it('CTRL+K sur un texte sélectionné dans un champ : la palette reste fermée, la sélection intacte', async () => {

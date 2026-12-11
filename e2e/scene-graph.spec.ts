@@ -387,6 +387,52 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       .toEqual({ choiceId: 'c-3', text: 'Belle.', targetNode: 'END', respectDelta: 1, test: 'Intelligence+Artisanat:12' })
   })
 
+  test('lentille Technique : L, carte technique, POSE au clavier écrit un flag relu par GET, L revient au texte (20.9 lot B)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    await focusAtFullZoom(page, 'node-a')
+    const node = page.locator('.react-flow__node[data-id="node-a"]')
+    const card = node.locator('[data-card="text"]')
+    await node.focus()
+    await page.keyboard.press('l')
+    await expect(card).toHaveAttribute('data-lens', 'technique')
+    const lens = page.getByTestId('scene-view-bar').getByRole('group', { name: 'Lentille' })
+    await expect(lens.getByRole('button', { name: 'TECHNIQUE' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(card.getByTestId('text-card-node-id')).toHaveText('node-a')
+    await expect(card.getByRole('button', { name: 'ENTRÉE : toujours atteignable' })).toBeVisible()
+
+    const pose = card.getByRole('button', { name: /^POSE : / })
+    await expect(pose).toHaveText('—')
+    await pose.focus()
+    await page.keyboard.press('Enter')
+    const popover = page.getByRole('dialog', { name: 'Mécaniques de la réplique' })
+    await expect(popover).toContainText(/Mécaniques — réplique, La lame/i)
+    await expect(popover.getByRole('textbox', { name: 'Flag posé' })).toBeFocused()
+    await page.keyboard.type('met_grish')
+    await expect(popover.getByRole('textbox', { name: 'Flag posé' })).toHaveValue('MET_GRISH')
+    await page.keyboard.press('Escape')
+    await expect(popover).toHaveCount(0)
+    await expect(pose).toBeFocused()
+    await expect(pose).toHaveText('MET_GRISH')
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as { document?: { nodes?: Array<Record<string, unknown>> } }
+          return body.document?.nodes?.find((n) => n.id === 'node-a')?.consequences
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toEqual({ flag: 'MET_GRISH' })
+
+    // L depuis la carte (pas depuis un champ) ramène la vue texte.
+    await node.focus()
+    await page.keyboard.press('l')
+    await expect(card).toHaveAttribute('data-lens', 'texte')
+    await expect(lens.getByRole('button', { name: 'TEXTE' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('locuteur et titre dans l’en-tête : un clic écrit, un glisser déplace, rechargement (18.7)', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id)
@@ -583,7 +629,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     ).toHaveAttribute('aria-selected', 'true', { timeout: E2E_MS.graphLoad })
   })
 
-  test('chrome du board : « 100 % · ÉCRIRE », carte, lentille TEXTE, aide de gestes en Graphe seulement', async ({ page, request }, testInfo) => {
+  test('chrome du board : « 100 % · ÉCRIRE », carte, lentille TEXTE · TECHNIQUE, aide de gestes en Graphe seulement', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id)
     await focusAtFullZoom(page, 'START')
@@ -598,7 +644,8 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     const viewBar = page.getByTestId('scene-view-bar')
     const lens = viewBar.getByRole('group', { name: 'Lentille' })
     await expect(lens.getByRole('button', { name: 'TEXTE' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(lens.getByRole('button', { name: 'TECHNIQUE' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(lens.getByRole('button', { name: 'TECHNIQUE' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(lens.getByRole('button', { name: 'TECHNIQUE' })).not.toHaveAttribute('aria-disabled', /.*/)
     await expect(lens.getByText('TOUCHE L')).toBeVisible()
 
     await expect(page.getByTestId('scene-gesture-hint')).toHaveText(

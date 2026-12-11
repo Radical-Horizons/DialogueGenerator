@@ -7,13 +7,14 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
-import { TECHNICAL_LENS_PENDING_REASON } from '../components/graph/SceneLensToggle'
+import { SCENE_LENS_STORAGE_KEY, useGraphViewStore } from '../store/graphViewStore'
 
 describe('GraphEditorHeader — mode scène (20.5)', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({ lastSavedAt: Date.now() })
+    useGraphViewStore.setState({ sceneLens: 'texte' })
   })
 
   function renderInScene(canEditGraph = true, canvasHidden = false) {
@@ -74,7 +75,7 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     slot.remove()
   })
 
-  it('vue Graphe (20.7 lot B) : lentille TEXTE enfoncée, TECHNIQUE et TOUCHE L inactifs, après Actions ▾', () => {
+  it('vue Graphe (20.9 lot B) : TEXTE · TECHNIQUE cliquables, aria-pressed suit la lentille, après Actions ▾', () => {
     const { slot } = renderInScene()
     const lens = within(slot).getByRole('group', { name: 'Lentille' })
     const text = within(lens).getByRole('button', { name: 'TEXTE' })
@@ -82,12 +83,17 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     expect(text).toHaveAttribute('aria-pressed', 'true')
     expect(text).toHaveStyle({ height: '26px' })
     expect(technical).toHaveAttribute('aria-pressed', 'false')
-    expect(technical).toHaveAttribute('aria-disabled', 'true')
-    expect(technical).toHaveAttribute('title', TECHNICAL_LENS_PENDING_REASON)
-    expect(TECHNICAL_LENS_PENDING_REASON).toBe('Lentille Technique : story 20.9')
-    const keyHint = within(lens).getByText('TOUCHE L')
-    expect(keyHint).not.toHaveAttribute('aria-disabled')
-    expect(keyHint).toHaveAttribute('title', TECHNICAL_LENS_PENDING_REASON)
+    expect(technical).not.toHaveAttribute('aria-disabled')
+    expect(within(lens).getByText('TOUCHE L')).toBeInTheDocument()
+
+    fireEvent.click(technical)
+    expect(useGraphViewStore.getState().sceneLens).toBe('technique')
+    expect(technical).toHaveAttribute('aria-pressed', 'true')
+    expect(text).toHaveAttribute('aria-pressed', 'false')
+    expect(window.localStorage.getItem(SCENE_LENS_STORAGE_KEY)).toBe('technique')
+    fireEvent.click(text)
+    expect(useGraphViewStore.getState().sceneLens).toBe('texte')
+
     const actions = within(slot).getByRole('button', { name: /^Actions/ })
     expect(actions.compareDocumentPosition(lens) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Un espace flexible la cale à droite de la barre.
