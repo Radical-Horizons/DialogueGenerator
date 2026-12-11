@@ -9,6 +9,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import * as documentsAPI from '../../../api/documents'
+import * as batchValidationAPI from '../../../api/batchValidation'
+import * as pendingValidationFocus from '../../../utils/pendingValidationFocus'
 import { useNewSceneStore } from '../../../hooks/useNewScene'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
@@ -25,7 +27,14 @@ import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
-vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
+vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn(), deleteUnityDialogue: vi.fn() }))
+vi.mock('../../../api/batchValidation', () => ({
+  BATCH_VALIDATE_JOB_MIN: 20,
+  batchValidateSync: vi.fn(),
+  startBatchValidateJob: vi.fn(),
+  getBatchValidateJob: vi.fn(),
+  cancelBatchValidateJob: vi.fn(),
+}))
 vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))
 // Barre d'état (lot B) : estimation et liste des modèles, hors sujet ici.
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn().mockRejectedValue(new Error('hors test')) }))
@@ -1404,5 +1413,84 @@ describe('SceneShell — reprise de l’Accueil (story 20.26, lot A)', () => {
     renderShell('/scene')
     const [row] = await screen.findAllByTestId('scene-home-item')
     expect(row).toHaveStyle({ display: 'flex', flexDirection: 'column' })
+  })
+})
+
+describe('SceneShell — fonctions de la liste dans l’Accueil (story 20.26, lot C)', () => {
+  beforeEach(() => {
+    resetSceneHomeStore()
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    vi.clearAllMocks()
+  })
+
+  it('auteur : cases ; invité : aucune case, l’Accueil reste lisible', async () => {
+    const { unmount } = renderShell('/scene')
+    const home = await screen.findByTestId('scene-home')
+    expect(await within(home).findAllByTestId('scene-home-item-checkbox')).toHaveLength(3)
+    unmount()
+
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderShell('/scene')
+    const guestHome = await screen.findByTestId('scene-home')
+    expect(await within(guestHome).findAllByTestId('scene-home-item')).toHaveLength(3)
+    expect(within(guestHome).queryAllByTestId('scene-home-item-checkbox')).toHaveLength(0)
+  })
+
+  it('suppression par le menu d’une scène : le classeur et l’Accueil relisent le listing', async () => {
+    const deletable = SCENES.map((s) => ({
+      ...s,
+      capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true },
+    }))
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: deletable, total: 3 })
+    vi.mocked(unityDialoguesAPI.deleteUnityDialogue).mockResolvedValue(undefined as never)
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderShell('/scene')
+    const home = await screen.findByTestId('scene-home')
+    await within(home).findAllByTestId('scene-home-row')
+    const calls = vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length
+    vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({
+      dialogues: deletable.filter((s) => s.filename !== 'korga.json'),
+      total: 2,
+    })
+    fireEvent.contextMenu(within(home).getAllByTestId('scene-home-row')[2])
+    fireEvent.click(screen.getByTestId('dialogue-list-context-delete'))
+    await waitFor(() => expect(within(home).getAllByTestId('scene-home-item')).toHaveLength(2))
+    expect(vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length).toBeGreaterThan(calls)
+    expect(screen.getAllByTestId('scene-binder-item')).toHaveLength(2)
+    confirmSpy.mockRestore()
+  })
+
+  it('rapport de validation : « ouvrir » mène à la scène en vue Graphe, nœud fautif en attente', async () => {
+    const setPendingValidationFocusSpy = vi.spyOn(pendingValidationFocus, 'setPendingValidationFocus')
+    vi.mocked(batchValidationAPI.batchValidateSync).mockResolvedValue({
+      items: [
+        {
+          document_id: 'korga',
+          status: 'invalid',
+          issues: [{ type: 'x', message: 'Lien cassé', severity: 'error', source: 'graph', node_id: 'node-7' }],
+          validated_at: '',
+        },
+      ],
+      cancelled: false,
+      started_at: '',
+      finished_at: '',
+      valid_count: 0,
+      invalid_count: 1,
+      skipped_count: 0,
+    })
+    renderShell('/scene')
+    const home = await screen.findByTestId('scene-home')
+    fireEvent.click(
+      await within(home).findByRole('checkbox', { name: "Sélectionner « Rencontre initiale avec Korga l'Effritée »" }),
+    )
+    fireEvent.click(within(home).getByRole('button', { name: 'Valider' }))
+    fireEvent.click(await screen.findByRole('button', { name: /korga — invalid/ }))
+    await waitFor(() => expect(location()).toBe('/scene?scene=korga&vue=graphe'))
+    expect(setPendingValidationFocusSpy).toHaveBeenCalledWith('node-7')
   })
 })

@@ -10,6 +10,8 @@
  * vues ; chargement en filets pour la liste des scènes comme pour la scène.
  * Story 20.24 (lot A) : vue Jouer (ALT+3) ; la partie recopie son chemin dans le Script.
  * Story 20.26 (lot A) : tant qu'une scène est ouverte, sa reprise est gardée pour l'Accueil.
+ * Lot C : l'Accueil relit le classeur après une suppression et ouvre une scène depuis le rapport
+ * de validation, sur son nœud fautif.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -54,6 +56,7 @@ import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import type { SceneResume } from '../../../utils/sceneResume'
+import { setPendingValidationFocus } from '../../../utils/pendingValidationFocus'
 import {
   AVAILABLE_SCENE_VIEWS,
   buildSceneHref,
@@ -438,6 +441,18 @@ export function SceneShell() {
     (scene: UnityDialogueMetadata) => navigate(buildSceneHref(scene.filename)),
     [navigate],
   )
+  // Rapport de validation : la scène en vue Graphe ; `useDialogueLoader` y sélectionne le nœud.
+  const openValidatedScene = useCallback(
+    (documentId: string, focusNodeId?: string) => {
+      setPendingValidationFocus(focusNodeId)
+      navigate(buildSceneHref(documentId))
+    },
+    [navigate],
+  )
+  const reloadScenes = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY }),
+    [queryClient],
+  )
   // « REPRENDRE » : la scène dans la vue où elle a été laissée ; le Script y relit son chemin gardé.
   const resumeScene = useCallback(
     (resume: SceneResume) => navigate(buildSceneHref(resume.sceneId, resume.view)),
@@ -624,6 +639,9 @@ export function SceneShell() {
                 notice={sceneMissing ? MISSING_SCENE_MESSAGE : null}
                 compact={layout.compact}
                 onShownChange={setHomeShown}
+                canWrite={!isGuest}
+                onScenesChanged={reloadScenes}
+                onOpenSceneAt={openValidatedScene}
               />
             )
           )}

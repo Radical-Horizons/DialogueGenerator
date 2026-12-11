@@ -4,11 +4,21 @@
  * (dernière scène laissée, `ui.sceneResume`), puis une ligne par scène : titre, extrait,
  * comptes, date et distribution. Barre « Filtrer et trier » (lot B) : filtrage et tri dans le
  * front sur le listing chargé, plus les ids de la recherche plein texte du serveur ; les totaux
- * et « REPRENDRE » portent toujours sur toute la liste. Gestion des collections et lots : lot C.
+ * et « REPRENDRE » portent toujours sur toute la liste. Lot C : fonctions de la liste des
+ * dialogues (`useDialogueBatchActions`) — case de sélection dans la marge de chaque ligne, barre
+ * « n SÉLECTIONNÉES », « Exports ▾ », actions du menu Collection, menu d'une scène (clic droit
+ * ou « ⋯ »). Invité : ni case, ni barre, ni écriture de collection.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { listCollections } from '../../../api/collections'
+import { useToast } from '../../shared'
+import { toDocumentId } from '../../../hooks/useBatchUnityExport'
+import { useDialogueBatchActions } from '../../../hooks/useDialogueBatchActions'
+import { BatchExportSummaryBanner } from '../../unityDialogues/BatchExportSummaryBanner'
+import { DialogueBatchDialogs } from '../../unityDialogues/DialogueBatchDialogs'
+import { DialogueListContextMenu } from '../../unityDialogues/DialogueListContextMenu'
+import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
 import { searchUnityDialogues } from '../../../api/dialogueSearch'
 import { useSceneHomeStore } from '../../../store/sceneHomeStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
@@ -18,6 +28,7 @@ import { formatSceneLeftAt, readSceneResume, type SceneResume } from '../../../u
 import {
   redesignAccent,
   redesignControl,
+  redesignFocus,
   redesignFont,
   redesignHairline,
   redesignSpeaker,
@@ -26,7 +37,8 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { isSameScene } from './sceneRoute'
-import { SceneHomeFilterBar } from './SceneHomeFilterBar'
+import { SceneHomeFilterBar, type SceneHomeCollectionActions } from './SceneHomeFilterBar'
+import { SceneHomeExportsMenu, SceneHomeSelectionBar } from './SceneHomeSelectionBar'
 import {
   filterScenes,
   liftVanishedFilters,
@@ -77,6 +89,12 @@ export interface SceneHomeProps {
   compact?: boolean
   /** Pied de la barre d'état : « TOUTES LES SCÈNES AFFICHÉES » ou « n SUR N AFFICHÉES » ; `null` sans liste. */
   onShownChange?: (label: string | null) => void
+  /** Compte écrivain : cases, barre de sélection, gestes de lot, écriture des collections. */
+  canWrite?: boolean
+  /** Une scène a été supprimée par son menu : le listing se relit. */
+  onScenesChanged?: () => unknown
+  /** « Ouvrir » d'une erreur du rapport de validation : la scène, son nœud fautif sélectionné. */
+  onOpenSceneAt?: (documentId: string, focusNodeId?: string) => void
 }
 
 const monoMeta: CSSProperties = {
@@ -305,34 +323,155 @@ const excerptClamp: CSSProperties = {
   color: redesignText.secondary,
 }
 
+/** Case de 16 px (`control.border`) ; cochée, elle porte aussi un ✓ : jamais la couleur seule. */
+function SceneCheckbox({
+  checked,
+  title,
+  compact,
+  onChange,
+}: {
+  checked: boolean
+  title: string
+  compact: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const [keyboardFocus, setKeyboardFocus] = useState(false)
+  const size = compact ? 44 : 24
+  return (
+    <label
+      data-testid="scene-home-item-check"
+      style={{
+        position: compact ? 'relative' : 'absolute',
+        ...(compact ? {} : { left: -38, top: 20 }),
+        width: size,
+        height: size,
+        flex: 'none',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        cursor: 'pointer',
+      }}
+    >
+      <input
+        type="checkbox"
+        data-testid="scene-home-item-checkbox"
+        aria-label={`Sélectionner « ${title} »`}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        onFocus={() => setKeyboardFocus(lastInteractionWasKeyboard())}
+        onBlur={() => setKeyboardFocus(false)}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, opacity: 0, cursor: 'pointer' }}
+      />
+      <span
+        aria-hidden="true"
+        style={{
+          width: 16,
+          height: 16,
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 4,
+          border: `1px solid ${checked ? redesignAccent.fill : redesignControl.border}`,
+          background: checked ? redesignAccent.fill : 'transparent',
+          color: '#ffffff',
+          fontSize: '11px',
+          lineHeight: 1,
+          pointerEvents: 'none',
+          ...(keyboardFocus ? { outline: `2px solid ${redesignFocus.ring}`, outlineOffset: 2 } : {}),
+        }}
+      >
+        {checked ? '✓' : ''}
+      </span>
+    </label>
+  )
+}
+
+interface SceneMenuRequest {
+  scene: UnityDialogueMetadata
+  clientX: number
+  clientY: number
+  /** Ouvert par « ⋯ » ou au clavier : le focus entre dans le menu et revient là à la fermeture. */
+  returnFocus: HTMLElement | null
+}
+
 function SceneRow({
   scene,
   compact,
   onOpen,
+  selection,
+  menuOpen,
+  onOpenMenu,
+  onCloseMenu,
 }: {
   scene: UnityDialogueMetadata
   compact: boolean
   onOpen: () => void
+  /** Absent pour l'invité : pas de case. */
+  selection?: { checked: boolean; onChange: (checked: boolean) => void }
+  menuOpen: boolean
+  onOpenMenu: (request: SceneMenuRequest) => void
+  onCloseMenu: () => void
 }) {
+  const [hover, setHover] = useState(false)
+  const [focusWithin, setFocusWithin] = useState(false)
   const excerpt = sceneExcerptView(scene.excerpt)
   const meta = sceneMetaParts(scene)
   const cast = sceneCast(scene)
+  const title = getDialogueDisplayTitle(scene)
+  const menuShown = compact || hover || focusWithin || menuOpen
   return (
-    <li style={{ borderBottom: `1px solid ${redesignHairline.standard}` }}>
+    <li
+      data-testid="scene-home-row"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onFocus={() => setFocusWithin(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false)
+      }}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        // Touche menu ou MAJ+F10 : le menu prend le focus et le rend à l'élément de la ligne.
+        let returnFocus: HTMLElement | null = null
+        if (lastInteractionWasKeyboard()) {
+          const focused = document.activeElement
+          returnFocus =
+            focused instanceof HTMLElement && event.currentTarget.contains(focused)
+              ? focused
+              : event.currentTarget.querySelector<HTMLElement>('[data-testid="scene-home-item"]')
+        }
+        onOpenMenu({ scene, clientX: event.clientX, clientY: event.clientY, returnFocus })
+      }}
+      style={{
+        position: 'relative',
+        borderBottom: `1px solid ${redesignHairline.standard}`,
+        ...(compact
+          ? {
+              display: 'grid',
+              gridTemplateColumns: `${selection ? '44px ' : ''}minmax(0, 1fr) 44px`,
+              alignItems: 'start',
+              columnGap: 5,
+            }
+          : {}),
+      }}
+    >
+      {selection && (
+        <SceneCheckbox checked={selection.checked} title={title} compact={compact} onChange={selection.onChange} />
+      )}
       <button
         type="button"
         data-testid="scene-home-item"
         onClick={onOpen}
         style={{
-          width: 'calc(100% + 28px)',
-          margin: '0 -14px',
+          width: compact ? '100%' : 'calc(100% + 28px)',
+          margin: compact ? 0 : '0 -14px',
           boxSizing: 'border-box',
           display: compact ? 'flex' : 'grid',
           flexDirection: 'column',
           gridTemplateColumns: 'minmax(0, 1fr) 210px',
           columnGap: 34,
           rowGap: 14,
-          padding: '20px 14px',
+          padding: compact ? '20px 0' : '20px 14px',
           border: 'none',
           borderRadius: 6,
           background: 'transparent',
@@ -344,7 +483,7 @@ function SceneRow({
       >
         <span style={{ display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
           <span style={{ fontFamily: redesignFont.serif, fontSize: '20px', lineHeight: 1.2, color: redesignText.strong }}>
-            {getDialogueDisplayTitle(scene)}
+            {title}
           </span>
           {excerpt?.kind === 'speech' && (
             <span
@@ -394,6 +533,45 @@ function SceneRow({
           </span>
         )}
       </button>
+      <button
+        type="button"
+        data-testid="scene-home-item-menu"
+        aria-label={`Actions sur « ${title} »`}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onMouseDown={(event) => {
+          // Le menu ouvert se ferme au `mousedown` hors de lui : le clic qui suit le rouvrirait.
+          if (menuOpen) event.stopPropagation()
+        }}
+        onClick={(event) => {
+          if (menuOpen) {
+            onCloseMenu()
+            return
+          }
+          const rect = event.currentTarget.getBoundingClientRect()
+          onOpenMenu({ scene, clientX: rect.right - 220, clientY: rect.bottom + 5, returnFocus: event.currentTarget })
+        }}
+        style={{
+          ...(compact ? { position: 'relative' } : { position: 'absolute', right: -38, top: 20 }),
+          width: compact ? 44 : 24,
+          height: compact ? 44 : 24,
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 0,
+          border: `1px solid ${menuOpen ? redesignControl.border : 'transparent'}`,
+          borderRadius: 6,
+          background: 'transparent',
+          color: redesignText.secondary,
+          fontSize: '15px',
+          lineHeight: 1,
+          cursor: 'pointer',
+          opacity: menuShown ? 1 : 0,
+        }}
+      >
+        <span aria-hidden="true">⋯</span>
+      </button>
     </li>
   )
 }
@@ -401,7 +579,7 @@ function SceneRow({
 function isInteractive(el: Element): boolean {
   return (
     el.closest(
-      'input, textarea, select, button, a[href], [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="combobox"], [role="button"]',
+      'input, textarea, select, button, a[href], [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"], [role="button"]',
     ) !== null
   )
 }
@@ -418,8 +596,13 @@ export function SceneHome({
   notice,
   compact = false,
   onShownChange,
+  canWrite = false,
+  onScenesChanged,
+  onOpenSceneAt,
 }: SceneHomeProps) {
   const homeRef = useRef<HTMLElement>(null)
+  const toast = useToast()
+  const queryClient = useQueryClient()
   const filters = useSceneHomeStore((s) => s.filters)
   const sort = useSceneHomeStore((s) => s.sort)
   const setFilters = useSceneHomeStore((s) => s.setFilters)
@@ -482,6 +665,73 @@ export function SceneHome({
     if (patch) setFilters(patch)
   }, [scenes, collections, collectionsSettled, characters, authors, setFilters])
 
+  const visibleIds = useMemo(() => visible.map((scene) => toDocumentId(scene.filename)), [visible])
+  const listedIds = useMemo(() => (scenes ?? []).map((scene) => toDocumentId(scene.filename)), [scenes])
+  const refreshCollections = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: SCENE_HOME_COLLECTIONS_QUERY_KEY }),
+    [queryClient],
+  )
+  const liftDeletedCollection = useCallback(
+    (collectionId: string) => {
+      if (useSceneHomeStore.getState().filters.collectionId === collectionId) setFilters({ collectionId: null })
+    },
+    [setFilters],
+  )
+  const openFromReport = useCallback(
+    (documentId: string, focusNodeId?: string) => {
+      if (onOpenSceneAt) {
+        onOpenSceneAt(documentId, focusNodeId)
+        return
+      }
+      const match = scenes?.find((scene) => toDocumentId(scene.filename) === documentId)
+      if (match) onOpenScene(match)
+    },
+    [onOpenSceneAt, onOpenScene, scenes],
+  )
+  const batchActions = useDialogueBatchActions({
+    toast,
+    visibleDocumentIds: visibleIds,
+    listedDocumentIds: listedIds,
+    onOpenFromReport: openFromReport,
+    refreshCollections,
+    onCollectionDeleted: liftDeletedCollection,
+  })
+  const collectionActions = useMemo<SceneHomeCollectionActions | undefined>(
+    () =>
+      canWrite
+        ? {
+            create: batchActions.createCollection,
+            update: batchActions.updateCollection,
+            delete: batchActions.deleteCollection,
+          }
+        : undefined,
+    [canWrite, batchActions.createCollection, batchActions.updateCollection, batchActions.deleteCollection],
+  )
+  const [menu, setMenu] = useState<SceneMenuRequest | null>(null)
+  const menuRef = useRef(menu)
+  menuRef.current = menu
+  const focusFirstScene = useCallback(() => {
+    homeRef.current?.querySelector<HTMLElement>('[data-testid="scene-home-item"]')?.focus()
+  }, [])
+  const closeMenu = useCallback(() => {
+    const returnFocus = menuRef.current?.returnFocus
+    setMenu(null)
+    if (!returnFocus) return
+    if (returnFocus.isConnected) returnFocus.focus()
+    else focusFirstScene()
+  }, [focusFirstScene])
+  // Scène supprimée : sa ligne peut disparaître après la fermeture du menu, et le focus avec elle.
+  // Le listing relu sans elle rend le focus à la liste plutôt qu'à la page (où ↵ reprendrait une
+  // scène) ; le drapeau ne vit que jusqu'à cette relecture.
+  const refocusAfterDeleteRef = useRef(false)
+  useEffect(() => {
+    if (!refocusAfterDeleteRef.current) return
+    refocusAfterDeleteRef.current = false
+    const el = document.activeElement
+    if (el && el !== document.body && el.isConnected) return
+    focusFirstScene()
+  }, [scenes, focusFirstScene])
+
   // Recherche serveur en attente : son résultat peut encore ajouter des scènes.
   const searchPending = trimmedQuery !== '' && (debouncedQuery !== trimmedQuery || searchQuery.isFetching)
   const shownLabel = scenes && scenes.length > 0 ? sceneHomeShownLabel(visible.length, scenes.length) : null
@@ -512,6 +762,7 @@ export function SceneHome({
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       const run = resumeRef.current
       if (!run) return
+      if (document.querySelector('[aria-modal="true"], [role="alertdialog"]')) return
       const el = document.activeElement
       const onHome = !el || el === document.body || (homeRef.current?.contains(el) && !isInteractive(el))
       if (!onHome) return
@@ -628,11 +879,21 @@ export function SceneHome({
               </span>
             )}
           </div>
-          {onCreateScene ? (
-            <NewSceneButton onClick={onCreateScene} creating={creating} />
-          ) : (
-            <p style={{ ...secondaryText, fontSize: '12.5px' }}>{SCENE_HOME_READ_ONLY}</p>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 20 }}>
+            {hasList && (
+              <SceneHomeExportsMenu
+                compact={compact}
+                onOpenLogs={() => batchActions.setShowExportLogsPanel(true)}
+                onOpenExportOptions={() => batchActions.batch.setShowOptionsPanel(true)}
+                onOpenDownloadOptions={() => batchActions.setShowDownloadOptionsPanel(true)}
+              />
+            )}
+            {onCreateScene ? (
+              <NewSceneButton onClick={onCreateScene} creating={creating} />
+            ) : (
+              <p style={{ ...secondaryText, fontSize: '12.5px' }}>{SCENE_HOME_READ_ONLY}</p>
+            )}
+          </div>
         </div>
         {createError && <ErrorLine message={createError} />}
         {noticeLine}
@@ -653,9 +914,35 @@ export function SceneHome({
           authors={authors}
           counts={counts}
           compact={compact}
+          collectionActions={collectionActions}
         />
       ) : (
         <div aria-hidden="true" style={{ flex: 'none', borderTop: `1px solid ${redesignHairline.standard}` }} />
+      )}
+      {canWrite && hasList && batchActions.checkedCount > 0 && (
+        <SceneHomeSelectionBar
+          count={batchActions.checkedCount}
+          allSelected={batchActions.allVisibleChecked}
+          collections={collections}
+          busy={batchActions.batchValidation.isValidating || batchActions.batch.isBatchExporting}
+          addingToCollection={batchActions.isAddingToCollection}
+          compact={compact}
+          onToggleSelectAll={batchActions.toggleSelectAll}
+          onValidate={batchActions.startValidate}
+          onPreview={() => void batchActions.startPreview()}
+          onExport={batchActions.startExport}
+          onAddToCollection={(collectionId) => void batchActions.addCheckedToCollection(collectionId)}
+          onClear={batchActions.clearSelection}
+        />
+      )}
+      {batchActions.batch.batchSummary && (
+        <BatchExportSummaryBanner
+          summary={batchActions.batch.batchSummary}
+          isDownloading={batchActions.isBatchDownloading}
+          onDismiss={batchActions.batch.dismissSummary}
+          onRetryFailed={() => void batchActions.batch.retryFailedExports()}
+          onDownloadAll={() => void batchActions.downloadAllExported()}
+        />
       )}
       <div
         style={{
@@ -709,12 +996,52 @@ export function SceneHome({
         )}
         {visible.length > 0 && (
           <ol aria-label="Toutes les scènes" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {visible.map((scene) => (
-              <SceneRow key={scene.filename} scene={scene} compact={compact} onOpen={() => onOpenScene(scene)} />
-            ))}
+            {visible.map((scene) => {
+              const documentId = toDocumentId(scene.filename)
+              return (
+                <SceneRow
+                  key={scene.filename}
+                  scene={scene}
+                  compact={compact}
+                  onOpen={() => onOpenScene(scene)}
+                  selection={
+                    canWrite
+                      ? {
+                          checked: batchActions.isChecked(documentId),
+                          onChange: (checked) => batchActions.setChecked(documentId, checked),
+                        }
+                      : undefined
+                  }
+                  menuOpen={menu?.scene.filename === scene.filename}
+                  onOpenMenu={setMenu}
+                  onCloseMenu={closeMenu}
+                />
+              )
+            })}
           </ol>
         )}
       </div>
+      {menu && (
+        <DialogueListContextMenu
+          key={menu.scene.filename}
+          state={{ dialogue: menu.scene, clientX: menu.clientX, clientY: menu.clientY }}
+          autoFocusFirstItem={menu.returnFocus !== null}
+          onClose={closeMenu}
+          onSelect={onOpenScene}
+          onValidateSchema={batchActions.validateDocumentSchema}
+          onDownload={(scene) => void batchActions.downloadDialogue(scene)}
+          onDeleted={
+            onScenesChanged
+              ? async () => {
+                  refocusAfterDeleteRef.current = true
+                  await onScenesChanged()
+                }
+              : undefined
+          }
+          onDeleteError={(message) => toast(`Suppression impossible : ${message}`, 'error')}
+        />
+      )}
+      <DialogueBatchDialogs actions={batchActions} visibleCount={visible.length} />
     </section>
   )
 }

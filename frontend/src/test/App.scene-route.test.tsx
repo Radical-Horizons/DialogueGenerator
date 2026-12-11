@@ -1,6 +1,7 @@
 /**
  * Story 20.5, lot A — la route `/scene` monte l'enveloppe de la scène, sans `MainLayout` ;
  * `/` reste inchangé. Story 20.7, lot B : `/graph-editor(/:id)` redirige vers la scène.
+ * Story 20.26, lot C : `/unity-dialogues` redirige vers l'Accueil des scènes.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -35,9 +36,6 @@ vi.mock('../components/layout/Dashboard', () => ({
   Dashboard: () => <div>dashboard</div>,
 }))
 
-vi.mock('../components/unityDialogues/UnityDialoguesPage', () => ({
-  UnityDialoguesPage: () => <div>unity</div>,
-}))
 
 vi.mock('../components/fiches/GddFichesPage', () => ({
   GddFichesPage: () => <div>gdd-fiches</div>,
@@ -118,6 +116,18 @@ describe('Route /scene', () => {
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.search).toBe('?scene=forgeron&vue=graphe')
+  })
+
+  it('`/unity-dialogues` → Accueil des scènes, sans entrée d’historique (20.26 lot C)', async () => {
+    window.history.pushState({}, '', '/usage')
+    window.history.pushState({}, '', '/unity-dialogues')
+    const length = window.history.length
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('')
+    expect(window.history.length).toBe(length)
   })
 
   it('`/graph-editor` → Accueil des scènes', async () => {

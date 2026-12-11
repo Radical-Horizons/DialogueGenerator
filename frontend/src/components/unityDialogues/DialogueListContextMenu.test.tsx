@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { DialogueListContextMenu } from './DialogueListContextMenu'
@@ -107,5 +107,33 @@ describe('DialogueListContextMenu', () => {
     )
 
     expect(screen.queryByTestId('dialogue-list-context-delete')).not.toBeInTheDocument()
+  })
+
+  it('clavier : le focus entre au premier élément ; ↓, ↑ (qui boucle), Début et Fin le déplacent', () => {
+    render(
+      <DialogueListContextMenu
+        state={{ dialogue, clientX: 100, clientY: 120 }}
+        autoFocusFirstItem
+        onClose={vi.fn()}
+        onSelect={vi.fn()}
+        onValidateSchema={vi.fn()}
+        onDownload={vi.fn()}
+      />,
+    )
+    const menu = screen.getByRole('menu')
+    const items = screen.getAllByRole('menuitem')
+    expect(items).toHaveLength(4)
+    expect(items[0]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(items[1]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'ArrowUp' })
+    fireEvent.keyDown(menu, { key: 'ArrowUp' })
+    expect(items[3]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(items[0]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'End' })
+    expect(items[3]).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'Home' })
+    expect(items[0]).toHaveFocus()
   })
 })

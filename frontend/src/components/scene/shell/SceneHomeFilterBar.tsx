@@ -3,9 +3,12 @@
  * Collection, Personnage, « Plus ▾ » (Date, Auteur), puces ÉTAT, Tri. Les menus sont des
  * `<select>` natifs sous un habillage de bouton : clavier et tactile du système. Une ligne de
  * 48 px au bureau ; au téléphone la barre passe à la ligne et chaque cible fait 44 px.
+ * Lot C : le menu Collection porte aussi, hors invité, « Nouvelle collection… » et, sur la
+ * collection filtrée, « Modifier « X »… » et « Supprimer « X »… » (fenêtres de `CollectionManager`).
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { DialogueCollection } from '../../../api/collections'
+import type { CollectionWritePayload, DialogueCollection } from '../../../api/collections'
+import { CollectionDeleteDialog, CollectionFormDialog } from '../../unityDialogues/CollectionManager'
 import { DIALOGUE_DATE_PERIOD_LABELS, type DialogueDatePeriod } from '../../../utils/dialogueListFilters'
 import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
 import {
@@ -24,6 +27,9 @@ import { SCENE_HOME_SORT_LABELS, sceneHomeSortLabel, moreFiltersCount, type Scen
 export const SCENE_HOME_SEARCH_PLACEHOLDER = 'Titre, personnage, réplique…'
 export const SCENE_HOME_NO_COLLECTION = 'aucune collection'
 export const SCENE_HOME_MORE_PANEL_WIDTH = 240
+export const SCENE_HOME_NEW_COLLECTION = 'Nouvelle collection…'
+/** Valeurs des entrées d'action du menu Collection : jamais un id de collection. */
+const COLLECTION_ACTION = { create: '__collection-new', edit: '__collection-edit', delete: '__collection-delete' } as const
 /** Marge gardée au bord de la fenêtre par le panneau « Plus ». */
 const VIEWPORT_MARGIN = 14
 
@@ -39,6 +45,15 @@ export interface SceneHomeFilterBarProps {
   /** Comptes des puces, sur toute la liste. */
   counts: { pending: number; openSlots: number }
   compact?: boolean
+  /** Écriture des collections ; absent pour l'invité (lecture et filtre seulement). */
+  collectionActions?: SceneHomeCollectionActions
+}
+
+export interface SceneHomeCollectionActions {
+  /** Chacune lève en cas d'échec : le message s'affiche, rien n'est changé. */
+  create: (payload: CollectionWritePayload) => Promise<void>
+  update: (collectionId: string, payload: CollectionWritePayload) => Promise<void>
+  delete: (collection: DialogueCollection) => Promise<void>
 }
 
 const DATE_PERIODS = Object.keys(DIALOGUE_DATE_PERIOD_LABELS) as DialogueDatePeriod[]
@@ -338,14 +353,39 @@ function MoreFilters({ authors, compact }: { authors: readonly SceneHomeOption[]
   )
 }
 
-export function SceneHomeFilterBar({ collections, characters, authors, counts, compact = false }: SceneHomeFilterBarProps) {
+export function SceneHomeFilterBar({
+  collections,
+  characters,
+  authors,
+  counts,
+  compact = false,
+  collectionActions,
+}: SceneHomeFilterBarProps) {
   const filters = useSceneHomeStore((s) => s.filters)
   const sort = useSceneHomeStore((s) => s.sort)
   const setFilters = useSceneHomeStore((s) => s.setFilters)
   const setSort = useSceneHomeStore((s) => s.setSort)
   const [searchFocused, setSearchFocused] = useState(false)
 
-  const collectionName = collections?.find((c) => c.id === filters.collectionId)?.name
+  const activeCollection = collections?.find((c) => c.id === filters.collectionId) ?? null
+  const collectionName = activeCollection?.name
+  const [collectionForm, setCollectionForm] = useState<'create' | 'edit' | null>(null)
+  const [editedCollection, setEditedCollection] = useState<DialogueCollection | null>(null)
+  const [deletedCollection, setDeletedCollection] = useState<DialogueCollection | null>(null)
+
+  const onCollectionChange = (value: string) => {
+    if (value === COLLECTION_ACTION.create) {
+      setEditedCollection(null)
+      setCollectionForm('create')
+    } else if (value === COLLECTION_ACTION.edit) {
+      setEditedCollection(activeCollection)
+      setCollectionForm('edit')
+    } else if (value === COLLECTION_ACTION.delete) {
+      setDeletedCollection(activeCollection)
+    } else {
+      setFilters({ collectionId: value || null })
+    }
+  }
   const characterName = characters.find((c) => c.value === filters.character)?.label
   const gutter = compact ? 14 : 40
 
@@ -418,7 +458,7 @@ export function SceneHomeFilterBar({ collections, characters, authors, counts, c
         label="Collection"
         valueLabel={collectionName ?? 'toutes'}
         value={collectionName ? (filters.collectionId ?? '') : ''}
-        onChange={(value) => setFilters({ collectionId: value || null })}
+        onChange={onCollectionChange}
         testId="scene-home-collection"
         compact={compact}
       >
@@ -433,6 +473,17 @@ export function SceneHomeFilterBar({ collections, characters, authors, counts, c
             {collection.name}
           </option>
         ))}
+        {collectionActions && collections && (
+          <optgroup label="Gérer">
+            <option value={COLLECTION_ACTION.create}>{SCENE_HOME_NEW_COLLECTION}</option>
+            {activeCollection && (
+              <option value={COLLECTION_ACTION.edit}>{`Modifier « ${activeCollection.name} »…`}</option>
+            )}
+            {activeCollection && (
+              <option value={COLLECTION_ACTION.delete}>{`Supprimer « ${activeCollection.name} »…`}</option>
+            )}
+          </optgroup>
+        )}
       </MenuSelect>
       <MenuSelect
         label="Personnage"
@@ -496,6 +547,28 @@ export function SceneHomeFilterBar({ collections, characters, authors, counts, c
           </option>
         ))}
       </MenuSelect>
+      {collectionActions && collectionForm && (
+        <CollectionFormDialog
+          mode={collectionForm}
+          collection={collectionForm === 'edit' ? editedCollection : null}
+          onSubmit={(payload) =>
+            collectionForm === 'edit' && editedCollection
+              ? collectionActions.update(editedCollection.id, payload)
+              : collectionActions.create(payload)
+          }
+          onClose={() => {
+            setCollectionForm(null)
+            setEditedCollection(null)
+          }}
+        />
+      )}
+      {collectionActions && (
+        <CollectionDeleteDialog
+          collection={deletedCollection}
+          onConfirm={collectionActions.delete}
+          onClose={() => setDeletedCollection(null)}
+        />
+      )}
     </div>
   )
 }

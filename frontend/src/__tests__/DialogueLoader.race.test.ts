@@ -3,6 +3,10 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import type { UnityDialogueMetadata } from '../types/api'
+import {
+  consumePendingValidationFocus,
+  setPendingValidationFocus,
+} from '../utils/pendingValidationFocus'
 
 const toastMock = vi.fn()
 
@@ -121,5 +125,30 @@ describe('useDialogueLoader Race Conditions', () => {
     // State should still be 'second'
     expect(useGraphStore.getState().documentId).toBe('second')
     expect(useGraphStore.getState().nodes[0].id).toBe('node-second')
+  })
+
+  it('chargement par l’adresse : le nœud fautif du rapport de validation est sélectionné, puis oublié', async () => {
+    getDocumentMock.mockImplementation((id) =>
+      id === 'korga'
+        ? Promise.resolve({
+            document: {
+              nodes: [
+                { id: 'START', line: 'Début' },
+                { id: 'node-7', line: 'Fautif' },
+              ],
+            },
+            revision: 1,
+          })
+        : Promise.reject({ response: { status: 404 } }),
+    )
+    getLayoutMock.mockImplementation(() => Promise.resolve({ layout: {}, revision: 1 }))
+    setPendingValidationFocus('node-7')
+
+    renderHook(() =>
+      useDialogueLoader(toastMock, { normalizedDialogueId: 'korga', decodedDialogueId: 'korga' }),
+    )
+
+    await waitFor(() => expect(useGraphStore.getState().selectedNodeId).toBe('node-7'))
+    expect(consumePendingValidationFocus()).toBeUndefined()
   })
 })

@@ -33,7 +33,7 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
     redirectStory: '20.15',
     redirectActive: false,
   },
-  { route: '/unity-dialogues', target: { kind: 'home' }, redirectStory: '20.26', redirectActive: false },
+  { route: '/unity-dialogues', target: { kind: 'home' }, redirectStory: '20.26', redirectActive: true },
 ]
 
 /** Accueil des scènes (`/scene` sans scène). */

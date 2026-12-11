@@ -764,7 +764,3 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: "`read_trait_axes` (route `GET /api/v1/gdd-fiches/trait-axes/{id}`) ne lit que le monolithe `Axes_de_caractère.json` : découpée en shards, la base rendrait une liste vide sans rien dire (traits à 0)."
   evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-26a-accueil-liste-et-reprise.md`
-  summary: "Story 20.26, lot C (fonctions de `UnityDialogueList` dans l'Accueil) : collections (créer, modifier, supprimer, ajouter la sélection), sélection multiple et sa barre d'actions, export par lot et ses options de téléchargement, aperçu d'export, validation par lot avec ouverture de la réplique fautive, journal d'export, en réutilisant les composants existants ; `/unity-dialogues` redirige vers l'Accueil (`legacyRoutes.ts`, `redirectActive`), `e2e/unity-dialogues-crud.spec.ts` migrée, ligne « Liste des dialogues » du README § 13 cochée."
-  evidence: "découpage de la story 20.26 en trois lots validé par l'utilisateur le 2026-12-11 ; la story reste in-progress jusqu'à ce lot. Lot B livré (`spec-20-26b-accueil-filtres.md`) ; la puce « AVEC PROBLÈMES » et le compte d'erreurs de l'Accueil restent pour 20.14."

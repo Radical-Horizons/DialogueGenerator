@@ -1,6 +1,7 @@
 /**
  * Composant de dialogue de confirmation réutilisable.
  */
+import { useEffect, useId, useRef, useState } from 'react'
 import { theme } from '../../theme'
 import {
   redesignHairline,
@@ -18,6 +19,14 @@ export interface ConfirmDialogProps {
   onConfirm: () => void
   onCancel: () => void
   variant?: 'danger' | 'warning' | 'info'
+  /** ÉCHAP annule, et le focus revient à l'élément qui avait ouvert la confirmation. */
+  closeOnEscape?: boolean
+  /** Bouton qui reçoit le focus à l'ouverture. */
+  initialFocus?: 'cancel' | 'confirm'
+  /** Échec de l'action confirmée, affiché dans le dialogue sous le message. */
+  error?: string | null
+  /** `data-testid` de ce message d'échec. */
+  errorTestId?: string
 }
 
 export function ConfirmDialog({
@@ -29,7 +38,36 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   variant = 'warning',
+  closeOnEscape = false,
+  initialFocus,
+  error = null,
+  errorTestId = 'confirm-dialog-error',
 }: ConfirmDialogProps) {
+  const onCancelRef = useRef(onCancel)
+  onCancelRef.current = onCancel
+  const messageId = useId()
+  // L'élément qui ouvre se lit au rendu : à la validation, `autoFocus` a déjà déplacé le focus.
+  const [opener, setOpener] = useState<HTMLElement | null>(() => (isOpen ? focusedElement() : null))
+  const [wasOpen, setWasOpen] = useState(isOpen)
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen)
+    setOpener(isOpen ? focusedElement() : null)
+  }
+  useEffect(() => {
+    if (!isOpen || !closeOnEscape) return
+    const previous = opener
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onCancelRef.current()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      if (previous?.isConnected) previous.focus()
+    }
+  }, [isOpen, closeOnEscape, opener])
+
   if (!isOpen) return null
 
   // La confirmation est l'unique bouton plein du dialogue ; seule une action destructive
@@ -49,6 +87,10 @@ export function ConfirmDialog({
   return (
     <div
       data-testid="confirm-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-label={title}
+      aria-describedby={messageId}
       style={{
         position: 'fixed',
         top: 0,
@@ -87,6 +129,7 @@ export function ConfirmDialog({
           {title}
         </h2>
         <p
+          id={messageId}
           style={{
             margin: `0 0 ${redesignSpacing.lg}px`,
             fontSize: '13px',
@@ -96,10 +139,24 @@ export function ConfirmDialog({
         >
           {message}
         </p>
+        {error && (
+          <p
+            role="alert"
+            data-testid={errorTestId}
+            style={{
+              margin: `-${redesignSpacing.sm}px 0 ${redesignSpacing.lg}px`,
+              fontSize: '13px',
+              color: theme.state.error.color,
+            }}
+          >
+            {error}
+          </p>
+        )}
         <div style={{ display: 'flex', gap: `${redesignSpacing.sm}px`, justifyContent: 'flex-end' }}>
           <button
             type="button"
             data-testid="confirm-dialog-cancel"
+            autoFocus={initialFocus === 'cancel'}
             onClick={onCancel}
             onMouseEnter={(e) => {
               e.currentTarget.style.backgroundColor = redesignHairline.rowHover
@@ -122,6 +179,7 @@ export function ConfirmDialog({
           <button
             type="button"
             data-testid="confirm-dialog-confirm"
+            autoFocus={initialFocus === 'confirm'}
             onClick={onConfirm}
             onMouseEnter={(e) => {
               if (!isDanger) e.currentTarget.style.backgroundColor = theme.button.primary.hover.background
@@ -143,4 +201,8 @@ export function ConfirmDialog({
       </div>
     </div>
   )
+}
+
+function focusedElement(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null
 }

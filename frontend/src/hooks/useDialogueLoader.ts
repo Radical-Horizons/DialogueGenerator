@@ -549,6 +549,10 @@ export function useDialogueLoader(
         setIsLoadingDialogue(false)
         return
       }
+      const focusNodeId = consumePendingValidationFocus()
+      if (focusNodeId) {
+        useGraphStore.getState().jumpToNode(focusNodeId)
+      }
       loadInFlightRef.current = false
       setIsLoadingDialogue(false)
       const state = useGraphStore.getState()
