@@ -6,6 +6,7 @@ from services.gdd_notion_sync_mapper import (
     database_id_should_skip_page_blocks,
     is_record_empty_for_sync,
     markdown_body_to_sync_sections,
+    merge_records_by_nom,
     notion_page_to_compact_row_record,
     notion_page_to_gdd_record,
     notion_page_to_gdd_record_merge_body_and_properties,
@@ -172,3 +173,61 @@ def test_database_id_should_skip_page_blocks_vocab() -> None:
     assert not database_id_should_skip_page_blocks(
         "1886e4d2-1b45-8039-b51b-eb3826fce1b5"
     )
+
+
+def _row(nom: str, page_id: str | None, value: str) -> dict[str, object]:
+    """Ligne de base compacte (``notion_page_id`` absent si ``page_id`` est ``None``)."""
+    row: dict[str, object] = {"Nom": nom, "values": {"Valeur": value}, "sections": {}}
+    if page_id is not None:
+        row["notion_page_id"] = page_id
+    return row
+
+
+def test_merge_keeps_two_rows_with_same_name_and_different_page_ids() -> None:
+    """Même axe pour deux PJ : deux pages Notion, deux lignes (plus d'écrasement par Nom)."""
+    merged = merge_records_by_nom([], [_row("Axe A", "p1", "10"), _row("Axe A", "p2", "-20")])
+    assert [(r["notion_page_id"], r["values"]) for r in merged] == [
+        ("p1", {"Valeur": "10"}),
+        ("p2", {"Valeur": "-20"}),
+    ]
+
+
+def test_merge_replaces_the_row_of_the_same_page_id() -> None:
+    """Une page déjà extraite est remplacée à sa place, même renommée."""
+    existing = [_row("Axe A", "p1", "10"), _row("Axe A", "p2", "-20")]
+    merged = merge_records_by_nom(existing, [_row("Axe A bis", "p2", "5")])
+    assert [(r["Nom"], r["notion_page_id"], r["values"]["Valeur"]) for r in merged] == [
+        ("Axe A", "p1", "10"),
+        ("Axe A bis", "p2", "5"),
+    ]
+
+
+def test_merge_falls_back_to_name_for_a_record_without_page_id() -> None:
+    """Enregistrement ancien sans id : la nouvelle extraction le remplace par son Nom."""
+    merged = merge_records_by_nom([_row("Axe A", None, "10")], [_row("Axe A", "p1", "30")])
+    assert merged == [_row("Axe A", "p1", "30")]
+    merged = merge_records_by_nom([_row("Axe A", "p1", "10")], [_row("Axe A", None, "30")])
+    assert merged == [_row("Axe A", None, "30")]
+
+
+def test_merge_follows_a_row_that_changed_keys() -> None:
+    """Ligne remplacée qui change de clés : retrouvée par ses nouvelles clés, plus par les anciennes."""
+    existing = [_row("Axe A", None, "1"), _row("Axe B", None, "2")]
+    merged = merge_records_by_nom(
+        existing,
+        [_row("Axe A", "p1", "10"), _row("Axe A", None, "11"), _row("Axe C", "p1", "12")],
+    )
+    assert [(r["Nom"], r.get("notion_page_id"), r["values"]["Valeur"]) for r in merged] == [
+        ("Axe A", None, "11"),
+        ("Axe B", None, "2"),
+        ("Axe C", "p1", "12"),
+    ]
+
+
+def test_merge_of_many_legacy_rows_stays_linear() -> None:
+    """Milliers de lignes sans id remplacées par des lignes avec id : une passe, ordre gardé."""
+    count = 5000
+    existing = [_row(f"Fiche {i}", None, str(i)) for i in range(count)]
+    merged = merge_records_by_nom(existing, [_row(f"Fiche {i}", f"p{i}", str(-i)) for i in range(count)])
+    assert len(merged) == count
+    assert merged[1234] == _row("Fiche 1234", "p1234", "-1234")

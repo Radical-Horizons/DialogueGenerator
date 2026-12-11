@@ -84,3 +84,20 @@ export interface GddFichesSearchResponse {
   total: number
   results: GddFicheSearchHit[]
 }
+
+/** Un axe de caractère d'un personnage (vue Jouer, story 20.24 lot B). */
+export interface GddTraitAxis {
+  /** « Empathique ↔ Insensible ». */
+  axis: string
+  /** Pôle à +100. */
+  positive: string
+  /** Pôle à −100. */
+  negative: string
+  /** De −100 (pôle négatif) à +100 (pôle positif). */
+  value: number
+}
+
+export interface GddTraitAxesResponse {
+  entryId: string
+  axes: GddTraitAxis[]
+}

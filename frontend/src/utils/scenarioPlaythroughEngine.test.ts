@@ -11,6 +11,7 @@ import {
   resolvePlaythroughStep,
   getChoicePresentation,
   playthroughTestDetail,
+  traitBlockReason,
 } from './scenarioPlaythroughEngine'
 
 function dialogueNode(
@@ -149,6 +150,60 @@ describe('scenarioPlaythroughEngine', () => {
       )
       expect(playthroughTestDetail('Raison+Artisanat', { attributes: {}, skills: {} })).toBeNull()
       expect(playthroughTestDetail(undefined, { attributes: {}, skills: {} })).toBeNull()
+    })
+
+    describe('exigences de trait (lot B)', () => {
+      const ctx = (traits?: Record<string, number>, flags: Record<string, boolean> = {}) => ({
+        evalState: { flags, reputation: {} },
+        gameSystemsState: gameSystems,
+        visitedChoiceKeys: {},
+        forcedSkillCheckIssue: null,
+        ...(traits ? { traits, playerName: 'Uresaïr' } : {}),
+      })
+      const choice = { text: 'Suturer', traitRequirements: [{ trait: 'Loyal', minValue: 2 }, { trait: 'Empathique', minValue: 5 }] }
+
+      it('raison du premier trait en défaut, nom du PJ, signe moins typographique', () => {
+        expect(traitBlockReason(choice.traitRequirements, { Loyal: 3, Empathique: 3 }, 'Uresaïr')).toBe(
+          'EMPATHIQUE ≥ 5 — URESAÏR : 3',
+        )
+        expect(traitBlockReason(choice.traitRequirements, { Loyal: -20 })).toBe('LOYAL ≥ 2 — PJ : −20')
+        expect(traitBlockReason(choice.traitRequirements, { Loyal: 2, Empathique: 20 })).toBeUndefined()
+        expect(traitBlockReason([{ trait: ' ', minValue: 5 }], {})).toBeUndefined()
+      })
+
+      it('verrou trait_blocked seulement quand les traits sont fournis (la surimpression ne change pas)', () => {
+        const locked = getChoicePresentation('START', 0, choice, ctx({ Loyal: 3, Empathique: 3 }))
+        expect(locked).toMatchObject({ status: 'trait_blocked', selectable: false, disabledReason: 'EMPATHIQUE ≥ 5 — URESAÏR : 3' })
+        expect(getChoicePresentation('START', 0, choice, ctx()).selectable).toBe(true)
+        expect(getChoicePresentation('START', 0, choice, ctx({ Loyal: 3, Empathique: 20 })).selectable).toBe(true)
+      })
+
+      it('visibilité et effort gardent la priorité sur la raison du trait', () => {
+        const masked = getChoicePresentation(
+          'START',
+          0,
+          {
+            ...choice,
+            visibilityConditions: { combinator: 'AND', items: [{ kind: 'flag_bool', flagId: 'MetGrish', equals: true }] },
+          },
+          ctx({}, { MetGrish: false }),
+        )
+        expect(masked.status).toBe('masked')
+        const effort = getChoicePresentation('START', 0, { ...choice, effortCost: 99 }, ctx({}))
+        expect(effort.status).toBe('effort_blocked')
+      })
+
+      it('applyPlaythroughChoice ne revérifie les traits que si on les lui passe', () => {
+        const nodes = [
+          { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { choices: [{ ...choice, targetNode: 'B' }] } },
+          dialogueNode('B', 'b'),
+        ] as Node[]
+        const graph = { nodes, edges: [] as Edge[] }
+        const state = { flags: {}, reputation: {} }
+        expect('error' in applyPlaythroughChoice('START', 0, graph, state, gameSystems, undefined, null)).toBe(false)
+        const refused = applyPlaythroughChoice('START', 0, graph, state, gameSystems, undefined, null, { traits: {} })
+        expect(refused).toEqual({ error: 'LOYAL ≥ 2 — PJ : 0' })
+      })
     })
   })
 })

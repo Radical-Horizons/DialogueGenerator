@@ -1,7 +1,8 @@
 /**
  * Choix de la réplique courante (board `Jouer`) : numérotés de 1 à 9, puces mécaniques, état
  * (SUITE ÉCRITE…) et « ✓ TESTÉ » pour un choix déjà joué dans la session. Un choix verrouillé est
- * grisé, cadenas et raison en clair ; une réponse vide renvoie au Script.
+ * grisé, cadenas et raison en clair ; une réponse vide renvoie au Script. Une puce de trait
+ * satisfaite devient « EMPATHIQUE ≥ 5 ✓ » (lot B, vue Jouer seulement).
  */
 import {
   redesignAccent,
@@ -13,7 +14,8 @@ import {
 } from '../../../theme/redesignTokens'
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import type { PlayChoiceView } from '../../../utils/playthroughReplay'
-import { choiceState, scriptChoiceChipItems } from '../../../utils/scriptPath'
+import { traitBlockReason } from '../../../utils/scenarioPlaythroughEngine'
+import { choiceState, scriptChoiceChipItems, type ScriptChoice } from '../../../utils/scriptPath'
 import { monoText } from '../script/scriptModel'
 
 const keyBox = (dashed: boolean) => ({
@@ -43,6 +45,15 @@ const rowGrid = {
   fontFamily: 'inherit',
 }
 
+/** Puce de trait (`trait-<index>`) satisfaite par les traits du PJ. */
+function traitChipSatisfied(choice: ScriptChoice, anchor: string, traits: Record<string, number>): boolean {
+  const match = /^trait-(\d+)$/.exec(anchor)
+  if (!match) return false
+  const requirement = choice.traitRequirements?.[Number(match[1])]
+  if (!requirement?.trait?.trim()) return false
+  return traitBlockReason([requirement], traits) === undefined
+}
+
 function LockIcon() {
   return (
     <svg aria-hidden="true" width="10" height="11" viewBox="0 0 10 11" fill="none" stroke="currentColor" strokeWidth="1.2">
@@ -56,12 +67,15 @@ export function PlayChoices({
   playerName,
   choices,
   tested,
+  traits,
   onChoose,
   onOpenEmpty,
 }: {
   playerName: string
   choices: PlayChoiceView[]
   tested: Record<string, true>
+  /** Traits du PJ de la partie : une puce de trait satisfaite prend « ✓ ». */
+  traits: Record<string, number>
   onChoose: (choice: PlayChoiceView) => void
   /** Réponse vide : l'écrire dans le Script. */
   onOpenEmpty: () => void
@@ -161,24 +175,28 @@ export function PlayChoices({
                     <DialogueLineText text={choice.text} />
                   </span>
                   <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
-                    {chips.map((chip) => (
-                      <span
-                        key={chip.anchor}
-                        style={{
-                          ...monoText(10, '0.06em'),
-                          height: 20,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          padding: '0 7px',
-                          borderRadius: 99,
-                          border: `1px solid ${redesignPalette.border}`,
-                          color: redesignText.muted,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {chip.label}
-                      </span>
-                    ))}
+                    {chips.map((chip) => {
+                      const ok = traitChipSatisfied(choice.choice, chip.anchor, traits)
+                      return (
+                        <span
+                          key={chip.anchor}
+                          data-testid={ok ? 'play-chip-ok' : undefined}
+                          style={{
+                            ...monoText(10, '0.06em'),
+                            height: 20,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            padding: '0 7px',
+                            borderRadius: 99,
+                            border: `1px solid ${ok ? redesignState.okBorder : redesignPalette.border}`,
+                            color: ok ? redesignState.ok : redesignText.muted,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {ok ? `${chip.label} ✓` : chip.label}
+                        </span>
+                      )
+                    })}
                     <span style={{ flex: 1 }} />
                     {tested[choice.key] && (
                       <span style={{ ...monoText(10, '0.06em'), color: redesignAccent.text, whiteSpace: 'nowrap' }}>✓ TESTÉ</span>

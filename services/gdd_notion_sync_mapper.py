@@ -1,7 +1,8 @@
 """Transformation Notion → enregistrement GDD minimal (Nom + sections)."""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, MutableSequence, Optional, Sequence, Tuple
+import bisect
+from typing import Any, Callable, Dict, List, Mapping, MutableSequence, Optional, Sequence, Tuple
 
 from services.gdd_sections_split import (
     normalize_notion_enhanced_markdown_for_section_split,
@@ -352,7 +353,12 @@ def merge_records_by_nom(
     existing: MutableSequence[Dict[str, Any]],
     new_records: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    """Fusionne des enregistrements : même Nom remplace la première occurrence.
+    """Fusionne des enregistrements : même page Notion remplace l'enregistrement existant.
+
+    La clé est ``notion_page_id`` quand les deux enregistrements l'ont : deux lignes d'une
+    base peuvent porter le même ``Nom`` (« Axes de caractère » : le même axe pour deux PJ)
+    et ne doivent pas s'écraser. Repli sur ``Nom`` (première occurrence) quand l'un des
+    deux n'a pas d'id — enregistrement écrit avant que l'id ne soit exporté.
 
     Args:
         existing: Liste actuelle (sera copiée, non mutée destructivement).
@@ -362,17 +368,48 @@ def merge_records_by_nom(
         Nouvelle liste fusionnée.
     """
     out: List[Dict[str, Any]] = [dict(x) for x in existing]
-    nom_index: Dict[Any, int] = {}
-    for i, item in enumerate(out):
-        nom = item.get("Nom")
-        if nom and nom not in nom_index:
-            nom_index[nom] = i
+
+    def page_id(item: Dict[str, Any]) -> str:
+        """``notion_page_id`` d'un enregistrement, vide s'il n'en a pas."""
+        return str(item.get("notion_page_id") or "").strip()
+
+    # Positions par clé, dans l'ordre de la liste : linéaire sur une base de milliers de lignes.
+    # Une ligne remplacée peut changer de clé ; son ancienne position reste dans l'index et se
+    # saute à la lecture (`first`), sans tout réindexer.
+    by_pid: Dict[str, List[int]] = {}
+    by_nom: Dict[Any, List[int]] = {}
+
+    def index(i: int) -> None:
+        """Inscrit la position ``i`` sous les clés de ``out[i]``, dans l'ordre de la liste."""
+        pid, nom = page_id(out[i]), out[i].get("Nom")
+        if pid:
+            bisect.insort(by_pid.setdefault(pid, []), i)
+        if nom:
+            bisect.insort(by_nom.setdefault(nom, []), i)
+
+    def first(positions: Optional[List[int]], matches: Callable[[Dict[str, Any]], bool]) -> Optional[int]:
+        """Première position encore valide de ``positions``."""
+        for i in positions or []:
+            if matches(out[i]):
+                return i
+        return None
+
+    for i in range(len(out)):
+        index(i)
     for rec in new_records:
-        nom = rec.get("Nom")
-        idx = nom_index.get(nom)
-        if idx is not None:
-            out[idx] = dict(rec)
-        else:
-            nom_index[nom] = len(out)
+        pid, nom = page_id(rec), rec.get("Nom")
+        idx = first(by_pid.get(pid), lambda item: page_id(item) == pid) if pid else None
+        if idx is None and nom:
+            idx = first(
+                by_nom.get(nom),
+                lambda item: item.get("Nom") == nom and not (pid and page_id(item)),
+            )
+        if idx is None:
             out.append(dict(rec))
+            index(len(out) - 1)
+            continue
+        previous = out[idx]
+        out[idx] = dict(rec)
+        if page_id(previous) != pid or previous.get("Nom") != nom:
+            index(idx)
     return out

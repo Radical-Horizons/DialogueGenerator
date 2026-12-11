@@ -2,18 +2,70 @@
  * Une réplique de la partie (board `Jouer`) : pastille et nom du locuteur dans sa couleur, titre à
  * droite, réplique en serif par `DialogueLineText`, sans aucun champ. Un pas passé s'estompe à 0,55,
  * suivi du bloc « PJ · RÉPONSE n » et, pour un test, de sa résolution. CTRL+CLIC ouvre la réplique
- * dans le Script.
+ * dans le Script. Au-dessus d'une réplique (lot B) : « FLAG X POSÉ » quand elle pose un flag et
+ * « ▲ CONDITION D'ENTRÉE NON REMPLIE — … » quand sa condition échoue à l'arrivée.
  */
 import type { ReactNode, Ref } from 'react'
 import { DialogueLineText } from '../../shared/DialogueLineText'
-import { redesignFont, redesignSurface, redesignText } from '../../../theme/redesignTokens'
-import type { PlayNodeView, ReplayedStep } from '../../../utils/playthroughReplay'
+import { redesignFont, redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import type { PlayEntry, PlayNodeView, ReplayedStep } from '../../../utils/playthroughReplay'
 import type { ScriptOutcome } from '../../../utils/scriptPath'
 import { monoText } from '../script/scriptModel'
 import { avatarStyle, speakerInitials } from './playModel'
 import { PlayResolution } from './PlayResolution'
 
 const NO_SPEAKER = 'Locuteur à préciser'
+
+/**
+ * Ligne mono du board : « DÉBUT DE LA SCÈNE · FLAG MetGrish POSÉ » à l'ouverture, « FLAG X POSÉ »
+ * ailleurs ; `prefix` seul quand rien n'est posé.
+ */
+export function PlayMarkerLine({ prefix, flag }: { prefix?: string; flag?: string }) {
+  if (!prefix && !flag) return null
+  return (
+    <div
+      data-testid="play-marker"
+      style={{
+        ...monoText(10, '0.06em'),
+        display: 'flex',
+        alignItems: 'center',
+        gap: 9,
+        marginBottom: 20,
+        color: redesignText.label,
+      }}
+    >
+      <span aria-hidden="true" style={{ width: 20, height: 1, flex: 'none', background: redesignHairline.strong }} />
+      <span>
+        {prefix}
+        {prefix && flag && ' · '}
+        {flag && (
+          <>
+            FLAG <span style={{ color: redesignText.secondary }}>{flag}</span> POSÉ
+          </>
+        )}
+      </span>
+    </div>
+  )
+}
+
+/** Ce qui précède une réplique : son flag (hors ouverture, portée par la ligne de début) et sa condition. */
+export function PlayEntryLines({ entry, opening }: { entry: PlayEntry | null | undefined; opening: boolean }) {
+  if (!entry) return null
+  return (
+    <>
+      {!opening && <PlayMarkerLine flag={entry.flag} />}
+      {entry.warning && (
+        <div
+          role="note"
+          data-testid="play-entry-warning"
+          style={{ ...monoText(10, '0.06em'), marginBottom: 14, color: redesignState.pending }}
+        >
+          {`▲ CONDITION D'ENTRÉE NON REMPLIE — ${entry.warning}`}
+        </div>
+      )}
+    </>
+  )
+}
 
 export function PlayNodeLine({
   node,
@@ -134,6 +186,7 @@ export function PlayStep({
       label={`Réplique jouée ${step.node.title} de ${speaker}`}
       onOpenInScript={onOpenInScript}
     >
+      <PlayEntryLines entry={step.entry} opening={step.index === 0} />
       <div style={{ opacity: 0.55 }}>
         <PlayNodeLine node={step.node} color={color} place={place} />
       </div>

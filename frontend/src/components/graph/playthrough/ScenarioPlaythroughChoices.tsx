@@ -21,6 +21,7 @@ function choiceBorder(status: PlaythroughChoicePresentation['status']): string {
       return theme.border.primary
     case 'masked':
     case 'effort_blocked':
+    case 'trait_blocked':
       return theme.border.secondary
     default:
       return theme.border.primary

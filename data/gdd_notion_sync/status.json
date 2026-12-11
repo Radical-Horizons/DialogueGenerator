@@ -1,9 +1,9 @@
 {
-  "last_started_at": "2026-11-19T00:00:52.954417+00:00",
-  "last_finished_at": "2026-11-19T00:01:47.765574+00:00",
+  "last_started_at": "2026-12-11T18:25:00.326395+00:00",
+  "last_finished_at": "2026-12-11T18:25:31.714822+00:00",
   "last_success": true,
-  "message": "30 entité(s) mise(s) à jour",
-  "updated_entities": 30,
+  "message": "17 entité(s) mise(s) à jour",
+  "updated_entities": 17,
   "partial_errors": [],
   "last_archive_relative": null,
   "last_mirror_rebuild_used": false,

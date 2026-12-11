@@ -4,6 +4,9 @@
  * reprend la partie où elle était ; R la recommence. Rien n'est écrit dans le document : la partie
  * se rejoue depuis le graphe courant (`replayPlaythrough`). Chaque changement recopie le chemin
  * joué dans `scriptPathStore`, que le Script lit.
+ *
+ * Lot B : traits du PJ et bases de respect et d'influence sont des réglages de la partie, pas des
+ * pas : ils ne tronquent jamais la partie, et R comme RETOUR ARRIÈRE les gardent.
  */
 import { create } from 'zustand'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
@@ -16,6 +19,15 @@ export interface SceneGame {
   /** Clés `playthroughChoiceKey` des choix joués dans la session (« ✓ TESTÉ »). */
   tested: Record<string, true>
   flagOverrides: PlayFlagOverrides
+  /** Traits du PJ édités dans le rail (nom du trait tel qu'écrit dans `traitRequirements`). */
+  traits: Record<string, number>
+  /** Bases éditées dans le rail, par locuteur ; la valeur affichée y ajoute les deltas joués. */
+  relationBase: Record<string, PlayRelationBase>
+}
+
+export interface PlayRelationBase {
+  respect: number
+  influence: number
 }
 
 type ChoiceStep = Extract<PlayStep, { kind: 'choice' }>
@@ -36,6 +48,10 @@ interface PlayState {
   force: (sceneId: string, stepIndex: number, outcome: ScriptOutcome, calculated: ScriptOutcome) => void
   /** Impose un flag à la position courante. */
   setFlag: (sceneId: string, flagId: string, value: boolean) => void
+  /** Règle la valeur d'un trait du PJ pour la suite de la partie. */
+  setTrait: (sceneId: string, trait: string, value: number) => void
+  /** Règle la base de respect ou d'influence envers un locuteur. */
+  setRelationBase: (sceneId: string, speaker: string, field: keyof PlayRelationBase, value: number) => void
   /** Remplace les pas par ceux qui restent valides sur le graphe courant. */
   replaceSteps: (sceneId: string, steps: PlayStep[]) => void
   toggleRail: () => void
@@ -43,7 +59,7 @@ interface PlayState {
   reset: () => void
 }
 
-export const EMPTY_GAME: SceneGame = { steps: [], tested: {}, flagOverrides: {} }
+export const EMPTY_GAME: SceneGame = { steps: [], tested: {}, flagOverrides: {}, traits: {}, relationBase: {} }
 
 const keyOf = (sceneId: string) => normalizeDialogueFilenameKey(sceneId)
 
@@ -114,6 +130,13 @@ export const usePlayStore = create<PlayState>((set, get) => {
             [position]: { ...game.flagOverrides[position], [flagId]: value },
           },
         }
+      }),
+    setTrait: (sceneId, trait, value) =>
+      write(sceneId, (game) => ({ ...game, traits: { ...game.traits, [trait]: value } })),
+    setRelationBase: (sceneId, speaker, field, value) =>
+      write(sceneId, (game) => {
+        const base = game.relationBase[speaker] ?? { respect: 0, influence: 0 }
+        return { ...game, relationBase: { ...game.relationBase, [speaker]: { ...base, [field]: value } } }
       }),
     replaceSteps: (sceneId, steps) => write(sceneId, (game) => withSteps(game, steps)),
     toggleRail: () => set((state) => ({ railOpen: !state.railOpen })),

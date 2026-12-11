@@ -746,15 +746,12 @@
   summary: `CLAUDE.md` (« Faits techniques appris ») ne dit rien du routage des toasts de scène (`placement: 'scene'`, `registerSceneRegion`, repli global au démontage de la dernière région).
   evidence: revue de 20.10 (blind hunter) ; fichier de contexte agent, hors du diff d'une story.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
-  summary: "Story 20.24, lot B (moteur de Jouer) : le moteur simule les mécaniques qu'il ignore aujourd'hui. Rail : TRAITS DU PJ éditables (0–10, points, « VERROUILLE n RÉPONSE ICI ») ; puces « TRAIT ≥ n ✓ ». Respect et influence : par PNJ (locuteur de la réplique), distincts de la réputation, base éditable. Choix verrouillé par `traitRequirements` : « TRAIT ≥ n — PJ : v », touche inerte. Flags et entrée : `consequences.flag` d'une réplique posé quand on l'atteint (« DÉBUT DE LA SCÈNE · FLAG X POSÉ », « POSÉ · OUVERTURE ») ; condition d'entrée d'une réplique bloquante ou signalée (aujourd'hui « [Masqué] »)."
-  evidence: découpage décidé par l'auteur le 2026-12-11 (3 lots). À trancher au lot B, valeur initiale d'un trait : les traits sont des flags du catalogue (`TraitRequirementsEditor`), et l'état ne porte aucun défaut. Règle `game_systems_integration` : parité BE/FE pour toute nouvelle règle d'évaluation (respect, influence, traits) si l'aperçu serveur `POST /documents/{id}/preview` doit la refléter.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
+  summary: Jouer ne simule pas le forçage par l'influence (`allowInfluenceForcing`, `influenceThreshold`) : une réponse verrouillée qui se forcerait avec assez d'influence reste verrouillée dans la partie.
+  evidence: hors du lot B par décision de spec (« Never ») ; l'influence par locuteur existe désormais dans le rejeu (`replayPlaythrough`, `relations`), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: "Story 20.24, lot C (parité avec l'aperçu actuel, téléphone, bouton P), pour que rien de l'aperçu de scénario ne disparaisse. Tiroir D de l'état éditable : effort, réputation FR94 et `axis::faction`, flags compteur et énumération, issue imposée aux tests à venir, synthèse de visibilité, limites de simulation, historique des effets effaçable. Liste des choix non testés et couverture. J (aller à une réplique, `JumpToNodeModal`) et G (ouvrir dans le graphe, `openInGraph`). Téléphone < 768 px d'après le board `Mobile` : choix en bas, cibles ≥ 44 px, « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE », preuve Playwright 375 px. En scène, « Aperçu de scénario (P) », le bouton « Jouer » de la barre du graphe et « Preview scénario » de Qualités ▾ ouvrent la vue Jouer ; spec e2e et ligne du README § 13 (« Aperçu de scénario (P) → Vue Jouer ») cochée ; décider du sort de la surimpression de `/`."
   evidence: découpage décidé par l'auteur le 2026-12-11. Inventaire de l'aperçu : `components/graph/playthrough/*` (touches 1–4, ENTRÉE et ESPACE, RETOUR ARRIÈRE et ALT+←, R, D, G, J, ?, ÉCHAP) ; bug connu, les nœuds de test avancent deux fois (`useScenarioPlaythrough.ts:90-94` et `ScenarioPlaythroughOverlay.tsx:118-127`).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
-  summary: Jouer ignore la condition de visibilité propre d'une réplique atteinte (le moteur de la surimpression la marque « [Masqué] ») ; à traiter avec la condition d'entrée du lot B.
-  evidence: `replayPlaythrough` ne lit pas `node.visibilityConditions` ; revue 20.24a, constat 7.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Réponse à test structuré FR94 (`skillCheck`, sans chaîne `test`) — Jouer suit la branche calculée par les scores du rail, le Script suit `targetNode` : les deux vues divergent (non vérifié en usage réel, gravité medium si avéré).
   evidence: `playthroughReplay.ts` (branche `result.nextNodeId`) contre `resolveScriptPath` ; trancher en ouvrant une scène qui porte un `skillCheck` structuré et en comparant ALT+3 puis ALT+1.
@@ -767,3 +764,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Accessibilité de Jouer — annonce de la nouvelle réplique et de la résolution (`aria-live`), raison du verrou liée à la rangée (`aria-describedby`), chiffre d'une réponse vide sans effet alors que le clic ouvre le Script ; ALT+1 depuis Jouer ne fait pas défiler le Script jusqu'à la réplique courante.
   evidence: revue 20.24a, constats 14 et 16.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
+  summary: "`read_trait_axes` (route `GET /api/v1/gdd-fiches/trait-axes/{id}`) ne lit que le monolithe `Axes_de_caractère.json` : découpée en shards, la base rendrait une liste vide sans rien dire (traits à 0)."
+  evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."

@@ -92,6 +92,8 @@ export const nightTokens = {
   /** États mono de la vue Script (README § 6) et pastilles d'issue (board `Main`). */
   state: {
     ok: '#27ae60',
+    /** Cadre d'une puce satisfaite (« EMPATHIQUE ≥ 5 ✓ », board `Jouer`). */
+    okBorder: 'rgba(39, 174, 96, 0.4)',
     pending: '#f5a623',
     error: '#ff6b6b',
     /** Réussite critique : seul bleu qui ne soit pas l'accent. */

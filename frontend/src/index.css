@@ -292,6 +292,18 @@ button.context-gdd-tab:focus-visible {
   margin: 0;
 }
 
+/* Nombres du rail de Jouer : 40 px (board `Jouer`), sans flèches qui mangeraient « -100 ». */
+.dg-rail-number[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.dg-rail-number[type='number']::-webkit-outer-spin-button,
+.dg-rail-number[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .dg-mechanical-btn {
   height: 2.125rem;
   min-height: 2.125rem;
