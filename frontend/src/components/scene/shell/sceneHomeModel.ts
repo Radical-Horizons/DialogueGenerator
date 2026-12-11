@@ -119,3 +119,8 @@ export function sceneCast(scene: UnityDialogueMetadata): SceneCastEntry[] {
     npcIndex: member.role === 'npc' ? npcRank++ : null,
   }))
 }
+
+/** Barre de sélection de l'Accueil (lot C) : « 1 SÉLECTIONNÉE », « 3 SÉLECTIONNÉES ». */
+export function selectedScenesLabel(count: number): string {
+  return `${count} ${count > 1 ? 'SÉLECTIONNÉES' : 'SÉLECTIONNÉE'}`
+}

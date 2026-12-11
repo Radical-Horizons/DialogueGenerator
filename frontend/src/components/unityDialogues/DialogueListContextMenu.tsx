@@ -1,7 +1,7 @@
 /**
  * Menu contextuel pour un dialogue dans la liste / combobox (éditeur de graphe).
  */
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
@@ -24,6 +24,27 @@ interface DialogueListContextMenuProps {
   onValidateSchema?: (dialogue: UnityDialogueMetadata) => void
   onDownload?: (dialogue: UnityDialogueMetadata) => void
   onDeleted?: () => void | Promise<void>
+  /** Suppression refusée par le serveur : en plus du message dans le menu (Accueil : toast). */
+  onDeleteError?: (message: string) => void
+  /** Ouvert au clavier (bouton « ⋯ ») : le focus va sur la première entrée. */
+  autoFocusFirstItem?: boolean
+}
+
+/** Flèches, Début et Fin entre les entrées du menu. */
+function moveMenuFocus(event: ReactKeyboardEvent<HTMLDivElement>): void {
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])'),
+  )
+  if (items.length === 0) return
+  const index = items.indexOf(document.activeElement as HTMLButtonElement)
+  let next: number | null = null
+  if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length
+  else if (event.key === 'ArrowUp') next = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = items.length - 1
+  if (next === null) return
+  event.preventDefault()
+  items[next].focus()
 }
 
 export function DialogueListContextMenu({
@@ -33,7 +54,10 @@ export function DialogueListContextMenu({
   onValidateSchema,
   onDownload,
   onDeleted,
+  onDeleteError,
+  autoFocusFirstItem = false,
 }: DialogueListContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null)
   const { dialogue } = state
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -67,6 +91,11 @@ export function DialogueListContextMenu({
     }
   }, [onClose])
 
+  useEffect(() => {
+    if (!autoFocusFirstItem) return
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+  }, [autoFocusFirstItem])
+
   const handleDelete = useCallback(async () => {
     if (isDeleting) return
     const dialogueId = dialogue.filename.replace(/\.json$/i, '')
@@ -83,8 +112,10 @@ export function DialogueListContextMenu({
       }
       onClose()
     } catch (err) {
-      setError(getErrorMessage(err))
+      const message = getErrorMessage(err)
+      setError(message)
       setIsDeleting(false)
+      onDeleteError?.(message)
     }
   }, [
     dialogue.filename,
@@ -92,6 +123,7 @@ export function DialogueListContextMenu({
     isDeleting,
     onClose,
     onDeleted,
+    onDeleteError,
     openDocumentId,
     title,
   ])
@@ -110,8 +142,10 @@ export function DialogueListContextMenu({
 
   return (
     <div
+      ref={menuRef}
       data-testid="dialogue-list-context-menu"
       role="menu"
+      onKeyDown={moveMenuFocus}
       aria-label={`Actions sur ${title}`}
       style={{
         position: 'fixed',

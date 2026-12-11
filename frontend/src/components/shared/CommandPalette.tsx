@@ -20,6 +20,8 @@ import * as contextAPI from '../../api/context'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { useContextStore } from '../../store/contextStore'
 import { useGenerationActionsStore } from '../../store/generationActionsStore'
+import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
+import { buildSceneHref } from '../scene/shell/sceneRoute'
 
 export interface CommandPaletteProps {
   isOpen: boolean
@@ -94,14 +96,14 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
           },
           {
             id: 'nav:unity',
-            label: 'Aller aux Dialogues Unity',
-            description: 'Naviguer vers les dialogues Unity',
+            label: 'Aller aux scènes',
+            description: 'Accueil des scènes : liste, collections, export par lot',
             category: 'navigation',
             action: () => {
-              navigate('/unity-dialogues')
+              navigate(SCENE_HOME_HREF)
               onClose()
             },
-            keywords: ['unity', 'dialogues'],
+            keywords: ['scènes', 'unity', 'dialogues', 'accueil'],
           },
           {
             id: 'nav:usage',
@@ -181,10 +183,10 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
           newItems.push({
             id: `dialogue:${dialogue.filename}`,
             label: dialogue.title || dialogue.filename,
-            description: `Ouvrir le dialogue Unity: ${dialogue.filename}`,
+            description: `Ouvrir la scène : ${dialogue.filename}`,
             category: 'dialogue',
             action: () => {
-              navigate('/unity-dialogues')
+              navigate(buildSceneHref(dialogue.filename))
               onClose()
             },
             keywords: [dialogue.filename, dialogue.title || ''],

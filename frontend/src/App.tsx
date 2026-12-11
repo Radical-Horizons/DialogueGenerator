@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { LoginForm } from './components/auth/LoginForm'
 import { Dashboard } from './components/layout/Dashboard'
-import { UnityDialoguesPage } from './components/unityDialogues/UnityDialoguesPage'
 import { UsageDashboard } from './components/usage/UsageDashboard'
 import { SceneShell } from './components/scene/shell/SceneShell'
 import { SCENE_HOME_HREF } from './components/scene/shell/legacyRoutes'
@@ -114,16 +113,8 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/unity-dialogues"
-          element={
-            <ProtectedRoute>
-              <MainLayout>
-                <UnityDialoguesPage />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
+        {/* Story 20.26, lot C : la liste des dialogues et ses fonctions vivent dans l'Accueil. */}
+        <Route path="/unity-dialogues" element={<Navigate to={SCENE_HOME_HREF} replace />} />
         <Route
           path="/usage"
           element={
