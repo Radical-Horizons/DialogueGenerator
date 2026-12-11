@@ -158,7 +158,9 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     const first = card(page, 'node-a').getByRole('textbox', { name: 'Réponse 01' })
     await expect(first).toBeFocused()
     await page.keyboard.type(' Très belle.')
-    // ×, « ■ Fin » (réponse sans suite), puis « + Réponse ».
+    // « + » des mécaniques (20.9 lot A), ×, « ■ Fin » (réponse sans suite), puis « + Réponse ».
+    await page.keyboard.press('Tab')
+    await expect(card(page, 'node-a').getByRole('button', { name: 'Ajouter une mécanique' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(card(page, 'node-a').getByRole('button', { name: 'Supprimer la réponse 01' })).toBeFocused()
     await page.keyboard.press('Tab')

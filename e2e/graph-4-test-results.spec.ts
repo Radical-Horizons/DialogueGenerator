@@ -14,7 +14,16 @@
  */
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
-import { gotoSceneGraphAndWaitForDocument, seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import {
+  centerOf,
+  dragPortTo,
+  gotoSceneGraphAndWaitForDocument,
+  sceneCardOf,
+  seedCardPositions,
+  seedDocumentWithRetry,
+  showCardAtFullZoom,
+  uniqueE2EDocumentId,
+} from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -66,19 +75,6 @@ const FOUR_RESULTS = {
   testCriticalSuccessNode: 'node-cs',
 }
 
-async function seedCardPositions(request: APIRequestContext, fixtureId: string): Promise<void> {
-  let revision = 1
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const res = await request.put(`${API_BASE}/api/v1/documents/${fixtureId}/layout`, {
-      data: { layout: { nodes: {}, nodesLR: CARD_POSITIONS }, revision },
-    })
-    if (res.ok()) return
-    if (res.status() !== 409) throw new Error(`Seed layout ${res.status()}: ${await res.text()}`)
-    revision = ((await res.json().catch(() => ({}))) as { revision?: number }).revision ?? revision + 1
-  }
-  throw new Error(`Seed layout: trop de conflits pour ${fixtureId}`)
-}
-
 async function deleteFixture(request: APIRequestContext, fixtureId: string): Promise<void> {
   const res = await request.delete(`${API_BASE}/api/v1/documents/${fixtureId}`)
   if (!res.ok() && res.status() !== 404) {
@@ -95,36 +91,6 @@ async function persistedChoice(request: APIRequestContext, fixtureId: string): P
   return document.nodes.find((n) => n.id === 'START')?.choices?.[0] ?? {}
 }
 
-const cardOf = (page: Page, id: string): Locator =>
-  page.locator(`[data-testid="graph-editor"] .react-flow__node[data-id="${id}"]`)
-
-/** Coin haut gauche de la carte à 100 % : palier « écrire ». */
-async function showAtFullZoom(page: Page, nodeId: string): Promise<void> {
-  // Le premier ajustement du canvas peut passer après le nôtre : on le repose jusqu'à ce qu'il tienne.
-  await expect(async () => {
-    await placeAtFullZoom(page, nodeId)
-    await page.waitForTimeout(E2E_MS.viewSettle)
-    await expect(page.getByTestId('graph-zoom-level')).toHaveText('100 % · ÉCRIRE', { timeout: 500 })
-  }).toPass({ timeout: E2E_MS.ui })
-  await expect(cardOf(page, nodeId).locator('[data-card="text"]')).toHaveAttribute('data-tier', 'write')
-}
-
-async function placeAtFullZoom(page: Page, nodeId: string): Promise<void> {
-  await page.evaluate((id) => {
-    type Flow = {
-      getNode: (id: string) => { position: { x: number; y: number } } | undefined
-      setViewport: (viewport: { x: number; y: number; zoom: number }) => void
-    }
-    const api = (window as unknown as {
-      __graphViewStoreE2E?: { getState: () => { reactFlowInstance: Flow | null } }
-    }).__graphViewStoreE2E
-    const flow = api?.getState().reactFlowInstance
-    const node = flow?.getNode(id)
-    if (!flow || !node) throw new Error(`Carte absente du canvas : ${id}`)
-    flow.setViewport({ x: 40 - node.position.x, y: 40 - node.position.y, zoom: 1 })
-  }, nodeId)
-}
-
 async function openScene(
   page: Page,
   request: APIRequestContext,
@@ -132,27 +98,12 @@ async function openScene(
   results: Record<string, string>
 ): Promise<Locator> {
   await seedDocumentWithRetry(request, API_BASE, fixtureId, fixture(results))
-  await seedCardPositions(request, fixtureId)
+  await seedCardPositions(request, API_BASE, fixtureId, CARD_POSITIONS)
   await gotoSceneGraphAndWaitForDocument(page, fixtureId)
-  await expect(cardOf(page, 'START')).toBeVisible({ timeout: E2E_MS.graphField })
-  await showAtFullZoom(page, 'START')
+  await expect(sceneCardOf(page, 'START')).toBeVisible({ timeout: E2E_MS.graphField })
+  await showCardAtFullZoom(page, 'START')
   await expect(page.locator('[data-testid="graph-editor"] .react-flow__node[data-id^="test-node-"]')).toHaveCount(0)
-  return cardOf(page, 'START')
-}
-
-async function center(locator: Locator): Promise<{ x: number; y: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('Élément sans boîte')
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-async function dragPortTo(page: Page, port: Locator, target: { x: number; y: number }): Promise<void> {
-  const from = await center(port)
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down()
-  await page.mouse.move(from.x + 30, from.y - 10, { steps: 4 })
-  await page.mouse.move(target.x, target.y, { steps: 12 })
-  await page.mouse.up()
+  return sceneCardOf(page, 'START')
 }
 
 test.describe('Graph 4 Test Results (Stories 0.10, 20.8)', () => {
@@ -171,7 +122,7 @@ test.describe('Graph 4 Test Results (Stories 0.10, 20.8)', () => {
     const start = await openScene(page, request, fixtureId, {})
     await expect(start.getByTestId('text-card-outcomes-empty')).toHaveText('4 ISSUES · À ÉCRIRE')
 
-    const alternative = await center(cardOf(page, 'node-alt').getByTestId('text-card-header'))
+    const alternative = await centerOf(sceneCardOf(page, 'node-alt').getByTestId('text-card-header'))
     await dragPortTo(page, start.locator('[data-handleid="choice:c0"]'), alternative)
     await page
       .getByRole('dialog', { name: 'Quelle issue du test relier ?' })
@@ -202,7 +153,7 @@ test.describe('Graph 4 Test Results (Stories 0.10, 20.8)', () => {
       'R. CRIT',
     ])
 
-    const alternative = await center(cardOf(page, 'node-alt').getByTestId('text-card-header'))
+    const alternative = await centerOf(sceneCardOf(page, 'node-alt').getByTestId('text-card-header'))
     await dragPortTo(page, start.locator('[data-handleid="choice:c0:critical-failure"]'), alternative)
 
     await expect
@@ -235,7 +186,7 @@ test.describe('Graph 4 Test Results (Stories 0.10, 20.8)', () => {
     await expect(written('critical-failure')).toContainText('À ÉCRIRE')
     await expect(written('critical-success')).toContainText('À ÉCRIRE')
 
-    const alternative = await center(cardOf(page, 'node-alt').getByTestId('text-card-header'))
+    const alternative = await centerOf(sceneCardOf(page, 'node-alt').getByTestId('text-card-header'))
     await dragPortTo(page, start.locator('[data-handleid="choice:c0:critical-failure"]'), alternative)
     await expect
       .poll(() => persistedChoice(request, fixtureId), { timeout: E2E_MS.graphField })
@@ -250,11 +201,11 @@ test.describe('Graph 4 Test Results (Stories 0.10, 20.8)', () => {
   test('lien lointain : le bout de gouttière nomme la carte et la centre', async ({ page, request }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await openScene(page, request, fixtureId, FOUR_RESULTS)
-    await showAtFullZoom(page, 'node-s')
+    await showCardAtFullZoom(page, 'node-s')
     const gutter = page.getByRole('button', { name: 'Aller à la carte Le seuil' })
     await expect(gutter).toHaveText('→ Le seuil')
     await gutter.click()
-    await expect(cardOf(page, 'START')).toHaveClass(/selected/, { timeout: E2E_MS.ui })
-    await expect(cardOf(page, 'START')).toBeInViewport()
+    await expect(sceneCardOf(page, 'START')).toHaveClass(/selected/, { timeout: E2E_MS.ui })
+    await expect(sceneCardOf(page, 'START')).toBeInViewport()
   })
 })

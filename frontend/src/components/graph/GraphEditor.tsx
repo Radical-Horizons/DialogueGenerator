@@ -383,10 +383,10 @@ export function GraphEditor({
 
   /** Le menu Qualités et l'export ouvrent ce résultat : sur bureau, il vit dans SANTÉ. */
   useEffect(() => {
-    if (showSchemaValidationPanel && !isGraphEditorNarrow) {
+    if (showSchemaValidationPanel && inspectorShown) {
       useUiLayoutStore.getState().setInspectorTab('health')
     }
-  }, [showSchemaValidationPanel, isGraphEditorNarrow])
+  }, [showSchemaValidationPanel, inspectorShown])
 
   const inspectorTabs: GraphInspectorTabDef[] = [
     {
@@ -543,7 +543,7 @@ export function GraphEditor({
           handleBatchDeleteSelection={handleBatchDeleteSelection}
           canEditGraph={canEditGraph}
           canOpenGraphActions={canOpenGraphActions}
-          inspectorAvailable={!isGraphEditorNarrow}
+          inspectorAvailable={inspectorShown}
           scenarioPlaythroughActive={scenarioPlaythroughActive}
           onToggleScenarioPlaythrough={handleToggleDialoguePreview}
           onToggleDialoguePreview={handleToggleDialoguePreview}
@@ -691,10 +691,10 @@ export function GraphEditor({
                   ) : null}
               </>
             )}
-            {/* Validation, qualité, slop et coût vivent désormais dans l'inspecteur
-                (onglets SANTÉ / QUALITÉ / SLOP / COÛT) — voir `inspectorTabs` plus haut.
-                En colonne étroite, l'inspecteur n'a pas la place : ils restent en overlay. */}
-            {isGraphEditorNarrow && showValidationOverlay && (
+            {/* Validation, qualité, slop et coût vivent dans l'inspecteur (onglets SANTÉ /
+                QUALITÉ / SLOP / COÛT) — voir `inspectorTabs` plus haut. Sans inspecteur (colonne
+                étroite, scène depuis 20.9 lot C), ils s'ouvrent en panneaux flottants. */}
+            {!inspectorShown && showValidationOverlay && (
               <GraphValidationPanel
                 validationErrors={graphValidationErrors}
                 loreExplicitSummary={loreExplicitValidationSummary}
@@ -702,12 +702,12 @@ export function GraphEditor({
                 onClose={() => toolbar.setShowValidationPanel(false)}
               />
             )}
-            {isGraphEditorNarrow && showQualityLlmPanel && (
+            {!inspectorShown && showQualityLlmPanel && (
               <GraphQualityLlmPanel
                 onClose={() => toolbar.setShowQualityLlmPanel(false)}
               />
             )}
-            {isGraphEditorNarrow && showAiSlopPanel && (
+            {!inspectorShown && showAiSlopPanel && (
               <GraphAiSlopPanel onClose={() => toolbar.setShowAiSlopPanel(false)} />
             )}
             {showContextDroppingPanel && (
@@ -721,10 +721,10 @@ export function GraphEditor({
               />
             )}
             <SchemaValidationPanel
-              isOpen={isGraphEditorNarrow && showSchemaValidationPanel}
+              isOpen={!inspectorShown && showSchemaValidationPanel}
               {...schemaValidationPanelProps}
             />
-            {isGraphEditorNarrow && showCostBreakdown && activeDialogueFilename && (
+            {!inspectorShown && showCostBreakdown && activeDialogueFilename && (
               <DialogueCostModal
                 filename={activeDialogueFilename}
                 onClose={() => setShowCostBreakdown(false)}

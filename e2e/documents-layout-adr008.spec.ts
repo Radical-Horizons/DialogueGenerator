@@ -1,19 +1,32 @@
 /**
- * ADR-008 E2E: édition, connect/disconnect, reload avec layout.
- * Story 16.6 (AC: 2) — tests Playwright centrés sur l'éditeur de graphe.
+ * ADR-008 E2E : édition, liens, duplication et glisser, relus par l'API.
+ * Story 16.6 (AC: 2) ; depuis la story 20.9 lot C, tout se fait dans la scène (la carte, ses
+ * ports, son menu, ses popovers : plus d'inspecteur). Seule la lecture seule du panneau de la
+ * section Graphe de `/` reste testée là, tant que ce panneau existe (retrait en 20.15).
  *
  * Stratégie : chaque test seed la fixture via API, interagit via le navigateur,
- * puis vérifie la persistance via API (pas de reload navigateur — évite
- * les flakiness liées au re-sélect après navigation).
+ * puis vérifie la persistance via API (GET du document ou du layout).
  */
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { triggerGraphSave } from './trigger-graph-save'
-import { uniqueE2EDocumentId, openDashboardGraphTabAndSelectDocument, openNodeEditor } from './helpers'
+import {
+  centerOf,
+  dragPortTo,
+  gotoSceneGraphAndWaitForDocument,
+  openApp,
+  openDashboardGraphTabAndSelectDocument,
+  openNodeEditor,
+  sceneCardOf,
+  seedCardPositions,
+  showCardAtFullZoom,
+  uniqueE2EDocumentId,
+} from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const FIXTURE_PREFIX = 'e2e-adr008'
 
+/** Une réponse sans test ni cible (« Go ») et une seconde carte pour la recevoir. */
 const FIXTURE_DOC = {
   schemaVersion: '1.1.0',
   nodes: [
@@ -21,19 +34,23 @@ const FIXTURE_DOC = {
       id: 'START',
       speaker: 'E2E',
       line: 'Fixture ADR-008',
-      nextNode: 'END',
       choices: [{ text: 'Go', choiceId: 'choice-start-0', targetNode: null }],
     },
-    { id: 'END', speaker: 'E2E', line: 'Fin.', nextNode: null, choices: [] },
+    { id: 'node-fin', speaker: 'E2E', line: 'Fin.', nextNode: null, choices: [] },
   ],
 }
 
+/** `node-fin` face à START : les deux cartes tiennent dans la vue à 100 %. */
+const CARD_POSITIONS = {
+  START: { x: 0, y: 0 },
+  'node-fin': { x: 480, y: 0 },
+}
+
+type PersistedNode = { id: string; speaker?: string; title?: string; choices?: Array<Record<string, unknown>> }
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-async function seedFixture(
-  request: Parameters<Parameters<typeof test>[1]>[0]['request'],
-  fixtureId: string
-): Promise<void> {
+async function seedFixture(request: APIRequestContext, fixtureId: string): Promise<void> {
   let revision = 1
   for (let attempt = 0; attempt < 6; attempt++) {
     const res = await request.put(`${API_BASE}/api/v1/documents/${fixtureId}`, {
@@ -50,29 +67,14 @@ async function seedFixture(
   }
 }
 
-async function loginAndGotoGraph(page: Page, documentId: string): Promise<void> {
-  await page.goto('/')
-  const onLogin = await page
-    .getByRole('heading', { name: /connexion/i })
-    .isVisible({ timeout: E2E_MS.control })
-    .catch(() => false)
-  if (onLogin) {
-    await page.getByLabel(/nom d'utilisateur/i).fill('admin')
-    await page.getByLabel(/mot de passe/i).fill('admin123')
-    await page.getByRole('button', { name: /se connecter/i }).click()
-    await expect(page).toHaveURL(/\//, { timeout: E2E_MS.ui })
-  }
-  // NodeEditorPanel est monté par la section Graphe de `/` (`/graph-editor` redirige vers la scène).
-  await openDashboardGraphTabAndSelectDocument(page, documentId)
-}
-
-/**
- * Clique sur le premier item .json de la liste, attend le graphe chargé,
- * et retourne le nom du fichier réellement sélectionné.
- */
-async function selectFirst(page: Page, fixtureFilename: string): Promise<string> {
-  await expect(page.locator('[data-testid="graph-node-content"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
-  return fixtureFilename
+/** Scène, vue Graphe, START à 100 % : cartes posées côte à côte avant l'ouverture. */
+async function openSceneAtStart(page: Page, request: APIRequestContext, fixtureId: string) {
+  await seedFixture(request, fixtureId)
+  await seedCardPositions(request, API_BASE, fixtureId, CARD_POSITIONS)
+  await gotoSceneGraphAndWaitForDocument(page, fixtureId)
+  const start = await showCardAtFullZoom(page, 'START')
+  await expect(page.getByTestId('graph-inspector')).toHaveCount(0)
+  return start
 }
 
 /**
@@ -101,21 +103,38 @@ async function triggerSave(page: Page): Promise<void> {
   }
 }
 
-/** Lit le contenu d'un dialogue sur disque via API. */
-async function readDialogueViaApi(
-  request: Parameters<Parameters<typeof test>[1]>[0]['request'],
-  filename: string
-): Promise<Array<Record<string, unknown>>> {
-  const res = await request.get(`${API_BASE}/api/v1/unity-dialogues/${filename}`)
-  expect(res.ok(), `GET unity-dialogues/${filename} échoué: ${res.status()}`).toBe(true)
-  const body = (await res.json()) as { json_content: string }
-  return JSON.parse(body.json_content) as Array<Record<string, unknown>>
+/** Document persisté (GET `/api/v1/documents/{id}`). */
+async function persistedNodes(request: APIRequestContext, fixtureId: string): Promise<PersistedNode[]> {
+  const res = await request.get(`${API_BASE}/api/v1/documents/${fixtureId}`)
+  expect(res.ok(), `GET documents/${fixtureId} échoué: ${res.status()}`).toBe(true)
+  const body = (await res.json()) as { document?: { nodes?: PersistedNode[] } }
+  return body.document?.nodes ?? []
 }
 
-async function deleteFixture(
-  request: Parameters<Parameters<typeof test>[1]>[0]['request'],
-  fixtureId: string
-): Promise<void> {
+async function persistedStartChoice(request: APIRequestContext, fixtureId: string): Promise<Record<string, unknown>> {
+  return (await persistedNodes(request, fixtureId)).find((n) => n.id === 'START')?.choices?.[0] ?? {}
+}
+
+async function persistedCardPosition(
+  request: APIRequestContext,
+  fixtureId: string,
+  nodeId: string,
+): Promise<{ x: number; y: number } | undefined> {
+  const res = await request.get(`${API_BASE}/api/v1/documents/${fixtureId}/layout`)
+  const layout = ((await res.json()) as { layout?: { nodesLR?: Record<string, { x: number; y: number }> } }).layout
+  return layout?.nodesLR?.[nodeId]
+}
+
+async function storeDialogueNodeIds(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const api = (window as unknown as {
+      __graphStoreE2E?: { getState: () => { nodes: Array<{ id: string; type?: string }> } }
+    }).__graphStoreE2E
+    return (api?.getState().nodes ?? []).filter((n) => n.type === 'dialogueNode').map((n) => n.id)
+  })
+}
+
+async function deleteFixture(request: APIRequestContext, fixtureId: string): Promise<void> {
   const res = await request.delete(`${API_BASE}/api/v1/documents/${fixtureId}`)
   if (!res.ok() && res.status() !== 404) {
     const text = await res.text().catch(() => '')
@@ -128,6 +147,7 @@ async function deleteFixture(
 test.describe('ADR-008 E2E (Story 16.6)', () => {
   test.describe.configure({ mode: 'serial' })
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+  test.use({ viewport: { width: 1600, height: 950 } })
 
   test.afterEach(async ({ request }, testInfo) => {
     await deleteFixture(request, uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo))
@@ -156,19 +176,45 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     expect((graph.nodes ?? []).length).toBeGreaterThanOrEqual(1)
   })
 
-  // ── Task 2.1 : édition line/speaker/choice ──────────────────────────────
-  test('édition line/speaker/choice visible dans l\'UI + save réussit (Task 2.1)', async ({
+  // ── Task 2.1 : mécaniques d'une réponse, dans la scène ──────────────────
+  test('influence d’une réponse posée par son popover, relue par GET (Task 2.1)', async ({
     page,
     request,
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
-    const fixtureFilename = `${fixtureId}.json`
-    await seedFixture(request, fixtureId)
-    await loginAndGotoGraph(page, fixtureId)
-    const selectedFile = await selectFirst(page, fixtureFilename)
+    const start = await openSceneAtStart(page, request, fixtureId)
 
-    // Cliquer sur le premier nœud pour l'éditer
-    await page.locator('.react-flow__node').first().click()
+    const add = start.getByRole('button', { name: 'Ajouter une mécanique' })
+    await add.click()
+    const popover = page.getByRole('dialog', { name: 'Mécaniques de la réponse' })
+    await expect(popover).toBeVisible()
+    await popover.getByRole('button', { name: 'Ajouter : Influence' }).click()
+    await popover.getByRole('spinbutton', { name: 'Influence' }).fill('2')
+    await expect(start.getByRole('button', { name: 'Influence +2' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(popover).toHaveCount(0)
+    await expect(add).toBeFocused()
+
+    await expect
+      .poll(() => persistedStartChoice(request, fixtureId), { timeout: E2E_MS.savePut })
+      .toMatchObject({ choiceId: 'choice-start-0', text: 'Go', influenceDelta: 2 })
+    const persistedStart = (await persistedNodes(request, fixtureId)).find((n) => n.id === 'START')
+    expect(persistedStart).toMatchObject({ speaker: 'E2E' })
+    expect(persistedStart).not.toHaveProperty('title')
+  })
+
+  // ── Task 2.1 bis : lecture seule du panneau de `/` (retrait en 20.15) ───
+  test('section Graphe de `/` : influence écrite dans le panneau, relue par GET ; réplique, locuteur, titre et réponses en lecture seule', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
+    await seedFixture(request, fixtureId)
+    await openApp(page)
+    await openDashboardGraphTabAndSelectDocument(page, fixtureId)
+    await expect(page.locator('[data-testid="graph-node-content"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    await page.locator('[data-testid="graph-editor"] .react-flow__node[data-id="START"]').click()
     await openNodeEditor(page)
 
     // Un champ que le panneau écrit encore : l'UI doit refléter immédiatement la nouvelle valeur.
@@ -176,13 +222,13 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     await influence.fill('2')
     await expect(influence).toHaveValue('2', { timeout: E2E_MS.control })
     await influence.press('Tab')
+
     // Stories 18.5b et 18.7 : réplique, locuteur et titre s'écrivent dans la scène ; le panneau
     // les montre en lecture seule.
     await expect(page.getByTestId('node-editor-speaker')).toHaveText('E2E')
     await expect(page.getByTestId('node-editor-title')).toHaveText('Sans titre')
     await expect(page.locator('input[name="speaker"], input[name="title"]')).toHaveCount(0)
-    const lineView = page.getByTestId('node-editor-line')
-    await expect(lineView).toHaveAttribute('aria-readonly', 'true')
+    await expect(page.getByTestId('node-editor-line')).toHaveAttribute('aria-readonly', 'true')
     await expect(page.getByTestId('node-editor-write-in-scene')).toHaveAttribute(
       'href',
       `/scene?${new URLSearchParams({ scene: fixtureId, vue: 'script' })}`,
@@ -193,146 +239,80 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     await expect(page.getByTestId('choice-text-0')).toHaveText('Go')
     await expect(page.locator('textarea[name="choices.0.text"]')).toHaveCount(0)
 
-    // Sauvegarder : vérifier que la requête réseau réussit
+    // Panneau monté : l'enregistrement explicite attend son flush, puis le PUT réussit.
     await triggerSave(page)
-
-    // Vérifier que le fichier sur disque contient des nœuds valides
-    const nodes = await readDialogueViaApi(request, selectedFile)
-    expect(nodes.length).toBeGreaterThanOrEqual(1)
-    expect(nodes[0]).toMatchObject({ speaker: 'E2E', choices: [{ text: 'Go', influenceDelta: 2 }] })
-    expect(nodes[0]).not.toHaveProperty('title')
-    // Chaque nœud doit avoir un id (structure Unity minimale valide)
-    for (const node of nodes) {
-      expect((node as { id?: string }).id).toBeTruthy()
-    }
+    const start = (await persistedNodes(request, fixtureId)).find((n) => n.id === 'START')
+    expect(start).toMatchObject({ speaker: 'E2E', choices: [{ text: 'Go', influenceDelta: 2 }] })
+    expect(start).not.toHaveProperty('title')
   })
 
-  // ── Task 2.2 : connect/disconnect choix ─────────────────────────────────
-  // Note: ce test vérifie save + cohérence arêtes après interaction ; une action explicite
-  // de déconnexion (clic arête / bouton) pourrait être ajoutée pour couvrir pleinement "déconnecter".
-  test('connect/disconnect choix → save → cohérent (Task 2.2)', async ({ page, request }, testInfo) => {
+  // ── Task 2.2 : relier une réponse depuis son port ───────────────────────
+  test('réponse sans test reliée à une carte par son port → relue par GET (Task 2.2)', async ({
+    page,
+    request,
+  }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
-    const fixtureFilename = `${fixtureId}.json`
-    await seedFixture(request, fixtureId)
-    await loginAndGotoGraph(page, fixtureId)
-    const selectedFile2 = await selectFirst(page, fixtureFilename)
+    const start = await openSceneAtStart(page, request, fixtureId)
+    const target = sceneCardOf(page, 'node-fin')
+    await expect(target).toBeVisible()
 
-    // Cliquer sur le premier nœud pour l'éditer
-    await page.locator('.react-flow__node').first().click()
-    await openNodeEditor(page)
+    await dragPortTo(
+      page,
+      start.locator('[data-handleid="choice:choice-start-0"]'),
+      await centerOf(target.getByTestId('text-card-header')),
+    )
 
-    // Vérifier qu'il y a des arêtes en partant du nœud
-    const edgeBefore = page.locator('.react-flow__edge')
-    const edgeCountBefore = await edgeBefore.count()
-
-    // Tenter de cliquer sur une arête ou de déconnecter un choix
-    // Le test vérifie que le graphe peut être sauvegardé sans erreur réseau
-    await triggerSave(page)
-    await page.getByText(/chargement|loading/i).waitFor({ state: 'hidden', timeout: E2E_MS.short }).catch(() => {})
-
-    // L'API doit toujours répondre correctement après sauvegarde
-    const nodes = await readDialogueViaApi(request, selectedFile2)
-    expect(nodes.length).toBeGreaterThanOrEqual(1)
-    // Les connexions (nextNode) doivent être des strings valides ou null
-    for (const node of nodes) {
-      const n = node as { nextNode?: string | null; id?: string }
-      if (n.nextNode !== null && n.nextNode !== undefined) {
-        expect(typeof n.nextNode).toBe('string')
-      }
-    }
-    // L'état des arêtes dans l'UI est cohérent (pas de régression)
-    const edgeCountAfter = await edgeBefore.count()
-    expect(edgeCountAfter).toBe(edgeCountBefore)
-  })
-
-  // ── Task 2.3 : dupliquer nœud ───────────────────────────────────────────
-  test('dupliquer nœud → nouveaux IDs → save (Task 2.3)', async ({ page, request }, testInfo) => {
-    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
-    const fixtureFilename = `${fixtureId}.json`
-    await seedFixture(request, fixtureId)
-    await loginAndGotoGraph(page, fixtureId)
-    await selectFirst(page, fixtureFilename)
-
-    const countBefore = await page.locator('.react-flow__node').count()
-    await page.locator('.react-flow__node').first().click()
-    await openNodeEditor(page)
-
-    // Chercher un bouton Dupliquer (bouton direct ou menu contextuel)
-    let duplicated = false
-    const dupBtn = page.getByRole('button', { name: /dupliquer/i })
-    if (await dupBtn.isVisible({ timeout: E2E_MS.probe }).catch(() => false)) {
-      await dupBtn.click()
-      duplicated = true
-    } else {
-      await page.locator('.react-flow__node').first().click({ button: 'right' })
-      const menuItem = page.getByRole('menuitem', { name: /dupliquer/i })
-      if (await menuItem.isVisible({ timeout: E2E_MS.tiny }).catch(() => false)) {
-        try {
-          // Le context menu peut dépasser le viewport — on essaie en force
-          await menuItem.click({ force: true, timeout: E2E_MS.control })
-          duplicated = true
-        } catch {
-          // Hors viewport non cliquable : feature Story 1.7 non accessible depuis E2E
-        }
-      }
-    }
-
-    if (!duplicated) {
-      test.skip('Story 1.7 (Dupliquer nœud) non implémentée — bouton/menu introuvable')
-    }
-
-    await expect(page.locator('.react-flow__node')).toHaveCount(countBefore + 1, { timeout: E2E_MS.ui })
-    await triggerSave(page)
-
-    const nodes = await readDialogueViaApi(request, fixtureFilename)
-    expect(nodes.length).toBeGreaterThan(countBefore)
-
-    // Vérifier que les IDs sont uniques
-    const ids = nodes.map((n) => (n as { id?: string }).id)
-    const uniqueIds = new Set(ids)
-    expect(uniqueIds.size).toBe(nodes.length)
-  })
-
-  // ── Task 2.4 : drag node → layout persisté ──────────────────────────────
-  test('drag node → save → layout persisté (Task 2.4)', async ({ page, request }, testInfo) => {
-    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
-    const fixtureFilename = `${fixtureId}.json`
-    await seedFixture(request, fixtureId)
-    await loginAndGotoGraph(page, fixtureId)
-    const selectedFile4 = await selectFirst(page, fixtureFilename)
-
-    const node = page.locator('.react-flow__node').first()
-    const before = await node.boundingBox()
-    expect(before).toBeTruthy()
-
-    const cx = before!.x + before!.width / 2
-    const cy = before!.y + before!.height / 2
-    await page.mouse.move(cx, cy)
-    await page.mouse.down()
-    await page.mouse.move(cx + 200, cy + 100, { steps: 10 })
-    await page.mouse.up()
     await expect
-      .poll(
-        async () => {
-          const b = await node.boundingBox()
-          return (
-            b &&
-            Math.abs(b.x - before!.x) + Math.abs(b.y - before!.y) > 20
-          )
-        },
-        { timeout: E2E_MS.control }
-      )
-      .toBe(true)
+      .poll(() => persistedStartChoice(request, fixtureId), { timeout: E2E_MS.savePut })
+      .toMatchObject({ choiceId: 'choice-start-0', text: 'Go', targetNode: 'node-fin' })
+    await expect(page.locator('[data-testid="graph-editor"] .react-flow__edge')).toHaveCount(1)
+  })
 
-    const after = await node.boundingBox()
-    expect(after).toBeTruthy()
-    // Vérifier que le nœud a bougé (le facteur de zoom ReactFlow réduit le mouvement pixel)
-    expect(Math.abs(after!.x - before!.x) + Math.abs(after!.y - before!.y)).toBeGreaterThan(20)
+  // ── Task 2.3 : dupliquer depuis le menu de la carte ─────────────────────
+  test('« Dupliquer » du menu de la carte → nouveaux IDs uniques, relus par GET (Task 2.3)', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
+    const start = await openSceneAtStart(page, request, fixtureId)
+    const before = await storeDialogueNodeIds(page)
+    expect(before.sort()).toEqual(['START', 'node-fin'])
 
-    await triggerSave(page)
+    await start.getByTestId('text-card-header').click({ button: 'right' })
+    await page.getByRole('menu', { name: 'Actions sur le nœud' }).getByRole('menuitem', { name: 'Dupliquer' }).click()
 
-    // Vérifier que le fichier a été écrit et contient des nœuds
-    const nodes = await readDialogueViaApi(request, selectedFile4)
-    expect(nodes.length).toBeGreaterThanOrEqual(1)
+    await expect.poll(() => storeDialogueNodeIds(page)).toHaveLength(3)
+    await expect
+      .poll(async () => (await persistedNodes(request, fixtureId)).length, { timeout: E2E_MS.savePut })
+      .toBe(3)
+    const ids = (await persistedNodes(request, fixtureId)).map((n) => n.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toEqual(expect.arrayContaining(['START', 'node-fin']))
+  })
+
+  // ── Task 2.4 : glisser une carte par son en-tête → layout persisté ──────
+  test('glisser l’en-tête d’une carte → position relue par GET sous nodesLR (Task 2.4)', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
+    const start = await openSceneAtStart(page, request, fixtureId)
+    expect(await persistedCardPosition(request, fixtureId, 'START')).toEqual(CARD_POSITIONS.START)
+
+    const header = await start.getByTestId('text-card-header').boundingBox()
+    expect(header).toBeTruthy()
+    const from = { x: header!.x + 40, y: header!.y + header!.height / 2 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 200, from.y + 120, { steps: 12 })
+    await page.mouse.up()
+
+    await expect
+      .poll(async () => (await persistedCardPosition(request, fixtureId, 'START'))?.y ?? 0, {
+        timeout: E2E_MS.savePut,
+      })
+      .toBeGreaterThan(CARD_POSITIONS.START.y + 60)
+    const moved = await persistedCardPosition(request, fixtureId, 'START')
+    expect(moved!.x).toBeGreaterThan(CARD_POSITIONS.START.x + 100)
   })
 })

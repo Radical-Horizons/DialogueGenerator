@@ -34,8 +34,9 @@ function sectionFromUrl(): CenterPanelTab {
 
 /**
  * Drapeau du panneau de droite (inspecteur, `NodeEditorPanel`) dans la scène (story 20.5,
- * lot D) : vrai par défaut, forcé à faux par `ui.legacyInspector = '0'`, sans bouton.
- * Son retrait (20.15) se mesure au compteur `ui.legacyInspectorOpens`.
+ * lot D) : faux par défaut depuis 20.9 lot C ; seul `ui.legacyInspector = '1'` le rallume, sans
+ * bouton (l'ancienne valeur `'0'` le laisse éteint). Le compteur `ui.legacyInspectorOpens` ne
+ * compte que les éditions dans un inspecteur affiché, toutes routes ; retrait en 20.15.
  */
 export const LEGACY_INSPECTOR_STORAGE_KEY = 'ui.legacyInspector'
 export const LEGACY_INSPECTOR_OPENS_STORAGE_KEY = 'ui.legacyInspectorOpens'
@@ -47,9 +48,9 @@ export interface LegacyInspectorOpens {
 
 function readLegacyInspectorFlag(): boolean {
   try {
-    return window.localStorage.getItem(LEGACY_INSPECTOR_STORAGE_KEY) !== '0'
+    return window.localStorage.getItem(LEGACY_INSPECTOR_STORAGE_KEY) === '1'
   } catch {
-    return true
+    return false
   }
 }
 
@@ -80,7 +81,7 @@ interface UiLayoutState {
    */
   textCards: boolean
   setTextCards: (on: boolean) => void
-  /** Inspecteur monté dans la scène (story 20.5, lot D ; faux en 20.9). */
+  /** Inspecteur monté dans la scène (story 20.5, lot D ; faux par défaut depuis 20.9 lot C). */
   legacyInspector: boolean
   setLegacyInspector: (on: boolean) => void
   /** Une ouverture de plus de l'édition de nœud dans l'inspecteur, toutes routes. */
@@ -128,8 +129,8 @@ export const useUiLayoutStore = create<UiLayoutState>()((set) => ({
   legacyInspector: readLegacyInspectorFlag(),
   setLegacyInspector: (on) => {
     try {
-      if (on) window.localStorage.removeItem(LEGACY_INSPECTOR_STORAGE_KEY)
-      else window.localStorage.setItem(LEGACY_INSPECTOR_STORAGE_KEY, '0')
+      if (on) window.localStorage.setItem(LEGACY_INSPECTOR_STORAGE_KEY, '1')
+      else window.localStorage.removeItem(LEGACY_INSPECTOR_STORAGE_KEY)
     } catch {
       // Stockage indisponible : le drapeau ne vaut que pour la session.
     }

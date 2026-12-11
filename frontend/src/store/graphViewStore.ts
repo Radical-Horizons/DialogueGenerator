@@ -195,6 +195,11 @@ export interface GraphViewState {
   flushRequested: boolean
   flushCompleted: boolean
   saveRequested: boolean
+  /**
+   * Formulaires montés qui répondent à `requestFlush` (`NodeEditorPanel`). À zéro (scène sans
+   * inspecteur, 20.9 lot C), l'enregistrement explicite n'attend aucune confirmation.
+   */
+  flushListeners: number
 
   // --- Dialogue deleted notification ---
   dialogueDeleted: string | null
@@ -273,6 +278,8 @@ export interface GraphViewState {
   requestSave: () => void
   clearSaveRequest: () => void
   resetFlush: () => void
+  /** Inscrit un écouteur de `requestFlush` ; rend sa désinscription. */
+  registerFlushListener: () => () => void
 
   // --- Actions : dialogue deleted ---
   notifyDialogueDeleted: (filename: string) => void
@@ -361,6 +368,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   flushRequested: false,
   flushCompleted: false,
   saveRequested: false,
+  flushListeners: 0,
   dialogueDeleted: null,
   documentSaved: null,
   routeDialogueRevert: null,
@@ -432,6 +440,15 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   requestSave: () => set({ saveRequested: true }),
   clearSaveRequest: () => set({ saveRequested: false }),
   resetFlush: () => set({ flushRequested: false, flushCompleted: false, saveRequested: false }),
+  registerFlushListener: () => {
+    set((s) => ({ flushListeners: s.flushListeners + 1 }))
+    let registered = true
+    return () => {
+      if (!registered) return
+      registered = false
+      set((s) => ({ flushListeners: Math.max(0, s.flushListeners - 1) }))
+    }
+  },
 
   notifyDialogueDeleted: (filename) => set({ dialogueDeleted: filename }),
   clearDialogueDeleted: () => set({ dialogueDeleted: null }),

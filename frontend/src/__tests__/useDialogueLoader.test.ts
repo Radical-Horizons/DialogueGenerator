@@ -267,6 +267,8 @@ describe('useDialogueLoader', () => {
 
   it('handleSave still calls saveDialogue when flush times out (best-effort persist)', async () => {
     vi.useFakeTimers()
+    // Un formulaire monté qui ne confirme jamais.
+    const unregister = useGraphViewStore.getState().registerFlushListener()
     const validateGraphMock = vi.fn().mockResolvedValue(undefined)
     const saveDialogueMock = vi.fn().mockImplementation(async () => {
       await validateGraphMock()
@@ -320,7 +322,112 @@ describe('useDialogueLoader', () => {
       )
     ).toBe(true)
 
+    unregister()
     vi.useRealTimers()
+  })
+
+  describe('requestSave : flush attendu seulement si un formulaire écoute (20.9 lot C)', () => {
+    function seedSavableDialogue() {
+      const saveDialogueMock = vi.fn().mockResolvedValue({ filename: 'd.json', node_count: 1, edge_count: 0 })
+      useGraphStore.setState({
+        saveDialogue: saveDialogueMock,
+        loadDialogueByDocumentId: vi.fn().mockResolvedValue(undefined),
+        validateGraph: vi.fn().mockResolvedValue(undefined),
+        documentId: 'd',
+        dialogueMetadata: { filename: 'd.json', title: 'D', node_count: 1, edge_count: 0 },
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: {} }],
+        isLoading: false,
+        isSaving: false,
+        isGenerating: false,
+        hasUnsavedChanges: false,
+      })
+      return saveDialogueMock
+    }
+
+    async function openDialogue(result: { current: ReturnType<typeof useDialogueLoader> }) {
+      await act(async () => {
+        result.current.setSelectedDialogue(
+          unityDialogueFixture({ filename: 'd.json', title: 'D', node_count: 1, edge_count: 0 })
+        )
+      })
+    }
+
+    afterEach(() => {
+      useGraphViewStore.getState().resetFlush()
+      vi.useRealTimers()
+    })
+
+    it('aucun NodeEditorPanel (scène sans inspecteur) : PUT parti sans attendre ni demander de flush', async () => {
+      vi.useFakeTimers()
+      const saveDialogueMock = seedSavableDialogue()
+      expect(useGraphViewStore.getState().flushListeners).toBe(0)
+      const flushRequests: boolean[] = []
+      const unsub = useGraphViewStore.subscribe((st) => {
+        if (st.flushRequested) flushRequests.push(true)
+      })
+      const { result } = renderHook(() => useDialogueLoader(toastMock, null))
+      await openDialogue(result)
+
+      await act(async () => {
+        useGraphViewStore.getState().requestSave()
+        // Bien en deçà des 5 s d'attente du flush.
+        await vi.advanceTimersByTimeAsync(50)
+      })
+
+      expect(saveDialogueMock).toHaveBeenCalledTimes(1)
+      expect(flushRequests).toEqual([])
+      unsub()
+    })
+
+    it('NodeEditorPanel monté : flush demandé, PUT seulement après la confirmation', async () => {
+      vi.useFakeTimers()
+      const saveDialogueMock = seedSavableDialogue()
+      const unregister = useGraphViewStore.getState().registerFlushListener()
+      const { result } = renderHook(() => useDialogueLoader(toastMock, null))
+      await openDialogue(result)
+
+      await act(async () => {
+        useGraphViewStore.getState().requestSave()
+        await vi.advanceTimersByTimeAsync(1000)
+      })
+      expect(useGraphViewStore.getState().flushRequested).toBe(true)
+      expect(saveDialogueMock).not.toHaveBeenCalled()
+
+      await act(async () => {
+        useGraphViewStore.getState().confirmFlush()
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(saveDialogueMock).toHaveBeenCalledTimes(1)
+      unregister()
+    })
+
+    it('formulaire qui confirme avant que l’attente ne s’abonne : PUT aussitôt, sans le délai de 5 s', async () => {
+      vi.useFakeTimers()
+      const saveDialogueMock = seedSavableDialogue()
+      const unregister = useGraphViewStore.getState().registerFlushListener()
+      let confirmed = false
+      const unsub = useGraphViewStore.subscribe((st) => {
+        if (st.flushRequested && !confirmed) {
+          confirmed = true
+          useGraphViewStore.getState().confirmFlush()
+        }
+      })
+      const { result } = renderHook(() => useDialogueLoader(toastMock, null))
+      await openDialogue(result)
+
+      await act(async () => {
+        useGraphViewStore.getState().requestSave()
+      })
+      // Bien en deçà des 5 s d'attente du flush.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50)
+      })
+
+      expect(confirmed).toBe(true)
+      expect(saveDialogueMock).toHaveBeenCalledTimes(1)
+      unsub()
+      unregister()
+    })
   })
 
   it('dispatches unity-dialogue-deleted and clears dialogue when matching', async () => {

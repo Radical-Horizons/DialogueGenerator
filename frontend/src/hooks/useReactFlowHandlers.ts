@@ -65,6 +65,13 @@ function findChoice(nodes: Node[], nodeId: string, choiceIndex: number): SlotCho
   return (nodes.find((node) => node.id === nodeId)?.data?.choices as SlotChoice[] | undefined)?.[choiceIndex]
 }
 
+function isDialogueNodeWithoutChoices(nodes: Node[], nodeId: string): boolean {
+  const node = nodes.find((n) => n.id === nodeId)
+  if (node?.type !== 'dialogueNode') return false
+  const choices = (node.data as { choices?: unknown[] } | undefined)?.choices
+  return !choices || choices.length === 0
+}
+
 function isChoiceHandle(handleId: string | null): boolean {
   if (!handleId) return false
   if (handleId.startsWith('choice:')) return true
@@ -363,6 +370,10 @@ export function useReactFlowHandlers(
         connectionType = 'critical-success'
       } else if (sourceHandle === 'critical-failure') {
         connectionType = 'critical-failure'
+      } else if (!sourceHandle && isDialogueNodeWithoutChoices(nodes, connection.source)) {
+        // Port sans id d'une réplique sans réponse (« SUITE → ») : sa seule suite, qui remplace
+        // l'ancienne. En `default`, une seconde arête s'ajoutait et `nextNode` restait inchangé.
+        connectionType = 'nextNode'
       }
       connectNodes(
         connection.source,

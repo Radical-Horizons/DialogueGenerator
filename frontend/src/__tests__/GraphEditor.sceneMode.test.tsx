@@ -1,7 +1,8 @@
 /**
  * Story 20.5, lot A — le graphe monté dans l'enveloppe d'une scène : ni bibliothèque de
  * dialogues ni fiche interne (l'enveloppe porte les siennes), et la relecture de la liste
- * après une écriture est renvoyée au classeur.
+ * après une écriture est renvoyée au classeur. Depuis 20.9 lot C, la scène n'a plus d'inspecteur
+ * par défaut (`ui.legacyInspector = '1'` le remonte) : ses outils s'ouvrent en panneaux flottants.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -24,6 +25,9 @@ vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
 vi.mock('../components/scene/SceneSheetBar', () => ({
   SceneSheetBar: () => <section data-testid="scene-sheet" />,
 }))
+vi.mock('../components/usage/DialogueCostBreakdown', () => ({
+  DialogueCostBreakdown: () => <div data-testid="dialogue-cost-breakdown" />,
+}))
 
 const realUseGraphToolbar = graphToolbar.useGraphToolbar
 
@@ -31,8 +35,13 @@ function mountGraphEditor(
   props: Parameters<typeof GraphEditor>[0],
   {
     realToolbar = false,
+    realToolbarOverrides = { showAutoLayoutDropdown: true },
     toolbar,
-  }: { realToolbar?: boolean; toolbar?: Parameters<typeof makeMockGraphToolbar>[0] } = {},
+  }: {
+    realToolbar?: boolean
+    realToolbarOverrides?: Parameters<typeof makeMockGraphToolbar>[0]
+    toolbar?: Parameters<typeof makeMockGraphToolbar>[0]
+  } = {},
 ) {
   const dialogueListRef: { current: { refresh: () => void } | null } = { current: null }
   vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
@@ -46,10 +55,10 @@ function mountGraphEditor(
     dialogueListRef,
   } as unknown as ReturnType<typeof dialogueLoader.useDialogueLoader>)
   if (realToolbar) {
-    // Vrai hook (direction suivie), menu « Disposer ▾ » ouvert.
+    // Vrai hook (direction suivie), un menu tenu ouvert (« Disposer ▾ » par défaut).
     vi.spyOn(graphToolbar, 'useGraphToolbar').mockImplementation((...args) => ({
       ...realUseGraphToolbar(...args),
-      showAutoLayoutDropdown: true,
+      ...realToolbarOverrides,
     }))
   } else {
     vi.spyOn(graphToolbar, 'useGraphToolbar').mockReturnValue(makeMockGraphToolbar(toolbar))
@@ -76,7 +85,8 @@ function mountGraphEditor(
 
 describe('GraphEditor — mode scène (20.5)', () => {
   beforeEach(() => {
-    useUiLayoutStore.getState().setLegacyInspector(true)
+    useUiLayoutStore.getState().setLegacyInspector(false)
+    useUiLayoutStore.getState().setInspectorTab('node')
     window.localStorage.clear()
     useGraphViewStore.setState({ nodeEditRequest: null })
     useGraphStore.getState().resetGraph()
@@ -220,6 +230,7 @@ describe('GraphEditor — mode scène (20.5)', () => {
     ['scene', true],
     ['embedded', false],
   ] as const)('problèmes d’une barre de test, mode %s : comptés sur la carte sélectionnée = %s', (mode, counted) => {
+    useUiLayoutStore.getState().setLegacyInspector(true)
     const issue = (severity: string, node_id: string) => ({ type: 'x', node_id, message: 'x', severity }) as never
     useGraphStore.setState({
       nodes: [
@@ -238,25 +249,63 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(/1 erreur · 1 avertissement/.test(screen.getByTestId('graph-inspector').textContent ?? '')).toBe(counted)
   })
 
-  it('drapeau legacyInspector vrai (défaut) : inspecteur monté dans la scène', () => {
+  it('drapeau faux (défaut, 20.9 lot C) : scène sans inspecteur', () => {
+    mountGraphEditor({ mode: 'scene' })
+    expect(useUiLayoutStore.getState().legacyInspector).toBe(false)
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+  })
+
+  it("`ui.legacyInspector = '1'` : inspecteur monté dans la scène", () => {
+    useUiLayoutStore.getState().setLegacyInspector(true)
+    expect(window.localStorage.getItem('ui.legacyInspector')).toBe('1')
     mountGraphEditor({ mode: 'scene' })
     expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
   })
 
-  it('drapeau faux : scène sans inspecteur, hors scène inchangé (lot D)', () => {
-    useUiLayoutStore.getState().setLegacyInspector(false)
-    mountGraphEditor({ mode: 'scene' })
-    expect(screen.queryByTestId('graph-inspector')).toBeNull()
-  })
-
   it('drapeau faux : le graphe hors scène garde son inspecteur', () => {
-    useUiLayoutStore.getState().setLegacyInspector(false)
     mountGraphEditor({ mode: 'embedded' })
     expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
   })
 
+  it('scène sans inspecteur : « Qualités ▾ › Coûts » ouvre le panneau Coûts flottant', () => {
+    mountGraphEditor(
+      { mode: 'scene' },
+      { realToolbar: true, realToolbarOverrides: { showValidationToolsDropdown: true } },
+    )
+    expect(screen.queryByRole('dialog', { name: 'Breakdown des coûts du dialogue' })).toBeNull()
+    fireEvent.click(screen.getByTestId('btn-cost-breakdown'))
+    expect(screen.getByRole('dialog', { name: 'Breakdown des coûts du dialogue' })).toBeInTheDocument()
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+  })
+
+  it.each([
+    ['showQualityLlmPanel', 'graph-quality-llm-panel'],
+    ['showAiSlopPanel', 'graph-ai-slop-panel'],
+  ] as const)('scène sans inspecteur : %s rend son panneau flottant', (flag, testId) => {
+    mountGraphEditor({ mode: 'scene' }, { toolbar: { [flag]: true } })
+    expect(screen.getByTestId(testId)).toBeInTheDocument()
+  })
+
+  it('scène sans inspecteur : le badge de santé ouvre la validation flottante', () => {
+    useGraphStore.setState({
+      validationErrors: [{ type: 'x', node_id: 'START', message: 'Réplique vide', severity: 'error' } as never],
+    })
+    mountGraphEditor({ mode: 'scene' }, { realToolbar: true })
+    expect(screen.queryByTestId('graph-validation-panel')).toBeNull()
+    fireEvent.click(screen.getByTestId('graph-health-badge'))
+    expect(screen.getByTestId('graph-validation-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+  })
+
+  it('scène sans inspecteur : la validation schéma s’ouvre en panneau flottant', () => {
+    mountGraphEditor({ mode: 'scene' }, { toolbar: { showSchemaValidationPanel: true } })
+    expect(screen.getByTestId('schema-validation-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+  })
+
   it("compteur : chaque passage en édition de nœud incrémente `ui.legacyInspectorOpens`", () => {
     window.localStorage.clear()
+    useUiLayoutStore.getState().setLegacyInspector(true)
     useGraphStore.getState().resetGraph()
     const node = (id: string) => ({
       id,
@@ -331,7 +380,8 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(useGraphViewStore.getState().nodeEditRequest).toBe('START')
   })
 
-  it('scène : une demande d’édition sur un nœud de test ouvre le formulaire (pas de champ in situ)', () => {
+  it("scène, `ui.legacyInspector = '1'` : une demande d’édition sur un nœud de test ouvre le formulaire (pas de champ in situ)", () => {
+    useUiLayoutStore.getState().setLegacyInspector(true)
     useGraphStore.setState({
       nodes: [
         {
@@ -349,6 +399,31 @@ describe('GraphEditor — mode scène (20.5)', () => {
     })
     expect(screen.getByTestId('graph-inspector-node-editor')).toBeInTheDocument()
     expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+    act(() => {
+      useGraphStore.setState({ selectedNodeId: null })
+    })
+  })
+
+  it('scène sans inspecteur : la demande d’édition d’un nœud de test est retirée sans rien ouvrir', () => {
+    useGraphStore.setState({
+      nodes: [
+        {
+          id: 'test-node-START-choice-0',
+          type: 'testNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'test-node-START-choice-0', line: '', test: 'Force+Rhétorique:8' },
+        },
+      ],
+    })
+    mountGraphEditor({ mode: 'scene' })
+    act(() => {
+      useGraphViewStore.setState({ nodeEditRequest: 'test-node-START-choice-0' })
+      useGraphStore.setState({ selectedNodeId: 'test-node-START-choice-0' })
+    })
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+    expect(screen.queryByTestId('graph-inspector-node-editor')).toBeNull()
+    expect(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)).toBeNull()
     act(() => {
       useGraphStore.setState({ selectedNodeId: null })
     })
@@ -378,7 +453,6 @@ describe('GraphEditor — mode scène (20.5)', () => {
   })
 
   it('drapeau faux : une demande d’édition dans la scène ne compte pas (inspecteur absent)', () => {
-    useUiLayoutStore.getState().setLegacyInspector(false)
     mountGraphEditor({ mode: 'scene' })
     act(() => {
       useGraphViewStore.setState({ nodeEditRequest: 'START' })
