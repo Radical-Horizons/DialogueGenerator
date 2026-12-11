@@ -243,6 +243,17 @@ describe('DialogueSpeakerField', () => {
 })
 
 describe('DialogueTitleField', () => {
+  // Story 18.11 : le lore (« Uresaïr », « Valkazer ») ne se souligne pas en rouge.
+  it('locuteur et titre sans correction orthographique du navigateur', () => {
+    renderTitle()
+    fireEvent.click(titleRead())
+    expect(input()).toHaveAttribute('spellcheck', 'false')
+    cleanup()
+    renderSpeaker()
+    fireEvent.click(speakerRead())
+    expect(input()).toHaveAttribute('spellcheck', 'false')
+  })
+
   it('le curseur se pose au point cliqué', () => {
     // 10 px par caractère.
     Range.prototype.getBoundingClientRect = function (this: Range) {

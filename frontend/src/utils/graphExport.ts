@@ -5,13 +5,32 @@
 import { resolveToken } from '../theme/publishTokens'
 import { redesignSurface } from '../theme/redesignTokens'
 
+/** Marque un chrome du canvas à laisser hors de l'image (barrette de zoom, carte de la scène). */
+export const EXPORT_EXCLUDE_ATTR = 'data-export-exclude'
+
 /**
- * Exclut les contrôles et la minimap. html-to-image passe aussi les nœuds texte et
- * commentaire, qui n'ont pas de `classList`.
+ * Exclut les contrôles, la minimap et le chrome marqué `data-export-exclude`. html-to-image passe
+ * aussi les nœuds texte et commentaire, qui n'ont ni `classList` ni `hasAttribute`.
  */
 function keepInExport(node: HTMLElement): boolean {
   return !node.classList?.contains('react-flow__controls') &&
-         !node.classList?.contains('react-flow__minimap')
+         !node.classList?.contains('react-flow__minimap') &&
+         !node.hasAttribute?.(EXPORT_EXCLUDE_ATTR)
+}
+
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+
+/**
+ * Un champ d'écriture ouvert dans le canvas rend son focus avant la capture : il se ferme par son
+ * `blur` (texte déjà enregistré), et l'image montre la carte en lecture, sans champ, curseur,
+ * consigne ni anneau. Deux images : la fermeture se rend, puis se peint.
+ */
+async function releaseCanvasFocus(reactFlowElement: HTMLElement): Promise<void> {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || !reactFlowElement.contains(active)) return
+  active.blur()
+  await nextFrame()
+  await nextFrame()
 }
 
 /**
@@ -32,6 +51,7 @@ export async function exportGraphToPNG(
     if (!reactFlowElement) {
       throw new Error('Élément ReactFlow introuvable dans le DOM')
     }
+    await releaseCanvasFocus(reactFlowElement)
     
     // Options pour l'export
     const options = {
@@ -71,6 +91,7 @@ export async function exportGraphToSVG(
     if (!reactFlowElement) {
       throw new Error('Élément ReactFlow introuvable dans le DOM')
     }
+    await releaseCanvasFocus(reactFlowElement)
     
     // Options pour l'export SVG
     const options = {

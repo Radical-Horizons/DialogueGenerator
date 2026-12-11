@@ -235,10 +235,14 @@ export function InSituTextField({
   })
   const onEditRequestServedRef = useRef(onEditRequestServed)
   onEditRequestServedRef.current = onEditRequestServed
+  const canStartEditingRef = useRef(canStartEditing)
+  canStartEditingRef.current = canStartEditing
   useEffect(() => {
     if (!editRequested) return
+    // Consommée même refusée : une demande servie plus tard ouvrirait un champ inattendu.
     onEditRequestServedRef.current?.()
     if (readOnly) return
+    if (canStartEditingRef.current && !canStartEditingRef.current()) return
     const end = valueRef.current.length
     pendingSelectionRef.current = [end, end]
     pendingScrollRef.current = readRef.current?.scrollHeight ?? 0
@@ -351,7 +355,8 @@ export function InSituTextField({
             aria-describedby={describedBy ? `${hintId} ${describedBy}` : hintId}
             placeholder={fieldPlaceholder}
             defaultValue={value}
-            spellCheck
+            // Le lore (« Uresaïr », « Valkazer ») serait souligné en rouge en permanence.
+            spellCheck={false}
             onChange={(event) => onCommit(event.target.value)}
             onKeyDown={onKeyDown}
             onPaste={onPaste}

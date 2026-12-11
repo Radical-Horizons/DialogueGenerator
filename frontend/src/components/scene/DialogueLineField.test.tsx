@@ -18,6 +18,7 @@ import {
   DIALOGUE_LINE_EMPTY_READONLY,
 } from './DialogueLineField'
 import { caretAfterRestore } from '../../utils/restoredCaret'
+import { InSituTextField } from './InSituTextField'
 
 const LINE = '*Il se lève.*\n\n« Oui. »'
 
@@ -154,6 +155,13 @@ describe('DialogueLineField — projection du clic', () => {
 })
 
 describe('DialogueLineField — écriture', () => {
+  // Story 18.11 : le lore (« Uresaïr », « Valkazer ») ne se souligne pas en rouge.
+  it('sans correction orthographique du navigateur', () => {
+    renderField()
+    fireEvent.click(screen.getByTestId('dialogue-line-read'))
+    expect(field()).toHaveAttribute('spellcheck', 'false')
+  })
+
   it("n'écrit rien sans frappe", () => {
     const spy = vi.spyOn(useGraphStore.getState(), 'updateNode')
     useGraphStore.setState({ updateNode: spy })
@@ -382,6 +390,56 @@ describe('DialogueLineField — hôtes de la scène (story 18.5b)', () => {
     allowed = true
     clickInSegment('speech', 0)
     expect(field()).toHaveFocus()
+  })
+
+  // Story 18.11 : une demande d'édition pendant une multi-sélection est consommée sans rien ouvrir.
+  it('demande d’édition refusée par la garde de l’hôte : consommée, aucun champ monté, focus inchangé', () => {
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    const mounted: string[] = []
+    const collect = (records: MutationRecord[]) => {
+      for (const record of records) {
+        record.addedNodes.forEach((node) => {
+          if (node instanceof HTMLElement && (node.matches('textarea') || node.querySelector('textarea'))) {
+            mounted.push('textarea')
+          }
+        })
+      }
+    }
+    const observer = new MutationObserver(collect)
+    observer.observe(document.body, { childList: true, subtree: true })
+    const onEditRequestServed = vi.fn()
+    const onEditingChange = vi.fn()
+    try {
+      render(
+        <InSituTextField
+          value="Oui."
+          onCommit={vi.fn()}
+          targetKey="N1"
+          readOnly={false}
+          label="Réplique"
+          variant="card"
+          testIdPrefix="garde"
+          fieldPlaceholder=""
+          readPlaceholder=""
+          emptyReadOnly=""
+          canStartEditing={() => false}
+          editRequested
+          onEditRequestServed={onEditRequestServed}
+          onEditingChange={onEditingChange}
+        />
+      )
+      expect(onEditRequestServed).toHaveBeenCalledTimes(1)
+      expect(document.querySelector('textarea')).toBeNull()
+      collect(observer.takeRecords())
+      expect(mounted).toEqual([])
+      expect(onEditingChange).not.toHaveBeenCalledWith(true)
+      expect(outside).toHaveFocus()
+    } finally {
+      observer.disconnect()
+      outside.remove()
+    }
   })
 
   it('garde de l’hôte lue à ENTRÉE et F2 : refus = aucun champ', () => {

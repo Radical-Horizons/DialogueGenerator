@@ -499,6 +499,17 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(screen.queryByTestId('graph-minimap-toggle')).toBeNull()
     })
 
+    // Story 18.11 : chrome de la scène, hors de l'image exportée (`graphExport.ts`).
+    it('barrette de zoom et cadre de la carte marqués `data-export-exclude`, canvas large ou étroit', () => {
+      const { unmount } = renderCanvas()
+      for (const bar of screen.getAllByTestId('graph-zoom-bar')) expect(bar).toHaveAttribute('data-export-exclude')
+      expect(screen.getByTestId('graph-scene-minimap')).toHaveAttribute('data-export-exclude')
+      unmount()
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 320 })
+      renderCanvas()
+      for (const bar of screen.getAllByTestId('graph-zoom-bar')) expect(bar).toHaveAttribute('data-export-exclude')
+    })
+
     it('le palier suit `zoomTier`', () => {
       renderCanvas()
       act(() => useGraphViewStore.setState({ zoomTier: 'read' }))

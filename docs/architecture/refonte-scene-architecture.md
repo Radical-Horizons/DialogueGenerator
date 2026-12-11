@@ -19,6 +19,19 @@ pas. Les affirmations sur le code citent leur source ; ce qui reste à vérifier
   2026-11-20 par le plan de test `_bmad-output/test-artifacts/test-design-epic-20.md`) restent la garde ; une story
   qui fait tomber un test vérifie d'abord si une fonction a disparu (règle du dépôt), et une spec e2e cassée est
   migrée, jamais supprimée.
+- **RTL hors périmètre** (epic 18 et refonte Scène, tranché en story 18.11). Le graphe et la scène sont écrits pour un
+  sens de lecture gauche → droite, à plusieurs étages qu'aucune propriété CSS logique ne retournerait :
+  - les poignées de réponse de `DialogueNode` (section Graphe de `/`) se placent en `left: ${leftPercent}%` puis
+    `transform: translateX(-50%)`, en coordonnées physiques ;
+  - la chaîne de champs (`components/scene/fieldChain.ts`) suit l'ordre du DOM : TAB va de l'en-tête à la réplique
+    puis aux réponses, et au bout de la carte à la suivante du flux (`utils/cardFlowOrder.ts`, rang puis y) ;
+  - le flux des cartes est calculé de gauche à droite (`calculateTextCardLayout`, `textCardChildPosition`,
+    `nodesLRDirection` = `LR` par défaut), les ports de sortie sont à droite de la carte, l'entrée à gauche, et un lien
+    lointain s'arrête dans la gouttière droite (« → TITRE »).
+
+  Un passage en RTL demanderait de retourner ces trois étages ensemble, et de vérifier `DialogueLineText` (didascalies
+  `*…*`) en écriture bidirectionnelle : c'est un chantier à part entière, sans demande produit aujourd'hui (le jeu et
+  son lore s'écrivent en français).
 
 ## 2. Décisions proposées
 

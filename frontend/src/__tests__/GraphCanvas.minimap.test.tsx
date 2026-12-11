@@ -106,4 +106,12 @@ describe('GraphCanvas — minimap à la demande', () => {
     ).map((b) => b.textContent?.trim())
     expect(buttons).toEqual(['−', '+', 'Ajuster', 'Carte'])
   })
+
+  // Story 18.11 : la barrette est du chrome, hors de l'image exportée (`graphExport.ts`).
+  it('barrette de zoom marquée `data-export-exclude`', () => {
+    renderGraphCanvas()
+    const bars = screen.getAllByTestId('graph-zoom-bar')
+    expect(bars.length).toBeGreaterThan(0)
+    for (const bar of bars) expect(bar).toHaveAttribute('data-export-exclude')
+  })
 })

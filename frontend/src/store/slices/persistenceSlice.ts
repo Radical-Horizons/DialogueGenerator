@@ -202,7 +202,9 @@ function placeNodesBesideParents(
   return nodes.map((node) => {
     if (placed.has(node.id)) return byId.get(node.id)!
     const position = { x: right + GRAPH_SIBLING_GAP_X, y: nextY }
-    nextY += getLayoutNodeHeight(node) + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
+    // Cartes : hauteur au palier « écrire » (A9, A10), jamais la mesure du DOM, qui suit le palier.
+    const height = options.textCards ? textCardNodeSize(node).height : getLayoutNodeHeight(node)
+    nextY += height + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
     return { ...node, position }
   })
 }

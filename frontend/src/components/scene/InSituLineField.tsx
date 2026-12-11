@@ -391,6 +391,7 @@ export function InSituLineField({
               }
             : {})}
           autoComplete="off"
+          spellCheck={false}
           placeholder={placeholder}
           defaultValue={shown}
           onChange={(event) => commit(event.target.value)}
