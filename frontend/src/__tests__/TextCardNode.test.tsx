@@ -1161,8 +1161,45 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       tab()
       tab()
       expect(focused()).toHaveTextContent('+ Réponse')
-      // Pas de piège : le TAB natif part vers la carte suivante.
+      // Pas de piège ; sans canvas (aucune instance React Flow), le TAB natif s'applique.
       expect(tab()).toBe(true)
+    })
+
+    it('TAB après « + Réponse » : carte suivante dans l’ordre du flux, pas celle du DOM ; la carte reste sélectionnée (lot B)', () => {
+      const other = (id: string) => {
+        const element = document.createElement('div')
+        element.className = 'react-flow__node dg-text-card'
+        element.tabIndex = 0
+        element.setAttribute('data-id', id)
+        document.body.appendChild(element)
+        return element
+      }
+      // Dans le DOM, « node-far » vient avant « node-next » ; dans le flux, c'est l'inverse.
+      const far = other('node-far')
+      const next = other('node-next')
+      const card = (id: string, y: number) => ({ id, className: 'dg-text-card', position: { x: 0, y } })
+      useGraphViewStore.getState().registerReactFlowInstance({
+        getNodes: () => [card('START', 0), card('node-far', 500), card('node-next', 100)],
+        getEdges: () => [
+          { id: 'e1', source: 'START', target: 'node-next' },
+          { id: 'e2', source: 'node-next', target: 'node-far' },
+        ],
+        getNode: () => undefined,
+        getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
+        setCenter: vi.fn(),
+      } as never)
+      try {
+        renderChain()
+        const add = screen.getByTestId('text-card-add-choice')
+        add.focus()
+        expect(tab()).toBe(false)
+        expect(next).toHaveFocus()
+        expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      } finally {
+        useGraphViewStore.getState().registerReactFlowInstance(null)
+        far.remove()
+        next.remove()
+      }
     })
 
     it('MAJ+TAB : remonte la chaîne, et avant le locuteur revient à la carte', () => {

@@ -64,6 +64,8 @@ export const GutterEdge = memo(function GutterEdge({
           className="nodrag nopan nokey"
           data-testid="gutter-link"
           data-edge-id={id}
+          // Hors de l'ordre de TAB : au clavier, TAB va de carte en carte dans l'ordre du flux (18.9 lot B).
+          tabIndex={-1}
           aria-label={`Aller à la carte ${end.title}`}
           title={end.title}
           onClick={(event) => {

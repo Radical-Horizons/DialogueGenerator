@@ -2,7 +2,9 @@
  * Story 18.9, lot A : au clavier, une carte de la scène est un widget composite. ENTRÉE y entre
  * (vue à 100 % sous 75 %), TAB suit la chaîne de ses champs et boutons, ÉCHAP rend le focus à la
  * carte puis la désélectionne ; une carte créée en tirant un port s'ouvre curseur dans la réplique.
- * L'anneau de focus ne paraît qu'au clavier. Aucun appel LLM.
+ * L'anneau de focus ne paraît qu'au clavier. Lot B : entre cartes, TAB suit l'ordre du flux, amène
+ * une carte hors champ dans la vue, saute liens et gouttière, sort du canvas et y revient sur la
+ * dernière carte focalisée. Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -26,6 +28,27 @@ const seedDocument = (id: string) => ({
     },
     { id: 'node-a', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante encore.', choices: [{ choiceId: 'c-3', text: 'Belle.' }] },
     { id: 'node-b', title: 'Le marteau', speaker: 'Forgeron', line: 'Il pèse son poids.', choices: [{ choiceId: 'c-4', text: 'Merci.' }] },
+  ],
+})
+
+/** Trois rangs : START → a, b ; a → c ; b → d ; d renvoie à c, de son rang (lien lointain en gouttière). */
+const flowDocument = (id: string) => ({
+  schemaVersion: '1.2.0',
+  title: `Flux e2e ${id}`,
+  nodes: [
+    {
+      id: 'START',
+      speaker: 'Forgeron',
+      line: 'Bienvenue à la forge.',
+      choices: [
+        { choiceId: 'c-1', text: 'La lame.', targetNode: 'node-a' },
+        { choiceId: 'c-2', text: 'Le marteau.', targetNode: 'node-b' },
+      ],
+    },
+    { id: 'node-a', title: 'La lame', speaker: 'Forgeron', line: 'Elle chante.', choices: [{ choiceId: 'c-3', text: 'Et ensuite ?', targetNode: 'node-c' }] },
+    { id: 'node-b', title: 'Le marteau', speaker: 'Forgeron', line: 'Il pèse.', choices: [{ choiceId: 'c-4', text: 'Et ensuite ?', targetNode: 'node-d' }] },
+    { id: 'node-c', title: 'La garde', speaker: 'Forgeron', line: 'Ferme.', choices: [{ choiceId: 'c-5', text: 'Merci.' }] },
+    { id: 'node-d', title: 'Le manche', speaker: 'Forgeron', line: 'Usé.', choices: [{ choiceId: 'c-6', text: 'Et la garde ?', targetNode: 'node-c' }] },
   ],
 })
 
@@ -199,8 +222,62 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     await card(page, 'START').getByTestId('text-card-add-choice').focus()
     await expect(card(page, 'START').getByTestId('text-card-add-choice')).toBeFocused()
     await page.keyboard.press('Tab')
+    // Lot B : la carte qui suit dans l'ordre du flux (rang 1, la plus haute), pas celle du DOM.
+    await expect.poll(() => focusedNodeId(page)).toBe('node-a')
     expect(await focusedIsWrapper(page)).toBe(true)
-    expect(await focusedNodeId(page)).not.toBe('START')
+    expect(await selectedIds(page)).toEqual(['START'])
+  })
+
+  test('lot B : TAB depuis la barre de vue, chaque carte une fois dans l’ordre du flux, carte hors champ amenée en vue, sortie puis retour', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, flowDocument(id))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
+    await expect(card(page, 'START').locator('[data-card="text"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await viewCardAt(page, 'START', 0.8)
+    // Le rang 2 est hors de la vue : pas dans le DOM.
+    await expect(card(page, 'node-c')).toHaveCount(0)
+    const zoom = await currentZoom(page)
+    // Fin du chargement : la première réplique est sélectionnée (`useDialogueLoader`) ; TAB n'y change rien.
+    await expect.poll(() => selectedIds(page)).toEqual(['START'])
+    const selectedBefore = await selectedIds(page)
+
+    await page.getByTestId('scene-view-bar').locator('button').last().focus()
+    const visited: string[] = []
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab')
+      // Une carte amenée en vue ne prend le focus qu'à une image suivante : attendre qu'il ait quitté la précédente.
+      const previous = visited[visited.length - 1]
+      if (previous !== undefined) await expect.poll(() => focusedNodeId(page)).not.toBe(previous)
+      const nodeId = await focusedNodeId(page)
+      if (nodeId === null) {
+        if (visited.length > 0) break
+        continue
+      }
+      expect(await focusedIsWrapper(page)).toBe(true)
+      visited.push(nodeId)
+    }
+    expect(visited).toEqual(['START', 'node-a', 'node-b', 'node-c', 'node-d'])
+    // Sortie : ni carte, ni lien, ni bout de gouttière.
+    const outside = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null
+      return {
+        isBody: active === document.body,
+        inCanvasLayers: !!active?.closest('.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer'),
+      }
+    })
+    expect(outside).toEqual({ isBody: false, inCanvasLayers: false })
+    expect(await currentZoom(page)).toBeCloseTo(zoom, 5)
+    expect(await selectedIds(page)).toEqual(selectedBefore)
+    // Le renvoi de « node-d » est dessiné en bout de gouttière, que TAB a sauté.
+    await expect(page.getByTestId('gutter-link')).not.toHaveCount(0)
+
+    // MAJ+TAB depuis l'élément qui suit le canvas : la dernière carte focalisée, jamais un lien.
+    await page.keyboard.press('Shift+Tab')
+    await expect.poll(() => focusedNodeId(page)).toBe('node-d')
+    expect(await focusedIsWrapper(page)).toBe(true)
+    await page.keyboard.press('Shift+Tab')
+    await expect.poll(() => focusedNodeId(page)).toBe('node-c')
   })
 
   test('anneau au clavier seulement : un clic sur la carte ou dans la réplique n’en pose aucun', async ({ page, request }, testInfo) => {

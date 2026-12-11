@@ -30,6 +30,41 @@ function cardBox(nodeId: string): { x: number; y: number; width: number; height:
 /** Marge gardée autour d'une carte amenée dans la vue, en pixels d'écran. */
 const VIEW_MARGIN_PX = 20
 
+type CardBox = NonNullable<ReturnType<typeof cardBox>>
+
+/** Centre de vue qui montre la carte à ce zoom (plus haute que la vue : son haut vient en haut). */
+function centerOn(box: CardBox, zoom: number, paneHeight: number): { x: number; y: number } {
+  const tallerThanPane = paneHeight > 0 && box.height * zoom > paneHeight - 2 * VIEW_MARGIN_PX
+  return {
+    x: box.x + box.width / 2,
+    y: tallerThanPane ? box.y + (paneHeight / 2 - VIEW_MARGIN_PX) / zoom : box.y + box.height / 2,
+  }
+}
+
+/**
+ * Carte pas entière dans la vue : vue centrée sur elle, zoom inchangé. Entière, ou canvas non
+ * mesuré : la vue ne bouge pas. Vrai si la vue a bougé.
+ */
+export function bringCardIntoView(nodeId: string): boolean {
+  const { reactFlowInstance: instance, canvasElement } = useGraphViewStore.getState()
+  if (!instance || typeof instance.getViewport !== 'function') return false
+  const box = cardBox(nodeId)
+  if (!box) return false
+  const viewport = instance.getViewport()
+  const zoom = viewport.zoom
+  const paneWidth = canvasElement?.clientWidth ?? 0
+  const paneHeight = canvasElement?.clientHeight ?? 0
+  if (!paneWidth || !paneHeight) return false
+  const left = box.x * zoom + viewport.x
+  const top = box.y * zoom + viewport.y
+  const right = left + box.width * zoom
+  const bottom = top + Math.min(box.height * zoom, paneHeight - 2 * VIEW_MARGIN_PX)
+  if (left >= 0 && top >= 0 && right <= paneWidth && bottom <= paneHeight) return false
+  const center = centerOn(box, zoom, paneHeight)
+  instance.setCenter(center.x, center.y, { zoom, duration: 0 })
+  return true
+}
+
 /**
  * Sous le palier « écrire », la vue passe à 100 % centrée sur la carte ; au-dessus, une carte qui
  * n'est pas entière dans la vue y est centrée (plus haute que la vue : son haut vient en haut).
@@ -37,29 +72,14 @@ const VIEW_MARGIN_PX = 20
 export function bringCardToWriteTier(nodeId: string): void {
   const { reactFlowInstance: instance, canvasElement } = useGraphViewStore.getState()
   if (!instance || typeof instance.getViewport !== 'function') return
-  const box = cardBox(nodeId)
-  if (!box) return
-  const viewport = instance.getViewport()
-  const below = viewport.zoom < ZOOM_TIER_WRITE_MIN
-  const zoom = below ? 1 : viewport.zoom
-  const paneHeight = canvasElement?.clientHeight ?? 0
-  const centerX = box.x + box.width / 2
-  const tallerThanPane = paneHeight > 0 && box.height * zoom > paneHeight - 2 * VIEW_MARGIN_PX
-  const centerY = tallerThanPane
-    ? box.y + (paneHeight / 2 - VIEW_MARGIN_PX) / zoom
-    : box.y + box.height / 2
-  if (below) {
-    instance.setCenter(centerX, centerY, { zoom, duration: 0 })
+  if (instance.getViewport().zoom >= ZOOM_TIER_WRITE_MIN) {
+    bringCardIntoView(nodeId)
     return
   }
-  const paneWidth = canvasElement?.clientWidth ?? 0
-  if (!paneWidth || !paneHeight) return
-  const left = box.x * zoom + viewport.x
-  const top = box.y * zoom + viewport.y
-  const right = left + box.width * zoom
-  const bottom = top + Math.min(box.height * zoom, paneHeight - 2 * VIEW_MARGIN_PX)
-  const whole = left >= 0 && top >= 0 && right <= paneWidth && bottom <= paneHeight
-  if (!whole) instance.setCenter(centerX, centerY, { zoom, duration: 0 })
+  const box = cardBox(nodeId)
+  if (!box) return
+  const center = centerOn(box, 1, canvasElement?.clientHeight ?? 0)
+  instance.setCenter(center.x, center.y, { zoom: 1, duration: 0 })
 }
 
 /**

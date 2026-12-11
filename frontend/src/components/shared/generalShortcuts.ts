@@ -13,7 +13,8 @@
  *
  * Dans une scène (story 18.9), TAB, MAJ+TAB, ENTRÉE et ÉCHAP sont aussi les touches de la carte et
  * du bloc (`GraphCanvas`, `fieldChain`) ; l'aide dédoublonne par touche, d'où une seule entrée par
- * touche qui dit les deux vues.
+ * touche qui dit les deux vues. En Graphe, TAB et MAJ+TAB vont de carte en carte dans l'ordre du
+ * flux (lot B, `cardTabOrder`).
  */
 export interface ShortcutHelpEntry {
   key: string
@@ -38,11 +39,12 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   {
     key: 'tab',
     description:
-      'Scène : champ ou bouton suivant de la carte ou du bloc, puis carte suivante (Graphe) ou suite vide suivante (Script)',
+      'Scène : champ ou bouton suivant de la carte ou du bloc ; Graphe : carte suivante dans l’ordre du flux (rang depuis l’ouverture, puis par position), amenée en vue, puis sortie du canvas ; Script : suite vide suivante',
   },
   {
     key: 'shift+tab',
-    description: 'Scène : champ précédent ; avant le locuteur, retour à la carte (Graphe) ou suite vide précédente (Script)',
+    description:
+      'Scène : champ précédent ; avant le locuteur, retour à la carte ; Graphe : carte précédente dans l’ordre du flux, puis sortie du canvas ; Script : suite vide précédente',
   },
   {
     key: 'enter',

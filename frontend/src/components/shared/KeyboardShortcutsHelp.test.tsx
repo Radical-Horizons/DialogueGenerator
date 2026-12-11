@@ -52,9 +52,15 @@ describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
     for (const key of ['tab', 'shift+tab', 'enter', 'escape']) {
       expect(GENERAL_SHORTCUTS.filter((s) => s.key === key), key).toHaveLength(1)
     }
-    expect(byKey.get('tab')).toMatch(/carte suivante \(Graphe\)/)
-    expect(byKey.get('tab')).toMatch(/suite vide suivante \(Script\)/)
+    // Lot B : en Graphe, TAB et MAJ+TAB suivent l'ordre du flux.
+    expect(byKey.get('tab')).toMatch(/Graphe : carte suivante dans l’ordre du flux/)
+    expect(byKey.get('tab')).toMatch(/amenée en vue/)
+    // Vrai pour les deux dispositions : à rang égal, de haut en bas ou de gauche à droite.
+    expect(byKey.get('tab')).toMatch(/rang depuis l’ouverture, puis par position/)
+    expect(byKey.get('tab')).not.toMatch(/de haut en bas/)
+    expect(byKey.get('tab')).toMatch(/Script : suite vide suivante/)
     expect(byKey.get('shift+tab')).toMatch(/retour à la carte/)
+    expect(byKey.get('shift+tab')).toMatch(/Graphe : carte précédente dans l’ordre du flux/)
     expect(byKey.get('enter')).toMatch(/écrire sa réplique/)
     // L'entrée globale masque « Continuer » de l'aperçu de scénario : elle le redit.
     expect(byKey.get('enter')).toMatch(/aperçu de scénario : continuer/)

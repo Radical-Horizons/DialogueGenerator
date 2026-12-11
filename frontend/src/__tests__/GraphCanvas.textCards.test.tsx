@@ -737,6 +737,187 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(wrapper(created.id)).toContainElement(openLine() as HTMLElement)
     })
 
+    describe('TAB entre cartes (lot B)', () => {
+      const flowDoc = {
+        schemaVersion: '1.1.0',
+        nodes: [
+          {
+            id: 'START',
+            line: 'Bonjour',
+            choices: [
+              { choiceId: 'c0', text: 'Haut', targetNode: 'node-up' },
+              { choiceId: 'c1', text: 'Bas', targetNode: 'node-down' },
+            ],
+          },
+          { id: 'node-down', line: 'En bas' },
+          { id: 'node-up', line: 'En haut' },
+        ],
+      }
+      const positions = { START: { x: 0, y: 0 }, 'node-up': { x: 600, y: -300 }, 'node-down': { x: 600, y: 300 } }
+      let before: HTMLButtonElement
+      let after: HTMLButtonElement
+      const register = () => act(() => useGraphViewStore.getState().registerReactFlowInstance(instance))
+      const keyboardFocus = (element: HTMLElement) => {
+        fireEvent.keyDown(window, { key: 'Tab' })
+        act(() => element.focus())
+      }
+      /** Focus au pointeur : jamais redirigé. */
+      const pointerFocus = (element: HTMLElement) => {
+        fireEvent.mouseDown(element)
+        act(() => element.focus())
+      }
+      const tabFrom = (element: HTMLElement, shiftKey = false) => fireEvent.keyDown(element, { key: 'Tab', shiftKey })
+
+      beforeEach(() => {
+        const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: positions })
+        useGraphStore.setState({ ...documentToGraph(flowDoc, layout as never), document: flowDoc, layout })
+        before = window.document.createElement('button')
+        after = window.document.createElement('button')
+      })
+      afterEach(() => {
+        before.remove()
+        after.remove()
+      })
+
+      const renderWithNeighbours = () => {
+        const view = renderCanvas()
+        view.container.before(before)
+        view.container.after(after)
+        register()
+        return view
+      }
+
+      it('TAB et MAJ+TAB suivent l’ordre du flux, pas celui du DOM ; rien n’est sélectionné', () => {
+        renderWithNeighbours()
+        // Le DOM suit l'ordre du document (« node-down » avant « node-up ») ; le flux, la hauteur.
+        const domOrder = Array.from(window.document.querySelectorAll('.react-flow__node')).map((n) =>
+          n.getAttribute('data-id')
+        )
+        expect(domOrder.indexOf('node-down')).toBeLessThan(domOrder.indexOf('node-up'))
+        act(() => wrapper('START').focus())
+        expect(tabFrom(wrapper('START'))).toBe(false)
+        expect(wrapper('node-up')).toHaveFocus()
+        tabFrom(wrapper('node-up'))
+        expect(wrapper('node-down')).toHaveFocus()
+        tabFrom(wrapper('node-down'), true)
+        expect(wrapper('node-up')).toHaveFocus()
+        expect(useGraphStore.getState().selectedNodeIds).toEqual([])
+        expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+      })
+
+      it('TAB sur la dernière carte et MAJ+TAB sur la première : le focus sort du bloc des cartes', () => {
+        renderWithNeighbours()
+        pointerFocus(wrapper('node-down'))
+        expect(tabFrom(wrapper('node-down'))).toBe(false)
+        const active = window.document.activeElement as HTMLElement
+        expect(active).not.toBe(window.document.body)
+        expect(active.closest('.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer')).toBeNull()
+        expect(before.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        pointerFocus(wrapper('START'))
+        tabFrom(wrapper('START'), true)
+        expect(before).toHaveFocus()
+      })
+
+      it('TAB sur « + Réponse » d’une carte : la carte qui la suit dans le flux, la carte reste sélectionnée', () => {
+        renderWithNeighbours()
+        act(() => wrapper('START').focus())
+        fireEvent.keyDown(wrapper('START'), { key: 'Enter' })
+        const add = wrapper('START').querySelector('[data-testid="text-card-add-choice"]') as HTMLElement
+        act(() => add.focus())
+        expect(tabFrom(add)).toBe(false)
+        expect(wrapper('node-up')).toHaveFocus()
+        expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+      })
+
+      it('entrée au clavier : redirigée sur l’ouverture, puis sur la dernière carte focalisée ; un clic ne redirige pas', () => {
+        renderWithNeighbours()
+        keyboardFocus(before)
+        keyboardFocus(wrapper('node-down'))
+        expect(wrapper('START')).toHaveFocus()
+        tabFrom(wrapper('START'))
+        expect(wrapper('node-up')).toHaveFocus()
+        keyboardFocus(after)
+        // MAJ+TAB depuis l'élément qui suit le canvas : le TAB natif atteindrait une carte du DOM.
+        keyboardFocus(wrapper('node-down'))
+        expect(wrapper('node-up')).toHaveFocus()
+        // Un clic garde la carte cliquée.
+        fireEvent.mouseDown(after)
+        act(() => after.focus())
+        fireEvent.mouseDown(wrapper('node-down'))
+        act(() => wrapper('node-down').focus())
+        expect(wrapper('node-down')).toHaveFocus()
+        expect(useGraphStore.getState().selectedNodeIds).toEqual([])
+      })
+
+      it('entrée en reculant sans carte focalisée ni sélectionnée : la dernière du flux ; sélectionnée : elle', () => {
+        renderWithNeighbours()
+        keyboardFocus(after)
+        keyboardFocus(wrapper('START'))
+        expect(wrapper('node-down')).toHaveFocus()
+      })
+
+      it('entrée sur la carte sélectionnée quand aucune n’a eu le focus', () => {
+        useGraphStore.setState({ selectedNodeId: 'node-up', selectedNodeIds: ['node-up'] })
+        renderWithNeighbours()
+        keyboardFocus(before)
+        keyboardFocus(wrapper('START'))
+        expect(wrapper('node-up')).toHaveFocus()
+      })
+
+      it('entrée au clavier venue de nulle part (focus sur le document, `relatedTarget` nul) : redirigée en avançant', () => {
+        renderWithNeighbours()
+        pointerFocus(wrapper('node-up'))
+        act(() => (window.document.activeElement as HTMLElement).blur())
+        expect(window.document.activeElement).toBe(window.document.body)
+        // Le TAB natif atteint une carte du DOM : elle est rendue à la dernière focalisée.
+        keyboardFocus(wrapper('node-down'))
+        expect(wrapper('node-up')).toHaveFocus()
+      })
+
+      it('carte d’entrée déjà focalisée mais en partie hors de la vue : amenée en vue, zoom inchangé', () => {
+        renderWithNeighbours()
+        const canvas = useGraphViewStore.getState().canvasElement as HTMLElement
+        Object.defineProperty(canvas, 'clientWidth', { value: 1000, configurable: true })
+        Object.defineProperty(canvas, 'clientHeight', { value: 800, configurable: true })
+        act(() => flowStore.setState({ transform: [-100, 200, 0.8] }))
+        const setCenter = vi.spyOn(instance, 'setCenter')
+        keyboardFocus(before)
+        keyboardFocus(wrapper('START'))
+        expect(wrapper('START')).toHaveFocus()
+        expect(setCenter).toHaveBeenCalledTimes(1)
+        expect(setCenter.mock.calls[0][2]).toEqual({ zoom: 0.8, duration: 0 })
+      })
+
+      it('la dernière carte focalisée est oubliée au changement de document (les ids se répètent)', () => {
+        useGraphStore.setState({ documentId: 'doc-1.json' })
+        renderWithNeighbours()
+        keyboardFocus(before)
+        keyboardFocus(wrapper('START'))
+        tabFrom(wrapper('START'))
+        expect(wrapper('node-up')).toHaveFocus()
+        keyboardFocus(after)
+        act(() =>
+          useGraphStore.setState({ documentId: 'doc-2.json', selectedNodeId: 'node-down', selectedNodeIds: ['node-down'] })
+        )
+        keyboardFocus(wrapper('START'))
+        expect(wrapper('node-down')).toHaveFocus()
+      })
+
+      it('liens hors de l’ordre de TAB en scène ; hors scène, inchangés', () => {
+        renderWithNeighbours()
+        expect((captured as unknown as { edgesFocusable: boolean }).edgesFocusable).toBe(false)
+        for (const edge of window.document.querySelectorAll('.react-flow__edge')) {
+          expect(edge.getAttribute('tabindex')).toBeNull()
+        }
+      })
+    })
+
+    it('hors scène : les liens restent focalisables (React Flow par défaut)', () => {
+      useUiLayoutStore.setState({ textCards: false })
+      renderCanvas()
+      expect((captured as unknown as { edgesFocusable: boolean }).edgesFocusable).toBe(true)
+    })
+
     it('hors scène : « Nouveau nœud » du fond garde son comportement (rien de sélectionné)', () => {
       useUiLayoutStore.setState({ textCards: false })
       renderCanvas()
