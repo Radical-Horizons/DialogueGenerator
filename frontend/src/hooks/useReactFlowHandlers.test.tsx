@@ -107,6 +107,17 @@ describe('useReactFlowHandlers', () => {
     expect(useGraphStore.getState().edges.map((e) => e.target)).toEqual(['b'])
   })
 
+  it('« SUITE → » (port sans id) tiré vers une autre carte remplace la suite : une seule arête, nextNode suivi', () => {
+    useGraphStore.getState().addNode(dialogue('c'))
+    const { result } = renderHandlers()
+    act(() => result.current.onConnect({ source: 'b', target: 'a', sourceHandle: null, targetHandle: null }))
+    act(() => result.current.onConnect({ source: 'b', target: 'c', sourceHandle: null, targetHandle: null }))
+
+    const fromB = useGraphStore.getState().edges.filter((e) => e.source === 'b')
+    expect(fromB.map((e) => e.target)).toEqual(['c'])
+    expect(useGraphStore.getState().nodes.find((n) => n.id === 'b')?.data.nextNode).toBe('c')
+  })
+
   it('un choix lâché dans le vide ouvre toujours le menu de création', () => {
     vi.mocked(resolveReactFlowNodeIdUnderPointer).mockReturnValue(null)
     const { result, onChoiceDropOnPane } = renderHandlers()

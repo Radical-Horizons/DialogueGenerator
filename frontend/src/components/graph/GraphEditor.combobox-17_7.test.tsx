@@ -335,11 +335,26 @@ describe('GraphEditor — inspecteur du nœud sélectionné (2e)', () => {
     expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
   })
 
-  it('en scène, la demande d’une carte créée va à son champ : le panneau reste en lecture (story 18.9)', async () => {
+  it("en scène (`ui.legacyInspector = '1'`), la demande d’une carte créée va à son champ : le panneau reste en lecture (story 18.9)", async () => {
+    useUiLayoutStore.setState({ legacyInspector: true })
+    mockGraphView.nodeEditRequest = 'n1'
+    try {
+      render(<GraphEditor mode="scene" />)
+
+      expect(await screen.findByTestId('node-summary-mock')).toBeInTheDocument()
+      expect(screen.queryByTestId('node-editor-panel-mock')).not.toBeInTheDocument()
+      expect(mockGraphView.clearNodeEditRequest).not.toHaveBeenCalled()
+    } finally {
+      useUiLayoutStore.setState({ legacyInspector: false })
+    }
+  })
+
+  it('en scène sans inspecteur (défaut, 20.9 lot C) : ni lecture ni formulaire, la demande reste au champ de la carte', () => {
     mockGraphView.nodeEditRequest = 'n1'
     render(<GraphEditor mode="scene" />)
 
-    expect(await screen.findByTestId('node-summary-mock')).toBeInTheDocument()
+    expect(screen.queryByTestId('graph-inspector')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('node-summary-mock')).not.toBeInTheDocument()
     expect(screen.queryByTestId('node-editor-panel-mock')).not.toBeInTheDocument()
     expect(mockGraphView.clearNodeEditRequest).not.toHaveBeenCalled()
   })

@@ -105,6 +105,42 @@ async function tryLoadCanonicalDocuments(
   return { loaded: false, missingChoiceId }
 }
 
+const FLUSH_WAIT_MS = 5000
+
+/** Demande au formulaire monté de se vider dans le store et attend sa confirmation (5 s au plus). */
+async function waitForEditorFlush(): Promise<void> {
+  useGraphViewStore.getState().requestFlush()
+  // Laisser un tick au navigateur pour que NodeEditorPanel (useEffect flush) s’exécute avant l’abonnement Zustand.
+  await new Promise<void>((r) => {
+    window.setTimeout(r, 0)
+  })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let settled = false
+      const timeout = window.setTimeout(() => {
+        if (settled) return
+        settled = true
+        unsub()
+        reject(new Error('Flush timeout: éditeur non synchronisé'))
+      }, FLUSH_WAIT_MS)
+      const settleIfFlushed = (flushCompleted: boolean) => {
+        if (!flushCompleted || settled) return
+        settled = true
+        window.clearTimeout(timeout)
+        unsub()
+        resolve()
+      }
+      const unsub = useGraphViewStore.subscribe((state) => settleIfFlushed(state.flushCompleted))
+      // Le formulaire a pu confirmer pendant le tick ci-dessus, avant l'abonnement.
+      settleIfFlushed(useGraphViewStore.getState().flushCompleted)
+    })
+  } catch (flushErr) {
+    // ConnectionTargetSelect / edgeSlice mettent déjà à jour le store ; sans ce repli,
+    // Ctrl+S peut ne rien persister si le panneau nœud ne confirme pas le flush (E2E Dashboard).
+    console.warn('Flush éditeur incomplet, sauvegarde du graphe courant:', flushErr)
+  }
+}
+
 export interface UseDialogueLoaderReturn {
   selectedDialogue: UnityDialogueMetadata | null
   setSelectedDialogue: (d: UnityDialogueMetadata | null) => void
@@ -718,34 +754,9 @@ export function useDialogueLoader(
 
     try {
       setIsLoadingDialogue(true)
-      useGraphViewStore.getState().requestFlush()
-      // Laisser un tick au navigateur pour que NodeEditorPanel (useEffect flush) s’exécute avant l’abonnement Zustand.
-      await new Promise<void>((r) => {
-        window.setTimeout(r, 0)
-      })
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const FLUSH_WAIT_MS = 5000
-          let settled = false
-          const timeout = window.setTimeout(() => {
-            if (settled) return
-            settled = true
-            unsub()
-            reject(new Error('Flush timeout: éditeur non synchronisé'))
-          }, FLUSH_WAIT_MS)
-          const unsub = useGraphViewStore.subscribe((state) => {
-            if (state.flushCompleted && !settled) {
-              settled = true
-              window.clearTimeout(timeout)
-              unsub()
-              resolve()
-            }
-          })
-        })
-      } catch (flushErr) {
-        // ConnectionTargetSelect / edgeSlice mettent déjà à jour le store ; sans ce repli,
-        // Ctrl+S peut ne rien persister si le panneau nœud ne confirme pas le flush (E2E Dashboard).
-        console.warn('Flush éditeur incomplet, sauvegarde du graphe courant:', flushErr)
+      // Sans formulaire monté (scène sans inspecteur), personne ne confirmerait : on enregistre aussitôt.
+      if (useGraphViewStore.getState().flushListeners > 0) {
+        await waitForEditorFlush()
       }
       useGraphViewStore.getState().resetFlush()
       const saveResponse = await saveDialogue()

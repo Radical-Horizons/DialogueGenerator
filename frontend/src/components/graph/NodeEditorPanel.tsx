@@ -497,6 +497,8 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
     }
   }, [selectedNodeId, nodeType, updateNode])
 
+  useEffect(() => useGraphViewStore.getState().registerFlushListener(), [])
+
   const flushRequested = useGraphViewStore((s) => s.flushRequested)
   useEffect(() => {
     if (!flushRequested) return

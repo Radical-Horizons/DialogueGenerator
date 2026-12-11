@@ -90,6 +90,14 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
     vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
+  it('monté, il écoute le flush ; démonté, plus personne (20.9 lot C)', () => {
+    const before = useGraphViewStore.getState().flushListeners
+    const { unmount } = renderPanel()
+    expect(useGraphViewStore.getState().flushListeners).toBe(before + 1)
+    unmount()
+    expect(useGraphViewStore.getState().flushListeners).toBe(before)
+  })
+
   it('texte en lecture seule, sans champ du formulaire, lien « Écrire dans la scène »', () => {
     renderPanel()
     expect(choiceView(0)).toHaveAttribute('aria-readonly', 'true')

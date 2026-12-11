@@ -720,11 +720,6 @@
   evidence: `CLAUDE.md` est chargé à chaque session ; entrée déjà ouverte plus haut dans ce fichier pour le lot A.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
-  summary: Story 20.9, lot C — `uiLayoutStore.legacyInspector` passe à faux par défaut (A14) ; les specs e2e qui passent par le panneau de droite (`documents-layout-adr008`, `graph-authoring-journey` @smoke, `graph-connection-target-dropdown`, `graph-manual-node`, `e2e/helpers.ts`) sont migrées vers la carte et les popovers dans la même PR, pas supprimées.
-  evidence: critère de la story 20.9 (`epic-20.md`) ; reporté pour que les lots A et B arrivent avant le retrait du panneau. La story reste `in-progress` jusqu'à ce lot. Relevé en 20.9a : ces specs passent par le panneau dans la section Graphe de `/` (`mode="embedded"`, où le drapeau ne joue pas) — elles restent vertes ; il faut plutôt couvrir en scène ce qu'elles vérifient. Suites du drapeau à faux en scène : onglets Santé, Qualité, Slop et Coût visés par « Actions ▾ » sans panneau rendu (`GraphEditor.tsx`, `inspectorAvailable`), `requestFlush` qui attend 5 s un `NodeEditorPanel` absent (`useDialogueLoader.ts`, `FLUSH_WAIT_MS`), demandes d'édition des nœuds non-dialogue (`editRequestGoesToForm`), tests `uiLayoutStore.legacyInspector.test.ts` et `GraphEditor.combobox-17_7.test.tsx`.
-
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
   summary: Le PUT d'un document remet `targetNode: 'END'` sur une réponse testée, alors que le store (20.9 lot A) n'en écrit plus.
   evidence: `api/routers/documents.py:730` appelle `normalize_unity_export_document(doc, keep_author_input=True)`, dont `_clean_choice` (`services/unity_export_normalizer.py` l. 141) pose `END` sur toute réponse sans cible, testée comprise ; préexistant, sans effet visible (`documentToGraph` retire `targetNode` d'un choix testé au chargement). Les e2e 20.9 vérifient l'absence de `targetNode` dans le store et gardent `END` dans le GET. À trancher : ne plus poser `END` quand `test` est non vide.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-9b-lentille-technique.md`
@@ -733,3 +728,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-9b-lentille-technique.md`
   summary: Non vérifié — une carte en lentille Technique (rangée d'id + pied ENTRÉE/POSE, ~84 px de plus ; réplique bornée à 2 lignes) peut dépasser la hauteur estimée en vue texte et chevaucher la carte suivante de sa colonne, la redisposition étant exclue.
   evidence: gravité medium si avéré ; à trancher en mesurant le pire cas (réplique courte, plusieurs réponses) sur la scène de démonstration au palier « écrire », lentille Technique.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-9c-panneau-de-droite-eteint.md`
+  summary: Non vérifié — `flushRequested` reste vrai quand `pagehide`, `visibilitychange` ou `saveGraphBeforeLeaving` le posent sans formulaire monté (scène sans inspecteur) ; seul `handleSave` le remet à faux.
+  evidence: gravité medium si avéré ; antérieur à 20.9 lot C (même cas avec l'inspecteur fermé). À trancher : le `NodeEditorPanel` monté ensuite (section Graphe de `/`) se vide-t-il aussitôt sur des valeurs qui ne sont pas celles du store ? Piste : ne poser `flushRequested` que si `flushListeners > 0`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-9c-panneau-de-droite-eteint.md`
+  summary: Lâcher « SUITE → » sur le corps d'une carte ne relie rien, alors que les ports de réponse le peuvent ; il faut viser le port d'entrée.
+  evidence: `onConnectStart` (`useReactFlowHandlers.ts`) ne retient que les poignées de réponse (`isChoiceHandle`), donc `onConnectEnd` ne complète pas un lâcher hors poignée pour le port sans id ; l'e2e `graph-connection-target-dropdown` vise `entryPortOf` pour cette raison.

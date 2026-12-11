@@ -158,6 +158,19 @@ describe('graphViewStore', () => {
       expect(s().flushCompleted).toBe(false)
       expect(s().saveRequested).toBe(false)
     })
+
+    it('registerFlushListener compte les formulaires montés ; la désinscription est idempotente (20.9 lot C)', () => {
+      const s = () => useGraphViewStore.getState()
+      const before = s().flushListeners
+      const offA = s().registerFlushListener()
+      const offB = s().registerFlushListener()
+      expect(s().flushListeners).toBe(before + 2)
+      offA()
+      offA()
+      expect(s().flushListeners).toBe(before + 1)
+      offB()
+      expect(s().flushListeners).toBe(before)
+    })
   })
 
   describe('notifyDialogueDeleted / clearDialogueDeleted', () => {

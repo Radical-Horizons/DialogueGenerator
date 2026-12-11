@@ -36,7 +36,7 @@ L'auteur ouvre une **scène** au lieu de passer d'un écran à l'autre (Génére
 - **Un seul écrivain du texte (A2, A14)**. Le `<textarea>` d'Epic 18 est non contrôlé et écrit champ par champ via `updateNode` transactionnel.
   - Dès qu'un champ in-situ existe, le même champ de `NodeEditorPanel` et de `UnityDialogueEditor` passe en lecture seule, et leur flush ne l'écrit plus.
   - Réplique, texte des réponses, locuteur et titre sont passés in-situ (18.5b, 18.6, 18.7), ajout et suppression d'une réponse compris.
-  - `uiLayoutStore.legacyInspector`, avec un compteur d'ouvertures, reste vrai jusqu'à 20.9.
+  - Depuis 20.9 lot C, `uiLayoutStore.legacyInspector` est faux par défaut : la scène n'a plus d'inspecteur, seul `localStorage` `ui.legacyInspector = '1'` le rallume (aucun bouton). Le compteur `ui.legacyInspectorOpens` compte les éditions faites dans un inspecteur affiché, toutes routes, pour 20.15.
 - **Texte ↔ blocs (A3)** : `parseDialogueLine` sert à l'affichage seulement, avec des positions `start`/`end` (clic → curseur, diff, provenance). Le stockage reste la chaîne Unity ; un `*` non fermé reste du texte.
 - **Chemin suivi (A4)** : `[{choiceIndex, outcome}]` vit dans l'état d'interface (et `localStorage` pour la reprise), jamais dans le document. Script, Graphe et Jouer partagent cette source. Les compteurs se dérivent en une passe ; un mot correspond à `/[\p{L}\p{N}_]+/gu`.
 - **IA (A5)** : quatre points d'entrée — `generate-node`, `nodes/{id}/regenerate`, `rewrite-span` (nouveau) et `generate/unity-dialogue` pour l'ouverture. Toute voie qui crée un nœud capte ses appels et annote la provenance. La connexion parent → nœud est faite par le front (`connectNodes`).

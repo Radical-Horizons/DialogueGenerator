@@ -185,3 +185,92 @@ export async function openDashboardGraphTabAndSelectDocument(
     timeout: E2E_MS.graphFirstNode,
   })
 }
+
+// ── Gestes de la scène (vue Graphe, cartes de texte) ────────────────────────
+// Depuis 20.9 lot C, la scène n'a plus d'inspecteur : créer, relier, dupliquer et glisser s'y
+// font par la carte, ses ports et son menu. `openNodeEditor` ne vaut que pour la section Graphe de `/`.
+
+export type CardPoint = { x: number; y: number }
+
+/** Carte d'un nœud dans le canvas de la scène. */
+export function sceneCardOf(page: Page, nodeId: string): Locator {
+  return page.locator(`[data-testid="graph-editor"] .react-flow__node[data-id="${nodeId}"]`)
+}
+
+/**
+ * Range les cartes sous `nodesLR` avant l'ouverture : deux cartes posées côte à côte (480 px
+ * d'écart) tiennent dans la même vue à 100 %, à portée d'un glisser de port.
+ */
+export async function seedCardPositions(
+  request: APIRequestContext,
+  apiBase: string,
+  documentId: string,
+  positions: Record<string, CardPoint>,
+): Promise<void> {
+  let revision = 1
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const res = await request.put(`${apiBase}/api/v1/documents/${encodeURIComponent(documentId)}/layout`, {
+      data: { layout: { nodes: {}, nodesLR: positions }, revision },
+    })
+    if (res.ok()) return
+    if (res.status() !== 409) throw new Error(`Seed layout ${res.status()}: ${await res.text()}`)
+    revision = ((await res.json().catch(() => ({}))) as { revision?: number }).revision ?? revision + 1
+  }
+  throw new Error(`Seed layout : trop de conflits pour ${documentId}`)
+}
+
+async function placeCardAtFullZoom(page: Page, nodeId: string): Promise<void> {
+  await page.evaluate((id) => {
+    type Flow = {
+      getNode: (id: string) => { position: { x: number; y: number } } | undefined
+      setViewport: (viewport: { x: number; y: number; zoom: number }) => void
+    }
+    const api = (window as unknown as {
+      __graphViewStoreE2E?: { getState: () => { reactFlowInstance: Flow | null } }
+    }).__graphViewStoreE2E
+    const flow = api?.getState().reactFlowInstance
+    const node = flow?.getNode(id)
+    if (!flow || !node) throw new Error(`Carte absente du canvas : ${id}`)
+    flow.setViewport({ x: 40 - node.position.x, y: 40 - node.position.y, zoom: 1 })
+  }, nodeId)
+}
+
+/** Coin haut gauche de la carte à 100 % : palier « écrire ». */
+export async function showCardAtFullZoom(page: Page, nodeId: string): Promise<Locator> {
+  // Le premier ajustement du canvas peut passer après le nôtre : on le repose jusqu'à ce qu'il tienne.
+  await expect(async () => {
+    await placeCardAtFullZoom(page, nodeId)
+    await page.waitForTimeout(E2E_MS.viewSettle)
+    await expect(page.getByTestId('graph-zoom-level')).toHaveText('100 % · ÉCRIRE', { timeout: 500 })
+  }).toPass({ timeout: E2E_MS.ui })
+  const card = sceneCardOf(page, nodeId)
+  await expect(card.locator('[data-card="text"]')).toHaveAttribute('data-tier', 'write')
+  return card
+}
+
+/** Centre de la boîte d'un élément, en pixels de page. */
+export async function centerOf(locator: Locator): Promise<CardPoint> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('Élément sans boîte')
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** Tire un port (réponse, issue ou « SUITE → ») jusqu'au point visé, puis lâche. */
+export async function dragPortTo(page: Page, port: Locator, target: CardPoint): Promise<void> {
+  const from = await centerOf(port)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 30, from.y - 10, { steps: 4 })
+  await page.mouse.move(target.x, target.y, { steps: 12 })
+  await page.mouse.up()
+}
+
+/** Port de suite d'une carte sans réponse (« SUITE → », sans id de poignée). */
+export function nextPortOf(card: Locator): Locator {
+  return card.getByText('SUITE →', { exact: true }).locator('.react-flow__handle.source')
+}
+
+/** Port d'entrée d'une carte : on y lâche un lien de suite (pas de repli « lâché sur la carte »). */
+export function entryPortOf(card: Locator): Locator {
+  return card.locator('.react-flow__handle.target').first()
+}
