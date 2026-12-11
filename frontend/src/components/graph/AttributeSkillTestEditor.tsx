@@ -35,6 +35,8 @@ export interface AttributeSkillTestEditorProps {
   /** Focus automatique sur le premier sous-champ en erreur. */
   autoFocus?: boolean
   disabled?: boolean
+  /** Libellé du troisième champ : « DD » dans le panneau, « Difficulté » dans le popover de la scène. */
+  dcLabel?: string
 }
 
 const dcInputStyle = (hasError: boolean): CSSProperties => ({
@@ -55,6 +57,7 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
   validationFieldKey,
   autoFocus = false,
   disabled = false,
+  dcLabel = 'DD',
 }: AttributeSkillTestEditorProps) {
   const baseId = useId()
   const { attributes: attributeOptions, skills: skillOptions } = useSkillCheckCatalog()
@@ -182,7 +185,7 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
           className={mechanicalFormClass.sublabel}
           style={{ ...sublabelStyle, gridColumn: 3, gridRow: 1 }}
         >
-          DD
+          {dcLabel}
         </label>
 
         <div style={{ gridColumn: 1, gridRow: 2 }} onBlur={() => normalizePart('attribute')}>

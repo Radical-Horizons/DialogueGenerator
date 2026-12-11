@@ -5,7 +5,7 @@
  */
 import type { StateCreator } from 'zustand'
 import type { Edge, Node } from 'reactflow'
-import type { GraphState, GraphSnapshot } from '../types/graphState'
+import type { ChoiceMechanicsField, GraphState, GraphSnapshot } from '../types/graphState'
 import type { Choice } from '../../schemas/nodeEditorSchema'
 import type { RegenerationEntry } from '../../types/graph'
 import {
@@ -14,7 +14,7 @@ import {
   syncTestNodeFromChoice,
   syncChoiceFromTestNode,
 } from '../../utils/testNodeSync'
-import { truncateChoiceLabel } from '../../utils/graphEdgeBuilders'
+import { TEST_RESULT_EDGE_CONFIG, truncateChoiceLabel } from '../../utils/graphEdgeBuilders'
 import { choiceKeyOf, maxChoicesOf, nextFreeChoiceId } from '../../utils/stableChoiceId'
 import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
 import { normalizeTestBars } from '../../utils/graphNormalizers'
@@ -40,6 +40,7 @@ export type NodeSlice = Pick<
   | 'addChoice'
   | 'removeChoice'
   | 'setChoiceIntendedEnd'
+  | 'updateChoiceMechanics'
   | 'syncNodeDocumentId'
   | 'syncNodeDisplayName'
   | 'syncMissingDisplayNames'
@@ -581,6 +582,96 @@ function patchChoiceTextOnly(
 }
 
 /**
+ * Valeur d'une mécanique telle qu'elle s'écrit : `undefined` retire le champ (delta vide ou `NaN`,
+ * test vide, bloc de conditions sans condition, liste vide).
+ */
+function normalizeMechanicValue(field: ChoiceMechanicsField, value: unknown): unknown {
+  if (value === undefined || value === null) return undefined
+  switch (field) {
+    case 'respectDelta':
+    case 'influenceDelta': {
+      // Le jeu lit un entier ; 0 ne change rien, c'est l'absence de delta.
+      const number = typeof value === 'string' ? (value.trim() === '' ? Number.NaN : Number(value)) : value
+      if (typeof number !== 'number' || !Number.isFinite(number)) return undefined
+      const rounded = Math.round(number)
+      return rounded === 0 ? undefined : rounded
+    }
+    case 'test':
+      return typeof value === 'string' && value.trim() !== '' ? value : undefined
+    case 'visibilityConditions': {
+      const items = (value as { items?: unknown[] }).items
+      return Array.isArray(items) && items.length > 0 ? value : undefined
+    }
+    case 'traitRequirements':
+    case 'choiceEffects':
+      return Array.isArray(value) && value.length > 0 ? value : undefined
+  }
+}
+
+/**
+ * La réponse avec sa mécanique écrite. Poser un test retire `targetNode` (un choix testé n'en a
+ * jamais) et la fin voulue ; une cible vers une carte devient l'issue « Réussite » (décision du
+ * 2026-12-11). Retirer le test emporte ses 4 issues : si « Réussite » était la seule écrite, elle
+ * redevient la cible ; sinon les cartes restent dans le graphe, détachées, et la réponse repart
+ * vers `END`, comme une réponse neuve.
+ */
+function withChoiceMechanic(
+  choice: Record<string, unknown>,
+  field: ChoiceMechanicsField,
+  value: unknown
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...choice }
+  if (value === undefined) delete next[field]
+  else next[field] = value
+  if (field !== 'test') return next
+  const hadTest = choiceHasNonemptyTest(choice)
+  if (hadTest && value === undefined) {
+    const written = TEST_RESULT_EDGE_CONFIG.filter(
+      ({ field: outcome }) => !isOpenTarget(choice[outcome] as string | null | undefined)
+    ).map(({ field: outcome }) => outcome)
+    for (const { field: outcome } of TEST_RESULT_EDGE_CONFIG) delete next[outcome]
+    next.targetNode =
+      written.length === 1 && written[0] === 'testSuccessNode' ? choice.testSuccessNode : 'END'
+  }
+  if (!hadTest && value !== undefined) {
+    // Des issues restées d'un ancien test redeviendraient des liens : elles partent d'abord.
+    for (const { field: outcome } of TEST_RESULT_EDGE_CONFIG) delete next[outcome]
+    const target = choice.targetNode as string | null | undefined
+    if (!isOpenTarget(target)) next.testSuccessNode = target
+    delete next.targetNode
+    delete next.intendedEnd
+  }
+  return next
+}
+
+/**
+ * Cartes de la scène : une mécanique sans test ne touche ni arête ni barre de test. On l'écrit
+ * dans la réponse du nœud et du document sans reprojeter le graphe.
+ */
+function patchChoiceMechanicOnly(
+  nodeId: string,
+  index: number,
+  field: ChoiceMechanicsField,
+  value: unknown,
+  state: GraphState
+): Partial<GraphState> {
+  const doc = state.document as Record<string, unknown>
+  const write = (choices: unknown) =>
+    Array.isArray(choices)
+      ? choices.map((c, i) => (i === index ? withChoiceMechanic(c as Record<string, unknown>, field, value) : c))
+      : choices
+  return {
+    document: {
+      ...doc,
+      nodes: (doc.nodes as Record<string, unknown>[]).map((n) =>
+        n.id === nodeId ? { ...n, choices: write(n.choices) } : n
+      ),
+    },
+    nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, choices: write(n.data?.choices) } } : n)),
+  }
+}
+
+/**
  * Une pause de saisie au moins aussi longue clôt l'étape d'undo en cours (story 18.4) :
  * coalescer évite qu'une minute de frappe vide les 50 snapshots de l'historique structurel.
  */
@@ -904,6 +995,39 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     if (!patch) return false
     lastFieldEdit = null
     runGraphTransaction(get, set, () => patch, { skipSyncDoc: true })
+    return true
+  },
+
+  updateChoiceMechanics: (nodeId: string, choiceKey: string, field: ChoiceMechanicsField, value: unknown) => {
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode') return false
+    const choices = (node.data?.choices ?? []) as Array<Record<string, unknown>>
+    const index = choices.findIndex((c, i) => choiceKeyOf(c, i) === choiceKey)
+    if (index < 0) return false
+    const next = normalizeMechanicValue(field, value)
+    if (sameValue(choices[index][field], next)) return false
+    let patch: Partial<GraphState> | null
+    if (field !== 'test' && state.document != null && isTextCardsWorkingLayout(state.layout)) {
+      patch = patchChoiceMechanicOnly(nodeId, index, field, next, state)
+    } else {
+      // Test posé ou retiré : barre, issues et liens suivent, par reprojection.
+      patch = editChoiceList(node, state, (holder) => {
+        const list = Array.isArray(holder.choices) ? (holder.choices as Record<string, unknown>[]) : []
+        holder.choices = list.map((c, i) => (choiceKeyOf(c, i) === choiceKey ? withChoiceMechanic(c, field, next) : c))
+      })
+      if (patch) patch = keepSelectionOnSurvivors(nodeId, patch, state)
+    }
+    if (!patch) return false
+    if (field === 'test' && choiceHasNonemptyTest(choices[index]) !== (next !== undefined)) {
+      // Poser ou retirer un test est un geste à part : jamais fondu dans la frappe qui l'entoure.
+      lastFieldEdit = null
+      const structural = patch
+      runGraphTransaction(get, set, () => structural, { skipSyncDoc: true })
+      return true
+    }
+    // Une rafale sur ce champ de cette réponse = une étape d'undo (comme `updateChoiceText`).
+    commitFieldEdit(get, set, `${nodeId}:choice:${choiceKey}:${field}`, patch, false)
     return true
   },
 

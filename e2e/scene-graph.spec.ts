@@ -12,6 +12,8 @@
  * « + Réponse » et la suppression au survol (toast « Annuler »), après rechargement.
  * Story 18.7 : locuteur (suggestions de la fiche) et titre dans l'en-tête de la carte, qui reste la
  * zone qui se glisse ; titre au palier « situer ».
+ * Story 20.9 lot A : « + » d'une réponse ouvre le popover de mécaniques ; un delta et un test
+ * s'écrivent au fil de la saisie, ÉCHAP rend le focus au « + », le document relu les porte.
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -335,6 +337,54 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     })
     await focusAtFullZoom(page, 'START')
     await expect(responses()).toHaveText(['Parlez-moi du marteau.', 'Je reviendrai.'])
+  })
+
+  test('mécaniques d’une réponse : « + », Respect +1 et un test, ÉCHAP, relu par GET (20.9 lot A)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    await focusAtFullZoom(page, 'node-a')
+    const card = page.locator('.react-flow__node[data-id="node-a"]')
+    const add = card.getByRole('button', { name: 'Ajouter une mécanique' })
+    await add.click()
+    const popover = page.getByRole('dialog', { name: 'Mécaniques de la réponse' })
+    await expect(popover).toContainText(/Mécaniques — réponse 01, La lame/i)
+    await expect(popover).toContainText('ENREGISTRÉ AU FIL DE LA SAISIE')
+
+    await popover.getByRole('button', { name: 'Ajouter : Respect' }).click()
+    await popover.getByRole('spinbutton', { name: 'Respect' }).fill('1')
+    await expect(card.getByRole('button', { name: 'Respect +1' })).toBeVisible()
+
+    await popover.getByRole('button', { name: 'Ajouter : Test' }).click()
+    await popover.getByLabel('Caractéristique').fill('Intelligence')
+    await popover.getByLabel('Compétence').fill('Artisanat')
+    await popover.getByLabel('Difficulté').fill('12')
+    await expect(popover).toContainText('4 ISSUES · CHACUNE SA SUITE')
+    await page.keyboard.press('Escape')
+    await expect(popover).toHaveCount(0)
+    await expect(add).toBeFocused()
+    await expect(card.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' })).toBeVisible()
+    // Dans le store, une réponse testée n'a pas de `targetNode`.
+    const storeChoice = await page.evaluate(() => {
+      const api = (window as unknown as {
+        __graphStoreE2E?: { getState: () => { document: { nodes?: Array<{ id: string; choices?: Array<Record<string, unknown>> }> } | null } }
+      }).__graphStoreE2E
+      return api?.getState().document?.nodes?.find((n) => n.id === 'node-a')?.choices?.[0]
+    })
+    expect(storeChoice).toEqual({ choiceId: 'c-3', text: 'Belle.', respectDelta: 1, test: 'Intelligence+Artisanat:12' })
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as {
+            document?: { nodes?: Array<{ id: string; choices?: Array<Record<string, unknown>> }> }
+          }
+          return body.document?.nodes?.find((n) => n.id === 'node-a')?.choices?.[0]
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      // Le PUT de document normalise : toute réponse sans cible y reçoit `END` (`_clean_choice`), testée comprise.
+      .toEqual({ choiceId: 'c-3', text: 'Belle.', targetNode: 'END', respectDelta: 1, test: 'Intelligence+Artisanat:12' })
   })
 
   test('locuteur et titre dans l’en-tête : un clic écrit, un glisser déplace, rechargement (18.7)', async ({ page, request }, testInfo) => {

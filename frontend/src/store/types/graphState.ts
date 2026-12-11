@@ -32,6 +32,15 @@ export interface GraphSnapshot {
 /** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / test / end). */
 export type NodeType = 'dialogue' | 'test' | 'end'
 
+/** Champs d'une réponse qu'écrit le popover « Mécaniques de la réponse » (story 20.9 lot A). */
+export type ChoiceMechanicsField =
+  | 'test'
+  | 'traitRequirements'
+  | 'respectDelta'
+  | 'influenceDelta'
+  | 'visibilityConditions'
+  | 'choiceEffects'
+
 /** Story 2.9 FR30: filtres de vue graphe (masquage par type, restriction par speaker). */
 export interface GraphFilters {
   hiddenTypes?: NodeType[]
@@ -204,6 +213,19 @@ export interface GraphState {
    * Faux si rien ne change.
    */
   setChoiceIntendedEnd: (nodeId: string, choiceKey: string, intended: boolean) => boolean
+  /**
+   * Une mécanique d'une réponse, écrite depuis son popover (story 20.9 lot A) : une rafale sur un
+   * champ = une étape d'undo. Valeur vide (delta vide ou `NaN`, bloc de conditions sans condition,
+   * liste vide) : le champ est retiré. Un test posé sur une réponse qui mène à une carte en fait
+   * l'issue « Réussite » ; un test retiré emporte ses 4 issues, dont les cartes restent détachées.
+   * Faux si rien ne change.
+   */
+  updateChoiceMechanics: (
+    nodeId: string,
+    choiceKey: string,
+    field: ChoiceMechanicsField,
+    value: unknown
+  ) => boolean
   /** Aligner `data.id` sur l'id React Flow (correctif validation missing_stable_id / data.id). */
   syncNodeDocumentId: (nodeId: string) => void
   /** Remplir `data.displayName` depuis la première ligne ou l'id (correctif missing_display_name). */

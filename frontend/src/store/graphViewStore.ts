@@ -82,6 +82,18 @@ export interface DocumentSavedSignal {
   source: 'graph' | 'edition'
 }
 
+/**
+ * Popover « Mécaniques de la réponse » ouvert (story 20.9 lot A) : un seul dans l'app. `owner`
+ * désigne la rangée de puces qui l'a ouvert (carte ou bloc du Script, les deux pouvant montrer la
+ * même réponse) ; `anchor`, la puce sous laquelle il s'ancre et où revient le focus.
+ */
+export interface ChoiceMechanicsPopoverTarget {
+  nodeId: string
+  choiceKey: string
+  owner: string
+  anchor: string
+}
+
 export interface GraphViewState {
   // --- Cartes de texte de la scène (stories 20.2, 20.7) ---
   /** Palier de zoom courant, posé à la fin d'un mouvement et non à chaque image. */
@@ -125,6 +137,9 @@ export interface GraphViewState {
    * champ de cette réponse (`DialogueChoiceField`) dans la carte affichée ou le bloc du Script.
    */
   choiceEditRequest: { nodeId: string; choiceKey: string } | null
+
+  /** Popover de mécaniques ouvert, ou rien (story 20.9 lot A). */
+  choiceMechanicsPopover: ChoiceMechanicsPopoverTarget | null
 
   // --- Context menu (nœud) ---
   contextMenuRequest: { nodeId: string; x: number; y: number } | null
@@ -201,6 +216,10 @@ export interface GraphViewState {
   clearNodeEditRequest: () => void
   requestChoiceEdit: (nodeId: string, choiceKey: string) => void
   clearChoiceEditRequest: () => void
+  /** Ouvre le popover de mécaniques (et ferme celui qui l'était, quel qu'il soit). */
+  openChoiceMechanics: (target: ChoiceMechanicsPopoverTarget) => void
+  /** Ferme le popover ; avec `owner`, seulement s'il a été ouvert par cette rangée. */
+  closeChoiceMechanics: (owner?: string) => void
 
   // --- Actions : context menu ---
   openContextMenu: (nodeId: string, x: number, y: number) => void
@@ -289,6 +308,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   edgeLabelEditRequest: null,
   nodeEditRequest: null,
   choiceEditRequest: null,
+  choiceMechanicsPopover: null,
   contextMenuRequest: null,
   promptViewerNodeId: null,
   aiGenerationNodeId: null,
@@ -339,6 +359,13 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   clearNodeEditRequest: () => set({ nodeEditRequest: null }),
   requestChoiceEdit: (nodeId, choiceKey) => set({ choiceEditRequest: { nodeId, choiceKey } }),
   clearChoiceEditRequest: () => set({ choiceEditRequest: null }),
+  openChoiceMechanics: (target) => set({ choiceMechanicsPopover: target }),
+  closeChoiceMechanics: (owner) =>
+    set((s) =>
+      s.choiceMechanicsPopover && (owner === undefined || s.choiceMechanicsPopover.owner === owner)
+        ? { choiceMechanicsPopover: null }
+        : s
+    ),
 
   openContextMenu: (nodeId, x, y) => set({ contextMenuRequest: { nodeId, x, y } }),
   closeContextMenu: () => set({ contextMenuRequest: null }),

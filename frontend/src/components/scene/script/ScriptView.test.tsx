@@ -32,6 +32,10 @@ vi.mock('../../../utils/graphJournal', async (importOriginal) => ({
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 
+vi.mock('../../../api/skillCheckCatalog', () => ({
+  getSkillCheckCatalog: vi.fn().mockResolvedValue({ attributes: [], skills: [] }),
+}))
+
 const SCENE = 'e2e-forge'
 
 const DOC = {
@@ -982,7 +986,7 @@ describe('ScriptView — chaîne de champs du bloc (story 18.9)', () => {
     fireEvent.click(within(opening()).getByTestId('dialogue-speaker-read'))
     expect(focused()).toHaveAccessibleName('Locuteur')
     const names: string[] = []
-    for (let step = 0; step < 9; step += 1) {
+    for (let step = 0; step < 13; step += 1) {
       expect(tab()).toBe(false)
       names.push(focused().getAttribute('aria-label') ?? focused().textContent ?? '')
     }
@@ -990,8 +994,12 @@ describe('ScriptView — chaîne de champs du bloc (story 18.9)', () => {
       'Titre',
       'Réplique de Grish',
       'Réponse 01',
+      'TEST ARTISANAT · DD 12',
+      'RESPECT −1',
+      'Ajouter une mécanique',
       'Supprimer la réponse 01',
       'Réponse 02',
+      'Ajouter une mécanique',
       'Supprimer la réponse 02',
       'Réponse 03',
       'Terminer la scène sur la réponse 03',
@@ -1036,5 +1044,63 @@ describe('ScriptView — chaîne de champs du bloc (story 18.9)', () => {
     expect(field.selectionStart).toBe(field.value.length)
     fireEvent.keyDown(field, { key: 'Escape' })
     expect(within(opening()).getByTestId('dialogue-line-read')).toHaveFocus()
+  })
+})
+
+describe('ScriptView — puces et popover de mécaniques (story 20.9 lot A)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphViewStore.setState({ choiceMechanicsPopover: null })
+    setWriter()
+  })
+
+  const opening = () => block('Réplique Ouverture de Grish')
+  const popover = () => screen.queryByRole('dialog', { name: 'Mécaniques de la réponse' })
+  const startChoice = (index: number) =>
+    (docNodes().find((n) => n.id === 'START')!.choices as Array<Record<string, unknown>>)[index]
+
+  it('puces de 24 px en boutons, « + » sur toute réponse non vide', async () => {
+    await loadDoc()
+    renderScript()
+    const chips = within(opening()).getAllByTestId('mechanic-chip')
+    expect(chips.map((c) => [c.tagName, c.textContent, c.style.height])).toEqual([
+      ['BUTTON', 'TEST ARTISANAT · DD 12', '24px'],
+      ['BUTTON', 'RESPECT −1', '24px'],
+    ])
+    expect(within(opening()).getAllByRole('button', { name: 'Ajouter une mécanique' })).toHaveLength(2)
+  })
+
+  it('« + » d’une autre réponse : popover ouvert sans suivre la réponse ; Respect +1 écrit, ÉCHAP rend le focus', async () => {
+    await loadDoc()
+    renderScript()
+    const add = within(opening()).getAllByRole('button', { name: 'Ajouter une mécanique' })[1]
+    fireEvent.click(add)
+    expect(popover()).toHaveTextContent('Mécaniques — réponse 02, Ouverture')
+    expect(blockIds()).toEqual(['START', 'node-a'])
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Respect' }))
+    fireEvent.change(within(popover()!).getByRole('spinbutton', { name: 'Respect' }), { target: { value: '1' } })
+    expect(startChoice(1).respectDelta).toBe(1)
+    expect(within(opening()).getByRole('button', { name: 'RESPECT +1' })).toBeInTheDocument()
+    fireEvent.keyDown(within(popover()!).getByRole('spinbutton', { name: 'Respect' }), { key: 'Escape' })
+    expect(popover()).toBeNull()
+    expect(add).toHaveFocus()
+  })
+
+  it('la puce de test ouvre le popover, test en tête', async () => {
+    await loadDoc()
+    renderScript()
+    fireEvent.click(within(opening()).getByRole('button', { name: 'TEST ARTISANAT · DD 12' }))
+    expect(within(popover()!).getByTestId('choice-mechanics-test')).toBeInTheDocument()
+    expect(popover()).toHaveTextContent('4 ISSUES · CHACUNE SA SUITE')
+  })
+
+  it('invité : puces en texte, ni « + » ni popover', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc()
+    renderScript()
+    expect(within(opening()).getAllByTestId('mechanic-chip').map((c) => c.tagName)).toEqual(['SPAN', 'SPAN'])
+    expect(screen.queryByRole('button', { name: 'Ajouter une mécanique' })).toBeNull()
   })
 })

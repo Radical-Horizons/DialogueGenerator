@@ -12,6 +12,7 @@ import {
   listOpenSlots,
   nextOpenSlot,
   resolveScriptPath,
+  scriptChoiceChipItems,
   scriptChoiceChips,
   scriptCounters,
   scriptNodeTitle,
@@ -191,7 +192,17 @@ describe('états mono et puces', () => {
         respectDelta: -1,
         influenceDelta: 2,
       }),
-    ).toEqual(['ORGUEILLEUSE ≥ 5', 'TEST FORCE+COMMANDEMENT:11', 'RESPECT −1', 'INFLUENCE +2'])
+    ).toEqual(['ORGUEILLEUSE ≥ 5', 'TEST COMMANDEMENT · DD 11', 'RESPECT −1', 'INFLUENCE +2'])
+  })
+
+  it('puces : test sans compétence ou sans DD en brut, ligne de trait sans nom sans puce (story 20.9)', () => {
+    expect(scriptChoiceChips({ text: 'a', test: 'Force:12' })).toEqual(['TEST FORCE:12'])
+    expect(
+      scriptChoiceChipItems({
+        text: 'a',
+        traitRequirements: [{ trait: '', minValue: 1 }, { trait: 'Fier', minValue: 2 }],
+      }),
+    ).toEqual([{ anchor: 'trait-1', label: 'FIER ≥ 2' }])
   })
 
   it('titre : titre, sinon « Ouverture » pour START, sinon nom affiché', () => {

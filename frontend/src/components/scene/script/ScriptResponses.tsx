@@ -26,12 +26,14 @@ import {
   choiceState,
   pad2,
   SCRIPT_OUTCOME_LABELS,
-  scriptChoiceChips,
+  scriptChoiceChipItems,
   type ScriptChoice,
   type ScriptOutcome,
   type ScriptStep,
 } from '../../../utils/scriptPath'
 import { ScriptOutcomeSelector } from './ScriptOutcomeSelector'
+import { MechanicChips } from '../mechanics/MechanicChips'
+import { addMechanicChipStyle } from '../mechanics/mechanicChipsModel'
 import { monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
 /** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
@@ -62,6 +64,21 @@ function ResponseRow({
       {children(shown)}
     </li>
   )
+}
+
+/** Puce mécanique du Script : 24 px comme sur la carte (cible WCAG 2.5.8, README § 11). */
+const scriptChipStyle: CSSProperties = {
+  ...monoText(),
+  height: 24,
+  boxSizing: 'border-box',
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '0 8px',
+  borderRadius: 99,
+  border: `1px solid ${redesignPalette.border}`,
+  background: 'transparent',
+  color: redesignText.muted,
+  whiteSpace: 'nowrap',
 }
 
 const visuallyHidden: CSSProperties = {
@@ -128,7 +145,6 @@ export function ScriptResponses({
               ? SCRIPT_OUTCOME_LABELS[step.outcome]
               : state.label
           const follow = () => onFollow(index, tested ? (selected ? step?.outcome : undefined) : undefined)
-          const chips = scriptChoiceChips(choice)
           const key = choiceKeyOf(choice, index)
           const emptyId = `${idPrefix}-empty-${index}`
           const empty = choiceIsEmpty(choice)
@@ -194,28 +210,18 @@ export function ScriptResponses({
                       </span>
                     )}
                   </div>
-                  {chips.length > 0 && (
-                    <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
-                      {chips.map((chip, chipIndex) => (
-                        <span
-                          key={chipIndex}
-                          style={{
-                            ...monoText(),
-                            height: 20,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            padding: '0 7px',
-                            borderRadius: 99,
-                            border: `1px solid ${redesignPalette.border}`,
-                            color: redesignText.muted,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {chip}
-                        </span>
-                      ))}
-                    </span>
-                  )}
+                  {/* Puces et « + » (story 20.9 lot A) : 24 px, comme sur la carte. */}
+                  <MechanicChips
+                    nodeId={nodeId}
+                    choiceKey={key}
+                    num={num}
+                    items={scriptChoiceChipItems(choice)}
+                    readOnly={readOnly || onRemove === undefined}
+                    canAdd={!empty}
+                    chipStyle={scriptChipStyle}
+                    addStyle={addMechanicChipStyle}
+                    style={{ marginTop: 7 }}
+                  />
                 </div>
                 {state.intendedEnd ? (
                   <span data-script-response-state style={{ display: 'flex', alignItems: 'center', height: 23 }}>
