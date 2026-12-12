@@ -1,0 +1,76 @@
+/**
+ * Génération diffusée d'un nœud du graphe (story 20.11) : création du job, interruption, et les
+ * événements de son flux SSE (`stream_url`, jeton `sse_token` compris).
+ *
+ * Chaque événement porte `cost_engaged_usd` et `received_tokens`. `draft` est un instantané
+ * complet du nœud en cours : il remplace le précédent, il ne s'y ajoute pas.
+ */
+import apiClient from './client'
+import type { GenerateNodeRequest, GenerateNodeResponse } from '../types/graph'
+
+const JOBS_PATH = '/api/v1/unity-dialogues/graph/generate-node/jobs'
+
+export interface GenerationDraft {
+  title: string
+  line: string
+  /** Textes des réponses, dans l'ordre. */
+  choices: string[]
+}
+
+export interface GenerateNodeJob {
+  job_id: string
+  stream_url: string
+  status: string
+}
+
+export interface CancelGenerateNodeJobResponse {
+  /** Faux : job déjà fini, ou appel LLM terminé (le `complete` suit). */
+  success: boolean
+  draft: GenerationDraft
+  cost_engaged_usd: number
+}
+
+interface EventBase {
+  cost_engaged_usd?: number
+  received_tokens?: number
+}
+
+export type GraphGenerationEvent =
+  | (EventBase & { type: 'draft'; draft: GenerationDraft })
+  | (EventBase & { type: 'trace'; delta: string })
+  | (EventBase & {
+      type: 'complete'
+      result: GenerateNodeResponse
+      cost_usd?: number
+      prompt_tokens?: number
+      completion_tokens?: number
+      trace?: string | null
+    })
+  | (EventBase & { type: 'cancelled'; draft?: GenerationDraft })
+  | (EventBase & { type: 'error'; message?: string; code?: string; draft?: GenerationDraft })
+
+/** 202 : job créé et lancé. 422 (plusieurs appels), 429 (budget) : aucun appel parti. */
+export async function createGenerateNodeJob(request: GenerateNodeRequest): Promise<GenerateNodeJob> {
+  const response = await apiClient.post<GenerateNodeJob>(JOBS_PATH, request)
+  return response.data
+}
+
+export async function cancelGenerateNodeJob(jobId: string): Promise<CancelGenerateNodeJobResponse> {
+  const response = await apiClient.post<CancelGenerateNodeJobResponse>(
+    `${JOBS_PATH}/${encodeURIComponent(jobId)}/cancel`,
+  )
+  return response.data
+}
+
+export const EMPTY_GENERATION_DRAFT: GenerationDraft = { title: '', line: '', choices: [] }
+
+/** Brouillon lu tel quel dans un événement, `null` s'il n'en porte pas de lisible. */
+export function readGenerationDraft(value: unknown): GenerationDraft | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as { title?: unknown; line?: unknown; choices?: unknown }
+  return {
+    title: typeof raw.title === 'string' ? raw.title : '',
+    line: typeof raw.line === 'string' ? raw.line : '',
+    choices: Array.isArray(raw.choices) ? raw.choices.filter((c): c is string => typeof c === 'string') : [],
+  }
+}

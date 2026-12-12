@@ -9,6 +9,8 @@
  */
 import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
+import { GeneratedTintContext } from '../../shared/generatedTint'
+import { useGeneratedProvenance } from '../../../store/writeSlotStore'
 import { intendedEndButtonStyle, removeChoiceButtonStyle, setIntendedEnd, useRowReveal } from '../choiceRowGestures'
 import { IntendedEndChip } from '../intendedEnd'
 import { chainStopProps } from '../fieldChain'
@@ -122,6 +124,7 @@ export function ScriptResponses({
   nextSpeakerOf?: (choice: ScriptChoice) => string | null
 }) {
   const idPrefix = useId()
+  const generated = useGeneratedProvenance(nodeId)
   return (
     <div style={{ margin: '20px 0 34px' }}>
       <span
@@ -200,6 +203,9 @@ export function ScriptResponses({
                     style={{ display: 'block', cursor: 'text' }}
                   >
                     <div style={{ display: 'block', color: selected ? redesignText.strong : redesignText.body }}>
+                      <GeneratedTintContext.Provider
+                        value={generated !== null && Boolean(choice.text) && generated.choices[key] === choice.text}
+                      >
                       <DialogueChoiceField
                         nodeId={nodeId}
                         choiceKey={key}
@@ -210,6 +216,7 @@ export function ScriptResponses({
                         describedBy={empty ? emptyId : undefined}
                         onEditingChange={(editing) => onEditingChange(`choice:${key}`, editing)}
                       />
+                      </GeneratedTintContext.Provider>
                     </div>
                     {empty && (
                       <span id={emptyId} style={visuallyHidden}>

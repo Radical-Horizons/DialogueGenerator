@@ -1,0 +1,260 @@
+/**
+ * Emplacement à écrire dans le Graphe (story 20.11 lot B) : « À ÉCRIRE » d'une réponse sans test
+ * ouvre la carte pointillée à droite (plus le panneau IA), ÉCHAP la referme et rend le focus à la
+ * carte, « taper » crée la réplique reliée, une génération lancée ailleurs s'y voit, teinte
+ * « généré » tant que le texte est celui reçu, coût réel au pied À VALIDER.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ComponentProps, CSSProperties, ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { ReactFlowProvider } from 'reactflow'
+import { TextCardNode } from '../components/graph/nodes/TextCardNode'
+import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+import { useAuthStore } from '../store/authStore'
+import { generatedKey, slotChildPosition, useWriteSlotStore, writeSlotKey } from '../store/writeSlotStore'
+import { EMPTY_GENERATION_DRAFT } from '../api/graphGenerationJobs'
+
+vi.mock('../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+}))
+
+vi.mock('../api/graph', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/graph')>()),
+  estimateCost: vi.fn().mockResolvedValue({
+    prompt_tokens: 12000,
+    completion_tokens: 500,
+    estimated_cost_eur: 0.05,
+    provider: 'openai',
+    model_id: 'gpt-6.2-sol',
+  }),
+}))
+
+vi.mock('../api/skillCheckCatalog', () => ({
+  getSkillCheckCatalog: vi.fn().mockResolvedValue({ attributes: [], skills: [] }),
+}))
+
+vi.mock('reactflow', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('reactflow')>()
+  return {
+    ...mod,
+    Handle: ({ id, type, children }: { id?: string; type: string; children?: ReactNode; style?: CSSProperties }) => (
+      <i data-testid="handle" data-handle-type={type} data-handle-id={id ?? ''}>
+        {children}
+      </i>
+    ),
+  }
+})
+
+const SCENE = 'forge'
+const data = {
+  id: 'START',
+  speaker: 'Grish',
+  title: 'Ouverture',
+  line: 'Bonjour.',
+  choices: [
+    { choiceId: 'c0', text: 'Réparez.', targetNode: 'END' },
+    { choiceId: 'c1', text: 'Forcez.', test: 'Force:12' },
+  ],
+}
+
+function StoreCard({ id = 'START' }: { id?: string }) {
+  const nodeData = useGraphStore((state) => state.nodes.find((n) => n.id === id)?.data)
+  const selected = useGraphStore((state) => state.selectedNodeIds.includes(id))
+  const props = { id, data: nodeData, selected } as unknown as ComponentProps<typeof TextCardNode>
+  return (
+    <div className="react-flow__node dg-text-card" tabIndex={0} data-id={id}>
+      <TextCardNode {...props} />
+    </div>
+  )
+}
+
+function renderCard() {
+  return render(
+    <MemoryRouter>
+      <ReactFlowProvider>
+        <StoreCard />
+      </ReactFlowProvider>
+    </MemoryRouter>,
+  )
+}
+
+const slotTarget = { parentNodeId: 'START', choiceIndex: 0, outcome: null, speaker: 'Grish' }
+
+describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
+  beforeEach(() => {
+    useWriteSlotStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({
+      documentId: SCENE,
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }],
+      canEditDocument: true,
+      selectedNodeId: null,
+      selectedNodeIds: [],
+    })
+    useGraphViewStore.getState().closeAIGeneration()
+    useGraphViewStore.setState({ zoomTier: 'read' })
+    useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
+  })
+
+  afterEach(() => useWriteSlotStore.getState().reset())
+
+  it('« À ÉCRIRE » d’une réponse sans test : emplacement à droite, carte sélectionnée et écrite, pas de panneau', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
+    expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
+    expect(screen.getByTestId('graph-node-content')).toHaveAttribute('data-tier', 'write')
+    const slot = screen.getByTestId('card-write-slot')
+    expect(slot).toHaveTextContent('SUITE · RÉP. 01')
+    expect(slot).toHaveClass('nodrag', 'nowheel', 'nopan')
+    expect(screen.getByTestId('write-slot-instructions')).toHaveFocus()
+  })
+
+  it('« 4 ISSUES · À ÉCRIRE » garde le panneau de génération (lot D)', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 02' }))
+    expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationNodeId: 'START', aiGenerationChoiceIndex: 1 })
+    expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+    expect(screen.queryByTestId('card-write-slot')).toBeNull()
+  })
+
+  it('ÉCHAP au repos : l’emplacement se ferme, le focus revient à la carte', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'Escape' })
+    expect(screen.queryByTestId('card-write-slot')).toBeNull()
+    expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+    expect(document.activeElement).toBe(screen.getByTestId('graph-node-content').closest('.react-flow__node'))
+  })
+
+  it('taper : réplique vide créée et reliée à la réponse, emplacement refermé, aucun appel', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    fireEvent.click(screen.getByTestId('write-slot-type'))
+    const choice = (useGraphStore.getState().nodes.find((n) => n.id === 'START')?.data?.choices as Array<{ targetNode?: string }>)[0]
+    const created = useGraphStore.getState().nodes.find((n) => n.id === choice.targetNode)
+    expect(created?.data).toMatchObject({ line: '', speaker: 'Grish' })
+    expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+  })
+
+  it('génération lancée depuis le Script : même état sur la carte (EN ÉCRITURE, texte reçu)', () => {
+    act(() =>
+      useWriteSlotStore.setState({
+        generations: {
+          [writeSlotKey(SCENE, slotTarget)]: {
+            runId: 1,
+            status: 'streaming',
+            dialogueId: SCENE,
+            target: slotTarget,
+            instructions: 'x',
+            jobId: 'job-1',
+            draft: { ...EMPTY_GENERATION_DRAFT, line: 'Je pars' },
+            trace: '',
+            costEngagedUsd: 0.01,
+            receivedTokens: 12,
+            expectedTokens: null,
+            startedAt: Date.now(),
+            error: null,
+            result: null,
+            keepOnStop: false,
+          },
+        },
+      }),
+    )
+    renderCard()
+    const slot = screen.getByTestId('card-write-slot')
+    expect(slot).toHaveTextContent('EN ÉCRITURE')
+    expect(slot).toHaveTextContent('Je pars')
+  })
+
+  it('teinte « généré » tant que le texte est celui reçu ; retouché, elle part, le coût réel reste', () => {
+    useGraphViewStore.setState({ zoomTier: 'write' })
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...data, status: 'pending' } }],
+    })
+    act(() =>
+      useWriteSlotStore.setState({
+        generated: {
+          [generatedKey(SCENE, 'START')]: {
+            line: 'Bonjour.',
+            choices: { c0: 'Réparez.', c1: 'Autre texte' },
+            durationMs: 11_000,
+            costUsd: 0.02,
+          },
+        },
+      }),
+    )
+    renderCard()
+    const line = screen.getByTestId('text-card-line')
+    expect(line.querySelector('[data-generated]')).not.toBeNull()
+    const choices = screen.getAllByTestId('text-card-choice')
+    expect(choices[0].querySelector('[data-generated]')).not.toBeNull()
+    expect(choices[1].querySelector('[data-generated]')).toBeNull()
+    expect(screen.getByTestId('text-card-generated-cost').textContent).toMatch(/GÉNÉRÉ EN 11 S · 0,02\s\$/)
+
+    act(() => useGraphStore.getState().updateNode('START', { data: { ...data, status: 'pending', line: 'Bonjour, vous.' } }))
+    expect(screen.getByTestId('text-card-line').querySelector('[data-generated]')).toBeNull()
+    expect(screen.getByTestId('text-card-generated-cost')).toBeInTheDocument()
+  })
+
+  it('invité : « À ÉCRIRE » se lit, aucun emplacement', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+    renderCard()
+    expect(screen.queryByRole('button', { name: 'Écrire la suite de la réponse 01' })).toBeNull()
+    expect(screen.queryByTestId('card-write-slot')).toBeNull()
+  })
+
+  it('au palier « lire » : réplique et réponse reçues teintées, réponse retouchée non', () => {
+    act(() =>
+      useWriteSlotStore.setState({
+        generated: {
+          [generatedKey(SCENE, 'START')]: {
+            line: 'Bonjour.',
+            choices: { c0: 'Réparez.', c1: 'Autre texte' },
+            durationMs: 4000,
+            costUsd: 0.01,
+          },
+        },
+      }),
+    )
+    renderCard()
+    expect(screen.getByTestId('graph-node-content')).toHaveAttribute('data-tier', 'read')
+    expect(screen.getByText('Bonjour.').closest('[data-generated]')).not.toBeNull()
+    const choices = screen.getAllByTestId('text-card-choice')
+    expect(choices[0].querySelector('[data-generated]')).toHaveTextContent('Réparez.')
+    expect(choices[1].querySelector('[data-generated]')).toBeNull()
+  })
+
+  it('touches : la carte ne voit ni ENTRÉE ni flèches ni suppression, les raccourcis globaux passent', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    const seen: string[] = []
+    const listener = (event: KeyboardEvent) => seen.push(event.key)
+    window.addEventListener('keydown', listener)
+    try {
+      for (const key of ['Enter', ' ', 'ArrowLeft', 'Delete', 'Backspace']) {
+        fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key })
+      }
+      fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'k', ctrlKey: true })
+    } finally {
+      window.removeEventListener('keydown', listener)
+    }
+    expect(seen).toEqual(['k'])
+  })
+
+  it('placé là où la suite de la réponse sera posée (cartes de la scène), pas sur la colonne suivante', () => {
+    useGraphStore.setState({
+      layout: { textCards: true, nodes: {} },
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 100, y: 40 }, data }],
+    })
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    const child = slotChildPosition({ parentNodeId: 'START', choiceIndex: 0 })
+    expect(child).toBeDefined()
+    const block = screen.getByTestId('card-write-slots')
+    expect(block.style.left).toBe(`${child!.x - 100}px`)
+    expect(block.style.top).toBe(`${child!.y - 40}px`)
+  })
+})

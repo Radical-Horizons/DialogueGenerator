@@ -4,6 +4,7 @@
 import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
 import type { GraphState } from '../types/graphState'
+import type { GenerateNodeRequest } from '../../types/graph'
 import type { Choice } from '../../schemas/nodeEditorSchema'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import {
@@ -188,6 +189,157 @@ function releaseGenerating(
   if (isDialogueOpen(origin, get())) set({ isGenerating: false })
 }
 
+/**
+ * Contenu du parent tel que l'envoie une génération du graphe : issues vers des cartes absentes
+ * retirées (cartes de la scène), barre de test enrichie de sa réplique, test vide retiré.
+ * Synchrone : l'estimation de l'emplacement à écrire (story 20.11 lot B) envoie le même.
+ */
+export function generateNodeParentContent(
+  state: Pick<GraphState, 'nodes' | 'layout'>,
+  parentNode: Node,
+): Record<string, unknown> {
+  const parentNodeId = parentNode.id
+  // Si on génère depuis un TestNode, enrichir le contenu avec les infos du DialogueNode parent
+  let parentNodeContent = isTextCardsWorkingLayout(state.layout)
+    ? withoutAbsentOutcomes(parentNode, new Set(state.nodes.map((n) => n.id))).data
+    : parentNode.data
+  if (
+    parentNode.type === 'testNode' ||
+    parentNodeId.startsWith('test-node-') ||
+    parentNodeId.startsWith('test:')
+  ) {
+    let parentDialogueNode: Node | undefined
+    if (parentNodeId.startsWith('test:')) {
+      const choiceId = parentNodeId.slice(5)
+      parentDialogueNode = state.nodes.find((n) => {
+        if (n.type !== 'dialogueNode' || !n.data?.choices) return false
+        const choices = n.data.choices as (Choice & { choiceId?: string })[]
+        return choices.some((c, i) => (c?.choiceId ?? `__idx_${i}`) === choiceId)
+      })
+    } else {
+      const parts = parentNodeId.replace('test-node-', '').split('-choice-')
+      if (parts.length === 2) {
+        parentDialogueNode = state.nodes.find((n) => n.id === parts[0])
+      }
+    }
+    if (parentDialogueNode) {
+      parentNodeContent = {
+        ...parentNode.data,
+        type: 'testNode',
+        parent_speaker: parentDialogueNode.data?.speaker || 'PNJ',
+        parent_line: parentDialogueNode.data?.line || '',
+      }
+    }
+  }
+
+  // Ne pas envoyer de test vide pour un choix (évite 422 après suppression du TestNode)
+  return normalizeParentContentForGeneration(parentNodeContent)
+}
+
+/** Demande `generate-node` construite comme une génération du graphe, avec ce qu'il faut pour l'appliquer. */
+export interface BuiltGenerateNodeRequest {
+  request: GenerateNodeRequest
+  contextSelections: Record<string, unknown>
+  llmModelIdentifier: string | undefined
+  targetChoiceIndex: number | null
+  generateAllChoices: boolean
+  onBatchProgress: ((current: number, total: number) => void) | undefined
+}
+
+/**
+ * Construit la demande d'une suite depuis `parentNodeId` : fiche de scène, Réglages, modèle de
+ * session, réponse et issue visées. Partagée par `generateFromNode` (appel d'un bloc) et
+ * l'emplacement à écrire (job diffusé, story 20.11 lot B) : même prompt des deux côtés.
+ */
+export async function buildGenerateNodeRequest(
+  get: () => GraphState,
+  parentNodeId: string,
+  instructions: string,
+  options: Record<string, unknown>,
+): Promise<BuiltGenerateNodeRequest> {
+  const state = get()
+  const parentNode = state.nodes.find((n) => n.id === parentNodeId)
+  if (!parentNode) {
+    throw new Error(`Nœud parent ${parentNodeId} introuvable`)
+  }
+
+  const normalizedContent = generateNodeParentContent(state, parentNode)
+
+  // La fiche de scène est la seule source de PNJ, PJ, lieu, brief, fiches, tons et profil.
+  get().ensureSceneStored()
+  const generation = openSceneGeneration(
+    { scene: get().scene, nodes: state.nodes },
+    parentNodeId,
+  )
+  const contextSelections = generation.contextSelections as unknown as Record<string, unknown>
+  // Plafond passé par l'appel (panneau IA, `null` = libre) : il l'emporte sur les Réglages.
+  const callMaxChoices =
+    'max_choices' in options
+      ? typeof options.max_choices === 'number'
+        ? options.max_choices
+        : null
+      : undefined
+  const systemPromptOverride =
+    typeof options.system_prompt_override === 'string'
+      ? options.system_prompt_override
+      : undefined
+  const llmModelIdentifier =
+    typeof options.llm_model_identifier === 'string'
+      ? options.llm_model_identifier
+      : undefined
+  const targetChoiceIndex =
+    typeof options.target_choice_index === 'number'
+      ? options.target_choice_index
+      : null
+  const generateAllChoices = options.generate_all_choices === true
+  const targetOutcome = isTestOutcomeName(options.target_outcome) ? options.target_outcome : undefined
+  const onBatchProgress =
+    typeof options.onBatchProgress === 'function'
+      ? (options.onBatchProgress as (current: number, total: number) => void)
+      : undefined
+
+  const overlay = useGenerationStore.getState().contextDroppingRulesOverlay
+  const dialogueIdForCosts = state.dialogueMetadata.filename || undefined
+  const dialogueNodesForApi = serializeDialogueNodesForApi(state.nodes)
+  // Sans profil, aucune attente : l'envoi reste immédiat.
+  const authorProfile = generation.authorProfileId
+    ? await resolveSceneAuthorProfile(generation.authorProfileId)
+    : undefined
+  const request: GenerateNodeRequest = {
+    parent_node_id: parentNodeId,
+    parent_node_content: normalizedContent,
+    user_instructions: withAntiDropClause(
+      composeSceneInstructions(generation.brief, instructions),
+      overlay,
+    ),
+    context_selections: contextSelections,
+    ...withCallMaxChoices(
+      currentGraphGenerationSettings(generation.maxContextTokens, llmModelIdentifier),
+      callMaxChoices,
+    ),
+    npc_speaker_id: generation.npcSpeakerId,
+    player_character_id: generation.playerCharacterId,
+    ...(systemPromptOverride !== undefined ? { system_prompt_override: systemPromptOverride } : {}),
+    narrative_tags: generation.narrativeTags,
+    author_profile: authorProfile,
+    llm_model_identifier: llmModelIdentifier,
+    target_choice_index: targetChoiceIndex,
+    ...(targetOutcome ? { target_outcome: targetOutcome } : {}),
+    generate_all_choices: generateAllChoices,
+    dialogue_id: dialogueIdForCosts,
+    dialogue_nodes: dialogueNodesForApi,
+    ...getAppliedTemplateLogFields(),
+  }
+  return {
+    request,
+    contextSelections,
+    llmModelIdentifier,
+    targetChoiceIndex,
+    generateAllChoices,
+    onBatchProgress,
+  }
+}
+
 export type GenerationSlice = Pick<
   GraphState,
   'generateFromNode' | 'applyGenerateNodeResponse' | 'acceptNode' | 'rejectNode' | 'regenerateNode'
@@ -207,123 +359,18 @@ export const createGenerationSlice: StateCreator<
     const origin = captureDialogueOrigin(get())
     set({ isGenerating: true })
     try {
-      const state = get()
-      const parentNode = state.nodes.find((n) => n.id === parentNodeId)
-      if (!parentNode) {
-        throw new Error(`Nœud parent ${parentNodeId} introuvable`)
-      }
-
-      // Si on génère depuis un TestNode, enrichir le contenu avec les infos du DialogueNode parent
-      let parentNodeContent = isTextCardsWorkingLayout(state.layout)
-        ? withoutAbsentOutcomes(parentNode, new Set(state.nodes.map((n) => n.id))).data
-        : parentNode.data
-      if (
-        parentNode.type === 'testNode' ||
-        parentNodeId.startsWith('test-node-') ||
-        parentNodeId.startsWith('test:')
-      ) {
-        let parentDialogueNode: Node | undefined
-        if (parentNodeId.startsWith('test:')) {
-          const choiceId = parentNodeId.slice(5)
-          parentDialogueNode = state.nodes.find((n) => {
-            if (n.type !== 'dialogueNode' || !n.data?.choices) return false
-            const choices = n.data.choices as (Choice & { choiceId?: string })[]
-            return choices.some((c, i) => (c?.choiceId ?? `__idx_${i}`) === choiceId)
-          })
-        } else {
-          const parts = parentNodeId.replace('test-node-', '').split('-choice-')
-          if (parts.length === 2) {
-            parentDialogueNode = state.nodes.find((n) => n.id === parts[0])
-          }
-        }
-        if (parentDialogueNode) {
-          parentNodeContent = {
-            ...parentNode.data,
-            type: 'testNode',
-            parent_speaker: parentDialogueNode.data?.speaker || 'PNJ',
-            parent_line: parentDialogueNode.data?.line || '',
-          }
-        }
-      }
-
-      // La fiche de scène est la seule source de PNJ, PJ, lieu, brief, fiches, tons et profil.
-      get().ensureSceneStored()
-      const generation = openSceneGeneration(
-        { scene: get().scene, nodes: state.nodes },
-        parentNodeId,
-      )
-      const contextSelections = generation.contextSelections as unknown as Record<string, unknown>
-      // Plafond passé par l'appel (panneau IA, `null` = libre) : il l'emporte sur les Réglages.
-      const callMaxChoices =
-        'max_choices' in options
-          ? typeof options.max_choices === 'number'
-            ? options.max_choices
-            : null
-          : undefined
-      const systemPromptOverride =
-        typeof options.system_prompt_override === 'string'
-          ? options.system_prompt_override
-          : undefined
-      const llmModelIdentifier =
-        typeof options.llm_model_identifier === 'string'
-          ? options.llm_model_identifier
-          : undefined
-      const targetChoiceIndex =
-        typeof options.target_choice_index === 'number'
-          ? options.target_choice_index
-          : null
-      const generateAllChoices = options.generate_all_choices === true
-      const targetOutcome = isTestOutcomeName(options.target_outcome) ? options.target_outcome : undefined
-      const onBatchProgress =
-        typeof options.onBatchProgress === 'function'
-          ? (options.onBatchProgress as (current: number, total: number) => void)
-          : undefined
-
-      const overlay = useGenerationStore.getState().contextDroppingRulesOverlay
-      const dialogueIdForCosts = state.dialogueMetadata.filename || undefined
-      // Ne pas envoyer de test vide pour un choix (évite 422 après suppression du TestNode)
-      const normalizedContent = normalizeParentContentForGeneration(parentNodeContent)
-      const dialogueNodesForApi = serializeDialogueNodesForApi(state.nodes)
-      // Sans profil, aucune attente : l'envoi reste immédiat.
-      const authorProfile = generation.authorProfileId
-        ? await resolveSceneAuthorProfile(generation.authorProfileId)
-        : undefined
-      const response = await graphAPI.generateNode(
-        {
-          parent_node_id: parentNodeId,
-          parent_node_content: normalizedContent,
-          user_instructions: withAntiDropClause(
-            composeSceneInstructions(generation.brief, instructions),
-            overlay,
-          ),
-          context_selections: contextSelections,
-          ...withCallMaxChoices(
-            currentGraphGenerationSettings(generation.maxContextTokens, llmModelIdentifier),
-            callMaxChoices,
-          ),
-          npc_speaker_id: generation.npcSpeakerId,
-          player_character_id: generation.playerCharacterId,
-          ...(systemPromptOverride !== undefined ? { system_prompt_override: systemPromptOverride } : {}),
-          narrative_tags: generation.narrativeTags,
-          author_profile: authorProfile,
-          llm_model_identifier: llmModelIdentifier,
-          target_choice_index: targetChoiceIndex,
-          ...(targetOutcome ? { target_outcome: targetOutcome } : {}),
-          generate_all_choices: generateAllChoices,
-          dialogue_id: dialogueIdForCosts,
-          dialogue_nodes: dialogueNodesForApi,
-          ...getAppliedTemplateLogFields(),
-        },
-        { llmModelIdentifier: llmModelIdentifier ?? undefined }
-      )
+      const built = await buildGenerateNodeRequest(get, parentNodeId, instructions, options)
+      const response = await graphAPI.generateNode(built.request, {
+        llmModelIdentifier: built.llmModelIdentifier ?? undefined,
+      })
 
       return await get().applyGenerateNodeResponse(parentNodeId, response, {
         ...options,
-        context_selections: contextSelections,
+        context_selections: built.contextSelections,
         instructions,
-        generate_all_choices: generateAllChoices,
-        target_choice_index: targetChoiceIndex,
-        onBatchProgress,
+        generate_all_choices: built.generateAllChoices,
+        target_choice_index: built.targetChoiceIndex,
+        onBatchProgress: built.onBatchProgress,
         _origin: origin,
       })
     } catch (error: unknown) {
@@ -520,7 +567,7 @@ export const createGenerationSlice: StateCreator<
         const nodeData: Record<string, unknown> = {
           ...generatedNode,
           status: nodeStatus,
-          lastGenerationInstructions: instructions,
+          ...(instructions ? { lastGenerationInstructions: instructions } : {}),
           ...(contextGddHash !== undefined && { contextGddHash }),
           ...(apiFp !== undefined && { contextGddContentFingerprint: apiFp }),
           ...(gddSnapshot !== undefined && { gddContextSelectionsSnapshot: gddSnapshot }),

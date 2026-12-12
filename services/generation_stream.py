@@ -354,6 +354,11 @@ class GenerationStreamSink:
         return _as_float(cost)
 
     @property
+    def received_tokens(self) -> int:
+        """Tokens reçus du modèle jusqu'ici (JSON et trace)."""
+        return self.completion_tokens
+
+    @property
     def elapsed_ms(self) -> int:
         """Durée depuis l'envoi du prompt."""
         if self._started_at is None:
@@ -450,10 +455,11 @@ class GenerationStreamSink:
         self._emit({"type": "draft", "draft": draft})
 
     def _emit(self, payload: Dict[str, Any]) -> None:
-        """Ajoute le coût engagé et publie ; une publication en échec ne coupe pas le flux."""
+        """Ajoute coût engagé et tokens reçus, puis publie ; un échec ne coupe pas le flux."""
         if self._publish is None:
             return
         payload["cost_engaged_usd"] = self.cost_engaged_usd
+        payload["received_tokens"] = self.received_tokens
         try:
             self._publish(payload)
         except Exception:

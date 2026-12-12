@@ -32,6 +32,8 @@ import {
 import type { SceneTier } from '../shell/useSceneBinderLayout'
 import { ScriptBlock } from './ScriptBlock'
 import { ScriptSlot } from './ScriptSlot'
+import type { WriteSlotTarget } from '../../../store/writeSlotStore'
+import { TEST_RESULT_EDGE_CONFIG } from '../../../utils/graphEdgeBuilders'
 import { SceneLoading } from '../shell/SceneLoading'
 import {
   ScriptThreadAside,
@@ -196,6 +198,25 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
     if (id) useGraphViewStore.getState().requestNodeEdit(id)
   }, [ending, reading.steps, sceneId, setPath])
 
+  // Même emplacement que dans le Graphe : l'issue s'y nomme par son port.
+  const endingTarget = useMemo<WriteSlotTarget | null>(
+    () =>
+      ending.kind === 'slot'
+        ? {
+            parentNodeId: ending.parentNodeId,
+            choiceIndex: ending.choiceIndex,
+            outcome: ending.outcome === null ? null : TEST_RESULT_EDGE_CONFIG[ending.outcome].handleId,
+            speaker: ending.speaker,
+          }
+        : null,
+    [ending],
+  )
+  // Générer garde le chemin affiché : la réplique reçue s'y affiche.
+  const keepShownPath = useCallback(() => {
+    setPath(sceneId, reading.steps)
+    setTabTarget(null)
+  }, [reading.steps, sceneId, setPath])
+
   const writeFirst = useCallback(() => {
     const id = writeOpening(firstNpc)
     setPendingScroll(id)
@@ -289,10 +310,11 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
           <div style={columnStyle}>
             {isEmpty ? (
               <ScriptSlot
+                typeOnly
+                target={{ parentNodeId: '', choiceIndex: null, outcome: null, speaker: firstNpc }}
                 label="Première réplique à écrire"
                 linkText="PREMIÈRE RÉPLIQUE — À ÉCRIRE"
                 sideLabel="OUVERTURE"
-                speaker={firstNpc}
                 speakerColor={speakerColor(firstNpc, npcs)}
                 readOnly={readOnly}
                 onWrite={writeFirst}
@@ -319,10 +341,11 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
             {ending.kind === 'slot' && (
               <div ref={slotRef} style={{ scrollMarginTop: 34 }}>
                 <ScriptSlot
+                  target={endingTarget ?? { parentNodeId: ending.parentNodeId, choiceIndex: null, outcome: null, speaker: '' }}
+                  onBeforeGenerate={keepShownPath}
                   label="Suite à écrire"
                   linkText={`SUITE DE LA ${ending.link} — À ÉCRIRE`}
                   sideLabel={`SUITE DE LA ${ending.link}`}
-                  speaker={ending.speaker}
                   speakerColor={speakerColor(ending.speaker, npcs)}
                   readOnly={readOnly}
                   onWrite={write}
