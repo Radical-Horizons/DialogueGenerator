@@ -9,6 +9,7 @@ import { redesignAccent, redesignFont, redesignText } from '../../theme/redesign
 import type { GddFicheCategory } from '../../types/gddFiches'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { settingsHref } from '../settings/settingsModel'
+import { profilesHref } from '../profiles/profilesModel'
 import { fichesHref } from './gddFichesModel'
 import { fichesHairline, fichesMonoLabel } from './fichesStyles'
 
@@ -115,6 +116,9 @@ export function FichesCategoryColumn({
         </Link>
         <Link to={fichesHref(currentKey)} aria-current="page" style={{ ...navLinkStyle, color: redesignText.strong }}>
           Fiches du GDD
+        </Link>
+        <Link to={profilesHref()} data-testid="fiches-profiles-link" style={navLinkStyle}>
+          Profils d'auteur
         </Link>
         <Link to="/usage" style={navLinkStyle}>
           Usage et coûts

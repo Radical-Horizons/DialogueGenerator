@@ -1,5 +1,7 @@
 /**
  * Modal plein écran A/B testing de templates (Story 6.7).
+ * Invité (story 20.27 lot B) : historique et résultats se lisent ; ni « Lancer », ni
+ * « Relancer », ni pouces (écritures refusées par le serveur).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { theme } from '../../theme'
@@ -38,6 +40,8 @@ import {
 } from '../../utils/abTestCharts'
 import { useGraphStore } from '../../store/graphStore'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
+import { useAuthStore } from '../../store/authStore'
+import { selectIsGuest } from '../../store/authSelectors'
 
 export interface TemplateABTestingModalProps {
   isOpen: boolean
@@ -45,6 +49,11 @@ export interface TemplateABTestingModalProps {
   templates: Template[]
   prebuiltTemplates: PrebuiltTemplate[]
   initialBId?: string
+  /**
+   * Arbre chargé dans le graphe : l'écran qui ouvre la fenêtre hors du Dashboard (Profils
+   * d'auteur) y navigue. Sur `/`, la section Graphe suffit.
+   */
+  onGraphOpened?: () => void
 }
 
 interface TemplateOption {
@@ -84,7 +93,9 @@ export function TemplateABTestingModal({
   templates,
   prebuiltTemplates,
   initialBId = '',
+  onGraphOpened,
 }: TemplateABTestingModalProps) {
+  const readOnly = useAuthStore(selectIsGuest)
   const isNarrow = useGenerationPanelNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
   const type = isNarrow ? modalTypography.narrow : modalTypography.comfortable
@@ -245,6 +256,7 @@ export function TemplateABTestingModal({
         )
       useUiLayoutStore.getState().setCenterPanelTab('graph')
       onClose()
+      onGraphOpened?.()
     } catch {
       toast('Impossible d’ouvrir l’arbre dans le graphe', 'error')
     }
@@ -455,15 +467,21 @@ export function TemplateABTestingModal({
               <option value="score_thumbs">Pouces puis score</option>
               <option value="score_cost">Coût puis score</option>
             </select>
-            <button
-              type="button"
-              data-testid="ab-test-launch-btn"
-              disabled={!canLaunch}
-              onClick={() => void handleLaunch()}
-              style={{ ...buttonStyle, marginTop: 16, width: '100%', fontWeight: 600 }}
-            >
-              Lancer
-            </button>
+            {readOnly ? (
+              <p data-testid="ab-test-guest" style={{ marginTop: 16, color: redesignText.secondary }}>
+                Lecture seule : lancer un essai demande un compte.
+              </p>
+            ) : (
+              <button
+                type="button"
+                data-testid="ab-test-launch-btn"
+                disabled={!canLaunch}
+                onClick={() => void handleLaunch()}
+                style={{ ...buttonStyle, marginTop: 16, width: '100%', fontWeight: 600 }}
+              >
+                Lancer
+              </button>
+            )}
             {error ? (
               <p data-testid="ab-test-error" style={{ color: theme.text.primary }}>
                 {error}
@@ -571,15 +589,17 @@ export function TemplateABTestingModal({
                     </p>
                   </div>
                 ) : null}
-                <button
-                  type="button"
-                  data-testid="ab-test-rerun-btn"
-                  disabled={busy || result.status !== 'completed'}
-                  onClick={() => void handleRerun()}
-                  style={{ ...buttonStyle, marginTop: 12 }}
-                >
-                  Relancer
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    data-testid="ab-test-rerun-btn"
+                    disabled={busy || result.status !== 'completed'}
+                    onClick={() => void handleRerun()}
+                    style={{ ...buttonStyle, marginTop: 12 }}
+                  >
+                    Relancer
+                  </button>
+                )}
                 <ul style={{ listStyle: 'none', padding: 0, marginTop: 16 }}>
                   {result.generations.map((generation) => (
                     <li
@@ -615,34 +635,38 @@ export function TemplateABTestingModal({
                           ))}
                         </ul>
                       ) : null}
-                      <button
-                        type="button"
-                        data-testid={`ab-test-thumb-up-${generation.id}`}
-                        onClick={() =>
-                          void handleThumb(
-                            generation.id,
-                            generation.thumb === 'up' ? 'none' : 'up',
-                          )
-                        }
-                        aria-pressed={generation.thumb === 'up'}
-                        style={thumbButtonStyle(generation.thumb === 'up')}
-                      >
-                        ✓ Réussie
-                      </button>{' '}
-                      <button
-                        type="button"
-                        data-testid={`ab-test-thumb-down-${generation.id}`}
-                        onClick={() =>
-                          void handleThumb(
-                            generation.id,
-                            generation.thumb === 'down' ? 'none' : 'down',
-                          )
-                        }
-                        aria-pressed={generation.thumb === 'down'}
-                        style={thumbButtonStyle(generation.thumb === 'down')}
-                      >
-                        ✕ Ratée
-                      </button>
+                      {!readOnly && (
+                        <>
+                          <button
+                            type="button"
+                            data-testid={`ab-test-thumb-up-${generation.id}`}
+                            onClick={() =>
+                              void handleThumb(
+                                generation.id,
+                                generation.thumb === 'up' ? 'none' : 'up',
+                              )
+                            }
+                            aria-pressed={generation.thumb === 'up'}
+                            style={thumbButtonStyle(generation.thumb === 'up')}
+                          >
+                            ✓ Réussie
+                          </button>{' '}
+                          <button
+                            type="button"
+                            data-testid={`ab-test-thumb-down-${generation.id}`}
+                            onClick={() =>
+                              void handleThumb(
+                                generation.id,
+                                generation.thumb === 'down' ? 'none' : 'down',
+                              )
+                            }
+                            aria-pressed={generation.thumb === 'down'}
+                            style={thumbButtonStyle(generation.thumb === 'down')}
+                          >
+                            ✕ Ratée
+                          </button>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

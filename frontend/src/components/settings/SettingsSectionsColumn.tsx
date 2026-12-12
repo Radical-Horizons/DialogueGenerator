@@ -8,6 +8,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
+import { profilesHref } from '../profiles/profilesModel'
 import { SETTINGS_SECTIONS, settingsHref, type SettingsSectionId } from './settingsModel'
 import { settingsHairline, settingsMonoLabel } from './settingsStyles'
 
@@ -103,6 +104,9 @@ export function SettingsSectionsColumn({ currentId, subtitles, stacked }: Settin
         </Link>
         <Link to={FICHES_PATH} style={navLinkStyle}>
           Fiches du GDD
+        </Link>
+        <Link to={profilesHref()} data-testid="settings-profiles-link" style={navLinkStyle}>
+          Profils d'auteur
         </Link>
         <Link to="/usage" style={navLinkStyle}>
           Usage et coûts

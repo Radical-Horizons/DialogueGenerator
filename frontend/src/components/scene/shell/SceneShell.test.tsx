@@ -191,10 +191,16 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(rows[0]).toHaveAttribute('aria-current', 'page')
     expect(rows[1]).not.toHaveAttribute('aria-current')
     const aroundLinks = within(within(binder).getByRole('navigation', { name: 'Autour des scènes' })).getAllByRole('link')
-    expect(aroundLinks.map((link) => link.textContent)).toEqual(['Fiches du GDD', 'Usage et coûts', 'RéglagesCTRL+,'])
+    expect(aroundLinks.map((link) => link.textContent)).toEqual([
+      'Fiches du GDD',
+      "Profils d'auteur",
+      'Usage et coûts',
+      'RéglagesCTRL+,',
+    ])
     expect(aroundLinks[0]).toHaveAttribute('href', '/fiches')
-    expect(aroundLinks[1]).toHaveAttribute('href', '/usage')
-    expect(aroundLinks[2]).toHaveAttribute('href', '/reglages?section=modeles')
+    expect(aroundLinks[1]).toHaveAttribute('href', '/profils?section=voix')
+    expect(aroundLinks[2]).toHaveAttribute('href', '/usage')
+    expect(aroundLinks[3]).toHaveAttribute('href', '/reglages?section=modeles')
 
     const viewNav = screen.getByRole('navigation', { name: 'Vue de la scène' })
     expect(within(viewNav).getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
@@ -612,25 +618,19 @@ describe('SceneShell (story 20.5, lot A)', () => {
   it.each([
     ['CTRL+,', () => fireEvent.keyDown(window, { key: ',', ctrlKey: true })],
     ['le lien du classeur', () => fireEvent.click(screen.getByTestId('scene-binder-settings'))],
-  ])('%s : la scène est enregistrée avant de partir vers les Réglages', async (_label, open) => {
+  ])('%s : on part aussitôt vers les Réglages, l’enregistrement se fait au démontage du graphe', async (_label, open) => {
+    // Story 20.27 lot B : une seule voie pour toutes les sorties, `useDialogueLoader` au démontage
+    // (`useDialogueLoader.leaveScene.test.ts`) ; plus de garde lien par lien.
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
-    let finishSave: () => void = () => {}
-    const saveDialogue = vi.fn(
-      () => new Promise<SaveGraphResponse>((resolve) => { finishSave = () => resolve({} as SaveGraphResponse) }),
-    )
+    const saveDialogue = vi.fn(async () => ({}) as SaveGraphResponse)
     act(() => {
       useGraphStore.setState({ hasUnsavedChanges: true, documentId: 'forgeron.json', clientSeq: 7, saveDialogue })
     })
 
     open()
-    await waitFor(() => expect(saveDialogue).toHaveBeenCalledTimes(1))
-    expect(location()).toBe('/scene?scene=forgeron&vue=graphe')
-    await act(async () => {
-      useGraphStore.setState({ hasUnsavedChanges: false })
-      finishSave()
-    })
     await waitFor(() => expect(location()).toBe('/reglages?section=modeles'))
+    expect(saveDialogue).not.toHaveBeenCalled()
   })
 
   it('pastille de compte : même menu que l’en-tête de `/`', async () => {
@@ -1069,6 +1069,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       'Réglages',
       'Contexte',
       'Fiches du GDD',
+      "Profils d'auteur",
       'Usage et coûts',
     ])
     // Le raccourci affiché par la palette vient de la table unique.
@@ -1094,6 +1095,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       'Lentille Technique',
       'Mode focus',
       'Fiches du GDD',
+      "Profils d'auteur",
       'Usage et coûts',
     ])
   })

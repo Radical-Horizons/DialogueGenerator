@@ -22,6 +22,7 @@ import { createLayoutSlice } from './slices/layoutSlice'
 import { createUISlice } from './slices/uiSlice'
 import { createDialogueFlagsSlice } from './slices/dialogueFlagsSlice'
 import { createSceneSlice } from './slices/sceneSlice'
+import { installGraphJournalWriter } from './graphJournalWriter'
 
 export const useGraphStore = create<GraphState>()((...args) => ({
   ...initialState,
@@ -35,6 +36,9 @@ export const useGraphStore = create<GraphState>()((...args) => ({
   ...createSceneSlice(...args),
   ...createUISlice(...args),
 }))
+
+// Toute saisie non acquittée est copiée au journal local avant le réseau (story 20.27 lot B).
+installGraphJournalWriter(useGraphStore)
 
 /** Exposé en dev pour E2E Playwright (diagnostic persistance / documentId). */
 declare global {

@@ -332,7 +332,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       hasUnsavedChanges: true,
       clientSeq: state.clientSeq + 1,
     }))
-    // Le journal local s'écrit à l'enregistrement (`saveDialogue`), pas à chaque frappe.
+    // Rien d'autre ici : le journal local s'écrit hors du store, coalescé (`graphJournalWriter`).
   },
 
   updateMetadata: (updates: Partial<GraphMetadata>) => {

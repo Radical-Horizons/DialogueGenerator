@@ -267,15 +267,22 @@ describe('GddFichesPage', () => {
     expect(screen.queryByRole('button', { name: 'Synchroniser' })).toBeNull()
   })
 
-  it('colonne gauche : Toutes les scènes, Fiches du GDD courant, Usage et coûts, Réglages CTRL+, ; pas de Profils', async () => {
+  it('colonne gauche : Toutes les scènes, Fiches du GDD courant, Profils d’auteur, Usage et coûts, Réglages CTRL+,', async () => {
     renderPage()
     const nav = await screen.findByRole('navigation', { name: 'Autour des scènes' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual(['‹ Toutes les scènes', 'Fiches du GDD', 'Usage et coûts', 'RéglagesCTRL+,'])
+    expect(links.map((l) => l.textContent)).toEqual([
+      '‹ Toutes les scènes',
+      'Fiches du GDD',
+      "Profils d'auteur",
+      'Usage et coûts',
+      'RéglagesCTRL+,',
+    ])
     expect(links[0]).toHaveAttribute('href', '/scene')
     expect(links[1]).toHaveAttribute('aria-current', 'page')
-    expect(links[2]).toHaveAttribute('href', '/usage')
-    expect(links[3]).toHaveAttribute('href', '/reglages?section=modeles')
+    expect(links[2]).toHaveAttribute('href', '/profils?section=voix')
+    expect(links[3]).toHaveAttribute('href', '/usage')
+    expect(links[4]).toHaveAttribute('href', '/reglages?section=modeles')
     expect(screen.queryByText(/CTRL\+K/)).toBeNull()
   })
 
@@ -401,6 +408,7 @@ describe('GddFichesPage', () => {
     const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
     expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual([
       'Nouvelle scèneALT+N',
+      "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
     ])
@@ -417,6 +425,6 @@ describe('GddFichesPage', () => {
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
     const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
-    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(['Usage et coûts'])
+    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(["Profils d'auteur", 'Usage et coûts'])
   })
 })

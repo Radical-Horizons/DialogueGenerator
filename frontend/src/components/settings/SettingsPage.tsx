@@ -20,6 +20,7 @@ import { redesignAccent, redesignFont, redesignState, redesignSurface, redesignT
 import { AccountMenu } from '../layout/AccountMenu'
 import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
+import { profilesHref } from '../profiles/profilesModel'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
@@ -66,6 +67,7 @@ export function SettingsPage() {
       list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
     }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
+    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
     list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
   }, [canCreate, createNewScene, navigate])

@@ -24,6 +24,10 @@ DIALOGUE_GENERATOR_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_TEMPLATES_DIR = DIALOGUE_GENERATOR_DIR / "data" / "templates" / "custom"
 DEFAULT_PREBUILT_FILE = DIALOGUE_GENERATOR_DIR / "config" / "prebuilt_templates.json"
 MAX_TEMPLATE_VERSIONS = 10
+# L'éditeur s'enregistre seul à chaque pause de frappe (story 20.27 lot B) : une version par
+# séance d'écriture, pas une par enregistrement, sinon dix pauses effacent tout l'historique.
+VERSION_COALESCE_SECONDS = 10 * 60
+_VERSION_STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
 _VERSION_ID_RE = re.compile(r"^[0-9T]+$")
 
 
@@ -156,7 +160,10 @@ class TemplateService:
             FileNotFoundError: Template absent.
         """
         template = self.get_template(template_id)
-        self._archive_version(template)
+        # Une restauration se garde toujours : c'est elle qu'on voudra peut-être défaire.
+        self._archive_version(
+            template, force=update_data.get("_history_action") == "restored"
+        )
         now = datetime.now(timezone.utc)
         updates: Dict[str, Any] = {}
         if "name" in update_data:
@@ -256,11 +263,20 @@ class TemplateService:
         """Dossier des snapshots d'un custom."""
         return self.templates_dir.parent / "versions" / template_id
 
-    def _archive_version(self, template: Template) -> None:
-        """Écrit le JSON courant dans versions/ et plafonne à 10."""
+    def _archive_version(self, template: Template, *, force: bool = False) -> None:
+        """Écrit le JSON courant dans versions/ et plafonne à 10.
+
+        Sans ``force``, rien n'est archivé si la dernière version a moins de
+        ``VERSION_COALESCE_SECONDS`` : elle garde déjà l'état d'avant la séance en cours.
+        """
         versions_dir = self._versions_dir(template.id)
         versions_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+        now = datetime.now(timezone.utc)
+        if not force:
+            age = self._latest_version_age_seconds(versions_dir, now)
+            if age is not None and age < VERSION_COALESCE_SECONDS:
+                return
+        stamp = now.strftime(_VERSION_STAMP_FORMAT)
         path = versions_dir / f"{stamp}.json"
         path.write_text(
             json.dumps(template.model_dump(mode="json"), ensure_ascii=False, indent=2),
@@ -275,6 +291,22 @@ class TemplateService:
                 stale.unlink()
             except OSError:
                 logger.warning("Impossible de retirer un vieux snapshot: %s", stale)
+
+    @staticmethod
+    def _latest_version_age_seconds(versions_dir: Path, now: datetime) -> Optional[float]:
+        """Âge de la version la plus récente, ``None`` s'il n'y en a pas de lisible."""
+        stamps = sorted(
+            p.stem for p in versions_dir.glob("*.json") if _VERSION_ID_RE.match(p.stem)
+        )
+        if not stamps:
+            return None
+        try:
+            latest = datetime.strptime(stamps[-1], _VERSION_STAMP_FORMAT).replace(
+                tzinfo=timezone.utc
+            )
+        except ValueError:
+            return None
+        return (now - latest).total_seconds()
 
     def _load_version(self, template_id: str, version_id: str) -> Template:
         """Charge un snapshot disque."""

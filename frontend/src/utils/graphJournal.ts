@@ -47,6 +47,8 @@ let dbPromise: Promise<IDBDatabase> | null = null
 /** File unique : écritures, acquittements et suppressions s'appliquent dans l'ordre d'appel. */
 let queue: Promise<unknown> = Promise.resolve()
 const lastWrittenSeq = new Map<string, number>()
+/** Dernière écriture demandée par document, connue dès l'appel (la file, elle, est asynchrone). */
+const requested = new Map<string, { seq: number; baseRevision: number }>()
 
 function markUnavailable(error: unknown): void {
   if (useJournalAvailability.getState().available) {
@@ -119,6 +121,7 @@ function enqueue<T>(work: () => Promise<T>): Promise<T> {
 /** Rien n'est relayé en erreur : un échec coupe le journal et se lit dans `useJournalAvailability`. */
 export function writeJournalEntry(entry: JournalEntry): Promise<void> {
   if (!useJournalAvailability.getState().available) return Promise.resolve()
+  requested.set(entry.documentId, { seq: entry.seq, baseRevision: entry.baseRevision })
   return enqueue(async () => {
     if (!useJournalAvailability.getState().available) return
     lastWrittenSeq.set(entry.documentId, entry.seq)
@@ -132,6 +135,7 @@ export function writeJournalEntry(entry: JournalEntry): Promise<void> {
  */
 export function acknowledgeJournal(documentId: string, seq: number): Promise<void> {
   if (!useJournalAvailability.getState().available) return Promise.resolve()
+  if ((requested.get(documentId)?.seq ?? -1) <= seq) requested.delete(documentId)
   return enqueue(async () => {
     const written = lastWrittenSeq.get(documentId)
     if (written !== undefined && written > seq) return
@@ -153,10 +157,17 @@ export function readJournalEntry(documentId: string): Promise<JournalEntry | nul
 
 export function discardJournal(documentId: string): Promise<void> {
   if (!useJournalAvailability.getState().available) return Promise.resolve()
+  requested.delete(documentId)
   return enqueue(async () => {
     lastWrittenSeq.delete(documentId)
     await run('readwrite', (store) => store.delete(documentId))
   }).catch(markUnavailable)
+}
+
+/** Vrai si l'instantané `seq`, posé sur `baseRevision`, a déjà été demandé au journal. */
+export function isJournaled(documentId: string, seq: number, baseRevision: number): boolean {
+  const last = requested.get(documentId)
+  return last !== undefined && last.seq === seq && last.baseRevision === baseRevision
 }
 
 /** Tests : ferme la connexion et repart d'un journal disponible. */
@@ -166,6 +177,7 @@ export async function resetGraphJournalForTests(): Promise<void> {
   dbPromise = null
   queue = Promise.resolve()
   lastWrittenSeq.clear()
+  requested.clear()
   useJournalAvailability.setState({ available: true })
   try {
     const db = await pending

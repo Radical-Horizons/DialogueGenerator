@@ -4,10 +4,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
+const API_BASE = 'http://127.0.0.1:4243'
 const TEMPLATES_DIR = path.join(process.cwd(), 'data', 'templates', 'custom')
 
 function deleteTemplateFilesByName(templateName: string): void {
@@ -71,18 +72,27 @@ test.describe('Templates — application [6.3]', () => {
     await page.getByTestId('input-tab-templates').click()
   }
 
-  const createTemplateFromUi = async (page: Page, uniqueName: string) => {
-    await openTemplatesTab(page)
-    const saveBtn = page.getByTestId('template-save-as-btn')
-    await expect(saveBtn).toBeVisible({ timeout: E2E_MS.short })
-    await expect(saveBtn).toBeEnabled()
-    await saveBtn.click()
-    await page.getByTestId('template-form-name').fill(uniqueName)
-    await page.getByTestId('template-form-category').fill('Confrontation')
-    await page.getByTestId('template-modal-create-btn').click()
-    await expect(page.getByTestId('template-creator-modal')).not.toBeVisible({
-      timeout: E2E_MS.modalLong,
+  /**
+   * « Enregistrer comme template » n'existe plus depuis la convergence des templates (41755c2a9) :
+   * le template se crée par l'API, puis la page relit le catalogue.
+   */
+  const createTemplateFromUi = async (
+    page: Page,
+    request: APIRequestContext,
+    uniqueName: string,
+    instructions = '',
+  ) => {
+    const created = await request.post(`${API_BASE}/api/v1/templates`, {
+      data: {
+        name: uniqueName,
+        category: 'Confrontation',
+        configuration: { characters: [], locations: [], region: '', sceneType: 'Generic', instructions },
+      },
     })
+    expect(created.ok()).toBe(true)
+    await page.reload()
+    await page.getByTestId('header-section-generation').click()
+    await page.getByTestId('input-tab-templates').click()
     const createdItem = page.locator(
       `[data-testid="template-item"][data-template-name="${uniqueName}"]`,
     )
@@ -111,17 +121,14 @@ test.describe('Templates — application [6.3]', () => {
     })
   })
 
-  test('clic carte remplit le brief ; Éditer n’applique pas', async ({ page }) => {
+  test('clic carte remplit le brief ; Éditer n’applique pas', async ({ page, request }) => {
     const uniqueName = `Template E2E ${Date.now()}`
     const snapshotBrief = `Brief apply ${Date.now()}`
     const laterBrief = `Brief après ${Date.now()}`
     const brief = page.locator('#user-instructions-textarea')
 
     try {
-      await expect(brief).toBeVisible({ timeout: E2E_MS.ui })
-      await brief.fill(snapshotBrief)
-
-      const createdItem = await createTemplateFromUi(page, uniqueName)
+      const createdItem = await createTemplateFromUi(page, request, uniqueName, snapshotBrief)
 
       // Brief et Templates sont deux onglets : on bascule comme le ferait l'utilisateur.
       await page.getByTestId('input-tab-brief').click()
@@ -143,7 +150,7 @@ test.describe('Templates — application [6.3]', () => {
       await expect(page.getByTestId('template-editor-modal')).toBeVisible({
         timeout: E2E_MS.short,
       })
-      await page.getByTestId('template-editor-modal').getByRole('button', { name: 'Annuler' }).click()
+      await page.getByTestId('template-editor-close-btn').click()
       await expect(page.getByTestId('template-editor-modal')).not.toBeVisible({
         timeout: E2E_MS.short,
       })

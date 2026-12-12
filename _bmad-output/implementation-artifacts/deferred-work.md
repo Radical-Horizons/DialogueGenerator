@@ -766,16 +766,14 @@
   evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."
 
 - source_spec: none
-  summary: "Story 20.27 lot B — écran Profils d'auteur : entrée « Profils d'auteur » du classeur, écran dans la coque Scène qui gère les voix d'écriture (créer, modifier, supprimer, partagée ou privée) et les templates (renommer, modifier, partager, supprimer, versions et restauration, suggestions, essai A/B) avec les composants existants (`AuthorProfilePanel`, `TemplateEditorModal`, `TemplateSuggestionsModal`, `TemplateABTestingModal`, `PresetSelector`…) ; invité en lecture ; spec e2e et ligne « Profils d'auteur » du README § 13 cochée."
-  evidence: "découpage de 20.27 en trois lots approuvé par l'auteur le 2026-12-12 ; livrable indépendant du lot A hormis l'entrée du classeur."
-- source_spec: none
   summary: "Story 20.27 lot C — réglages de la page Générer sans destination : règles du jeu, prompt système, nombre de réponses (libre ou plafonné) et longueur maximale vont à Réglages › Modèles et budget, et les générations de la scène (generate-node, régénération, lot, expand-tree) les lisent, avec un test d'inventaire comme en 20.4 ; région et sous-lieu vont au lieu de la fiche de scène."
   evidence: "découpage de 20.27 en trois lots approuvé par l'auteur le 2026-12-12 ; dépend de la section Modèles et budget créée par le lot A ; touche le serveur (aujourd'hui les générations du graphe ne connaissent pas ces réglages)."
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-27a-reglages.md`
   summary: « réglages du budget » du panneau IA quitte la scène pour `/reglages` et perd les instructions tapées (`userInstructions`, état local d'`AIGenerationPanel`) ; à traiter avec le lot C, qui déplace les réglages de génération.
-  evidence: depuis 20.27 lot A le lien navigue au lieu d'ouvrir une modale au-dessus du panneau ; le graphe est enregistré avant de partir, pas le texte du panneau.
+  evidence: depuis 20.27 lot A le lien navigue au lieu d'ouvrir une modale au-dessus du panneau ; depuis le lot B, quitter la scène enregistre le graphe au démontage de `GraphEditor`, mais le texte du panneau est toujours perdu.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-27a-reglages.md`
-  summary: quitter une scène vers Fiches, Usage, Générer ou Éditer (palette, liens) n'appelle pas `saveGraphBeforeLeaving` ; une modification dans la fenêtre d'autosave pourrait se perdre (high si vérifié, non vérifié).
-  evidence: `SceneShell` navigue directement ; `useDialogueLoader` n'enregistre qu'au `pagehide`/`visibilitychange`. À établir : modifier une carte puis CTRL+K › Fiches dans les 2 s, revenir, comparer au fichier sur disque.
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27b-profils-auteur.md`
+  summary: "`e2e/templates-create.spec.ts` clique « Enregistrer comme template » (`template-save-as-btn`), retiré en 41755c2a9 (convergence des templates) : la spec échoue et ne teste plus rien d'existant. À retirer ou à réécrire sur la création depuis la fiche de scène."
+  evidence: "hors CI (`ci.yml` ne joue que l'e2e auth et PWA) ; `templates-edit` et `templates-apply`, touchés par le lot B, créent désormais leur template par l'API (8/8 verts le 2026-12-12)."
+

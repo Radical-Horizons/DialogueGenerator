@@ -4,10 +4,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
+const API_BASE = 'http://127.0.0.1:4243'
 const TEMPLATES_DIR = path.join(process.cwd(), 'data', 'templates', 'custom')
 
 function deleteTemplateFilesByName(templateName: string): void {
@@ -66,34 +67,29 @@ test.describe('Templates — édition / suppression [6.2]', () => {
     }
   }
 
-  const createTemplateFromUi = async (page: Page, uniqueName: string) => {
-    const contextPanel = page.getByTestId('context-selector')
-    const firstCheckbox = contextPanel
-      .getByTestId('context-list-scroll')
-      .locator('input[type="checkbox"]')
-      .first()
-    const hasContext = await firstCheckbox.isVisible({ timeout: E2E_MS.short }).catch(() => false)
-    if (hasContext) {
-      const alreadyChecked = await firstCheckbox.isChecked().catch(() => false)
-      if (!alreadyChecked) {
-        await firstCheckbox.click()
-      }
-    }
-
-    // Les templates sont un onglet d'entrée depuis la refonte de la colonne.
-    await page.getByTestId('input-tab-templates').click()
-    const saveBtn = page.getByTestId('template-save-as-btn')
-    await expect(saveBtn).toBeVisible({ timeout: E2E_MS.short })
-    await expect(saveBtn).toBeEnabled()
-    await saveBtn.click()
-    await page.getByTestId('template-form-name').fill(uniqueName)
-    await page.getByTestId('template-form-category').fill('Confrontation')
-    await page.getByTestId('template-modal-create-btn').click()
-    await expect(page.getByTestId('template-creator-modal')).not.toBeVisible({
-      timeout: E2E_MS.modalLong,
+  /**
+   * « Enregistrer comme template » n'existe plus depuis la convergence des templates (41755c2a9) :
+   * le template se crée par l'API, puis la page relit le catalogue.
+   */
+  const createTemplateFromUi = async (
+    page: Page,
+    request: APIRequestContext,
+    uniqueName: string,
+    instructions = '',
+  ) => {
+    const created = await request.post(`${API_BASE}/api/v1/templates`, {
+      data: {
+        name: uniqueName,
+        category: 'Confrontation',
+        configuration: { characters: [], locations: [], region: '', sceneType: 'Generic', instructions },
+      },
     })
+    expect(created.ok()).toBe(true)
+    await page.reload()
+    await page.getByTestId('header-section-generation').click()
+    await page.getByTestId('input-tab-templates').click()
     const createdItem = page.locator(
-      `[data-testid="template-item"][data-template-name="${uniqueName}"]`
+      `[data-testid="template-item"][data-template-name="${uniqueName}"]`,
     )
     await expect(createdItem).toBeVisible({ timeout: E2E_MS.graphField })
     return createdItem
@@ -111,11 +107,11 @@ test.describe('Templates — édition / suppression [6.2]', () => {
     })
   })
 
-  test('édite le nom sans dupliquer le fichier, puis supprime', async ({ page }) => {
+  test('édite le nom sans dupliquer le fichier, puis supprime', async ({ page, request }) => {
     const uniqueName = `Template E2E ${Date.now()}`
     const renamed = `${uniqueName} v2`
     try {
-      const createdItem = await createTemplateFromUi(page, uniqueName)
+      const createdItem = await createTemplateFromUi(page, request, uniqueName)
       await createdItem.getByTestId('template-item-edit-btn').click()
       await expect(page.getByTestId('template-editor-modal')).toBeVisible({
         timeout: E2E_MS.short,
@@ -124,7 +120,8 @@ test.describe('Templates — édition / suppression [6.2]', () => {
       await expect(page.getByTestId('template-editor-history')).toContainText(/Créé le/i)
 
       await page.getByTestId('template-edit-name').fill(renamed)
-      await page.getByTestId('template-editor-save-btn').click()
+      // L'éditeur s'enregistre seul (story 20.27 lot B) : « Fermer » envoie ce qui reste.
+      await page.getByTestId('template-editor-close-btn').click()
       await expect(page.getByTestId('template-editor-modal')).not.toBeVisible({
         timeout: E2E_MS.modalLong,
       })
@@ -145,7 +142,7 @@ test.describe('Templates — édition / suppression [6.2]', () => {
         timeout: E2E_MS.short,
       })
       await expect(page.getByTestId('template-editor-history')).toContainText(/Modifié le/i)
-      await page.getByTestId('template-editor-modal').getByRole('button', { name: 'Annuler' }).click()
+      await page.getByTestId('template-editor-close-btn').click()
       await expect(page.getByTestId('template-editor-modal')).not.toBeVisible({
         timeout: E2E_MS.short,
       })
@@ -160,10 +157,10 @@ test.describe('Templates — édition / suppression [6.2]', () => {
     }
   })
 
-  test('annuler la confirmation de suppression conserve l’item', async ({ page }) => {
+  test('annuler la confirmation de suppression conserve l’item', async ({ page, request }) => {
     const uniqueName = `Template E2E ${Date.now()}`
     try {
-      const createdItem = await createTemplateFromUi(page, uniqueName)
+      const createdItem = await createTemplateFromUi(page, request, uniqueName)
       await createdItem.getByTestId('template-item-delete-btn').click()
       await page.getByTestId('confirm-dialog-cancel').click()
       await expect(createdItem).toBeVisible()

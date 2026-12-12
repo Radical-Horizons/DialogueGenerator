@@ -29,6 +29,7 @@ import { AccountMenu } from '../layout/AccountMenu'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { settingsHref } from '../settings/settingsModel'
+import { profilesHref } from '../profiles/profilesModel'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { FicheArticle } from './FicheArticle'
@@ -76,6 +77,7 @@ export function GddFichesPage() {
     if (canCreate) {
       list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
     }
+    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
     list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     if (!isGuest) list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
     return list

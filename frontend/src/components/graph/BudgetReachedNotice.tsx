@@ -8,7 +8,6 @@ import { formatCost } from '../../utils/formatCurrency'
 import { redesignAccent, redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import { nextBudgetResetMonth } from '../../utils/budgetReached'
 import { settingsHref } from '../settings/settingsModel'
-import { useOpenSettings } from '../../hooks/useOpenSettings'
 
 const mono = { fontFamily: redesignFont.mono, fontSize: '11px' } as const
 
@@ -19,7 +18,6 @@ export function BudgetReachedNotice({
   quota: number
   now?: Date
 }) {
-  const { onLinkClick } = useOpenSettings('modeles')
   return (
     <div data-testid="budget-reached" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
       <div role="status" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -39,7 +37,7 @@ export function BudgetReachedNotice({
       <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
         Plafond de <span style={mono}>{formatCost(quota, 'USD')}</span> consommé : aucun appel avant le{' '}
         <span style={mono}>1</span>er {nextBudgetResetMonth(now)}. Le changer dans les{' '}
-        <Link to={settingsHref('modeles')} onClick={onLinkClick} style={{ font: 'inherit', color: redesignAccent.text }}>
+        <Link to={settingsHref('modeles')} style={{ font: 'inherit', color: redesignAccent.text }}>
           réglages du budget
         </Link>
         .

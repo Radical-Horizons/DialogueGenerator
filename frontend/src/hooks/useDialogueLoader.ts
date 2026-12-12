@@ -18,7 +18,7 @@ import { toastManager } from '../components/shared/Toast'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
-import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
+import { saveGraphBeforeLeaving, saveGraphOnUnmount } from '../store/utils/saveGraphBeforeLeaving'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../store/slices/persistenceSlice'
 import { useJournalAvailability } from '../utils/graphJournal'
 import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
@@ -252,6 +252,27 @@ export function useDialogueLoader(
       return false
     }
   }, [notifySaveOutcome, toast])
+
+  const notifySaveOutcomeRef = useRef(notifySaveOutcome)
+  notifySaveOutcomeRef.current = notifySaveOutcome
+  const toastRef = useRef(toast)
+  toastRef.current = toast
+  // Quitter la scène (palette, liens, retour arrière) démonte le graphe et son minuteur d'autosave :
+  // c'est le seul point par lequel passent toutes les sorties. Ce qui reste part ici, après le PUT
+  // en vol s'il y en a un ; un échec est dit par l'indicateur, la navigation est déjà faite.
+  useEffect(
+    () => () => {
+      void saveGraphOnUnmount((response) => notifySaveOutcomeRef.current(response)).catch((err) => {
+        console.warn('Enregistrement en quittant la scène incomplet :', err)
+        // L'indicateur de la scène est démonté : seul un toast peut encore le dire.
+        toastRef.current(
+          isDeletedDocumentError(err) ? DELETED_DIALOGUE_MESSAGE : `Sauvegarde automatique échouée: ${getErrorMessage(err)}`,
+          'error',
+        )
+      })
+    },
+    [],
+  )
 
   // Ne pas utiliser ?? seul : une chaîne vide sur selectedDialogue bloquait le repli documentId (E2E / liste).
   const activeDialogueFilename =

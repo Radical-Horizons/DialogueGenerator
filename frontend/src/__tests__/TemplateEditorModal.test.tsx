@@ -3,7 +3,13 @@
  */
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { TemplateEditorModal } from '../components/generation/TemplateEditorModal'
+import {
+  TEMPLATE_GUEST_TEXT,
+  TEMPLATE_NAME_REQUIRED,
+  TEMPLATE_TEXT_SAVE_DELAY_MS,
+  TemplateEditorModal,
+} from '../components/generation/TemplateEditorModal'
+import { useAuthStore } from '../store/authStore'
 import { useTemplateStore } from '../store/templateStore'
 import type { Template } from '../types/template'
 import * as graphAPI from '../api/graph'
@@ -18,9 +24,12 @@ vi.mock('../api/graph', () => ({
 }))
 
 vi.mock('../api/templates', () => ({
-  listTemplateVersionsApi: vi.fn().mockResolvedValue([]),
-  restoreTemplateVersionApi: vi.fn(),
+  listTemplateVersionsApi: (...args: unknown[]) => mockListVersions(...args),
+  restoreTemplateVersionApi: (...args: unknown[]) => mockRestore(...args),
 }))
+
+const mockListVersions = vi.fn()
+const mockRestore = vi.fn()
 
 vi.mock('../components/graph/ContextDroppingRulesEditor', () => ({
   ContextDroppingRulesEditor: () => <div data-testid="context-dropping-rules-form" />,
@@ -79,7 +88,9 @@ describe('TemplateEditorModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer' } as never })
     mockUpdateTemplate.mockResolvedValue({ warnings: [] })
+    mockListVersions.mockResolvedValue([])
     mockGetContextDroppingRules.mockResolvedValue({
       rules_profile: 'strict',
       tolerance: null,
@@ -117,22 +128,32 @@ describe('TemplateEditorModal', () => {
     expect(screen.getByTestId('template-editor-history')).toHaveTextContent(/Modifié le/)
   })
 
-  it('envoie le PUT avec le même id', async () => {
-    render(
-      <TemplateEditorModal
-        isOpen
-        template={sampleTemplate}
-        captureSnapshot={mockCaptureSnapshot}
-        onClose={mockOnClose}
-      />
-    )
+  it('renomme : le PUT part 800 ms après la dernière frappe, même id, sans bouton Enregistrer', async () => {
+    vi.useFakeTimers()
+    try {
+      render(
+        <TemplateEditorModal
+          isOpen
+          template={sampleTemplate}
+          captureSnapshot={mockCaptureSnapshot}
+          onClose={mockOnClose}
+        />
+      )
+      expect(screen.queryByTestId('template-editor-save-btn')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByTestId('template-edit-name'), {
-      target: { value: 'Renommé' },
-    })
-    fireEvent.click(screen.getByTestId('template-editor-save-btn'))
+      fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renomm' } })
+      fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renommé' } })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(TEMPLATE_TEXT_SAVE_DELAY_MS - 10)
+      })
+      expect(mockUpdateTemplate).not.toHaveBeenCalled()
+      expect(screen.getByTestId('template-editor-save-state')).toHaveTextContent('ENREGISTREMENT…')
 
-    await waitFor(() => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20)
+      })
+      expect(mockUpdateTemplate).toHaveBeenCalledTimes(1)
       expect(mockUpdateTemplate).toHaveBeenCalledWith(
         'tpl-001',
         expect.objectContaining({
@@ -140,11 +161,173 @@ describe('TemplateEditorModal', () => {
           configuration: expect.objectContaining({ instructions: 'Brief figé' }),
         })
       )
-    })
-    expect(mockOnClose).toHaveBeenCalled()
+      expect(screen.getByTestId('template-editor-save-state')).toHaveTextContent(/ENREGISTRÉ · \d\d:\d\d/)
+      expect(mockOnClose).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
-  it('remplace le snapshot par la config actuelle', async () => {
+  it('enregistre au blur sans attendre les 800 ms', async () => {
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    fireEvent.change(screen.getByTestId('template-edit-instructions'), { target: { value: 'Brief neuf' } })
+    fireEvent.blur(screen.getByTestId('template-edit-instructions'))
+    await waitFor(() => {
+      expect(mockUpdateTemplate).toHaveBeenCalledWith(
+        'tpl-001',
+        expect.objectContaining({ configuration: expect.objectContaining({ instructions: 'Brief neuf' }) })
+      )
+    })
+    expect(mockUpdateTemplate).toHaveBeenCalledTimes(1)
+  })
+
+  it('« Fermer » enregistre ce qui reste puis ferme', async () => {
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    fireEvent.change(screen.getByTestId('template-edit-description'), { target: { value: 'Autre desc' } })
+    fireEvent.click(screen.getByTestId('template-editor-close-btn'))
+    expect(mockOnClose).toHaveBeenCalled()
+    await waitFor(() => {
+      expect(mockUpdateTemplate).toHaveBeenCalledWith('tpl-001', expect.objectContaining({ description: 'Autre desc' }))
+    })
+  })
+
+  it('nom vide : « Fermer », ÉCHAP et le fond laissent la fenêtre ouverte, l’erreur en place', async () => {
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    fireEvent.change(screen.getByTestId('template-edit-description'), { target: { value: 'Gardée' } })
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: '' } })
+    fireEvent.click(screen.getByTestId('template-editor-close-btn'))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(screen.getByTestId('template-editor-modal'))
+    expect(mockOnClose).not.toHaveBeenCalled()
+    expect(screen.getByTestId('template-edit-name-error')).toHaveTextContent(TEMPLATE_NAME_REQUIRED)
+    expect(screen.getByTestId('template-edit-description')).toHaveValue('Gardée')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(mockUpdateTemplate).not.toHaveBeenCalled()
+  })
+
+  it('échec après « Fermer » : dit par un toast', async () => {
+    mockUpdateTemplate.mockRejectedValueOnce(new Error('Serveur indisponible'))
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renommé' } })
+    fireEvent.click(screen.getByTestId('template-editor-close-btn'))
+    expect(mockOnClose).toHaveBeenCalled()
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith('Template non enregistré : Serveur indisponible', 'error')
+    )
+  })
+
+  it('frappe puis fenêtre démontée avant les 800 ms : la saisie part', async () => {
+    const { unmount } = render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Avant de partir' } })
+    unmount()
+    await waitFor(() =>
+      expect(mockUpdateTemplate).toHaveBeenCalledWith('tpl-001', expect.objectContaining({ name: 'Avant de partir' }))
+    )
+  })
+
+  it('après un enregistrement, versions et historique sont relus : « Restaurer » est proposé aussitôt', async () => {
+    mockListVersions
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([{ id: 'v1', name: 'Template test', at: '2026-08-16T11:00:00Z' }])
+    mockUpdateTemplate.mockResolvedValueOnce({
+      warnings: [],
+      template: {
+        ...sampleTemplate,
+        name: 'Renommé',
+        history: [...(sampleTemplate.history ?? []), { at: '2026-08-17T09:00:00Z', action: 'updated' }],
+      },
+    })
+    render(<TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />)
+    await waitFor(() => expect(mockListVersions).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('template-version-restore-v1')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renommé' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    expect(await screen.findByTestId('template-version-restore-v1')).toBeInTheDocument()
+    expect(mockListVersions).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('template-editor-history').textContent).toMatch(/17 août 2026/)
+  })
+
+  it('« Restaurer » pendant un PUT en vol : la file est vidée, le PUT fini d’abord, la version l’emporte', async () => {
+    mockListVersions.mockResolvedValue([{ id: 'v1', name: 'Ancien nom', at: '2026-08-16T09:00:00Z' }])
+    let resolveUpdate: ((value: { warnings: string[] }) => void) | undefined
+    mockUpdateTemplate.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveUpdate = resolve
+        })
+    )
+    mockRestore.mockResolvedValue({ ...sampleTemplate, name: 'Ancien nom', warnings: [] })
+    render(<TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />)
+    const restore = await screen.findByTestId('template-version-restore-v1')
+
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Un' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    // Seconde frappe mise en file derrière le PUT en vol.
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Deux' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    expect(mockUpdateTemplate).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(restore)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(mockRestore).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveUpdate?.({ warnings: [] })
+    })
+    await waitFor(() => expect(mockRestore).toHaveBeenCalledWith('tpl-001', 'v1'))
+    await waitFor(() => expect(screen.getByTestId('template-edit-name')).toHaveValue('Ancien nom'))
+    // La frappe en file ne repart pas, et la version restaurée est l'état enregistré.
+    expect(mockUpdateTemplate).toHaveBeenCalledTimes(1)
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    expect(mockUpdateTemplate).toHaveBeenCalledTimes(1)
+  })
+
+  it('nom vide : dit en place, aucun envoi', async () => {
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: '   ' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    expect(screen.getByTestId('template-edit-name-error')).toHaveTextContent(TEMPLATE_NAME_REQUIRED)
+    expect(screen.getByTestId('template-editor-save-state')).toHaveTextContent('NON ENREGISTRÉ')
+    fireEvent.click(screen.getByTestId('template-editor-close-btn'))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(mockUpdateTemplate).not.toHaveBeenCalled()
+  })
+
+  it('échec : NON ENREGISTRÉ avec la raison, saisie gardée, renvoi au blur', async () => {
+    mockUpdateTemplate.mockRejectedValueOnce(new Error('Serveur indisponible'))
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renommé' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    await waitFor(() =>
+      expect(screen.getByTestId('template-editor-save-state')).toHaveTextContent('NON ENREGISTRÉ · Serveur indisponible')
+    )
+    expect(screen.getByTestId('template-edit-name')).toHaveValue('Renommé')
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(2))
+  })
+
+  it('remplace le snapshot par la config actuelle et l’enregistre aussitôt', async () => {
     render(
       <TemplateEditorModal
         isOpen
@@ -158,7 +341,6 @@ describe('TemplateEditorModal', () => {
     expect(screen.getByTestId('template-edit-instructions')).toHaveValue('Nouveau brief')
     expect(screen.getByTestId('template-edit-preview')).toHaveTextContent('char-beta')
 
-    fireEvent.click(screen.getByTestId('template-editor-save-btn'))
     await waitFor(() => {
       expect(mockUpdateTemplate).toHaveBeenCalledWith(
         'tpl-001',
@@ -172,9 +354,14 @@ describe('TemplateEditorModal', () => {
     })
   })
 
-  it('n’envoie qu’un seul PUT si on double-clique Enregistrer', async () => {
+  it('sans captureSnapshot (écran Profils d’auteur) : pas de « Remplacer par la config actuelle »', () => {
+    render(<TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />)
+    expect(screen.queryByTestId('template-editor-replace-snapshot-btn')).not.toBeInTheDocument()
+  })
+
+  it('un seul PUT à la fois : la frappe pendant l’envoi part après lui', async () => {
     let resolveUpdate: ((value: { warnings: string[] }) => void) | undefined
-    mockUpdateTemplate.mockImplementation(
+    mockUpdateTemplate.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolveUpdate = resolve
@@ -190,13 +377,32 @@ describe('TemplateEditorModal', () => {
       />
     )
 
-    fireEvent.click(screen.getByTestId('template-editor-save-btn'))
-    fireEvent.click(screen.getByTestId('template-editor-save-btn'))
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Un' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Deux' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
     expect(mockUpdateTemplate).toHaveBeenCalledTimes(1)
 
     await act(async () => {
       resolveUpdate?.({ warnings: [] })
     })
+    await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(2))
+    expect(mockUpdateTemplate).toHaveBeenLastCalledWith('tpl-001', expect.objectContaining({ name: 'Deux' }))
+  })
+
+  it('invité : la fenêtre le dit, aucun champ éditable ni bouton d’écriture', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+    )
+    expect(screen.getByTestId('template-editor-guest')).toHaveTextContent(TEMPLATE_GUEST_TEXT)
+    for (const id of ['template-edit-name', 'template-edit-description', 'template-edit-category', 'template-edit-icon', 'template-edit-instructions']) {
+      expect(screen.getByTestId(id)).toHaveAttribute('readonly')
+    }
+    expect(screen.queryByTestId('template-editor-replace-snapshot-btn')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('template-editor-customize-rules-btn')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('template-editor-save-state')).not.toBeInTheDocument()
+    expect(screen.getByText('LECTURE SEULE · INVITÉ')).toBeInTheDocument()
   })
 
   it('ferme le modal sur Escape', () => {
@@ -226,7 +432,8 @@ describe('TemplateEditorModal', () => {
     expect(screen.getByTestId('template-editor-rules-inherit')).toBeInTheDocument()
     expect(screen.queryByTestId('context-dropping-rules-form')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId('template-editor-save-btn'))
+    fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renommé' } })
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
     await waitFor(() => {
       expect(mockUpdateTemplate).toHaveBeenCalledWith(
         'tpl-001',
@@ -255,7 +462,7 @@ describe('TemplateEditorModal', () => {
     expect(await screen.findByTestId('context-dropping-rules-form')).toBeInTheDocument()
     expect(mockGetContextDroppingRules).toHaveBeenCalled()
 
-    fireEvent.click(screen.getByTestId('template-editor-save-btn'))
+    // Les règles s'enregistrent au changement.
     await waitFor(() => {
       expect(mockUpdateTemplate).toHaveBeenCalledWith(
         'tpl-001',
@@ -266,5 +473,29 @@ describe('TemplateEditorModal', () => {
         }),
       )
     })
+  })
+
+  it('Restaurer : la version revient dans les champs et la fenêtre reste ouverte', async () => {
+    mockListVersions.mockResolvedValue([{ id: 'v1', name: 'Ancien nom', at: '2026-08-16T09:00:00Z' }])
+    mockRestore.mockResolvedValue({
+      ...sampleTemplate,
+      name: 'Ancien nom',
+      configuration: { ...sampleTemplate.configuration, instructions: 'Ancien brief' },
+      warnings: [],
+    })
+    const onSaved = vi.fn()
+    render(
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} onSaved={onSaved} />
+    )
+    fireEvent.click(await screen.findByTestId('template-version-restore-v1'))
+    await waitFor(() => expect(screen.getByTestId('template-edit-name')).toHaveValue('Ancien nom'))
+    expect(mockRestore).toHaveBeenCalledWith('tpl-001', 'v1')
+    expect(screen.getByTestId('template-edit-instructions')).toHaveValue('Ancien brief')
+    expect(screen.getByTestId('template-editor-save-state')).toHaveTextContent(/ENREGISTRÉ · /)
+    expect(onSaved).toHaveBeenCalled()
+    expect(mockOnClose).not.toHaveBeenCalled()
+    // La version restaurée est déjà sur le serveur : rien ne repart.
+    fireEvent.blur(screen.getByTestId('template-edit-name'))
+    expect(mockUpdateTemplate).not.toHaveBeenCalled()
   })
 })

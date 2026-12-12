@@ -20,7 +20,8 @@ export interface TemplateSuggestionsModalProps {
   isOpen: boolean
   onClose: () => void
   request: TemplateSuggestionRequest
-  onLoad: (item: TemplateSuggestion) => void | Promise<void>
+  /** Absent en mode gestion (écran Profils d'auteur) : on consulte, rien ne s'applique. */
+  onLoad?: (item: TemplateSuggestion) => void | Promise<void>
 }
 
 function sourceLabel(item: TemplateSuggestion): string {
@@ -233,6 +234,7 @@ export function TemplateSuggestionsModal({
                     ))}
                   </ul>
                 </div>
+                {onLoad && (
                 <button
                   type="button"
                   data-testid="suggestion-load-btn"
@@ -255,6 +257,7 @@ export function TemplateSuggestionsModal({
                 >
                   Charger
                 </button>
+                )}
               </div>
             ))
           )}

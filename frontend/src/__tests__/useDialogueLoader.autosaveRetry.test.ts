@@ -142,6 +142,15 @@ describe('useDialogueLoader — autosave fiable', () => {
     const routeTarget = { normalizedDialogueId: 'autre', decodedDialogueId: 'autre' }
     renderHook(() => useDialogueLoader(toastMock, routeTarget))
 
+    // Le PUT en vol finit d'abord (story 20.27 lot B) : la saisie faite pendant lui part ensuite.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(saveDialogueMock).not.toHaveBeenCalled()
+    act(() => {
+      useGraphStore.setState({ isSaving: false })
+    })
+
     await waitFor(() => expect(loadMock).toHaveBeenCalled())
     expect(calls[0]).toBe('save')
     expect(calls[1]).toBe('load:autre')
