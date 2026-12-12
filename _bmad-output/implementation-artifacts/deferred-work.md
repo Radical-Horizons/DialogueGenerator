@@ -450,10 +450,6 @@
   evidence: Échec reproduit sur la base propre ; 9/9 sous le venv du dépôt principal (3.13.3) et sous 3.11.0, version de la CI. Cause supposée, non vérifiée : l'avertissement émis depuis `emit` (`api/utils/log_file_handler.py`) est écarté par la garde anti-récursion de `logging`, donc perdu aussi en usage réel sous cette version.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
-  summary: Voix et templates sans écran après 20.11 — la fiche choisit une voix, garde et applique un template, mais créer ou modifier une voix, renommer, partager ou supprimer un template ne se fait que depuis la page Générer.
-  evidence: `AuthorProfilePanel` (tiroir de la page Générer) et `PresetSelector` (onglet Templates) sont les seuls écrans de gestion ; leur donner une place avant de retirer la page Générer.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
   summary: Un dialogue supprimé depuis le graphe (bibliothèque ou fiche) reste sélectionné dans la section Éditer, qui affiche alors une erreur de lecture.
   evidence: Seul `useDialogueLoader` écoute `dialogueDeleted` ; `selectedDialogue` de `Dashboard.tsx` n'est pas vidé. Antérieur au lot C pour la suppression par la bibliothèque.
 
@@ -780,4 +776,24 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
   summary: Le dry-run d'expand-tree n'a pas de test qui vérifie le coût avec `max_completion_tokens` (`_estimate_tree_cost_usd`).
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
+
+- source_spec: none
+  summary: "20.11 lot B — l'emplacement à écrire, Script et Graphe : taper = la réplique (aucun appel), consigne dans un champ distinct jamais écrite au document ; CTRL+↵ = estimation (tokens, €) puis texte en direct, coût engagé puis réel ($), un double CTRL+↵ = un appel ; « TRACE ▸ » repliée, masquée sans trace ; « Interrompre ÉCHAP » garde ou retire ; erreur : texte et coût gardés, Réessayer, « Garder ce qui est écrit » ; budget atteint : Générer éteint avant l'appel ; connexion parent → nœud par le front (`connectNodes`, `via_choice_index: null` sans arête de choix) ; teinte « généré » jusqu'à la première retouche ; « À ÉCRIRE » de la carte et de l'issue ouvre l'emplacement au lieu d'`AIGenerationPanel` ; une option par génération ; un brouillon de consigne par emplacement (règle l'entrée « brouillon du panneau IA unique par dialogue »)."
+  evidence: découpage de 20.11 en 4 lots accepté par l'auteur le 2026-12-12 (A serveur, B emplacement, C options et ouverture, D retrait) ; dépend du lot A (diffusion du graphe).
+
+- source_spec: none
+  summary: "20.11 lot C — options sur place et ouverture : `‹ 1/N ›`, Variante (estimation mise à jour), Réessayer, « Garder ↵ », Rejeter (bouton), « CTRL+Z · tout retirer », ÉCHAP replie sans rejeter, « comparer côte à côte » (vue 2b conservée) ; « Régénérer » d'une réplique existante ajoute une variante (mémoire de session jusqu'à 20.17), rang de l'option gardé au suivi d'usage ; scène vide : « Générer la première réplique » depuis la fiche de scène (board `Fiche`) par `POST /api/v1/dialogues/generate/unity-dialogue`."
+  evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend du lot B.
+
+- source_spec: none
+  summary: "20.11 lot D — retrait : `AIGenerationPanel`, `GenerationStreamingInline` et la page Générer (`GenerationPanel` de `Dashboard`) retirés, ancien onglet Générer redirigé vers le Script, e2e `graph-node-generation`, `graph-authoring-journey` (@smoke), `graph-node-accept-reject` et `graph-test-node-generation-4results` migrés vers l'emplacement sur client factice, lignes du README § 13 cochées ; retirer les entrées reportées devenues sans objet (toasts de budget de la page Générer, toasts de repli d'`AIGenerationPanel`, brouillon du panneau IA)."
+  evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend des lots B et C.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
+  summary: "Page Générer (et ouverture du lot C) : une sortie anticipée de la boucle de diffusion (`check_cancelled`, `response.failed`) ne referme pas le flux du fournisseur (`aclose`), qui peut continuer à produire des tokens facturés au-delà du coût engagé inscrit."
+  evidence: "maybe-false (medium si avéré) : `UnityDialogueOrchestrator.generate_with_events` fait `return` dans `async for item in streaming_method(...)` sans `contextlib.aclosing` ; antérieur à 20.11. À trancher en vérifiant si le SDK OpenAI ferme la réponse HTTP à la finalisation du générateur."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
+  summary: "La diffusion n'a pas de relance sur un 429/5xx transitoire à l'ouverture du flux : `FallbackLLMClient.generate_variants_streaming` passe directement au modèle suivant (gpt-6-luna), là où l'appel d'un bloc relance d'abord le même modèle."
+  evidence: "antérieur (chemin de la page Générer) ; touche désormais le job du graphe. Relancer l'ouverture du flux avec `retry_with_backoff` tant qu'aucun morceau n'a été reçu."
 

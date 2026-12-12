@@ -14,7 +14,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 TERMINAL_STATUSES = ("completed", "error", "cancelled")
-TERMINAL_EVENT_TYPES = ("complete", "error")
+TERMINAL_EVENT_TYPES = ("complete", "error", "cancelled")
 CANCELLED_EVENT: Dict[str, Any] = {
     "type": "error",
     "message": "Génération annulée",
@@ -23,7 +23,7 @@ CANCELLED_EVENT: Dict[str, Any] = {
 
 
 def has_terminal_event(job: Dict[str, Any]) -> bool:
-    """Indique si le journal du job contient déjà son événement final (complete/error)."""
+    """Indique si le journal du job contient déjà son événement final (complete/error/cancelled)."""
     events = job.get("events") or []
     return bool(events) and events[-1].get("type") in TERMINAL_EVENT_TYPES
 
@@ -185,9 +185,18 @@ class GenerationJobManager:
             except asyncio.TimeoutError:
                 yield None
     
-    def cancel_job(self, job_id: str) -> bool:
+    def cancel_job(
+        self,
+        job_id: str,
+        cancelled_payload: Optional[Dict[str, Any]] = None,
+    ) -> bool:
         """
         Marque un job comme annulé.
+
+        Args:
+            job_id: Identifiant du job.
+            cancelled_payload: Dernier événement du journal (brouillon et coût engagé au
+                moment de l'interruption) ; ``CANCELLED_EVENT`` par défaut.
         
         Returns:
             True si le job a été annulé, False sinon (job inexistant ou déjà terminé)
@@ -214,7 +223,10 @@ class GenerationJobManager:
         job['cancelled'] = True
         job['status'] = 'cancelled'
         job['updated_at'] = now.isoformat()
-        self.append_event(job_id, dict(CANCELLED_EVENT))
+        self.append_event(
+            job_id,
+            dict(cancelled_payload) if cancelled_payload is not None else dict(CANCELLED_EVENT),
+        )
 
         task = self._tasks.get(job_id)
         if task and not task.done():
@@ -296,6 +308,10 @@ class GenerationJobManager:
         else:
             logger.debug(f"Attempted to unregister non-existent task for job {job_id}")
     
+    def get_task(self, job_id: str) -> Optional[asyncio.Task]:
+        """Tâche de génération du job, si elle tourne encore."""
+        return self._tasks.get(job_id)
+
     async def wait_for_completion(self, job_id: str, timeout_seconds: int = 10) -> bool:
         """Attend la fin d'un job (completed/error/cancelled) avec timeout."""
         job = self._jobs.get(job_id)
@@ -365,6 +381,7 @@ class GenerationJobManager:
 
 # Instance globale (singleton)
 _job_manager: Optional[GenerationJobManager] = None
+_graph_job_manager: Optional[GenerationJobManager] = None
 
 
 def get_job_manager() -> GenerationJobManager:
@@ -373,3 +390,14 @@ def get_job_manager() -> GenerationJobManager:
     if _job_manager is None:
         _job_manager = GenerationJobManager()
     return _job_manager
+
+
+def get_graph_job_manager() -> GenerationJobManager:
+    """Jobs de génération diffusée du graphe (``generate-node/jobs``, story 20.11).
+
+    Distincts des jobs de la page Générer : un identifiant de l'un n'ouvre jamais l'autre.
+    """
+    global _graph_job_manager
+    if _graph_job_manager is None:
+        _graph_job_manager = GenerationJobManager()
+    return _graph_job_manager

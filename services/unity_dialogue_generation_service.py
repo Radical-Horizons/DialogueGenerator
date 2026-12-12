@@ -1,5 +1,6 @@
 """Service pour générer des dialogues au format Unity JSON."""
 import asyncio
+import inspect
 import logging
 import uuid
 from typing import Any, Callable, Collection, Dict, List, Optional
@@ -10,6 +11,12 @@ from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueChoiceContent
 )
 from core.llm.llm_client import ILLMClient
+from core.llm.openai.stream_parser import StreamChunk
+from services.generation_stream import (
+    GenerationStreamSink,
+    current_generation_sink,
+    is_simulated_client,
+)
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.dialogue_path_context import DialoguePathStep, format_path_history_lines
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
@@ -18,6 +25,24 @@ from services.generated_markup_cleanup import tidy_choice_action_markup
 from services.unity_export_normalizer import normalize_unity_export_document
 
 logger = logging.getLogger(__name__)
+
+
+class ProviderFailureError(ValueError):
+    """Le fournisseur LLM a signalé un échec en cours de diffusion (``response.failed``)."""
+
+
+def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
+    """``generate_variants_streaming`` du client s'il diffuse vraiment, sinon ``None``.
+
+    ``hasattr`` ne suffit pas : un ``MagicMock`` a tous les attributs. Seule une méthode
+    asynchrone (générateur ou coroutine) compte, comme dans ``UnityDialogueOrchestrator``.
+    """
+    streaming = getattr(llm_client, "generate_variants_streaming", None)
+    if streaming is None or not callable(streaming):
+        return None
+    if inspect.isasyncgenfunction(streaming) or inspect.iscoroutinefunction(streaming):
+        return streaming
+    return None
 
 
 def generate_stable_node_id() -> str:
@@ -72,146 +97,105 @@ class UnityDialogueGenerationService:
         max_choices: Optional[int] = None
     ) -> UnityDialogueGenerationResponse:
         """Génère un nœud de dialogue via Structured Output.
-        
+
+        Sous un puits de diffusion actif (:func:`services.generation_stream.stream_generation_to`)
+        et avec un client qui diffuse, l'appel est diffusé : chaque morceau passe au puits
+        (brouillon, trace, coût engagé). Sinon, appel d'un bloc. Même validation dans les
+        deux cas.
+
         Args:
             llm_client: Client LLM pour la génération.
             prompt: Prompt utilisateur pour la génération.
             system_prompt_override: Surcharge du system prompt (optionnel).
             max_choices: Nombre maximum de choix à générer (0-8, ou None pour laisser l'IA décider).
-            
+
         Returns:
             Réponse contenant les nœuds générés par l'IA (sans IDs techniques).
         """
         logger.info("Génération d'un nœud de dialogue Unity via Structured Output")
-        
-        # Utiliser Structured Output avec le modèle UnityDialogueGenerationResponse
-        variants = await llm_client.generate_variants(
-            prompt=prompt,
-            k=1,
-            response_model=UnityDialogueGenerationResponse,
-            user_system_prompt_override=system_prompt_override
-        )
-        
-        if not variants or len(variants) == 0:
-            raise ValueError("Aucune variante générée par le LLM")
-        
-        result = variants[0]
-        
-        # Détecter si le résultat est une chaîne d'erreur (cas où le modèle n'a pas retourné de structured output)
-        if isinstance(result, str):
-            model_name = getattr(llm_client, 'model_name', 'unknown')
-            if result.startswith("Erreur:"):
-                # Erreur retournée par le LLM client
-                error_msg = (
-                    f"Le modèle '{model_name}' n'a pas retourné de structured output (JSON structuré). "
-                    f"Le modèle a retourné du texte au lieu d'un format JSON valide. "
-                    f"Détails techniques: {result}"
-                )
-                logger.error(error_msg)
-                raise ValueError(error_msg)
-            else:
-                # Autre type de chaîne (texte libre, pas une erreur)
-                error_msg = (
-                    f"Le modèle '{model_name}' a retourné du texte libre au lieu d'un structured output (JSON). "
-                    f"Un structured output est requis pour générer des dialogues Unity. "
-                    f"Vérifiez les logs pour voir les paramètres API envoyés et la réponse reçue. "
-                    f"Réponse reçue (premiers 200 caractères): {result[:200]}"
-                )
-                logger.error(error_msg)
-                raise ValueError(error_msg)
-        
-        # Gérer le cas où DummyLLMClient retourne un dict au lieu d'un modèle Pydantic
-        if isinstance(result, dict):
-            logger.warning("DummyLLMClient a retourné un dict, conversion en UnityDialogueGenerationResponse")
-            try:
-                result = UnityDialogueGenerationResponse.model_validate(result)
-            except Exception as e:
-                logger.error(f"Erreur lors de la conversion du dict en UnityDialogueGenerationResponse: {e}")
-                raise ValueError(f"Impossible de convertir le résultat en UnityDialogueGenerationResponse: {e}")
-        
-        if not isinstance(result, UnityDialogueGenerationResponse):
-            model_name = getattr(llm_client, 'model_name', 'unknown')
-            error_msg = (
-                f"Type de réponse inattendu: {type(result)}. Attendu: UnityDialogueGenerationResponse. "
-                f"Modèle utilisé: {model_name}. "
-                f"Le modèle n'a pas retourné un structured output valide. "
-                f"Vérifiez les logs pour voir les paramètres API envoyés et la réponse complète."
+        model_name = getattr(llm_client, 'model_name', 'unknown')
+        sink = current_generation_sink()
+        streaming = native_streaming_method(llm_client) if sink is not None else None
+
+        if sink is not None and streaming is not None:
+            result = await self._generate_streamed(
+                llm_client, streaming, sink, prompt, system_prompt_override
             )
-            logger.error(error_msg)
-            raise ValueError(error_msg)
-        
-        # Validation : vérifier que le nœud a du contenu
-        node = result.node
-        if not node.choices and not node.line:
-            logger.warning(
-                "Le nœud généré n'a ni choices ni line. "
-                "Le dialogue se terminera à ce nœud."
-            )
-        
-        # Valider et limiter le nombre de choix si max_choices est spécifié
-        if max_choices is not None:
-            if node.choices:
-                if max_choices == 0:
-                    logger.warning(
-                        f"max_choices=0 mais le nœud a {len(node.choices)} choix. "
-                        "Suppression des choix."
-                    )
-                    node.choices = None
-                elif len(node.choices) > max_choices:
-                    logger.warning(
-                        f"Le nœud a {len(node.choices)} choix, mais max_choices={max_choices}. "
-                        f"Troncature à {max_choices} choix."
-                    )
-                    node.choices = node.choices[:max_choices]
         else:
-            # Quand max_choices est None (libre), valider que le nœud a entre 2 et 8 choix
-            # Note: Si node.choices est None, c'est un nœud de fin valide (pas de validation)
-            # Si node.choices est une liste (vide ou avec éléments), on valide
-            if node.choices is not None:
-                num_choices = len(node.choices)
-                if num_choices == 0:
-                    logger.error(
-                        "max_choices est libre (None) mais le nœud a une liste vide de choix. "
-                        "Quand max_choices est libre, le nœud doit avoir entre 2 et 8 choix, "
-                        "ou None pour un nœud de fin."
-                    )
-                    raise ValueError(
-                        "Quand 'Nombre max de choix' est vide (libre), le nœud doit avoir entre 2 et 8 choix, "
-                        "mais le nœud généré a une liste vide de choix."
-                    )
-                elif num_choices == 1:
-                    logger.error(
-                        "max_choices est libre (None) mais le nœud a seulement 1 choix. "
-                        "Quand max_choices est libre, le nœud doit avoir entre 2 et 8 choix."
-                    )
-                    raise ValueError(
-                        "Quand 'Nombre max de choix' est vide (libre), le nœud doit avoir entre 2 et 8 choix, "
-                        f"mais le nœud généré a seulement {num_choices} choix."
-                    )
-                elif num_choices > 8:
-                    logger.warning(
-                        f"max_choices est libre (None) mais le nœud a {num_choices} choix (> 8). "
-                        "Troncature à 8 choix."
-                    )
-                    node.choices = node.choices[:8]
-        
+            variants = await llm_client.generate_variants(
+                prompt=prompt,
+                k=1,
+                response_model=UnityDialogueGenerationResponse,
+                user_system_prompt_override=system_prompt_override
+            )
+            if not variants or len(variants) == 0:
+                raise ValueError("Aucune variante générée par le LLM")
+            result = variants[0]
+
+        result = self.normalize_generation_response(
+            result, max_choices=max_choices, model_name=str(model_name)
+        )
         logger.info("Nœud généré avec succès")
+        return result
+
+    async def _generate_streamed(
+        self,
+        llm_client: ILLMClient,
+        streaming: Callable[..., Any],
+        sink: GenerationStreamSink,
+        prompt: str,
+        system_prompt_override: Optional[str],
+    ) -> Any:
+        """Appel diffusé : chaque ``StreamChunk`` va au puits, le dernier élément est le résultat.
+
+        Raises:
+            ProviderFailureError: Le fournisseur signale un échec en cours de flux.
+            ValueError: Le flux finit sans résultat.
+        """
+        system_prompt = system_prompt_override or getattr(llm_client, "system_prompt_template", None)
+        sink.begin_call(
+            prompt,
+            system_prompt if isinstance(system_prompt, str) else None,
+            simulated=is_simulated_client(llm_client),
+        )
+        result: Any = None
+        try:
+            async for item in streaming(
+                prompt=prompt,
+                k=1,
+                response_model=UnityDialogueGenerationResponse,
+                user_system_prompt_override=system_prompt_override,
+            ):
+                if isinstance(item, StreamChunk):
+                    sink.feed(item)
+                    if item.event_type == "response.failed":
+                        raise ProviderFailureError(
+                            f"Le fournisseur LLM a signalé un échec : {item.data.get('error')}"
+                        )
+                else:
+                    result = item
+        finally:
+            sink.flush()
+        sink.end_call(result is not None and not isinstance(result, str))
+        if result is None:
+            raise ValueError("Aucune variante générée par le LLM")
         return result
 
     def normalize_generation_response(
         self,
         result: Any,
         max_choices: Optional[int] = None,
+        model_name: Optional[str] = None,
     ) -> UnityDialogueGenerationResponse:
         """Valide et normalise une réponse de génération déjà produite.
 
-        Le streaming natif retourne directement le modèle final, sans repasser par
-        ``generate_dialogue_node``. Cette méthode partage donc les invariants de
-        type et de cardinalité des choix avec le chemin non-streaming.
+        Partagée par l'appel d'un bloc et l'appel diffusé (graphe et page Générer) :
+        mêmes invariants de type et de cardinalité des choix.
 
         Args:
             result: Réponse brute retournée par le client LLM.
             max_choices: Nombre maximum de choix autorisé.
+            model_name: Modèle utilisé, cité dans les erreurs.
 
         Returns:
             Réponse Pydantic validée et éventuellement tronquée.
@@ -219,16 +203,20 @@ class UnityDialogueGenerationService:
         Raises:
             ValueError: Si la réponse n'est pas un structured output valide.
         """
+        model_label = f"Le modèle '{model_name}'" if model_name else "Le modèle"
         if isinstance(result, str):
             if result.startswith("Erreur:"):
-                raise ValueError(
-                    "Le modèle n'a pas retourné de structured output (JSON structuré). "
+                error_msg = (
+                    f"{model_label} n'a pas retourné de structured output (JSON structuré). "
                     f"Détails techniques: {result}"
                 )
-            raise ValueError(
-                "Le modèle a retourné du texte libre au lieu d'un structured output (JSON). "
-                f"Réponse reçue (premiers 200 caractères): {result[:200]}"
-            )
+            else:
+                error_msg = (
+                    f"{model_label} a retourné du texte libre au lieu d'un structured output (JSON). "
+                    f"Réponse reçue (premiers 200 caractères): {result[:200]}"
+                )
+            logger.error(error_msg)
+            raise ValueError(error_msg)
 
         if isinstance(result, dict):
             logger.warning(
@@ -250,6 +238,7 @@ class UnityDialogueGenerationService:
             raise ValueError(
                 "Type de réponse inattendu: "
                 f"{type(result)}. Attendu: UnityDialogueGenerationResponse."
+                + (f" Modèle utilisé: {model_name}." if model_name else "")
             )
 
         node = result.node

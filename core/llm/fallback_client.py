@@ -108,6 +108,7 @@ class FallbackLLMClient(ILLMClient):
         self.last_usage_completion_tokens: int = 0
         self._last_client: Optional[object] = None
         self._reasoning_effort: Optional[str] = None
+        self._reasoning_summary: Optional[str] = None
         self._max_tokens_override: Optional[int] = None
 
     @property
@@ -122,6 +123,29 @@ class FallbackLLMClient(ILLMClient):
         for client in self._clients:
             if client is not None and hasattr(client, "reasoning_effort"):
                 client.reasoning_effort = value
+
+    @property
+    def reasoning_summary(self) -> Optional[str]:
+        """Résumé de raisonnement demandé (``auto``) à chaque client de la chaîne qui en a un."""
+        return self._reasoning_summary
+
+    @reasoning_summary.setter
+    def reasoning_summary(self, value: Optional[str]) -> None:
+        """Pose la demande sur les clients déjà créés et sur ceux à venir."""
+        self._reasoning_summary = value
+        for client in self._clients:
+            if client is not None and hasattr(client, "reasoning_summary"):
+                client.reasoning_summary = value
+
+    @property
+    def simulated(self) -> bool:
+        """Vrai si le client principal de la chaîne est factice (sans clé API)."""
+        return getattr(self._get_client(0), "simulated", False) is True
+
+    @property
+    def system_prompt_template(self) -> Optional[str]:
+        """Instructions système du premier client de la chaîne (comptées dans le coût engagé)."""
+        return getattr(self._get_client(0), "system_prompt_template", None)
 
     @property
     def max_tokens(self) -> int:
@@ -174,6 +198,8 @@ class FallbackLLMClient(ILLMClient):
         client = self._create_client_fn(model_id=self._model_ids[index], **kwargs)
         if self._reasoning_effort is not None and hasattr(client, "reasoning_effort"):
             client.reasoning_effort = self._reasoning_effort
+        if self._reasoning_summary is not None and hasattr(client, "reasoning_summary"):
+            client.reasoning_summary = self._reasoning_summary
         if self._max_tokens_override is not None and hasattr(client, "max_tokens"):
             client.max_tokens = self._max_tokens_override
         self._clients[index] = client

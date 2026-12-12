@@ -34,12 +34,27 @@ from api.services.generation_job_manager import (
 )
 from api.services.auth_service import AuthService
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
-from api.dependencies import get_auth_service, get_unity_dialogue_orchestrator, require_non_guest
+from api.dependencies import (
+    get_auth_service,
+    get_document_persistence_service,
+    get_llm_usage_service,
+    get_unity_dialogue_orchestrator,
+    require_non_guest,
+)
+from services.document_persistence_service import DocumentPersistenceService
+from services.llm_usage_service import LLMUsageService
 from api.exceptions import AuthenticationException
 from api.config.security_config import get_security_config
 from api.utils.sse_job_token import create_sse_job_token, verify_sse_job_token
 from api.middleware.billable_user_context import push_billable_user_id, reset_billable_user_id
 from api.utils.job_ownership import job_owner_key
+from services.generation_stream import (
+    GenerationStreamSink,
+    empty_draft,
+    record_interrupted_usage,
+    stream_generation_to,
+)
+from services.llm_call_provenance import collect_node_provenance
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +220,62 @@ def _calculate_duration(job: Dict[str, Any]) -> float:
         return 0.0
 
 
+GENERATE_USAGE_ENDPOINT = "generate/unity-dialogue"
+
+
+def _generation_sink(job_id: str, orchestrator: UnityDialogueOrchestrator, model_name: str) -> GenerationStreamSink:
+    """Puits de diffusion d'un job de la page Générer (brouillon, trace, coût engagé)."""
+    job_manager = get_job_manager()
+    usage_service = getattr(orchestrator, "usage_service", None)
+    return GenerationStreamSink(
+        model_name=model_name,
+        publish=lambda payload: job_manager.append_event(job_id, payload),
+        pricing_service=getattr(usage_service, "pricing_service", None),
+    )
+
+
+def _sink_state(job: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Dernier brouillon et coût engagé d'un job (vides s'il n'a pas démarré)."""
+    sink = (job or {}).get("stream_sink")
+    if isinstance(sink, GenerationStreamSink):
+        return {"draft": sink.draft, "cost_engaged_usd": sink.cost_engaged_usd}
+    return {"draft": empty_draft(), "cost_engaged_usd": 0.0}
+
+
+def _record_interrupted(job_id: str, orchestrator: UnityDialogueOrchestrator, message: str) -> None:
+    """Inscrit l'usage estimé d'un appel interrompu ou en erreur (aucun pour le client factice)."""
+    job = get_job_manager().get_job(job_id)
+    sink = (job or {}).get("stream_sink")
+    usage_service = getattr(orchestrator, "usage_service", None)
+    if isinstance(sink, GenerationStreamSink) and usage_service is not None:
+        record_interrupted_usage(
+            sink,
+            usage_service,
+            request_id=job_id,
+            endpoint=GENERATE_USAGE_ENDPOINT,
+            error_message=message,
+        )
+
+
+def _annotate_opening(job: Dict[str, Any], provenance: Dict[str, str], result: Any) -> None:
+    """Rattache le nœud créé à son appel si la demande nomme un dialogue (bloquant)."""
+    from api.routers.graph_router_helpers import annotate_opening_nodes
+
+    dialogue_id = (job.get("params") or {}).get("dialogue_id")
+    context = job.get("annotation_context")
+    if not dialogue_id or not context or not isinstance(result, dict):
+        return
+    usage_service, persistence_service, current_user = context
+    annotate_opening_nodes(
+        usage_service,
+        persistence_service,
+        current_user,
+        provenance,
+        str(result.get("json_content") or ""),
+        dialogue_id,
+    )
+
+
 def _sse(payload: Dict[str, Any], event_id: Optional[int] = None) -> str:
     """Formate un événement SSE ; ``id`` permet la reprise via ``Last-Event-ID``."""
     data = json.dumps(payload, ensure_ascii=False)
@@ -231,60 +302,20 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
     if not job:
         return
 
-    current_step = "queued"
+    job["current_step"] = "queued"
     try:
         request_data = GenerateUnityDialogueRequest(**job['params'])
-
-        async for event in orchestrator.generate_with_events(
-            request_data,
-            check_cancelled=lambda: job_manager.is_cancelled(job_id)
-        ):
-            if event.type == 'chunk':
-                payload: Dict[str, Any] = {"type": "chunk", "content": event.data.get("content", "")}
-                chunk_sequence = event.data.get("sequence", None)
-                if chunk_sequence is not None:
-                    payload["sequence"] = chunk_sequence
-                job_manager.append_event(job_id, payload)
-                await asyncio.sleep(0)
-            elif event.type == 'step':
-                current_step = event.data.get("step", "unknown")
-                job_manager.append_event(job_id, {"type": "step", "step": current_step})
-            elif event.type == 'metadata':
-                meta: Dict[str, Any] = {"type": "metadata", **event.data}
-                if event.data.get("used_fallback"):
-                    meta["used_fallback"] = True
-                    meta["fallback_from"] = event.data.get("fallback_from", "")
-                    meta["fallback_to"] = event.data.get("fallback_to", "")
-                job_manager.append_event(job_id, meta)
-            elif event.type == 'complete':
-                job_manager.update_status(job_id, "completed", result=event.data['result'])
-                job_manager.append_event(job_id, {"type": "complete", "result": event.data["result"]})
-
-                duration_seconds = _calculate_duration(job)
-                now = datetime.now(timezone.utc)
-                logger.info(
-                    f"Génération terminée, cleanup automatique - job_id: {job_id}, durée: {duration_seconds:.2f}s, "
-                    f"timestamp: {now.isoformat()}",
-                    extra={
-                        'job_id': job_id,
-                        'duration_seconds': duration_seconds,
-                        'timestamp': now.isoformat(),
-                        'status': 'completed'
-                    }
-                )
-                # Une seule génération par job (génération multiple repoussée).
-                return
-            elif event.type == 'error':
-                error_code = event.data.get("code")
-                if error_code == "cancelled" or job_manager.is_cancelled(job_id):
-                    job_manager.update_status(job_id, "cancelled", error=event.data['message'])
-                else:
-                    job_manager.update_status(job_id, "error", error=event.data['message'])
-                error_payload: Dict[str, Any] = {"type": "error", "message": event.data["message"]}
-                if error_code:
-                    error_payload["code"] = error_code
-                job_manager.append_event(job_id, error_payload)
-                return
+        sink = _generation_sink(job_id, orchestrator, request_data.llm_model_identifier)
+        job["stream_sink"] = sink
+        with stream_generation_to(sink), collect_node_provenance() as provenance:
+            async for event in orchestrator.generate_with_events(
+                request_data,
+                check_cancelled=lambda: job_manager.is_cancelled(job_id)
+            ):
+                if event.type == 'error':
+                    _record_interrupted(job_id, orchestrator, str(event.data.get("message", "")))
+                if await _handle_generation_event(job_id, job, event, provenance):
+                    return
 
         if not has_terminal_event(job):
             job_manager.update_status(job_id, "error", error="Génération terminée sans résultat")
@@ -296,16 +327,17 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
         duration_seconds = _calculate_duration(job)
         now = datetime.now(timezone.utc)
 
+        _record_interrupted(job_id, orchestrator, "Génération annulée")
         job_manager.update_status(job_id, "cancelled", error="Génération annulée")
-        job_manager.append_event(job_id, dict(CANCELLED_EVENT))
+        job_manager.append_event(job_id, {**CANCELLED_EVENT, **_sink_state(job)})
 
         logger.info(
             f"Génération annulée par utilisateur - job_id: {job_id}, durée: {duration_seconds:.2f}s, "
-            f"étape: {current_step or 'unknown'}, timestamp: {now.isoformat()}",
+            f"étape: {job.get('current_step') or 'unknown'}, timestamp: {now.isoformat()}",
             extra={
                 'job_id': job_id,
                 'duration_seconds': duration_seconds,
-                'step': current_step or 'unknown',
+                'step': job.get('current_step') or 'unknown',
                 'timestamp': now.isoformat(),
                 'status': 'cancelled'
             }
@@ -313,11 +345,93 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
         raise
     except Exception as e:
         logger.exception(f"Error streaming job {job_id}: {e}")
+        _record_interrupted(job_id, orchestrator, str(e))
         job_manager.update_status(job_id, "error", error=str(e))
-        job_manager.append_event(job_id, {"type": "error", "message": str(e)})
+        job_manager.append_event(job_id, {"type": "error", "message": str(e), **_sink_state(job)})
     finally:
         if job_id in job_manager._tasks:
             job_manager.unregister_task(job_id)
+
+
+async def _handle_generation_event(
+    job_id: str,
+    job: Dict[str, Any],
+    event: Any,
+    provenance: Dict[str, str],
+) -> bool:
+    """Écrit un événement de l'orchestrateur dans le journal du job.
+
+    Args:
+        job_id: Job en cours.
+        job: État du job (l'étape courante y est notée pour le journal d'annulation).
+        event: Événement ``GenerationEvent`` de l'orchestrateur.
+        provenance: Table ``node_id → call_id`` de la génération (annotation à la fin).
+
+    Returns:
+        True si l'événement clôt le job (``complete`` ou ``error``).
+    """
+    from datetime import datetime, timezone
+
+    job_manager = get_job_manager()
+    if event.type == 'chunk':
+        payload: Dict[str, Any] = {"type": "chunk", "content": event.data.get("content", "")}
+        chunk_sequence = event.data.get("sequence", None)
+        if chunk_sequence is not None:
+            payload["sequence"] = chunk_sequence
+        job_manager.append_event(job_id, payload)
+        await asyncio.sleep(0)
+        return False
+    if event.type == 'step':
+        job["current_step"] = event.data.get("step", "unknown")
+        job_manager.append_event(job_id, {"type": "step", "step": job["current_step"]})
+        return False
+    if event.type == 'metadata':
+        meta: Dict[str, Any] = {"type": "metadata", **event.data}
+        if event.data.get("used_fallback"):
+            meta["used_fallback"] = True
+            meta["fallback_from"] = event.data.get("fallback_from", "")
+            meta["fallback_to"] = event.data.get("fallback_to", "")
+        job_manager.append_event(job_id, meta)
+        return False
+    if event.type == 'complete':
+        result = event.data['result']
+        try:
+            await asyncio.to_thread(_annotate_opening, job, dict(provenance), result)
+        except Exception:  # noqa: BLE001 - l'annotation ne doit jamais perdre le nœud généré
+            logger.exception("Annotation du nœud généré impossible (job %s)", job_id)
+        job_manager.update_status(job_id, "completed", result=result)
+        job_manager.append_event(job_id, {"type": "complete", "result": result})
+
+        duration_seconds = _calculate_duration(job)
+        now = datetime.now(timezone.utc)
+        logger.info(
+            f"Génération terminée, cleanup automatique - job_id: {job_id}, durée: {duration_seconds:.2f}s, "
+            f"timestamp: {now.isoformat()}",
+            extra={
+                'job_id': job_id,
+                'duration_seconds': duration_seconds,
+                'timestamp': now.isoformat(),
+                'status': 'completed'
+            }
+        )
+        # Une seule génération par job (génération multiple repoussée).
+        return True
+    if event.type == 'error':
+        error_code = event.data.get("code")
+        if error_code == "cancelled" or job_manager.is_cancelled(job_id):
+            job_manager.update_status(job_id, "cancelled", error=event.data['message'])
+        else:
+            job_manager.update_status(job_id, "error", error=event.data['message'])
+        error_payload: Dict[str, Any] = {
+            "type": "error",
+            "message": event.data["message"],
+            **_sink_state(job),
+        }
+        if error_code:
+            error_payload["code"] = error_code
+        job_manager.append_event(job_id, error_payload)
+        return True
+    return False
 
 
 async def stream_generation(
@@ -423,6 +537,10 @@ async def create_generation_job(
     request: Request,
     current_user: Annotated[dict, Depends(get_current_user)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
 ) -> GenerationJobResponse:
     """Crée un nouveau job de génération Unity Dialogue.
     
@@ -430,6 +548,9 @@ async def create_generation_job(
         job_data: Paramètres de génération (identiques à l'endpoint REST).
         request: Requête HTTP (pour construire l'URL de streaming).
         current_user: Utilisateur authentifié (émission du jeton SSE).
+        auth_service: Émission du jeton SSE.
+        usage_service: Annotation du nœud créé (``dialogue_id``).
+        persistence_service: Droit d'édition du dialogue nommé.
         
     Returns:
         Job créé avec job_id et stream_url.
@@ -442,6 +563,11 @@ async def create_generation_job(
         job_data.model_dump(mode='json'),
         owner_username=owner_username,
     )
+    if job_data.dialogue_id:
+        job = job_manager.get_job(job_id)
+        if job is not None:
+            # Le flux s'ouvre sans Bearer : l'auteur et ses droits sont lus ici.
+            job["annotation_context"] = (usage_service, persistence_service, current_user)
 
     sse_token = create_sse_job_token(
         job_id=job_id,
@@ -532,13 +658,15 @@ async def cancel_job(
 
     _ensure_job_owned_by(job, _user)
 
-    success = job_manager.cancel_job(job_id)
+    state = _sink_state(job)
+    success = job_manager.cancel_job(job_id, cancelled_payload={**CANCELLED_EVENT, **state})
     
     if not success:
         return {
             "success": False,
             "message": "Job already finished or cancelled",
             "job_id": job_id,
+            **state,
         }
     
     # Attendre la fin (cleanup) avec timeout max 10s (Story 0.8 - AC #1)
@@ -550,6 +678,7 @@ async def cancel_job(
         "success": True,
         "message": "Job cancelled successfully",
         "job_id": job_id,
+        **state,
     }
 
 

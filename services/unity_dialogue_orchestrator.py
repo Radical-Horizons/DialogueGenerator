@@ -10,7 +10,13 @@ from typing import AsyncGenerator, Callable, Dict, Any, Optional
 from dataclasses import dataclass
 
 from services.dialogue_generation_service import DialogueGenerationService
-from services.unity_dialogue_generation_service import UnityDialogueGenerationService
+from services.unity_dialogue_generation_service import (
+    UnityDialogueGenerationService,
+    native_streaming_method,
+)
+from services.generation_stream import current_generation_sink, is_simulated_client
+from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
+from core.llm.openai.stream_parser import StreamChunk
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
 from services.skill_catalog_service import SkillCatalogService
 from services.prompt_catalog_loader import load_prompt_catalogs
@@ -312,117 +318,114 @@ class UnityDialogueOrchestrator:
             # Configurer le reasoning summary si fourni (uniquement "auto" supporté)
             if request_data.reasoning_summary is not None:
                 llm_client.reasoning_summary = request_data.reasoning_summary
-            
+            elif current_generation_sink() is not None and hasattr(llm_client, "reasoning_summary"):
+                # Flux diffusé : la trace est demandée au modèle pour être montrée en direct.
+                llm_client.reasoning_summary = "auto"
+
             # Configurer top_p si fourni
             if request_data.top_p is not None:
                 llm_client.top_p = request_data.top_p
             
             # 7. Générer via Structured Output avec streaming natif
             unity_service = self._unity_generation_service or UnityDialogueGenerationService()
-            
-            # Vérifier si le client supporte le streaming natif
-            # NOTE: `hasattr(mock, "generate_variants_streaming")` retourne True avec unittest.mock,
-            # ce qui fait basculer à tort en mode streaming dans certains tests.
-            # On exige donc une callable async (coroutine ou async generator).
-            import inspect
-            streaming_attr = getattr(llm_client, 'generate_variants_streaming', None)
-            has_streaming = (
-                streaming_attr is not None
-                and callable(streaming_attr)
-                and (inspect.isasyncgenfunction(streaming_attr) or asyncio.iscoroutinefunction(streaming_attr))
-            )
-            
-            if has_streaming:
-                # Utiliser le streaming natif
-                logger.info("Utilisation du streaming natif Responses API")
-                generation_response = None
-                sequence_counter = 0
-                
-                # Importer StreamChunk pour le type checking
-                from core.llm.openai.stream_parser import StreamChunk
-                
-                # Générer avec streaming - les chunks sont yieldés directement
-                async for item in llm_client.generate_variants_streaming(
-                    prompt=prompt,
-                    k=1,
-                    response_model=UnityDialogueGenerationResponse,
-                    user_system_prompt_override=request_data.system_prompt_override,
-                ):
-                    if check_cancelled():
-                        yield GenerationEvent(type='error', data={'message': 'Génération annulée', 'code': 'cancelled'})
+            streaming_method = native_streaming_method(llm_client)
+            # Puits de diffusion (job SSE) : brouillon, trace et coût engagé en plus des chunks.
+            sink = current_generation_sink()
+            # Capture posée autour du seul appel : le nœud créé est rattaché à son record.
+            llm_calls_scope = capture_llm_calls()
+            llm_calls = llm_calls_scope.__enter__()
+            try:
+                if streaming_method is not None:
+                    logger.info("Utilisation du streaming natif Responses API")
+                    generation_response = None
+                    sequence_counter = 0
+                    if sink is not None:
+                        system_prompt = request_data.system_prompt_override or getattr(
+                            llm_client, "system_prompt_template", None
+                        )
+                        sink.begin_call(
+                            prompt,
+                            system_prompt if isinstance(system_prompt, str) else None,
+                            simulated=is_simulated_client(llm_client),
+                        )
+
+                    try:
+                        async for item in streaming_method(
+                            prompt=prompt,
+                            k=1,
+                            response_model=UnityDialogueGenerationResponse,
+                            user_system_prompt_override=request_data.system_prompt_override,
+                        ):
+                            if check_cancelled():
+                                yield GenerationEvent(type='error', data={'message': 'Génération annulée', 'code': 'cancelled'})
+                                return
+
+                            if isinstance(item, StreamChunk):
+                                if sink is not None:
+                                    sink.feed(item)
+                                if item.event_type == "response.output_text.delta":
+                                    text_delta = item.data.get("text", "")
+                                    if text_delta:
+                                        yield GenerationEvent(
+                                            type='chunk',
+                                            data={'content': text_delta, 'sequence': sequence_counter}
+                                        )
+                                        sequence_counter += 1
+
+                                elif item.event_type == "response.function_call_arguments.delta":
+                                    # Delta JSON brut du structured output (feedback visuel).
+                                    delta = item.data.get("delta", "")
+                                    if delta:
+                                        yield GenerationEvent(
+                                            type='chunk',
+                                            data={'content': delta, 'sequence': sequence_counter, 'type': 'function_call_delta'}
+                                        )
+                                        sequence_counter += 1
+
+                                elif item.event_type == "response.failed":
+                                    error_data = item.data.get("error", {})
+                                    yield GenerationEvent(type='error', data={'message': str(error_data), 'code': 'api_error'})
+                                    return
+
+                            elif isinstance(item, (UnityDialogueGenerationResponse, dict)):
+                                # Un dict (repli du client factice) passe par la normalisation.
+                                generation_response = item
+                            elif isinstance(item, str):
+                                if item.startswith("Erreur:") or item.startswith("Erreur "):
+                                    logger.error(f"Erreur dans la génération: {item}")
+                                    yield GenerationEvent(type='error', data={'message': item, 'code': 'generation_error'})
+                                    return
+                                logger.warning(f"Chaîne inattendue reçue du stream: {item[:200]}")
+                    finally:
+                        if sink is not None:
+                            sink.flush()
+                    if sink is not None:
+                        sink.end_call(generation_response is not None)
+
+                    if not generation_response:
+                        logger.error("Aucune réponse générée après le stream complet")
+                        yield GenerationEvent(type='error', data={'message': 'Aucune réponse générée', 'code': 'no_response'})
                         return
-                    
-                    # Vérifier si c'est un chunk de streaming ou le résultat final
-                    if isinstance(item, StreamChunk):
-                        # Convertir les chunks du stream parser en GenerationEvent
-                        if item.event_type == "response.output_text.delta":
-                            # Chunk de texte
-                            text_delta = item.data.get("text", "")
-                            if text_delta:
-                                yield GenerationEvent(
-                                    type='chunk',
-                                    data={'content': text_delta, 'sequence': sequence_counter}
-                                )
-                                sequence_counter += 1
-                        
-                        elif item.event_type == "response.function_call_arguments.delta":
-                            # Chunk de function call (structured output) - streamer le delta JSON brut caractère par caractère
-                            delta = item.data.get("delta", "")
-                            if delta:
-                                # Streamer le delta JSON pour feedback visuel (caractère par caractère)
-                                yield GenerationEvent(
-                                    type='chunk',
-                                    data={'content': delta, 'sequence': sequence_counter, 'type': 'function_call_delta'}
-                                )
-                                sequence_counter += 1
-                        
-                        elif item.event_type == "response.reasoning_text.delta":
-                            # Chunk de reasoning - optionnel, peut être ignoré ou streamé séparément
-                            delta = item.data.get("delta", "")
-                            if delta:
-                                # Streamer le reasoning pour feedback (optionnel)
-                                logger.debug(f"Reasoning delta: {delta[:50]}...")
-                        
-                        elif item.event_type == "response.completed":
-                            # Réponse complète - sera traitée après le stream
-                            pass
-                        
-                        elif item.event_type == "response.failed":
-                            # Erreur
-                            error_data = item.data.get("error", {})
-                            yield GenerationEvent(type='error', data={'message': str(error_data), 'code': 'api_error'})
-                            return
-                    
-                    elif isinstance(item, UnityDialogueGenerationResponse):
-                        # Le résultat final arrive à la fin du stream
-                        generation_response = item
-                    elif isinstance(item, str):
-                        # Vérifier si c'est une erreur
-                        if item.startswith("Erreur:") or item.startswith("Erreur "):
-                            logger.error(f"Erreur dans la génération: {item}")
-                            yield GenerationEvent(type='error', data={'message': item, 'code': 'generation_error'})
-                            return
-                        else:
-                            # Chaîne inattendue
-                            logger.warning(f"Chaîne inattendue reçue du stream: {item[:200]}")
-                
-                if not generation_response:
-                    logger.error("Aucune réponse générée après le stream complet")
-                    yield GenerationEvent(type='error', data={'message': 'Aucune réponse générée', 'code': 'no_response'})
-                    return
-                generation_response = unity_service.normalize_generation_response(
-                    generation_response,
-                    max_choices=_llm_max_choices_for_request(request_data),
-                )
-            else:
-                # Fallback vers méthode non-streaming (pour DummyLLMClient, MistralClient, etc.)
-                logger.info("Client ne supporte pas le streaming natif, utilisation de la méthode standard")
-                generation_response = await unity_service.generate_dialogue_node(
-                    llm_client=llm_client,
-                    prompt=prompt,
-                    system_prompt_override=request_data.system_prompt_override,
-                    max_choices=_llm_max_choices_for_request(request_data),
-                )
+                    generation_response = unity_service.normalize_generation_response(
+                        generation_response,
+                        max_choices=_llm_max_choices_for_request(request_data),
+                    )
+                else:
+                    # Client sans streaming natif (MistralClient, mocks…).
+                    logger.info("Client ne supporte pas le streaming natif, utilisation de la méthode standard")
+                    generation_response = await unity_service.generate_dialogue_node(
+                        llm_client=llm_client,
+                        prompt=prompt,
+                        system_prompt_override=request_data.system_prompt_override,
+                        max_choices=_llm_max_choices_for_request(request_data),
+                    )
+            finally:
+                try:
+                    llm_calls_scope.__exit__(None, None, None)
+                except ValueError:
+                    # Générateur abandonné sur un ``yield`` puis finalisé dans une autre
+                    # tâche : ce contexte-là n'a plus rien à restaurer.
+                    logger.debug("Capture d'appels LLM refermée hors de son contexte d'origine")
             
             if check_cancelled():
                 yield GenerationEvent(type='error', data={'message': 'Génération annulée', 'code': 'cancelled'})
@@ -432,6 +435,7 @@ class UnityDialogueOrchestrator:
             # FIX: Envoyer 'Validating' APRÈS l'enrichissement pour que l'utilisateur voie la validation en cours
             # (Les opérations synchrones peuvent bloquer le générateur async, donc on envoie l'événement après)
             enriched_nodes = unity_service.enrich_with_ids(content=generation_response, start_id="START")
+            link_nodes_to_calls([node.get("id") for node in enriched_nodes], llm_calls)
             renderer = UnityJsonRenderer()
             json_content = renderer.render_unity_nodes(nodes=enriched_nodes, normalize=True)
             
