@@ -267,15 +267,32 @@ describe('GddFichesPage', () => {
     expect(screen.queryByRole('button', { name: 'Synchroniser' })).toBeNull()
   })
 
-  it('colonne gauche : Toutes les scènes, Fiches du GDD courant, Usage et coûts ; ni Profils ni Réglages', async () => {
+  it('colonne gauche : Toutes les scènes, Fiches du GDD courant, Usage et coûts, Réglages CTRL+, ; pas de Profils', async () => {
     renderPage()
     const nav = await screen.findByRole('navigation', { name: 'Autour des scènes' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual(['‹ Toutes les scènes', 'Fiches du GDD', 'Usage et coûts'])
+    expect(links.map((l) => l.textContent)).toEqual(['‹ Toutes les scènes', 'Fiches du GDD', 'Usage et coûts', 'RéglagesCTRL+,'])
     expect(links[0]).toHaveAttribute('href', '/scene')
     expect(links[1]).toHaveAttribute('aria-current', 'page')
     expect(links[2]).toHaveAttribute('href', '/usage')
+    expect(links[3]).toHaveAttribute('href', '/reglages?section=modeles')
     expect(screen.queryByText(/CTRL\+K/)).toBeNull()
+  })
+
+  it('CTRL+, ouvre les Réglages', async () => {
+    renderPage()
+    await screen.findByRole('navigation', { name: 'Autour des scènes' })
+    fireEvent.keyDown(window, { key: ',', ctrlKey: true })
+    expect(screen.getByTestId('location')).toHaveTextContent('/reglages?section=modeles')
+  })
+
+  it('invité : pas de Réglages dans la colonne, CTRL+, ne fait rien', async () => {
+    setRole('guest')
+    renderPage()
+    const nav = await screen.findByRole('navigation', { name: 'Autour des scènes' })
+    expect(within(nav).queryByRole('link', { name: /Réglages/ })).toBeNull()
+    fireEvent.keyDown(window, { key: ',', ctrlKey: true })
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/fiches/)
   })
 
   it('sections plus hautes que 520 px : bornées, « Lire la fiche entière » les déplie', async () => {
@@ -385,6 +402,7 @@ describe('GddFichesPage', () => {
     expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual([
       'Nouvelle scèneALT+N',
       'Usage et coûts',
+      'RéglagesCTRL+,',
     ])
 
     fireEvent.click(within(screen.getByRole('group', { name: 'FICHES DU GDD' })).getByText('Grish T’vok'))

@@ -28,6 +28,7 @@ import {
 import { AccountMenu } from '../layout/AccountMenu'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
+import { settingsHref } from '../settings/settingsModel'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { FicheArticle } from './FicheArticle'
@@ -50,6 +51,7 @@ export function GddFichesPage() {
   const compact = useMediaQuery(FICHES_COMPACT_QUERY)
   const navigate = useNavigate()
   const { canCreate, createNewScene } = useNewScene()
+  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
   useKeyboardShortcuts(
     [
@@ -59,8 +61,14 @@ export function GddFichesPage() {
         handler: openScenePaletteUnlessSelection,
         description: 'Ouvrir la palette de commandes',
       },
+      {
+        key: 'ctrl+,',
+        handler: () => navigate(settingsHref()),
+        description: 'Ouvrir les réglages',
+        enabled: !isGuest,
+      },
     ],
-    [],
+    [isGuest, navigate],
   )
   // Pas de scène ici : ni répliques, ni commandes du graphe ou de la scène.
   const paletteCommands = useMemo<PaletteCommand[]>(() => {
@@ -69,10 +77,10 @@ export function GddFichesPage() {
       list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
     }
     list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    if (!isGuest) list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
     return list
-  }, [canCreate, createNewScene, navigate])
+  }, [canCreate, createNewScene, navigate, isGuest])
   const queryClient = useQueryClient()
-  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
   const listQuery = useQuery({ queryKey: GDD_FICHES_QUERY_KEY, queryFn: listGddFiches })
   const categories = listQuery.data?.categories ?? []
@@ -228,6 +236,7 @@ export function GddFichesPage() {
           categories={categories}
           currentKey={category?.key ?? categoryKey}
           stacked={stacked}
+          showSettings={!isGuest}
         />
         {listQuery.isLoading && (
           <p style={{ margin: 0, padding: 20, fontSize: '13px', color: redesignText.secondary }}>Lecture des fiches…</p>

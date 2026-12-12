@@ -20,9 +20,19 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **RegionSelector.tsx**: Region selection component
 - **ContinuityTab.tsx**: Continuity management tab
 
+### Settings (`settings/`)
+- **SettingsPage.tsx**: `/reglages?section=modeles|notion|raccourcis|compte` screen (story 20.27), replaces the former Options modal; header, status bar (save state, MODÈLE), palette
+- **SettingsSectionsColumn.tsx**: 252 px left column — the four sections (mono subtitles: model, fiche count or REPRISE) and the links around the scenes
+- **SettingsBlock.tsx**: one titled block of a section (mono title under a hairline); shared styles in `settingsStyles.ts`
+- **SettingsModelsSection.tsx**: default model, LLM budget, prompt organisation and preview, Prompts, Usage IA, generation logs
+- **SettingsNotionSection.tsx**: Notion sync (with resume banner), Contexte, Métadonnées, Vocabulaire & Guides, Réinitialiser
+- **SettingsShortcutsSection.tsx**: `GENERAL_SHORTCUTS` table (CTRL, ÉCHAP, MAJ+TAB…); readable by guests
+- **SettingsAccountSection.tsx**: username, change password, Administration (active admin only), Déconnexion
+- **settingsModel.ts**: sections, `settingsHref`, `resolveSettingsSection`, `settingsSaveLabel`, `validateQuota` — single source of the links; `hooks/useOpenSettings.ts` saves the open graph before navigating there
+- **BudgetSettings.tsx**: monthly LLM quota, saved on its own (800 ms after the last valid keystroke, on blur, and on unmount — the outcome still reaches the status bar); only the latest request's answer counts
+
 ### Dialogue Generation (`generation/`)
 - **GenerationPanel.tsx**: Main generation interface
-- **GenerationOptionsModal.tsx**: Generation options configuration
 - **ContextFieldSelector.tsx**: Field selection for context
 - **DialogueStructureWidget.tsx**: Dialogue structure configuration
 - **EstimatedPromptPanel.tsx**: Prompt estimation display

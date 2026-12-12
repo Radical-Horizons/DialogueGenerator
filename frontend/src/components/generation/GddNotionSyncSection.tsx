@@ -72,7 +72,7 @@ function gddSyncOutcomeBannerPalette(tone: GddNotionSyncOutcomeTone): {
 }
 
 export interface GddNotionSyncSectionProps {
-  /** Après mise à jour locale du checkpoint (sync / abandon), rafraîchir l’UI parent (ex. onglet Options). */
+  /** Après mise à jour locale du checkpoint (sync / abandon), rafraîchir l’UI parent (ex. Réglages › Notion et GDD). */
   onCheckpointDiskChanged?: () => void
 }
 
@@ -273,8 +273,8 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
           }}
         >
           <strong style={{ color: theme.text.primary }}>Sync complète</strong> interrompue (onglet fermé,
-          navigateur quitté, erreur réseau) : rouvrez <strong style={{ color: theme.text.primary }}>Options</strong>{' '}
-          → onglet <strong style={{ color: theme.text.primary }}>Notion</strong>, puis{' '}
+          navigateur quitté, erreur réseau) : rouvrez <strong style={{ color: theme.text.primary }}>Réglages</strong>{' '}
+          → <strong style={{ color: theme.text.primary }}>Notion et GDD</strong>, puis{' '}
           <strong style={{ color: theme.text.primary }}>Reprendre la sync</strong> — le serveur conserve le
           checkpoint et le staging tant que vous n&apos;annulez pas.
         </p>

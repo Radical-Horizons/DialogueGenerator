@@ -488,14 +488,6 @@ export function Dashboard() {
         description: 'Ouvrir la palette de commandes',
       },
       {
-        key: 'ctrl+,',
-        handler: () => {
-          // Les options sont maintenant dans le Header
-          // Cette fonctionnalité sera gérée par le Header
-        },
-        description: 'Ouvrir les options',
-      },
-      {
         key: 'ctrl+/',
         handler: () => {
           setIsHelpModalOpen(true)

@@ -18,9 +18,6 @@ import { useGenerationActionsStore } from '../../store/generationActionsStore'
 import { useAuthStore } from '../../store/authStore'
 
 vi.mock('../../store/authStore')
-vi.mock('../generation/GenerationOptionsModal', () => ({
-  GenerationOptionsModal: () => null,
-}))
 vi.mock('../auth/ChangePasswordModal', () => ({
   ChangePasswordModal: () => null,
 }))

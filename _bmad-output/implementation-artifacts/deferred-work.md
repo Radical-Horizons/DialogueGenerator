@@ -764,3 +764,18 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: "`read_trait_axes` (route `GET /api/v1/gdd-fiches/trait-axes/{id}`) ne lit que le monolithe `Axes_de_caractère.json` : découpée en shards, la base rendrait une liste vide sans rien dire (traits à 0)."
   evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."
+
+- source_spec: none
+  summary: "Story 20.27 lot B — écran Profils d'auteur : entrée « Profils d'auteur » du classeur, écran dans la coque Scène qui gère les voix d'écriture (créer, modifier, supprimer, partagée ou privée) et les templates (renommer, modifier, partager, supprimer, versions et restauration, suggestions, essai A/B) avec les composants existants (`AuthorProfilePanel`, `TemplateEditorModal`, `TemplateSuggestionsModal`, `TemplateABTestingModal`, `PresetSelector`…) ; invité en lecture ; spec e2e et ligne « Profils d'auteur » du README § 13 cochée."
+  evidence: "découpage de 20.27 en trois lots approuvé par l'auteur le 2026-12-12 ; livrable indépendant du lot A hormis l'entrée du classeur."
+- source_spec: none
+  summary: "Story 20.27 lot C — réglages de la page Générer sans destination : règles du jeu, prompt système, nombre de réponses (libre ou plafonné) et longueur maximale vont à Réglages › Modèles et budget, et les générations de la scène (generate-node, régénération, lot, expand-tree) les lisent, avec un test d'inventaire comme en 20.4 ; région et sous-lieu vont au lieu de la fiche de scène."
+  evidence: "découpage de 20.27 en trois lots approuvé par l'auteur le 2026-12-12 ; dépend de la section Modèles et budget créée par le lot A ; touche le serveur (aujourd'hui les générations du graphe ne connaissent pas ces réglages)."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27a-reglages.md`
+  summary: « réglages du budget » du panneau IA quitte la scène pour `/reglages` et perd les instructions tapées (`userInstructions`, état local d'`AIGenerationPanel`) ; à traiter avec le lot C, qui déplace les réglages de génération.
+  evidence: depuis 20.27 lot A le lien navigue au lieu d'ouvrir une modale au-dessus du panneau ; le graphe est enregistré avant de partir, pas le texte du panneau.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27a-reglages.md`
+  summary: quitter une scène vers Fiches, Usage, Générer ou Éditer (palette, liens) n'appelle pas `saveGraphBeforeLeaving` ; une modification dans la fenêtre d'autosave pourrait se perdre (high si vérifié, non vérifié).
+  evidence: `SceneShell` navigue directement ; `useDialogueLoader` n'enregistre qu'au `pagehide`/`visibilitychange`. À établir : modifier une carte puis CTRL+K › Fiches dans les 2 s, revenir, comparer au fichier sur disque.

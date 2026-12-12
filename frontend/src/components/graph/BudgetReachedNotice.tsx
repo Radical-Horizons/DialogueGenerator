@@ -1,24 +1,25 @@
 /**
  * Budget mensuel atteint (board `Etats` 03, story 20.10) : bloqué avant l'appel, jamais après.
  * Le panneau de génération le dit en place, avec le plafond, la date de reprise et le lien vers
- * les réglages du budget ; l'écriture à la main continue.
+ * les réglages du budget (`/reglages?section=modeles`, story 20.27) ; l'écriture à la main continue.
  */
+import { Link } from 'react-router-dom'
 import { formatCost } from '../../utils/formatCurrency'
 import { redesignAccent, redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import { nextBudgetResetMonth } from '../../utils/budgetReached'
+import { settingsHref } from '../settings/settingsModel'
+import { useOpenSettings } from '../../hooks/useOpenSettings'
 
 const mono = { fontFamily: redesignFont.mono, fontSize: '11px' } as const
 
 export function BudgetReachedNotice({
   quota,
-  onOpenSettings,
   now = new Date(),
 }: {
   quota: number
-  /** Ouvre les Réglages sur l'onglet du budget. */
-  onOpenSettings: () => void
   now?: Date
 }) {
+  const { onLinkClick } = useOpenSettings('modeles')
   return (
     <div data-testid="budget-reached" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
       <div role="status" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -38,20 +39,9 @@ export function BudgetReachedNotice({
       <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
         Plafond de <span style={mono}>{formatCost(quota, 'USD')}</span> consommé : aucun appel avant le{' '}
         <span style={mono}>1</span>er {nextBudgetResetMonth(now)}. Le changer dans les{' '}
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          style={{
-            border: 'none',
-            background: 'transparent',
-            padding: 0,
-            font: 'inherit',
-            color: redesignAccent.text,
-            cursor: 'pointer',
-          }}
-        >
+        <Link to={settingsHref('modeles')} onClick={onLinkClick} style={{ font: 'inherit', color: redesignAccent.text }}>
           réglages du budget
-        </button>
+        </Link>
         .
       </p>
     </div>

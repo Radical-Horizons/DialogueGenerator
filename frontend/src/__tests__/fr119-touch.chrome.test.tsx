@@ -136,9 +136,11 @@ describe('FR119 touch targets — chrome', () => {
         </QueryClientProvider>
       </BrowserRouter>
     )
-    // Écran 1c : plus de bouton encadré dans la barre supérieure — « Options »
-    // est devenu le libellé mono « Réglages ». La cible tactile est inchangée.
-    expectInlineMinTouch(screen.getByRole('button', { name: /^réglages$/i }) as HTMLElement, 'header Réglages')
+    // Écran 1c : « Options » est devenu le libellé mono « Réglages », lien vers l'écran
+    // /reglages depuis la story 20.27. La cible tactile est inchangée.
+    const settingsLink = screen.getByRole('link', { name: /^réglages$/i }) as HTMLElement
+    expect(settingsLink).toHaveAttribute('href', '/reglages?section=modeles')
+    expectInlineMinTouch(settingsLink, 'header Réglages')
     expectInlineMinTouch(screen.getByTestId('header-reset-button') as HTMLElement, 'header Réinitialiser')
     expectInlineMinTouch(
       screen.getByTestId('header-section-generation') as HTMLElement,

@@ -19,6 +19,7 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useUiLayoutStore } from '../../../store/uiLayoutStore'
 import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
+import type { SaveGraphResponse } from '../../../types/graph'
 import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
 import { usePlayStore } from '../../../store/playStore'
 import { resetSceneHomeStore } from '../../../store/sceneHomeStore'
@@ -89,9 +90,6 @@ vi.mock('../palette/ScenePalette', async () => {
     ) : null
   return { ScenePalette }
 })
-vi.mock('../../generation/GenerationOptionsModal', () => ({
-  GenerationOptionsModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div role="dialog">Options</div> : null),
-}))
 
 const scene = (filename: string, modified_time: string, title: string, reply_count: number): UnityDialogueMetadata => ({
   filename,
@@ -121,6 +119,7 @@ function renderShell(entry: string) {
         <Routes>
           <Route path="/scene" element={<SceneShell />} />
           <Route path="/" element={<div>Accueil</div>} />
+          <Route path="/reglages" element={<div>Écran Réglages</div>} />
         </Routes>
         <LocationProbe />
       </MemoryRouter>
@@ -192,9 +191,10 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(rows[0]).toHaveAttribute('aria-current', 'page')
     expect(rows[1]).not.toHaveAttribute('aria-current')
     const aroundLinks = within(within(binder).getByRole('navigation', { name: 'Autour des scènes' })).getAllByRole('link')
-    expect(aroundLinks.map((link) => link.textContent)).toEqual(['Fiches du GDD', 'Usage et coûts'])
+    expect(aroundLinks.map((link) => link.textContent)).toEqual(['Fiches du GDD', 'Usage et coûts', 'RéglagesCTRL+,'])
     expect(aroundLinks[0]).toHaveAttribute('href', '/fiches')
     expect(aroundLinks[1]).toHaveAttribute('href', '/usage')
+    expect(aroundLinks[2]).toHaveAttribute('href', '/reglages?section=modeles')
 
     const viewNav = screen.getByRole('navigation', { name: 'Vue de la scène' })
     expect(within(viewNav).getByRole('button', { name: 'GRAPHE' })).toHaveAttribute('aria-current', 'page')
@@ -583,7 +583,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(GENERAL_SHORTCUTS.map((entry) => entry.key)).toEqual(expect.arrayContaining(['tab', 'ctrl+clic']))
   })
 
-  it('la recherche et CTRL+K ouvrent la palette ; Réglages et CTRL+, ouvrent les options', async () => {
+  it('la recherche et CTRL+K ouvrent la palette ; le lien Réglages du classeur mène à `/reglages`', async () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
@@ -592,9 +592,45 @@ describe('SceneShell (story 20.5, lot A)', () => {
     act(() => useCommandPaletteStore.getState().close())
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(screen.getByText('Palette')).toBeInTheDocument()
+    act(() => useCommandPaletteStore.getState().close())
 
-    fireEvent.click(screen.getByRole('button', { name: /Réglages/ }))
-    expect(screen.getByText('Options')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /Réglages/ })
+    expect(link).toHaveAttribute('href', '/reglages?section=modeles')
+    fireEvent.click(link)
+    await waitFor(() => expect(location()).toBe('/reglages?section=modeles'))
+    expect(screen.getByText('Écran Réglages')).toBeInTheDocument()
+  })
+
+  it('CTRL+, ouvre l’écran Réglages sur Modèles et budget', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+
+    fireEvent.keyDown(window, { key: ',', ctrlKey: true })
+    await waitFor(() => expect(location()).toBe('/reglages?section=modeles'))
+  })
+
+  it.each([
+    ['CTRL+,', () => fireEvent.keyDown(window, { key: ',', ctrlKey: true })],
+    ['le lien du classeur', () => fireEvent.click(screen.getByTestId('scene-binder-settings'))],
+  ])('%s : la scène est enregistrée avant de partir vers les Réglages', async (_label, open) => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    let finishSave: () => void = () => {}
+    const saveDialogue = vi.fn(
+      () => new Promise<SaveGraphResponse>((resolve) => { finishSave = () => resolve({} as SaveGraphResponse) }),
+    )
+    act(() => {
+      useGraphStore.setState({ hasUnsavedChanges: true, documentId: 'forgeron.json', clientSeq: 7, saveDialogue })
+    })
+
+    open()
+    await waitFor(() => expect(saveDialogue).toHaveBeenCalledTimes(1))
+    expect(location()).toBe('/scene?scene=forgeron&vue=graphe')
+    await act(async () => {
+      useGraphStore.setState({ hasUnsavedChanges: false })
+      finishSave()
+    })
+    await waitFor(() => expect(location()).toBe('/reglages?section=modeles'))
   })
 
   it('pastille de compte : même menu que l’en-tête de `/`', async () => {
@@ -614,10 +650,10 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
     expect(screen.getByTestId('header-login-button')).toHaveTextContent('Connexion')
     expect(screen.queryByRole('button', { name: /Menu utilisateur/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Réglages/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Réglages/ })).toBeNull()
 
     fireEvent.keyDown(window, { key: ',', ctrlKey: true })
-    expect(screen.queryByText('Options')).toBeNull()
+    expect(location()).toBe('/scene?scene=forgeron&vue=graphe')
   })
 
   it('invité non authentifié : même règle que la pastille, pas de réglages', async () => {
@@ -626,7 +662,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     await screen.findByTestId('graph-editor-stub')
 
     expect(screen.getByTestId('header-login-button')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Réglages/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Réglages/ })).toBeNull()
   })
 
   it('ÉDITER renvoie à `/` sur ce dialogue, section Éditer', async () => {
@@ -964,7 +1000,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(within(help).getByText('Replier le classeur et la fiche (mode Focus)')).toBeInTheDocument()
   })
 
-  it('tiroir : Réglages le ferment avant d’ouvrir les options', async () => {
+  it('tiroir : Réglages mène à l’écran Réglages', async () => {
     viewport = mockViewportWidth(900)
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
@@ -972,9 +1008,9 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     const drawer = screen.getByRole('dialog', { name: 'Classeur' })
     expect(drawer).toHaveAttribute('aria-keyshortcuts', 'Escape')
     expect(screen.queryAllByRole('complementary', { name: 'Classeur' })).toHaveLength(0)
-    fireEvent.click(within(drawer).getByRole('button', { name: /Réglages/ }))
+    fireEvent.click(within(drawer).getByRole('link', { name: /Réglages/ }))
+    await waitFor(() => expect(location()).toBe('/reglages?section=modeles'))
     expect(screen.queryByRole('dialog', { name: 'Classeur' })).toBeNull()
-    expect(screen.getByText('Options')).toBeInTheDocument()
   })
 
   it('tiroir : la palette CTRL+K le ferme', async () => {
