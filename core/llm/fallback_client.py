@@ -108,6 +108,7 @@ class FallbackLLMClient(ILLMClient):
         self.last_usage_completion_tokens: int = 0
         self._last_client: Optional[object] = None
         self._reasoning_effort: Optional[str] = None
+        self._max_tokens_override: Optional[int] = None
 
     @property
     def reasoning_effort(self) -> Optional[str]:
@@ -121,6 +122,20 @@ class FallbackLLMClient(ILLMClient):
         for client in self._clients:
             if client is not None and hasattr(client, "reasoning_effort"):
                 client.reasoning_effort = value
+
+    @property
+    def max_tokens(self) -> int:
+        """Plafond de tokens de la réponse (Réglages › longueur maximale), ``0`` = défaut."""
+        return self._max_tokens
+
+    @max_tokens.setter
+    def max_tokens(self, value: int) -> None:
+        """Pose le plafond sur les clients déjà créés et sur ceux à venir."""
+        self._max_tokens = value
+        self._max_tokens_override = value
+        for client in self._clients:
+            if client is not None and hasattr(client, "max_tokens"):
+                client.max_tokens = value
 
     @property
     def tracks_usage(self) -> bool:
@@ -159,8 +174,10 @@ class FallbackLLMClient(ILLMClient):
         client = self._create_client_fn(model_id=self._model_ids[index], **kwargs)
         if self._reasoning_effort is not None and hasattr(client, "reasoning_effort"):
             client.reasoning_effort = self._reasoning_effort
+        if self._max_tokens_override is not None and hasattr(client, "max_tokens"):
+            client.max_tokens = self._max_tokens_override
         self._clients[index] = client
-        if index == 0:
+        if index == 0 and self._max_tokens_override is None:
             self._max_tokens = client.get_max_tokens()
         return client
 

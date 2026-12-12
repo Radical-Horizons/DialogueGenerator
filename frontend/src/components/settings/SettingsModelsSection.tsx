@@ -1,6 +1,7 @@
 /**
- * Réglages › Modèles et budget (story 20.27) : modèle par défaut, budget, organisation du prompt
- * et prévisualisation, Prompts, Usage IA, Logs. Panneaux repris de l'ancienne modale Options.
+ * Réglages › Modèles et budget (story 20.27) : modèle par défaut, budget, génération des scènes
+ * (lot C), organisation du prompt et prévisualisation, Prompts, Usage IA, Logs. Panneaux repris
+ * de l'ancienne modale Options.
  */
 import { useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -27,6 +28,7 @@ import {
 } from '../../theme/redesignTokens'
 import { BudgetSettings } from './BudgetSettings'
 import { SettingsBlock } from './SettingsBlock'
+import { SceneGenerationSettings } from './SceneGenerationSettings'
 import { settingsOutlineButton } from './settingsStyles'
 import type { SettingsSaveState } from './settingsModel'
 
@@ -62,6 +64,13 @@ export function SettingsModelsSection({
         <div style={{ maxWidth: 520 }}>
           <BudgetSettings onSaveStateChange={onSaveStateChange} />
         </div>
+      </SettingsBlock>
+      <SettingsBlock
+        id="scene-generation"
+        title="GÉNÉRATION DES SCÈNES"
+        hint="Suite, test, lot et régénération d'une scène lisent ces réglages. La page Générer garde les siens."
+      >
+        <SceneGenerationSettings onSaveStateChange={onSaveStateChange} />
       </SettingsBlock>
       <SettingsBlock id="organization" title="ORGANISATION DU PROMPT">
         <PromptOrganization />

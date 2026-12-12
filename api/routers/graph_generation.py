@@ -36,6 +36,7 @@ from api.routers.auth import get_current_user
 from api.routers.graph_cost import estimate_requests_tokens, fingerprint_for_selections_safe
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
+    apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
     resolve_and_enrich_graph_context,
@@ -290,6 +291,7 @@ async def generate_node(
             request_id,
         )
         apply_reasoning_effort(llm_client, request_data.reasoning_effort)
+        apply_max_completion_tokens(llm_client, request_data.max_completion_tokens)
 
         dramatis, enriched_context = resolve_and_enrich_graph_context(
             request_data.context_selections,
@@ -318,6 +320,7 @@ async def generate_node(
                 llm_model_identifier=request_data.llm_model_identifier,
                 max_context_tokens=request_data.max_context_tokens,
                 target_outcome=request_data.target_outcome,
+                game_rules=request_data.game_rules,
             )
 
         suggested_connections = [
@@ -474,6 +477,9 @@ async def start_batch_generate_from_nodes_job(
                     generate_all_choices=True,
                     max_context_tokens=request_data.max_context_tokens,
                     reasoning_effort=request_data.reasoning_effort,
+                    system_prompt_override=request_data.system_prompt_override,
+                    game_rules=request_data.game_rules,
+                    max_completion_tokens=request_data.max_completion_tokens,
                 )
                 for p in parents
             ],
@@ -508,6 +514,8 @@ async def start_batch_generate_from_nodes_job(
     document_id = request_data.document_id
     max_context_tokens = request_data.max_context_tokens
     reasoning_effort = request_data.reasoning_effort
+    game_rules = request_data.game_rules
+    max_completion_tokens = request_data.max_completion_tokens
 
     async def _runner() -> None:
         try:
@@ -518,6 +526,7 @@ async def start_batch_generate_from_nodes_job(
                 request_id,
             )
             apply_reasoning_effort(llm_client, reasoning_effort)
+            apply_max_completion_tokens(llm_client, max_completion_tokens)
 
             # Index inutilisé : enrichissement lié au parent passé au callback.
             def enrich_context(
@@ -575,6 +584,7 @@ async def start_batch_generate_from_nodes_job(
                     narrative_tags=narrative_tags,
                     author_profile=author_profile,
                     max_context_tokens=max_context_tokens,
+                    game_rules=game_rules,
                 )
             fresh = {item.parent_node_id: item for item in run.items}
             merged = [

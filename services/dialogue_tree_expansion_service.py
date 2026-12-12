@@ -12,7 +12,11 @@ from core.llm.llm_client import ILLMClient
 from services.document_choice_id_service import ensure_document_choice_ids
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
-from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
+from services.scene_dramatis import (
+    enrich_context_selections_for_scene,
+    place_scene_selections,
+    resolve_scene_dramatis,
+)
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from services.unity_node_validation_service import (
     ChoicesMode,
@@ -194,6 +198,10 @@ class DialogueTreeExpansionService:
         max_context_tokens: Optional[int] = None,
         choices_mode: Optional[ChoicesMode] = None,
         allow_partial: bool = False,
+        system_prompt_override: Optional[str] = None,
+        game_rules: Optional[str] = None,
+        max_completion_tokens: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
     ) -> TreeExpansionResult:
         """Génère un dialogue complet par expansion BFS.
 
@@ -211,6 +219,10 @@ class DialogueTreeExpansionService:
             max_concurrency: Parallélisme max par niveau BFS.
             choices_mode: Mode capped/free (aligné UI ; défaut capped si plafond).
             allow_partial: Si False, échec immédiat ; si True, statut partial.
+            system_prompt_override: Prompt système des Réglages (vide = celui du serveur).
+            game_rules: Règles du jeu des Réglages, pour le START comme pour les suites.
+            max_completion_tokens: Longueur maximale du START (les suites : client du router).
+            reasoning_effort: Niveau de raisonnement du START (les suites : client du router).
 
         Returns:
             Résultat avec document Unity et métriques.
@@ -224,14 +236,15 @@ class DialogueTreeExpansionService:
 
         context_builder = unity_orchestrator.dialogue_service.context_builder
         character_catalog = context_builder.get_characters_names()
+        placed_selections = place_scene_selections(context_selections.model_dump(), context_builder)
         dramatis = resolve_scene_dramatis(
             player_character_id=player_character_id,
             npc_speaker_id=npc_speaker_id,
-            context_selections=context_selections.model_dump(),
+            context_selections=placed_selections,
             character_catalog=character_catalog,
         )
         enriched_context = enrich_context_selections_for_scene(
-            context_selections,
+            type(context_selections).model_validate(placed_selections),
             dramatis,
             character_catalog=character_catalog,
             random_excerpt_count=1,
@@ -255,6 +268,12 @@ class DialogueTreeExpansionService:
             include_narrative_guides=include_narrative_guides,
             organization_mode=organization_mode,
             max_context_tokens=effective_max_context,
+            system_prompt_override=(
+                system_prompt_override if system_prompt_override and system_prompt_override.strip() else None
+            ),
+            reasoning_effort=reasoning_effort,
+            game_rules=game_rules,
+            max_completion_tokens=max_completion_tokens,
         )
         with capture_llm_calls() as start_calls:
             start_response = await unity_orchestrator.generate(start_request)
@@ -310,6 +329,8 @@ class DialogueTreeExpansionService:
                             npc_speaker_id=dramatis.npc_speaker_id,
                             max_depth=max_depth,
                             choices_mode=effective_choices_mode,
+                            system_prompt_override=system_prompt_override,
+                            game_rules=game_rules,
                         )
                     except Exception as exc:
                         failure = TreeExpansionParentFailure(

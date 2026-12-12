@@ -85,7 +85,6 @@ class EstimateCostRequest(GraphGenerationSettings):
         None,
         description="PJ jouable (voix des choices)",
     )
-    system_prompt_override: Optional[str] = Field(None, description="Surcharge du system prompt")
     narrative_tags: Optional[List[str]] = Field(None, description="Tags narratifs")
     author_profile: Optional[str] = Field(None, description="Directives d'auteur de la scène")
     llm_model_identifier: Optional[str] = Field(None, description="Identifiant du modèle LLM")
@@ -181,7 +180,6 @@ class GenerateNodeRequest(GraphGenerationSettings):
         None,
         description="PJ jouable (voix des choices)",
     )
-    system_prompt_override: Optional[str] = Field(None, description="Surcharge du system prompt")
     narrative_tags: Optional[List[str]] = Field(None, description="Tags narratifs")
     author_profile: Optional[str] = Field(None, description="Directives d'auteur de la scène")
     llm_model_identifier: Optional[str] = Field(None, description="Identifiant du modèle LLM")
@@ -506,8 +504,13 @@ class RegenerateNodeRequest(GraphGenerationSettings):
     parent_node_id: str = Field(..., description="ID du nœud parent (contexte de génération)")
     parent_node_content: Dict[str, Any] = Field(..., description="Contenu du nœud parent")
     context_selections: Dict[str, Any] = Field(default_factory=dict, description="Sélection de contexte GDD")
-    system_prompt_override: Optional[str] = Field(None, description="Surcharge du system prompt")
     llm_model_identifier: Optional[str] = Field(None, description="Identifiant du modèle LLM")
+    max_choices: Optional[int] = Field(
+        None, ge=0, le=8, description="Nombre de réponses des Réglages (absent = libre)"
+    )
+    choices_mode: Optional[Literal["free", "capped"]] = Field(
+        None, description="Mode choix ; absent : capped si max_choices défini, sinon free"
+    )
     via_choice_index: Optional[int] = Field(None, description="Index du choix parent (si connexion par choix)")
     player_character_id: Optional[str] = Field(None, description="PJ jouable (voix des choices)")
     narrative_tags: Optional[List[str]] = Field(None, description="Tags narratifs")
@@ -719,7 +722,7 @@ class DetectContextDroppingResponse(BaseModel):
     )
 
 
-class ExpandTreeRequest(BaseModel):
+class ExpandTreeRequest(GraphGenerationSettings):
     """Requête pour générer un dialogue complet par expansion BFS."""
 
     user_instructions: str = Field(..., min_length=1, description="Instructions pour la scène")

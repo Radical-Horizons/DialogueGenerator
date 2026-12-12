@@ -111,6 +111,8 @@ def build_graph_prompt_for_estimate(
     model_id: Optional[str] = None,
     max_choices: Optional[int] = None,
     max_context_tokens: Optional[int] = None,
+    system_prompt_override: Optional[str] = None,
+    game_rules: Optional[str] = None,
 ) -> GraphEstimatePrompt:
     """Construit le prompt d'une suite sans appel LLM (estimation, budget, aperçu).
 
@@ -118,6 +120,8 @@ def build_graph_prompt_for_estimate(
     ``generate-node`` : fiches GDD, catalogues et historique. Sans elle, repli sur
     l'historique précédé des seuls noms sélectionnés (sous-estimation).
     ``max_context_tokens`` absent = budget AUTO (plafond serveur).
+    ``system_prompt_override`` et ``game_rules`` : ceux des Réglages, comme ``generate-node``
+    (une surcharge vide vaut le prompt système du serveur).
     """
     from services.dialogue_path_context import (
         ancestor_path_node_ids,
@@ -159,10 +163,15 @@ def build_graph_prompt_for_estimate(
             scene_instruction=user_instructions or "",
             narrative_tags=narrative_tags,
             author_profile=author_profile,
+            game_rules=game_rules,
             llm_model_identifier=model_id,
             max_context_tokens=max_context_tokens or Defaults.CONTEXT_TOKENS,
         )
-        system_prompt = prompt_context_factory.default_system_prompt()
+        system_prompt = (
+            system_prompt_override
+            if system_prompt_override and system_prompt_override.strip()
+            else prompt_context_factory.default_system_prompt()
+        )
         built = prompt_context.render_built(prompt_body, max_choices)
         return GraphEstimatePrompt(
             full_prompt=f"{system_prompt}\n\n{built.raw_prompt}",
@@ -261,7 +270,17 @@ def build_request_prompt(
         model_id=model_id,
         max_choices=request_data.max_choices,
         max_context_tokens=request_data.max_context_tokens,
+        system_prompt_override=request_data.system_prompt_override,
+        game_rules=request_data.game_rules,
     )
+
+
+def estimated_completion_tokens(request_data: EstimateCostRequest, estimated: int) -> int:
+    """Réponse estimée d'un nœud : la longueur maximale des Réglages si elle est posée.
+
+    Même règle que l'estimation de la page Générer (``dialogues.py``).
+    """
+    return request_data.max_completion_tokens or estimated
 
 
 def estimate_tokens_per_node(
@@ -282,7 +301,8 @@ def estimate_tokens_per_node(
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
     )
-    return token_service.estimate_tokens(prompt.full_prompt, model_id)
+    prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
+    return prompt_tokens, estimated_completion_tokens(request_data, completion_tokens)
 
 
 def estimate_requests_tokens(
@@ -465,6 +485,7 @@ def _preview_from_request(
         context_builder=context_builder,
     )
     prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
+    completion_tokens = estimated_completion_tokens(request_data, completion_tokens)
     built = prompt.built
     if built is None or prompt.dramatis is None:
         raise ValueError("Aperçu indisponible : contexte de génération non résolu")

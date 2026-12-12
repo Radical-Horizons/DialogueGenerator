@@ -16,7 +16,12 @@ from services.document_persistence_service import (
     DocumentPersistenceService,
 )
 from services.llm_usage_service import LLMUsageService
-from services.scene_dramatis import SceneDramatis, enrich_context_selections_for_scene, resolve_scene_dramatis
+from services.scene_dramatis import (
+    SceneDramatis,
+    enrich_context_selections_for_scene,
+    resolve_scene_dramatis,
+    place_scene_selections,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +35,8 @@ def resolve_and_enrich_graph_context(
 ) -> tuple[SceneDramatis, dict]:
     """Résout PJ/PNJ et enrichit le contexte GDD pour la génération graphe.
 
+    Le lieu de la fiche est rangé en région + sous-lieu (:func:`~services.scene_dramatis.place_scene_selections`).
+
     La fiche figurante tirée au hasard dépend de la scène (sélection, PNJ, PJ) et non plus
     de l'appel : tous les nœuds d'un dialogue partagent le même contexte, donc le même
     début de prompt, que le cache du fournisseur relit au lieu de le refacturer.
@@ -37,6 +44,7 @@ def resolve_and_enrich_graph_context(
     character_catalog = None
     if context_builder is not None:
         character_catalog = context_builder.get_characters_names()
+        context_selections = place_scene_selections(context_selections, context_builder)
     dramatis = resolve_scene_dramatis(
         player_character_id=player_character_id,
         npc_speaker_id=npc_speaker_id,
@@ -87,6 +95,20 @@ def create_llm_client_for_router(
         request_id,
         endpoint=endpoint,
     )
+
+
+def apply_max_completion_tokens(llm_client: Any, max_completion_tokens: Optional[int]) -> None:
+    """Applique la longueur maximale des Réglages, comme ``UnityDialogueOrchestrator``.
+
+    Absent = défaut du client (``llm_config.json``). Un client sans ``max_tokens`` l'ignore.
+
+    Args:
+        llm_client: Client issu de :func:`create_llm_client_for_router`.
+        max_completion_tokens: Plafond de tokens de la réponse, ``None`` pour le défaut.
+    """
+    if max_completion_tokens is None or not hasattr(llm_client, "max_tokens"):
+        return
+    llm_client.max_tokens = max_completion_tokens
 
 
 def apply_reasoning_effort(llm_client: Any, reasoning_effort: Optional[str]) -> None:

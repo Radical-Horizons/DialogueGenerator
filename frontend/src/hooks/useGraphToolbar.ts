@@ -14,6 +14,8 @@ import { getErrorMessage } from '../types/errors'
 import type { UseToastFn } from '../components/shared'
 import type { GraphLayoutSpacingMode } from '../store/types/graphState'
 import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
+import { useAIPanelDraftStore } from '../store/aiPanelDraftStore'
+import { openDialogueId } from '../store/utils/dialogueOrigin'
 import * as graphAPI from '../api/graph'
 import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
 import {
@@ -159,6 +161,12 @@ function silencedWhen(hidden: boolean, shortcuts: KeyboardShortcut[]): KeyboardS
   return shortcuts.map((shortcut) => (UNDO_REDO_KEYS.has(shortcut.key) ? shortcut : { ...shortcut, enabled: false }))
 }
 
+/** Même dialogue, que l'un soit nommé par son fichier (`x.json`) et l'autre par son id. */
+function sameDialogue(filename: string, dialogueId: string): boolean {
+  const strip = (value: string) => value.replace(/\.json$/i, '')
+  return strip(filename) === strip(dialogueId)
+}
+
 export function useGraphToolbar(
   toast: UseToastFn,
   activeDialogueFilename: string | null,
@@ -240,6 +248,47 @@ export function useGraphToolbar(
     setSelectedNode(aiGenerationNodeId)
     setShowAIGenerationPanel(true)
   }, [aiGenerationNodeId, setSelectedNode])
+
+  // Brouillon du panneau IA (story 20.27 lot C) : panneau ouvert quand la scène a été quittée,
+  // rouvert sur la même cible au retour, une fois le dialogue chargé.
+  const dialogueKey = useGraphStore((s) => openDialogueId(s))
+  const nodeCount = useGraphStore((s) => s.nodes.length)
+  const restoredDraftRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!dialogueKey || restoredDraftRef.current === dialogueKey) return
+    if (isGraphLoading || isLoadingDialogue) return
+    // Au montage, le store peut encore porter la scène quittée : attendre celle demandée.
+    if (activeDialogueFilename && !sameDialogue(activeDialogueFilename, dialogueKey)) return
+    const draft = useAIPanelDraftStore.getState().drafts[dialogueKey]
+    restoredDraftRef.current = dialogueKey
+    if (!draft?.open) return
+    if (!useGraphStore.getState().nodes.some((n) => n.id === draft.nodeId)) {
+      // Réplique supprimée depuis : le panneau ne se rouvrira plus sur elle.
+      useAIPanelDraftStore.getState().setDraftOpen(dialogueKey, false)
+      return
+    }
+    setAIGenerationChoiceIndex(draft.choiceIndex)
+    setAIGenerationOutcome(draft.outcome)
+    setSelectedNode(draft.nodeId)
+    setShowAIGenerationPanel(true)
+  }, [dialogueKey, nodeCount, isGraphLoading, isLoadingDialogue, activeDialogueFilename, setSelectedNode])
+
+  // Seule une fermeture vue ici compte : quitter la scène démonte le hook panneau ouvert.
+  const aiPanelWasShownRef = useRef(false)
+  useEffect(() => {
+    const dialogueId = openDialogueId(useGraphStore.getState())
+    const nodeId = useGraphStore.getState().selectedNodeId
+    if (showAIGenerationPanel && dialogueId && nodeId) {
+      useAIPanelDraftStore.getState().markDraftOpen(dialogueId, {
+        nodeId,
+        choiceIndex: aiGenerationChoiceIndex,
+        outcome: aiGenerationChoiceIndex === null ? null : aiGenerationOutcome,
+      })
+    } else if (!showAIGenerationPanel && aiPanelWasShownRef.current && dialogueId) {
+      useAIPanelDraftStore.getState().setDraftOpen(dialogueId, false)
+    }
+    aiPanelWasShownRef.current = showAIGenerationPanel
+  }, [showAIGenerationPanel, aiGenerationChoiceIndex, aiGenerationOutcome])
 
   useEffect(() => {
     if (!showAutoLayoutDropdown) return

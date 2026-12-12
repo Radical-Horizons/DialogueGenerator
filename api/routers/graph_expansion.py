@@ -29,6 +29,8 @@ from api.routers.auth import get_current_user
 from api.routers.graph_cost import _build_representative_prompt_for_estimate
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
+    apply_max_completion_tokens,
+    apply_reasoning_effort,
     create_llm_client_for_router,
 )
 from api.schemas.graph import (
@@ -102,11 +104,14 @@ def _estimate_tree_cost_usd(
         npc_speaker_id=request_data.npc_speaker_id,
         model_id=model_id,
         max_choices=request_data.max_choices,
+        system_prompt_override=request_data.system_prompt_override,
+        game_rules=request_data.game_rules,
     )
     prompt_tokens, completion_tokens_per_node = token_service.estimate_tokens(
         representative_prompt,
         model_id,
     )
+    completion_tokens_per_node = request_data.max_completion_tokens or completion_tokens_per_node
     total_calls = estimate_tree_llm_calls(request_data.max_depth, request_data.max_choices)
     total_completion = completion_tokens_per_node * total_calls
     return pricing_service.calculate_cost(model_id, prompt_tokens, total_completion)
@@ -269,6 +274,8 @@ async def expand_tree(
             usage_service,
             request_id,
         )
+        apply_reasoning_effort(llm_client, request_data.reasoning_effort)
+        apply_max_completion_tokens(llm_client, request_data.max_completion_tokens)
 
         try:
             with collect_node_provenance() as provenance:
@@ -289,6 +296,10 @@ async def expand_tree(
                     max_context_tokens=request_data.max_context_tokens,
                     choices_mode=request_data.choices_mode,
                     allow_partial=request_data.allow_partial,
+                    system_prompt_override=request_data.system_prompt_override,
+                    game_rules=request_data.game_rules,
+                    max_completion_tokens=request_data.max_completion_tokens,
+                    reasoning_effort=request_data.reasoning_effort,
                 )
         except TreeExpansionError as exc:
             details: dict = {

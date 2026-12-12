@@ -311,6 +311,7 @@ class UnityDialogueGenerationService:
         player_choice_label: str = "PJ",
         render_prompt: Optional[Callable[[str, Optional[int]], str]] = None,
         outcomes: Optional[Collection[str]] = None,
+        max_choices: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Génère les nœuds d'issues d'un choix avec attribut test (4 par défaut).
 
@@ -330,6 +331,7 @@ class UnityDialogueGenerationService:
             render_prompt: Enveloppe le corps dans le prompt complet (contexte GDD, catalogues).
             outcomes: Issues à écrire (``critical-failure``, ``failure``, ``success``,
                 ``critical-success``) ; ``None`` = les quatre.
+            max_choices: Plafond des réponses de chaque issue (Réglages) ; ``None`` = libre.
 
         Returns:
             Dictionnaire contenant:
@@ -407,14 +409,16 @@ Résultat du test: {result_context["label"]}
 Instructions pour la suite:
 {instructions}
 """
-            prompt = render_prompt(enriched_prompt, None) if render_prompt else enriched_prompt
+            prompt = (
+                render_prompt(enriched_prompt, max_choices) if render_prompt else enriched_prompt
+            )
             # Capture posée dans la tâche de gather : chaque issue retrouve son propre appel.
             with capture_llm_calls() as llm_calls:
                 response = await self.generate_dialogue_node(
                     llm_client=llm_client,
                     prompt=prompt,
                     system_prompt_override=system_prompt_override,
-                    max_choices=None,
+                    max_choices=max_choices,
                 )
             node_id = generate_stable_node_id()
             enriched = self.enrich_with_ids(

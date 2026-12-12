@@ -19,6 +19,8 @@ import {
   withSceneContextBudget,
   type SceneSheet,
 } from './sceneSheet'
+import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
+import { defaultSceneGenerationSettings, sceneGenerationRequestFields } from './sceneGenerationSettings'
 
 const SHEET: SceneSheet = {
   npcs: [{ name: 'Grish', entryId: null }],
@@ -54,18 +56,22 @@ describe('budget de contexte de la fiche', () => {
 })
 
 describe('réglages envoyés par les générations du graphe', () => {
+  // Réglages › Génération des scènes (20.27 lot C) : toujours envoyés, testés à part.
+  const sceneFields = sceneGenerationRequestFields(defaultSceneGenerationSettings())
+
   beforeEach(() => {
     useLLMStore.setState({ model: 'gpt-6.2-sol', reasoningEffort: 'default' })
+    useSceneGenerationSettingsStore.setState({ settings: defaultSceneGenerationSettings() })
   })
 
-  it('défaut du modèle : aucun champ', () => {
-    expect(graphGenerationSettings({ maxContextTokens: undefined, model: 'gpt-6.2-sol', reasoningEffort: 'default' })).toEqual({})
+  it('défaut du modèle : ni budget ni raisonnement', () => {
+    expect(graphGenerationSettings({ maxContextTokens: undefined, model: 'gpt-6.2-sol', reasoningEffort: 'default' })).toEqual(sceneFields)
   })
 
   it('budget et raisonnement d’un modèle qui en a', () => {
     expect(
       graphGenerationSettings({ maxContextTokens: 20000, model: 'gpt-6.2-sol', reasoningEffort: 'high' }),
-    ).toEqual({ max_context_tokens: 20000, reasoning_effort: 'high' })
+    ).toEqual({ ...sceneFields, max_context_tokens: 20000, reasoning_effort: 'high' })
   })
 
   it('jamais « none » pour GPT-6.2, jamais de raisonnement pour Mistral', () => {
@@ -76,7 +82,7 @@ describe('réglages envoyés par les générations du graphe', () => {
 
   it('lit le modèle et le raisonnement de session', () => {
     useLLMStore.setState({ reasoningEffort: 'low' })
-    expect(currentGraphGenerationSettings(10000)).toEqual({ max_context_tokens: 10000, reasoning_effort: 'low' })
+    expect(currentGraphGenerationSettings(10000)).toEqual({ ...sceneFields, max_context_tokens: 10000, reasoning_effort: 'low' })
   })
 })
 

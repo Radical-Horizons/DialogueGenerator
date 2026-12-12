@@ -230,3 +230,31 @@ def test_user_settings_disable_auth_resolves_sqlite_admin(
         "SELECT user_id FROM user_settings WHERE namespace = 'context'"
     )
     assert stored_user_id == admin["id"]
+
+
+def test_user_settings_scene_generation_round_trip(
+    authenticated_client: TestClient,
+) -> None:
+    """Story 20.27 lot C : les réglages de génération des scènes s'enregistrent au compte."""
+    repository = app.state.container.get_user_repository()
+    _insert_user(repository, "writer-scene")
+    headers = _auth_headers("writer-scene")
+    value = {
+        "game_rules": "Aucun choix ne mentionne l'argent.",
+        "system_prompt": None,
+        "choices": {"mode": "capped", "max": 3},
+        "max_completion_tokens": 2000,
+    }
+
+    saved = authenticated_client.put(
+        "/api/v1/users/me/settings/generation",
+        json={"scene_generation": value},
+        headers=headers,
+    )
+    fetched = authenticated_client.get(
+        "/api/v1/users/me/settings/generation",
+        headers=headers,
+    )
+
+    assert saved.status_code == 200, saved.text
+    assert fetched.json() == {"scene_generation": value}

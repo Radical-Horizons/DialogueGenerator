@@ -15,7 +15,10 @@ import {
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
 import { openSceneGeneration } from './sceneSlice'
-import { currentGraphGenerationSettings } from '../../utils/graphGenerationSettings'
+import {
+  currentGraphGenerationSettings,
+  withCallMaxChoices,
+} from '../../utils/graphGenerationSettings'
 import { useLLMStore } from '../llmStore'
 import { choiceHasNonemptyTest, isTestOutcomeName } from '../../utils/graphChoiceLabels'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
@@ -250,8 +253,13 @@ export const createGenerationSlice: StateCreator<
         parentNodeId,
       )
       const contextSelections = generation.contextSelections as unknown as Record<string, unknown>
-      const maxChoices =
-        typeof options.max_choices === 'number' ? options.max_choices : null
+      // Plafond passé par l'appel (panneau IA, `null` = libre) : il l'emporte sur les Réglages.
+      const callMaxChoices =
+        'max_choices' in options
+          ? typeof options.max_choices === 'number'
+            ? options.max_choices
+            : null
+          : undefined
       const systemPromptOverride =
         typeof options.system_prompt_override === 'string'
           ? options.system_prompt_override
@@ -266,10 +274,6 @@ export const createGenerationSlice: StateCreator<
           : null
       const generateAllChoices = options.generate_all_choices === true
       const targetOutcome = isTestOutcomeName(options.target_outcome) ? options.target_outcome : undefined
-      const choicesMode =
-        options.choices_mode === 'free' || options.choices_mode === 'capped'
-          ? options.choices_mode
-          : undefined
       const onBatchProgress =
         typeof options.onBatchProgress === 'function'
           ? (options.onBatchProgress as (current: number, total: number) => void)
@@ -293,20 +297,21 @@ export const createGenerationSlice: StateCreator<
             overlay,
           ),
           context_selections: contextSelections,
-          max_choices: maxChoices,
+          ...withCallMaxChoices(
+            currentGraphGenerationSettings(generation.maxContextTokens, llmModelIdentifier),
+            callMaxChoices,
+          ),
           npc_speaker_id: generation.npcSpeakerId,
           player_character_id: generation.playerCharacterId,
-          system_prompt_override: systemPromptOverride,
+          ...(systemPromptOverride !== undefined ? { system_prompt_override: systemPromptOverride } : {}),
           narrative_tags: generation.narrativeTags,
           author_profile: authorProfile,
           llm_model_identifier: llmModelIdentifier,
           target_choice_index: targetChoiceIndex,
           ...(targetOutcome ? { target_outcome: targetOutcome } : {}),
           generate_all_choices: generateAllChoices,
-          choices_mode: choicesMode,
           dialogue_id: dialogueIdForCosts,
           dialogue_nodes: dialogueNodesForApi,
-          ...currentGraphGenerationSettings(generation.maxContextTokens, llmModelIdentifier),
           ...getAppliedTemplateLogFields(),
         },
         { llmModelIdentifier: llmModelIdentifier ?? undefined }

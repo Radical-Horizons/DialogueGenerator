@@ -765,15 +765,19 @@
   summary: "`read_trait_axes` (route `GET /api/v1/gdd-fiches/trait-axes/{id}`) ne lit que le monolithe `Axes_de_caractère.json` : découpée en shards, la base rendrait une liste vide sans rien dire (traits à 0)."
   evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."
 
-- source_spec: none
-  summary: "Story 20.27 lot C — réglages de la page Générer sans destination : règles du jeu, prompt système, nombre de réponses (libre ou plafonné) et longueur maximale vont à Réglages › Modèles et budget, et les générations de la scène (generate-node, régénération, lot, expand-tree) les lisent, avec un test d'inventaire comme en 20.4 ; région et sous-lieu vont au lieu de la fiche de scène."
-  evidence: "découpage de 20.27 en trois lots approuvé par l'auteur le 2026-12-12 ; dépend de la section Modèles et budget créée par le lot A ; touche le serveur (aujourd'hui les générations du graphe ne connaissent pas ces réglages)."
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-27a-reglages.md`
-  summary: « réglages du budget » du panneau IA quitte la scène pour `/reglages` et perd les instructions tapées (`userInstructions`, état local d'`AIGenerationPanel`) ; à traiter avec le lot C, qui déplace les réglages de génération.
-  evidence: depuis 20.27 lot A le lien navigue au lieu d'ouvrir une modale au-dessus du panneau ; depuis le lot B, quitter la scène enregistre le graphe au démontage de `GraphEditor`, mais le texte du panneau est toujours perdu.
-
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-27b-profils-auteur.md`
   summary: "`e2e/templates-create.spec.ts` clique « Enregistrer comme template » (`template-save-as-btn`), retiré en 41755c2a9 (convergence des templates) : la spec échoue et ne teste plus rien d'existant. À retirer ou à réécrire sur la création depuis la fiche de scène."
   evidence: "hors CI (`ci.yml` ne joue que l'e2e auth et PWA) ; `templates-edit` et `templates-apply`, touchés par le lot B, créent désormais leur template par l'API (8/8 verts le 2026-12-12)."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
+  summary: Le brouillon du panneau IA est unique par dialogue : ouvrir le panneau sur une autre réplique ou réponse remplace le texte non envoyé de la première.
+  evidence: comportement antérieur (le texte se perdait à toute fermeture) ; le lot C couvre la sortie de scène. Un brouillon par cible (dialogue + nœud + réponse + issue) avec un marqueur « ouvert » à part le réglerait.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
+  summary: "La longueur maximale des Réglages sert de réponse estimée par nœud : un grand plafond (32 000) sur un lot de 20 estime 640 000 tokens de réponse et peut faire refuser le lot par le contrôle de budget."
+  evidence: même règle que la page Générer (`dialogues.py`, `max_completion_tokens or DEFAULT_COMPLETION_TOKENS_PER_NODE`) ; trancher entre plafond (borne) et estimation (min du plafond et de l'estimation par défaut) est un choix produit.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
+  summary: Le dry-run d'expand-tree n'a pas de test qui vérifie le coût avec `max_completion_tokens` (`_estimate_tree_cost_usd`).
+  evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
 

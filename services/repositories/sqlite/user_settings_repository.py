@@ -9,7 +9,7 @@ from services.repositories.sqlite.connection import DatabaseConnection
 
 ALLOWED_USER_SETTING_KEYS: Final[dict[str, frozenset[str]]] = {
     "context": frozenset({"config"}),
-    "generation": frozenset({"author_profile", "draft", "slop_detection"}),
+    "generation": frozenset({"author_profile", "draft", "slop_detection", "scene_generation"}),
 }
 
 _UNSET: Final[object] = object()

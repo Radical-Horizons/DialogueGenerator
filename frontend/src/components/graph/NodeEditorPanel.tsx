@@ -543,7 +543,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
         finalInstructions,
         {
           llm_model_identifier: llmModelRef.current,
-          choices_mode: 'capped',
         }
       )
       
@@ -639,7 +638,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
         {
           llm_model_identifier: llmModelRef.current,
           target_choice_index: choiceIndex,
-          choices_mode: 'capped',
         }
       )
       
@@ -665,7 +663,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
     try {
       const generationResult = await generateFromNode(selectedNodeId, instructions, {
         llm_model_identifier: llmModelRef.current,
-        choices_mode: 'capped',
       })
       toast('Nœud généré avec succès', 'success', 2000)
       if (generationResult.nodeId) {
@@ -706,7 +703,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
         {
           llm_model_identifier: llmModelRef.current,
           generate_all_choices: true,
-          choices_mode: 'capped',
           onBatchProgress: (current: number, total: number) => {
             setBatchProgress({ current, total })
           },

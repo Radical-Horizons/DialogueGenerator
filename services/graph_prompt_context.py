@@ -44,6 +44,7 @@ class GraphPromptContext:
     scene_location: Optional[Dict[str, Any]] = None
     narrative_tags: Optional[List[str]] = None
     author_profile: Optional[str] = None
+    game_rules: Optional[str] = None
     max_context_tokens: int = Defaults.CONTEXT_TOKENS
     llm_model_identifier: Optional[str] = None
 
@@ -83,6 +84,7 @@ class GraphPromptContext:
                 max_choices=max_choices,
                 narrative_tags=self.narrative_tags,
                 author_profile=self.author_profile,
+                game_rules=self.game_rules,
                 max_context_tokens=self.max_context_tokens,
                 llm_model_identifier=self.llm_model_identifier,
             )
@@ -128,6 +130,7 @@ class GraphPromptContextFactory:
         scene_instruction: str,
         narrative_tags: Optional[List[str]] = None,
         author_profile: Optional[str] = None,
+        game_rules: Optional[str] = None,
         llm_model_identifier: Optional[str] = None,
         max_context_tokens: int = Defaults.CONTEXT_TOKENS,
     ) -> GraphPromptContext:
@@ -140,6 +143,7 @@ class GraphPromptContextFactory:
             scene_instruction: Consigne de l'auteur (sert au tri du contexte).
             narrative_tags: Tags de ton éventuels.
             author_profile: Directives d'auteur éventuelles.
+            game_rules: Règles du jeu des Réglages (``<contract><game_rules>``).
             llm_model_identifier: Modèle (comptage de tokens du prompt).
             max_context_tokens: Budget du bloc contexte GDD.
 
@@ -181,6 +185,7 @@ class GraphPromptContextFactory:
             scene_location=selection.scene_location,
             narrative_tags=narrative_tags,
             author_profile=author_profile,
+            game_rules=game_rules,
             max_context_tokens=max_context_tokens,
             llm_model_identifier=llm_model_identifier,
         )

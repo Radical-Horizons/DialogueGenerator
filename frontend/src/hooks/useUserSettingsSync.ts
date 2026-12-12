@@ -16,12 +16,13 @@ export const USER_SETTING_STORAGE_KEYS = {
   authorProfile: 'dialogue_generator_saved_author_profile',
   draft: 'generation_draft',
   slopDetection: 'dialogueGenerator.aiSlopDetection.v1',
+  sceneGeneration: 'dialogueGenerator.sceneGeneration.v1',
 } as const
 
 /** Trace le dernier compte synchronisé pour éviter une migrate cross-account. */
 export const SETTINGS_OWNER_STORAGE_KEY = 'dialogue_generator_settings_owner'
 
-type GenerationSettingKey = 'author_profile' | 'draft' | 'slop_detection'
+type GenerationSettingKey = 'author_profile' | 'draft' | 'slop_detection' | 'scene_generation'
 type SettingKey = 'config' | GenerationSettingKey
 type HydrationListener = (settings: AllUserSettings) => void
 
@@ -95,6 +96,9 @@ function readLocalSetting(
   if (key === 'slop_detection') {
     return readJsonStorage(USER_SETTING_STORAGE_KEYS.slopDetection)
   }
+  if (key === 'scene_generation') {
+    return readJsonStorage(USER_SETTING_STORAGE_KEYS.sceneGeneration)
+  }
   return undefined
 }
 
@@ -134,6 +138,13 @@ function cacheServerSettings(settings: AllUserSettings): Record<string, unknown>
       JSON.stringify(slopDetection),
     )
   }
+  const sceneGeneration = settings.generation?.scene_generation
+  if (isPlainObject(sceneGeneration)) {
+    localStorage.setItem(
+      USER_SETTING_STORAGE_KEYS.sceneGeneration,
+      JSON.stringify(sceneGeneration),
+    )
+  }
   return migratedDraft
 }
 
@@ -148,6 +159,7 @@ function clearForeignAccountLocalCaches(userId: string): void {
   localStorage.removeItem(USER_SETTING_STORAGE_KEYS.authorProfile)
   localStorage.removeItem(USER_SETTING_STORAGE_KEYS.draft)
   localStorage.removeItem(USER_SETTING_STORAGE_KEYS.slopDetection)
+  localStorage.removeItem(USER_SETTING_STORAGE_KEYS.sceneGeneration)
   localStorage.removeItem(USER_SETTING_STORAGE_KEYS.context)
 }
 
@@ -159,7 +171,7 @@ async function migrateMissingSettings(
   const missingByNamespace: AllUserSettings = {}
   const candidateKeys: Record<UserSettingsNamespace, SettingKey[]> = {
     context: ['config'],
-    generation: ['author_profile', 'draft', 'slop_detection'],
+    generation: ['author_profile', 'draft', 'slop_detection', 'scene_generation'],
   }
   for (const namespace of ['context', 'generation'] as const) {
     for (const key of candidateKeys[namespace]) {
