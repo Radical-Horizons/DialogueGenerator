@@ -53,7 +53,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { DialogueLineText } from '../../shared/DialogueLineText'
+import { DialogueLineText, Tinted } from '../../shared/DialogueLineText'
 import { GeneratedTintContext } from '../../shared/generatedTint'
 import { CardWriteSlots } from '../../scene/slot/CardWriteSlots'
 import { openCardWriteSlot } from '../../scene/slot/slotModel'
@@ -1140,7 +1140,7 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
               overflow: 'hidden',
             }}
           >
-            <GeneratedTintContext.Provider value={generated !== null && generated.line === data.line}>
+            <GeneratedTintContext.Provider value={generated !== null && Boolean(data.line) && generated.line === data.line}>
               <DialogueLineText text={data.line} />
             </GeneratedTintContext.Provider>
           </div>
@@ -1179,7 +1179,17 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
                 {String(index + 1).padStart(2, '0')}
               </span>
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {displayedChoiceText(choice) || (
+                {displayedChoiceText(choice) ? (
+                  <Tinted
+                    on={
+                      generated !== null &&
+                      Boolean(choice.text) &&
+                      generated.choices[choiceKeyOf(choice, index)] === choice.text
+                    }
+                  >
+                    {displayedChoiceText(choice)}
+                  </Tinted>
+                ) : (
                   <span style={{ fontStyle: 'italic', color: redesignText.muted }}>Réponse vide</span>
                 )}
               </span>

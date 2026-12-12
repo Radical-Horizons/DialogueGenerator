@@ -6,7 +6,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
-import { useWriteSlotStore, writeSlotKey, generatedKey, type WriteSlotTarget } from './writeSlotStore'
+import {
+  CONNECTION_LOST_MESSAGE,
+  RESULT_NOT_APPLIED_MESSAGE,
+  WRITE_SLOT_RECONNECT_GRACE_MS,
+  useWriteSlotStore,
+  writeSlotKey,
+  generatedKey,
+  type WriteSlotTarget,
+} from './writeSlotStore'
+import { useGraphViewStore } from './graphViewStore'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
@@ -108,6 +117,28 @@ async function generate(target = TARGET) {
   })
 }
 
+const realApply = useGraphStore.getState().applyGenerateNodeResponse
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+const TESTED_DOC = {
+  schemaVersion: '1.1.0',
+  nodes: [
+    {
+      id: 'START',
+      speaker: 'Grish',
+      line: 'Bonjour.',
+      choices: [{ choiceId: 'c-t', text: 'Forcez.', test: 'Force+Athlétisme:8' }],
+    },
+  ],
+}
+
 describe('writeSlotStore (story 20.11 lot B)', () => {
   beforeEach(async () => {
     FakeEventSource.instances = []
@@ -127,6 +158,8 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
+    useGraphStore.setState({ applyGenerateNodeResponse: realApply })
     useWriteSlotStore.getState().reset()
     vi.unstubAllGlobals()
   })
@@ -304,5 +337,202 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
     expect(cancelGenerateNodeJob).toHaveBeenCalledWith('job-1')
     expect(slot()).toBeUndefined()
     expect(source().readyState).toBe(FakeEventSource.CLOSED)
+  })
+
+  describe('interrompre ou retirer avant le job', () => {
+    it('interrompu pendant la préparation de la requête : aucun POST', async () => {
+      let run: Promise<boolean> | undefined
+      await act(async () => {
+        run = useWriteSlotStore.getState().generate(TARGET)
+        await useWriteSlotStore.getState().interrupt(KEY)
+        await run
+      })
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+      expect(slot().status).toBe('interrupted')
+    })
+
+    it('interrompu pendant le POST : le job créé est annulé, aucun flux ouvert', async () => {
+      const job = deferred<{ job_id: string; stream_url: string; status: string }>()
+      vi.mocked(createGenerateNodeJob).mockReturnValue(job.promise)
+      vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: true, draft: { title: '', line: '', choices: [] }, cost_engaged_usd: 0 })
+      let run: Promise<boolean> | undefined
+      act(() => {
+        run = useWriteSlotStore.getState().generate(TARGET)
+      })
+      await vi.waitFor(() => expect(createGenerateNodeJob).toHaveBeenCalledTimes(1))
+      await act(async () => {
+        await useWriteSlotStore.getState().interrupt(KEY)
+        job.resolve({ job_id: 'job-1', stream_url: '/jobs/job-1/stream', status: 'running' })
+        await run
+      })
+      expect(cancelGenerateNodeJob).toHaveBeenCalledWith('job-1')
+      expect(FakeEventSource.instances).toHaveLength(0)
+    })
+
+    it('retiré pendant le POST : le job créé est annulé, aucun flux ouvert', async () => {
+      const job = deferred<{ job_id: string; stream_url: string; status: string }>()
+      vi.mocked(createGenerateNodeJob).mockReturnValue(job.promise)
+      vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: true, draft: { title: '', line: '', choices: [] }, cost_engaged_usd: 0 })
+      let run: Promise<boolean> | undefined
+      act(() => {
+        run = useWriteSlotStore.getState().generate(TARGET)
+      })
+      await vi.waitFor(() => expect(createGenerateNodeJob).toHaveBeenCalledTimes(1))
+      await act(async () => {
+        useWriteSlotStore.getState().discard(KEY)
+        job.resolve({ job_id: 'job-1', stream_url: '/jobs/job-1/stream', status: 'running' })
+        await run
+      })
+      expect(cancelGenerateNodeJob).toHaveBeenCalledWith('job-1')
+      expect(FakeEventSource.instances).toHaveLength(0)
+      expect(slot()).toBeUndefined()
+    })
+  })
+
+  describe('connexion perdue', () => {
+    it('flux fermé par le navigateur : échec « network »', async () => {
+      await generate()
+      act(() => {
+        source().readyState = FakeEventSource.CLOSED
+        source().onerror?.()
+      })
+      expect(slot()).toMatchObject({ status: 'error', error: { code: 'network', message: CONNECTION_LOST_MESSAGE } })
+    })
+
+    it('reconnexion qui ne revient pas dans le délai de grâce : échec « network »', async () => {
+      await generate()
+      vi.useFakeTimers()
+      act(() => source().onerror?.())
+      expect(slot().status).toBe('streaming')
+      act(() => {
+        vi.advanceTimersByTime(WRITE_SLOT_RECONNECT_GRACE_MS + 1)
+      })
+      expect(slot()).toMatchObject({ status: 'error', error: { code: 'network' } })
+    })
+  })
+
+  describe('issue d’un test', () => {
+    const outcomeTarget: WriteSlotTarget = { parentNodeId: 'START', choiceIndex: 0, outcome: 'failure', speaker: 'Grish' }
+    const outcomeKey = writeSlotKey(SCENE, outcomeTarget)
+
+    it('la requête vise l’issue ; Garder pose la suite sur testFailureNode, pas sur targetNode', async () => {
+      await load(TESTED_DOC)
+      await generate(outcomeTarget)
+      expect(vi.mocked(createGenerateNodeJob).mock.calls[0][0]).toMatchObject({ target_choice_index: 0, target_outcome: 'failure' })
+      source().emit({ type: 'draft', draft: { title: '', line: 'Il glisse.', choices: [] } })
+      flushFrames()
+      vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: true, draft: { title: '', line: 'Il glisse.', choices: [] }, cost_engaged_usd: 0.001 })
+      await act(async () => {
+        await useWriteSlotStore.getState().interrupt(outcomeKey)
+      })
+      let id: string | null = null
+      await act(async () => {
+        id = await useWriteSlotStore.getState().keepWritten(outcomeKey)
+      })
+      expect(id).not.toBeNull()
+      const choice = (startNode()?.data?.choices as Array<Record<string, unknown>>)[0]
+      expect(choice.testFailureNode).toBe(id)
+      expect([undefined, null, 'END']).toContain(choice.targetNode)
+    })
+  })
+
+  it('ouvert dans le Graphe : après complete, emplacement refermé et vue posée sur la carte reçue', async () => {
+    useGraphViewStore.setState({ focusQueue: [] })
+    act(() => useWriteSlotStore.getState().openGraphSlot(TARGET))
+    expect(useWriteSlotStore.getState().graphSlot).not.toBeNull()
+    await generate()
+    await act(async () => {
+      source().emit({ type: 'complete', result: RESULT, cost_usd: 0.02 })
+    })
+    await vi.waitFor(() => expect(useWriteSlotStore.getState().graphSlot).toBeNull())
+    expect(useGraphViewStore.getState().focusQueue).toContain('gen-1')
+  })
+
+  it('429 sous le plafond : le message du serveur s’affiche sur cet emplacement, pas de plafond atteint', async () => {
+    vi.mocked(createGenerateNodeJob).mockRejectedValue(
+      Object.assign(new Error('quota'), {
+        response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Le coût estimé dépasse le budget restant.' } } },
+      }),
+    )
+    await generate()
+    expect(slot()).toBeUndefined()
+    expect(useWriteSlotStore.getState().blocked[KEY]).toContain('Le coût estimé dépasse le budget restant.')
+    expect(useWriteSlotStore.getState().reachedBudget).toBeNull()
+  })
+
+  describe('Garder et résultats non posés', () => {
+    it('Garder sans texte reçu (interrompu avant tout brouillon) : aucune carte vide', async () => {
+      await act(async () => {
+        const run = useWriteSlotStore.getState().generate(TARGET)
+        await useWriteSlotStore.getState().interrupt(KEY)
+        await run
+      })
+      const before = useGraphStore.getState().nodes.length
+      let id: string | null = 'x'
+      await act(async () => {
+        id = await useWriteSlotStore.getState().keepWritten(KEY)
+      })
+      expect(id).toBeNull()
+      expect(useGraphStore.getState().nodes).toHaveLength(before)
+      expect(choiceTarget(1)).toBe('END')
+    })
+
+    it('Garder : les réponses reçues vides ne deviennent pas des réponses', async () => {
+      await generate()
+      vi.mocked(cancelGenerateNodeJob).mockResolvedValue({
+        success: true,
+        draft: { title: '', line: 'Je pars.', choices: ['', '  ', 'Adieu.'] },
+        cost_engaged_usd: 0.002,
+      })
+      await act(async () => {
+        await useWriteSlotStore.getState().interrupt(KEY)
+      })
+      let id: string | null = null
+      await act(async () => {
+        id = await useWriteSlotStore.getState().keepWritten(KEY)
+      })
+      const created = useGraphStore.getState().nodes.find((n) => n.id === id)
+      expect((created?.data?.choices as Array<{ text: string }>).map((c) => c.text)).toEqual(['Adieu.'])
+    })
+
+    it('complete qu’on ne peut pas poser (réplique de départ supprimée) : échec lisible, pas « reçu »', async () => {
+      await generate()
+      useGraphStore.setState({ applyGenerateNodeResponse: vi.fn().mockRejectedValue(new Error('Nœud parent introuvable')) })
+      await act(async () => {
+        source().emit({ type: 'complete', result: RESULT, cost_usd: 0.02 })
+      })
+      await vi.waitFor(() => expect(slot()?.status).toBe('error'))
+      expect(slot().error).toMatchObject({ code: 'request', message: RESULT_NOT_APPLIED_MESSAGE })
+    })
+
+    it('Garder un résultat en attente qu’on ne peut plus poser : échec lisible, promesse tenue', async () => {
+      await generate()
+      await load({ schemaVersion: '1.1.0', nodes: [{ id: 'START', speaker: 'Autre', line: 'Ailleurs.' }] }, 'autre')
+      await act(async () => {
+        source().emit({ type: 'complete', result: RESULT, cost_usd: 0.02 })
+      })
+      await vi.waitFor(() => expect(slot()?.status).toBe('ready'))
+      await load()
+      useGraphStore.setState({ applyGenerateNodeResponse: vi.fn().mockRejectedValue(new Error('Nœud parent introuvable')) })
+      let id: string | null = 'x'
+      await act(async () => {
+        id = await useWriteSlotStore.getState().keepWritten(KEY)
+      })
+      expect(id).toBeNull()
+      expect(slot()).toMatchObject({ status: 'error', error: { code: 'request', message: RESULT_NOT_APPLIED_MESSAGE } })
+    })
+
+    it('POST d’annulation en échec mais serveur arrêté : le « cancelled » qui suit est pris', async () => {
+      await generate()
+      vi.mocked(cancelGenerateNodeJob).mockRejectedValue(new Error('réseau'))
+      await act(async () => {
+        await useWriteSlotStore.getState().interrupt(KEY)
+      })
+      expect(slot().status).toBe('streaming')
+      act(() => {
+        source().emit({ type: 'cancelled', draft: { title: '', line: 'Je pa', choices: [] }, cost_engaged_usd: 0.003 })
+      })
+      expect(slot()).toMatchObject({ status: 'interrupted', draft: { line: 'Je pa' }, costEngagedUsd: 0.003 })
+    })
   })
 })

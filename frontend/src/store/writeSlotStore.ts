@@ -189,6 +189,8 @@ function provenanceOf(nodeId: string, durationMs: number, costUsd: number): Gene
 /** Délai laissé à `EventSource` pour se reconnecter avant de déclarer le flux perdu. */
 export const WRITE_SLOT_RECONNECT_GRACE_MS = 10_000
 export const CONNECTION_LOST_MESSAGE = 'Connexion au serveur perdue.'
+export const RESULT_NOT_APPLIED_MESSAGE =
+  'La réplique reçue n’a pas pu être posée : sa réplique de départ a peut-être été supprimée.'
 
 interface Runner {
   runId: number
@@ -287,7 +289,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
   const onStopped = (key: string, runId: number, draft: GenerationDraft | null, costEngagedUsd: number | undefined) => {
     const generation = generationOf(key, runId)
-    if (!generation || generation.status !== 'interrupting') return
+    // `streaming` aussi : le POST d'annulation a pu échouer alors que le serveur s'est arrêté.
+    if (!generation || (generation.status !== 'interrupting' && generation.status !== 'streaming')) return
     closeRunner(key)
     patchGeneration(key, runId, {
       status: 'interrupted',
@@ -397,6 +400,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
             if (await applyResult(key, generation, data.result, origin, durationMs, costUsd)) return
           } catch (error) {
             console.error('Résultat de la génération non posé :', error)
+            fail(key, runId, RESULT_NOT_APPLIED_MESSAGE, 'request', readGenerationDraft(data.result?.node))
+            return
           }
           // Dialogue fermé ou rechargé : le résultat attend dans l'emplacement.
           const finalDraft = readGenerationDraft(data.result?.node) ?? generation.draft
@@ -441,7 +446,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         target_choice_index: target.choiceIndex,
         ...(target.outcome ? { target_outcome: target.outcome } : {}),
       })
-      if (!generationOf(key, runId)) return
+      // Interrompu ou retiré pendant la préparation : aucun job, donc aucun appel.
+      if (generationOf(key, runId)?.status !== 'starting') return
       const job = await createGenerateNodeJob(built.request)
       const current = generationOf(key, runId)
       if (!current || current.status !== 'starting') {
@@ -577,21 +583,33 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) return null
       if (generation.status === 'ready' && generation.result) {
         const { response, durationMs, costUsd } = generation.result
-        const applied = await useGraphStore.getState().applyGenerateNodeResponse(generation.target.parentNodeId, response, {
-          instructions: '',
-          generate_all_choices: false,
-          target_choice_index: generation.target.choiceIndex,
-        })
+        let applied: { nodeId?: string | null }
+        try {
+          applied = await useGraphStore.getState().applyGenerateNodeResponse(generation.target.parentNodeId, response, {
+            instructions: '',
+            generate_all_choices: false,
+            target_choice_index: generation.target.choiceIndex,
+          })
+        } catch (error) {
+          console.error('Résultat de la génération non posé :', error)
+          patchGeneration(key, generation.runId, {
+            status: 'error',
+            error: { message: RESULT_NOT_APPLIED_MESSAGE, code: 'request', elapsedMs: durationMs },
+          })
+          return null
+        }
         settle(key, generation.dialogueId, applied.nodeId ?? null, durationMs, costUsd)
         return applied.nodeId ?? null
       }
       const { draft } = generation
+      const choices = draft.choices.filter((text) => text.trim())
+      if (!draft.line.trim() && choices.length === 0) return null
       const id = writeContinuation(toWriteTarget(generation.target), {
         position: slotChildPosition(generation.target),
         data: (nodeId) => ({
           title: draft.title,
           line: draft.line,
-          choices: draft.choices.map((text, index) => ({
+          choices: choices.map((text, index) => ({
             choiceId: stableChoiceId(nodeId, index),
             text,
             targetNode: 'END',

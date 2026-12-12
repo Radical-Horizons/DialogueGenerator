@@ -789,3 +789,13 @@
   summary: "La diffusion n'a pas de relance sur un 429/5xx transitoire à l'ouverture du flux : `FallbackLLMClient.generate_variants_streaming` passe directement au modèle suivant (gpt-6-luna), là où l'appel d'un bloc relance d'abord le même modèle."
   evidence: "antérieur (chemin de la page Générer) ; touche désormais le job du graphe. Relancer l'ouverture du flux avec `retry_with_backoff` tant qu'aucun morceau n'a été reçu."
 
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
+  summary: L'emplacement à écrire vise sa réponse par index (`target_choice_index`) et ne vérifie pas la cible à l'arrivée : une réponse ajoutée, retirée ou reliée pendant l'écriture décale ou écrase la liaison.
+  evidence: "medium, antérieur (même voie que `generateFromNode`) ; la diffusion élargit la fenêtre. Correctif : clé `choiceKeyOf` et résolution de l'index à l'application, refus si la cible n'est plus ouverte (`isOpenTarget`)."
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
+  summary: « Régénérer » d'une carte issue de l'emplacement garde l'ancien « GÉNÉRÉ EN … » et ouvre une consigne vide (la consigne n'est plus dans le document).
+  evidence: low ; à reprendre avec le lot C (« Régénérer » ajoute une variante).
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
+  summary: L'e2e `graph-test-node-generation-4results` simule le flux en un seul corps SSE : écriture progressive, trace et « Interrompre » ne sont jamais joués au navigateur.
+  evidence: low ; à couvrir avec la migration des e2e du lot D.

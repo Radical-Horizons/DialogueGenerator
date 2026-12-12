@@ -177,7 +177,11 @@ describe('WriteSlot (story 20.11 lot B)', () => {
   it('EN ÉCRITURE : réplique reçue et curseur, reçus et coût engagé, pas de TRACE avant la trace', () => {
     setGeneration({ draft: { title: '', line: 'Ah — vous avez *Il sourit.* passé', choices: [] } })
     renderSlot()
-    expect(screen.getByText('EN ÉCRITURE')).toBeInTheDocument()
+    // Seul l'état s'annonce : le texte reçu et les compteurs ne sont pas dans une région vivante.
+    expect(screen.getByTestId('write-slot-live')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByTestId('write-slot-live')).toHaveTextContent(/^EN ÉCRITURE$/)
+    expect(screen.getByTestId('write-slot-draft').closest('[aria-live]')).toBeNull()
+    expect(screen.getByTestId('write-slot-received').closest('[aria-live]')).toBeNull()
     expect(screen.getByTestId('write-slot-draft')).toHaveTextContent('Ah — vous avez')
     expect(screen.getByTestId('write-slot-caret')).toBeInTheDocument()
     expect(screen.getByTestId('write-slot-received').textContent).toMatch(/1\s180 \/ ≈ 4\s000 TOKENS REÇUS · 0,01\s\$ ENGAGÉS/)
@@ -204,7 +208,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     const discard = stubAction('discard', vi.fn())
     setGeneration({ status: 'interrupted', draft: { title: '', line: 'Je pars', choices: [] } })
     renderSlot()
-    expect(screen.getByText('INTERROMPU')).toBeInTheDocument()
+    expect(screen.getByTestId('write-slot-live')).toHaveTextContent(/^INTERROMPU$/)
     expect(screen.queryByTestId('write-slot-caret')).toBeNull()
     expect(screen.getByTestId('write-slot-received')).toHaveTextContent('ENGAGÉS')
     fireEvent.click(screen.getByTestId('write-slot-keep'))
@@ -236,5 +240,57 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     expect(screen.getByTestId('write-slot-estimate')).not.toHaveTextContent('OPTION')
     fireEvent.keyDown(consigne(), { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('la trace reste lisible après une interruption et après un échec', () => {
+    setGeneration({ status: 'interrupted', trace: 'Il cache le sang sur la lame.' })
+    const { unmount } = renderSlot()
+    fireEvent.click(screen.getByTestId('write-slot-trace-toggle'))
+    expect(screen.getByTestId('write-slot-trace')).toHaveTextContent('Il cache le sang sur la lame.')
+    unmount()
+    setGeneration({
+      status: 'error',
+      trace: 'Il hésite.',
+      error: { code: 'api_error', message: 'Refus du fournisseur.', elapsedMs: 3000 },
+    })
+    renderSlot()
+    expect(screen.getByTestId('write-slot-live')).toHaveTextContent(/^ÉCHEC$/)
+    expect(screen.getByTestId('write-slot-trace-toggle')).toHaveTextContent('TRACE ▸')
+  })
+
+  it('estimation : même contenu du parent que la requête facturée (issues vers des cartes absentes retirées)', async () => {
+    useGraphStore.setState({
+      layout: { textCards: true, nodes: {} },
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: {
+            id: 'START',
+            speaker: 'Grish',
+            line: 'Bonjour.',
+            choices: [{ choiceId: 'c0', text: 'Forcez.', test: 'Force+Athlétisme:8', testFailureNode: 'node-gone' }],
+          },
+        },
+      ],
+    })
+    renderSlot()
+    await waitFor(() => expect(estimateCost).toHaveBeenCalled())
+    const request = vi.mocked(estimateCost).mock.calls.at(-1)?.[0]
+    expect(JSON.stringify(request?.parent_node_content)).not.toContain('node-gone')
+  })
+
+  it('estimation : déplacer une carte ne relance pas l’estimation', async () => {
+    vi.mocked(estimateCost).mockClear()
+    renderSlot()
+    await waitFor(() => expect(estimateCost).toHaveBeenCalledTimes(1))
+    act(() =>
+      useGraphStore.setState((state) => ({
+        nodes: state.nodes.map((node) => ({ ...node, position: { x: node.position.x + 50, y: node.position.y + 20 } })),
+      })),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(estimateCost).toHaveBeenCalledTimes(1)
   })
 })

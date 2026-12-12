@@ -2,7 +2,7 @@
 title: "Story 20.11 lot B — l'emplacement à écrire, Script et Graphe : taper, ou générer en direct avec trace, interruption et coût"
 type: 'feature'
 created: '2026-12-12'
-status: 'in-progress'
+status: done
 baseline_commit: 'e0477ea2723ad4a1597c64dc93322336280a3196'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -86,9 +86,44 @@ context:
 
 ## Implementation Notes
 
+- Au palier « écrire », le board `Graphe` ne met sur le port d'une réponse ouverte qu'un port pointillé, sans « À ÉCRIRE » : le geste qui y mène à l'emplacement est « Générer » du menu de lâcher du port (`GraphCanvas.handleDropChoiceGenerate`, en scène seulement). « À ÉCRIRE » de la carte au palier « lire » et des lignes d'issue l'ouvrent aussi.
+- L'emplacement du Graphe se pose là où la carte générée viendra (`cardSlotOffset` = `slotChildPosition` − position du parent), comme la carte fantôme du board ; l'ouvrir cadre la carte et l'emplacement ensemble (`bringCardSpanToWriteTier`, un seul `setCenter` : React Flow applique la vue au cadre suivant).
+- Contenu du parent partagé entre estimation et requête facturée : `generateNodeParentContent` (`generationSlice.ts`).
+- Preuve UI headless (Playwright, clé OpenAI vidée, flux simulé) : `tmp/proof-20-11b/` (repos, en écriture avec trace, interrompu, échec, Script au repos et généré par `DummyLLMClient`).
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+Revue du 2026-12-12 (blind, edge-case, verification-gap). « carried » : aucun.
+
+| # | Constat | Verdict | Route | Preuve |
+|---|---|---|---|---|
+| 1 | Interrompre pendant `buildGenerateNodeRequest` laisse partir le POST du job | medium | patch | `start()` ne testait que `generationOf`, pas `status === 'starting'`, avant `createGenerateNodeJob`. |
+| 2 | « Garder » sur un brouillon vide crée une carte vide ; réponses vides du brouillon gardées | medium | patch | `keepWritten` (chemin brouillon) écrivait `draft.line` et `draft.choices` sans filtre. |
+| 3 | `keepWritten` sur `ready` : exception non attrapée si le parent a disparu | medium | patch | `applyGenerateNodeResponse` lève « Nœud parent introuvable » ; `void keepWritten` sans `catch`. |
+| 4 | `complete` dont l'application lève (parent supprimé) passe en `ready` au lieu d'échouer | low | patch | Le `catch` du gestionnaire `complete` retombait sur la branche « dialogue fermé ». |
+| 5 | `cancelled` reçu en `streaming` (POST d'annulation en échec) ignoré | low | patch | `onStopped` n'acceptait que `interrupting`. |
+| 6 | Les touches de l'emplacement de la carte ne remontent plus aux raccourcis globaux | medium | patch | `stopKeys` arrête tout `keydown` ; `useKeyboardShortcuts` écoute `window`. |
+| 7 | L'emplacement de la carte chevauche la colonne suivante | medium | patch | `top: 0` au lieu de la rangée où la carte sera posée (`slotChildPosition`), board `Graphe` : carte fantôme dans la colonne. |
+| 8 | `aria-live` sur tout le corps en écriture : lecteur d'écran noyé | medium | patch | `GenerationBody` porte `aria-live="polite"` sur le texte diffusé et les compteurs. |
+| 9 | « TRACE ▸ » disparaît à l'interruption et à l'erreur | low | patch | `{active && <TraceToggle …/>}`. |
+| 10 | Estimation construite autrement que la requête facturée ; réestimée à chaque déplacement | medium | patch | `useWriteSlotEstimate` n'applique pas `withoutAbsentOutcomes` ni les réglages de `buildGenerateNodeRequest` ; `useMemo` sur `nodes`. |
+| 11 | Palier « lire » : réponses jamais teintées, ligne sans garde `Boolean(line)` | low | patch | `ReadBody` ne pose la teinte que sur la ligne. |
+| 12 | Trous de test (interruption en `starting`, perte réseau, issue visée, fermeture de l'emplacement au `complete`, 429 sous le plafond, teinte « lire » et réponses du Script) | — | patch | Rapport verification-gap, vérifié par lecture des suites citées. |
+| 13 | Clé et cible par index de réponse : une réponse ajoutée ou retirée pendant l'écriture décale la liaison | medium | defer | Même `target_choice_index` que `generateFromNode` avant ce lot ; la fenêtre s'élargit avec la diffusion. |
+| 14 | Aucune vérification de conflit à l'arrivée (cible remplie entre-temps) | medium | defer | Comportement de `applyGenerateNodeResponse` antérieur au lot. |
+| 15 | Provenance et consigne perdues pour « Régénérer » (ancien coût affiché, invite vide) | low | defer | « Régénérer » devient une variante au lot C, qui reprend ce chemin. |
+| 16 | E2E : le flux simulé arrive en un seul corps, l'écriture progressive n'est jamais jouée au navigateur | low | defer | Lot D migre les e2e vers l'emplacement sur client factice. |
+| 17 | Résultat `complete` mal formé | false | reject | Contrat serveur : `complete.result` = réponse de `generate-node` (`graph_generation_stream.py`). |
+| 18 | Échec du POST d'annulation sans message | low | reject | Rare ; le statut revient à « en écriture » et le `complete` suit ; correctif = nouvel état d'interface. |
+| 19 | `received_tokens` absent de la réponse d'annulation | low | reject | Écart d'une image au plus sur le compteur figé. |
+| 20 | « À ÉCRIRE » sans `documentId` n'ouvre rien | false | reject | En scène, le dialogue a toujours un id (créé par l'API avant ouverture). |
+| 21 | `autoFocus` au remontage de la carte vole le focus | low | reject | Il faut taper ailleurs pendant qu'une carte à emplacement ouvert rentre dans la vue ; correctif = état supplémentaire. |
+| 22 | `graphSlot` gardé en changeant de vue | false | reject | Voulu (Always : « Script et Graphe montrent le même état »). |
+| 23 | Pastille `generated.swatch` inutilisée, `data-testid` doublé, repli mort dans `ScriptView` | low | reject | Cosmétique, sans effet utilisateur. |
+| 24 | Pas d'entrée `writeSlotStore` dans `CLAUDE.md` | low | defer→fait | Ajoutée à la livraison (fichier de contexte agent). |
+| 25 | Écart 3 de l'implémentation : au palier « écrire », une réponse ouverte n'a aucun geste vers l'emplacement | medium | patch (fait) | Le board `Graphe` n'y met qu'un port pointillé ; « Générer » du menu de lâcher du port ouvre désormais l'emplacement en scène (`GraphCanvas.handleDropChoiceGenerate`). |
 
 ## Design Notes
 

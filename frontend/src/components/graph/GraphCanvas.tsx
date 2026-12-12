@@ -41,6 +41,7 @@ import {
   precedesCardBlock,
 } from './cardTabOrder'
 import { bringCardIntoView, enterCreatedTextCard, enterTextCard } from './enterTextCard'
+import { openCardWriteSlot } from '../scene/slot/slotModel'
 import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
@@ -721,6 +722,13 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   const handleDropChoiceGenerate = useCallback(async () => {
     if (!dropChoiceMenu || choiceIndexFromDrop === undefined) return
+    // Sur les cartes, le port d'une réponse ouverte n'a pas de « À ÉCRIRE » au palier « écrire »
+    // (board `Graphe`) : ce menu est le geste qui y mène à l'emplacement (story 20.11 lot B).
+    if (textCards) {
+      setDropChoiceMenu(null)
+      openCardWriteSlot(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome ?? null)
+      return
+    }
     if (dropOutcome) {
       // L'issue tirée seule (story 20.8 lot B) : le panneau en dit le coût avant.
       setDropChoiceMenu(null)
@@ -742,7 +750,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     } catch (err) {
       toast(`Erreur lors de la génération: ${getErrorMessage(err)}`, 'error')
     }
-  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, generateFromNode, setSelectedNode, toast])
+  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, textCards, generateFromNode, setSelectedNode, toast])
 
   const handleGenerateFromTestNode = useCallback(
     async (testNodeId: string) => {

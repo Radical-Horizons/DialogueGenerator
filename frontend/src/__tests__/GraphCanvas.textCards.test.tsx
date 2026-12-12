@@ -25,6 +25,7 @@ import { buildSavePayload } from '../store/slices/persistenceSlice'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { revealTallCardViewportY, textCardNodeSize, TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
@@ -428,16 +429,20 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(window.document.querySelector(`.react-flow__node[data-id="${target}"]`)).toContainElement(field)
     })
 
-    it('port d’issue lâché dans le vide, « Générer » : le panneau s’ouvre sur cette issue seule', () => {
+    it('port d’issue lâché dans le vide, « Générer » : l’emplacement s’ouvre sur cette issue seule (20.11 lot B)', () => {
+      useWriteSlotStore.getState().reset()
+      useGraphStore.setState({ documentId: 'scene-drop' })
       renderCanvas()
       drop('choice:c1')
       fireEvent.click(screen.getByRole('button', { name: 'Échec' }))
       fireEvent.click(screen.getByRole('button', { name: /Générer l’issue Échec/ }))
-      expect(useGraphViewStore.getState()).toMatchObject({
-        aiGenerationNodeId: 'START',
-        aiGenerationChoiceIndex: 1,
-        aiGenerationOutcome: 'failure',
+      expect(useWriteSlotStore.getState().graphSlot?.target).toMatchObject({
+        parentNodeId: 'START',
+        choiceIndex: 1,
+        outcome: 'failure',
       })
+      expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
+      useWriteSlotStore.getState().reset()
     })
 
     it('tout écrit : le menu ne propose pas de générer', () => {

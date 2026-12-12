@@ -2,7 +2,7 @@
  * Emplacements à écrire d'une carte, dans le Graphe (story 20.11 lot B, board `Graphe`) : cartes
  * pointillées de 300 px posées à droite de la carte, celle qu'« À ÉCRIRE » a ouverte et toute
  * génération en cours ou finie qui part de cette carte (lancée ici ou depuis le Script).
- * Hors du nœud pour React Flow (`nodrag nowheel nopan`, touches arrêtées) : on y tape sans glisser
+ * Hors du nœud pour React Flow (`nodrag nowheel nopan`, touches de la carte arrêtées) : on y tape sans glisser
  * la carte, zoomer ni la supprimer.
  */
 import type { KeyboardEvent } from 'react'
@@ -15,15 +15,14 @@ import {
   writeSlotKey,
   type WriteSlotTarget,
 } from '../../../store/writeSlotStore'
-import { TEXT_CARD_WIDTH } from '../../../utils/textCardLayout'
 import { redesignText } from '../../../theme/redesignTokens'
 import { enterCreatedTextCard } from '../../graph/enterTextCard'
 import { writeContinuation } from '../script/scriptModel'
 import { WriteSlot } from './WriteSlot'
-import { cardSlotLabel } from './slotModel'
+import { cardSlotLabel, cardSlotOffset } from './slotModel'
 
-/** Écart entre la carte et l'emplacement, dans le repère du graphe. */
-export const CARD_SLOT_GAP_PX = 34
+/** Touches qu'agiraient React Flow ou la carte (sélection, déplacement, suppression). */
+const CARD_KEYS = new Set(['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Delete', 'Backspace'])
 
 /** Clés des emplacements de cette carte, en une chaîne : stable tant qu'aucun n'apparaît ni ne part. */
 function useCardSlotKeys(nodeId: string): string {
@@ -63,6 +62,8 @@ export function CardWriteSlots({
   onClose: () => void
 }) {
   const keys = useCardSlotKeys(nodeId)
+  const parentX = useGraphStore((state) => state.nodes.find((node) => node.id === nodeId)?.position.x)
+  const parentY = useGraphStore((state) => state.nodes.find((node) => node.id === nodeId)?.position.y)
   if (!keys) return null
   const targets = keys
     .split('\n')
@@ -71,9 +72,12 @@ export function CardWriteSlots({
   if (targets.length === 0) return null
 
   const stopKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    // Ni sélection (ENTRÉE, ESPACE), ni déplacement (flèches), ni suppression de la carte.
-    event.stopPropagation()
+    if (CARD_KEYS.has(event.key)) event.stopPropagation()
   }
+  const offset = cardSlotOffset(
+    parentX === undefined || parentY === undefined ? null : { x: parentX, y: parentY },
+    targets.map((entry) => entry.target),
+  )
 
   return (
     <div
@@ -84,8 +88,8 @@ export function CardWriteSlots({
       onDoubleClick={(event) => event.stopPropagation()}
       style={{
         position: 'absolute',
-        top: 0,
-        left: TEXT_CARD_WIDTH + CARD_SLOT_GAP_PX,
+        top: offset.top,
+        left: offset.left,
         display: 'flex',
         flexDirection: 'column',
         gap: 9,

@@ -23,7 +23,8 @@ const tintStyle: CSSProperties = {
   boxDecorationBreak: 'clone',
 }
 
-function Tinted({ on, color, children }: { on: boolean; color?: string; children: ReactNode }) {
+/** Fond « généré » d'un texte reçu tel quel (story 20.11 lot B). */
+export function Tinted({ on, color, children }: { on: boolean; color?: string; children: ReactNode }) {
   if (!on) return <>{children}</>
   return (
     <span data-generated="" style={{ ...tintStyle, ...(color ? { color } : null) }}>

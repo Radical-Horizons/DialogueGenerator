@@ -13,7 +13,7 @@ import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
-import { generatedKey, useWriteSlotStore, writeSlotKey } from '../store/writeSlotStore'
+import { generatedKey, slotChildPosition, useWriteSlotStore, writeSlotKey } from '../store/writeSlotStore'
 import { EMPTY_GENERATION_DRAFT } from '../api/graphGenerationJobs'
 
 vi.mock('../api/costs', () => ({
@@ -204,5 +204,57 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
     renderCard()
     expect(screen.queryByRole('button', { name: 'Écrire la suite de la réponse 01' })).toBeNull()
     expect(screen.queryByTestId('card-write-slot')).toBeNull()
+  })
+
+  it('au palier « lire » : réplique et réponse reçues teintées, réponse retouchée non', () => {
+    act(() =>
+      useWriteSlotStore.setState({
+        generated: {
+          [generatedKey(SCENE, 'START')]: {
+            line: 'Bonjour.',
+            choices: { c0: 'Réparez.', c1: 'Autre texte' },
+            durationMs: 4000,
+            costUsd: 0.01,
+          },
+        },
+      }),
+    )
+    renderCard()
+    expect(screen.getByTestId('graph-node-content')).toHaveAttribute('data-tier', 'read')
+    expect(screen.getByText('Bonjour.').closest('[data-generated]')).not.toBeNull()
+    const choices = screen.getAllByTestId('text-card-choice')
+    expect(choices[0].querySelector('[data-generated]')).toHaveTextContent('Réparez.')
+    expect(choices[1].querySelector('[data-generated]')).toBeNull()
+  })
+
+  it('touches : la carte ne voit ni ENTRÉE ni flèches ni suppression, les raccourcis globaux passent', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    const seen: string[] = []
+    const listener = (event: KeyboardEvent) => seen.push(event.key)
+    window.addEventListener('keydown', listener)
+    try {
+      for (const key of ['Enter', ' ', 'ArrowLeft', 'Delete', 'Backspace']) {
+        fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key })
+      }
+      fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'k', ctrlKey: true })
+    } finally {
+      window.removeEventListener('keydown', listener)
+    }
+    expect(seen).toEqual(['k'])
+  })
+
+  it('placé là où la suite de la réponse sera posée (cartes de la scène), pas sur la colonne suivante', () => {
+    useGraphStore.setState({
+      layout: { textCards: true, nodes: {} },
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 100, y: 40 }, data }],
+    })
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
+    const child = slotChildPosition({ parentNodeId: 'START', choiceIndex: 0 })
+    expect(child).toBeDefined()
+    const block = screen.getByTestId('card-write-slots')
+    expect(block.style.left).toBe(`${child!.x - 100}px`)
+    expect(block.style.top).toBe(`${child!.y - 40}px`)
   })
 })

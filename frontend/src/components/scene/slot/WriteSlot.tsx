@@ -38,7 +38,7 @@ import { ScriptLinkLine, ScriptSpeakerHeader } from '../script/ScriptBlock'
 import { LockIcon, TabBanner, type ScriptSlotHighlight } from '../script/ScriptSlot'
 import { monoText, writeLabel } from '../script/scriptModel'
 import { useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
-import { errorReason } from './slotModel'
+import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
 
 export type WriteSlotVariant = 'script' | 'card'
 
@@ -122,6 +122,22 @@ function DraftChoices({ choices }: { choices: string[] }) {
       ))}
     </ol>
   )
+}
+
+const VISUALLY_HIDDEN: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+}
+
+function spokenStatus(generation: WriteSlotGeneration | null): string {
+  if (!generation) return ''
+  if (ACTIVE_STATUSES.has(generation.status)) return 'EN ÉCRITURE'
+  if (generation.status === 'ready') return 'REÇU'
+  return generation.status === 'error' ? 'ÉCHEC' : 'INTERROMPU'
 }
 
 /** « TRACE ▸ » : absente tant qu'aucune trace n'est arrivée, repliée par défaut. */
@@ -288,7 +304,7 @@ export function WriteSlot({
 
   const sectionStyle: CSSProperties = card
     ? {
-        width: 300,
+        width: CARD_SLOT_WIDTH_PX,
         boxSizing: 'border-box',
         border: `1px ${atRest ? 'dashed' : 'solid'} ${atRest ? redesignNodeBorder.strong : redesignHairline.strong}`,
         borderRadius: 8,
@@ -325,6 +341,10 @@ export function WriteSlot({
       style={sectionStyle}
     >
       {highlight && <TabBanner {...highlight} />}
+      {/* Seul l'état s'annonce : le texte reçu et les compteurs changent à chaque image. */}
+      <span aria-live="polite" data-testid="write-slot-live" style={VISUALLY_HIDDEN}>
+        {spokenStatus(generation)}
+      </span>
       {card ? (
         <span style={{ ...monoText(10, '0.08em'), color: redesignText.secondary }}>{linkText}</span>
       ) : (
@@ -565,10 +585,10 @@ function GenerationBody({
   const caretColor = active ? redesignAccent.base : status === 'error' ? redesignState.error : null
   const hasText = Boolean(generation.draft.line.trim() || generation.draft.choices.some((text) => text.trim()))
   return (
-    <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: variant === 'card' ? 9 : 11 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: variant === 'card' ? 9 : 11 }}>
       <DraftText line={generation.draft.line} caretColor={caretColor} variant={variant} />
       <DraftChoices choices={generation.draft.choices} />
-      {active && <TraceToggle trace={generation.trace} />}
+      <TraceToggle trace={generation.trace} />
       {status === 'error' && generation.error && (
         <div
           role="alert"

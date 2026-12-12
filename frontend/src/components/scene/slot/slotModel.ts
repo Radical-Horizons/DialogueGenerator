@@ -3,9 +3,15 @@
  * le Graphe.
  */
 import { useGraphStore } from '../../../store/graphStore'
-import { useWriteSlotStore, type WriteSlotGeneration, type WriteSlotTarget } from '../../../store/writeSlotStore'
+import {
+  slotChildPosition,
+  useWriteSlotStore,
+  type WriteSlotGeneration,
+  type WriteSlotTarget,
+} from '../../../store/writeSlotStore'
+import { TEXT_CARD_WIDTH } from '../../../utils/textCardLayout'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../../utils/graphEdgeBuilders'
-import { bringCardToWriteTier } from '../../graph/enterTextCard'
+import { bringCardSpanToWriteTier, bringCardToWriteTier } from '../../graph/enterTextCard'
 
 const ERROR_REASONS: Record<string, string> = {
   api_error: 'ERREUR DU FOURNISSEUR',
@@ -38,5 +44,33 @@ export function openCardWriteSlot(nodeId: string, choiceIndex: number, outcome: 
   const speaker = typeof node?.data?.speaker === 'string' ? node.data.speaker : ''
   useWriteSlotStore.getState().openGraphSlot({ parentNodeId: nodeId, choiceIndex, outcome, speaker })
   useGraphStore.getState().setSelectedNode(nodeId)
-  bringCardToWriteTier(nodeId)
+  if (!node) {
+    bringCardToWriteTier(nodeId)
+    return
+  }
+  // L'emplacement est dans la colonne suivante : la carte et lui, ensemble dans la vue.
+  const { left } = cardSlotOffset(node.position, [{ parentNodeId: nodeId, choiceIndex, outcome, speaker }])
+  const from = Math.min(0, left)
+  const to = Math.max(TEXT_CARD_WIDTH, left + CARD_SLOT_WIDTH_PX)
+  bringCardSpanToWriteTier(nodeId, from, to - from)
+}
+
+/** Largeur de l'emplacement dans le Graphe (board `Graphe` : carte pointillée de 300 px). */
+export const CARD_SLOT_WIDTH_PX = 300
+
+/** Écart entre la carte et l'emplacement, dans le repère du graphe. */
+export const CARD_SLOT_GAP_PX = 34
+
+/**
+ * Place du bloc, relative à la carte : là où la suite de la première réponse sera posée (comme la
+ * carte fantôme du board), sinon juste à droite de la carte.
+ */
+export function cardSlotOffset(
+  parentPosition: { x: number; y: number } | null,
+  targets: WriteSlotTarget[],
+): { left: number; top: number } {
+  const first = [...targets].sort((a, b) => (a.choiceIndex ?? -1) - (b.choiceIndex ?? -1))[0]
+  const child = first ? slotChildPosition(first) : undefined
+  if (!child || !parentPosition) return { left: TEXT_CARD_WIDTH + CARD_SLOT_GAP_PX, top: 0 }
+  return { left: child.x - parentPosition.x, top: child.y - parentPosition.y }
 }

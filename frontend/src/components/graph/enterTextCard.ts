@@ -66,6 +66,37 @@ export function bringCardIntoView(nodeId: string): boolean {
 }
 
 /**
+ * Comme `bringCardToWriteTier`, pour la carte et une bande à sa droite (l'emplacement à écrire,
+ * story 20.11 lot B) : `from` et `width` relatifs au bord gauche de la carte. Un seul `setCenter`,
+ * car React Flow applique la vue au cadre suivant (`getViewport` serait encore l'ancienne).
+ * Déjà entières au palier « écrire » : la vue ne bouge pas.
+ */
+export function bringCardSpanToWriteTier(nodeId: string, from: number, width: number): void {
+  const { reactFlowInstance: instance, canvasElement } = useGraphViewStore.getState()
+  if (!instance || typeof instance.getViewport !== 'function') return
+  const card = cardBox(nodeId)
+  if (!card) return
+  const viewport = instance.getViewport()
+  const zoom = viewport.zoom >= ZOOM_TIER_WRITE_MIN ? viewport.zoom : 1
+  const paneWidth = canvasElement?.clientWidth ?? 0
+  const paneHeight = canvasElement?.clientHeight ?? 0
+  const box = { ...card, x: card.x + from, width }
+  if (zoom === viewport.zoom && paneWidth && paneHeight) {
+    const left = box.x * zoom + viewport.x
+    const top = box.y * zoom + viewport.y
+    const right = left + box.width * zoom
+    const bottom = top + Math.min(box.height * zoom, paneHeight - 2 * VIEW_MARGIN_PX)
+    if (left >= 0 && top >= 0 && right <= paneWidth && bottom <= paneHeight) return
+  }
+  const center = centerOn(box, zoom, paneHeight)
+  // Plus large que la vue : le bord gauche (la carte) à la marge.
+  if (paneWidth && box.width * zoom > paneWidth - 2 * VIEW_MARGIN_PX) {
+    center.x = box.x + (paneWidth / 2 - VIEW_MARGIN_PX) / zoom
+  }
+  instance.setCenter(center.x, center.y, { zoom, duration: 0 })
+}
+
+/**
  * Sous le palier « écrire », la vue passe à 100 % centrée sur la carte ; au-dessus, une carte qui
  * n'est pas entière dans la vue y est centrée (plus haute que la vue : son haut vient en haut).
  */

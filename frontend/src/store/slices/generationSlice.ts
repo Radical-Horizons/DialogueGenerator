@@ -189,33 +189,16 @@ function releaseGenerating(
   if (isDialogueOpen(origin, get())) set({ isGenerating: false })
 }
 
-/** Demande `generate-node` construite comme une génération du graphe, avec ce qu'il faut pour l'appliquer. */
-export interface BuiltGenerateNodeRequest {
-  request: GenerateNodeRequest
-  contextSelections: Record<string, unknown>
-  llmModelIdentifier: string | undefined
-  targetChoiceIndex: number | null
-  generateAllChoices: boolean
-  onBatchProgress: ((current: number, total: number) => void) | undefined
-}
-
 /**
- * Construit la demande d'une suite depuis `parentNodeId` : fiche de scène, Réglages, modèle de
- * session, réponse et issue visées. Partagée par `generateFromNode` (appel d'un bloc) et
- * l'emplacement à écrire (job diffusé, story 20.11 lot B) : même prompt des deux côtés.
+ * Contenu du parent tel que l'envoie une génération du graphe : issues vers des cartes absentes
+ * retirées (cartes de la scène), barre de test enrichie de sa réplique, test vide retiré.
+ * Synchrone : l'estimation de l'emplacement à écrire (story 20.11 lot B) envoie le même.
  */
-export async function buildGenerateNodeRequest(
-  get: () => GraphState,
-  parentNodeId: string,
-  instructions: string,
-  options: Record<string, unknown>,
-): Promise<BuiltGenerateNodeRequest> {
-  const state = get()
-  const parentNode = state.nodes.find((n) => n.id === parentNodeId)
-  if (!parentNode) {
-    throw new Error(`Nœud parent ${parentNodeId} introuvable`)
-  }
-
+export function generateNodeParentContent(
+  state: Pick<GraphState, 'nodes' | 'layout'>,
+  parentNode: Node,
+): Record<string, unknown> {
+  const parentNodeId = parentNode.id
   // Si on génère depuis un TestNode, enrichir le contenu avec les infos du DialogueNode parent
   let parentNodeContent = isTextCardsWorkingLayout(state.layout)
     ? withoutAbsentOutcomes(parentNode, new Set(state.nodes.map((n) => n.id))).data
@@ -248,6 +231,39 @@ export async function buildGenerateNodeRequest(
       }
     }
   }
+
+  // Ne pas envoyer de test vide pour un choix (évite 422 après suppression du TestNode)
+  return normalizeParentContentForGeneration(parentNodeContent)
+}
+
+/** Demande `generate-node` construite comme une génération du graphe, avec ce qu'il faut pour l'appliquer. */
+export interface BuiltGenerateNodeRequest {
+  request: GenerateNodeRequest
+  contextSelections: Record<string, unknown>
+  llmModelIdentifier: string | undefined
+  targetChoiceIndex: number | null
+  generateAllChoices: boolean
+  onBatchProgress: ((current: number, total: number) => void) | undefined
+}
+
+/**
+ * Construit la demande d'une suite depuis `parentNodeId` : fiche de scène, Réglages, modèle de
+ * session, réponse et issue visées. Partagée par `generateFromNode` (appel d'un bloc) et
+ * l'emplacement à écrire (job diffusé, story 20.11 lot B) : même prompt des deux côtés.
+ */
+export async function buildGenerateNodeRequest(
+  get: () => GraphState,
+  parentNodeId: string,
+  instructions: string,
+  options: Record<string, unknown>,
+): Promise<BuiltGenerateNodeRequest> {
+  const state = get()
+  const parentNode = state.nodes.find((n) => n.id === parentNodeId)
+  if (!parentNode) {
+    throw new Error(`Nœud parent ${parentNodeId} introuvable`)
+  }
+
+  const normalizedContent = generateNodeParentContent(state, parentNode)
 
   // La fiche de scène est la seule source de PNJ, PJ, lieu, brief, fiches, tons et profil.
   get().ensureSceneStored()
@@ -284,8 +300,6 @@ export async function buildGenerateNodeRequest(
 
   const overlay = useGenerationStore.getState().contextDroppingRulesOverlay
   const dialogueIdForCosts = state.dialogueMetadata.filename || undefined
-  // Ne pas envoyer de test vide pour un choix (évite 422 après suppression du TestNode)
-  const normalizedContent = normalizeParentContentForGeneration(parentNodeContent)
   const dialogueNodesForApi = serializeDialogueNodesForApi(state.nodes)
   // Sans profil, aucune attente : l'envoi reste immédiat.
   const authorProfile = generation.authorProfileId
