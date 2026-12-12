@@ -304,7 +304,6 @@ export function useBatchGenerateFromNodes(
           const result = await generateFromNode(parentId, '', {
             llm_model_identifier: useLLMStore.getState().model,
             generate_all_choices: true,
-            choices_mode: 'capped',
             onBatchProgress: (j: number, k: number) => {
               setProgress({
                 current: index,
@@ -427,7 +426,6 @@ export function useBatchGenerateFromNodes(
         parents: specs,
         dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
         llm_model_identifier: useLLMStore.getState().model,
-        choices_mode: 'capped',
         ...currentGraphGenerationSettings(sceneGenerationFor(specs[0].parent_node_id).maxContextTokens),
         ...(resumeJobId ? { resume_job_id: resumeJobId } : {}),
       })

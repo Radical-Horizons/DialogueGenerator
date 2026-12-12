@@ -58,6 +58,40 @@ def resolve_canonical_name_from_catalog(name: Optional[str], catalog: Sequence[s
     return str(name).strip()
 
 
+def split_scene_place(
+    scene_location: Optional[Dict[str, Any]],
+    context_builder: Any,
+) -> Optional[Dict[str, Any]]:
+    """Range le lieu d'une fiche de scène en région + sous-lieu (story 20.27 lot C).
+
+    La fiche porte un seul lieu (``{"lieu": X}``). Quand X est un sous-lieu d'une région de
+    scène du GDD, la génération reçoit ``{"lieu": région, "sous_lieu": X}``, comme la page
+    Générer avec ses deux sélecteurs. Un ``sous_lieu`` déjà posé, une région ou un lieu
+    inconnu restent tels quels ; la première région qui contient X l'emporte.
+
+    Args:
+        scene_location: ``scene_location`` de la sélection (peut être absent).
+        context_builder: ContextBuilder (régions et sous-lieux de scène), ``None`` = inchangé.
+
+    Returns:
+        Le lieu rangé, ou ``scene_location`` inchangé.
+    """
+    if not isinstance(scene_location, dict) or context_builder is None:
+        return scene_location
+    place = scene_location.get("lieu")
+    if scene_location.get("sous_lieu") or not isinstance(place, str) or not place.strip():
+        return scene_location
+    key = normalize_character_name(place)
+    regions = context_builder.get_scene_region_names() or []
+    if any(normalize_character_name(region) == key for region in regions):
+        return scene_location
+    for region in regions:
+        for name in context_builder.get_scene_sub_location_names(region) or []:
+            if normalize_character_name(name) == key:
+                return {**scene_location, "lieu": region, "sous_lieu": name}
+    return scene_location
+
+
 def infer_parent_location_for_scene(
     sous_lieu: str,
     npc_speaker_id: str,
@@ -318,3 +352,35 @@ def enrich_context_selections_for_scene(
     data.characters_full = order_scene_character_names(sorted(full_set), dramatis)
     data.characters_excerpt = order_scene_character_names(sorted(excerpt_set), dramatis)
     return data
+
+
+def _with_region_excerpt(context_selections: Dict[str, Any], region: str) -> Dict[str, Any]:
+    """Ajoute la région du lieu en extrait, si sa fiche n'est pas déjà dans la sélection.
+
+    Avec un contexte GDD, le prompt ne nomme le lieu que par ses fiches : sans elle, la région
+    rangée par :func:`split_scene_place` ne servirait qu'à l'empreinte du contexte.
+    """
+    full = context_selections.get("locations_full") or []
+    excerpt = context_selections.get("locations_excerpt") or []
+    if region in full or region in excerpt:
+        return context_selections
+    return {**context_selections, "locations_excerpt": [*excerpt, region]}
+
+
+def place_scene_selections(context_selections: Dict[str, Any], context_builder: Any) -> Dict[str, Any]:
+    """Range le lieu de la fiche en région + sous-lieu et met la région en extrait.
+
+    Commun aux générations du graphe et à expand-tree (story 20.27 lot C).
+
+    Args:
+        context_selections: Sélections de contexte (dict) de la requête.
+        context_builder: Builder GDD, pour reconnaître régions et sous-lieux.
+
+    Returns:
+        Les sélections, inchangées si le lieu n'a rien à ranger.
+    """
+    place = split_scene_place(context_selections.get("scene_location"), context_builder)
+    if place is context_selections.get("scene_location"):
+        return context_selections
+    return _with_region_excerpt({**context_selections, "scene_location": place}, place["lieu"])
+

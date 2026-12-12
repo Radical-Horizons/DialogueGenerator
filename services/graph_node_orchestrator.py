@@ -228,6 +228,13 @@ def _with_dialogue_reference(
     return render
 
 
+def _prompt_max_choices(max_choices: Optional[int], choices_mode: ChoicesMode) -> Optional[int]:
+    """Plafond de réponses à mettre au prompt : ``None`` en mode libre, 0 reste 0."""
+    if max_choices == 0:
+        return 0
+    return None if choices_mode == "free" else max_choices
+
+
 class GraphNodeOrchestrator:
     """Orchestre la génération de nœuds selon le mode demandé.
 
@@ -256,10 +263,12 @@ class GraphNodeOrchestrator:
         author_profile: Optional[str],
         llm_model_identifier: Optional[str],
         max_context_tokens: Optional[int] = None,
+        game_rules: Optional[str] = None,
     ) -> Optional[PromptRenderer]:
         """Contexte GDD + catalogues résolus une fois pour tous les appels de la requête.
 
         ``max_context_tokens`` absent = budget AUTO (plafond serveur de la fabrique).
+        ``game_rules`` : règles du jeu des Réglages, rendues dans le contrat du prompt.
         """
         if self._prompt_context_factory is None or not context_selections:
             return None
@@ -271,6 +280,7 @@ class GraphNodeOrchestrator:
             scene_instruction=scene_instruction,
             narrative_tags=narrative_tags,
             author_profile=author_profile,
+            game_rules=game_rules,
             llm_model_identifier=llm_model_identifier,
             max_context_tokens=max_context_tokens or Defaults.CONTEXT_TOKENS,
         )
@@ -299,12 +309,15 @@ class GraphNodeOrchestrator:
         author_profile: Optional[str] = None,
         max_context_tokens: Optional[int] = None,
         target_outcome: Optional[str] = None,
+        game_rules: Optional[str] = None,
     ) -> GenerationResult:
         """Point d'entrée unique – dispatche vers le bon mode de génération.
 
         ``context_selections`` (sélection enrichie pour la scène) est rendu en contexte
         GDD + catalogues dans chaque prompt, comme pour le flux « Générer ».
         ``target_outcome`` n'écrit que cette issue d'un choix testé (ou d'une barre de test).
+        ``game_rules`` et ``system_prompt_override`` viennent des Réglages (story 20.27) ;
+        une surcharge vide vaut le prompt système du serveur.
 
         Raises:
             ValueError: Paramètres incohérents (pas de choix pour batch, index invalide,
@@ -343,6 +356,7 @@ class GraphNodeOrchestrator:
             author_profile=author_profile,
             llm_model_identifier=llm_model_identifier,
             max_context_tokens=max_context_tokens,
+            game_rules=game_rules,
         )
         render_prompt = _with_dialogue_reference(
             render_prompt,
@@ -352,6 +366,8 @@ class GraphNodeOrchestrator:
                 player_choice_label=choice_label,
             ),
         )
+        if system_prompt_override is not None and not system_prompt_override.strip():
+            system_prompt_override = None
         if system_prompt_override is None and self._prompt_context_factory is not None:
             system_prompt_override = self._prompt_context_factory.default_system_prompt()
 
@@ -394,6 +410,7 @@ class GraphNodeOrchestrator:
                     player_choice_label=choice_label,
                     render_prompt=render_prompt,
                     target_outcome=target_outcome,
+                    max_choices=_prompt_max_choices(max_choices, effective_choices_mode),
                 )
                 if result is not None:
                     return result
@@ -518,6 +535,7 @@ class GraphNodeOrchestrator:
         player_choice_label: str = DEFAULT_PLAYER_CHARACTER,
         render_prompt: Optional[PromptRenderer] = None,
         target_outcome: Optional[str] = None,
+        max_choices: Optional[int] = None,
     ) -> Optional[GenerationResult]:
         """Retourne ``None`` si l'ID du test-node n'est pas parseable (fallback normal).
 
@@ -570,6 +588,7 @@ class GraphNodeOrchestrator:
             player_choice_label=player_choice_label,
             render_prompt=render_prompt,
             outcomes=outcomes,
+            max_choices=max_choices,
         )
 
         generated_nodes = result["nodes"]
@@ -630,6 +649,7 @@ class GraphNodeOrchestrator:
                 player_choice_label=player_choice_label,
                 render_prompt=render_prompt,
                 target_outcome=target_outcome,
+                max_choices=_prompt_max_choices(max_choices, choices_mode),
             )
 
         choice_text = choice_data.get("text", "")
@@ -670,6 +690,7 @@ class GraphNodeOrchestrator:
         player_choice_label: str = DEFAULT_PLAYER_CHARACTER,
         render_prompt: Optional[PromptRenderer] = None,
         target_outcome: Optional[str] = None,
+        max_choices: Optional[int] = None,
     ) -> GenerationResult:
         outcomes = _outcomes_to_write(choice_data, target_outcome)
         choice_content = UnityDialogueChoiceContent.model_validate(choice_data)
@@ -686,6 +707,7 @@ class GraphNodeOrchestrator:
             player_choice_label=player_choice_label,
             render_prompt=render_prompt,
             outcomes=outcomes,
+            max_choices=max_choices,
         )
 
         generated_nodes = result["nodes"]

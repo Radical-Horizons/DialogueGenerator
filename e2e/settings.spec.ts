@@ -4,6 +4,8 @@
  * (relu par GET, restauré dans `finally` : le budget e2e est celui du compte admin local) ; le
  * modèle par défaut est celui de MODÈLE dans la barre d'état de la scène.
  * « réglages du budget » (budget atteint) est couvert par Vitest, pas joué ici.
+ * Lot C : les règles du jeu des scènes s'enregistrent seules dans la préférence du compte
+ * (relue par GET, restaurée dans `finally`).
  */
 import { test, expect } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -84,5 +86,37 @@ test.describe('Réglages (story 20.27)', () => {
     await expect(page.getByTestId('scene-model-button')).toContainText(next.label.toUpperCase(), {
       timeout: E2E_MS.graphLoad,
     })
+  })
+
+  test('génération des scènes : règles du jeu enregistrées seules dans la préférence du compte', async ({
+    page,
+    request,
+  }) => {
+    const url = `${API_BASE}/api/v1/users/me/settings/generation`
+    const before = (await (await request.get(url)).json()) as Record<string, unknown>
+    const marker = `Règle e2e ${Date.now()}`
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/reglages?section=modeles')
+      const rules = page.getByLabel('Règles du jeu')
+      await expect(rules).toBeVisible({ timeout: E2E_MS.ui })
+      await rules.fill(marker)
+      await expect(page.getByTestId('settings-save-state')).toHaveText(/ENREGISTRÉ · \d{2}:\d{2}/, {
+        timeout: E2E_MS.ui,
+      })
+      const saved = (await (await request.get(url)).json()) as {
+        scene_generation?: { game_rules?: string }
+      }
+      expect(saved.scene_generation?.game_rules).toBe(marker)
+    } finally {
+      const previous = before.scene_generation ?? {
+        game_rules: null,
+        system_prompt: null,
+        choices: { mode: 'free' },
+        max_completion_tokens: null,
+      }
+      const restored = await request.put(url, { data: { scene_generation: previous } })
+      expect(restored.ok()).toBe(true)
+    }
   })
 })

@@ -17,6 +17,7 @@ import {
   reconcileStructuredPromptTotals,
   rebuildContextFromEntityCache,
 } from '../utils/structuredPromptMerge'
+import { defaultGameRules } from '../utils/defaultGameRules'
 
 /** Un delta du flux SSE ; `sequence` absent pour les flux non numérotés. */
 export interface StreamChunkItem {
@@ -175,12 +176,6 @@ const defaultSceneSelection: SceneSelection = {
 }
 
 const defaultDialogueStructure: string[] = ['PNJ', 'PJ', 'Stop', '', '', '']
-const defaultGameRules = [
-  'Influence et Respect ne doivent être utilisés que si la relation avec le PNJ le justifie.',
-  'Axes de réputation disponibles: Admiration, Prestige, Crainte.',
-  'Quand c’est pertinent, proposer des choix liés aux traits requis et aux gains systémiques plutôt que de les injecter artificiellement.',
-  'Viser un équilibre raisonnable entre options sociales (Influence/Respect), à effets de réputation et neutres selon la scène.',
-].join('\n')
 
 export const useGenerationStore = create<GenerationState>((set) => ({
   sceneSelection: defaultSceneSelection,
@@ -610,5 +605,3 @@ export function getAppliedTemplateLogFields(): {
     ...(appliedTemplateName ? { template_name: appliedTemplateName } : {}),
   }
 }
-
-

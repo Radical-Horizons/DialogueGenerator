@@ -177,6 +177,7 @@ class BatchNodeGenerationService:
         narrative_tags: Optional[List[str]] = None,
         author_profile: Optional[str] = None,
         max_context_tokens: Optional[int] = None,
+        game_rules: Optional[str] = None,
     ) -> BatchNodeGenerationReport:
         """Génère séquentiellement pour chaque parent (échec partiel toléré).
 
@@ -200,6 +201,7 @@ class BatchNodeGenerationService:
             narrative_tags: Tons de la scène, communs à tous les parents.
             author_profile: Directives d'auteur de la scène, communes à tous les parents.
             max_context_tokens: Budget de contexte de la fiche de scène (absent = AUTO).
+            game_rules: Règles du jeu des Réglages, communes à tous les parents.
 
         Returns:
             Rapport agrégé (items par parent + compteurs).
@@ -258,6 +260,7 @@ class BatchNodeGenerationService:
                     narrative_tags=narrative_tags,
                     author_profile=author_profile,
                     max_context_tokens=max_context_tokens,
+                    game_rules=game_rules,
                 )
                 fp = (
                     await asyncio.to_thread(fingerprint_for, raw_ctx)

@@ -13,6 +13,8 @@ import {
   USER_SETTING_STORAGE_KEYS,
 } from './useUserSettingsSync'
 import type { UserResponse } from '../types/api'
+import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
+import { defaultSceneGenerationSettings } from '../utils/sceneGenerationSettings'
 
 vi.mock('../api/userSettings', () => ({
   getAllUserSettings: vi.fn(),
@@ -136,4 +138,49 @@ describe('user settings synchronization', () => {
     queueUserSettingUpdate('generation', 'author_profile', 'x')
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
   })
+
+  it('réglages des scènes : la préférence du compte arrive dans le store et la copie locale', async () => {
+    vi.mocked(getAllUserSettings).mockResolvedValue({
+      context: {},
+      generation: {
+        scene_generation: {
+          game_rules: 'Règle du compte',
+          system_prompt: null,
+          choices: { mode: 'capped', max: 2 },
+          max_completion_tokens: 3000,
+        },
+      },
+    })
+
+    await synchronizeUserSettings(writer)
+
+    expect(useSceneGenerationSettingsStore.getState().settings).toEqual({
+      gameRules: 'Règle du compte',
+      systemPrompt: null,
+      choices: { mode: 'capped', max: 2 },
+      maxCompletionTokens: 3000,
+    })
+    expect(localStorage.getItem(USER_SETTING_STORAGE_KEYS.sceneGeneration)).toContain('Règle du compte')
+  })
+
+  it('réglages des scènes : un autre compte sans préférence ne reprend pas ceux du précédent', async () => {
+    localStorage.setItem(SETTINGS_OWNER_STORAGE_KEY, 'autre-compte')
+    localStorage.setItem(
+      USER_SETTING_STORAGE_KEYS.sceneGeneration,
+      JSON.stringify({ game_rules: 'Règle de l’autre', system_prompt: 'Prompt de l’autre', choices: { mode: 'free' }, max_completion_tokens: null }),
+    )
+    useSceneGenerationSettingsStore.setState({
+      settings: { ...defaultSceneGenerationSettings(), gameRules: 'Règle de l’autre', systemPrompt: 'Prompt de l’autre' },
+    })
+    vi.mocked(getAllUserSettings).mockResolvedValue({ context: {}, generation: {} })
+
+    await synchronizeUserSettings(writer)
+
+    expect(useSceneGenerationSettingsStore.getState().settings).toEqual(defaultSceneGenerationSettings())
+    expect(putUserSettingsNamespace).not.toHaveBeenCalledWith(
+      'generation',
+      expect.objectContaining({ scene_generation: expect.anything() }),
+    )
+  })
 })
+

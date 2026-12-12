@@ -1,9 +1,10 @@
 /**
  * Écran Réglages (story 20.27, lot A) : une fonction déplacée de l'ancienne modale Options par
- * test, la matrice du quota, la section lue dans l'URL et l'invité.
+ * test, la matrice du quota, la section lue dans l'URL et l'invité. Lot C : la matrice des
+ * réglages de génération des scènes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
@@ -23,6 +24,12 @@ vi.mock('../../api/gddNotionSync', () => ({
 vi.mock('../../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
   invalidateContextFieldsCache: vi.fn().mockResolvedValue(undefined),
+  getDefaultSystemPrompt: vi.fn().mockResolvedValue({ prompt: 'PROMPT DU SERVEUR' }),
+}))
+vi.mock('../../api/userSettings', () => ({
+  getAllUserSettings: vi.fn().mockResolvedValue({}),
+  getUserSettingsNamespace: vi.fn().mockResolvedValue({}),
+  putUserSettingsNamespace: vi.fn(),
 }))
 vi.mock('../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
 vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
@@ -50,6 +57,10 @@ import { listGddFiches } from '../../api/gddFiches'
 import { getGddFullSyncCheckpoint } from '../../api/gddNotionSync'
 import { invalidateContextFieldsCache } from '../../api/config'
 import { listUnityDialogues } from '../../api/unityDialogues'
+import { putUserSettingsNamespace } from '../../api/userSettings'
+import { defaultGameRules } from '../../utils/defaultGameRules'
+import { useSceneGenerationSettingsStore } from '../../store/sceneGenerationSettingsStore'
+import { defaultSceneGenerationSettings } from '../../utils/sceneGenerationSettings'
 import { SettingsPage, SETTINGS_GUEST_TEXT } from './SettingsPage'
 
 const BUDGET = { quota: 100, amount: 10, remaining: 90, percentage: 10 }
@@ -129,6 +140,9 @@ beforeEach(() => {
   contextActions.getPreview.mockResolvedValue({ preview: 'PERSONNAGE : Grish', tokens: 1234 })
   useContextConfigStore.setState({ ...contextActions, organization: 'default' })
   useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS, loadModels: vi.fn().mockResolvedValue(undefined) })
+  vi.mocked(putUserSettingsNamespace).mockImplementation(async (_namespace, settings) => settings)
+  useSceneGenerationSettingsStore.setState({ settings: defaultSceneGenerationSettings() })
+  localStorage.removeItem('dialogueGenerator.sceneGeneration.v1')
   setUser('writer')
 })
 
@@ -351,6 +365,134 @@ describe('SettingsPage — Raccourcis et Compte', () => {
     renderPage('/reglages?section=compte')
     await screen.findByTestId('settings-username')
     expect(screen.queryByRole('link', { name: 'Administration' })).toBeNull()
+  })
+})
+
+describe('SettingsPage — génération des scènes (story 20.27 lot C)', () => {
+  const scenePut = () =>
+    vi.mocked(putUserSettingsNamespace).mock.calls.map(
+      ([namespace, settings]) => [namespace, (settings as Record<string, unknown>).scene_generation],
+    )
+
+  it('règles modifiées : une préférence écrite 800 ms après la dernière frappe, ENREGISTRÉ', async () => {
+    renderPage()
+    const rules = await screen.findByLabelText('Règles du jeu')
+    expect(rules).toHaveValue(defaultGameRules)
+    fireEvent.change(rules, { target: { value: 'Une' } })
+    fireEvent.change(rules, { target: { value: 'Une règle maison.' } })
+    expect(putUserSettingsNamespace).not.toHaveBeenCalled()
+    await waitFor(() => expect(saveState()).toHaveTextContent(/^ENREGISTRÉ · \d{2}:\d{2}$/), { timeout: 2000 })
+    expect(scenePut()).toEqual([
+      [
+        'generation',
+        {
+          game_rules: 'Une règle maison.',
+          system_prompt: null,
+          choices: { mode: 'free' },
+          max_completion_tokens: null,
+        },
+      ],
+    ])
+    expect(useSceneGenerationSettingsStore.getState().settings.gameRules).toBe('Une règle maison.')
+  })
+
+  it('échec de l’enregistrement : NON ENREGISTRÉ, saisie gardée', async () => {
+    vi.mocked(putUserSettingsNamespace).mockRejectedValue(new Error('Serveur indisponible'))
+    renderPage()
+    const rules = await screen.findByLabelText('Règles du jeu')
+    fireEvent.change(rules, { target: { value: 'Règle gardée' } })
+    fireEvent.blur(rules)
+    await waitFor(() => expect(saveState()).toHaveTextContent('NON ENREGISTRÉ · Serveur indisponible'))
+    expect(rules).toHaveValue('Règle gardée')
+    expect(localStorage.getItem('dialogueGenerator.sceneGeneration.v1')).toContain('Règle gardée')
+  })
+
+  it('plafond 3 : enregistré, le choix « Plafonné » part tout de suite', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByLabelText('Plafonné à'))
+    await waitFor(() => expect(putUserSettingsNamespace).toHaveBeenCalledTimes(1))
+    expect(scenePut()[0][1]).toMatchObject({ choices: { mode: 'capped', max: 3 } })
+    fireEvent.change(screen.getByLabelText('Plafond de réponses'), { target: { value: '5' } })
+    await waitFor(() => expect(putUserSettingsNamespace).toHaveBeenCalledTimes(2), { timeout: 2000 })
+    expect(scenePut()[1][1]).toMatchObject({ choices: { mode: 'capped', max: 5 } })
+  })
+
+  it.each([
+    ['Plafond de réponses', '9', 'Entre 0 et 8 réponses.'],
+    ['Longueur maximale (tokens)', '50', 'Entre 100 et'],
+  ])('%s = %s : dit en place, rien n’est envoyé', async (label, value, message) => {
+    renderPage()
+    if (label === 'Plafond de réponses') fireEvent.click(await screen.findByLabelText('Plafonné à'))
+    await waitFor(() => expect(saveState()).not.toHaveTextContent('ENREGISTREMENT'))
+    vi.mocked(putUserSettingsNamespace).mockClear()
+    const input = await screen.findByLabelText(label)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.blur(input)
+    expect(within(screen.getByTestId('settings-block-scene-generation')).getByRole('alert')).toHaveTextContent(message)
+    expect(saveState()).toHaveTextContent(/^NON ENREGISTRÉ · /)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(putUserSettingsNamespace).not.toHaveBeenCalled()
+  })
+
+  it('longueur 2000, prompt système vidé : enregistrés, « Rétablir » rend les règles par défaut', async () => {
+    useSceneGenerationSettingsStore.setState({
+      settings: { ...defaultSceneGenerationSettings(), gameRules: 'Autre', systemPrompt: 'Mon prompt' },
+    })
+    renderPage()
+    fireEvent.change(await screen.findByLabelText('Longueur maximale (tokens)'), { target: { value: '2000' } })
+    const prompt = screen.getByLabelText('Prompt système')
+    expect(prompt).toHaveValue('Mon prompt')
+    fireEvent.change(prompt, { target: { value: '' } })
+    fireEvent.blur(prompt)
+    await waitFor(() => expect(putUserSettingsNamespace).toHaveBeenCalled())
+    expect(scenePut().at(-1)?.[1]).toMatchObject({ max_completion_tokens: 2000, system_prompt: null })
+
+    const block = screen.getByTestId('settings-block-scene-generation')
+    fireEvent.click(within(block).getAllByRole('button', { name: 'Rétablir' })[0])
+    expect(screen.getByLabelText('Règles du jeu')).toHaveValue(defaultGameRules)
+    await waitFor(() => expect(scenePut().at(-1)?.[1]).toMatchObject({ game_rules: defaultGameRules }))
+    expect(await screen.findByTestId('scene-server-system-prompt')).toHaveTextContent('PROMPT DU SERVEUR')
+  })
+
+  it('nombre invalide : les règles tapées à côté s’enregistrent quand même', async () => {
+    renderPage()
+    fireEvent.change(await screen.findByLabelText('Longueur maximale (tokens)'), { target: { value: '50' } })
+    const rules = screen.getByLabelText('Règles du jeu')
+    fireEvent.change(rules, { target: { value: 'Règle gardée malgré tout' } })
+    fireEvent.blur(rules)
+
+    await waitFor(() => expect(putUserSettingsNamespace).toHaveBeenCalledTimes(1))
+    expect(scenePut()[0][1]).toMatchObject({ game_rules: 'Règle gardée malgré tout', max_completion_tokens: null })
+    await waitFor(() => expect(saveState()).toHaveTextContent(/^NON ENREGISTRÉ · Entre 100 et/))
+  })
+
+  it('plafond invalide puis revenu à la valeur enregistrée : ENREGISTRÉ, rien envoyé', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByLabelText('Plafonné à'))
+    await waitFor(() => expect(saveState()).toHaveTextContent(/^ENREGISTRÉ · /))
+    vi.mocked(putUserSettingsNamespace).mockClear()
+    const cap = screen.getByLabelText('Plafond de réponses')
+    fireEvent.change(cap, { target: { value: '9' } })
+    expect(saveState()).toHaveTextContent(/^NON ENREGISTRÉ · /)
+    fireEvent.change(cap, { target: { value: '3' } })
+    fireEvent.blur(cap)
+
+    expect(saveState()).toHaveTextContent(/^ENREGISTRÉ$/)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(putUserSettingsNamespace).not.toHaveBeenCalled()
+  })
+
+  it('préférence du compte arrivée après l’ouverture : le formulaire la suit', async () => {
+    renderPage()
+    const rules = await screen.findByLabelText('Règles du jeu')
+    act(() => {
+      useSceneGenerationSettingsStore.getState().setLocal({
+        ...defaultSceneGenerationSettings(),
+        gameRules: 'Règle du compte',
+      })
+    })
+    expect(rules).toHaveValue('Règle du compte')
+    expect(putUserSettingsNamespace).not.toHaveBeenCalled()
   })
 })
 

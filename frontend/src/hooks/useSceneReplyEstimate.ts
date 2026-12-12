@@ -15,6 +15,8 @@ import { findPlaythroughStartNode } from '../utils/scenarioPlaythroughEngine'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { useSceneGeneration } from './useSceneSheet'
 import { graphGenerationSettings } from '../utils/graphGenerationSettings'
+import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
+import type { SceneGenerationSettings } from '../utils/sceneGenerationSettings'
 
 export const SCENE_ESTIMATE_DEBOUNCE_MS = 400
 
@@ -64,6 +66,8 @@ export interface SceneRequestSpec {
   brief: string
   tags?: string[]
   profile?: string
+  /** Réglages › Génération des scènes : leur changement relance estimation et aperçu. */
+  scene?: SceneGenerationSettings
 }
 
 /** Requête d'estimation (et d'aperçu) d'une suite de `spec.parentId` ; `null` si le nœud a disparu. */
@@ -87,6 +91,7 @@ export function buildSceneEstimateRequest(spec: SceneRequestSpec): EstimateCostR
       maxContextTokens: spec.budget,
       model: spec.model,
       reasoningEffort: spec.effort,
+      scene: spec.scene,
     }),
   }
 }
@@ -100,6 +105,7 @@ export function useSceneRequestKey(enabled: boolean, parentId: string | null): s
   const model = useLLMStore((s) => s.model)
   const effort = useLLMStore((s) => s.reasoningEffort)
   const documentId = useGraphStore((s) => s.documentId)
+  const scene = useSceneGenerationSettingsStore((s) => s.settings)
   return useMemo(() => {
     if (!enabled || !parentId) return null
     const spec: SceneRequestSpec = {
@@ -114,9 +120,10 @@ export function useSceneRequestKey(enabled: boolean, parentId: string | null): s
       brief: generation.brief,
       tags: generation.narrativeTags,
       profile: generation.authorProfile,
+      scene,
     }
     return JSON.stringify(spec)
-  }, [enabled, parentId, documentId, model, effort, generation])
+  }, [enabled, parentId, documentId, model, effort, generation, scene])
 }
 
 export interface SceneReplyEstimate {

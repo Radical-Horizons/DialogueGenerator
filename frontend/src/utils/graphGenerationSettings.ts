@@ -1,7 +1,9 @@
 /**
- * Réglages envoyés par toutes les générations du graphe (story 20.25) : budget de contexte de
- * la fiche de scène et raisonnement de session. generate-node, régénération, lot et estimation
- * passent par ici : ce que montre le tiroir Contexte est ce que la génération envoie.
+ * Réglages envoyés par toutes les générations du graphe : budget de contexte de la fiche de
+ * scène et raisonnement de session (story 20.25), puis règles du jeu, prompt système, nombre de
+ * réponses et longueur maximale de Réglages › Modèles et budget (story 20.27 lot C).
+ * generate-node, régénération, lot et estimation passent par ici : ce que montrent le tiroir
+ * Contexte et les Réglages est ce que la génération envoie.
  */
 import {
   REASONING_EFFORT_MODELS,
@@ -10,6 +12,11 @@ import {
 } from '../constants'
 import type { GraphGenerationSettings } from '../types/graph'
 import { DEFAULT_REASONING_EFFORT, useLLMStore } from '../store/llmStore'
+import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
+import {
+  sceneGenerationRequestFields,
+  type SceneGenerationSettings,
+} from './sceneGenerationSettings'
 
 /** Le modèle a-t-il un réglage de raisonnement (sélecteur du tiroir) ? */
 export function modelHasReasoning(model: string): boolean {
@@ -24,17 +31,40 @@ export function reasoningEffortFor(model: string, effort: string | undefined): s
     : undefined
 }
 
-/** Champs `max_context_tokens` / `reasoning_effort` d'une requête du graphe. */
+/**
+ * Champs de réglage d'une requête du graphe. Sans `scene`, les réglages de génération des
+ * scènes sont lus dans leur store.
+ */
 export function graphGenerationSettings(options: {
   maxContextTokens: number | undefined
   model: string
   reasoningEffort: string | undefined
+  scene?: SceneGenerationSettings
 }): GraphGenerationSettings {
   const effort = reasoningEffortFor(options.model, options.reasoningEffort)
+  const scene = options.scene ?? useSceneGenerationSettingsStore.getState().settings
   return {
+    ...sceneGenerationRequestFields(scene),
     ...(options.maxContextTokens ? { max_context_tokens: options.maxContextTokens } : {}),
     ...(effort ? { reasoning_effort: effort } : {}),
   }
+}
+
+/**
+ * Nombre de réponses choisi pour cet appel (« Nombre maximum de choix » du panneau IA) : il
+ * l'emporte sur les Réglages. `null` = libre ; absent = rien de choisi, les Réglages valent.
+ */
+export function withCallMaxChoices(
+  settings: GraphGenerationSettings,
+  maxChoices: number | null | undefined,
+): GraphGenerationSettings {
+  if (maxChoices === undefined) return settings
+  const rest = { ...settings }
+  delete rest.max_choices
+  delete rest.choices_mode
+  return maxChoices === null
+    ? { ...rest, choices_mode: 'free' }
+    : { ...rest, max_choices: maxChoices, choices_mode: 'capped' }
 }
 
 /** Mêmes champs, lus dans le store de session (modèle et raisonnement courants). */

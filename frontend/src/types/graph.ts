@@ -75,12 +75,18 @@ export interface ExportPreviewResponse {
 }
 
 /**
- * Réglages d'une génération du graphe (story 20.25) : budget de la fiche de scène et
- * raisonnement de session. Absents = budget AUTO et défaut du modèle.
+ * Réglages d'une génération du graphe : budget de la fiche de scène et raisonnement de session
+ * (story 20.25), puis règles du jeu, prompt système, nombre de réponses et longueur maximale de
+ * Réglages › Modèles et budget (story 20.27 lot C). Absents = défauts du serveur et du modèle.
  */
 export interface GraphGenerationSettings {
   max_context_tokens?: number
   reasoning_effort?: string
+  game_rules?: string
+  system_prompt_override?: string
+  max_choices?: number | null
+  choices_mode?: 'free' | 'capped'
+  max_completion_tokens?: number
 }
 
 /** Issue d'un test (miroir de `TestOutcome` dans `api/schemas/graph.py`). */

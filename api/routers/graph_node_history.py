@@ -46,6 +46,7 @@ from services.llm_call_provenance import collect_node_provenance
 from services.llm_usage_service import LLMUsageService
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
+    apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
     resolve_and_enrich_graph_context,
@@ -298,6 +299,7 @@ async def regenerate_node(
             request_id,
         )
         apply_reasoning_effort(llm_client, request_data.reasoning_effort)
+        apply_max_completion_tokens(llm_client, request_data.max_completion_tokens)
 
         dramatis, enriched_context = resolve_and_enrich_graph_context(
             request_data.context_selections or {},
@@ -313,7 +315,8 @@ async def regenerate_node(
                 user_instructions=request_data.new_instructions,
                 context_selections=enriched_context,
                 system_prompt_override=request_data.system_prompt_override,
-                max_choices=None,
+                max_choices=request_data.max_choices,
+                choices_mode=request_data.choices_mode,
                 target_choice_index=request_data.via_choice_index,
                 generate_all_choices=False,
                 dialogue_nodes=request_data.dialogue_nodes,
@@ -323,6 +326,7 @@ async def regenerate_node(
                 author_profile=request_data.author_profile,
                 llm_model_identifier=request_data.llm_model_identifier,
                 max_context_tokens=request_data.max_context_tokens,
+                game_rules=request_data.game_rules,
             )
 
         if not result.nodes:

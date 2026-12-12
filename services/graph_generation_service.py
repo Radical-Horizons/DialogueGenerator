@@ -165,6 +165,7 @@ class GraphGenerationService:
                         player_choice_label=player_choice_label,
                         render_prompt=render_prompt,
                         outcomes=open_test_outcomes(choice),
+                        max_choices=llm_max_choices,
                     )
                     nodes = result.get("nodes") or []
                     conns_raw = result.get("connections") or []

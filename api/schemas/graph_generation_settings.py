@@ -1,7 +1,9 @@
-"""Réglages de génération du graphe portés par la fiche de scène et la session (story 20.25).
+"""Réglages de génération du graphe portés par la fiche de scène, la session et Réglages.
 
-Communs à ``generate-node``, à la régénération, au lot, à ``estimate-cost`` et à
-``prompt-preview`` : ce que montre l'aperçu est ce que la génération envoie.
+Communs à ``generate-node``, à la régénération, au lot, à ``estimate-cost``, à
+``prompt-preview`` et à ``expand-tree`` : ce que montre l'aperçu est ce que la génération
+envoie. Budget de contexte et raisonnement : story 20.25 ; règles du jeu, prompt système et
+longueur maximale (Réglages › Modèles et budget) : story 20.27 lot C.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ GraphReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhig
 
 
 class GraphGenerationSettings(BaseModel):
-    """Budget de contexte et niveau de raisonnement d'une génération du graphe."""
+    """Réglages communs à toutes les générations du graphe."""
 
     max_context_tokens: Optional[int] = Field(
         None,
@@ -30,6 +32,20 @@ class GraphGenerationSettings(BaseModel):
     reasoning_effort: Optional[GraphReasoningEffort] = Field(
         None,
         description="Niveau de raisonnement ; absent = défaut du modèle",
+    )
+    system_prompt_override: Optional[str] = Field(
+        None,
+        description="Prompt système des Réglages ; absent = celui du serveur (config/system_prompts)",
+    )
+    game_rules: Optional[str] = Field(
+        None,
+        description="Règles du jeu des Réglages, rendues dans <contract><game_rules>",
+    )
+    max_completion_tokens: Optional[int] = Field(
+        None,
+        ge=100,
+        le=Defaults.MAX_COMPLETION_TOKENS,
+        description="Longueur maximale de la réponse (tokens) ; absent = défaut du client LLM",
     )
 
     def context_budget(self) -> int:

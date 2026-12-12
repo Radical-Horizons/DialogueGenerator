@@ -31,12 +31,16 @@ import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 import { withoutAbsentOutcomes } from '../../utils/textCardGraph'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
-import { graphGenerationSettings } from '../../utils/graphGenerationSettings'
+import { graphGenerationSettings, withCallMaxChoices } from '../../utils/graphGenerationSettings'
 import { useSceneGeneration, useSceneSheet } from '../../hooks/useSceneSheet'
 import { SceneToneChips } from '../scene/SceneToneChips'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { DialogueLineText } from '../shared/DialogueLineText'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
+import { draftFor, useAIPanelDraftStore } from '../../store/aiPanelDraftStore'
+import { openDialogueId } from '../../store/utils/dialogueOrigin'
+import { useSceneGenerationSettingsStore } from '../../store/sceneGenerationSettingsStore'
+import { initialMaxChoices } from '../../utils/sceneGenerationSettings'
 
 const outcomeLabel = (handle: TestOutcomeHandle): string =>
   TEST_RESULT_EDGE_CONFIG.find(({ handleId }) => handleId === handle)?.label ?? handle
@@ -65,7 +69,19 @@ export function AIGenerationPanel({
   const toast = useToast()
   const { checkBudget } = useCostGovernance()
   
-  const [userInstructions, setUserInstructions] = useState('')
+  // Brouillon de la scène (story 20.27 lot C) : quitter la scène ne perd aucune frappe.
+  const draftKey = useGraphStore((s) => openDialogueId(s))
+  const sceneSettings = useSceneGenerationSettingsStore((s) => s.settings)
+  const [initialDraft] = useState(() =>
+    parentNodeId
+      ? draftFor(draftKey, {
+          nodeId: parentNodeId,
+          choiceIndex: initialChoiceIndex,
+          outcome: initialChoiceIndex === null ? null : initialOutcome,
+        })
+      : null,
+  )
+  const [userInstructions, setUserInstructions] = useState(initialDraft?.instructions ?? '')
   // Budget atteint (story 20.10) : dit en place dès l'ouverture ou sur un 429 du serveur.
   const [reachedBudget, setReachedBudget] = useState<BudgetResponse | null>(null)
   useEffect(() => {
@@ -91,7 +107,13 @@ export function AIGenerationPanel({
   useEffect(() => {
     setLlmModel(sessionModel)
   }, [sessionModel])
-  const [maxChoices, setMaxChoices] = useState<number | null>(null)
+  // Nombre de réponses : celui des Réglages au départ ; ce qui est choisi ici l'emporte.
+  const [maxChoices, setMaxChoices] = useState<number | null>(() =>
+    initialDraft?.maxChoices !== undefined ? initialDraft.maxChoices : initialMaxChoices(sceneSettings),
+  )
+  // Seul un plafond choisi ici entre au brouillon : sinon, au retour des Réglages, le panneau
+  // repart du réglage tel qu'il est devenu.
+  const [maxChoicesTouched, setMaxChoicesTouched] = useState(initialDraft?.maxChoices !== undefined)
   const [availableModels, setAvailableModels] = useState<LLMModelResponse[]>([])
   const [targetChoiceIndex, setTargetChoiceIndexState] = useState<number | null>(initialChoiceIndex)
   // L'issue visée ne vaut que pour la réponse ouverte : en choisir une autre l'oublie.
@@ -102,6 +124,16 @@ export function AIGenerationPanel({
     setTargetChoiceIndexState(index)
     setTargetOutcome(null)
   }, [])
+  useEffect(() => {
+    if (!draftKey || !parentNodeId) return
+    useAIPanelDraftStore.getState().saveDraft(draftKey, {
+      nodeId: parentNodeId,
+      choiceIndex: targetChoiceIndex,
+      outcome: targetOutcome,
+      instructions: userInstructions,
+      maxChoices: maxChoicesTouched ? maxChoices : undefined,
+    })
+  }, [draftKey, parentNodeId, targetChoiceIndex, targetOutcome, userInstructions, maxChoices, maxChoicesTouched])
   const [generateAllChoices, setGenerateAllChoices] = useState(false)
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null)
   const [budgetExceededByEstimate, setBudgetExceededByEstimate] = useState(false)
@@ -251,6 +283,7 @@ export function AIGenerationPanel({
         useGraphViewStore.getState().focusNode(generationResult.nodeId)
       }
       
+      if (draftKey) useAIPanelDraftStore.getState().clearDraft(draftKey)
       onGenerated?.()
       onClose()
     } catch (err) {
@@ -276,6 +309,7 @@ export function AIGenerationPanel({
     toast,
     onGenerated,
     onClose,
+    draftKey,
     targetChoiceIndex,
     generateAllChoices,
     parentNode,
@@ -310,7 +344,6 @@ export function AIGenerationPanel({
           userInstructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
         ),
         context_selections: sceneGeneration.contextSelections as unknown as Record<string, unknown>,
-        max_choices: maxChoices ?? undefined,
         llm_model_identifier: llmModel,
         target_choice_index: targetChoiceIndex ?? undefined,
         ...(requestedOutcome ? { target_outcome: requestedOutcome } : {}),
@@ -320,14 +353,18 @@ export function AIGenerationPanel({
         player_character_id: sceneGeneration.playerCharacterId,
         narrative_tags: sceneGeneration.narrativeTags,
         author_profile: sceneGeneration.authorProfile,
-        ...graphGenerationSettings({
-          maxContextTokens: sceneGeneration.maxContextTokens,
-          model: llmModel,
-          reasoningEffort,
-        }),
+        ...withCallMaxChoices(
+          graphGenerationSettings({
+            maxContextTokens: sceneGeneration.maxContextTokens,
+            model: llmModel,
+            reasoningEffort,
+            scene: sceneSettings,
+          }),
+          maxChoices,
+        ),
       }
     },
-    [parentNodeId, parentNode, userInstructions, sceneGeneration, maxChoices, llmModel, reasoningEffort, targetChoiceIndex, requestedOutcome, generateAllChoices, nodes]
+    [parentNodeId, parentNode, userInstructions, sceneGeneration, maxChoices, llmModel, reasoningEffort, sceneSettings, targetChoiceIndex, requestedOutcome, generateAllChoices, nodes]
   )
 
   if (!parentNodeId || !parentNode) {
@@ -724,7 +761,10 @@ export function AIGenerationPanel({
           min="1"
           max="10"
           value={maxChoices || ''}
-          onChange={(e) => setMaxChoices(e.target.value ? parseInt(e.target.value, 10) : null)}
+          onChange={(e) => {
+            setMaxChoicesTouched(true)
+            setMaxChoices(e.target.value ? parseInt(e.target.value, 10) : null)
+          }}
           placeholder="Laisser vide pour illimité"
           style={{
             width: '100%',
