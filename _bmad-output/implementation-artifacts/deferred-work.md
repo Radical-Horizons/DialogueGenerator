@@ -766,10 +766,6 @@
   evidence: "hors CI (`ci.yml` ne joue que l'e2e auth et PWA) ; `templates-edit` et `templates-apply`, touchés par le lot B, créent désormais leur template par l'API (8/8 verts le 2026-12-12)."
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
-  summary: Le brouillon du panneau IA est unique par dialogue : ouvrir le panneau sur une autre réplique ou réponse remplace le texte non envoyé de la première.
-  evidence: comportement antérieur (le texte se perdait à toute fermeture) ; le lot C couvre la sortie de scène. Un brouillon par cible (dialogue + nœud + réponse + issue) avec un marqueur « ouvert » à part le réglerait.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
   summary: "La longueur maximale des Réglages sert de réponse estimée par nœud : un grand plafond (32 000) sur un lot de 20 estime 640 000 tokens de réponse et peut faire refuser le lot par le contrôle de budget."
   evidence: même règle que la page Générer (`dialogues.py`, `max_completion_tokens or DEFAULT_COMPLETION_TOKENS_PER_NODE`) ; trancher entre plafond (borne) et estimation (min du plafond et de l'estimation par défaut) est un choix produit.
 
@@ -778,15 +774,11 @@
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
 
 - source_spec: none
-  summary: "20.11 lot B — l'emplacement à écrire, Script et Graphe : taper = la réplique (aucun appel), consigne dans un champ distinct jamais écrite au document ; CTRL+↵ = estimation (tokens, €) puis texte en direct, coût engagé puis réel ($), un double CTRL+↵ = un appel ; « TRACE ▸ » repliée, masquée sans trace ; « Interrompre ÉCHAP » garde ou retire ; erreur : texte et coût gardés, Réessayer, « Garder ce qui est écrit » ; budget atteint : Générer éteint avant l'appel ; connexion parent → nœud par le front (`connectNodes`, `via_choice_index: null` sans arête de choix) ; teinte « généré » jusqu'à la première retouche ; « À ÉCRIRE » de la carte et de l'issue ouvre l'emplacement au lieu d'`AIGenerationPanel` ; une option par génération ; un brouillon de consigne par emplacement (règle l'entrée « brouillon du panneau IA unique par dialogue »)."
-  evidence: découpage de 20.11 en 4 lots accepté par l'auteur le 2026-12-12 (A serveur, B emplacement, C options et ouverture, D retrait) ; dépend du lot A (diffusion du graphe).
-
-- source_spec: none
   summary: "20.11 lot C — options sur place et ouverture : `‹ 1/N ›`, Variante (estimation mise à jour), Réessayer, « Garder ↵ », Rejeter (bouton), « CTRL+Z · tout retirer », ÉCHAP replie sans rejeter, « comparer côte à côte » (vue 2b conservée) ; « Régénérer » d'une réplique existante ajoute une variante (mémoire de session jusqu'à 20.17), rang de l'option gardé au suivi d'usage ; scène vide : « Générer la première réplique » depuis la fiche de scène (board `Fiche`) par `POST /api/v1/dialogues/generate/unity-dialogue`."
   evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend du lot B.
 
 - source_spec: none
-  summary: "20.11 lot D — retrait : `AIGenerationPanel`, `GenerationStreamingInline` et la page Générer (`GenerationPanel` de `Dashboard`) retirés, ancien onglet Générer redirigé vers le Script, e2e `graph-node-generation`, `graph-authoring-journey` (@smoke), `graph-node-accept-reject` et `graph-test-node-generation-4results` migrés vers l'emplacement sur client factice, lignes du README § 13 cochées ; retirer les entrées reportées devenues sans objet (toasts de budget de la page Générer, toasts de repli d'`AIGenerationPanel`, brouillon du panneau IA)."
+  summary: "20.11 lot D — retrait : `AIGenerationPanel`, `GenerationStreamingInline` et la page Générer (`GenerationPanel` de `Dashboard`) retirés, ancien onglet Générer redirigé vers le Script, e2e `graph-node-generation`, `graph-authoring-journey` (@smoke), `graph-node-accept-reject` et `graph-test-node-generation-4results` migrés vers l'emplacement sur client factice, « 4 ISSUES · À ÉCRIRE » de la carte (lot B l'a laissé sur `AIGenerationPanel` : l'emplacement n'écrit qu'une réplique par appel) porté sur l'emplacement, lignes du README § 13 cochées ; retirer les entrées reportées devenues sans objet (toasts de budget de la page Générer, toasts de repli d'`AIGenerationPanel`)."
   evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend des lots B et C.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`

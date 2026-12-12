@@ -11,6 +11,8 @@ import { useAuthStore } from '../../../store/authStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { createGenerateNodeJob } from '../../../api/graphGenerationJobs'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
 import { toastManager } from '../../shared/Toast'
 import { SceneToastRegion } from '../shell/SceneToastRegion'
@@ -36,6 +38,31 @@ vi.mock('../../../utils/graphJournal', async (importOriginal) => ({
 vi.mock('../../../api/skillCheckCatalog', () => ({
   getSkillCheckCatalog: vi.fn().mockResolvedValue({ attributes: [], skills: [] }),
 }))
+
+vi.mock('../../../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+}))
+
+vi.mock('../../../api/graph', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/graph')>()),
+  estimateCost: vi.fn().mockResolvedValue({
+    prompt_tokens: 12000,
+    completion_tokens: 500,
+    estimated_cost_eur: 0.05,
+    provider: 'openai',
+    model_id: 'gpt-6.2-sol',
+  }),
+}))
+
+vi.mock('../../../api/graphGenerationJobs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/graphGenerationJobs')>()),
+  createGenerateNodeJob: vi.fn().mockResolvedValue({ job_id: 'job-1', stream_url: '/jobs/job-1/stream', status: 'running' }),
+  cancelGenerateNodeJob: vi.fn(),
+}))
+
+/** Champ monté dans un bloc : la consigne de l'emplacement à écrire n'en est pas un. */
+const blockTextbox = () =>
+  screen.queryAllByRole('textbox').find((element) => !element.closest('[data-testid="script-slot"]')) ?? null
 
 const SCENE = 'e2e-forge'
 
@@ -644,7 +671,7 @@ describe('ScriptView — écrire dans le bloc (story 18.5b)', () => {
     renderScript()
     fireEvent.click(within(block('Réplique Réussite de Grish')).getByText('Bien.'), { ctrlKey: true })
     expect(openInGraph).toHaveBeenLastCalledWith('node-a')
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(blockTextbox()).toBeNull()
   })
 
   it('invité : la réplique se lit, aucun champ, aucun curseur texte', async () => {
@@ -654,7 +681,7 @@ describe('ScriptView — écrire dans le bloc (story 18.5b)', () => {
     const read = readOf('Réplique Réussite de Grish')
     expect(read.style.cursor).toBe('default')
     fireEvent.click(read)
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(blockTextbox()).toBeNull()
   })
 
   it('une demande d’édition (« Nouveau nœud », « Éditer ») ouvre le champ du bloc, curseur en fin', async () => {
@@ -756,7 +783,7 @@ describe('ScriptView — écrire une réponse dans le bloc (story 18.6)', () => 
     renderScript()
     fireEvent.click(within(opening()).getByText('Vers B.'), { ctrlKey: true })
     expect(openInGraph).toHaveBeenLastCalledWith('START')
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(blockTextbox()).toBeNull()
   })
 
   it('invité : les réponses se lisent, aucun champ', async () => {
@@ -767,7 +794,7 @@ describe('ScriptView — écrire une réponse dans le bloc (story 18.6)', () => 
       expect(read).not.toHaveAttribute('role')
       fireEvent.click(read)
     })
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(blockTextbox()).toBeNull()
   })
 })
 
@@ -938,7 +965,7 @@ describe('ScriptView — locuteur et titre dans l’en-tête du bloc (story 18.7
     renderScript()
     fireEvent.click(read(prefix), { ctrlKey: true })
     expect(openInGraph).toHaveBeenLastCalledWith('START')
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(blockTextbox()).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
   })
 
@@ -1137,5 +1164,88 @@ describe('ScriptView — puces et popover de mécaniques (story 20.9 lot A)', ()
     renderScript()
     expect(within(opening()).getAllByTestId('mechanic-chip').map((c) => c.tagName)).toEqual(['SPAN', 'SPAN'])
     expect(screen.queryByRole('button', { name: 'Ajouter une mécanique' })).toBeNull()
+  })
+})
+
+describe('ScriptView — emplacement à écrire et génération diffusée (story 20.11 lot B)', () => {
+  class FakeEventSource {
+    static readonly CLOSED = 2
+    static last: FakeEventSource | null = null
+    readyState = 1
+    onopen: (() => void) | null = null
+    onmessage: ((event: { data: string }) => void) | null = null
+    onerror: (() => void) | null = null
+    constructor(readonly url: string) {
+      FakeEventSource.last = this
+    }
+    addEventListener() {}
+    close() {
+      this.readyState = 2
+    }
+    emit(data: Record<string, unknown>) {
+      this.onmessage?.({ data: JSON.stringify(data) })
+    }
+  }
+
+  const LEAF = {
+    schemaVersion: '1.1.0',
+    nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ choiceId: 'c-a', text: 'Partez.', targetNode: 'END' }] }],
+  }
+
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useWriteSlotStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    vi.stubGlobal('EventSource', FakeEventSource)
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0))
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id))
+    setWriter()
+  })
+
+  afterEach(() => {
+    useWriteSlotStore.getState().reset()
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+  })
+
+  it('CTRL+↵ deux fois : un job, la réplique s’écrit en direct, puis arrive reliée, À VALIDER, teintée, coût réel', async () => {
+    await loadDoc(LEAF)
+    renderScript()
+    const consigne = screen.getByTestId('write-slot-instructions')
+    fireEvent.change(consigne, { target: { value: 'Il refuse.' } })
+    await act(async () => {
+      fireEvent.keyDown(consigne, { key: 'Enter', ctrlKey: true })
+      fireEvent.keyDown(consigne, { key: 'Enter', ctrlKey: true })
+    })
+    await vi.waitFor(() => expect(FakeEventSource.last).not.toBeNull())
+    expect(createGenerateNodeJob).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(createGenerateNodeJob).mock.calls[0][0].user_instructions).toContain('Il refuse.')
+
+    await act(async () => {
+      FakeEventSource.last?.emit({ type: 'draft', draft: { title: '', line: 'Je reste', choices: [] }, cost_engaged_usd: 0.004, received_tokens: 30 })
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    })
+    expect(screen.getByTestId('write-slot-draft')).toHaveTextContent('Je reste')
+    expect(screen.getByTestId('script-slot')).toHaveTextContent('EN ÉCRITURE')
+
+    await act(async () => {
+      FakeEventSource.last?.emit({
+        type: 'complete',
+        cost_usd: 0.02,
+        received_tokens: 120,
+        result: {
+          node: { id: 'node-gen', speaker: 'Grish', line: 'Je reste ici.', choices: [{ choiceId: 'g0', text: 'Bien.' }] },
+          suggested_connections: [{ from: 'START', to: 'node-gen', via_choice_index: 0, connection_type: 'choice' }],
+          parent_node_id: 'START',
+        },
+      })
+    })
+    await vi.waitFor(() => expect(blockIds()).toEqual(['START', 'node-gen']))
+    const created = screen.getAllByRole('article')[1]
+    expect(within(created).getByText('À VALIDER')).toBeInTheDocument()
+    expect(created.querySelector('[data-generated]')).not.toBeNull()
+    expect(within(created).getByTestId('script-generated-cost').textContent).toMatch(/GÉNÉRÉ EN \d+ S · 0,02\s\$/)
+    expect(JSON.stringify(useGraphStore.getState().document)).not.toContain('Il refuse.')
   })
 })

@@ -16,6 +16,7 @@ const SRC = resolve(process.cwd(), 'src')
 const GRAPH_REQUEST_FILES = [
   'components/graph/AIGenerationPanel.tsx',
   'components/graph/NodeEditorPanel.tsx',
+  'components/scene/slot/useWriteSlotEstimate.ts',
   'hooks/useBatchGenerateFromNodes.ts',
   'hooks/useSceneReplyEstimate.ts',
   'store/slices/generationSlice.ts',

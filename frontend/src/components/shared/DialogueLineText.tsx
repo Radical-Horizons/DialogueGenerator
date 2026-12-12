@@ -3,12 +3,34 @@
  * Toute vue en lecture d'un texte de dialogue passe par ici ; les champs d'édition gardent
  * le texte brut avec ses astérisques. `plain` (lentille Technique, story 20.9 lot B) : le texte
  * d'un seul tenant, sans astérisques, sans italique ni retour à la ligne.
+ *
+ * Sous `GeneratedTintContext` vrai (story 20.11 lot B, board `Generer`), chaque passage porte le
+ * fond « généré » : texte reçu du modèle qu'aucune retouche n'a encore changé.
  */
-import { Fragment, memo, type CSSProperties } from 'react'
-import { redesignText } from '../../theme/redesignTokens'
+import { Fragment, memo, useContext, type CSSProperties, type ReactNode } from 'react'
+import { redesignGenerated, redesignText } from '../../theme/redesignTokens'
+import { GeneratedTintContext } from './generatedTint'
 import { parseDialogueLine, visibleDialogueBlocks } from '../../utils/dialogueLineBlocks'
 
 export const DIALOGUE_NARRATION_COLOR = redesignText.secondary
+
+
+/** Fond « généré » sur la ligne de texte seulement, repris à chaque retour à la ligne. */
+const tintStyle: CSSProperties = {
+  background: redesignGenerated.bg,
+  padding: '2px 0',
+  WebkitBoxDecorationBreak: 'clone',
+  boxDecorationBreak: 'clone',
+}
+
+function Tinted({ on, color, children }: { on: boolean; color?: string; children: ReactNode }) {
+  if (!on) return <>{children}</>
+  return (
+    <span data-generated="" style={{ ...tintStyle, ...(color ? { color } : null) }}>
+      {children}
+    </span>
+  )
+}
 
 export const DialogueLineText = memo(function DialogueLineText({
   text,
@@ -25,6 +47,7 @@ export const DialogueLineText = memo(function DialogueLineText({
   plain?: boolean
 }) {
   const blocks = visibleDialogueBlocks(parseDialogueLine(text))
+  const tinted = useContext(GeneratedTintContext)
   if (plain) {
     // Chaque passage garde `data-text-start` : un clic y pose le curseur au même endroit du texte brut.
     return (
@@ -33,7 +56,7 @@ export const DialogueLineText = memo(function DialogueLineText({
           <Fragment key={block.start}>
             {index > 0 && ' '}
             <span data-segment={block.kind} data-text-start={block.textStart}>
-              {block.text}
+              <Tinted on={tinted}>{block.text}</Tinted>
             </span>
           </Fragment>
         ))}
@@ -55,7 +78,12 @@ export const DialogueLineText = memo(function DialogueLineText({
               : null),
           }}
         >
-          {block.text}
+          <Tinted
+            on={tinted}
+            color={block.kind === 'narration' ? redesignGenerated.secondary : redesignGenerated.text}
+          >
+            {block.text}
+          </Tinted>
         </span>
       ))}
     </>

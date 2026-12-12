@@ -265,6 +265,7 @@ async def test_continuation_streams_trace_drafts_then_complete(
 
     assert types[0] == "trace" and "draft" in types and types[-1] == "complete"
     assert all("cost_engaged_usd" in event for event in events)
+    assert all(isinstance(event.get("received_tokens"), int) for event in events)
     drafts = [event["draft"] for event in events if event["type"] == "draft"]
     assert all(LINE.startswith(draft["line"]) for draft in drafts)
     assert drafts[-1] == {"title": "L'aubergiste", "line": LINE, "choices": ["Une chambre", "Rien du tout"]}
@@ -275,6 +276,7 @@ async def test_continuation_streams_trace_drafts_then_complete(
     assert complete["cost_usd"] == pytest.approx(0.0123)
     assert complete["cost_engaged_usd"] == pytest.approx(0.0123)
     assert (complete["prompt_tokens"], complete["completion_tokens"]) == (900, 120)
+    assert complete["received_tokens"] == 120
     assert complete["trace"] == "Je relis la scène."
     result = complete["result"]
     assert result["node"]["line"] == LINE
@@ -340,6 +342,7 @@ async def test_cancel_keeps_draft_and_records_engaged_cost(
     assert events[-1]["type"] == "cancelled"
     assert events[-1]["draft"] == body["draft"]
     assert events[-1]["cost_engaged_usd"] == body["cost_engaged_usd"]
+    assert events[-1]["received_tokens"] > 0
     records = usage.repository.get_all()
     assert len(records) == 1
     assert records[0].success is False
@@ -363,6 +366,7 @@ async def test_error_mid_stream_returns_reason_draft_and_cost(
     assert error["code"] == "api_error"
     assert error["draft"]["line"]
     assert error["cost_engaged_usd"] > 0
+    assert error["received_tokens"] > 0
     assert [record.success for record in usage.repository.get_all()] == [False]
 
 

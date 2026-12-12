@@ -102,6 +102,18 @@ export const nightTokens = {
     criticalSuccess: '#3d9bff',
   },
 
+  /**
+   * Texte généré qu'aucune retouche n'a encore touché (board `Generer`, story 20.11 lot B) : fond
+   * léger sous la réplique et les réponses, plus vif sur la pastille de légende. Le texte reste lisible
+   * (sur la carte, fond composé : `text` 11,4:1, `secondary` 6,0:1 ; sur le Script 12,7 et 6,6:1).
+   */
+  generated: {
+    bg: 'rgba(143, 176, 255, 0.08)',
+    swatch: 'rgba(143, 176, 255, 0.22)',
+    text: '#e4e7f4',
+    secondary: '#a3a8bd',
+  },
+
   /** Bordures des nœuds du graphe (écran 2e) : neutre par défaut, renforcée si validé. */
   nodeBorder: {
     default: '#3d3d46',

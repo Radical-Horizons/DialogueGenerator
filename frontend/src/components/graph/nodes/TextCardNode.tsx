@@ -54,6 +54,11 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { DialogueLineText } from '../../shared/DialogueLineText'
+import { GeneratedTintContext } from '../../shared/generatedTint'
+import { CardWriteSlots } from '../../scene/slot/CardWriteSlots'
+import { openCardWriteSlot } from '../../scene/slot/slotModel'
+import { openDialogueId } from '../../../store/utils/dialogueOrigin'
+import { generatedCostLabel, useGeneratedProvenance, useWriteSlotStore } from '../../../store/writeSlotStore'
 import { DialogueLineField } from '../../scene/DialogueLineField'
 import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
 import { DialogueSpeakerField } from '../../scene/DialogueSpeakerField'
@@ -186,13 +191,15 @@ const writtenOutcomesOf = (choice: TextCardChoice, absentTargets: readonly strin
   TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOutcomeWritten(choice[field], absentTargets))
 
 /**
- * « À ÉCRIRE » ouvre le panneau de génération, réponse déjà choisie. Texte seul pour qui ne peut
- * pas écrire.
+ * « À ÉCRIRE » d'une réponse sans test ou d'une ligne d'issue ouvre l'emplacement à écrire
+ * (`openCardWriteSlot`, story 20.11 lot B) ; « 4 ISSUES » garde le panneau de génération (lot D).
+ * Texte seul pour qui ne peut pas écrire.
  */
 function ToWrite({
   nodeId,
   choiceIndex,
   outcome,
+  opensSlot,
   label,
   readOnly,
   style,
@@ -201,6 +208,8 @@ function ToWrite({
   choiceIndex: number
   /** Issue seule à écrire (ligne d'issue, story 20.8 lot B) ; absente : toutes les issues vides. */
   outcome?: TestOutcomeHandle
+  /** Faux : « 4 ISSUES », qui garde le panneau de génération. */
+  opensSlot: boolean
   label: string
   readOnly: boolean
   style?: CSSProperties
@@ -223,7 +232,8 @@ function ToWrite({
       title={label}
       onClick={(event) => {
         event.stopPropagation()
-        useGraphViewStore.getState().openAIGeneration(nodeId, choiceIndex, outcome)
+        if (opensSlot) openCardWriteSlot(nodeId, choiceIndex, outcome ?? null)
+        else useGraphViewStore.getState().openAIGeneration(nodeId, choiceIndex, outcome)
       }}
       onKeyDown={stopPropagation}
       style={{
@@ -289,6 +299,7 @@ function OutcomeRows({
         <ToWrite
           nodeId={nodeId}
           choiceIndex={index}
+          opensSlot={false}
           readOnly={readOnly}
           label={`Écrire les 4 issues de la réponse ${num}`}
         />
@@ -332,6 +343,7 @@ function OutcomeRows({
                 nodeId={nodeId}
                 choiceIndex={index}
                 outcome={outcome.handleId}
+                opensSlot
                 readOnly={readOnly}
                 label={`Écrire l’issue ${outcome.label} de la réponse ${num}`}
                 style={{ color: redesignText.muted }}
@@ -461,6 +473,7 @@ function CardLine({
     )
   }, [line, selected, editing])
 
+  const generated = useGeneratedProvenance(nodeId)
   if (readOnly && !line.trim()) {
     return (
       <span data-testid="text-card-empty-line" style={warningMonoStyle}>
@@ -469,6 +482,7 @@ function CardLine({
     )
   }
   return (
+    <GeneratedTintContext.Provider value={generated !== null && Boolean(line) && generated.line === line}>
     <div ref={ref} data-testid="text-card-line" style={{ position: 'relative' }}>
       <DialogueLineField
         nodeId={nodeId}
@@ -506,11 +520,13 @@ function CardLine({
         </div>
       )}
     </div>
+    </GeneratedTintContext.Provider>
   )
 }
 
-/** Pied d'une carte à valider (board `Carte`, zone 8) : Garder, Régénérer, Rejeter. */
+/** Pied d'une carte à valider (board `Carte`, zone 8) : Garder, Régénérer, Rejeter, coût réel. */
 function PendingFooter({ data }: { data: TextCardData }) {
+  const generated = useGeneratedProvenance(data.id)
   const acceptNode = useGraphStore((s) => s.acceptNode)
   const rejectNode = useGraphStore((s) => s.rejectNode)
   const regenerateNode = useGraphStore((s) => s.regenerateNode)
@@ -536,6 +552,7 @@ function PendingFooter({ data }: { data: TextCardData }) {
       className="nodrag"
       style={{
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: 9,
         padding: '9px 14px',
@@ -575,6 +592,14 @@ function PendingFooter({ data }: { data: TextCardData }) {
       >
         Rejeter
       </button>
+      {generated && (
+        <span
+          data-testid="text-card-generated-cost"
+          style={{ ...monoStyle, marginLeft: 'auto', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}
+        >
+          {generatedCostLabel(generated)}
+        </span>
+      )}
       {/* Hors du nœud : le canvas est transformé, une modale `fixed` y serait décalée. Les
           événements React d'un portail remontent quand même jusqu'au nœud React Flow
           (sélection au clic, focus au double-clic, touches) : ils s'arrêtent ici. */}
@@ -681,6 +706,8 @@ function ChoiceRow({
   const canEnd = removable && !tested && !intendedEnd && !hasWrittenFollowUp(choice, absentTargets)
   const { shown, rowProps } = useRowReveal(removable)
   const num = String(index + 1).padStart(2, '0')
+  const generated = useGeneratedProvenance(nodeId)
+  const tinted = generated !== null && Boolean(choice.text) && generated.choices[key] === choice.text
   return (
     <li
       data-testid="text-card-choice"
@@ -700,6 +727,7 @@ function ChoiceRow({
       <div style={{ minWidth: 0 }}>
         <div data-testid="text-card-choice-text" style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
           <div style={{ flex: 1, minWidth: 0, color: redesignText.body }}>
+            <GeneratedTintContext.Provider value={tinted}>
             <DialogueChoiceField
               nodeId={nodeId}
               choiceKey={key}
@@ -711,6 +739,7 @@ function ChoiceRow({
               acceptEditRequest={!canvasHidden}
               onEditingChange={(editing) => onEditingChange(`choice:${key}`, editing)}
             />
+            </GeneratedTintContext.Provider>
           </div>
           {!displayed && (
             <span
@@ -1095,6 +1124,7 @@ function CompactRow({
 function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardData; readOnly: boolean }) {
   const choices = data.choices ?? []
   const lines = readTierLineCount({ data })
+  const generated = useGeneratedProvenance(nodeId)
   return (
     <>
       <div style={{ padding: '10px 14px' }}>
@@ -1110,7 +1140,9 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
               overflow: 'hidden',
             }}
           >
-            <DialogueLineText text={data.line} />
+            <GeneratedTintContext.Provider value={generated !== null && generated.line === data.line}>
+              <DialogueLineText text={data.line} />
+            </GeneratedTintContext.Provider>
           </div>
         ) : (
           <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲ RÉPLIQUE VIDE</span>
@@ -1164,6 +1196,7 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
                   <ToWrite
                     nodeId={nodeId}
                     choiceIndex={index}
+                    opensSlot={!choiceHasNonemptyTest(choice)}
                     readOnly={readOnly}
                     label={`Écrire ${toWriteName} de la réponse ${String(index + 1).padStart(2, '0')}`}
                   />
@@ -1297,7 +1330,14 @@ export const TextCardNode = memo(function TextCardNode({
     }, EDIT_REQUEST_HOLD_MS)
     return () => clearTimeout(timer)
   }, [heldRequest, editing])
-  const tier: ZoomTier = editing || servesEditRequest || heldRequest !== null ? 'write' : zoomTier
+  // L'emplacement ouvert par « À ÉCRIRE » se tient à côté de la carte écrite (story 20.11 lot B).
+  const dialogueId = useGraphStore((s) => openDialogueId(s))
+  const slotOpen = useWriteSlotStore(
+    (s) => s.graphSlot?.target.parentNodeId === id && s.graphSlot.dialogueId === dialogueId
+  )
+  const holdsSlot = slotOpen && !canvasHidden
+  const tier: ZoomTier =
+    editing || servesEditRequest || heldRequest !== null || holdsSlot ? 'write' : zoomTier
   useEffect(() => {
     if (tier !== 'write') resetEditingFields()
   }, [tier, resetEditingFields])
@@ -1510,6 +1550,9 @@ export const TextCardNode = memo(function TextCardNode({
         <SituateBody data={data} readOnly={readOnly} />
       )}
     </article>
+    {!canvasHidden && (
+      <CardWriteSlots nodeId={id} speakerColor={redesignText.label} readOnly={readOnly} onClose={focusCard} />
+    )}
     </FieldChainContext.Provider>
   )
 })

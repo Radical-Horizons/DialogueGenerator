@@ -6,10 +6,11 @@
  * connexions sont persistées dans le document (choice.test*Node).
  *
  * Lot B (story 20.8) : « À ÉCRIRE » d'une ligne d'issue n'écrit que cette issue ; les autres
- * restent à écrire.
+ * restent à écrire. Depuis la story 20.11 lot B, elle ouvre l'emplacement à écrire à droite de la
+ * carte (consigne, CTRL+↵, génération diffusée) ; « 4 ISSUES » garde le panneau.
  *
- * Stratégie : fixture document avec choix ayant un test → mock de l’API generate-node → aucun
- * appel LLM.
+ * Stratégie : fixture document avec choix ayant un test → mock de l’API generate-node (et du job
+ * diffusé, flux SSE simulé) → aucun appel LLM.
  */
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import {
@@ -189,19 +190,43 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
       ],
     })
 
+    // Emplacement à écrire (story 20.11 lot B) : job diffusé simulé, aucun appel LLM.
     const requests: Array<Record<string, unknown>> = []
-    await page.route('**/api/v1/unity-dialogues/graph/generate-node', async (route) => {
+    const jobId = 'job-e2e-outcome'
+    await page.route('**/api/v1/unity-dialogues/graph/generate-node/jobs', async (route) => {
       requests.push(route.request().postDataJSON() as Record<string, unknown>)
       await route.fulfill({
-        status: 200,
+        status: 202,
         contentType: 'application/json',
         body: JSON.stringify({
-          nodes: [{ id: 'node-f', speaker: 'E2E', line: 'Échec seul' }],
-          suggested_connections: [
-            { from: 'test-node-START-choice-0', to: 'node-f', connection_type: 'test-failure' },
-          ],
-          parent_node_id: 'test-node-START-choice-0',
+          job_id: jobId,
+          stream_url: `/api/v1/unity-dialogues/graph/generate-node/jobs/${jobId}/stream`,
+          status: 'running',
         }),
+      })
+    })
+    const sse = (payload: Record<string, unknown>, id: number) => `id: ${id}\ndata: ${JSON.stringify(payload)}\n\n`
+    await page.route(`**/api/v1/unity-dialogues/graph/generate-node/jobs/${jobId}/stream**`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body:
+          sse({ type: 'draft', draft: { title: '', line: 'Échec', choices: [] }, cost_engaged_usd: 0, received_tokens: 4 }, 0) +
+          sse(
+            {
+              type: 'complete',
+              cost_usd: 0,
+              received_tokens: 12,
+              result: {
+                nodes: [{ id: 'node-f', speaker: 'E2E', line: 'Échec seul' }],
+                suggested_connections: [
+                  { from: 'test-node-START-choice-0', to: 'node-f', connection_type: 'test-failure' },
+                ],
+                parent_node_id: 'test-node-START-choice-0',
+              },
+            },
+            1
+          ),
       })
     })
 
@@ -210,13 +235,15 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
     await expect(start.getByTestId('text-card-to-write')).toHaveCount(3, { timeout: E2E_MS.graphField })
 
     await start.getByRole('button', { name: 'Écrire l’issue Échec de la réponse 01' }).click()
-    await expect(page.getByTestId('ai-generation-outcomes')).toContainText('1 issue à écrire : Échec', {
-      timeout: E2E_MS.ui,
-    })
-    await page.getByRole('button', { name: 'Générer : Tenter de convaincre' }).click()
+    const slot = start.getByTestId('card-write-slot')
+    await expect(slot).toContainText('ÉCHEC · RÉP. 01', { timeout: E2E_MS.ui })
+    await expect(page.getByTestId('ai-generation-outcomes')).toHaveCount(0)
+    await slot.getByTestId('write-slot-instructions').fill('Il échoue de peu.')
+    await slot.getByTestId('write-slot-instructions').press('Control+Enter')
 
     await expect.poll(() => requests.length, { timeout: E2E_MS.graphCanvas }).toBe(1)
     expect(requests[0]).toMatchObject({ target_choice_index: 0, target_outcome: 'failure' })
+    expect(String(requests[0].user_instructions)).toContain('Il échoue de peu.')
 
     await expect
       .poll(

@@ -13,9 +13,14 @@ import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
 import { TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { toastManager } from '../components/shared/Toast'
+
+vi.mock('../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+}))
 
 vi.mock('../api/skillCheckCatalog', () => ({
   getSkillCheckCatalog: vi.fn().mockResolvedValue({ attributes: [], skills: [] }),
@@ -1119,15 +1124,18 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(screen.queryByTestId('text-card-to-write')).toBeNull()
     })
 
-    it('« À ÉCRIRE » d’une ligne d’issue ouvre le panneau sur cette issue seule', () => {
+    it('« À ÉCRIRE » d’une ligne d’issue ouvre l’emplacement de cette issue seule (20.11 lot B)', () => {
+      useGraphStore.setState({ documentId: 'forge' })
       setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', testSuccessNode: 'n3' }])
       renderStoreCard()
       fireEvent.click(screen.getByRole('button', { name: 'Écrire l’issue Échec de la réponse 01' }))
-      expect(useGraphViewStore.getState()).toMatchObject({
-        aiGenerationNodeId: 'START',
-        aiGenerationChoiceIndex: 0,
-        aiGenerationOutcome: 'failure',
+      expect(useWriteSlotStore.getState().graphSlot).toEqual({
+        dialogueId: 'forge',
+        target: { parentNodeId: 'START', choiceIndex: 0, outcome: 'failure', speaker: baseData.speaker },
       })
+      expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
+      expect(screen.getByTestId('card-write-slot')).toHaveTextContent('ÉCHEC · RÉP. 01')
+      act(() => useWriteSlotStore.getState().reset())
     })
 
     it('« 4 ISSUES · À ÉCRIRE » ouvre le panneau sur toutes les issues', () => {

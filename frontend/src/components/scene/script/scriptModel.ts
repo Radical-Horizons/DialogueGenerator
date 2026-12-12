@@ -89,15 +89,23 @@ function testBarIdFor(parentNodeId: string, choiceIndex: number): string | null 
  * ou suite directe) : un seul CTRL+Z la retire. Renvoie l'id créé, ou `null` sans barre de test
  * pour porter l'issue (rien n'est créé).
  */
-export function writeContinuation(target: WriteTarget): string | null {
+export function writeContinuation(
+  target: WriteTarget,
+  options: {
+    /** Place de la carte ; absente : sous le parent. */
+    position?: { x: number; y: number }
+    /** Contenu de départ (« Garder ce qui est écrit » d'une génération), selon l'id créé. */
+    data?: (nodeId: string) => Record<string, unknown>
+  } = {},
+): string | null {
   const store = useGraphStore.getState()
   const testBarId =
     target.choiceIndex !== null && target.outcome !== null ? testBarIdFor(target.parentNodeId, target.choiceIndex) : null
   if (target.choiceIndex !== null && target.outcome !== null && !testBarId) return null
   const parent = store.nodes.find((node) => node.id === target.parentNodeId)
   const base = parent?.position ?? { x: 0, y: 0 }
-  const node = store.createEmptyNode({ x: base.x, y: base.y + NEW_NODE_OFFSET_Y })
-  node.data = { ...node.data, speaker: target.speaker }
+  const node = store.createEmptyNode(options.position ?? { x: base.x, y: base.y + NEW_NODE_OFFSET_Y })
+  node.data = { ...node.data, speaker: target.speaker, ...options.data?.(node.id) }
   store.runAsSingleUndoStep(() => {
     useGraphStore.getState().addNode(node)
     const { connectNodes } = useGraphStore.getState()

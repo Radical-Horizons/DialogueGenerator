@@ -4,7 +4,7 @@
     2. ``GET /generate-node/jobs/{id}/stream`` : flux SSE du journal du job.
     3. ``POST /generate-node/jobs/{id}/cancel`` : interruption, brouillon et coût engagé rendus.
 
-Événements, chacun avec ``cost_engaged_usd`` : ``draft`` (instantané complet du nœud en
+Événements, chacun avec ``cost_engaged_usd`` et ``received_tokens`` : ``draft`` (instantané complet du nœud en
 cours), ``trace`` (delta du résumé de raisonnement), puis un terminal : ``complete``
 (même ``result`` que ``POST /generate-node``), ``cancelled`` ou ``error``. Le job tourne
 dans sa propre tâche : fermer le flux ne l'arrête pas, ``Last-Event-ID`` reprend la suite.
@@ -192,6 +192,7 @@ def _cancelled_payload(sink: Optional[GenerationStreamSink]) -> Dict[str, Any]:
         "type": "cancelled",
         "draft": sink.draft if sink is not None else empty_draft(),
         "cost_engaged_usd": sink.cost_engaged_usd if sink is not None else 0.0,
+        "received_tokens": sink.received_tokens if sink is not None else 0,
     }
 
 
@@ -275,6 +276,7 @@ async def run_graph_generation_job(
         llm_client = clients[0] if clients else None
         cost_usd = 0.0 if sink.simulated else _as_float(getattr(llm_client, "last_call_cost", 0.0))
         result = response.model_dump(mode="json")
+        completion_tokens = _as_int(getattr(llm_client, "last_usage_completion_tokens", 0))
         manager.append_event(
             job_id,
             {
@@ -282,9 +284,10 @@ async def run_graph_generation_job(
                 "result": result,
                 "cost_usd": cost_usd,
                 "prompt_tokens": _as_int(getattr(llm_client, "last_usage_prompt_tokens", 0)),
-                "completion_tokens": _as_int(getattr(llm_client, "last_usage_completion_tokens", 0)),
+                "completion_tokens": completion_tokens,
                 "trace": sink.trace,
                 "cost_engaged_usd": cost_usd,
+                "received_tokens": completion_tokens or sink.received_tokens,
             },
         )
         manager.update_status(job_id, "completed", result=result)
@@ -322,6 +325,7 @@ async def run_graph_generation_job(
                 "code": code,
                 "draft": sink.draft,
                 "cost_engaged_usd": sink.cost_engaged_usd,
+                "received_tokens": sink.received_tokens,
             },
         )
         manager.update_status(job_id, "error", error=message)

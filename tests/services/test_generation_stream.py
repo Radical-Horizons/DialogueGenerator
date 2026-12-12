@@ -134,6 +134,23 @@ class TestSink:
         assert sink.cost_engaged_usd >= costs[-1]
         assert all(drafts[i]["draft"] != drafts[i + 1]["draft"] for i in range(len(drafts) - 1))
 
+    def test_every_event_carries_received_tokens(self) -> None:
+        """`received_tokens` (lot B) : tokens reçus, trace comprise, croissants d'un événement à l'autre."""
+        events: List[Dict[str, Any]] = []
+        sink = GenerationStreamSink(
+            model_name="gpt-6.2-sol", publish=events.append, draft_interval_seconds=0
+        )
+        sink.begin_call("prompt " * 50)
+        sink.feed(_trace("Je lis la scène."))
+        for start in range(0, len(NODE_JSON), 9):
+            sink.feed(_delta(NODE_JSON[start : start + 9]))
+        sink.flush()
+
+        received = [event["received_tokens"] for event in events]
+        assert len(received) == len(events) and received[0] > 0
+        assert received == sorted(received)
+        assert sink.received_tokens == sink.completion_tokens >= received[-1]
+
     def test_throttles_drafts_and_flush_sends_the_last_one(self) -> None:
         """Sous l'intervalle, un seul brouillon part ; `flush` envoie le dernier état."""
         now = [0.0]

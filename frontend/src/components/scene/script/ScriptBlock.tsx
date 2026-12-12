@@ -11,6 +11,8 @@
  */
 import { useMemo, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
+import { GeneratedTintContext } from '../../shared/generatedTint'
+import { generatedCostLabel, useGeneratedProvenance } from '../../../store/writeSlotStore'
 import { DialogueSpeakerField } from '../DialogueSpeakerField'
 import { DialogueTitleField } from '../DialogueTitleField'
 import { useGraphStore } from '../../../store/graphStore'
@@ -147,6 +149,8 @@ export function ScriptBlock({
   }
   const canAdd = !readOnly && choices.length < maxChoicesOf(node)
   const chainHost = useMemo<FieldChainHost>(() => ({ chain: true, tabbable: true }), [])
+  const generated = useGeneratedProvenance(node.id)
+  const line = typeof node.line === 'string' ? node.line : ''
   return (
     <FieldChainContext.Provider value={chainHost}>
     <article
@@ -208,6 +212,7 @@ export function ScriptBlock({
         />
       </div>
       <div style={{ margin: '0 0 14px' }}>
+        <GeneratedTintContext.Provider value={generated !== null && Boolean(line) && generated.line === line}>
         <DialogueLineField
           nodeId={node.id}
           readOnly={readOnly}
@@ -216,6 +221,7 @@ export function ScriptBlock({
           acceptEditRequest
           onEditingChange={(editing) => onFieldEditingChange('line', editing)}
         />
+        </GeneratedTintContext.Provider>
       </div>
       {choices.length > 0 && stepIndex !== null ? (
         <ScriptResponses
@@ -247,6 +253,11 @@ export function ScriptBlock({
             </button>
           )}
         </div>
+      )}
+      {generated && node.status === 'pending' && (
+        <p data-testid="script-generated-cost" style={{ ...monoText(10, '0.05em'), margin: '-20px 0 34px', color: redesignText.muted }}>
+          {generatedCostLabel(generated)}
+        </p>
       )}
     </article>
     </FieldChainContext.Provider>

@@ -1,20 +1,16 @@
 /**
  * Emplacement pointillé au bout du chemin (boards `Main`, `Etats` 01) : la suite à écrire,
  * son locuteur attendu et le geste qui crée la réplique vide reliée. Sans droit d'écriture,
- * il le dit au lieu de proposer le geste. « Générer » et la consigne arrivent avec 20.11.
+ * il le dit au lieu de proposer le geste. Consigne, « Générer la suite » et génération diffusée :
+ * `WriteSlot` (story 20.11 lot B), le même corps que l'emplacement du Graphe.
  * Atteint par TAB (lot B, board `Gestes` 07) : bandeau « TAB → SUITE VIDE SUIVANTE ··· k / N »
  * et halo.
  */
 import type { Ref } from 'react'
-import {
-  redesignAccent,
-  redesignFont,
-  redesignHairline,
-  redesignNodeBorder,
-  redesignText,
-} from '../../../theme/redesignTokens'
-import { ScriptLinkLine, ScriptSpeakerHeader } from './ScriptBlock'
-import { monoText, writeLabel } from './scriptModel'
+import { redesignNodeBorder, redesignText } from '../../../theme/redesignTokens'
+import type { WriteSlotTarget } from '../../../store/writeSlotStore'
+import { WriteSlot } from '../slot/WriteSlot'
+import { monoText } from './scriptModel'
 
 export function LockIcon({ color }: { color: string }) {
   return (
@@ -30,7 +26,7 @@ export interface ScriptSlotHighlight {
   total: number
 }
 
-function TabBanner({ rank, total }: ScriptSlotHighlight) {
+export function TabBanner({ rank, total }: ScriptSlotHighlight) {
   return (
     <div
       data-testid="script-tab-banner"
@@ -61,23 +57,29 @@ function TabBanner({ rank, total }: ScriptSlotHighlight) {
 }
 
 export function ScriptSlot({
+  target,
+  typeOnly = false,
+  onBeforeGenerate,
   label,
   linkText,
   sideLabel,
-  speaker,
   speakerColor,
   readOnly,
   onWrite,
   highlight = null,
   sectionRef,
 }: {
+  /** Suite visée : réplique, réponse, issue et locuteur attendu. */
+  target: WriteSlotTarget
+  /** Première réplique d'une scène vide : « taper » seulement. */
+  typeOnly?: boolean
+  onBeforeGenerate?: () => void
   /** Nom accessible de la section. */
   label: string
   /** Ligne du haut : « SUITE DE LA RÉPONSE 01 · RÉUSSITE — À ÉCRIRE ». */
   linkText: string
   /** Rappel à droite de la ligne « Connexion requise » : « SUITE DE LA RÉPONSE 01 ». */
   sideLabel: string
-  speaker: string
   speakerColor: string
   readOnly: boolean
   onWrite: () => void
@@ -86,86 +88,19 @@ export function ScriptSlot({
   sectionRef?: Ref<HTMLElement>
 }) {
   return (
-    <section
-      ref={sectionRef}
-      tabIndex={-1}
-      aria-label={highlight ? `${label} · ${highlight.rank} sur ${highlight.total}` : label}
-      data-testid="script-slot"
-      data-tab-target={highlight ? true : undefined}
-      onKeyDown={(event) => {
-        // Atteint par TAB, l'emplacement a le focus sans être un contrôle : ↵ écrit.
-        if (event.key !== 'Enter' || event.target !== event.currentTarget || readOnly) return
-        event.preventDefault()
-        onWrite()
-      }}
-      style={{
-        outline: 'none',
-        boxShadow: highlight ? `0 0 0 3px ${redesignAccent.ring}` : 'none',
-        border: `1px dashed ${redesignNodeBorder.strong}`,
-        borderRadius: 8,
-        padding: '14px 18px 16px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 11,
-      }}
-    >
-      {highlight && <TabBanner {...highlight} />}
-      <ScriptLinkLine text={linkText} />
-      <ScriptSpeakerHeader
-        speaker={speaker}
-        color={speakerColor}
-        status={{ label: 'À ÉCRIRE', color: redesignText.label }}
-      />
-      {readOnly ? (
-        <div
-          style={{
-            height: 38,
-            boxSizing: 'border-box',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 9,
-            padding: '0 14px',
-            border: `1px solid ${redesignHairline.strong}`,
-            borderRadius: 8,
-          }}
-        >
-          <LockIcon color={redesignText.muted} />
-          <span style={{ fontSize: '13px', color: redesignText.secondary }}>Connexion requise pour écrire la suite.</span>
-          <span style={{ flex: 1 }} />
-          <span style={{ ...monoText(), color: redesignText.label, whiteSpace: 'nowrap' }}>{sideLabel}</span>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={onWrite}
-          style={{
-            alignSelf: 'stretch',
-            textAlign: 'left',
-            border: 'none',
-            background: 'transparent',
-            padding: 0,
-            margin: 0,
-            fontFamily: redesignFont.serif,
-            fontSize: '19px',
-            lineHeight: 1.6,
-            color: redesignText.muted,
-            cursor: 'text',
-          }}
-        >
-          <span
-            aria-hidden="true"
-            style={{
-              display: 'inline-block',
-              width: 1.5,
-              height: 19,
-              marginRight: 3,
-              verticalAlign: -3,
-              background: redesignAccent.base,
-            }}
-          />
-          {writeLabel(speaker)}
-        </button>
-      )}
-    </section>
+    <WriteSlot
+      variant="script"
+      target={target}
+      typeOnly={typeOnly}
+      onBeforeGenerate={onBeforeGenerate}
+      label={label}
+      linkText={linkText}
+      sideLabel={sideLabel}
+      speakerColor={speakerColor}
+      readOnly={readOnly}
+      onWrite={onWrite}
+      highlight={highlight}
+      sectionRef={sectionRef}
+    />
   )
 }
