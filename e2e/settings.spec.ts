@@ -1,0 +1,88 @@
+/**
+ * Story 20.27 lot A : l'écran Réglages remplace la modale Options. CTRL+, depuis une scène l'ouvre
+ * sur Modèles et budget ; les quatre sections se lisent dans l'URL ; le quota s'enregistre seul
+ * (relu par GET, restauré dans `finally` : le budget e2e est celui du compte admin local) ; le
+ * modèle par défaut est celui de MODÈLE dans la barre d'état de la scène.
+ * « réglages du budget » (budget atteint) est couvert par Vitest, pas joué ici.
+ */
+import { test, expect } from '@playwright/test'
+import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { E2E_MS } from './timeouts'
+
+const API_BASE = 'http://127.0.0.1:4243'
+
+test.describe('Réglages (story 20.27)', () => {
+  test.afterEach(async ({ request }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-settings', testInfo)
+    await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+  })
+
+  test('CTRL+, depuis une scène, quatre sections, quota enregistré seul, modèle repris par la scène @smoke', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const id = uniqueE2EDocumentId('e2e-settings', testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      schemaVersion: '1.2.0',
+      title: `Réglages e2e ${id}`,
+      nodes: [{ id: 'START', speaker: 'Grish', line: 'Approchez.', nextNode: 'END' }],
+    })
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
+    await expect(page.getByTestId('scene-binder-settings')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Control+Comma')
+
+    await expect(page).toHaveURL(/\/reglages\?section=modeles$/)
+    await expect(page.getByTestId('settings-breadcrumb-section')).toHaveText('Modèles et budget', { timeout: E2E_MS.ui })
+    await expect(page.getByRole('button', { name: /^(Appliquer|Enregistrer)$/ })).toHaveCount(0)
+
+    for (const [slug, label] of [
+      ['notion', 'Notion et GDD'],
+      ['raccourcis', 'Raccourcis'],
+      ['compte', 'Compte'],
+      ['modeles', 'Modèles et budget'],
+    ] as const) {
+      await page.getByTestId(`settings-nav-${slug}`).click()
+      await expect(page).toHaveURL(new RegExp(`section=${slug}$`))
+      await expect(page.getByTestId('settings-breadcrumb-section')).toHaveText(label)
+    }
+
+    const baseline = (await (await request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as { quota: number }
+    const target = Math.round((baseline.quota + 1.37) * 100) / 100
+    try {
+      const quota = page.getByLabel(/Quota mensuel/i)
+      await expect(quota).toHaveValue(String(baseline.quota), { timeout: E2E_MS.ui })
+      await quota.fill(String(target))
+      await expect(page.getByTestId('settings-save-state')).toHaveText(/ENREGISTRÉ · \d{2}:\d{2}/, {
+        timeout: E2E_MS.ui,
+      })
+      const saved = (await (await request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as { quota: number }
+      expect(saved.quota).toBeCloseTo(target, 2)
+    } finally {
+      const restored = await request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.quota } })
+      expect(restored.ok()).toBe(true)
+    }
+
+    const modelSelect = page.locator('#model-select')
+    const options = modelSelect.locator('option')
+    await expect.poll(() => options.count(), { timeout: E2E_MS.ui }).toBeGreaterThan(1)
+    const current = await modelSelect.inputValue()
+    const next = await options.evaluateAll((els, value) => {
+      const option = (els as HTMLOptionElement[]).find((o) => o.value !== value)
+      return option ? { value: option.value, label: option.textContent ?? '' } : null
+    }, current)
+    test.skip(next === null, 'Un seul modèle au catalogue')
+    if (!next) return
+    await modelSelect.selectOption(next.value)
+    await expect(page.getByTestId('settings-nav-modeles-sub')).toHaveText(next.label.toUpperCase())
+
+    await page.getByRole('link', { name: '‹ Toutes les scènes' }).click()
+    await expect(page).toHaveURL(/\/scene$/)
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
+    await expect(page.getByTestId('scene-model-button')).toContainText(next.label.toUpperCase(), {
+      timeout: E2E_MS.graphLoad,
+    })
+  })
+})

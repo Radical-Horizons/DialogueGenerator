@@ -22,9 +22,6 @@ vi.mock('../../hooks/useKeyboardShortcuts', () => ({
 vi.mock('../../store/unityBatchExportMenuStore', () => ({
   useUnityBatchExportMenuStore: () => null,
 }))
-vi.mock('../generation/GenerationOptionsModal', () => ({
-  GenerationOptionsModal: () => null,
-}))
 vi.mock('../auth/ChangePasswordModal', () => ({
   ChangePasswordModal: () => null,
 }))

@@ -1,11 +1,14 @@
 /**
  * Story 20.10 : budget mensuel atteint. Le panneau le dit en place dès l'ouverture ou sur un 429
- * `QUOTA_EXCEEDED`, avec plafond, date de reprise et lien vers les réglages ; « Générer » s'éteint,
- * la fenêtre « Budget dépassé » n'existe plus.
+ * `QUOTA_EXCEEDED`, avec plafond, date de reprise et lien vers les réglages du budget
+ * (`/reglages?section=modeles`, story 20.27) ; « Générer » s'éteint, la fenêtre « Budget dépassé »
+ * n'existe plus.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { useGraphStore } from '../../store/graphStore'
+import type { SaveGraphResponse } from '../../types/graph'
 import { toastManager } from '../shared/Toast'
 import { toTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 
@@ -16,16 +19,6 @@ vi.mock('../../api/config', () => ({
   getLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
 }))
 vi.mock('./CostEstimationBadge', () => ({ CostEstimationBadge: () => null }))
-vi.mock('../generation/GenerationOptionsModal', () => ({
-  GenerationOptionsModal: ({ isOpen, initialTab, onClose }: { isOpen: boolean; initialTab?: string; onClose: () => void }) =>
-    isOpen ? (
-      <div role="dialog" aria-label="Réglages" data-tab={initialTab}>
-        <button type="button" onClick={onClose}>
-          Fermer les réglages
-        </button>
-      </div>
-    ) : null,
-}))
 
 import { AIGenerationPanel } from './AIGenerationPanel'
 import { BudgetReachedNotice } from './BudgetReachedNotice'
@@ -52,7 +45,22 @@ function open() {
     ],
     edges: [],
   })
-  render(<AIGenerationPanel parentNodeId="START" initialChoiceIndex={0} onClose={() => {}} />)
+  render(
+    <MemoryRouter initialEntries={['/scene?scene=s1&vue=graphe']}>
+      <Routes>
+        <Route
+          path="/scene"
+          element={<AIGenerationPanel parentNodeId="START" initialChoiceIndex={0} onClose={() => {}} />}
+        />
+        <Route path="/reglages" element={<SettingsProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+function SettingsProbe() {
+  const location = useLocation()
+  return <div data-testid="settings-location">{`${location.pathname}${location.search}`}</div>
 }
 
 const submit = () => screen.getByTestId('ai-generation-submit')
@@ -71,7 +79,7 @@ describe('AIGenerationPanel — budget atteint (story 20.10)', () => {
     toastManager.clear()
   })
 
-  it('100 % à l’ouverture : ligne mono, plafond, date, lien vers l’onglet du budget ; Générer éteint', async () => {
+  it('100 % à l’ouverture : ligne mono, plafond, date, lien vers Réglages › Modèles et budget ; Générer éteint', async () => {
     vi.mocked(getBudget).mockResolvedValue(budget(100))
     open()
 
@@ -83,8 +91,31 @@ describe('AIGenerationPanel — budget atteint (story 20.10)', () => {
     expect(submit()).toBeDisabled()
     expect(screen.queryByText('Budget dépassé')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'réglages du budget' }))
-    expect(screen.getByRole('dialog', { name: 'Réglages' })).toHaveAttribute('data-tab', 'general')
+    expect(screen.getByRole('link', { name: 'réglages du budget' })).toHaveAttribute('href', '/reglages?section=modeles')
+    fireEvent.click(screen.getByRole('link', { name: 'réglages du budget' }))
+    expect(await screen.findByTestId('settings-location')).toHaveTextContent('/reglages?section=modeles')
+  })
+
+  it('« réglages du budget » : la scène est enregistrée avant de partir', async () => {
+    vi.mocked(getBudget).mockResolvedValue(budget(100))
+    open()
+    await screen.findByTestId('budget-reached')
+    let finishSave: () => void = () => {}
+    const saveDialogue = vi.fn(
+      () => new Promise<SaveGraphResponse>((resolve) => { finishSave = () => resolve({} as SaveGraphResponse) }),
+    )
+    act(() => {
+      useGraphStore.setState({ hasUnsavedChanges: true, documentId: 's1.json', clientSeq: 3, saveDialogue })
+    })
+
+    fireEvent.click(screen.getByRole('link', { name: 'réglages du budget' }))
+    await waitFor(() => expect(saveDialogue).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('settings-location')).toBeNull()
+    await act(async () => {
+      useGraphStore.setState({ hasUnsavedChanges: false })
+      finishSave()
+    })
+    expect(await screen.findByTestId('settings-location')).toHaveTextContent('/reglages?section=modeles')
   })
 
   it.each([
@@ -141,18 +172,26 @@ describe('AIGenerationPanel — budget atteint (story 20.10)', () => {
     show.mockRestore()
   })
 
-  it('réglages fermés après un plafond relevé : le bloc disparaît, Générer revient', async () => {
-    vi.mocked(getBudget).mockResolvedValueOnce(budget(100))
+  it('plafond relevé dans les Réglages : le panneau rouvert relit le budget, le bloc disparaît', async () => {
+    vi.mocked(getBudget).mockResolvedValue(budget(100))
     open()
     await screen.findByTestId('budget-reached')
     expect(submit()).toBeDisabled()
+    cleanup()
 
-    fireEvent.click(screen.getByRole('button', { name: 'réglages du budget' }))
+    // Témoin : rouvert sans changement, le panneau relit le budget et rebloque.
+    open()
+    await waitFor(() => expect(getBudget).toHaveBeenCalledTimes(2))
+    expect(await screen.findByTestId('budget-reached')).toBeInTheDocument()
+    cleanup()
+
     vi.mocked(getBudget).mockResolvedValue(budget(50))
-    fireEvent.click(screen.getByRole('button', { name: 'Fermer les réglages' }))
-
-    await waitFor(() => expect(screen.queryByTestId('budget-reached')).toBeNull())
-    expect(screen.queryByRole('dialog', { name: 'Réglages' })).toBeNull()
+    open()
+    await waitFor(() => expect(getBudget).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await vi.mocked(getBudget).mock.results[2].value
+    })
+    expect(screen.queryByTestId('budget-reached')).toBeNull()
     expect(submit()).toBeEnabled()
   })
 
@@ -173,7 +212,11 @@ describe('BudgetReachedNotice', () => {
   it('date de reprise : premier jour du mois suivant, heure locale (décembre → janvier)', () => {
     expect(nextBudgetResetMonth(new Date(2026, 11, 11))).toBe('janvier')
     expect(nextBudgetResetMonth(new Date(2026, 10, 30, 23, 59))).toBe('décembre')
-    render(<BudgetReachedNotice quota={20} onOpenSettings={() => {}} now={new Date(2026, 11, 11)} />)
+    render(
+      <MemoryRouter>
+        <BudgetReachedNotice quota={20} now={new Date(2026, 11, 11)} />
+      </MemoryRouter>,
+    )
     expect(normalize(screen.getByTestId('budget-reached').textContent)).toContain(
       'Plafond de 20,00 $ consommé : aucun appel avant le 1er janvier.',
     )

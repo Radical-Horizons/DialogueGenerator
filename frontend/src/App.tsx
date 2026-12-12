@@ -9,6 +9,8 @@ import { SceneShell } from './components/scene/shell/SceneShell'
 import { SCENE_HOME_HREF } from './components/scene/shell/legacyRoutes'
 import { buildSceneHref } from './components/scene/shell/sceneRoute'
 import { GddFichesPage } from './components/fiches/GddFichesPage'
+import { SettingsPage } from './components/settings/SettingsPage'
+import { SETTINGS_PATH } from './components/settings/settingsModel'
 import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
@@ -141,6 +143,15 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <GddFichesPage />
+            </ProtectedRoute>
+          }
+        />
+        {/* Story 20.27, lot A : les réglages de l'ancienne modale Options. */}
+        <Route
+          path={SETTINGS_PATH}
+          element={
+            <ProtectedRoute>
+              <SettingsPage />
             </ProtectedRoute>
           }
         />

@@ -1,10 +1,12 @@
 # Refactorisation de l'interface - Barre supérieure et organisation des actions
 
+> **Historique.** La modale Options (`GenerationOptionsModal`) décrite ici n'existe plus : elle a été remplacée par l'écran `/reglages` (story 20.27, `frontend/src/components/settings/`), où chaque réglage s'enregistre seul. Le raccourci CTRL+, y mène.
+
 **Date** : 2025-01-15  
 **Fichiers modifiés** :
 - `frontend/src/components/layout/Header.tsx`
 - `frontend/src/components/layout/Dashboard.tsx`
-- `frontend/src/components/generation/GenerationOptionsModal.tsx`
+- `frontend/src/components/generation/GenerationOptionsModal.tsx` (retiré depuis, remplacé par l'écran `/reglages`, story 20.27)
 
 ## Résumé des modifications
 
@@ -20,13 +22,13 @@ Cette refactorisation réorganise les actions et options de l'application dans l
 - "Reset" était un bouton avec indicateur dropdown mais sans menu réel
 
 #### Après
-- **Bouton "Options"** : Ouvre la modal `GenerationOptionsModal` avec un nouvel onglet "Usage IA"
+- **Bouton "Options"** : Ouvre la modal `GenerationOptionsModal` avec un nouvel onglet "Usage IA" (aujourd'hui : lien « Réglages » vers `/reglages`, Usage IA dans la section Modèles et budget)
 - **Dropdown "Actions"** : Regroupe "Exporter (Unity)" et "Reset" dans un menu déroulant
 - Tous les boutons sont maintenant dans la barre supérieure (Header), à droite, avant l'avatar utilisateur
 
 ### 2. Intégration de "Usage IA" dans les Options
 
-**Fichier** : `frontend/src/components/generation/GenerationOptionsModal.tsx`
+**Fichier** : `frontend/src/components/generation/GenerationOptionsModal.tsx` (retiré, story 20.27)
 
 - Ajout d'un nouvel onglet "Usage IA" dans la modal Options
 - L'onglet affiche directement le composant `UsageDashboard`

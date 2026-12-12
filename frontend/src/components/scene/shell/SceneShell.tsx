@@ -32,7 +32,7 @@ import { ScenePalette } from '../palette/ScenePalette'
 import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
 import type { PaletteCommand } from '../../../store/commandPaletteStore'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
-import { GenerationOptionsModal } from '../../generation/GenerationOptionsModal'
+import { useOpenSettings } from '../../../hooks/useOpenSettings'
 import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
@@ -253,12 +253,8 @@ export function SceneShell() {
 
   // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  // Tout ce qui s'ouvre par-dessus ferme d'abord le tiroir (son piège à focus capterait TAB et ÉCHAP).
-  const openSettings = useCallback(() => {
-    closeDrawer()
-    setSettingsOpen(true)
-  }, [closeDrawer])
+  // Story 20.27 : les réglages sont un écran, plus une modale par-dessus la scène.
+  const { openSettings } = useOpenSettings()
   // Lu par le raccourci L, déclaré avant que la scène ne soit résolue plus bas.
   const sceneOpenRef = useRef(false)
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
@@ -514,7 +510,7 @@ export function SceneShell() {
     loadError: scenesQuery.isError,
     currentSceneId: canOpenScene ? sceneId : null,
     onOpenScene: openScene,
-    onOpenSettings: isGuest ? undefined : openSettings,
+    showSettings: !isGuest,
     onCreateScene: createScene,
     creating: newScene.creating,
     createError: canOpenScene ? newScene.error : null,
@@ -684,9 +680,6 @@ export function SceneShell() {
         commands={paletteCommands}
         trailingCommands={paletteTrailingCommands}
       />
-      {!isGuest && (
-        <GenerationOptionsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      )}
     </div>
   )
 }

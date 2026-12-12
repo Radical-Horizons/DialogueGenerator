@@ -1,5 +1,5 @@
 /**
- * Raccourcis globaux listés par l'aide (`Ctrl+/`) et par l'onglet « Raccourcis » des options.
+ * Raccourcis globaux listés par l'aide (`Ctrl+/`) et par Réglages › Raccourcis (`/reglages`, story 20.27).
  *
  * `getAllShortcuts()` ne connaît que les raccourcis des composants montés et ignore les
  * écouteurs posés à la main (`Ctrl+\` dans `Dashboard`) : cette liste garantit qu'ils
@@ -27,7 +27,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'alt+s', description: 'Échanger les personnages (swap)' },
   { key: 'ctrl+k', description: 'Ouvrir la palette de commandes' },
   { key: '/', description: 'Filtrer dans le panneau de gauche' },
-  { key: 'ctrl+,', description: 'Ouvrir les options' },
+  { key: 'ctrl+,', description: 'Ouvrir les réglages' },
   { key: 'ctrl+\\', description: 'Entrer / sortir du mode écriture' },
   {
     key: 'escape',

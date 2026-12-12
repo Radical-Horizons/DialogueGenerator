@@ -44,7 +44,7 @@ Exception : les polices. Les prototypes utilisent Instrument Serif / Instrument 
 
 - Les onglets de catégorie de fiches (`ContextSelector`) : `white-space: nowrap`, gap 13 px, plus d'emoji, compteur affiché uniquement sur l'onglet actif (le reste au survol).
 - Les cartes de fiches deviennent des **rangées séparées par un filet** `1px solid rgba(255,255,255,0.06)` — plus de `borderRadius`, plus de `shadow.card`. Sélection = `background: rgba(79,127,255,0.08)` + `box-shadow: inset 2px 0 0 #4f7fff`.
-- Tous les contrôles LLM de `GenerationPanelControls` (modèle, effort, budgets, nombre d'options) sortent du flux principal et se résument en **une ligne cliquable** : `gpt-5.6 · moyen · 32K/4K · ≤ 4 ▾`. Le détail s'ouvre dans `GenerationOptionsModal` (déjà existant) ou un `details` inline.
+- Tous les contrôles LLM de `GenerationPanelControls` (modèle, effort, budgets, nombre d'options) sortent du flux principal et se résument en **une ligne cliquable** : `gpt-5.6 · moyen · 32K/4K · ≤ 4 ▾`. Le détail s'ouvrait dans la modale Options ou un `details` inline ; la modale a depuis été remplacée par l'écran `/reglages` (story 20.27).
 - Un seul bouton bleu visible : `Générer le premier nœud`, hauteur 46 px, radius 6 px, `#4f7fff`, avec le raccourci `CTRL+↵` en mono à droite du libellé, et sous lui une ligne mono `31 240 TOKENS · ≈ 0,18 $ · GPT-5.6`.
 - Titre de scène : 33 px serif. Brief : 15,5 px / line-height 1,72, largeur 660 px max.
 

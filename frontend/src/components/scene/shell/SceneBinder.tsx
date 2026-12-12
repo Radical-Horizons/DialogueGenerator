@@ -1,7 +1,7 @@
 /**
  * Classeur 252 px d'une scène ouverte (boards `Main` et `Graphe`) : une ligne par
- * dialogue, la plus récente en haut ; liens « Usage et coûts » et « Réglages ».
- * « + » (lot C) crée une scène ; « Fiches du GDD » ouvre `/fiches` (20.25 lot B) ; Profils d'auteur arrive avec 20.27.
+ * dialogue, la plus récente en haut ; liens « Usage et coûts » et « Réglages » (`/reglages`, 20.27).
+ * « + » (lot C) crée une scène ; « Fiches du GDD » ouvre `/fiches` (20.25 lot B) ; Profils d'auteur arrive avec 20.27 lot B.
  * Lot D : « Replier le classeur » en tête ; le même contenu sert le tiroir (< 1024 px), cibles 44 px.
  */
 import { Link } from 'react-router-dom'
@@ -11,6 +11,8 @@ import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
 import { isSameScene, sceneReplyLabel, sortScenesForBinder } from './sceneRoute'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
+import { settingsHref } from '../../settings/settingsModel'
+import { useOpenSettings } from '../../../hooks/useOpenSettings'
 import {
   redesignAccent,
   redesignFont,
@@ -24,8 +26,8 @@ export interface SceneBinderProps {
   loadError: boolean
   currentSceneId: string | null
   onOpenScene: (scene: UnityDialogueMetadata) => void
-  /** Absent pour l'invité : les réglages sont en écriture. */
-  onOpenSettings?: () => void
+  /** Faux pour l'invité : les réglages sont en écriture. */
+  showSettings?: boolean
   /** Absent pour l'invité : pas de « + ». */
   onCreateScene?: () => void
   creating?: boolean
@@ -69,7 +71,7 @@ export function SceneBinder({
   loadError,
   currentSceneId,
   onOpenScene,
-  onOpenSettings,
+  showSettings = false,
   onCreateScene,
   creating = false,
   createError = null,
@@ -77,6 +79,7 @@ export function SceneBinder({
   collapseLabel = 'Replier le classeur',
   variant = 'aside',
 }: SceneBinderProps) {
+  const { onLinkClick: onSettingsLinkClick } = useOpenSettings()
   const drawer = variant === 'drawer'
   const buttonSize = drawer ? SCENE_TOUCH_TARGET_PX : 28
   const touchRow: CSSProperties = drawer ? { minHeight: SCENE_TOUCH_TARGET_PX } : {}
@@ -243,13 +246,19 @@ export function SceneBinder({
         <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
           Usage et coûts
         </Link>
-        {onOpenSettings && (
-          <button type="button" onClick={onOpenSettings} aria-keyshortcuts="Control+," style={{ ...footerLinkStyle, ...touchRow }}>
+        {showSettings && (
+          <Link
+            to={settingsHref()}
+            onClick={onSettingsLinkClick}
+            data-testid="scene-binder-settings"
+            aria-keyshortcuts="Control+,"
+            style={{ ...footerLinkStyle, ...touchRow }}
+          >
             Réglages
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>
               CTRL+,
             </span>
-          </button>
+          </Link>
         )}
       </nav>
     </aside>

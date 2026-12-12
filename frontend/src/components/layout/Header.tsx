@@ -9,7 +9,8 @@ import { useCommandPalette } from '../../hooks/useCommandPalette'
 import { useGenerationActionsStore } from '../../store/generationActionsStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
-import { GenerationOptionsModal } from '../generation/GenerationOptionsModal'
+import { settingsHref } from '../settings/settingsModel'
+import { useOpenSettings } from '../../hooks/useOpenSettings'
 import { AccountMenu } from './AccountMenu'
 import { UnityBatchExportActionsMenuItems } from '../unityDialogues/UnityBatchExportActionsMenuItems'
 import { useUnityBatchExportMenuStore } from '../../store/unityBatchExportMenuStore'
@@ -72,18 +73,9 @@ export function Header() {
   const { isGenerating: isGraphGenerating } = useGraphStore()
   const unityBatchExportMenu = useUnityBatchExportMenuStore((s) => s.menu)
   
-  const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false)
-  const [optionsModalInitialTab, setOptionsModalInitialTab] = useState<
-    | 'context'
-    | 'metadata'
-    | 'general'
-    | 'vocabulary'
-    | 'gdd_notion'
-    | 'prompts'
-    | 'shortcuts'
-    | 'usage'
-    | 'logs'
-  >('general')
+  const { openSettings, onLinkClick: onSettingsLinkClick } = useOpenSettings()
+  // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
+  const canOpenSettings = Boolean(isAuthenticated && user && user.role !== 'guest')
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false)
   const actionsDropdownRef = useRef<HTMLDivElement>(null)
 
@@ -108,21 +100,17 @@ export function Header() {
     commandPalette.open()
   }
 
-  // Raccourci clavier pour ouvrir les options
+  // Story 20.27 : les réglages sont l'écran `/reglages` ; le graphe ouvert s'enregistre avant.
   useKeyboardShortcuts(
     [
       {
         key: 'ctrl+,',
-        handler: () => {
-          if (isAuthenticated && user && actions.handleGenerate) {
-            setOptionsModalInitialTab('general')
-            setIsOptionsModalOpen(true)
-          }
-        },
-        description: 'Ouvrir les options',
+        handler: () => void openSettings(),
+        description: 'Ouvrir les réglages',
+        enabled: canOpenSettings,
       },
     ],
-    [isAuthenticated, user, actions.handleGenerate]
+    [canOpenSettings, openSettings]
   )
 
   return (
@@ -369,29 +357,30 @@ export function Header() {
             <style>{`@keyframes ${HEADER_BLINK_ANIMATION} { 50% { opacity: 0; } }`}</style>
           </span>
         )}
+        {canOpenSettings && (
+          <Link
+            to={settingsHref()}
+            data-testid="header-settings-link"
+            onClick={onSettingsLinkClick}
+            aria-keyshortcuts="Control+,"
+            style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = theme.text.secondary
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = redesignText.label
+            }}
+          >
+            Réglages
+          </Link>
+        )}
         {isAuthenticated && user && user.role !== 'guest' && actions.handleGenerate && (
           <>
             {/* Écran 1c : la barre supérieure ne porte aucun bouton encadré —
-                seulement des libellés mono. « Réinitialiser » n'est pas dans la
+                seulement des libellés mono (« Réglages » ci-dessus). « Réinitialiser » n'est pas dans la
                 maquette mais reste la seule sortie vers un dialogue vierge :
-                il prend le même format discret plutôt que de disparaître. */}
-            <button
-              onClick={() => {
-                setOptionsModalInitialTab('general')
-                setIsOptionsModalOpen(true)
-              }}
-              style={{ ...headerMonoLinkStyle }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = theme.text.secondary
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = redesignText.label
-              }}
-            >
-              Réglages
-            </button>
-
-            {/* Reset direct : évite un menu Actions à une seule entrée */}
+                il prend le même format discret plutôt que de disparaître.
+                Reset direct : évite un menu Actions à une seule entrée. */}
             <button
               type="button"
               data-testid="header-reset-button"
@@ -477,13 +466,6 @@ export function Header() {
         
         <AccountMenu />
       </div>
-      
-      {/* Modal Options */}
-      <GenerationOptionsModal
-        isOpen={isOptionsModalOpen}
-        onClose={() => setIsOptionsModalOpen(false)}
-        initialTab={optionsModalInitialTab}
-      />
     </header>
   )
 }

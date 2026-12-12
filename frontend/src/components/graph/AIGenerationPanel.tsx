@@ -10,7 +10,6 @@ import { useCostGovernance } from '../../hooks/useCostGovernance'
 import { getBudget, type BudgetResponse } from '../../api/costs'
 import { BudgetReachedNotice } from './BudgetReachedNotice'
 import { isBudgetReached, isQuotaExceededError } from '../../utils/budgetReached'
-import { GenerationOptionsModal } from '../generation/GenerationOptionsModal'
 import { CostEstimationBadge } from './CostEstimationBadge'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
@@ -69,7 +68,6 @@ export function AIGenerationPanel({
   const [userInstructions, setUserInstructions] = useState('')
   // Budget atteint (story 20.10) : dit en place dès l'ouverture ou sur un 429 du serveur.
   const [reachedBudget, setReachedBudget] = useState<BudgetResponse | null>(null)
-  const [budgetSettingsOpen, setBudgetSettingsOpen] = useState(false)
   useEffect(() => {
     let alive = true
     getBudget()
@@ -794,7 +792,7 @@ export function AIGenerationPanel({
       )}
 
       {reachedBudget && (
-        <BudgetReachedNotice quota={reachedBudget.quota} onOpenSettings={() => setBudgetSettingsOpen(true)} />
+        <BudgetReachedNotice quota={reachedBudget.quota} />
       )}
 
       {/* Estimation coût (Story 1.11) */}
@@ -859,20 +857,6 @@ export function AIGenerationPanel({
           }
         </button>
       </div>
-      
-      {budgetSettingsOpen && (
-        <GenerationOptionsModal
-          isOpen
-          initialTab="general"
-          onClose={() => {
-            setBudgetSettingsOpen(false)
-            // Plafond changé dans les réglages : le bloc suit le budget relu.
-            void getBudget()
-              .then((budget) => setReachedBudget(isBudgetReached(budget) ? budget : null))
-              .catch(() => {})
-          }}
-        />
-      )}
     </div>
     </>
   )

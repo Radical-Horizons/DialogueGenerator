@@ -1,0 +1,363 @@
+/**
+ * Écran Réglages (story 20.27, lot A) : une fonction déplacée de l'ancienne modale Options par
+ * test, la matrice du quota, la section lue dans l'URL et l'invité.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { useAuthStore } from '../../store/authStore'
+import { useContextConfigStore } from '../../store/contextConfigStore'
+import { useLLMStore } from '../../store/llmStore'
+import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
+
+vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), updateBudget: vi.fn() }))
+vi.mock('../../api/gddFiches', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/gddFiches')>()
+  return { ...actual, listGddFiches: vi.fn() }
+})
+vi.mock('../../api/gddNotionSync', () => ({
+  GDD_FULL_SYNC_CHECKPOINT_QUERY_KEY: ['gdd-full-sync-checkpoint'],
+  getGddFullSyncCheckpoint: vi.fn(),
+}))
+vi.mock('../../api/config', () => ({
+  listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
+  invalidateContextFieldsCache: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
+vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
+vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
+vi.mock('../generation/GddNotionSyncSection', () => ({
+  GddNotionSyncSection: () => <div>Synchronisation GDD (Notion)</div>,
+}))
+vi.mock('../generation/ContextFieldSelector', () => ({
+  ContextFieldSelector: ({ elementType, showOnlyEssential }: { elementType: string; showOnlyEssential: boolean }) => (
+    <div data-testid={`field-selector-${showOnlyEssential ? 'metadata' : 'context'}`}>{elementType}</div>
+  ),
+}))
+vi.mock('../generation/VocabularyGuidesTab', () => ({ VocabularyGuidesTab: () => <div>Vocabulaire Alteir</div> }))
+vi.mock('../generation/PromptsTab', () => ({ PromptsTab: () => <div>Prompts système</div> }))
+vi.mock('../usage/UsageDashboard', () => ({ UsageDashboard: () => <div>Tableau d’usage</div> }))
+vi.mock('../usage/GenerationLogsPanel', () => ({
+  GenerationLogsPanel: ({ dialogueId }: { dialogueId: string }) => <div data-testid="logs-panel">{dialogueId}</div>,
+}))
+vi.mock('../auth/ChangePasswordModal', () => ({
+  ChangePasswordModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div role="dialog" aria-label="Mot de passe" /> : null),
+}))
+
+import { getBudget, updateBudget } from '../../api/costs'
+import { listGddFiches } from '../../api/gddFiches'
+import { getGddFullSyncCheckpoint } from '../../api/gddNotionSync'
+import { invalidateContextFieldsCache } from '../../api/config'
+import { listUnityDialogues } from '../../api/unityDialogues'
+import { SettingsPage, SETTINGS_GUEST_TEXT } from './SettingsPage'
+
+const BUDGET = { quota: 100, amount: 10, remaining: 90, percentage: 10 }
+const CHECKPOINT = {
+  resumable: false,
+  checkpoint_status: 'none',
+  checkpoint_file_present: false,
+  orphan_staging_runs: 0,
+  message: '',
+  staging_run_name: '',
+  archive_rel: '',
+  sources_total: 0,
+  sources_completed: 0,
+  completed_category_files: [] as string[],
+  eligible_category_files: [] as string[],
+}
+
+const MODELS = [
+  { api_identifier: 'gpt-6.2-sol', display_name: 'GPT-6.2 Sol', client_type: 'openai' as const, parameters: { default_temperature: 0.7, max_tokens: 4096 } },
+  { api_identifier: 'gpt-6-luna', display_name: 'GPT-6 Luna', client_type: 'openai' as const, parameters: { default_temperature: 0.7, max_tokens: 4096 } },
+]
+
+const contextActions = {
+  resetToDefault: vi.fn(),
+  getPreview: vi.fn(),
+  loadDefaultConfig: vi.fn(),
+  detectFields: vi.fn(),
+  loadSuggestions: vi.fn(),
+  selectAllFields: vi.fn(),
+  selectEssentialFields: vi.fn(),
+  selectEssentialMetadataFields: vi.fn(),
+}
+
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
+}
+
+function renderPage(url = '/reglages') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/reglages" element={<SettingsPage />} />
+          <Route path="*" element={<div>ailleurs</div>} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function setUser(role: 'writer' | 'admin' | 'guest', is_active = true) {
+  useAuthStore.setState({
+    isAuthenticated: true,
+    user: { id: '1', username: role === 'guest' ? 'invité' : 'marc', role, is_active } as never,
+    logout: vi.fn().mockResolvedValue(undefined),
+  })
+}
+
+const location = () => screen.getByTestId('location').textContent
+const saveState = () => screen.getByTestId('settings-save-state')
+
+beforeEach(() => {
+  vi.mocked(getBudget).mockResolvedValue(BUDGET)
+  vi.mocked(updateBudget).mockImplementation(async (quota: number) => ({ ...BUDGET, quota }))
+  vi.mocked(listGddFiches).mockResolvedValue({ total: 333, categories: [] })
+  vi.mocked(getGddFullSyncCheckpoint).mockResolvedValue(CHECKPOINT)
+  vi.mocked(listUnityDialogues).mockResolvedValue({
+    dialogues: [{ filename: 'forgeron.json', file_path: '', size_bytes: 0, modified_time: '2026-12-02T09:00:00', title: 'Le forgeron' }],
+    total: 1,
+  })
+  contextActions.loadDefaultConfig.mockResolvedValue(undefined)
+  contextActions.detectFields.mockResolvedValue(undefined)
+  contextActions.loadSuggestions.mockResolvedValue(undefined)
+  contextActions.getPreview.mockResolvedValue({ preview: 'PERSONNAGE : Grish', tokens: 1234 })
+  useContextConfigStore.setState({ ...contextActions, organization: 'default' })
+  useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS, loadModels: vi.fn().mockResolvedValue(undefined) })
+  setUser('writer')
+})
+
+afterEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('SettingsPage — coque et sections (story 20.27)', () => {
+  it('sans section : Modèles et budget, fil d’Ariane, colonne du board, aucun bouton Enregistrer ni Appliquer', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Modèles et budget' })).toBeInTheDocument()
+    expect(screen.getByTestId('settings-breadcrumb-section')).toHaveTextContent('Modèles et budget')
+    const nav = screen.getByRole('navigation', { name: 'Réglages' })
+    expect(within(nav).getAllByRole('link').map((l) => l.querySelector('span')?.textContent)).toEqual([
+      'Modèles et budget',
+      'Notion et GDD',
+      'Raccourcis',
+      'Compte',
+    ])
+    expect(screen.getByTestId('settings-nav-modeles')).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('button', { name: /Appliquer|Enregistrer|Sauvegarder/ })).toBeNull()
+    const around = within(screen.getByRole('navigation', { name: 'Autour des scènes' })).getAllByRole('link')
+    expect(around[0]).toHaveTextContent('‹ Toutes les scènes')
+    expect(around[0]).toHaveAttribute('href', '/scene')
+    expect(around.at(-1)).toHaveTextContent('Réglages')
+    expect(screen.getAllByRole('link', { current: 'page' })).toEqual([screen.getByTestId('settings-nav-modeles')])
+  })
+
+  it('section inconnue : Modèles et budget', async () => {
+    renderPage('/reglages?section=zz')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Modèles et budget' })).toBeInTheDocument()
+  })
+
+  it('la section se choisit par l’URL', async () => {
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: 'Modèles et budget' })
+    fireEvent.click(screen.getByTestId('settings-nav-notion'))
+    expect(location()).toBe('/reglages?section=notion')
+    expect(screen.getByRole('heading', { level: 1, name: 'Notion et GDD' })).toBeInTheDocument()
+    expect(screen.getByTestId('settings-nav-notion')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('sous-titres mono : nom du modèle, nombre de fiches', async () => {
+    renderPage()
+    expect(screen.getByTestId('settings-nav-modeles-sub')).toHaveTextContent('GPT-6.2 SOL')
+    expect(await screen.findByTestId('settings-nav-notion-sub')).toHaveTextContent('333 FICHES')
+  })
+})
+
+describe('SettingsPage — Modèles et budget', () => {
+  it('modèle par défaut : celui du store (MODÈLE de la barre d’état), gardé', async () => {
+    renderPage()
+    const select = await screen.findByLabelText('Modèle par défaut')
+    fireEvent.change(select, { target: { value: 'gpt-6-luna' } })
+    expect(useLLMStore.getState().model).toBe('gpt-6-luna')
+    expect(localStorage.getItem('llm-model')).toBe('gpt-6-luna')
+    expect(screen.getByTestId('settings-nav-modeles-sub')).toHaveTextContent('GPT-6 LUNA')
+  })
+
+  it('quota valide : un PUT 800 ms après la dernière frappe, ENREGISTRÉ · HH:MM', async () => {
+    renderPage()
+    const input = await screen.findByLabelText(/Quota mensuel/i)
+    fireEvent.change(input, { target: { value: '25' } })
+    expect(updateBudget).not.toHaveBeenCalled()
+    await waitFor(() => expect(saveState()).toHaveTextContent(/^ENREGISTRÉ · \d{2}:\d{2}$/), { timeout: 2000 })
+    expect(updateBudget).toHaveBeenCalledTimes(1)
+    expect(updateBudget).toHaveBeenCalledWith(25)
+  })
+
+  it.each(['-3', '0.001'])('quota invalide %s : dit en place, aucun envoi', async (value) => {
+    renderPage()
+    const input = await screen.findByLabelText(/Quota mensuel/i)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.blur(input)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(saveState()).toHaveTextContent(/^NON ENREGISTRÉ · /)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(updateBudget).not.toHaveBeenCalled()
+  })
+
+  it('quota inchangé : blur sans envoi', async () => {
+    renderPage()
+    const input = await screen.findByLabelText(/Quota mensuel/i)
+    fireEvent.focus(input)
+    fireEvent.blur(input)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(updateBudget).not.toHaveBeenCalled()
+    expect(saveState()).toHaveTextContent(/^ENREGISTRÉ$/)
+  })
+
+  it('échec de l’API : NON ENREGISTRÉ avec la raison, valeur gardée', async () => {
+    vi.mocked(updateBudget).mockRejectedValue(new Error('Serveur indisponible'))
+    renderPage()
+    const input = await screen.findByLabelText(/Quota mensuel/i)
+    fireEvent.change(input, { target: { value: '25' } })
+    fireEvent.blur(input)
+    await waitFor(() => expect(saveState()).toHaveTextContent('NON ENREGISTRÉ · Serveur indisponible'))
+    expect(input).toHaveValue(25)
+  })
+
+  it('organisation du prompt : enregistrée dans le store', async () => {
+    renderPage()
+    fireEvent.change(await screen.findByLabelText(/Mode d.organisation/i), { target: { value: 'narrative' } })
+    expect(useContextConfigStore.getState().organization).toBe('narrative')
+  })
+
+  it('prévisualisation du contexte : tokens en mono et texte', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Prévisualiser le contexte' }))
+    expect(await screen.findByText('PERSONNAGE : Grish')).toBeInTheDocument()
+    expect(screen.getByTestId('settings-preview-tokens')).toHaveTextContent('1234')
+    expect(contextActions.getPreview).toHaveBeenCalledWith(expect.any(Object), '', 70000)
+  })
+
+  it('Prompts, Usage IA et Logs : présents ; un dialogue choisi ouvre ses logs', async () => {
+    renderPage()
+    expect(await screen.findByText('Prompts système')).toBeInTheDocument()
+    expect(screen.getByText('Tableau d’usage')).toBeInTheDocument()
+    const select = screen.getByLabelText('Dialogue :')
+    await screen.findByRole('option', { name: 'Le forgeron' })
+    fireEvent.change(select, { target: { value: 'forgeron.json' } })
+    expect(screen.getByTestId('logs-panel')).toHaveTextContent('forgeron.json')
+  })
+
+  it('charge la configuration par défaut des champs', async () => {
+    renderPage()
+    await waitFor(() => expect(contextActions.loadDefaultConfig).toHaveBeenCalled())
+  })
+})
+
+describe('SettingsPage — Notion et GDD', () => {
+  it('Notion, Contexte, Métadonnées, Vocabulaire', async () => {
+    renderPage('/reglages?section=notion')
+    expect(await screen.findByText('Synchronisation GDD (Notion)')).toBeInTheDocument()
+    expect(screen.getByTestId('field-selector-context')).toHaveTextContent('character')
+    expect(screen.getByTestId('field-selector-metadata')).toHaveTextContent('character')
+    expect(screen.getByText('Vocabulaire Alteir')).toBeInTheDocument()
+    expect(screen.queryByTestId('settings-notion-resume')).toBeNull()
+  })
+
+  it('sync reprenable : REPRISE dans la colonne et bannière dans le bloc Notion', async () => {
+    vi.mocked(getGddFullSyncCheckpoint).mockResolvedValue({ ...CHECKPOINT, resumable: true, checkpoint_status: 'resumable' })
+    renderPage('/reglages?section=notion')
+    expect(await screen.findByTestId('settings-notion-resume')).toHaveTextContent('Reprendre la sync')
+    expect(screen.getByTestId('settings-nav-notion-sub')).toHaveTextContent('REPRISE')
+  })
+
+  it('Contexte : type de fiche, détection de tous les champs, essentiels et tout sélectionner', async () => {
+    renderPage('/reglages?section=notion')
+    const context = await screen.findByTestId('settings-block-context')
+    fireEvent.change(within(context).getByLabelText(/Type de fiche/), { target: { value: 'location' } })
+    expect(screen.getByTestId('field-selector-context')).toHaveTextContent('location')
+    fireEvent.click(within(context).getByRole('button', { name: 'Sélectionner essentiels' }))
+    expect(contextActions.selectEssentialFields).toHaveBeenCalledWith('location')
+    fireEvent.click(within(context).getByRole('button', { name: 'Tout sélectionner' }))
+    expect(contextActions.selectAllFields).toHaveBeenCalledWith('location')
+    fireEvent.click(within(context).getByRole('button', { name: 'Détecter automatiquement tous les champs' }))
+    await waitFor(() => expect(contextActions.loadSuggestions).toHaveBeenCalledTimes(5))
+    expect(invalidateContextFieldsCache).toHaveBeenCalled()
+    expect(contextActions.detectFields).toHaveBeenCalledWith('community')
+  })
+
+  it('Métadonnées : « Sélectionner essentiels » choisit les métadonnées essentielles', async () => {
+    renderPage('/reglages?section=notion')
+    const metadata = await screen.findByTestId('settings-block-metadata')
+    fireEvent.click(within(metadata).getByRole('button', { name: 'Sélectionner essentiels' }))
+    expect(contextActions.selectEssentialMetadataFields).toHaveBeenCalledWith('character')
+  })
+
+  it('Réinitialiser : configuration par défaut, sans quitter l’écran', async () => {
+    renderPage('/reglages?section=notion')
+    fireEvent.click(await screen.findByRole('button', { name: 'Réinitialiser' }))
+    expect(contextActions.resetToDefault).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('CONFIGURATION PAR DÉFAUT RÉTABLIE')).toBeInTheDocument()
+    expect(location()).toBe('/reglages?section=notion')
+  })
+})
+
+describe('SettingsPage — Raccourcis et Compte', () => {
+  it('Raccourcis : la table GENERAL_SHORTCUTS, en CTRL', async () => {
+    renderPage('/reglages?section=raccourcis')
+    const rows = await screen.findAllByTestId('settings-shortcut')
+    expect(rows).toHaveLength(GENERAL_SHORTCUTS.length)
+    const settingsRow = rows.find((row) => row.textContent?.startsWith('CTRL+,'))
+    expect(settingsRow).toHaveTextContent('Ouvrir les réglages')
+    const keys = rows.map((row) => row.querySelector('kbd')?.textContent)
+    expect(keys).toEqual(expect.arrayContaining(['ÉCHAP', 'MAJ+TAB', 'ENTRÉE', 'CTRL+ENTRÉE', 'CTRL+K']))
+    expect(keys).not.toContain('ESCAPE')
+    expect(screen.queryByText(/⌘/)).toBeNull()
+  })
+
+  it('Compte : identifiant, mot de passe, Déconnexion ; pas d’Administration pour un écrivain', async () => {
+    renderPage('/reglages?section=compte')
+    expect(await screen.findByTestId('settings-username')).toHaveTextContent('marc')
+    fireEvent.click(screen.getByRole('button', { name: 'Changer mon mot de passe' }))
+    expect(screen.getByRole('dialog', { name: 'Mot de passe' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Déconnexion' }))
+    expect(useAuthStore.getState().logout).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('link', { name: 'Administration' })).toBeNull()
+  })
+
+  it('Administration : seulement pour l’admin actif', async () => {
+    setUser('admin')
+    const view = renderPage('/reglages?section=compte')
+    expect(await screen.findByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/admin')
+    view.unmount()
+
+    setUser('admin', false)
+    renderPage('/reglages?section=compte')
+    await screen.findByTestId('settings-username')
+    expect(screen.queryByRole('link', { name: 'Administration' })).toBeNull()
+  })
+})
+
+describe('SettingsPage — invité', () => {
+  it('par l’URL : « Les réglages demandent un compte » avec Connexion ; rien n’est lu', async () => {
+    setUser('guest')
+    renderPage('/reglages?section=modeles')
+    expect(await screen.findByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Quota mensuel/i)).toBeNull()
+    expect(getBudget).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Connexion' }))
+    expect(location()).toBe('/login')
+  })
+
+  it('Raccourcis reste lisible', async () => {
+    setUser('guest')
+    renderPage('/reglages?section=raccourcis')
+    expect(await screen.findAllByTestId('settings-shortcut')).toHaveLength(GENERAL_SHORTCUTS.length)
+    expect(screen.queryByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeNull()
+  })
+})

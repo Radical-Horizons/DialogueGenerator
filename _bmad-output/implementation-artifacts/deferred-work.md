@@ -771,3 +771,11 @@
 - source_spec: none
   summary: "Story 20.27 lot C — réglages de la page Générer sans destination : règles du jeu, prompt système, nombre de réponses (libre ou plafonné) et longueur maximale vont à Réglages › Modèles et budget, et les générations de la scène (generate-node, régénération, lot, expand-tree) les lisent, avec un test d'inventaire comme en 20.4 ; région et sous-lieu vont au lieu de la fiche de scène."
   evidence: "découpage de 20.27 en trois lots approuvé par l'auteur le 2026-12-12 ; dépend de la section Modèles et budget créée par le lot A ; touche le serveur (aujourd'hui les générations du graphe ne connaissent pas ces réglages)."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27a-reglages.md`
+  summary: « réglages du budget » du panneau IA quitte la scène pour `/reglages` et perd les instructions tapées (`userInstructions`, état local d'`AIGenerationPanel`) ; à traiter avec le lot C, qui déplace les réglages de génération.
+  evidence: depuis 20.27 lot A le lien navigue au lieu d'ouvrir une modale au-dessus du panneau ; le graphe est enregistré avant de partir, pas le texte du panneau.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-27a-reglages.md`
+  summary: quitter une scène vers Fiches, Usage, Générer ou Éditer (palette, liens) n'appelle pas `saveGraphBeforeLeaving` ; une modification dans la fenêtre d'autosave pourrait se perdre (high si vérifié, non vérifié).
+  evidence: `SceneShell` navigue directement ; `useDialogueLoader` n'enregistre qu'au `pagehide`/`visibilitychange`. À établir : modifier une carte puis CTRL+K › Fiches dans les 2 s, revenir, comparer au fichier sur disque.

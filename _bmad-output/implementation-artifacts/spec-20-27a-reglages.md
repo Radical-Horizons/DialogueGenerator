@@ -2,7 +2,8 @@
 title: 'Story 20.27 lot A — écran Réglages, retrait de la modale Options'
 type: 'feature'
 created: '2026-12-12'
-status: 'draft'
+status: 'done'
+baseline_commit: '4ba28169dd8dce8f493f608c01a60aae060a0bb6'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -69,16 +70,16 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `frontend/src/components/settings/settingsModel.ts` -- sections (id, libellé, slug d'URL), `settingsHref(section)`, `resolveSettingsSection` -- source unique des liens.
-- [ ] `frontend/src/components/settings/SettingsPage.tsx` (+ `SettingsSectionsColumn.tsx`, `SettingsModelsSection.tsx`, `SettingsNotionSection.tsx`, `SettingsShortcutsSection.tsx`, `SettingsAccountSection.tsx`) -- écran et sections à partir des composants de la modale ; CTRL+K et palette comme Fiches.
-- [ ] `frontend/src/components/settings/BudgetSettings.tsx` -- enregistrement seul, tests à jour.
-- [ ] `frontend/src/App.tsx` -- route `/reglages` sous `ProtectedRoute`.
-- [ ] `SceneShell.tsx`, `SceneBinder.tsx`, `Header.tsx`, `Dashboard.tsx`, `AIGenerationPanel.tsx`, `GddFichesPage.tsx`, `FichesCategoryColumn.tsx`, `generalShortcuts.ts`, `GddNotionSyncSection.tsx` -- entrées vers `/reglages`, modale retirée.
-- [ ] Supprimer `GenerationOptionsModal.tsx` et `GenerationOptionsModal.test.tsx` après avoir porté leurs 12 cas.
-- [ ] `frontend/src/components/settings/SettingsPage.test.tsx` -- un test par fonction déplacée : modèle, quota (les cas de la matrice), organisation, prévisualisation, Prompts, Usage, Logs, Notion et reprise, Contexte, Métadonnées, Vocabulaire, Réinitialiser, Raccourcis, mot de passe, Déconnexion, Admin seulement pour l'admin, section par URL, invité.
-- [ ] Mettre à jour les tests existants de la Code Map.
-- [ ] `e2e/settings.spec.ts` -- CTRL+, depuis une scène ouvre Réglages ; les quatre sections ; quota modifié, relu par `GET` et restauré dans `finally` ; « réglages du budget » n'est pas joué en e2e (Vitest).
-- [ ] `docs/design/refonte-scene/README.md` § 13 -- cocher « Options, Admin » avec `settings.spec.ts` ; `CLAUDE.md` -- une ligne sur `/reglages`.
+- [x] `frontend/src/components/settings/settingsModel.ts` -- sections (id, libellé, slug d'URL), `settingsHref(section)`, `resolveSettingsSection` -- source unique des liens.
+- [x] `frontend/src/components/settings/SettingsPage.tsx` (+ `SettingsSectionsColumn.tsx`, `SettingsModelsSection.tsx`, `SettingsNotionSection.tsx`, `SettingsShortcutsSection.tsx`, `SettingsAccountSection.tsx`) -- écran et sections à partir des composants de la modale ; CTRL+K et palette comme Fiches.
+- [x] `frontend/src/components/settings/BudgetSettings.tsx` -- enregistrement seul, tests à jour.
+- [x] `frontend/src/App.tsx` -- route `/reglages` sous `ProtectedRoute`.
+- [x] `SceneShell.tsx`, `SceneBinder.tsx`, `Header.tsx`, `Dashboard.tsx`, `AIGenerationPanel.tsx`, `GddFichesPage.tsx`, `FichesCategoryColumn.tsx`, `generalShortcuts.ts`, `GddNotionSyncSection.tsx` -- entrées vers `/reglages`, modale retirée.
+- [x] Supprimer `GenerationOptionsModal.tsx` et `GenerationOptionsModal.test.tsx` après avoir porté leurs 12 cas.
+- [x] `frontend/src/components/settings/SettingsPage.test.tsx` -- un test par fonction déplacée : modèle, quota (les cas de la matrice), organisation, prévisualisation, Prompts, Usage, Logs, Notion et reprise, Contexte, Métadonnées, Vocabulaire, Réinitialiser, Raccourcis, mot de passe, Déconnexion, Admin seulement pour l'admin, section par URL, invité.
+- [x] Mettre à jour les tests existants de la Code Map.
+- [x] `e2e/settings.spec.ts` -- CTRL+, depuis une scène ouvre Réglages ; les quatre sections ; quota modifié, relu par `GET` et restauré dans `finally` ; « réglages du budget » n'est pas joué en e2e (Vitest).
+- [x] `docs/design/refonte-scene/README.md` § 13 -- cocher « Options, Admin » avec `settings.spec.ts` ; `CLAUDE.md` -- une ligne sur `/reglages`.
 
 **Acceptance Criteria:**
 - Étant donné une scène ouverte, quand l'auteur presse CTRL+, ou clique Réglages dans le classeur, alors `/reglages` s'ouvre sur Modèles et budget, et « ‹ Toutes les scènes » revient à l'Accueil.
@@ -99,3 +100,39 @@ Notion et GDD et Modèles et budget empilent des blocs, chacun sous un titre mon
 
 **Manual checks (if no CLI):**
 - Captures headless de `/reglages`, une par section, à 1440 et à 375 px, comparées au board `Reglages`.
+
+## Review Triage Log
+
+Revue du 2026-12-12 : trois couches (blind-hunter, edge-case-hunter, verification-gap), aucune boucle.
+
+| # | Constat | Verdict | Preuve | Route |
+|---|---|---|---|---|
+| 1 | Quitter la scène pour `/reglages` (CTRL+,, palette, classeur, « réglages du budget ») démonte `GraphEditor` sans enregistrer | high | `SceneShell.openSettings` = `navigate` seul ; aucun enregistrement au démontage en navigation interne (`useDialogueLoader` n'enregistre qu'au `pagehide`/`visibilitychange`) ; la modale gardait le graphe monté | patch |
+| 2 | Pendant les 800 ms d'attente, la barre d'état dit ENREGISTRÉ | medium | `check()` n'émet rien pour une valeur valide modifiée ; `handleChange` arme le minuteur sans état | patch |
+| 3 | Le flush au démontage et un PUT en vol après changement de section ne remontent jamais leur issue | medium | `.catch(() => {})` et garde `mountedRef` avant `onSaveStateChange` ; `SettingsPage` reste monté entre sections | patch |
+| 4 | Deux PUT en vol peuvent se terminer dans le désordre | medium | `save()` ne garde que l'égalité de valeur ; la réponse la plus ancienne réécrit `savedQuotaRef` et l'état | patch |
+| 5 | Un succès efface une erreur plus récente et dit ENREGISTRÉ pour une valeur qui n'est plus affichée | low | `setFieldError(null)` et `saved` sans comparer à la saisie courante | patch |
+| 6 | Aucun test du renvoi au blur après échec | medium | gap filé (verification-gap) ; les tests d'échec passent par la seconde branche de `handleBlur` | patch |
+| 7 | Aucun test de CTRL+, sur `/` (Header) | medium | gap filé ; `Header.admin.test` mocke `useKeyboardShortcuts` | patch |
+| 8 | « plafond relevé » d'`AIGenerationPanel.budget.test` passe sans relecture du budget | medium | `reachedBudget` vaut `null` avant la résolution de `getBudget` | patch |
+| 9 | Lien Réglages de l'en-tête de `/` conditionné à `handleGenerate`, CTRL+, non | low | `Header.tsx` : deux conditions pour la même entrée | patch |
+| 10 | Deux liens `aria-current="page"` dans la colonne | low | lien du bas toujours `aria-current` | patch |
+| 11 | Table des raccourcis en noms anglais bruts (ESCAPE, SHIFT+TAB) | low | `key.toUpperCase()` alors que l'ancien onglet formatait | patch |
+| 12 | Restauration du quota de l'e2e non vérifiée | low | `request.put` sans `expect` dans `finally` | patch |
+| 13 | `GenerationOptionsModal` encore cité comme composant vivant dans deux docs | low | `docs/design/refonte-ui-2026/README.md`, `docs/ui-refactoring-header-2025-01.md` ; l'historique `_bmad-output` reste tel quel | patch |
+| 14 | Inventaire UI : nouveaux composants et flush au démontage absents | low | `ui-component-inventory-frontend.md` | patch |
+| 15 | « réglages du budget » quitte la scène et perd les instructions tapées dans le panneau IA | medium | `userInstructions` est un état local d'`AIGenerationPanel` ; l'intention gelée fait naviguer ce lien | defer (lot C, qui reprend les réglages de génération) |
+| 16 | Quitter la scène vers Fiches, Usage, Générer ou Éditer n'enregistre pas non plus avant de partir | maybe-false (high si vrai) | préexistant (`SceneShell` palette et liens) ; à établir : un brouillon modifié dans la fenêtre d'autosave survit-il à l'aller-retour ? | defer |
+| 17 | Le serveur peut renvoyer un quota arrondi différent de la saisie | low | rien ne montre d'arrondi côté `/costs/budget` | rejeté |
+| 18 | Course de deux « Détecter » (contexte et métadonnées) | low | double clic volontaire ; garde à ajouter, peu probable | rejeté |
+| 19 | Table des raccourcis réduite à `GENERAL_SHORTCUTS` | false | sur `/reglages`, les raccourcis enregistrés sont ceux de l'écran lui-même ; la spec retient la table générale | rejeté |
+| 20 | Charge de Prompts, Usage et Logs à chaque CTRL+, | low | choix tranché et accepté (Usage IA dans Modèles et budget) | rejeté |
+| 21 | Pas de retour direct à la scène d'origine ni ÉCHAP | low | le board ne porte que « ‹ Toutes les scènes » | rejeté |
+| 22 | Connexion depuis `/reglages` ne ramène pas aux réglages | low | invité arrivé par URL, rare ; `LoginForm` ne gère pas `from` | rejeté |
+| 23 | Réinitialiser sans annulation ; message jamais effacé | low | comportement repris tel quel de la modale | rejeté |
+| 24 | État d'erreur de validation resté dans la barre après changement de section | low | rare ; correction non directe | rejeté |
+| 25 | Minuteurs réels dans `SettingsPage.test` (~3 s) | low | coût de temps seulement | rejeté |
+| 26 | Quota de base > 9 998,63 dans l'e2e | low | base locale par défaut très inférieure | rejeté |
+| 27 | Palette de `/reglages` sans saut de section | low | colonne et URL suffisent | rejeté |
+| 28 | `settings.spec.ts` hors du chemin CI | low | choix CI préexistant (seuls auth et PWA y tournent) | rejeté |
+| 29 | Avis de budget périmé si le panneau reste monté | false | la navigation démonte le panneau, qui relit le budget au montage | rejeté |

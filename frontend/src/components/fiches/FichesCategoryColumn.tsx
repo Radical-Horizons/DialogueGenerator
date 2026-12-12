@@ -1,12 +1,14 @@
 /**
  * Colonne gauche du board `Fiches` (252 px) : catégories comptées, source, navigation
- * « Autour des scènes ». Profils d'auteur et Réglages arrivent avec 20.27.
+ * « Autour des scènes ». Réglages (`/reglages`, 20.27 lot A) pour un compte ; Profils d'auteur
+ * arrive avec 20.27 lot B.
  */
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import type { GddFicheCategory } from '../../types/gddFiches'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
+import { settingsHref } from '../settings/settingsModel'
 import { fichesHref } from './gddFichesModel'
 import { fichesHairline, fichesMonoLabel } from './fichesStyles'
 
@@ -15,6 +17,8 @@ export interface FichesCategoryColumnProps {
   categories: GddFicheCategory[]
   currentKey: string
   stacked: boolean
+  /** Faux pour l'invité : les réglages sont en écriture. */
+  showSettings?: boolean
 }
 
 const navLinkStyle: CSSProperties = {
@@ -26,7 +30,13 @@ const navLinkStyle: CSSProperties = {
   textDecoration: 'none',
 }
 
-export function FichesCategoryColumn({ total, categories, currentKey, stacked }: FichesCategoryColumnProps) {
+export function FichesCategoryColumn({
+  total,
+  categories,
+  currentKey,
+  stacked,
+  showSettings = false,
+}: FichesCategoryColumnProps) {
   return (
     <aside
       aria-label="Catégories de fiches"
@@ -109,6 +119,12 @@ export function FichesCategoryColumn({ total, categories, currentKey, stacked }:
         <Link to="/usage" style={navLinkStyle}>
           Usage et coûts
         </Link>
+        {showSettings && (
+          <Link to={settingsHref()} aria-keyshortcuts="Control+," data-testid="fiches-settings-link" style={navLinkStyle}>
+            Réglages
+            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
+          </Link>
+        )}
       </nav>
     </aside>
   )
