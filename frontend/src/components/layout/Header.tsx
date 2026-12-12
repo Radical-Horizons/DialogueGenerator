@@ -73,7 +73,7 @@ export function Header() {
   const { isGenerating: isGraphGenerating } = useGraphStore()
   const unityBatchExportMenu = useUnityBatchExportMenuStore((s) => s.menu)
   
-  const { openSettings, onLinkClick: onSettingsLinkClick } = useOpenSettings()
+  const { openSettings } = useOpenSettings()
   // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
   const canOpenSettings = Boolean(isAuthenticated && user && user.role !== 'guest')
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false)
@@ -105,7 +105,7 @@ export function Header() {
     [
       {
         key: 'ctrl+,',
-        handler: () => void openSettings(),
+        handler: openSettings,
         description: 'Ouvrir les réglages',
         enabled: canOpenSettings,
       },
@@ -361,7 +361,6 @@ export function Header() {
           <Link
             to={settingsHref()}
             data-testid="header-settings-link"
-            onClick={onSettingsLinkClick}
             aria-keyshortcuts="Control+,"
             style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
             onMouseEnter={(e) => {

@@ -154,7 +154,18 @@ describe('SettingsPage — coque et sections (story 20.27)', () => {
     expect(around[0]).toHaveTextContent('‹ Toutes les scènes')
     expect(around[0]).toHaveAttribute('href', '/scene')
     expect(around.at(-1)).toHaveTextContent('Réglages')
+    expect(screen.getByTestId('settings-profiles-link')).toHaveTextContent("Profils d'auteur")
+    expect(screen.getByTestId('settings-profiles-link')).toHaveAttribute('href', '/profils?section=voix')
     expect(screen.getAllByRole('link', { current: 'page' })).toEqual([screen.getByTestId('settings-nav-modeles')])
+  })
+
+  it('palette : « Profils d’auteur » mène à /profils?section=voix', async () => {
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: 'Modèles et budget' })
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const commands = within(await screen.findByRole('group', { name: 'COMMANDES' }))
+    fireEvent.click(commands.getByText("Profils d'auteur"))
+    await waitFor(() => expect(location()).toBe('/profils?section=voix'))
   })
 
   it('section inconnue : Modèles et budget', async () => {

@@ -9,11 +9,13 @@ import { usePresetStore } from '../store/presetStore';
 import { useTemplateStore } from '../store/templateStore';
 import { useGenerationStore } from '../store/generationStore';
 import { useContextStore } from '../store/contextStore';
+import { useGraphStore } from '../store/graphStore';
 import type { Preset } from '../types/preset';
 import type { Template, PrebuiltTemplate } from '../types/template';
 
 const { authState, mockPublishMarketplace } = vi.hoisted(() => ({
   authState: {
+    isAuthenticated: true,
     user: { id: 'writer-a', username: 'writer-a', role: 'writer' as string },
   },
   mockPublishMarketplace: vi.fn(),
@@ -444,7 +446,7 @@ describe('PresetSelector', () => {
   });
 
   describe('Mes templates suite', () => {
-    it('reset les filtres après un enregistrement d’édition', async () => {
+    it('reset les filtres après un enregistrement de l’éditeur', async () => {
       render(<PresetSelector onPresetLoaded={mockOnPresetLoaded} />);
 
       fireEvent.change(screen.getByTestId('template-filter-name'), {
@@ -453,7 +455,9 @@ describe('PresetSelector', () => {
       expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getAllByTestId('template-item-edit-btn')[0]);
-      fireEvent.click(screen.getByTestId('template-editor-save-btn'));
+      // L'éditeur s'enregistre seul (story 20.27 lot B) : au blur, sans bouton.
+      fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Salut A bis' } });
+      fireEvent.blur(screen.getByTestId('template-edit-name'));
 
       await waitFor(() => {
         expect(mockUpdateTemplate).toHaveBeenCalled();
@@ -588,4 +592,103 @@ describe('PresetSelector', () => {
     });
   });
 
+  describe('Mode gestion (écran Profils d’auteur, story 20.27 lot B)', () => {
+    it('un clic sur la ligne n’applique rien ; statut, édition et suppression restent', () => {
+      render(<PresetSelector mode="manage" onTemplateLoaded={mockOnTemplateLoaded} />);
+
+      fireEvent.click(screen.getByText('Salut A'));
+      expect(mockOnTemplateLoaded).not.toHaveBeenCalled();
+      expect(screen.getAllByTestId('template-visibility-toggle').length).toBeGreaterThan(0);
+      expect(screen.getAllByTestId('template-item-edit-btn').length).toBeGreaterThan(0);
+      expect(screen.getAllByTestId('template-item-delete-btn').length).toBeGreaterThan(0);
+      expect(screen.getByTestId('suggestions-open-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('ab-test-open-btn')).toBeInTheDocument();
+    });
+
+    it('l’éditeur n’a pas « Remplacer par la config actuelle »', () => {
+      render(<PresetSelector mode="manage" />);
+      fireEvent.click(screen.getAllByTestId('template-item-edit-btn')[0]);
+      expect(screen.getByTestId('template-editor-modal')).toBeInTheDocument();
+      expect(screen.queryByTestId('template-editor-replace-snapshot-btn')).not.toBeInTheDocument();
+    });
+
+    it('les suggestions se lisent sans « Charger »', async () => {
+      const templatesApi = await import('../api/templates');
+      (templatesApi.suggestTemplatesApi as unknown as Mock).mockResolvedValueOnce([
+        { source: 'custom', id: 'tpl-1', name: 'Salut A', score: 80, reasons: ['Personnage'], relation: 'owned' },
+      ]);
+      render(<PresetSelector mode="manage" />);
+      fireEvent.click(screen.getByTestId('suggestions-open-btn'));
+      expect(await screen.findByTestId('suggestion-item')).toBeInTheDocument();
+      expect(screen.queryByTestId('suggestion-load-btn')).not.toBeInTheDocument();
+    });
+
+    it('« Ouvrir dans le graphe » d’un essai A/B prévient l’écran (onAbGraphOpened)', async () => {
+      const templatesApi = await import('../api/templates');
+      (templatesApi.listAbTestsApi as unknown as Mock).mockResolvedValueOnce([
+        {
+          testId: 'test-1',
+          status: 'completed',
+          createdAt: '2026-08-16T10:00:00Z',
+          templateAId: 'tpl-1',
+          templateBId: 'tpl-2',
+          templateAName: 'Salut A',
+          templateBName: 'Combat B',
+          winnerTemplateId: 'tpl-1',
+          parentTestId: null,
+          meanScoreA: 8,
+          meanScoreB: 5,
+        },
+      ]);
+      const totals = { meanOverall: 8, scoredCount: 1, totalCostEur: 0.1, totalDurationMs: 10, thumbsUp: 0, thumbsDown: 0 };
+      (templatesApi.getAbTestApi as unknown as Mock).mockResolvedValue({
+        testId: 'test-1',
+        status: 'completed',
+        current: 2,
+        total: 2,
+        createdAt: '2026-08-16T10:00:00Z',
+        templateAId: 'tpl-1',
+        templateBId: 'tpl-2',
+        templateAName: 'Salut A',
+        templateBName: 'Combat B',
+        generationsPerTemplate: 1,
+        maxDepth: 2,
+        winnerMode: 'score',
+        parentTestId: null,
+        winnerTemplateId: 'tpl-1',
+        scoreVarianceNote: '',
+        generations: [
+          {
+            id: 'gen-1',
+            templateId: 'tpl-1',
+            templateName: 'Salut A',
+            index: 0,
+            overallScore: 8,
+            criteria: [],
+            costEur: 0.1,
+            durationMs: 10,
+            thumb: null,
+            error: null,
+            document: { schemaVersion: '1.1.0', nodes: [] },
+          },
+        ],
+        totals: { templateA: totals, templateB: totals },
+        error: null,
+      });
+      useGraphStore.setState({ loadDialogueFromRawJson: vi.fn().mockResolvedValue(undefined) });
+      const onAbGraphOpened = vi.fn();
+      render(<PresetSelector mode="manage" onAbGraphOpened={onAbGraphOpened} />);
+
+      fireEvent.click(screen.getByTestId('ab-test-open-btn'));
+      fireEvent.click(await screen.findByTestId('ab-test-history-item-test-1'));
+      fireEvent.click(await screen.findByTestId('ab-test-open-graph-gen-1'));
+      await waitFor(() => expect(onAbGraphOpened).toHaveBeenCalledTimes(1));
+    });
+
+    it('mode par défaut (page Générer) : la ligne s’applique toujours', () => {
+      render(<PresetSelector onTemplateLoaded={mockOnTemplateLoaded} />);
+      fireEvent.click(screen.getByText('Salut A'));
+      expect(mockOnTemplateLoaded).toHaveBeenCalledWith(expect.objectContaining({ id: 'tpl-1' }));
+    });
+  });
 });

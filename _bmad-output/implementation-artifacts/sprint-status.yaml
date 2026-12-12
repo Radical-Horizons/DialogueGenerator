@@ -222,7 +222,7 @@ development_status:
   20-10-etats-transverses: done
   20-24-jouer-fr146: done
   20-26-accueil-scenes-reprise-et-fonctions-de-liste: done  # avant 20-11
-  20-27-reglages-voix-et-templates: in-progress  # avant 20-11 ; lot A en cours, B et C dans deferred-work
+  20-27-reglages-voix-et-templates: in-progress  # avant 20-11 ; lot A fait (PR #184), lot B en PR, C dans deferred-work
   # Tranche 3 — l'IA dans le texte
   20-11-emplacement-a-ecrire-et-options-sur-place-fr133-fr134: backlog
   20-12-remplir-et-revoir-en-serie-fr141: backlog

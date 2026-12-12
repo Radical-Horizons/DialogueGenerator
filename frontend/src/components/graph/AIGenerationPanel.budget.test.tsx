@@ -96,26 +96,20 @@ describe('AIGenerationPanel — budget atteint (story 20.10)', () => {
     expect(await screen.findByTestId('settings-location')).toHaveTextContent('/reglages?section=modeles')
   })
 
-  it('« réglages du budget » : la scène est enregistrée avant de partir', async () => {
+  it('« réglages du budget » part tout de suite : l’enregistrement est celui du démontage du graphe', async () => {
+    // Story 20.27 lot B : plus de garde lien par lien. Quitter la scène, par n'importe quelle
+    // sortie, enregistre au démontage de `GraphEditor` (`useDialogueLoader.leaveScene.test.ts`).
     vi.mocked(getBudget).mockResolvedValue(budget(100))
     open()
     await screen.findByTestId('budget-reached')
-    let finishSave: () => void = () => {}
-    const saveDialogue = vi.fn(
-      () => new Promise<SaveGraphResponse>((resolve) => { finishSave = () => resolve({} as SaveGraphResponse) }),
-    )
+    const saveDialogue = vi.fn(() => Promise.resolve({} as SaveGraphResponse))
     act(() => {
       useGraphStore.setState({ hasUnsavedChanges: true, documentId: 's1.json', clientSeq: 3, saveDialogue })
     })
 
     fireEvent.click(screen.getByRole('link', { name: 'réglages du budget' }))
-    await waitFor(() => expect(saveDialogue).toHaveBeenCalledTimes(1))
-    expect(screen.queryByTestId('settings-location')).toBeNull()
-    await act(async () => {
-      useGraphStore.setState({ hasUnsavedChanges: false })
-      finishSave()
-    })
     expect(await screen.findByTestId('settings-location')).toHaveTextContent('/reglages?section=modeles')
+    expect(saveDialogue).not.toHaveBeenCalled()
   })
 
   it.each([

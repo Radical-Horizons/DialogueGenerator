@@ -32,6 +32,7 @@ import { ScenePalette } from '../palette/ScenePalette'
 import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
 import type { PaletteCommand } from '../../../store/commandPaletteStore'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
+import { profilesHref } from '../../profiles/profilesModel'
 import { useOpenSettings } from '../../../hooks/useOpenSettings'
 import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
@@ -500,6 +501,7 @@ export function SceneShell() {
     if (!isGuest) list.push({ id: 'scene.settings', label: 'Réglages', shortcut: 'ctrl+,', run: openSettings })
     if (contextDrawerAllowed) list.push({ id: 'scene.context', label: 'Contexte', run: toggleContext })
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
+    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
     list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
   }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, navigate])

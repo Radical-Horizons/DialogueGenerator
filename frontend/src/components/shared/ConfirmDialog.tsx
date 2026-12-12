@@ -27,6 +27,8 @@ export interface ConfirmDialogProps {
   error?: string | null
   /** `data-testid` de ce message d'échec. */
   errorTestId?: string
+  /** Action confirmée en cours : le bouton ne se clique pas deux fois. */
+  confirmDisabled?: boolean
 }
 
 export function ConfirmDialog({
@@ -42,6 +44,7 @@ export function ConfirmDialog({
   initialFocus,
   error = null,
   errorTestId = 'confirm-dialog-error',
+  confirmDisabled = false,
 }: ConfirmDialogProps) {
   const onCancelRef = useRef(onCancel)
   onCancelRef.current = onCancel
@@ -181,6 +184,8 @@ export function ConfirmDialog({
             data-testid="confirm-dialog-confirm"
             autoFocus={initialFocus === 'confirm'}
             onClick={onConfirm}
+            disabled={confirmDisabled}
+            aria-busy={confirmDisabled || undefined}
             onMouseEnter={(e) => {
               if (!isDanger) e.currentTarget.style.backgroundColor = theme.button.primary.hover.background
             }}

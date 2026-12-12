@@ -63,6 +63,7 @@ import {
 import {
   acknowledgeJournal,
   discardJournal,
+  isJournaled,
   readJournalEntry,
   writeJournalEntry,
   type JournalEntry,
@@ -361,6 +362,19 @@ function journalContentMatches(entry: JournalEntry, payload: SavePayload): boole
 /** Invité ou dialogue en lecture seule : rien n'est journalisé ni proposé. */
 function journalDisabled(state: GraphState): boolean {
   return state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest'
+}
+
+/**
+ * Entrée de journal de l'état courant, si une saisie non acquittée doit y être copiée : document
+ * ouvert, modifiable, sans reprise en attente. `null` sinon. Même contenu que l'enregistrement.
+ */
+export function pendingJournalEntry(state: GraphState): JournalEntry | null {
+  const documentId = state.documentId
+  if (!documentId || !state.hasUnsavedChanges || journalDisabled(state)) return null
+  if (state.journalRecovery?.documentId === documentId) return null
+  const baseRevision = state.documentRevision ?? 1
+  if (isJournaled(documentId, state.clientSeq, baseRevision)) return null
+  return journalEntryOf(documentId, state.clientSeq, baseRevision, buildSavePayload(state), state)
 }
 
 /**

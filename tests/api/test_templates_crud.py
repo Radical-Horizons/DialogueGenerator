@@ -596,3 +596,33 @@ def test_template_versions_archive_and_restore(client: TestClient) -> None:
     assert restored.json()["name"] == "Avant"
     assert restored.json()["history"][-1]["action"] == "restored"
 
+
+
+def test_template_versions_one_per_writing_session(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """L'éditeur s'enregistre à chaque pause : une version par séance, pas une par PUT.
+
+    Given un template renommé en rafale, when la séance dure moins de dix minutes, then une
+    seule version (l'état d'avant la séance) ; une restauration se garde toujours ; passé le
+    délai, la séance suivante archive de nouveau.
+    """
+    import services.template_service as template_service_module
+
+    created = client.post("/api/v1/templates", json=_sample_create_payload(name="Avant"))
+    assert created.status_code == 201
+    template_id = created.json()["id"]
+    for name in ("A", "Ap", "Apr", "Après"):
+        assert client.put(f"/api/v1/templates/{template_id}", json={"name": name}).status_code == 200
+
+    items = client.get(f"/api/v1/templates/{template_id}/versions").json()
+    assert len(items) == 1
+
+    restored = client.post(f"/api/v1/templates/{template_id}/versions/{items[0]['id']}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["name"] == "Avant"
+    assert len(client.get(f"/api/v1/templates/{template_id}/versions").json()) == 2
+
+    monkeypatch.setattr(template_service_module, "VERSION_COALESCE_SECONDS", 0)
+    assert client.put(f"/api/v1/templates/{template_id}", json={"name": "Plus tard"}).status_code == 200
+    assert len(client.get(f"/api/v1/templates/{template_id}/versions").json()) == 3

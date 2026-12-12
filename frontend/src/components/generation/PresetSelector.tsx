@@ -94,7 +94,7 @@ function buildSuggestionRequest(
 
 export interface PresetSelectorProps {
   /** Callback appelé quand un preset est chargé */
-  onPresetLoaded: (preset: Preset) => void;
+  onPresetLoaded?: (preset: Preset) => void;
   /** Callback appelé quand un template custom est appliqué (clic carte) */
   onTemplateLoaded?: (template: Template) => void;
   /** Callback appelé quand une fiche pré-built est chargée (bouton Charger) */
@@ -107,6 +107,13 @@ export interface PresetSelectorProps {
   getCurrentConfiguration?: () => PresetConfiguration;
   /** Statut de sauvegarde */
   saveStatus?: SaveStatus;
+  /**
+   * `manage` (écran Profils d'auteur, story 20.27 lot B) : catalogue, statut, édition,
+   * suppression, Suggestions et Essai A/B, sans rien appliquer ni capturer la page Générer.
+   */
+  mode?: 'apply' | 'manage';
+  /** Mode gestion : un arbre de l'essai A/B vient d'être chargé dans le graphe. */
+  onAbGraphOpened?: () => void;
 }
 
 export const PresetSelector: React.FC<PresetSelectorProps> = ({
@@ -116,7 +123,10 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
   currentConfiguration,
   getCurrentConfiguration,
   saveStatus,
+  mode = 'apply',
+  onAbGraphOpened,
 }) => {
+  const manage = mode === 'manage';
   const isNarrow = useGenerationPanelNarrow();
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable;
   // Un invité consulte : proposer une action que le serveur refusera serait une
@@ -477,7 +487,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         key={editingTemplate?.id ?? 'closed'}
         isOpen={editingTemplate != null}
         template={editingTemplate}
-        captureSnapshot={captureTemplateSnapshot}
+        captureSnapshot={manage ? undefined : captureTemplateSnapshot}
         onSaved={() => {
           setNameFilter('');
           setCategoryFilter('');
@@ -497,9 +507,13 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         isOpen={isSuggestionsOpen}
         onClose={() => setIsSuggestionsOpen(false)}
         request={suggestionRequest}
-        onLoad={async (item) => {
-          await onSuggestionLoaded?.(item);
-        }}
+        onLoad={
+          manage
+            ? undefined
+            : async (item) => {
+                await onSuggestionLoaded?.(item);
+              }
+        }
       />
 
 
@@ -512,6 +526,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         templates={templates}
         prebuiltTemplates={prebuiltTemplates}
         initialBId={abSeedBId}
+        onGraphOpened={onAbGraphOpened}
       />
 
       <section
@@ -621,7 +636,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
                   item={item}
                   chrome={chrome}
                   readOnly={readOnly}
-                  onApply={(template) => onTemplateLoaded?.(template)}
+                  onApply={manage ? undefined : (template) => onTemplateLoaded?.(template)}
                   onToggleVisibility={(template) => {
                     void handleToggleVisibility(template);
                   }}

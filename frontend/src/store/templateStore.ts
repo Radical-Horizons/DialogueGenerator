@@ -24,6 +24,8 @@ function formatTemplateRequestError(actionLabel: string, error: unknown): string
 
 export interface TemplateWriteOutcome {
   warnings: string[]
+  /** Template tel que le serveur l'a écrit (historique compris) ; absent à la création. */
+  template?: Template
 }
 
 interface TemplateStore {
@@ -154,7 +156,7 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
         templates: upsertTemplate(state.templates, template),
         isLoading: false,
       }))
-      return { warnings }
+      return { warnings, template }
     } catch (error) {
       const message = formatTemplateRequestError('de la mise à jour du template', error)
       set({

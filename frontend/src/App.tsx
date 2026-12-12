@@ -11,6 +11,8 @@ import { buildSceneHref } from './components/scene/shell/sceneRoute'
 import { GddFichesPage } from './components/fiches/GddFichesPage'
 import { SettingsPage } from './components/settings/SettingsPage'
 import { SETTINGS_PATH } from './components/settings/settingsModel'
+import { ProfilesPage } from './components/profiles/ProfilesPage'
+import { PROFILES_PATH } from './components/profiles/profilesModel'
 import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
@@ -152,6 +154,15 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        {/* Story 20.27, lot B : voix d'écriture et templates, hors de la page Générer. */}
+        <Route
+          path={PROFILES_PATH}
+          element={
+            <ProtectedRoute>
+              <ProfilesPage />
             </ProtectedRoute>
           }
         />

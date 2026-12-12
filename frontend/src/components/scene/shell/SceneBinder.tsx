@@ -1,7 +1,7 @@
 /**
  * Classeur 252 px d'une scène ouverte (boards `Main` et `Graphe`) : une ligne par
  * dialogue, la plus récente en haut ; liens « Usage et coûts » et « Réglages » (`/reglages`, 20.27).
- * « + » (lot C) crée une scène ; « Fiches du GDD » ouvre `/fiches` (20.25 lot B) ; Profils d'auteur arrive avec 20.27 lot B.
+ * « + » (lot C) crée une scène ; « Fiches du GDD » ouvre `/fiches` (20.25 lot B) ; « Profils d'auteur » ouvre `/profils` (20.27 lot B).
  * Lot D : « Replier le classeur » en tête ; le même contenu sert le tiroir (< 1024 px), cibles 44 px.
  */
 import { Link } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { isSameScene, sceneReplyLabel, sortScenesForBinder } from './sceneRoute'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { settingsHref } from '../../settings/settingsModel'
-import { useOpenSettings } from '../../../hooks/useOpenSettings'
+import { profilesHref } from '../../profiles/profilesModel'
 import {
   redesignAccent,
   redesignFont,
@@ -79,7 +79,6 @@ export function SceneBinder({
   collapseLabel = 'Replier le classeur',
   variant = 'aside',
 }: SceneBinderProps) {
-  const { onLinkClick: onSettingsLinkClick } = useOpenSettings()
   const drawer = variant === 'drawer'
   const buttonSize = drawer ? SCENE_TOUCH_TARGET_PX : 28
   const touchRow: CSSProperties = drawer ? { minHeight: SCENE_TOUCH_TARGET_PX } : {}
@@ -243,13 +242,15 @@ export function SceneBinder({
         <Link to={FICHES_PATH} data-testid="scene-binder-fiches" style={{ ...footerLinkStyle, ...touchRow }}>
           Fiches du GDD
         </Link>
+        <Link to={profilesHref()} data-testid="scene-binder-profiles" style={{ ...footerLinkStyle, ...touchRow }}>
+          Profils d'auteur
+        </Link>
         <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
           Usage et coûts
         </Link>
         {showSettings && (
           <Link
             to={settingsHref()}
-            onClick={onSettingsLinkClick}
             data-testid="scene-binder-settings"
             aria-keyshortcuts="Control+,"
             style={{ ...footerLinkStyle, ...touchRow }}

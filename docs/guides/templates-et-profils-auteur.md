@@ -125,7 +125,7 @@ Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
 | GET | `/api/v1/templates/{id}` | 404 si non visible |
 | PUT · DELETE | `/api/v1/templates/{id}` | `[compte]` propriétaire ou admin |
 | GET | `/api/v1/templates/{id}/validate` | Références GDD obsolètes ; ne mute rien |
-| GET | `/api/v1/templates/{id}/versions` | Historique |
+| GET | `/api/v1/templates/{id}/versions` | Historique : une version par séance d'écriture (10 min, `VERSION_COALESCE_SECONDS`), dix gardées ; une restauration s'archive toujours |
 | POST | `/api/v1/templates/{id}/versions/{vid}/restore` | `[compte]` |
 | POST | `/api/v1/templates/{id}/copy` | `[compte]` — sans appelant frontend |
 | POST | `/api/v1/templates/suggestions` | **Lecture** malgré le verbe : renvoie un classement |
@@ -177,6 +177,28 @@ Le profil d'auteur vit dans le tiroir (`AuthorProfilePanel`). Sa **valeur active
 envoyé au LLM — reste en `localStorage` : ce n'est pas un objet, c'est l'état d'un champ, au
 même titre que le brief en cours de frappe. Seuls les profils **nommés** sont des objets serveur.
 
+### L'écran Profils d'auteur (story 20.27 lot B)
+
+`/profils?section=voix|templates` (`components/profiles/`), dans la coque des Réglages ; entrée
+« Profils d'auteur » du classeur, de la palette (scène, Fiches, Réglages) et des colonnes
+« Autour des scènes ». Section absente ou inconnue → Voix.
+
+- **Voix** : trois groupes calculés depuis `relation` (MES VOIX = `owned`, ÉQUIPE = le reste,
+  VOIX FOURNIES = `GET /author-profiles/prebuilt`). « Nouvelle voix » crée et ouvre l'éditeur
+  (`VoiceEditor`) : nom et texte partent 800 ms après la dernière frappe et au blur, le statut au
+  clic, Supprimer après confirmation ; un nom vide est dit en place, sans envoi. Une voix fournie
+  se lit et se duplique (copie privée). Après chaque écriture, `sceneProfileStore.load()` : le
+  sélecteur de la fiche de scène voit la voix aussitôt.
+- **Templates** : `PresetSelector mode="manage"` — filtres, statut, suppression confirmée,
+  Suggestions (lecture, sans « Charger »), A/B, édition ; ni application, ni création (un template
+  naît de la fiche de scène), ni « Remplacer par la config actuelle ».
+- **Éditeur de template** (`TemplateEditorModal`, aussi sur la page Générer) : il s'enregistre
+  seul — nom, description, catégorie, icône et instructions à 800 ms et au blur ; configuration,
+  règles et Restaurer au changement. Plus de bouton Enregistrer ni Annuler : « Fermer » envoie ce
+  qui reste. État mono dans la fenêtre (« ENREGISTRÉ · HH:MM »).
+- **Invité** : listes et textes lisibles, aucun champ ni bouton d'écriture, pas de « Lancer » A/B ;
+  barre d'état « LECTURE SEULE · INVITÉ ».
+
 ### Migration depuis le navigateur
 
 Les briefs et profils nommés vivaient autrefois en `localStorage`. Deux migrations les portent
@@ -226,6 +248,8 @@ marketplace, erreurs non typées dans les deux routeurs.
 | A/B | `tests/api/test_templates_ab_test.py` |
 | Migrations navigateur | `frontend/src/utils/migrateLocal*.test.ts` |
 | Onglets et tiroir | `frontend/src/components/generation/__tests__/` |
+| Écran Profils d'auteur, éditeur de voix | `frontend/src/components/profiles/*.test.tsx`, `e2e/author-profiles.spec.ts` |
+| Éditeur de template qui s'enregistre seul | `frontend/src/__tests__/TemplateEditorModal.test.tsx` |
 
 ⚠️ `frontend/src/components/generation/__tests__/GenerationPanel.integration.test.tsx` est
 **exclu** de la config Vitest et rouge indépendamment de ce chantier. Ce qu'il couvrait — flux

@@ -29,7 +29,8 @@ export interface TemplateCatalogRowProps {
   chrome: Chrome;
   /** Session sans droit d'écriture (invité) : la liste se consulte, rien de plus. */
   readOnly: boolean;
-  onApply: (template: Template) => void;
+  /** Absent en mode gestion (écran Profils d'auteur) : la ligne ne s'applique pas au clic. */
+  onApply?: (template: Template) => void;
   onToggleVisibility: (template: Template) => void;
   onEdit: (template: Template) => void;
   onDelete: (template: Template) => void;
@@ -105,7 +106,7 @@ export function TemplateCatalogRow({
       data-template-name={item.name}
       data-template-category={item.category}
       data-catalogue-badge={item.badge}
-      onClick={() => onApply(item.template)}
+      onClick={onApply ? () => onApply(item.template) : undefined}
       style={{
         padding: chrome.dropdownOptionPadding,
         border: `1px solid ${theme.border.secondary}`,
@@ -114,7 +115,7 @@ export function TemplateCatalogRow({
         display: 'flex',
         alignItems: 'flex-start',
         gap: '0.5rem',
-        cursor: 'pointer',
+        cursor: onApply ? 'pointer' : 'default',
       }}
     >
       <span style={{ fontSize: '1.25rem', lineHeight: 1 }}>{item.icon}</span>

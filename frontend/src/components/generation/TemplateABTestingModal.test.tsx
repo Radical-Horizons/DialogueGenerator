@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { TemplateABTestingModal } from './TemplateABTestingModal'
 import type { ABTestResult, Template } from '../../types/template'
+import { useAuthStore } from '../../store/authStore'
+import { useGraphStore } from '../../store/graphStore'
 
 const mockList = vi.fn()
 const mockStart = vi.fn()
@@ -105,6 +107,7 @@ function completedResult(overrides: Partial<ABTestResult> = {}): ABTestResult {
 describe('TemplateABTestingModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer' } as never })
     mockList.mockResolvedValue([])
     mockStart.mockResolvedValue({ testId: 'test-1', status: 'queued', current: 0, total: 2 })
     mockGet.mockResolvedValue(completedResult())
@@ -275,5 +278,65 @@ describe('TemplateABTestingModal', () => {
     const bars = screen.getAllByTestId('ab-test-score-bar')
     expect(bars[0]).toHaveTextContent('7.0')
     expect(bars[1]).toHaveTextContent('9.0')
+  })
+
+  const historyItem = {
+    testId: 'test-1',
+    status: 'completed' as const,
+    createdAt: '2026-08-16T10:00:00Z',
+    templateAId: 'tpl-a',
+    templateBId: 'tpl-b',
+    templateAName: 'Alpha',
+    templateBName: 'Beta',
+    winnerTemplateId: 'tpl-a',
+    parentTestId: null,
+    meanScoreA: 8,
+    meanScoreB: 5,
+  }
+
+  it('invité : historique et résultats lisibles, ni « Lancer », ni « Relancer », ni pouces', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
+    mockList.mockResolvedValue([historyItem])
+    render(
+      <TemplateABTestingModal
+        isOpen
+        onClose={vi.fn()}
+        templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
+        prebuiltTemplates={[]}
+      />,
+    )
+    expect(screen.queryByTestId('ab-test-launch-btn')).not.toBeInTheDocument()
+    expect(screen.getByTestId('ab-test-guest')).toBeInTheDocument()
+    fireEvent.click(await screen.findByTestId('ab-test-history-item-test-1'))
+    expect(await screen.findByTestId('ab-test-winner')).toHaveTextContent('Alpha')
+    expect(screen.queryByTestId('ab-test-rerun-btn')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('ab-test-thumb-up-gen-1')).not.toBeInTheDocument()
+  })
+
+  it('« Ouvrir dans le graphe » prévient l’écran qui a ouvert la fenêtre (Profils d’auteur)', async () => {
+    mockList.mockResolvedValue([historyItem])
+    mockGet.mockResolvedValue(
+      completedResult({
+        generations: [{ ...completedResult().generations[0], document: { schemaVersion: '1.1.0', nodes: [] } }],
+      }),
+    )
+    const loadSpy = vi.fn().mockResolvedValue(undefined)
+    useGraphStore.setState({ loadDialogueFromRawJson: loadSpy })
+    const onClose = vi.fn()
+    const onGraphOpened = vi.fn()
+    render(
+      <TemplateABTestingModal
+        isOpen
+        onClose={onClose}
+        onGraphOpened={onGraphOpened}
+        templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
+        prebuiltTemplates={[]}
+      />,
+    )
+    fireEvent.click(await screen.findByTestId('ab-test-history-item-test-1'))
+    fireEvent.click(await screen.findByTestId('ab-test-open-graph-gen-1'))
+    await waitFor(() => expect(onGraphOpened).toHaveBeenCalled())
+    expect(loadSpy).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
   })
 })
