@@ -281,9 +281,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         # Démarrer la tâche de cleanup des jobs de génération (Story 0.2)
         try:
-            from api.services.generation_job_manager import get_job_manager
+            from api.services.generation_job_manager import get_graph_job_manager, get_job_manager
             job_manager = get_job_manager()
             await job_manager.start_cleanup_task()
+            await get_graph_job_manager().start_cleanup_task()
             logger.info("Cleanup task des jobs de génération démarrée")
         except Exception as e:
             logger.warning(f"Erreur lors du démarrage de la cleanup task: {e}")
@@ -348,9 +349,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         
         # Arrêter la tâche de cleanup des jobs (Story 0.2)
         try:
-            from api.services.generation_job_manager import get_job_manager
+            from api.services.generation_job_manager import get_graph_job_manager, get_job_manager
             job_manager = get_job_manager()
             await job_manager.stop_cleanup_task()
+            await get_graph_job_manager().stop_cleanup_task()
             logger.info("Cleanup task des jobs de génération arrêtée")
         except Exception as e:
             logger.warning(f"Erreur lors de l'arrêt de la cleanup task: {e}")
@@ -729,6 +731,7 @@ from api.routers import (
     graph_expansion,
     graph_flow,
     graph_generation,
+    graph_generation_stream,
     graph_io,
     graph_node_history,
     graph_quality,
@@ -796,6 +799,15 @@ for _graph_mod in _GRAPH_ROUTER_MODULES:
         tags=["Graph Editor"],
         dependencies=[Depends(get_current_user)],
     )
+
+# Génération diffusée du graphe (story 20.11) : hors de la boucle ci-dessus, car le flux SSE
+# s'authentifie par ``sse_token`` (EventSource n'envoie pas de Bearer) ; POST et annulation
+# portent eux-mêmes ``get_current_user``.
+app.include_router(
+    graph_generation_stream.router,
+    prefix="/api/v1/unity-dialogues/graph",
+    tags=["Graph Editor"],
+)
 
 # Routers contexte GDD (split api/routers/context.py).
 # ``context_locations`` en tête : il porte à la fois les chemins statiques

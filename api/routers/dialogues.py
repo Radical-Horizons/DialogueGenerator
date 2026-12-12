@@ -58,6 +58,8 @@ from api.dependencies import (
     get_llm_usage_service,
     require_non_guest,
 )
+from api.routers.graph_router_helpers import annotate_opening_nodes
+from services.llm_call_provenance import collect_node_provenance
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
 from api.exceptions import InternalServerException, ValidationException, NotFoundException, OpenAIException
 from services.dialogue_generation_service import DialogueGenerationService
@@ -612,17 +614,33 @@ async def generate_unity_dialogue(
     request_data: GenerateUnityDialogueRequest,
     orchestrator: Annotated[UnityDialogueOrchestrator, Depends(get_unity_dialogue_orchestrator)],
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)]
+    request_id: Annotated[str, Depends(get_request_id)],
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
 ) -> GenerateUnityDialogueResponse:
     """Génère un nœud de dialogue au format Unity JSON.
     
     Utilise UnityDialogueOrchestrator pour factoriser la logique
-    avec le streaming SSE.
+    avec le streaming SSE. Avec ``dialogue_id``, le nœud créé est rattaché à son appel.
     """
     require_non_guest(current_user)
     try:
         # Appel simple sans streaming (usage REST)
-        return await orchestrator.generate(request_data)
+        with collect_node_provenance() as provenance:
+            result = await orchestrator.generate(request_data)
+        if request_data.dialogue_id:
+            await asyncio.to_thread(
+                annotate_opening_nodes,
+                usage_service,
+                persistence_service,
+                current_user,
+                provenance,
+                result.json_content,
+                request_data.dialogue_id,
+            )
+        return result
         
     except Exception as e:
         if isinstance(e, ValidationException): raise

@@ -461,3 +461,121 @@ def test_get_job_status_forbidden_for_non_owner(client: TestClient, monkeypatch)
         assert status_resp.status_code == 403
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.mark.asyncio
+async def test_cancel_returns_draft_and_engaged_cost_and_records_usage(
+    tmp_path, monkeypatch
+) -> None:
+    """Page Générer, interruption en plein flux : brouillon et coût engagé rendus, usage `success=False` inscrit."""
+    import asyncio
+
+    from api.routers import streaming as streaming_mod
+    from api.services.generation_job_manager import get_job_manager
+    from core.llm.openai.stream_parser import StreamChunk
+    from services.generation_stream import current_generation_sink
+    from services.llm_pricing_service import LLMPricingService
+    from services.llm_usage_service import LLMUsageService
+    from services.repositories.llm_usage_repository import FileLLMUsageRepository
+
+    usage = LLMUsageService(
+        repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
+        pricing_service=LLMPricingService(),
+    )
+    payload = '{"title":"T","node":{"displayName":"Accueil","line":"Bienvenue, voyageur fatigué","choices":[{"text":"Merci"}'
+    streamed = asyncio.Event()
+
+    class SlowOrchestrator:
+        """Orchestrateur qui diffuse la moitié d'un nœud puis attend l'interruption."""
+
+        usage_service = usage
+
+        async def generate_with_events(self, request_data, check_cancelled):
+            sink = current_generation_sink()
+            sink.begin_call("prompt " * 200)
+            for start in range(0, len(payload), 8):
+                sink.feed(
+                    StreamChunk(
+                        event_type="response.function_call_arguments.delta",
+                        data={"delta": payload[start : start + 8]},
+                    )
+                )
+            sink.flush()
+            streamed.set()
+            await asyncio.sleep(30)
+            yield  # pragma: no cover
+
+    manager = get_job_manager()
+    job_id = manager.create_job(
+        {**_minimal_job_request(), "llm_model_identifier": "gpt-6.2-sol"}, owner_username="admin"
+    )
+    reader = asyncio.create_task(
+        _collect(streaming_mod.stream_generation(job_id, SlowOrchestrator()))
+    )
+    await asyncio.wait_for(streamed.wait(), timeout=5)
+
+    body = await streaming_mod.cancel_job(job_id, {"id": "admin", "username": "admin", "role": "admin"})
+    raw = await asyncio.wait_for(reader, timeout=5)
+    events = [json.loads(line[6:]) for line in raw.splitlines() if line.startswith("data: ")]
+
+    assert body["success"] is True
+    assert body["draft"] == {"title": "Accueil", "line": "Bienvenue, voyageur fatigué", "choices": ["Merci"]}
+    assert body["cost_engaged_usd"] > 0
+    assert events[-1]["code"] == "cancelled"
+    assert events[-1]["draft"] == body["draft"]
+    assert events[-1]["cost_engaged_usd"] == body["cost_engaged_usd"]
+    assert any(event["type"] == "draft" for event in events)
+    records = usage.repository.get_all()
+    assert [record.success for record in records] == [False]
+    assert records[0].completion_tokens > 0
+
+
+
+@pytest.mark.asyncio
+async def test_error_after_partial_draft_returns_draft_and_cost_and_records_usage(tmp_path) -> None:
+    """Page Générer, erreur après un brouillon partiel : dernier événement avec brouillon et coût, une ligne `success=False`."""
+    from api.routers import streaming as streaming_mod
+    from api.services.generation_job_manager import get_job_manager
+    from core.llm.openai.stream_parser import StreamChunk
+    from services.generation_stream import current_generation_sink
+    from services.llm_pricing_service import LLMPricingService
+    from services.llm_usage_service import LLMUsageService
+    from services.repositories.llm_usage_repository import FileLLMUsageRepository
+    from services.unity_dialogue_orchestrator import GenerationEvent
+
+    usage = LLMUsageService(
+        repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
+        pricing_service=LLMPricingService(),
+    )
+    payload = '{"title":"T","node":{"displayName":"Accueil","line":"Bienvenue, voyag'
+
+    class FailingOrchestrator:
+        """Orchestrateur qui diffuse un début de nœud puis signale un échec du fournisseur."""
+
+        usage_service = usage
+
+        async def generate_with_events(self, request_data, check_cancelled):
+            sink = current_generation_sink()
+            sink.begin_call("prompt " * 200)
+            sink.feed(
+                StreamChunk(event_type="response.function_call_arguments.delta", data={"delta": payload})
+            )
+            sink.flush()
+            yield GenerationEvent(type="error", data={"message": "refus du fournisseur", "code": "api_error"})
+
+    manager = get_job_manager()
+    job_id = manager.create_job(
+        {**_minimal_job_request(), "llm_model_identifier": "gpt-6.2-sol"}, owner_username="admin"
+    )
+    raw = await _collect(streaming_mod.stream_generation(job_id, FailingOrchestrator()))
+    events = [json.loads(line[6:]) for line in raw.splitlines() if line.startswith("data: ")]
+
+    last = events[-1]
+    assert last["type"] == "error" and last["code"] == "api_error"
+    assert last["draft"] == {"title": "Accueil", "line": "Bienvenue, voyag", "choices": []}
+    assert last["cost_engaged_usd"] > 0
+    assert [record.success for record in usage.repository.get_all()] == [False]
+
+async def _collect(stream) -> str:
+    """Concatène un flux SSE."""
+    return "".join([chunk async for chunk in stream])

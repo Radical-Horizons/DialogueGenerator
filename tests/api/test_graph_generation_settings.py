@@ -502,3 +502,23 @@ def test_fallback_client_applies_max_tokens_to_every_client() -> None:
     assert first.max_tokens == 2000
     assert second.max_tokens == 2000
 
+
+def test_fallback_client_applies_reasoning_summary_to_every_client() -> None:
+    """Trace demandée : le client de repli pose `reasoning_summary` sur chaque client de la chaîne."""
+    created: List[Any] = []
+
+    def create(model_id: str, **_kwargs: Any) -> Any:
+        client = MagicMock()
+        client.reasoning_summary = None
+        created.append(client)
+        return client
+
+    fallback = FallbackLLMClient(["gpt-a", "gpt-b"], create, {}, usage_service=None)
+    fallback.reasoning_summary = "auto"
+    first = fallback._get_client(0)
+    second = fallback._get_client(1)
+
+    assert fallback.reasoning_summary == "auto"
+    assert first.reasoning_summary == "auto"
+    assert second.reasoning_summary == "auto"
+

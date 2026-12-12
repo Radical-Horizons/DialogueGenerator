@@ -125,6 +125,55 @@ def apply_reasoning_effort(llm_client: Any, reasoning_effort: Optional[str]) -> 
     llm_client.reasoning_effort = reasoning_effort
 
 
+def nodes_of_unity_json(json_content: str) -> list[dict[str, Any]]:
+    """Nœuds d'une réponse Unity JSON (liste, ``{"nodes": [...]}`` ou nœud seul) ; ``[]`` si illisible."""
+    try:
+        parsed = json.loads(json_content)
+    except (TypeError, ValueError):
+        logger.warning("Réponse Unity JSON illisible : aucun nœud à annoter")
+        return []
+    if isinstance(parsed, dict):
+        parsed = parsed.get("nodes", [parsed])
+    if not isinstance(parsed, list):
+        return []
+    return [node for node in parsed if isinstance(node, dict)]
+
+
+def annotate_opening_nodes(
+    usage_service: LLMUsageService,
+    persistence_service: DocumentPersistenceService,
+    current_user: Mapping[str, object],
+    provenance: Mapping[str, str],
+    json_content: str,
+    dialogue_id: str,
+) -> list[str]:
+    """Annote le record d'usage du nœud créé par la page Générer (réplique d'ouverture).
+
+    Même règle que :func:`annotate_generated_nodes` (droit d'édition exigé) ; bloquante,
+    à appeler via ``asyncio.to_thread``.
+
+    Args:
+        usage_service: Suivi d'usage.
+        persistence_service: Autorité d'accès aux dialogues.
+        current_user: Auteur de la génération.
+        provenance: Table ``node_id → call_id`` de la génération.
+        json_content: ``json_content`` de la réponse ``GenerateUnityDialogueResponse``.
+        dialogue_id: Dialogue auquel rattacher le record.
+
+    Returns:
+        Les ``call_id`` annotés.
+    """
+    return annotate_generated_nodes(
+        usage_service,
+        persistence_service,
+        current_user,
+        provenance,
+        nodes_of_unity_json(json_content),
+        dialogue_id,
+        compute_relevance=True,
+    )
+
+
 def annotate_generated_nodes(
     usage_service: LLMUsageService,
     persistence_service: DocumentPersistenceService,

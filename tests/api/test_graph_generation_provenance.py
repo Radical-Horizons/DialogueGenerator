@@ -29,6 +29,7 @@ from api.dependencies import (
     get_unity_dialogue_orchestrator,
 )
 from api.main import app
+from api.routers import streaming as streaming_mod
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueResponse
 from core.llm.llm_client import DummyLLMClient
@@ -705,3 +706,176 @@ def test_expand_tree_route_annotates_every_node(
         if node["id"] != "START":
             assert _line_of_record(by_node[node["id"]]) == node["line"]
     assert (graph_client["dialogue_dir"] / "arbre_test.json").exists() is persist
+
+
+class StreamingStartClient:
+    """Faux client diffusant de la page Générer : JSON en morceaux, usage tracké à la fin."""
+
+    model_name = "gpt-6.2-sol"
+
+    def __init__(self, usage: LLMUsageService, request_id: str) -> None:
+        self.usage = usage
+        self.request_id = request_id
+        self.reasoning_summary: Optional[str] = None
+        self.reasoning_trace = None
+        self.warning = None
+        self.last_call_cost = 0.0
+        self.last_usage_prompt_tokens = 0
+        self.last_usage_completion_tokens = 0
+        self.calls = 0
+
+    async def generate_variants_streaming(
+        self,
+        prompt: str,
+        k: int = 1,
+        response_model: Any = None,
+        previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
+        user_system_prompt_override: Optional[str] = None,
+        chunk_callback: Any = None,
+    ) -> Any:
+        """Diffuse l'ouverture puis la rend, comme le client OpenAI."""
+        from core.llm.openai.stream_parser import StreamChunk
+
+        self.calls += 1
+        content = UnityDialogueGenerationResponse.model_validate(
+            {"title": "Ouverture", "node": {"displayName": "Accueil", "line": START_LINE, "choices": [{"text": "A"}, {"text": "B"}]}}
+        )
+        payload = content.model_dump_json()
+        for start in range(0, len(payload), 16):
+            yield StreamChunk(
+                event_type="response.function_call_arguments.delta",
+                data={"delta": payload[start : start + 16]},
+            )
+        yield StreamChunk(event_type="response.completed", data={})
+        self.usage.track_usage(
+            request_id=self.request_id,
+            model_name="gpt-6.2-sol",
+            prompt_tokens=10,
+            completion_tokens=5,
+            total_tokens=15,
+            duration_ms=1,
+            success=True,
+            endpoint="generate/unity-dialogue",
+            prompt=prompt,
+            response=json.dumps({"output": [{"type": "function_call", "arguments": payload}]}),
+        )
+        yield content
+
+
+def _real_start_orchestrator(
+    usage: LLMUsageService, monkeypatch: pytest.MonkeyPatch, clients: List[StreamingStartClient]
+) -> Any:
+    """Vrai ``UnityDialogueOrchestrator`` (contexte et prompt factices, client diffusant traçant)."""
+    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
+
+    context_builder = MagicMock()
+    context_builder.get_characters_names.return_value = ["PNJ Test"]
+    context_builder.build_context_json_with_previous_dialogue.return_value = {"test": "context"}
+    context_builder.serialize_context_to_text.return_value = "Contexte"
+    dialogue_service = MagicMock()
+    dialogue_service.context_builder = context_builder
+    built = MagicMock()
+    built.raw_prompt = "prompt d'ouverture"
+    built.prompt_hash = "hash"
+    built.token_count = 10
+    built.structured_prompt = None
+    prompt_engine = MagicMock()
+    prompt_engine.build_prompt.return_value = built
+    config = MagicMock()
+    config.get_llm_fallback_chain.return_value = []
+    config.get_llm_config.return_value = {}
+    config.get_available_llm_models.return_value = []
+
+    def create_client(**kwargs: Any) -> StreamingStartClient:
+        client = StreamingStartClient(usage, kwargs.get("request_id") or "req-start")
+        clients.append(client)
+        return client
+
+    factory = MagicMock()
+    factory.create_client.side_effect = create_client
+    monkeypatch.setattr("services.unity_dialogue_orchestrator.LLMClientFactory", factory)
+    skills = MagicMock()
+    skills.load_skills.return_value = []
+    traits = MagicMock()
+    traits.get_trait_labels.return_value = []
+    return UnityDialogueOrchestrator(
+        dialogue_service=dialogue_service,
+        prompt_engine=prompt_engine,
+        skill_service=skills,
+        trait_service=traits,
+        config_service=config,
+        usage_service=usage,
+        request_id="req-start",
+    )
+
+
+def _opening_request(**extra: Any) -> Dict[str, Any]:
+    """Demande « Générer » minimale (un PNJ)."""
+    selection = ContextSelection(characters_full=["PNJ Test"])
+    body: Dict[str, Any] = {
+        "user_instructions": "Ouverture",
+        "context_selections": selection.model_dump(mode="json"),
+        "npc_speaker_id": "PNJ Test",
+        "llm_model_identifier": "gpt-6.2-sol",
+    }
+    body.update(extra)
+    return body
+
+
+def test_opening_rest_annotates_start_on_its_call(
+    graph_client: Dict[str, Any], usage: LLMUsageService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`/dialogues/generate/unity-dialogue` avec `dialogue_id` : le START est annoté sur son appel."""
+    clients: List[StreamingStartClient] = []
+    orchestrator = _real_start_orchestrator(usage, monkeypatch, clients)
+    app.dependency_overrides[get_unity_dialogue_orchestrator] = lambda: orchestrator
+    client: TestClient = graph_client["client"]
+
+    response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=_opening_request(dialogue_id="D"))
+
+    assert response.status_code == 200, response.text
+    entries = _generation_logs(client, "D")
+    assert [entry["node_id"] for entry in entries] == ["START"]
+    assert _line_of_record(entries[0]) == START_LINE
+    assert clients[0].calls == 1
+
+
+def test_opening_rest_without_dialogue_id_annotates_nothing(
+    graph_client: Dict[str, Any], usage: LLMUsageService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sans `dialogue_id`, le record reste sans dialogue (contrat d'avant)."""
+    orchestrator = _real_start_orchestrator(usage, monkeypatch, [])
+    app.dependency_overrides[get_unity_dialogue_orchestrator] = lambda: orchestrator
+
+    response = graph_client["client"].post(
+        "/api/v1/dialogues/generate/unity-dialogue", json=_opening_request()
+    )
+
+    assert response.status_code == 200, response.text
+    assert usage.repository.get_by_dialogue_id("D") == []
+    assert len(usage.repository.get_all()) == 1
+
+
+def test_opening_job_streams_drafts_and_annotates_start(
+    graph_client: Dict[str, Any], usage: LLMUsageService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Job de la page Générer : `draft` et coût engagé en plus des `chunk`, START annoté."""
+    clients: List[StreamingStartClient] = []
+    orchestrator = _real_start_orchestrator(usage, monkeypatch, clients)
+    app.dependency_overrides[streaming_mod._get_stream_orchestrator] = lambda: orchestrator
+    client: TestClient = graph_client["client"]
+
+    created = client.post("/api/v1/dialogues/generate/jobs", json=_opening_request(dialogue_id="D"))
+    assert created.status_code == 201, created.text
+    stream = client.get(created.json()["stream_url"])
+    events = [
+        json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")
+    ]
+
+    types = [event["type"] for event in events]
+    assert "chunk" in types and "draft" in types and types[-1] == "complete"
+    drafts = [event for event in events if event["type"] == "draft"]
+    assert drafts[-1]["draft"] == {"title": "Accueil", "line": START_LINE, "choices": ["A", "B"]}
+    assert all("cost_engaged_usd" in event for event in drafts)
+    entries = _generation_logs(client, "D")
+    assert [entry["node_id"] for entry in entries] == ["START"]

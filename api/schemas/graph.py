@@ -254,6 +254,22 @@ class GenerateNodeResponse(BaseModel):
     )
 
 
+class GenerationDraft(BaseModel):
+    """Brouillon lisible d'un nœud en cours de génération (instantané complet, story 20.11)."""
+
+    title: str = Field("", description="Libellé de la réplique reçu jusqu'ici")
+    line: str = Field("", description="Réplique reçue jusqu'ici")
+    choices: List[str] = Field(default_factory=list, description="Texte de chaque réponse reçue")
+
+
+class GenerateNodeJobCancelResponse(BaseModel):
+    """Réponse à l'interruption d'une génération diffusée du graphe."""
+
+    success: bool = Field(..., description="False si le job était déjà fini")
+    draft: GenerationDraft = Field(..., description="Dernier brouillon reçu")
+    cost_engaged_usd: float = Field(..., description="Coût engagé au moment de l'interruption")
+
+
 class ValidateGraphRequest(BaseModel):
     """Requête pour valider un graphe."""
 

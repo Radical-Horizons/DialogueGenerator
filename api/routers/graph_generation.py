@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import asdict
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Annotated, Any, Callable, Dict, List, Mapping, Optional
 
 from fastapi import APIRouter, Depends, status
 
@@ -238,6 +238,125 @@ def _assert_job_owner(
         )
 
 
+async def execute_generate_node(
+    request_data: GenerateNodeRequest,
+    *,
+    current_user: Mapping[str, object],
+    config_service: ConfigurationService,
+    orchestrator: GraphNodeOrchestrator,
+    usage_service: LLMUsageService,
+    context_builder: ContextBuilder,
+    persistence_service: DocumentPersistenceService,
+    request_id: Optional[str],
+    configure_client: Optional[Callable[[Any], None]] = None,
+) -> GenerateNodeResponse:
+    """Génère le(s) nœud(s) d'une demande ``generate-node`` (budget déjà contrôlé).
+
+    Partagé par ``POST /generate-node`` et le job diffusé (story 20.11) : même client,
+    même contexte, même provenance et même réponse. Les exceptions remontent telles
+    quelles ; chaque route les traduit.
+
+    Args:
+        request_data: Demande de génération.
+        current_user: Auteur de la demande (droit d'annoter le dialogue).
+        config_service: Configuration LLM.
+        orchestrator: Orchestrateur du graphe.
+        usage_service: Suivi d'usage.
+        context_builder: Contexte GDD.
+        persistence_service: Accès aux dialogues (annotation).
+        request_id: Requête (ou job) de la génération.
+        configure_client: Réglage supplémentaire du client avant l'appel (job : trace).
+
+    Returns:
+        La réponse HTTP de ``generate-node``.
+    """
+    llm_client = create_llm_client_for_router(
+        request_data.llm_model_identifier,
+        config_service,
+        usage_service,
+        request_id,
+    )
+    apply_reasoning_effort(llm_client, request_data.reasoning_effort)
+    apply_max_completion_tokens(llm_client, request_data.max_completion_tokens)
+    if configure_client is not None:
+        configure_client(llm_client)
+
+    dramatis, enriched_context = resolve_and_enrich_graph_context(
+        request_data.context_selections,
+        player_character_id=request_data.player_character_id,
+        npc_speaker_id=request_data.npc_speaker_id,
+        context_builder=context_builder,
+    )
+
+    with collect_node_provenance() as provenance:
+        result = await orchestrator.generate(
+            llm_client=llm_client,
+            parent_node_id=request_data.parent_node_id,
+            parent_node_content=request_data.parent_node_content,
+            user_instructions=request_data.user_instructions,
+            context_selections=enriched_context,
+            system_prompt_override=request_data.system_prompt_override,
+            max_choices=request_data.max_choices,
+            target_choice_index=request_data.target_choice_index,
+            generate_all_choices=request_data.generate_all_choices,
+            dialogue_nodes=request_data.dialogue_nodes,
+            player_character_id=dramatis.player_character_id,
+            choices_mode=request_data.choices_mode,
+            npc_speaker_id=dramatis.npc_speaker_id,
+            narrative_tags=request_data.narrative_tags,
+            author_profile=request_data.author_profile,
+            llm_model_identifier=request_data.llm_model_identifier,
+            max_context_tokens=request_data.max_context_tokens,
+            target_outcome=request_data.target_outcome,
+            game_rules=request_data.game_rules,
+        )
+
+    suggested_connections = [
+        SuggestedConnection(**conn) for conn in result.suggested_connections
+    ]
+
+    logger.info(
+        "generate-node terminé: %d nœud(s), parent: %s (request_id: %s)",
+        len(result.nodes),
+        result.parent_node_id,
+        request_id,
+    )
+
+    if request_data.dialogue_id and result.nodes:
+        await asyncio.to_thread(
+            annotate_generated_nodes,
+            usage_service,
+            persistence_service,
+            current_user,
+            provenance,
+            result.nodes,
+            request_data.dialogue_id,
+            template_id=request_data.template_id,
+            template_name=request_data.template_name,
+            compute_relevance=True,
+        )
+
+    gdd_fp = await asyncio.to_thread(
+        fingerprint_for_selections_safe,
+        context_builder,
+        request_data.context_selections,
+    )
+
+    return GenerateNodeResponse(
+        node=result.nodes[0] if result.nodes else None,
+        nodes=result.nodes if len(result.nodes) > 1 else None,
+        suggested_connections=suggested_connections,
+        parent_node_id=result.parent_node_id,
+        batch_count=result.batch_count,
+        generated_choices_count=result.generated_choices_count,
+        connected_choices_count=result.connected_choices_count,
+        failed_choices_count=result.failed_choices_count,
+        total_choices_count=result.total_choices_count,
+        context_gdd_content_fingerprint=gdd_fp,
+        warnings=result.warnings or None,
+    )
+
+
 @router.post(
     "/generate-node",
     response_model=GenerateNodeResponse,
@@ -284,88 +403,15 @@ async def generate_node(
             request_id=request_id,
         )
 
-        llm_client = create_llm_client_for_router(
-            request_data.llm_model_identifier,
-            config_service,
-            usage_service,
-            request_id,
-        )
-        apply_reasoning_effort(llm_client, request_data.reasoning_effort)
-        apply_max_completion_tokens(llm_client, request_data.max_completion_tokens)
-
-        dramatis, enriched_context = resolve_and_enrich_graph_context(
-            request_data.context_selections,
-            player_character_id=request_data.player_character_id,
-            npc_speaker_id=request_data.npc_speaker_id,
+        return await execute_generate_node(
+            request_data,
+            current_user=_current_user,
+            config_service=config_service,
+            orchestrator=orchestrator,
+            usage_service=usage_service,
             context_builder=context_builder,
-        )
-
-        with collect_node_provenance() as provenance:
-            result = await orchestrator.generate(
-                llm_client=llm_client,
-                parent_node_id=request_data.parent_node_id,
-                parent_node_content=request_data.parent_node_content,
-                user_instructions=request_data.user_instructions,
-                context_selections=enriched_context,
-                system_prompt_override=request_data.system_prompt_override,
-                max_choices=request_data.max_choices,
-                target_choice_index=request_data.target_choice_index,
-                generate_all_choices=request_data.generate_all_choices,
-                dialogue_nodes=request_data.dialogue_nodes,
-                player_character_id=dramatis.player_character_id,
-                choices_mode=request_data.choices_mode,
-                npc_speaker_id=dramatis.npc_speaker_id,
-                narrative_tags=request_data.narrative_tags,
-                author_profile=request_data.author_profile,
-                llm_model_identifier=request_data.llm_model_identifier,
-                max_context_tokens=request_data.max_context_tokens,
-                target_outcome=request_data.target_outcome,
-                game_rules=request_data.game_rules,
-            )
-
-        suggested_connections = [
-            SuggestedConnection(**conn) for conn in result.suggested_connections
-        ]
-
-        logger.info(
-            "generate-node terminé: %d nœud(s), parent: %s (request_id: %s)",
-            len(result.nodes),
-            result.parent_node_id,
-            request_id,
-        )
-
-        if request_data.dialogue_id and result.nodes:
-            await asyncio.to_thread(
-                annotate_generated_nodes,
-                usage_service,
-                persistence_service,
-                _current_user,
-                provenance,
-                result.nodes,
-                request_data.dialogue_id,
-                template_id=request_data.template_id,
-                template_name=request_data.template_name,
-                compute_relevance=True,
-            )
-
-        gdd_fp = await asyncio.to_thread(
-            fingerprint_for_selections_safe,
-            context_builder,
-            request_data.context_selections,
-        )
-
-        return GenerateNodeResponse(
-            node=result.nodes[0] if result.nodes else None,
-            nodes=result.nodes if len(result.nodes) > 1 else None,
-            suggested_connections=suggested_connections,
-            parent_node_id=result.parent_node_id,
-            batch_count=result.batch_count,
-            generated_choices_count=result.generated_choices_count,
-            connected_choices_count=result.connected_choices_count,
-            failed_choices_count=result.failed_choices_count,
-            total_choices_count=result.total_choices_count,
-            context_gdd_content_fingerprint=gdd_fp,
-            warnings=result.warnings or None,
+            persistence_service=persistence_service,
+            request_id=request_id,
         )
 
     except ValueError as e:

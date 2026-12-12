@@ -1,9 +1,10 @@
 # DialogueGenerator/llm_client.py
 import asyncio
+import json
 import logging
 import os
 from abc import ABC, abstractmethod
-from typing import List, Optional, Type, Union, Dict, Any
+from typing import Any, AsyncIterator, Dict, List, Optional, Type, Union
 from pydantic import BaseModel, ValidationError
 import inspect
 
@@ -59,7 +60,21 @@ def _dummy_delay_from_env() -> float:
         return 0.0
 
 
+DUMMY_STREAM_PIECE_CHARS = 12
+"""Taille des morceaux de JSON diffusés par ``DummyLLMClient``."""
+
+DUMMY_TRACE_PIECES = (
+    "Je relis la scène ",
+    "et la dernière réplique, ",
+    "puis j'écris la suite (trace factice).",
+)
+"""Résumé de raisonnement factice, diffusé quand ``reasoning_summary`` vaut ``auto``."""
+
+
 class DummyLLMClient(ILLMClient):
+    simulated = True
+    """Aucun appel facturé : la diffusion et l'usage le savent (coût 0, rien d'inscrit)."""
+
     def __init__(self, delay_seconds: Optional[float] = None):
         """Client factice, sans réseau.
 
@@ -71,6 +86,7 @@ class DummyLLMClient(ILLMClient):
         self.last_call_cost: float = 0.0
         self.last_usage_prompt_tokens: int = 0
         self.last_usage_completion_tokens: int = 0
+        self.reasoning_summary: Optional[str] = None
         logger.info(f"DummyLLMClient initialisé avec un délai de {self.delay_seconds}s par variante.")
 
     async def generate_variants(self, prompt: str, k: int, response_model: Optional[Type[BaseModel]] = None, previous_dialogue_context: Optional[List[Dict[str, Any]]] = None, user_system_prompt_override: Optional[str] = None) -> List[Union[str, BaseModel]]:
@@ -79,92 +95,153 @@ class DummyLLMClient(ILLMClient):
         for i in range(k):
             if self.delay_seconds > 0:
                 await asyncio.sleep(self.delay_seconds)
-            
-            if response_model:
-                # Cas spécial pour UnityDialogueGenerationResponse
-                if response_model.__name__ == "DialogueQualityJudgeStructuredResult":
-                    from models.dialogue_quality_judge import (
-                        DialogueQualityCriterionJudgeItem,
-                    )
-
-                    dummy_criteria = [
-                        DialogueQualityCriterionJudgeItem(
-                            criterion_id="narrative_coherence",
-                            score=7,
-                            comment="Cohérence factice (DummyLLMClient).",
-                        ),
-                        DialogueQualityCriterionJudgeItem(
-                            criterion_id="characterization",
-                            score=7,
-                            comment="Caractérisation factice.",
-                        ),
-                        DialogueQualityCriterionJudgeItem(
-                            criterion_id="agency",
-                            score=6,
-                            comment="Agentivité factice.",
-                        ),
-                        DialogueQualityCriterionJudgeItem(
-                            criterion_id="style",
-                            score=7,
-                            comment="Style factice.",
-                        ),
-                    ]
-                    dummy_data = {
-                        "overall_score": 7,
-                        "criteria": [c.model_dump() for c in dummy_criteria],
-                        "global_comment": "Évaluation simulée (DummyLLMClient, sans clé API).",
-                        "improvement_suggestions": [],
-                        "strengths": ["Structure de dialogue lisible (dummy)."],
-                    }
-                elif response_model.__name__ == "UnityDialogueGenerationResponse":
-                    dummy_data = {
-                        "title": "Dialogue de test généré par DummyLLMClient",
-                        "node": {
-                            "displayName": "Nœud de test DummyLLM",
-                            "line": "Texte de test généré par DummyLLMClient pour Unity JSON.",
-                            "choices": [
-                                {
-                                    "text": "Choix de test 1"
-                                },
-                                {
-                                    "text": "Choix de test 2"
-                                }
-                            ]
-                        }
-                    }
-                else:
-                    # Pour les autres modèles (Interaction, etc.)
-                    dummy_data: Dict[str, Any] = {
-                        "interaction_id": f"dummy_id_{i+1}",
-                        "title": f"Dummy Title {i+1}",
-                    }
-                    if hasattr(response_model, "model_fields"):
-                        phase_idx = 1
-                        while f"phase_{phase_idx}" in response_model.model_fields:
-                            field_info = response_model.model_fields[f"phase_{phase_idx}"]
-                            field_type_name = str(field_info.annotation)
-                            if "DialogueLineElement" in field_type_name: 
-                                 dummy_data[f"phase_{phase_idx}"] = {"element_type": "dialogue_line", "speaker":"DummyPNJ", "text":f"Ligne PNJ phase {phase_idx} var {i+1}"}
-                            elif "PlayerChoicesBlockElement" in field_type_name:
-                                 dummy_data[f"phase_{phase_idx}"] = {"element_type": "player_choices_block", "choices":[{"text":f"Choix {c_idx+1}", "next_interaction_id":f"next_dummy_{i+1}_{phase_idx}_{c_idx+1}"} for c_idx in range(2)]}
-                            phase_idx += 1
-                
-                try:
-                    parsed_dummy = response_model.model_validate(dummy_data) 
-                    variants.append(parsed_dummy)
-                    logger.info(f"DummyLLMClient: Variante structurée {i+1} (simulée) générée pour {response_model.__name__}.")
-                except ValidationError as e_dummy_parse:
-                    logger.warning(f"DummyLLMClient: Erreur de validation Pydantic factice {response_model.__name__} pour la variante {i+1}: {e_dummy_parse}. Retour d'un dict brut: {dummy_data}")
-                    variants.append(dummy_data) 
-                except Exception as e_generic_dummy:
-                    logger.error(f"DummyLLMClient: Erreur générique lors de la simulation de variante structurée: {e_generic_dummy}")
-                    variants.append(f"// Erreur Dummy LLM: {e_generic_dummy}")
-            else:
-                # DummyLLMClient : génération de variante factice (structured output ou texte)
-                variant_text = f"Variante {i+1} générée par DummyLLMClient (mode test)"
-                variants.append(variant_text)
-                logger.info(f"DummyLLMClient: Variante {i+1} générée (mode test).")
+            variants.append(self._dummy_variant(response_model, i))
         return variants
+
+    async def generate_variants_streaming(
+        self,
+        prompt: str,
+        k: int = 1,
+        response_model: Optional[Type[BaseModel]] = None,
+        previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
+        user_system_prompt_override: Optional[str] = None,
+        chunk_callback: Optional[Any] = None,
+    ) -> AsyncIterator[Any]:
+        """Diffuse comme le client OpenAI : trace factice (si demandée), JSON en morceaux, résultat.
+
+        Le délai de la variante est réparti entre les morceaux, pour que diffusion et
+        interruption se testent sans clé. Chaque morceau porte ``simulated`` : rien n'est
+        facturé.
+
+        Yields:
+            ``StreamChunk`` puis la variante (modèle Pydantic, dict ou texte).
+        """
+        from core.llm.openai.stream_parser import StreamChunk
+
+        for i in range(k):
+            variant = self._dummy_variant(response_model, i)
+            if isinstance(variant, BaseModel):
+                payload = variant.model_dump_json()
+            elif isinstance(variant, dict):
+                payload = json.dumps(variant, ensure_ascii=False)
+            else:
+                payload = str(variant)
+            chunks: List[Any] = []
+            if self.reasoning_summary == "auto":
+                for piece in DUMMY_TRACE_PIECES:
+                    chunks.append(
+                        StreamChunk(
+                            event_type="response.reasoning_summary_text.delta",
+                            data={"item_id": f"dummy-reasoning-{i}", "delta": piece, "simulated": True},
+                        )
+                    )
+                chunks.append(
+                    StreamChunk(
+                        event_type="response.reasoning_summary_text.done",
+                        data={"item_id": f"dummy-reasoning-{i}", "text": "".join(DUMMY_TRACE_PIECES), "simulated": True},
+                    )
+                )
+            event_type = (
+                "response.function_call_arguments.delta" if response_model else "response.output_text.delta"
+            )
+            for start in range(0, len(payload), DUMMY_STREAM_PIECE_CHARS):
+                piece = payload[start : start + DUMMY_STREAM_PIECE_CHARS]
+                data: Dict[str, Any] = {"item_id": f"dummy-call-{i}", "simulated": True}
+                data["delta" if response_model else "text"] = piece
+                chunks.append(StreamChunk(event_type=event_type, data=data))
+            pause = self.delay_seconds / len(chunks) if chunks else 0.0
+            for chunk in chunks:
+                await asyncio.sleep(pause)
+                if chunk_callback is not None:
+                    await chunk_callback(chunk)
+                yield chunk
+            yield variant
+
+    def _dummy_variant(self, response_model: Optional[Type[BaseModel]], i: int) -> Union[str, BaseModel, Dict[str, Any]]:
+        """Variante factice ``i`` pour ``response_model`` (texte sans modèle)."""
+        if not response_model:
+            # DummyLLMClient : génération de variante factice (structured output ou texte)
+            logger.info(f"DummyLLMClient: Variante {i+1} générée (mode test).")
+            return f"Variante {i+1} générée par DummyLLMClient (mode test)"
+        dummy_data: Dict[str, Any]
+        # Cas spécial pour UnityDialogueGenerationResponse
+        if response_model.__name__ == "DialogueQualityJudgeStructuredResult":
+            from models.dialogue_quality_judge import (
+                DialogueQualityCriterionJudgeItem,
+            )
+
+            dummy_criteria = [
+                DialogueQualityCriterionJudgeItem(
+                    criterion_id="narrative_coherence",
+                    score=7,
+                    comment="Cohérence factice (DummyLLMClient).",
+                ),
+                DialogueQualityCriterionJudgeItem(
+                    criterion_id="characterization",
+                    score=7,
+                    comment="Caractérisation factice.",
+                ),
+                DialogueQualityCriterionJudgeItem(
+                    criterion_id="agency",
+                    score=6,
+                    comment="Agentivité factice.",
+                ),
+                DialogueQualityCriterionJudgeItem(
+                    criterion_id="style",
+                    score=7,
+                    comment="Style factice.",
+                ),
+            ]
+            dummy_data = {
+                "overall_score": 7,
+                "criteria": [c.model_dump() for c in dummy_criteria],
+                "global_comment": "Évaluation simulée (DummyLLMClient, sans clé API).",
+                "improvement_suggestions": [],
+                "strengths": ["Structure de dialogue lisible (dummy)."],
+            }
+        elif response_model.__name__ == "UnityDialogueGenerationResponse":
+            dummy_data = {
+                "title": "Dialogue de test généré par DummyLLMClient",
+                "node": {
+                    "displayName": "Nœud de test DummyLLM",
+                    "line": "Texte de test généré par DummyLLMClient pour Unity JSON.",
+                    "choices": [
+                        {
+                            "text": "Choix de test 1"
+                        },
+                        {
+                            "text": "Choix de test 2"
+                        }
+                    ]
+                }
+            }
+        else:
+            # Pour les autres modèles (Interaction, etc.)
+            dummy_data = {
+                "interaction_id": f"dummy_id_{i+1}",
+                "title": f"Dummy Title {i+1}",
+            }
+            if hasattr(response_model, "model_fields"):
+                phase_idx = 1
+                while f"phase_{phase_idx}" in response_model.model_fields:
+                    field_info = response_model.model_fields[f"phase_{phase_idx}"]
+                    field_type_name = str(field_info.annotation)
+                    if "DialogueLineElement" in field_type_name:
+                        dummy_data[f"phase_{phase_idx}"] = {"element_type": "dialogue_line", "speaker":"DummyPNJ", "text":f"Ligne PNJ phase {phase_idx} var {i+1}"}
+                    elif "PlayerChoicesBlockElement" in field_type_name:
+                        dummy_data[f"phase_{phase_idx}"] = {"element_type": "player_choices_block", "choices":[{"text":f"Choix {c_idx+1}", "next_interaction_id":f"next_dummy_{i+1}_{phase_idx}_{c_idx+1}"} for c_idx in range(2)]}
+                    phase_idx += 1
+
+        try:
+            parsed_dummy = response_model.model_validate(dummy_data)
+            logger.info(f"DummyLLMClient: Variante structurée {i+1} (simulée) générée pour {response_model.__name__}.")
+            return parsed_dummy
+        except ValidationError as e_dummy_parse:
+            logger.warning(f"DummyLLMClient: Erreur de validation Pydantic factice {response_model.__name__} pour la variante {i+1}: {e_dummy_parse}. Retour d'un dict brut: {dummy_data}")
+            return dummy_data
+        except Exception as e_generic_dummy:
+            logger.error(f"DummyLLMClient: Erreur générique lors de la simulation de variante structurée: {e_generic_dummy}")
+            return f"// Erreur Dummy LLM: {e_generic_dummy}"
 
     def get_max_tokens(self) -> int:
         return 16000
