@@ -50,6 +50,8 @@ class SceneSlot:
         outcome_rank: Rang de l'issue (0 É. CRIT → 3 R. CRIT), ``None`` sans test.
         level: Niveau du parent (plus court chemin depuis l'ouverture), ``None`` si jamais atteint.
         empty_response: Vrai si la réponse n'a pas de texte.
+        choice_key: Clé stable de la réponse (``choiceKeyOf`` du front) : son ``choiceId``, sinon
+            ``__idx_<i>``. C'est elle, pas l'index, qui désigne la réponse à l'arrivée.
     """
 
     key: str
@@ -58,6 +60,7 @@ class SceneSlot:
     outcome_rank: Optional[int]
     level: Optional[int]
     empty_response: bool
+    choice_key: str = ""
 
     @property
     def outcome(self) -> Optional[str]:
@@ -74,6 +77,7 @@ class SceneSlot:
             "outcome_rank": self.outcome_rank,
             "level": self.level,
             "empty_response": self.empty_response,
+            "choice_key": self.choice_key,
         }
 
 
@@ -129,6 +133,20 @@ def _choices(node: Mapping[str, Any]) -> List[tuple[int, Dict[str, Any]]]:
     if not isinstance(raw, list):
         return []
     return [(i, c) for i, c in enumerate(raw) if isinstance(c, dict)]
+
+
+def choice_key_of(choice: Mapping[str, Any], index: int) -> str:
+    """Clé stable d'une réponse, comme ``choiceKeyOf`` du front.
+
+    Args:
+        choice: La réponse.
+        index: Son index dans ``choices``.
+
+    Returns:
+        ``choiceId`` s'il est présent, sinon ``__idx_<index>``.
+    """
+    choice_id = choice.get("choiceId")
+    return str(choice_id) if choice_id is not None else f"__idx_{index}"
 
 
 def _is_open_target(target: Any) -> bool:
@@ -218,15 +236,16 @@ def enumerate_scene_slots(nodes: Sequence[Any]) -> List[SceneSlot]:
         level = levels.get(node_id)
         for index, choice in _choices(node):
             empty = _is_empty_response(choice)
+            key = choice_key_of(choice, index)
             if _is_tested(choice):
                 for rank, field in enumerate(_OUTCOME_FIELDS):
                     if not leads_somewhere(choice.get(field)):
                         slots.append(
-                            SceneSlot(slot_key(node_id, index, rank), node_id, index, rank, level, empty)
+                            SceneSlot(slot_key(node_id, index, rank), node_id, index, rank, level, empty, key)
                         )
                 continue
             if not leads_somewhere(choice.get("targetNode")) and not is_intended_end(choice):
-                slots.append(SceneSlot(slot_key(node_id, index, None), node_id, index, None, level, empty))
+                slots.append(SceneSlot(slot_key(node_id, index, None), node_id, index, None, level, empty, key))
     return slots
 
 

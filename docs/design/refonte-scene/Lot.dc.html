@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Remplir les suites</title>
+<title>Générer en lot</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -316,7 +316,7 @@
             </dl>
 
             <sc-if value="{{filTrigger}}" hint-placeholder-val="{{true}}">
-              <button type="button" class="lk" onClick="{{openDrawer}}" aria-expanded="{{drawerOn}}" style="display: flex; align-items: center; justify-content: space-between; color: {{t.body}}">Remplir les suites ›<span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: {{t.label}}">CTRL+MAJ+↵</span></button>
+              <button type="button" class="lk" onClick="{{openDrawer}}" aria-expanded="{{drawerOn}}" style="display: flex; align-items: center; justify-content: space-between; color: {{t.body}}">Générer en lot ›<span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: {{t.label}}">CTRL+MAJ+↵</span></button>
             </sc-if>
 
             <sc-if value="{{filLot}}" hint-placeholder-val="{{false}}">
@@ -405,7 +405,7 @@
   </footer>
 
   <sc-if value="{{drawerOn}}" hint-placeholder-val="{{true}}">
-    <aside id="lot" role="dialog" aria-label="Remplir les suites" style="position: absolute; top: 48px; right: 0; bottom: 28px; width: 380px; box-sizing: border-box; background: {{t.card}}; border-left: 1px solid {{t.hair2}}; box-shadow: -24px 0 48px rgba(0,0,0,0.45), -1px 0 0 rgba(0,0,0,0.3); display: flex; flex-direction: column">
+    <aside id="lot" role="dialog" aria-label="Génération en lot" style="position: absolute; top: 48px; right: 0; bottom: 28px; width: 380px; box-sizing: border-box; background: {{t.card}}; border-left: 1px solid {{t.hair2}}; box-shadow: -24px 0 48px rgba(0,0,0,0.45), -1px 0 0 rgba(0,0,0,0.3); display: flex; flex-direction: column">
       <div style="flex: none; padding: 20px 20px 14px; display: flex; flex-direction: column; gap: 9px; border-bottom: 1px solid {{t.hair}}">
         <div style="display: flex; align-items: center; justify-content: space-between">
           <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{dLabelColor}}">{{dLabel}}</span>
@@ -419,7 +419,7 @@
         <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px 14px">
           <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 5px">
             <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{t.sec}}">PORTÉE</span>
-            <span style="display: flex; align-items: center; gap: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 99px; background: {{t.accent}}"></span>MARQUÉES DANS LE SCRIPT</span>
+            <span style="display: flex; align-items: center; gap: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 99px; background: {{t.accent}}"></span>AFFICHER DANS LE SCRIPT</span>
           </div>
           <div role="radiogroup" aria-label="Portée du lot" style="display: flex; flex-direction: column; margin: 0 -9px">
             <sc-for list="{{scopes}}" as="sc" hint-placeholder-count="4">
@@ -434,7 +434,7 @@
             </sc-for>
           </div>
 
-          <div style="margin: 14px 0 5px; padding-top: 14px; border-top: 1px solid {{t.hair}}; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{t.sec}}">AFFINER</div>
+          <div style="margin: 14px 0 5px; padding-top: 14px; border-top: 1px solid {{t.hair}}; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{t.sec}}">FILTRES</div>
           <div style="display: flex; flex-direction: column; margin: 0 -9px">
             <sc-for list="{{filters}}" as="f" hint-placeholder-count="2">
               <label class="opt" style="display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; column-gap: 11px; align-items: start; padding: 7px 9px; border-radius: 6px; cursor: pointer; opacity: {{f.op}}">
@@ -466,7 +466,7 @@
         </div>
 
         <div style="flex: none; border-top: 1px solid {{t.hair}}; padding: 14px 20px; display: flex; flex-direction: column; gap: 9px">
-          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{t.sec}}">CE QUI PARTIRA</span>
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{t.sec}}">ESTIMATION</span>
           <dl style="margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 5px 14px; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.04em">
             <dt style="font-size: 10px; letter-spacing: 0.1em; color: {{t.muted}}">SUITES</dt>
             <dd style="margin: 0; font-size: 11px; color: {{t.strong}}">{{sumN}}<span style="color: {{t.muted}}">{{sumParents}}</span></dd>
@@ -477,12 +477,12 @@
             <dt style="font-size: 10px; letter-spacing: 0.1em; color: {{t.muted}}">MODÈLE</dt>
             <dd style="margin: 0"><button type="button" class="ob" aria-haspopup="listbox" aria-label="Modèle : GPT-6.2 Sol" style="height: 24px; display: inline-flex; align-items: center; gap: 9px; padding: 0 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: {{t.input}}; color: {{t.strong}}; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12px; letter-spacing: 0; cursor: pointer">GPT-6.2 Sol<span style="color: {{t.muted}}; font-size: 10px">▾</span></button></dd>
           </dl>
-          <p style="margin: 0; font-size: 12px; line-height: 1.5; color: {{t.sec}}">Une suite à la fois, un seul job. Chaque réplique arrive <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: {{t.pend}}; white-space: nowrap">À VALIDER</span>. Fermer l'app n'arrête rien ; après un redémarrage, la reprise ne refait que le reste.</p>
+          <p style="margin: 0; font-size: 12px; line-height: 1.5; color: {{t.sec}}">Génération séquentielle côté serveur. Chaque réplique arrive <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: {{t.pend}}; white-space: nowrap">À VALIDER</span>. Le lot continue si l’app est fermée.</p>
           <sc-if value="{{canGo}}" hint-placeholder-val="{{true}}">
             <button type="button" class="fill" onClick="{{go}}" style="height: 38px; margin-top: 5px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border: none; border-radius: 6px; background: {{t.fill}}; color: #ffffff; font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer"><span><sc-for list="{{goLabel}}" as="m" hint-placeholder-count="1"><sc-if value="{{m.n}}" hint-placeholder-val="{{false}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 0.9em">{{m.t}}</span></sc-if><sc-if value="{{m.w}}" hint-placeholder-val="{{true}}"><span>{{m.t}}</span></sc-if></sc-for></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 400; letter-spacing: 0.05em; opacity: 0.85">CTRL+↵</span></button>
           </sc-if>
           <sc-if value="{{cantGo}}" hint-placeholder-val="{{false}}">
-            <button type="button" disabled="disabled" aria-disabled="true" style="height: 38px; margin-top: 5px; padding: 0 14px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; color: {{t.muted}}; font-family: inherit; font-size: 13px; text-align: left; cursor: not-allowed">Aucune suite dans cette portée : élargir ou retirer un filtre.</button>
+            <button type="button" disabled="disabled" aria-disabled="true" style="height: 38px; margin-top: 5px; padding: 0 14px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; color: {{t.muted}}; font-family: inherit; font-size: 13px; text-align: left; cursor: not-allowed">Aucune suite à générer pour cette portée et ces filtres.</button>
           </sc-if>
         </div>
       </sc-if>
@@ -492,7 +492,7 @@
           <span role="progressbar" aria-label="Avancement du lot" aria-valuemin="0" aria-valuemax="{{lotTotal}}" aria-valuenow="{{lotDone}}" style="height: 4px; border-radius: 2px; background: {{t.hair2}}; display: flex; overflow: hidden"><span style="width: {{lotPct}}; background: {{lotBar}}"></span></span>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 5px">
             <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{t.sec}}">{{dParentsLabel}}</span>
-            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}">ÉCRITES / DANS LE LOT</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}">GÉNÉRÉES / TOTAL</span>
           </div>
         </div>
         <ol style="flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 5px 20px 9px">
@@ -951,10 +951,10 @@ class Component extends DCLogic {
     const self = this;
     const setSel = (patch) => self.setState({ sel: Object.assign({}, self.state.sel, patch) });
     const scopeDefs = [
-      { id: 'issues', name: 'Les issues de cette réponse', sub: 'RÉUSSITE › RÉP. 02 · TEST ARTISANAT DD 10' },
-      { id: 'replique', name: 'Les suites de cette réplique', sub: 'RÉUSSITE · NIVEAU 1 · 4 RÉPONSES' },
-      { id: 'niveau1', name: 'Tout le niveau 1', sub: "8 RÉPLIQUES JUSTE APRÈS L'OUVERTURE" },
-      { id: 'scene', name: 'Toute la scène', sub: '19 RÉPLIQUES · TOUS LES NIVEAUX' }
+      { id: 'issues', name: 'Réponse sélectionnée', sub: 'RÉUSSITE › RÉPONSE 02' },
+      { id: 'replique', name: 'Réplique sélectionnée', sub: 'RÉUSSITE' },
+      { id: 'niveau1', name: 'Niveau 1', sub: "RÉPLIQUES APRÈS L'OUVERTURE" },
+      { id: 'scene', name: 'Scène entière', sub: 'TOUS LES NIVEAUX' }
     ];
     const scopes = scopeDefs.map((d) => {
       const c = this.compute(Object.assign({}, s.sel, { scope: d.id }));
@@ -969,8 +969,8 @@ class Component extends DCLogic {
     });
     const dl = (v, on) => (v > 0 ? '−' + v : '—');
     const filters = [
-      { name: 'Ignorer les réponses vides', sub: "Sans réponse écrite, rien à prolonger.", on: s.sel.noEmpty, v: calc.dEmpty, toggle: () => setSel({ noEmpty: !self.state.sel.noEmpty }) },
-      { name: 'Ignorer les répliques jamais atteintes', sub: "Huit répliques sans chemin depuis l'Ouverture ; 5 emplacements tombent sous les deux filtres.", on: s.sel.noOrph, v: calc.dOrph, toggle: () => setSel({ noOrph: !self.state.sel.noOrph }) }
+      { name: 'Exclure les réponses vides', sub: 'Réponse sans texte : aucune suite générée.', on: s.sel.noEmpty, v: calc.dEmpty, toggle: () => setSel({ noEmpty: !self.state.sel.noEmpty }) },
+      { name: 'Exclure les répliques jamais atteintes', sub: "Répliques sans chemin depuis l'ouverture.", on: s.sel.noOrph, v: calc.dOrph, toggle: () => setSel({ noOrph: !self.state.sel.noOrph }) }
     ].map((f) => Object.assign(f, { delta: dl(f.v), dColor: f.on && f.v ? t.body : t.muted, op: f.v ? 1 : 0.55 }));
     const depths = [0, 1, 2].map((d, i) => {
       const on = s.sel.depth === d;
@@ -1006,11 +1006,11 @@ class Component extends DCLogic {
     });
     const curSlot = done < total ? lot[done] : null;
     const curLabel = curSlot ? (this.TITLE[curSlot.nid] || 'Sans titre') + ' › réponse ' + this.pad(curSlot.r + 1) + (curSlot.o >= 0 ? ' · ' + this.OUT[curSlot.o].toLowerCase() : '') : '';
-    const reasonText = s.reason === 'user' ? 'Interrompu à la main à ' + this.clock(s.start + done * this.SECS) + '.' : 'Le serveur a redémarré à 10:52.';
+    const reasonText = s.reason === 'user' ? "Interrompu par l'auteur." : 'Interrompu par un redémarrage du serveur.';
     let lotLine = '';
     if (isB) lotLine = 'En cours : ' + curLabel + '.';
-    else if (isC) lotLine = reasonText + ' La reprise ne refait que le reste.';
-    else if (isT) lotLine = 'Toutes les suites du lot sont écrites.';
+    else if (isC) lotLine = reasonText;
+    else if (isT) lotLine = 'Toutes les suites du lot sont générées.';
 
     // Revue
     const cur = s.cur;
@@ -1070,13 +1070,13 @@ class Component extends DCLogic {
       { k: 'RÉPONSES VIDES', v: '12', color: t.pend }
     ];
 
-    let dLabel = 'REMPLIR LES SUITES';
+    let dLabel = 'GÉNÉRATION EN LOT';
     let dNum = '209';
     let dTitle = 'suites à écrire dans la scène';
-    let dSub = "Chaque réponse attend sa suite, chaque test en attend quatre ; chaque suite écrite en ouvrira d'autres.";
-    if (isB) { dLabel = 'LOT EN COURS'; dNum = done + ' / ' + total; dTitle = 'suites écrites'; dSub = lotLine; }
-    if (isC) { dLabel = 'LOT INTERROMPU'; dNum = done + ' / ' + total; dTitle = 'suites écrites'; dSub = reasonText + ' Les suites déjà écrites ne sont ni refaites ni refacturées : la reprise ne fait que les ' + rest + ' restantes.'; }
-    if (isT) { dLabel = 'LOT TERMINÉ'; dNum = total + ' / ' + total; dTitle = 'suites écrites'; dSub = 'Le lot est fini. Les répliques attendent la revue en série.'; }
+    let dSub = 'Une suite par réponse, quatre par réponse testée (une par issue).';
+    if (isB) { dLabel = 'LOT EN COURS'; dNum = done + ' / ' + total; dTitle = 'suites générées'; dSub = lotLine; }
+    if (isC) { dLabel = 'LOT INTERROMPU'; dNum = done + ' / ' + total; dTitle = 'suites générées'; dSub = reasonText + ' Reprise : ' + rest + (rest > 1 ? ' suites restantes' : ' suite restante') + ", rien de déjà généré n'est refacturé."; }
+    if (isT) { dLabel = 'LOT TERMINÉ'; dNum = total + ' / ' + total; dTitle = 'suites générées'; dSub = 'Toutes les suites du lot sont générées.'; }
 
     return {
       t: t,
@@ -1102,7 +1102,7 @@ class Component extends DCLogic {
       pendingWord: nPend > 1 ? 'répliques à valider' : 'réplique à valider',
       canStop: isB, canResume: isC, canAbandon: isC, canReviewSb: isT && nPend > 0,
       restLabel: rest + ' SUITES',
-      resumeLabel: this.mix('Reprendre — ' + rest + (rest > 1 ? ' suites' : ' suite')),
+      resumeLabel: this.mix('Reprendre : ' + rest + (rest > 1 ? ' suites restantes' : ' suite restante')),
 
       sbIdle: isA, sbLot: !isA,
       sbBg: drawerOn ? t.raised : 'transparent',
@@ -1121,20 +1121,20 @@ class Component extends DCLogic {
       depthDelta: dl(calc.dDepth), depthDColor: s.sel.depthOn && calc.dDepth ? t.body : t.muted,
       depthOp: s.sel.scope === 'scene' || s.sel.scope === 'niveau1' ? 1 : 0.55,
       toggleDepth: () => setSel({ depthOn: !self.state.sel.depthOn }),
-      sumN: String(n), sumParents: n ? '  SOUS ' + parentsN + (parentsN > 1 ? ' RÉPLIQUES' : ' RÉPLIQUE') : '',
+      sumN: String(n), sumParents: n ? ' · ' + parentsN + (parentsN > 1 ? ' RÉPLIQUES PARENTES' : ' RÉPLIQUE PARENTE') : '',
       sumTokens: '≈ ' + this.fmt(n * this.PER_SUITE), sumTokDetail: n ? '  · ' + n + ' × ≈ 12 500' : '',
       sumCost: this.euro(n * this.COST),
       canGo: n > 0, cantGo: n === 0,
       goLabel: this.mix('Générer ' + n + (n > 1 ? ' suites' : ' suite')),
-      dParentsLabel: 'RÉPLIQUES DU LOT — ' + groups.length,
+      dParentsLabel: 'RÉPLIQUES PARENTES — ' + groups.length,
       parents: parents,
       lotTokDone: '≈ ' + this.fmt(done * this.PER_SUITE), lotTokAll: '  SUR ≈ ' + this.fmt(total * this.PER_SUITE),
       lotCostDone: this.euro(done * this.COST), lotCostAll: '  SUR ' + this.euro(total * this.COST),
-      lotRest: isT ? '—' : rest + ' SUITES' + (isC ? ' À LA REPRISE' : ''),
+      lotRest: isT ? '—' : rest + (rest > 1 ? ' SUITES' : ' SUITE'),
 
       bannerBg: isC ? t.pendBg : 'transparent',
       bannerLabel: isB ? 'LOT EN COURS · ' + done + ' / ' + total : isC ? 'LOT INTERROMPU · ' + done + ' / ' + total : 'LOT TERMINÉ · ' + total + ' / ' + total,
-      bannerText: this.mix(isB ? 'Les nouvelles répliques rejoignent la file au fil du lot.' : isC ? reasonText + ' La reprise ne refait que les ' + rest + ' suites restantes.' : 'Toutes les suites du lot sont écrites.'),
+      bannerText: this.mix(isB ? 'Les nouvelles répliques rejoignent la file au fil du lot.' : isC ? reasonText + ' Reprise : ' + rest + ' suites restantes.' : 'Toutes les suites du lot sont générées.'),
       rvPos: item ? this.pad(cur + 1) + ' / ' + this.pad(queue.length) : this.pad(queue.length) + ' / ' + this.pad(queue.length),
       rvKeptPct: (nKept / qLen * 100).toFixed(1) + '%', rvRejPct: (nRej / qLen * 100).toFixed(1) + '%',
       rvBarAria: reviewed + ' revues sur ' + queue.length,

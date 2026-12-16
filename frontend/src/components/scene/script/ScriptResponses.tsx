@@ -36,6 +36,7 @@ import {
 } from '../../../utils/scriptPath'
 import { ScriptOutcomeSelector } from './ScriptOutcomeSelector'
 import { MechanicChips } from '../mechanics/MechanicChips'
+import { useLotResponseMarks } from '../lot/useSceneLot'
 import { addMechanicChipStyle } from '../mechanics/mechanicChipsModel'
 import { monoText, nextSpeakerLabel, scriptAddChoiceButtonStyle } from './scriptModel'
 
@@ -125,6 +126,8 @@ export function ScriptResponses({
 }) {
   const idPrefix = useId()
   const generated = useGeneratedProvenance(nodeId)
+  // Lot (story 20.12 lot B) : état de lot de chaque réponse, marquage actif.
+  const lotMarks = useLotResponseMarks(nodeId)
   return (
     <div style={{ margin: '20px 0 34px' }}>
       <span
@@ -148,12 +151,21 @@ export function ScriptResponses({
           const num = pad2(index + 1)
           const state = choiceState(choice)
           const nextSpeaker = nextSpeakerOf?.(choice) ?? null
-          const shownState =
+          const lotMark = lotMarks.get(index)
+          const baseState =
             selected && tested && step?.outcome !== undefined && !state.pending
               ? SCRIPT_OUTCOME_LABELS[step.outcome]
               : nextSpeaker
                 ? nextSpeakerLabel(nextSpeaker)
                 : state.label
+          const shownState = lotMark && !state.pending ? (tested ? `${baseState} · ${lotMark.label}` : lotMark.label) : baseState
+          const stateColor = state.pending
+            ? redesignState.pending
+            : lotMark
+              ? lotMark.pendingOnly
+                ? redesignState.pending
+                : redesignAccent.text
+              : redesignText.muted
           const follow = () => onFollow(index, tested ? (selected ? step?.outcome : undefined) : undefined)
           const key = choiceKeyOf(choice, index)
           const emptyId = `${idPrefix}-empty-${index}`
@@ -264,13 +276,14 @@ export function ScriptResponses({
                     type="button"
                     aria-label={`Suivre la réponse ${num} · ${shownState}`}
                     data-script-response-state
+                    data-lot-mark={lotMark ? lotMark.label : undefined}
                     style={{
                       ...monoText(),
                       border: 'none',
                       background: 'transparent',
                       padding: 0,
                       lineHeight: '23px',
-                      color: state.pending ? redesignState.pending : redesignText.muted,
+                      color: stateColor,
                       whiteSpace: 'nowrap',
                       cursor: 'pointer',
                     }}

@@ -37,6 +37,15 @@ vi.mock('../../../api/batchValidation', () => ({
   cancelBatchValidateJob: vi.fn(),
 }))
 vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))
+// Tiroir Lot (20.12 lot B) : aperçu et lot de la scène, sans réseau.
+vi.mock('../../../api/sceneLots', () => ({
+  previewSceneLot: vi.fn().mockReturnValue(new Promise(() => {})),
+  startSceneLot: vi.fn(),
+  getSceneLot: vi.fn(),
+  getSceneLotForDialogue: vi.fn().mockResolvedValue(null),
+  cancelSceneLot: vi.fn(),
+  abandonSceneLot: vi.fn(),
+}))
 // Barre d'état (lot B) : estimation et liste des modèles, hors sujet ici.
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn().mockRejectedValue(new Error('hors test')) }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
@@ -1066,6 +1075,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       'Nouvelle scène',
       'Réglages',
       'Contexte',
+      'Générer en lot',
       'Fiches du GDD',
       "Profils d'auteur",
       'Usage et coûts',
@@ -1076,7 +1086,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       .getAllByRole('listitem')
       .map((li) => li.getAttribute('data-shortcut'))
       .filter(Boolean)
-    expect(shortcuts).toEqual(['alt+1', 'alt+2', 'alt+3', 'l', 'ctrl+\\', 'alt+n', 'ctrl+,'])
+    expect(shortcuts).toEqual(['alt+1', 'alt+2', 'alt+3', 'l', 'ctrl+\\', 'alt+n', 'ctrl+,', 'ctrl+shift+enter'])
     for (const key of shortcuts) expect(table).toContain(key)
   })
 
@@ -1528,5 +1538,47 @@ describe('SceneShell — fonctions de la liste dans l’Accueil (story 20.26, lo
     fireEvent.click(await screen.findByRole('button', { name: /korga — invalid/ }))
     await waitFor(() => expect(location()).toBe('/scene?scene=korga&vue=graphe'))
     expect(setPendingValidationFocusSpy).toHaveBeenCalledWith('node-7')
+  })
+})
+
+describe('SceneShell — tiroir Lot, CTRL+MAJ+↵ (story 20.12 lot B)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: [] } })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    vi.clearAllMocks()
+  })
+
+  it('écrivain : CTRL+MAJ+↵ ouvre puis ferme le tiroir, ÉCHAP le ferme', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    expect(await screen.findByTestId('scene-lot-drawer')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    await waitFor(() => expect(screen.queryByTestId('scene-lot-drawer')).not.toBeInTheDocument())
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    fireEvent.keyDown(await screen.findByTestId('scene-lot-drawer'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('scene-lot-drawer')).not.toBeInTheDocument())
+  })
+
+  it('invité : aucun tiroir', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    expect(screen.queryByTestId('scene-lot-drawer')).not.toBeInTheDocument()
+  })
+
+  it('téléphone : aucun tiroir', async () => {
+    viewport.restore()
+    viewport = mockViewportWidth(390)
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    expect(screen.queryByTestId('scene-lot-drawer')).not.toBeInTheDocument()
   })
 })

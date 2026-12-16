@@ -8,6 +8,8 @@
  * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : « PARTIE · n CHOIX » avant MOTS, invité compris.
  * Au téléphone (lot C, board `Mobile`) : « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls.
+ * Lot (story 20.12 lot B, board `Lot`) : après MODÈLE, « n SUITES À ÉCRIRE · CTRL+MAJ+↵ » ou
+ * l'avancement du lot (`SceneLotStatus`) ; un seul tiroir ou popover à la fois.
  * Accueil, sans scène (story 20.26 lot B, board `Bibliotheque`) : « TOUTES LES SCÈNES AFFICHÉES »
  * ou « n SUR N AFFICHÉES » à droite.
  */
@@ -28,6 +30,8 @@ import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle } from 
 import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
 import { redesignSurface } from '../../../theme/redesignTokens'
 import type { SceneView } from './sceneRoute'
+import { SceneLotStatus } from '../lot/SceneLotStatus'
+import { useSceneLotStore } from '../../../store/sceneLotStore'
 
 type StatusPopover = 'health' | 'model' | 'shortcuts'
 
@@ -46,6 +50,9 @@ export interface SceneStatusBarProps {
   view?: SceneView
   /** Accueil : compte des scènes affichées, montré seulement sans scène. */
   homeShown?: string | null
+  /** Le tiroir Lot peut s'ouvrir (écrivain, ni téléphone ni lecture seule). */
+  lotDrawerAllowed?: boolean
+  lotButtonRef?: RefObject<HTMLButtonElement>
 }
 
 export function SceneStatusBar({
@@ -56,6 +63,8 @@ export function SceneStatusBar({
   contextButtonRef,
   view,
   homeShown = null,
+  lotDrawerAllowed = false,
+  lotButtonRef,
 }: SceneStatusBarProps) {
   const contentNodes = useGraphStore(selectContentNodes)
   const isSaving = useGraphStore((s) => s.isSaving)
@@ -78,14 +87,20 @@ export function SceneStatusBar({
   const toggle = useCallback(
     (which: StatusPopover) => {
       if (contextOpen) onToggleContext?.()
+      useSceneLotStore.getState().closeDrawer()
       setOpenPopover((current) => (current === which ? null : which))
     },
     [contextOpen, onToggleContext],
   )
   const toggleContext = useCallback(() => {
     setOpenPopover(null)
+    useSceneLotStore.getState().closeDrawer()
     onToggleContext?.()
   }, [onToggleContext])
+  const beforeLotToggle = useCallback(() => {
+    setOpenPopover(null)
+    if (contextOpen) onToggleContext?.()
+  }, [contextOpen, onToggleContext])
   const close = useCallback(() => setOpenPopover(null), [])
   const toggleHealth = useCallback(() => toggle('health'), [toggle])
   const toggleModel = useCallback(() => toggle('model'), [toggle])
@@ -195,6 +210,9 @@ export function SceneStatusBar({
               onClose={close}
               compact={compact}
             />
+          )}
+          {shown && (
+            <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={beforeLotToggle} />
           )}
           <span style={{ flex: 1 }} />
           {writer && !compact && view === 'graphe' && (

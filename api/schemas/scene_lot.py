@@ -83,6 +83,10 @@ class SceneSlotPayload(BaseModel):
     outcome_rank: Optional[int] = None
     level: Optional[int] = Field(None, description="Niveau du parent ; absent = jamais atteint")
     empty_response: bool = False
+    choice_key: str = Field(
+        "",
+        description="Clé stable de la réponse au lancement (choiceId, sinon __idx_<i>), comme choiceKeyOf du front",
+    )
 
 
 class SceneLotScopeCounts(BaseModel):
@@ -148,6 +152,9 @@ class SceneLotSlotResult(BaseModel):
     cost_usd: float = 0.0
     error: Optional[str] = None
     finished_at: str = ""
+    applied: bool = Field(
+        False, description="Traité par le front (posé, déjà là ou cible partie) : ne se repose plus"
+    )
 
 
 class SceneLotJobResponse(BaseModel):
@@ -160,11 +167,27 @@ class SceneLotJobResponse(BaseModel):
     total: int = 0
     detail: str = ""
     cancelled: bool = False
+    busy: bool = Field(
+        False,
+        description="Un appel du lot tourne encore (interrompu compris) : ni reprise ni abandon",
+    )
     error: Optional[str] = None
     model_id: Optional[str] = None
     created_at: str = ""
     slots: List[SceneSlotPayload] = Field(default_factory=list)
     results: Dict[str, SceneLotSlotResult] = Field(default_factory=dict)
+    prompt_tokens: int = Field(0, description="Tokens de prompt estimés pour tout le lot, au lancement")
+    completion_tokens: int = Field(0, description="Tokens de réponse estimés pour tout le lot")
+    estimated_cost_eur: float = Field(0.0, description="Coût estimé du lot, en euros (taux d'estimate-cost)")
+    spent_cost_eur: float = Field(
+        0.0, description="Dépense engagée : somme des cost_usd des résultats, en euros"
+    )
+
+
+class SceneLotAppliedRequest(BaseModel):
+    """Corps de ``POST …/scene-lots/{id}/applied`` : résultats traités par le front."""
+
+    keys: List[str] = Field(..., description="Clés d'emplacement traitées")
 
 
 class SceneLotListResponse(BaseModel):

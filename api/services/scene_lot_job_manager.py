@@ -34,8 +34,15 @@ class SceneLotJobManager(InMemoryBatchJobManager):
         owner_username: str,
         slots: List[Dict[str, Any]],
         model_id: Optional[str],
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        estimated_cost_eur: float = 0.0,
     ) -> str:
-        """Crée un lot ``queued`` sur ces emplacements et retourne son identifiant."""
+        """Crée un lot ``queued`` sur ces emplacements et retourne son identifiant.
+
+        Les totaux estimés au lancement sont gardés : le tiroir affiche la dépense « SUR »
+        l'estimation, après rechargement comme pendant le lot.
+        """
         job_id = self._new_job_id()
         keys = [str(slot["key"]) for slot in slots]
         self._register(
@@ -48,6 +55,9 @@ class SceneLotJobManager(InMemoryBatchJobManager):
                 "total": len(keys),
                 "detail": "",
                 "model_id": model_id,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "estimated_cost_eur": estimated_cost_eur,
             },
         )
         return job_id
@@ -110,6 +120,34 @@ class SceneLotJobManager(InMemoryBatchJobManager):
             job["items"] = kept
             super().prepare_resume(job_id, list(job.get("item_ids") or item_ids))
             job["current"] = len(kept)
+
+    def mark_applied(self, job_id: str, keys: List[str]) -> int:
+        """Note les résultats que le front a traités (posés, déjà là, ou cible partie).
+
+        Un résultat noté n'est plus jamais reposé, même après un rechargement : une réplique
+        rejetée ou annulée par l'auteur ne revient pas.
+
+        Args:
+            job_id: Lot.
+            keys: Clés d'emplacement traitées.
+
+        Returns:
+            Nombre de résultats nouvellement notés.
+        """
+        marked = 0
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if not job:
+                return 0
+            items = job.get("items") or {}
+            for key in keys:
+                item = items.get(key)
+                if isinstance(item, dict) and not item.get("applied"):
+                    item["applied"] = True
+                    marked += 1
+            if marked:
+                self._persist()
+        return marked
 
     def abandon(self, job_id: str) -> bool:
         """Statut terminal : le job s'arrête après l'emplacement en cours et ne se reprend plus."""

@@ -268,7 +268,7 @@ export function WriteSlot({
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (readOnly || event.nativeEvent.isComposing) return
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
       event.preventDefault()
       event.stopPropagation()
       if (event.repeat) return

@@ -352,6 +352,33 @@ async def test_lot_un_appel_par_emplacement_et_resultats(api: Dict[str, Any]) ->
     assert len(api["annotated"]) == 4
 
 
+async def test_lot_porte_estimation_et_depense_en_euros(api: Dict[str, Any]) -> None:
+    """Création : totaux estimés gardés ; dépense = Σ ``cost_usd`` × taux ; la reprise les garde."""
+    from api.routers.graph_cost import _USD_TO_EUR_RATE
+
+    api["orchestrator"].fail_on = {"A|0|-"}
+    created = await _launch(api)
+    assert created["prompt_tokens"] == 5 * PROMPT_TOKENS
+    assert created["completion_tokens"] == 5 * COMPLETION_TOKENS
+    estimated_eur = 5 * (PROMPT_TOKENS + COMPLETION_TOKENS) / 1_000_000 * _USD_TO_EUR_RATE
+    assert created["estimated_cost_eur"] == pytest.approx(estimated_eur)
+    await _finish(api["jobs"], created["job_id"])
+
+    job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
+    # Un échec facturé compte aussi : 5 appels à 0,0125 $.
+    assert job["spent_cost_eur"] == pytest.approx(5 * 0.0125 * _USD_TO_EUR_RATE)
+    assert job["estimated_cost_eur"] == pytest.approx(estimated_eur)
+
+    api["orchestrator"].fail_on = set()
+    resumed = await _launch(api, resume_job_id=created["job_id"])
+    await _finish(api["jobs"], created["job_id"])
+    after = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
+    assert resumed["estimated_cost_eur"] == pytest.approx(estimated_eur)
+    assert after["prompt_tokens"] == 5 * PROMPT_TOKENS
+    # L'échec effacé à la reprise sort de la dépense ; le nouvel appel y entre.
+    assert after["spent_cost_eur"] == pytest.approx(5 * 0.0125 * _USD_TO_EUR_RATE)
+
+
 async def test_resultat_lisible_des_son_arrivee(api: Dict[str, Any]) -> None:
     """Pendant le lot, ``GET`` rend les résultats déjà écrits et la progression."""
     orchestrator = api["orchestrator"]
@@ -560,3 +587,53 @@ async def test_deux_reprises_simultanees_une_seule_part(api: Dict[str, Any]) -> 
     orchestrator.gate.set()
     await _finish(api["jobs"], job_id)
     assert [(c["parent_node_id"], c["target_choice_index"]) for c in orchestrator.calls] == [("A", 0)]
+
+
+async def test_emplacement_porte_la_cle_stable_de_sa_reponse(api: Dict[str, Any]) -> None:
+    """``choice_key`` = ``choiceId`` de la réponse, sinon ``__idx_<i>`` (``choiceKeyOf`` du front), gardé dans le job."""
+    nodes = [dict(NODES[0], choices=[dict(NODES[0]["choices"][0], choiceId="c-bonjour"), *NODES[0]["choices"][1:]]), NODES[1]]
+    created = await _launch(api, keys=["START|0|-", "A|0|-"], dialogue_nodes=nodes)
+    await _finish(api["jobs"], created["job_id"])
+    job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
+    keys = {slot["key"]: slot["choice_key"] for slot in job["slots"]}
+    assert keys == {"START|0|-": "c-bonjour", "A|0|-": "__idx_0"}
+
+
+async def test_resultats_notes_traites_ne_reviennent_plus(api: Dict[str, Any]) -> None:
+    """``applied`` : noté par le propriétaire, persisté, relu ; refusé à l'invité, 404 à un autre auteur."""
+    created = await _launch(api, keys=["START|0|-", "A|0|-"])
+    job_id = created["job_id"]
+    await _finish(api["jobs"], job_id)
+
+    acked = await api["http"].post(f"{BASE}/{job_id}/applied", json={"keys": ["START|0|-", "inconnue"]})
+    assert acked.status_code == 200, acked.text
+    results = acked.json()["results"]
+    assert results["START|0|-"]["applied"] is True
+    assert results["A|0|-"]["applied"] is False
+    assert '"applied": true' in api["storage"].read_text(encoding="utf-8")
+
+    api["user"]["value"] = _user("writer-2")
+    assert (await api["http"].post(f"{BASE}/{job_id}/applied", json={"keys": ["A|0|-"]})).status_code == 404
+    api["user"]["value"] = _user("guest-1", "guest")
+    assert (await api["http"].post(f"{BASE}/{job_id}/applied", json={"keys": ["A|0|-"]})).status_code == 403
+    api["user"]["value"] = _user()
+    job = (await api["http"].get(f"{BASE}/{job_id}")).json()
+    assert job["results"]["A|0|-"]["applied"] is False
+
+
+async def test_busy_tant_que_l_appel_interrompu_tourne(api: Dict[str, Any]) -> None:
+    """Interrompu pendant un appel : ``busy`` vrai jusqu'à son arrivée, puis faux."""
+    orchestrator = api["orchestrator"]
+    orchestrator.gate = asyncio.Event()
+    created = await _launch(api)
+    job_id = created["job_id"]
+    await asyncio.wait_for(orchestrator.started.wait(), timeout=5)
+    cancelled = (await api["http"].post(f"{BASE}/{job_id}/cancel")).json()
+    assert (cancelled["status"], cancelled["busy"]) == ("cancelled", True)
+    assert (await api["http"].get(f"{BASE}/{job_id}")).json()["busy"] is True
+
+    orchestrator.gate.set()
+    await _finish(api["jobs"], job_id)
+    job = (await api["http"].get(f"{BASE}/{job_id}")).json()
+    assert job["busy"] is False
+    assert job["results"]["START|0|-"]["status"] == "ok"

@@ -2,7 +2,7 @@
  * Fil de la lecture (board `Main`) : le chemin suivi bloc par bloc et les compteurs de la
  * scène. Aside de 220 px à partir de 1280 px ; en dessous, popover ouvert par « FIL ▾ ».
  */
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import {
   redesignAccent,
   redesignControl,
@@ -24,7 +24,14 @@ export interface ThreadEntry {
   onSelect: () => void
 }
 
-function ThreadContent({ entries, counters }: { entries: ThreadEntry[]; counters: ScriptCounters }) {
+interface ThreadProps {
+  entries: ThreadEntry[]
+  counters: ScriptCounters
+  /** Entrée du lot (story 20.12 lot B) ; absente sans droit au tiroir. */
+  lotEntry?: ReactNode
+}
+
+function ThreadContent({ entries, counters, lotEntry }: ThreadProps) {
   const rows: Array<[string, string, boolean]> = [
     ['RÉPLIQUES', groupThousands(counters.replies), false],
     ['MOTS', groupThousands(counters.words), false],
@@ -102,6 +109,7 @@ function ThreadContent({ entries, counters }: { entries: ThreadEntry[]; counters
           </div>
         ))}
       </dl>
+      {lotEntry}
       <span
         data-testid="script-thread-keys"
         style={{ ...monoText(10, '0.05em'), lineHeight: 1.5, color: redesignText.label }}
@@ -114,7 +122,7 @@ function ThreadContent({ entries, counters }: { entries: ThreadEntry[]; counters
   )
 }
 
-export function ScriptThreadAside(props: { entries: ThreadEntry[]; counters: ScriptCounters }) {
+export function ScriptThreadAside(props: ThreadProps) {
   return (
     <aside
       aria-label="Fil de la lecture"
@@ -179,11 +187,10 @@ export function ScriptThreadButton({
 export function ScriptThreadPopover({
   entries,
   counters,
+  lotEntry,
   onClose,
   returnFocusRef,
-}: {
-  entries: ThreadEntry[]
-  counters: ScriptCounters
+}: ThreadProps & {
   onClose: () => void
   returnFocusRef: RefObject<HTMLButtonElement>
 }) {
@@ -254,7 +261,7 @@ export function ScriptThreadPopover({
         outline: 'none',
       }}
     >
-      <ThreadContent entries={closingEntries} counters={counters} />
+      <ThreadContent entries={closingEntries} counters={counters} lotEntry={lotEntry} />
     </div>
   )
 }

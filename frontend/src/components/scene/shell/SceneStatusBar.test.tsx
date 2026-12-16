@@ -10,6 +10,7 @@ import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useLLMStore } from '../../../store/llmStore'
 import { usePlayStore } from '../../../store/playStore'
+import { useSceneLotStore } from '../../../store/sceneLotStore'
 import type { ValidationErrorDetail } from '../../../types/graph'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
@@ -548,3 +549,132 @@ describe('formatTokensPerReply', () => {
   })
 })
 
+
+describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
+  const OPEN_DOC = {
+    title: 'Forgeron',
+    nodes: [
+      {
+        id: 'START',
+        line: 'Ah.',
+        choices: [
+          { text: 'Oui.', targetNode: 'END' },
+          { text: 'Non.', targetNode: 'END' },
+        ],
+      },
+    ],
+  }
+  const runningLot = {
+    job_id: 'lot-1',
+    dialogue_id: 'forgeron.json',
+    status: 'running' as const,
+    current: 1,
+    total: 2,
+    detail: 'START|1|-',
+    cancelled: false,
+    created_at: '',
+    slots: [
+      { key: 'START|0|-', parent_node_id: 'START', choice_index: 0 },
+      { key: 'START|1|-', parent_node_id: 'START', choice_index: 1 },
+    ],
+    results: { 'START|0|-': { key: 'START|0|-', status: 'ok' as const, response: null } },
+    prompt_tokens: 0,
+    completion_tokens: 0,
+    estimated_cost_eur: 0,
+    spent_cost_eur: 0,
+  }
+
+  beforeEach(() => {
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
+    vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_eur: 0.01,
+      prompt_tokens: 12_000,
+      completion_tokens: 480,
+      model_id: 'gpt-6.2-sol',
+      provider: 'openai',
+    })
+    setWriter()
+    setScene()
+    useGraphStore.setState({ document: OPEN_DOC })
+    useSceneLotStore.getState().reset()
+  })
+
+  afterEach(() => {
+    useSceneLotStore.getState().reset()
+  })
+
+  it('sans lot : « 2 SUITES À ÉCRIRE · CTRL+MAJ+↵ » ouvre le tiroir', () => {
+    const openDrawer = vi.fn()
+    useSceneLotStore.setState({ openDrawer })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    const entry = screen.getByTestId('scene-lot-entry')
+    expect(entry).toHaveTextContent('2 SUITES À ÉCRIRE')
+    expect(entry).toHaveTextContent('CTRL+MAJ+↵')
+    fireEvent.click(entry)
+    expect(openDrawer).toHaveBeenCalled()
+  })
+
+  it('lot en cours : « LOT · 1 / 2 », « 1 RESTANTE », INTERROMPRE', () => {
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: runningLot, cancel })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    const status = screen.getByTestId('scene-lot-status')
+    expect(status).toHaveTextContent('LOT · 1 / 2')
+    expect(status).toHaveTextContent('1 RESTANTE')
+    expect(status).not.toHaveTextContent('1 RESTANTES')
+    fireEvent.click(screen.getByTestId('scene-lot-interrupt'))
+    expect(cancel).toHaveBeenCalled()
+  })
+
+  it('lot terminé avec une erreur : « LOT TERMINÉ — 1 / 2 », comme le tiroir', () => {
+    useSceneLotStore.setState({
+      dialogueId: 'forgeron.json',
+      job: {
+        ...runningLot,
+        status: 'completed',
+        current: 2,
+        detail: '',
+        results: { ...runningLot.results, 'START|1|-': { key: 'START|1|-', status: 'error' as const, response: null } },
+      },
+    })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT TERMINÉ — 1 / 2')
+  })
+
+  it('appel interrompu pas encore arrivé : REPRENDRE désactivé', () => {
+    useSceneLotStore.setState({
+      dialogueId: 'forgeron.json',
+      job: { ...runningLot, status: 'cancelled', detail: '', busy: true },
+    })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.getByTestId('scene-lot-resume')).toBeDisabled()
+  })
+
+  it('lot interrompu : « LOT INTERROMPU — 1 / 2 » et REPRENDRE', () => {
+    useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: { ...runningLot, status: 'cancelled', detail: '' } })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT INTERROMPU — 1 / 2')
+    expect(screen.getByTestId('scene-lot-resume')).toBeInTheDocument()
+  })
+
+  it('téléphone : l’avancement seul, ni entrée ni bouton', () => {
+    useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: runningLot })
+    render(<SceneStatusBar hasScene compact lotDrawerAllowed={false} />)
+    expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT · 1 / 2')
+    expect(screen.queryByTestId('scene-lot-toggle')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('scene-lot-interrupt')).not.toBeInTheDocument()
+  })
+
+  it('invité : ni entrée ni tiroir', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.queryByTestId('scene-lot-entry')).not.toBeInTheDocument()
+  })
+
+  it('lot d’une autre scène : rien', () => {
+    useSceneLotStore.setState({ dialogueId: 'autre.json', job: { ...runningLot, dialogue_id: 'autre.json' } })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.queryByTestId('scene-lot-status')).not.toBeInTheDocument()
+  })
+})

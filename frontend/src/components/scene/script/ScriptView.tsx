@@ -16,7 +16,9 @@ import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStor
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
-import { redesignText } from '../../../theme/redesignTokens'
+import { redesignAccent, redesignText } from '../../../theme/redesignTokens'
+import { ThreadLotEntry } from '../lot/ThreadLotEntry'
+import { useLotSlotMark } from '../lot/useSceneLot'
 import {
   endingSlotKey,
   followStep,
@@ -57,6 +59,8 @@ export interface ScriptViewProps {
   threadSlot: HTMLElement | null
   /** CTRL+CLIC sur un bloc : la réplique dans le graphe. */
   onOpenInGraph?: (nodeId: string) => void
+  /** Ouvre le tiroir Lot (story 20.12 lot B) ; absent sans droit au tiroir. */
+  onOpenLot?: () => void
 }
 
 const scrollerStyle: CSSProperties = {
@@ -87,7 +91,7 @@ export function ScriptView(props: ScriptViewProps) {
   return <ScriptReadingView {...props} />
 }
 
-function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph }: ScriptViewProps) {
+function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph, onOpenLot }: ScriptViewProps) {
   const nodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const savedPath = useScriptPath(sceneId)
   const setPath = useScriptPathStore((s) => s.setPath)
@@ -125,6 +129,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   const [focusSlot, setFocusSlot] = useState(0)
   const openSlots = useMemo(() => listOpenSlots(nodes), [nodes])
   const currentSlotKey = endingSlotKey(reading.ending)
+  const slotLotMark = useLotSlotMark(currentSlotKey)
   const highlight = useMemo(() => {
     if (!tabTarget || tabTarget !== currentSlotKey) return null
     const index = openSlots.findIndex((slot) => scriptSlotKey(slot) === tabTarget)
@@ -260,6 +265,8 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
     return entries
   }, [reading.blocks, ending])
 
+  const lotEntry = onOpenLot ? <ThreadLotEntry onOpen={onOpenLot} /> : null
+
   const npcs = sheet.npcs
   const isEmpty = reading.blocks.length === 0
   // Deux PNJ ou plus (board `Etats` 07) : une réponse dit qui parle ensuite.
@@ -341,6 +348,14 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
             )}
             {ending.kind === 'slot' && (
               <div ref={slotRef} style={{ scrollMarginTop: 34 }}>
+                {slotLotMark && (
+                  <span
+                    data-testid="script-slot-lot-mark"
+                    style={{ ...monoText(10, '0.08em'), display: 'block', marginBottom: 9, color: redesignAccent.text }}
+                  >
+                    {slotLotMark}
+                  </span>
+                )}
                 <ScriptSlot
                   target={endingTarget ?? { parentNodeId: ending.parentNodeId, choiceIndex: null, outcome: null, speaker: '' }}
                   onBeforeGenerate={keepShownPath}
@@ -377,11 +392,12 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
             )}
           </div>
         </div>
-        {threadInline && !isEmpty && <ScriptThreadAside entries={threadEntries} counters={counters} />}
+        {threadInline && !isEmpty && <ScriptThreadAside entries={threadEntries} counters={counters} lotEntry={lotEntry} />}
         {!threadInline && threadOpen && !isEmpty && (
           <ScriptThreadPopover
             entries={threadEntries}
             counters={counters}
+            lotEntry={lotEntry}
             onClose={closeThread}
             returnFocusRef={threadButtonRef}
           />

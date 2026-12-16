@@ -12,6 +12,8 @@
  * Story 20.26 (lot A) : tant qu'une scène est ouverte, sa reprise est gardée pour l'Accueil.
  * Lot C : l'Accueil relit le classeur après une suppression et ouvre une scène depuis le rapport
  * de validation, sur son nœud fautif.
+ * Story 20.12 lot B : tiroir Lot (CTRL+MAJ+↵, barre d'état, Fil du Script, palette), un seul
+ * tiroir à la fois avec Contexte ; ni invité, ni téléphone, ni lecture seule.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -38,6 +40,10 @@ import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
 import { SceneContextDrawer } from './SceneContextDrawer'
+import { SceneLotDrawer } from '../lot/SceneLotDrawer'
+import { LOT_LABELS } from '../lot/sceneLotModel'
+import { useLotAnchor } from '../lot/useSceneLot'
+import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
 import { isFocusShortcut, useSceneBinderLayout } from './useSceneBinderLayout'
 import { SceneHeader } from './SceneHeader'
@@ -258,6 +264,12 @@ export function SceneShell() {
   const { openSettings } = useOpenSettings()
   // Lu par le raccourci L, déclaré avant que la scène ne soit résolue plus bas.
   const sceneOpenRef = useRef(false)
+  // Lu par CTRL+MAJ+↵, déclaré avant que le droit au tiroir ne soit résolu plus bas.
+  const lotAllowedRef = useRef(false)
+  const toggleLot = useCallback(() => {
+    if (!useSceneLotStore.getState().drawerOpen) setContextOpen(false)
+    useSceneLotStore.getState().toggleDrawer()
+  }, [])
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
   useEffect(() => {
     if (paletteOpen) closeDrawer()
@@ -304,6 +316,12 @@ export function SceneShell() {
         enabled: () => view === 'graphe' && sceneOpenRef.current && lensShortcutAllowed(),
       },
       {
+        key: 'ctrl+shift+enter',
+        handler: toggleLot,
+        description: 'Générer en lot : ouvrir le tiroir Lot',
+        enabled: () => lotAllowedRef.current,
+      },
+      {
         // Inscrit pour l'aide « ? RACCOURCIS » seulement : l'écouteur ci-dessous le sert, lui,
         // sur la touche physique et depuis un champ, ce que le registre ne fait pas.
         key: 'ctrl+\\',
@@ -312,7 +330,7 @@ export function SceneShell() {
         enabled: false,
       },
     ],
-    [openSettings, isGuest, switchView, view],
+    [openSettings, isGuest, switchView, view, toggleLot],
   )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
@@ -365,10 +383,14 @@ export function SceneShell() {
   const { toggleFocus } = layout
   const binderButtonRef = useRef<HTMLButtonElement>(null)
   const contextButtonRef = useRef<HTMLButtonElement>(null)
+  const lotButtonRef = useRef<HTMLButtonElement>(null)
   const sceneReadOnly = useSceneReadOnly()
   const envelopeRef = useRef<HTMLDivElement>(null)
   const [contextOpen, setContextOpen] = useState(false)
-  const toggleContext = useCallback(() => setContextOpen((open) => !open), [])
+  const toggleContext = useCallback(() => {
+    useSceneLotStore.getState().closeDrawer()
+    setContextOpen((open) => !open)
+  }, [])
   const closeContext = useCallback(() => setContextOpen(false), [])
   // CTRL+\ part aussi d'un champ : on y écrit justement quand on veut la place.
   useEffect(() => {
@@ -404,7 +426,21 @@ export function SceneShell() {
   }, [contextDrawerAllowed])
   useEffect(() => {
     setContextOpen(false)
+    useSceneLotStore.getState().closeDrawer()
   }, [sceneId])
+
+  const lotDrawerAllowed = contextDrawerAllowed && !isGuest
+  lotAllowedRef.current = lotDrawerAllowed
+  const lotDrawerOpen = useSceneLotStore((s) => s.drawerOpen)
+  const lotDrawerShown = lotDrawerOpen && lotDrawerAllowed
+  useEffect(() => {
+    if (!lotDrawerAllowed) useSceneLotStore.getState().closeDrawer()
+  }, [lotDrawerAllowed])
+  const closeLot = useCallback(() => useSceneLotStore.getState().closeDrawer(), [])
+  const openLot = useCallback(() => {
+    setContextOpen(false)
+    useSceneLotStore.getState().openDrawer()
+  }, [])
 
   const replyCount = typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null
   const sceneFilename = currentEntry?.filename ?? (sceneId ? `${sceneId}.json` : null)
@@ -453,6 +489,7 @@ export function SceneShell() {
 
   const sceneOpen = canOpenScene && storeHoldsScene
   sceneOpenRef.current = sceneOpen
+  useLotAnchor(sceneId, view, sceneOpen && lotDrawerAllowed)
   const sceneLens = useGraphViewStore((s) => s.sceneLens)
   const paletteCommands = useMemo<PaletteCommand[]>(
     () =>
@@ -495,11 +532,14 @@ export function SceneShell() {
     }
     if (!isGuest) list.push({ id: 'scene.settings', label: 'Réglages', shortcut: 'ctrl+,', run: openSettings })
     if (contextDrawerAllowed) list.push({ id: 'scene.context', label: 'Contexte', run: toggleContext })
+    if (lotDrawerAllowed) {
+      list.push({ id: 'scene.lot', label: LOT_LABELS.entry, shortcut: 'ctrl+shift+enter', run: openLot })
+    }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
     list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
-  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, navigate])
+  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, lotDrawerAllowed, openLot, navigate])
 
   const binderProps = {
     scenes,
@@ -597,6 +637,7 @@ export function SceneShell() {
                     crumbSlot={crumbSlot}
                     threadSlot={toolsSlot}
                     onOpenInGraph={openInGraph}
+                    onOpenLot={lotDrawerAllowed ? openLot : undefined}
                   />
                 )}
                 {view === 'jouer' && sceneId && (
@@ -647,6 +688,8 @@ export function SceneShell() {
         contextButtonRef={contextButtonRef}
         view={view}
         homeShown={homeShown}
+        lotDrawerAllowed={lotDrawerAllowed}
+        lotButtonRef={lotButtonRef}
       />
       </div>
       {contextDrawerShown && (
@@ -655,6 +698,9 @@ export function SceneShell() {
           returnFocusRef={contextButtonRef}
           inertRootRef={envelopeRef}
         />
+      )}
+      {lotDrawerShown && (
+        <SceneLotDrawer onClose={closeLot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
       )}
       {layout.drawerOpen && (
         <SceneBinderDrawer

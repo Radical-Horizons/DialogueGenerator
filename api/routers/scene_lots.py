@@ -51,6 +51,7 @@ from api.routers.graph_generation import execute_generate_node
 from api.schemas.batch_node_generation import BatchGenerateParentSpec
 from api.schemas.graph import EstimateCostRequest, GenerateNodeRequest
 from api.schemas.scene_lot import (
+    SceneLotAppliedRequest,
     SceneLotCreateRequest,
     SceneLotGeneration,
     SceneLotJobResponse,
@@ -273,8 +274,13 @@ def _open_target_copy(content: Mapping[str, Any], slot: SceneSlot) -> Dict[str, 
 # --- lecture d'un job -------------------------------------------------------------------
 
 
-def _job_response(job: Mapping[str, Any]) -> SceneLotJobResponse:
-    """État HTTP d'un job."""
+def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResponse:
+    """État HTTP d'un job.
+
+    Args:
+        job: Job du magasin.
+        busy: Vrai si sa tâche tourne encore (``has_live_task``).
+    """
     results = {
         key: SceneLotSlotResult(**raw)
         for key, raw in (job.get("items") or {}).items()
@@ -288,11 +294,18 @@ def _job_response(job: Mapping[str, Any]) -> SceneLotJobResponse:
         total=int(job.get("total") or 0),
         detail=str(job.get("detail") or ""),
         cancelled=bool(job.get("cancelled")),
+        busy=busy,
         error=job.get("error"),
         model_id=job.get("model_id"),
         created_at=str(job.get("created_at") or ""),
         slots=[SceneSlotPayload(**slot) for slot in job.get("slots") or []],
         results=results,
+        prompt_tokens=int(job.get("prompt_tokens") or 0),
+        completion_tokens=int(job.get("completion_tokens") or 0),
+        estimated_cost_eur=_as_float(job.get("estimated_cost_eur")),
+        spent_cost_eur=round(
+            sum(result.cost_usd for result in results.values()) * _USD_TO_EUR_RATE, 6
+        ),
     )
 
 
@@ -596,6 +609,8 @@ async def start_scene_lot(
         specs[parent_id] = spec
 
     model_id, _provider = _resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    prompt_tokens = completion_tokens = 0
+    estimated_cost = 0.0
     if to_run:
         estimates = await asyncio.to_thread(
             _estimate_slots,
@@ -672,6 +687,9 @@ async def start_scene_lot(
             owner_username=owner,
             slots=[slot.as_dict() for slot in to_run],
             model_id=model_id,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            estimated_cost_eur=round(estimated_cost * _USD_TO_EUR_RATE, 6),
         )
 
     task = asyncio.create_task(
@@ -693,7 +711,7 @@ async def start_scene_lot(
     job_manager.register_task(job_id, task)
     job = job_manager.get_job(job_id)
     assert job is not None
-    return _job_response(job)
+    return _job_response(job, busy=job_manager.has_live_task(job_id))
 
 
 @router.get("", response_model=SceneLotListResponse)
@@ -705,7 +723,9 @@ async def get_scene_lot_for_dialogue(
     """Lot de l'appelant sur ce dialogue : l'ouvert, sinon le dernier (``job`` nul sinon)."""
     owner = None if current_user.get("role") == "admin" else job_owner_key(current_user)
     job = job_manager.find_for_dialogue(dialogue_id, owner)
-    return SceneLotListResponse(job=_job_response(job) if job else None)
+    return SceneLotListResponse(
+        job=_job_response(job, busy=job_manager.has_live_task(str(job["job_id"]))) if job else None
+    )
 
 
 @router.get("/{job_id}", response_model=SceneLotJobResponse)
@@ -716,7 +736,8 @@ async def get_scene_lot(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneLotJobResponse:
     """État du lot et résultats déjà écrits, par clé d'emplacement."""
-    return _job_response(_owned_job(job_manager, job_id, current_user, request_id))
+    job = _owned_job(job_manager, job_id, current_user, request_id)
+    return _job_response(job, busy=job_manager.has_live_task(job_id))
 
 
 @router.post("/{job_id}/cancel", response_model=SceneLotJobResponse)
@@ -730,7 +751,7 @@ async def cancel_scene_lot(
     job = _owned_job(job_manager, job_id, current_user, request_id)
     if job.get("status") != "abandoned":
         job_manager.cancel_job(job_id)
-    return _job_response(job)
+    return _job_response(job, busy=job_manager.has_live_task(job_id))
 
 
 @router.post("/{job_id}/abandon", response_model=SceneLotJobResponse)
@@ -740,7 +761,24 @@ async def abandon_scene_lot(
     current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneLotJobResponse:
-    """Abandonne le lot : statut terminal, plus de reprise ; ses résultats restent lisibles."""
+    """Abandonne le lot : statut terminal, plus de reprise ; ses résultats restent lisibles.
+
+    Le front n'offre pas l'abandon tant que ``busy`` : le résultat payé de l'appel en cours arrive.
+    """
     job = _owned_job(job_manager, job_id, current_user, request_id)
     job_manager.abandon(job_id)
     return _job_response(job)
+
+
+@router.post("/{job_id}/applied", response_model=SceneLotJobResponse)
+async def acknowledge_scene_lot_results(
+    job_id: str,
+    body: SceneLotAppliedRequest,
+    job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
+    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneLotJobResponse:
+    """Note les résultats traités par le front : ils ne seront plus reposés (rejet, undo)."""
+    job = _owned_job(job_manager, job_id, current_user, request_id)
+    job_manager.mark_applied(job_id, body.keys)
+    return _job_response(job, busy=job_manager.has_live_task(job_id))
