@@ -3,14 +3,14 @@ title: 'Diagnostics continus, relecture, aide clavier'
 type: feature
 ticket: '14'
 created: '2026-12-16'
-status: in-progress
+status: in-review
 baseline_revision: 'e09f1b1d35dedce7cb1835250f738cfde74fafa3'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - docs/design/refonte-scene/Problemes.dc.html
@@ -131,8 +131,25 @@ Vérification navigateurs : Playwright peut lancer Chromium et Edge (installé) 
 - Poste : aucun appel LLM facturé (tout serveur lancé avec `OPENAI_API_KEY` vidée, le worktree hérite du `.env` principal) ; jamais de fenêtre de navigateur (Playwright headless seulement) ; ne tuer aucun processus qui n'est pas à soi ; Vitest ciblé, jamais la suite complète sans filtre.
 
 - Lot A livré (2026-12-16). Écarts et ajouts : `editChoiceList` exporté de `nodeSlice` pour `unlinkChoiceTarget` (cible `targetNode` → `END`, champs `test*Node` effacés, `nextNode` si pas de réponse) ; « Contexte tronqué » remplace le libellé « Context dropping » (menu et fenêtre) ; les liens AUTRES VÉRIFICATIONS passent par `graphViewStore.requestSceneCheck`, servi par `GraphEditor` ; « ? » aussi sur `/` (`Dashboard`) ; les trois filtres « / » (`ContextList`, `ContextSelector`, `UnityDialogueList`) lisent `isTextEntryElement` ; projet Playwright `msedge` derrière `PW_EDGE=1`.
-- Reste ouvert : l'estimation de hauteur des cartes (dagre) ne compte pas les deux lignes d'une marque d'erreur ; colonnes Firefox et PWA de `raccourcis-navigateurs.md` à cocher à la main.
+- Après revue : la carte ne porte que le point et l'état (hauteur estimée inchangée), sous-ligne et corrections restent au Script et au popover ; erreurs de la réplique (vide, suite introuvable) marquées sous la réplique du Script et dans « ▲ RÉPLIQUE VIDE » de la carte ; « écrire » / « délier » masqués en lecture seule ; aide « ? » ouverte aux invités ; vérification d'export « À REVÉRIFIER » après une modification.
+- Reste ouvert : colonnes Firefox et PWA de `raccourcis-navigateurs.md` à cocher à la main.
 
 ## Plan Change Log
 
 ## Review Triage Log
+
+Passe 1 (lentille quick) — high 0 · medium 6 · low 4 · false 1 · maybe-false 0.
+
+| Verdict | Route | Constat | Preuve / action |
+|---|---|---|---|
+| medium | patch | Erreurs de réplique (réplique vide, `nextNode` introuvable) sans marque en place | `selectNodeDiagnostic` lu seulement par son test ; marque ajoutée à la carte et au bloc du Script |
+| medium | patch | Popover : « écrire » / « délier » ouverts à un compte sans droit d'édition | `SceneStatusBar` ne teste que l'invité ; actions cachées en lecture seule |
+| medium | patch | « Flags » du popover ouvre la fenêtre en écriture | `readOnly={false}` codé en dur ; vraie valeur passée |
+| medium | patch | Test d'inventaire : `?` et `L` tirés contre un écouteur synthétique | cas rebranchés sur `SceneShell` monté |
+| medium | patch | Marque de réponse sur la carte plus haute que l'estimation de dagre ⇒ chevauchement | carte : point + état seuls, correctifs dans le Script et le popover |
+| medium | patch | Résultat « EXPORT … VALIDE » gardé après une modification | marqué « À REVÉRIFIER » au changement du document |
+| low | patch | « ? » refusé à l'invité alors que Réglages l'annonce | aide ouverte à l'invité (lecture seule) |
+| low | patch | Réponse vide reliée à un nœud absent comptée erreur **et** avertissement | `empty-choice` exclu dès qu'un lien existe |
+| low | patch | Commentaire et doc disent ZQSD, la table W/A/S/D | corrigés |
+| low | patch | Doc navigateurs : Edge « auto » pour ALT+2/3 jamais pressées | colonne corrigée |
+| false | reject | « Délier » supprime le champ d'issue au lieu de `null` (Design Notes) | effet identique pour `isOpenTarget` et l'export ; écart de rédaction du plan, aucun défaut de code |

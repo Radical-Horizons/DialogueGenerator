@@ -175,6 +175,7 @@ export function computeSceneDiagnostics(rawNodes: unknown): SceneDiagnostics {
       const choiceKey = choiceKeyOf(choice, choiceIndex)
       const fields = linkFieldsOf(choice)
       const linked: DiagnosticLinkField[] = []
+      let missing = false
       const choiceBase = { ...base, choiceKey, choiceIndex, path: choicePath(steps, choiceIndex) }
       for (const field of fields) {
         const target = choice[field]
@@ -183,6 +184,7 @@ export function computeSceneDiagnostics(rawNodes: unknown): SceneDiagnostics {
           linked.push(field)
           continue
         }
+        missing = true
         const outcome = TEST_RESULT_EDGE_CONFIG.find((entry) => entry.field === field)
         errors.push({
           ...choiceBase,
@@ -210,6 +212,8 @@ export function computeSceneDiagnostics(rawNodes: unknown): SceneDiagnostics {
         })
         return
       }
+      // Reliée vers une réplique absente : l'erreur suffit, jamais en plus « réponse vide ».
+      if (missing) return
       emptyChoices.push({
         ...choiceBase,
         id: `empty-choice|${node.id}|${choiceKey}`,

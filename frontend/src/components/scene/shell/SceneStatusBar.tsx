@@ -231,7 +231,8 @@ export function SceneStatusBar({
           )}
           {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
           {!shown && homeShown && <span data-testid="scene-home-shown">{homeShown}</span>}
-          {writer && (
+          {/* L'aide se lit aussi en invité ou en lecture seule (story 20.14). */}
+          {shown && (
             <SceneShortcutsPopover
               open={openPopover === 'shortcuts'}
               onToggle={toggleShortcuts}

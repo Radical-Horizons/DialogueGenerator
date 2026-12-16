@@ -75,8 +75,8 @@ describe('computeSceneDiagnostics', () => {
     expect(next.path).toBeNull()
   })
 
-  it('avertissements : réponses vides non reliées (une cible introuvable compte aussi), répliques jamais atteintes', () => {
-    expect(diagnostics.emptyChoices.map((d) => d.id)).toEqual(['empty-choice|START|c-vide', 'empty-choice|n-ecrit|c-perdue'])
+  it('avertissements : réponses vides non reliées (une cible introuvable reste une erreur seule), répliques jamais atteintes', () => {
+    expect(diagnostics.emptyChoices.map((d) => d.id)).toEqual(['empty-choice|START|c-vide'])
     expect(diagnostics.unreached.map((d) => d.nodeId)).toEqual(['n-seule'])
   })
 

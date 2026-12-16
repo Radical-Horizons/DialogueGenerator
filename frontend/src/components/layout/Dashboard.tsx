@@ -389,7 +389,7 @@ export function Dashboard() {
             }
           }
         },
-        description: 'Fermer les modals/panels',
+        description: 'Fermer la fenêtre, le panneau, le popover ou le menu ouvert',
         enabled:
           isHelpModalOpen ||
           (useNarrowSidePanels && (!isLeftPanelCollapsed || !isRightPanelCollapsed)),

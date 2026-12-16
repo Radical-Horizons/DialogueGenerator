@@ -73,7 +73,7 @@ describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
     expect(describe('Scène', 'shift+tab')).toMatch(/retour à la carte/)
     expect(describe('Graphe', 'enter')).toMatch(/écrire sa réplique/)
     expect(describe('Jouer', 'enter')).toBe('Continuer')
-    expect(describe('Partout', 'escape')).toMatch(/Fermer les modals\/panels/)
+    expect(describe('Partout', 'escape')).toBe('Fermer la fenêtre, le panneau, le popover ou le menu ouvert')
     expect(describe('Scène', 'escape')).toMatch(/vers la carte/)
     expect(describe('Revue en série', 'escape')).toBe('Revenir au script')
   })

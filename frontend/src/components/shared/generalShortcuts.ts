@@ -6,7 +6,7 @@
  * Chaque entrée correspond à un écouteur réellement monté (`Ctrl+E` y figurait alors que seul un
  * composant jamais monté l'enregistrait). ALT+1/2/3, L, CTRL+MAJ+↵, CTRL+\ et « ? » : `SceneShell` ;
  * TAB et CTRL+CLIC du Script : `ScriptView` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
- * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, ZQSD et
+ * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, W / A / S / D et
  * CTRL+J : le graphe ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
  *
  * Une touche seule ne part jamais d'un champ de saisie (`utils/keyboardTargets.ts`) : l'inventaire
@@ -41,7 +41,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { context: 'Partout', keys: ['ctrl+,'], description: 'Ouvrir les réglages' },
   { context: 'Partout', keys: ['alt+n'], description: 'Nouvelle scène' },
   { context: 'Partout', keys: ['/'], description: 'Filtrer dans le panneau de gauche' },
-  { context: 'Partout', keys: ['escape'], description: 'Fermer les modals/panels, popovers et menus' },
+  { context: 'Partout', keys: ['escape'], description: 'Fermer la fenêtre, le panneau, le popover ou le menu ouvert' },
   // Scène
   { context: 'Scène', keys: ['alt+1'], description: 'Vue Script de la scène' },
   { context: 'Scène', keys: ['alt+2'], description: 'Vue Graphe de la scène' },

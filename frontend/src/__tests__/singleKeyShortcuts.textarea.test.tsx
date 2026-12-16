@@ -5,7 +5,8 @@
  * table sans son cas ici fait échouer le premier test.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, cleanup } from '@testing-library/react'
+import { act, fireEvent, render, cleanup, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
 import { GENERAL_SHORTCUTS, isSingleCharacterShortcut } from '../components/shared/generalShortcuts'
@@ -13,6 +14,11 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { PlayView } from '../components/scene/play/PlayView'
 import { SceneLotReview } from '../components/scene/lot/SceneLotReview'
 import { ContextList } from '../components/context/ContextList'
+import { SceneShell } from '../components/scene/shell/SceneShell'
+import { listUnityDialogues } from '../api/unityDialogues'
+import { useAuthStore } from '../store/authStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+import { mockViewportWidth, type ViewportMock } from '../test/mockViewportWidth'
 import { useGraphStore } from '../store/graphStore'
 import { usePlayStore } from '../store/playStore'
 import { useScriptPathStore } from '../store/scriptPathStore'
@@ -23,6 +29,23 @@ import { getSceneLotForDialogue, type SceneLotJob } from '../api/sceneLots'
 import { acceptNode as acceptNodeApi, rejectNode as rejectNodeApi } from '../api/graph'
 
 vi.mock('../hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
+// Enveloppe de la scène (« ? », L) : même préparation que `SceneShell.test.tsx`, graphe remplacé par un témoin.
+vi.mock('../components/graph/GraphEditor', () => ({ GraphEditor: () => <div data-testid="graph-editor-stub" /> }))
+vi.mock('../components/scene/SceneSheetBar', () => ({ SceneSheetBar: () => <section aria-label="Fiche de scène" /> }))
+vi.mock('../components/scene/palette/ScenePalette', () => ({ ScenePalette: () => null }))
+vi.mock('../api/unityDialogues', () => ({ listUnityDialogues: vi.fn(), deleteUnityDialogue: vi.fn() }))
+vi.mock('../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
+vi.mock('../api/collections', () => ({ listCollections: vi.fn().mockResolvedValue([]) }))
+vi.mock('../api/dialogueSearch', () => ({
+  searchUnityDialogues: vi.fn().mockResolvedValue({ query: '', elapsed_ms: 0, document_ids: [], total: 0 }),
+}))
+vi.mock('../api/batchValidation', () => ({
+  BATCH_VALIDATE_JOB_MIN: 20,
+  batchValidateSync: vi.fn(),
+  startBatchValidateJob: vi.fn(),
+  getBatchValidateJob: vi.fn(),
+  cancelBatchValidateJob: vi.fn(),
+}))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn(async () => ({ flags: [], total: 0 })) }))
 vi.mock('../api/gddFiches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/gddFiches')>()),
@@ -42,6 +65,7 @@ vi.mock('../api/graph', async (importOriginal) => ({
   acceptNode: vi.fn().mockResolvedValue({}),
   rejectNode: vi.fn().mockResolvedValue({}),
   validateGraph: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
+  estimateCost: vi.fn().mockRejectedValue(new Error('hors test')),
 }))
 vi.mock('../api/llmUsage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/llmUsage')>()),
@@ -267,7 +291,47 @@ const reviewScreen: Screen = {
   },
 }
 
-// Raccourcis du registre (`useKeyboardShortcuts`) : L et ? de la scène, P et ZQSD du graphe, ? de `/`.
+// Enveloppe de la scène (`SceneShell`), vue Graphe : « ? » ouvre l'aide, L bascule la lentille.
+let viewport: ViewportMock | null = null
+const sceneShellScreen: Screen = {
+  mount: async () => {
+    viewport = mockViewportWidth(1440)
+    vi.mocked(listUnityDialogues).mockResolvedValue({
+      dialogues: [
+        { filename: 'forgeron.json', file_path: '', size_bytes: 0, modified_time: '2026-12-02T09:00:00', title: 'Forgeron', reply_count: 3 },
+      ],
+      total: 1,
+    } as never)
+    useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
+    useGraphStore.getState().resetGraph()
+    useGraphViewStore.getState().setSceneLens('texte')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/scene?scene=forgeron&vue=graphe']}>
+          <Routes>
+            <Route path="/scene" element={<SceneShell />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByTestId('graph-editor-stub')
+    // Le graphe (remplacé par le témoin) aurait chargé la scène : c'est ce qui ouvre ses raccourcis.
+    act(() => useGraphStore.setState({ documentId: 'forgeron.json' }))
+    await flush()
+    return {
+      observe: () =>
+        JSON.stringify([
+          screen.queryByRole('dialog', { name: 'Raccourcis' }) !== null,
+          useGraphViewStore.getState().sceneLens,
+        ]),
+    }
+  },
+}
+
+// P et W / A / S / D n'ont pas d'écouteur à eux : ce sont des entrées du registre
+// (`useKeyboardShortcuts`, P de `GraphEditor`, W / A / S / D du canvas), dont la garde « champ de
+// texte » est celle que ce témoin exerce. « ? » de `/` (Dashboard) passe par le même registre.
 function registryScreen(key: string): Screen {
   return {
     mount: async () => {
@@ -301,10 +365,10 @@ const contextListScreen: Screen = {
 
 /** Un cas par contexte et touche seule de la table. */
 const CASES: Record<string, Screen> = {
-  'Partout|?': registryScreen('?'),
+  'Partout|?': sceneShellScreen,
   'Partout|/': contextListScreen,
   'Scène|p': registryScreen('p'),
-  'Graphe|l': registryScreen('l'),
+  'Graphe|l': sceneShellScreen,
   'Graphe|w': registryScreen('w'),
   'Graphe|a': registryScreen('a'),
   'Graphe|s': registryScreen('s'),
@@ -329,6 +393,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  viewport?.restore()
+  viewport = null
   cleanup()
   document.body.innerHTML = ''
 })

@@ -21,8 +21,8 @@ export const SCENE_DIAGNOSTICS_DELAY_MS = 300
 export type ExportCheck =
   | { status: 'idle' }
   | { status: 'running' }
-  | { status: 'valid'; at: string }
-  | { status: 'invalid'; at: string; errors: string[] }
+  | { status: 'valid'; at: string; stale?: boolean }
+  | { status: 'invalid'; at: string; errors: string[]; stale?: boolean }
   | { status: 'failed'; message: string }
 
 interface SceneDiagnosticsState {
@@ -136,6 +136,12 @@ export function installSceneDiagnostics(store: GraphStore): () => void {
       })
     } else if (state.document === previous.document) {
       return
+    } else {
+      // Le document a changé depuis la dernière vérification : son résultat ne vaut plus que pour avant.
+      const check = useSceneDiagnosticsStore.getState().exportCheck
+      if ((check.status === 'valid' || check.status === 'invalid') && !check.stale) {
+        useSceneDiagnosticsStore.setState({ exportCheck: { ...check, stale: true } })
+      }
     }
     if (pending !== null) clearTimeout(pending)
     pending = setTimeout(() => {

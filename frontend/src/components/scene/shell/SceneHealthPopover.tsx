@@ -17,6 +17,7 @@ import { buildGraphSchemaApiPayload } from '../../../utils/buildGraphApiPayload'
 import { resolveScriptPath } from '../../../utils/scriptPath'
 import { DIAGNOSTIC_LABELS, sceneHealthStatus, type SceneDiagnostic } from '../../../utils/sceneDiagnostics'
 import { SceneFlagsWindow } from '../SceneFlagsWindow'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import type { SceneView } from './sceneRoute'
 import { SCENE_HEALTH_EMPTY_TEXT, exportCheckLine, sceneHealthSummary } from './sceneHealth'
 import { StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
@@ -139,6 +140,7 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
   const [cursor, setCursor] = useState<{ emptyChoices: number; unreached: number }>({ emptyChoices: 0, unreached: 0 })
   const [flagsOpen, setFlagsOpen] = useState(false)
   const flagsTrigger = useRef<HTMLElement | null>(null)
+  const readOnly = useSceneReadOnly()
 
   const sceneId = () => {
     const state = useGraphStore.getState()
@@ -243,12 +245,12 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
 
   const errorActions = (d: SceneDiagnostic) => (
     <>
-      {(d.kind === 'empty-linked-choice' || d.kind === 'empty-line') && (
+      {!readOnly && (d.kind === 'empty-linked-choice' || d.kind === 'empty-line') && (
         <button type="button" style={fixLinkStyle} aria-label={`écrire — ${d.label}, ${d.where}`} onClick={() => write(d)}>
           écrire
         </button>
       )}
-      {d.unlinkFields.length > 0 && (
+      {!readOnly && d.unlinkFields.length > 0 && (
         <button type="button" style={fixLinkStyle} aria-label={`délier — ${d.label}, ${d.where}`} onClick={() => unlink(d)}>
           délier
         </button>
@@ -401,7 +403,7 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
           </span>
         </div>
       </StatusBarPopover>
-      {flagsOpen && <SceneFlagsWindow readOnly={false} trigger={flagsTrigger} onClose={() => setFlagsOpen(false)} />}
+      {flagsOpen && <SceneFlagsWindow readOnly={readOnly} trigger={flagsTrigger} onClose={() => setFlagsOpen(false)} />}
     </>
   )
 }

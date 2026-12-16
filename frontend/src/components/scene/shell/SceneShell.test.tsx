@@ -1026,6 +1026,18 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(screen.getByRole('dialog', { name: 'Raccourcis' })).toBeInTheDocument()
   })
 
+  it('story 20.14 : invité, « ? » et « ? RACCOURCIS » ouvrent aussi l’aide (lecture seule)', async () => {
+    viewport = mockViewportWidth(1440)
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    act(() => useGraphStore.setState({ documentId: 'forgeron.json' }))
+    fireEvent.keyDown(window, { key: '?', code: 'Comma', shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Raccourcis' })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
+    expect(screen.queryByRole('dialog', { name: 'Raccourcis' })).toBeNull()
+  })
+
   it('tiroir : Réglages mène à l’écran Réglages', async () => {
     viewport = mockViewportWidth(900)
     renderShell('/scene?scene=forgeron&vue=graphe')

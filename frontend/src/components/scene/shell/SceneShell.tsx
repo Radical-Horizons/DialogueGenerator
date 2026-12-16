@@ -327,7 +327,7 @@ export function SceneShell() {
           useSceneStatusPopoverStore.getState().toggle('shortcuts')
         },
         description: 'Afficher les raccourcis',
-        enabled: () => sceneOpenRef.current && !isGuest && lensShortcutAllowed(),
+        enabled: () => sceneOpenRef.current && lensShortcutAllowed(),
         preventDefault: true,
       },
       {

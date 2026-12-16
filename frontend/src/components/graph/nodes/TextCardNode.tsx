@@ -60,8 +60,12 @@ import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { generatedCostLabel, useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
 import { OptionsActions, OptionsNav } from '../../scene/slot/OptionsBar'
 import { DialogueLineField } from '../../scene/DialogueLineField'
-import { DiagnosticFixes, DiagnosticMeta } from '../../scene/DiagnosticMark'
-import { useChoiceDiagnostics } from '../../../store/sceneDiagnosticsStore'
+import { DiagnosticMeta } from '../../scene/DiagnosticMark'
+import {
+  selectNodeDiagnostic,
+  useChoiceDiagnostics,
+  useSceneDiagnosticsStore,
+} from '../../../store/sceneDiagnosticsStore'
 import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
 import { DialogueSpeakerField } from '../../scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../../scene/DialogueTitleField'
@@ -161,6 +165,23 @@ const warningMonoStyle: CSSProperties = {
   ...monoStyle,
   fontStyle: 'normal',
   color: redesignState.pending,
+}
+
+/**
+ * « ▲ RÉPLIQUE VIDE » de la carte ; en rouge, point compris, quand les diagnostics de la scène en
+ * font une erreur (story 20.14), même libellé que le popover Santé.
+ */
+function EmptyLineMark({ nodeId, testId, style }: { nodeId: string; testId?: string; style?: CSSProperties }) {
+  const diagnostic = useSceneDiagnosticsStore(selectNodeDiagnostic(nodeId))
+  return (
+    <span data-testid={testId} style={{ ...warningMonoStyle, ...style }}>
+      {diagnostic?.kind === 'empty-line' ? (
+        <DiagnosticMeta diagnostic={diagnostic} style={{ fontSize: 'inherit', letterSpacing: 'inherit' }} />
+      ) : (
+        '▲ RÉPLIQUE VIDE'
+      )}
+    </span>
+  )
 }
 
 const lineStyle: CSSProperties = {
@@ -471,9 +492,7 @@ function CardLine({
   const generated = useGeneratedProvenance(nodeId)
   if (readOnly && !line.trim()) {
     return (
-      <span data-testid="text-card-empty-line" style={warningMonoStyle}>
-        ▲ RÉPLIQUE VIDE
-      </span>
+      <EmptyLineMark nodeId={nodeId} testId="text-card-empty-line" />
     )
   }
   return (
@@ -736,9 +755,8 @@ function ChoiceRow({
             )
           )}
         </div>
-        {diagnostic && (
-          <DiagnosticFixes diagnostic={diagnostic} readOnly={readOnly || !removable} num={num} tabIndex={-1} />
-        )}
+        {/* Sur la carte, la marque seule : sous-ligne et corrections ajouteraient une hauteur que
+            `estimateTextCardHeight` ne compte pas ; elles vivent dans le Script et le popover Santé. */}
         {/* Puces et « + » (story 20.9 lot A) : arrêts de la chaîne après le texte, avant × et ■ Fin. */}
         <MechanicChips
           nodeId={nodeId}
@@ -1133,7 +1151,7 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
             </GeneratedTintContext.Provider>
           </div>
         ) : (
-          <span style={{ ...warningMonoStyle, fontSize: '15px' }}>▲ RÉPLIQUE VIDE</span>
+          <EmptyLineMark nodeId={nodeId} style={{ fontSize: '15px' }} />
         )}
       </div>
       {choices.map((choice, index) => {

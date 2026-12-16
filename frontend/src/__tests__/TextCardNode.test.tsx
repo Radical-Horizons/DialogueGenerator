@@ -5,7 +5,7 @@
  * écrits dans l'en-tête (18.7).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
@@ -1522,13 +1522,27 @@ describe('TextCardNode — marques des diagnostics (story 20.14)', () => {
     act(() => flushSceneDiagnostics())
   })
 
-  it('réponse vide reliée : point rouge et « VIDE MAIS RELIÉE » à la place de « ▲ RÉPONSE VIDE », sous-ligne, boutons hors TAB', () => {
+  it('réponse vide reliée : point rouge et « VIDE MAIS RELIÉE » à la place de « ▲ RÉPONSE VIDE », sans sous-ligne ni bouton (hauteur estimée inchangée)', () => {
     renderCard(true, data)
     expect(screen.queryByTestId('text-card-empty-choice')).toBeNull()
     expect(screen.getByTestId('diagnostic-meta')).toHaveTextContent('VIDE MAIS RELIÉE')
-    expect(screen.getByTestId('diagnostic-sub')).toHaveTextContent('→ MÈNE À « Réussite »')
-    expect(screen.getByRole('button', { name: 'Écrire la réponse 01' })).toHaveAttribute('tabindex', '-1')
-    expect(screen.getByRole('button', { name: 'Délier la réponse 01' })).toHaveAttribute('tabindex', '-1')
     expect(screen.getAllByTestId('diagnostic-meta')).toHaveLength(1)
+    expect(screen.queryByTestId('diagnostic-sub')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Écrire la réponse|Délier/ })).toBeNull()
+  })
+
+  it('réplique vide en erreur : « RÉPLIQUE VIDE » en rouge avec le point (invité)', () => {
+    const emptyLine = { ...data, line: '' }
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: emptyLine }],
+      document: { nodes: [emptyLine, { id: 'n-b', title: 'Réussite', line: 'Bien.' }] } as never,
+    })
+    act(() => flushSceneDiagnostics())
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    renderCard(true, emptyLine)
+    const mark = screen.getByTestId('text-card-empty-line')
+    expect(mark).toHaveTextContent('RÉPLIQUE VIDE')
+    expect(mark).not.toHaveTextContent('▲')
+    expect(within(mark).getByTestId('diagnostic-meta')).toHaveAttribute('data-diagnostic', 'empty-line')
   })
 })

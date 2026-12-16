@@ -34,6 +34,8 @@ const hhmm = (iso: string) => {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
+const staleSuffix = (stale: boolean | undefined) => (stale ? ' · À REVÉRIFIER' : '')
+
 /** Ligne d'état sous « Vérifier l'export Unity ». */
 export function exportCheckLine(check: ExportCheck): string {
   switch (check.status) {
@@ -42,9 +44,9 @@ export function exportCheckLine(check: ExportCheck): string {
     case 'running':
       return 'EXPORT : VALIDATION STRICTE · EN COURS…'
     case 'valid':
-      return `EXPORT : VALIDATION STRICTE · VALIDE · ${hhmm(check.at)}`
+      return `EXPORT : VALIDATION STRICTE · VALIDE · ${hhmm(check.at)}${staleSuffix(check.stale)}`
     case 'invalid':
-      return `EXPORT : VALIDATION STRICTE · ${count(check.errors.length, 'ERREUR').toLocaleUpperCase('fr-FR')} · ${hhmm(check.at)}`
+      return `EXPORT : VALIDATION STRICTE · ${count(check.errors.length, 'ERREUR').toLocaleUpperCase('fr-FR')} · ${hhmm(check.at)}${staleSuffix(check.stale)}`
     case 'failed':
       return 'EXPORT : VÉRIFICATION IMPOSSIBLE'
   }

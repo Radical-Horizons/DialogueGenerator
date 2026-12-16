@@ -11,6 +11,7 @@ import {
   selectNodeDiagnostic,
   useSceneDiagnosticsStore,
 } from './sceneDiagnosticsStore'
+import { exportCheckLine } from '../components/scene/shell/sceneHealth'
 
 const doc = (line: string, choiceText: string) => ({
   schemaVersion: '1.1.0',
@@ -70,5 +71,27 @@ describe('sceneDiagnosticsStore', () => {
     expect(useSceneDiagnosticsStore.getState().documentId).toBe('autre')
     vi.advanceTimersByTime(SCENE_DIAGNOSTICS_DELAY_MS)
     expect(useSceneDiagnosticsStore.getState().diagnostics.errors).toEqual([])
+  })
+
+  it('vérification de l’export : une modification du même dialogue la rend « À REVÉRIFIER », un autre dialogue l’efface', () => {
+    const at = new Date(2026, 11, 16, 11, 24).toISOString()
+    useSceneDiagnosticsStore.getState().setExportCheck({ status: 'valid', at })
+    expect(exportCheckLine(useSceneDiagnosticsStore.getState().exportCheck)).toBe(
+      'EXPORT : VALIDATION STRICTE · VALIDE · 11:24',
+    )
+    useGraphStore.setState({ document: doc('Bonjour !', 'Oui.') as never })
+    expect(useSceneDiagnosticsStore.getState().exportCheck).toEqual({ status: 'valid', at, stale: true })
+    expect(exportCheckLine(useSceneDiagnosticsStore.getState().exportCheck)).toBe(
+      'EXPORT : VALIDATION STRICTE · VALIDE · 11:24 · À REVÉRIFIER',
+    )
+
+    useSceneDiagnosticsStore.getState().setExportCheck({ status: 'invalid', at, errors: ['a'] })
+    useGraphStore.setState({ document: doc('Bonjour ?', 'Oui.') as never })
+    expect(exportCheckLine(useSceneDiagnosticsStore.getState().exportCheck)).toBe(
+      'EXPORT : VALIDATION STRICTE · 1 ERREUR · 11:24 · À REVÉRIFIER',
+    )
+
+    useGraphStore.setState({ documentId: 'autre', document: doc('Salut.', 'Oui.') as never })
+    expect(useSceneDiagnosticsStore.getState().exportCheck).toEqual({ status: 'idle' })
   })
 })

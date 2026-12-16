@@ -5,10 +5,10 @@
  * « Délier ». Lue dans `sceneDiagnosticsStore`, même source que le popover ; partagée par le
  * Script et la carte.
  */
-import type { CSSProperties } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { flushSceneDiagnostics } from '../../store/sceneDiagnosticsStore'
+import { flushSceneDiagnostics, useSceneDiagnosticsStore } from '../../store/sceneDiagnosticsStore'
 import { redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import type { SceneDiagnostic } from '../../utils/sceneDiagnostics'
 import { chainStopProps } from './fieldChain'
@@ -50,12 +50,15 @@ export function DiagnosticFixes({
   readOnly,
   num,
   tabIndex,
+  unlinkLabel,
 }: {
   diagnostic: SceneDiagnostic
   readOnly: boolean
   num: string
   /** Carte du graphe : un seul arrêt de TAB, ses boutons en `-1` (story 18.9). */
   tabIndex?: number
+  /** Nom accessible de « Délier » ; par défaut, celui de la réponse `num`. */
+  unlinkLabel?: string
 }) {
   const canWrite = diagnostic.kind === 'empty-linked-choice' && diagnostic.choiceKey !== null
   const canUnlink = diagnostic.unlinkFields.length > 0
@@ -94,7 +97,7 @@ export function DiagnosticFixes({
               {...chainStopProps}
               data-testid="diagnostic-unlink"
               tabIndex={tabIndex}
-              aria-label={`Délier la réponse ${num}`}
+              aria-label={unlinkLabel ?? `Délier la réponse ${num}`}
               className="nodrag nopan"
               style={fixButtonStyle(false)}
               onClick={() => {
@@ -109,6 +112,31 @@ export function DiagnosticFixes({
           )}
         </span>
       )}
+    </span>
+  )
+}
+
+/**
+ * Erreurs de la réplique elle-même (réplique vide, suite `nextNode` introuvable) sous la réplique
+ * du bloc du Script : même marque mono, sous-ligne et « Délier » pour la suite introuvable.
+ */
+export function NodeDiagnosticMarks({ nodeId, readOnly }: { nodeId: string; readOnly: boolean }) {
+  const errors = useSceneDiagnosticsStore((s) => s.diagnostics.errors)
+  const own = useMemo(
+    () => errors.filter((diagnostic) => diagnostic.nodeId === nodeId && diagnostic.choiceKey === null),
+    [errors, nodeId],
+  )
+  if (own.length === 0) return null
+  return (
+    <span data-testid="node-diagnostics" style={{ display: 'flex', flexDirection: 'column', gap: 5, margin: '-5px 0 14px' }}>
+      {own.map((diagnostic) => (
+        <span key={diagnostic.id} style={{ display: 'flex', flexDirection: 'column' }}>
+          <DiagnosticMeta diagnostic={diagnostic} />
+          {diagnostic.sub && (
+            <DiagnosticFixes diagnostic={diagnostic} readOnly={readOnly} num="" unlinkLabel="Délier la suite" />
+          )}
+        </span>
+      ))}
     </span>
   )
 }

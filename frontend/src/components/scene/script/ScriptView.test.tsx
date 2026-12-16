@@ -1691,4 +1691,32 @@ describe('ScriptView — marques des diagnostics (story 20.14)', () => {
     expect(within(rows[0]).getByTestId('diagnostic-meta')).toBeInTheDocument()
     expect(within(rows[0]).queryByRole('button', { name: /Écrire la réponse|Délier/ })).toBeNull()
   })
+
+  it('erreurs de la réplique : suite introuvable marquée sous la réplique, « Délier la suite » ; lecture seule sans correction', async () => {
+    await loadDoc({
+      schemaVersion: '1.1.0',
+      nodes: [{ id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Ah.', nextNode: 'node-absente' }],
+    })
+    act(() => flushSceneDiagnostics())
+    renderScript()
+    const marks = screen.getByTestId('node-diagnostics')
+    expect(within(marks).getByTestId('diagnostic-meta')).toHaveTextContent('SUITE INTROUVABLE')
+    expect(within(marks).getByTestId('diagnostic-sub')).toHaveTextContent('→ node-absente · ABSENTE DE LA SCÈNE')
+    fireEvent.click(within(marks).getByRole('button', { name: 'Délier la suite' }))
+    expect((useGraphStore.getState().document as { nodes: { nextNode?: string }[] }).nodes[0].nextNode).toBeUndefined()
+    expect(screen.queryByTestId('node-diagnostics')).toBeNull()
+  })
+
+  it('réplique vide : marque « RÉPLIQUE VIDE » ; invité : marque sans bouton', async () => {
+    await loadDoc({
+      schemaVersion: '1.1.0',
+      nodes: [{ id: 'START', title: 'Ouverture', speaker: 'Grish', line: '', nextNode: 'node-absente' }],
+    })
+    act(() => flushSceneDiagnostics())
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    renderScript()
+    const metas = within(screen.getByTestId('node-diagnostics')).getAllByTestId('diagnostic-meta')
+    expect(metas.map((m) => m.textContent)).toEqual(['RÉPLIQUE VIDE', 'SUITE INTROUVABLE'])
+    expect(screen.queryByRole('button', { name: 'Délier la suite' })).toBeNull()
+  })
 })

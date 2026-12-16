@@ -229,6 +229,17 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
   })
 
+  it('sans droit d’écriture : ni « écrire » ni « délier », « aller à » reste', () => {
+    setScene()
+    setDocument(PROBLEM_NODES)
+    useGraphStore.setState({ canEditDocument: false })
+    render(<SceneStatusBar hasScene />)
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
+    expect(within(dialog).queryAllByRole('button', { name: /^(écrire|délier) —/ })).toHaveLength(0)
+    expect(within(dialog).getAllByRole('button', { name: /^aller à/ }).length).toBeGreaterThan(0)
+  })
+
   it('« écrire » d’une réponse vide reliée ouvre son champ ; « suivante » parcourt les avertissements', () => {
     setScene()
     setDocument(PROBLEM_NODES)
@@ -531,7 +542,8 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(bar).not.toHaveTextContent('ENREGISTRÉ')
     expect(within(bar).getByTestId('scene-context-count')).toHaveTextContent('CONTEXTE · 2 FICHES')
     expect(within(bar).getByTestId('scene-word-count')).toBeInTheDocument()
-    expect(within(bar).queryAllByRole('button')).toHaveLength(0)
+    // Seule l'aide des raccourcis se clique : elle se lit en invité (story 20.14).
+    expect(within(bar).getAllByRole('button').map((b) => b.dataset.testid)).toEqual(['scene-shortcuts-button'])
     elapseDebounce()
     expect(graphAPI.estimateCost).not.toHaveBeenCalled()
   })
