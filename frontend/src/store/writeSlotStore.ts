@@ -241,8 +241,8 @@ export const OPENING_DEFAULT_INSTRUCTION = 'Écris la première réplique de la 
 export interface LotArrival {
   dialogueId: string
   parentNodeId: string
-  /** Index de la réponse au lancement : sa clé (`choiceKeyOf`) est relue dans le graphe actuel. */
-  choiceIndex: number
+  /** Clé de la réponse au lancement (`choice_key` du serveur) : la réponse est retrouvée par elle, jamais par l'index. */
+  choiceKey: string
   outcome: TestOutcomeHandle | null
   response: GenerateNodeResponse
   costUsd: number
@@ -1745,11 +1745,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const nodeId = typeof node?.id === 'string' ? node.id : null
       if (!nodeId) return 'target'
       if (graph.nodes.some((n) => n.id === nodeId)) return 'exists'
-      const parent = graph.nodes.find((n) => n.id === arrival.parentNodeId)
-      const choices = (parent?.data as { choices?: unknown } | undefined)?.choices
-      const choice = Array.isArray(choices) ? (choices[arrival.choiceIndex] as Record<string, unknown> | undefined) : undefined
-      if (!choice) return 'target'
-      const choiceKey = choiceKeyOf(choice, arrival.choiceIndex)
+      const choiceKey = arrival.choiceKey
       const index = resolveTargetIndex(arrival.parentNodeId, choiceKey, arrival.outcome)
       if (index === undefined || index === null) return 'target'
       const origin = captureDialogueOrigin(graph)

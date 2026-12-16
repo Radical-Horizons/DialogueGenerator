@@ -587,3 +587,53 @@ async def test_deux_reprises_simultanees_une_seule_part(api: Dict[str, Any]) -> 
     orchestrator.gate.set()
     await _finish(api["jobs"], job_id)
     assert [(c["parent_node_id"], c["target_choice_index"]) for c in orchestrator.calls] == [("A", 0)]
+
+
+async def test_emplacement_porte_la_cle_stable_de_sa_reponse(api: Dict[str, Any]) -> None:
+    """``choice_key`` = ``choiceId`` de la réponse, sinon ``__idx_<i>`` (``choiceKeyOf`` du front), gardé dans le job."""
+    nodes = [dict(NODES[0], choices=[dict(NODES[0]["choices"][0], choiceId="c-bonjour"), *NODES[0]["choices"][1:]]), NODES[1]]
+    created = await _launch(api, keys=["START|0|-", "A|0|-"], dialogue_nodes=nodes)
+    await _finish(api["jobs"], created["job_id"])
+    job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
+    keys = {slot["key"]: slot["choice_key"] for slot in job["slots"]}
+    assert keys == {"START|0|-": "c-bonjour", "A|0|-": "__idx_0"}
+
+
+async def test_resultats_notes_traites_ne_reviennent_plus(api: Dict[str, Any]) -> None:
+    """``applied`` : noté par le propriétaire, persisté, relu ; refusé à l'invité, 404 à un autre auteur."""
+    created = await _launch(api, keys=["START|0|-", "A|0|-"])
+    job_id = created["job_id"]
+    await _finish(api["jobs"], job_id)
+
+    acked = await api["http"].post(f"{BASE}/{job_id}/applied", json={"keys": ["START|0|-", "inconnue"]})
+    assert acked.status_code == 200, acked.text
+    results = acked.json()["results"]
+    assert results["START|0|-"]["applied"] is True
+    assert results["A|0|-"]["applied"] is False
+    assert '"applied": true' in api["storage"].read_text(encoding="utf-8")
+
+    api["user"]["value"] = _user("writer-2")
+    assert (await api["http"].post(f"{BASE}/{job_id}/applied", json={"keys": ["A|0|-"]})).status_code == 404
+    api["user"]["value"] = _user("guest-1", "guest")
+    assert (await api["http"].post(f"{BASE}/{job_id}/applied", json={"keys": ["A|0|-"]})).status_code == 403
+    api["user"]["value"] = _user()
+    job = (await api["http"].get(f"{BASE}/{job_id}")).json()
+    assert job["results"]["A|0|-"]["applied"] is False
+
+
+async def test_busy_tant_que_l_appel_interrompu_tourne(api: Dict[str, Any]) -> None:
+    """Interrompu pendant un appel : ``busy`` vrai jusqu'à son arrivée, puis faux."""
+    orchestrator = api["orchestrator"]
+    orchestrator.gate = asyncio.Event()
+    created = await _launch(api)
+    job_id = created["job_id"]
+    await asyncio.wait_for(orchestrator.started.wait(), timeout=5)
+    cancelled = (await api["http"].post(f"{BASE}/{job_id}/cancel")).json()
+    assert (cancelled["status"], cancelled["busy"]) == ("cancelled", True)
+    assert (await api["http"].get(f"{BASE}/{job_id}")).json()["busy"] is True
+
+    orchestrator.gate.set()
+    await _finish(api["jobs"], job_id)
+    job = (await api["http"].get(f"{BASE}/{job_id}")).json()
+    assert job["busy"] is False
+    assert job["results"]["START|0|-"]["status"] == "ok"

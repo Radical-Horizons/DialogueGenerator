@@ -3,14 +3,14 @@ title: 'Story 20.12 lot B — tiroir Lot : réglage, en cours, interrompu, termi
 type: feature
 ticket: 12
 created: '2026-12-16'
-status: in-progress
+status: in-review
 baseline_revision: 1727f30f2eb5db2c12ff7bb810584eea38387d34
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
 - docs/design/refonte-scene/Lot.dc.html
@@ -27,20 +27,20 @@ context:
 
 **Problem:** Le lot serveur par emplacement (lot A, PR #193) n'a ni client ni interface : l'auteur ne peut ni voir ce qu'un lot écrirait et coûterait, ni le lancer, ni le suivre, ni retrouver ses répliques après avoir fermé l'app.
 
-**Approach:** Tiroir Lot du board `Lot` (états réglage, en cours, interrompu, terminé) sur les routes `…/graph/scene-lots` ; un store de lot qui suit le job, pose chaque résultat `ok` au fil de l'eau par `applyGenerateNodeResponse` (À VALIDER), de façon idempotente, et se reprend au chargement de la scène ; entrées « Remplir les suites › », « n SUITES À ÉCRIRE », CTRL+MAJ+↵ ; LOT dans la barre d'état ; emplacements du lot marqués dans le Script.
+**Approach:** Tiroir Lot du board `Lot` (états réglage, en cours, interrompu, terminé) sur les routes `…/graph/scene-lots` ; un store de lot qui suit le job, pose chaque résultat `ok` au fil de l'eau par `applyGenerateNodeResponse` (À VALIDER), de façon idempotente, et se reprend au chargement de la scène ; entrées « Générer en lot › », « n SUITES À ÉCRIRE », CTRL+MAJ+↵ ; LOT dans la barre d'état ; emplacements du lot marqués dans le Script.
 
 ## Boundaries & Constraints
 
 **Always:**
-- Tiroir temporaire de 380 px, même famille que Contexte (`useModalDrawer`, ÉCHAP ferme, un seul tiroir ou popover de barre d'état ouvert) ; libellés, ordre et états du board `Lot` (la maquette prime ; un écart manifestement meilleur se signale).
-- Réglage : quatre portées (« Les issues de cette réponse », « Les suites de cette réplique », « Tout le niveau 1 », « Toute la scène ») avec, pour chacune, retenus « / brut » lus dans `scopes` de l'aperçu ; « Ignorer les réponses vides » et « Ignorer les répliques jamais atteintes », cochés par défaut, chacun avec son retrait seul (`removed_empty`, `removed_unreached`) ; « Profondeur maximale 0/1/2 » (coupée par défaut, active pour niveau et scène) avec `removed_depth` ; bloc « CE QUI PARTIRA » : suites, répliques parentes, tokens (`prompt_tokens + completion_tokens`, détail n × par suite), coût en **euros**, modèle ; bouton « Générer n suites » et CTRL+↵ ; portée vide : « Aucune suite dans cette portée : élargir ou retirer un filtre. ». Interrupteur « MARQUÉES DANS LE SCRIPT ».
+- Tiroir temporaire de 380 px, même famille que Contexte (`useModalDrawer`, ÉCHAP ferme, un seul tiroir ou popover de barre d'état ouvert) ; libellés, ordre et états du board `Lot` (la maquette prime ; un écart manifestement meilleur se signale). Libellés revus par l'auteur après approbation (2026-12-16) : termes techniques usuels plutôt que formules imagées ; liste dans `sceneLotModel.ts`.
+- Réglage : quatre portées (« Réponse sélectionnée », « Réplique sélectionnée », « Niveau 1 », « Scène entière ») avec, pour chacune, retenus « / brut » lus dans `scopes` de l'aperçu ; « Exclure les réponses vides » et « Exclure les répliques jamais atteintes », cochés par défaut, chacun avec son retrait seul (`removed_empty`, `removed_unreached`) ; « Profondeur maximale 0/1/2 » (coupée par défaut, active pour niveau et scène) avec `removed_depth` ; bloc « ESTIMATION » : suites, répliques parentes, tokens (`prompt_tokens + completion_tokens`, détail n × par suite), coût en **euros**, modèle ; bouton « Générer n suites » et CTRL+↵ ; portée vide : « Aucune suite à générer pour cette portée et ces filtres. ». Interrupteur « AFFICHER DANS LE SCRIPT ».
 - Ancre des portées réponse et réplique : en Script, la réponse au bout de la lecture courante (emplacement de fin) ; en Graphe, la carte sélectionnée et sa première réponse ouverte. Sans ancre, ces deux portées sont grisées.
 - Aucun appel LLM avant le clic « Générer n suites » / CTRL+↵ ; l'aperçu (sans appel LLM) se recalcule à chaque réglage ; le lancement envoie les `slot_keys` de l'aperçu affiché et une requête par parent construite comme `useBatchGenerateFromNodes.buildParentSpec` (fiche de scène, `currentGraphGenerationSettings`, modèle courant). 429 : raison affichée dans le tiroir (`BudgetReachedNotice` si budget atteint), rien lancé ; 409 `SCENE_LOT_EXISTS` : le tiroir adopte le lot existant ; 422 : message, aperçu relu.
-- En cours / interrompu / terminé : « n / N suites écrites », ligne d'état (en cours : réplique › réponse · issue ; interrompu : à la main ou redémarrage du serveur, « La reprise ne refait que les k restantes »), liste « RÉPLIQUES DU LOT — n » avec écrites / dans le lot, À VALIDER, TOKENS, COÛT dépensé « SUR » estimé, en **euros**, RESTE ; « Interrompre » (cancel), « Reprendre — k suites » + CTRL+↵ (`resume_job_id`), « Abandonner le lot » (abandon, terminal). Le lien « Revoir en série › » n'apparaît pas (lot C).
+- En cours / interrompu / terminé : « n / N suites générées », ligne d'état (en cours : réplique › réponse · issue ; interrompu : à la main ou redémarrage du serveur, « La reprise ne refait que les k restantes »), liste « RÉPLIQUES PARENTES — n » avec générées / total, À VALIDER, TOKENS, COÛT dépensé « SUR » estimé, en **euros**, RESTE ; « Interrompre » (cancel), « Reprendre : k suites restantes » + CTRL+↵ (`resume_job_id`), « Abandonner le lot » (abandon, terminal). Le lien « Revoir en série › » n'apparaît pas (lot C).
 - Monnaie : tout montant du tiroir et de la barre LOT est en euros, dépense engagée comprise ; la conversion est faite par le serveur avec le taux unique d'`estimate-cost`, jamais par le front. README § 6 corrigé en ce sens.
 - Application : chaque résultat `ok` est posé une seule fois, À VALIDER, en une étape d'undo, avec provenance et option comme une arrivée d'emplacement (Garder envoie `option-kept`) ; un nœud dont l'id existe déjà ou un emplacement fermé depuis (réponse écrite, reliée, retirée ou devenue fin voulue) n'est pas reposé et n'efface rien. Les résultats n'arrivent que dans le dialogue du lot, ouvert ; sinon ils attendent dans le job jusqu'à la réouverture.
 - Reprise : à l'ouverture d'une scène, `GET …/scene-lots?dialogue_id=` rend le lot ; ses résultats `ok` non posés sont posés, et son suivi reprend s'il tourne. On continue d'écrire pendant le lot.
-- Barre d'état : au repos « n SUITES À ÉCRIRE · CTRL+MAJ+↵ » ouvre le tiroir ; avec un lot, « LOT · n / N » (interrompu : « LOT INTERROMPU — n / N », terminé : « LOT TERMINÉ — N / N ») et « k RESTANTES » ou « k À VALIDER », plus INTERROMPRE / REPRENDRE. Le Fil du Script porte « Remplir les suites › · CTRL+MAJ+↵ » ; le classeur, sur la scène ouverte, « LOT · n / N ».
+- Barre d'état : au repos « n SUITES À ÉCRIRE · CTRL+MAJ+↵ » ouvre le tiroir ; avec un lot, « LOT · n / N » (interrompu : « LOT INTERROMPU — n / N », terminé : « LOT TERMINÉ — N / N ») et « k RESTANTES » ou « k À VALIDER », plus INTERROMPRE / REPRENDRE. Le Fil du Script porte « Générer en lot › · CTRL+MAJ+↵ » ; le classeur, sur la scène ouverte, « LOT · n / N ».
 - Script : avec le marquage actif, chaque réponse touchée dit son état de lot dans son méta (« DANS LE LOT », « EN COURS », compte des issues À VALIDER), et l'emplacement de fin dans le lot est marqué.
 - Invité, téléphone (`compact`) et lecture seule : ni tiroir ni CTRL+MAJ+↵ ; la barre d'état montre seulement l'avancement d'un lot existant.
 - Libellé du board `Lot` corrigé : le retrait « jamais atteintes » affiché est le calcul du serveur (84 sur le forgeron), jamais un chiffre recopié.
@@ -116,6 +116,21 @@ context:
 - 2026-12-16 — Consigne de l'auteur sur les libellés : termes techniques clairs et usuels plutôt que formules imagées (« Générer en lot », « suites générées », « Reprendre : k suites restantes », « FILTRES », « RÉPLIQUES PARENTES », « AFFICHER DANS LE SCRIPT »…) ; termes établis gardés (SUITE À ÉCRIRE, À VALIDER, RÉPONSE VIDE, JAMAIS ATTEINTE, LOT). Tous réunis dans `LOT_LABELS` ; board `Lot` et README alignés.
 
 ## Review Triage Log
+
+Passe 1 (lentille `quick`) — 0 high, 5 medium, 3 low, 1 false, 1 hors code (libellés).
+
+| # | Constat | Verdict | Route | Preuve / action |
+|---|---|---|---|---|
+| 1 | `applyLotArrival` recalcule la clé de réponse sur l'index du lancement : réponse supprimée ou réordonnée pendant le lot ⇒ réplique posée sous une autre réponse | medium | patch | `choiceKeyOf(choices[choiceIndex])` lu au moment de la pose ; le job ne garde que `choice_index`. Correctif : le serveur rend `choice_key` par emplacement (même règle que `choiceKeyOf`), la pose et les marques résolvent par cette clé |
+| 2 | Réplique rejetée ou annulée reposée au rechargement (`handled` en mémoire seulement) | medium | patch | Vu aussi en relisant le diff : nœud supprimé + cible rouverte ⇒ `applied`. Correctif : acquittement serveur (`POST …/{id}/applied`, `applied` par résultat), résultats acquittés jamais reposés |
+| 3 | CTRL+↵ du tiroir lance un aperçu périmé ou en échec | medium | patch | `launch` ne teste que `preview.slots.length` ; garde `previewLoading`/`previewError` ajoutée |
+| 4 | Portée réponse/réplique sans ancre : l'aperçu et le lancement passent à la scène sans le montrer | medium | patch | `scopeAvailable(...) ? scope : 'scene'` alors que le bouton coché reste l'étroit ; correctif : la portée retenue passe visiblement à « Scène entière » |
+| 5 | Interrompre pendant un appel : suivi arrêté, résultat en vol ni posé ni compté ; Reprendre ⇒ 409 `JOB_ALREADY_RUNNING` ; Abandonner perd le résultat payé | medium | patch | `cancel_job` passe `cancelled` avant la fin de l'appel (`has_live_task`) ; correctif : job rend `busy`, le suivi continue tant qu'il est vrai, Reprendre et Abandonner attendent |
+| 6 | Lecture seule (non invité) : lot jamais chargé, barre muette | low | patch | `if (!readOnly) resumeForDialogue` ; correctif : chargement et suivi sans pose |
+| 7 | Barre « LOT TERMINÉ — N / N » alors que le tiroir compte les `ok` | low | patch | `statusDone(job.total)` ; même compte que le tiroir |
+| 8 | « 1 RESTANTES » | low | patch | `statusRest` sans singulier |
+| 9 | Le sélecteur de modèle du tiroir change le modèle de l'app | false | rejeté | Le modèle d'une génération est le modèle courant (`useLLMStore`), le même que change le popover MODÈLE de la barre d'état ; il n'existe pas de modèle propre au lot |
+| 10 | Libellés du bloc figé changés après approbation | — | plan | Changements demandés par l'auteur après approbation (« ESTIMATION », consigne « mots techniques clairs ») ; bloc figé mis à jour en conséquence, aucun code touché |
 
 ## Design Notes
 

@@ -10,6 +10,7 @@
 import { create } from 'zustand'
 import {
   abandonSceneLot,
+  acknowledgeSceneLotResults,
   cancelSceneLot,
   getSceneLot,
   getSceneLotForDialogue,
@@ -40,6 +41,7 @@ import {
   DEFAULT_LOT_SETTINGS,
   depthApplies,
   lotPhase,
+  lotSlotChoiceKey,
   scopeAvailable,
   type LotAnchor,
   type LotSettings,
@@ -69,6 +71,8 @@ interface SceneLotState {
   pollError: string | null
   /** Marques du lot dans le Script. */
   marksVisible: boolean
+  /** Lecture seule : le lot se suit (barre d'état) sans qu'aucun résultat soit posé. */
+  readOnly: boolean
 
   openDrawer: () => void
   closeDrawer: () => void
@@ -81,7 +85,7 @@ interface SceneLotState {
   cancel: () => Promise<void>
   resume: () => Promise<void>
   abandon: () => Promise<void>
-  resumeForDialogue: (dialogueId: string) => Promise<void>
+  resumeForDialogue: (dialogueId: string, options?: { readOnly?: boolean }) => Promise<void>
   reset: () => void
 }
 
@@ -141,17 +145,34 @@ function isActive(job: SceneLotJob | null): boolean {
   return lotPhase(job) === 'running'
 }
 
+/** À suivre : lot en cours, ou interrompu dont l'appel en cours n'est pas encore arrivé. */
+function isLive(job: SceneLotJob | null): boolean {
+  return isActive(job) || job?.busy === true
+}
+
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/** Pose, dans l'ordre du lot, les résultats `ok` pas encore traités (dialogue du lot ouvert). */
+/**
+ * Pose, dans l'ordre du lot, les résultats `ok` pas encore traités (dialogue du lot ouvert), puis
+ * les note au serveur (`applied`) : un résultat posé, déjà là ou sans cible ne revient jamais,
+ * même rejeté ou annulé puis la scène rechargée.
+ */
 function applyResults(job: SceneLotJob): Promise<void> {
   applyChain = applyChain.then(async () => {
+    const acked: string[] = []
+    const ack = () => {
+      if (acked.length === 0) return
+      void acknowledgeSceneLotResults(job.job_id, acked).catch((error) => {
+        console.error('Lot : accusé de pose non enregistré', error)
+      })
+    }
     for (const slot of job.slots) {
       const result = job.results[slot.key]
       const id = `${job.job_id}|${slot.key}`
-      if (result?.status !== 'ok' || !result.response || handled.has(id)) continue
+      if (result?.status !== 'ok' || !result.response || result.applied || handled.has(id)) continue
       const outcome =
         slot.outcome_rank === null || slot.outcome_rank === undefined
           ? null
@@ -161,7 +182,7 @@ function applyResults(job: SceneLotJob): Promise<void> {
         applied = await useWriteSlotStore.getState().applyLotArrival({
           dialogueId: job.dialogue_id,
           parentNodeId: slot.parent_node_id,
-          choiceIndex: slot.choice_index,
+          choiceKey: lotSlotChoiceKey(slot),
           outcome,
           response: result.response,
           costUsd: result.cost_usd ?? 0,
@@ -173,9 +194,11 @@ function applyResults(job: SceneLotJob): Promise<void> {
         continue
       }
       // Autre dialogue ouvert : le résultat attend la réouverture.
-      if (applied === 'closed') return
+      if (applied === 'closed') break
       handled.add(id)
+      acked.push(slot.key)
     }
+    ack()
   })
   return applyChain
 }
@@ -192,8 +215,8 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
         failures = 0
         if (generation !== pollGeneration) return
         set({ job, pollError: null })
-        await applyResults(job)
-        if (!isActive(job)) return
+        if (!get().readOnly) await applyResults(job)
+        if (!isLive(job)) return
       } catch (error) {
         if (isTransientPollError(error) && failures < MAX_TRANSIENT_POLL_FAILURES) {
           failures += 1
@@ -208,12 +231,22 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
 
   const adopt = async (job: SceneLotJob) => {
     set({ job, launchError: null, pollError: null })
-    await applyResults(job)
-    if (isActive(job)) void follow(job.job_id)
+    if (!get().readOnly) await applyResults(job)
+    if (isLive(job)) void follow(job.job_id)
   }
 
   const reportLaunchError = async (error: unknown) => {
     const info = errorCode(error)
+    // Appel interrompu pas encore arrivé : on continue de suivre le lot, sans erreur.
+    const following = info.status === 409 && info.code === 'JOB_ALREADY_RUNNING' ? info.jobId ?? get().job?.job_id : undefined
+    if (following) {
+      try {
+        await adopt(await getSceneLot(following))
+      } catch (adoptError) {
+        set({ launchError: { message: getErrorMessage(adoptError) } })
+      }
+      return
+    }
     if (info.status === 409 && info.code === 'SCENE_LOT_EXISTS' && info.jobId) {
       try {
         await adopt(await getSceneLot(info.jobId))
@@ -251,6 +284,7 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
     job: null,
     pollError: null,
     marksVisible: true,
+    readOnly: false,
 
     openDrawer: () => {
       set({ drawerOpen: true, launchError: null })
@@ -280,11 +314,17 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
 
     refreshPreview: async () => {
       const seq = ++previewSeq
-      const { settings, anchor } = get()
+      const { anchor } = get()
+      let { settings } = get()
+      // Ancre partie : la portée passe visiblement à la scène, jamais un repli silencieux.
+      if (!scopeAvailable(settings.scope, anchor)) {
+        settings = { ...settings, scope: 'scene' }
+        set({ settings })
+      }
       set({ previewLoading: true, previewError: null })
       try {
         const nodes = serializeSceneLotNodes(useGraphStore.getState().nodes)
-        const scope = scopeAvailable(settings.scope, anchor) ? settings.scope : 'scene'
+        const scope = settings.scope
         const body = await generationBody(parentsWithOpenSlots(nodes))
         const preview = await previewSceneLot({
           ...body,
@@ -307,8 +347,10 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
     },
 
     launch: async () => {
-      const { preview, launching, job, dialogueId } = get()
-      if (launching || !preview || preview.slots.length === 0 || !dialogueId) return
+      const { preview, previewLoading, previewError, launching, job, dialogueId, readOnly } = get()
+      // Aperçu en cours ou en échec : ce qui partirait n'est pas celui affiché.
+      if (launching || previewLoading || previewError || readOnly) return
+      if (!preview || preview.slots.length === 0 || !dialogueId) return
       if (lotPhase(job) !== 'setup') return
       set({ launching: true, launchError: null })
       try {
@@ -337,8 +379,8 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
     },
 
     resume: async () => {
-      const { job, launching, dialogueId } = get()
-      if (!job || launching || lotPhase(job) !== 'interrupted' || !dialogueId) return
+      const { job, launching, dialogueId, readOnly } = get()
+      if (!job || launching || readOnly || job.busy || lotPhase(job) !== 'interrupted' || !dialogueId) return
       set({ launching: true, launchError: null })
       try {
         const parentIds = [...new Set(job.slots.map((slot) => slot.parent_node_id))]
@@ -358,7 +400,8 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
 
     abandon: async () => {
       const job = get().job
-      if (!job) return
+      // Appel en cours : son résultat, payé, doit encore arriver.
+      if (!job || job.busy || get().readOnly) return
       try {
         await abandonSceneLot(job.job_id)
         pollGeneration += 1
@@ -369,7 +412,8 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       }
     },
 
-    resumeForDialogue: async (dialogueId) => {
+    resumeForDialogue: async (dialogueId, options) => {
+      set({ readOnly: options?.readOnly === true })
       if (get().dialogueId !== dialogueId) {
         pollGeneration += 1
         set({
@@ -414,6 +458,7 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
         job: null,
         pollError: null,
         marksVisible: true,
+        readOnly: false,
       })
     },
   }

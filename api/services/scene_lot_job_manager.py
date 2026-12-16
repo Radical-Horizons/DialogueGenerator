@@ -121,6 +121,34 @@ class SceneLotJobManager(InMemoryBatchJobManager):
             super().prepare_resume(job_id, list(job.get("item_ids") or item_ids))
             job["current"] = len(kept)
 
+    def mark_applied(self, job_id: str, keys: List[str]) -> int:
+        """Note les résultats que le front a traités (posés, déjà là, ou cible partie).
+
+        Un résultat noté n'est plus jamais reposé, même après un rechargement : une réplique
+        rejetée ou annulée par l'auteur ne revient pas.
+
+        Args:
+            job_id: Lot.
+            keys: Clés d'emplacement traitées.
+
+        Returns:
+            Nombre de résultats nouvellement notés.
+        """
+        marked = 0
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if not job:
+                return 0
+            items = job.get("items") or {}
+            for key in keys:
+                item = items.get(key)
+                if isinstance(item, dict) and not item.get("applied"):
+                    item["applied"] = True
+                    marked += 1
+            if marked:
+                self._persist()
+        return marked
+
     def abandon(self, job_id: str) -> bool:
         """Statut terminal : le job s'arrête après l'emplacement en cours et ne se reprend plus."""
         with self._lock:

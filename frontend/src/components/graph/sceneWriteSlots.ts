@@ -94,8 +94,9 @@ export function useSceneWriteSlots({
     if (filename && !sameDialogue(filename, dialogueId)) return
     const store = useWriteSlotStore.getState()
     store.resumeJobs(dialogueId)
-    // Lot de la scène (story 20.12 lot B) : ses résultats en attente sont posés, son suivi reprend.
-    if (!readOnly) void useSceneLotStore.getState().resumeForDialogue(dialogueId)
+    // Lot de la scène (story 20.12 lot B) : son suivi reprend ; ses résultats en attente ne sont
+    // posés qu'en écriture (lecture seule : l'avancement seul, dans la barre d'état).
+    void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly })
     const loaded = useGraphStore.getState().dialogueMetadata.filename || dialogueId
     const pending = store.takePendingSlot(loaded)
     if (!pending || readOnly) return

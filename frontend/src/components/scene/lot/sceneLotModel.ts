@@ -97,8 +97,8 @@ export const LOT_LABELS = {
   idleStatus: (n: number) => `${groupThousands(n)} ${n > 1 ? 'SUITES À ÉCRIRE' : 'SUITE À ÉCRIRE'}`,
   statusRunning: (done: number, total: number) => `LOT · ${done} / ${total}`,
   statusInterrupted: (done: number, total: number) => `LOT INTERROMPU — ${done} / ${total}`,
-  statusDone: (total: number) => `LOT TERMINÉ — ${total} / ${total}`,
-  statusRest: (k: number) => `${k} RESTANTES`,
+  statusDone: (ok: number, total: number) => `LOT TERMINÉ — ${ok} / ${total}`,
+  statusRest: (k: number) => `${k} ${k > 1 ? 'RESTANTES' : 'RESTANTE'}`,
   statusPending: (k: number) => `${k} À VALIDER`,
   statusInterrupt: 'INTERROMPRE',
   statusResume: 'REPRENDRE',
@@ -245,6 +245,11 @@ export function scopeAvailable(scope: SceneLotScope, anchor: LotAnchor | null): 
   if (scope === 'choice') return anchor !== null && anchor.choiceIndex !== null
   if (scope === 'node') return anchor !== null
   return true
+}
+
+/** Clé de la réponse d'un emplacement ; un job antérieur à `choice_key` retombe sur la clé d'index. */
+export function lotSlotChoiceKey(slot: SceneLotJob['slots'][number]): string {
+  return slot.choice_key || `__idx_${slot.choice_index}`
 }
 
 /** Emplacements d'un lot pas encore générés (clé `scriptSlotKey`). */

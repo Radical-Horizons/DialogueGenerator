@@ -615,15 +615,40 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
     expect(openDrawer).toHaveBeenCalled()
   })
 
-  it('lot en cours : « LOT · 1 / 2 », « 1 RESTANTES », INTERROMPRE', () => {
+  it('lot en cours : « LOT · 1 / 2 », « 1 RESTANTE », INTERROMPRE', () => {
     const cancel = vi.fn().mockResolvedValue(undefined)
     useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: runningLot, cancel })
     render(<SceneStatusBar hasScene lotDrawerAllowed />)
     const status = screen.getByTestId('scene-lot-status')
     expect(status).toHaveTextContent('LOT · 1 / 2')
-    expect(status).toHaveTextContent('1 RESTANTES')
+    expect(status).toHaveTextContent('1 RESTANTE')
+    expect(status).not.toHaveTextContent('1 RESTANTES')
     fireEvent.click(screen.getByTestId('scene-lot-interrupt'))
     expect(cancel).toHaveBeenCalled()
+  })
+
+  it('lot terminé avec une erreur : « LOT TERMINÉ — 1 / 2 », comme le tiroir', () => {
+    useSceneLotStore.setState({
+      dialogueId: 'forgeron.json',
+      job: {
+        ...runningLot,
+        status: 'completed',
+        current: 2,
+        detail: '',
+        results: { ...runningLot.results, 'START|1|-': { key: 'START|1|-', status: 'error' as const, response: null } },
+      },
+    })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT TERMINÉ — 1 / 2')
+  })
+
+  it('appel interrompu pas encore arrivé : REPRENDRE désactivé', () => {
+    useSceneLotStore.setState({
+      dialogueId: 'forgeron.json',
+      job: { ...runningLot, status: 'cancelled', detail: '', busy: true },
+    })
+    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.getByTestId('scene-lot-resume')).toBeDisabled()
   })
 
   it('lot interrompu : « LOT INTERROMPU — 1 / 2 » et REPRENDRE', () => {

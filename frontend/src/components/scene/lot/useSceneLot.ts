@@ -10,8 +10,9 @@ import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import type { SceneLotJob } from '../../../api/sceneLots'
 import { listOpenSlots, resolveScriptPath } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
+import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import type { SceneView } from '../shell/sceneRoute'
-import { LOT_LABELS, lotOpenSlotKeys, lotPhase, type LotAnchor } from './sceneLotModel'
+import { LOT_LABELS, lotOpenSlotKeys, lotPhase, lotSlotChoiceKey, type LotAnchor } from './sceneLotModel'
 
 /**
  * Script (et Jouer) : la suite qui termine la lecture. Graphe : la carte sélectionnée et sa
@@ -81,6 +82,8 @@ export interface LotResponseMark {
 export function useLotResponseMarks(nodeId: string): Map<number, LotResponseMark> {
   const job = useOpenSceneLot()
   const marksVisible = useSceneLotStore((s) => s.marksVisible)
+  // Clés actuelles des réponses : un emplacement du lot désigne sa réponse par clé, jamais par index.
+  const choiceKeys = useGraphStore((s) => currentChoiceKeys(s.nodes.find((node) => node.id === nodeId)).join('\u0000'))
   const pendingIds = useGraphStore((s) => {
     const ids: string[] = []
     for (const node of s.nodes) if ((node.data as { status?: unknown } | undefined)?.status === 'pending') ids.push(node.id)
@@ -91,10 +94,14 @@ export function useLotResponseMarks(nodeId: string): Map<number, LotResponseMark
     if (!job || !marksVisible || lotPhase(job) === 'setup') return marks
     const running = lotPhase(job) === 'running'
     const pending = new Set(pendingIds ? pendingIds.split('|') : [])
+    const keys = choiceKeys ? choiceKeys.split('\u0000') : []
     const byChoice = new Map<number, { inLot: boolean; now: boolean; pending: number }>()
     for (const slot of job.slots) {
       if (slot.parent_node_id !== nodeId) continue
-      const entry = byChoice.get(slot.choice_index) ?? { inLot: false, now: false, pending: 0 }
+      const index = keys.indexOf(lotSlotChoiceKey(slot))
+      // Réponse partie : plus rien à marquer.
+      if (index < 0) continue
+      const entry = byChoice.get(index) ?? { inLot: false, now: false, pending: 0 }
       const result = job.results[slot.key]
       if (result?.status === 'ok') {
         const id = (result.response?.node as { id?: unknown } | undefined)?.id
@@ -103,7 +110,7 @@ export function useLotResponseMarks(nodeId: string): Map<number, LotResponseMark
         entry.inLot = true
         if (running && job.detail === slot.key) entry.now = true
       }
-      byChoice.set(slot.choice_index, entry)
+      byChoice.set(index, entry)
     }
     for (const [choiceIndex, entry] of byChoice) {
       const parts: string[] = []
@@ -114,14 +121,30 @@ export function useLotResponseMarks(nodeId: string): Map<number, LotResponseMark
       marks.set(choiceIndex, { label: parts.join(' · '), pendingOnly: !entry.inLot && entry.pending > 0, now: entry.now })
     }
     return marks
-  }, [job, marksVisible, pendingIds, nodeId])
+  }, [job, marksVisible, pendingIds, nodeId, choiceKeys])
+}
+
+
+function currentChoiceKeys(node: { data?: unknown } | undefined): string[] {
+  const choices = (node?.data as { choices?: unknown } | undefined)?.choices
+  return Array.isArray(choices) ? choices.map((choice, i) => choiceKeyOf(choice, i)) : []
+}
+
+/** Clé d'emplacement (`parent|i|rang`) à l'index actuel de sa réponse ; `null` si la réponse est partie. */
+function currentSlotKey(slot: SceneLotJob['slots'][number], nodes: Array<{ id: string; data?: unknown }>): string | null {
+  const index = currentChoiceKeys(nodes.find((node) => node.id === slot.parent_node_id)).indexOf(lotSlotChoiceKey(slot))
+  if (index < 0) return null
+  return `${slot.parent_node_id}|${index}|${slot.outcome_rank ?? '-'}`
 }
 
 /** Marque de la suite qui termine la lecture, si elle est dans le lot. */
 export function useLotSlotMark(slotKey: string | null): string | null {
   const job = useOpenSceneLot()
   const marksVisible = useSceneLotStore((s) => s.marksVisible)
+  const nodes = useGraphStore((s) => s.nodes)
   if (!job || !marksVisible || !slotKey || lotPhase(job) === 'setup') return null
-  if (!lotOpenSlotKeys(job).has(slotKey)) return null
-  return lotPhase(job) === 'running' && job.detail === slotKey ? LOT_LABELS.markNow : LOT_LABELS.slotInLot
+  const open = lotOpenSlotKeys(job)
+  const slot = job.slots.find((entry) => open.has(entry.key) && currentSlotKey(entry, nodes) === slotKey)
+  if (!slot) return null
+  return lotPhase(job) === 'running' && job.detail === slot.key ? LOT_LABELS.markNow : LOT_LABELS.slotInLot
 }

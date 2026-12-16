@@ -398,9 +398,9 @@ function SetupBody({ titleOf }: { titleOf: (id: string) => string }) {
             type="button"
             data-testid="lot-generate"
             aria-keyshortcuts="Control+Enter"
-            disabled={launching}
+            disabled={launching || previewLoading || previewError !== null}
             onClick={() => void launch()}
-            style={{ ...fillButton, opacity: launching ? 0.7 : 1 }}
+            style={{ ...fillButton, opacity: launching || previewLoading || previewError !== null ? 0.7 : 1 }}
           >
             <span>{LOT_LABELS.generate(n)}</span>
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: 0.85 }}>
@@ -458,6 +458,8 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
   const resume = useSceneLotStore((s) => s.resume)
   const abandon = useSceneLotStore((s) => s.abandon)
   const pending = useLotPendingCount(job)
+  // Appel interrompu pas encore arrivé : Reprendre et Abandonner attendent son résultat.
+  const busy = job?.busy === true
   if (!job) return null
   const phase = lotPhase(job)
   const rows = lotParentRows(job, phase)
@@ -556,9 +558,9 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
             type="button"
             data-testid="lot-resume"
             aria-keyshortcuts="Control+Enter"
-            disabled={launching}
+            disabled={launching || busy}
             onClick={() => void resume()}
-            style={{ ...fillButton, opacity: launching ? 0.7 : 1 }}
+            style={{ ...fillButton, opacity: launching || busy ? 0.7 : 1 }}
           >
             <span>{LOT_LABELS.resume(rest)}</span>
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: 0.85 }}>
@@ -573,7 +575,13 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
             </button>
           )}
           {phase === 'interrupted' && (
-            <button type="button" data-testid="lot-abandon" onClick={() => void abandon()} style={drawerLinkStyle}>
+            <button
+              type="button"
+              data-testid="lot-abandon"
+              disabled={busy}
+              onClick={() => void abandon()}
+              style={{ ...drawerLinkStyle, opacity: busy ? 0.55 : 1, cursor: busy ? 'not-allowed' : 'pointer' }}
+            >
               {LOT_LABELS.abandon}
             </button>
           )}

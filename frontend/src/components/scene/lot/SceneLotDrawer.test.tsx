@@ -141,6 +141,13 @@ describe('SceneLotDrawer — réglage', () => {
     expect(launch).toHaveBeenCalledTimes(1)
   })
 
+  it('aperçu en échec : aucun bouton Générer, la raison à la place', () => {
+    useSceneLotStore.setState({ preview: PREVIEW, previewError: 'Estimation indisponible' })
+    renderDrawer()
+    expect(screen.queryByTestId('lot-generate')).not.toBeInTheDocument()
+    expect(screen.getByTestId('lot-preview-error')).toBeInTheDocument()
+  })
+
   it('profondeur : seulement pour niveau et scène', () => {
     useSceneLotStore.setState({ preview: PREVIEW, settings: { ...useSceneLotStore.getState().settings, scope: 'node' } })
     renderDrawer()
@@ -180,6 +187,13 @@ describe('SceneLotDrawer — lot', () => {
     expect(resume).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByTestId('lot-abandon'))
     expect(abandon).toHaveBeenCalled()
+  })
+
+  it('appel interrompu pas encore arrivé : Reprendre et Abandonner désactivés', () => {
+    useSceneLotStore.setState({ job: lot({ status: 'cancelled', detail: '', busy: true }) })
+    renderDrawer()
+    expect(screen.getByTestId('lot-resume')).toBeDisabled()
+    expect(screen.getByTestId('lot-abandon')).toBeDisabled()
   })
 
   it('terminé : toutes générées, Nouveau lot', () => {

@@ -10,6 +10,7 @@ import { useGraphStore } from './graphStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { generatedKey, useWriteSlotStore } from './writeSlotStore'
 import {
+  acknowledgeSceneLotResults,
   getSceneLot,
   getSceneLotForDialogue,
   previewSceneLot,
@@ -27,6 +28,7 @@ vi.mock('../api/sceneLots', () => ({
   getSceneLotForDialogue: vi.fn(),
   cancelSceneLot: vi.fn(),
   abandonSceneLot: vi.fn(),
+  acknowledgeSceneLotResults: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
@@ -77,8 +79,8 @@ const DOC = {
 }
 
 const SLOTS = [
-  { key: 'START|0|-', parent_node_id: 'START', choice_index: 0, outcome: null, outcome_rank: null, level: 0 },
-  { key: 'START|1|-', parent_node_id: 'START', choice_index: 1, outcome: null, outcome_rank: null, level: 0 },
+  { key: 'START|0|-', parent_node_id: 'START', choice_index: 0, outcome: null, outcome_rank: null, level: 0, choice_key: 'c-a' },
+  { key: 'START|1|-', parent_node_id: 'START', choice_index: 1, outcome: null, outcome_rank: null, level: 0, choice_key: 'c-b' },
 ]
 
 const counts = (scope: 'choice' | 'node' | 'level' | 'scene', slot_count: number) => ({
@@ -146,6 +148,7 @@ const flush = () => act(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  vi.mocked(acknowledgeSceneLotResults).mockResolvedValue(undefined as never)
   useSceneLotStore.getState().reset()
   useWriteSlotStore.getState().reset()
   await load()
@@ -176,11 +179,13 @@ describe('sceneLotStore — réglage et lancement', () => {
     expect(createGenerateNodeJob).not.toHaveBeenCalled()
   })
 
-  it("une portée ancrée sans ancre s'aperçoit comme la scène", async () => {
+  it('une portée ancrée sans ancre passe visiblement à la scène', async () => {
     vi.mocked(previewSceneLot).mockResolvedValue(PREVIEW)
     act(() => useSceneLotStore.getState().setSettings({ scope: 'choice' }))
     await flush()
     expect(vi.mocked(previewSceneLot).mock.calls[0][0]).toMatchObject({ scope: 'scene', parent_node_id: null, choice_index: null })
+    // Le bouton radio suit : la portée retenue est la scène.
+    expect(useSceneLotStore.getState().settings.scope).toBe('scene')
 
     act(() => useSceneLotStore.getState().setAnchor({ parentNodeId: 'START', choiceIndex: 1 }))
     act(() => useSceneLotStore.getState().setSettings({ scope: 'scene' }))
@@ -333,5 +338,106 @@ describe('sceneLotStore — réglage et lancement', () => {
       await useSceneLotStore.getState().resume()
     })
     expect(vi.mocked(startSceneLot).mock.calls[0][0]).toMatchObject({ resume_job_id: 'lot-1', slot_keys: [] })
+  })
+})
+
+
+describe('sceneLotStore — revue (cible par clé, accusé, aperçu, appel en cours, lecture seule)', () => {
+  it('réponse supprimée pendant le lot : chaque suite reste sous sa réponse, celle de la supprimée ne se pose pas', async () => {
+    act(() => {
+      useGraphStore.getState().removeChoice('START', 'c-a')
+    })
+    expect(startChoices().map((c) => c.choiceId)).toEqual(['c-b'])
+    vi.mocked(getSceneLotForDialogue).mockResolvedValue(job())
+    useSceneLotStore.setState({ dialogueId: null })
+    await act(async () => {
+      await useSceneLotStore.getState().resumeForDialogue(SCENE)
+    })
+    await flush()
+    expect(node('lot-a')).toBeUndefined()
+    expect(startChoices()[0].targetNode).toBe('lot-b')
+    // Posé ou sans cible : les deux sont notés, aucun ne reviendra.
+    expect(acknowledgeSceneLotResults).toHaveBeenCalledWith('lot-1', ['START|0|-', 'START|1|-'])
+  })
+
+  it('réplique rejetée puis scène rechargée : le résultat noté ne revient pas', async () => {
+    vi.mocked(getSceneLotForDialogue).mockResolvedValue(job())
+    useSceneLotStore.setState({ dialogueId: null })
+    await act(async () => {
+      await useSceneLotStore.getState().resumeForDialogue(SCENE)
+    })
+    await flush()
+    expect(node('lot-a')).toBeDefined()
+    act(() => useGraphStore.getState().deleteNode('lot-a'))
+    expect(node('lot-a')).toBeUndefined()
+
+    // Rechargement : mémoire du store perdue, le serveur rend les résultats notés.
+    useSceneLotStore.getState().reset()
+    await load()
+    const acked = job()
+    for (const key of Object.keys(acked.results)) acked.results[key] = { ...acked.results[key], applied: true }
+    vi.mocked(getSceneLotForDialogue).mockResolvedValue(acked)
+    await act(async () => {
+      await useSceneLotStore.getState().resumeForDialogue(SCENE)
+    })
+    await flush()
+    expect(node('lot-a')).toBeUndefined()
+    expect(node('lot-b')).toBeUndefined()
+  })
+
+  it('CTRL+↵ sur un aperçu en calcul ou en échec : rien ne part', async () => {
+    useSceneLotStore.setState({ preview: PREVIEW, previewLoading: true })
+    await act(async () => {
+      await useSceneLotStore.getState().launch()
+    })
+    useSceneLotStore.setState({ previewLoading: false, previewError: 'Estimation indisponible' })
+    await act(async () => {
+      await useSceneLotStore.getState().launch()
+    })
+    expect(startSceneLot).not.toHaveBeenCalled()
+  })
+
+  it("appel interrompu pas encore arrivé : le suivi continue, ni reprise ni abandon ; 409 JOB_ALREADY_RUNNING suit le lot", async () => {
+    const busy = job({ status: 'cancelled', results: {}, busy: true })
+    useSceneLotStore.setState({ job: busy })
+    await act(async () => {
+      await useSceneLotStore.getState().resume()
+      await useSceneLotStore.getState().abandon()
+    })
+    expect(startSceneLot).not.toHaveBeenCalled()
+
+    // Reprise refusée par le serveur (appel encore en cours) : on suit le lot, sans erreur affichée.
+    useSceneLotStore.setState({ job: { ...busy, busy: false } })
+    vi.mocked(startSceneLot).mockRejectedValue({
+      response: { status: 409, data: { error: { code: 'JOB_ALREADY_RUNNING', message: 'déjà', details: { job_id: 'lot-1' } } } },
+    })
+    vi.mocked(getSceneLot).mockResolvedValue(busy)
+    await act(async () => {
+      await useSceneLotStore.getState().resume()
+    })
+    expect(getSceneLot).toHaveBeenCalledWith('lot-1')
+    expect(useSceneLotStore.getState().launchError).toBeNull()
+    expect(useSceneLotStore.getState().job?.busy).toBe(true)
+
+    // L'appel arrive : le sondage, resté actif, pose son résultat.
+    vi.mocked(getSceneLot).mockResolvedValue(
+      job({ status: 'cancelled', busy: false, results: { 'START|1|-': job().results['START|1|-'] } }),
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    })
+    expect(node('lot-b')?.data?.status).toBe('pending')
+  })
+
+  it('lecture seule : le lot se suit, rien ne se pose', async () => {
+    vi.mocked(getSceneLotForDialogue).mockResolvedValue(job())
+    useSceneLotStore.setState({ dialogueId: null })
+    await act(async () => {
+      await useSceneLotStore.getState().resumeForDialogue(SCENE, { readOnly: true })
+    })
+    await flush()
+    expect(useSceneLotStore.getState().job?.job_id).toBe('lot-1')
+    expect(node('lot-a')).toBeUndefined()
+    expect(acknowledgeSceneLotResults).not.toHaveBeenCalled()
   })
 })

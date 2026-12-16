@@ -86,7 +86,7 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
       ? LOT_LABELS.statusRunning(done, job.total)
       : phase === 'interrupted'
         ? LOT_LABELS.statusInterrupted(done, job.total)
-        : LOT_LABELS.statusDone(job.total)
+        : LOT_LABELS.statusDone(done, job.total)
   const dot = phase === 'interrupted' ? redesignState.pending : phase === 'done' ? redesignState.ok : redesignAccent.base
   const color = phase === 'interrupted' ? redesignState.pending : redesignText.body
   const detail = phase === 'done' ? LOT_LABELS.statusPending(pending) : LOT_LABELS.statusRest(rest)
@@ -150,8 +150,9 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
           <button
             type="button"
             data-testid="scene-lot-resume"
+            disabled={job.busy === true}
             onClick={() => void useSceneLotStore.getState().resume()}
-            style={plainButton(redesignText.strong)}
+            style={{ ...plainButton(redesignText.strong), opacity: job.busy ? 0.55 : 1 }}
           >
             {LOT_LABELS.statusResume}
           </button>

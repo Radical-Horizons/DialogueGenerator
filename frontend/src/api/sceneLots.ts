@@ -56,6 +56,8 @@ export interface SceneSlotPayload {
   outcome_rank?: number | null
   level?: number | null
   empty_response?: boolean
+  /** Clé de la réponse au lancement (`choiceKeyOf`) : c'est elle qui désigne la réponse à l'arrivée. */
+  choice_key?: string
 }
 
 export interface SceneLotScopeCounts {
@@ -101,6 +103,8 @@ export interface SceneLotSlotResult {
   cost_usd?: number
   error?: string | null
   finished_at?: string
+  /** Déjà traité par le front (posé, déjà là, cible partie) : ne se repose jamais. */
+  applied?: boolean
 }
 
 export interface SceneLotJob {
@@ -112,6 +116,8 @@ export interface SceneLotJob {
   /** Clé de l'emplacement en cours (vide entre deux). */
   detail: string
   cancelled: boolean
+  /** Un appel du lot tourne encore (interrompu compris) : ni reprise ni abandon. */
+  busy?: boolean
   error?: string | null
   model_id?: string | null
   created_at: string
@@ -152,6 +158,12 @@ export async function getSceneLotForDialogue(dialogueId: string): Promise<SceneL
 
 export async function cancelSceneLot(jobId: string): Promise<SceneLotJob> {
   const response = await apiClient.post<SceneLotJob>(`${BASE}/${encodeURIComponent(jobId)}/cancel`)
+  return response.data
+}
+
+/** Note les résultats traités par le front : ils ne seront plus reposés (rejet, undo, rechargement). */
+export async function acknowledgeSceneLotResults(jobId: string, keys: string[]): Promise<SceneLotJob> {
+  const response = await apiClient.post<SceneLotJob>(`${BASE}/${encodeURIComponent(jobId)}/applied`, { keys })
   return response.data
 }
 
