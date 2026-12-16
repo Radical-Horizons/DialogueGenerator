@@ -1,3 +1,11 @@
+---
+title: Intégrer stats systèmes de jeu (caractéristiques, effort, réputation) (V3.0+) (FR94)
+type: feature
+ticket: 6
+created: '2026-06-10'
+status: done
+---
+
 # Story 9.6: Intégrer stats systèmes de jeu (caractéristiques, effort, réputation)
 
 Status: done
@@ -79,9 +87,9 @@ so that **les dialogues réagissent aux capacités du personnage possédé et à
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-09.md` — Story 9.6 FR94 réécrite, AC et contraintes GDD/Notion]
-- [Source: `_bmad-output/planning-artifacts/gdd-systems-reference.md` — Caractéristiques, Effort, Réputation, Influence & Respect]
-- [Source: `_bmad-output/implementation-artifacts/9-5-valider-références-variables-détecter-variables-non-définies-fr93.md` — pattern validation, documents canoniques, séparation flag vs réputation]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-09.md` — Story 9.6 FR94 réécrite, AC et contraintes GDD/Notion]
+- [Source: `_bmad-output/initiative-dialoguegenerator/gdd-systems-reference.md` — Caractéristiques, Effort, Réputation, Influence & Respect]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-variables-et-integration-systemes-de-jeu/tickets/story-valider-references-variables-detecter-variables-plan.md` — pattern validation, documents canoniques, séparation flag vs réputation]
 - [Source: `api/schemas/visibility_conditions.py`, `api/schemas/choice_effects.py`, `api/schemas/dialogue_preview.py` — contrats Pydantic existants]
 - [Source: `services/dialogue_preview_eval.py`, `services/choice_effect_validation.py`, `services/visibility_condition_validation.py` — logique pure existante à prolonger]
 - [Source: `frontend/src/types/visibilityConditions.ts`, `frontend/src/types/choiceEffects.ts`, `frontend/src/store/graphViewStore.ts` — types et état preview actuels]
@@ -138,8 +146,8 @@ so that **les dialogues réagissent aux capacités du personnage possédé et à
 
 ## Project Context Reference
 
-- `_bmad-output/planning-artifacts/architecture/project-context-analysis.md` — brownfield React/FastAPI, GDD externe, Unity JSON strict, validation/observabilité.
-- `_bmad-output/planning-artifacts/architecture/technical-foundation-existing-architecture.md` — services métier dans `services/`, DI via `api/container.py`, React 18 + Zustand + React Flow, pytest/Vitest.
+- `_bmad-output/initiative-dialoguegenerator/architecture/project-context-analysis.md` — brownfield React/FastAPI, GDD externe, Unity JSON strict, validation/observabilité.
+- `_bmad-output/initiative-dialoguegenerator/architecture/technical-foundation-existing-architecture.md` — services métier dans `services/`, DI via `api/container.py`, React 18 + Zustand + React Flow, pytest/Vitest.
 
 ## Story Completion Status
 
@@ -261,3 +269,85 @@ Composer (session agent Cursor)
 
 - 2026-04-25 — Implémentation Story 9.6 FR94 : catalogue systèmes non bloquant, helpers stats purs, preview stats API/TS, tests backend/frontend ciblés, documentation API.
 - 2026-04-25 — Code review Story 9.6 : corrections HIGH/MEDIUM appliquées, tests ciblés relancés, statut passé à done.
+
+## Critères de l'épic (epics v6, epic-09.md)
+
+As a **utilisateur créant des dialogues**,
+I want **référencer les caractéristiques, l'effort et la réputation réelle du jeu dans les conditions, tests et effets de dialogue**,
+So that **les dialogues réagissent aux capacités du personnage possédé et à son état social calculé sans dupliquer les règles des systèmes de jeu**.
+
+> **Contexte GDD / Notion (V3.0+)** : cette story connecte DialogueGenerator aux systèmes validés **Caractéristiques & Compétences**, **Gestion de l'Effort** et **Réputation**. La Réputation n'est pas une simple jauge par faction : elle est stockée **par héroïne possédée × PNJ × axe** (`Admiration`, `Prestige`, `Crainte`), puis la réputation communautaire est calculée par agrégat pondéré des PNJ membres (`Croupion ×1`, `Membre ×2`, `Notable ×3`, `Chef ×5`). Les sous-systèmes enfants de Réputation sont **Paliers de Réputation** et **Titres de faction**.
+> **Garde-fous critiques** : le palier courant (`RepPalier`) est toujours calculé à la volée depuis la valeur numérique ; il n'est jamais stocké en flag. Les titres sont des événements narratifs persistés via flags one-way, distincts des paliers. `Influence & Respect (PJ possédés)` est un système séparé : ne pas mélanger ses jauges avec la Réputation faction/communauté.
+
+**Acceptance Criteria:**
+
+1. **Catalogue systèmes disponible**
+  - **Given** le système d'intégration stats est disponible
+  - **When** j'ouvre "Intégration systèmes de jeu"
+  - **Then** le panneau affiche les familles utilisables dans les dialogues : Caractéristiques & Compétences, Gestion de l'Effort, Réputation
+  - **And** l'état de connexion runtime Unity/API/fichier config est visible sans bloquer l'édition locale
+2. **Caractéristiques et tests tentables**
+  - **Given** je définis un test de caractéristique sur un choix (ex: `[Sociabilité + Tromperie vs DD 7]`)
+  - **When** le choix est affiché en jeu ou en preview
+  - **Then** le choix reste visible et tentable, avec le score et le DD lisibles
+  - **And** l'issue `succès`, `succès_critique`, `échec` ou `échec_critique` détermine la branche suivante
+  - **And** le test ne doit pas être traité comme une condition de visibilité qui masque l'option
+3. **Effort intégré aux choix**
+  - **Given** un choix peut consommer de l'Effort
+  - **When** je configure un coût (ex: `Dépenser 2 PE`)
+  - **Then** le choix est grisé si le pool disponible est insuffisant
+  - **And** le pool par défaut utilisé en preview est `10 PE`, configurable pour refléter les variantes runtime
+4. **Réputation : référence au modèle réel**
+  - **Given** je configure une condition ou un effet de Réputation
+  - **When** je sélectionne la cible
+  - **Then** je choisis une héroïne possédée, une cible PNJ ou communauté, et un axe parmi `Admiration`, `Prestige`, `Crainte`
+  - **And** l'UI indique clairement si la valeur utilisée est une jauge PNJ brute, une réputation PNJ finale ou une réputation communautaire calculée
+  - **And** aucune donnée de Réputation n'est stockée dans `dialogueFlags`
+5. **Conditions de réputation et paliers**
+  - **Given** j'ajoute une condition de Réputation (ex: `Prestige Culte >= 30`)
+  - **When** la condition est évaluée
+  - **Then** elle utilise la valeur numérique appropriée et calcule le `RepPalier` à la volée si le design référence un palier
+  - **And** les paliers disponibles sont complets : `Hostilité`, `Rejet`, `Méfiance`, `Distance`, `Neutre`, `Sympathie`, `Faveur`, `Dévotion`, `Icône`
+  - **And** les seuils proviennent du sous-système **Paliers de Réputation** (`<= -100`, `-99..-60`, `-59..-30`, `-29..-10`, `-9..+9`, `+10..+29`, `+30..+59`, `+60..+99`, `>= +100`)
+6. **Effets de réputation**
+  - **Given** un choix modifie la Réputation
+  - **When** je configure l'effet
+  - **Then** l'effet cible un axe (`Admiration`, `Prestige`, `Crainte`) et une cible sociale explicite
+  - **And** les valeurs d'impact suivent les repères Notion : mineur `1-3`, majeur `4-9`, critique `10+`
+  - **And** la présence de témoins, la propagation alliés/rivaux et l'agrégat communautaire sont signalés comme responsabilité runtime Unity si DialogueGenerator ne possède pas ces données
+7. **Titres de faction séparés des paliers**
+  - **Given** une option de dialogue dépend d'un titre de faction
+  - **When** je configure cette condition
+  - **Then** elle référence un flag one-way de titre (`Flag_faction_titre_{faction}`) ou une valeur issue du catalogue Titres
+  - **And** l'UI distingue explicitement "Titre acquis" de "Palier courant"
+  - **And** aucun titre n'est accordé automatiquement par simple franchissement de jauge sans événement narratif
+8. **Preview avec stats**
+  - **Given** je preview un dialogue avec stats
+  - **When** je lance la simulation
+  - **Then** je peux définir des valeurs simulées pour caractéristiques, compétences, Effort, Réputation PNJ/communauté et titres
+  - **And** le preview explique les limites si les données runtime (témoins, poids PNJ, propagation communautaire) ne sont pas disponibles localement
+9. **Déconnexion runtime**
+  - **Given** Unity ou la source runtime n'est pas connectée
+  - **When** un dialogue utilise caractéristiques, effort ou réputation
+  - **Then** un warning non bloquant indique que l'évaluation runtime dépendra de l'intégration externe
+  - **And** la validation syntaxique et la preview simulée restent disponibles
+10. **Séparation stricte des systèmes sociaux**
+  - **Given** un dialogue référence `Influence` ou `Respect`
+  - **When** la validation système s'exécute
+  - **Then** ces jauges sont traitées comme `Influence & Respect (PJ possédés)`, pas comme Réputation
+  - **And** les messages d'erreur préviennent toute confusion entre `Respect` et `Admiration/Prestige/Crainte`
+
+**Technical Requirements:**
+
+- Backend : `GameSystemIntegrationService` ou service équivalent injecté via `api/container.py` pour lire l'état disponible depuis Unity/API/fichier config sans coupler les règles métier au router.
+- Réputation : modèles dédiés pour `reputation.axis`, cible (`heroineId`, `npcId`, `communityId`), mode de lecture (`raw_npc`, `final_npc`, `community_aggregate`) et conditions par seuil/palier.
+- Paliers : helper pur `RepPalier` calculé depuis une valeur numérique, avec seuils alignés sur le sous-système Notion **Paliers de Réputation** ; ne jamais persister le palier courant.
+- Titres : conditions de titre basées sur flags one-way ou catalogue titres, séparées des conditions de jauge/palier.
+- Caractéristiques : `SkillCheckService` — formule `Score(caractéristique + compétence + modificateurs) vs DD`, résultats `succès_critique`, `succès`, `échec`, `échec_critique`.
+- Effort : support d'un pool simulé par défaut `10 PE`, coûts par choix, et état grisé si insuffisant.
+- Frontend : `GameSystemIntegrationPanel.tsx` ou panneaux dédiés sous `components/graph/` ; ne pas gonfler `NodeEditorPanel.tsx`.
+- Preview : extension de `DialoguePreviewService` pour état simulé stats/réputation/titres, avec avertissements explicites quand l'agrégat communautaire complet n'est pas calculable localement.
+- Validation : erreurs typées pour confusion `Respect` vs Réputation, palier stocké en flag, titre confondu avec palier, ou cible de réputation ambiguë.
+- Tests : unitaires backend pour calcul `RepPalier`, conditions réputation, titres et skill checks ; Vitest pour UI/preview ; E2E ciblé pour un dialogue combinant test de caractéristique, Effort, condition Réputation et titre.
+
+**References:** FR94 (intégration stats V3.0+), Story 9.2 (conditions Réputation V1), Story 9.3 (effets Réputation V1), Story 9.4 (preview), Story 9.5 (références flags vs `dialogueFlags`), NFR-I3 (Game System Integration V3.0+), Notion `Réputation`, Notion `Paliers de Réputation`, Notion `Titres de faction`, Notion `Influence & Respect (PJ possédés)`, Notion `Caractéristiques et Compétences`, Notion `Gestion de l'Effort`.

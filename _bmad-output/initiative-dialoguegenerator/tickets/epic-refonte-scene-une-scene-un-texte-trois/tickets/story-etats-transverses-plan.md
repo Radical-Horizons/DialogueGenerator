@@ -1,13 +1,14 @@
 ---
-title: 'Story 20.10 — États transverses'
-type: 'feature'
+title: Story 20.10 — États transverses
+type: feature
+ticket: 10
 created: '2026-12-11'
-status: 'done'
-baseline_commit: '3b926147e84047060f65f36eaa9e2c5349332a6c'
-route: 'dispatch'
+status: done
+baseline_revision: 3b926147e84047060f65f36eaa9e2c5349332a6c
+route: dispatch
 review_loop_iteration: 0
 context:
-  - '{project-root}/docs/design/refonte-scene/Etats.dc.html'
+- '{project-root}/docs/design/refonte-scene/Etats.dc.html'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -141,3 +142,25 @@ Racine `frontend/src/`.
 
 **Manual checks:**
 - Navigateur intégré (`dialogue-generator-dev-sans-llm`) : bandeau invité en Graphe, chargement en filets, annonce 409, bloc budget, toast de suppression en bas. Captures comparées au board `Etats`.
+
+## Critères de l'épic (epics v6, epic-20.md)
+
+**En tant qu'** auteur, **je veux** que l'app me dise toujours ce qui se passe. (NFR-R3, board `Etats`)
+
+- **Given** une session invitée, **Then** le Script et le Graphe sont en lecture avec le bandeau du board `Etats`,
+  « LECTURE SEULE · MODE INVITÉ — Se connecter pour écrire », « LECTURE SEULE » en barre d'état et « Connexion requise
+  pour écrire la suite » à la place de l'emplacement ; aucun champ n'est monté (règle `guest_first_auth.md`).
+- **Given** une coupure réseau, **Then** la barre d'état dit « HORS LIGNE — MODIFICATIONS GARDÉES ».
+- **Given** un 409 reçu **pendant** une rafale de frappe dans un champ in-situ, **Then** le texte persisté après la
+  relance unique est le texte tapé (test de store qui prolonge `persistenceSlice.revisionConflict.test.ts`, en CI ;
+  e2e local avec un PUT concurrent, relecture par `GET`).
+- **Given** un 409 à l'enregistrement, **Then** le comportement existant (v1.9.3) s'applique : la révision serveur est
+  adoptée et le document local renvoyé une fois (le dernier qui écrit l'emporte, pas de fusion fine) ; le toast
+  « VERSION PLUS RÉCENTE ADOPTÉE · SAISIE RÉAPPLIQUÉE » dit que la frappe locale a été renvoyée sur la nouvelle
+  révision ; rien de ce qui est tapé n'est perdu (test e2e). Une vraie fusion serait une story à part, hors epic.
+- **Given** un budget atteint, **Then** la barre ou le panneau en place affiche le plafond, la date de réarmement et le
+  lien « réglages du budget » ; l'écriture à la main continue. (La génération en erreur et le bouton Générer éteint
+  sont des critères de 20.11.)
+- **Given** une scène en chargement, un classeur vide, une scène à deux PNJ, **Then** chacun s'affiche comme sur le
+  board `Etats` (filets sans spinner ; un seul bouton « Nouvelle scène » ; un point de couleur par locuteur et la
+  réponse qui dit qui parle ensuite).

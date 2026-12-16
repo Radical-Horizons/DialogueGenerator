@@ -1,3 +1,11 @@
+---
+title: Suggestions automatiques contexte GDD basées sur règles (FR13)
+type: feature
+ticket: 3
+created: '2026-03-22'
+status: done
+---
+
 # Story 3.3: Suggestions automatiques contexte GDD basées sur règles (FR13)
 
 Status: done
@@ -96,9 +104,9 @@ so that **j'accélère la sélection de contexte sans parcourir manuellement tou
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-03.md] — Story 3.3, FR13, Technical Requirements
-- [Source: _bmad-output/implementation-artifacts/3-2-sélectionner-manuellement-contexte-gdd-pertinent-fr12.md] — Dev Notes 3.2 (contextStore actions, ContextSelector patterns, EntityCategoryList)
-- [Source: _bmad-output/planning-artifacts/architecture/adr-005-rlm-context-selector.md] — ADR-005 : RLM est une couche supérieure à Story 3.3 ; ne pas anticiper
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md] — Story 3.3, FR13, Technical Requirements
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-selectionner-manuellement-contexte-gdd-pertinent-plan.md] — Dev Notes 3.2 (contextStore actions, ContextSelector patterns, EntityCategoryList)
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/adr-005-rlm-context-selector.md] — ADR-005 : RLM est une couche supérieure à Story 3.3 ; ne pas anticiper
 - [Source: services/linked_selector.py] — `LinkedSelectorService.get_elements_to_select()` — moteur de liens GDD
 - [Source: services/element_linker.py] — `ElementLinker.get_linked_elements()` — extraction brute des relations
 - [Source: frontend/src/store/contextStore.ts] — `applyLinkedElements`, `toggleCharacter/Location/…`, `isElementSelected`
@@ -143,3 +151,48 @@ Aucun.
 
 - 2026-03-22 : Story implémentée par Amelia (Agent Dev). Endpoint backend `/suggestions`, slice store Zustand, composant `ContextSuggestionsPanel`, intégration trigger dans `ContextSelector`. 30 tests verts (4 backend + 26 frontend nouveaux). Zéro régression sur la suite complète.
 - 2026-03-22 : Code Review par Amelia. 4 fixes Medium + 2 fixes Low appliqués : (M1) `ContextSuggestionsPanel` déplacé ENTRE tabs et `ContextList` (position conforme Dev Notes) ; (M2) `SuggestionItem.type` et `trigger_type` changés en `Literal[...]` Pydantic (validation stricte) ; (M3) closure `selections` remplacée par `useRef` dans `fetchAndSetSuggestions` (correctif multi-sélection rapide) ; (M4) 3 tests d'intégration `ContextSelector` corrigés (sélecteur `getByRole('checkbox')`, suppression guards vacueux `if (checkbox)`) ; (L1) `min_length=1` sur `trigger_name` (couvert par M2) ; (L2) `clearSuggestions` dead code supprimé du store et de l'interface.
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **que le système suggère automatiquement le contexte GDD pertinent basé sur des règles configurées**,
+So that **je peux accélérer la sélection de contexte sans parcourir manuellement toutes les entités**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai configuré des règles de sélection de contexte (voir Story 3.5)
+**When** je sélectionne un lieu dans le contexte
+**Then** le système suggère automatiquement : la région du lieu, les personnages associés au lieu, les thèmes du lieu
+**And** les suggestions apparaissent dans un panneau "Suggestions" avec boutons "Accepter" / "Ignorer"
+
+**Given** je sélectionne un personnage
+**When** le personnage est sélectionné
+**Then** le système suggère automatiquement : les lieux fréquentés, les autres personnages liés, les communautés d'appartenance
+**And** les suggestions sont basées sur les relations GDD (liens entre entités)
+
+**Given** j'accepte une suggestion
+**When** je clique sur "Accepter" pour une suggestion
+**Then** l'entité suggérée est ajoutée à ma sélection
+**And** la suggestion disparaît du panneau (pas de doublon)
+
+**Given** j'ignore une suggestion
+**When** je clique sur "Ignorer"
+**Then** la suggestion disparaît (pas ajoutée à la sélection)
+**And** la suggestion ne réapparaît pas pour cette session
+
+**Given** les suggestions sont nombreuses (10+)
+**When** le panneau de suggestions s'affiche
+**Then** les suggestions sont groupées par type (Personnages, Lieux, etc.)
+**And** je peux accepter/ignorer toutes les suggestions d'un type en une action (bouton "Accepter tout" / "Ignorer tout")
+
+**Technical Requirements:**
+- Backend : Service `LinkedSelectorService.get_linked_elements()` (existant) pour relations GDD
+- Service : `ContextSuggestionService` avec logique suggestions basée sur règles (Story 3.5)
+- Frontend : Composant `ContextSuggestionsPanel.tsx` avec liste suggestions + actions accepter/ignorer
+- Relations : Utiliser `get_linked_elements(character_name, location_names)` pour trouver entités liées
+- Store : `useContextStore` avec méthodes `acceptSuggestion(suggestion)`, `ignoreSuggestion(suggestion)`
+- Tests : Unit (logique suggestions), Integration (API suggestions), E2E (workflow suggestions)
+
+**References:** FR13 (suggestions automatiques), Story 3.5 (règles contexte), Story 3.2 (sélection manuelle), Story 3.4 (règles explicites)
+
+---

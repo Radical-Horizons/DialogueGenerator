@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.7 — A/B tester templates et scorer qualité (V2.5+, FR61)'
-type: 'feature'
+title: Story 6.7 — A/B tester templates et scorer qualité (V2.5+, FR61)
+type: feature
+ticket: 7
 created: '2026-08-16'
-status: 'done'
-baseline_commit: 'fd23b9e74b7a8b9a599132adb6a93ce1c154b17c'
+status: done
+baseline_revision: fd23b9e74b7a8b9a599132adb6a93ce1c154b17c
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-6-parcourir-marketplace-de-templates-v15-fr60.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-marketplace-de-templates-hors-perimetre-fr60-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -94,61 +95,107 @@ Body POST : `{templateAId, templateBId, generationsPerTemplate, maxDepth?}`. Ré
 **Pipeline A/B (expand Luna + juge 4.7)**
 
 - Alternance A1,B1…, snapshots figés, gagnant = moyenne overall uniquement
-  [`template_ab_testing_service.py:299`](../../services/template_ab_testing_service.py#L299)
+  [`template_ab_testing_service.py:299`](../../../../../services/template_ab_testing_service.py#L299)
 
 - Expand Luna, `allow_partial=False` ; échec d’une gen n’arrête pas le run
-  [`template_ab_testing_service.py:419`](../../services/template_ab_testing_service.py#L419)
+  [`template_ab_testing_service.py:419`](../../../../../services/template_ab_testing_service.py#L419)
 
 - Pouces persistés sans recalcul du gagnant ; refus si le test n’est pas fini
-  [`template_ab_testing_service.py:239`](../../services/template_ab_testing_service.py#L239)
+  [`template_ab_testing_service.py:239`](../../../../../services/template_ab_testing_service.py#L239)
 
 - UUID only pour le chemin disque (anti path-traversal)
-  [`template_ab_testing_service.py:503`](../../services/template_ab_testing_service.py#L503)
+  [`template_ab_testing_service.py:503`](../../../../../services/template_ab_testing_service.py#L503)
 
 **API jobs et routes `/ab-test*` avant `/{id}`**
 
 - POST 202 guest-ok, job BackgroundTasks, mark_failed si le schedule casse
-  [`templates.py:438`](../../api/routers/templates.py#L438)
+  [`templates.py:438`](../../../../../api/routers/templates.py#L438)
 
 - GET merge job mémoire (`running` / `failed`) sur le JSON disque
-  [`templates.py:489`](../../api/routers/templates.py#L489)
+  [`templates.py:489`](../../../../../api/routers/templates.py#L489)
 
 - Job manager gabarit batch, clé = test_id disque
-  [`template_ab_test_job_manager.py:8`](../../api/services/template_ab_test_job_manager.py#L8)
+  [`template_ab_test_job_manager.py:8`](../../../../../api/services/template_ab_test_job_manager.py#L8)
 
 - Body sans `Field(ge/le)` : 400 métier, pas 422 Pydantic
-  [`template.py:253`](../../api/schemas/template.py#L253)
+  [`template.py:253`](../../../../../api/schemas/template.py#L253)
 
 **Coûts LLM**
 
 - Clients Luna/juge étiquetés `templates_ab_test` pour sommer le run
-  [`templates.py:378`](../../api/routers/templates.py#L378)
+  [`templates.py:378`](../../../../../api/routers/templates.py#L378)
 
 - `endpoint=` optionnel sur l’usine LLM du router
-  [`graph_router_helpers.py:44`](../../api/routers/graph_router_helpers.py#L44)
+  [`graph_router_helpers.py:44`](../../../../../api/routers/graph_router_helpers.py#L44)
 
 **UI modal**
 
 - Entrée PresetSelector, gabarit Marketplace, guest peut lancer
-  [`PresetSelector.tsx:578`](../../frontend/src/components/generation/PresetSelector.tsx#L578)
+  [`PresetSelector.tsx:578`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L578)
 
 - Rapport 4.7, barres CSS, historique, overlay relance, chrome narrow
-  [`TemplateABTestingModal.tsx:72`](../../frontend/src/components/generation/TemplateABTestingModal.tsx#L72)
+  [`TemplateABTestingModal.tsx:72`](../../../../../frontend/src/components/generation/TemplateABTestingModal.tsx#L72)
 
 - Gagnant affiché : « — » / « Pas de vainqueur » / « Égalité » selon le statut
-  [`abTestCharts.ts:6`](../../frontend/src/utils/abTestCharts.ts#L6)
+  [`abTestCharts.ts:6`](../../../../../frontend/src/utils/abTestCharts.ts#L6)
 
 - Client API sans préfixe `use` (ESLint hooks)
-  [`templates.ts:165`](../../frontend/src/api/templates.ts#L165)
+  [`templates.ts:165`](../../../../../frontend/src/api/templates.ts#L165)
 
 **Tests**
 
 - Matrice I/O API : égalité, depth, juge KO, pouce, Luna, 404 UUID
-  [`test_templates_ab_test.py:237`](../../tests/api/test_templates_ab_test.py#L237)
+  [`test_templates_ab_test.py:237`](../../../../../tests/api/test_templates_ab_test.py#L237)
 
 - Modal + barres + overlay relance ; bouton A/B dans PresetSelector
-  [`TemplateABTestingModal.test.tsx:104`](../../frontend/src/components/generation/TemplateABTestingModal.test.tsx#L104)
+  [`TemplateABTestingModal.test.tsx:104`](../../../../../frontend/src/components/generation/TemplateABTestingModal.test.tsx#L104)
 
 - E2E fumée, réseau mocké, N=1
-  [`templates-ab-test.spec.ts:8`](../../e2e/templates-ab-test.spec.ts#L8)
+  [`templates-ab-test.spec.ts:8`](../../../../../e2e/templates-ab-test.spec.ts#L8)
 
+## Critères de l'épic (epics v6, epic-06.md)
+
+As a **utilisateur optimisant mes templates**,
+I want **A/B tester mes templates et scorer leur qualité (V2.5+)**,
+So that **je peux identifier les templates les plus performants et améliorer la qualité narrative**.
+
+**Acceptance Criteria:**
+
+**Given** le système A/B testing est disponible (V2.5+)
+**When** j'ouvre "A/B Testing templates"
+**Then** je peux créer un test A/B en sélectionnant 2 templates à comparer
+**And** je configure : nombre de générations par template, critères d'évaluation
+
+**Given** je lance un test A/B entre 2 templates
+**When** le test est lancé
+**Then** le système génère des dialogues avec chaque template (alternance)
+**And** les résultats sont trackés : scores qualité LLM judge (voir Story 4.7), feedback utilisateur, coûts
+
+**Given** un test A/B est terminé
+**When** je consulte les résultats
+**Then** un rapport comparatif s'affiche : scores moyens, coûts, temps génération, feedback utilisateur
+**And** un graphique montre la comparaison visuelle (bar chart scores, coûts)
+**And** un template "gagnant" est identifié (meilleur score global)
+
+**Given** je consulte l'historique des tests A/B
+**When** j'ouvre "Historique tests A/B"
+**Then** tous mes tests passés sont listés avec résultats
+**And** je peux voir l'évolution des scores de mes templates au fil du temps
+
+**Given** je modifie un template basé sur résultats A/B
+**When** le template est amélioré
+**Then** je peux relancer un test A/B pour valider les améliorations
+**And** les nouveaux résultats sont comparés aux anciens
+
+**Technical Requirements:**
+- Backend : Service `TemplateABTestingService` avec méthode `run_ab_test(template_a_id, template_b_id, config)`
+- Génération : Alternance générations avec template A vs B, tracking résultats par template
+- Scoring : Utiliser Story 4.7 (LLM judge) pour évaluer qualité chaque génération
+- API : Endpoints `/api/v1/templates/ab-test` (POST créer test, GET résultats) pour A/B testing
+- Frontend : Composant `TemplateABTestingPanel.tsx` avec création test + rapport comparatif + graphiques
+- Stockage : Résultats tests A/B dans `data/ab-tests/{test_id}/results.json` avec métadonnées
+- Tests : Unit (A/B test logic), Integration (API A/B test), E2E (workflow A/B test complet)
+
+**References:** FR61 (A/B test templates V2.5+), Story 4.7 (LLM judge scoring), Story 6.1 (créer templates), Story 1.1 (génération)
+
+---

@@ -1,7 +1,7 @@
 # Implémentation — Cibles de connexion UI + standalone vs Dashboard (2026-03)
 
-**ADR canonique :** [`../planning-artifacts/architecture/v10-architectural-decisions-adrs.md`](../planning-artifacts/architecture/v10-architectural-decisions-adrs.md) — **ADR-009**  
-**Synthèse livraison (tableau) :** [`../../docs/features/graph-connection-targets-delivery.md`](../../docs/features/graph-connection-targets-delivery.md)
+**ADR canonique :** [`../planning-artifacts/architecture/v10-architectural-decisions-adrs.md`](../../architecture/v10-architectural-decisions-adrs.md) — **ADR-009**  
+**Synthèse livraison (tableau) :** [`../../docs/features/graph-connection-targets-delivery.md`](../../../../docs/features/graph-connection-targets-delivery.md)
 
 ## Objectif
 

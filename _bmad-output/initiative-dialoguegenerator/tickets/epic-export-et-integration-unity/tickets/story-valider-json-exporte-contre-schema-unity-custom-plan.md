@@ -1,3 +1,11 @@
+---
+title: Valider JSON exporté contre schéma Unity custom (FR51)
+type: feature
+ticket: 3
+created: '2026-06-18'
+status: done
+---
+
 # Story 5.3: Valider JSON exporté contre schéma Unity custom (FR51)
 
 Status: done
@@ -114,10 +122,10 @@ so that **je peux garantir 100 % de conformité avant intégration Unity**.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-05.md` — Story 5.3, FR51, règles GDD]
-- [Source: `_bmad-output/implementation-artifacts/4-13-valider-conformité-schéma-json-unity-100-fr48.md` — validate-schema, SchemaValidationPanel baseline]
-- [Source: `_bmad-output/implementation-artifacts/5-1-exporter-dialogue-single-vers-format-unity-json-fr49.md` — validateur unifié export]
-- [Source: `_bmad-output/implementation-artifacts/5-2-exporter-batch-plusieurs-dialogues-vers-unity-json-fr50.md` — batch + skip_validation]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-05.md` — Story 5.3, FR51, règles GDD]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-valider-conformite-schema-json-unity-100-fr48-plan.md` — validate-schema, SchemaValidationPanel baseline]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-exporter-dialogue-single-vers-format-unity-json-plan.md` — validateur unifié export]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-exporter-batch-plusieurs-dialogues-vers-unity-plan.md` — batch + skip_validation]
 - [Source: `docs/resources/dialogue-format.schema.json` — schéma v1.2.0]
 - [Source: `services/game_systems_reputation.py` — `validate_dialogue_flags_do_not_store_rep_palier`]
 - [Source: `services/dialogue_flag_thresholds.py` — seuils 10/3]
@@ -192,7 +200,7 @@ claude-4.6-sonnet-medium-thinking (Amelia / dev-story)
 - `frontend/src/components/graph/GraphEditor.tsx` (modified)
 - `frontend/src/hooks/useGraphToolbar.ts` (modified)
 - `frontend/src/__tests__/SchemaValidationPanel.test.tsx` (modified)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modified)
 - `services/unity_persisted_document_io.py` (new — code review)
 - `api/utils/validate_schema_api.py` (new — code review)
 - `frontend/src/hooks/useDocumentSchemaValidation.ts` (new — code review)
@@ -208,3 +216,53 @@ claude-4.6-sonnet-medium-thinking (Amelia / dev-story)
 
 - **Status:** done
 - **Completion note:** Implémentation complète FR51 + correctifs code-review (dialogueFlags graphe, UI bibliothèque, warnings export, IO partagé).
+
+## Critères de l'épic (epics v6, epic-05.md)
+
+As a **utilisateur exportant des dialogues**,
+I want **valider le JSON exporté contre le schéma Unity custom**,
+So that **je peux garantir 100% de conformité avant intégration Unity**.
+
+**Acceptance Criteria:**
+
+**Given** un dialogue est prêt à exporter
+**When** la validation schéma est lancée (automatique avant export)
+**Then** le JSON Unity est validé contre le schéma Unity strict (Pydantic models ou JSON Schema)
+**And** toutes les erreurs de conformité sont détectées (champs manquants, types incorrects, valeurs invalides)
+
+**Given** le JSON contient un champ invalide (ex: type incorrect, tier de réputation stocké en flag, type de flag non reconnu)
+**When** la validation est lancée
+**Then** une erreur s'affiche "Erreur schéma Unity : champ 'X' a type incorrect (attendu Y, reçu Z)"
+**And** le nœud concerné est identifié
+**And** je peux corriger l'erreur avant export
+
+**Given** le JSON est conforme au schéma Unity
+**When** la validation est lancée
+**Then** un message de succès s'affiche "Validation schéma Unity : 100% conforme"
+**And** l'export peut être lancé sans risque d'erreur
+
+**Given** plusieurs erreurs de schéma sont détectées
+**When** la validation est lancée
+**Then** toutes les erreurs sont listées avec : champ concerné, erreur, nœud concerné
+**And** un résumé s'affiche "X erreurs de schéma détectées"
+**And** je peux corriger toutes les erreurs en une session
+
+**Given** je consulte le schéma Unity de référence
+**When** j'ouvre "Schéma Unity de référence"
+**Then** le schéma complet s'affiche avec : champs requis, types, valeurs autorisées, exemples
+**And** je peux comparer mon JSON avec le schéma pour comprendre les erreurs
+
+**Technical Requirements:**
+
+- Backend : Service `UnitySchemaValidator.validate_unity_json()` (existant) avec validation stricte
+- Schéma : Modèles Pydantic `UnityDialogueNode` couvrant : `conditions[]` (types bool/compteur/enum/reputation/skill_check), `actions[]` (types correspondants), `nodeType` (enum: dialogue/cutscene/memory_exploration), `skillCheckConfig` optionnel (characteristic parmi les 8 GDD, DD entier, successNodeId, failNodeId)
+- Règle réputation : Validation que les tiers dynamiques ne sont pas stockés comme flag (erreur bloquante si violation)
+- Validation seuils GDD : Warnings non-bloquants si >~~1000 nœuds ou >~~10 flags/PNJ ou >~3 compteurs/PNJ
+- API : Endpoint `/api/v1/dialogues/{id}/validate-schema` (POST) retourne erreurs schéma (existant)
+- Frontend : Composant `SchemaValidationPanel.tsx` affiche erreurs avec navigation nœuds + schéma référence
+- Auto-validation : Intégration avec Story 5.1 (export) pour validation automatique avant export
+- Tests : Unit (validation schéma incluant types GDD), Integration (API validation), E2E (workflow validation + export)
+
+**References:** FR51 (validation schéma Unity), Story 4.13 (validation schéma), Story 5.1 (export), NFR-I1 (Unity Export 100% valid)
+
+---

@@ -1,3 +1,9 @@
+---
+type: architecture
+title: Architecture v10 — DialogueGenerator
+created: '2026-01-13'
+---
+
 # Architecture Decision Document
 
 ## Table of Contents

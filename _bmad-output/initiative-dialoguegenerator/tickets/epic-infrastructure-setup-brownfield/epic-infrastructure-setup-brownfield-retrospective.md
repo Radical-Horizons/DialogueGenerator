@@ -1,3 +1,12 @@
+---
+epic: epic-infrastructure-setup-brownfield
+date: '2026-01-21'
+---
+
+# Rétrospective — Infrastructure & Setup (Brownfield Adjustments)
+
+## epic-00-retro-2026-01-21.md (v6)
+
 # Rétrospective Epic 0: Infrastructure & Setup (Brownfield Adjustments)
 
 **Date :** 2026-01-21  

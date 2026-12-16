@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.2 — Éditer et supprimer les templates custom (FR56)'
-type: 'feature'
+title: Story 6.2 — Éditer et supprimer les templates custom (FR56)
+type: feature
+ticket: 2
 created: '2026-08-16'
-status: 'done'
-baseline_commit: '89f5a7b030c610df1f63b9f6d1578bd7833c183e'
+status: done
+baseline_revision: 89f5a7b030c610df1f63b9f6d1578bd7833c183e
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-1-1-creer-templates-custom-generation-dialogue-fr55.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-story-6-1-1-creer-des-templates-custom-de-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -105,40 +106,86 @@ Ne pas forker `PresetSelector` delete inline (overlay ad hoc presets) : `Confirm
 **API CRUD par UUID**
 
 - Point d’entrée PUT : même fichier, 200 + warnings GDD, 404 si absent.
-  [`templates.py:110`](../../api/routers/templates.py#L110)
+  [`templates.py:110`](../../../../../api/routers/templates.py#L110)
 
 - GET et DELETE miroir presets (200 / 404 / 204).
-  [`templates.py:85`](../../api/routers/templates.py#L85)
+  [`templates.py:85`](../../../../../api/routers/templates.py#L85)
 
 - Payload partiel, `max_length` et nom strippé vide → 422.
-  [`template.py:138`](../../api/schemas/template.py#L138)
+  [`template.py:138`](../../../../../api/schemas/template.py#L138)
 
 **Persistance et historique**
 
 - Update in-place : append `history.updated`, `metadata.modified`, refuse d’écrire si le fichier a disparu.
-  [`template_service.py:123`](../../services/template_service.py#L123)
+  [`template_service.py:123`](../../../../../services/template_service.py#L123)
 
 **Éditeur et snapshot**
 
 - Modal prérempli, instructions éditables, aperçu RO, remplacement de snapshot, timeline.
-  [`TemplateEditorModal.tsx:39`](../../frontend/src/components/generation/TemplateEditorModal.tsx#L39)
+  [`TemplateEditorModal.tsx:39`](../../../../../frontend/src/components/generation/TemplateEditorModal.tsx#L39)
 
 - Store : upsert PUT, retrait DELETE + invalidation GET concurrent.
-  [`templateStore.ts:109`](../../frontend/src/store/templateStore.ts#L109)
+  [`templateStore.ts:109`](../../../../../frontend/src/store/templateStore.ts#L109)
 
 **Liste « Mes templates »**
 
 - Boutons Éditer / Supprimer sur la carte (pas d’application au formulaire).
-  [`PresetSelector.tsx:680`](../../frontend/src/components/generation/PresetSelector.tsx#L680)
+  [`PresetSelector.tsx:680`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L680)
 
 - Modal keyed + reset filtres après save ; ConfirmDialog danger.
-  [`PresetSelector.tsx:497`](../../frontend/src/components/generation/PresetSelector.tsx#L497)
+  [`PresetSelector.tsx:497`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L497)
 
 **Tests**
 
 - Matrice I/O API (GET/PUT/DELETE, guest, GDD, nom vide).
-  [`test_templates_crud.py:264`](../../tests/api/test_templates_crud.py#L264)
+  [`test_templates_crud.py:264`](../../../../../tests/api/test_templates_crud.py#L264)
 
 - Vitest éditeur / liste / store + E2E édition et Annuler suppression.
-  [`templates-edit.spec.ts:55`](../../e2e/templates-edit.spec.ts#L55)
+  [`templates-edit.spec.ts:55`](../../../../../e2e/templates-edit.spec.ts#L55)
 
+## Critères de l'épic (epics v6, epic-06.md)
+
+As a **utilisateur gérant des templates**,
+I want **sauvegarder, éditer, et supprimer mes templates**,
+So that **je peux maintenir ma bibliothèque de templates à jour et supprimer les templates obsolètes**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai créé un template (voir Story 6.1)
+**When** le template est sauvegardé
+**Then** le template est persisté dans `data/templates/custom/`
+**And** le template apparaît dans ma liste de templates
+
+**Given** je modifie un template existant
+**When** je sélectionne un template et clique sur "Éditer"
+**Then** un modal s'ouvre avec tous les champs du template pré-remplis
+**And** je peux modifier : nom, description, instructions, contexte, paramètres
+**And** après sauvegarde, le template est mis à jour (pas de duplication)
+
+**Given** je supprime un template
+**When** je sélectionne un template et clique sur "Supprimer"
+**Then** une confirmation s'affiche "Supprimer ce template ?"
+**And** après confirmation, le template est supprimé définitivement
+**And** le template disparaît de ma liste
+
+**Given** je modifie un template utilisé dans plusieurs dialogues
+**When** le template est modifié
+**Then** les dialogues existants ne sont pas affectés (templates appliqués au moment de la création)
+**And** seuls les nouveaux dialogues utilisent le template mis à jour
+
+**Given** je consulte l'historique d'un template
+**When** j'ouvre "Historique modifications"
+**Then** une timeline s'affiche montrant toutes les modifications (dates, changements)
+**And** je peux voir les versions précédentes (diff ou snapshot)
+
+**Technical Requirements:**
+- Backend : Endpoints `/api/v1/templates/{id}` (GET, PUT, DELETE) pour CRUD templates
+- Service : `TemplateService` avec méthodes `update_template(id, updates)`, `delete_template(id)`
+- Versioning : Stockage versions précédentes dans `data/templates/versions/{id}/versions.json` (optionnel)
+- Frontend : Composant `TemplateEditorModal.tsx` avec formulaire édition + historique
+- Confirmation : Modal confirmation avant suppression (composant `ConfirmDialog.tsx`)
+- Tests : Unit (CRUD templates), Integration (API templates), E2E (workflow édition/suppression)
+
+**References:** FR56 (sauvegarder/éditer/supprimer templates), Story 6.1 (créer templates), Story 6.3 (appliquer templates)
+
+---

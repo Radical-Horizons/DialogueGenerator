@@ -1,3 +1,12 @@
+---
+epic: epic-gestion-des-dialogues-et-recherche
+date: '2026-08-04'
+---
+
+# Rétrospective — Gestion des dialogues et recherche
+
+## epic-8-retro-2026-08-04.md (v6)
+
 # Rétrospective Epic 8 : Gestion des dialogues et recherche
 
 **Date :** 2026-08-04  

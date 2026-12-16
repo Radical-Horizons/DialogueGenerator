@@ -1,15 +1,16 @@
 ---
-title: 'Story 18.7 — Écrire le locuteur et le titre dans la carte et le bloc, titre proposé par l''IA'
-type: 'feature'
+title: Story 18.7 — Écrire le locuteur et le titre dans la carte et le bloc, titre proposé par l'IA
+type: feature
+ticket: 7
 created: '2026-12-10'
-status: 'done'
-baseline_commit: '038b8eb342215312b5ddc3b1a5c28aa6a0aa56d4'
-route: 'dispatch'
+status: done
+baseline_revision: 038b8eb342215312b5ddc3b1a5c28aa6a0aa56d4
+route: dispatch
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/planning-artifacts/epics/epic-18.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md'
-  - '{project-root}/docs/design/refonte-scene/Carte.dc.html'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-18.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md'
+- '{project-root}/docs/design/refonte-scene/Carte.dc.html'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -128,3 +129,61 @@ Racine front : `frontend/src/`.
 
 **Manual checks (if no CLI):**
 - Captures headless : carte et bloc en écriture, suggestions, palier « situer » avec titre. Génération réelle non essayée (aucun appel facturé).
+
+## Critères de l'épic (epics v6, epic-18.md)
+
+As a **auteur de dialogues**,
+I want **corriger qui parle et le titre du nœud sans quitter le canvas**,
+So that **renommer un locuteur ne me coûte pas un aller-retour vers le panneau**.
+
+**Prérequis :** ~~le titre doit être rendu dans le nœud — livrable de 18.1~~. **Révisé le 2026-11-20** : 18.1 est remplacée ; le titre et le locuteur sont rendus dans l'en-tête de la carte (20.7) et du bloc de script (20.6). Tranche 2 d'Epic 20, après 18.5b.
+
+**Acceptance Criteria:**
+
+**Given** l'en-tête d'un bloc de script, ou d'une carte au palier « écrire »
+**When** je clique sur le nom du locuteur
+**Then** je peux l'éditer sur place, selon les mêmes règles qu'en 18.5a et 18.5b
+**And** `speaker` et `title` passent en lecture seule dans `NodeEditorPanel` et l'onglet Éditer
+
+**Given** l'en-tête d'un bloc de script, ou d'une carte au palier « écrire »
+**When** je clique sur le titre
+**Then** je peux l'éditer sur place, selon les mêmes règles qu'en 18.5a et 18.5b
+
+**Given** une fiche de scène livrée (20.4)
+**When** j'édite le locuteur
+**Then** il est autocomplété depuis la distribution de la fiche (graphies rapprochées) ; une valeur hors fiche reste permise
+
+**Given** le speaker rendu en capitales (`text-transform: uppercase`, `DialogueNode.tsx:557`)
+**When** je saisis en minuscules
+**Then** l'affichage reste en capitales et la **donnée conserve la casse saisie** (board `Carte`)
+
+**Given** que je modifie le locuteur ou le titre
+**When** la valeur est poussée au store
+**Then** les champs non touchés sont **intacts** — `choices`, `nextNode`, `stableID`, métadonnées de génération
+
+**Given** un speaker qui n'existe pas dans le GDD
+**When** je quitte le champ
+**Then** aucun avertissement n'est attendu de cette story — l'avertissement « Speaker 'X' non trouvé dans le GDD » **n'existe pas** (vérifié le 2026-10-07 : absent du frontend et du backend)
+**And** il reste **à créer**, une seule fois, pour couvrir les deux chemins d'édition (panneau et in-situ) — porté par la story 1.5 d'Epic 1, pas par celle-ci
+
+> ⚠️ **Correction du 2026-10-07.** Cette AC affirmait que l'avertissement est « conservé » sur le chemin in-situ, en citant la story 1.5. **Il n'y a rien à conserver** : la story 1.5 le décrivait comme implémenté alors qu'il ne l'a jamais été — `grep` sur `frontend/src/`, `api/`, `services/` et `core/` ne renvoie rien. La story 1.5 a été réécrite en conséquence ; l'avertissement y est acté comme reste-à-faire. Le spécifier dans Epic 18 reviendrait à le spécifier deux fois.
+
+**Given** un speaker ou un titre long
+**When** il dépasse la largeur du nœud
+**Then** l'ellipse est conservée en affichage, et le champ montre la valeur complète pendant l'édition
+
+**Given** une génération de réplique dans le graphe (suite, régénération, lot)
+**When** l'IA renvoie la réplique
+**Then** elle propose avec elle un titre de nœud de 3 à 5 mots, qui dit de quoi parle la réplique, écrit dans `title`
+**And** ce titre s'édite comme un titre écrit à la main ; une réplique sans titre (écrite à la main ou plus ancienne) n'en reçoit aucun d'office
+**And** le palier « situer » le montre au-dessus de la première phrase (board `Paliers`)
+
+> Ajout du 2026-12-09, sur retour d'usage : au palier « situer », une carte sans titre ne disait pas de quoi elle parlait. Aujourd'hui, `UnityDialogueGenerationResponse.title` est le titre **du dialogue**, pas du nœud : le titre de nœud est un champ de sortie à ajouter au schéma de génération et à son prompt (`.claude/rules/structured_output.md`).
+
+> **Implémentée le 2026-12-10** (`spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`). Aucun champ de sortie ajouté : l'IA renvoyait déjà un libellé court par réplique (`displayName`), désormais demandé en 3 à 5 mots et écrit dans `title` par `enrich_with_ids`. Sans libellé, pas de titre. L'onglet Éditer n'a jamais eu de champ de titre de nœud : seul le locuteur y passe en lecture, quand le dialogue a une scène.
+
+**Dimensionnement :** 1 session, le titre étant rendu par 20.6 et 20.7.
+
+**References:** FR125, FR126, garde-fou 3, stories 18.5a, 18.5b, 20.4, 20.6, 20.7, `epic-01.md:311-314`
+
+---

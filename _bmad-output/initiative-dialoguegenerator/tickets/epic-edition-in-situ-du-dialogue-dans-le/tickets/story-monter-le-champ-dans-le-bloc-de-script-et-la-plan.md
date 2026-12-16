@@ -1,15 +1,16 @@
 ---
-title: 'Story 18.5b — Monter le champ dans le bloc de script et la carte, verrouiller le panneau'
-type: 'feature'
+title: Story 18.5b — Monter le champ dans le bloc de script et la carte, verrouiller le panneau
+type: feature
+ticket: 5b
 created: '2026-12-09'
-status: 'done'
-route: 'dispatch'
+status: done
+baseline_revision: 3070def914de4bfdf4dc10ca2d1745cb7632a01b
+route: dispatch
 review_loop_iteration: 0
-baseline_commit: '3070def914de4bfdf4dc10ca2d1745cb7632a01b'
 context:
-  - '{project-root}/_bmad-output/planning-artifacts/epics/epic-18.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-18-5a-champ-decriture-seul-teste-hors-graphe.md'
-  - '{project-root}/docs/design/refonte-scene/Carte.dc.html'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-18.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-champ-d-ecriture-seul-teste-hors-graphe-fr122-plan.md'
+- '{project-root}/docs/design/refonte-scene/Carte.dc.html'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -138,3 +139,50 @@ Verrou au point unique : `mergeDialogueNodeFormIntoStoreData` renvoie `line: nod
 | 23 | blind | E2E rely on store internals; `API_BASE` only in one spec | low | Test robustness, no user harm | reject |
 | 24 | blind | Spec frontmatter and Always (`redesignAccent.light`) out of step | — | Fix would edit this spec (mockup prevails, noted in Implementation Notes) | reject |
 | 25 | edge | Card goes read-only while editing an empty line, « EN ÉCRITURE » stays | low | Rare (rights lost mid-edit); fix adds an effect | reject |
+
+## Critères de l'épic (epics v6, epic-18.md)
+
+As a **auteur de dialogues**,
+I want **cliquer dans une réplique du Script ou d'une carte et écrire aussitôt**,
+So that **je corrige une ligne en une seconde, sans panneau**.
+
+**Objectif US :** après 20.6 (bloc de script) et 20.7 (carte). C'est la **première** story qui met un champ in-situ en service : elle porte donc le verrouillage qui remplace 18.3 (constat B2).
+
+**Acceptance Criteria:**
+
+**Given** un bloc de script, ou une carte au palier « écrire »
+**When** je clique une fois dans la réplique
+**Then** le champ de 18.5a se monte, curseur à la position cliquée, et je peux écrire
+**And** le panneau de droite ne s'ouvre pas en édition (D1)
+
+**Given** une carte au palier « lire » ou « situer », ou plusieurs cartes sélectionnées
+**When** je clique ou fais un lasso
+**Then** aucun champ n'est monté (la carte se sélectionne ; un lasso sur dix cartes ne monte aucun champ)
+
+**Given** `NodeEditorPanel` monté (drapeau `legacyInspector` ou état actuel)
+**When** un champ in-situ est en service
+**Then** son champ `line` est **en lecture seule** et son flush ne l'écrit plus (`choices[].text` suit en 18.6, `speaker` et `title` en 18.7 : aucun champ ne se verrouille avant que son champ in-situ existe)
+**And** un test de régression couvre les scénarios A, B, C de 18.3 (boucle d'écrasement, flush au démontage, sauvegarde depuis un formulaire périmé) : aucune saisie in-situ n'est écrasée
+**And** `choices[N].targetNode` reste préservé par le flush des champs non textuels (conditions, effets, tests)
+
+**Given** l'onglet Éditer (`UnityDialogueEditor`)
+**When** un champ in-situ est en service
+**Then** la même règle s'applique, au même rythme, avec le lien « écrire dans la scène » vers le Script ; retrait en 20.15
+
+**Given** `requestNodeEdit` (« Nouveau nœud », « Écrire la première réplique » de la fiche de scène)
+**When** le champ in-situ est en service
+**Then** la demande route vers le champ, jamais vers un panneau verrouillé
+
+**Given** une carte dont le texte dépasse 12 lignes
+**When** le champ est monté
+**Then** il défile à l'intérieur de la carte, sans en changer la largeur (360 px, ou 280 px plan B)
+
+**Given** le survol de la zone de réplique
+**When** aucun champ n'est monté
+**Then** une affordance discrète apparaît (curseur texte, filet), sans dégrader la lisibilité (UX-DR2)
+
+**Dimensionnement :** 1,5 session (estimation).
+
+**References:** FR122, FR126, FR127, NFR-R3, ADR-006, A14, D1, story 18.5a, stories 20.6 et 20.7, scénarios A/B/C de 18.3
+
+---

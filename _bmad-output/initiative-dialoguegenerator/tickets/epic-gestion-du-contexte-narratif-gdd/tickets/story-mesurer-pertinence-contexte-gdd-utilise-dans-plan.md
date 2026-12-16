@@ -1,3 +1,11 @@
+---
+title: Mesurer pertinence contexte (% GDD utilisé dans dialogue généré) (FR16)
+type: feature
+ticket: 6
+created: '2026-03-24'
+status: done
+---
+
 # Story 3.6 : Mesurer la pertinence du contexte GDD utilisé dans le dialogue généré
 
 Status: done
@@ -84,8 +92,8 @@ so that **je peux évaluer si le contexte sélectionné est effectivement exploi
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-03.md — Story 3.6] — AC et FR16.
-- [Source: _bmad-output/implementation-artifacts/3-5-configurer-règles-contexte-par-type-de-dialogue-fr15.md] — continuité règles/suggestions/contexte.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md — Story 3.6] — AC et FR16.
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-configurer-regles-contexte-par-type-de-dialogue-plan.md] — continuité règles/suggestions/contexte.
 - [Source: _bmad-output/project-context.md] — architecture, tests, chemins API.
 - [Source: api/routers/llm_usage.py, services/llm_usage_service.py, models/llm_usage.py] — logs de génération Story 1.15.
 
@@ -203,6 +211,51 @@ Composer (agent dev-story)
 - `frontend/src/components/context/ContextSelector.tsx`
 - `tests/services/test_context_relevance_scoring.py`
 - `tests/api/test_llm_usage.py`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/3-6-mesurer-pertinence-contexte-gdd-utilisé-dans-dialogue-généré-fr16.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-mesurer-pertinence-contexte-gdd-utilise-dans-plan.md`
 
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur générant des dialogues**,
+I want **voir le pourcentage de contexte GDD utilisé dans le dialogue généré**,
+So that **je peux évaluer si le contexte sélectionné est effectivement exploité par le LLM**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai généré un dialogue avec contexte GDD sélectionné
+**When** la génération se termine
+**Then** un indicateur de pertinence s'affiche "Contexte utilisé : 75%" (ou "Faible utilisation : 25%")
+**And** un breakdown détaillé montre quelles sections GDD ont été utilisées (personnages, lieux, thèmes)
+
+**Given** je consulte le rapport de pertinence
+**When** j'ouvre le panneau "Pertinence contexte"
+**Then** je vois : pourcentage global, breakdown par type d'entité, sections GDD utilisées vs ignorées
+**And** les sections utilisées sont surlignées (highlight) dans le contexte GDD affiché
+
+**Given** la pertinence est faible (<30%)
+**When** le rapport s'affiche
+**Then** un warning s'affiche "Faible utilisation du contexte - considérer ajuster les instructions ou le contexte"
+**And** des suggestions sont proposées (ex: "Ajouter plus de contexte sur les personnages")
+
+**Given** je compare la pertinence entre plusieurs générations
+**When** je consulte l'historique de pertinence
+**Then** un graphique montre l'évolution de la pertinence (ligne temporelle)
+**And** je peux identifier les patterns (ex: pertinence plus élevée avec contexte complet vs extrait)
+
+**Given** la pertinence est calculée
+**When** le calcul est effectué
+**Then** le calcul se fait en <1 seconde (analyse LLM ou heuristique)
+**And** le résultat est sauvegardé dans les logs de génération (voir Story 1.15)
+
+**Technical Requirements:**
+- Backend : Service `ContextRelevanceService` avec méthode `calculateRelevance(generatedDialogue, contextUsed)` retournant pourcentage
+- Analyse : Comparaison texte généré vs contexte GDD (similarité sémantique ou keywords matching)
+- API : Endpoint `/api/v1/dialogues/{id}/nodes/{nodeId}/context-relevance` (GET) retourne rapport pertinence
+- Frontend : Composant `ContextRelevancePanel.tsx` avec indicateur pourcentage + breakdown détaillé
+- Highlight : Surlignage sections GDD utilisées dans `EntityDetailsModal.tsx` (couleur verte)
+- Logs : Integration avec Story 1.15 (generation logs) pour stockage pertinence
+- Tests : Unit (calcul pertinence), Integration (API relevance), E2E (workflow pertinence)
+
+**References:** FR16 (mesurer pertinence), Story 1.15 (generation logs), Story 3.2 (sélection contexte)
+
+---

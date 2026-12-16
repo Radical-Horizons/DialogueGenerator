@@ -1,13 +1,14 @@
 ---
-title: 'Story 8.7 — Afficher les métadonnées d’un dialogue (nodes, coût, last edited) (FR86)'
-type: 'feature'
+title: Story 8.7 — Afficher les métadonnées d’un dialogue (nodes, coût, last edited) (FR86)
+type: feature
+ticket: 7
 created: '2026-08-04'
-status: 'done'
-baseline_commit: '384afaa1799e64c5593cd62caf8bb07b64ecebe0'
+status: done
+baseline_revision: 384afaa1799e64c5593cd62caf8bb07b64ecebe0
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-6-indexer-dialogues-recherche-rapide-fr85.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-indexer-les-dialogues-pour-recherche-rapide-1000-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -102,28 +103,79 @@ Réutiliser `get_dialogue_costs` / `get_all_dialogues_costs` (EUR via facteur ex
 **Service d'agrégation**
 
 - Point d'entrée métier : index + coûts EUR + usernames
-  [`dialogue_metadata_service.py:55`](../../services/dialogue_metadata_service.py#L55)
+  [`dialogue_metadata_service.py:55`](../../../../../services/dialogue_metadata_service.py#L55)
 
 - Dates index normalisées ISO-UTC
-  [`dialogue_metadata_service.py:73`](../../services/dialogue_metadata_service.py#L73)
+  [`dialogue_metadata_service.py:73`](../../../../../services/dialogue_metadata_service.py#L73)
 
 **API**
 
 - GET metadata RBAC + pas de fuite `storage_path`
-  [`dialogues.py:136`](../../api/routers/dialogues.py#L136)
+  [`dialogues.py:136`](../../../../../api/routers/dialogues.py#L136)
 
 - Enrichissement listing après filtre RBAC
-  [`unity_dialogues.py:315`](../../api/routers/unity_dialogues.py#L315)
+  [`unity_dialogues.py:315`](../../../../../api/routers/unity_dialogues.py#L315)
 
 **Frontend**
 
 - Panneau détail + breakdown 1.12 + permissions
-  [`DialogueMetadataPanel.tsx:30`](../../frontend/src/components/unityDialogues/DialogueMetadataPanel.tsx#L30)
+  [`DialogueMetadataPanel.tsx:30`](../../../../../frontend/src/components/unityDialogues/DialogueMetadataPanel.tsx#L30)
 
 - Compact + tooltip 3s (coût omis si absent/0)
-  [`UnityDialogueItem.tsx:118`](../../frontend/src/components/unityDialogues/UnityDialogueItem.tsx#L118)
+  [`UnityDialogueItem.tsx:118`](../../../../../frontend/src/components/unityDialogues/UnityDialogueItem.tsx#L118)
 
 **Tests**
 
 - Matrice API/service
-  [`test_dialogue_metadata.py:1`](../../tests/api/test_dialogue_metadata.py#L1)
+  [`test_dialogue_metadata.py:1`](../../../../../tests/api/test_dialogue_metadata.py#L1)
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur gérant des dialogues**,
+I want **voir les métadonnées d'un dialogue (nombre nœuds, coût LLM, dernière modification)**,
+So that **je peux évaluer rapidement la taille, le coût, et l'état d'un dialogue sans l'ouvrir**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai créé un dialogue avec plusieurs nœuds
+**When** je consulte la liste de dialogues
+**Then** chaque dialogue affiche : nombre de nœuds, coût total LLM, date dernière modification
+**And** les métadonnées sont visibles dans une vue compacte (tooltip ou colonnes)
+
+**Given** je consulte les détails d'un dialogue
+**When** j'ouvre "Métadonnées dialogue"
+**Then** un panneau s'affiche avec : nom, auteur, date création, date modification, nombre nœuds, coût total, coût par nœud, statut (Validé/En cours/Brouillon)
+
+**Given** un dialogue a été généré avec LLM
+**When** je consulte les métadonnées
+**Then** le coût total LLM est affiché (ex: "12.45€")
+**And** le coût par nœud est calculé et affiché (ex: "0.15€/nœud")
+**And** je peux voir le breakdown par génération (voir Story 1.12)
+
+**Given** un dialogue a été modifié plusieurs fois
+**When** je consulte les métadonnées
+**Then** la date de dernière modification est affichée avec auteur de la modification
+**And** je peux voir l'historique des modifications (voir Story 10.5 pour historique détaillé)
+
+**Given** je consulte les métadonnées depuis la liste
+**When** je survole un dialogue
+**Then** un tooltip s'affiche avec aperçu métadonnées : "45 nœuds, 8.20€, modifié il y a 2h par Marc"
+**And** le tooltip disparaît après 3 secondes ou clic
+
+**Given** je consulte les métadonnées d'un dialogue partagé
+**When** le panneau s'affiche
+**Then** je vois qui a créé le dialogue et qui l'a modifié en dernier
+**And** je vois les permissions (qui a accès, voir Epic 7)
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues/{id}/metadata` (GET) retourne métadonnées complètes
+- Service : `DialogueMetadataService` avec méthode `get_dialogue_metadata(dialogue_id)` pour calcul métadonnées
+- Calcul coûts : Agréger coûts depuis `cost_logs` (voir Epic 1 Story 1.12-1.13)
+- Base de données : Requêtes JOIN `dialogues` + `cost_logs` + `users` pour métadonnées complètes
+- Frontend : Composant `DialogueMetadataPanel.tsx` avec affichage métadonnées + tooltip sur liste
+- Performance : Métadonnées calculées côté backend, cache optionnel pour <200ms
+- Tests : Unit (calcul métadonnées), Integration (API metadata), E2E (affichage métadonnées)
+
+**References:** FR86 (métadonnées dialogue), Story 1.12 (breakdown coûts), Story 8.1 (listing), Story 7.7 (permissions)
+
+---

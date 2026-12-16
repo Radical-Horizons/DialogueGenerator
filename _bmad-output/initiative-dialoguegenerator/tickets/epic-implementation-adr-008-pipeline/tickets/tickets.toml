@@ -1,0 +1,73 @@
+# Implémentation ADR-008 – Pipeline document canonique Unity JSON — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Schéma JSON v1.1.0 et choiceId (Fondations)"
+description = "Il existe : que le schéma Unity Dialogue JSON soit en v1.1.0 avec schemaVersion et choices[].choiceId requis."
+verify = "schemaVersion est requis et fixé à \"1.1.0\""
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "16-1-schéma-json-v1-1-0-et-choiceid-fondations"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Backend document – GET/PUT, revision, 409"
+description = "Il existe : des endpoints GET/PUT par document avec revision et gestion des conflits (409)."
+verify = "la réponse contient { document, schemaVersion, revision }"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "16-2-backend-document-get-put-revision-409"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Backend layout – sidecar, même concurrence"
+description = "Il existe : que le layout (positions, zoom) soit un artefact distinct persisté côté backend avec les mêmes règles de revision/conflit."
+verify = "le layout associé est persisté/chargé côté backend (ex. sidecar)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "16-3-backend-layout-sidecar-concurrence"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Frontend SoT document + layout, projection, IDs stables"
+description = "Il existe : que le frontend ait pour SoT le document (et le layout) et que nodes/edges soient une projection dérivée avec identités stables (choiceId)."
+verify = "la SoT contenu = document (Unity JSON) ; la SoT layout = layout"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "16-4-frontend-sot-document-layout-projection-ids-stables"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Migration choiceId, tolérance minimale, refus sans choiceId"
+description = "Il existe : un outil one-shot pour ajouter choiceId aux documents existants, une tolérance minimale limitée à la migration, puis refus strict des docs sans choiceId pour schemaVersion >= 1.1.0."
+verify = "chaque choice sans choiceId reçoit un choiceId stable (ex. UUID ou dérivé déterministe)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "16-5-migration-choiceid-lecture-tolérante-refus-sans-choiceid"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Tests golden, E2E, perf, non-régression"
+description = "Il existe : des tests golden (projection, IDs stables), E2E (édition, connect/disconnect, dupliquer, reload layout) et perf (borne confort/stress), et une vérification de non-régression."
+verify = "JSON → projection nodes/edges avec IDs stables, edgeIds stables ; changement de cible → edgeId inchangé"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "16-6-tests-golden-e2e-perf-non-régression"

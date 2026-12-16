@@ -1,3 +1,11 @@
+---
+title: Générer logs export avec métadonnées (date génération, coût, statut validation) (FR54)
+type: feature
+ticket: 6
+created: '2026-06-20'
+status: done
+---
+
 # Story 5.6: Générer logs export avec métadonnées (date génération, coût, statut validation) (FR54)
 
 Status: done
@@ -130,9 +138,9 @@ so that **je peux tracer l'historique des exports et identifier les problèmes**
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-05.md` — Story 5.6, FR54]
-- [Source: `_bmad-output/implementation-artifacts/5-5-prévisualiser-export-avant-téléchargement-structure-json-taille-fr53.md` — anti-scope preview-only, patterns preview/download]
-- [Source: `_bmad-output/implementation-artifacts/5-1-exporter-dialogue-single-vers-format-unity-json-fr49.md` — write_unity_dialogue_to_file, validation bloquante]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-05.md` — Story 5.6, FR54]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-previsualiser-export-avant-telechargement-plan.md` — anti-scope preview-only, patterns preview/download]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-exporter-dialogue-single-vers-format-unity-json-plan.md` — write_unity_dialogue_to_file, validation bloquante]
 - [Source: `frontend/src/components/usage/GenerationLogsPanel.tsx` — modèle UI logs + export CSV/JSON]
 - [Source: `api/routers/llm_usage.py` — GET generation-logs, filtres date]
 - [Source: `services/unity_export_validation_service.py` — warnings GDD non bloquants]
@@ -249,3 +257,56 @@ Composer (dev-story)
 
 - **Status:** done
 - **Completion note:** FR54 validé — persistence, API, UI, filtres, export CSV/JSON ; revue adversariale passée avec fixes.
+
+## Critères de l'épic (epics v6, epic-05.md)
+
+As a **utilisateur exportant des dialogues**,
+I want **voir les logs d'export avec métadonnées (date génération, coût, statut validation)**,
+So that **je peux tracer l'historique des exports et identifier les problèmes**.
+
+**Acceptance Criteria:**
+
+**Given** un dialogue est exporté vers Unity
+**When** l'export est terminé
+**Then** un log d'export est généré avec : timestamp export, dialogue ID, nom fichier, statut validation, coût génération (si applicable)
+**And** le log est sauvegardé dans `data/logs/exports/`
+
+**Given** je consulte les logs d'export
+**When** j'ouvre "Logs d'export"
+**Then** une liste chronologique de tous les exports s'affiche (plus récent → plus ancien)
+**And** chaque entrée affiche : date, dialogue, fichier, statut (succès/échec), taille fichier
+
+**Given** je consulte les détails d'un log d'export
+**When** je clique sur une entrée de log
+**Then** les métadonnées détaillées s'affichent : timestamp, dialogue ID, coût génération, validation status, erreurs (si échec)
+**And** je peux voir le JSON exporté (lien vers fichier ou preview)
+
+**Given** je filtre les logs par période (aujourd'hui, cette semaine, ce mois)
+**When** je sélectionne une période
+**Then** seuls les logs de cette période sont affichés
+**And** un résumé s'affiche "X exports, Y succès, Z échecs"
+
+**Given** je filtre les logs par statut (succès vs échec)
+**When** je sélectionne un statut
+**Then** seuls les logs de ce statut sont affichés
+**And** je peux identifier les patterns d'échec (ex: mêmes erreurs récurrentes)
+
+**Given** j'exporte les logs d'export
+**When** je clique sur "Exporter logs" (CSV ou JSON)
+**Then** un fichier est téléchargé avec tous les logs (format structuré)
+**And** les logs incluent : timestamp, dialogue, fichier, statut, coût, validation, erreurs
+
+**Technical Requirements:**
+
+- Backend : Service `ExportLogService` avec méthode `log_export(dialogue_id, filename, metadata)` pour stockage logs
+- Stockage : Fichiers JSON `data/logs/exports/YYYY-MM-DD.json` avec logs journaliers
+- Métadonnées : Timestamp, dialogue_id, filename, validation_status, cost, errors, file_size, warnings_gdd (seuils maintenabilité dépassés : nœuds/flags/compteurs)
+- API : Endpoint `/api/v1/exports/logs` (GET) avec filtres période/statut retourne logs
+- Frontend : Composant `ExportLogsPanel.tsx` avec liste chronologique + filtres + export
+- Format : Logs formatés avec timestamps lisibles, statuts colorés (vert=succès, rouge=échec)
+- Export : Fonction export CSV/JSON côté frontend (download blob)
+- Tests : Unit (logging logique), Integration (API logs), E2E (affichage + export logs)
+
+**References:** FR54 (export logs), Story 5.1 (export), Story 1.15 (generation logs), Story 4.13 (validation schéma)
+
+---

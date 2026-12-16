@@ -1,3 +1,12 @@
+---
+epic: epic-gestion-du-contexte-narratif-gdd
+date: '2026-03-28'
+---
+
+# Rétrospective — Gestion du contexte narratif (GDD)
+
+## epic-3-retro-2026-03-28.md (v6)
+
 # Rétrospective Epic 3 : Gestion du contexte narratif (GDD)
 
 **Date :** 2026-03-28  

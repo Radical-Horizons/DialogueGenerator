@@ -1625,7 +1625,7 @@ And la génération se termine en <30 secondes (NFR-P2)
 **13. Consolider UX Documentation**
 
 - **Source** : Step 4 UX Alignment
-- **Action** : Consolider UX docs dans `_bmad-output/planning-artifacts/ux/` ou créer index `docs/index.md` avec liens
+- **Action** : Consolider UX docs dans `_bmad-output/initiative-dialoguegenerator/ux/` ou créer index `docs/index.md` avec liens
 - **Owner** : Sally (UX Designer)
 - **Deadline** : V1.5
 
@@ -1690,7 +1690,7 @@ This comprehensive implementation readiness assessment identified **24 issues ac
 
 **Assessment Complete**  
 **Date:** 2026-01-15  
-**Report:** `_bmad-output/planning-artifacts/implementation-readiness-report-2026-01-15.md`  
+**Report:** `_bmad-output/initiative-dialoguegenerator/implementation-readiness-report-2026-01-15.md`  
 **Status:** ✅ READY WITH RECOMMENDATIONS
 
 ---

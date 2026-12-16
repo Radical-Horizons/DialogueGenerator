@@ -1,3 +1,11 @@
+---
+title: Supprimer connexions entre nœuds (FR27)
+type: feature
+ticket: 6
+created: '2026-03-12'
+status: done
+---
+
 # Story 2.6: Supprimer connexions entre nœuds (FR27)
 
 Status: done
@@ -108,7 +116,7 @@ so that **je peux modifier le flux narratif et supprimer des relations non dési
 ### Project Context Reference
 
 - [Source: _bmad-output/project-context.md] — Stack frontend (React 18, TypeScript, Zustand, React Flow 11.11), règles tests (Vitest, RTL, Playwright), pas de logique métier dans le frontend hors store/API.
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.6] — Story 2.6 complète, AC, contraintes techniques, Epic 0.5 (auto-save), Story 2.14 (undo), Epic 4 (validation orphelins).
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.6] — Story 2.6 complète, AC, contraintes techniques, Epic 0.5 (auto-save), Story 2.14 (undo), Epic 4 (validation orphelins).
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — onEdgesChange (l.352–360), disconnectNodes.
 - [Source: frontend/src/store/slices/edgeSlice.ts] — disconnectNodes, mise à jour choix parent TestNode.
 - [Source: frontend/src/components/shared/ConfirmDialog.tsx] — Composant à réutiliser pour confirmation suppression.
@@ -203,3 +211,58 @@ Choisir **[1]**, **[2]** ou préciser l’issue à examiner :
 
 - 2026-03-12: Implémentation Story 2.6 (FR27) — confirmation suppression connexions (1 ou N), persistance via markDirty/save-and-write, warning orphelin "Nœud orphelin détecté", tests GraphCanvas.edgeDeleteConfirm + régression useGraphStore.
 - 2026-03-12: Code Review (AI) — correctifs : placeholder Dev Agent Record, un seul markDirty() en batch (disconnectNodes skipMarkDirty), tooltip raccourcis (Suppr sur edge), section « Où tester dans l’interface ». Statut → done.
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **supprimer des connexions entre nœuds**,
+So that **je peux modifier le flux narratif et supprimer des relations non désirées**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai une connexion entre deux nœuds dans le graphe
+**When** je sélectionne la connexion (clic sur l'edge) et appuie sur Delete
+**Then** une confirmation s'affiche "Supprimer cette connexion ?"
+**And** j'ai les options "Supprimer" et "Annuler"
+
+**Given** je confirme la suppression
+**When** la connexion est supprimée
+**Then** la connexion disparaît du graphe
+**And** la connexion est supprimée du dialogue (persistée)
+**And** l'auto-save (Epic 0 Story 0.5) sauvegarde la suppression
+
+**Given** je supprime une connexion par erreur
+**When** je supprime la connexion
+**Then** je peux annuler avec Ctrl+Z (undo, voir Story 2.14)
+**And** la connexion est restaurée
+
+**Given** je supprime plusieurs connexions en sélection multiple
+**When** je sélectionne 3 connexions (shift-click) et appuie sur Delete
+**Then** une confirmation s'affiche "Supprimer 3 connexions ?"
+**And** toutes les connexions sélectionnées sont supprimées en une seule action
+
+**Given** je supprime une connexion qui isole un nœud (orphan)
+**When** la connexion est supprimée
+**Then** un warning s'affiche "Nœud orphelin détecté" (validation structurelle, voir Epic 4)
+**And** le nœud reste dans le graphe (pas supprimé automatiquement)
+
+**Technical Requirements:**
+- Frontend : `onEdgesChange` handler **existant** dans `GraphCanvas.tsx:275-285` — déclenche `disconnectNodes(edgeId)` sur changement `remove`
+- Store : `useGraphStore.disconnectNodes(edgeId)` **existant** dans `graphStore.ts:1253` — supprime l'edge et met à jour les choix parents si TestNode impliqué
+- Confirmation : `ConfirmDialog.tsx` **existant** dans `frontend/src/components/shared/` — à intégrer pour les suppressions d'edges (actuellement seulement pour les nœuds via `DeleteNodeConfirmModal.tsx`)
+- Persistance : Via auto-save `saveDialogue()` → `POST /api/v1/unity-dialogues/graph/save-and-write` (pas d'endpoint DELETE dédié)
+- Undo/Redo : Integration avec Story 2.14 (undo/redo) pour restaurer connexions
+- Validation : Integration avec Epic 4 (détection orphans)
+- Tests : Unit (suppression connexion + disconnectNodes), Integration (auto-save), E2E (workflow suppression + undo)
+
+**Dev Notes:**
+- RÉUTILISER `disconnectNodes` (nom réel dans le store, pas `deleteConnection`).
+- RÉUTILISER `ConfirmDialog.tsx` existant pour la confirmation avant suppression d'edge.
+- Pas d'endpoint DELETE dédié : persistance via `save-and-write`.
+- L'undo est dans Story 2.14 — ce AC n'est pleinement livrable qu'après Story 2.14.
+
+**Objectif US (vérification existant):** La suppression de connexion est **déjà fonctionnelle** : `onEdgesChange` (remove) → `disconnectNodes`, persistance par auto-save. Il **manque** la confirmation utilisateur avant suppression (et confirmation multi-edge). L’US vise un **enrichissement UX** : ajout du modal de confirmation (ConfirmDialog) pour une ou plusieurs edges.
+
+**References:** FR27 (supprimer connexions), Epic 0 Story 0.5 (auto-save), Story 2.14 (undo/redo), Epic 4 (validation)
+
+---

@@ -1,3 +1,11 @@
+---
+title: Évaluer qualité dialogue avec LLM judge (score 0-10, ±1 marge) (FR42)
+type: feature
+ticket: 7
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.7 : évaluer-qualité-dialogue-avec-llm-judge-score-0-10-1-marge-fr42
 
 Status: done
@@ -60,9 +68,9 @@ so that **je peux obtenir un feedback objectif sur la qualité narrative et ité
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.7, FR42]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.7, FR42]  
 - [Source: `api/routers/graph.py` — `validate_graph`, `validate_lore_explicit` patterns]  
-- [Source: `_bmad-output/implementation-artifacts/4-6-détecter-cycles-dans-flux-dialogue-fr41.md` — intégration panneau, tests, layout]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-cycles-dans-flux-dialogue-fr41-plan.md` — intégration panneau, tests, layout]  
 - [Source: `_bmad-output/project-context.md` — stack, documents, tests sans GDD réel]
 
 ### Architecture Compliance
@@ -123,8 +131,8 @@ Composer / Amelia (dev-story workflow)
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/4-7-évaluer-qualité-dialogue-avec-llm-judge-score-0-10-1-marge-fr42.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-evaluer-qualite-dialogue-avec-llm-judge-score-0-plan.md`
 - `api/dependencies.py`
 - `api/routers/graph.py`
 - `api/schemas/dialogue_quality.py`
@@ -177,3 +185,50 @@ Composer / Amelia (dev-story workflow)
 
 **Statut :** done  
 **Note :** Code review terminée ; sprint synchronisé `4-7-…-fr42` → done.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **évaluer la qualité des dialogues avec un LLM judge (score 0-10, ±1 marge de variance)**,
+So that **je peux obtenir un feedback objectif sur la qualité narrative et itérer si nécessaire**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue généré
+**When** je lance une évaluation qualité LLM
+**Then** un LLM judge évalue le dialogue sur plusieurs critères (cohérence, caractérisation, agentivité, style)
+**And** un score global 0-10 est attribué avec marge de variance ±1
+
+**Given** le LLM judge évalue un dialogue
+**When** l'évaluation est terminée
+**Then** un rapport s'affiche avec : score global (ex: 7.5 ± 1), scores par critère, commentaires détaillés
+**And** les critères évalués incluent : cohérence narrative, caractérisation personnages, agentivité, style écriture
+
+**Given** le score est faible (<5)
+**When** l'évaluation est terminée
+**Then** un warning s'affiche "Qualité faible - considérer régénération"
+**And** des suggestions d'amélioration sont proposées (ex: "Améliorer caractérisation personnage X")
+
+**Given** le score est élevé (>8)
+**When** l'évaluation est terminée
+**Then** un message positif s'affiche "Qualité excellente"
+**And** les points forts sont mis en avant (ex: "Caractérisation très réussie")
+
+**Given** je lance plusieurs évaluations sur le même dialogue
+**When** les évaluations sont terminées
+**Then** les scores peuvent varier dans la marge ±1 (variance LLM acceptée)
+**And** un graphique montre l'évolution des scores si plusieurs évaluations
+
+**Technical Requirements:**
+
+- Backend : Service `LLMQualityJudgeService` avec méthode `evaluate_quality(dialogue, criteria)` retournant score + commentaires
+- LLM : Utiliser provider sélectionné (OpenAI/Mistral) avec prompt spécialisé "quality judge"
+- Critères : Rubrique d'évaluation (cohérence, caractérisation, agentivité, style) avec scores individuels
+- Variance : Accepter variance ±1 entre évaluations (comportement normal LLM)
+- API : Endpoint `/api/v1/dialogues/{id}/evaluate-quality` (POST) retourne score + rapport
+- Frontend : Composant `QualityEvaluationPanel.tsx` avec score + breakdown + graphique évolution
+- Tests : Unit (logique évaluation), Integration (API LLM judge), E2E (workflow évaluation)
+
+**References:** FR42 (LLM judge scoring), Story 1.1 (génération), Epic 0 Story 0.3 (Multi-Provider LLM)
+
+---

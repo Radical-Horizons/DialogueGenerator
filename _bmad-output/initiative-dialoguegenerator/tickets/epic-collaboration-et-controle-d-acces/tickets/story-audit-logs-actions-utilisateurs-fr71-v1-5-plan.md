@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.8 — Audit logs actions utilisateurs (FR71)'
-type: 'feature'
+title: Story 7.8 — Audit logs actions utilisateurs (FR71)
+type: feature
+ticket: 8
 created: '2026-07-19'
-baseline_commit: '2746d335'
-status: 'done'
+status: done
+baseline_revision: 2746d335
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-7-7-voir-qui-a-acces-a-chaque-dialogue-fr70.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -88,45 +89,77 @@ Epic dit « migration 004 » pour audit — **périmé** (004 = `dialogue_shares
 **Persistence append-only**
 
 - DDL + indexes for the durable audit trail
-  [`005_audit_logs.sql:1`](../../services/repositories/sqlite/migrations/005_audit_logs.sql#L1)
+  [`005_audit_logs.sql:1`](../../../../../services/repositories/sqlite/migrations/005_audit_logs.sql#L1)
 
 - Best-effort `log_action` after successful mutations only
-  [`audit_log_service.py:27`](../../services/audit_log_service.py#L27)
+  [`audit_log_service.py:27`](../../../../../services/audit_log_service.py#L27)
 
 - Filtered page + export result including truncation totals
-  [`audit_logs_repository.py:99`](../../services/repositories/sqlite/audit_logs_repository.py#L99)
+  [`audit_logs_repository.py:99`](../../../../../services/repositories/sqlite/audit_logs_repository.py#L99)
 
 **Service hooks**
 
 - Wire audit into Auth / Document / Sharing via container
-  [`container.py:171`](../../api/container.py#L171)
+  [`container.py:171`](../../../../../api/container.py#L171)
 
 - User create + role/status mutations
-  [`auth_service.py:100`](../../api/services/auth_service.py#L100)
+  [`auth_service.py:100`](../../../../../api/services/auth_service.py#L100)
 
 - Dialogue save/delete after file+index success
-  [`document_persistence_service.py:446`](../../services/document_persistence_service.py#L446)
+  [`document_persistence_service.py:446`](../../../../../services/document_persistence_service.py#L446)
 
 - Share grant/revoke
-  [`dialogue_sharing_service.py:236`](../../services/dialogue_sharing_service.py#L236)
+  [`dialogue_sharing_service.py:236`](../../../../../services/dialogue_sharing_service.py#L236)
 
 **Admin API**
 
 - Admin-only list with date-range validation
-  [`audit_logs.py:73`](../../api/routers/audit_logs.py#L73)
+  [`audit_logs.py:73`](../../../../../api/routers/audit_logs.py#L73)
 
 - CSV formula neutralization + truncation headers on export
-  [`audit_logs.py:60`](../../api/routers/audit_logs.py#L60)
+  [`audit_logs.py:60`](../../../../../api/routers/audit_logs.py#L60)
 
 **Admin UI**
 
 - Panel filters, pagination clamp, export download
-  [`AuditLogsPanel.tsx:75`](../../frontend/src/components/admin/AuditLogsPanel.tsx#L75)
+  [`AuditLogsPanel.tsx:75`](../../../../../frontend/src/components/admin/AuditLogsPanel.tsx#L75)
 
 - Route + Header entry for admins
-  [`App.tsx:218`](../../frontend/src/App.tsx#L218)
+  [`App.tsx:218`](../../../../../frontend/src/App.tsx#L218)
 
 **Tests**
 
 - Matrice I/O API (persist, filters, 403, export, CSV safety)
-  [`test_audit_logs.py:84`](../../tests/api/test_audit_logs.py#L84)
+  [`test_audit_logs.py:84`](../../../../../tests/api/test_audit_logs.py#L84)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As an **administrateur**,
+I want **consulter un journal des actions**,
+So that **je trace activité et incidents**.
+
+**Acceptance Criteria:**
+
+**Given** une mutation (create user, save dialogue, share, revoke link, role change)
+**When** elle réussit
+**Then** entrée `audit_logs` append-only
+
+**Given** je suis admin
+**When** j'ouvre Audit logs
+**Then** liste filtrable (user, action, période) + export CSV/JSON
+
+**Given** je suis writer
+**When** j'accède audit logs
+**Then** 403
+
+**Technical Requirements:**
+
+- Table : `audit_logs` (migration 004)
+- Service : `AuditLogService.log_action()` appelé depuis services métier (pas seulement middleware)
+- Endpoint : `GET /api/v1/audit-logs` (admin, paginé)
+- Frontend : `AuditLogsPanel.tsx`
+- Tests : append-only, filtres, admin-only
+
+**References:** FR71, Stories 7.3-7.7
+
+---

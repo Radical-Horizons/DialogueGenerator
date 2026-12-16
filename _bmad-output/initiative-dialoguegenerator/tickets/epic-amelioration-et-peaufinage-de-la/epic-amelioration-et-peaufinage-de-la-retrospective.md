@@ -1,3 +1,12 @@
+---
+epic: epic-amelioration-et-peaufinage-de-la
+date: '2026-03-06'
+---
+
+# Rétrospective — Amélioration et peaufinage de la génération de dialogues
+
+## epic-1-retro-2026-03-06.md (v6)
+
 # Rétrospective Epic 1 : Amélioration et peaufinage de la génération de dialogues
 
 **Date :** 2026-03-06  

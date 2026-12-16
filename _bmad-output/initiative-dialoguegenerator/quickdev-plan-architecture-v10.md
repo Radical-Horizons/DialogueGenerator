@@ -2,7 +2,7 @@
 
 **Références :**
 
-- `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`
+- `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`
 - `docs/architecture/state-management-frontend.md`
 - `docs/architecture/graph-conversion-architecture.md`
 
@@ -71,7 +71,7 @@ Un quickdev doit rester **court** (1–2 ADRs ou une tranche verticale). Options
 
 - **graph-conversion-architecture.md :** La SoT métier reste le JSON Unity ; la projection canonique est backend. Le front ne doit pas introduire d’IDs qui cassent la conversion.
 - **state-management-frontend.md :** `graphStore` reste la source de vérité en mémoire ; cohérence avec ADR-006 (futur) : pas de draft/save séparé, sync via API.
-- **ADR-007 :** Canvas éditeur (GraphCanvas) en mode controlled : nodes/edges depuis le store uniquement. Détails : `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`.
+- **ADR-007 :** Canvas éditeur (GraphCanvas) en mode controlled : nodes/edges depuis le store uniquement. Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`.
 
 ---
 

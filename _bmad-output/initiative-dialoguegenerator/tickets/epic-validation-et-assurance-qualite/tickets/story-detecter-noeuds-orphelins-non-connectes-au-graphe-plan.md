@@ -1,3 +1,11 @@
+---
+title: Détecter nœuds orphelins (non connectés au graphe) (FR40)
+type: feature
+ticket: 5
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.5 : Détecter nœuds orphelins (non connectés au graphe) (FR40)
 
 Status: done
@@ -52,9 +60,9 @@ so that **je peux les reconnecter, les supprimer (y compris en lot) ou comprendr
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.5, FR40]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.5, FR40]  
 - [Source: `services/graph_validation_service.py` — `_validate_orphan_nodes`, `_validate_unreachable_nodes`]  
-- [Source: `_bmad-output/implementation-artifacts/4-4-signaler-incohérences-lore-potentielles-pour-review-humaine-fr39.md` — patterns panneau, non-régression lore]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-signaler-incoherences-lore-potentielles-pour-plan.md` — patterns panneau, non-régression lore]
 
 ### Architecture Compliance
 
@@ -125,7 +133,7 @@ _(aucun incident bloquant)_
 - `frontend/src/__tests__/GraphValidationPanel.test.tsx`
 - `frontend/src/__tests__/graphStructuralValidation.test.ts`
 - `frontend/src/__tests__/pruneGraphValidationDiagnostics.test.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ## Senior Developer Review (AI)
 
@@ -146,3 +154,51 @@ _(aucun incident bloquant)_
 ---
 
 **Ultimate context engine analysis completed — comprehensive developer guide created.**
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **détecter les nœuds orphelins (non connectés au graphe)**,
+So that **je peux identifier les nœuds inaccessibles et les connecter ou les supprimer**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec des nœuds
+**When** je lance une validation structurelle
+**Then** tous les nœuds sont vérifiés pour connexions (entrantes et sortantes)
+**And** les nœuds orphelins sont détectés (pas de connexion entrante sauf START)
+
+**Given** un nœud n'a aucune connexion entrante (sauf START qui est autorisé)
+**When** la validation est lancée
+**Then** une erreur s'affiche "Nœud orphelin : [stableID] n'est pas accessible depuis START"
+**And** le nœud est surligné dans le graphe (couleur orange)
+**And** je peux cliquer sur l'erreur pour naviguer vers le nœud
+
+**Given** un nœud START est détecté
+**When** la validation est lancée
+**Then** le nœud START est toujours considéré comme valide (pas d'erreur orphelin)
+**And** la validation vérifie que START a des connexions sortantes
+
+**Given** je connecte un nœud orphelin au graphe
+**When** je crée une connexion vers le nœud
+**Then** la validation est automatiquement relancée
+**And** l'erreur "nœud orphelin" disparaît si le nœud est maintenant connecté
+
+**Given** plusieurs nœuds orphelins sont détectés
+**When** la validation est lancée
+**Then** tous les nœuds orphelins sont listés
+**And** un résumé s'affiche "X nœuds orphelins détectés"
+**And** je peux sélectionner plusieurs nœuds orphelins et les supprimer en batch
+
+**Technical Requirements:**
+
+- Backend : `GraphValidationService._validate_orphan_nodes()` (existant) détecte nœuds orphelins
+- Algorithme : DFS depuis START pour trouver nœuds accessibles, nœuds non accessibles = orphelins
+- API : Endpoint `/api/v1/graph/validate` (POST) retourne nœuds orphelins dans erreurs (existant)
+- Frontend : `ValidationPanel.tsx` affiche nœuds orphelins avec action "Connecter" ou "Supprimer"
+- Auto-validation : Relancer validation après création connexion (déclenchement automatique)
+- Tests : Unit (détection orphelins), Integration (API validation), E2E (workflow correction)
+
+**References:** FR40 (détection orphelins), Story 4.1 (validation structure), Story 2.5 (créer connexions), Epic 0 Story 0.6 (validation cycles)
+
+---

@@ -1,3 +1,11 @@
+---
+title: Afficher rapport couverture simulation (% nœuds accessibles, inatteignables) (FR47)
+type: feature
+ticket: 12
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.12 : Afficher rapport couverture simulation (FR47)
 
 Status: done
@@ -78,8 +86,8 @@ so that **je peux évaluer la complétude du dialogue d'un coup d'œil et identi
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.12, FR47]
-- [Source: `_bmad-output/implementation-artifacts/4-11-simuler-flux-dialogue-pour-détecter-dead-ends-fr46.md` — Dev Notes, File List, Completion Notes]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.12, FR47]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-simuler-flux-dialogue-pour-detecter-dead-ends-fr46-plan.md` — Dev Notes, File List, Completion Notes]
 - [Source: `api/schemas/graph.py` L265-286 — `SimulateFlowRequest`, `SimulateFlowResponse`]
 - [Source: `services/graph_validation_service.py` L539-578 — `simulate_flow()`, pattern `_validate_dead_ends`]
 - [Source: `api/routers/graph.py` L893-944 — endpoint `/simulate-flow`, pattern de construction de réponse]
@@ -132,3 +140,50 @@ claude-4.6-sonnet-medium-thinking
 - `frontend/src/components/graph/CoverageSection.tsx` (nouveau)
 - `frontend/src/components/graph/FlowSimulationPanel.tsx`
 - `frontend/src/__tests__/FlowSimulationPanel.test.tsx`
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **voir un rapport de couverture simulation (% nœuds accessibles, inatteignables)**,
+So that **je peux évaluer la complétude du dialogue et identifier les zones à améliorer**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai lancé une simulation de flux (voir Story 4.11)
+**When** la simulation est terminée
+**Then** un rapport de couverture s'affiche avec : % nœuds accessibles, % nœuds inatteignables, nombre total nœuds
+**And** un graphique visuel montre la répartition (camembert ou bar chart)
+
+**Given** je consulte le rapport de couverture
+**When** le rapport s'affiche
+**Then** je vois : nombre nœuds accessibles, nombre nœuds inatteignables, pourcentage couverture
+**And** un indicateur visuel montre la qualité (vert = >90%, orange = 70-90%, rouge = <70%)
+
+**Given** la couverture est faible (<70%)
+**When** le rapport s'affiche
+**Then** un warning s'affiche "Couverture faible - X% des nœuds sont inatteignables"
+**And** des suggestions sont proposées (ex: "Créer connexions vers nœuds inatteignables")
+
+**Given** je consulte les détails du rapport
+**When** j'ouvre "Détails couverture"
+**Then** une liste des nœuds accessibles vs inatteignables s'affiche
+**And** je peux cliquer sur un nœud pour naviguer vers lui dans le graphe
+
+**Given** je compare la couverture entre plusieurs dialogues
+**When** je consulte l'historique de couverture
+**Then** un graphique montre l'évolution de la couverture (ligne temporelle)
+**And** je peux identifier les dialogues avec meilleure/pire couverture
+
+**Technical Requirements:**
+
+- Backend : Service `CoverageReportService` avec méthode `generate_report(simulation_result)` retournant rapport
+- Calcul : Pourcentage nœuds accessibles = (nœuds accessibles / total nœuds) × 100
+- API : Endpoint `/api/v1/dialogues/{id}/coverage-report` (GET) retourne rapport couverture
+- Frontend : Composant `CoverageReportPanel.tsx` avec graphique + liste nœuds + indicateurs
+- Graphique : Camembert ou bar chart (Chart.js ou Recharts) pour visualisation couverture
+- Historique : Stockage rapports couverture dans `data/coverage-reports/` avec timestamps
+- Tests : Unit (calcul couverture), Integration (API report), E2E (workflow rapport)
+
+**References:** FR47 (rapport couverture), Story 4.11 (simulation flux), Story 4.5 (détection orphelins)
+
+---

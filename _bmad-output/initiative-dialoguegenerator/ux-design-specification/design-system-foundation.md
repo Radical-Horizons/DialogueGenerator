@@ -4,7 +4,7 @@
 > [`docs/design/refonte-scene/README.md`](../../../docs/design/refonte-scene/README.md) (écrans, composants,
 > raccourcis, table « où va chaque fonction »), les boards `docs/design/refonte-scene/*.dc.html`,
 > [`docs/architecture/refonte-scene-architecture.md`](../../../docs/architecture/refonte-scene-architecture.md)
-> (A1–A16) et [`epic-20.md`](../epics/epic-20.md). En cas de contradiction, la refonte l'emporte. Restent valables :
+> (A1–A16) et [`epic-20.md`](../archive-v6/epics/epic-20.md). En cas de contradiction, la refonte l'emporte. Restent valables :
 > la charte de `design-system-foundation.md` (couleurs, polices, filets, un seul bouton bleu) et les exigences
 > d'accessibilité générales. Ce document est conservé pour l'historique ; ne pas en tirer de critère d'acceptation.
 
@@ -72,7 +72,7 @@ Ce qui a été aligné sur le système (branche `ui/design-system-integration`) 
   > ⚠️ **Ne pas lire « lecture d'abord » comme une intention produit.** L'intention est et reste
   > **l'écriture d'abord** ; l'effort de la refonte a porté sur la **lisibilité** du résultat — le
   > produit est « écriture d'abord, **lecture friendly** ». Cette ligne décrit un comportement
-  > d'inspecteur, pas une philosophie d'outil. [Epic 18](../epics/epic-18.md) prolonge l'écriture
+  > d'inspecteur, pas une philosophie d'outil. [Epic 18](../archive-v6/epics/epic-18.md) prolonge l'écriture
   > d'abord jusqu'au canvas (édition in-situ) ; sa story 18.9 fait router `requestNodeEdit` vers
   > le nœud plutôt que vers le panneau.
 

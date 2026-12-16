@@ -1,8 +1,9 @@
 ---
 title: 'Graphe : déplacer un nœud de test, sauvegarder un glisser seul, disposition à l''ouverture'
-type: 'bugfix'
+type: bugfix
+ticket: story-graphe-deplacement-noeud-test-disposition
 created: '2026-11-18'
-status: 'done'
+status: done
 review_loop_iteration: 0
 context: []
 ---

@@ -4,7 +4,7 @@
 > [`docs/design/refonte-scene/README.md`](../../../docs/design/refonte-scene/README.md) (écrans, composants,
 > raccourcis, table « où va chaque fonction »), les boards `docs/design/refonte-scene/*.dc.html`,
 > [`docs/architecture/refonte-scene-architecture.md`](../../../docs/architecture/refonte-scene-architecture.md)
-> (A1–A16) et [`epic-20.md`](../epics/epic-20.md). En cas de contradiction, la refonte l'emporte. Restent valables :
+> (A1–A16) et [`epic-20.md`](../archive-v6/epics/epic-20.md). En cas de contradiction, la refonte l'emporte. Restent valables :
 > la charte de `design-system-foundation.md` (couleurs, polices, filets, un seul bouton bleu) et les exigences
 > d'accessibilité générales. Ce document est conservé pour l'historique ; ne pas en tirer de critère d'acceptation.
 
@@ -66,7 +66,7 @@
    - Double-click ou context menu pour éditer sans quitter le canvas
    - **Pattern transférable** : Panel droit pour édition sans perdre contexte graphe
 
-   > ⚠️ **Révisé par [Epic 18](../epics/epic-18.md) (2026-10-01).** La conclusion ci-dessus
+   > ⚠️ **Révisé par [Epic 18](../archive-v6/epics/epic-18.md) (2026-10-01).** La conclusion ci-dessus
    > écartait l'édition in-situ au profit du seul panneau droit. Décision inversée : le
    > pattern Articy est **adopté** — édition de la réplique PNJ et des réponses PJ
    > directement dans le nœud, **au clic simple**. Le panneau droit est conservé en

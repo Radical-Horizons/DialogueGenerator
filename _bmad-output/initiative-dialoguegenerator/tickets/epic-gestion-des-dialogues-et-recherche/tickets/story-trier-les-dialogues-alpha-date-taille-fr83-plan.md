@@ -1,13 +1,14 @@
 ---
-title: 'Story 8.4 — Trier les dialogues (taille + préférence persistée) (FR83)'
-type: 'feature'
+title: Story 8.4 — Trier les dialogues (taille + préférence persistée) (FR83)
+type: feature
+ticket: 4
 created: '2026-08-04'
-status: 'done'
-baseline_commit: 'a3a4ba3a5241dc74df5922ec59a1166591a69ca9'
+status: done
+baseline_revision: a3a4ba3a5241dc74df5922ec59a1166591a69ca9
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-3-filtrer-dialogues-date-auteur-fr82.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-filtrer-les-dialogues-par-metadonnees-date-auteur-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -90,15 +91,69 @@ Client-side only : cohérent 8.1–8.3. `node_count` déjà enrichi au listing. 
 **Persistance**
 
 - Load/save/validate localStorage.
-  [`dialogueListSort.ts:35`](../../frontend/src/utils/dialogueListSort.ts#L35)
+  [`dialogueListSort.ts:35`](../../../../../frontend/src/utils/dialogueListSort.ts#L35)
 
 **Tri taille + hydratation**
 
 - Branches size-asc/desc (nulls en fin) + setSortType validé.
-  [`useDialogueListData.ts:177`](../../frontend/src/hooks/useDialogueListData.ts#L177)
+  [`useDialogueListData.ts:177`](../../../../../frontend/src/hooks/useDialogueListData.ts#L177)
 
 **UI**
 
 - Options taille liste + combobox.
-  [`UnityDialogueList.tsx:420`](../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L420)
+  [`UnityDialogueList.tsx:420`](../../../../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L420)
 
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur gérant des dialogues**,
+I want **trier les dialogues par nom (alphabétique), date, ou taille**,
+So that **je peux organiser la liste selon mes besoins (trouver rapidement ou voir les plus récents)**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai une liste de dialogues
+**When** je sélectionne "Trier par nom (A-Z)"
+**Then** les dialogues sont triés alphabétiquement par nom (ordre croissant)
+**And** l'icône de tri indique la direction (flèche ↑)
+
+**Given** je sélectionne "Trier par nom (Z-A)"
+**When** le tri est appliqué
+**Then** les dialogues sont triés alphabétiquement par nom (ordre décroissant)
+**And** l'icône de tri indique la direction (flèche ↓)
+
+**Given** je sélectionne "Trier par date (plus récent)"
+**When** le tri est appliqué
+**Then** les dialogues sont triés par date de modification (plus récent en premier)
+**And** c'est le tri par défaut (voir Story 8.1)
+
+**Given** je sélectionne "Trier par date (plus ancien)"
+**When** le tri est appliqué
+**Then** les dialogues sont triés par date de modification (plus ancien en premier)
+
+**Given** je sélectionne "Trier par taille (plus grand)"
+**When** le tri est appliqué
+**Then** les dialogues sont triés par nombre de nœuds (plus grand en premier)
+**And** la taille est affichée dans la liste (ex: "45 nœuds")
+
+**Given** je combine tri + recherche/filtres
+**When** je recherche "Akthar" et trie par date
+**Then** les résultats de recherche sont triés par date
+**And** le tri s'applique uniquement aux résultats filtrés
+
+**Given** je change de tri
+**When** un nouveau tri est sélectionné
+**Then** la liste se met à jour immédiatement (pas de rechargement)
+**And** ma sélection de tri est sauvegardée dans localStorage (préférence utilisateur)
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues` (GET) avec query param `sort_by` (name, date, size) et `sort_order` (asc, desc)
+- Service : `DialogueManagementService` avec méthode `sort_dialogues(dialogues, sort_by, sort_order)` pour tri
+- Base de données : ORDER BY SQL selon critère sélectionné (index sur `name`, `modified_at`, `node_count`)
+- Frontend : Composant `DialogueSortSelector.tsx` avec dropdown tri + icônes direction
+- Persistence : Sauvegarder préférence tri dans localStorage (`dialogue_sort_preference`)
+- Performance : Tri côté backend pour grandes listes (1000+), tri frontend pour petites listes (<50)
+- Tests : Unit (tri logique), Integration (API sort), E2E (workflow tri)
+
+**References:** FR83 (tri dialogues), Story 8.1 (listing), Story 8.2 (recherche), NFR-P3 (API Response <200ms)
+
+---

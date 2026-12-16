@@ -1,3 +1,11 @@
+---
+title: Backend layout – sidecar, même concurrence
+type: feature
+ticket: 3
+created: '2026-01-30'
+status: done
+---
+
 # Story 16.3: Backend layout – sidecar, même concurrence
 
 Status: done
@@ -54,7 +62,7 @@ so that **le layout soit partagé par document et cohérent avec le document**.
 
 - **ADR-008** : Layout = artefact séparé (ex. `*.layout.json`), même règles de revision/concurrence que le document. Backend : GET/PUT layout avec revision ; conflit → 409 + dernier état.
 - **Pipeline** : `docs/architecture/pipeline-unity-backend-front-architecture.md` — Layout partagé par document, persisté backend, même concurrence.
-- **Objectifs / contraintes** : `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression.
+- **Objectifs / contraintes** : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression.
 
 ### Stack & librairies
 
@@ -84,8 +92,8 @@ so that **le layout soit partagé par document et cohérent avec le document**.
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md – ADR-008 Layout partagé]
-- [Source: _bmad-output/planning-artifacts/epics/epic-16.md – Story 16.3, GARDE-FOUS]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md – ADR-008 Layout partagé]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-16.md – Story 16.3, GARDE-FOUS]
 - [Source: docs/architecture/pipeline-unity-backend-front-architecture.md]
 - [Source: api/routers/documents.py – pattern _read_meta, _write_meta, revision, 409]
 - [Source: api/schemas/documents.py – DocumentGetResponse, PutDocumentRequest, PutDocumentResponse]
@@ -111,8 +119,8 @@ so that **le layout soit partagé par document et cohérent avec le document**.
 - api/schemas/documents.py
 - api/routers/documents.py
 - tests/api/test_documents.py
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- _bmad-output/implementation-artifacts/16-3-backend-layout-sidecar-concurrence.md
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/tickets/story-backend-layout-sidecar-meme-concurrence-plan.md
 
 *(Changements git hors périmètre 16.3 : data/notion_cache/metadata.json, test_prompt_output.txt — non listés ci-dessus.)*
 
@@ -135,3 +143,23 @@ so that **le layout soit partagé par document et cohérent avec le document**.
 - 2026-01-30: Story 16.3 implémentée — GET/PUT /documents/{id}/layout, schémas layout, tests layout + non-régression documents/unity_dialogues/graph.
 - 2026-01-30: Code review (AI) — test PUT 409 (création layout), note File List, section Senior Developer Review (AI) ; statut passé à done après corrections.
 - 2026-01-30: Code review LOW — doc body size (DoS), refactor _resolve_document_base, OpenAPI 409 PUT layout.
+
+## Critères de l'épic (epics v6, epic-16.md)
+
+As a **frontend ou client API**,
+I want **que le layout (positions, zoom) soit un artefact distinct persisté côté backend avec les mêmes règles de revision/conflit**,
+So that **le layout soit partagé par document et cohérent avec le document**.
+
+**Acceptance Criteria (conforme ADR-008) :**
+
+**Given** le layout est un artefact séparé (ex. `*.layout.json` ou équivalent)
+**When** je sauvegarde ou charge un document
+**Then** le layout associé est persisté/chargé côté backend (ex. sidecar)
+**And** le layout est soumis aux mêmes règles de revision et concurrence que le document (GET/PUT layout, 409 sur conflit)
+
+**Technical Requirements:**
+- Backend : Persistance layout (sidecar ou équivalent), même mécanisme revision/concurrence que le document.
+
+**Dev Notes:** Jalon 2 – Backend layout. Référence : ADR-008 Layout partagé.
+
+---

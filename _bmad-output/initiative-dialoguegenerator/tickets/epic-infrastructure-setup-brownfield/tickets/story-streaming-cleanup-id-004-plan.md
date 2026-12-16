@@ -1,3 +1,11 @@
+---
+title: Streaming cleanup (ID-004)
+type: feature
+ticket: 8
+created: '2026-01-19'
+status: done
+---
+
 # Story 0.8: Streaming cleanup (ID-004)
 
 Status: done
@@ -202,7 +210,7 @@ if (result === 'timeout') {
 
 ### Références techniques
 
-**Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.8`**
+**Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.8`**
 - Story complète avec acceptance criteria et technical requirements
 
 **Source: `api/routers/streaming.py#cancel_job` (ligne 173-206)**
@@ -239,7 +247,7 @@ if (result === 'timeout') {
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.8`] Story complète avec requirements
+- [Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.8`] Story complète avec requirements
 - [Source: ID-004] Architecture Decision : Streaming cleanup (10s timeout graceful shutdown)
 - [Source: `api/routers/streaming.py#cancel_job`] Endpoint cancel existant à améliorer
 - [Source: `api/services/generation_job_manager.py`] Job manager existant à vérifier
@@ -338,6 +346,49 @@ Auto (Cursor AI)
 - `frontend/src/components/generation/GenerationPanel.tsx` - Ajout timeout 10s et gestion messages d'état, fix race condition EventSource, docstring
 - `frontend/src/components/generation/GenerationProgressModal.tsx` - Affichage messages d'état d'interruption
 - `frontend/src/constants.ts` - Ajout constante `API_TIMEOUTS.CANCEL_JOB` pour timeout 10s
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` - Mise à jour statut story (review → done après review)
-- `_bmad-output/implementation-artifacts/sprint-plan-2026-01-15.md` - Mise à jour plan sprint
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` - Mise à jour statut story (review → done après review)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-plan-2026-01-15.md` - Mise à jour plan sprint
 - `data/cost_budgets.json` - Mise à jour métadonnées (modifié lors des tests, non lié directement à la story)
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur interrompant une génération LLM**,
+I want **que l'interruption soit propre avec timeout de 10 secondes maximum**,
+So that **les ressources backend sont libérées rapidement et l'UI reste réactive**.
+
+**Acceptance Criteria:**
+
+**Given** une génération LLM est en cours (streaming SSE actif)
+**When** je clique sur "Interrompre" dans la modal de progression
+**Then** un signal d'annulation est envoyé au backend (POST `/api/v1/generate/cancel`)
+**And** le backend arrête le streaming dans les 10 secondes maximum
+**And** la modal se ferme avec message "Génération interrompue"
+
+**Given** le backend reçoit un signal d'annulation
+**When** le streaming est interrompu
+**Then** toutes les ressources sont libérées (connexions SSE fermées, tokens LLM annulés si possible)
+**And** aucun dialogue partiel n'est sauvegardé
+**And** les logs indiquent "Génération annulée par utilisateur"
+
+**Given** le backend ne répond pas à l'annulation dans les 10 secondes
+**When** le timeout est atteint
+**Then** la connexion SSE est fermée côté frontend (force close)
+**And** un message "Interruption en cours..." puis "Interruption terminée" s'affiche
+**And** l'UI reste réactive (pas de freeze)
+
+**Given** une génération se termine normalement (succès)
+**When** le streaming se termine
+**Then** toutes les ressources sont nettoyées automatiquement dans les 10 secondes
+**And** la modal affiche "Génération terminée" puis se ferme
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/generate/cancel` (POST) avec flag `cancelled` dans état génération
+- Service : `services/generation_service.py` vérifie flag `cancelled` à chaque chunk streaming
+- Timeout : 10 secondes maximum pour cleanup (configurable)
+- Frontend : `EventSource.close()` si timeout, gestion erreurs réseau
+- Logs : Événement "generation_cancelled" avec timestamp + durée génération
+- Tests : Unit (timeout fonctionne), Integration (annulation API), E2E (interruption propre)
+
+**References:** ID-004 (Architecture Document), ADR-001 (Progress Modal), NFR-R4 (Error Recovery LLM >95%)
+
+---

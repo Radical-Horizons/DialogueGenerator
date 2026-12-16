@@ -1,0 +1,109 @@
+# Gestion des dialogues et recherche — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Lister tous les dialogues du système (FR80)"
+description = "Il existe : voir la liste de tous mes dialogues dans le système."
+verify = "une liste de tous mes dialogues s'affiche avec : nom, date création, date modification, nombre de nœuds"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-1-lister-tous-les-dialogues-du-système-fr80"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Rechercher des dialogues (nom, personnage, lieu, thème) (FR81)"
+description = "Il existe : rechercher des dialogues par nom, personnage, lieu, ou thème."
+verify = "tous les dialogues contenant \"Akthar\" (nom ou personnage) sont affichés"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-2-rechercher-des-dialogues-nom-personnage-lieu-thème-fr81"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Filtrer les dialogues par métadonnées (date, auteur, statut) (FR82)"
+description = "Il existe : filtrer les dialogues par métadonnées (date création, auteur, statut)."
+verify = "seuls les dialogues créés dans les 7 derniers jours sont affichés"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-3-filtrer-les-dialogues-par-métadonnées-date-auteur-statut-fr82"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Trier les dialogues (alpha, date, taille) (FR83)"
+description = "Il existe : trier les dialogues par nom (alphabétique), date, ou taille."
+verify = "les dialogues sont triés alphabétiquement par nom (ordre croissant)"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-4-trier-les-dialogues-alpha-date-taille-fr83"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Créer des collections/dossiers de dialogues (FR84)"
+description = "Il existe : créer des collections ou dossiers pour organiser mes dialogues."
+verify = "un modal s'ouvre me demandant un nom pour la collection"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-5-créer-des-collections-dossiers-de-dialogues-fr84"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Indexer les dialogues pour recherche rapide (1000+) (FR85)"
+description = "Il existe : que la recherche soit rapide même avec 1000+ dialogues."
+verify = "la recherche se termine en <200ms (NFR-P3)"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-6-indexer-les-dialogues-pour-recherche-rapide-1000-fr85"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Afficher les métadonnées d'un dialogue (nodes, coût, last edited) (FR86)"
+description = "Il existe : voir les métadonnées d'un dialogue (nombre nœuds, coût LLM, dernière modification)."
+verify = "chaque dialogue affiche : nombre de nœuds, coût total LLM, date dernière modification"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-7-afficher-les-métadonnées-dun-dialogue-nodes-coût-last-edited-fr86"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Valider en batch plusieurs dialogues (FR87)"
+description = "Il existe : valider plusieurs dialogues en une seule action."
+verify = "une modal de progression s'affiche \"Validation batch : 1/5 dialogues\""
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-8-valider-en-batch-plusieurs-dialogues-fr87"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Générer en batch depuis plusieurs nœuds de départ (FR88)"
+description = "Il existe : générer des nœuds en batch depuis plusieurs nœuds de départ différents."
+verify = "un menu contextuel s'affiche avec option \"Générer batch depuis sélection\""
+covers = ["R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-9-générer-en-batch-depuis-plusieurs-nœuds-de-départ-fr88"

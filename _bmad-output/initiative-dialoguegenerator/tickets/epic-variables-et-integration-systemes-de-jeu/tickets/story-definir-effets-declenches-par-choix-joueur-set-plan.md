@@ -1,3 +1,11 @@
+---
+title: Définir effets déclenchés par choix joueur (set variable, unlock flag) (FR91)
+type: feature
+ticket: 3
+created: '2026-06-10'
+status: done
+---
+
 # Story 9.3: Définir effets déclenchés par choix joueur (set variable, unlock flag)
 
 Status: done
@@ -66,8 +74,8 @@ So that **je peux modifier l'état du jeu (variables, flags) en fonction des cho
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-09.md` — Story 9.3, FR91, contraintes GDD effets / réputation]
-- [Source: `_bmad-output/implementation-artifacts/9-2-définir-conditions-de-visibilité-sur-nœuds-si-variable-x-y-afficher-nœud-fr90.md` — patterns Conditions, fichiers touchés, simulation minimale]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-09.md` — Story 9.3, FR91, contraintes GDD effets / réputation]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-variables-et-integration-systemes-de-jeu/tickets/story-definir-conditions-de-visibilite-sur-noeuds-si-plan.md` — patterns Conditions, fichiers touchés, simulation minimale]
 - [Source: `_bmad-output/project-context.md` — documents canoniques, stack, tests]
 - [Source: `docs/resources/dialogue-format.schema.json` — `choices[]`, `visibilityConditions`, `consequences` nœud]
 
@@ -188,4 +196,62 @@ Composer (Cursor) — session dev-story 2026-04-18
 - `frontend/src/components/graph/effects/EffectEditor.test.tsx`
 - `frontend/src/components/graph/ChoiceEditor.tsx`
 - `frontend/src/components/graph/nodes/DialogueNode.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+
+## Critères de l'épic (epics v6, epic-09.md)
+
+As a **utilisateur créant des dialogues**,
+I want **définir des effets déclenchés quand le joueur sélectionne un choix**,
+So that **je peux modifier l'état du jeu (variables, flags) en fonction des choix du joueur**.
+
+> **Contraintes GDD** : les effets du système Dialogues d'Alteir produisent vers Réputation (axes `Admiration`, `Prestige`, `Crainte` — impacts typiques mineur `1-3`, majeur `4-9`, critique `10+`), Quêtes (flags de déclenchement/complétion), Progression (XP narrative), Recrutement (état "allié recruté"). Les effets sur compteur sont bornés (Min/Max définis dans le catalogue). Les flags `enum` progressent vers une valeur cible — pas d'opérateur arithmétique sur enum. `Respect` relève du système séparé `Influence & Respect (PJ possédés)`.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un choix joueur dans un nœud
+**When** je sélectionne le choix et ouvre "Effets"
+**Then** un panneau s'affiche avec liste "Effets déclenchés"
+**And** je peux ajouter des effets par catégorie : "Modifier flag" / "Modifier Réputation"
+
+**Given** j'ajoute un effet sur un flag `bool` (ex: `Flag_perso_voknir_rencontre_initiale = true`)
+**When** l'effet est sauvegardé
+**Then** quand le joueur sélectionne ce choix, le flag booléen est positionné à la valeur définie
+**And** l'effet est affiché sur le choix (ex: `[→ Flag_perso_voknir_rencontre_initiale = true]`)
+
+**Given** j'ajoute un effet sur un flag `compteur` (ex: `Flag_lieu_miroirs_forcage_compteur += 1`)
+**When** l'effet est sauvegardé
+**Then** quand le joueur sélectionne ce choix, le compteur est incrémenté de 1 (clamped entre Min et Max)
+**And** les opérateurs disponibles pour compteur sont : `= N`, `+= N`, `-= N` (N entier)
+
+**Given** j'ajoute un effet sur un flag `enum` (ex: `Flag_lieu_nexus_decouverte → VISITE`)
+**When** l'effet est sauvegardé
+**Then** quand le joueur sélectionne ce choix, le flag enum prend la valeur cible sélectionnée
+**And** le sélecteur affiche uniquement les valeurs valides dans leur ordre défini (depuis le catalogue)
+
+**Given** j'ajoute un effet sur la Réputation (ex: `Réputation Prestige [Culte de l'Anentropie] += 10`)
+**When** l'effet est sauvegardé
+**Then** cet effet est enregistré comme modification de réputation (distinct d'un flag — géré par le Système Réputation)
+**And** les valeurs d'impact respectent les repères GDD : mineur `1-3`, majeur `4-9`, critique `10+`, sur un axe `Admiration`, `Prestige` ou `Crainte`
+
+**Given** je définis plusieurs effets sur un même choix
+**When** le choix est sélectionné dans le preview
+**Then** tous les effets sont exécutés dans l'ordre défini
+**And** un résumé s'affiche : `Effets appliqués: Flag_perso_voknir... = true, Prestige Culte +10`
+
+**Given** je consulte un dialogue avec effets
+**When** j'ouvre le graphe
+**Then** les choix avec effets sont marqués visuellement (icône effet, couleur différente)
+**And** je peux survoler pour voir le résumé de tous les effets du choix
+
+**Technical Requirements:**
+
+- Backend : Champ `consequences` dans `UnityDialogueNode` (existant) ; champ `actions` dans `UnityDialogueChoice` (existant partiellement)
+- Service : `EffectParserService` — grammaire par type : bool (`{FLAG_ID} = true/false`), compteur (`{FLAG_ID} += N | -= N | = N`), enum (`{FLAG_ID} -> {ENUM_VALUE}`), réputation (`reputation.{axe}.{faction_id} += N`)
+- Validation : bornes Min/Max respectées pour compteurs (issues du catalogue) ; valeurs enum valides uniquement
+- Frontend : Composant `EffectEditor.tsx` avec liste effets ordonnée + ajout/suppression/réorganisation (drag) ; sélecteur d'opérateur typé selon le type de flag
+- Preview : Intégration avec preview scénarios (voir Story 9.4) pour simuler effets et voir état flags mis à jour
+- Tests : Unit (parsing effets, validation bornes), Integration (API effets), E2E (workflow effets)
+
+**References:** FR91 (effets choix joueur), Story 9.1 (variables/flags), Story 9.4 (preview), Epic 1 (génération dialogues), [GDD Dialogues système — production vers Réputation/Quêtes/Progression/Recrutement]
+
+---

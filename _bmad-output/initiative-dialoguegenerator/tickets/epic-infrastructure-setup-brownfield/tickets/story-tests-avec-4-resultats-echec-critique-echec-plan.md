@@ -1,8 +1,16 @@
+---
+title: Tests avec 4 résultats (échec critique, échec, réussite, réussite critique)
+type: chore
+ticket: 13
+created: '2026-01-19'
+status: done
+---
+
 # Story 0.10: Tests avec 4 résultats (échec critique, échec, réussite, réussite critique)
 
 Status: done
 
-**Architecture (ADR-007):** Toute modification du canvas éditeur (GraphCanvas) ou du flux nodes/edges doit respecter le mode controlled React Flow. GraphView (vue read-only) est hors périmètre ADR-007. Voir `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`.
+**Architecture (ADR-007):** Toute modification du canvas éditeur (GraphCanvas) ou du flux nodes/edges doit respecter le mode controlled React Flow. GraphView (vue read-only) est hors périmètre ADR-007. Voir `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`.
 
 **Note** : Synchronisation bidirectionnelle TestNode ↔ choix parent implémentée (voir section "Synchronisation TestNode ↔ Choix Parent" dans Dev Notes).
 

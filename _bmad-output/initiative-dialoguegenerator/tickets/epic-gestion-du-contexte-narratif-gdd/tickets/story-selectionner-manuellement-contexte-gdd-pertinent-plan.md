@@ -1,3 +1,11 @@
+---
+title: Sélectionner manuellement contexte GDD pertinent (FR12)
+type: feature
+ticket: 2
+created: '2026-03-22'
+status: done
+---
+
 # Story 3.2: Sélectionner manuellement contexte GDD pertinent (FR12)
 
 Status: done
@@ -64,8 +72,8 @@ so that **je peux contrôler précisément quelles informations sont injectées 
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-03.md] — Story 3.2, FR12, Technical Requirements
-- [Source: _bmad-output/implementation-artifacts/3-1-parcourir-entités-gdd-disponibles-personnages-lieux-régions-thèmes-fr11.md] — Dev Notes 3.1
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md] — Story 3.2, FR12, Technical Requirements
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-parcourir-entites-gdd-disponibles-personnages-plan.md] — Dev Notes 3.1
 - [Source: frontend/src/components/context/SelectedContextSummary.tsx] — composant étendu
 - [Source: frontend/src/store/contextStore.ts] — actions toggle, setElementMode, getElementMode
 
@@ -90,3 +98,51 @@ claude-4.6-sonnet-medium-thinking
 - frontend/src/components/context/SelectedContextSummary.test.tsx (modified — 6 tests ajoutés)
 - frontend/src/components/context/ContextSelector.tsx (modified — callbacks `onRemoveEntity`, `onModeChange` en `useCallback`, import `EntityType`)
 - frontend/src/components/context/ContextSelector.test.tsx (modified — 2 tests d'intégration ajoutés)
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **sélectionner manuellement le contexte GDD pertinent pour la génération**,
+So that **je peux contrôler précisément quelles informations sont injectées dans le prompt LLM**.
+
+**Acceptance Criteria:**
+
+**Given** je parcours les entités GDD (voir Story 3.1)
+**When** je clique sur une entité (personnage, lieu, etc.)
+**Then** l'entité est ajoutée à ma sélection de contexte
+**And** un indicateur visuel s'affiche "X entités sélectionnées"
+**And** l'entité apparaît dans le panneau "Sélection actuelle"
+
+**Given** je sélectionne une entité
+**When** je sélectionne l'entité
+**Then** je peux choisir le mode d'inclusion : "Complet" (toutes sections) ou "Extrait" (résumé uniquement)
+**And** le mode est sauvegardé avec la sélection
+
+**Given** j'ai sélectionné plusieurs entités
+**When** je consulte ma sélection
+**Then** je vois toutes les entités sélectionnées groupées par type (Personnages, Lieux, etc.)
+**And** je peux supprimer une entité de la sélection (bouton X)
+**And** je peux changer le mode d'une entité (Complet ↔ Extrait)
+
+**Given** je sélectionne un lieu
+**When** le lieu est sélectionné
+**Then** le système suggère automatiquement la région associée (voir Story 3.4)
+**And** je peux accepter ou rejeter la suggestion
+
+**Given** je lance une génération avec contexte sélectionné
+**When** la génération commence
+**Then** le contexte sélectionné est inclus dans le prompt LLM
+**And** les entités en mode "Complet" incluent toutes les sections GDD
+**And** les entités en mode "Extrait" incluent uniquement le résumé
+
+**Technical Requirements:**
+- Frontend : Composant `ContextSelector.tsx` avec checkboxes entités + modes (full/excerpt)
+- Store : `useContextStore` avec méthodes `addEntity(type, name, mode)`, `removeEntity(type, name)`, `getSelections()`
+- Backend : Intégration avec `ContextBuilder.build_context()` (existant) avec `selected_elements` dict
+- Modes : Support `characters_full`, `characters_excerpt`, `locations_full`, `locations_excerpt`, etc. (existant dans API)
+- Suggestion : Integration avec Story 3.4 (suggestions automatiques) pour région associée
+- Tests : Unit (sélection logique), Integration (API context), E2E (workflow sélection)
+
+**References:** FR12 (sélection manuelle), Story 3.1 (browse entités), Story 3.4 (suggestions automatiques), Story 1.1 (génération)
+
+---

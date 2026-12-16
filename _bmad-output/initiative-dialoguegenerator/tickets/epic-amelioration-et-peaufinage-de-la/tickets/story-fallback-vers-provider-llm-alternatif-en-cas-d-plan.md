@@ -1,3 +1,11 @@
+---
+title: Fallback vers provider LLM alternatif en cas d'échec (FR79)
+type: feature
+ticket: 16
+created: '2026-03-06'
+status: done
+---
+
 # Story 1.16: Fallback vers provider LLM alternatif en cas d'échec (FR79)
 
 Status: done
@@ -111,7 +119,7 @@ so that **mes générations ne sont pas interrompues par des pannes temporaires 
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-01.md — Story 1.16]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md — Story 1.16]
 - [Source: _bmad-output/project-context.md — Technology Stack, Tenacity 8.2+]
 - [Source: factories/llm_factory.py — create_client, DummyLLMClient fallback]
 - [Source: services/unity_dialogue_orchestrator.py — create_client appel]
@@ -155,5 +163,61 @@ so that **mes générations ne sont pas interrompues par des pannes temporaires 
 - tests/services/test_llm_usage_service.py
 - tests/core/llm/test_fallback_client.py
 - api/schemas/llm_usage.py
-- _bmad-output/implementation-artifacts/1-16-fallback-vers-provider-llm-alternatif-en-cas-déchec-fr79.md
-- _bmad-output/implementation-artifacts/code-review-1-16-fallback-fr79.md
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-fallback-vers-provider-llm-alternatif-en-cas-d-plan.md
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/code-review-1-16-fallback-fr79.md
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🟢 **PRIORITÉ C - NICE-TO-HAVE**
+
+**Valeur :** Robustesse système. Utile mais peut être reporté à un Epic futur (robustesse infrastructure).
+
+**Note:** Peut être déplacé vers Epic 0 (infrastructure) si plus logique.
+
+As a **utilisateur générant des dialogues**,
+I want **que le système bascule automatiquement vers un provider LLM alternatif si le provider principal échoue**,
+So that **mes générations ne sont pas interrompues par des pannes temporaires d'un provider**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai configuré OpenAI comme provider principal et Mistral comme fallback
+**When** OpenAI API échoue (erreur 500, timeout, quota dépassé)
+**Then** le système bascule automatiquement vers Mistral
+**And** la génération continue sans interruption visible pour l'utilisateur
+**And** un message informatif s'affiche "OpenAI indisponible - bascule vers Mistral"
+
+**Given** le fallback vers Mistral est activé
+**When** la génération réussit avec Mistral
+**Then** le nœud est généré normalement (même format Unity JSON)
+**And** le log de génération indique "Provider: Mistral (fallback depuis OpenAI)"
+**And** le coût Mistral est tracké séparément (voir Story 1.13)
+
+**Given** les deux providers (OpenAI et Mistral) échouent
+**When** la génération est tentée
+**Then** la génération échoue avec message "Tous les providers LLM sont indisponibles"
+**And** aucun coût n'est facturé (pas de tentative facturée)
+**And** l'utilisateur peut réessayer manuellement plus tard
+
+**Given** je configure les providers de fallback dans les paramètres
+**When** je définis l'ordre de fallback (ex: OpenAI → Mistral → Anthropic)
+**Then** l'ordre est sauvegardé dans mes préférences
+**And** le système respecte cet ordre lors des fallbacks automatiques
+
+**Given** un fallback est déclenché
+**When** je consulte les logs de génération
+**Then** le log affiche clairement "Fallback: OpenAI → Mistral" avec raison (ex: "Timeout OpenAI")
+**And** les métriques de fallback sont trackées (nombre de fallbacks par provider)
+
+**Technical Requirements:**
+- Backend : Logique fallback dans `LLMClientFactory` (`factories/llm_factory.py` ✅ existant) — ⚠️ **`LLMFallbackService` n'existe pas** ; implémenter directement dans la factory ou créer un décorateur/wrapper. Actuellement la factory dégrade vers `DummyLLMClient` sur erreur (dev-only, pas un vrai fallback production). Nouvelle méthode `create_client_with_fallback(primary_model_id, fallback_model_id, config, ...)` à ajouter (⚠️ `createWithFallback()` n'existe pas)
+- Factory : Retry avec backoff exponentiel (3 tentatives) avant basculement vers provider secondaire ; les providers existants : `OpenAIClient` (`core/llm/openai/client.py`) et `MistralClient` (`core/llm/mistral_client.py`)
+- Logs : Événement "llm_fallback" à ajouter dans `LLMUsageService.track_usage()` — ⚠️ `generation_logs` n'existe pas encore (Story 1.15 prérequis pour le log complet) ; utiliser `LLMUsageService` existant avec champ `error_message` pour le fallback
+- Frontend : Message toast informatif "Fallback vers [provider]" (non-bloquant, 5s timeout)
+- Configuration : Paramètres ordre fallback en config backend (`config/`) — pas de localStorage pour ce type de config sécurité
+- Tests : Unit (logique fallback), Integration (API fallback), E2E (workflow fallback complet)
+
+**Risque bug nœuds invisibles (1.17) :** Aucun — cette US ne modifie pas l'affichage des nœuds dans le graphe (backend/LLM uniquement).
+
+**References:** FR79 (fallback provider), Epic 0 Story 0.3 (Multi-Provider LLM), NFR-R4 (Error Recovery LLM >95%), NFR-I2 (LLM API Reliability >99%)
+
+---

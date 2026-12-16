@@ -1,3 +1,11 @@
+---
+title: Valider conformité schéma JSON Unity (100%) (FR48)
+type: feature
+ticket: 13
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.13: Valider conformité schéma JSON Unity (100%) (FR48)
 
 Status: done
@@ -88,7 +96,7 @@ so that **je peux détecter les erreurs de structure avant export et garantir un
 - [Source: `frontend/src/components/graph/GraphEditorHeader.tsx` L935-946 — bouton FlowSimulation à copier]
 - [Source: `frontend/src/components/graph/GraphEditor.tsx` L276-279 — rendu conditionnel à copier]
 - [Source: `frontend/src/components/graph/FlowSimulationPanel.tsx` — architecture composant à reproduire]
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.13, FR48]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.13, FR48]
 - [Source: `tests/api/utils/test_unity_schema_validator.py` — exemples de fixtures v1.1.0 valides/invalides]
 
 ## Dev Agent Record
@@ -140,3 +148,51 @@ claude-4.6-sonnet-medium-thinking
 - `frontend/src/components/graph/GraphEditorHeader.tsx` — ajout bouton "🧩 Schéma"
 - `frontend/src/components/graph/GraphEditor.tsx` — ajout import + rendu conditionnel `SchemaValidationPanel` + `onErrorClick`
 - `frontend/src/__tests__/SchemaValidationPanel.test.tsx` — nouveau fichier (7 tests Vitest)
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur exportant des dialogues**,
+I want **valider la conformité du schéma JSON Unity (100%)**,
+So that **je peux garantir que les exports Unity sont valides et ne causent pas d'erreurs d'intégration**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue prêt à exporter
+**When** je lance une validation schéma Unity
+**Then** le système valide le JSON contre le schéma Unity strict
+**And** toutes les erreurs de conformité sont détectées (champs manquants, types incorrects, valeurs invalides)
+
+**Given** un dialogue contient un champ invalide (ex: type incorrect)
+**When** la validation est lancée
+**Then** une erreur s'affiche "Erreur schéma Unity : champ 'X' a type incorrect (attendu Y, reçu Z)"
+**And** le nœud concerné est identifié
+**And** je peux corriger l'erreur avant export
+
+**Given** un dialogue est conforme au schéma Unity
+**When** la validation est lancée
+**Then** un message de succès s'affiche "Validation schéma Unity : 100% conforme"
+**And** l'export peut être lancé sans risque d'erreur
+
+**Given** plusieurs erreurs de schéma sont détectées
+**When** la validation est lancée
+**Then** toutes les erreurs sont listées avec : champ concerné, erreur, nœud concerné
+**And** un résumé s'affiche "X erreurs de schéma détectées"
+
+**Given** je lance un export Unity
+**When** l'export est lancé
+**Then** la validation schéma est automatiquement exécutée avant export
+**And** l'export est bloqué si erreurs détectées (voir Epic 5)
+
+**Technical Requirements:**
+
+- Backend : Service `UnitySchemaValidator` avec méthode `validate_unity_json(json_data)` retournant erreurs (existant)
+- Schéma : Schéma JSON Unity strict (Pydantic models ou JSON Schema) pour validation
+- Validation : Vérification champs requis, types, valeurs, structure hiérarchique
+- API : Endpoint `/api/v1/dialogues/{id}/validate-schema` (POST) retourne erreurs schéma (existant)
+- Frontend : Composant `SchemaValidationPanel.tsx` affiche erreurs schéma avec navigation nœuds
+- Auto-validation : Intégration avec Epic 5 (export Unity) pour validation avant export
+- Tests : Unit (validation schéma), Integration (API validation), E2E (workflow export)
+
+**References:** FR48 (validation schéma Unity), Epic 5 (export Unity), Story 1.5 (édition nœuds)
+
+---

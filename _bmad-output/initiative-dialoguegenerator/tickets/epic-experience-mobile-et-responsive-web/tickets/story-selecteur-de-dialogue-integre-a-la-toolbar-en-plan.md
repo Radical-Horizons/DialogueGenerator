@@ -1,3 +1,11 @@
+---
+title: Sélecteur de dialogue intégré à la toolbar en mode narrow (FR120)
+type: feature
+ticket: 7
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.7: Sélecteur de dialogue intégré à la toolbar en mode narrow (suppression colonne gauche) (renfort FR120)
 
 Status: done
@@ -136,14 +144,14 @@ so that **je récupère 100 % de la largeur disponible pour l'édition ou le gra
   - `frontend/src/components/unityDialogues/UnityDialogueList.tsx` (consommer hook partagé)
   - **Nouveau** : `frontend/src/components/unityDialogues/DialogueCombobox.tsx`
   - **Nouveau** : `frontend/src/hooks/useDialogueListData.ts`
-- Spec UX : `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md`
-- Epic : `_bmad-output/planning-artifacts/epics/epic-17.md` (insérer Story 17.7 entre 17.6 et 17.5 ou en fin selon convention SM)
+- Spec UX : `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md`
+- Epic : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` (insérer Story 17.7 entre 17.6 et 17.5 ou en fin selon convention SM)
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Stories 17.3 (drawers) et 17.6 (densité segmentée)]
-- [Source: `_bmad-output/implementation-artifacts/17-3-panneaux-contexte-éditeur-narrow-drawers-fr120.md` — pattern narrow + fermeture évidente]
-- [Source: `_bmad-output/implementation-artifacts/17-6-typographie-densite-adaptive-panneaux-onglets-fr118.md` — `useNarrowInlineSize`, tokens `responsiveChrome`]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Stories 17.3 (drawers) et 17.6 (densité segmentée)]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-panneaux-contexte-et-editeur-sur-narrow-drawers-plan.md` — pattern narrow + fermeture évidente]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-typographie-et-densite-adaptatives-panneaux-plan.md` — `useNarrowInlineSize`, tokens `responsiveChrome`]
 - [Source: `frontend/src/hooks/useNarrowInlineSize.ts` — seuils narrow ResizeObserver]
 - [Source: `frontend/src/theme/responsiveChrome.ts` — `PANEL_COMFORT_MIN_WIDTH_PX`, `unityDialogueEditorChrome`, `graphToolbarChrome`]
 - [Source: `frontend/src/components/unityDialogues/UnityDialogueList.tsx` — comportement source de vérité (recherche/tri/raccourci)]
@@ -243,8 +251,8 @@ so that **je récupère 100 % de la largeur disponible pour l'édition ou le gra
 
 ### Harnais agent + dette technique
 
-- `_bmad-output/implementation-artifacts/17-8-fix-usenarrowinlinesize-ref-tardive-dette-technique.md` — **nouvelle story** (status `ready-for-dev`)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — entrées `17-7-…: review` et `17-8-…: ready-for-dev`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-fix-usenarrowinlinesize-ref-montee-tardivement-plan.md` — **nouvelle story** (status `ready-for-dev`)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` — entrées `17-7-…: review` et `17-8-…: ready-for-dev`
 - `.cursor/rules/frontend_testing.mdc` — 2 nouvelles sections (mock des hooks de mesure DOM, diagnostic des tests bloqués)
 
 ## Change Log
@@ -297,3 +305,9 @@ so that **je récupère 100 % de la largeur disponible pour l'édition ou le gra
 **Suite (optionnel) :** preuve UI navigateur si l’équipe l’exige ; Playwright narrow reste backlog Task 5.
 
 **Où tester UI:** onglets **Édition de Dialogues** et **Éditeur de Graphe**, viewport &lt; `PANEL_COMFORT_MIN_WIDTH_PX` (~640px) : combobox toolbar, `/`, tri, sélection, alignement toolbar/contenu (Édition).
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+**Artifact :** `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-selecteur-de-dialogue-integre-a-la-toolbar-en-plan.md` — `DialogueCombobox`, `useDialogueListData`, intégration `Dashboard` + `GraphEditor`, alignement toolbar narrow.
+
+---

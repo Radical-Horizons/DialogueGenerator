@@ -1,12 +1,13 @@
 ---
-title: 'Story 8.1 — Lister tous les dialogues du système (FR80)'
-type: 'feature'
+title: Story 8.1 — Lister tous les dialogues du système (FR80)
+type: feature
+ticket: 1
 created: '2026-08-03'
-status: 'done'
-baseline_commit: '05e4c8f3266d61e745d82d25488c39351f3612d4'
+status: done
+baseline_revision: 05e4c8f3266d61e745d82d25488c39351f3612d4
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -98,3 +99,51 @@ context:
 
 **Manual checks:**
 - `npm run dev` → liste de dialogues : vérifier indicateur « Page X sur Y — Total : Z », navigation, nombre de nœuds, ouverture au clic.
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur gérant des dialogues**,
+I want **voir la liste de tous mes dialogues dans le système**,
+So that **je peux naviguer rapidement entre mes dialogues et accéder à celui que je cherche**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai créé plusieurs dialogues dans le système
+**When** j'accède à la page "Dialogues"
+**Then** une liste de tous mes dialogues s'affiche avec : nom, date création, date modification, nombre de nœuds
+**And** la liste se charge en <200ms (NFR-P3)
+**And** je peux cliquer sur un dialogue pour l'ouvrir dans l'éditeur
+
+**Given** j'ai créé plus de 100 dialogues
+**When** la liste s'affiche
+**Then** la pagination est activée (50 dialogues par page par défaut)
+**And** je peux naviguer entre les pages
+**And** un indicateur affiche "Page X sur Y - Total: Z dialogues"
+
+**Given** je consulte la liste de dialogues
+**When** la liste est chargée
+**Then** les dialogues sont triés par date de modification (plus récent en premier) par défaut
+**And** je peux changer le tri (voir Story 8.4)
+
+**Given** je suis connecté avec rôle Viewer (voir Epic 7)
+**When** j'accède à la liste de dialogues
+**Then** seuls les dialogues partagés avec moi sont affichés
+**And** les dialogues privés des autres utilisateurs ne sont pas visibles
+
+**Given** un dialogue est supprimé
+**When** je rafraîchis la liste
+**Then** le dialogue disparaît de la liste
+**And** un message de confirmation s'affiche "Dialogue supprimé"
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues` (GET) retourne liste dialogues avec pagination (existant partiellement)
+- Service : `DialogueManagementService` avec méthode `list_dialogues(user_id, page, limit)` pour récupération liste
+- Base de données : Table `dialogues` (id, name, owner_id, created_at, modified_at, node_count, metadata)
+- Frontend : Composant `DialogueList.tsx` avec liste paginée + métadonnées (existant partiellement `UnityDialogueList.tsx`)
+- RBAC : Filtrage par `owner_id` ou `dialogue_shares` selon rôle utilisateur (voir Epic 7)
+- Performance : Pagination côté backend, cache résultats (optionnel) pour <200ms
+- Tests : Unit (listing logique), Integration (API list), E2E (workflow navigation)
+
+**References:** FR80 (listing dialogues), Story 8.4 (tri), Story 7.4 (permissions Writer), NFR-P3 (API Response <200ms), NFR-SC1 (1000+ dialogues)
+
+---

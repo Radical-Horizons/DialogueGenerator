@@ -1,14 +1,15 @@
 ---
-title: 'Story 20.28 — Reprise du journal après plantage'
-type: 'feature'
+title: Story 20.28 — Reprise du journal après plantage
+type: feature
+ticket: 28
 created: '2026-12-03'
-status: 'done'
-baseline_commit: '0f18ce79a001b60b624e21f7410131bfbf73fec1'
-route: 'dispatch'
+status: done
+baseline_revision: 0f18ce79a001b60b624e21f7410131bfbf73fec1
+route: dispatch
 review_loop_iteration: 0
 context:
-  - '{project-root}/.claude/rules/graph_editor.md'
-  - '{project-root}/.claude/rules/frontend_testing.md'
+- '{project-root}/.claude/rules/graph_editor.md'
+- '{project-root}/.claude/rules/frontend_testing.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -132,3 +133,29 @@ context:
 
 **Manual checks (if no CLI):**
 - Navigateur intégré (`dialogue-generator-dev-sans-llm`) : saisie backend coupé, rechargement, backend relancé, bandeau, Reprendre, ENREGISTRÉ.
+
+## Critères de l'épic (epics v6, epic-20.md)
+
+**En tant qu'** auteur, **je veux** retrouver ce que j'ai écrit quand le navigateur plante ou se ferme avant
+l'enregistrement, **afin que** « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) dise vrai au-delà de l'onglet ouvert.
+
+Ajoutée le 2026-12-03 (décision de l'auteur), avant 20.25. Reprend deux reports de `deferred-work.md` : le journal
+IndexedDB (ADR-006, `frontend/src/utils/graphJournal.ts`) n'est relu par aucun code de production — `readDocument`
+n'a pas d'appelant —, et chaque modification y relit puis réécrit tout le graphe.
+
+- **Given** un document dont le journal garde un `pending` plus récent que la révision du serveur (plantage, fermeture
+  hors ligne), **When** l'auteur rouvre la scène, **Then** l'app le dit et propose de reprendre ces modifications ou de
+  les écarter — jamais de reprise ni de rejet en silence ; reprendre les applique comme une modification ordinaire
+  (annulable, enregistrée par l'autosave), écarter vide le `pending`.
+- **Given** un `pending` identique à l'état du serveur, ou déjà acquitté, **Then** rien n'est proposé et il est vidé.
+- **Given** un serveur modifié ailleurs depuis le `pending` (révision plus récente que celle d'où il part), **Then** la
+  reprise ne l'écrase pas en silence : l'auteur voit le conflit et choisit, comme pour un 409 de l'autosave.
+- **Given** ce que l'autosave enregistre (nœuds, arêtes, fiche de scène, flags du dialogue), **Then** le journal en
+  garde autant ; un champ enregistré mais absent du journal est une perte, couverte par un test d'inventaire.
+- **Given** une rafale de frappes, **Then** le journal n'est pas relu ni réécrit en entier à chaque modification : une
+  écriture par lot d'autosave au plus, mesurée sur Voknir (48 répliques).
+- **Given** un invité ou un document en lecture seule, **Then** rien n'est journalisé ni proposé.
+- **Given** IndexedDB indisponible (navigation privée, quota), **Then** l'app le dit une fois et l'indicateur 18.8
+  n'annonce plus « MODIFICATIONS GARDÉES » hors ligne.
+- Tests : Vitest (`fake-indexeddb` si absent du dépôt), dont un scénario plantage → réouverture → reprise ; preuve dans
+  le navigateur intégré en coupant le backend.

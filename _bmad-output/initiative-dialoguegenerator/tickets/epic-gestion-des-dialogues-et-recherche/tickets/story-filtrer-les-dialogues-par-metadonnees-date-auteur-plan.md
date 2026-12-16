@@ -1,13 +1,14 @@
 ---
-title: 'Story 8.3 — Filtrer les dialogues par date et auteur (FR82)'
-type: 'feature'
+title: Story 8.3 — Filtrer les dialogues par date et auteur (FR82)
+type: feature
+ticket: 3
 created: '2026-08-03'
-status: 'done'
-baseline_commit: '6b51653f56197b51d955804023c79b51e9a35f5d'
+status: done
+baseline_revision: 6b51653f56197b51d955804023c79b51e9a35f5d
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-2-rechercher-dialogues-fr81.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-rechercher-des-dialogues-nom-personnage-lieu-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -102,29 +103,81 @@ Client-side + enrichissement listing (pas endpoint filtre serveur) : cohérent a
 **Enrichissement auteur (backend)**
 
 - Champs index regroupés (created_at + owner_id, une lecture).
-  [`document_persistence_service.py:243`](../../services/document_persistence_service.py#L243)
+  [`document_persistence_service.py:243`](../../../../../services/document_persistence_service.py#L243)
 
 - ISO UTC explicite pour l'index + résolution username cachée.
-  [`unity_dialogues.py:147`](../../api/routers/unity_dialogues.py#L147)
+  [`unity_dialogues.py:147`](../../../../../api/routers/unity_dialogues.py#L147)
 
 - Payload owner sur chaque item.
-  [`unity_dialogues.py:377`](../../api/routers/unity_dialogues.py#L377)
+  [`unity_dialogues.py:377`](../../../../../api/routers/unity_dialogues.py#L377)
 
 **Filtres client-side (FR82)**
 
 - Période + auteur en ET avec la recherche ; auteurs distincts + stale clear.
-  [`useDialogueListData.ts:116`](../../frontend/src/hooks/useDialogueListData.ts#L116)
+  [`useDialogueListData.ts:116`](../../../../../frontend/src/hooks/useDialogueListData.ts#L116)
 
 - Seuils de période (année civile, rolling 7/30 j).
-  [`dialogueListFilters.ts:26`](../../frontend/src/utils/dialogueListFilters.ts#L26)
+  [`dialogueListFilters.ts:26`](../../../../../frontend/src/utils/dialogueListFilters.ts#L26)
 
 - Selects + badges retirables + reset + empty state.
-  [`UnityDialogueList.tsx:426`](../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L426)
+  [`UnityDialogueList.tsx:426`](../../../../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L426)
 
 **Tests**
 
 - Owner enrichi / null (API).
-  [`test_unity_dialogues.py`](../../tests/api/test_unity_dialogues.py)
+  [`test_unity_dialogues.py`](../../../../../tests/api/test_unity_dialogues.py)
 
 - Période, auteur, ET+search, badges X (Vitest).
-  [`useDialogueListData.test.ts`](../../frontend/src/hooks/useDialogueListData.test.ts)
+  [`useDialogueListData.test.ts`](../../../../../frontend/src/hooks/useDialogueListData.test.ts)
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur gérant des dialogues**,
+I want **filtrer les dialogues par métadonnées (date création, auteur, statut)**,
+So that **je peux organiser et trouver des dialogues selon des critères spécifiques**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai créé des dialogues à différentes dates
+**When** je sélectionne un filtre "Créés cette semaine"
+**Then** seuls les dialogues créés dans les 7 derniers jours sont affichés
+**And** les filtres disponibles sont : Aujourd'hui, Cette semaine, Ce mois, Cette année, Tous
+
+**Given** je filtre par auteur
+**When** je sélectionne un utilisateur dans le filtre "Auteur"
+**Then** seuls les dialogues créés par cet utilisateur sont affichés
+**And** le filtre affiche tous les utilisateurs ayant créé des dialogues (liste déroulante)
+
+**Given** je filtre par statut (ex: "Validé", "En cours", "Brouillon")
+**When** je sélectionne un statut
+**Then** seuls les dialogues avec ce statut sont affichés
+**And** le statut est visible dans la liste (badge coloré)
+
+**Given** je combine plusieurs filtres (date + auteur + statut)
+**When** je sélectionne "Cette semaine" + "Marc" + "Validé"
+**Then** seuls les dialogues correspondant à TOUS les filtres sont affichés
+**And** un indicateur affiche "X dialogues trouvés avec filtres appliqués"
+**And** je peux réinitialiser tous les filtres d'un clic
+
+**Given** je suis administrateur (voir Epic 7)
+**When** je consulte les filtres
+**Then** je peux filtrer par n'importe quel utilisateur (pas seulement mes dialogues)
+**And** je peux voir tous les dialogues du système
+
+**Given** je filtre les dialogues
+**When** les résultats sont affichés
+**Then** les filtres actifs sont visibles (badges avec "X" pour supprimer)
+**And** je peux supprimer un filtre individuellement en cliquant sur son badge
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues` (GET) avec query params `created_after`, `created_before`, `author_id`, `status`
+- Service : `DialogueManagementService` avec méthode `filter_dialogues(filters)` pour application filtres
+- Base de données : Requêtes SQL avec WHERE clauses pour filtres (index sur `created_at`, `owner_id`, `status`)
+- Frontend : Composant `DialogueFilters.tsx` avec dropdowns date/auteur/statut + badges filtres actifs
+- RBAC : Filtrage par auteur limité selon rôle (Viewer voit seulement ses dialogues partagés)
+- Performance : Filtres appliqués côté backend (pas de filtrage frontend) pour <200ms
+- Tests : Unit (filtrage logique), Integration (API filters), E2E (workflow filtres)
+
+**References:** FR82 (filtrage métadonnées), Story 8.1 (listing), Story 7.3 (rôles RBAC), NFR-P3 (API Response <200ms)
+
+---

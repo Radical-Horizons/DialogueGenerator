@@ -1,3 +1,11 @@
+---
+title: Détecter cycles dans flux dialogue (FR41)
+type: feature
+ticket: 6
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.6 : Détecter cycles dans flux dialogue (FR41)
 
 Status: done
@@ -53,9 +61,9 @@ so that **je peux valider des dialogues récursifs légitimes sans masquer les e
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.6, FR41]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.6, FR41]  
 - [Source: `services/graph_validation_service.py` — `_validate_cycles`]  
-- [Source: `_bmad-output/implementation-artifacts/4-5-détecter-nœuds-orphelins-non-connectés-au-graphe-fr40.md` — patterns panneau, prune diagnostics, résumé structurel]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-noeuds-orphelins-non-connectes-au-graphe-plan.md` — patterns panneau, prune diagnostics, résumé structurel]
 
 ### Architecture Compliance
 
@@ -130,8 +138,8 @@ Composer / Amelia (dev-story workflow)
 - `frontend/src/__tests__/pruneGraphValidationDiagnostics.test.ts`
 - `frontend/src/__tests__/graphViewStore.test.ts`
 - `frontend/src/__tests__/graphStore.loreValidation.test.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/4-6-détecter-cycles-dans-flux-dialogue-fr41.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-cycles-dans-flux-dialogue-fr41-plan.md`
 
 ### Change Log
 
@@ -163,3 +171,51 @@ Composer / Amelia (dev-story workflow)
 
 **Statut :** done  
 **Note :** Revue code passée ; persistance intentionnelle documentée (layout sidecar + localStorage).
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **détecter les cycles dans le flux de dialogue**,
+So that **je peux identifier les boucles intentionnelles (dialogues récursifs) ou les erreurs accidentelles**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec des connexions
+**When** je lance une validation structurelle
+**Then** tous les cycles sont détectés (algorithme DFS)
+**And** les cycles sont listés comme warnings (non-bloquants, voir Epic 0 Story 0.6)
+
+**Given** un cycle est détecté (A → B → C → A)
+**When** la validation est lancée
+**Then** un warning s'affiche "Cycle détecté : A → B → C → A"
+**And** les nœuds du cycle sont surlignés dans le graphe (couleur orange)
+**And** je peux marquer le cycle comme "intentionnel" (dialogues récursifs autorisés)
+
+**Given** je marque un cycle comme "intentionnel"
+**When** la validation est relancée
+**Then** le cycle marqué n'apparaît plus dans les warnings
+**And** le cycle reste détecté structurellement (pas d'erreur, juste pas de warning)
+
+**Given** plusieurs cycles sont détectés
+**When** la validation est lancée
+**Then** tous les cycles sont listés
+**And** un résumé s'affiche "X cycles détectés"
+**And** je peux examiner chaque cycle individuellement
+
+**Given** un cycle est accidentel (erreur de connexion)
+**When** je détecte le cycle
+**Then** je peux supprimer la connexion qui crée le cycle
+**And** la validation est automatiquement relancée après suppression
+
+**Technical Requirements:**
+
+- Backend : `GraphValidationService._validate_cycles()` (existant) détecte cycles avec DFS
+- Algorithme : DFS pour détecter cycles dans graphe orienté
+- API : Endpoint `/api/v1/graph/validate` (POST) retourne cycles dans warnings (existant)
+- Frontend : `ValidationPanel.tsx` affiche cycles avec action "Marquer intentionnel" ou "Corriger"
+- Stockage : Préférences utilisateur pour cycles marqués intentionnels (localStorage + backend)
+- Tests : Unit (détection cycles), Integration (API validation), E2E (workflow cycles)
+
+**References:** FR41 (détection cycles), Epic 0 Story 0.6 (validation cycles warning), Story 2.5 (créer connexions)
+
+---

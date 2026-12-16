@@ -1,11 +1,14 @@
 ---
-title: 'Corriger les défauts de rendu relevés à l’audit de l’interface'
-type: 'bugfix'
+title: Corriger les défauts de rendu relevés à l’audit de l’interface
+type: bugfix
+ticket: story-audit-rendu-ui
 created: '2026-08-06'
-status: 'done'
+status: done
+baseline_revision: 435b36d74752cd91313f98debfcd894eebb58453
 review_loop_iteration: 0
-baseline_commit: '435b36d74752cd91313f98debfcd894eebb58453'
-context: ['{project-root}/.claude/rules/ui_redesign_2026.md', '{project-root}/.claude/rules/responsive_frontend.md']
+context:
+- '{project-root}/.claude/rules/ui_redesign_2026.md'
+- '{project-root}/.claude/rules/responsive_frontend.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

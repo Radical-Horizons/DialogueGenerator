@@ -1,12 +1,13 @@
 ---
-title: 'Profils d''auteur — objet serveur avec statut de visibilité'
-type: 'refactor'
+title: Profils d'auteur — objet serveur avec statut de visibilité
+type: refactor
+ticket: story-profils-auteur-serveur
 created: '2026-08-19'
-status: 'in-review'
+status: in-review
+baseline_revision: 0bece45f44f242001d08102c203726ee910eb7f5
 review_loop_iteration: 0
-baseline_commit: '0bece45f44f242001d08102c203726ee910eb7f5'
 context:
-  - '{project-root}/.claude/rules/ui_redesign_2026.md'
+- '{project-root}/.claude/rules/ui_redesign_2026.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

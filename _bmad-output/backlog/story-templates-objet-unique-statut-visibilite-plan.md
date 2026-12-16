@@ -1,11 +1,12 @@
 ---
-title: 'Templates — un objet serveur unique et un statut de visibilité'
-type: 'refactor'
+title: Templates — un objet serveur unique et un statut de visibilité
+type: refactor
+ticket: story-templates-objet-unique-statut-visibilite
 created: '2026-08-19'
-status: 'draft'
+status: draft
 review_loop_iteration: 0
 context:
-  - '{project-root}/.claude/rules/ui_redesign_2026.md'
+- '{project-root}/.claude/rules/ui_redesign_2026.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

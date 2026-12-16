@@ -1,3 +1,12 @@
+---
+epic: epic-experience-mobile-et-responsive-web
+date: '2026-06-20'
+---
+
+# Rétrospective — Expérience mobile et responsive (web)
+
+## epic-17-retro-2026-06-20.md (v6)
+
 # Rétrospective Epic 17 : Expérience mobile et responsive (web)
 
 **Date :** 2026-06-20  
@@ -245,4 +254,4 @@
 ---
 
 **Statut :** Rétrospective Epic 17 clôturée — 2026-06-20  
-**Document :** `_bmad-output/implementation-artifacts/epic-17-retro-2026-06-20.md`
+**Document :** `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/epic-experience-mobile-et-responsive-web-retrospective.md`

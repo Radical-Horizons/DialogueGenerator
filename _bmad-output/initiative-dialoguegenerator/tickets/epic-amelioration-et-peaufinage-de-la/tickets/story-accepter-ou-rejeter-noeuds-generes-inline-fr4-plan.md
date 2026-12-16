@@ -1,8 +1,16 @@
+---
+title: Accepter ou rejeter nœuds générés inline (FR4)
+type: feature
+ticket: 4
+created: '2026-01-26'
+status: done
+---
+
 # Story 1.4: Accepter ou rejeter nœuds générés inline (FR4)
 
 Status: done
 
-**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) ou du flux nodes/edges doit respecter le mode controlled React Flow. Voir `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`.
+**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) ou du flux nodes/edges doit respecter le mode controlled React Flow. Voir `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`.
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -253,7 +261,7 @@ Les nœuds pending doivent être persistés dans le dialogue JSON (champ métado
 - **Story 1.10:** Régénération (bloquée par cette story)
 - **Epic 0 Story 0.5:** Auto-save (intégration session recovery)
 - **Epic 0 Story 0.2:** Progress Modal (génération en cours)
-- **Source:** `_bmad-output/planning-artifacts/epics/epic-01.md#story-14`
+- **Source:** `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md#story-14`
 
 ## Dev Agent Record
 
@@ -410,3 +418,53 @@ Aucune erreur rencontrée lors de l'implémentation.
 - ✅ AC #5: Session recovery — E2E réécrits, draft avec keepStatusForDraft
 
 **Story Status (review):** review → in-progress (issues à corriger) → corrections appliquées → done.
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🔴 **PRIORITÉ A - À IMPLÉMENTER**
+
+**Valeur :** Permet l'itération rapide sur la qualité des dialogues sans workflow complexe. Bloque l'US 1.10 (régénération).
+
+As a **utilisateur générant des dialogues**,
+I want **accepter ou rejeter les nœuds générés directement dans le graphe**,
+So that **je peux itérer rapidement sur la qualité des dialogues sans workflow complexe**.
+
+**Acceptance Criteria:**
+
+**Given** un nœud vient d'être généré et apparaît dans le graphe
+**When** je survole le nœud
+**Then** des boutons "Accepter" (✓) et "Rejeter" (✗) s'affichent sur le nœud
+**And** le nœud est en état "pending" (couleur orange/border dashed)
+
+**Given** je clique sur "Accepter"
+**When** le nœud est accepté
+**Then** le nœud passe en état "accepted" (couleur verte/border solid)
+**And** le nœud est sauvegardé dans le dialogue (persisté)
+**And** les boutons Accepter/Rejeter disparaissent
+
+**Given** je clique sur "Rejeter"
+**When** le nœud est rejeté
+**Then** le nœud est supprimé du graphe (pas sauvegardé)
+**And** un message "Nœud rejeté" s'affiche
+**And** je peux régénérer le nœud avec instructions ajustées (voir Story 1.10)
+
+**Given** j'ai plusieurs nœuds pending dans le graphe
+**When** je navigue dans le graphe
+**Then** tous les nœuds pending affichent les boutons Accepter/Rejeter
+**And** je peux accepter/rejeter chaque nœud indépendamment
+
+**Given** je ferme l'application avec des nœuds pending
+**When** je rouvre l'application
+**Then** les nœuds pending sont restaurés (session recovery)
+**And** je peux toujours accepter/rejeter ces nœuds
+
+**Technical Requirements:**
+- Frontend : Composant `DialogueNode.tsx` avec état "pending/accepted/rejected" + boutons inline
+- Zustand store : `useGraphStore` avec méthode `acceptNode(nodeId)`, `rejectNode(nodeId)`
+- Backend : Endpoint `/api/v1/dialogues/{id}/nodes/{nodeId}/accept` (POST), `/reject` (POST)
+- State : Nœuds pending stockés dans dialogue JSON avec flag `status: "pending"`
+- Tests : Unit (accept/reject logic), Integration (API accept/reject), E2E (workflow accept/reject)
+
+**References:** FR4 (accepter/rejeter), FR95-101 (session management), Story 1.10 (régénération)
+
+---

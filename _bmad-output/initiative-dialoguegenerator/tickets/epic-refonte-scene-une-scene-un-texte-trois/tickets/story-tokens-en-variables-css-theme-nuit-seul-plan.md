@@ -1,10 +1,11 @@
 ---
-title: 'Story 20.3 — Tokens en variables CSS, thème Nuit seul'
-type: 'refactor'
+title: Story 20.3 — Tokens en variables CSS, thème Nuit seul
+type: refactor
+ticket: 3
 created: '2026-11-28'
-status: 'done'
-baseline_commit: '07a2653207ae28532aba13163d4f0971be4a412e'
-route: 'dispatch'
+status: done
+baseline_revision: 07a2653207ae28532aba13163d4f0971be4a412e
+route: dispatch
 review_loop_iteration: 0
 context: []
 ---
@@ -61,7 +62,7 @@ context: []
 - [x] `frontend/src/theme/publishTokens.test.ts` -- matrice, parité valeurs ↔ `:root`, aucun `var()` sans variable publiée.
 - [x] Les deux tests cités -- attendre la référence au token.
 - [x] Captures **après**, comparées par le comparateur de Playwright ; chiffres dans les notes.
-- [x] `_bmad-output/implementation-artifacts/deferred-work.md` -- couleurs encore en dur, à reprendre avec 20.16.
+- [x] `_bmad-output/initiative-dialoguegenerator/deferred-work.md` -- couleurs encore en dur, à reprendre avec 20.16.
 
 **Acceptance Criteria:**
 - Given `redesignTokens.ts`, when l'app démarre, then chaque token est publié en variable sur `:root`.
@@ -118,3 +119,34 @@ Noms exportés inchangés : récrire les consommateurs en chaînes `var(--…)` 
 
 **Manual checks:**
 - Navigateur intégré (`dialogue-generator-dev-sans-llm`) : variables sur `:root` ; en redéfinir une change les surfaces qui la lisent ; `npm run dev:stop` ensuite. Tout autre serveur : `OPENAI_API_KEY` vidée.
+
+## Critères de l'épic (epics v6, epic-20.md)
+
+**En tant que** développeur, **je veux** des tokens en variables CSS, **afin que** Papier (20.16) ne soit qu'un jeu
+de valeurs. (A8, NFR-A2)
+
+- **Given** `redesignTokens.ts`, **When** l'app démarre, **Then** chaque token est publié en variable sur `:root`.
+- **Given** les écrans déjà sur `redesignTokens` (88 fichiers au 2026-11-20), **When** ils lisent `var(--…)`,
+  **Then** les captures avant / après des écrans 1c, 2a–2e sont identiques au pixel près (tolérance antialiasing).
+
+### Tranche 1 bis — fondation d'écriture, reprise d'Epic 18 (≈ 3,5 sessions)
+
+Révisée le 2026-11-20 (readiness, B1) : ne restent ici que les stories qui ne dépendent pas de la géométrie de la
+carte. Les stories gardent leur numéro et leurs critères dans `epic-18.md`, réécrits là où la refonte les change.
+Trois points sont tranchés par la refonte : la carte mesure 360 px (ou 280 px si le plan B de 20.2 s'applique), le
+dépliage suit les paliers de zoom (D3 rouverte) et la carte n'a pas de hauteur maximale (réplique bornée à 12 lignes,
+réponses jamais coupées : écart 3, README § 14).
+
+| Story | Rôle dans la refonte | Sessions |
+|---|---|---|
+| 18.4 Annulation — **reste à faire** : CTRL+Z / CTRL+Y dans un champ, `allowedInInputs`, annonce au lecteur d'écran | Toute frappe dans le Script et le Graphe ; le regroupement par rafales est livré (`61462f0a8`) | 1 |
+| 18.8 Indicateur d'enregistrement | Barre d'état (20.5) | 1 |
+| 18.5a Champ d'écriture seul (`<textarea>`, D2, D4), testé hors graphe ; après 20.1 (positions `start`/`end`) | Le composant unique d'écriture, monté plus tard par 18.5b | 1,5 |
+
+Les autres stories reprises d'Epic 18 passent en tranche 2 (ci-dessous), après 20.6 et 20.7.
+
+### Tranche 2 — la scène (après 20.2 et la tranche 1 bis, ≈ 37 sessions)
+
+Ordre : 20.4 → 20.5 → 20.25 → 20.6 → 20.7 → 18.5b → 18.6 → 18.7 → 20.8 → 18.9 → 20.9 → 18.11 → 20.10 → 20.24 → 20.26 → 20.27. Les
+stories d'Epic 18 de cette tranche (18.5b, 18.6, 18.7, 18.9, 18.11 : 7 sessions) sont décrites dans `epic-18.md`, avec
+leurs critères réécrits contre la carte et le bloc de script.

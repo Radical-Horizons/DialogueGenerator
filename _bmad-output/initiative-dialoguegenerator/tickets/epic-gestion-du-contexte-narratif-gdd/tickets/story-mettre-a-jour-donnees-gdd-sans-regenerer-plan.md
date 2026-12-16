@@ -1,3 +1,11 @@
+---
+title: Mettre à jour données GDD sans régénérer dialogues existants (FR19)
+type: feature
+ticket: 9
+created: '2026-03-27'
+status: done
+---
+
 # Story 3.9 : Mettre à jour les données GDD sans régénérer les dialogues existants (FR19)
 
 Status: done
@@ -87,8 +95,8 @@ so that **je peux corriger ou enrichir le lore (y compris via sync Notion) sans 
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-03.md` — Story 3.9, FR19]
-- [Source: `_bmad-output/implementation-artifacts/3-8-synchroniser-données-gdd-depuis-notion-v20-fr18.md` — sync, manifeste, atomic write]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md` — Story 3.9, FR19]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-synchroniser-donnees-gdd-depuis-notion-v2-0-fr18-plan.md` — sync, manifeste, atomic write]
 - [Source: `_bmad-output/project-context.md` — stack, documents SoT, tests]
 
 ## Technical Requirements
@@ -243,3 +251,49 @@ _(aucun incident bloquant en dev-story)_
 **Revue par :** Marc (validation) / assistant (synthèse)  
 **Décision :** **Approuvé — done**  
 **Epic 3 :** toutes les stories 3.1–3.11 en `done` ; `epic-3` → `done` dans `sprint-status.yaml`. Rétrospective epic (`epic-3-retrospective`) reste **optional** selon le fichier de suivi.
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **mettre à jour les données GDD sans régénérer les dialogues existants**,
+So that **je peux corriger ou enrichir le GDD sans perdre mon travail de génération**.
+
+**Acceptance Criteria:**
+
+**Given** je mets à jour une entité GDD (ex: ajouter section "Qualités" à un personnage)
+**When** la mise à jour est sauvegardée
+**Then** l'entité GDD est mise à jour dans le système
+**And** tous les dialogues existants restent inchangés (pas de régénération automatique)
+
+**Given** un dialogue existant référence une entité GDD mise à jour
+**When** je consulte le dialogue
+**Then** le dialogue affiche toujours le contenu généré original
+**And** un indicateur optionnel s'affiche "GDD mis à jour depuis génération - régénérer ?" (non-bloquant)
+
+**Given** je veux utiliser la nouvelle version du GDD pour un nouveau dialogue
+**When** je crée un nouveau dialogue
+**Then** la nouvelle version du GDD est utilisée automatiquement
+**And** le contexte inclut les mises à jour récentes
+
+**Given** je consulte l'historique d'une entité GDD
+**When** j'ouvre "Historique modifications"
+**Then** une timeline s'affiche montrant toutes les modifications (dates, sections modifiées)
+**And** je peux voir les versions précédentes (diff ou snapshot)
+
+**Given** je régénère un dialogue avec GDD mis à jour
+**When** je régénère un nœud (voir Story 1.10)
+**Then** la nouvelle version du GDD est utilisée pour la régénération
+**And** le nœud régénéré peut différer du nœud original (nouveau contexte)
+
+**Technical Requirements:**
+- Backend : Service `GDDVersioningService` avec méthode `updateEntity(type, name, newData)` pour mise à jour
+- Versioning : Stockage versions précédentes dans `data/GDD_versions/{type}/{name}/versions.json` avec timestamps
+- Isolation : Dialogues existants stockent snapshot contexte GDD utilisé (pas de référence dynamique)
+- API : Endpoint `/api/v1/gdd/{type}/{name}` (PUT) pour mise à jour + versioning automatique
+- Historique : Endpoint `/api/v1/gdd/{type}/{name}/history` (GET) retourne timeline modifications
+- Frontend : Composant `GDDHistoryViewer.tsx` avec timeline + diff entre versions
+- Tests : Unit (versioning logique), Integration (API GDD update), E2E (workflow update GDD)
+
+**References:** FR19 (update GDD sans régénérer), Story 1.10 (régénération), Story 3.8 (sync Notion)
+
+---

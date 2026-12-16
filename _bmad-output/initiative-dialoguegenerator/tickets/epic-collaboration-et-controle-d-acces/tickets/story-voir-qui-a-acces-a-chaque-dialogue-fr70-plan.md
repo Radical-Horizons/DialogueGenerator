@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.7 — Voir qui a accès à chaque dialogue (FR70)'
-type: 'feature'
+title: Story 7.7 — Voir qui a accès à chaque dialogue (FR70)
+type: feature
+ticket: 7
 created: '2026-07-19'
-baseline_commit: '03ee6c1d'
-status: 'done'
+status: done
+baseline_revision: 03ee6c1d
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-7-6-partager-dialogues-co-edition-entre-writers-fr69.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -114,3 +115,31 @@ L’epic 7.7 cite encore `share_links` et « Lien invité actif » — **périm�
 
 - Vitest panneau + badge liste
   [`DialoguePermissionsPanel.test.tsx:33`](../../../frontend/src/components/unityDialogues/DialoguePermissionsPanel.test.tsx#L33)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As a **gestionnaire de dialogue**,
+I want **voir propriétaire, co-éditeurs et liens invités actifs**,
+So that **je maîtrise la surface d'exposition du contenu**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai accès au dialogue (owner, co-editor, admin)
+**When** j'ouvre "Permissions"
+**Then** propriétaire, liste co-éditeurs (writers), liens invités actifs (créés le, expire le)
+**And** je peux révoquer partages et liens invités si owner/admin
+
+**Given** je consulte la liste dialogues
+**When** je survole un dialogue
+**Then** tooltip "Privé" | "Co-édité (N)" | "Lien invité actif"
+
+**Technical Requirements:**
+
+- Endpoint : `GET /api/v1/dialogues/{id}/permissions`
+- Join : `dialogues_index` + `dialogue_shares` + `users` + `share_links`
+- Frontend : `DialoguePermissionsPanel.tsx`
+- Tests : agrégation permissions, filtre par type accès
+
+**References:** FR70, Story 7.5, Story 7.6
+
+---

@@ -1,3 +1,11 @@
+---
+title: Définir variables et flags dans dialogues (V1.0+) (FR89)
+type: feature
+ticket: 1
+created: '2026-06-10'
+status: done
+---
+
 # Story 9.1: Définir variables et flags dans dialogues (V1.0+) (FR89)
 
 Status: done
@@ -59,7 +67,7 @@ So that **je peux créer des branches conditionnelles qui réagissent à l'état
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-09.md` — Story 9.1, contraintes GDD flags bool/compteur/enum]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-09.md` — Story 9.1, contraintes GDD flags bool/compteur/enum]
 - [Source: `_bmad-output/project-context.md` — stack, documents canoniques, tests]
 - [Source: `services/flag_catalog_service.py`, `api/routers/mechanics_flags.py` — catalogue flags actuel]
 
@@ -160,8 +168,68 @@ Composer / Amelia (Dev Story workflow)
 - `frontend/src/components/generation/DialogueFlagsPanel.tsx`
 - `frontend/src/components/generation/DialogueFlagsPanel.test.tsx`
 - `frontend/src/components/generation/GenerationPanel.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 
 - 2026-04-18 — Story 9.1 : persistance `dialogueFlags`, catalogue enrichi + filtres API, UI Variables et flags, seuils GDD, tests pytest/Vitest.
+
+## Critères de l'épic (epics v6, epic-09.md)
+
+As a **utilisateur créant des dialogues**,
+I want **définir des variables et flags dans mes dialogues**,
+So that **je peux créer des branches conditionnelles qui réagissent à l'état du jeu et aux choix du joueur**.
+
+> **Contraintes GDD** : 3 types de flags (`bool`, `compteur` avec Min/Max, `enum` avec valeurs prédéfinies ordonnées). Pas de type `string` libre — les textes dynamiques passent par des flags `enum`. Convention de nommage : `Flag_[portée]_[entité]_[description]`. Les seuils GDD (~10 flags conversationnels, ~3 compteurs/PNJ) sont des repères de maintenabilité — à signaler par alerte, jamais à bloquer.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue ouvert dans l'éditeur
+**When** j'ouvre "Variables et flags" dans le panneau de configuration
+**Then** je peux voir la liste des flags disponibles depuis le catalogue Notion (343 flags, `InGameFlagsModal` existant)
+**And** je peux filtrer par type (`bool`, `compteur`, `enum`) et par portée (`Personnage`, `Lieu`, `Faction`, `Système`, `Quête`, `Objet`)
+**And** les flags sélectionnés sont associés au dialogue
+
+**Given** je sélectionne un flag `bool` (ex: `Flag_perso_voknir_rencontre_initiale`)
+**When** le flag est sélectionné
+**Then** le flag apparaît dans la liste "Flags utilisés dans ce dialogue"
+**And** je peux définir sa valeur initiale (`true` / `false`)
+**And** le flag est sauvegardé avec le dialogue
+
+**Given** je sélectionne un flag `compteur` (ex: `Flag_lieu_miroirs_forcage_compteur [Min:0, Max:4]`)
+**When** le flag est sélectionné
+**Then** je peux voir les bornes Min/Max issues du catalogue (lecture seule — définies dans le GDD)
+**And** je peux définir la valeur initiale dans les bornes
+**And** le flag et sa valeur initiale sont sauvegardés avec le dialogue
+
+**Given** je sélectionne un flag `enum` (ex: `Flag_lieu_nexus_decouverte` avec valeurs `INCONNU → REPERE → VISITE → EXPLORE`)
+**When** le flag est sélectionné
+**Then** je vois la liste des valeurs ordonnées avec leur valeur par défaut mise en évidence (ex: `INCONNU (défaut)`)
+**And** je peux choisir la valeur initiale parmi les valeurs prédéfinies
+**And** le flag est sauvegardé avec le dialogue
+
+**Given** je définis plusieurs flags pour un dialogue
+**When** je sauvegarde le dialogue
+**Then** tous les flags sont persistés dans les métadonnées du dialogue
+**And** une alerte non-bloquante s'affiche si le nombre de compteurs dépasse ~3 ou les flags conversationnels ~10 (repères de maintenabilité GDD — le dialogue reste sauvegardable)
+**And** les flags sont disponibles pour conditions et effets (voir Stories 9.2-9.3)
+
+**Given** je consulte un dialogue existant
+**When** j'ouvre "Variables et flags"
+**Then** les flags déjà définis sont affichés avec type, portée, et valeur initiale
+**And** je peux modifier la valeur initiale ou supprimer des flags
+
+**Technical Requirements:**
+
+- Backend : Endpoint `/api/v1/dialogues/{id}/flags` (GET liste, POST ajouter, PUT modifier, DELETE supprimer)
+- Service : `DialogueFlagsService` avec méthodes CRUD flags pour dialogues
+- Catalogue : Réutiliser `FlagCatalogService` (existant) — source de vérité : DB Notion `Flags` (343 entrées, ID FLAG001–FLAG389)
+- Types supportés : `bool`, `compteur` (avec `min`/`max` issus du catalogue), `enum` (valeurs depuis table `Valeurs de Flag` ordonnées par `Ordre`)
+- Alerte UX non-bloquante : si le dialogue dépasse ~10 flags conversationnels ou ~3 compteurs, afficher un avertissement de maintenabilité (ne pas bloquer la sauvegarde)
+- Base de données : JSON dans métadonnées dialogue (`dialogue_flags: [{flag_id, initial_value, type}]`)
+- Frontend : Composant `DialogueFlagsPanel.tsx` avec intégration `InGameFlagsModal` (existant) pour sélection flags ; affichage groupé par type
+- Tests : Unit (gestion flags, validation limites), Integration (API flags), E2E (workflow flags)
+
+**References:** FR89 (variables/flags V1.0+), Story 9.2 (conditions), Story 9.3 (effets), Epic 1 (dialogues), [GDD Dialogues système — repères de maintenabilité: ~~10 flags/~~3 compteurs par PNJ, alertes non-bloquantes]
+
+---

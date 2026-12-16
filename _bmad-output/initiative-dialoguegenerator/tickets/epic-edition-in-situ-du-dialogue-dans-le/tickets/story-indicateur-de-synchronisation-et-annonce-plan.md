@@ -1,14 +1,15 @@
 ---
-title: '18.8 — Indicateur d''enregistrement honnête et annonce au lecteur d''écran (UX-DR4)'
-type: 'feature'
+title: 18.8 — Indicateur d'enregistrement honnête et annonce au lecteur d'écran (UX-DR4)
+type: feature
+ticket: 8
 created: '2026-12-03'
-status: 'done'
-baseline_commit: '9e8b94ac5b49139247bf204b0a34151ce1c881a5'
-route: 'dispatch'
+status: done
+baseline_revision: 9e8b94ac5b49139247bf204b0a34151ce1c881a5
+route: dispatch
 review_loop_iteration: 0
 context:
-  - '{project-root}/.claude/rules/graph_editor.md'
-  - '{project-root}/.claude/rules/frontend_testing.md'
+- '{project-root}/.claude/rules/graph_editor.md'
+- '{project-root}/.claude/rules/frontend_testing.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -106,3 +107,45 @@ context:
 | 14 | verif | `lastAckSeq` resté dans la fixture `GraphEditor.combobox-17_7.test.tsx` | false | typecheck à zéro erreur (sortie de la vérification) |
 | 15 | edge | Après chargement, `ENREGISTRÉ` sans heure | false | voulu : ligne « Repos après chargement » de la matrice |
 | 16 | blind | Tests manquants (`useOnlineStatus`, couleurs, transitions offline↔error, Playwright) | low | rejet — matrice couverte ; parcours hors ligne vérifié en navigateur (preuve UI) |
+
+## Critères de l'épic (epics v6, epic-18.md)
+
+As a **auteur de dialogues**,
+I want **un signal permanent et honnête me disant que mon texte est enregistré**,
+So that **l'absence de bouton « Enregistrer » ne se traduise pas par un doute permanent**.
+
+> **Tranche 1 bis d'Epic 20 (2026-11-20).** Aucune dépendance de géométrie : l'indicateur vit aujourd'hui dans l'en-tête du graphe et rejoindra la barre d'état en 20.5 sans changer de composant. Lecteur d'écran de référence : NVDA sous Windows.
+>
+> ⚠️ **Story fortement réduite.** La première rédaction la présentait comme un chantier neuf. **L'essentiel existe déjà** : `SaveStatusIndicator.tsx` porte `SyncStatusDisplay = 'synced' | 'offline' | 'error'`, `ackSeq` et `pendingCount` ; `graphJournal.ts` implémente le journal IndexedDB avec `snapshot.ackSeq` / `pending.seq` ; la maquette le dessine déjà (`README.md:104-105`, `etats-2a-2e.dc.html:102` → `ENREGISTRÉ · 11:24`). **Vérifier et compléter, ne pas recréer** — un second indicateur concurrent serait une régression.
+
+**Contexte de l'arbitrage :** ADR-006 supprime le bouton Enregistrer, et c'est la bonne décision. Mais `responsive-design-accessibility.md:35` fixe la cible du projet à **WCAG 2.1 niveau A**, et **3.2.2 *On Input* est de niveau A** — pas « l'esprit » d'un critère AA optionnel. L'arbitrage reste défendable (3.2.2 interdit un *changement de contexte* sur saisie ; un autosave sans déplacement de focus n'en est pas un), mais il se paie. **Cette story est la contrepartie non négociable de D2**, avec la story 18.4.
+
+**Acceptance Criteria:**
+
+**Given** l'éditeur de graphe ouvert
+**When** aucune modification n'est en attente
+**Then** l'indicateur existant (`GraphSaveStatusIndicator`, libellés mono) affiche « ENREGISTRÉ · hh:mm », visible sans action — **composant réutilisé, pas un second**
+
+**Given** que je viens de saisir du texte in-situ
+**When** les modifications sont en cours d'envoi
+**Then** il affiche « ENREGISTREMENT… », sans compte de changements (le compteur actuel ne vaut que 0 ou 1)
+**And** revient à « ENREGISTRÉ · hh:mm » à l'acquittement (`ackSeq`, ADR-006) ; hors ligne, « HORS LIGNE — MODIFICATIONS GARDÉES » (board `Gestes`)
+
+**Given** une erreur de synchronisation (hors-ligne, 409, erreur serveur)
+**When** l'envoi échoue
+**Then** l'indicateur passe en **erreur** distinguable, et le travail reste conservé dans le journal IndexedDB
+**And** aucun texte saisi n'est perdu ni écrasé silencieusement (**NFR-R3**)
+
+**Given** un lecteur d'écran actif
+**When** l'état de synchronisation change
+**Then** les états informatifs sont annoncés via `aria-live="polite"`, **agrégés** et non émis à chaque frappe
+**And** l'état **erreur** est annoncé en `assertive` / `role="alert"` — conforme à `epic-14.md:316-317` et `component-strategy.md:171`, et **non en `polite`** comme le prévoyait la première rédaction
+
+**Given** le principe produit (2026-11-11 : tout se sauvegarde seul)
+**Then** aucun bouton « Synchroniser maintenant » ni « Enregistrer » n'est ajouté
+
+**Dimensionnement :** 1 session (vérification + complétion + ARIA).
+
+**References:** FR126, NFR-A3, NFR-R3, UX-DR4, ADR-006 (exigence porteuse réelle de l'indicateur), D2
+
+---

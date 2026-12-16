@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.6 — Parcourir le marketplace de templates (V1.5+, FR60)'
-type: 'feature'
+title: Story 6.6 — Parcourir le marketplace de templates (V1.5+, FR60)
+type: feature
+ticket: 6
 created: '2026-08-16'
-status: 'done'
-baseline_commit: 'a88eaa14856ff3063f9632ca915fa416f17c17ee'
+status: done
+baseline_revision: a88eaa14856ff3063f9632ca915fa416f17c17ee
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-5-configurer-templates-anti-context-dropping-subtilite-lore-vs-explicite-fr59.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-configurer-templates-anti-context-dropping-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -91,7 +92,7 @@ Déclarer `/marketplace` avant `/{id}` (sinon 422 UUID). Snapshot figé jusqu’
 **Persistance SQLite**
 
 - Tables `shared_templates` + `template_ratings`, FK `users`, CASCADE notes.
-  [`008_template_marketplace.sql:1`](../../services/repositories/sqlite/migrations/008_template_marketplace.sql#L1)
+  [`008_template_marketplace.sql:1`](../../../../../services/repositories/sqlite/migrations/008_template_marketplace.sql#L1)
 
 **Service métier**
 
@@ -107,10 +108,10 @@ Déclarer `/marketplace` avant `/{id}` (sinon 422 UUID). Snapshot figé jusqu’
 **API**
 
 - `/marketplace*` déclaré avant `/{id}` (sinon 422 UUID).
-  [`templates.py:157`](../../api/routers/templates.py#L157)
+  [`templates.py:157`](../../../../../api/routers/templates.py#L157)
 
 - DTO listing : auteur, usages, moyenne `null` si zéro note.
-  [`template.py:210`](../../api/schemas/template.py#L210)
+  [`template.py:210`](../../../../../api/schemas/template.py#L210)
 
 **UI**
 
@@ -118,13 +119,32 @@ Déclarer `/marketplace` avant `/{id}` (sinon 422 UUID). Snapshot figé jusqu’
   [`TemplateMarketplaceModal.tsx:207`](../../frontend/src/components/generation/TemplateMarketplaceModal.tsx#L207)
 
 - Bouton Marketplace + Publier sur les cartes Mes templates.
-  [`PresetSelector.tsx:555`](../../frontend/src/components/generation/PresetSelector.tsx#L555)
+  [`PresetSelector.tsx:555`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L555)
 
 - Filtre AND + tri usage/date/note côté client après GET.
-  [`templateGroups.ts:138`](../../frontend/src/utils/templateGroups.ts#L138)
+  [`templateGroups.ts:138`](../../../../../frontend/src/utils/templateGroups.ts#L138)
 
 **Tests**
 
 - Matrice I/O API (guest 403, upsert, snapshot figé, notes).
   [`test_templates_marketplace.py:128`](../../tests/api/test_templates_marketplace.py#L128)
 
+## Critères de l'épic (epics v6, epic-06.md)
+
+**Statut : retirée.** Remplacée par la décision « la visibilité est un statut »
+(voir Révision 2026-08-21).
+
+Le marketplace supposait une audience publique au-delà de l'équipe : publication,
+notes, commentaires, popularité. Le produit n'a pas cette audience — les utilisateurs
+sont une équipe qui partage un GDD. « Partagé » y veut dire « visible de l'équipe »,
+ce qui couvre le besoin réel de découverte sans introduire une seconde surface sociale
+à modérer.
+
+Ce qui est conservé du besoin d'origine (« découvrir des templates que je n'ai pas
+écrits ») : les templates de l'équipe apparaissent dans la liste unique au même titre
+que les miens, et la Story 6.9 les propose activement selon le contexte de la scène.
+
+**FR60 est donc sans objet en V1.** Le rouvrir supposerait de reposer la question de
+l'audience — pas seulement de rebrancher du code.
+
+---

@@ -1,3 +1,11 @@
+---
+title: Configurer règles validation anti-context-dropping (FR45)
+type: feature
+ticket: 10
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.10 : configurer-règles-validation-anti-context-dropping-fr45
 
 Status: done
@@ -55,8 +63,8 @@ so that **je peux personnaliser la détection selon mes préférences (subtilit�
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.10, FR45]
-- [Source: `_bmad-output/implementation-artifacts/4-9-détecter-context-dropping-lore-explicite-vs-subtil-fr44.md` — API graphe, options 4.10, fichiers chauds]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.10, FR45]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-context-dropping-lore-explicite-vs-plan.md` — API graphe, options 4.10, fichiers chauds]
 - [Source: `services/context_dropping_detector.py`, `services/context_dropping_constants.py`, `api/routers/graph.py`]
 - [Source: `_bmad-output/project-context.md`]
 
@@ -146,3 +154,48 @@ claude-4.6-sonnet-medium-thinking (2026-04-09)
 
 **Statut :** done
 **Note :** Story 4.10 FR45 implémentée et revue — persistance règles GET/PUT, application dans le pipeline, éditeur UI intégré dans GraphContextDroppingPanel. Code review [2026-04-09] : 2 HIGH + 3 MEDIUM corrigés (dual singletons → ServiceContainer, tolerance implémentée, logging restauré, imports intercalés déplacés, section dialogue_type_overrides ajoutée à l'UI). 19 tests backend ✅, 5 tests Vitest ✅, lint ✅.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **configurer des règles de validation anti-context-dropping**,
+So that **je peux personnaliser la détection selon mes préférences (subtilité vs explicite)**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans les paramètres de validation
+**When** j'ouvre "Règles anti-context-dropping"
+**Then** un éditeur de règles s'affiche avec options : tolérance subtilité, informations obligatoires, seuils détection
+
+**Given** je configure la tolérance subtilité (ex: "Autoriser références implicites")
+**When** la règle est sauvegardée
+**Then** la détection context dropping tolère les références subtiles
+**And** seules les informations complètement absentes sont signalées
+
+**Given** je définis des informations obligatoires (ex: "Statut mage d'Akthar doit être mentionné")
+**When** la règle est sauvegardée
+**Then** la validation vérifie que ces informations sont présentes dans le dialogue
+**And** une erreur s'affiche si information obligatoire absente
+
+**Given** je configure le seuil de détection (ex: "Strict" vs "Léger")
+**When** le seuil est défini
+**Then** la détection s'adapte (strict = plus de warnings, léger = moins de warnings)
+**And** les warnings sont filtrés selon le seuil
+
+**Given** je configure des règles par type de dialogue
+**When** je définis règles pour "Salutation" vs "Confrontation"
+**Then** les règles s'appliquent uniquement aux dialogues du type correspondant
+**And** les règles globales restent valides pour autres types
+
+**Technical Requirements:**
+
+- Backend : Endpoints `/api/v1/validation/rules/context-dropping` (GET/PUT) pour règles
+- Service : `ContextDroppingRulesService` pour évaluation règles + application détection
+- Stockage : Fichiers JSON `data/validation-rules/context-dropping.json` + API backend
+- Frontend : Composant `ContextDroppingRulesEditor.tsx` avec éditeur règles + seuils
+- Évaluation : Moteur règles avec support conditions (obligatoire, tolérance, seuils)
+- Tests : Unit (évaluation règles), Integration (API rules), E2E (workflow configuration)
+
+**References:** FR45 (règles anti-context-dropping), Story 4.9 (détection context dropping), Story 3.5 (règles par type dialogue)
+
+---

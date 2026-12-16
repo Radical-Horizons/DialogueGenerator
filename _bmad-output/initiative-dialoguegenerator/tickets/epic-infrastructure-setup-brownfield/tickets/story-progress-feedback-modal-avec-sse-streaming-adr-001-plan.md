@@ -1,3 +1,11 @@
+---
+title: Progress Feedback Modal avec SSE Streaming (ADR-001)
+type: feature
+ticket: 2
+created: '2026-01-18'
+status: done
+---
+
 # Story 0.2: Progress Feedback Modal avec SSE Streaming (ADR-001)
 
 Status: done
@@ -251,12 +259,12 @@ so that **je ne pense pas que l'application est gelée et je peux interrompre si
 
 ### References
 
-- **ADR-001** : [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-001] - Progress Feedback Modal (Streaming SSE)
-- **Epic 0 Story 0.2** : [Source: _bmad-output/planning-artifacts/epics/epic-00.md#Story-0.2] - Progress Feedback Modal avec SSE Streaming
+- **ADR-001** : [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-001] - Progress Feedback Modal (Streaming SSE)
+- **Epic 0 Story 0.2** : [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-00.md#Story-0.2] - Progress Feedback Modal avec SSE Streaming
 - **FR1-2** : Génération single/batch - Modal doit supporter les deux modes
 - **NFR-P2** : LLM Generation <30s - Streaming doit être fluide sans gel UI
-- **Pattern SSE** : [Source: _bmad-output/planning-artifacts/architecture/v10-new-patterns-detailed.md#Pattern-V1-001] - Format SSE strict `data: {...}\n\n`
-- **Zustand Pattern** : [Source: _bmad-output/planning-artifacts/architecture/technical-foundation-existing-architecture.md] - Immutable updates, stores isolés
+- **Pattern SSE** : [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-new-patterns-detailed.md#Pattern-V1-001] - Format SSE strict `data: {...}\n\n`
+- **Zustand Pattern** : [Source: _bmad-output/initiative-dialoguegenerator/architecture/technical-foundation-existing-architecture.md] - Immutable updates, stores isolés
 - **FastAPI StreamingResponse** : Documentation FastAPI pour SSE streaming
 
 ## Dev Agent Record
@@ -367,4 +375,48 @@ Session debug (jan 2026) : correction de régressions post-implémentation (SSE 
 - `api/services/generation_job_manager.py` - UTC timezone-aware timestamps
 - `frontend/src/components/generation/ReasoningTraceViewer.tsx` - Suppression instrumentation debug
 - `frontend/src/components/layout/Dashboard.tsx` - Suppression instrumentation debug
-- `_bmad-output/implementation-artifacts/0-2-progress-feedback-modal-avec-sse-streaming-adr-001.md` - Marquage tâches complètes
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-progress-feedback-modal-avec-sse-streaming-adr-001-plan.md` - Marquage tâches complètes
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur générant des dialogues**,
+I want **voir la progression de la génération LLM en temps réel dans une modal avec streaming**,
+So that **je ne pense pas que l'application est gelée et je peux interrompre si nécessaire**.
+
+**Acceptance Criteria:**
+
+**Given** je lance une génération de dialogue (single ou batch)
+**When** la génération commence
+**Then** une modal centrée s'affiche avec le titre "Génération en cours..."
+**And** le texte généré par le LLM s'affiche en streaming (caractère par caractère)
+**And** une barre de progression indique l'étape (Prompting → Generating → Validating → Complete)
+
+**Given** la modal de progression est affichée
+**When** je clique sur "Interrompre"
+**Then** la génération est annulée proprement (timeout 10s max)
+**And** la modal se ferme
+**And** aucun dialogue partiel n'est sauvegardé
+
+**Given** la génération est en cours
+**When** je clique sur "Réduire" (icône minimize)
+**Then** la modal se réduit en badge compact (coin écran)
+**And** je peux continuer à travailler sur le graphe
+**And** le badge affiche toujours la progression
+
+**Given** la génération se termine (succès ou erreur)
+**When** le résultat est disponible
+**Then** la modal affiche "Génération terminée" avec bouton "Fermer"
+**And** les nœuds générés sont ajoutés au graphe automatiquement
+**And** la modal se ferme après 3 secondes ou clic utilisateur
+
+**Technical Requirements:**
+- Nouveau composant `frontend/src/components/generation/GenerationProgressModal.tsx`
+- Zustand slice `useGenerationStore` pour état streaming
+- API endpoint `/api/v1/generate/stream` avec SSE (Server-Sent Events)
+- Backend : Streaming via `EventSource` (frontend) + `yield` (backend FastAPI)
+- Actions : Interrompre (POST `/api/v1/generate/cancel`), Réduire (state local)
+- Tests E2E : Modal s'affiche, streaming visible, interruption fonctionne
+
+**References:** ADR-001 (Architecture Document), FR1-2 (génération single/batch), NFR-P2 (LLM Generation <30s)
+
+---

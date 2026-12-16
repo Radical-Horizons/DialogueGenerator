@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.3 — Administrateurs gèrent les utilisateurs'
-type: 'feature'
+title: Story 7.3 — Administrateurs gèrent les utilisateurs
+type: feature
+ticket: 3
 created: '2026-07-15'
-baseline_commit: 53115714a9bea270ca71ba01c112836e10611877
-status: 'done'
+status: done
+baseline_revision: 53115714a9bea270ca71ba01c112836e10611877
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-7-2-se-connecter-et-se-deconnecter.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -97,7 +98,7 @@ context:
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/spec-7-3-administrateurs-gerent-les-utilisateurs.md`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-administrateurs-gerent-les-utilisateurs-fr66-plan.md`
 - `api/container.py`
 - `api/dependencies.py`
 - `api/main.py`
@@ -128,40 +129,79 @@ context:
 **Gestion transactionnelle des comptes**
 
 - L’entrée API applique RBAC, validation et codes d’erreur du parcours administrateur.
-  [`users.py:55`](../../api/routers/users.py#L55)
+  [`users.py:55`](../../../../../api/routers/users.py#L55)
 
 - Le service centralise l’invariant anti-lockout et les logs structurés.
-  [`auth_service.py:96`](../../api/services/auth_service.py#L96)
+  [`auth_service.py:96`](../../../../../api/services/auth_service.py#L96)
 
 - La transaction SQLite sérialise les mutations et retourne exactement la ligne modifiée.
-  [`user_repository.py:219`](../../services/repositories/sqlite/user_repository.py#L219)
+  [`user_repository.py:219`](../../../../../services/repositories/sqlite/user_repository.py#L219)
 
 **Réglages applicatifs**
 
 - Le routeur expose le CRUD administrateur de la clé autorisée.
-  [`admin.py:43`](../../api/routers/admin.py#L43)
+  [`admin.py:43`](../../../../../api/routers/admin.py#L43)
 
 - Le repository impose l’allowlist et le type booléen.
-  [`app_settings_repository.py:27`](../../services/repositories/sqlite/app_settings_repository.py#L27)
+  [`app_settings_repository.py:27`](../../../../../services/repositories/sqlite/app_settings_repository.py#L27)
 
 **Garde et expérience frontend**
 
 - La route hydrate l’identité avant d’autoriser uniquement un admin actif.
-  [`App.tsx:74`](../../frontend/src/App.tsx#L74)
+  [`App.tsx:74`](../../../../../frontend/src/App.tsx#L74)
 
 - Le panneau sérialise les mutations et synchronise les auto-modifications de session.
-  [`UserManagementPanel.tsx:152`](../../frontend/src/components/admin/UserManagementPanel.tsx#L152)
+  [`UserManagementPanel.tsx:152`](../../../../../frontend/src/components/admin/UserManagementPanel.tsx#L152)
 
 - Le menu ne révèle l’administration qu’aux administrateurs actifs.
-  [`Header.tsx:372`](../../frontend/src/components/layout/Header.tsx#L372)
+  [`Header.tsx:372`](../../../../../frontend/src/components/layout/Header.tsx#L372)
 
 **Preuves de non-régression**
 
 - Les tests SQLite couvrent la concurrence et la conservation du dernier admin.
-  [`test_users.py:686`](../../tests/api/test_users.py#L686)
+  [`test_users.py:686`](../../../../../tests/api/test_users.py#L686)
 
 - Les tests de route couvrent hydratation tardive et compte admin inactif.
-  [`App.admin-routing.test.tsx:96`](../../frontend/src/test/App.admin-routing.test.tsx#L96)
+  [`App.admin-routing.test.tsx:96`](../../../../../frontend/src/test/App.admin-routing.test.tsx#L96)
 
 - Les tests UI couvrent annulation, sérialisation et erreurs de validation.
-  [`UserManagementPanel.test.tsx:116`](../../frontend/src/components/admin/UserManagementPanel.test.tsx#L116)
+  [`UserManagementPanel.test.tsx:116`](../../../../../frontend/src/components/admin/UserManagementPanel.test.tsx#L116)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As an **administrateur**,
+I want **lister, créer et gérer les comptes writer**,
+So that **je contrôle qui accède à l'outil**.
+
+**Acceptance Criteria:**
+
+**Given** je suis admin
+**When** j'ouvre "Gestion utilisateurs"
+**Then** liste de tous les users (username, email, rôle, actif, créé le)
+**And** je peux créer un writer (formulaire → `POST /api/v1/users`)
+**And** je peux désactiver un compte (`is_active=false`) sans supprimer l'historique
+
+**Given** je promeus un user en admin
+**When** je change le rôle vers `admin`
+**Then** confirmation explicite requise
+**And** audit préparé pour 7.8
+
+**Given** je suis writer
+**When** j'accède à la gestion users
+**Then** 403 / UI inaccessible
+
+**Given** je modifie `app_settings` (ex. clé sync Notion non-secrete)
+**When** je sauve via API admin
+**Then** valeur persistée en table `app_settings` avec `updated_by`
+
+**Technical Requirements:**
+
+- Endpoints : `GET /api/v1/users`, `POST /api/v1/users`, `PATCH /api/v1/users/{id}` (role, is_active)
+- Frontend : `UserManagementPanel.tsx` (admin-only route)
+- Dependency : `require_admin` sur routers users/settings
+- Rôles en base : `admin` | `writer` uniquement
+- Tests : RBAC admin, désactivation compte, app_settings CRUD
+
+**References:** FR66, Story 7.1, Story 7.8
+
+---

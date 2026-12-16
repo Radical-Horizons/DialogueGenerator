@@ -1,3 +1,11 @@
+---
+title: Shell responsive et breakpoints (layout utilisable ≥320px) (FR118)
+type: feature
+ticket: 1
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.1: Shell responsive et breakpoints (layout utilisable ≥320px) (FR118)
 
 Status: done
@@ -69,8 +77,8 @@ so that **je peux ouvrir l’app et accéder aux zones principales (navigation, 
 
 ### References
 
-- Source: `_bmad-output/planning-artifacts/epics/epic-17.md` (Story 17.1 / FR118)
-- Source: `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md` (breakpoints + stratégie)
+- Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` (Story 17.1 / FR118)
+- Source: `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md` (breakpoints + stratégie)
 - Code: `frontend/src/components/layout/Dashboard.tsx` (3 panneaux, collapse/expand) ; `frontend/src/components/shared/ResizablePanels.tsx` ; `frontend/src/components/layout/MainLayout.tsx`
 
 ## Dev Agent Record
@@ -108,7 +116,7 @@ GPT-5.2 (Cursor)
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/17-1-shell-responsive-breakpoints-layout-320px-fr118.md`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-shell-responsive-et-breakpoints-layout-utilisable-plan.md`
 - `frontend/src/components/layout/MainLayout.tsx`
 - `frontend/src/components/layout/MainLayout.responsive.test.tsx`
 - `frontend/src/components/layout/Dashboard.tsx`
@@ -120,3 +128,25 @@ GPT-5.2 (Cursor)
 
 - **2026-04-08 — Code review (AI):** tests responsive 375/1024 + accès graphe mobile ; `ResizablePanels` sans persistance LS hors desktop + remount par `viewportMode` ; assouplissement `Header` pour viewports étroits.
 
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **utilisateur sur mobile ou tablette**,
+I want **un agencement qui s’adapte à la largeur du viewport (≥320px) sans débordement horizontal global**,
+So that **je peux ouvrir l’app et accéder aux zones principales (navigation, graphe, contexte) de façon prévisible**.
+
+**Acceptance Criteria:**
+
+**Given** une largeur viewport 320px, 375px, 768px et 1024px  
+**When** je charge l’application authentifiée sur un dialogue / graphe  
+**Then** aucun scroll horizontal **sur le document entier** pour le shell principal (exceptions localisées acceptées dans le canvas si documentées)  
+**And** les zones critiques (header / accès graphe / ouverture panneaux) restent atteignables
+
+**Given** un viewport desktop large  
+**When** je redimensionne au-dessus du breakpoint « large »  
+**Then** le layout desktop actuel (3 colonnes ou équivalent) est **préservé** — pas de régression visuelle majeure
+
+**Précision :** Définir en implémentation les breakpoints exacts (alignés sur `responsive-design-accessibility.md` une fois mis à jour).
+
+**References:** FR118, NFR-P4, UX responsive spec
+
+---

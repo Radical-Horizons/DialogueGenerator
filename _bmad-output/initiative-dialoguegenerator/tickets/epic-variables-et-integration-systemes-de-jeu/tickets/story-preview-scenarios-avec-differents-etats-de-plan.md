@@ -1,3 +1,11 @@
+---
+title: Preview scénarios avec différents états de variables (FR92)
+type: feature
+ticket: 4
+created: '2026-06-10'
+status: done
+---
+
 # Story 9.4: Preview scénarios avec différents états de variables
 
 Status: done
@@ -68,8 +76,8 @@ So that **je peux tester comment le dialogue se comporte selon les valeurs des f
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-09.md` — Story 9.4, FR92, NFR-P3]
-- [Source: `_bmad-output/implementation-artifacts/9-3-définir-effets-déclenchés-par-choix-joueur-set-variable-unlock-flag-fr91.md` — simulation effets, fichiers touchés]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-09.md` — Story 9.4, FR92, NFR-P3]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-variables-et-integration-systemes-de-jeu/tickets/story-definir-effets-declenches-par-choix-joueur-set-plan.md` — simulation effets, fichiers touchés]
 - [Source: `_bmad-output/project-context.md` — documents vs graphe, stack, tests]
 - [Source: `frontend/src/store/graphViewStore.ts` — `visibilityEvalState`, `applyChoiceEffectsSimulation`]
 
@@ -200,9 +208,70 @@ Aucun incident bloquant ; pytest / Vitest / ESLint exécutés avec succès sur p
 - `services/dialogue_preview_eval.py`
 - `tests/services/test_dialogue_preview_eval.py`
 - `tests/api/test_documents_preview.py`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 
 - 2026-04-18 : Story 9.4 — mode Preview scénario (UI + store + API documents preview), tests pytest/vitest.
 - 2026-04-18 : Code review — alerte catalogue flags + garde NaN réputation (`DialoguePreviewPanel`) ; renommage helper bannière (`DialoguePreviewBanner`).
+
+## Critères de l'épic (epics v6, epic-09.md)
+
+As a **utilisateur créant des dialogues**,
+I want **preview des scénarios avec différents états de variables**,
+So that **je peux tester comment le dialogue se comporte selon les valeurs des flags et variables**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec conditions et effets sur les flags
+**When** j'ouvre "Preview scénario"
+**Then** un panneau s'affiche avec liste des flags du dialogue
+**And** je peux définir les valeurs initiales des flags pour le preview
+
+**Given** je définis les valeurs des flags (ex: hasMetAkthar=true, reputationAkthar=50)
+**When** je lance le preview
+**Then** le graphe s'affiche avec les nœuds visibles selon les conditions
+**And** les nœuds avec conditions non remplies sont grisés ou masqués
+**And** un indicateur affiche "Preview mode - État: hasMetAkthar=true, reputationAkthar=50"
+
+**Given** je navigue dans le preview en sélectionnant des choix
+**When** je sélectionne un choix avec effets
+**Then** les effets sont appliqués (flags mis à jour)
+**And** les nœuds suivants sont mis à jour selon les nouvelles valeurs de flags
+**And** un historique s'affiche "Effets appliqués: reputationAkthar += 10 (50 → 60)"
+
+**Given** je change les valeurs initiales des flags dans le preview
+**When** je modifie "reputationAkthar" de 50 à 30
+**Then** le graphe se met à jour immédiatement
+**And** les nœuds avec condition "reputationAkthar >= 50" deviennent invisibles
+
+**Given** je compare deux scénarios
+**When** j'ouvre "Comparer scénarios"
+**Then** je peux définir deux états de flags différents (scénario A et B)
+**And** les deux graphes sont affichés côte à côte
+**And** les différences sont surlignées (nœuds visibles dans A mais pas B, etc.)
+
+**Given** je preview un dialogue complexe avec plusieurs branches conditionnelles
+**When** le preview est lancé
+**Then** un rapport s'affiche "X nœuds accessibles, Y nœuds masqués par conditions"
+**And** je peux voir quels nœuds sont inaccessibles et pourquoi (condition non remplie)
+
+**Given** je quitte le preview
+**When** je ferme le panneau preview
+**Then** le graphe revient à l'état normal (tous nœuds visibles)
+**And** les modifications de flags dans le preview ne sont pas sauvegardées
+
+**Technical Requirements:**
+
+- Backend : Endpoint `/api/v1/dialogues/{id}/preview` (POST) avec état flags initial retourne graphe avec visibilité nœuds
+- Service : `DialoguePreviewService` avec méthode `preview_dialogue(dialogue_id, flag_states)` pour simulation
+- Évaluation conditions : `ConditionEvaluatorService` pour évaluer conditions selon état flags
+- Exécution effets : `EffectExecutionService` pour appliquer effets et mettre à jour état flags
+- Frontend : Composant `DialoguePreviewPanel.tsx` avec sélecteur flags + graphe preview + historique effets
+- Comparaison : Mode side-by-side pour comparer deux scénarios (optionnel, V1.5+)
+- Performance : Preview <200ms pour dialogues <100 nœuds, <1s pour 500+ nœuds
+- Tests : Unit (évaluation conditions), Integration (API preview), E2E (workflow preview)
+
+**References:** FR92 (preview scénarios), Story 9.2 (conditions), Story 9.3 (effets), Story 9.1 (variables/flags), NFR-P3 (API Response <200ms)
+
+---

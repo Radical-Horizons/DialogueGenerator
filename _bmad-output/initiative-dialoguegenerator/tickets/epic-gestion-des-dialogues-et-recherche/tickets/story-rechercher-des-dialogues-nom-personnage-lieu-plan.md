@@ -1,13 +1,14 @@
 ---
-title: 'Story 8.2 — Rechercher des dialogues (nom, personnage, réplique) (FR81)'
-type: 'feature'
+title: Story 8.2 — Rechercher des dialogues (nom, personnage, réplique) (FR81)
+type: feature
+ticket: 2
 created: '2026-08-03'
-status: 'done'
-baseline_commit: '3ab4c50414741f82642abf4ab5ed552a6c274d0d'
+status: done
+baseline_revision: 3ab4c50414741f82642abf4ab5ed552a6c274d0d
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-1-lister-tous-les-dialogues-fr80.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-lister-tous-les-dialogues-du-systeme-fr80-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -97,34 +98,86 @@ Client-side + extraction listing (pas endpoint/index) : l'endpoint parse déjà 
 **Extraction backend (source des champs cherchables)**
 
 - Point d'entrée : extraction personnages + texte en une passe sur le JSON déjà parsé.
-  [`unity_dialogues.py:106`](../../api/routers/unity_dialogues.py#L106)
+  [`unity_dialogues.py:106`](../../../../../api/routers/unity_dialogues.py#L106)
 
 - Câblage dans la boucle de listing (uniquement si nœuds parsables → None sinon).
-  [`unity_dialogues.py:296`](../../api/routers/unity_dialogues.py#L296)
+  [`unity_dialogues.py:296`](../../../../../api/routers/unity_dialogues.py#L296)
 
 - Champs exposés sur la métadonnée renvoyée.
-  [`unity_dialogues.py:332`](../../api/routers/unity_dialogues.py#L332)
+  [`unity_dialogues.py:332`](../../../../../api/routers/unity_dialogues.py#L332)
 
 **Contrat API**
 
 - Schéma Pydantic : `speakers` / `search_text` optionnels.
-  [`dialogue.py:707`](../../api/schemas/dialogue.py#L707)
+  [`dialogue.py:707`](../../../../../api/schemas/dialogue.py#L707)
 
 - Miroir TypeScript aligné.
-  [`api.ts:543`](../../frontend/src/types/api.ts#L543)
+  [`api.ts:543`](../../../../../frontend/src/types/api.ts#L543)
 
 **Recherche client-side (comportement FR81)**
 
 - Prédicat étendu : nom + personnage + réplique, trim + casse.
-  [`useDialogueListData.ts:98`](../../frontend/src/hooks/useDialogueListData.ts#L98)
+  [`useDialogueListData.ts:98`](../../../../../frontend/src/hooks/useDialogueListData.ts#L98)
 
 - Affichage des personnages sur l'item (borné « +N »).
-  [`UnityDialogueItem.tsx:150`](../../frontend/src/components/unityDialogues/UnityDialogueItem.tsx#L150)
+  [`UnityDialogueItem.tsx:150`](../../../../../frontend/src/components/unityDialogues/UnityDialogueItem.tsx#L150)
 
 **Tests (support)**
 
 - Backend : extraction speakers/search_text + edge cases.
-  [`test_unity_dialogues.py:358`](../../tests/api/test_unity_dialogues.py#L358)
+  [`test_unity_dialogues.py:358`](../../../../../tests/api/test_unity_dialogues.py#L358)
 
 - Front : match personnage/réplique, sous-chaîne, casse, champs null, trim.
-  [`useDialogueListData.test.ts:109`](../../frontend/src/hooks/useDialogueListData.test.ts#L109)
+  [`useDialogueListData.test.ts:109`](../../../../../frontend/src/hooks/useDialogueListData.test.ts#L109)
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur gérant des dialogues**,
+I want **rechercher des dialogues par nom, personnage, lieu, ou thème**,
+So that **je peux trouver rapidement un dialogue spécifique parmi des centaines**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai créé plusieurs dialogues avec différents personnages, lieux, et thèmes
+**When** je saisis "Akthar" dans la barre de recherche
+**Then** tous les dialogues contenant "Akthar" (nom ou personnage) sont affichés
+**And** la recherche est insensible à la casse
+**And** la recherche se déclenche en temps réel (pas besoin de cliquer "Rechercher")
+
+**Given** je recherche par lieu (ex: "Port de Valdris")
+**When** je saisis le nom du lieu
+**Then** tous les dialogues référençant ce lieu sont affichés
+**And** la recherche s'effectue dans les métadonnées du dialogue (personnages, lieux, thèmes)
+
+**Given** je recherche par thème (ex: "trahison")
+**When** je saisis le thème
+**Then** tous les dialogues avec ce thème sont affichés
+**And** la recherche s'effectue dans les tags/métadonnées du dialogue
+
+**Given** je combine plusieurs critères de recherche (nom + personnage)
+**When** je saisis "Akthar Port de Valdris"
+**Then** seuls les dialogues contenant à la fois "Akthar" ET "Port de Valdris" sont affichés
+**And** la recherche supporte les opérateurs booléens (AND par défaut)
+
+**Given** aucun dialogue ne correspond à ma recherche
+**When** je lance la recherche
+**Then** un message s'affiche "Aucun dialogue trouvé pour '[terme]'"
+**And** un bouton "Réinitialiser recherche" permet de revenir à la liste complète
+
+**Given** la recherche retourne beaucoup de résultats
+**When** les résultats sont affichés
+**Then** la pagination s'applique aux résultats de recherche
+**And** un indicateur affiche "X résultats trouvés"
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues/search` (GET) avec query params `q`, `character`, `location`, `theme`
+- Service : `DialogueSearchService` avec méthode `search_dialogues(query, filters)` pour recherche textuelle
+- Indexation : Utiliser index de recherche (voir Story 8.6) pour performance sur 1000+ dialogues
+- Frontend : Composant `DialogueSearchBar.tsx` avec input recherche + filtres avancés (personnage, lieu, thème)
+- Raccourci clavier : Touche "/" pour focus sur barre de recherche (existant partiellement)
+- Performance : Recherche <200ms même avec 1000+ dialogues (index requis)
+- Tests : Unit (recherche logique), Integration (API search), E2E (workflow recherche)
+
+**References:** FR81 (recherche dialogues), Story 8.6 (indexation), Story 8.1 (listing), NFR-P3 (API Response <200ms)
+
+---

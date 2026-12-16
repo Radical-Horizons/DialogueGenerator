@@ -1,3 +1,11 @@
+---
+title: Visualiser la structure de dialogue comme graphe (FR22)
+type: feature
+ticket: 1
+created: '2026-03-11'
+status: done
+---
+
 # Story 2.1: Visualiser la structure de dialogue comme graphe (FR22)
 
 Status: done
@@ -109,9 +117,9 @@ so that **je peux comprendre rapidement la structure narrative et les relations 
 
 ### Project Context Reference
 
-- [Source: _bmad-output/planning-artifacts/architecture/project-context-analysis.md] — Graph editor réactif pour centaines de nœuds (virtualisation), NFR-P1.
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.1] — Story 2.1 complète, critères d’acceptation, contraintes techniques.
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled.
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/project-context-analysis.md] — Graph editor réactif pour centaines de nœuds (virtualisation), NFR-P1.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.1] — Story 2.1 complète, critères d’acceptation, contraintes techniques.
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled.
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — Ligne 408 : `onlyRenderVisibleElements={false}`.
 
 ## Dev Agent Record
@@ -134,5 +142,52 @@ Cursor / BMAD code-review workflow
 
 - `frontend/src/components/graph/GraphCanvas.tsx` (modifié)
 - `frontend/src/__tests__/GraphCanvas.virtualization.test.tsx` (nouveau)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modifié)
-- `_bmad-output/implementation-artifacts/2-1-visualiser-la-structure-de-dialogue-comme-graphe-fr22.md` (modifié)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modifié)
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-visualiser-la-structure-de-dialogue-comme-graphe-plan.md` (modifié)
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **voir la structure de dialogue comme un graphe visuel (nœuds et connexions)**,
+So that **je peux comprendre rapidement la structure narrative et les relations entre les nœuds**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec plusieurs nœuds et connexions
+**When** j'ouvre l'éditeur de graphe
+**Then** le graphe s'affiche avec tous les nœuds visibles (format React Flow)
+**And** les connexions entre nœuds sont affichées comme des flèches (edges)
+**And** le graphe se rend en <1 seconde pour 500+ nœuds (NFR-P1)
+
+**Given** le graphe contient différents types de nœuds (dialogue, test, end)
+**When** le graphe est affiché
+**Then** chaque type de nœud a une couleur distincte (dialogue=bleu, test=orange, end=gris)
+**And** les nœuds affichent le texte du dialogue (preview) et le speaker
+
+**Given** le graphe est chargé
+**When** je visualise le graphe
+**Then** un minimap s'affiche en bas à droite montrant la vue d'ensemble
+**And** un background avec grille aide à la navigation visuelle
+
+**Given** le graphe est très large (500+ nœuds)
+**When** le graphe est rendu
+**Then** la virtualisation est activée (seuls les nœuds visibles sont rendus)
+**And** la performance reste fluide (<1s rendu initial, <100ms interactions)
+
+**Technical Requirements:**
+- Frontend : Composant `GraphCanvas.tsx` **existant** (`frontend/src/components/graph/GraphCanvas.tsx`) — à optimiser pour la virtualisation
+- Store : `useGraphStore` **existant** avec conversion Unity JSON → React Flow nodes/edges via API `/api/v1/unity-dialogues/graph/load`
+- Types nœuds : `DialogueNode`, `TestNode`, `EndNode` + `StableLabelSmoothStepEdge` **existants** dans `frontend/src/components/graph/nodes/` et `edges/`
+- Minimap : Composant `MiniMap` React Flow **déjà intégré** dans `GraphCanvas.tsx` avec couleurs par type nœud
+- Background : Composant `Background` React Flow avec grille **déjà intégré** dans `GraphCanvas.tsx`
+- Virtualisation : Activer `onlyRenderVisibleElements={true}` dans `GraphCanvas.tsx` (actuellement `false` — à passer en `true` pour 500+ nœuds)
+- Tests : Unit (conversion JSON → graph), Integration (rendu graphe), E2E (affichage graphe)
+
+**Dev Notes:**
+- ÉTENDRE `GraphCanvas.tsx` : passer `onlyRenderVisibleElements` à `true` pour la performance sur grands graphes. Tester la rétrocompatibilité avec les nœuds de dimensions variables.
+
+**Objectif US (vérification existant):** La visualisation graphe (nœuds, edges, Minimap, Background, types Dialogue/Test/End) est **déjà en place**. L’US vise un **enrichissement performance** : activer la virtualisation pour 500+ nœuds et valider NFR-P1.
+
+**References:** FR22 (visualisation graphe), NFR-P1 (Graph Rendering <1s), NFR-SC3 (Graph Scalability 100+ nodes)
+
+---

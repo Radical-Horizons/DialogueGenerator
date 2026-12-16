@@ -1,3 +1,11 @@
+---
+title: Télécharger fichiers JSON exportés (FR52)
+type: feature
+ticket: 4
+created: '2026-06-19'
+status: done
+---
+
 # Story 5.4: Télécharger fichiers JSON exportés (FR52)
 
 Status: done
@@ -119,10 +127,10 @@ so that **je peux transférer les dialogues vers Unity, les archiver ou les part
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-05.md` — Story 5.4, FR52]
-- [Source: `_bmad-output/implementation-artifacts/5-1-exporter-dialogue-single-vers-format-unity-json-fr49.md` — save-and-write, json_content]
-- [Source: `_bmad-output/implementation-artifacts/5-2-exporter-batch-plusieurs-dialogues-vers-unity-json-fr50.md` — exported[], BatchExportSummaryBanner]
-- [Source: `_bmad-output/implementation-artifacts/5-3-valider-json-exporté-contre-schéma-unity-custom-fr51.md` — pipeline validation inchangé]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-05.md` — Story 5.4, FR52]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-exporter-dialogue-single-vers-format-unity-json-plan.md` — save-and-write, json_content]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-exporter-batch-plusieurs-dialogues-vers-unity-plan.md` — exported[], BatchExportSummaryBanner]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-valider-json-exporte-contre-schema-unity-custom-plan.md` — pipeline validation inchangé]
 - [Source: `frontend/src/components/graph/graphEditorStandalone.ts` — downloadUnityExport]
 - [Source: `api/routers/graph_io.py` — SaveGraphResponse json_content]
 - [Source: `api/routers/gdd_notion_sync.py` — pattern ZIP Content-Disposition]
@@ -234,7 +242,7 @@ Composer (dev-story workflow)
 - `frontend/src/__tests__/useUnityExportDownload.test.ts` (new)
 - `frontend/src/__tests__/useGraphToolbar.unityExport.test.ts` (modified)
 - `frontend/src/__tests__/graphEditorStandalone.routeLoad.test.tsx` (modified)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modified)
 
 ## Change Log
 
@@ -245,3 +253,51 @@ Composer (dev-story workflow)
 
 - **Status:** done
 - **Completion note:** FR52 livré ; code-review HIGH/MEDIUM corrigés ; pytest 16 + Vitest 32 verts périmètre story.
+
+## Critères de l'épic (epics v6, epic-05.md)
+
+As a **utilisateur exportant des dialogues**,
+I want **télécharger les fichiers JSON exportés**,
+So that **je peux transférer les dialogues vers Unity ou les archiver**.
+
+**Acceptance Criteria:**
+
+**Given** un dialogue a été exporté vers Unity JSON
+**When** l'export est terminé
+**Then** un bouton "Télécharger" s'affiche avec le nom du fichier
+**And** je peux cliquer pour télécharger le fichier JSON
+
+**Given** je télécharge un fichier JSON exporté
+**When** je clique sur "Télécharger"
+**Then** le fichier JSON est téléchargé avec nom "[dialogue-title].json"
+**And** le fichier contient le JSON Unity formaté (indenté, UTF-8)
+**And** le téléchargement se fait sans erreur
+
+**Given** j'ai exporté plusieurs dialogues en batch
+**When** l'export batch est terminé
+**Then** un bouton "Télécharger tous" s'affiche
+**And** je peux télécharger tous les fichiers JSON en une archive ZIP
+**And** l'archive contient tous les fichiers avec noms organisés
+
+**Given** je configure les options de téléchargement
+**When** j'ouvre "Options téléchargement"
+**Then** je peux choisir : format (JSON individuel ou ZIP), nom fichiers, compression
+**And** les options sont sauvegardées pour prochains téléchargements
+
+**Given** un fichier JSON est très volumineux (>10MB)
+**When** je télécharge le fichier
+**Then** un indicateur de progression s'affiche "Téléchargement en cours..."
+**And** le téléchargement se fait sans timeout (gestion fichiers volumineux)
+
+**Technical Requirements:**
+
+- Backend : Endpoint `/api/v1/dialogues/{id}/download` (GET) retourne fichier JSON avec headers download
+- Batch : Endpoint `/api/v1/dialogues/batch-download` (POST) retourne archive ZIP avec tous les fichiers
+- Frontend : Fonction `downloadJSON(filename, content)` avec création blob + trigger download
+- ZIP : Bibliothèque JSZip pour création archive ZIP côté frontend (ou backend si préféré)
+- Headers : `Content-Disposition: attachment; filename="..."` pour forcer téléchargement
+- Tests : Unit (download logic), Integration (API download), E2E (workflow download)
+
+**References:** FR52 (télécharger fichiers), Story 5.1 (export single), Story 5.2 (batch export)
+
+---

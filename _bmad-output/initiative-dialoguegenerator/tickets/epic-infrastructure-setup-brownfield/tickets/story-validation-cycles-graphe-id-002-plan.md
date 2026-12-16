@@ -1,3 +1,11 @@
+---
+title: Validation cycles graphe (ID-002)
+type: feature
+ticket: 6
+created: '2026-01-19'
+status: done
+---
+
 # Story 0.6: Validation cycles graphe (ID-002)
 
 Status: done
@@ -169,7 +177,7 @@ So that **je peux décider consciemment si les cycles sont intentionnels (dialog
 
 ### Références techniques
 
-**Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.6`**
+**Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.6`**
 - Story complète avec acceptance criteria et technical requirements
 
 **Source: `services/graph_validation_service.py#_validate_cycles` (ligne 310-355)**
@@ -203,7 +211,7 @@ So that **je peux décider consciemment si les cycles sont intentionnels (dialog
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.6`] Story complète avec requirements
+- [Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.6`] Story complète avec requirements
 - [Source: ID-002] Architecture Decision : Validation cycles warning non-bloquant
 - [Source: `services/graph_validation_service.py#_validate_cycles`] Méthode existante à étendre
 - [Source: `api/routers/graph.py#validate_graph`] Endpoint existant à étendre
@@ -270,3 +278,45 @@ So that **je peux décider consciemment si les cycles sont intentionnels (dialog
 - `tests/api/test_graph_validate.py` - Tests intégration API cycles (3 tests)
 - `frontend/src/__tests__/graphStore.test.ts` - Tests unitaires frontend cycles intentionnels (11 tests)
 - `e2e/graph-cycle-validation.spec.ts` - Tests E2E validation cycles (5 tests API actifs, 4 tests UI skip)
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur créant des dialogues**,
+I want **être averti si mon graphe contient des cycles (boucles)**,
+So that **je peux décider consciemment si les cycles sont intentionnels (dialogues récursifs) ou des erreurs**.
+
+**Acceptance Criteria:**
+
+**Given** un graphe de dialogue avec un cycle (nœud A → B → C → A)
+**When** je sauvegarde ou lance une validation
+**Then** un warning non-bloquant s'affiche "Cycle détecté : A → B → C → A"
+**And** les nœuds du cycle sont surlignés dans le graphe (couleur orange)
+**And** je peux continuer à travailler (pas de blocage)
+
+**Given** un graphe avec plusieurs cycles
+**When** la validation détecte les cycles
+**Then** tous les cycles sont listés dans le warning
+**And** chaque cycle est cliquable pour zoomer sur les nœuds concernés
+
+**Given** un cycle intentionnel (dialogue récursif "Boucle de conversation")
+**When** je vois le warning
+**Then** je peux marquer le cycle comme "intentionnel" (checkbox)
+**And** le warning ne réapparaît plus pour ce cycle spécifique
+**And** le cycle est toujours validé structurellement (pas d'erreur)
+
+**Given** un graphe sans cycles
+**When** je lance une validation
+**Then** aucun warning cycle n'est affiché
+**And** la validation structurelle continue normalement (orphans, START, etc.)
+
+**Technical Requirements:**
+- Backend : Service `services/validation_service.py` avec fonction `detect_cycles(graph)` (algorithme DFS)
+- API : Endpoint `/api/v1/dialogues/{id}/validate` retourne `{cycles: [...], orphans: [...], ...}`
+- Frontend : Composant `ValidationPanel.tsx` affiche warnings cycles avec highlight graphe
+- Algorithme : DFS (Depth-First Search) pour détecter cycles dans graphe orienté
+- Highlight : React Flow `node.style` pour surligner nœuds cycles (couleur orange)
+- Tests : Unit (détection cycles), Integration (validation API), E2E (warning affiché)
+
+**References:** ID-002 (Architecture Document), FR36-48 (validation structurelle), NFR-R1 (Zero Blocking Bugs)
+
+---

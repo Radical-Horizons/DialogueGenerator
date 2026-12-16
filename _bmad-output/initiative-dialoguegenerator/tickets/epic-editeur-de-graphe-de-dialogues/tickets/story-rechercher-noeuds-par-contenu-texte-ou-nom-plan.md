@@ -1,3 +1,11 @@
+---
+title: Rechercher nœuds par contenu texte ou nom speaker (FR28)
+type: feature
+ticket: 7
+created: '2026-03-12'
+status: done
+---
+
 # Story 2.7: Rechercher nœuds par contenu texte ou nom speaker (FR28)
 
 Status: done
@@ -113,7 +121,7 @@ so that **je peux trouver rapidement des nœuds spécifiques dans de grands grap
 ### Project Context Reference
 
 - [Source: _bmad-output/project-context.md] — Stack frontend (React 18, TypeScript, Zustand, React Flow 11.11), tests Vitest/RTL/Playwright, pas de logique métier hors store/API.
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.7] — Story 2.7 complète, AC, contraintes techniques, FR28, NFR-A1, Story 2.8 (jump to node).
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.7] — Story 2.7 complète, AC, contraintes techniques, FR28, NFR-A1, Story 2.8 (jump to node).
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — highlightedNodeIds (l.126), setHighlightedNodes (l.36, 71), focus-generated-node (l.85–92, 191–193), isHighlighted (l.221).
 - [Source: frontend/src/store/slices/uiSlice.ts] — setHighlightedNodes, highlightedNodeIds.
 - [Source: frontend/src/store/types/graphState.ts] — highlightedNodeIds, setHighlightedNodes dans GraphState.
@@ -153,3 +161,57 @@ so that **je peux trouver rapidement des nœuds spécifiques dans de grands grap
 - frontend/src/__tests__/graphStore.search.test.ts (nouveau)
 - frontend/src/__tests__/GraphSearchBar.test.tsx (nouveau)
 - frontend/src/__tests__/GraphEditor.keyboard.test.tsx (Story 2.7 test Ctrl+F/Escape)
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **rechercher des nœuds par contenu texte ou nom du speaker**,
+So that **je peux trouver rapidement des nœuds spécifiques dans de grands graphes**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** j'ouvre la barre de recherche (Ctrl+F ou bouton "Rechercher")
+**Then** un champ de recherche s'affiche en haut du graphe
+**And** je peux saisir du texte pour rechercher
+
+**Given** je recherche un texte (ex: "bonjour")
+**When** je saisis "bonjour" dans la recherche
+**Then** tous les nœuds contenant "bonjour" dans leur texte sont surlignés (highlight)
+**And** un compteur s'affiche "3 résultats trouvés"
+**And** je peux naviguer entre les résultats (boutons Précédent/Suivant)
+
+**Given** je recherche par nom de speaker (ex: "Akthar")
+**When** je saisis "Akthar" dans la recherche
+**Then** tous les nœuds avec speaker "Akthar" sont surlignés
+**And** le graphe se centre automatiquement sur le premier résultat
+
+**Given** je recherche avec plusieurs critères
+**When** je recherche "bonjour" ET speaker "Akthar"
+**Then** seuls les nœuds correspondant aux deux critères sont surlignés
+**And** les résultats sont filtrés en temps réel (pas besoin de valider)
+
+**Given** je ferme la recherche (Escape ou bouton Fermer)
+**When** la recherche est fermée
+**Then** tous les highlights sont supprimés
+**And** le graphe revient à l'état normal
+
+**Technical Requirements:**
+- Frontend : **CRÉER** composant `GraphSearchBar.tsx` dans `frontend/src/components/graph/` — champ recherche + filtres (texte, speaker), boutons Précédent/Suivant
+- Store : **CRÉER** action `useGraphStore.searchNodes(query, filters)` dans `graphStore.ts` — recherche dans `nodes` du store, retourne les IDs correspondants
+- Highlight : `useGraphStore.setHighlightedNodes(nodeIds)` **existant** dans `graphStore.ts:2147` — réutiliser pour surligner les résultats
+- Navigation résultats : `fitView({ nodes: [node], duration: 400, padding: 0.3 })` — réutiliser le mécanisme de `GraphCanvasInner` via l'event `focus-generated-node` ou équivalent
+- Keyboard : **ÉTENDRE** `useKeyboardShortcuts` — ajouter `ctrl+f` pour ouvrir/fermer la recherche
+- Tests : Unit (logique searchNodes), Integration (highlight résultats), E2E (workflow recherche)
+
+**Dev Notes:**
+- CRÉER `GraphSearchBar.tsx` (nouveau composant, aucun similaire dans `frontend/src/components/graph/`).
+- CRÉER `searchNodes` dans `graphStore.ts` — logique purement côté client (filtrer `state.nodes` sur `data.line` et `data.speaker`), pas d'appel backend.
+- RÉUTILISER `setHighlightedNodes` + `highlightedNodeIds` **existants** pour le rendu highlight dans `GraphCanvas.tsx:142`.
+- RÉUTILISER le mécanisme `focus-generated-node` / `fitView` existant pour centrer sur les résultats.
+
+**Objectif US (vérification existant):** **Nouvelle fonctionnalité.** Aucune barre de recherche nœuds ni action `searchNodes` aujourd’hui. Réutilisation de l’existant uniquement pour highlight et focus (setHighlightedNodes, focus-generated-node).
+
+**References:** FR28 (recherche nœuds), NFR-A1 (Keyboard Navigation 100%), Story 2.8 (jump to node)
+
+---

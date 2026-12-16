@@ -1,3 +1,11 @@
+---
+title: Backend document – GET/PUT, revision, 409
+type: feature
+ticket: 2
+created: '2026-01-30'
+status: done
+---
+
 # Story 16.2: Backend document – GET/PUT, revision, 409
 
 Status: done
@@ -77,9 +85,9 @@ so that **le backend soit le propriétaire du document canonique et que les conf
 
 ### Architecture & conformité
 
-- **ADR-008** : `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md` — Backend : GET /documents/{path|id} → { document, schemaVersion, revision } ; PUT /documents/{path|id} avec { document, revision } → { revision, validationReport } ; conflit → 409 + dernier état.
+- **ADR-008** : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` — Backend : GET /documents/{path|id} → { document, schemaVersion, revision } ; PUT /documents/{path|id} avec { document, revision } → { revision, validationReport } ; conflit → 409 + dernier état.
 - **Pipeline** : `docs/architecture/pipeline-unity-backend-front-architecture.md` — Backend valide et normalise sans casser choiceId, ordre choices[], node.id.
-- **Objectifs / contraintes** : `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression, priorité absolue.
+- **Objectifs / contraintes** : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression, priorité absolue.
 
 ### Stack & librairies
 
@@ -110,9 +118,9 @@ so that **le backend soit le propriétaire du document canonique et que les conf
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md – ADR-008 Backend]
-- [Source: _bmad-output/planning-artifacts/epics/epic-16.md – Story 16.2, GARDE-FOUS]
-- [Source: _bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md – ADR-008 Backend]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-16.md – Story 16.2, GARDE-FOUS]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md]
 - [Source: docs/architecture/pipeline-unity-backend-front-architecture.md]
 - [Source: docs/architecture/validation-et-mise-en-place-decisions.md]
 - [Source: api/utils/unity_schema_validator.py – validate_unity_json_structured]
@@ -144,8 +152,8 @@ so that **le backend soit le propriétaire du document canonique et que les conf
 - tests/api/test_documents.py (nouveau)
 - tests/api/utils/test_unity_schema_validator.py (fix cache test_load_unity_schema_not_found)
 - .gitignore (ajustement ignore, hors périmètre story)
-- _bmad-output/implementation-artifacts/sprint-status.yaml (16-2 → in-progress puis review)
-- _bmad-output/implementation-artifacts/16-2-backend-document-get-put-revision-409.md (checkboxes, status, Dev Agent Record, File List)
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml (16-2 → in-progress puis review)
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/tickets/story-backend-document-get-put-revision-409-plan.md (checkboxes, status, Dev Agent Record, File List)
 
 ### Change Log
 
@@ -160,7 +168,7 @@ so that **le backend soit le propriétaire du document canonique et que les conf
 
 ### Git vs File List
 
-- **Fichiers modifiés (git)** : `.gitignore`, `_bmad-output/implementation-artifacts/16-2-backend-document-get-put-revision-409.md`, `sprint-status.yaml`, `api/main.py`, `tests/api/utils/test_unity_schema_validator.py`
+- **Fichiers modifiés (git)** : `.gitignore`, `_bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/tickets/story-backend-document-get-put-revision-409-plan.md`, `sprint-status.yaml`, `api/main.py`, `tests/api/utils/test_unity_schema_validator.py`
 - **Fichiers non suivis (git)** : `api/routers/documents.py`, `api/schemas/documents.py`, `tests/api/test_documents.py`
 - **File List (story)** : api/schemas/documents.py, api/routers/documents.py, api/main.py, tests/api/test_documents.py, tests/api/utils/test_unity_schema_validator.py, sprint-status, story file
 - **Écart constaté** : `.gitignore` est modifié mais n'apparaît pas dans la File List de la story.
@@ -236,3 +244,40 @@ AC 1–5 et tâches marquées [x] sont couverts par le code et les tests ; les 2
 - [x] Fichiers modifiés (ex. .gitignore) reflétés dans la File List
 
 **Autofix appliqué (2026-01-30)** : L1 (ValidationMode dupliqué supprimé), L2 (test GET document_id vide ajouté), L3 (ensure_ascii=False dans _write_meta), L4 (TODO validateur mis à jour), M1 (File List + Completion Notes), M2 (note non-régression).
+
+## Critères de l'épic (epics v6, epic-16.md)
+
+As a **frontend ou client API**,
+I want **des endpoints GET/PUT par document avec revision et gestion des conflits (409)**,
+So that **le backend soit le propriétaire du document canonique et que les conflits soient gérés proprement**.
+
+**Acceptance Criteria (conforme ADR-008) :**
+
+**Given** un endpoint GET document existe (ex. GET /documents/{id})
+**When** j’appelle GET
+**Then** la réponse contient `{ document, schemaVersion, revision }`
+**And** le backend ne reconstruit pas le document à partir d’un graphe UI ; il sert le document persisté
+
+**Given** un endpoint PUT document existe (ex. PUT /documents/{id}) avec payload `{ document, revision }`
+**When** j’envoie un document valide (v1.1.0, choiceId présents) avec la revision courante
+**Then** le backend valide et normalise le document sans casser choiceId, ordre des choices[], node.id
+**And** la réponse contient `{ revision, validationReport }` (validationReport : liste d’erreurs structurées, ex. code + message)
+**And** en cas de conflit (revision obsolète), le backend retourne 409 + dernier état
+
+**Given** un client envoie un payload contenant nodes/edges (ancien contrat) au lieu du document
+**When** le backend reçoit la requête PUT
+**Then** le backend refuse la requête (ex. 400) avec erreur structurée indiquant que seul le document canonique est accepté (pas de rétrocompatibilité)
+
+**Given** la validation distingue draft (non bloquant, autosave autorisé) et export (bloquant)
+**When** une validation échoue en mode draft
+**Then** les erreurs sont structurées mais n’empêchent pas la sauvegarde draft
+**When** une validation échoue en mode export
+**Then** l’export est refusé avec erreurs structurées
+
+**Technical Requirements:**
+- Backend : Endpoints (cible P0) GET /documents/{id}, PUT /documents/{id} ; persistance document ; revision ; 409 sur conflit. Pas de support de l’ancien contrat nodes/edges.
+- Backend : Ne jamais reconstruire le document à partir d’un graphe UI ; valider/normaliser le document reçu. validationReport : structure cohérente (ex. erreurs[].{ code, message, path }).
+
+**Dev Notes:** Jalon 1 – Backend document. API parle uniquement en « document canonique » ; pas d’échange nodes/edges ; pas de rétrocompatibilité. Référence : ADR-008 Backend, Constraints.
+
+---

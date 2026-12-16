@@ -668,7 +668,7 @@ Alignement ADR-007 (mutations graphe via store) et ADR-008 (projection document)
 - Unit : `mergeNodeEditorForm`, `nodeTargetLabel`, `ConnectionTargetSelect` (RTL).  
 - E2E : `e2e/graph-connection-target-dropdown.spec.ts` (seed API → Dashboard → combobox « Nœud suivant » → `Fin (END)` → save → GET document).
 
-**Artifact suivi implémentation :** `_bmad-output/implementation-artifacts/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`  
+**Artifact suivi implémentation :** `_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`  
 **Miroir technique `docs/` (optionnel) :** `docs/architecture/adr-graph-connection-targets-ui-shell.md`
 
 ---

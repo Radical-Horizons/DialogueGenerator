@@ -1,3 +1,11 @@
+---
+title: Parcourir entités GDD disponibles (personnages, lieux, régions, thèmes) (FR11)
+type: feature
+ticket: 1
+created: '2026-03-15'
+status: done
+---
+
 # Story 3.1: Parcourir entités GDD disponibles (personnages, lieux, régions, thèmes) (FR11)
 
 Status: done
@@ -69,7 +77,7 @@ so that **je peux découvrir et sélectionner le contexte narratif pertinent pou
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-03.md] — Story 3.1, FR11, NFR-P3, Technical Requirements.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md] — Story 3.1, FR11, NFR-P3, Technical Requirements.
 - [Source: docs/ ou .cursor/rules/] — backend_api.mdc, frontend.mdc pour patterns API et React.
 - [Source: frontend/src/api/context.ts] — signatures et types des appels contexte GDD.
 
@@ -116,5 +124,51 @@ so that **je peux découvrir et sélectionner le contexte narratif pertinent pou
 - frontend/src/api/context.ts
 - frontend/src/types/api.ts
 - api/routers/context.py
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- _bmad-output/implementation-artifacts/3-1-parcourir-entités-gdd-disponibles-personnages-lieux-régions-thèmes-fr11.md
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-parcourir-entites-gdd-disponibles-personnages-plan.md
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **parcourir les entités GDD disponibles (personnages, lieux, régions, thèmes)**,
+So that **je peux découvrir et sélectionner le contexte narratif pertinent pour mes dialogues**.
+
+**Acceptance Criteria:**
+
+**Given** je suis sur l'écran de sélection de contexte
+**When** j'ouvre le panneau "Contexte GDD"
+**Then** je vois des onglets pour chaque type d'entité : Personnages, Lieux, Régions, Objets, Espèces, Communautés, Thèmes
+**And** chaque onglet affiche la liste des entités disponibles avec nom et aperçu (résumé)
+
+**Given** je parcours la liste des personnages
+**When** je scroll dans la liste
+**Then** la liste se charge progressivement (pagination ou virtualisation pour 500+ entités)
+**And** chaque personnage affiche : nom, aperçu (résumé), icône si disponible
+**And** la recherche fonctionne en temps réel (filtre par nom)
+
+**Given** je sélectionne une entité (personnage, lieu, etc.)
+**When** je clique sur une entité
+**Then** un panneau de détails s'affiche avec : nom complet, résumé, sections GDD pertinentes
+**And** je peux voir le contenu complet de l'entité (expand/collapse sections)
+
+**Given** je recherche une entité spécifique
+**When** je saisis un nom dans la barre de recherche
+**Then** les résultats sont filtrés en temps réel (pas besoin de valider)
+**And** les résultats affichent le type d'entité (badge "Personnage", "Lieu", etc.)
+
+**Given** je consulte les entités GDD
+**When** le GDD est très volumineux (500+ pages)
+**Then** le chargement initial se fait en <200ms (NFR-P3)
+**And** la navigation reste fluide (<100ms latence)
+
+**Technical Requirements:**
+- Backend : Endpoints `/api/v1/context/characters` (GET), `/locations` (GET), `/regions` (GET), etc. avec pagination
+- Service : `ContextBuilder.get_characters()`, `get_locations()`, `get_regions()` (existant)
+- Frontend : Composant `GDDEntityBrowser.tsx` avec onglets + liste virtualisée (react-window)
+- Recherche : Filtrage côté frontend (debounce 300ms) + recherche backend si nécessaire
+- Détails : Modal `EntityDetailsModal.tsx` avec contenu GDD formaté (sections expand/collapse)
+- Tests : Unit (browse entités), Integration (API context), E2E (workflow browse)
+
+**References:** FR11 (browse GDD entities), NFR-P3 (API Response <200ms), Story 3.2 (sélection manuelle)
+
+---

@@ -1,3 +1,11 @@
+---
+title: Jump to nœud spécifique par ID ou nom (FR29)
+type: feature
+ticket: 8
+created: '2026-03-12'
+status: done
+---
+
 # Story 2.8: Jump to nœud spécifique par ID ou nom (FR29)
 
 Status: done
@@ -109,7 +117,7 @@ so that **je peux naviguer rapidement vers un nœud précis sans chercher manuel
 ### Project Context Reference
 
 - [Source: _bmad-output/project-context.md] — Stack frontend (React 18, TypeScript, Zustand, React Flow 11.11), tests Vitest/RTL/Playwright.
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.8] — Story 2.8 complète, AC, contraintes techniques, FR29, Story 2.7, NFR-A1.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.8] — Story 2.8 complète, AC, contraintes techniques, FR29, Story 2.7, NFR-A1.
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — focus-generated-node listener (l.85–92), setSelectedNode (l.36, 71), onNodeDoubleClick dispatch focus-generated-node (l.192–194).
 - [Source: frontend/src/components/graph/GraphCanvasInner.tsx] — handleFocusNode (fitView sur nodeId), lignes 56–92.
 - [Source: frontend/src/components/graph/GraphEditor.tsx] — useKeyboardShortcuts, ctrl+g (l.525) pour Génération IA ; ajouter ctrl+j pour Jump to Node.
@@ -129,7 +137,7 @@ so that **je peux naviguer rapidement vers un nœud précis sans chercher manuel
 - **Task 3:** `JumpToNodeModal.tsx` créé : input contrôlé, debounce 200 ms, liste suggestions (id + label), Enter / sélection liste → jumpToNode + onClose ; message "Nœud non trouvé" si aucun résultat et Enter ; Escape ferme ; aria-label et roles (dialog, listbox, option). Tests dans `JumpToNodeModal.test.tsx` (6 tests).
 - **Task 4:** GraphEditor : état `showJumpToNodeModal`, rendu `JumpToNodeModal`, raccourci `ctrl+j` (description "Aller à un nœud (Jump to Node)"). Test Ctrl+J / Escape dans `GraphEditor.keyboard.test.tsx`.
 - Réutilisation de `focus-generated-node` et `setSelectedNode` ; aucun changement à GraphCanvas/GraphCanvasInner. Ctrl+G inchangé (Génération IA).
-- **Code Review (AI):** Correctifs appliqués : entrée menu « Aller à un nœud (Ctrl+J) » dans Actions, Ctrl+J ajouté à la tooltip Raccourcis graphe, focus trap (Tab/Shift+Tab) et scroll into view dans JumpToNodeModal ; garde scrollIntoView pour JSDOM. Rapport : `_bmad-output/implementation-artifacts/code-review-2-8-jump-to-node-fr29.md`.
+- **Code Review (AI):** Correctifs appliqués : entrée menu « Aller à un nœud (Ctrl+J) » dans Actions, Ctrl+J ajouté à la tooltip Raccourcis graphe, focus trap (Tab/Shift+Tab) et scroll into view dans JumpToNodeModal ; garde scrollIntoView pour JSDOM. Rapport : `_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/code-review-2-8-jump-to-node-fr29.md`.
 
 ### File List
 
@@ -140,4 +148,57 @@ so that **je peux naviguer rapidement vers un nœud précis sans chercher manuel
 - frontend/src/__tests__/graphStore.jumpToNode.test.ts (nouveau)
 - frontend/src/__tests__/JumpToNodeModal.test.tsx (nouveau)
 - frontend/src/__tests__/GraphEditor.keyboard.test.tsx (describe Story 2.8 Ctrl+J)
-- _bmad-output/implementation-artifacts/code-review-2-8-jump-to-node-fr29.md (rapport code review)
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/code-review-2-8-jump-to-node-fr29.md (rapport code review)
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **sauter directement à un nœud spécifique par ID ou nom**,
+So that **je peux naviguer rapidement vers un nœud précis sans chercher manuellement**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** j'ouvre le panneau "Jump to Node" (Ctrl+G ou menu)
+**Then** un champ de saisie s'affiche pour ID ou nom de nœud
+**And** une liste de suggestions apparaît (autocomplete) avec nœuds correspondants
+
+**Given** je saisis un ID de nœud (ex: "node_abc123")
+**When** je valide (Enter)
+**Then** le graphe se centre automatiquement sur ce nœud
+**And** le nœud est sélectionné pour identification
+
+**Given** je saisis un nom de nœud (ex: "Opening Scene")
+**When** je valide
+**Then** le nœud correspondant est trouvé (recherche par displayName)
+**And** le graphe se centre sur ce nœud avec animation
+
+**Given** plusieurs nœuds correspondent au nom saisi
+**When** je saisis un nom ambigu (ex: "Scene 1")
+**Then** une liste de nœuds correspondants s'affiche
+**And** je peux sélectionner le nœud désiré dans la liste
+
+**Given** le nœud recherché n'existe pas
+**When** je saisis un ID/nom invalide
+**Then** un message d'erreur s'affiche "Nœud non trouvé"
+**And** le graphe reste inchangé
+
+**Technical Requirements:**
+- Frontend : **CRÉER** composant `JumpToNodeModal.tsx` dans `frontend/src/components/graph/` — champ recherche avec autocomplete sur les nœuds du store
+- Store : **CRÉER** action `useGraphStore.jumpToNode(nodeId)` dans `graphStore.ts` — appelle `setSelectedNode(nodeId)` puis dispatch event `focus-generated-node`
+- Navigation : Réutiliser le mécanisme **existant** `focus-generated-node` → `GraphCanvasInner:56-75` (`fitView({ nodes: [node], duration: 400, padding: 0.3 })`)
+- Highlight : `setSelectedNode(nodeId)` **existant** dans `graphStore.ts:1375` pour surligner le nœud cible
+- Keyboard : `ctrl+g` **déjà enregistré** dans `GraphEditor.tsx` (ouvre `AIGenerationPanel`) — utiliser un raccourci différent (ex: `ctrl+j`) ou supprimer le conflit
+- Tests : Unit (jumpToNode + focus event), Integration (navigation graphe), E2E (workflow jump)
+
+**Dev Notes:**
+- CRÉER `JumpToNodeModal.tsx` (aucun composant similaire existant dans `frontend/src/components/graph/`).
+- CRÉER `jumpToNode` dans `graphStore.ts` — wrapper léger sur `setSelectedNode` + dispatch `focus-generated-node`.
+- RÉUTILISER l'event `focus-generated-node` **existant** dans `GraphCanvasInner` — c'est exactement le mécanisme dont on a besoin.
+- **ATTENTION** : `ctrl+g` est déjà pris par l'AI Generation Panel dans `GraphEditor.tsx` — choisir `ctrl+j` pour jump.
+
+**Objectif US (vérification existant):** **Nouvelle fonctionnalité.** Pas de modal « Jump to Node » ni d’action `jumpToNode`. Réutilisation de `setSelectedNode` et de l’event `focus-generated-node` pour le centrage après sélection.
+
+**References:** FR29 (jump to node), Story 2.7 (recherche), NFR-A1 (Keyboard Navigation 100%)
+
+---

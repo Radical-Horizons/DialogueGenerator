@@ -1,3 +1,11 @@
+---
+title: Migration choiceId, tolérance minimale, refus sans choiceId
+type: feature
+ticket: 5
+created: '2026-02-09'
+status: done
+---
+
 # Story 16.5: Migration choiceId, tolérance minimale, refus sans choiceId
 
 Status: done
@@ -70,7 +78,7 @@ so that **la migration soit propre et le format courant soit strict (robustesse 
 ### Architecture & conformité
 
 - **ADR-008** : Migration one-shot pour choiceId ; tolérance minimale uniquement dans le chemin migration ; refus document sans choiceId pour schemaVersion >= 1.1.0 en flux normal (décision 5).
-- **Objectifs / contraintes** : `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression ; volume données à migrer = 0 (codebase + fixtures).
+- **Objectifs / contraintes** : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression ; volume données à migrer = 0 (codebase + fixtures).
 
 ### Stack & librairies
 
@@ -101,9 +109,9 @@ so that **la migration soit propre et le format courant soit strict (robustesse 
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md – ADR-008, décision 5 Migration / refus sans choiceId]
-- [Source: _bmad-output/planning-artifacts/epics/epic-16.md – Story 16.5, GARDE-FOUS]
-- [Source: _bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md – ADR-008, décision 5 Migration / refus sans choiceId]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-16.md – Story 16.5, GARDE-FOUS]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md]
 - [Source: docs/resources/dialogue-format.schema.json – schemaVersion 1.1.0, choices[].choiceId requis]
 - [Source: api/utils/unity_schema_validator.py – validate_unity_json_structured, _error_to_structured]
 - [Source: api/routers/documents.py – get_document, put_document]
@@ -134,5 +142,35 @@ so that **la migration soit propre et le format courant soit strict (robustesse 
 - api/routers/documents.py (_first_missing_choice_id_path, refus GET v1.1.0 sans choiceId)
 - tests/api/test_documents.py (test_get_document_v1_1_0_without_choice_id_returns_422)
 - frontend/src/store/graphStore.ts (gestion 422/400 missing_choice_id dans loadDialogueByDocumentId)
-- _bmad-output/implementation-artifacts/sprint-status.yaml (16-5 → in-progress puis review)
-- _bmad-output/implementation-artifacts/16-5-migration-choiceid-lecture-tolérante-refus-sans-choiceid.md (statut, tâches, Dev Agent Record)
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml (16-5 → in-progress puis review)
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/tickets/story-migration-choiceid-tolerance-minimale-refus-sans-plan.md (statut, tâches, Dev Agent Record)
+
+## Critères de l'épic (epics v6, epic-16.md)
+
+As a **système / opérateur**,
+I want **un outil one-shot pour ajouter choiceId aux documents existants, une tolérance minimale limitée à la migration, puis refus strict des docs sans choiceId pour schemaVersion >= 1.1.0**,
+So that **la migration soit propre et le format courant soit strict (robustesse d’abord)**.
+
+**Acceptance Criteria (conforme ADR-008) :**
+
+**Given** un outil one-shot (script ou commande) existe
+**When** je l’exécute sur des fichiers/fixtures existants
+**Then** chaque choice sans choiceId reçoit un choiceId stable (ex. UUID ou dérivé déterministe)
+**And** les documents sont écrits avec schemaVersion 1.1.0
+**And** l’outil est idempotent : les choiceId déjà présents ne sont pas modifiés
+
+**Given** la lecture (load document) en contexte de migration uniquement
+**When** un document ancien (sans choiceId ou schemaVersion < 1.1.0) est chargé par l’outil one-shot ou par un chemin dédié migration
+**Then** une tolérance minimale est appliquée (ex. génération choiceId à la volée pour permettre la migration) ; pas de tolérance en production pour les flux normaux
+
+**Given** un document avec schemaVersion >= 1.1.0 n’a pas de choiceId
+**When** il est chargé ou validé (flux normal, hors migration)
+**Then** le chargement/validation export refuse le document avec erreur structurée (pas de génération à la volée en production)
+
+**Technical Requirements:**
+- Outil one-shot : ajout choiceId à tous les choices des documents ciblés ; écriture schemaVersion 1.1.0 ; idempotent.
+- Backend / frontend : tolérance minimale uniquement dans le chemin de migration one-shot ; en production, refus strict pour tout document v1.1.0 sans choiceId.
+
+**Dev Notes:** Jalon 4 – Migration et durcissement. Pas de rétrocompatibilité ; tolérance minimale = migration uniquement. Référence : ADR-008 Migration, décision 5.
+
+---

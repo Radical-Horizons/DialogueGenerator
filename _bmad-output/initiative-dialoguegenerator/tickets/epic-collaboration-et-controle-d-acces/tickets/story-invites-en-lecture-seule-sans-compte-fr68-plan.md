@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.5 — Accès invité à l’interface (démo hors projet)'
-type: 'feature'
+title: Story 7.5 — Accès invité à l’interface (démo hors projet)
+type: feature
+ticket: 5
 created: '2026-07-17'
-baseline_commit: '35b8c19f6bd45cc73e691e82a82d70ccefe5c922'
-status: 'done'
+status: done
+baseline_revision: 35b8c19f6bd45cc73e691e82a82d70ccefe5c922
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-7-4-writers-creent-editent-et-suppriment-dialogues.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-writers-creent-editent-et-suppriment-dialogues-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -120,3 +121,42 @@ Choix produit (validés par défaut expert) : démo **appli entière** en lectur
 
 - Matrice I/O API
   [`test_guest_access.py:1`](../../../tests/api/test_guest_access.py#L1)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As a **invité (sans compte)**,
+I want **consulter un dialogue partagé via un lien**,
+So that **je peux lire le contenu sans risque de modification et sans créer de compte**.
+
+**Acceptance Criteria:**
+
+**Given** je suis writer propriétaire
+**When** je génère un "Lien invité lecture seule"
+**Then** un token URL est créé dans `share_links`
+**And** je peux copier l'URL (ex. `/guest/dialogues/{token}`)
+
+**Given** j'ouvre le lien invité sans être connecté
+**When** le token est valide et non expiré/révoqué
+**Then** le graphe s'affiche en **lecture seule**
+**And** indicateur "Mode invité — lecture seule"
+**And** export Unity autorisé (Epic 5)
+
+**Given** j'ouvre le lien invité
+**When** je tente d'éditer (drag nœud, save, génération LLM)
+**Then** actions bloquées (frontend + API 403)
+
+**Given** le propriétaire révoque le lien
+**When** l'invité recharge
+**Then** 404 / message "Lien expiré ou révoqué"
+
+**Technical Requirements:**
+
+- Table : `share_links` (migration 003)
+- Endpoints : `POST/DELETE /api/v1/dialogues/{id}/guest-link`, `GET /api/v1/guest/dialogues/{token}` (read-only)
+- Frontend : route `/guest/dialogues/:token`, GraphEditor mode readonly
+- **Pas** de rôle `viewer` en `users` — distinct de partage compte (7.6)
+- Tests : token valide/expiré/révoqué, readonly API, pas de mutation
+
+**References:** FR68, Story 7.4, Story 7.7
+
+---

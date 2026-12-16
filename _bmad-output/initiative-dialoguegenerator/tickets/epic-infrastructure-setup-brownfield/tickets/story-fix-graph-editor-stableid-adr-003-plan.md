@@ -1,3 +1,11 @@
+---
+title: Fix Graph Editor stableID (ADR-003)
+type: bugfix
+ticket: 1
+created: '2026-01-18'
+status: done
+---
+
 # Story 0.1: Fix Graph Editor stableID (ADR-003)
 
 Status: ready-for-dev
@@ -161,8 +169,8 @@ so that **le graphe ne se corrompe pas lors du renommage de dialogues et que les
 
 ### References
 
-- **ADR-003** : [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-003] - Graph Editor Fixes (DisplayName vs stableID)
-- **Epic 0 Story 0.1** : [Source: _bmad-output/planning-artifacts/epics/epic-00.md#Story-0.1] - Fix Graph Editor stableID
+- **ADR-003** : [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-003] - Graph Editor Fixes (DisplayName vs stableID)
+- **Epic 0 Story 0.1** : [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-00.md#Story-0.1] - Fix Graph Editor stableID
 - **NFR-R1** : Zero Blocking Bugs - Ce fix résout bug critique corruption graphe
 - **React Flow Documentation** : `node.id` doit être string unique pour connexions
 - **UUID RFC 4122** : Format UUID v4 standard pour identifiants uniques
@@ -178,3 +186,46 @@ so that **le graphe ne se corrompe pas lors du renommage de dialogues et que les
 ### Completion Notes List
 
 ### File List
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **développeur/utilisateur**,
+I want **que les nœuds du graphe utilisent stableID (UUID) au lieu de displayName comme identifiant**,
+So that **le graphe ne se corrompe pas lors du renommage de dialogues et que les connexions restent stables**.
+
+**Acceptance Criteria:**
+
+**Given** un dialogue existant avec des nœuds dans le graphe
+**When** je renomme le dialogue (displayName change)
+**Then** toutes les connexions parent/enfant restent intactes
+**And** le graphe se charge correctement sans erreurs
+
+**Given** un dialogue sans stableID (données legacy)
+**When** le dialogue est chargé dans l'éditeur
+**Then** un stableID (UUID) est généré automatiquement
+**And** le dialogue est sauvegardé avec le nouveau stableID
+
+**Given** un graphe avec plusieurs nœuds
+**When** je crée une connexion entre deux nœuds
+**Then** la connexion utilise les stableID des nœuds (pas displayName)
+**And** la connexion persiste après sauvegarde/chargement
+
+**Given** un dialogue avec displayName dupliqué
+**When** le graphe est rendu
+**Then** aucun conflit d'ID ne se produit (chaque nœud a un stableID unique)
+**And** tous les nœuds sont visibles et éditables
+
+**Technical Requirements:**
+- Modifier `frontend/src/components/graph/GraphEditor.tsx` pour utiliser `node.id = dialogue.stableID`
+- Créer fonction utilitaire `generateStableID()` si stableID manquant
+- Script migration données existantes (backup + génération UUID)
+- Tests unitaires : `generateStableID()` unicité
+- Tests intégration : Graph serialization/deserialization
+- Tests E2E : Renommer dialogue ne casse pas connexions
+
+**References:** ADR-003 (Architecture Document), NFR-R1 (Zero Blocking Bugs)
+
+---
+
+
+---

@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.1.2 — Filtrer les templates custom (FR55)'
-type: 'feature'
+title: Story 6.1.2 — Filtrer les templates custom (FR55)
+type: feature
+ticket: 12
 created: '2026-08-16'
-status: 'done'
-baseline_commit: '382140fa0c11de88a9592e0beff1d83b87b3a9ba'
+status: done
+baseline_revision: 382140fa0c11de88a9592e0beff1d83b87b3a9ba
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-1-1-creer-templates-custom-generation-dialogue-fr55.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-story-6-1-1-creer-des-templates-custom-de-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -85,32 +86,32 @@ Filtrage **client** sur `templates` déjà en mémoire. Pas de query param (Ask 
 **Filtre pur**
 
 - ET nom / catégorie / contexte, sous-chaîne insensible à la casse.
-  [`templateGroups.ts:58`](../../frontend/src/utils/templateGroups.ts#L58)
+  [`templateGroups.ts:58`](../../../../../frontend/src/utils/templateGroups.ts#L58)
 
 - Même clé que le groupement (« Sans catégorie »).
-  [`templateGroups.ts:17`](../../frontend/src/utils/templateGroups.ts#L17)
+  [`templateGroups.ts:17`](../../../../../frontend/src/utils/templateGroups.ts#L17)
 
 - Tokens GDD du snapshot, y compris tableaux de `contextSelections`.
-  [`templateGroups.ts:32`](../../frontend/src/utils/templateGroups.ts#L32)
+  [`templateGroups.ts:32`](../../../../../frontend/src/utils/templateGroups.ts#L32)
 
 **UI Mes templates**
 
 - Trois champs + datalist catégories ; wrap desktop (min 9rem).
-  [`PresetSelector.tsx:157`](../../frontend/src/components/generation/PresetSelector.tsx#L157)
+  [`PresetSelector.tsx:157`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L157)
 
 - Narrow : bouton Filtrer 44px, pas trois champs empilés dans la colonne.
-  [`PresetSelector.tsx:450`](../../frontend/src/components/generation/PresetSelector.tsx#L450)
+  [`PresetSelector.tsx:450`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L450)
 
 - Drawer plein écran (`NarrowOverlayDrawer`), pas d’overlay compressé.
-  [`PresetSelector.tsx:468`](../../frontend/src/components/generation/PresetSelector.tsx#L468)
+  [`PresetSelector.tsx:468`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L468)
 
 **Tests**
 
 - Matrice I/O + ET + Sans catégorie + contextSelections.
-  [`templateGroups.test.ts:52`](../../frontend/src/__tests__/templateGroups.test.ts#L52)
+  [`templateGroups.test.ts:52`](../../../../../frontend/src/__tests__/templateGroups.test.ts#L52)
 
 - RTL : 4 lignes matrice, ET, drawer narrow, filtres encore visibles si aucun match.
-  [`PresetSelector.test.tsx:254`](../../frontend/src/__tests__/PresetSelector.test.tsx#L254)
+  [`PresetSelector.test.tsx:254`](../../../../../frontend/src/__tests__/PresetSelector.test.tsx#L254)
 
 ### Review Findings
 

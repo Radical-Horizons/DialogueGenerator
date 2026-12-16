@@ -1,3 +1,11 @@
+---
+title: Appliquer opérations à nœuds sélectionnés (delete, tag, validate) (FR32)
+type: feature
+ticket: 11
+created: '2026-03-12'
+status: done
+---
+
 # Story 2.11: Appliquer opérations à nœuds sélectionnés (delete, tag, validate) (FR32)
 
 Status: done
@@ -111,12 +119,12 @@ so that **je peux gérer efficacement de grands graphes avec des actions en lot*
 
 ### Project Context Reference
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.11] — Story 2.11 complète, AC, contraintes techniques, FR32.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.11] — Story 2.11 complète, AC, contraintes techniques, FR32.
 - [Source: frontend/src/store/slices/nodeSlice.ts] — `deleteNode(nodeId)` (lignes 457+), gestion TestNode/DialogueNode/edges.
 - [Source: frontend/src/components/graph/DeleteNodeConfirmModal.tsx] — Confirmation avant suppression d’un nœud ; réutiliser le pattern avec ConfirmDialog pour N nœuds.
 - [Source: frontend/src/components/graph/GraphEditor.tsx] — useToast, toolbar, badge "X nœuds sélectionnés" (Story 2.10).
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — Mode controlled ; pas d’état nodes/edges hors store.
-- [Source: _bmad-output/implementation-artifacts/2-10-sélection-multiple-nœuds-shift-click-lasso-selection-fr31.md] — Fichiers et patterns Story 2.10.
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — Mode controlled ; pas d’état nodes/edges hors store.
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-selection-multiple-noeuds-shift-click-lasso-plan.md] — Fichiers et patterns Story 2.10.
 
 ## Dev Agent Record
 
@@ -147,3 +155,57 @@ Amelia (Dev agent) / Cursor
 - frontend/src/__tests__/useBatchOperations.test.ts (handleBatchTagSelection(tag))
 - frontend/src/__tests__/GraphEditor.multiSelection.test.tsx (libellés Tagger/Valider/Supprimer sélection, option À réviser)
 - frontend/src/components/graph/nodes/DialogueNode.tsx (badge tag Story 2.11 AC#3)
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **appliquer des opérations à plusieurs nœuds sélectionnés (supprimer, taguer, valider)**,
+So that **je peux gérer efficacement de grands graphes avec des actions en lot**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai plusieurs nœuds sélectionnés (voir Story 2.10)
+**When** j'ouvre le menu contextuel (clic droit) ou la barre d'outils
+**Then** des options d'opérations batch s'affichent : "Supprimer sélection", "Tagger sélection", "Valider sélection"
+
+**Given** je sélectionne "Supprimer sélection"
+**When** je confirme la suppression
+**Then** tous les nœuds sélectionnés sont supprimés
+**And** une confirmation s'affiche "X nœuds supprimés"
+**And** les connexions vers/depuis ces nœuds sont également supprimées
+
+**Given** je sélectionne "Tagger sélection"
+**When** je choisis un tag (ex: "À réviser")
+**Then** tous les nœuds sélectionnés reçoivent ce tag
+**And** les nœuds affichent visuellement le tag (badge ou couleur)
+
+**Given** je sélectionne "Valider sélection"
+**When** la validation est lancée
+**Then** tous les nœuds sélectionnés sont validés (structure, lore, qualité - voir Epic 4)
+**And** un rapport de validation s'affiche avec résultats par nœud
+
+**Given** une opération batch échoue partiellement (ex: 3/5 nœuds supprimés)
+**When** l'opération se termine
+**Then** un message d'erreur détaillé s'affiche "3 nœuds supprimés, 2 échecs: [raisons]"
+**And** les nœuds réussis sont traités, les échecs restent inchangés
+
+**Technical Requirements:**
+- Frontend : **CRÉER** composant `BatchOperationsMenu.tsx` dans `frontend/src/components/graph/` — barre d'outils contextuelle affichée quand `selectedNodeIds.length > 1`
+- Store : **CRÉER** action `useGraphStore.batchDeleteNodes(nodeIds)` dans `graphStore.ts` — itère sur `deleteNode(id)` **existant** pour chaque nœud, puis `markDirty()` unique
+- Tagging : **CRÉER** action `useGraphStore.batchTagNodes(nodeIds, tag)` — modifie `node.data.tag` pour chaque nœud via `updateNode()` existant ; pas d'endpoint dédié
+- Validation batch : Réutiliser `validateGraph()` **existant** → `POST /api/v1/unity-dialogues/graph/validate` (valide tout le graphe, filtrer les erreurs par nœud sélectionné)
+- Persistance : Via auto-save `saveDialogue()` → `POST /api/v1/unity-dialogues/graph/save-and-write` (pas d'endpoints batch dédiés)
+- Feedback : `useToast` **existant** pour les notifications de résultats batch
+- Tests : Unit (batchDeleteNodes, batchTagNodes), Integration (auto-save après batch), E2E (workflow batch)
+
+**Dev Notes:**
+- CRÉER `BatchOperationsMenu.tsx` (aucun composant similaire existant).
+- CRÉER `batchDeleteNodes` et `batchTagNodes` dans `graphStore.ts` — implémentation simple en boucle sur actions existantes, pas d'appels API dédiés.
+- Pas d'endpoints batch côté backend : `deleteNode` + `save-and-write` suffit.
+- La validation batch réutilise `validateGraph()` complet côté store — filtrer côté UI par `selectedNodeIds`.
+
+**Objectif US (vérification existant):** **Nouvelle fonctionnalité.** Suppression/tag/validation existent au niveau d’un seul nœud ; il n’y a pas de menu d’opérations batch ni d’actions `batchDeleteNodes` / `batchTagNodes`. Dépend de Story 2.10 (sélection multiple).
+
+**References:** FR32 (opérations batch), Story 2.10 (sélection multiple), Epic 4 (validation)
+
+---

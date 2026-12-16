@@ -1,13 +1,14 @@
 ---
-title: 'Colonne de génération — trois onglets d''entrée et un tiroir de réglages'
-type: 'refactor'
+title: Colonne de génération — trois onglets d'entrée et un tiroir de réglages
+type: refactor
+ticket: story-ui-colonne-generation-onglets-tiroir
 created: '2026-08-19'
-status: 'in-review'
+status: in-review
+baseline_revision: ba006b6444501d047f43affb8caa6ca75d837bb0
 review_loop_iteration: 0
-baseline_commit: 'ba006b6444501d047f43affb8caa6ca75d837bb0'
 context:
-  - '{project-root}/.claude/rules/ui_redesign_2026.md'
-  - '{project-root}/.claude/rules/responsive_frontend.md'
+- '{project-root}/.claude/rules/ui_redesign_2026.md'
+- '{project-root}/.claude/rules/responsive_frontend.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

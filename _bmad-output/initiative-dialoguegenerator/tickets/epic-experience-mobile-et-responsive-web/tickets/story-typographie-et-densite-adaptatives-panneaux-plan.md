@@ -1,3 +1,11 @@
+---
+title: Typographie et densité adaptatives (panneaux / onglets étroits) (renfort FR118 / NFR-P4)
+type: feature
+ticket: 6
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.6: Typographie et densité adaptatives (panneaux / onglets étroits) (FR118 renfort)
 
 Status: done
@@ -63,8 +71,8 @@ so that **je ne me retrouve pas avec des libellés disproportionnés, tronqués 
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.6]  
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md` — Typographie & densité]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.6]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md` — Typographie & densité]  
 - [Source: `frontend/src/components/shared/Tabs.tsx` — variant segmented]  
 - [Source: story `17-3-…` — drawers, `NarrowOverlayDrawer`]
 
@@ -142,8 +150,8 @@ Composer (agent dev-story / Amelia)
 - `frontend/src/components/shared/Tabs.test.tsx`
 - `frontend/src/components/layout/Dashboard.tsx`
 - `frontend/src/components/layout/Dashboard.test.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/17-6-typographie-densite-adaptive-panneaux-onglets-fr118.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-typographie-et-densite-adaptatives-panneaux-plan.md`
 
 **Hors périmètre strict 17.6 (autres epics / branches)** : fichiers graphe, liste Unity, génération, vitest config, etc. — suivre leurs stories respectives ; non requis pour clore 17.6.
 
@@ -191,7 +199,7 @@ Composer (agent dev-story / Amelia)
 
 ### Constats (adversarial, ≥3)
 
-1. **MOYEN (livraison)** : si `git status` montre encore la story en **`??` non trackée**, **commit** `_bmad-output/implementation-artifacts/17-6-typographie-densite-adaptive-panneaux-onglets-fr118.md` + `sprint-status.yaml` avec le code — sinon traçabilité BMAD cassée.  
+1. **MOYEN (livraison)** : si `git status` montre encore la story en **`??` non trackée**, **commit** `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-typographie-et-densite-adaptatives-panneaux-plan.md` + `sprint-status.yaml` avec le code — sinon traçabilité BMAD cassée.  
 2. **FAIBLE** : test AC2 `Dashboard` (`720px` outer) ne force pas la colonne centrale sous **480px** ; utile comme fumée shell, **pas** le pire cas « rail le plus étroit » — considérer un scénario **760px** (comme test titres) ou E2E si exigence PO durcit.  
 3. **FAIBLE** : **aucun test RTL** sur `railCaptionFontRem` (`PanelExpandButton`) narrow vs comfortable — régression typo possible sans échec CI.  
 4. **FAIBLE** : tâches 🟢 Task 1/2 mentionnaient encore « container query » / `@container` ; **corrigé** dans cette passe pour coller à `Technical Requirements` + code.  
@@ -202,3 +210,31 @@ Composer (agent dev-story / Amelia)
 - [ ] Committer story + artefacts sprint si non versionnés.  
 - [ ] (Option) test RTL `PanelExpandButton` caption narrow vs wide colonne.  
 - [ ] (Option) AC2 sous contrainte largeur type **760px** pour coller au seuil narrow.
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **utilisateur qui réduit la largeur des panneaux ou travaille sur une colonne centrale étroite**,
+I want **que la taille du texte, des boutons et des onglets reste proportionnée à l’espace disponible**,
+So that **je ne me retrouve pas avec des libellés disproportionnés, tronqués de façon illisible ou des contrôles « hors norme » par rapport au conteneur**.
+
+**Acceptance Criteria:**
+
+**Given** une **largeur de conteneur réduite** (colonne centrale du `Dashboard` après redimensionnement des `ResizablePanels`, ou viewport mobile / tablette déjà couverts par 17.1–17.3)  
+**When** j’affiche les **onglets segmentés** (zone centrale et, si applicable, barres d’onglets équivalentes du shell) et les **boutons chrome** associés  
+**Then** les **tailles de police**, **paddings** et **espacements** s’**adaptent** (ex. `clamp()`, `rem` + breakpoints, **container queries** ou équivalent documenté) dans des **bornes** définies : lisibilité minimale respectée (équivalent **≥ ~12px** corps de texte sauf caption documentée), **pas de régression** des cibles tactiles **44×44px** là où la story 17.2 s’applique  
+
+**Given** un viewport **large desktop** avec panneaux confortables  
+**When** je n’ai pas contraint les colonnes au-delà des seuils « confort » définis en implémentation  
+**Then** l’apparence reste **alignée** sur le rendu actuel préféré (pas de micro-texte inutile sur grand écran)
+
+**Given** des libellés d’onglets longs (emojis + texte)  
+**When** la largeur utile est faible  
+**Then** le comportement est **contrôlé** : troncature avec **title** / tooltip accessible, passage à **icône + texte court**, ou **wrap** limité — **sans** chevauchement illisible (comportement produit figé dans les tests)
+
+**References:** FR118 (renfort), NFR-P4, UX `responsive-design-accessibility.md` (section typographie / densité), story 17.1 (breakpoints), 17.2 (touch targets), 17.3 (drawers)
+
+**Note PO / SM :** Cette story **complète** le fil responsive déjà en cours dans l’Epic 17 : le layout peut être correct alors que la **hiérarchie typographique** et la **densité** restent calibrées pour un plein écran alors que le **panneau** est étroit.
+
+**Priorité produit (2026-04-08) :** traiter la **story 17.6 avant la 17.4** (typographie / densité des panneaux avant clavier logiciel & safe areas).
+
+---

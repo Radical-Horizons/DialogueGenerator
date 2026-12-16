@@ -1,3 +1,11 @@
+---
+title: Extraire logique layout `useGraphToolbarLayoutMode`
+type: refactor
+ticket: 10
+created: '2026-06-20'
+status: done
+---
+
 # Story 17.10: Extraire logique layout `useGraphToolbarLayoutMode`
 
 Status: done
@@ -78,10 +86,10 @@ so that **les bascules layout soient testables par contrat sans relire l’orche
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.10]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.10]
 - [Source: `docs/architecture/GRAPH_EDITOR.md` — Toolbar binaire 640px]
 - [Source: `.cursor/skills/dialogue-frontend/references/responsive-epic17.md` — ligne 17.10 hook layout]
-- [Source: `_bmad-output/implementation-artifacts/17-9-extraire-sous-composants-grapheditorheader-tri-state.md` — Dev Agent Record]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-extraire-sous-composants-presentation-plan.md` — Dev Agent Record]
 - `frontend/src/components/graph/GraphEditorHeader.tsx` (lignes layout ~124–271)
 - `frontend/src/hooks/useNarrowInlineSize.ts`
 - `frontend/src/theme/responsiveChrome.ts`
@@ -115,8 +123,8 @@ Amelia (Dev) — dev-story 2026-06-20
 - `frontend/src/components/graph/GraphEditorHeader.tsx` (modified)
 - `docs/architecture/GRAPH_EDITOR.md` (modified — doc hook 17.10)
 - `.cursor/skills/dialogue-frontend/references/responsive-epic17.md` (modified — pattern toolbar)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
-- `_bmad-output/implementation-artifacts/17-10-extraire-hook-usegraphtoolbartristate-tri-state.md` (modified)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-extraire-logique-layout-usegraphtoolbarlayoutmode-plan.md` (modified)
 
 ## Senior Developer Review (AI)
 
@@ -142,3 +150,23 @@ _Reviewer: Amelia (Dev CR) — 2026-06-20_
 - 2026-06-20 : Story context 17.10 préparée (hook `useGraphToolbarLayoutMode`, extraction logique layout depuis GraphEditorHeader post-17.9)
 - 2026-06-20 : Implémentation dev-story — hook layout + tests contrat + wiring header (Amelia)
 - 2026-06-20 : Code review — doc hook, test spy measureParentClientWidth, story → done (Amelia CR)
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **développeur**,
+I want **centraliser la logique narrow / confort (seuil `useNarrowInlineSize`, tokens `graphToolbarChrome`, choix de rangées) dans un hook dédié**,
+So that **les bascules layout soient testables par contrat sans relire 1000+ lignes de JSX**.
+
+**Scope :** extraction logique **existante** depuis `GraphEditorHeader` ; comportement inchangé — **pas** d’implémentation d’un état « compact desktop » 640–1099 (backlog produit séparé).
+
+**Acceptance Criteria:**
+
+- **Given** le hook, **When** la largeur conteneur bascule sous/au-dessus de 640px, **Then** le contrat expose `isNarrow`, `chrome`, et la structure de rangées attendue (1 rangée confort vs grille narrow) sans duplication dans le JSX.
+- **Given** le refactor, **When** je lis `GraphEditorHeader.tsx`, **Then** il est réduit à orchestration + appels hook (objectif **&lt;1000 lignes** post-17.9 ; &lt;800 si faisable sans scope creep).
+- **Tests** : tests contrat hook + suite toolbar Vitest verte + lint.
+
+**Dépend de :** Story 17.9.
+
+**Artifact :** `17-10-extraire-hook-usegraphtoolbartristate-tri-state.md`
+
+---

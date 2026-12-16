@@ -1,3 +1,11 @@
+---
+title: Extraire sous-composants presentation `GraphEditorHeader` (toolbar responsive)
+type: refactor
+ticket: 9
+created: '2026-06-20'
+status: done
+---
+
 # Story 17.9: Extraire sous-composants presentation GraphEditorHeader (toolbar responsive)
 
 Status: done
@@ -69,7 +77,7 @@ so that **le header (~1611 L) devienne lisible sans régression sur le layout bi
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.9]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.9]
 - [Source: `docs/architecture/GRAPH_EDITOR.md` — Header toolbar binaire]
 - [Source: `.cursor/skills/dialogue-frontend/references/responsive-epic17.md`]
 - [Source: `.cursor/rules/graph_editor.mdc` — invariants graphe]
@@ -114,3 +122,23 @@ Amelia (Dev) — dev-story 2026-06-20
 
 - 2026-06-20 : Extraction JSX presentation GraphEditorHeader en 3 sous-composants toolbar (Story 17.9) — 14 tests Vitest toolbar verts, header 335 L
 - 2026-06-20 : Code review (Amelia) — 6 issues corrigés : prop morte `isLoadingDialogue` retirée de l'interface + 5 callers tests ; `zIndex: 1000` → `GRAPH_TOOLBAR_DROPDOWN_Z_INDEX` dans layout dropdown ; condition redondante `GraphToolbarTitleBlock` ; dead conditional fontSize shortcuts ; pattern `{props}` → spread dans Layout/QualityDropdown ; lint baseline restaurée (structuredPromptMerge + UnityDialogueList). 14/14 tests verts, lint 0 erreur.
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **développeur**,
+I want **extraire le JSX presentation de la toolbar en sous-composants dédiés (`GraphToolbarStatusRow`, `GraphToolbarToolsRow`, `GraphToolbarTitleBlock`)**,
+So that **le fichier header devienne lisible sans changer le comportement responsive/tactile déjà validé (17.1–17.8)**.
+
+**Scope :** déplacement JSX + props ; **pas** d’extraction de logique layout dans cette story (→ 17.10).
+
+**Modèle layout actuel (binaire, pas de compact desktop intermédiaire) :** confort ≥640px (1 rangée) ; narrow &lt;640px (grille + 2 rangées dans tools).
+
+**Acceptance Criteria:**
+
+- **Given** desktop confortable et narrow, **When** j’utilise la toolbar (batch, layout, actions, coûts, undo/redo, save status, recherche), **Then** comportement et UI restent équivalents (tolérance CSS minime).
+- **Given** le code, **When** j’ouvre `GraphEditorHeader.tsx`, **Then** les trois sous-composants existent sous `frontend/src/components/graph/` et le header orchestre surtout le câblage.
+- **Tests** : suite Vitest toolbar existante verte + lint.
+
+**Artifact :** `17-9-extraire-sous-composants-grapheditorheader-tri-state.md`
+
+---

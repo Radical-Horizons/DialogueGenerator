@@ -1,3 +1,11 @@
+---
+title: Fix `useNarrowInlineSize` — ref montée tardivement (dette 17.7)
+type: bugfix
+ticket: 8
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.8: Fix `useNarrowInlineSize` — réattacher le `ResizeObserver` quand la ref est montée tardivement (dette technique)
 
 Status: done
@@ -116,9 +124,9 @@ Amelia (Dev) — dev-story / workflow 17.8
 - `frontend/src/components/layout/DialogueEditionTabContent.tsx`
 - `frontend/src/components/graph/GraphEditor.tsx`
 - `.cursor/rules/frontend_testing.mdc`
-- `_bmad-output/planning-artifacts/epics/epic-17.md`
-- `_bmad-output/implementation-artifacts/17-8-fix-usenarrowinlinesize-ref-tardive-dette-technique.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-fix-usenarrowinlinesize-ref-montee-tardivement-plan.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Review fixes (2026-05-20)
 
@@ -148,7 +156,7 @@ Amelia (Dev) — dev-story / workflow 17.8
 ### References
 
 - [Source: `frontend/src/hooks/useNarrowInlineSize.ts` — implémentation actuelle, `useRef` + `useEffect`]
-- [Source: `_bmad-output/implementation-artifacts/17-7-selecteur-dialogue-toolbar-narrow-suppression-colonne-gauche-fr120.md` — story où la dette a été identifiée]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-selecteur-de-dialogue-integre-a-la-toolbar-en-plan.md` — story où la dette a été identifiée]
 - [Source: `frontend/src/components/layout/Dashboard.combobox-17_7.test.tsx` — workaround actuel à retirer]
 - React docs : [Manipulating the DOM with Refs § Callback ref](https://react.dev/learn/manipulating-the-dom-with-refs)
 
@@ -187,7 +195,7 @@ Amelia (Dev) — dev-story / workflow 17.8
 
 À traiter **pendant l’implémentation de la 17.8** (ou avant merge si le PO priorise la traçabilité planning) :
 
-- [x] [AI-Review][LOW — traçabilité epic] **M4** : Mettre à jour `_bmad-output/planning-artifacts/epics/epic-17.md` — y insérer la **Story 17.7** (référence + lien vers l’artifact `17-7-selecteur-dialogue-toolbar-narrow-suppression-colonne-gauche-fr120.md`) et la **Story 17.8** si absentes ; aligner le tableau « Synthèse dépendances stories » pour refléter 17.7 / 17.8.
+- [x] [AI-Review][LOW — traçabilité epic] **M4** : Mettre à jour `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — y insérer la **Story 17.7** (référence + lien vers l’artifact `17-7-selecteur-dialogue-toolbar-narrow-suppression-colonne-gauche-fr120.md`) et la **Story 17.8** si absentes ; aligner le tableau « Synthèse dépendances stories » pour refléter 17.7 / 17.8.
 
 ## Senior Developer Review (AI)
 
@@ -212,3 +220,9 @@ Amelia (Dev) — dev-story / workflow 17.8
 - **2026-04-29** : Ajout section « Review follow-up » — action item **M4** (aligner `epic-17.md` avec les stories 17.7 et 17.8) à traiter lors de l’implémentation 17.8.
 - **2026-04-29 (implémentation)** : callback ref + `useNarrowInlineSize.test.tsx` (Cas A–D) ; suppression mock `Dashboard.combobox-17_7.test.tsx` ; casts `RefObject` retirés (`Dashboard.tsx`, `GraphEditor.tsx`, `DialogueEditionTabContent.tsx`) ; `frontend_testing.mdc` + `epic-17.md` ; Vitest **898** tests + lint verts (`npm run test:ci`).
 - **2026-05-20 (review fixes)** : `setIsNarrow(false)` au détachement ; tests parent + démontage + RO disconnect ; JSDoc `DialogueEditionTabContent.tsx`.
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+**Artifact :** `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-fix-usenarrowinlinesize-ref-montee-tardivement-plan.md` — callback ref sur le hook, tests `useNarrowInlineSize.test.tsx`, retrait du mock dans `Dashboard.combobox-17_7.test.tsx`.
+
+---

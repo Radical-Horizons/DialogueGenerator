@@ -1,16 +1,18 @@
 ---
-title: 'Conversations IA — discuter avec l’IA qui a produit un nœud (back-end) + traçabilité nœud → appel LLM'
-type: 'feature'
+title: Conversations IA — discuter avec l’IA qui a produit un nœud (back-end) + traçabilité nœud → appel LLM
+type: feature
+ticket: story-ai-conversation-noeud-dialogue
 created: '2026-11-19'
-status: 'done'
-baseline_revision: 'a853c503ef9734d855a9d0e1abc1432dfe27cabf'
-final_revision: '08ec06a91'
+status: done
+baseline_revision: a853c503ef9734d855a9d0e1abc1432dfe27cabf
+final_revision: 08ec06a91
 review_loop_iteration: 0
 followup_review_recommended: true
 context:
-  - '{project-root}/_bmad-output/project-context.md'
-  - '{project-root}/docs/architecture/conversations-ia.md'
-warnings: ['oversized']
+- '{project-root}/_bmad-output/project-context.md'
+- '{project-root}/docs/architecture/conversations-ia.md'
+warnings:
+- oversized
 ---
 
 <intent-contract>
@@ -158,7 +160,7 @@ Status: done
 - Traçabilité : `models/llm_usage.py`, `services/repositories/llm_usage_repository.py`, `services/llm_usage_service.py`, `services/llm_call_provenance.py` (nouveau), `services/graph_node_orchestrator.py`, `services/unity_dialogue_generation_service.py`, `services/graph_generation_service.py`, `services/dialogue_tree_expansion_service.py`, `services/batch_node_generation_service.py`, `api/routers/graph_router_helpers.py`, `api/routers/graph_generation.py`, `api/routers/graph_node_history.py`, `api/routers/graph_expansion.py`, `api/routers/graph_cost.py`.
 - LLM : `core/llm/tracking_format.py` (nouveau), `core/llm/openai/client.py`, `core/llm/openai/parameter_builder.py`, `core/llm/openai/response_parser.py` (texte libre `message`/`output_text`), `core/llm/mistral_client.py`, `core/llm/openrouter_client.py`, `core/llm/fallback_client.py`, `factories/llm_factory.py`, `services/context_relevance_scoring.py`.
 - Conversations : `services/generation_trace.py`, `services/ai_conversation_service.py`, `services/repositories/sqlite/ai_conversations_repository.py`, migration `013_ai_conversations.sql` (nouveaux) ; `api/schemas/ai_conversations.py`, `api/routers/ai_conversations.py` (nouveaux) ; `api/main.py`, `api/container.py`, `api/dependencies.py`, `services/repositories/sqlite/__init__.py`.
-- Docs et harnais : `docs/api/api-contracts-api.md`, `.claude/rules/llm.md`, `CLAUDE.md`, `_bmad-output/implementation-artifacts/deferred-work.md`.
+- Docs et harnais : `docs/api/api-contracts-api.md`, `.claude/rules/llm.md`, `CLAUDE.md`, `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 - Tests : 6 nouveaux fichiers (provenance, trace, service, API conversations, provenance API, dépôt SQLite) et 9 étendus.
 
 **Revue.** 4 relecteurs (adversarial, cas limites, trous de vérification, alignement d'intention). 15 correctifs appliqués (2 hauts : texte libre OpenAI jamais lu ⇒ 502 à chaque tour ; injection de prompt via annotation non contrôlée), 2 reportés (`deferred-work.md`), 4 rejetés. Recommandation de seconde revue : **oui** (correctifs hauts ; score 3 × 7 + 6 = 27).

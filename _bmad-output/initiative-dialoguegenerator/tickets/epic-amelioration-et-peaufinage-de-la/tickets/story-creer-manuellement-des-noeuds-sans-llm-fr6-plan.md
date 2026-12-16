@@ -1,8 +1,16 @@
+---
+title: Créer manuellement des nœuds sans LLM (FR6)
+type: feature
+ticket: 6
+created: '2026-01-28'
+status: done
+---
+
 # Story 1.6: Créer manuellement des nœuds sans LLM (FR6)
 
 Status: done
 
-**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) doit respecter le mode controlled React Flow. Voir `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`.
+**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) doit respecter le mode controlled React Flow. Voir `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`.
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -124,8 +132,8 @@ so that **je peux ajouter des dialogues spécifiques ou corriger des nœuds sans
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-01.md#Story-1.6]
-- [Source: _bmad-output/planning-artifacts/architecture/technical-foundation-existing-architecture.md]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md#Story-1.6]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/technical-foundation-existing-architecture.md]
 - FR6 (création manuelle), FR22–35 (graph editor), Epic 0 Story 0.1 (stableID), Story 1.5 (édition)
 
 ## Dev Agent Record
@@ -155,7 +163,7 @@ _(aucun)_
 - frontend/src/components/graph/NodeEditorPanel.tsx
 - frontend/src/__tests__/graphStore.createEmptyNode.test.ts
 - e2e/graph-manual-node.spec.ts
-- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml
 
 ## Senior Developer Review (AI)
 
@@ -168,3 +176,54 @@ _(aucun)_
 - 2026-01-28: Story 1.6 implémentée (createEmptyNode, bouton Nouveau nœud, position, warning nœud vide, tests unit + E2E). Task 3 (menu contextuel) optionnelle non faite.
 - 2026-01-28: Code review — correctifs appliqués (GraphEditor, tests, E2E). Story passée en done.
 - 2026-01-28: Dev Notes — bug connu documenté : « Nouveau nœud » depuis un choix (panneau Détails) — déconnexion au retour + déconnexion d’un autre choix au clic.
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🔴 **PRIORITÉ A - À IMPLÉMENTER**
+
+**Valeur :** Complète le workflow de création en permettant d'ajouter des dialogues spécifiques sans utiliser l'IA.
+
+**Note:** La méthode `addNode()` existe dans le store, mais il manque un bouton "Nouveau nœud" visible dans l'UI.
+
+As a **utilisateur créant des dialogues**,
+I want **créer des nœuds de dialogue manuellement sans génération LLM**,
+So that **je peux ajouter des dialogues spécifiques ou corriger des nœuds sans utiliser l'IA**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** je clique sur "Nouveau nœud" (bouton + ou menu contextuel)
+**Then** un nœud vide est créé dans le graphe avec stableID unique
+**And** le panneau d'édition s'ouvre automatiquement pour remplir le contenu
+
+**Given** je crée un nœud manuellement
+**When** je remplis les champs (texte, speaker, metadata)
+**Then** le nœud est sauvegardé avec le même format que les nœuds générés
+**And** le nœud est immédiatement visible dans le graphe
+
+**Given** je crée un nœud manuellement sans texte
+**When** je sauvegarde
+**Then** un warning s'affiche "Nœud vide - ajouter du texte"
+**And** je peux quand même sauvegarder (nœud placeholder autorisé)
+
+**Given** je crée un nœud manuellement
+**When** je crée le nœud
+**Then** je peux immédiatement créer des connexions vers d'autres nœuds (drag-and-drop)
+**And** le nœud peut recevoir des connexions depuis d'autres nœuds
+
+**Given** je crée plusieurs nœuds manuellement rapidement
+**When** les nœuds sont créés
+**Then** chaque nœud a un stableID unique (pas de collision)
+**And** les nœuds sont positionnés automatiquement dans le graphe (auto-layout)
+
+**Technical Requirements:**
+- Frontend : Bouton "Nouveau nœud" dans `GraphEditor.tsx` + menu contextuel
+- Zustand store : `useGraphStore` avec méthode `createEmptyNode()` retournant nœud avec stableID
+- Backend : Endpoint `/api/v1/dialogues/{id}/nodes` (POST) pour créer nœud vide
+- Auto-layout : Positionnement automatique nouveau nœud (React Flow auto-layout)
+- Integration : Même format Unity JSON que nœuds générés (cohérence)
+- Tests : Unit (création nœud vide), Integration (API create node), E2E (workflow création manuelle)
+
+**References:** FR6 (création manuelle), FR22-35 (graph editor), Epic 0 Story 0.1 (stableID)
+
+---

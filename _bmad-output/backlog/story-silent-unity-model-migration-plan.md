@@ -1,9 +1,10 @@
 ---
-title: 'Migration silencieuse des modèles Unity legacy (anti-clignotement alerte)'
-type: 'bugfix'
+title: Migration silencieuse des modèles Unity legacy (anti-clignotement alerte)
+type: bugfix
+ticket: story-silent-unity-model-migration
 created: '2026-07-22'
-status: 'done'
-baseline_commit: '8b71cc805bdf3d39d424be37a0a840252e92b20f'
+status: done
+baseline_revision: 8b71cc805bdf3d39d424be37a0a840252e92b20f
 review_loop_iteration: 0
 context: []
 ---

@@ -1,13 +1,14 @@
 ---
-title: 'Story 8.5 — Créer des collections/dossiers de dialogues (FR84)'
-type: 'feature'
+title: Story 8.5 — Créer des collections/dossiers de dialogues (FR84)
+type: feature
+ticket: 5
 created: '2026-08-04'
-status: 'done'
-baseline_commit: 'fb9168ca904d54ac59e7cab66712d0f06efd0b47'
+status: done
+baseline_revision: fb9168ca904d54ac59e7cab66712d0f06efd0b47
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-4-trier-dialogues-taille-preference-fr83.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-trier-les-dialogues-alpha-date-taille-fr83-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -98,29 +99,86 @@ Clé `document_id` (comme shares). `GET /collections` expose `dialogue_ids[]` ; 
 **Persistance & API**
 
 - Tables collections + membership N-N avec FK CASCADE
-  [`006_collections.sql:1`](../../services/repositories/sqlite/migrations/006_collections.sql#L1)
+  [`006_collections.sql:1`](../../../../../services/repositories/sqlite/migrations/006_collections.sql#L1)
 
 - Scoping owner + CRUD métier
-  [`collection_service.py:62`](../../services/collection_service.py#L62)
+  [`collection_service.py:62`](../../../../../services/collection_service.py#L62)
 
 - Contrat HTTP `/api/v1/collections`
-  [`collections.py:58`](../../api/routers/collections.py#L58)
+  [`collections.py:58`](../../../../../api/routers/collections.py#L58)
 
 **UI bibliothèque**
 
 - Sidebar + modal création/édition
-  [`CollectionManager.tsx:47`](../../frontend/src/components/unityDialogues/CollectionManager.tsx#L47)
+  [`CollectionManager.tsx:47`](../../../../../frontend/src/components/unityDialogues/CollectionManager.tsx#L47)
 
 - Intégration liste, sélection batch, filtre
-  [`UnityDialogueList.tsx:490`](../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L490)
+  [`UnityDialogueList.tsx:490`](../../../../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L490)
 
 - Filtre `activeCollectionId` post search/date/auteur
-  [`useDialogueListData.ts:197`](../../frontend/src/hooks/useDialogueListData.ts#L197)
+  [`useDialogueListData.ts:197`](../../../../../frontend/src/hooks/useDialogueListData.ts#L197)
 
 - Badges collections cliquables
-  [`UnityDialogueItem.tsx:204`](../../frontend/src/components/unityDialogues/UnityDialogueItem.tsx#L204)
+  [`UnityDialogueItem.tsx:204`](../../../../../frontend/src/components/unityDialogues/UnityDialogueItem.tsx#L204)
 
 **Tests**
 
 - Matrice API I/O
-  [`test_collections.py:74`](../../tests/api/test_collections.py#L74)
+  [`test_collections.py:74`](../../../../../tests/api/test_collections.py#L74)
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur gérant des dialogues**,
+I want **créer des collections ou dossiers pour organiser mes dialogues**,
+So that **je peux regrouper des dialogues par projet, chapitre, ou thème pour une meilleure organisation**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai plusieurs dialogues dans le système
+**When** je clique sur "Nouvelle collection"
+**Then** un modal s'ouvre me demandant un nom pour la collection
+**And** je peux optionnellement ajouter une description et une icône emoji
+
+**Given** je crée une collection "Chapitre 1 - Introduction"
+**When** la collection est créée
+**Then** la collection apparaît dans la sidebar avec une icône dossier
+**And** je peux ouvrir la collection pour voir les dialogues qu'elle contient (vide initialement)
+
+**Given** j'ai créé une collection
+**When** je sélectionne des dialogues dans la liste et clique sur "Ajouter à collection"
+**Then** un menu déroulant liste toutes mes collections
+**And** je peux sélectionner une collection pour y ajouter les dialogues sélectionnés
+
+**Given** un dialogue est ajouté à une collection
+**When** je consulte la collection
+**Then** le dialogue apparaît dans la liste de la collection
+**And** le dialogue peut appartenir à plusieurs collections (pas de restriction unique)
+
+**Given** je consulte un dialogue
+**When** le dialogue est affiché
+**Then** les collections auxquelles il appartient sont affichées (badges "Chapitre 1", "Thème: Trahison")
+**And** je peux cliquer sur un badge pour naviguer vers la collection
+
+**Given** je supprime une collection
+**When** je confirme la suppression
+**Then** la collection est supprimée
+**And** les dialogues ne sont PAS supprimés (seulement retirés de la collection)
+**And** un message de confirmation s'affiche "Collection supprimée - X dialogues retirés"
+
+**Given** je modifie une collection (renommer, changer description)
+**When** je sauvegarde les modifications
+**Then** la collection est mise à jour
+**And** les dialogues de la collection ne sont pas affectés
+
+**Technical Requirements:**
+- Backend : Endpoints `/api/v1/collections` (GET liste, POST créer, PUT modifier, DELETE supprimer)
+- Service : `CollectionService` avec méthodes CRUD collections + `add_dialogues_to_collection()`, `remove_dialogues_from_collection()`
+- Base de données : Tables `collections` (id, name, description, icon, owner_id, created_at) et `collection_dialogues` (collection_id, dialogue_id)
+- Frontend : Composant `CollectionManager.tsx` avec sidebar collections + modal création/édition
+- Drag-and-drop : Optionnel, permettre glisser-déposer dialogues dans collections (V1.5+)
+- RBAC : Collections privées par défaut, partage possible (voir Epic 7)
+- Tests : Unit (gestion collections), Integration (API collections), E2E (workflow collections)
+
+**References:** FR84 (collections dialogues), Story 8.1 (listing), Story 7.6 (partage), NFR-SC1 (1000+ dialogues)
+
+---

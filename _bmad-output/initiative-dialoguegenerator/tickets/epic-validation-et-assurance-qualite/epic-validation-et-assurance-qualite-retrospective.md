@@ -1,3 +1,12 @@
+---
+epic: epic-validation-et-assurance-qualite
+date: '2026-04-10'
+---
+
+# Rétrospective — Validation et assurance qualité
+
+## epic-4-retro-2026-04-10.md (v6)
+
 # Rétrospective Epic 4 : Validation et assurance qualité
 
 **Date :** 2026-04-10  

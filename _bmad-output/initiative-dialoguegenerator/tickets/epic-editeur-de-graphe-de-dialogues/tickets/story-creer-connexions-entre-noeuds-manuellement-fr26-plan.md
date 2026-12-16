@@ -1,3 +1,11 @@
+---
+title: Créer connexions entre nœuds manuellement (FR26)
+type: feature
+ticket: 5
+created: '2026-03-11'
+status: done
+---
+
 # Story 2.5: Créer connexions entre nœuds manuellement (FR26)
 
 Status: done
@@ -110,8 +118,8 @@ so that **je peux définir le flux narratif et les relations entre les dialogues
 ### Project Context Reference
 
 - [Source: _bmad-output/project-context.md] — Stack frontend (React 18, TypeScript, Zustand, React Flow 11.11), règles tests (Vitest, RTL, Playwright), pas de logique métier dans le frontend hors store/API.
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.5] — Story 2.5 complète, AC, contraintes techniques, Epic 0.6 (validation cycles).
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled ; nodes/edges depuis le store ; onConnect appelle le store.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.5] — Story 2.5 complète, AC, contraintes techniques, Epic 0.6 (validation cycles).
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled ; nodes/edges depuis le store ; onConnect appelle le store.
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — onConnect (l.362+), edgeTypes smoothstep (StableLabelSmoothStepEdge).
 - [Source: frontend/src/store/slices/edgeSlice.ts] — connectNodes, buildChoiceEdge, stableChoiceEdgeId.
 
@@ -146,3 +154,56 @@ Amelia (Dev Story workflow)
 - frontend/src/store/slices/edgeSlice.ts
 - frontend/src/store/types/graphState.ts
 - frontend/src/__tests__/useGraphStore.test.ts
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **créer des connexions entre nœuds manuellement**,
+So that **je peux définir le flux narratif et les relations entre les dialogues**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** je survole un nœud
+**Then** des handles de connexion apparaissent (points de connexion sur les bords du nœud)
+**And** les handles sont visibles et cliquables
+
+**Given** je veux créer une connexion
+**When** je clique et maintiens sur un handle de connexion, puis glisse vers un autre nœud
+**Then** une ligne de prévisualisation suit le curseur (edge preview)
+**And** quand je relâche sur un handle de l'autre nœud, la connexion est créée
+
+**Given** je crée une connexion
+**When** la connexion est créée
+**Then** la connexion apparaît dans le graphe comme une flèche (edge)
+**And** la connexion est sauvegardée dans le dialogue (persistée)
+**And** l'auto-save (Epic 0 Story 0.5) sauvegarde la connexion
+
+**Given** je crée une connexion avec un label (texte choix joueur)
+**When** je crée la connexion
+**Then** je peux éditer le label de la connexion (double-clic sur edge)
+**And** le label s'affiche sur la connexion (ex: "Accepter", "Refuser")
+
+**Given** je crée une connexion qui crée un cycle
+**When** la connexion est créée
+**Then** un warning s'affiche "Cycle détecté" (non-bloquant, voir Epic 0 Story 0.6)
+**And** la connexion est créée quand même (cycles autorisés)
+
+**Technical Requirements:**
+- Frontend : `onConnect` handler **existant** dans `GraphCanvas.tsx:298-323` — gère types `choice`, `success`, `failure`, `default`
+- Handles : Composants `Handle` React Flow **déjà présents** dans `DialogueNode.tsx`, `TestNode.tsx`, `EndNode.tsx`
+- Store : `useGraphStore.connectNodes(fromNodeId, toNodeId, choiceIndex?, connectionType)` **existant** dans `graphStore.ts:1042` — normalise les TestBars et marque dirty
+- Persistance : Via auto-save `saveDialogue()` → `POST /api/v1/unity-dialogues/graph/save-and-write` (pas d'endpoint dédié `/connections`)
+- Labels : Edge via `StableLabelSmoothStepEdge` **existant** dans `frontend/src/components/graph/edges/`
+- Validation cycles : Via `validateGraph()` → `POST /api/v1/unity-dialogues/graph/validate` après création
+- Tests : Unit (création connexion + connectNodes), Integration (auto-save déclenché), E2E (workflow connexion)
+
+**Dev Notes:**
+- RÉUTILISER entièrement le mécanisme existant — `onConnect` + `connectNodes` + `markDirty` + auto-save.
+- Pas d'endpoint POST dédié `/connections` : la connexion est persistée dans le JSON complet via `save-and-write`.
+
+**Objectif US (vérification existant):** Création de connexions (handles, onConnect, connectNodes, types choice/success/failure), labels edge et persistance sont **déjà en place**. L’US vise **vérification + polish** : édition du label par double-clic sur l’edge si manquante, et affichage warning « Cycle détecté » (Epic 0.6).
+
+**References:** FR26 (créer connexions), Epic 0 Story 0.5 (auto-save), Epic 0 Story 0.6 (validation cycles)
+
+---

@@ -1,14 +1,15 @@
 ---
-title: 'Story 18.5a — Champ d''écriture de la réplique, seul, testé hors graphe'
-type: 'feature'
+title: Story 18.5a — Champ d'écriture de la réplique, seul, testé hors graphe
+type: feature
+ticket: 5a
 created: '2026-12-03'
-status: 'done'
-baseline_commit: '8e1db97bc4dd7053f29258a0467f7a429739757f'
-route: 'dispatch'
+status: done
+baseline_revision: 8e1db97bc4dd7053f29258a0467f7a429739757f
+route: dispatch
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/planning-artifacts/epics/epic-18.md'
-  - '{project-root}/docs/design/refonte-scene/Carte.dc.html'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-18.md'
+- '{project-root}/docs/design/refonte-scene/Carte.dc.html'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -111,3 +112,66 @@ Hôte : `onEditingChange` permet à la carte (18.5b) d'afficher « EN ÉCRITURE 
 - `cd frontend && npx vitest run src/components/scene/DialogueLineField.test.tsx src/components/shared/DialogueLineText.test.tsx src/components/graph/nodes --reporter=dot` -- vert
 - `npm --prefix frontend run lint` et `npm --prefix frontend run typecheck` -- zéro erreur
 - `npm run test:premerge` -- vert avant la PR
+
+## Critères de l'épic (epics v6, epic-18.md)
+
+As a **auteur de dialogues**,
+I want **un champ d'écriture unique, sûr et accessible, avant de le poser dans la carte et dans le Script**,
+So that **l'écriture in-situ se construise sans attendre la nouvelle géométrie de la carte**.
+
+**Objectif US :** découpage du 2026-11-20 (readiness, B1 et C3). Le composant est livré **seul**, testé en Vitest/RTL hors graphe ; il n'est monté ni dans `DialogueNode` ni dans le Script (c'est 18.5b, en tranche 2). Après 20.1, dont il utilise `parse` et les positions `start`/`end`. Le README de la refonte (§ 7 « Champ d'écriture », § 8) et le board `Carte` font foi.
+
+**Acceptance Criteria:**
+
+**Given** le composant
+**When** il est implémenté
+**Then** c'est un **`<textarea>` auto-grandissant non contrôlé** (D4), pas un `contentEditable`
+**And** coller depuis un traitement de texte insère du **texte plat**
+**And** la position du curseur survit au re-render provoqué par la frappe
+
+**Given** une réplique mise en forme (blocs de `parse`, didascalies `*…*`)
+**When** on entre dans le champ
+**Then** **toute la réplique** passe en texte brut avec ses `*…*` (D4, README § 7 et § 8, architecture A3)
+**And** à la sortie, elle redevient mise en forme (`DialogueLineText` sur `parse`)
+**And** quitter le champ **sans frappe** n'écrit rien (aucun `updateNode` : test avec espion, P0 du plan de test)
+
+**Given** un clic à un endroit du texte rendu
+**When** le champ se monte
+**Then** **un seul clic** pose le curseur à la position correspondante dans le texte brut, projetée par les positions `start`/`end` des blocs de `parse` (story 20.1) — retours à la ligne des didascalies compris
+**And** le champ monté dit « TEXTE BRUT · ÉCHAP POUR SORTIR » et la carte « EN ÉCRITURE » (board `Carte`)
+**And** la règle des deux clics de D1 ne s'applique pas (README § 8 et board `Carte` font foi)
+
+**Given** une frappe
+**When** elle est enregistrée
+**Then** la valeur part au store en **≤ 100 ms** (ADR-006) par un patch mono-champ (`updateNode(id, {data:{line}})`, garde-fou 3), sans brouillon local
+
+**Given** `Échap` dans le champ
+**When** il est pressé
+**Then** la saisie est conservée, le focus quitte le champ et revient à son conteneur, et l'événement est `stopPropagation` (D2)
+
+**Given** `Ctrl+Z` / `Ctrl+Y` dans le champ
+**When** ils sont pressés
+**Then** l'annulation et le rétablissement du store s'appliquent (story 18.4), et le champ affiche le texte restauré
+
+**Given** le pointeur dans le champ
+**When** on sélectionne, fait un clic droit, double-clique, survole ou tourne la molette
+**Then** la sélection ne déplace rien (`nodrag`), la molette fait défiler sans zoomer (`nowheel`), le clic droit ouvre le menu natif, le double-clic sélectionne un mot, aucune infobulle ne s'affiche au-dessus du texte (garde-fou 7)
+**And** `Backspace` / `Suppr` effacent un caractère, jamais le nœud — test de régression explicite
+
+**Given** une session invité, le mode playthrough ou l'aperçu de dialogue
+**When** le composant est rendu
+**Then** aucun champ n'est monté : le texte est rendu en lecture, sans affordance d'édition (`isGuest` passé en propriété)
+
+**Given** un champ vide
+**When** il est rendu
+**Then** il porte un placeholder qui dit ce qui s'y écrit (UX-DR10)
+
+**Given** un lecteur d'écran (NVDA sous Windows)
+**When** le focus entre dans le champ
+**Then** il porte un rôle et un nom accessibles (UX-DR8)
+
+**Dimensionnement :** 1,5 session (estimation).
+
+**References:** FR122, FR126, NFR-P4, NFR-R3, NFR-A3, ADR-006, UX-DR8, UX-DR10, D2, D4, story 20.1, README refonte § 7, § 8, board `Carte`, garde-fous 3, 4 et 7
+
+---

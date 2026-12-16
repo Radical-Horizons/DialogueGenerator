@@ -1,3 +1,12 @@
+---
+epic: epic-collaboration-et-controle-d-acces
+date: '2026-07-20'
+---
+
+# Rétrospective — Collaboration et contrôle d'accès
+
+## epic-7-retro-2026-07-20.md (v6)
+
 # Rétrospective Epic 7 : Collaboration et contrôle d'accès
 
 **Date :** 2026-07-20  

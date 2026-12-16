@@ -1,13 +1,14 @@
 ---
-title: 'OpenRouter + modèles admin (Aion 2.0)'
-type: 'feature'
+title: OpenRouter + modèles admin (Aion 2.0)
+type: feature
+ticket: 10
 created: '2026-07-23'
-status: 'done'
-baseline_commit: '2f80db7c69de35b08be08ddb42917201034d9743'
+status: done
+baseline_revision: 2f80db7c69de35b08be08ddb42917201034d9743
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/planning-artifacts/epics/epic-00.md'
-  - '{project-root}/.cursor/skills/llm-model-update/SKILL.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-00.md'
+- '{project-root}/.cursor/skills/llm-model-update/SKILL.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -110,31 +111,130 @@ Pricing Aion OpenRouter (juil. 2026) : $0.80 / $1.60 per 1M in/out.
 **Provider OpenRouter**
 
 - Client Chat Completions + tools (pas Responses API GPT-5)
-  [`openrouter_client.py:22`](../../core/llm/openrouter_client.py#L22)
+  [`openrouter_client.py:22`](../../../../../core/llm/openrouter_client.py#L22)
 
 - Branche factory `client_type=openrouter` + erreur clé explicite
-  [`llm_factory.py:168`](../../factories/llm_factory.py#L168)
+  [`llm_factory.py:168`](../../../../../factories/llm_factory.py#L168)
 
 - Erreur clé → event SSE utilisable (pas 500 opaque)
-  [`unity_dialogue_orchestrator.py:262`](../../services/unity_dialogue_orchestrator.py#L262)
+  [`unity_dialogue_orchestrator.py:262`](../../../../../services/unity_dialogue_orchestrator.py#L262)
 
 **Whitelist Unity + seed**
 
 - Autorise GPT-5.6 + openrouter du catalogue
-  [`dialogue.py:476`](../../api/schemas/dialogue.py#L476)
+  [`dialogue.py:476`](../../../../../api/schemas/dialogue.py#L476)
 
 - Seed Aion 2.0 dans le catalogue
-  [`llm_config.json:48`](../../config/llm_config.json#L48)
+  [`llm_config.json:48`](../../../../../config/llm_config.json#L48)
 
 **Admin CRUD**
 
 - POST/PATCH/DELETE modèles openrouter + pricing
-  [`config.py:308`](../../api/routers/config.py#L308)
+  [`config.py:308`](../../../../../api/routers/config.py#L308)
 
 - Panneau admin add/edit/delete
-  [`LlmModelsPanel.tsx:38`](../../frontend/src/components/admin/LlmModelsPanel.tsx#L38)
+  [`LlmModelsPanel.tsx:38`](../../../../../frontend/src/components/admin/LlmModelsPanel.tsx#L38)
 
 **Sélecteur génération**
 
 - Optgroup OpenRouter dans le sélecteur
-  [`ModelSelector.tsx:62`](../../frontend/src/components/generation/ModelSelector.tsx#L62)
+  [`ModelSelector.tsx:62`](../../../../../frontend/src/components/generation/ModelSelector.tsx#L62)
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur générant des dialogues**,
+I want **accéder à une variété de modèles LLM via OpenRouter (en gardant OpenAI direct et Anthropic comme fallback)**,
+So that **j'ai un large choix de modèles (Claude, GPT-4, Llama, Mistral, etc.) avec un seul point d'accès tout en conservant les providers directs pour la fiabilité**.
+
+**Acceptance Criteria:**
+
+**Given** je suis sur l'écran de génération
+**When** j'ouvre le sélecteur de modèle
+**Then** je vois trois providers : "OpenAI" (direct), "Mistral" (direct), et "OpenRouter" (multi-models)
+**And** OpenRouter affiche les modèles disponibles (Claude, GPT-4, Llama, Mistral, etc.) avec leurs noms complets (ex: "openai/gpt-4-turbo", "anthropic/claude-3.5-sonnet")
+**And** chaque provider affiche son icône distincte
+
+**Given** je sélectionne un modèle OpenRouter (ex: "openai/gpt-4-turbo" ou "anthropic/claude-3.5-sonnet")
+**When** je lance une génération
+**Then** le backend utilise `OpenRouterClient` pour accéder au modèle via l'API OpenRouter
+**And** la génération fonctionne avec le même format de sortie (Unity JSON)
+**And** le streaming SSE fonctionne identiquement (format compatible OpenAI)
+**And** les coûts sont trackés correctement (utiliser les prix OpenRouter pour facturation)
+
+**Given** OpenRouter est indisponible ou le modèle sélectionné échoue
+**When** la génération échoue avec OpenRouter
+**Then** un message d'erreur clair s'affiche ("OpenRouter API unavailable" ou "Model unavailable on OpenRouter")
+**And** l'utilisateur peut basculer manuellement vers OpenAI direct ou Mistral direct
+**And** les providers directs (OpenAI, Mistral) restent disponibles indépendamment d'OpenRouter
+
+**Given** j'ai configuré `OPENROUTER_API_KEY` dans les variables d'environnement
+**When** j'ouvre le sélecteur de modèle
+**Then** les modèles OpenRouter sont chargés depuis l'API OpenRouter (`GET /api/v1/models`)
+**And** seuls les modèles accessibles avec ma clé API sont affichés (filtrage automatique)
+**And** si la clé API est manquante, OpenRouter n'apparaît pas dans le sélecteur (pas d'erreur)
+
+**Given** je sélectionne un modèle OpenRouter avec une clé API valide
+**When** je lance une génération
+**Then** le backend utilise l'authentification Bearer token (`Authorization: Bearer <OPENROUTER_API_KEY>`)
+**And** la requête utilise l'endpoint OpenRouter `/api/v1/chat/completions` (format compatible OpenAI)
+**And** le modèle est spécifié dans le champ `model` (ex: "openai/gpt-4-turbo")
+
+**Technical Requirements:**
+- Backend : Créer `core/llm/openrouter_client.py` implémentant `ILLMClient`
+  - SDK : Utiliser `openai` SDK avec `base_url="https://openrouter.ai/api/v1"` et `api_key=OPENROUTER_API_KEY`
+  - Format compatible : OpenRouter est compatible OpenAI API, donc réutiliser patterns `OpenAIClient`
+  - Streaming : Support `stream=True` pour SSE (identique format OpenAI)
+  - Structured output : Support via tool calling (compatible OpenAI, format identique)
+  - Gestion erreurs : Messages clairs ("OpenRouter API unavailable", "Model unavailable on OpenRouter")
+  - Méthode `get_max_tokens()` : Récupérer depuis métadonnées modèle OpenRouter (`GET /api/v1/models/:author/:slug/endpoints`)
+- Factory : Étendre `factories/llm_factory.py` pour support `client_type="openrouter"`
+  - Branche `elif client_type == "openrouter"` dans `create_client()`
+  - Récupérer clé API : `config.get("openrouter_api_key_env_var")` ou `OPENROUTER_API_KEY`
+  - Créer `OpenRouterClient` avec config compatible (api_key, model, temperature, max_tokens)
+  - Gestion erreurs : Si clé API manquante → DummyLLMClient avec warning
+- Configuration : Étendre `config/llm_config.json` pour modèles OpenRouter
+  - Ajouter champ `openrouter_api_key_env_var: "OPENROUTER_API_KEY"` (niveau config global)
+  - Ajouter modèles OpenRouter dans `available_models` (liste d'objets)
+  - Modèles exemple : `{"api_identifier": "openai/gpt-4-turbo", "display_name": "GPT-4 Turbo (via OpenRouter)", "client_type": "openrouter", "parameters": {"default_temperature": 0.7, "max_tokens": 128000}}`
+  - Note : Les modèles OpenRouter utilisent le format `provider/model-slug` (ex: "anthropic/claude-3.5-sonnet")
+- Frontend : Étendre `ModelSelector.tsx` pour afficher modèles OpenRouter
+  - Ajouter groupe "OpenRouter" dans le dropdown (après "OpenAI" et "Mistral")
+  - Charger modèles depuis API backend : `ConfigurationService.get_available_llm_models()` retourne modèles OpenRouter
+  - Affichage : Afficher `display_name` avec indication "(via OpenRouter)" pour clarté
+  - Icône : Logo OpenRouter ou icône générique pour multi-provider
+- API Backend : Endpoint pour charger modèles OpenRouter (optionnel, pour rafraîchissement dynamique)
+  - Endpoint `/api/v1/llm/models/openrouter` (GET) appelle `GET /api/v1/models` OpenRouter
+  - Cache : Mettre en cache les modèles OpenRouter (1 heure) pour éviter appels répétés
+  - Filtrage : Retourner uniquement les modèles accessibles avec clé API (gérer erreurs 401/403)
+- Tests : Unit (OpenRouterClient génère variantes), Integration (génération OpenRouter fonctionne), E2E (sélection modèle OpenRouter)
+- Documentation : Mettre à jour `README.md` avec instructions configuration `OPENROUTER_API_KEY`
+
+**Dev Notes:**
+
+**Architecture Patterns (Extension Story 0.3):**
+- **Interface commune** : `ILLMClient` (EXISTANT) - `OpenRouterClient` implémente même interface que `OpenAIClient` et `MistralClient`
+- **Format compatible OpenAI** : OpenRouter utilise exactement le même format que OpenAI API, donc `OpenRouterClient` peut hériter de la logique `OpenAIClient` avec `base_url` différent
+- **Factory Pattern** : Extension `factories/llm_factory.py` avec branche `elif client_type == "openrouter"`
+- **Configuration** : Extension `config/llm_config.json` avec modèles OpenRouter (format `provider/model-slug`)
+
+**OpenRouter API Specifics:**
+- **Authentification** : Bearer token `Authorization: Bearer <OPENROUTER_API_KEY>` (identique OpenAI)
+- **Base URL** : `https://openrouter.ai/api/v1` (pas `https://api.openai.com/v1`)
+- **Endpoint chat** : `/api/v1/chat/completions` (format identique OpenAI, messages + parameters)
+- **Streaming** : `stream=True` retourne SSE identique OpenAI (`data: {"choices": [{"delta": {"content": "..."}}]}`)
+- **Liste modèles** : `GET /api/v1/models` retourne liste modèles accessibles avec clé API
+- **Modèle identifier** : Format `provider/model-slug` (ex: "openai/gpt-4-turbo", "anthropic/claude-3.5-sonnet")
+- **Structured output** : Support via tool calling (identique OpenAI, fonctionne avec OpenRouter)
+
+**Fallback Strategy:**
+- **Pas de fallback automatique** : Si OpenRouter échoue, l'utilisateur doit basculer manuellement vers OpenAI/Mistral direct
+- **Raison** : Éviter la complexité de la détection d'erreur et du fallback automatique (peut masquer des problèmes)
+- **V1.0** : Focus sur support OpenRouter + providers directs (OpenAI, Mistral) comme alternatives manuelles
+
+**Réutilisation Code:**
+- **Pattern OpenAIClient** : OpenRouter étant compatible OpenAI, `OpenRouterClient` peut réutiliser la logique `OpenAIClient` avec `base_url` et `api_key` différents
+- **Alternative** : Créer `OpenRouterClient` indépendant mais suivant même structure que `OpenAIClient` (pour clarté)
+
+**References:** ADR-004 (Architecture Document - Multi-Provider LLM), Story 0.3 (Mistral implementation), OpenRouter API Documentation (https://openrouter.ai/docs)
+
+---

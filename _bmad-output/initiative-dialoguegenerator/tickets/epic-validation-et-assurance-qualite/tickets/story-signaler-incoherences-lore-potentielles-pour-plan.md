@@ -1,3 +1,11 @@
+---
+title: Signaler incohérences lore potentielles pour review humaine (FR39)
+type: feature
+ticket: 4
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.4 : Signaler incohérences lore potentielles pour review humaine (FR39)
 
 Status: done
@@ -54,8 +62,8 @@ so that **je peux les examiner manuellement et décider si une correction est n�
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.4, FR39, frontière 4.3]  
-- [Source: `_bmad-output/implementation-artifacts/4-3-détecter-contradictions-lore-explicites-faits-gdd-conflictuels-fr38.md` — endpoint réel, types, store, non-régression]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.4, FR39, frontière 4.3]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-contradictions-lore-explicites-faits-gdd-plan.md` — endpoint réel, types, store, non-régression]  
 - [Source: `_bmad-output/project-context.md` — Unity dialogues, tests sans GDD réel, couches API/services]
 
 ### Architecture Compliance
@@ -133,8 +141,8 @@ _(aucun incident bloquant)_
 - `frontend/src/__tests__/GraphValidationPanel.test.tsx`
 - `frontend/src/__tests__/loreWarningUi.test.ts`
 - `frontend/src/__tests__/graphStructuralValidation.test.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/4-4-signaler-incohérences-lore-potentielles-pour-review-humaine-fr39.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-signaler-incoherences-lore-potentielles-pour-plan.md`
 
 ## Change Log
 
@@ -175,3 +183,50 @@ _(aucun incident bloquant)_
 ## Story Completion Status
 
 **done** — HIGH/MEDIUM traités ; LOW optionnels ; merge / clôture selon process équipe.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **être averti des incohérences lore potentielles (non explicites)**,
+So that **je peux les examiner manuellement et décider si correction nécessaire**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai généré un dialogue avec contexte GDD
+**When** je lance une validation lore
+**Then** les incohérences potentielles sont détectées (ambiguïtés, références implicites)
+**And** elles sont listées comme "warnings" (pas erreurs bloquantes)
+
+**Given** un dialogue mentionne "le port" sans précision mais plusieurs ports existent dans le GDD
+**When** la validation est lancée
+**Then** un warning s'affiche "Référence ambiguë : 'le port' pourrait être Port de Valdris ou Port de Meridian"
+**And** le warning est non-bloquant (pas d'erreur)
+**And** je peux ignorer le warning ou le corriger
+
+**Given** une incohérence potentielle est détectée
+**When** je consulte le warning
+**Then** je peux voir : nœud concerné, incohérence détectée, suggestions de clarification
+**And** je peux marquer le warning comme "Examiné" ou "Ignoré"
+
+**Given** je marque un warning comme "Ignoré"
+**When** la validation est relancée
+**Then** le warning ignoré n'apparaît plus (préférence utilisateur sauvegardée)
+**And** je peux réactiver les warnings ignorés dans les paramètres
+
+**Given** plusieurs incohérences potentielles sont détectées
+**When** la validation est lancée
+**Then** un résumé s'affiche "X incohérences potentielles détectées"
+**And** je peux filtrer les warnings par type (ambiguïté, référence implicite, etc.)
+
+**Technical Requirements:**
+
+- Backend : Service `LoreInconsistencyDetector` avec méthode `detect_potential_issues(dialogue, gdd_data)`
+- Heuristiques : Détection ambiguïtés (références vagues), références implicites (pronoms sans contexte)
+- Stockage : Préférences utilisateur pour warnings ignorés (localStorage + backend)
+- API : Endpoint `/api/v1/dialogues/{id}/validate-lore` (POST) retourne warnings + erreurs
+- Frontend : Composant `LoreValidationPanel.tsx` avec section warnings + actions ignorer/examiner
+- Tests : Unit (détection incohérences), Integration (API warnings), E2E (workflow review)
+
+**References:** FR39 (incohérences potentielles), Story 4.3 (contradictions explicites), Epic 3 (contexte GDD)
+
+---

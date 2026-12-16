@@ -1,3 +1,11 @@
+---
+title: Qualité mobile — viewport dynamique, clavier logiciel, safe areas (renfort FR118–FR120)
+type: feature
+ticket: 4
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.4: Qualité mobile — clavier logiciel, viewport dynamique, safe areas (FR118–FR120)
 
 Status: done
@@ -58,12 +66,12 @@ so that **je peux saisir du texte et valider des actions sans devoir deviner où
 ### Project Structure Notes
 
 - Ancrages probables : `frontend/index.html` (meta viewport), `frontend/src/components/layout/MainLayout.tsx`, `frontend/src/components/layout/Dashboard.tsx`, éventuellement `Header.tsx`, panneaux avec formulaires lourds (`NodeEditorPanel`, génération).  
-- Spec UX : `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md`.
+- Spec UX : `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md`.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.4]  
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md` — Mobile / testing]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.4]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md` — Mobile / testing]  
 - [Source: `_bmad-output/project-context.md` — React / Vitest]  
 - [Source: `_bmad-output/implementation-artifacts/17-3-…-fr120.md` — Drawers, focus, tests narrow]  
 - [Source: `_bmad-output/implementation-artifacts/17-6-…-fr118.md` — `responsiveChrome`, densité]
@@ -151,8 +159,8 @@ Composer (agent dev Amelia / dev-story)
 - `frontend/src/components/layout/Dashboard.tsx`
 - `frontend/src/components/layout/Dashboard.test.tsx`
 - `frontend/src/components/layout/NarrowOverlayDrawer.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/17-4-clavier-logiciel-safe-areas-renfort-mobile-fr118-120.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-qualite-mobile-viewport-dynamique-clavier-plan.md`
 
 ## Change Log
 
@@ -198,3 +206,23 @@ Composer (agent dev Amelia / dev-story)
 **Reviewer :** Amelia (Dev)  
 **Date :** 2026-04-08  
 **Décision :** **Approuvé** — follow-ups MEDIUM/LOW traités ou documentés (act résiduel acceptable) ; preuve **`npm run lint`** + **`npm run test:ci`** → **871** tests OK.
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **utilisateur sur appareil réel (iOS / Android)**,
+I want **éviter les zones masquées par encoches / barres et les inputs clavier**,
+So that **les champs et CTA restent utilisables**.
+
+**Acceptance Criteria:**
+
+**Given** un formulaire ou éditeur de texte focalisé  
+**When** le **clavier logiciel** s’ouvre  
+**Then** le champ actif et les actions primaires restent **visibles ou scrollables** dans la zone utile (pas de CTA définitivement hors écran)
+
+**Given** un appareil avec **safe-area** (encoche)  
+**When** j’utilise l’app en plein écran navigateur  
+**Then** le shell respecte les marges sûres documentées (CSS `env(safe-area-inset-*)` ou équivalent)
+
+**References:** FR118, FR120, NFR-P4
+
+---

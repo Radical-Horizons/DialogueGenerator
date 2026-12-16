@@ -1,15 +1,16 @@
 ---
 title: '18.11 — Non-régression de l’écriture in-situ : perf, export, sélection multiple, cartes à valider'
-type: 'bugfix'
+type: bugfix
+ticket: 11
 created: '2026-12-11'
-status: 'done'
-route: 'dispatch'
-baseline_commit: '9cc2dcdb2f2c89f845ab63c3be35d0ed32f009f1'
+status: done
+baseline_revision: 9cc2dcdb2f2c89f845ab63c3be35d0ed32f009f1
+route: dispatch
 review_loop_iteration: 0
-story_key: '18-11-non-regression-perf-export-selection-multiple-noeuds-pending'
+story_key: 18-11-non-regression-perf-export-selection-multiple-noeuds-pending
 context:
-  - '{project-root}/_bmad-output/planning-artifacts/epics/epic-18.md'
-  - '{project-root}/docs/architecture/adr-008-perf-targets.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-18.md'
+- '{project-root}/docs/architecture/adr-008-perf-targets.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -165,3 +166,148 @@ au lieu d'un `blur` nu ; tests ajoutés pour la garde `canStartEditing` de la de
 - `npx playwright test e2e/scene-graph.spec.ts` -- vert
 - `PERF_STRICT=1 PERF_STEPS=load,typing,drag PERF_BEFORE_DIST=<dist de 9cc2dcdb2> npm run test:perf:graph` -- relevé consigné
 - `npm --prefix frontend run lint` et `npm --prefix frontend run typecheck` -- zéro erreur
+
+## Critères de l'épic (epics v6, epic-18.md)
+
+As a **équipe**,
+I want **que l'édition in-situ ne casse rien de ce qui marche aujourd'hui**,
+So that **le gain d'ergonomie ne se paie pas en régressions ailleurs**.
+
+> **Story nouvelle.** Elle rassemble les angles morts que l'audit a trouvés et que les stories fonctionnelles ne couvraient pas.
+>
+> **Tranche 2 d'Epic 20, après 18.9 ; réécrite le 2026-11-20 (constat C5).** Les critères de la première rédaction reposaient sur la densité résumé / dépliée de D3, que la refonte remplace par les paliers de zoom (architecture A9, A10).
+
+**Acceptance Criteria:**
+
+**Given** le harnais de la story 16.6 (`e2e/perf-document-load.spec.ts`), étendu en 20.2
+**When** je l'exécute sur la fixture de 500 répliques, `PERF_STRICT=1`, sur le poste Windows de l'auteur
+**Then** **p95 load < 3 s, p95 drag < 200 ms et p95 frappe < 100 ms** (palier confort de `docs/architecture/adr-008-perf-targets.md`)
+**And** les mesures avant / après sont consignées (poste, navigateur) — NFR-P1 et NFR-P4 sont **mesurées, pas affirmées**
+
+**Given** plusieurs cartes sélectionnées (`multiSelectionKeyCode="Shift"`, `selectionOnDrag`)
+**When** la sélection est multiple
+**Then** **aucun** champ éditable n'est monté (la question « déplier » ne se pose plus : le palier ne dépend pas de la sélection)
+**And** un test couvre le lasso sur dix cartes
+
+**Given** un export PNG ou SVG du graphe
+**When** une carte est en écriture
+**Then** l'export est produit au palier « écrire », sans anneau de focus, sans champ ni curseur
+**And** `graphExport.ts` exclut l'état d'édition comme il exclut déjà `controls` et `minimap`
+
+**Given** un auto-layout dagre ou un placement de nœud généré
+**When** il est calculé
+**Then** la hauteur de référence d'une carte est sa **hauteur au palier « écrire »** (A9, A10) : les cartes ne bougent pas d'un palier à l'autre (board `Paliers`)
+**And** la hauteur d'une carte en cours de défilement interne ou de frappe, mesurée au DOM (`layoutSlice.ts:152-177`, préférée par `dagreLayout.ts:69-72`), ne fuit pas dans le layout ni dans `childNodeTopLeftY` (`graphNodeLayout.ts:76-85`)
+
+**Given** une carte `pending` (générée, non acceptée)
+**When** elle est en écriture
+**Then** son pied « à valider » (Garder, Régénérer, Rejeter, story 20.7) ne recouvre pas la zone éditable
+**And** l'édition est autorisée sur une carte pending (board `Carte`), qui reste À VALIDER après retouche
+
+**Given** la correction orthographique du navigateur
+**When** un champ in-situ est rendu
+**Then** `spellcheck` est désactivé — le lore (« Uresaïr », « Valkazer ») produirait sinon un soulignement rouge permanent sur l'écran principal (la relecture de 20.14 couvre la langue)
+
+**Given** l'internationalisation
+**When** la story est livrée
+**Then** le RTL est **explicitement hors périmètre** de cette epic, et la raison est écrite — `left: ${leftPercent}%` + `translateX(-50%)` (`:780-782`) et la chaîne de champs s'inverseraient
+
+**Dimensionnement :** 1 à 2 sessions (1,5 retenue dans le chemin critique d'Epic 20).
+
+**References:** NFR-P1, NFR-P4, story 16.6, story 20.2, architecture A9 et A10, garde-fou 8
+
+---
+
+## Séquençage
+
+> ⚠️ **Remplacé le 2026-11-20** par le séquençage d'Epic 20 (`epic-20.md`, tranches 1 bis et 2) : 18.4 (reste), 18.8 et 18.5a maintenant ; 18.5b, 18.6, 18.7, 18.9 et 18.11 après 20.6 et 20.7 ; 18.1, 18.2, 18.3 remplacées ; 18.10 dans 20.18. Le schéma ci-dessous est la rédaction d'origine.
+
+```
+18.1  Densité adaptative + réplique intégrale + titre rendu
+  └─ 18.2  Réponses PJ en lignes (arbitrage scroll/handles tranché en 18.1)
+
+18.3  Synchro descendante panneau ↔ store      ← AVANT toute écriture
+18.4  Undo transactionnel + coalescence         ← AVANT toute écriture
+  └─ 18.5  Écriture de la réplique
+       ├─ 18.6  Écriture des réponses
+       └─ 18.7  Speaker + titre  (exige 18.1)
+
+18.8  Indicateur de synchronisation (largement déjà fait)
+18.9  Clavier — pattern composite
+  └─ 18.10 Tactile sur narrow
+18.11 Non-régression
+```
+
+**18.3 et 18.4 précèdent l'écriture.** C'est la correction la plus importante de cette révision : la première rédaction les plaçait après, ce qui aurait mis en production un chemin de corruption de données (18.3) et une édition non annulable (18.4).
+
+**Dimensionnement total : ~16 sessions** pour 11 stories. La première rédaction annonçait 9 stories sans estimation ; l'audit les chiffrait à ~15 sessions.
+
+---
+
+## Couverture — vérification
+
+| Exigence | Story(ies) |
+|---|---|
+| FR122 — édition réplique in-situ | 18.5, 18.9 |
+| FR123 — réplique intégrale en densité dépliée | 18.1 |
+| FR124 — réponses PJ en lignes, éditables | 18.2 (lecture), 18.6 (édition) |
+| FR125 — speaker + titre in-situ | 18.7 (rendu du titre : 18.1) |
+| FR126 — éditer = sauvegarder | 18.4, 18.5, 18.6, 18.7, 18.8 |
+| FR127 — source unique nœud ↔ panneau | 18.3 |
+| FR128 — clavier + tactile | 18.9, 18.10 |
+| NFR-P1 / NFR-P4 | 18.1, 18.11 (**mesurées** via story 16.6) |
+| NFR-A1 | 18.9 |
+| NFR-A3 | 18.4, 18.5, 18.8 |
+| **NFR-R3** (Data Loss Prevention) | 18.3, 18.5, 18.8 |
+| UX-DR1 — révision de la spec UX | 18.1 (périmètre élargi, voir ci-dessous) |
+| UX-DR2 — affordance d'édition | 18.5 |
+| UX-DR3 — tokens refonte 2026 | 18.1 |
+| UX-DR4 — états de synchronisation | 18.8 |
+| UX-DR5 — cible tactile 44 px | 18.10 |
+| UX-DR6 — focus et tabulation | 18.9 |
+| UX-DR7 — révision de la maquette 2026 | 18.1 |
+| UX-DR8 — ARIA des zones éditables | 18.5 |
+| UX-DR9 — annonce de l'undo | 18.4 |
+| UX-DR10 — placeholder d'état vide | 18.5 |
+| UX-DR11 — `aria-invalid` / `aria-describedby` | 18.6 |
+| UX-DR12 — espacement minimal 8 px | 18.10 |
+
+Aucune exigence orpheline. Aucune story ne dépend d'une story ultérieure.
+
+### UX-DR1 — périmètre réel de la révision documentaire
+
+La première rédaction ne visait qu'un paragraphe d'un seul fichier. **22 affirmations contredisent l'epic dans 9 shards.** Inventaire à traiter dans la story 18.1 :
+
+| Fichier | Lignes | Nature |
+|---|---|---|
+| `ux-pattern-analysis-inspiration.md` | `:100-102`, `:182-184` | « Panel droit pour édition » — hors du § déjà annoté |
+| `ux-pattern-analysis-inspiration.md` | **`:154-156`, `:217-219`** | **Anti-patterns « Panel unique pour édition, pas de duplication centre/droite » — interdisent explicitement FR127. Opposables en revue.** |
+| `ux-consistency-patterns.md` | `:64`, `:76`, `:82`, `:104`, `:105` | Panneau = surface d'édition ; auto-save 2 min ; `Enter` pour submit ; clic et double-clic nœud |
+| `design-direction-decision.md` | `:126`, `:139`, `:179`, `:181`, `:188`, `:222`, `:230`, `:248` | Bouton « Sauvegarder » ; dialogue tronqué ; `Escape` ferme ; progressive disclosure vers le panneau |
+| `user-journey-flows.md` | `:20`, `:44`, `:60`, `:140`, `:156` | Double-clic = raccourci de génération ; édition via le panneau |
+| `core-user-experience.md` | **`:31`, `:33`** | **« pas de tactile », « pas de contraintes d'accessibilité mobile » — déjà faux depuis Epic 17 livrée** |
+| `visual-design-foundation.md` | `:260` | « Inline Editing (panel contextuel) » |
+| `executive-summary.md` | `:31`, `:34-35`, `:53`, **`:54`** | « uniquement le panel droit » ; **« réduire la redondance d'information entre panneaux » — anti-FR127** |
+| `component-strategy.md` | `:12` | 280 px — à **confirmer** contre `README.md:109` (220 px, faux) |
+| `design-system-foundation.md` | `:63` | Inspecteur 2e : à reformuler en « écriture d'abord, lecture friendly » et articuler avec l'in-situ |
+
+---
+
+## Journal de révision — 2026-10-01
+
+Corrections apportées après l'audit d'implementation readiness. Les huit bloquants sont traités.
+
+| # | Bloquant | Traitement |
+|---|---|---|
+| B1 | D2 appuyée sur `zundo`, absent du projet | **Story 18.4 créée** (undo transactionnel + coalescence), placée avant l'écriture. D2 réécrite avec la correction visible. |
+| B2 | Dernier-écrivain-gagne structurel | **Story 18.3 remontée** avant l'écriture, AC réécrites sur les trois scénarios A/B/C réels. |
+| B3 | Re-render global déjà existant | AC de mesure en 18.1 et 18.11, correctif `DialogueNode.tsx:177` explicite, D4 (`<textarea>`) pour la position du curseur. |
+| B4 | Maquette dessine le nœud sélectionné en résumé | **Seuil de zoom supprimé** de D3 ; géométrie chiffrée ; révision de la maquette, du README §F et de `ui_redesign_2026.md` en livrables de 18.1 (UX-DR7). |
+| B5 | « Lecture d'abord » abolie en silence | **Requalifié** : l'intention produit est « écriture d'abord, lecture friendly ». L'epic la prolonge. `requestNodeEdit` → in-situ, tranché en 18.9, tests existants mis à jour. |
+| B6 | Deux anti-patterns UX interdisent FR127 | Inscrits dans l'inventaire UX-DR1 ci-dessus, à réviser en 18.1. |
+| B7 | Conflit de `Tab` avec Epic 14 | **D5 créée** : pattern composite ARIA. `Tab` reste à Epic 14 ; `Enter` entre, `Échap` sort. `Ctrl+Tab` supprimé. |
+| B8 | Appui long tactile → menu contextuel | AC explicite en 18.10 ; D4 (`<textarea>`) rend le correctif trivial. |
+
+Majeurs également traités : NFR-R2 → **NFR-R3** (six emplacements) · perf **mesurée** via le harnais de la story 16.6 au lieu d'être affirmée · **UX-DR1–12 définies** dans `requirements-inventory.md` · NFR-A1 contredite → signalée comme correctif à porter sur NFR-A1, pas sur D2 · géométrie chiffrée (280 / 440 px) · garde-fou 3 reformulé (« ne jamais écrire depuis une copie périmée ») · numéros de ligne rafraîchis et vérifiés · dépendances Epic 12 / 14 / 17 déclarées · `isGuest`, titre non rendu, TestNode, étiquette d'arête, export PNG, sélection multiple, nœuds pending, `spellcheck`, RTL : chacun porte désormais une AC.
+
+**Hors périmètre de cette révision, à traiter ailleurs :** les AC de la story 1.5 (`epic-01.md:290`, `:301`, `:306`, `:321-323`) sont non conformes à ADR-006 — bouton « Sauvegarder », `Ctrl+S`, `Échap` qui jette les modifications — tout en étant marquées « DÉJÀ IMPLÉMENTÉ ». Deux des trois contradictions sont **antérieures** à cette epic. FR5 se garde (elle est agnostique de canal ; FR122/124/125 la raffinent) ; ses AC se réécrivent dans Epic 1.

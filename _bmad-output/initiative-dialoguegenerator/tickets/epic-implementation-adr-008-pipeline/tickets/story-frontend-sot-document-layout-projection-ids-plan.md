@@ -1,3 +1,11 @@
+---
+title: Frontend SoT document + layout, projection, IDs stables
+type: feature
+ticket: 4
+created: '2026-01-30'
+status: done
+---
+
 # Story 16.4: Frontend SoT document + layout, projection, IDs stables
 
 Status: done
@@ -69,7 +77,7 @@ so that **je n'envoie plus nodes/edges au save et que les identités UI ne « sa
 
 - **ADR-008** : Frontend SoT = document (Unity JSON) + layout. Nodes/edges = projection dérivée. Save : envoyer document (+ layout) uniquement. Identités stables : choiceId, node.id, edge ids basés sur la sortie.
 - **Pipeline** : `docs/architecture/pipeline-unity-backend-front-architecture.md` — Frontend, Backend (GET/PUT document, GET/PUT layout).
-- **Objectifs / contraintes** : `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression.
+- **Objectifs / contraintes** : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md` — Zéro régression.
 
 ### Stack & librairies
 
@@ -102,8 +110,8 @@ so that **je n'envoie plus nodes/edges au save et que les identités UI ne « sa
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md – ADR-008 Frontend, identités stables]
-- [Source: _bmad-output/planning-artifacts/epics/epic-16.md – Story 16.4, GARDE-FOUS]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md – ADR-008 Frontend, identités stables]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-16.md – Story 16.4, GARDE-FOUS]
 - [Source: docs/architecture/pipeline-unity-backend-front-architecture.md]
 - [Source: api/routers/documents.py – GET/PUT document, GET/PUT layout]
 - [Source: api/schemas/documents.py – DocumentGetResponse, PutDocumentRequest, LayoutGetResponse, PutLayoutRequest]
@@ -149,8 +157,8 @@ so that **je n'envoie plus nodes/edges au save et que les identités UI ne « sa
 - frontend/src/utils/graphEdgeBuilders.test.ts
 - frontend/src/utils/graphEdgeBuilders.ts
 - frontend/src/utils/testNodeSync.ts
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- _bmad-output/implementation-artifacts/16-4-frontend-sot-document-layout-projection-ids-stables.md
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/tickets/story-frontend-sot-document-layout-projection-ids-plan.md
 
 ## Senior Developer Review (AI)
 
@@ -209,3 +217,35 @@ so that **je n'envoie plus nodes/edges au save et que les identités UI ne « sa
 |-----------|--------|--------|
 | 2026-01-30 | Amelia (AI code review) | Revue adverse : 1 CRITICAL (save envoie graphToDocument au lieu de state.document), 2 MEDIUM (File List, addNode/connectNodes), 2 LOW (test save, stderr). Recommandation : Changes Requested. |
 | 2026-01-30 | Amelia (AI) | Corrections appliquées : saveDialogue → state.document/state.layout ; File List complétée ; addNode/connectNodes/disconnectNodes sync document SoT ; test payload SoT ajouté. 338 tests passent. |
+
+## Critères de l'épic (epics v6, epic-16.md)
+
+As a **utilisateur éditant un dialogue dans le graphe**,
+I want **que le frontend ait pour SoT le document (et le layout) et que nodes/edges soient une projection dérivée avec identités stables (choiceId)**,
+So that **je n’envoie plus nodes/edges au save et que les identités UI ne « sautent » plus**.
+
+**Acceptance Criteria (conforme ADR-008) :**
+
+**Given** le store frontend
+**When** un dialogue est chargé ou édité
+**Then** la SoT contenu = `document` (Unity JSON) ; la SoT layout = `layout`
+**And** nodes/edges = projection dérivée uniquement (pas de SoT nodes/edges)
+
+**Given** les identités UI
+**Then** node id = `node.id` (SCREAMING_SNAKE_CASE, ADR-008) ; choice handle = `choice:${choiceId}` ; TestNode id = `test:${choiceId}` ; edge ids basés sur la sortie (ex. `e:${nodeId}:choice:${choiceId}:target`), jamais sur la destination seule
+
+**Given** la sauvegarde (autosave ou manuelle)
+**When** le frontend envoie les données au backend
+**Then** le frontend envoie le **document** (et optionnellement le layout) ; il n’envoie **pas** nodes/edges
+
+**Given** la saisie (form local, debounce/throttle/blur)
+**When** l’utilisateur édite line/speaker/choice
+**Then** la projection ne provoque pas de reset du panel ; les identités restent stables
+
+**Technical Requirements:**
+- Frontend : Refactor store – SoT = document + layout ; projection document → nodes/edges ; IDs stables (choiceId pour handles, edgeId basé sur sortie).
+- Frontend : Save : envoyer document (+ layout) uniquement.
+
+**Dev Notes:** Jalon 3 – Frontend SoT. Contrainte ADR-008 : « Le frontend NE DOIT PLUS envoyer nodes/edges au backend pour le save ». Référence : ADR-008 Frontend, Constraints.
+
+---

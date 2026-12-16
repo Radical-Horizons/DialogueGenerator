@@ -1,3 +1,11 @@
+---
+title: Valider références variables (détecter variables non définies) (FR93)
+type: feature
+ticket: 5
+created: '2026-06-10'
+status: done
+---
+
 # Story 9.5: Valider références variables (détecter variables non définies)
 
 Status: done
@@ -60,8 +68,8 @@ So that **je corrige les oublis avant export/runtime et j’évite des états im
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-09.md` — Story 9.5, FR93, NFR-P3]
-- [Source: `_bmad-output/implementation-artifacts/9-4-preview-scénarios-avec-différents-états-de-variables-fr92.md` — preview, pas de persistance, patterns store]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-09.md` — Story 9.5, FR93, NFR-P3]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-variables-et-integration-systemes-de-jeu/tickets/story-preview-scenarios-avec-differents-etats-de-plan.md` — preview, pas de persistance, patterns store]
 - [Source: `services/visibility_condition_validation.py`, `services/choice_effect_validation.py` — validation catalogue existante]
 - [Source: `services/dialogue_flag_validation.py` — normalisation `dialogueFlags`]
 - [Source: `_bmad-output/project-context.md` — documents, injection, tests]
@@ -152,10 +160,69 @@ Composer (session agent Cursor)
 - `frontend/src/components/graph/validationPanelLabels.ts`
 - `frontend/src/__tests__/validateGraph.documentPayload.test.ts`
 - `frontend/src/__tests__/graphStructuralValidation.test.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `README_API.md`
 
 ### Change Log
 
 - 2026-04-18 — Code-review : doc API FR93, logging parse FR93, icône badge DialogueNode.
 - 2026-04-18 — Story 9.5 FR93 : validation références flags vs `dialogueFlags`, endpoint dédié, merge dans validation graphe, UI panneau + suggestions typo.
+
+## Critères de l'épic (epics v6, epic-09.md)
+
+As a **utilisateur créant des dialogues**,
+I want **valider que toutes les références de variables dans les conditions et effets sont définies**,
+So that **je peux détecter les erreurs avant export et éviter des bugs runtime dans Unity**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec conditions et effets utilisant des flags
+**When** je lance une validation
+**Then** toutes les références de flags dans conditions et effets sont vérifiées
+**And** les flags non définis sont détectés et listés
+
+**Given** un nœud a une condition "hasMetAkthar" mais le flag n'est pas défini dans le dialogue
+**When** la validation est lancée
+**Then** une erreur s'affiche "Nœud [stableID] : Condition référence flag non défini 'hasMetAkthar'"
+**And** le nœud est surligné dans le graphe (couleur orange)
+**And** je peux cliquer sur l'erreur pour éditer le nœud
+
+**Given** un choix a un effet "reputationAkthar += 10" mais le flag n'est pas défini
+**When** la validation est lancée
+**Then** une erreur s'affiche "Choix [text] : Effet référence flag non défini 'reputationAkthar'"
+**And** le choix est surligné dans le graphe
+
+**Given** un flag est défini mais jamais utilisé (ni condition ni effet)
+**When** la validation est lancée
+**Then** un warning (non-bloquant) s'affiche "Flag 'unusedFlag' défini mais jamais utilisé"
+**And** je peux décider de le supprimer ou le garder pour usage futur
+
+**Given** un flag est référencé avec une typo (ex: "hasMetAkthar" vs "hasMetAkhtar")
+**When** la validation est lancée
+**Then** une erreur s'affiche "Flag 'hasMetAkhtar' non défini - suggestion: 'hasMetAkthar'?"
+**And** je peux corriger automatiquement avec la suggestion
+
+**Given** tous les flags référencés sont définis
+**When** la validation est lancée
+**Then** un message de succès s'affiche "Validation flags : 0 erreurs, X flags utilisés"
+**And** la validation se termine en <200ms (NFR-P3)
+
+**Given** je corrige une référence de flag invalide
+**When** je modifie la condition/effet pour utiliser un flag valide
+**Then** la validation est automatiquement relancée
+**And** l'erreur disparaît si la référence est maintenant valide
+
+**Technical Requirements:**
+
+- Backend : Service `FlagValidationService` avec méthode `validate_flag_references(dialogue)` pour détection références invalides
+- Parsing : Extraire toutes les références flags depuis conditions et effets (regex ou parser)
+- Catalogue : Vérifier références contre flags définis dans dialogue + flags disponibles dans catalogue global
+- Suggestions : Algorithme de distance (Levenshtein) pour suggestions typo
+- API : Endpoint `/api/v1/dialogues/{id}/validate-flags` (POST) retourne erreurs références flags
+- Frontend : Composant `FlagValidationPanel.tsx` affiche erreurs avec navigation vers nœuds/choix concernés
+- Auto-fix : Option correction automatique pour suggestions typo (bouton "Corriger")
+- Tests : Unit (détection références), Integration (API validation), E2E (workflow validation)
+
+**References:** FR93 (validation références), Story 9.1 (variables/flags), Story 9.2 (conditions), Story 9.3 (effets), Epic 4 (validation), NFR-P3 (API Response <200ms)
+
+---

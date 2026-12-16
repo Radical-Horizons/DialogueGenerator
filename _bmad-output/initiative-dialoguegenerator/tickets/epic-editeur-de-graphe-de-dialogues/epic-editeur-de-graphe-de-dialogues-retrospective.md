@@ -1,3 +1,12 @@
+---
+epic: epic-editeur-de-graphe-de-dialogues
+date: '2026-03-13'
+---
+
+# Rétrospective — Éditeur de graphe de dialogues
+
+## epic-2-retro-2026-03-13.md (v6)
+
 # Rétrospective Epic 2 : Éditeur de graphe de dialogues
 
 **Date :** 2026-03-13  

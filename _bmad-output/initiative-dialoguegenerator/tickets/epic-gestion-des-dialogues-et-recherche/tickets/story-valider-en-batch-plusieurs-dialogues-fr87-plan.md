@@ -1,13 +1,14 @@
 ---
-title: 'Story 8.8 — Valider en batch plusieurs dialogues (FR87)'
-type: 'feature'
+title: Story 8.8 — Valider en batch plusieurs dialogues (FR87)
+type: feature
+ticket: 8
 created: '2026-08-04'
-status: 'done'
-baseline_commit: '09afad0741b4b079731c2d77ae97ddff26c04337'
+status: done
+baseline_revision: 09afad0741b4b079731c2d77ae97ddff26c04337
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-7-afficher-metadonnees-dialogue-fr86.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -103,28 +104,80 @@ Seuil 20 côté front **et** serveur (refus/force job si N≥20 sur sync). Conte
 **Service**
 
 - Orchestration graphe + schéma + lore|warning
-  [`batch_validation_service.py:148`](../../services/batch_validation_service.py#L148)
+  [`batch_validation_service.py:148`](../../../../../services/batch_validation_service.py#L148)
 
 **API**
 
 - Sync N&lt;20 et rejet N≥20
-  [`dialogues.py:894`](../../api/routers/dialogues.py#L894)
+  [`dialogues.py:894`](../../../../../api/routers/dialogues.py#L894)
 
 - Job 202 + status + cancel
-  [`dialogues.py:934`](../../api/routers/dialogues.py#L934)
+  [`dialogues.py:934`](../../../../../api/routers/dialogues.py#L934)
 
 **Frontend**
 
 - Seuil 20 sync vs job + polling
-  [`useBatchDialogueValidation.ts:40`](../../frontend/src/hooks/useBatchDialogueValidation.ts#L40)
+  [`useBatchDialogueValidation.ts:40`](../../../../../frontend/src/hooks/useBatchDialogueValidation.ts#L40)
 
 - Rapport, export, ouverture
-  [`BatchValidationModal.tsx:90`](../../frontend/src/components/unityDialogues/BatchValidationModal.tsx#L90)
+  [`BatchValidationModal.tsx:90`](../../../../../frontend/src/components/unityDialogues/BatchValidationModal.tsx#L90)
 
 - Focus nœud après load
-  [`useDialogueLoader.ts:194`](../../frontend/src/hooks/useDialogueLoader.ts#L194)
+  [`useDialogueLoader.ts:194`](../../../../../frontend/src/hooks/useDialogueLoader.ts#L194)
 
 **Tests**
 
 - Matrice API/service
-  [`test_batch_validate.py:1`](../../tests/api/test_batch_validate.py#L1)
+  [`test_batch_validate.py:1`](../../../../../tests/api/test_batch_validate.py#L1)
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur gérant des dialogues**,
+I want **valider plusieurs dialogues en une seule action**,
+So that **je peux vérifier rapidement la qualité et conformité de tous mes dialogues avant export**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai créé plusieurs dialogues
+**When** je sélectionne 5 dialogues dans la liste et clique sur "Valider en batch"
+**Then** une modal de progression s'affiche "Validation batch : 1/5 dialogues"
+**And** chaque dialogue est validé séquentiellement (structure, qualité, conformité)
+
+**Given** la validation batch est en cours
+**When** les dialogues sont validés
+**Then** la progression est affichée en temps réel (X/Y dialogues validés)
+**And** je peux interrompre la validation batch si nécessaire
+
+**Given** la validation batch se termine
+**When** tous les dialogues sont validés
+**Then** un rapport s'affiche avec : dialogues valides, dialogues avec erreurs, résumé erreurs
+**And** chaque dialogue avec erreurs liste les erreurs détectées (orphans, cycles, nœuds vides, etc.)
+
+**Given** un dialogue a des erreurs de validation
+**When** je consulte le rapport
+**Then** je peux cliquer sur le dialogue pour l'ouvrir dans l'éditeur
+**And** les erreurs sont surlignées dans le graphe (voir Epic 4)
+
+**Given** je valide 100+ dialogues en batch
+**When** la validation est lancée
+**Then** la validation se fait en arrière-plan (pas de blocage UI)
+**And** je peux continuer à travailler pendant la validation
+**And** une notification s'affiche quand la validation est terminée
+
+**Given** je consulte les résultats de validation batch
+**When** le rapport s'affiche
+**Then** je peux exporter le rapport (CSV ou JSON) pour documentation
+**And** le rapport inclut : dialogue ID, statut validation, liste erreurs, timestamp
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues/batch-validate` (POST) avec liste dialogue IDs
+- Service : `BatchValidationService` avec méthode `validate_dialogues_batch(dialogue_ids)` pour validation séquentielle
+- Validation : Réutiliser `GraphValidationService` (Epic 4) pour chaque dialogue
+- Progression : SSE (Server-Sent Events) ou polling pour progression en temps réel
+- Frontend : Composant `BatchValidationModal.tsx` avec progression + rapport résultats
+- Performance : Validation parallèle (optionnel, V1.5+) pour grandes batches, séquentiel pour MVP
+- Tests : Unit (validation batch logique), Integration (API batch validate), E2E (workflow validation batch)
+
+**References:** FR87 (validation batch), Epic 4 (validation dialogues), Story 8.1 (listing), NFR-P3 (API Response <200ms)
+
+---

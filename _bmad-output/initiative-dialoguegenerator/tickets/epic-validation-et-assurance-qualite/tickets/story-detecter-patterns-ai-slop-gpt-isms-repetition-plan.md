@@ -1,3 +1,11 @@
+---
+title: Détecter patterns "AI slop" (GPT-isms, répétition, phrases génériques) (FR43)
+type: feature
+ticket: 8
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.8 : détecter-patterns-ai-slop-gpt-isms-répétition-phrases-génériques-fr43
 
 Status: done
@@ -58,10 +66,10 @@ so that **je peux identifier et corriger les dialogues qui sonnent trop artifici
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.8, FR43]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.8, FR43]  
 - [Source: `api/routers/graph.py` — `validate_graph`, schémas associés]  
 - [Source: `services/graph_validation_service.py` — patterns validation existants]  
-- [Source: `_bmad-output/implementation-artifacts/4-7-évaluer-qualité-dialogue-avec-llm-judge-score-0-10-1-marge-fr42.md` — intégration panneau, état UI]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-evaluer-qualite-dialogue-avec-llm-judge-score-0-plan.md` — intégration panneau, état UI]  
 - [Source: `_bmad-output/project-context.md` — documents, API, tests]
 
 ### Architecture Compliance
@@ -141,7 +149,7 @@ Composer (implémentation agent Cursor)
 - `frontend/src/components/graph/GraphEditor.tsx`
 - `frontend/src/__tests__/GraphEditorHeader.undoRedo.test.tsx`
 - `frontend/src/__tests__/GraphEditor.loreValidationPanel.test.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ## Change Log
 
@@ -152,3 +160,50 @@ Composer (implémentation agent Cursor)
 
 **Statut :** done  
 **Note :** Code-review workflow terminé ; sprint synchronisé.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **détecter les patterns "AI slop" (GPT-isms, répétition, phrases génériques)**,
+So that **je peux identifier et corriger les dialogues qui sonnent trop artificiels**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue généré
+**When** je lance une détection "AI slop"
+**Then** le système scanne le dialogue pour patterns : GPT-isms, répétitions, phrases génériques
+**And** les patterns détectés sont listés avec nœuds concernés
+
+**Given** un dialogue contient des GPT-isms (ex: "Ah, je vois", "C'est intéressant", "Permettez-moi de")
+**When** la détection est lancée
+**Then** un warning s'affiche "GPT-isms détectés : X occurrences dans Y nœuds"
+**And** chaque occurrence est listée avec nœud concerné et suggestion de remplacement
+
+**Given** un dialogue contient des répétitions (même phrase/phrase similaire plusieurs fois)
+**When** la détection est lancée
+**Then** un warning s'affiche "Répétitions détectées : phrase 'X' répétée Y fois"
+**And** les nœuds avec répétitions sont surlignés dans le graphe
+
+**Given** un dialogue contient des phrases génériques (ex: "C'est une bonne question", "Je comprends")
+**When** la détection est lancée
+**Then** un warning s'affiche "Phrases génériques détectées : X occurrences"
+**And** des suggestions de remplacement sont proposées (phrases plus spécifiques au contexte)
+
+**Given** je configure les patterns "AI slop" à détecter
+**When** j'ouvre "Paramètres détection AI slop"
+**Then** je peux activer/désactiver types de détection (GPT-isms, répétitions, génériques)
+**And** je peux ajouter des patterns personnalisés (regex ou mots-clés)
+
+**Technical Requirements:**
+
+- Backend : Service `AISlopDetector` avec méthode `detect_slop(dialogue, patterns)` retournant occurrences
+- Patterns : Base de données patterns "AI slop" (GPT-isms, répétitions, génériques) avec regex/mots-clés
+- Détection : Scan texte dialogue pour patterns avec scoring (nombre occurrences, sévérité)
+- API : Endpoint `/api/v1/dialogues/{id}/detect-slop` (POST) retourne occurrences + suggestions
+- Frontend : Composant `AISlopDetectionPanel.tsx` avec liste occurrences + suggestions remplacement
+- Configuration : Paramètres utilisateur pour patterns personnalisés (localStorage + backend)
+- Tests : Unit (détection patterns), Integration (API slop detection), E2E (workflow correction)
+
+**References:** FR43 (détection AI slop), Story 1.1 (génération), Story 1.10 (régénération)
+
+---

@@ -1,3 +1,11 @@
+---
+title: Afficher breakdown des coûts par dialogue (FR73)
+type: feature
+ticket: 12
+created: '2026-03-06'
+status: done
+---
+
 # Story 1.12: Afficher breakdown des coûts par dialogue (FR73)
 
 Status: done
@@ -198,7 +206,7 @@ Ces commits établissent les patterns pour les schemas de coût et les tests d'i
 - **Story 1.11 :** Estimation coût (patterns USD→EUR, `CostEstimationBadge`, tests intégration)
 - **Story 1.13 :** Coûts cumulatifs (Done) — `UsageDashboard.tsx` référence graphique
 - **Story 1.15 :** Logs génération (sera implémentée après ; étendra le schéma avec `prompt`/`response` sur la base des champs `dialogue_id`/`node_id` créés ici)
-- **[Source: _bmad-output/planning-artifacts/epics/epic-01.md#story-112]**
+- **[Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md#story-112]**
 - **[Source: _bmad-output/project-context.md]**
 
 ## Dev Agent Record
@@ -239,4 +247,55 @@ Aucun blocage critique. Note: `recharts` absent du `package.json` — bar chart 
 - `frontend/src/components/graph/GraphEditor.tsx` — bouton "💰 Coûts", `useQueryClient`, `invalidateQueries` post-génération
 - `tests/services/test_llm_usage_service.py` — 10 nouveaux tests
 - `tests/api/test_llm_usage.py` — 7 nouveaux tests
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` — `1-12-...` → `done`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` — `1-12-...` → `done`
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🟢 **PRIORITÉ C - NICE-TO-HAVE**
+
+**Valeur :** Analytics avancés pour optimiser les coûts. Utile mais pas critique pour le workflow principal.
+
+As a **utilisateur générant des dialogues**,
+I want **voir le breakdown détaillé des coûts par dialogue (coût total, coût par nœud)**,
+So that **je peux analyser où mes coûts LLM sont concentrés et optimiser mes générations**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai généré plusieurs nœuds dans un dialogue
+**When** j'ouvre le panneau "Coûts" du dialogue
+**Then** je vois : coût total dialogue (€), nombre de nœuds générés, coût moyen par nœud
+**And** un graphique montre la distribution des coûts (bar chart par nœud)
+
+**Given** je consulte le breakdown de coûts
+**When** je clique sur un nœud dans le graphique
+**Then** les détails du nœud s'affichent : tokens prompt, tokens completion, coût exact, timestamp génération
+**And** je peux voir le prompt utilisé pour ce nœud (voir Story 1.14)
+
+**Given** j'ai plusieurs dialogues dans le système
+**When** je compare les coûts entre dialogues
+**Then** je peux trier les dialogues par coût total (plus cher → moins cher)
+**And** un indicateur visuel montre les dialogues les plus coûteux (rouge = cher, vert = économique)
+
+**Given** je génère un nouveau nœud dans un dialogue existant
+**When** le nœud est généré
+**Then** le breakdown de coûts est mis à jour automatiquement
+**And** le coût total dialogue augmente du coût du nouveau nœud
+
+**Given** je supprime un nœud d'un dialogue
+**When** le nœud est supprimé
+**Then** le coût du nœud supprimé reste dans l'historique (pas supprimé du breakdown)
+**And** un indicateur "Nœud supprimé" s'affiche à côté du coût dans le breakdown
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/llm-usage/dialogue/{id}/costs` (GET) retourne breakdown détaillé — (⚠️ `GET /api/v1/dialogues/{id}/costs` n'existe pas ; utiliser le namespace `llm-usage` existant dans `api/routers/llm_usage.py`)
+- Service : `LLMUsageService` (`services/llm_usage_service.py` ✅ existant) — ⚠️ **PRÉREQUIS CRITIQUE** : le schéma `LLMUsageRecord` actuel (stocké dans `data/llm_usage/usage_YYYY-MM-DD.json`) n'a **pas** de champs `dialogue_id` ni `node_id`. Story 1.15 doit étendre ce schéma avant que cette story soit implémentable. (⚠️ `CostTrackingService` n'existe pas)
+- Frontend : Composant `DialogueCostBreakdown.tsx` avec graphique (Chart.js ou Recharts) + tableau détaillé
+- Graphique : Bar chart coût par nœud, tooltip avec détails au survol
+- Integration : `LLMUsageService` pour données coûts + `CostGovernanceService` pour budget
+- Tests : Unit (agrégation coûts), Integration (API costs), E2E (affichage breakdown)
+
+**Risque bug nœuds invisibles (1.17) :** Aucun — cette US ne modifie pas l'affichage des nœuds dans le graphe.
+
+**References:** FR73 (breakdown coûts), Epic 0 Story 0.7 (cost governance), Story 1.14 (logs génération)
+
+---

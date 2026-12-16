@@ -1,96 +1,96 @@
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-se-connecter-et-se-deconnecter.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md`
   summary: Rendre `get_current_user_or_none` compatible avec les overrides imbriquÃ©s de dÃ©pendances FastAPI.
   evidence: La fonction appelle directement `get_current_user`, ce qui peut ignorer un override de test de cette dÃ©pendance; le comportement existait avant la story et n'est pas requis par le flux utilisateur 7.2.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-se-connecter-et-se-deconnecter.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md`
   summary: Isoler les fixtures d'application et de container pour permettre une exÃ©cution pytest rÃ©ellement parallÃ¨le.
   evidence: `tests/conftest.py` partage `app.state.container` et les overrides globaux entre tests; cette dette de harness est prÃ©existante et les suites actuelles s'exÃ©cutent sÃ©quentiellement.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-se-connecter-et-se-deconnecter.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md`
   summary: Garantir atomiquement qu'une dÃ©sactivation concurrente ne puisse pas se produire entre la vÃ©rification du compte et la signature d'un token.
   evidence: Login et refresh lisent l'Ã©tat actif puis signent le token sans verrou transactionnel; la dÃ©sactivation persistÃ©e appartient Ã  la story 7.3.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-3-administrateurs-gerent-les-utilisateurs.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-administrateurs-gerent-les-utilisateurs-fr66-plan.md`
   summary: Corriger les exemples historiques du contrat d'authentification qui utilisent encore `email` et omettent `expires_in`.
   evidence: L'Ã©cart entre `docs/api/api-contracts-api.md` et `api/schemas/auth.py` prÃ©cÃ©dait l'US 7.3 et ne concerne pas le parcours de gestion des utilisateurs.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-invites-lecture-seule-sans-compte-fr68.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md`
   summary: Liens invitÃ©s par dialogue (`share_links`, token URL) â€” **hors intÃ©rÃªt produit** (rÃ©tro Epic 7, 2026-07-20). Ne pas replanifier ; lâ€™invitÃ© retenu est uniquement la session app-wide lecture seule.
   evidence: DÃ©cision Project Lead en rÃ©trospective ; FR68 epic-07 historique obsolÃ¨te.
   status: cancelled
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-invites-lecture-seule-sans-compte-fr68.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md`
   summary: Appliquer `require_non_guest` de faÃ§on systÃ©matique Ã  tous les POST mÃ©tier restants (config write, presets, GDD sync, quality LLM) plutÃ´t quâ€™aux seuls chemins gÃ©nÃ©ration/mutation document.
   evidence: La revue 7.5 a durci generate-node, streaming jobs, unity-dialogue et save-and-write ; dâ€™autres routes authentifiÃ©es restent appelables par un JWT guest sans Ã©crire de documents.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-7-voir-qui-a-acces-a-chaque-dialogue-fr70.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md`
   summary: DÃ©couper les requÃªtes `IN (...)` de comptage de shares au-delÃ  de la limite de paramÃ¨tres SQLite.
   evidence: Revue 7.7 â€” une bibliothÃ¨que trÃ¨s large pourrait faire Ã©chouer le listing Unity ; hors MVP (3â€“5 users).
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-7-voir-qui-a-acces-a-chaque-dialogue-fr70.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md`
   summary: RafraÃ®chir `share_count` / badges liste aprÃ¨s invite ou rÃ©vocation depuis le panneau ou la modal.
   evidence: Revue 7.7 â€” le panneau se met Ã  jour localement mais la liste conserve l'ancien compte jusqu'au prochain fetch.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-7-voir-qui-a-acces-a-chaque-dialogue-fr70.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md`
   summary: PiÃ¨ge de focus / restauration focus pour DialoguePermissionsPanel (et alignement SharingModal).
   evidence: Revue 7.7 â€” `aria-modal` seul ; mÃªme dette que la modal Partager 7.6.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-7-voir-qui-a-acces-a-chaque-dialogue-fr70.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md`
   summary: Ã‰tendre la grille responsive toolbar UnityDialogueEditor pour Permissions + Partager en layout narrow.
   evidence: Revue 7.7 â€” zones CSS historiques Ã  4 actions ; boutons supplÃ©mentaires peuvent crÃ©er des lignes implicites.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-8-audit-logs-actions-utilisateurs-fr71.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-audit-logs-actions-utilisateurs-fr71-v1-5-plan.md`
   summary: Ã€ la suppression d'un dialogue, Ã©mettre aussi des `dialogue.share.revoked` pour les co-Ã©diteurs orphelins (CASCADE SQLite).
   evidence: Revue 7.8 â€” `delete_document` journalise seulement `dialogue.deleted` ; les lignes `dialogue_shares` disparaissent sans entrÃ©e revoke.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-8-audit-logs-actions-utilisateurs-fr71.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-audit-logs-actions-utilisateurs-fr71-v1-5-plan.md`
   summary: RÃ©duire le bruit d'audit des `dialogue.saved` (autosaves / writes frÃ©quents) via actions distinctes create vs update ou sampling.
   evidence: Revue 7.8 â€” chaque write rÃ©ussie produit une ligne ; acceptable MVP mais noie les Ã©vÃ©nements sÃ©curitÃ©.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-8-audit-logs-actions-utilisateurs-fr71.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-audit-logs-actions-utilisateurs-fr71-v1-5-plan.md`
   summary: Durcir l'append-only `audit_logs` (triggers SQLite / droits) au-delÃ  de l'absence d'API mutante.
   evidence: Revue 7.8 â€” la convention repository n'empÃªche pas un DELETE SQL direct.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-8-audit-logs-actions-utilisateurs-fr71.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-audit-logs-actions-utilisateurs-fr71-v1-5-plan.md`
   summary: Snapshot transactionnel COUNT+SELECT pour pagination audit sous Ã©critures concurrentes.
   evidence: Revue 7.8 â€” total et page peuvent diverger briÃ¨vement ; hors charge MVP 3â€“5 users.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-9-preferences-utilisateur-synchronisees-serveur.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-preferences-utilisateur-synchronisees-serveur-plan.md`
   summary: Course TOCTOU multi-onglets sur la migrate localStorage â†’ serveur (GET puis PUT des clÃ©s absentes).
   evidence: Revue 7.9 â€” un second client peut peupler le serveur entre GET et PUT migrate ; acceptable best-effort MVP.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-guest-first-auth-entry.md`
+- source_spec: `_bmad-output/backlog/story-guest-first-auth-entry-plan.md`
   summary: Retirer le short-circuit axios refresh token sous `import.meta.env.DEV` dans `frontend/src/api/client.ts`.
   evidence: PrÃ©existant ; exposÃ© par guest-first + DISABLE_AUTH=false â€” refresh JWT mid-session toujours skippÃ© en Vite DEV.
-- source_spec: `_bmad-output/implementation-artifacts/spec-guest-first-auth-entry.md`
+- source_spec: `_bmad-output/backlog/story-guest-first-auth-entry-plan.md`
   summary: Exercer le parcours guest-first en Playwright (DISABLE_AUTH=false + storageState) au lieu de forcer true dans webServer.env.
   evidence: Exception Ask First volontaire ; l'entrÃ©e guest + Connexion n'est pas couverte E2E aujourd'hui.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-silent-unity-model-migration.md`
+- source_spec: `_bmad-output/backlog/story-silent-unity-model-migration-plan.md`
   summary: Ajouter un test d'intÃ©gration boot draft gpt-5.4 + store sol sans bandeau.
   evidence: Revue Quick Dev â€” seuls des unitaires isolÃ©s couvrent detect/store ; le parcours loadDraft+sync n'est pas exercÃ© bout-en-bout.
-- source_spec: `_bmad-output/implementation-artifacts/spec-silent-unity-model-migration.md`
+- source_spec: `_bmad-output/backlog/story-silent-unity-model-migration-plan.md`
   summary: Couvrir tous les littÃ©raux LEGACY_MODEL_ID_MAP (pas seulement gpt-5.4) dans les tests.
   evidence: Revue â€” la map a 7 entrÃ©es ; un seul littÃ©ral est assertÃ©.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-openrouter-aion-models.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-multi-provider-llm-avec-openrouter-extension-adr-plan.md`
   summary: Rollback transactionnel complet create/patch/delete entre llm_config et llm_pricing (pricing OSError aprÃ¨s delete catalogue).
   evidence: Edge Case Hunter â€” Ã©tats partiels possibles hors chemin create dÃ©jÃ  rollbackÃ© ; rare en single-process file I/O.
-- source_spec: `_bmad-output/implementation-artifacts/spec-openrouter-aion-models.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-multi-provider-llm-avec-openrouter-extension-adr-plan.md`
   summary: Validation stricte du provider localStorage et message explicite si bascule modÃ¨le Unity silencieuse.
   evidence: Edge Case Hunter â€” pattern de fallback dÃ©jÃ  utilisÃ© pour GPT-5.6 ; hors scope MVP OpenRouter.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-rechercher-dialogues-fr81.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-rechercher-des-dialogues-nom-personnage-lieu-plan.md`
   summary: Recherche de dialogues insensible aux accents (Â« uresair Â» â†’ Â« UresaÃ¯r Â») en normalisant les diacritiques cÃ´tÃ© filtre.
   evidence: Revues adversarial + edge-case â€” pour un jeu FR Ã  noms accentuÃ©s, l'utilisateur tape sans accents ; la spec 8.2 ne couvre que l'insensibilitÃ© Ã  la casse. Valeur rÃ©elle, mais au-delÃ  du pÃ©rimÃ¨tre MVP figÃ©.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-rechercher-dialogues-fr81.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-rechercher-des-dialogues-nom-personnage-lieu-plan.md`
   summary: Afficher un extrait surlignÃ© de la rÃ©plique quand un dialogue matche uniquement via son contenu (search_text), pas via nom/personnage.
   evidence: Revue adversarial â€” un rÃ©sultat de recherche par rÃ©plique s'affiche sans indice visible de la raison du match ; lisibilitÃ© de la recherche, proche du panneau mÃ©tadonnÃ©es 8.7.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-filtrer-dialogues-date-auteur-fr82.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-filtrer-les-dialogues-par-metadonnees-date-auteur-plan.md`
   summary: ModÃ©liser et exposer un statut Ã©ditorial de dialogue (ValidÃ© / En cours / Brouillon) pour le filtre FR82.
   evidence: Story 8.3 MVP â€” aucune source persistÃ©e (ni dialogues_index, ni JSON Unity, ni API) ; tags nÅ“ud et validationMode ne conviennent pas. NÃ©cessite schÃ©ma + UI d'Ã©dition avant le filtre statut.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-creer-collections-dossiers-dialogues-fr84.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-creer-des-collections-dossiers-de-dialogues-fr84-plan.md`
   summary: Bornes / lots pour document_ids (limite paramètres SQLite) et transaction unique validation+insert membership.
   evidence: Revues adversarial + edge-case — volumes MVP faibles ; IntegrityError concurrent non traduit.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-creer-collections-dossiers-dialogues-fr84.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-creer-des-collections-dossiers-de-dialogues-fr84-plan.md`
   summary: Éviter N+1 list_document_ids et séquencer listCollections (génération de requête) sous refresh concurrent.
   evidence: Revue adversarial — perf / race UI hors MVP 8.5.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-creer-collections-dossiers-dialogues-fr84.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-creer-des-collections-dossiers-de-dialogues-fr84-plan.md`
   summary: Couverture RTL complète des AC UI (ajout batch?filtre, 2 badges+clic, rename/delete toast) et refresh collections après delete dialogue.
   evidence: Verification-gap — couvert API + hook + manager create ; parcours liste intégrés reportés.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-6-indexer-dialogues-recherche-rapide-fr85.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-indexer-les-dialogues-pour-recherche-rapide-1000-plan.md`
   summary: Rebuild FTS shadow/swap + backfill auto corpus existant.
   evidence: Revues 8.6 — clear_all pendant rebuild vide l'index ; pas de reindex auto au startup pour peupler un corpus jamais indexé.
 # RESOLVED 2026-08-11 — reset statut running stale au boot
@@ -99,29 +99,29 @@
 #   Fix : services/repositories/sqlite/bootstrap.py::_reset_stale_dialogue_search_rebuild,
 #   appelé depuis initialize_database() juste après les migrations. Tests :
 #   tests/services/repositories/sqlite/test_bootstrap.py.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-6-indexer-dialogues-recherche-rapide-fr85.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-indexer-les-dialogues-pour-recherche-rapide-1000-plan.md`
   summary: Sur-fetch RBAC multi-pages et lock multi-workers reindex ; enrichir réponse search de métadonnées légères.
   evidence: LIMIT FTS avant filtre accès ; garde app.state mono-processus.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-7-afficher-metadonnees-dialogue-fr86.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md`
   summary: Afficher un statut éditorial (Validé / En cours / Brouillon) dans le panneau métadonnées FR86.
   evidence: Décision A1 ? aucun champ persisté ; déjà différé en 8.3 pour le filtre. Nécessite schéma + UI d?édition avant affichage.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-7-afficher-metadonnees-dialogue-fr86.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md`
   summary: Historique détaillé des modifications d?un dialogue dans le panneau métadonnées.
   evidence: AC epic renvoie à Story 10.5 ; MVP 8.7 se limite à last_modified_by + username.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-7-afficher-metadonnees-dialogue-fr86.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md`
   summary: Requete couts LLM ciblee par document_ids (eviter get_all_dialogues_costs a chaque listing).
   evidence: Revue 8.7 — filtrage wanted apres scan global ; corpus usage_*.json toujours lu en entier.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-7-afficher-metadonnees-dialogue-fr86.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md`
   summary: Distinguer JSON illisible (422) dun dialogue inaccessible (404) sur GET metadata.
   evidence: Edge-case — _read_document leve NotFound ; listing garde l item avec node_count None.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-7-afficher-metadonnees-dialogue-fr86.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md`
   summary: Clarifier en UI cout/noeud document vs avg cout/generation du breakdown 1.12.
   evidence: Adversarial — deux semantiques cote a cote ; FR86 calcule sur count_nodes JSON.
 
 # RESOLVED 2026-08-04 — store app-level ``batchValidationJobStore`` + toastManager
-# - source_spec: `_bmad-output/implementation-artifacts/spec-8-8-valider-batch-dialogues-fr87.md`
+# - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-valider-en-batch-plusieurs-dialogues-fr87-plan.md`
 #   summary: Persister le polling job batch-validate hors page bibliotheque pour toast de fin apres navigation.
 #   evidence: Revue 8.8 — hook monte dans UnityDialogueList ; demontage coupe le poll.
 # RESOLVED 2026-08-04 — guest JWT ``sid`` + job_owner_key(`guest:{sid}`) ; tests IDOR
@@ -151,7 +151,7 @@
 #   même procédé que les autres états locaux. Tests :
 #   tests/api/test_batch_jobs_restart.py, batchNodeGenerationJobStore.test.ts.
 # - source_spec: spec-8-9 … Persistance/reprise des jobs batch (FR87 + FR88)
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-lister-tous-les-dialogues-fr80.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-lister-tous-les-dialogues-du-systeme-fr80-plan.md`
   summary: Extraire `list_unity_dialogues` (api/routers/unity_dialogues.py) vers un service de listing dédié.
   evidence: |
     Revue backend PR #68 (2026-08-11) — le handler fait le glob fichier, le
@@ -162,23 +162,23 @@
     refactor vers `dialogue_metadata_service.py` (ou un nouveau
     `dialogue_listing_service.py`) est plus sûr en isolation, avec sa propre
     passe de tests, qu'inséré dans un correctif de revue déjà large.
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-9-generer-batch-noeuds-depart-fr88.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-generer-en-batch-depuis-plusieurs-noeuds-de-plan.md`
   summary: Factoriser la boucle séquentielle "should_cancel → remplir le reste en cancelled" dupliquée entre `batch_node_generation_service.py::generate_batch` et `batch_validation_service.py::validate_batch`.
   evidence: Revue backend PR #68 (2026-08-11) — même pattern d'annulation/progression sur deux services aux items et rapports différents ; à factoriser avec précaution (pas de comportement partagé pour le moment, juste la structure de boucle).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-refonte-ui-phases-4-8.md`
+- source_spec: `_bmad-output/backlog/story-refonte-ui-phases-4-8-plan.md`
   summary: Éditeur de graphe — remplacer les 7 panneaux flottants (validation/schéma/quality-llm/ai-slop/coût) par un inspecteur à onglets fixe 300px piloté par un seul state `inspectorTab`, en gardant `FlowSimulationPanel`/`GraphContextDroppingPanel`/`GameSystemsIntegrationPanel` en modales.
   evidence: Split au checkpoint spec (2883 tokens, >1600) — le doc de design le qualifie lui-même de "plus gros PR — à faire seul" ; ≥15 fichiers de test référencent les 5 booléens actuels (`showValidationPanel` etc.) et devront être mis à jour.
   status: done (commit ef62e00af — inspecteur 300px `uiLayoutStore.inspectorTab`)
-- source_spec: `_bmad-output/implementation-artifacts/spec-refonte-ui-phases-4-8.md`
+- source_spec: `_bmad-output/backlog/story-refonte-ui-phases-4-8-plan.md`
   summary: Toolbar de l'éditeur de graphe — collapser 3 rangées (`GraphToolbarStatusRow` ×2 + `GraphToolbarToolsRow`) en une seule, badges couleur → point + libellé mono.
   evidence: Split au checkpoint spec — dépend structurellement du goal inspecteur (même zone, même PR logique côté doc de design).
   status: done (commit 3723d78d7 — rangée 46px, seuil dédié 980px, fix ResizeObserver StrictMode)
-- source_spec: `_bmad-output/implementation-artifacts/spec-refonte-ui-phases-4-8.md`
+- source_spec: `_bmad-output/backlog/story-refonte-ui-phases-4-8-plan.md`
   summary: Restyle visuel `DialogueNode`/`EndNode`/`TestNode` (bordures par état, typo mono/serif) via la fonction de précédence de validation déjà partagée (`getValidationHighlightKind`).
   evidence: Split au checkpoint spec — cohérent à traiter avec l'inspecteur de graphe (même famille de composants) plutôt que dans le même spec que le streaming inline.
   status: done (commit ae62d5008 — bordures neutres, pieds mono, plaques FIN/TEST)
-- source_spec: `_bmad-output/implementation-artifacts/spec-refonte-ui-phases-4-8.md`
+- source_spec: `_bmad-output/backlog/story-refonte-ui-phases-4-8-plan.md`
   summary: États responsive — mode écriture (`⌘\`/`ctrl+\`, deux colonnes en rail 52px), tiroir bas plafonné 60vh à ≤1024px (nouvelle variante `side: 'bottom'` sur `NarrowOverlayDrawer`), nouveau store `uiLayoutStore`.
   evidence: Split au checkpoint spec — touche à la fois l'écran de génération et l'éditeur de graphe ; mieux traité une fois les deux zones stabilisées visuellement.
   status: done — 2c complet (header minimal, rails 52px à puces, barre de pied unique) et 2d complet (barre basse `PromptBudgetBottomDrawer` entre 1024 et 1200px, colonne droite repliée pour éviter le doublon).
@@ -188,9 +188,9 @@
   evidence: Vérifié navigateur (août 2026) : à 1024px l'app garde déjà 3 colonnes conformes (GDD ~212px, colonne 600px, panneau droit avec TOTAL visible) — l'essentiel de 2d (« le total reste toujours visible ») est satisfait ; la barre basse est un raffinement, à faire avec les tests FR119/FR120 des drawers.
   status: done — livré le 2026-08-05, vérifié à 1100px (total visible replié, détail sous le plafond 60vh, colonne droite absente) et à 1400px (retour à la colonne).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-refonte-ui-phases-4-8.md`
+- source_spec: `_bmad-output/backlog/story-refonte-ui-phases-4-8-plan.md`
   summary: Écran 2b — le bouton « Variante » par option n'est PAS une fonctionnalité neuve : il correspond à la Story 1.10 (FR10, régénérer avec instructions ajustées), déjà implémentée via `RegenerateNodeModal`. À recâbler sur la nouvelle UI, pas à réécrire. Idem « Éditer » (Story 1.4, accepter/rejeter inline).
-  evidence: Relevé dans `_bmad-output/planning-artifacts/epics/epic-01.md` (Story 1.7 duplication FR7, Story 1.10 régénération FR10). Seule la génération de N options SIMULTANÉES reste sans support backend (`GenerateUnityDialogueResponse` est one-shot) — c'est le seul point qui coûterait N appels LLM.
+  evidence: Relevé dans `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md` (Story 1.7 duplication FR7, Story 1.10 régénération FR10). Seule la génération de N options SIMULTANÉES reste sans support backend (`GenerateUnityDialogueResponse` est one-shot) — c'est le seul point qui coûterait N appels LLM.
   status: done — décision utilisateur (2026-08-04) : appels multiples autorisés, parallèles, plafonnés. Implémenté frontend-only : `generationOptionsStore` (plafond `MAX_GENERATION_OPTIONS=4`, N-1 jobs `createGenerationJob` supplémentaires chacun avec son EventSource — le backend n'exécute un job que quand son stream est réclamé), comparaison `GenerationOptionsComparison` (Garder / Variante / Réessayer), sélecteur ×N dans la barre d'action, interruption qui annule aussi les jobs d'arrière-plan. Vérifié en live : 2 appels parallèles réels, 2 OPTIONS SUR 2 — À COMPARER, Garder pousse le résultat.
 
 
@@ -234,7 +234,7 @@
   summary: Lignes de diagnostic qualitatives (« ton demandé : tenu », « mensonge possible », « répétition détectée ») — voir la proposition ci-dessus, dont elles sont la brique 2.
   evidence: Les lignes calculables sont livrées (longueur vs cible, réponses mécaniques, flags, fiches citées / envoyées inutilement). Les jugements demandent une évaluation par modèle — le service existe (`LLMQualityJudgeService`), il n'est simplement pas branché sur les variantes de génération. Coût N× à arbitrer, et vocabulaire à trancher : « variante » est aujourd'hui le libellé d'une **action** (relancer une option seule), pas de l'objet.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-audit-rendu-ui.md`
+- source_spec: `_bmad-output/backlog/story-audit-rendu-ui-plan.md`
   summary: Le test de régression d'ancrage de la barre d'action lit `parent.style.overflow` — le style **inline**. Il deviendrait muet si le défilement passait un jour en classe CSS.
   evidence: Relevé en revue (angle verification-gap). Acceptable aujourd'hui car `GenerationPanel` style tout en inline, mais la garantie est liée à ce choix d'implémentation plutôt qu'au comportement. `getComputedStyle` serait plus robuste ; il retourne des valeurs peu fiables en jsdom, d'où le compromis actuel. À revoir si le panneau migre vers des classes.
 
@@ -263,206 +263,206 @@
   summary: Story 6.9 — Suggérer des templates selon le scénario (FR63).
   evidence: Split de l'épic 6 — ranking contextuel, dépend de la liste et de l'application (6.1/6.3).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-1-1-creer-templates-custom-generation-dialogue-fr55.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-story-6-1-1-creer-des-templates-custom-de-plan.md`
   summary: Story 6.1.2 — Filtrer les templates custom par nom, catégorie ou contexte GDD (FR55).
   evidence: Split token de 6.1 — la création + liste groupée est 6.1.1 ; le filtre est un livrable UI distinct (spec `spec-6-1-2-filtrer-templates-nom-categorie-contexte-fr55.md`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-1-1-creer-templates-custom-generation-dialogue-fr55.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-story-6-1-1-creer-des-templates-custom-de-plan.md`
   summary: Le nettoyage lazy des refs GDD obsolètes ne filtre que `characters` et `locations`, pas `region` / `subLocation` / `contextSelections` (même limite que les presets).
   evidence: Revue 6.1.1 (edge-case-hunter) — `template_service.py` copie le strip de `PresetService.create_preset` ; un ID obsolète hors ces deux listes reste dans le snapshot malgré les warnings. À traiter avec le même correctif presets, pas seulement templates.
 
 ## Deferred from: code review of spec-6-1-1 + spec-6-1-2 (2026-08-16)
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-1-1-creer-templates-custom-generation-dialogue-fr55.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-story-6-1-1-creer-des-templates-custom-de-plan.md`
   summary: Strip GDD lazy seulement `characters`/`locations` (pas region / subLocation / contextSelections) — confirmé en revue combinée 6.1.1+6.1.2 ; même limite presets.
   evidence: `services/template_service.py` ~L91 ; déjà au ledger après la revue 6.1.1.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-3-appliquer-templates-a-generation-dialogue-fr57.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-appliquer-templates-a-generation-dialogue-fr57-plan.md`
   summary: Enregistrer le `template_id` dans les logs de génération (Story 1.15 / AC épic 6.3).
   evidence: Livré en patch 2026-08-16 — `template_id` / `template_name` annotés à generate/regenerate, exposés dans GET generation-logs et le panneau Logs.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-configurer-templates-anti-context-dropping-subtilite-lore-vs-explicite-fr59.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-configurer-templates-anti-context-dropping-plan.md`
   summary: Overlay `tolerance: null` retombe sur le seuil du fichier 4.10 via le merge options existant.
   evidence: Revue 6.5 — `_context_dropping_options_to_data` ne distingue pas « null explicite » d’« omit » ; la spec demande de réutiliser ce merge.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-configurer-templates-anti-context-dropping-subtilite-lore-vs-explicite-fr59.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-configurer-templates-anti-context-dropping-plan.md`
   summary: Toast GraphEditor du warning post-detect non couvert par un test de montage GraphEditor.
   evidence: Revue 6.5 — le store et generationSlice sont testés ; monter GraphEditor pour l’effet toast est hors budget T1.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-8-partager-templates-avec-membres-équipe-fr62.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-6-8-partager-templates-avec-membres-équipe-fr62.md`
   summary: Un writer désactivé avec un JWT encore valide continue de lire les templates partagés (list_template_ids ne joint pas users.is_active).
   evidence: Revue 6.8 — grant refuse is_active=0, mais can_read ignore ce flag ; la spec ne dit la cible active qu’à l’invite.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-8-partager-templates-avec-membres-équipe-fr62.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-6-8-partager-templates-avec-membres-équipe-fr62.md`
   summary: POST /ab-test résout encore les UUID custom sans ACL 6.8 (guest peut lancer un A/B sur le live d’un autre writer).
   evidence: Revue 6.8 — brancher require_readable casse les tests 6.7 (guest A/B sur templates d’un autre compte, 400 N invalide avant 404 UUID). Ask First : scoping 6.6/6.7 par user. Never : ne pas casser 6.7.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-6-9-suggérer-templates-basés-sur-scénario-dialogue-fr63.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-suggerer-templates-bases-sur-scenario-dialogue-plan.md`
   summary: Pagination GDD page 1 / alias de noms — un PNJ hors de la première page n’a pas sa fiche dans `contextStore.characters` donc pas de `rencontre_initiale`.
   evidence: Revue 6.9 — 3B = fiches déjà dans le store ; le trou est préexistant ContextSelector (`setElementLists`), pas un bug du scorer.
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md`
+- source_spec: `_bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md`
   summary: `GddNotionSyncService._sync_progress` (dict d'état muté par `_sync_progress_update`) est maintenant écrit depuis des threads workers (`_apply_staging_despite_errors`, l'écriture par source, `_promote_and_finalize`, tous déportés en v3) pendant que `read_sync_progress()` continue de le lire depuis la boucle event via le polling de statut — aucune synchronisation ajoutée alors que la docstring de la méthode suppose un seul thread.
   evidence: Revue à 3 lentilles (edge-case-hunter) sur la spec v3. Risque borné : lecture partiellement incohérente d'un dict de progression affiché en UI, pas de donnée durable corrompue. Correctif proposé : `threading.Lock` autour de `_sync_progress_update`/`read_sync_progress`.
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md`
+- source_spec: `_bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md`
   summary: Sur les ~17-18 sites `asyncio.to_thread` de la spec v3, seuls 2 (`estimate_context_tokens`, `gdd-content-fingerprint`) ont un test dédié qui mesure réellement le non-blocage (requête légère concurrente à un mock bloquant). Les autres sont couverts par des tests fonctionnels ordinaires qui passeraient identiquement si le `to_thread` disparaissait par erreur dans un futur refactor.
   evidence: Revue à 3 lentilles (verification-gap) sur la spec v3, cross-check exhaustif des 17-18 sites contre les tests existants.
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md`
+- source_spec: `_bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md`
   summary: `tests/test_context_builder_concurrency.py::test_build_context_json_falls_back_without_lock_on_contention` simule l'écriture concurrente via `with builder._reload_lock:` directement plutôt que par un vrai `load_gdd_files()` (patché pour bloquer sur un `threading.Event`) — le repli sans verrou n'est donc jamais prouvé contre la mutation multi-étapes réelle que `load_gdd_files()` documente.
   evidence: Revue à 3 lentilles (verification-gap) sur la spec v3.
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md`
+- source_spec: `_bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md`
   summary: `api/routers/context_build.py::precomputed_entity_tokens` appelle `lookup_precomputed_entity_tokens` (chemin `_build_context_item`, pas `build_context_json`/`load_gdd_files`) en synchrone direct, non déporté — hors périmètre déclaré de la spec v3 (qui n'audite que les deux méthodes `ContextBuilder` nommées) mais un cache-miss froid après sync GDD pourrait bloquer la boucle event de façon comparable.
   evidence: Revue à 3 lentilles (adversarial) sur la spec v3.
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md`
+- source_spec: `_bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md`
   summary: `api/routers/presets.py` (3 endpoints `def` non-async) et `api/container.py:get_context_builder` restent sûrs uniquement parce que Starlette auto-threadpoole les handlers non-async — mécanisme implicite jamais testé/documenté comme contrat. Un futur passage accidentel en `async def` réintroduirait un appel bloquant direct sans qu'aucun test ne le détecte.
   evidence: Revue à 3 lentilles (adversarial) sur la spec v3. Correctif proposé : test de régression asserting ces endpoints restent `def`, ou lint AST dédié.
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md`
+- source_spec: `_bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md`
   summary: `services/dialogue_generation_service.py::_build_context_summary` appelle encore `build_context_json` en synchrone direct — code mort en production (aucun appelant réel, seulement 4 tests unitaires), non déporté ni supprimé.
   evidence: Revue à 3 lentilles (adversarial) sur la spec v3. À trancher : supprimer (code mort) ou déporter si un futur appelant est prévu.
 
-- source_spec: `_bmad-output/planning-artifacts/epics/epic-06.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-06.md`
   summary: Rendre atomique l'écriture des profils d'auteur, et aligner la gestion d'erreurs de leur routeur sur celui des templates.
   evidence: `AuthorProfileService._save()` fait un `write_text` direct là où `TemplateService` passe par un fichier temporaire puis `replace()`. Une interruption laisse un JSON tronqué. `update_author_profile` et `delete_author_profile` n'ont pas les `except OSError`/`PermissionError` de leurs équivalents templates.
-- source_spec: `_bmad-output/planning-artifacts/epics/epic-06.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-06.md`
   summary: Sortir `_FLAG_NOMS_CACHE` du niveau module et l'invalider après une resync GDD.
   evidence: `services/template_suggestion_service.py` cache la liste des flags dans un global chargé une fois par process. Une sync Notion ne le rafraîchit pas : le scoring « rencontre initiale » travaille sur une liste potentiellement obsolète jusqu'au redémarrage. Contraire à la règle DI du dépôt (pas de singleton global).
-- source_spec: `_bmad-output/planning-artifacts/epics/epic-06.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-06.md`
   summary: Retirer les schémas Pydantic orphelins du marketplace et faire remonter les erreurs des routeurs templates/profils via `api/exceptions.py`.
   evidence: Neuf classes de `api/schemas/template.py` (partage nominatif, marketplace) n'ont plus d'appelant ; `VALID_SOURCES` accepte encore `"marketplace"`. Les deux routeurs lèvent des `HTTPException` brutes, donc leurs 500 ne remontent pas à Sentry et perdent leur code structuré — ce qui a retardé la détection de deux bloquants.
-- source_spec: `_bmad-output/implementation-artifacts/spec-ai-conversation-noeud-dialogue.md`
+- source_spec: `_bmad-output/backlog/story-ai-conversation-noeud-dialogue-plan.md`
   summary: Relier à leur dialogue les nœuds générés avant que celui-ci ait un nom de fichier (START de « Générer », brouillon non sauvegardé), pour qu'on puisse discuter avec l'IA qui les a produits.
   evidence: Le front n'envoie `dialogue_id` que si `dialogueMetadata.filename` existe (`frontend/src/store/slices/generationSlice.ts:248`) et « Générer » crée START avant que le dialogue existe : aucun record n'est annoté, la conversation renvoie 404 `generation_trace_not_found`. À traiter avec le front (renvoyer les `call_id` par nœud et les rattacher à la première sauvegarde).
-- source_spec: `_bmad-output/implementation-artifacts/spec-ai-conversation-noeud-dialogue.md`
+- source_spec: `_bmad-output/backlog/story-ai-conversation-noeud-dialogue-plan.md`
   summary: Sous `DISABLE_AUTH=true`, l'admin factice `{"id": "1"}` n'existe pas dans `users` : créer une conversation IA (comme une collection) lève une `IntegrityError` de clé étrangère, donc un 500.
   evidence: `ai_conversations.owner_id` et `collections.owner_id` référencent `users(id)` avec `foreign_keys=ON` ; `get_current_user` renvoie l'id `"1"` sans jeton quand l'auth est désactivée (`api/routers/auth.py:143-149`). Dev uniquement, défaut applicatif `DISABLE_AUTH=false`.
 - source_spec: none
   summary: Story 20.1, second volet — conversion `parse`/`serialize` (blocs didascalie/réplique avec positions `start`/`end`, `*` non fermé gardé en texte) qui remplace `splitDialogueLine` dans `DialogueLineText` et l'estimation de hauteur de `dagreLayout.ts`, avec l'aller-retour `serialize(parse(x)) === x` sur les fixtures et le script local.
   evidence: Découpée le 2026-11-26 à la demande de l'auteur : la story exige que le golden d'export soit committé seul, depuis le code actuel, avant tout changement ; le golden (premier volet) part dans sa propre PR et protège ce second volet.
   status: done (`spec-20-1b-parse-serialize-blocs.md`) — `frontend/src/utils/dialogueLineBlocks.ts` (`parseDialogueLine` / `serializeDialogueBlocks`) remplace `splitDialogueLine` ; aller-retour en CI (`dialogueLineRoundTrip.test.ts`) et sur les dialogues réels (`node scripts/dialogue-roundtrip-local.cjs`).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Export bloqué pour trois des cinq fixtures — forgeron, Plis d'ossements et Nef centrale ont des ids de nœud que le schéma Unity refuse (`NODE_…_CHOICE_N`, uuid nu) : `validate-schema` répond `is_valid: false`, donc « Exporter » s'arrête sur « export bloqué » dans tous les modes (le hook valide avant de choisir sa branche), et `save-and-write` répond 422 `VALIDATION_ERROR` (golden `python-graphe/*.error.txt`). Seul le lot (`skip_validation=True`) les exporte. À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: Schéma `docs/resources/dialogue-format.schema.json` : `id` ∈ {`END`, `START`, `^(node|manual)-[a-zA-Z0-9_-]+$`} ; `useUnityExport.ts:67-82` appelle `validateSchema` avant les branches invité / `documentId` / `save-and-write` ; contrôle du 2026-11-26 : `POST /graph/validate-schema` sur les trois corps `front-payload` renvoie une erreur `champ 'id'` chacun.
   status: done (PR `fix/export-unity-golden-ecarts`) — le schéma accepte les ids `NODE_…` de l'ancien générateur (story 0.5.5, plus produits), sans réécrire aucun id ; forgeron et Plis s'exportent. Nef centrale : refus voulu (artefact de l'ancien stockage `data/interactions/`, dialogue entier en chaîne dans `line`), golden inchangé.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Export `save-and-write` (« Exporter » d'un dialogue sans `documentId`) — toutes les issues d'un choix testé (une à quatre) sont perdues et le choix part vers `END`. Visible sur Voknir (6 choix, export accepté) ; sur le forgeron (3 choix) et les Plis d'ossements (4 choix, dont 2 à une seule issue) l'export est d'abord bloqué par les ids hors schéma (entrée précédente) et le défaut réapparaîtra dès que ces ids passeront. Le défaut est dans le corps envoyé par le front, pas dans le rendu Python ; `validate-schema` reçoit le même corps. À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: `buildGraphApiPayload` (`frontend/src/utils/buildGraphApiPayload.ts:51`) recopie `id`, `source`, `target`, `type`, `label`, `data` des arêtes mais pas `sourceHandle` (golden `front-payload`) ; `GraphConversionService._rebuild_connections` (`services/graph_conversion_service.py`, seconde passe) n'attribue `test*Node` qu'aux arêtes issues d'un TestNode qui portent un `sourceHandle`. Contrôle fait le 2026-11-26 : en reposant `sourceHandle` sur les arêtes `test-node-…` du corps Voknir, `graph_to_unity_json_content` rend bien les quatre issues.
   status: done (PR `fix/export-unity-golden-ecarts`) — `buildGraphApiPayload` recopie `sourceHandle` ; `python-graphe` rend les issues comme le lot (test `buildGraphApiPayload.test.ts`).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Choix à la fois testé et ciblé (`test` + `targetNode`) — trois sorties pour le même choix : le lot garde la cible, `front-canonique` la retire, `save-and-write` (`python-graphe`) la remplace par `END` (6 choix sur Voknir, 4 sur L'offre sous les braises, dont la cible valait déjà `END` ; ces deux exports sont acceptés). À trancher : la cible d'un choix testé a-t-elle un sens pour Unity ? À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: Front : `documentToGraph` ne crée l'arête de cible que pour un choix sans test (`frontend/src/utils/documentToGraph.ts:204`) et `graphToDocument` supprime `targetNode` dès que `test` est posé (`:349`). Python graphe : `graph_to_unity_json` retire `targetNode` puis `_rebuild_connections` ignore l'arête vers le TestNode ; `_clean_choice` (`services/unity_export_normalizer.py:125`) pose `END`. Lot : `preserve_source_fields=True` (`services/batch_export_service.py:119`) garde la cible.
   status: done (PR `fix/export-unity-golden-ecarts`, jugé voulu) — les 4 issues routent un choix testé ; sa `targetNode` n'est que le champ requis par le schéma (`END`). Le lot garde la cible d'une source jamais rééditée (`preserve_source_fields`) ; « Exporter » sauvegarde d'abord, donc sert `END`. Le chemin `front-canonique` n'est plus téléchargé.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Normalisation Unity appliquée par les chemins Python seulement — `front-canonique` (et l'invité) exportent sans `normalize_unity_export_document` : flags bruts (`MetGrish` contre `METGRISH` côté lot), `influenceDelta`/`respectDelta` à `null` (26 sur le forgeron, 15 sur les Plis), `condition: ""`, choix vides `__idx_N` conservés avec `targetNode: "END"` ; à l'inverse le normaliseur pose `targetNode: "END"` sur les choix testés (43 sur le forgeron, 21 sur les Plis, par le lot), que le front laisse sans cible. Un même document donne donc deux fichiers Unity différents selon le chemin ; sur le forgeron et les Plis, « Exporter » est de toute façon bloqué par les ids hors schéma et l'écart se voit par l'export par lot. À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: `exportToUnity` (`frontend/src/store/slices/persistenceSlice.ts:701`) = `graphToDocument` + retrait de `status`, sans autre nettoyage ; Python : `normalize_unity_export_document` appelé par `graph_to_unity_json` (`services/graph_conversion_service.py:375`) et par `write_unity_dialogue_to_file` (`services/unity_dialogue_export_service.py:217`). Comparer `expected/front-canonique/` et `expected/python-lot/` du forgeron.
   status: done (PR `fix/export-unity-golden-ecarts`) — « Exporter » d'un dialogue enregistré (menu et aperçu) sauvegarde par révision puis sert `GET /dialogues/{id}/preview-export`, identique octet pour octet au lot (golden `python-apercu`). `exportToUnity` reste la projection que l'autosave persiste. Invité : copie du document tel que stocké (corrigé par la PR `fix/droits-invite-lot-conditions` : `preview-export` lui était ouvert, il reçoit désormais le même rendu qu'un compte, sans écriture).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Le normaliseur de flags efface les lettres accentuées au lieu de les translittérer — `Grish_Allié_et_Accord_Forgé` devient `GRISH_ALLI_ET_ACCORD_FORG`, `RéparationImparfaite` devient `R_PARATIONIMPARFAITE` (forgeron, export par lot ; `save-and-write` refuse ce dialogue avant, ids hors schéma). Deux flags qui ne diffèrent que par un accent fusionneraient. À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: `_normalize_unity_flag_token` (`services/unity_export_normalizer.py:48`) remplace tout `[^A-Za-z0-9_]+` par `_` sans `unicodedata.normalize("NFKD")` préalable.
   status: done (PR `fix/export-unity-golden-ecarts`) — NFKD avant le remplacement : `REPARATIONIMPARFAITE`, `GRISH_ALLIE_ET_ACCORD_FORGE`. Un flag déjà exporté sous l'ancienne forme change de nom à la prochaine exportation.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Un choix vide `__idx_N` est retiré par les chemins Python même quand il porte un `test` et des `traitRequirements` — le nœud `manual-e23d…` du forgeron (5 choix testés sans texte ni cible) sort sans `choices` par l'export par lot (`save-and-write` refuse ce dialogue avant, ids hors schéma). Le front les garde. À corriger dans une PR à part, avant 20.8, jamais dans 20.8.
   evidence: `_is_placeholder_choice` (`services/unity_export_normalizer.py:83`) ne regarde que `choiceId`, `text` et `targetNode`, ni `test`, ni `traitRequirements`, ni `test*Node`.
   status: done (PR `fix/export-unity-golden-ecarts`, jugé voulu) — sans texte ni cible, ces choix feraient des boutons vides dans Unity ; la Santé signale déjà le nœud (« contenu vide »).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Métadonnées hors nœuds et métadonnées éditeur traitées différemment selon le chemin — le lot garde `title`, `status`, `contextGddHash`, `lastGenerationInstructions`, `gddContextSelectionsSnapshot` ; `front-canonique` ne retire que `status` et perd le `title` du document (Voknir) ; `save-and-write` retire toutes les métadonnées éditeur (L'offre sous les braises, export accepté). À aligner sur une seule liste dans une PR à part, avant 20.4 (qui ajoute `scene`), jamais dans 20.4.
   evidence: `graphToDocument` renvoie `{ schemaVersion: '1.1.0', nodes }` (`frontend/src/utils/documentToGraph.ts:425`) ; `graph_to_unity_json` retire cinq champs éditeur (`services/graph_conversion_service.py:353`) ; lot : `preserve_source_fields=True` (`services/batch_export_service.py:119`).
   note: (PR `fix/export-unity-golden-ecarts`) l'aperçu servi par « Exporter » garde, comme le lot, `title` et les métadonnées éditeur ; reste `python-graphe` qui les retire. Toujours à aligner avant 20.4.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Golden du chemin lot avec la validation activée (défaut de `POST /dialogues/batch-export`), pas seulement `skip_validation=True`.
   evidence: `api/schemas/dialogue.py:606-609` (défaut `False`) et `services/batch_export_service.py:109` ; un validateur durci refuserait des dialogues réels sans que `python-lot` ne change. Gèlerait des `.error.txt` : à faire avec la PR qui règle les écarts entre chemins.
   status: done (PR `fix/export-unity-golden-ecarts`) — chemin `python-lot-valide` ; Nef centrale figée en refus, les quatre autres identiques à `python-lot`.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Étendre le contrôle local des dialogues d'`Assets/Dialogue/` aux chemins front (`front-canonique`, `front-payload`), que 20.8 et 20.4 réécrivent.
   evidence: `scripts/golden-export-local.py` ne passe que par `python-lot` ; les chemins front ne sont contrôlés que sur 5 fixtures. À reprendre avec le script local du volet 2 de 20.1 (`parse`/`serialize`).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Ajouter au golden, avant 20.8, une fixture écrite sous le modèle actuel (réponses uniques, test = 4 issues) avec au moins une issue à `END`.
   evidence: Sur les 5 fixtures, 13 choix testés seulement portent des issues, dont 6 sur Voknir (import Notion hors modèle) ; aucune issue ne vaut `END`. C'est précisément ce que 20.8 risque de perdre.
   status: done (story 20.8 lot A) — `passeur-du-gue.json` ; la perte, réelle avant la story, est corrigée dans `graphToDocument`.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-1a-golden-export-unity.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: (non vérifié, medium si vrai) « Exporter depuis l'aperçu » d'un dialogue déjà enregistré enverrait `document_id` à `save-and-write`, qui répond 409 `canonical_revision_required`.
   evidence: `frontend/src/hooks/useUnityExportPreview.ts:102-106` et `:193` n'ont pas la branche `documentId` de `useUnityExport.ts:98-110` ; route `api/routers/graph_io.py:277-283`. À trancher en lançant l'aperçu sur un dialogue persisté.
   status: done (PR `fix/export-unity-golden-ecarts`) — reproduit dans l'app (409 `canonical_revision_required` affiché brut) ; l'aperçu passe par `exportPersistedUnityDocument` comme « Export Unity » (test `useUnityExportPreview.test.ts`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`
   summary: Propager la décision de la story 20.2 à `.claude/rules/ui_refonte_scene.md`, à A9 de `docs/architecture/refonte-scene-architecture.md` et au plan de tests de l'epic 20, une fois confirmée par l'auteur.
   evidence: Ces trois documents décrivent encore les cartes de 360 px comme attendues ; la règle est injectée dans chaque build de l'epic 20.
   status: sans objet — la reprise de 20.2 conclut au plan A (360 px), ce que ces documents décrivent déjà.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`
   summary: La story 20.7 doit retirer ou reprendre le prototype 20.2 (carte 360 px, drapeaux localStorage, clés `nodesLR`, voies courtes `patchLineOnly` et glisser).
   evidence: Code livré derrière un drapeau sans interface ; les voies courtes doublent la synchronisation document et layout, et des `nodesLR` peuvent exister dans des layouts enregistrés. La reprise de 20.2 y ajoute, sous le même marqueur, les positions du glisser hors du store (`graphViewStore.dragPositions`), le journal et la validation différés (`utils/quietWork.ts`), la copie d'annulation (`utils/cloneJson.ts`) et la réutilisation des nœuds du canvas (`utils/reuseUnchanged.ts`).
   status: fait — story 20.7 lot A (`spec-20-7a`) : drapeaux `localStorage` retirés, cartes posées par `GraphEditor mode="scene"` (`uiLayoutStore.textCards`, `graphStore.setTextCardsMode`), clés `nodesLR` reprises comme positions des cartes de la scène, voies courtes gardées et branchées sur le seul marqueur du layout en mémoire. Harnais de perf migré au lot B (`spec-20-7b`) : variantes `scene` et `historic`, plus aucune clé `ui.textCards*`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`
   summary: Le journal IndexedDB du graphe (ADR-006) n'est relu par aucun code de production ; chaque modification y lit puis réécrit tout le graphe.
   evidence: `readDocument` de `frontend/src/utils/graphJournal.ts` n'est appelé que par son test ; au profil de 20.2, ces écritures pesaient 28 à 50 ms de fil principal par modification à 500 répliques (hors prototype, inchangé).
   status: planifié — story 20.28 (reprise du journal après plantage), ajoutée le 2026-12-03
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`
   summary: (non vérifié) Le harnais de perf échoue par intermittence à l'ouverture du premier passage (« Graphe non affiché en 90 s »).
   evidence: 2 échecs sur 4 essais du passage « avant 1 » (build de référence), puis 1 sur le passage « après 1 » du build mesuré ; jamais aux passages 2 à 5. La page reste sur la liste des dialogues, sans canvas. Reste à établir si c'est le harnais (serveur froid) ou l'ouverture par `/graph-editor/{id}`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`
   summary: Pendant un glisser, le prototype tient les positions hors de `useGraphStore` ; la story 20.7 doit confirmer ou annuler cet écart à ADR-007.
   evidence: `graphViewStore.dragPositions`, appliquées par `GraphCanvas` seul et écrites au lâcher par `moveNodes` ; l'écart n'est consigné que dans la spec de la story 20.2.
   status: fait — confirmé par la story 20.7 lot A et consigné dans `.claude/rules/graph_editor.md` (Architecture contrôlée, écart des cartes de la scène).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-3-tokens-en-variables-css-theme-nuit.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-tokens-en-variables-css-theme-nuit-seul-plan.md`
   summary: Couleurs encore en dur, à passer en tokens avec la story 20.16 (thème Papier) ; tant qu'elles le restent, un second jeu de valeurs sous `:root[data-theme="…"]` ne les change pas.
   evidence: Au 2026-11-28, 394 littéraux (`#…`, `rgb(`) hors tests et hors `tokenValues.ts` dans 97 fichiers de `frontend/src` : 8 feuilles CSS (172, surtout `usage/*.css`, `ExportLogsPanel.css`, `index.css`), 85 composants (166), `theme.ts` (50, dont le fond de l'app `#17171b`, repris aussi par `index.css` et `App.css`) et 3 autres fichiers (6, dont les 4 couleurs des issues de test, `TEST_RESULT_EDGE_COLORS` dans `utils/graphEdgeBuilders.ts`). Redéfinir `--dg-surface-base` ne change donc pas le fond des écrans 1c et 2e. Hors de ce compte, les concaténations d'alpha sur `theme.ts` (`ContextSelectionBudgetBar`, `GenerationPanelControls`) casseraient avec des `var()`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-3-tokens-en-variables-css-theme-nuit.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-tokens-en-variables-css-theme-nuit-seul-plan.md`
   summary: L'export PNG/SVG du graphe n'embarque pas les polices de l'app en production, sauf quand une `<style>` d'un composant est montée par hasard.
   evidence: `html-to-image` 1.11.13 (`embed-webfonts.js`, `getCSSRules`) ne peut pas lire la feuille Google Fonts (autre origine) et insère les `@font-face` dans la première feuille en ligne, sinon dans `styleSheets[0]`, où l'insertion échoue : l'image sort en Georgia et police système. Mesuré sur le build de production en rendant la feuille des tokens visible (9 787 pixels d'écart, polices de l'app). 20.3 garde le comportement (feuille adoptée). Correctif probable : passer `fontEmbedCSS` calculé par l'app, ou héberger les polices.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-3-tokens-en-variables-css-theme-nuit.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-tokens-en-variables-css-theme-nuit-seul-plan.md`
   summary: Des documents désignent encore `redesignTokens.ts` comme siège des valeurs ; depuis 20.3 elles sont dans `theme/tokenValues.ts`.
   evidence: `epic-18.md` (ajouter les tokens de focus « dans `redesignTokens.ts` » créerait une valeur non publiée), `design-system-foundation.md` (ligne 21), `.claude/rules/ui_redesign_2026.md`, `docs/design/refonte-scene/README.md` § 10. Différé : la correction touche une règle d'agent.
   status: done — corrigé le 2026-11-28, aussi dans `visual-design-foundation.md`, `refonte-scene-architecture.md` (A8) et `project-context.md`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: En lot par job, le contexte noté sur les nœuds créés est recalculé à l'application du rapport, pas celui envoyé au lancement.
   evidence: `contextForParent` (`useBatchGenerateFromNodes.ts`) relit la fiche à l'application ; une fiche modifiée entre-temps fausse `gddContextSelectionsSnapshot` et l'indicateur « GDD périmé ». Le même recalcul existait avec la colonne globale.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: Le serveur ajoute un figurant en extrait à chaque génération du graphe : la fiche de scène n'est pas la seule source de fiches.
   evidence: `services/scene_dramatis.py` (`random_excerpt_count=1`) ; il choisit aussi un jouable quand aucun PNJ n'est donné. Hors périmètre : la story interdisait de changer le prompt côté serveur.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: L'analyse manuelle de context dropping et la validation lore lisent toujours la colonne Contexte GDD.
   evidence: `GraphContextDroppingPanel.tsx` envoie les sélections globales alors que l'analyse automatique après génération juge sur la fiche de scène ; les deux peuvent se contredire. À trancher avec le tiroir Contexte (20.25).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: Mettre à jour le fait « PJ/PNJ d'une génération du graphe » de CLAUDE.md après la fusion de la fiche de scène.
   evidence: Il impose `resolveGraphGenerationDramatis`, supprimé ; la source est désormais `buildSceneGeneration` / `useSceneGeneration` (fiche de scène).
   status: done — corrigé avec le lot B (story 20.4).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: Toute sauvegarde d'un dialogue peut retirer sans le dire des réponses à test dont le texte est vide (risque de perte de données).
   evidence: Le `PUT` valide avec `normalize_unity_export_document(in_place=True)` puis écrit le document modifié. Sur `forgeron-itinerant.json`, le nœud ajouté à la main (`manual-e23d929d…`) a quatre réponses à test sans texte : après un seul geste sur la fiche (ou n'importe quelle autre modification), elles ont disparu du fichier avec leur barre de test. Chemin inchangé par la story 20.4.
   status: done (PR `fix/enregistrement-sans-perte`) — le `PUT` (brouillon comme export) valide une copie ; le fichier garde les réponses sans texte, seule la copie exportée les retire (`keep_placeholder_choices`, test `TestPutDocumentKeepsAuthoredChoices`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4b-fiche-de-scene-complete.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4b-fiche-de-scene-complete.md`
   summary: La régénération d'un nœud applique sa réponse sans vérifier que le dialogue ouvert est encore le même.
   evidence: `regenerateNode` (`generationSlice.ts`) remplace le nœud par son seul `nodeId` après l'appel LLM, sans contrôle de séquence de chargement, contrairement à `applyGenerateNodeResponse`. Si l'auteur change de dialogue pendant l'appel, un nœud de même identifiant (`START`) serait écrasé. Antérieur au lot B.
   status: done (PR `fix/reponse-autre-dialogue`) — reproduit par test ; régénération, génération, « Accepter », « Rejeter » et les lots vérifient le dialogue d'origine (`store/utils/dialogueOrigin.ts`, tests `graphStore.dialogueSwitchDuringCall.test.ts` et `useBatchGenerateFromNodes.dialogueSwitch.test.ts`).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4b-fiche-de-scene-complete.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4b-fiche-de-scene-complete.md`
   summary: `test_un_tableau_vraiment_corrompu_est_signale` échoue sous Python 3.13.5 (venv neuf d'un worktree).
   evidence: Échec reproduit sur la base propre ; 9/9 sous le venv du dépôt principal (3.13.3) et sous 3.11.0, version de la CI. Cause supposée, non vérifiée : l'avertissement émis depuis `emit` (`api/utils/log_file_handler.py`) est écarté par la garde anti-récursion de `logging`, donc perdu aussi en usage réel sous cette version.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-fiche-de-scene-dans-le-document-plan.md`
   summary: Un dialogue supprimé depuis le graphe (bibliothèque ou fiche) reste sélectionné dans la section Éditer, qui affiche alors une erreur de lecture.
   evidence: Seul `useDialogueLoader` écoute `dialogueDeleted` ; `selectedDialogue` de `Dashboard.tsx` n'est pas vidé. Antérieur au lot C pour la suppression par la bibliothèque.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-fiche-de-scene-dans-le-document-plan.md`
   summary: Sur un 409, le graphe remplace les flags du serveur par les siens même quand l'auteur ne les a pas touchés ici.
   evidence: `putDocumentAt` (`persistenceSlice.ts`) garde le titre et la fiche du serveur quand ils ne sont pas modifiés ici, pas `dialogueFlags`. Antérieur au lot C ; `flagsDirty` permettrait la même garde.
   status: done (PR `fix/enregistrement-sans-perte`) — sans modification ici, le renvoi porte les flags du serveur (ou aucun) et le graphe les adopte (test `persistenceSlice.revisionConflict.test.ts`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-fiche-de-scene-dans-le-document-plan.md`
   summary: Un template perd les personnages absents du GDD (PNJ ou PJ en nom libre).
   evidence: `services/template_service.py` retire les références inconnues de `characters` et `locations` à l'écriture. Le lieu libre est gardé par la fiche dans `subLocation` ; garder les personnages demande de changer l'API des templates.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-4c-menu-fiche-de-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-fiche-de-scene-dans-le-document-plan.md`
   summary: L'état « ENREGISTRÉ · HH:MM » de l'en-tête du graphe est rogné à 1440 px avec la bibliothèque ouverte.
   evidence: Vu au navigateur : l'en-tête dépasse son conteneur d'environ 80 px (`graph-save-status-mono`). Antérieur au lot C.
 
@@ -500,278 +500,278 @@
   evidence: `get_batch_generate_from_nodes_job` ne reconstruisait le rapport que pour `interrupted` / `cancelled`, et le store front jetait celui d'un `error`.
   status: done (PR `fix/droits-invite-lot-conditions`) — reproduit par test ; rapport reconstruit depuis les points de reprise, nœuds appliqués à leur dialogue comme pour une annulation.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-4-annulation-updatenode-transactionnel-et-coalescence-undo-fr126.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-annulation-updatenode-transactionnel-et-plan.md`
   summary: Le bouton Annuler / Rétablir (et CTRL+Z hors champ) ne pousse pas la saisie en attente du panneau : cliqué moins de 100 ms après une frappe, le debounce réécrit ensuite l'ancien texte par-dessus l'undo.
   evidence: le flush avant undo de la 18.4 est sur le `<form onKeyDown>` de `NodeEditorPanel` ; les autres chemins appellent `undo()` directement. Préexistant ; disparaît quand le panneau passe en lecture seule pour le texte (18.5b).
   status: done pour la réplique (18.5b) et le texte des réponses (18.6 lot A) — le panneau ne les écrit plus, aucun flush ne les réécrit (`NodeEditorPanel.lineLock.test.tsx`, `NodeEditorPanel.choiceTextLock.test.tsx`). Done aussi pour le titre et le locuteur (18.7) : le panneau n'écrit plus aucun texte d'une réplique, et le flush avant undo, devenu sans objet, est retiré.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-8-indicateur-de-synchronisation-et-annonce-accessible.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-indicateur-de-synchronisation-et-annonce-plan.md`
   summary: Le journal IndexedDB du graphe n'est jamais relu : une saisie non acquittée ne survit pas à un plantage ou à une fermeture du navigateur hors ligne.
   evidence: `uiSlice` écrit `setPending` à chaque modification, mais `readDocument` (`utils/graphJournal.ts`) n'a aucun appelant. « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) n'est vrai que tant que l'onglet reste ouvert. À faire : au chargement, comparer `pending.seq` à la révision serveur et proposer la reprise, jamais en silence.
   status: planifié — story 20.28 (reprise du journal après plantage), ajoutée le 2026-12-03
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-8-indicateur-de-synchronisation-et-annonce-accessible.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-indicateur-de-synchronisation-et-annonce-plan.md`
   summary: `SceneFlagsWindow` garde son propre affichage d'état d'enregistrement (« Non enregistré », « En attente », `role="status"` relu à chaque rafale), différent de l'indicateur unique de 18.8.
   evidence: relevé en revue 18.8 ; il lit `lastSaveError` (non nul hors ligne) au lieu de `deriveGraphSaveStatus`. Préexistant. À aligner quand la barre d'état (20.5) remplace l'en-tête.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-enveloppe-en-tete-classeur-barre-de-vue-barre-d-plan.md`
   summary: Lecture seule de `NodeEditorPanel` / `UnityDialogueEditor` pour le texte dès qu'un champ in-situ écrit (A14, tests A, B, C de 18.3) : sortie du lot D de 20.5, elle n'a d'objet qu'avec le champ en service.
   evidence: décidé le 2026-12-03 (spec 20.5 lot D, « Never ») ; portée par 18.5b, 18.6 et 18.7 (`epic-18.md`), avec ses tests.
   status: done pour la réplique (18.5b : `NodeEditorPanel`, `UnityDialogueEditor` avec scène, `mergeNodeEditorForm.ts`, scénarios A, B, C) et le texte des réponses (18.6 lot A : `ChoiceEditor` en lecture, `UnityDialogueEditor` avec scène, `mergeDialogueNodeFormIntoStoreData` reprend `choices[].text` du store, `handleRemoveChoice` aussi, scénarios A, B, C dans `NodeEditorPanel.choiceTextLock.test.tsx`), et pour le titre et le locuteur (18.7 : `NodeEditorPanel.lineLock.test.tsx`, locuteur de `UnityDialogueEditor` avec scène).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-enveloppe-en-tete-classeur-barre-de-vue-barre-d-plan.md`
   summary: Sous 1024 px, les boutons de la barre d'état (PROBLÈMES, MODÈLE, ?) restent à 20 px de haut dans une barre de 28 px, sous la cible de 44 px du README § 11 ; le rail, le tiroir, « Classeur » et la recherche en icône la tiennent.
   evidence: hors des critères du lot D, qui ne fixe 44 px que pour le classeur ; agrandir la barre change sa hauteur de 28 px (board `Main`). À trancher avec la mise en page téléphone (`Mobile`, 20.18 / 20.24).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
   summary: Le menu de compte partagé (`components/layout/AccountMenu.tsx`) annonce `aria-haspopup="menu"` sans `role="menu"`/`menuitem`, ne se ferme pas à ÉCHAP, ne déplace ni ne rend le focus, a deux boutons sans `type="button"` et écoute à la fois `mousedown` et `pointerdown`.
   evidence: relevé en revue du lot A de 20.5 ; défauts copiés tels quels de `Header.tsx` (préexistants). Désormais un seul composant à corriger pour les deux en-têtes.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5c-accueil-nouvelle-scene-routes.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-5c-accueil-nouvelle-scene-routes.md`
   summary: L'heure « MODIFIÉE AUJOURD'HUI · HH:MM » de l'Accueil et du classeur peut être décalée si le serveur et le navigateur ne sont pas dans le même fuseau.
   evidence: non vérifié — `api/routers/unity_dialogues.py` émet `datetime.fromtimestamp(st_mtime).isoformat()` sans fuseau, lu comme heure locale du navigateur par `formatSceneModified`. À trancher par le fuseau du VPS (`timedatectl`) ou en émettant l'heure en UTC avec son décalage.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-5d-responsive-repli-legacy-inspector.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-enveloppe-en-tete-classeur-barre-de-vue-barre-d-plan.md`
   summary: Le tiroir du classeur (< 1024 px) est `aria-modal` mais le reste de l'enveloppe n'est pas `inert` : le curseur virtuel d'un lecteur d'écran peut en sortir (seul TAB est piégé).
   evidence: relevé en revue du lot D de 20.5 ; à traiter avec les tiroirs de 380 px (20.25), qui ont le même besoin.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-28-reprise-du-journal-apres-plantage.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reprise-du-journal-apres-plantage-plan.md`
   summary: Le journal local de reprise n'est pas lié à l'utilisateur ; sur un poste partagé, un autre compte peut se voir proposer la saisie non enregistrée du précédent.
   evidence: Revue 20.28 — la clé IndexedDB est le seul `documentId` et la déconnexion ne vide rien ; ajouter l'id utilisateur à l'entrée et vider à la déconnexion.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-28-reprise-du-journal-apres-plantage.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reprise-du-journal-apres-plantage-plan.md`
   summary: ADR-006 décrit encore l'ancien journal snapshot/pending écrit à chaque frappe.
   evidence: Revue 20.28 — le journal est désormais une entrée par enregistrement, relue à l'ouverture ; les saisies entre deux tentatives d'autosave hors ligne (jusqu'à 3 s) ne sont pas journalisées.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: Le tiroir Contexte dit « AUTO : tout passe tel quel » alors qu'AUTO plafonne le contexte à 40 000 tokens et que 80 000 et 150 000 en laissent passer davantage.
   evidence: Revue 20.25 lot A — phrase du board et de la spec gelée ; à trancher par l'auteur (renommer AUTO en « 40 000 (défaut) » ou changer la phrase).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: `prompt-preview` n'a pas de cache et reconstruit le contexte GDD en même temps qu'`estimate-cost` à chaque changement de fiche, de modèle ou de réglage.
   evidence: Revue 20.25 lot A — `estimate-cost` a un `TTLCache`, l'aperçu non ; la barre d'état et le tiroir partent sur la même clé.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: L'estimation de coût (barre d'état, tiroir, contrôle de budget) ne tient pas compte du niveau de raisonnement choisi.
   evidence: Revue 20.25 lot A — `completion_tokens` identique quel que soit `reasoning_effort` ; antérieur à la story (`estimate-cost`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: L'action `validateLoreExplicit` du store n'a aucun appelant en production : la validation lore explicite n'est atteignable depuis aucun écran.
   evidence: Revue 20.25 lot A — seuls les tests l'appellent ; antérieur à la story.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
   summary: Les POST de synchro GDD autres que `sync-entity` (`/sync` par catégorie, synchro complète, archives) restent ouverts à l'invité.
   evidence: Revue 20.25 lot B — seul `sync-entity` a reçu `require_non_guest` ; `/sync` écrit pourtant une base entière ; antérieur à la story.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
   summary: L'écran Fiches relit les 333 fiches et toutes les fiches de scène à chaque liste et à chaque détail, sans cache d'usage.
   evidence: Revue 20.25 lot B — 0,2–0,4 s par fiche ouverte aujourd'hui ; un cache à empreinte comme `_NameIndexCache` suffira si le GDD grossit.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25b-ecran-fiches-du-gdd.md`
   summary: « SYNCHRONISÉE LE » vient de la date du fichier de la fiche, réécrite par un `git pull` ; la synchro devrait poser son propre horodatage dans la fiche.
   evidence: Revue 20.25 lot B — `data/GDD_categories/**` change à chaque fusion ; la date affichée devient celle du pull pour des fiches que personne n'a synchronisées.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
   summary: En scène, une barre de test créée sur une réponse se place sous la carte avec la hauteur et la largeur d'un `DialogueNode` (`testNodeSync.ts:264-277`) et peut mordre sur une carte plus haute.
   evidence: placement par `childNodeTopLeftX/Y` avec `getLayoutNodeHeight(dialogueNode)` ; à traiter avec 20.8, qui retire les barres de test du canevas des cartes.
   status: done (story 20.8 lot A) — sans objet : le canvas des cartes ne rend plus aucune barre.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-7a-graphe-cartes-de-texte-scene.md`
   summary: Le premier `PUT layout` des cartes (`persistFirstTextCardsLayout`) part hors de `saveQueue` ; un autosave simultané peut faire échouer l'un des deux en 409, et l'échec n'est que journalisé (non vérifié, medium si vrai).
   evidence: repris du prototype 20.2 ; à trancher en provoquant un autosave pendant le premier PUT et en lisant les révisions.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: `.claude/agents/playwright-e2e-specialist.md` nomme encore `gotoGraphEditorAndWaitForDocument` et la page autonome `/graph-editor`, retirés par 20.7 lot B.
   evidence: lignes 48 et 55 ; le helper est devenu `gotoSceneGraphAndWaitForDocument` et `/graph-editor(/:id)` redirige vers la scène.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: L'aide de gestes de la barre d'état (« CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE », texte de la maquette choisi par l'auteur) annonce l'écriture dans la carte et la touche L avant 18.5b et 20.9 : ces deux stories doivent la vérifier.
   evidence: `GRAPH_GESTURE_HINT` (`SceneStatusBar.tsx`) ; clic dans le texte = sélection jusqu'à 18.5b ; L et TECHNIQUE inactifs jusqu'à 20.9.
   status: done — « CLIC DANS LE TEXTE : ÉCRIRE » vrai depuis 18.5b ; « L : TECHNIQUE » vrai depuis 20.9 lot B (`spec-20-9b`) : L bascule la lentille hors champ, en vue Graphe.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: (non vérifié, medium si vrai) Une réouverture de la scène de 500 répliques sur environ 200 n'a pas affiché le graphe en 90 s (chrome de la scène présent, aucun viewport React Flow), même symptôme que l'échec intermittent noté en 20.2.
   evidence: un passage du harnais de perf sous charge, non reproduit au passage complet suivant ; à établir en relançant `PERF_STEPS=load` plusieurs fois et en capturant la console et l'état du store au moment de l'échec.
 
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: Au palier « situer », la marge haute du cadre « ▲ JAMAIS ATTEINTES » (42 px écran, donc ~120 px de canvas à 34 %) recouvre une carte atteinte placée juste au-dessus du groupe : le cadre passe sur le bas de cette carte.
   evidence: capture headless du 2026-12-09 (5 répliques, 2 orphelines, 34 %) : le haut du cadre coupe la carte « Le marteau ». Sans redisposition (exigence du lot B), piste : borner la marge haute à l'espace libre au-dessus du groupe, ou poser le libellé dans le cadre.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-7b-graphe-chrome-chemin-redirection.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: À 1440 px, quand la barre d'état est pleine (état, branche déconnectée, contexte, tokens, modèle), l'aide de gestes est tronquée (« … L : TEC… »).
   evidence: capture headless du 2026-12-09, vue Graphe d'une scène, 1440 × 900 ; à revoir avec la vérification du libellé par 18.5b et 20.9.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: Dans la section Graphe de `/` (`DialogueNode`, haut → bas), la réplique — et depuis 18.6 le texte des réponses — ne s'écrit plus nulle part sur place : le panneau les montre en lecture seule et renvoie par « Écrire dans la scène ».
   evidence: voulu par A14 (un seul écrivain du texte) et par le périmètre « Never : `DialogueNode` » de 18.5b ; `e2e/graph-authoring-journey.spec.ts` écrit désormais les répliques et les réponses dans les cartes de la scène. À trancher avec le retrait de la section Graphe de `/` (20.15).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: En scène, une demande d'édition (« Éditer » du menu de la carte, « Nouveau nœud ») sur un nœud sans champ in-situ (nœud de test, carte hors palier « écrire » ou hors du rendu) reste en attente jusqu'à ce que la carte soit affichée au palier « écrire », sans retour visible.
   evidence: le formulaire de l'inspecteur ne la consomme plus en scène (`GraphEditor.tsx`) ; la carte la sert dès qu'elle est rendue au palier « écrire ». Un indice (« Zoomez pour écrire ») ou un zoom automatique serait à décider avec 20.9.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: `CHARS_PER_LINE` (estimation de hauteur des cartes) n'a pas été recalé sur la largeur de texte du champ (326 px au lieu de 332 px) : l'estimation peut sous-compter d'une ligne sur les répliques longues.
   evidence: `LINE_BLOCK_PADDING_PX` a pris les +13 px de la boîte du champ ; la largeur utile a perdu 6 px (marges négatives et padding du board `Carte`). À mesurer sur Voknir avant de toucher la constante.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: Une demande d'édition jamais servie (carte hors écran ou aux paliers « lire »/« situer ») n'expire pas : elle ouvre le champ et prend le focus dès que la carte repasse au palier « écrire », parfois bien plus tard, après un zoom sans rapport.
   evidence: `graphViewStore.nodeEditRequest` n'est vidé que par le champ qui la sert ; ni changement de sélection ni délai ne l'efface. À trancher avec 20.9 (indice « Zoomez pour écrire », zoom automatique ou expiration au changement de sélection).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: Le lien « Écrire dans la scène » ouvre le Script sur le chemin enregistré, pas sur la réplique du nœud sélectionné : l'auteur doit la retrouver, et aucune demande d'édition n'est posée.
   evidence: `WriteInSceneLink` construit `/scene?scene=<id>&vue=script` sans nœud (contrat de la spec 18.5b ; reste vrai pour le lien de chaque réponse, 18.6). Il faudrait un paramètre de nœud dans `sceneRoute.ts`, qui ferait défiler le Script jusqu'au bloc (chemin le plus court, `shortestScriptPaths`) et poserait `requestNodeEdit`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-5b-monter-le-champ-bloc-carte-verrouiller-panneau.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: La mesure `legacyInspectorOpens` (critère de retrait de l'inspecteur, 20.15) change de sens à partir de 18.5b : en scène, « Éditer » et « Nouveau nœud » sur une réplique n'ouvrent plus l'inspecteur et ne comptent donc plus.
   evidence: `GraphEditor.openNodeEditor` n'est plus appelé pour un nœud de dialogue en scène. Les comptes d'avant et d'après 18.5b ne sont pas comparables : 20.15 doit dater sa fenêtre de mesure après cette story.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
   summary: `edgeSlice.updateChoiceEdgeLabel` (étiquette d'arête, section Graphe de `/`) écrit `choices[].text` sans mettre à jour la `line` de la barre de test ni `data.choiceText` des arêtes, contrairement à `updateChoiceText`.
   evidence: `edgeSlice.ts:349-394`, appelé par `useReactFlowHandlers.handleEdgeLabelConfirm` (section Graphe de `/`). Laissé hors de 18.6 lot B (spec « Never ») : c'est encore un second écrivain de `choices[].text`, à traiter avec 20.15 ou par un correctif dédié (passer par `updateChoiceText`, ou retirer l'édition d'étiquette).
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
   summary: (préexistant) Le chemin `requestFlush` → `form.handleSubmit` de `NodeEditorPanel` n'écrit rien pour un nœud de dialogue dont une réponse n'a pas de condition de visibilité : la validation zod échoue en silence, puis `confirmFlush` part quand même.
   evidence: relevé en revue 18.6 (test du flush avec réponse vide). `ConditionEditor` (variante `choice`) monte `useFieldArray` sur `choices.N.visibilityConditions.items`, ce qui crée `visibilityConditions: { items: [] }` (sans `combinator`, `items` vide) : `visibilityConditionsBlockSchema` le refuse. Un delta vide (`valueAsNumber`) donne aussi `NaN`. La saisie arrive au store quand même par la poussée différée (`flushFormToStore`, sans validation). `NodeEditorPanel.choiceTextLock.test.tsx` donne des conditions et des deltas valides à sa fixture pour isoler le texte vide. À corriger : bloc vide normalisé à `undefined` avant validation, `setValueAs` pour les deltas.
 
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-6b-ajouter-supprimer-une-reponse-dans-la-scene.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-editer-le-texte-des-reponses-pj-dans-le-noeud-plan.md`
   summary: Le toast « Réponse supprimée · Annuler CTRL+Z » s'affiche dans le conteneur global des toasts (en haut à droite), alors que le board `Gestes` (n° 02) le pose en bas au centre de la surface d'écriture.
   evidence: capture headless de 18.6 lot B (`tmp/shots/3-toast-annuler.png`) ; la position est celle de `ToastContainer` pour toute l'app. À trancher avec 20.10 (états transverses) : toasts d'annulation de la scène ancrés au canvas ou position globale revue.
   status: **tranché par 20.10** — un toast `placement: 'scene'` va dans `SceneToastRegion` (montée par `SceneShell`, centrée en bas de la surface d'écriture, au-dessus de la barre d'état) ; sans région montée, il retombe dans le conteneur global. Le toast « Réponse supprimée » et l'annonce 409 de la scène l'utilisent ; tous les autres toasts restent globaux.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-plan.md`
   summary: (préexistant) Une carte glissée pendant un enregistrement peut revenir à sa place d'avant : au retour des PUT, `performSave` remet dans `layout` la copie envoyée.
   evidence: même cause que la perte de texte corrigée en 18.7 pour `document` (`savedDocument`, `persistenceSlice.ts`) ; relevé à la lecture, non reproduit. `reprojectDocument` (ajout ou retrait d'une réponse) place les cartes d'après `state.layout`. À corriger de la même façon : garder le layout du store s'il a changé depuis l'envoi.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-plan.md`
   summary: `e2e/graph-node-generation.spec.ts` (AC#7) échoue par moments en local : `selectNode` clique START pendant que la vue se recentre sur le nœud généré, START sort du cadre et du DOM (`onlyRenderVisibleElements`), le clic attend jusqu'au délai.
   evidence: 2 échecs sur 6 passages le 2026-12-10, client LLM simulé ; non rejoué sur `main` sans 18.7. À corriger dans le test : attendre la fin du recentrage, ou ramener START dans la vue avant de cliquer.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-plan.md`
   summary: (préexistant) Le formulaire de `NodeEditorPanel` ne se recale pas quand un undo ou une régénération change un champ de réponse qu'il écrit encore (`influenceDelta` et voisins) ; changer de nœud peut réécrire l'ancienne valeur.
   evidence: relevé en revue de 18.7, à la lecture, non reproduit. `textFingerprintFromNodeData` et `connectionFingerprintFromNodeData` n'ont jamais couvert ces champs. À prouver par un test « influence tapée, flush, undo, changement de nœud ».
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-7-locuteur-et-titre-dans-la-carte-et-le-bloc.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-plan.md`
   summary: ESPACE n'ouvre aucun champ d'écriture de la scène (réplique, réponse, locuteur, titre), dont la lecture a pourtant `role="button"` ; seuls ENTRÉE et F2 l'ouvrent.
   evidence: `onReadKeyDown` d'`InSituTextField` (18.5b) et d'`InSituLineField` (18.7). À traiter pour tous les champs avec la story clavier 18.9.
   status: done (story 18.9 lot A) — ESPACE ouvre la lecture focalisée comme ENTRÉE, carte et Script ; sa répétition (touche tenue) ne rouvre pas le champ.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Story 20.8, lot B — écrire une seule issue d'un test (`generate-node` accepte une issue précise) et déclarer une fin voulue « ■ FIN » (métadonnée d'éditeur retirée à l'export).
   evidence: hors du lot A par décision de la spec. D'ici là, « À ÉCRIRE » écrit toutes les issues vides de la réponse, et le panneau le dit avec le coût ; `END` s'affiche « À ÉCRIRE ».
   status: done (story 20.8 lot B, `spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`) — `target_outcome` sur `generate-node` et `estimate-cost` ; `intendedEnd` sur la réponse, « ■ FIN », retiré à l'export.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: (préexistant, serveur) « Exporter » un dialogue sans `documentId` (`save-and-write`) perd une issue de test à `END`.
   evidence: golden `python-graphe/passeur-du-gue.json` : `graph_to_unity_json` relit les issues sur les arêtes, et une issue à `END` n'en a pas. Les autres chemins la gardent. Le lot A ne touche pas au serveur ; à corriger en lisant les `test*Node` de la réponse, comme `graphToDocument`.
   status: done (story 20.8 lot B) — `graph_to_unity_json` garde les `test*Node` de la réponse testée quand aucune arête ne les donne ; golden `python-graphe/passeur-du-gue.json` régénéré (seul écart : `testCriticalFailureNode: "END"` retrouvé).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Glisser à 500 répliques au-dessus de 200 ms quand le poste est chargé ; rejouer `PERF_STRICT=1 npm run test:perf:graph` poste calme sur le code final.
   evidence: 186 et 194 ms à 2 cœurs occupés, 227 et 300 ms à 15 cœurs (avant la story : 357 et 455). Plus gros poste restant à la frappe, préexistant : la fiche de scène déduite, refaite à chaque touche (~18 ms, build non minifié).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: (préexistant, cause inconnue) une ouverture du graphe de 500 répliques reste parfois sans carte pendant 90 s dans le harnais de perf.
   evidence: une fois en 20.8 (passage 2 du premier lancement) et trois fois en 20.2, dont deux sur le build de référence.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Une réponse testée prend jusqu'à 88 px de plus sur sa carte ; dans une scène déjà disposée, une carte peut donc recouvrir celle du dessous jusqu'au prochain « Disposer ».
   evidence: `outcomesHeight` (7 + 4 × 18 + 3 × 3) contre 48 px d'écart vertical (36 en compact), et la spec interdit de déplacer à l'ouverture une carte déjà placée. Relevé en revue à la lecture, non mesuré sur les scènes réelles.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Le graphe de mesure à 500 répliques n'a aucun lien lointain : le coût de `GutterEdge` et de `gutterKey` n'est pas mesuré.
   evidence: `scripts/generate-perf-graph.mjs` construit un arbre strict. Ajouter des renvois dans une fixture à part, pour garder comparables les chiffres de 20.2.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Une issue reliée depuis une carte dont l'id contient `-choice-` n'est pas enregistrée.
   evidence: `parseTestNodeId` (`testNodeSync.ts`, figé par la spec) découpe sur `-choice-` et refuse plus de deux morceaux ; l'ancien `graphToDocument` relisait l'arête. Aucun id de ce genre dans les 63 dialogues du dépôt le 2026-12-10. Correctif : découper sur le dernier `-choice-`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: (préexistant) Juste après l'ouverture d'une scène, l'ajustement automatique peut reprendre un zoom posé entre-temps ; `e2e/graph-authoring-journey.spec.ts` en devient instable.
   evidence: page à « 53 % · LIRE » après un zoom à 100 %, 1 échec sur 4 passages sur `2494f89e9` et 1 sur 7 avec la story. Cause probable, non prouvée : `runAutoFit` (`GraphCanvas`) relève sa vue de référence après le zoom, donc ne voit aucun mouvement.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-tests-en-sorties-et-liens-hors-champ-plan.md`
   summary: « Exporter » un graphe neuf (`save-and-write`) enregistre le document de l'auteur sans `intendedEnd`, comme il retire déjà `scene` et les autres métadonnées d'auteur ; la marque ne revient qu'au prochain enregistrement automatique.
   evidence: `save-and-write` écrit le fichier normalisé sans `keep_author_input` (test `test_save_and_write_drops_intended_end`). À régler avec la liste unique des métadonnées éditeur (fixtures README).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-8b-une-issue-a-la-fois-et-fin-voulue.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-tests-en-sorties-et-liens-hors-champ-plan.md`
   summary: Le texte de 20.8 (lots A et B) est recopié presque à l'identique dans `CLAUDE.md` et `.claude/rules/graph_editor.md` ; garder le détail dans la règle et une ligne de renvoi dans `CLAUDE.md`.
   evidence: puce « Cartes de texte de la scène » de `CLAUDE.md` et puce « Issue seule et fin voulue » de `graph_editor.md`.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
   summary: Story 18.9, lot B — TAB / MAJ+TAB entre cartes du graphe dans l'ordre du flux (rang gauche → droite, puis ordre vertical), carte hors champ amenée en vue quand elle reçoit le focus, entrée et sortie du canvas au clavier, liens et gouttière « → TITRE » hors des arrêts de TAB.
   evidence: découpage validé par l'utilisateur le 2026-12-10. Le lot A laisse l'ordre du DOM de React Flow (`onlyRenderVisibleElements` : une carte hors champ n'est pas dans le DOM, donc inatteignable par TAB). Pistes : `breadthFirstDepths` (`utils/dagreLayout.ts:113`) sur le graphe projeté, `graphViewStore.reactFlowInstance` pour centrer sans changer de zoom, `edgesFocusable` en scène.
   status: done (story 18.9 lot B, `spec-18-9b-tab-entre-cartes-ordre-du-flux.md`) — ordre du flux `utils/cardFlowOrder.ts`, navigation `components/graph/cardTabOrder.ts` (carte amenée en vue sans zoom, sortie vers la page, carte d'entrée), `edgesFocusable` faux en scène, « → TITRE » en `tabIndex=-1`. Limite connue : si aucune carte ne touche la vue, aucune n'est dans le DOM et TAB passe le canvas (AJUSTER ou ALT+2 y ramènent).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-18-9-clavier-composite-focus-visible-curseur-a-la-creation.md`
   summary: Le paragraphe « Clavier de la scène » ajouté à `CLAUDE.md` par 18.9 devrait vivre dans `.claude/rules/graph_editor.md`, avec une ligne de renvoi dans `CLAUDE.md`.
   evidence: relevé en revue de 18.9 ; `graph_editor.md` se charge déjà quand on lit `GraphCanvas.tsx` ou `TextCardNode.tsx`. Correctif sur un fichier de contexte d'agent, à faire avec l'allègement de `CLAUDE.md` déjà demandé plus haut.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-9b-tab-entre-cartes-ordre-du-flux.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-clavier-pattern-composite-focus-visible-curseur-a-plan.md`
   summary: Les cartes focalisables gardent l’annonce anglaise par défaut de React Flow (« Press enter or space to select a node… arrow keys to move ») et les flèches déplacent la carte sélectionnée, alors qu’ENTRÉE ouvre la réplique en scène.
   evidence: NodeWrapper de `@reactflow/core` 11.11.4 pose `aria-describedby` et traite les flèches dès que `nodesFocusable` ; aucune `ariaLabel` par carte ni `disableKeyboardA11y` en scène (préexistant depuis 18.9 lot A).
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-9b-tab-entre-cartes-ordre-du-flux.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-clavier-pattern-composite-focus-visible-curseur-a-plan.md`
   summary: `e2e/scene-keyboard.spec.ts` ne tourne dans aucune CI : c’est la seule preuve en vrai navigateur du focus d’une carte hors champ et de l’entrée au TAB natif.
   evidence: `ci.yml` ne lance que `test:e2e:auth` et `test:e2e:pwa` ; la spec n’a pas de tag `@smoke`. L’étiqueter `@smoke` ou l’ajouter à un job e2e scène suffirait.
-- source_spec: `_bmad-output/implementation-artifacts/spec-18-9b-tab-entre-cartes-ordre-du-flux.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-clavier-pattern-composite-focus-visible-curseur-a-plan.md`
   summary: Le paragraphe « Clavier de la scène » de `CLAUDE.md` a encore grossi avec le lot B ; à déplacer dans `.claude/rules/graph_editor.md` avec une ligne de renvoi.
   evidence: `CLAUDE.md` est chargé à chaque session ; entrée déjà ouverte plus haut dans ce fichier pour le lot A.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
   summary: Le PUT d'un document remet `targetNode: 'END'` sur une réponse testée, alors que le store (20.9 lot A) n'en écrit plus.
   evidence: `api/routers/documents.py:730` appelle `normalize_unity_export_document(doc, keep_author_input=True)`, dont `_clean_choice` (`services/unity_export_normalizer.py` l. 141) pose `END` sur toute réponse sans cible, testée comprise ; préexistant, sans effet visible (`documentToGraph` retire `targetNode` d'un choix testé au chargement). Les e2e 20.9 vérifient l'absence de `targetNode` dans le store et gardent `END` dans le GET. À trancher : ne plus poser `END` quand `test` est non vide.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-9b-lentille-technique.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
   summary: `useGddStaleIndicator` envoie un POST d'empreinte à chaque montage de carte en lentille Technique (déplacement, passage de palier, bascule de lentille), sans cache.
   evidence: le hook n'a aucune mémoïsation (déjà vrai pour `DialogueNode`) ; avec `onlyRenderVisibleElements`, les cartes se remontent souvent. Piste : cache module par instantané sérialisé, à courte durée de vie.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-9b-lentille-technique.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
   summary: Non vérifié — une carte en lentille Technique (rangée d'id + pied ENTRÉE/POSE, ~84 px de plus ; réplique bornée à 2 lignes) peut dépasser la hauteur estimée en vue texte et chevaucher la carte suivante de sa colonne, la redisposition étant exclue.
   evidence: gravité medium si avéré ; à trancher en mesurant le pire cas (réplique courte, plusieurs réponses) sur la scène de démonstration au palier « écrire », lentille Technique.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-9c-panneau-de-droite-eteint.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-lentille-technique-et-popovers-ancres-plan.md`
   summary: Non vérifié — `flushRequested` reste vrai quand `pagehide`, `visibilitychange` ou `saveGraphBeforeLeaving` le posent sans formulaire monté (scène sans inspecteur) ; seul `handleSave` le remet à faux.
   evidence: gravité medium si avéré ; antérieur à 20.9 lot C (même cas avec l'inspecteur fermé). À trancher : le `NodeEditorPanel` monté ensuite (section Graphe de `/`) se vide-t-il aussitôt sur des valeurs qui ne sont pas celles du store ? Piste : ne poser `flushRequested` que si `flushListeners > 0`.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-9c-panneau-de-droite-eteint.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-lentille-technique-et-popovers-ancres-plan.md`
   summary: Lâcher « SUITE → » sur le corps d'une carte ne relie rien, alors que les ports de réponse le peuvent ; il faut viser le port d'entrée.
   evidence: `onConnectStart` (`useReactFlowHandlers.ts`) ne retient que les poignées de réponse (`isChoiceHandle`), donc `onConnectEnd` ne complète pas un lâcher hors poignée pour le port sans id ; l'e2e `graph-connection-target-dropdown` vise `entryPortOf` pour cette raison.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-etats-transverses-plan.md`
   summary: Le budget atteint n'est dit en place que dans le panneau de génération du graphe ; la page « Générer » (`useGenerationHandlers.ts:155`), les lots, la régénération et l'expand-tree gardent le toast générique sur un 429 `QUOTA_EXCEEDED`.
   evidence: revue de 20.10 (blind hunter) — `toast(budgetCheck.message || 'Budget dépassé', 'error')` dans `useGenerationHandlers.ts`, aucune voie hors `AIGenerationPanel` ne lit `isQuotaExceededError`.
   status: en partie sans objet (20.11 lot D) — page Générer et panneau retirés ; l'emplacement à écrire dit le budget atteint en place (`BudgetReachedNotice`, `write-slot-blocked`, groupe des 4 issues compris). Restent les lots (20.12) et l'expand-tree, sans appelant front.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-etats-transverses-plan.md`
   summary: Les toasts de repli du panneau de génération (budget illisible, relecture du budget en échec après un 429) n'ont pas de test ; retirer le `toast` laisserait « Générer » muet.
   evidence: revue de 20.10 (verification gap) — aucun test de `AIGenerationPanel*.test.tsx` ne fait rejeter `getBudget` ; un `it` dans `AIGenerationPanel.budget.test.tsx` suffit.
   status: sans objet (20.11 lot D) — `AIGenerationPanel` retiré ; l'emplacement à écrire n'a pas de toast de repli (budget illisible = pas de « BUDGET MENSUEL ATTEINT », la génération reste permise et le serveur tranche).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-etats-transverses-plan.md`
   summary: `CLAUDE.md` (« Faits techniques appris ») ne dit rien du routage des toasts de scène (`placement: 'scene'`, `registerSceneRegion`, repli global au démontage de la dernière région).
   evidence: revue de 20.10 (blind hunter) ; fichier de contexte agent, hors du diff d'une story.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24c-jouer-parite.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-jouer-plan.md`
   summary: Entre 768 et 1023 px, les contrôles de la vue Jouer (outils de la barre de vue, champs du rail, liens d'aide, réponses non testées) restent à 22–30 px de haut, sous les 44 px du README § 11 ; au téléphone (< 768 px) le rail n'est pas monté et les cibles font 44 px.
   evidence: revue 20.24c, constat 4 ; même arbitrage que la barre d'état de 20.5d (hauteur du chrome du board `Main`).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: Jouer ne simule pas le forçage par l'influence (`allowInfluenceForcing`, `influenceThreshold`) : une réponse verrouillée qui se forcerait avec assez d'influence reste verrouillée dans la partie.
   evidence: hors du lot B par décision de spec (« Never ») ; l'influence par locuteur existe désormais dans le rejeu (`replayPlaythrough`, `relations`), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Réponse à test structuré FR94 (`skillCheck`, sans chaîne `test`) — Jouer suit la branche calculée par les scores du rail, le Script suit `targetNode` : les deux vues divergent (non vérifié en usage réel, gravité medium si avéré).
   evidence: `playthroughReplay.ts` (branche `result.nextNodeId`) contre `resolveScriptPath` ; trancher en ouvrant une scène qui porte un `skillCheck` structuré et en comparant ALT+3 puis ALT+1.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Scène sans `START` — Jouer part de `findPlaythroughStartNode` (racine sans arête entrante), le Script de `nodes[0]` : le chemin recopié peut s'appliquer depuis une autre ouverture (non vérifié, medium si avéré).
   evidence: semer une scène sans `START` dont `nodes[0]` n'est pas la racine, jouer 2 choix, ALT+1.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24a-jouer-vue.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Après un renvoi vers une réplique déjà lue, le Script s'arrête (fin « return ») alors que la partie continue : les choix joués au-delà ne s'y voient pas.
   evidence: `resolveScriptPath` finit sur un nœud déjà montré ; `replayPlaythrough` n'a pas cette borne.
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-24b-jouer-moteur.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: "`read_trait_axes` (route `GET /api/v1/gdd-fiches/trait-axes/{id}`) ne lit que le monolithe `Axes_de_caractère.json` : découpée en shards, la base rendrait une liste vide sans rien dire (traits à 0)."
   evidence: "maybe-false (medium si avéré) : à trancher si `split_gdd_category_to_shards` est lancé sur cette catégorie ; réutiliser le parcours de `GddFichesService` et noter le lecteur dans `.claude/rules/gdd_paths.md`."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-27b-profils-auteur.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-27b-profils-auteur.md`
   summary: "`e2e/templates-create.spec.ts` clique « Enregistrer comme template » (`template-save-as-btn`), retiré en 41755c2a9 (convergence des templates) : la spec échoue et ne teste plus rien d'existant. À retirer ou à réécrire sur la création depuis la fiche de scène."
   evidence: "hors CI (`ci.yml` ne joue que l'e2e auth et PWA) ; `templates-edit` et `templates-apply`, touchés par le lot B, créent désormais leur template par l'API (8/8 verts le 2026-12-12)."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reglages-plan.md`
   summary: "La longueur maximale des Réglages sert de réponse estimée par nœud : un grand plafond (32 000) sur un lot de 20 estime 640 000 tokens de réponse et peut faire refuser le lot par le contrôle de budget."
   evidence: même règle que la page Générer (`dialogues.py`, `max_completion_tokens or DEFAULT_COMPLETION_TOKENS_PER_NODE`) ; trancher entre plafond (borne) et estimation (min du plafond et de l'estimation par défaut) est un choix produit.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-27c-reglages-generation.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reglages-plan.md`
   summary: Le dry-run d'expand-tree n'a pas de test qui vérifie le coût avec `max_completion_tokens` (`_estimate_tree_cost_usd`).
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
 
@@ -780,69 +780,69 @@
   evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend des lots B et C.
   status: done (20.11 lot D, `spec-20-11d-retrait-page-generer.md`) — « 4 ISSUES » en emplacement de groupe (un job par issue vide), reprise des jobs en cours au rechargement, gestes « générer » de la scène, de la section Graphe et de l'onglet Éditer reroutés sur l'emplacement ; e2e migrées sur client factice (`e2e/helpers/writeSlotJob.ts`) ; `graph-authoring-journey` (@smoke) ne traversait pas la génération et reste inchangé.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
   summary: "La diffusion n'a pas de relance sur un 429/5xx transitoire à l'ouverture du flux : `FallbackLLMClient.generate_variants_streaming` passe directement au modèle suivant (gpt-6-luna), là où l'appel d'un bloc relance d'abord le même modèle."
   evidence: "antérieur (chemin de la page Générer) ; touche désormais le job du graphe. Relancer l'ouverture du flux avec `retry_with_backoff` tant qu'aucun morceau n'a été reçu."
 
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
   summary: L'e2e `graph-test-node-generation-4results` simule le flux en un seul corps SSE : écriture progressive, trace et « Interrompre » ne sont jamais joués au navigateur.
   evidence: low ; à couvrir avec la migration des e2e du lot D.
   status: done (20.11 lot D) — `e2e/write-slot-streaming.spec.ts` (ex `generation-streaming-inline`) joue brouillon progressif, curseur, « TRACE ▸ », Interrompre et ÉCHAP par reconnexion SSE (`retry: 50`, un événement par réponse, `e2e/helpers/writeSlotJob.ts`).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Le branchement de « Régénérer » dans `GraphCanvas` (absent pour un invité et en lecture seule, présent pour un auteur) n'est jamais monté en test.
   evidence: seul `NodeContextMenu.test.tsx` teste l'entrée, avec la prop passée à la main ; à couvrir avec la migration des e2e du lot D.
   status: done (20.11 lot D) — `e2e/graph-node-accept-reject.spec.ts` monte « Régénérer » du menu de la carte (variante interrompue, puis menée à son terme en option 2).
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Une variante d'une réplique qui a déjà des suites renvoie ses réponses sur `END` ; montrée ou gardée, elle laisse ses suites « jamais atteintes ».
   evidence: "`receivedContent` pose `targetNode: 'END'` ; rien n'est perdu (revenir à l'option d'origine ou CTRL+Z relie à nouveau). Choix produit : garder les liens par rang, prévenir, ou refuser Régénérer sur une réplique qui a des suites."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Toutes les options d'une réplique portent les mêmes `choiceId` ; si l'auteur change d'option pendant qu'un emplacement écrit la suite d'une de ses réponses, la suite se pose sous la réponse de même rang de l'option affichée.
   evidence: "`stableChoiceId(nodeId, index)` pour chaque option ; donner des ids propres à chaque option, ou refuser l'arrivée si l'option affichée a changé."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Les appels LLM des variantes non gardées restent rattachés à des ids de nœud que le front ne crée jamais ; coût par nœud et conversations IA les listent comme des nœuds fantômes.
   evidence: "`reopen_node_id` n'existe que côté front ; le job annote l'id généré par le serveur (`annotate_generated_nodes`). Seule l'option gardée est rattachée à la réplique (`option-kept`). Faire porter au serveur la cible rouverte, ou rattacher chaque variante à la réplique."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Garder le texte d'origine après « Régénérer » n'est inscrit nulle part au suivi d'usage (option 1 sans `callId`) ; `option_rank` ne décrit que des options générées.
   evidence: low ; inscrire le refus sur les appels des variantes écartées, ou documenter la limite.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: La comparaison côte à côte de la scène se déclare `aria-modal` sans piéger le TAB ni rendre le focus au bloc à la fermeture.
   evidence: low ; dialogue repris de la vue 2b.
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "Endpoints serveur gardés sans appelant front depuis le retrait de la page Générer : `POST /api/v1/context/estimate-tokens`, `POST /api/v1/context/precomputed-entity-tokens`, `GET /api/v1/dialogues/generate/jobs/{id}` (reprise de la page), `POST /api/v1/mechanics/flags/import-snapshot` (modale des flags de la page), `POST /api/v1/templates/suggestions/used`. Leurs fonctions client (`estimateContextTokens`, `fetchPrecomputedEntityTokens`, `getGenerationJobStatus`, `importSnapshot`, `recordSuggestionUsedApi`) restent dans `frontend/src/api/`."
   evidence: "la spec interdit de supprimer un endpoint serveur au lot D ; à retirer ou à rebrancher (import de snapshot de flags dans la vue Jouer, suggestions de templates dans Profils) dans une story dédiée."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "`NodeEditorPanel` et `ChoiceEditor` (section Graphe de `/`, inspecteur) appellent encore `generateFromNode` sur l'ancienne route non diffusée `POST /graph/generate-node`, sans emplacement ni brouillon en direct."
   evidence: "gardé exprès jusqu'à 20.15 (spec, « Never ») ; `e2e/graph-node-generation.spec.ts` mocke cette route pour l'AC#2."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "Restes du retrait : `utils/chunkCoalescer.ts` n'a plus d'importeur (la règle `ui_redesign_2026.md` le cite encore comme motif pour les flux SSE) ; `generationStore` garde des champs de la page (`gameRules`, `systemPromptOverride`, `maxChoices`, `maxCompletionTokens`…) que seul l'inventaire des réglages surveille ; dans Profils, `PrebuiltTemplateModal` n'est plus atteignable (`setViewingPrebuilt` jamais posé, `onPrebuiltLoaded` jamais passé)."
   evidence: "low ; élaguer dans une passe de nettoyage (vérifier chaque champ de `generationStore` contre ses lecteurs restants)."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "La reprise des jobs au rechargement (sessionStorage `dialogueGenerator.writeSlotJobs.v1`) suppose que le `sse_token` du `stream_url` gardé n'a pas expiré (`SSE_TOKEN_EXPIRE_MINUTES`) ; un jeton périmé ferme le flux avant tout message, et le job est alors oublié sans bruit alors qu'il tourne peut-être encore côté serveur (son résultat ne sera pas posé)."
   evidence: "low (un job dure moins d'une minute) ; piste : redemander un jeton (`GET …/jobs/{id}` côté graphe) avant de rouvrir un flux repris."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "Le harnais pointe encore vers des fichiers retirés en 20.11 lot D : `.claude/skills/llm-model-update/SKILL.md:102` et `references/touchpoints.md:34,36` (`GenerationPanel.tsx`, `AIGenerationPanel.tsx`), `.claude/rules/ui_redesign_2026.md` (« cf. `GenerationPanel` », et 2c barré comme retiré alors que le mode écriture CTRL+\\ vit toujours dans les sections Éditer et Graphe)."
   evidence: "fichiers de contexte agent : reportés par la règle de revue ; vérifié par recherche le 2026-12-16."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "`CLAUDE.md` (« Retrait de la page Générer ») dit d'un job repris « introuvable ou fermé avant tout message : oublié sans bruit » ; le code et la spec oublient aussi un job repris qui finit en `error` ou `cancelled` après un brouillon (« fini sans résultat »)."
   evidence: "`writeSlotStore.ts`, `follow` : `forgetResumed` sans condition sur `received` dans les branches `cancelled` / `error` ; spec ligne 35. Aligner le texte de `CLAUDE.md`."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "(non vérifié, medium si vrai) Le garde « copie périmée » de l'ancien `continuationRequest` (`resetGraph()` quand Éditer venait d'écrire le dialogue chargé) n'a pas de remplaçant : `openContinuationInScene` ne fait que `requestPendingSlot` puis naviguer, et `useDialogueLoader` saute le rechargement d'un dialogue déjà chargé."
   evidence: "à établir : l'effet `documentSaved` (source `edition`) de `useDialogueLoader` relit le document au montage de la scène si la révision a avancé ; un test « Éditer écrit X, Générer la suite, la scène montre la version d'Éditer » le trancherait."
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "(préexistant, lot B) « Générer » du menu de lâcher d'un port, ou toute demande avec `choiceIndex` explicite, ouvre l'emplacement même si la réponse est déjà reliée ou finit exprès ; le job payé finit en « CIBLE CHANGÉE »."
   evidence: "`serveWriteSlotRequest` ne vérifie que les groupes sans issue vide ; une garde « cible ouverte » (`isOpenChoiceTarget`) fermerait le cas."

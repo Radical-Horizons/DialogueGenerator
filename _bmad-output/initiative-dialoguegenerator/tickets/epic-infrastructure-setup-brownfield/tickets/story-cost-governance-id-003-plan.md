@@ -1,3 +1,11 @@
+---
+title: Cost governance (ID-003)
+type: feature
+ticket: 7
+created: '2026-01-19'
+status: done
+---
+
 # Story 0.7: Cost governance (ID-003)
 
 Status: done
@@ -232,10 +240,10 @@ So that **je ne dépasse jamais mon budget et je suis averti avant d'atteindre l
 
 ### Références techniques
 
-**Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.7`**
+**Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.7`**
 - Story complète avec acceptance criteria et technical requirements
 
-**Source: `_bmad-output/planning-artifacts/architecture/implementation-decisions-v10-details.md#ID-003`**
+**Source: `_bmad-output/initiative-dialoguegenerator/architecture/implementation-decisions-v10-details.md#ID-003`**
 - Architecture Decision : Cost Governance (soft warning 90%, hard block 100%)
 
 **Source: `services/llm_pricing_service.py` (ligne 13-111)**
@@ -250,7 +258,7 @@ So that **je ne dépasse jamais mon budget et je suis averti avant d'atteindre l
 **Source: `frontend/src/components/usage/UsageDashboard.tsx`**
 - Composant dashboard existant à étendre
 
-**Source: `_bmad-output/planning-artifacts/architecture/implementation-decisions-v10-details.md#ID-003` (Architecture Document)**
+**Source: `_bmad-output/initiative-dialoguegenerator/architecture/implementation-decisions-v10-details.md#ID-003` (Architecture Document)**
 - Décision architecture : Cost Governance (soft warning 90%, hard block 100%)
 
 ### Project Structure Notes
@@ -269,13 +277,13 @@ So that **je ne dépasse jamais mon budget et je suis averti avant d'atteindre l
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.7`] Story complète avec requirements
-- [Source: `_bmad-output/planning-artifacts/architecture/implementation-decisions-v10-details.md#ID-003`] Architecture Decision : Cost Governance (soft warning 90%, hard block 100%)
+- [Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.7`] Story complète avec requirements
+- [Source: `_bmad-output/initiative-dialoguegenerator/architecture/implementation-decisions-v10-details.md#ID-003`] Architecture Decision : Cost Governance (soft warning 90%, hard block 100%)
 - [Source: `services/llm_pricing_service.py`] Service pricing existant à réutiliser
 - [Source: `services/llm_usage_service.py`] Service usage existant à étendre
 - [Source: `api/routers/llm_usage.py`] Endpoints usage existants (référence)
 - [Source: `frontend/src/components/usage/UsageDashboard.tsx`] Composant dashboard existant à étendre
-- [Source: `_bmad-output/planning-artifacts/architecture/v10-new-patterns-detailed.md#Pattern-V1-003`] Pattern Cost Tracking (ID-003)
+- [Source: `_bmad-output/initiative-dialoguegenerator/architecture/v10-new-patterns-detailed.md#Pattern-V1-003`] Pattern Cost Tracking (ID-003)
 
 ## Dev Agent Record
 
@@ -362,3 +370,43 @@ N/A
   - Repository: Protection race condition avec threading.Lock
   - Middleware: Gestion erreurs améliorée (fail-safe avec exceptions spécifiques)
   - Tests: Ajout tests concurrents (3 nouveaux tests)
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur générant des dialogues avec LLM**,
+I want **configurer un budget LLM avec limite soft (90%) et limite hard (100%)**,
+So that **je ne dépasse jamais mon budget et je suis averti avant d'atteindre la limite**.
+
+**Acceptance Criteria:**
+
+**Given** je configure un budget LLM (ex: 100€/mois) dans les paramètres
+**When** j'atteins 90% du budget (90€ dépensés)
+**Then** un warning s'affiche "Budget atteint à 90% - 10€ restants"
+**And** je peux continuer à générer (pas de blocage, juste avertissement)
+
+**Given** j'atteins 100% du budget (100€ dépensés)
+**When** je tente de lancer une génération
+**Then** la génération est bloquée avec message "Budget dépassé - Veuillez augmenter le budget ou attendre le prochain mois"
+**And** aucun appel LLM n'est effectué (protection financière)
+
+**Given** je consulte le dashboard de coûts
+**When** j'ouvre la section "Usage LLM"
+**Then** je vois le budget total, le montant dépensé, le pourcentage utilisé, et les coûts par génération
+**And** un graphique montre l'évolution des coûts sur le mois
+
+**Given** je change de provider LLM (OpenAI → Mistral)
+**When** les coûts sont calculés
+**Then** les coûts Mistral sont trackés séparément (ou agrégés selon configuration)
+**And** le budget global s'applique à tous les providers
+
+**Technical Requirements:**
+- Backend : Service `services/cost_governance_service.py` pour calcul coûts + vérification budgets
+- API : Endpoints `/api/v1/costs/budget` (GET/PUT), `/api/v1/costs/usage` (GET avec graphique)
+- Base de données : Table `cost_logs` (timestamp, provider, model, tokens, cost, dialogue_id)
+- Frontend : Composant `CostDashboard.tsx` avec graphique + indicateurs budget
+- Validation : Avant chaque génération, vérifier budget (soft warning 90%, hard block 100%)
+- Tests : Unit (calcul coûts), Integration (budget enforcement), E2E (warning/block affichés)
+
+**References:** ID-003 (Architecture Document), FR72-79 (estimation coûts, logs), NFR-S1 (API Key Protection - coûts backend uniquement)
+
+---

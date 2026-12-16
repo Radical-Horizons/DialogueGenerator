@@ -1,3 +1,11 @@
+---
+title: Cibles tactiles et équivalents aux interactions souris (FR119)
+type: feature
+ticket: 2
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.2: Cibles tactiles et équivalents aux interactions souris (FR119)
 
 Status: done
@@ -74,8 +82,8 @@ so that **je peux naviguer et sélectionner sans frustration**.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.2 / FR119]  
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md` — Touch targets]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.2 / FR119]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md` — Touch targets]  
 - [Source: `.cursor/rules/graph_editor.mdc` — ADR-007, context menus via store]
 
 ## Dev Agent Record
@@ -114,8 +122,8 @@ Composer (agent dev Cursor) — session 2026-04-08
 - `frontend/src/__tests__/GraphCanvas.touchLongPress.test.tsx`
 - `frontend/vitest.config.ts`
 - `frontend/src/components/layout/Dashboard.test.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/17-2-touch-targets-gestes-graphe-équivalents-souris-fr119.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-cibles-tactiles-et-equivalents-aux-interactions-plan.md`
 
 ## Change Log
 
@@ -165,3 +173,27 @@ Composer (agent dev Cursor) — session 2026-04-08
 | Risque dev agent | **Réduit** — liste d’actions et piège fermeture menu explicites |
 
 **Definition of Done (validation story) :** prêt pour `dev-story` après lecture rapide par le dev.
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **utilisateur tactile**,
+I want **des zones d’appui suffisantes et des gestes standards (pan, zoom) sur le graphe**,
+So that **je peux naviguer et sélectionner sans frustration**.
+
+**Acceptance Criteria:**
+
+**Given** un écran tactile  
+**When** j’interagis avec les contrôles chrome (boutons, onglets, toggles du shell)  
+**Then** les cibles respectent **minimum 44×44px** (ou équivalent accessibilité documenté)
+
+**Given** le graphe affiché  
+**When** j’utilise le geste de **pan / zoom** supporté par la librairie  
+**Then** la navigation reste fluide et cohérente avec Epic 2 (pas de régression desktop)
+
+**Given** une action aujourd’hui exposée uniquement au **clic droit**  
+**When** je suis en contexte tactile  
+**Then** un **chemin équivalent** existe (long press, menu « … », ou bouton visible) — liste des actions couvertes à figer en sprint planning
+
+**References:** FR119, NFR-P4, Epic 2 (FR22–FR35)
+
+---

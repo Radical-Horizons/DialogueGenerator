@@ -1,14 +1,15 @@
 ---
-title: '18.4 (reste) — CTRL+Z / CTRL+Y dans un champ, annonce au lecteur d''écran, mesure des clones'
-type: 'feature'
+title: 18.4 (reste) — CTRL+Z / CTRL+Y dans un champ, annonce au lecteur d'écran, mesure des clones
+type: feature
+ticket: 4
 created: '2026-12-03'
-status: 'done'
-baseline_commit: '99c6d461a727836a3f9dc1ebb76ab07f2f998119'
-route: 'dispatch'
+status: done
+baseline_revision: 99c6d461a727836a3f9dc1ebb76ab07f2f998119
+route: dispatch
 review_loop_iteration: 0
 context:
-  - '{project-root}/.claude/rules/graph_editor.md'
-  - '{project-root}/.claude/rules/frontend_testing.md'
+- '{project-root}/.claude/rules/graph_editor.md'
+- '{project-root}/.claude/rules/frontend_testing.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -118,3 +119,56 @@ Coût des clones (attendu, à confirmer par le test) : un snapshot par rafale (f
 | 19 | edge | Texte d'espaces annoncé « vidé » | low | patch — seul `''` est vide |
 | 20 | edge | Undo d'ajout/retrait de réponse annoncé « Annulé » seul | low | rejeté — geste structurel, l'annonce générique est juste |
 | 21 | edge | Test carte : pas de frappe après l'undo | medium | patch — frappe ajoutée |
+
+## Critères de l'épic (epics v6, epic-18.md)
+
+As a **auteur de dialogues**,
+I want **pouvoir défaire ce que je viens d'écrire**,
+So that **l'absence de bouton Annuler ne me laisse pas sans filet**.
+
+> 🔴 **Story nouvelle.** Elle n'existait pas dans la première rédaction, qui présupposait un mécanisme d'annulation déjà en place (« zundo »). Il n'existe pas. **D2 — le refus du brouillon — n'est valide qu'avec cette story.**
+
+**Objectif US (vérification existant):** `updateNode` (`nodeSlice.ts:489`) fait un `set()` nu + `markDirty()`. Contrairement à `addNode` (`:459`), `deleteNode` (`:516`) et tout `edgeSlice`, il ne passe **pas** par `runGraphTransaction` et ne pousse **aucun** `_pushUndoSnapshot`. Les éditions de champ ne sont pas dans la pile undo — ni avant, ni après cette epic, sans cette story.
+
+> ✅ **État au 2026-11-20 — le cœur est livré.** Le commit `61462f0a8` (2026-11-12) fait passer `updateNode` par `runGraphTransaction` et regroupe les frappes par rafales d'une seconde (`UNDO_COALESCE_WINDOW_MS`, `nodeSlice.ts:467`) ; c'est testé par `frontend/src/__tests__/graphStore.updateNodeUndo.test.ts`, dont « 30 s of continuous typing does not consume the undo history ». Les deux premiers critères ci-dessous sont donc **remplis** : ne pas les recoder, ne pas re-tester la coalescence.
+>
+> **Reste à faire (tranche 1 bis d'Epic 20, 1 session)** :
+> 1. CTRL+Z et CTRL+Y **dans un champ** : `allowedInInputs` (`useKeyboardShortcuts.ts:109`) ne contient ni `ctrl+z` ni `ctrl+y` ; trancher entre les y ajouter (en vérifiant l'effet sur les `<textarea>` du panneau) et une gestion par le champ avec `stopPropagation`. Test composant : après l'undo du store, le champ affiche le texte restauré et la frappe suivante part de ce texte (pas de l'ancien DOM).
+> 2. L'annonce au lecteur d'écran (NVDA sous Windows en référence) d'un undo qui restaure du texte.
+> 3. La mesure du nombre de clones par minute de frappe, consignée.
+
+**Acceptance Criteria:**
+
+**Given** une édition de champ (réplique, speaker, titre, texte de réponse)
+**When** elle est poussée au store
+**Then** elle passe par `runGraphTransaction` et produit une entrée dans la pile undo
+
+**Given** une frappe continue dans un champ
+**When** les snapshots sont produits
+**Then** ils sont **coalescés par inactivité** — une pause de saisie clôt l'unité d'édition, pas chaque caractère
+**And** `Ctrl+Z` défait une **unité d'édition sensée**, pas un caractère
+**And** 30 secondes de frappe continue ne consomment **pas** les 50 emplacements de `MAX_UNDO_SNAPSHOTS` (`undoSlice.ts:9`), donc n'effacent pas l'historique structurel — un test le vérifie
+
+**Given** le coût de `cloneSnapshot` (`undoSlice.ts:18-34` — deep-clone de tous les nœuds, du document et du layout)
+**When** la coalescence est implémentée
+**Then** le nombre de clones par minute de frappe est mesuré et documenté
+**And** p95 frappe (`e2e/perf-document-load.spec.ts`) ne régresse pas
+
+**Given** le focus dans un champ in-situ
+**When** je presse `Ctrl+Z`
+**Then** l'undo **du store** s'applique, pas l'undo natif du navigateur sur le DOM
+**And** la décision est prise et documentée : soit `ctrl+z` entre dans `allowedInInputs` (`useKeyboardShortcuts.ts:148`) — **en vérifiant alors l'effet sur les `<textarea>` du panneau** — soit le champ gère `Ctrl+Z` lui-même et stoppe la propagation
+
+**Given** un undo qui restaure du texte
+**When** il s'applique
+**Then** le changement est annoncé au lecteur d'écran (UX-DR9) — un undo dans un champ sans mode est l'opération la plus désorientante pour qui ne voit pas l'écran
+
+**Given** `Ctrl+Y` dans un champ in-situ
+**When** une annulation vient d'être faite
+**Then** le rétablissement du store s'applique, avec la même règle que `Ctrl+Z`
+
+**Dimensionnement :** 2 sessions à l'origine ; **1 session** pour le reste à faire (estimation).
+
+**References:** FR126, NFR-R3, NFR-A3, UX-DR9, ADR-006, D2, garde-fou 6, commit `61462f0a8`
+
+---

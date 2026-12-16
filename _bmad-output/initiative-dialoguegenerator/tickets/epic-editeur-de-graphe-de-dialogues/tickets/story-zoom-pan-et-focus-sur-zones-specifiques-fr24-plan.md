@@ -1,3 +1,11 @@
+---
+title: Zoom, pan, et focus sur zones spécifiques (FR24)
+type: feature
+ticket: 3
+created: '2026-03-11'
+status: done
+---
+
 # Story 2.3: Zoom, pan, et focus sur zones spécifiques (FR24)
 
 Status: done
@@ -117,9 +125,9 @@ so that **je peux naviguer efficacement dans des graphes complexes et me concent
 ### Project Context Reference
 
 - [Source: _bmad-output/project-context.md] — Stack frontend (React 18, TypeScript, Zustand, React Flow 11.11), règles tests (Vitest, RTL, Playwright).
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.3] — Story 2.3 complète, AC, contraintes techniques.
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled.
-- [Source: _bmad-output/implementation-artifacts/2-2-naviguer-dans-de-grands-graphes-500-nœuds-fr23.md] — Story 2.2 (focus-generated-node, fitView, Dev Notes).
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.3] — Story 2.3 complète, AC, contraintes techniques.
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled.
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-naviguer-dans-de-grands-graphes-500-noeuds-fr23-plan.md] — Story 2.2 (focus-generated-node, fitView, Dev Notes).
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — Lignes 414–453 : ReactFlow sans minZoom/maxZoom, Controls présent ; GraphCanvasInner lignes 56–88 : listener focus-generated-node.
 
 ## Dev Agent Record
@@ -149,5 +157,58 @@ Cursor / BMAD dev-story workflow (Amelia)
 - `frontend/src/components/graph/GraphEditor.tsx` (modifié)
 - `frontend/src/__tests__/GraphCanvas.virtualization.test.tsx` (modifié)
 - `frontend/src/__tests__/GraphEditor.keyboard.test.tsx` (ajouté – Code Review)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modifié)
-- `_bmad-output/implementation-artifacts/2-3-zoom-pan-et-focus-sur-zones-spécifiques-fr24.md` (modifié)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modifié)
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-zoom-pan-et-focus-sur-zones-specifiques-fr24-plan.md` (modifié)
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **zoomer, panner, et me concentrer sur des zones spécifiques du graphe**,
+So that **je peux naviguer efficacement dans des graphes complexes et me concentrer sur des sections précises**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** je fais défiler la molette de la souris (ou pinch sur trackpad)
+**Then** le graphe zoome in/out autour du curseur
+**And** le niveau de zoom est affiché dans les contrôles (ex: "150%")
+
+**Given** je veux panner le graphe
+**When** je fais glisser avec le bouton gauche de la souris (ou espace+drag)
+**Then** le graphe se déplace dans la direction du glissement
+**And** la navigation reste fluide (<100ms latence, NFR-P4)
+
+**Given** je veux me concentrer sur un nœud spécifique
+**When** je double-clique sur un nœud (ou sélectionne + bouton "Focus")
+**Then** le graphe se centre automatiquement sur ce nœud
+**And** le nœud est zoomé à un niveau confortable (ex: 200% zoom)
+**And** l'animation de transition est fluide (300ms)
+
+**Given** je veux voir tout le graphe
+**When** je clique sur "Fit View" (bouton dans contrôles ou Ctrl+0)
+**Then** tout le graphe est visible dans le viewport
+**And** le zoom est ajusté automatiquement pour afficher tous les nœuds
+
+**Given** je navigue avec le clavier
+**When** j'utilise les flèches directionnelles (ou WASD)
+**Then** le graphe se déplace dans la direction de la flèche
+**And** la navigation clavier est fluide (NFR-A1, 100% keyboard navigation)
+
+**Technical Requirements:**
+- Frontend : Composant `Controls` React Flow **déjà intégré** dans `GraphCanvas.tsx` (zoom in/out, fit view)
+- Zoom : `useReactFlow().zoomIn()`, `zoomOut()` — natif React Flow, limites à configurer via `minZoom`/`maxZoom` sur `<ReactFlow>`
+- Pan : Natif React Flow sur le fond du graphe (pane drag)
+- Focus : `fitView({ nodes: [node], duration: 400, padding: 0.3 })` **déjà utilisé** dans `GraphCanvasInner` (event `focus-generated-node`)
+- Snap to grid : `snapToGrid={true}`, `snapGrid={[15, 15]}` **déjà activés** dans `GraphCanvas.tsx`
+- Keyboard : `useKeyboardShortcuts` **existant** — y ajouter raccourcis zoom/pan (flèches, WASD, Ctrl+0)
+- Tests : Unit (zoom/pan logic), Integration (contrôles React Flow), E2E (navigation complète)
+
+**Dev Notes:**
+- ÉTENDRE `GraphCanvas.tsx` : ajouter `minZoom={0.1}` `maxZoom={2}` et raccourcis clavier zoom/pan dans `useKeyboardShortcuts`.
+- RÉUTILISER l'event `focus-generated-node` + `fitView` existant pour la fonctionnalité de focus sur nœud (double-clic).
+
+**Objectif US (vérification existant):** Zoom, pan, Controls, fitView et focus sur nœud (`focus-generated-node`) sont **déjà en place**. L’US vise un **enrichissement** : bornes min/max zoom, raccourcis clavier (flèches, WASD, Ctrl+0), et double-clic → focus explicite si pas déjà relié.
+
+**References:** FR24 (zoom, pan, focus), NFR-P4 (UI Responsiveness <100ms), NFR-A1 (Keyboard Navigation 100%)
+
+---

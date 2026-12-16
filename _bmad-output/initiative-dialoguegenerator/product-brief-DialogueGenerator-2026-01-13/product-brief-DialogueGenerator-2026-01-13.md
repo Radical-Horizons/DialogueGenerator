@@ -1,15 +1,23 @@
 ---
-stepsCompleted: [1, 2, 3, 4, 5]
+type: brief
+title: Product brief — DialogueGenerator
+created: '2026-01-13'
+stepsCompleted:
+- 1
+- 2
+- 3
+- 4
+- 5
 inputDocuments:
-  - _bmad-output/analysis/brainstorming-session-2026-01-13T190613.md
-  - _bmad-output/planning-artifacts/research/technical-les-meilleures-pratiques-pour-éditeurs-de-dialogues-narratifs-research-2026-01-13T222012.md
-  - docs/project-overview.md
-  - docs/Spécification technique.md
-  - docs/architecture-frontend.md
-  - docs/architecture-api.md
-  - README.md
-  - docs/integration-architecture.md
-  - docs/technology-stack.md
+- _bmad-output/analysis/brainstorming-session-2026-01-13T190613.md
+- _bmad-output/initiative-dialoguegenerator/research/technical-les-meilleures-pratiques-pour-éditeurs-de-dialogues-narratifs-research-2026-01-13T222012.md
+- docs/project-overview.md
+- docs/Spécification technique.md
+- docs/architecture-frontend.md
+- docs/architecture-api.md
+- README.md
+- docs/integration-architecture.md
+- docs/technology-stack.md
 date: 2026-01-13
 author: Marc
 ---

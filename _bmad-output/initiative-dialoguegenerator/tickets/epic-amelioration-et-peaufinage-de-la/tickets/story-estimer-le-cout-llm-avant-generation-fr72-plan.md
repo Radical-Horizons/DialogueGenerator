@@ -1,3 +1,11 @@
+---
+title: Estimer le coût LLM avant génération (FR72)
+type: feature
+ticket: 11
+created: '2026-03-05'
+status: done
+---
+
 # Story 1.11: Estimer le coût LLM avant génération (FR72)
 
 Status: done
@@ -164,7 +172,7 @@ so that **je peux gérer mon budget et décider si je veux procéder avec la gé
 - **FR72:** Estimer le coût LLM avant génération
 - **Epic 0 Story 0.7:** Cost governance (budget, warning, blocage)
 - **Story 1.1:** Génération single (contexte parent, endpoint generate-node)
-- **Source:** `_bmad-output/planning-artifacts/epics/epic-01.md#story-111`
+- **Source:** `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md#story-111`
 - **project-context:** `_bmad-output/project-context.md` (règles stack, tests, pas de secrets en dur)
 
 ## Dev Agent Record
@@ -207,3 +215,56 @@ Aucune erreur bloquante.
 - `tests/api/test_graph_estimate_cost.py` (nouveau — +4 tests : modèle inconnu, comparaison provider, conversion EUR, clear cache)
 - `frontend/src/components/graph/CostEstimationBadge.test.tsx` (nouveau — 9 tests unitaires)
 - E2E estimation coût : non ajouté (optionnel)
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🟡 **PRIORITÉ B - À IMPLÉMENTER** (UI manquante)
+
+**Valeur :** Donne le contrôle sur le budget avant de lancer une génération coûteuse.
+
+**Note:** L'estimation existe dans le middleware, mais il manque une UI dédiée pour afficher l'estimation avant génération.
+
+As a **utilisateur générant des dialogues**,
+I want **voir une estimation du coût LLM avant de lancer la génération**,
+So that **je peux gérer mon budget et décider si je veux procéder avec la génération**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai configuré un contexte GDD et des instructions
+**When** je clique sur "Estimer le coût" (bouton avant "Générer")
+**Then** une estimation s'affiche avec : coût estimé (€), tokens estimés (prompt + completion), provider sélectionné
+**And** l'estimation se calcule en <1 seconde (pas de latence perceptible)
+
+**Given** je modifie le contexte GDD (ajout personnage)
+**When** le contexte change
+**Then** l'estimation est recalculée automatiquement
+**And** le nouveau coût estimé s'affiche (mise à jour en temps réel)
+
+**Given** je change de provider LLM (OpenAI → Mistral)
+**When** le provider change
+**Then** l'estimation est recalculée avec les prix du nouveau provider
+**And** la différence de coût est affichée (ex: "Mistral: -30% vs OpenAI")
+
+**Given** je lance une génération batch (5 nœuds)
+**When** j'estime le coût
+**Then** l'estimation affiche le coût total (5 × coût single nœud)
+**And** un breakdown par nœud est disponible (déplier pour voir détails)
+
+**Given** l'estimation dépasse mon budget (90% ou 100%)
+**When** j'estime le coût
+**Then** un warning s'affiche "Budget atteint à 90%" ou "Budget dépassé - génération bloquée" (voir Epic 0 Story 0.7)
+**And** le bouton "Générer" est désactivé si budget 100% dépassé
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/unity-dialogues/graph/estimate-cost` (POST) — nouveau endpoint cohérent avec le namespace graph (⚠️ `/api/v1/dialogues/estimate-cost` n'existe pas ; note : `/api/v1/dialogues/estimate-tokens` existe déjà dans `api/routers/dialogues.py` comme fondation pour le comptage tokens)
+- Services : `TokenEstimationService` (`services/token_estimation_service.py` — ⚠️ **stub vide actuellement** `class TokenEstimationService: pass`, à implémenter) + `LLMPricingService` (`services/llm_pricing_service.py` — ✅ **existe**, calcule le coût €/token depuis `config/llm_pricing.json`) — (⚠️ `CostEstimationService` n'existe pas)
+- Frontend : Composant `CostEstimationBadge.tsx` affiche estimation + bouton "Estimer" dans `AIGenerationPanel.tsx` (⚠️ pas dans `GenerationPanel.tsx` qui est la génération standalone ; le panneau du graphe est `AIGenerationPanel.tsx`)
+- Cache : Estimation mise en cache (hash prompt) pour éviter recalculs inutiles
+- Integration : Epic 0 Story 0.7 (cost governance) — hook `useCostGovernance()` + `CostGovernanceService` (`services/cost_governance_service.py` ✅ existant)
+- Tests : Unit (calcul estimation), Integration (API estimation), E2E (workflow estimation)
+
+**Risque bug nœuds invisibles (1.17) :** Aucun — cette US ne modifie pas l'affichage des nœuds dans le graphe (pas de changement nodes/edges ou du canvas).
+
+**References:** FR72 (estimation coût), Epic 0 Story 0.7 (cost governance), FR77 (prompt transparency)
+
+---

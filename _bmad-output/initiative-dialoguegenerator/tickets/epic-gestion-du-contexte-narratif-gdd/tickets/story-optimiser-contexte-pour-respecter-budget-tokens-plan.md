@@ -1,3 +1,11 @@
+---
+title: Optimiser contexte pour respecter budget tokens tout en maintenant pertinence (FR21)
+type: feature
+ticket: 11
+created: '2026-03-28'
+status: done
+---
+
 # Story 3.11 : Optimiser contexte pour respecter budget tokens tout en maintenant pertinence (FR21)
 
 Status: done
@@ -94,8 +102,8 @@ so that **je n’ai pas à basculer manuellement chaque entité en mode Extrait 
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-03.md` — Story 3.11, FR21]
-- [Source: `_bmad-output/implementation-artifacts/3-10-configurer-budget-tokens-pour-sélection-contexte-fr20.md` — intégration CTA / estimate / breakdown]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md` — Story 3.11, FR21]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-configurer-budget-tokens-pour-selection-contexte-plan.md` — intégration CTA / estimate / breakdown]
 - [Source: `services/context_relevance_scoring.py` — pertinence **post** génération, à ne pas confondre avec le proxy pré-optimize]
 - [Source: `_bmad-output/project-context.md` — stack, tests, API, stores]
 
@@ -176,8 +184,8 @@ _(aucun)_
 - `frontend/src/components/context/ContextOptimizeModal.tsx`
 - `frontend/src/components/context/ContextOptimizeModal.test.tsx`
 - `frontend/src/store/contextConfigStore.test.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/3-11-optimiser-contexte-pour-respecter-budget-tokens-tout-en-maintenant-pertinence-fr21.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-optimiser-contexte-pour-respecter-budget-tokens-plan.md`
 
 ## Senior Developer Review (AI)
 
@@ -211,3 +219,50 @@ _(aucun)_
 
 - **Statut** : done
 - **Note** : Proxy = ratio tokens après/avant (pré-génération), pas sémantique LLM ; AC#2 inclut le cas `budget_respected: false` + UI.
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **que le système optimise automatiquement le contexte pour respecter le budget tokens tout en maintenant la pertinence**,
+So that **je peux maximiser l'utilisation du contexte sans dépasser mon budget**.
+
+**Acceptance Criteria:**
+
+**Given** ma sélection de contexte dépasse le budget tokens
+**When** le système détecte le dépassement
+**Then** une suggestion d'optimisation s'affiche "Optimiser contexte pour respecter budget ?"
+**And** je peux accepter ou refuser l'optimisation
+
+**Given** j'accepte l'optimisation
+**When** l'optimisation est appliquée
+**Then** le système priorise les entités les plus pertinentes (score de pertinence)
+**And** les entités moins pertinentes sont passées en mode "Extrait" (au lieu de "Complet")
+**And** le budget tokens est respecté (sélection optimisée ≤ budget)
+
+**Given** l'optimisation est appliquée
+**When** je consulte la sélection optimisée
+**Then** un rapport s'affiche "Optimisation appliquée : X entités en mode Extrait, Y tokens économisés"
+**And** je peux voir quelles entités ont été modifiées (highlight)
+
+**Given** l'optimisation réduit trop la pertinence
+**When** le score de pertinence estimé tombe <50%
+**Then** un warning s'affiche "Optimisation peut réduire la pertinence - considérer augmenter le budget"
+**And** je peux annuler l'optimisation et augmenter le budget manuellement
+
+**Given** je configure des règles d'optimisation
+**When** j'ouvre "Règles d'optimisation"
+**Then** je peux définir : entités prioritaires (jamais réduites), seuil pertinence minimum, stratégie (agressive vs conservatrice)
+**And** les règles sont appliquées lors de l'optimisation automatique
+
+**Technical Requirements:**
+- Backend : Service `ContextOptimizationService` avec méthode `optimizeContext(selections, budget, rules)` retournant sélection optimisée
+- Algorithme : Priorisation entités par score pertinence (calculé via similarité sémantique ou règles configurées)
+- Stratégie : Conversion mode "Complet" → "Extrait" pour entités moins prioritaires jusqu'à respecter budget
+- Score : Calcul score pertinence par entité (basé sur relations, fréquence usage, règles utilisateur)
+- API : Endpoint `/api/v1/context/optimize` (POST) avec sélections + budget, retourne sélection optimisée
+- Frontend : Composant `ContextOptimizationModal.tsx` avec rapport optimisation + actions accepter/refuser
+- Tests : Unit (algorithme optimisation), Integration (API optimize), E2E (workflow optimisation)
+
+**References:** FR21 (optimisation contexte), Story 3.10 (budget tokens), Story 3.6 (mesurer pertinence)
+
+---

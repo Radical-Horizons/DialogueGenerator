@@ -1,3 +1,11 @@
+---
+title: Auto-layout graphe pour lisibilité (FR34)
+type: feature
+ticket: 13
+created: '2026-03-13'
+status: done
+---
+
 # Story 2.13: Auto-layout graphe pour lisibilité (FR34)
 
 Status: done
@@ -120,12 +128,12 @@ so that **je peux voir clairement la structure narrative sans organiser manuelle
 
 ### Project Context Reference
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.13] — Exigences AC, objectif "vérification + tests", pas de nouveau développement fonctionnel majeur
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.13] — Exigences AC, objectif "vérification + tests", pas de nouveau développement fonctionnel majeur
 - [Source: frontend/src/store/slices/layoutSlice.ts] — `applyAutoLayout`, branche dagre vs API
 - [Source: frontend/src/utils/dagreLayout.ts] — `calculateDagreLayout`
 - [Source: frontend/src/hooks/useGraphToolbar.ts] — `handleAutoLayout`, direction
 - [Source: frontend/src/components/graph/GraphEditorHeader.tsx] — Bouton Auto-layout, dropdown direction
-- [Source: _bmad-output/implementation-artifacts/2-12-actions-contextuelles-sur-nœuds-menu-clic-droit-fr33.md] — PaneContextMenu "Auto-layout" et ordre des arguments
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-actions-contextuelles-sur-noeuds-menu-clic-droit-plan.md] — PaneContextMenu "Auto-layout" et ordre des arguments
 
 ## Dev Agent Record
 
@@ -154,3 +162,50 @@ so that **je peux voir clairement la structure narrative sans organiser manuelle
 - frontend/src/__tests__/GraphCanvas.paneContextMenu.test.tsx (modifié : test Auto-layout)
 - frontend/src/components/graph/GraphEditorHeader.tsx (CR : aria-label bouton Auto-layout)
 - frontend/src/utils/dagreLayout.ts (CR : JSDoc cycles AC3)
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **que le système organise automatiquement le layout du graphe pour la lisibilité**,
+So that **je peux voir clairement la structure narrative sans organiser manuellement chaque nœud**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un graphe avec des nœuds désorganisés (positions aléatoires)
+**When** je clique sur "Auto-layout" (bouton dans contrôles ou menu)
+**Then** le graphe est réorganisé automatiquement avec un algorithme de layout (ex: dagre, hierarchical)
+**And** les nœuds sont positionnés de manière lisible (pas de chevauchements, espacement cohérent)
+
+**Given** le graphe a une structure hiérarchique (START → nœuds → END)
+**When** l'auto-layout est appliqué
+**Then** le layout hiérarchique est respecté (nœuds parents en haut, enfants en bas)
+**And** les niveaux sont clairement visibles (alignement horizontal par niveau)
+
+**Given** le graphe a des cycles (boucles)
+**When** l'auto-layout est appliqué
+**Then** les cycles sont gérés intelligemment (layout circulaire ou détection cycles)
+**And** le graphe reste lisible malgré les cycles
+
+**Given** je modifie le graphe après auto-layout
+**When** j'ajoute un nouveau nœud
+**Then** le nouveau nœud est positionné intelligemment (près du nœud parent, pas de chevauchement)
+
+**Technical Requirements:**
+- Store : `useGraphStore.applyAutoLayout(algorithm, direction)` **existant** dans `graphStore.ts:2076` — appelle `POST /api/v1/unity-dialogues/graph/calculate-layout`
+- Backend : Endpoint `POST /api/v1/unity-dialogues/graph/calculate-layout` **existant** dans `api/routers/graph.py:423` — retourne les positions calculées
+- UI : Bouton "Auto-layout" **déjà présent** dans `GraphEditor.tsx` (handler `handleAutoLayout`, `Ctrl+L`)
+- Options direction : `'TB'`, `'LR'`, `'BT'`, `'RL'` — déjà supportés par le store et l'API
+- Algorithme : Implémenté côté backend (`graph_layout_service` ou équivalent) — pas de dagre.js côté client
+- Tests : Unit (applyAutoLayout store), Integration (API calculate-layout), E2E (workflow auto-layout)
+
+**Dev Notes:**
+- FONCTIONNALITÉ DÉJÀ IMPLÉMENTÉE dans le store et l'API backend.
+- L'algorithme de layout est côté backend (pas dagre.js côté client) — ne pas ajouter de dépendance client dagre/elkjs.
+- Le bouton et les raccourcis clavier existent dans `GraphEditor.tsx`.
+- Cette story est en grande partie prête — vérification et tests suffisent.
+
+**Objectif US (vérification existant):** **Vérification + tests.** Auto-layout est **déjà implémenté** : `applyAutoLayout`, `POST /graph/calculate-layout`, bouton et Ctrl+L dans `GraphEditor.tsx`. L’US vise à valider le comportement (AC), documenter si besoin et couvrir par tests (unitaires, intégration, E2E) — pas de dev fonctionnel nouveau.
+
+**References:** FR34 (auto-layout), Story 2.4 (drag-and-drop), NFR-P1 (Graph Rendering <1s)
+
+---

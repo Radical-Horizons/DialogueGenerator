@@ -3,19 +3,19 @@ stepsCompleted: ['step-01-document-discovery', 'step-02-prd-analysis', 'step-03-
 verdict: 'Epic 18 PRETE apres correction (8 bloquants traites, 11 stories, ~16 sessions). Epic 19 differee (hors lot sprintable).'
 scope: 'Epic 18 (édition in-situ) et Epic 19 (canvas-first) — delta depuis le rapport 2026-01-15'
 inputDocuments:
-  - '_bmad-output/planning-artifacts/prd/index.md'
-  - '_bmad-output/planning-artifacts/architecture/index.md'
-  - '_bmad-output/planning-artifacts/epics/index.md'
-  - '_bmad-output/planning-artifacts/epics/requirements-inventory.md'
-  - '_bmad-output/planning-artifacts/epics/epic-18.md'
-  - '_bmad-output/planning-artifacts/epics/epic-19.md'
-  - '_bmad-output/planning-artifacts/ux-design-specification/index.md'
-  - '_bmad-output/planning-artifacts/research/ux-edition-in-situ-articy-notion-2026-10-01.md'
+  - '_bmad-output/initiative-dialoguegenerator/prd/prd.md'
+  - '_bmad-output/initiative-dialoguegenerator/architecture/architecture.md'
+  - '_bmad-output/initiative-dialoguegenerator/archive-v6/epics/index.md'
+  - '_bmad-output/initiative-dialoguegenerator/archive-v6/epics/requirements-inventory.md'
+  - '_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-18.md'
+  - '_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-19.md'
+  - '_bmad-output/initiative-dialoguegenerator/ux-design-specification/ux-design-specification.md'
+  - '_bmad-output/initiative-dialoguegenerator/research/ux-edition-in-situ-articy-notion-2026-10-01.md'
   - '_bmad-output/project-context.md'
 excludedDocuments:
-  - path: '_bmad-output/planning-artifacts/quickdev-plan-architecture-v10.md'
+  - path: '_bmad-output/initiative-dialoguegenerator/quickdev-plan-architecture-v10.md'
     reason: "Correspond au motif *architecture*.md mais n'est pas le document d'architecture — c'est un plan quickdev. Le document d'architecture est la version shardée architecture/."
-priorReport: '_bmad-output/planning-artifacts/implementation-readiness-report-2026-01-15.md'
+priorReport: '_bmad-output/initiative-dialoguegenerator/implementation-readiness-report-2026-01-15.md'
 ---
 
 # Implementation Readiness Assessment Report

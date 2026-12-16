@@ -1,3 +1,11 @@
+---
+title: Définir conditions de visibilité sur nœuds (si variable X = Y, afficher nœud) (FR90)
+type: feature
+ticket: 2
+created: '2026-06-10'
+status: done
+---
+
 # Story 9.2: Définir conditions de visibilité sur nœuds (si variable X = Y, afficher nœud)
 
 Status: done
@@ -63,8 +71,8 @@ So that **je peux créer des branches de dialogue qui ne s’affichent que si ce
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-09.md` — Story 9.2, contraintes GDD conditions / réputation / tests carac]
-- [Source: `_bmad-output/implementation-artifacts/9-1-définir-variables-et-flags-dans-dialogues-v10-fr89.md` — persistance `dialogueFlags`, catalogue CSV, patterns validation]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-09.md` — Story 9.2, contraintes GDD conditions / réputation / tests carac]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-variables-et-integration-systemes-de-jeu/tickets/story-definir-variables-et-flags-dans-dialogues-v1-0-plan.md` — persistance `dialogueFlags`, catalogue CSV, patterns validation]
 - [Source: `_bmad-output/project-context.md` — documents canoniques, stack, tests]
 - [Source: `docs/resources/dialogue-format.schema.json` — état actuel `condition` sur choix]
 - [Source: `models/dialogue_structure/unity_dialogue_node.py` — champs choice `condition` legacy]
@@ -181,11 +189,72 @@ N/A
 - `frontend/src/components/graph/NodeEditorPanel.tsx`
 - `frontend/src/components/graph/ChoiceEditor.tsx`
 - `frontend/src/components/graph/nodes/DialogueNode.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/9-2-définir-conditions-de-visibilité-sur-nœuds-si-variable-x-y-afficher-nœud-fr90.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-variables-et-integration-systemes-de-jeu/tickets/story-definir-conditions-de-visibilite-sur-noeuds-si-plan.md`
 - (post-review) `frontend/src/components/graph/nodes/DialogueNode.tsx`, `frontend/src/utils/visibilityConditions.ts`, `frontend/src/utils/visibilityConditions.test.ts`, `frontend/src/components/graph/conditions/ConditionEditor.tsx`
 
 ### Change Log
 
 - 2026-04-18 : Story 9.2 — conditions structurées `visibilityConditions`, validation catalogue au PUT, UI Conditions + simulation + badges graphe (voir File List).
 - 2026-04-18 : Code-review — grisage choix + format réputation faction + warning `listFlags` ; imports `DialogueNode` ; fichiers : `DialogueNode.tsx`, `visibilityConditions.ts`, `visibilityConditions.test.ts`, `ConditionEditor.tsx`.
+
+## Critères de l'épic (epics v6, epic-09.md)
+
+As a **utilisateur créant des dialogues**,
+I want **définir des conditions de visibilité sur les nœuds (si variable X = Y, afficher nœud)**,
+So that **je peux créer des branches de dialogue qui ne s'affichent que si certaines conditions sont remplies**.
+
+> **Contraintes GDD** : 3 catégories de conditions dans le système Dialogues d'Alteir : (1) conditions sur **flags** (bool/compteur/enum), (2) conditions sur **Réputation** (Prestige/Admiration/Crainte par faction avec seuil numérique), (3) **tests de caractéristiques** (`[Sociabilité + Tromperie vs DD 7]`) — les tests ne grisent pas l'option, ils ont une issue succès/échec. Seules les conditions (1) et (2) grisent ou masquent des options. L'UI affiche un tooltip formaté : `« Requiert : Réputation Prestige ≥ 30 (actuel : 15) »`.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un nœud dans le graphe
+**When** je sélectionne le nœud et ouvre "Conditions"
+**Then** un panneau s'affiche permettant d'ajouter des conditions par type : Flag / Réputation
+
+**Given** j'ajoute une condition sur un flag `bool` (ex: `Flag_perso_voknir_rencontre_initiale = true`)
+**When** la condition est sauvegardée
+**Then** le nœud n'est visible que si le flag a la valeur attendue
+**And** la condition est affichée visuellement sur le nœud (badge "Condition: Flag_perso_voknir...")
+
+**Given** j'ajoute une condition sur un flag `compteur` (ex: `Flag_lieu_miroirs_forcage_compteur >= 2`)
+**When** la condition est sauvegardée
+**Then** le nœud n'est visible que si le compteur atteint le seuil
+**And** les opérateurs disponibles sont : `=`, `!=`, `>=`, `<=`, `>`, `<`
+
+**Given** j'ajoute une condition sur un flag `enum` (ex: `Flag_lieu_nexus_decouverte = VISITE`)
+**When** la condition est sauvegardée
+**Then** le nœud n'est visible que si le flag a exactement la valeur enum sélectionnée
+**And** le sélecteur affiche les valeurs enum dans leur ordre défini (depuis le catalogue)
+
+**Given** j'ajoute une condition sur la Réputation d'une faction (ex: `Réputation Prestige [Culte de l'Anentropie] ≥ 30`)
+**When** la condition est sauvegardée
+**Then** le nœud n'est visible que si ce seuil de réputation est atteint
+**And** le tooltip en jeu affiche le format standard : `« Requiert : Réputation Prestige ≥ 30 (actuel : X) »`
+
+**Given** je définis plusieurs conditions sur un même nœud
+**When** je les combine
+**Then** je peux choisir l'opérateur logique AND ou OR entre conditions
+**And** la combinaison est affichée lisiblement sur le nœud
+
+**Given** un nœud a une condition non remplie dans le preview (voir Story 9.4)
+**When** le preview est actif
+**Then** le nœud est grisé avec indication de la condition non remplie (ex: `Flag_perso_voknir_rencontre_initiale = false`)
+
+**Given** je consulte un dialogue avec conditions
+**When** j'ouvre le graphe
+**Then** les nœuds avec conditions sont marqués visuellement (icône condition, couleur différente)
+**And** je peux survoler pour voir le détail complet de la condition
+
+**Technical Requirements:**
+
+- Backend : Champ `condition` dans `UnityDialogueNode` (existant) pour conditions nœuds ; champ `condition` dans `UnityDialogueChoice` (existant) pour conditions choix
+- Service : `ConditionParserService` — grammaire : `{FLAG_ID} {op} {valeur}` (bool: `= true/false` ; compteur: `>= N` ; enum: `= VALEUR_ENUM`) + conditions Réputation : `reputation.{axe}.{faction_id} {op} {seuil}`
+- Frontend : Composant `ConditionEditor.tsx` — sélecteur flag depuis catalogue (auto-complete), sélecteur valeur typé (bool toggle / compteur slider / enum dropdown), sélecteur Réputation par axe et faction
+- Validation : Vérifier références flags existent dans catalogue (voir Story 9.5)
+- Preview : Intégration avec preview scénarios (voir Story 9.4) pour tester conditions
+- Tests : Unit (parsing conditions, chaque type), Integration (API conditions), E2E (workflow conditions)
+
+**References:** FR90 (conditions visibilité), Story 9.1 (variables/flags), Story 9.4 (preview), Story 9.5 (validation), Epic 2 (éditeur graphe), [GDD Dialogues système — options grisées, tooltip Réputation]
+
+---

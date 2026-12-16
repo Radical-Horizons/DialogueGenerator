@@ -1,3 +1,11 @@
+---
+title: Preset validation (ID-005)
+type: feature
+ticket: 9
+created: '2026-01-19'
+status: done
+---
+
 # Story 0.9: Preset validation (ID-005)
 
 Status: done
@@ -227,7 +235,7 @@ def create_preset(self, preset_data: Dict[str, Any]) -> Preset:
 
 ### Références techniques
 
-**Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.9`**
+**Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.9`**
 - Story complète avec acceptance criteria et technical requirements
 
 **Source: `services/preset_service.py#validate_preset_references` (ligne 187-235)**
@@ -267,7 +275,7 @@ def create_preset(self, preset_data: Dict[str, Any]) -> Preset:
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/prd/epic-00.md#Story-0.9`] Story complète avec requirements
+- [Source: `_bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.9`] Story complète avec requirements
 - [Source: ID-005] Architecture Decision : Preset validation (warning + "Charger quand même")
 - [Source: `services/preset_service.py#validate_preset_references`] Méthode validation existante à réutiliser
 - [Source: `services/preset_service.py#create_preset`] Méthode création existante à étendre
@@ -321,3 +329,48 @@ Claude Sonnet 4.5 (via Cursor)
 - `e2e/presets-crud.spec.ts` - Ajouté 3 tests E2E pour workflow validation complet
 
 **Total : 13 fichiers modifiés/créés**
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur chargeant un preset**,
+I want **être averti si le preset référence des personnages/lieux qui n'existent plus dans le GDD**,
+So that **je peux décider de charger le preset quand même ou le mettre à jour**.
+
+**Acceptance Criteria:**
+
+**Given** un preset sauvegardé référence le personnage "Akthar" et le lieu "Port de Valdris"
+**When** je charge le preset après que "Akthar" ait été supprimé du GDD
+**Then** un warning modal s'affiche "Références obsolètes détectées : Personnage 'Akthar'"
+**And** le lieu "Port de Valdris" est chargé normalement (référence valide)
+**And** j'ai deux options : "Charger quand même" ou "Annuler"
+
+**Given** je clique sur "Charger quand même"
+**When** le preset est chargé
+**Then** les références obsolètes sont ignorées (champs vides)
+**And** les références valides sont chargées (personnages/lieux existants)
+**And** un message "Preset chargé avec 1 référence obsolète ignorée" s'affiche
+
+**Given** je clique sur "Annuler"
+**When** je ferme le warning
+**Then** le preset n'est pas chargé
+**And** je reste sur l'écran de sélection de preset
+
+**Given** un preset avec toutes les références valides
+**When** je charge le preset
+**Then** aucun warning n'est affiché
+**And** le preset est chargé immédiatement
+
+**Given** je modifie un preset avec références obsolètes
+**When** je sauvegarde le preset
+**Then** les références obsolètes sont supprimées automatiquement du preset
+**And** un message "Preset mis à jour - références obsolètes supprimées" s'affiche
+
+**Technical Requirements:**
+- Backend : Service `services/preset_service.py` avec fonction `validate_preset_references(preset, gdd_data)`
+- Validation : Vérifier personnages/lieux/régions référencés existent dans GDD actuel
+- API : Endpoint `/api/v1/presets/{id}/validate` retourne `{valid: bool, obsolete_refs: [...]}`
+- Frontend : Composant `PresetValidationModal.tsx` affiche warning + options "Charger quand même" / "Annuler"
+- Auto-cleanup : Lors de la sauvegarde preset, supprimer références obsolètes automatiquement
+- Tests : Unit (validation références), Integration (warning API), E2E (charger preset avec obsolètes)
+
+**References:** ID-005 (Architecture Document), ADR-002 (Presets système), FR55-63 (templates)

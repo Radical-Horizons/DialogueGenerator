@@ -1,3 +1,11 @@
+---
+title: Drag-and-drop nœuds pour réorganiser layout (FR25)
+type: feature
+ticket: 4
+created: '2026-03-11'
+status: done
+---
+
 # Story 2.4: Drag-and-drop nœuds pour réorganiser layout (FR25)
 
 Status: done
@@ -116,9 +124,9 @@ so that **je peux organiser visuellement le graphe selon ma préférence sans af
 ### Project Context Reference
 
 - [Source: _bmad-output/project-context.md] — Stack frontend (React 18, TypeScript, Zustand, React Flow 11.11), règles tests (Vitest, RTL, Playwright), pas de logique métier dans le frontend hors store/API.
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.4] — Story 2.4 complète, AC, contraintes techniques, dépendance 2.10.
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled ; nodes/edges depuis le store uniquement ; onNodesChange/onNodeDragStop appellent le store.
-- [Source: _bmad-output/implementation-artifacts/2-3-zoom-pan-et-focus-sur-zones-spécifiques-fr24.md] — Story 2.3 (zoom, pan, focus), fichiers et patterns à ne pas casser.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.4] — Story 2.4 complète, AC, contraintes techniques, dépendance 2.10.
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled ; nodes/edges depuis le store uniquement ; onNodesChange/onNodeDragStop appellent le store.
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-zoom-pan-et-focus-sur-zones-specifiques-fr24-plan.md] — Story 2.3 (zoom, pan, focus), fichiers et patterns à ne pas casser.
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — onNodeDragStop (l.388+), schedulePositionUpdate (l.283+), onNodesChange position (l.306+), snapToGrid/snapGrid (l.451+).
 
 ## Dev Agent Record
@@ -143,5 +151,58 @@ N/A (Code review – corrections appliquées)
 - frontend/src/components/graph/GraphCanvas.tsx (autoPanOnNodeDrag)
 - frontend/src/__tests__/graphStore.controlledMode.test.ts (drag-stop flow, group-drag .skip)
 - frontend/src/__tests__/GraphCanvas.virtualization.test.tsx (snapToGrid, snapGrid, autoPanOnNodeDrag)
-- _bmad-output/implementation-artifacts/2-4-drag-and-drop-nœuds-pour-réorganiser-layout-fr25.md (Dev Notes, Status, tasks)
-- _bmad-output/implementation-artifacts/sprint-status.yaml (2-4 → in-progress puis review)
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-drag-and-drop-noeuds-pour-reorganiser-layout-fr25-plan.md (Dev Notes, Status, tasks)
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml (2-4 → in-progress puis review)
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **déplacer les nœuds par drag-and-drop pour réorganiser le layout du graphe**,
+So that **je peux organiser visuellement le graphe selon ma préférence sans affecter la structure logique**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** je fais glisser un nœud avec le bouton gauche de la souris
+**Then** le nœud suit le curseur pendant le glissement
+**And** les connexions (edges) se mettent à jour en temps réel (redraw fluide)
+
+**Given** je déplace un nœud
+**When** je relâche le bouton de la souris
+**Then** la nouvelle position est sauvegardée dans le dialogue
+**And** l'auto-save (Epic 0 Story 0.5) sauvegarde la position dans les 2 minutes
+
+**Given** je déplace plusieurs nœuds en sélection multiple
+**When** je sélectionne 3 nœuds (shift-click) et les déplace
+**Then** tous les nœuds sélectionnés se déplacent ensemble (groupe)
+**And** les positions relatives entre nœuds sont préservées
+
+**Given** je déplace un nœud près d'un autre nœud
+**When** le nœud est proche (snap distance)
+**Then** le nœud s'aligne automatiquement sur la grille (snap to grid)
+**And** un indicateur visuel montre l'alignement (ligne guide)
+
+**Given** je déplace un nœud hors du viewport
+**When** le nœud est déplacé hors écran
+**Then** le graphe panne automatiquement pour suivre le nœud (auto-pan)
+**And** le nœud reste visible pendant le déplacement
+
+**Technical Requirements:**
+- Frontend : `onNodeDragStop` handler **existant** dans `GraphCanvas.tsx:325-340` — commit position finale + annulation du RAF en attente
+- Store : `useGraphStore.updateNodePosition(nodeId, position)` **existant** dans `graphStore.ts:1380` — met à jour la position dans l'état, déclenche `markDirty()` → auto-save
+- Persistance : Via auto-save `saveDialogue()` → `POST /api/v1/unity-dialogues/graph/save-and-write` (ADR-006, pas d'endpoint dédié `/position`)
+- Throttle : RAF throttle pendant le drag via `schedulePositionUpdate` **existant** dans `GraphCanvas.tsx:216-224` (évite le scintillement)
+- Snap to grid : `snapToGrid={true}`, `snapGrid={[15, 15]}` **déjà activés** dans `GraphCanvas.tsx:381-382`
+- Auto-pan : Natif React Flow (le canvas panne automatiquement lors du drag hors viewport)
+- Tests : Unit (drag logic + updateNodePosition), Integration (auto-save déclenché), E2E (workflow drag-and-drop)
+
+**Dev Notes:**
+- RÉUTILISER entièrement le mécanisme existant — `onNodeDragStop` + `updateNodePosition` + `markDirty` + auto-save.
+- Pas d'endpoint PUT dédié `/position` : la position est persistée dans le JSON complet via `save-and-write`.
+- La sélection multiple pour déplacer en groupe dépend de Story 2.10 (activer `multiSelectionKeyCode` dans `GraphCanvas.tsx`).
+
+**Objectif US (vérification existant):** Drag-and-drop, snap-to-grid, persistance via auto-save et RAF throttle sont **déjà implémentés**. L’US vise du **polish** : déplacement en groupe (dépend de 2.10), optionnellement ligne guide d’alignement et vérification auto-pan hors viewport.
+
+**References:** FR25 (drag-and-drop), Epic 0 Story 0.5 (auto-save), Story 2.10 (sélection multiple)
+
+---

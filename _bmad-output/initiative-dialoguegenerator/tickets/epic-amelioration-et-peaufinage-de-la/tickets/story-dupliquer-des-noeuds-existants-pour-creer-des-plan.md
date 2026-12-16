@@ -1,8 +1,16 @@
+---
+title: Dupliquer des nœuds existants pour créer des variantes (FR7)
+type: feature
+ticket: 7
+created: '2026-01-30'
+status: done
+---
+
 # Story 1.7: Dupliquer des nœuds existants pour créer des variantes (FR7)
 
 Status: done
 
-**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) doit respecter le mode controlled React Flow. Tout nœud ajouté au store (dont les dupliqués) doit passer par le même flux que « Nouveau nœud » : React Flow émet `dimensions` → store reflète `width`/`height`. Voir `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md` et post-mortem `_bmad-output/implementation-artifacts/1-17-adr-007-react-flow-controlled.md`.
+**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) doit respecter le mode controlled React Flow. Tout nœud ajouté au store (dont les dupliqués) doit passer par le même flux que « Nouveau nœud » : React Flow émet `dimensions` → store reflète `width`/`height`. Voir `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` et post-mortem `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md`.
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -108,14 +116,14 @@ so that **je peux itérer sur des versions alternatives sans recréer le nœud d
 
 ### Risque bug nœuds invisibles (post 1.17)
 
-En mode controlled React Flow, tout nœud ajouté au store doit laisser React Flow émettre et traiter les changements `dimensions` ; le store doit refléter `width`/`height` après mesure. Si `duplicateNode` → `addNode` ajoute un nœud au store, le même flux que pour « Nouveau nœud » s’applique ; ne pas contourner GraphCanvas ou `onNodesChange`. Voir post-mortem dans `_bmad-output/implementation-artifacts/1-17-adr-007-react-flow-controlled.md`.
+En mode controlled React Flow, tout nœud ajouté au store doit laisser React Flow émettre et traiter les changements `dimensions` ; le store doit refléter `width`/`height` après mesure. Si `duplicateNode` → `addNode` ajoute un nœud au store, le même flux que pour « Nouveau nœud » s’applique ; ne pas contourner GraphCanvas ou `onNodesChange`. Voir post-mortem dans `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md`.
 
 ### Références technique
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-01.md#Story-1.7]
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007]
-- [Source: _bmad-output/implementation-artifacts/1-17-adr-007-react-flow-controlled.md] (post-mortem)
-- [Source: _bmad-output/implementation-artifacts/1-6-créer-manuellement-des-nœuds-sans-llm-fr6.md] (createEmptyNode, position, NodeEditorPanel)
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md#Story-1.7]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007]
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md] (post-mortem)
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-creer-manuellement-des-noeuds-sans-llm-fr6-plan.md] (createEmptyNode, position, NodeEditorPanel)
 - FR7 (duplication), FR31–32 (sélection multiple), Epic 0 Story 0.1 (stableID)
 
 ### Previous Story Intelligence (1.6)
@@ -180,3 +188,56 @@ En mode controlled React Flow, tout nœud ajouté au store doit laisser React Fl
 - `frontend/src/components/graph/NodeContextMenu.tsx` (nouveau)
 - `frontend/src/components/graph/NodeEditorPanel.tsx`
 - `frontend/src/__tests__/duplicateNode.test.ts` (nouveau)
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🟡 **PRIORITÉ B - À IMPLÉMENTER**
+
+**Valeur :** Gain de productivité en permettant de créer rapidement des variantes sans recréer depuis zéro.
+
+As a **utilisateur créant des dialogues**,
+I want **dupliquer des nœuds existants pour créer des variantes rapidement**,
+So that **je peux itérer sur des versions alternatives sans recréer le nœud depuis zéro**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un nœud dans le graphe
+**When** je sélectionne le nœud et clique sur "Dupliquer" (menu contextuel ou bouton)
+**Then** une copie du nœud est créée avec un nouveau stableID unique
+**And** le nœud dupliqué est positionné à côté du nœud original (offset visuel)
+**And** le panneau d'édition s'ouvre pour modifier la copie
+
+**Given** je duplique un nœud avec des connexions
+**When** le nœud est dupliqué
+**Then** le nœud dupliqué n'a PAS de connexions (copie isolée)
+**And** je peux créer de nouvelles connexions pour la variante
+
+**Given** je duplique un nœud avec metadata (tags, conditions, effets)
+**When** le nœud est dupliqué
+**Then** toutes les metadata sont copiées dans le nœud dupliqué
+**And** je peux modifier les metadata indépendamment
+
+**Given** je duplique plusieurs nœuds en sélection multiple
+**When** je sélectionne 3 nœuds et clique "Dupliquer"
+**Then** 3 copies sont créées (une par nœud sélectionné)
+**And** chaque copie a un stableID unique
+**And** les copies sont positionnées en groupe à côté des originaux
+
+**Given** je duplique un nœud
+**When** je modifie le nœud dupliqué
+**Then** les modifications n'affectent pas le nœud original
+**And** les deux nœuds sont indépendants (pas de lien de dépendance)
+
+**Technical Requirements:**
+- Frontend : Action "Dupliquer" dans menu contextuel `DialogueNode.tsx` + sélection multiple
+- Zustand store : `useGraphStore` avec méthode `duplicateNode(nodeId)` retournant nouveau nœud
+- Backend : Endpoint `/api/v1/dialogues/{id}/nodes/{nodeId}/duplicate` (POST) pour duplication
+- Positionnement : Offset visuel (ex: +50px x, +50px y) pour distinguer copie de l'original
+- Metadata : Copie profonde (deep copy) de toutes les propriétés sauf stableID et connexions
+- Tests : Unit (duplication logique), Integration (API duplicate), E2E (workflow duplication)
+
+**Risque bug nœuds invisibles (post 1.17) :** En mode controlled React Flow (ADR-007), tout nœud ajouté au store doit laisser React Flow émettre et traiter les changements `dimensions` ; le store doit refléter `width`/`height` après mesure. Si `duplicateNode()` ajoute un nœud au store, le même flux que pour « Nouveau nœud » s'applique ; ne pas contourner GraphCanvas ou onNodesChange. Voir post-mortem dans `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md`.
+
+**References:** FR7 (duplication), FR31-32 (sélection multiple), Epic 0 Story 0.1 (stableID)
+
+---

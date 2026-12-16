@@ -1,13 +1,14 @@
 ---
-title: 'Story 8.9 — Générer en batch depuis plusieurs nœuds de départ (FR88)'
-type: 'feature'
+title: Story 8.9 — Générer en batch depuis plusieurs nœuds de départ (FR88)
+type: feature
+ticket: 9
 created: '2026-08-04'
-status: 'done'
-baseline_commit: '923d83a8941e2e5fa77a10af40b461e5dd294648'
+status: done
+baseline_revision: 923d83a8941e2e5fa77a10af40b461e5dd294648
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-8-valider-batch-dialogues-fr87.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-valider-en-batch-plusieurs-dialogues-fr87-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -92,3 +93,57 @@ Endpoint sous `/api/v1/unity-dialogues/graph/` (espace graphe existant) plutôt 
 - `node scripts/getPythonPath.js -m pytest tests/api/test_batch_generate_from_nodes.py -q` -- pass
 - `npm --prefix frontend run test -- --run src/hooks/useBatchGenerateFromNodes src/components/graph/` -- pass (ciblé)
 - `npm --prefix frontend run lint` -- zéro erreur
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur créant des dialogues**,
+I want **générer des nœuds en batch depuis plusieurs nœuds de départ différents**,
+So that **je peux créer rapidement plusieurs branches de dialogue en parallèle depuis différents points du graphe**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec plusieurs nœuds ayant des choix joueur
+**When** je sélectionne 3 nœuds différents dans le graphe
+**Then** un menu contextuel s'affiche avec option "Générer batch depuis sélection"
+**And** je peux lancer la génération batch pour ces 3 nœuds
+
+**Given** je lance une génération batch depuis 3 nœuds
+**When** la génération commence
+**Then** pour chaque nœud sélectionné, un batch de nœuds est généré (3-8 nœuds par nœud de départ)
+**And** la modal de progression affiche "Génération batch : Nœud 1/3 - 5/8 nœuds générés"
+**And** tous les nœuds générés sont automatiquement liés à leurs nœuds parents respectifs
+
+**Given** la génération batch depuis plusieurs nœuds est en cours
+**When** un nœud de départ échoue (erreur LLM)
+**Then** les autres nœuds de départ continuent à générer
+**And** un rapport d'erreur liste les nœuds de départ qui ont échoué
+**And** je peux régénérer individuellement les nœuds de départ échoués
+
+**Given** la génération batch se termine avec succès
+**When** tous les nœuds sont générés
+**Then** un résumé s'affiche "X nœuds générés depuis Y nœuds de départ"
+**And** tous les nœuds générés sont visibles dans le graphe
+**And** les connexions parent→enfant sont créées automatiquement
+
+**Given** je génère en batch depuis nœuds avec contextes GDD différents
+**When** les nœuds sont générés
+**Then** chaque batch utilise le contexte GDD approprié pour son nœud de départ
+**And** la cohérence narrative est maintenue pour chaque branche
+
+**Given** je génère en batch depuis 10+ nœuds
+**When** la génération est lancée
+**Then** la génération se fait en arrière-plan (pas de blocage UI)
+**And** je peux continuer à travailler pendant la génération
+**And** une notification s'affiche quand la génération est terminée
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues/{id}/batch-generate-from-nodes` (POST) avec liste node IDs de départ
+- Service : `BatchGenerationService` avec méthode `generate_from_multiple_nodes(dialogue_id, node_ids, context)` pour génération parallèle
+- Génération : Réutiliser `UnityDialogueGenerationService` (Epic 1) pour chaque nœud de départ
+- Contexte : Chaque nœud de départ peut avoir son propre contexte GDD (personnages, lieux différents)
+- Progression : SSE (Server-Sent Events) pour progression en temps réel multi-nœuds
+- Frontend : Sélection multiple nœuds (voir Epic 2 Story 2.10) + menu contextuel "Générer batch"
+- Performance : Génération parallèle (optionnel, V1.5+) pour plusieurs nœuds, séquentiel pour MVP
+- Tests : Unit (génération batch logique), Integration (API batch generate), E2E (workflow génération batch)
+
+**References:** FR88 (génération batch multi-nœuds), Story 1.2 (génération batch), Story 2.10 (sélection multiple), Epic 1 (génération dialogues), NFR-P2 (LLM Generation <2min batch)

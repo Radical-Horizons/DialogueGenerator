@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.1.1 — Créer des templates custom de génération (FR55)'
-type: 'feature'
+title: Story 6.1.1 — Créer des templates custom de génération (FR55)
+type: feature
+ticket: 11
 created: '2026-08-16'
-status: 'done'
-baseline_commit: '916e5200a8b4d459bf3eb22b352f61abac755f3c'
+status: done
+baseline_revision: 916e5200a8b4d459bf3eb22b352f61abac755f3c
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/project-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/project-context.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -113,51 +114,51 @@ Presets charger / « Enregistrer » inchangés jusqu’à 6.3. `sceneType` peut 
 **Contrat API**
 
 - Point d’entrée GET/POST, auth guest JWT, 201 avec `warnings` non bloquants.
-  [`templates.py:12`](../../api/routers/templates.py#L12)
+  [`templates.py:12`](../../../../../api/routers/templates.py#L12)
 
 - Compose `PresetConfiguration` + métadonnées ; nom strippé (whitespace → 422).
-  [`template.py:18`](../../api/schemas/template.py#L18)
+  [`template.py:18`](../../../../../api/schemas/template.py#L18)
 
 - Enregistrement du router dédié, pas d’extension dialogues.
-  [`main.py:796`](../../api/main.py#L796)
+  [`main.py:796`](../../../../../api/main.py#L796)
 
 **Persistance et validation GDD**
 
 - UUID JSON, validation lazy via PresetService, warnings sans 4xx.
-  [`template_service.py:43`](../../services/template_service.py#L43)
+  [`template_service.py:43`](../../../../../services/template_service.py#L43)
 
 - Écriture atomique `.tmp` + `replace` pour éviter un GET 500.
-  [`template_service.py:159`](../../services/template_service.py#L159)
+  [`template_service.py:159`](../../../../../services/template_service.py#L159)
 
 - Remap d’alias GDD exposé publiquement (plus d’appel `_` privé).
-  [`preset_service.py:72`](../../services/preset_service.py#L72)
+  [`preset_service.py:72`](../../../../../services/preset_service.py#L72)
 
 **UI génération (1c)**
 
 - Snapshot à l’ouverture : `getCurrentConfiguration` + `llmProvider`, sans température inventée.
-  [`PresetSelector.tsx:74`](../../frontend/src/components/generation/PresetSelector.tsx#L74)
+  [`PresetSelector.tsx:74`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L74)
 
 - Bouton « Sauvegarder comme template » dans la disclosure modèle, pas le hero Générer.
-  [`PresetSelector.tsx:294`](../../frontend/src/components/generation/PresetSelector.tsx#L294)
+  [`PresetSelector.tsx:294`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L294)
 
 - Liste « Mes templates » groupée par catégorie (sans filtre 6.1.2).
-  [`PresetSelector.tsx:335`](../../frontend/src/components/generation/PresetSelector.tsx#L335)
+  [`PresetSelector.tsx:335`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L335)
 
 - Modal 4 champs + aperçu RO ; toast d’erreur ; overlay ignoré pendant le POST.
-  [`TemplateCreatorModal.tsx:57`](../../frontend/src/components/generation/TemplateCreatorModal.tsx#L57)
+  [`TemplateCreatorModal.tsx:57`](../../../../../frontend/src/components/generation/TemplateCreatorModal.tsx#L57)
 
 **État client**
 
 - Course load/create : seq de liste + upsert par id.
-  [`templateStore.ts:33`](../../frontend/src/store/templateStore.ts#L33)
+  [`templateStore.ts:33`](../../../../../frontend/src/store/templateStore.ts#L33)
 
 **Tests**
 
 - Matrice I/O API (201, 422, [], warnings, guest, 401).
-  [`test_templates_crud.py:1`](../../tests/api/test_templates_crud.py#L1)
+  [`test_templates_crud.py:1`](../../../../../tests/api/test_templates_crud.py#L1)
 
 - E2E création : bouton obligatoire, item groupé, nettoyage FS.
-  [`templates-create.spec.ts:34`](../../e2e/templates-create.spec.ts#L34)
+  [`templates-create.spec.ts:34`](../../../../../e2e/templates-create.spec.ts#L34)
 
 ### Review Findings
 

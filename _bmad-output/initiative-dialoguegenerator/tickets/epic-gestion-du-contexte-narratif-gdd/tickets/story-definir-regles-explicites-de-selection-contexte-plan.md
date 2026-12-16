@@ -1,3 +1,11 @@
+---
+title: Définir règles explicites de sélection contexte (lieu → région → personnages → thème) (FR14)
+type: feature
+ticket: 4
+created: '2026-03-24'
+status: done
+---
+
 # Story 3.4: Définir règles explicites de sélection contexte (lieu → région → personnages → thème) (FR14)
 
 Status: done
@@ -105,13 +113,13 @@ so that **le système filtre les suggestions GDD selon mes préférences, en ne 
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-03.md#Story-3.4] — Acceptance Criteria officiels, Technical Requirements
-- [Source: _bmad-output/implementation-artifacts/3-3-suggestions-automatiques-contexte-gdd-basées-sur-règles-fr13.md] — Dev Notes 3.3 (pattern endpoint /suggestions, contextStore suggestions slice, ContextSuggestionsPanel) — NE PAS modifier ces fichiers pour les règles
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md#Story-3.4] — Acceptance Criteria officiels, Technical Requirements
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-suggestions-automatiques-contexte-gdd-basees-sur-plan.md] — Dev Notes 3.3 (pattern endpoint /suggestions, contextStore suggestions slice, ContextSuggestionsPanel) — NE PAS modifier ces fichiers pour les règles
 - [Source: api/routers/context.py] — Pattern CRUD existant (dépendances, gestion erreurs, schemas)
 - [Source: services/element_linker.py] — `get_linked_elements()` retourne `dict[str, set[str]]` — source des entités à filtrer par règles
 - [Source: api/container.py] — Pattern d'enregistrement des services
 - [Source: data/cost_budgets.json] — Pattern de stockage JSON persistant en `data/`
-- [Source: _bmad-output/planning-artifacts/architecture/baseline-patterns-summary.md] — snake_case backend ↔ camelCase frontend, pas de wrapper API, ISO 8601 dates
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/baseline-patterns-summary.md] — snake_case backend ↔ camelCase frontend, pas de wrapper API, ISO 8601 dates
 
 ## Dev Agent Record
 
@@ -157,3 +165,49 @@ claude-4.6-sonnet-medium-thinking
 - `frontend/src/components/context/ContextRulesEditor.test.tsx` (créé)
 - `frontend/src/components/context/ContextSelector.tsx` (modifié — bouton ⚙ + ContextRulesEditor)
 - `frontend/src/components/context/ContextSelector.test.tsx` (modifié — mock refreshSuggestionsForTrigger)
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **définir des règles explicites de sélection de contexte (lieu → région → personnages → thème)**,
+So that **le système peut suggérer automatiquement le contexte pertinent selon mes préférences**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans les paramètres de contexte
+**When** j'ouvre "Règles de sélection de contexte"
+**Then** un éditeur de règles s'affiche avec interface visuelle (workflow builder)
+**And** je peux définir des règles conditionnelles (si X sélectionné, alors suggérer Y)
+
+**Given** je définis une règle "Si lieu sélectionné, alors suggérer région"
+**When** la règle est sauvegardée
+**Then** la règle est appliquée automatiquement lors des prochaines sélections
+**And** quand je sélectionne un lieu, la région associée est suggérée (voir Story 3.3)
+
+**Given** je définis une règle complexe "Si personnage A ET lieu B sélectionnés, alors suggérer thème C"
+**When** la règle est sauvegardée
+**Then** la règle est évaluée lors de chaque sélection
+**And** les suggestions apparaissent quand les conditions sont remplies
+
+**Given** j'ai plusieurs règles définies
+**When** je consulte les règles
+**Then** toutes les règles sont listées avec priorité (ordre d'évaluation)
+**And** je peux réorganiser l'ordre des règles (drag-and-drop)
+**And** je peux activer/désactiver des règles individuellement
+
+**Given** je modifie une règle existante
+**When** je sauvegarde la modification
+**Then** la règle mise à jour est appliquée immédiatement
+**And** les suggestions existantes sont recalculées si nécessaire
+
+**Technical Requirements:**
+- Backend : Endpoints `/api/v1/context/rules` (GET liste, POST créer, PUT mettre à jour, DELETE supprimer)
+- Service : `ContextRuleService` pour évaluation règles + suggestions
+- Frontend : Composant `ContextRulesEditor.tsx` avec workflow builder (react-flow ou custom)
+- Stockage : Fichiers JSON `data/context-rules/*.json` + API backend (sync)
+- Évaluation : Moteur de règles (conditions if/then) avec support opérateurs (AND, OR, NOT)
+- Tests : Unit (évaluation règles), Integration (API rules), E2E (workflow règles)
+
+**References:** FR14 (règles explicites), Story 3.3 (suggestions automatiques), Story 3.5 (règles par type dialogue)
+
+---

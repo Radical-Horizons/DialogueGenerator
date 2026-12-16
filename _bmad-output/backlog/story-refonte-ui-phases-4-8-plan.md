@@ -1,11 +1,12 @@
 ---
-title: 'Refonte UI DialogueGenerator — streaming inline + résultat restylé (2a/2b)'
-type: 'refactor'
+title: Refonte UI DialogueGenerator — streaming inline + résultat restylé (2a/2b)
+type: refactor
+ticket: story-refonte-ui-phases-4-8
 created: '2026-08-03'
-status: 'in-progress'
+status: in-progress
+baseline_revision: 234ce3629fb288aa6e1d8acc4cf04eb705780c4d
 review_loop_iteration: 0
 context: []
-baseline_commit: '234ce3629fb288aa6e1d8acc4cf04eb705780c4d'
 ---
 
 <!-- Split au checkpoint token-count (2883 tokens sur le spec initial "phases 4-8").

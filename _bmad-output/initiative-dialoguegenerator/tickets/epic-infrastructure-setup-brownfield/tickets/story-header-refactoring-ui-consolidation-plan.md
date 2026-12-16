@@ -1,3 +1,11 @@
+---
+title: Header Refactoring - UI Consolidation
+type: refactor
+ticket: 11
+created: '2026-01-21'
+status: done
+---
+
 # Story 0.11: Header Refactoring - UI Consolidation
 
 Status: done

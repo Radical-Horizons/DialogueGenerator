@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.4 — Fournir les templates pré-built Alteir (FR58)'
-type: 'feature'
+title: Story 6.4 — Fournir les templates pré-built Alteir (FR58)
+type: feature
+ticket: 4
 created: '2026-08-16'
-status: 'done'
-baseline_commit: '97a1dbb17aed4348619fb95de6adb152774560a7'
+status: done
+baseline_revision: 97a1dbb17aed4348619fb95de6adb152774560a7
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-3-appliquer-templates-a-generation-dialogue-fr57.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-appliquer-templates-a-generation-dialogue-fr57-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -93,32 +94,32 @@ Slugs (`confrontation`, …), pas UUID — le validateur UUID de `Template` cust
 **Catalogue lecture seule**
 
 - Sept fiches Alteir versionnées, slugs stables, aucun ID GDD figé
-  [`prebuilt_templates.json:1`](../../config/prebuilt_templates.json#L1)
+  [`prebuilt_templates.json:1`](../../../../../config/prebuilt_templates.json#L1)
 
 - Schéma à part (slug, gddSystem, sceneTypeHint, addedAt) — pas l’UUID custom
-  [`template.py:180`](../../api/schemas/template.py#L180)
+  [`template.py:180`](../../../../../api/schemas/template.py#L180)
 
 - GET liste + GET slug avant `/{id}` ; copy = POST custom existant
-  [`templates.py:87`](../../api/routers/templates.py#L87)
+  [`templates.py:87`](../../../../../api/routers/templates.py#L87)
 
 - Lecture fichier ; 404 slug inconnu ; PUT/DELETE UUID refuse le slug
-  [`template_service.py:210`](../../services/template_service.py#L210)
+  [`template_service.py:210`](../../../../../services/template_service.py#L210)
 
 **UI : section, modal, Copier**
 
 - Section au-dessus de Mes templates ; clic carte ouvre le détail, pas l’apply
-  [`PresetSelector.tsx:577`](../../frontend/src/components/generation/PresetSelector.tsx#L577)
+  [`PresetSelector.tsx:577`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L577)
 
 - Copier `stopPropagation` + garde in-flight ; reset filtres comme le créateur custom
-  [`PresetSelector.tsx:193`](../../frontend/src/components/generation/PresetSelector.tsx#L193)
+  [`PresetSelector.tsx:193`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L193)
 
 - Modal objectif / cas / exemples / instructions ; Charger vs Copier
-  [`PrebuiltTemplateModal.tsx:63`](../../frontend/src/components/generation/PrebuiltTemplateModal.tsx#L63)
+  [`PrebuiltTemplateModal.tsx:63`](../../../../../frontend/src/components/generation/PrebuiltTemplateModal.tsx#L63)
 
 **Apply 6.3 sans GET UUID**
 
 - Snapshot pré-built → Template synthétique, puis `applyPreset`
-  [`templateApply.ts:37`](../../frontend/src/utils/templateApply.ts#L37)
+  [`templateApply.ts:37`](../../../../../frontend/src/utils/templateApply.ts#L37)
 
 - Incrémente `templateLoadSeqRef` pour ignorer un GET custom encore en vol
   [`usePresetManagement.ts:260`](../../frontend/src/hooks/usePresetManagement.ts#L260)
@@ -129,11 +130,59 @@ Slugs (`confrontation`, …), pas UUID — le validateur UUID de `Template` cust
 **Tests**
 
 - GET 7 fiches, slug 404, PUT/DELETE slug 404, copy POST, guest
-  [`test_templates_crud.py:431`](../../tests/api/test_templates_crud.py#L431)
+  [`test_templates_crud.py:431`](../../../../../tests/api/test_templates_crud.py#L431)
 
 - Liste, modal, Charger, Copier, anti double-clic
-  [`PresetSelector.test.tsx:370`](../../frontend/src/__tests__/PresetSelector.test.tsx#L370)
+  [`PresetSelector.test.tsx:370`](../../../../../frontend/src/__tests__/PresetSelector.test.tsx#L370)
 
 - E2E : 7 cartes, Charger, edit+recharger JSON intact, Copier sans toucher le brief
-  [`templates-prebuilt.spec.ts:48`](../../e2e/templates-prebuilt.spec.ts#L48)
+  [`templates-prebuilt.spec.ts:48`](../../../../../e2e/templates-prebuilt.spec.ts#L48)
 
+## Critères de l'épic (epics v6, epic-06.md)
+
+As a **utilisateur créant des dialogues**,
+I want **accéder à des templates pré-built (salutations, confrontation, révélation)**,
+So that **je peux démarrer rapidement avec des configurations optimisées sans créer mes propres templates**.
+
+**Acceptance Criteria:**
+
+**Given** je suis sur l'écran de génération
+**When** j'ouvre le sélecteur de templates
+**Then** les templates Alteir du catalogue apparaissent dans la liste unique, marqués « fourni » : Salutation/Première rencontre, Confrontation, Révélation narrative, Négociation, Recrutement compagnon, Cut-scene, Test de caractéristique
+**And** ils se distinguent par leur pastille et par le filtre de provenance, **pas** par une section séparée (voir Révision 2026-08-21)
+**And** chaque template pré-built affiche : nom, description, système GDD associé, aperçu (instructions type)
+
+**Given** je sélectionne un template pré-built "Confrontation"
+**When** le template est chargé
+**Then** les instructions sont pré-remplies avec configuration optimisée pour confrontations Alteir
+**And** le template inclut : test de caractéristique (Puissance ou Sociabilité), condition/effet réputation axe Crainte, flag bool de confrontation
+**And** le hint `type_scene: "confrontation"` est pré-rempli (utilisé par Epic 15 RLM si activé)
+**And** je peux lancer une génération immédiatement
+
+**Given** je consulte les détails d'un template pré-built
+**When** je clique sur un template pré-built
+**Then** une description détaillée s'affiche : objectif, cas d'usage, instructions incluses
+**And** des exemples d'utilisation sont fournis
+
+**Given** je modifie un template pré-built après chargement
+**When** je modifie les instructions
+**Then** les modifications n'affectent pas le template pré-built original (template = copie)
+**And** je peux sauvegarder mes modifications comme nouveau template custom (voir Story 6.1)
+
+**Given** les templates pré-built sont mis à jour (nouvelle version)
+**When** je consulte les templates pré-built
+**Then** les nouvelles versions sont disponibles automatiquement
+**And** un indicateur s'affiche "Nouveau" pour templates récemment ajoutés
+
+**Technical Requirements:**
+- Backend : Fichiers JSON `config/scene_instruction_templates.json` (existant) avec templates pré-built
+- Service : `TemplateService` avec méthode `get_prebuilt_templates()` retournant templates système
+- Structure : Templates pré-built incluent : id, name, description, instructions, catégorie, `gdd_system` (système GDD principal), `scene_type_hint` (hint pour RLM Epic 15), effets et conditions typiques (optionnel, pour aperçu)
+- Templates Alteir à créer : Salutation/Première rencontre, Confrontation, Révélation narrative, Négociation, Recrutement compagnon, Cut-scene, Test de caractéristique (voir table GDD ci-dessus)
+- Frontend : Composant `TemplateSelector.tsx` avec section "Pré-built" + "Mes templates"
+- Stockage : Templates pré-built en lecture seule (pas modifiables), copie pour personnalisation
+- Tests : Unit (chargement pré-built), Integration (API templates), E2E (workflow pré-built)
+
+**References:** FR58 (templates pré-built), Story 6.3 (appliquer templates), Story 6.1 (créer templates custom)
+
+---

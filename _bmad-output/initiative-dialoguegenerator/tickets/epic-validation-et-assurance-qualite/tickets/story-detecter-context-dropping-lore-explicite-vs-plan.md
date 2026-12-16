@@ -1,3 +1,11 @@
+---
+title: Détecter context dropping (lore explicite vs subtil) (FR44)
+type: feature
+ticket: 9
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.9 : détecter-context-dropping-lore-explicite-vs-subtil-fr44
 
 Status: done
@@ -52,8 +60,8 @@ so that **je peux garantir que le contexte GDD sélectionné est effectivement r
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.9, FR44]  
-- [Source: `_bmad-output/implementation-artifacts/4-8-détecter-patterns-ai-slop-gpt-isms-répétition-phrases-génériques-fr43.md` — contrat API graphe, UI, états]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.9, FR44]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-patterns-ai-slop-gpt-isms-repetition-plan.md` — contrat API graphe, UI, états]  
 - [Source: `services/lore_contradiction_validator.py` / `services/graph_dialogue_text.py` — texte nœuds, patterns lore]  
 - [Source: `api/routers/graph.py` — `validate_graph`, `detect-ai-slop`]  
 - [Source: `_bmad-output/project-context.md`]
@@ -97,8 +105,8 @@ Composer (implémentation agentique dev-story)
 - `frontend/src/components/graph/GraphContextDroppingPanel.test.tsx`
 - `frontend/src/__tests__/GraphEditor.loreValidationPanel.test.tsx`
 - `frontend/src/__tests__/GraphEditorHeader.undoRedo.test.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/4-9-détecter-context-dropping-lore-explicite-vs-subtil-fr44.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-context-dropping-lore-explicite-vs-plan.md`
 
 ### Change Log
 
@@ -148,3 +156,51 @@ Composer (implémentation agentique dev-story)
 
 **Statut :** done  
 **Note :** Implémentation FR44 ; heuristique MVP (mots des sélections + lignes `scene_instruction` / `context_text`) — faux positifs/négatifs possibles ; Story 4.10 pourra activer `rules_profile` / `tolerance` côté règles métier.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **détecter le context dropping (lore explicite vs subtil)**,
+So that **je peux garantir que le contexte GDD sélectionné est effectivement utilisé dans les dialogues**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai généré un dialogue avec contexte GDD sélectionné
+**When** je lance une détection context dropping
+**Then** le système compare le contenu du dialogue avec le contexte GDD utilisé
+**And** les cas de "context dropping" sont détectés (lore explicite dans GDD mais absent ou trop subtil dans dialogue)
+
+**Given** le contexte GDD mentionne explicitement "Akthar est un mage puissant"
+**When** le dialogue généré ne mentionne pas cette information (ni explicitement ni implicitement)
+**Then** un warning s'affiche "Context dropping : information 'Akthar est mage' du GDD non utilisée"
+**And** le nœud concerné est surligné dans le graphe
+**And** une suggestion s'affiche "Considérer mentionner le statut de mage d'Akthar"
+
+**Given** le contexte GDD est utilisé de manière trop subtile (référence implicite)
+**When** la détection est lancée
+**Then** un warning s'affiche "Contexte utilisé de manière subtile - considérer être plus explicite"
+**And** des suggestions sont proposées pour rendre le contexte plus visible
+
+**Given** je configure les règles anti-context-dropping (voir Story 4.10)
+**When** les règles sont configurées
+**Then** la détection respecte ces règles (ex: tolérer subtilité si configuré)
+**And** les warnings sont adaptés selon les règles
+
+**Given** plusieurs cas de context dropping sont détectés
+**When** la détection est lancée
+**Then** tous les cas sont listés avec : information GDD non utilisée, nœuds concernés, suggestions
+**And** un résumé s'affiche "X cas de context dropping détectés"
+
+**Technical Requirements:**
+
+- Backend : Service `ContextDroppingDetector` avec méthode `detect_dropping(dialogue, context_used)` retournant cas détectés
+- Analyse : Comparaison texte dialogue vs contexte GDD (extraction informations clés + vérification présence)
+- Subtilité : Détection références implicites vs explicites (analyse sémantique ou keywords)
+- API : Endpoint `/api/v1/dialogues/{id}/detect-context-dropping` (POST) retourne cas détectés
+- Frontend : Composant `ContextDroppingPanel.tsx` avec liste cas + suggestions + liens GDD
+- Integration : Story 4.10 (règles anti-context-dropping) pour configuration
+- Tests : Unit (détection dropping), Integration (API detection), E2E (workflow correction)
+
+**References:** FR44 (détection context dropping), Story 4.10 (règles anti-context-dropping), Story 3.6 (mesurer pertinence)
+
+---

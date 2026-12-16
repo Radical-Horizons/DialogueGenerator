@@ -1,6 +1,12 @@
 ---
-baseline_commit: 4755e89a
+title: Créer comptes utilisateurs — admin only (FR64)
+type: feature
+ticket: 1
+created: '2026-07-11'
+status: done
+baseline_revision: 4755e89a
 ---
+
 # Story 7.1: Créer comptes utilisateurs — admin only (FR64)
 
 Status: done
@@ -256,10 +262,10 @@ Commits git récents (contexte) :
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-07.md#Story 7.1]
-- [Source: _bmad-output/planning-artifacts/epics/epic-07.md#Architecture SQLite — périmètre]
-- [Source: _bmad-output/planning-artifacts/epics/epic-07.md#Décisions produit]
-- [Source: _bmad-output/implementation-artifacts/7-0-fondation-sqlite-application-data-app-db.md]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-07.md#Story 7.1]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-07.md#Architecture SQLite — périmètre]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-07.md#Décisions produit]
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-fondation-sqlite-application-data-app-db-plan.md]
 - [Source: api/services/auth_service.py — hash_password, verify_password, _users_db pattern]
 - [Source: api/routers/auth.py — singleton auth_service, DISABLE_AUTH pattern]
 - [Source: api/container.py — ServiceContainer lazy getters]
@@ -316,40 +322,88 @@ GPT-5.6 Luna
 **API entry point and authorization**
 
 - Start with the admin-only endpoint and its dependency composition.
-  [`users.py:26`](../../api/routers/users.py#L26)
+  [`users.py:26`](../../../../../api/routers/users.py#L26)
 
 - Verify explicit role and active-status enforcement while preserving local bypass.
-  [`dependencies.py:89`](../../api/dependencies.py#L89)
+  [`dependencies.py:89`](../../../../../api/dependencies.py#L89)
 
 **Account creation and bootstrap**
 
 - Follow service-level validation, hashing, persistence, and writer defaults.
-  [`auth_service.py:57`](../../api/services/auth_service.py#L57)
+  [`auth_service.py:57`](../../../../../api/services/auth_service.py#L57)
 
 - Inspect idempotent admin seeding, conflict handling, and invalid configuration behavior.
-  [`auth_service.py:96`](../../api/services/auth_service.py#L96)
+  [`auth_service.py:96`](../../../../../api/services/auth_service.py#L96)
 
 - Confirm startup marks failed admin seeding unhealthy before aborting.
-  [`main.py:127`](../../api/main.py#L127)
+  [`main.py:127`](../../../../../api/main.py#L127)
 
 **Validation and persistence boundaries**
 
 - Review the shared password policy before bcrypt receives user input.
-  [`password_policy.py:14`](../../api/utils/password_policy.py#L14)
+  [`password_policy.py:14`](../../../../../api/utils/password_policy.py#L14)
 
 - Check canonical usernames and serialized SQLite writes under concurrent access.
-  [`user_repository.py:71`](../../services/repositories/sqlite/user_repository.py#L71)
+  [`user_repository.py:71`](../../../../../services/repositories/sqlite/user_repository.py#L71)
 
 - Verify immediate transaction locking remains opt-in for write races.
-  [`connection.py:89`](../../services/repositories/sqlite/connection.py#L89)
+  [`connection.py:89`](../../../../../services/repositories/sqlite/connection.py#L89)
 
 **Behavioral evidence**
 
 - Begin with the success, response filtering, and bcrypt persistence contract.
-  [`test_users.py:108`](../../tests/api/test_users.py#L108)
+  [`test_users.py:108`](../../../../../tests/api/test_users.py#L108)
 
 - Check concurrent case variants resolve to the required duplicate behavior.
-  [`test_users.py:210`](../../tests/api/test_users.py#L210)
+  [`test_users.py:210`](../../../../../tests/api/test_users.py#L210)
 
 - Review bootstrap, invalid configuration, and lifespan failure coverage.
-  [`test_users.py:311`](../../tests/api/test_users.py#L311)
+  [`test_users.py:311`](../../../../../tests/api/test_users.py#L311)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As an **administrateur**,
+I want **créer des comptes writer pour mon équipe**,
+So that **chaque collaborateur a ses identifiants sans inscription publique**.
+
+**Acceptance Criteria:**
+
+**Given** je suis authentifié en tant qu'admin
+**When** j'appelle `POST /api/v1/users` avec username, email, password
+**Then** le compte est créé avec rôle `writer` par défaut
+**And** le password est hashé bcrypt en base
+**And** la réponse retourne `UserResponse` sans `hashed_password`
+
+**Given** je ne suis pas admin (writer ou non authentifié)
+**When** j'appelle `POST /api/v1/users`
+**Then** la requête est refusée (403)
+
+**Given** le username existe déjà
+**When** je tente de créer le compte
+**Then** erreur 409 "Username déjà utilisé"
+
+**Given** password < 8 caractères ou email invalide
+**When** je tente de créer le compte
+**Then** erreur 422 avec détail par champ
+
+**Given** aucun user en base au premier boot
+**When** l'API démarre et `ADMIN_PASSWORD` est défini
+**Then** le compte `admin` est seedé avec rôle `admin`
+**And** si `ADMIN_PASSWORD` absent en production → log warning + pas de seed (fail sécurisé documenté)
+
+**Given** un writer est créé
+**When** la création réussit
+**Then** aucun auto-login côté API (l'admin transmet les identifiants hors bande)
+
+**Technical Requirements:**
+
+- Endpoint : `POST /api/v1/users` (admin-only dependency)
+- Service : `AuthService.create_user()` → `UserRepository.insert()`
+- Table : `users` (id UUID, username UNIQUE, email, hashed_password, role, is_active, timestamps)
+- Pas de `RegisterForm` public ; UI admin dans 7.3 (API suffit pour 7.1)
+- Remplacer `_users_db` dict in-memory
+- Tests : pytest création, unicité, seed admin, refus non-admin
+
+**References:** FR64, Story 7.0, Story 7.2, NFR-S2
+
+---

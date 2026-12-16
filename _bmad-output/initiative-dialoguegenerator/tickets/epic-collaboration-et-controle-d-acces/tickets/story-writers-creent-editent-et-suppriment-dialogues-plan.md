@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.4 — Writers créent, éditent et suppriment des dialogues'
-type: 'feature'
+title: Story 7.4 — Writers créent, éditent et suppriment des dialogues
+type: feature
+ticket: 4
 created: '2026-07-16'
-baseline_commit: 53b0aadfc47f5479f1c20159e335e7e9c497b1c6
-status: 'done'
+status: done
+baseline_revision: 53b0aadfc47f5479f1c20159e335e7e9c497b1c6
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-7-3-administrateurs-gerent-les-utilisateurs.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-administrateurs-gerent-les-utilisateurs-fr66-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -103,46 +104,85 @@ Le service d’accès est l’unique autorité : `owner | admin` en 7.4; 7.6 ajo
 **Autorité de persistance et d’accès**
 
 - Centralise ownership, révisions, compensation fichier/index et sérialisation des lectures.
-  [`document_persistence_service.py:67`](../../services/document_persistence_service.py#L67)
+  [`document_persistence_service.py:67`](../../../../../services/document_persistence_service.py#L67)
 
 - Branche les contrats HTTP canoniques sur l’autorité commune.
-  [`documents.py:580`](../../api/routers/documents.py#L580)
+  [`documents.py:580`](../../../../../api/routers/documents.py#L580)
 
 - Supprime document, sidecars et index selon les mêmes permissions.
-  [`documents.py:751`](../../api/routers/documents.py#L751)
+  [`documents.py:751`](../../../../../api/routers/documents.py#L751)
 
 - Encapsule les opérations SQLite sans modifier le propriétaire à l’édition.
-  [`dialogues_index_repository.py:24`](../../services/repositories/sqlite/dialogues_index_repository.py#L24)
+  [`dialogues_index_repository.py:24`](../../../../../services/repositories/sqlite/dialogues_index_repository.py#L24)
 
 **Création et concurrence**
 
 - Rend la création exclusive atomique même sous requêtes concurrentes.
-  [`document_persistence_service.py:273`](../../services/document_persistence_service.py#L273)
+  [`document_persistence_service.py:273`](../../../../../services/document_persistence_service.py#L273)
 
 - Expose explicitement la sémantique create-only au contrat document.
-  [`documents.py:45`](../../api/schemas/documents.py#L45)
+  [`documents.py:45`](../../../../../api/schemas/documents.py#L45)
 
 - Initialise un dialogue sans LLM puis sélectionne le document créé.
-  [`UnityDialogueList.tsx:143`](../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L143)
+  [`UnityDialogueList.tsx:143`](../../../../../frontend/src/components/unityDialogues/UnityDialogueList.tsx#L143)
 
 **État frontend et capacités**
 
 - Isole chaque sauvegarde pour éviter les races lors d’une navigation.
-  [`persistenceSlice.ts:392`](../../frontend/src/store/slices/persistenceSlice.ts#L392)
+  [`persistenceSlice.ts:392`](../../../../../frontend/src/store/slices/persistenceSlice.ts#L392)
 
 - Rend la suppression strictement fail-closed sur la capacité serveur.
-  [`DialogueListContextMenu.tsx:195`](../../frontend/src/components/unityDialogues/DialogueListContextMenu.tsx#L195)
+  [`DialogueListContextMenu.tsx:195`](../../../../../frontend/src/components/unityDialogues/DialogueListContextMenu.tsx#L195)
 
 - Formalise les capacités calculées par l’API pour chaque dialogue.
-  [`dialogue_access.py:6`](../../api/schemas/dialogue_access.py#L6)
+  [`dialogue_access.py:6`](../../../../../api/schemas/dialogue_access.py#L6)
 
 **Schéma et preuves**
 
 - Ajoute l’index relationnel propriétaire et ses contraintes utilisateur.
-  [`002_dialogues_index.sql:1`](../../services/repositories/sqlite/migrations/002_dialogues_index.sql#L1)
+  [`002_dialogues_index.sql:1`](../../../../../services/repositories/sqlite/migrations/002_dialogues_index.sql#L1)
 
 - Prouve CRUD propriétaire, refus tiers et administration des fichiers historiques.
-  [`test_dialogues_rbac.py:63`](../../tests/api/test_dialogues_rbac.py#L63)
+  [`test_dialogues_rbac.py:63`](../../../../../tests/api/test_dialogues_rbac.py#L63)
 
 - Prouve la création frontend déterministe sans appel LLM.
-  [`UnityDialogueList.test.tsx:119`](../../frontend/src/components/unityDialogues/UnityDialogueList.test.tsx#L119)
+  [`UnityDialogueList.test.tsx:119`](../../../../../frontend/src/components/unityDialogues/UnityDialogueList.test.tsx#L119)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As a **writer (ou admin)**,
+I want **CRUD dialogues avec traçabilité propriétaire**,
+So that **je produis du contenu narratif en équipe**.
+
+**Acceptance Criteria:**
+
+**Given** je suis writer ou admin
+**When** je crée / modifie / supprime un dialogue
+**Then** l'action est autorisée
+**And** `dialogues_index` est créé/mis à jour (owner_id, last_modified_by, timestamps, storage_path)
+**And** le **blob JSON reste sur disque** (comportement documents existant)
+
+**Given** je crée un dialogue
+**When** la persistance réussit
+**Then** `owner_id` = mon user id
+
+**Given** je suis writer sans partage
+**When** j'accède au dialogue d'un autre
+**Then** 403
+
+**Given** un invité sans compte
+**When** il tente CRUD sans token
+**Then** refusé (→ accès lecture via 7.5 uniquement)
+
+**Technical Requirements:**
+
+- Middleware RBAC : `require_writer` sur endpoints mutation documents
+- Table : `dialogues_index` (migration 002)
+- Hook save document : upsert index après PUT réussi
+- Frontend : `useAuthStore.hasPermission('edit')` ; masquer actions si false
+- Backfill optionnel : script one-shot index dialogues existants
+- Tests : owner isolation, index sync, RBAC mutation
+
+**References:** FR67, Story 7.6, Story 7.8, Epic 8 (consomme index)
+
+---

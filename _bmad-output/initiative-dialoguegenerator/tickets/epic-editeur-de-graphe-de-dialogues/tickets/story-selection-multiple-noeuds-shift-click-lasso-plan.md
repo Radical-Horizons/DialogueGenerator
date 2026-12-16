@@ -1,3 +1,11 @@
+---
+title: Sélection multiple nœuds (shift-click, lasso selection) (FR31)
+type: feature
+ticket: 10
+created: '2026-03-12'
+status: done
+---
+
 # Story 2.10: Sélection multiple nœuds (shift-click, lasso selection) (FR31)
 
 Status: done
@@ -122,11 +130,11 @@ so that **je peux appliquer des opérations en lot sur plusieurs nœuds**.
 
 ### Project Context Reference
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.10] — Story 2.10 complète, AC, contraintes techniques, FR31.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.10] — Story 2.10 complète, AC, contraintes techniques, FR31.
 - [Source: frontend/src/components/graph/GraphCanvas.tsx] — `onNodeClick`, `onPaneClick`, `onNodeDragStop`, useMemo nodes avec `selected: node.id === selectedNodeId`, props ReactFlow actuelles (sans multiSelectionKeyCode).
 - [Source: frontend/src/store/slices/uiSlice.ts] — `setSelectedNode`, `selectedNodeId` ; ajouter `selectedNodeIds`, `setSelectedNodes`, `clearSelection`.
 - [Source: frontend/src/__tests__/graphStore.controlledMode.test.ts] — Test "all should move together" à compléter pour Story 2.10.
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — GraphCanvas controlled mode ; sélection et positions doivent refléter le store.
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — GraphCanvas controlled mode ; sélection et positions doivent refléter le store.
 
 ## Dev Agent Record
 
@@ -158,8 +166,8 @@ so that **je peux appliquer des opérations en lot sur plusieurs nœuds**.
 - frontend/src/__tests__/graphStore.controlledMode.test.ts
 - frontend/src/__tests__/GraphCanvas.multiSelection.test.tsx
 - frontend/src/__tests__/GraphEditor.multiSelection.test.tsx
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- _bmad-output/implementation-artifacts/2-10-sélection-multiple-nœuds-shift-click-lasso-selection-fr31.md
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-selection-multiple-noeuds-shift-click-lasso-plan.md
 
 ## Senior Developer Review (AI)
 
@@ -181,3 +189,54 @@ so that **je peux appliquer des opérations en lot sur plusieurs nœuds**.
 ## Change Log
 
 - 2026-03-12: Senior review fixes applied for Story 2.10. Resolved GraphCanvas compile issue, hardened controlled multi-drag synchronization, added batch action feedback in GraphEditor, and extended integration test coverage for multi-selection flows.
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **sélectionner plusieurs nœuds en même temps (shift-click, lasso selection)**,
+So that **je peux appliquer des opérations en lot sur plusieurs nœuds**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** je clique sur un nœud, puis shift-clic sur un autre nœud
+**Then** les deux nœuds sont sélectionnés (highlight visuel)
+**And** un compteur s'affiche "2 nœuds sélectionnés"
+
+**Given** je veux sélectionner plusieurs nœuds avec lasso
+**When** je maintiens le clic sur le fond (pane drag) pour dessiner un rectangle de sélection
+**Then** tous les nœuds dans le rectangle sont sélectionnés
+**And** le rectangle de sélection est visible pendant le drag
+
+**Given** j'ai plusieurs nœuds sélectionnés
+**When** je déplace un nœud sélectionné (drag)
+**Then** tous les nœuds sélectionnés se déplacent ensemble (groupe)
+**And** les positions relatives entre nœuds sont préservées
+
+**Given** j'ai plusieurs nœuds sélectionnés
+**When** j'applique une opération (supprimer, taguer, valider - voir Story 2.11)
+**Then** l'opération s'applique à tous les nœuds sélectionnés
+**And** un message de confirmation s'affiche "Opération appliquée à X nœuds"
+
+**Given** je clique sur un espace vide du graphe
+**When** je clique sur le pane (fond)
+**Then** la sélection multiple est désélectionnée
+**And** tous les nœuds reviennent à l'état normal
+
+**Technical Requirements:**
+- Frontend : **ÉTENDRE** `GraphCanvas.tsx` — ajouter `multiSelectionKeyCode="Shift"` et `selectionOnDrag={true}` sur `<ReactFlow>` (props React Flow natifs, non activés actuellement)
+- Store : **CRÉER** état `selectedNodeIds: string[]` + action `useGraphStore.setSelectedNodes(nodeIds)` dans `graphStore.ts` — pour les opérations batch de Story 2.11
+- Sélection React Flow : React Flow gère la sélection visuelle nativement via `multiSelectionKeyCode` — intercepter `onSelectionChange` pour synchroniser `selectedNodeIds` dans le store
+- Déplacement groupe : Natif React Flow quand plusieurs nœuds sont sélectionnés — `onNodeDragStop` doit appeler `updateNodePosition` pour chaque nœud sélectionné
+- Tests : Unit (setSelectedNodes), Integration (sélection store), E2E (workflow sélection multiple)
+
+**Dev Notes:**
+- ÉTENDRE `GraphCanvas.tsx` : ajouter `multiSelectionKeyCode`, `selectionOnDrag`, `onSelectionChange` sur le composant `<ReactFlow>`.
+- CRÉER `selectedNodeIds` et `setSelectedNodes` dans `graphStore.ts` — état distinct de `selectedNodeId` (sélection simple existante).
+- React Flow gère le rendu visuel de multi-sélection nativement (pas de `selected: true` à setter manuellement dans le store pour chaque nœud).
+
+**Objectif US (vérification existant):** **Nouvelle fonctionnalité.** Aucune sélection multiple actuellement (`multiSelectionKeyCode`, `selectionOnDrag`, `selectedNodeIds` absents). Seule la sélection simple (`selectedNodeId`) existe.
+
+**References:** FR31 (sélection multiple), Story 2.11 (opérations batch), Story 2.4 (drag-and-drop)
+
+---

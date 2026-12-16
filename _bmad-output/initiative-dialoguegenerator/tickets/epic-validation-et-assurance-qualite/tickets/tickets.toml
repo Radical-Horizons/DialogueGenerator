@@ -1,0 +1,169 @@
+# Validation et assurance qualité — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Valider structure nœuds (champs requis: DisplayName, stableID, text) (FR36)"
+description = "Il existe : valider que tous les nœuds ont les champs requis (DisplayName, stableID, text)."
+verify = "tous les nœuds sont vérifiés pour les champs requis : DisplayName, stableID, text"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-1-valider-structure-nœuds-champs-requis-displayname-stableid-text-fr36"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Détecter nœuds vides (contenu texte manquant) (FR37)"
+description = "Il existe : détecter les nœuds vides (contenu texte manquant)."
+verify = "tous les nœuds sont vérifiés pour contenu texte (champ line ou choices)"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-2-détecter-nœuds-vides-contenu-texte-manquant-fr37"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Détecter contradictions lore explicites (faits GDD conflictuels) (FR38)"
+description = "Il existe : détecter les contradictions lore explicites (faits GDD conflictuels)."
+verify = "le système compare le contenu du dialogue avec les faits GDD"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-3-détecter-contradictions-lore-explicites-faits-gdd-conflictuels-fr38"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Signaler incohérences lore potentielles pour review humaine (FR39)"
+description = "Il existe : être averti des incohérences lore potentielles (non explicites)."
+verify = "les incohérences potentielles sont détectées (ambiguïtés, références implicites)"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-4-signaler-incohérences-lore-potentielles-pour-review-humaine-fr39"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Détecter nœuds orphelins (non connectés au graphe) (FR40)"
+description = "Il existe : détecter les nœuds orphelins (non connectés au graphe)."
+verify = "tous les nœuds sont vérifiés pour connexions (entrantes et sortantes)"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-5-détecter-nœuds-orphelins-non-connectés-au-graphe-fr40"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Détecter cycles dans flux dialogue (FR41)"
+description = "Il existe : détecter les cycles dans le flux de dialogue."
+verify = "tous les cycles sont détectés (algorithme DFS)"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-6-détecter-cycles-dans-flux-dialogue-fr41"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Évaluer qualité dialogue avec LLM judge (score 0-10, ±1 marge) (FR42)"
+description = "Il existe : évaluer la qualité des dialogues avec un LLM judge (score 0-10, ±1 marge de variance)."
+verify = "un LLM judge évalue le dialogue sur plusieurs critères (cohérence, caractérisation, agentivité, style)"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-7-évaluer-qualité-dialogue-avec-llm-judge-score-0-10-1-marge-fr42"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Détecter patterns \"AI slop\" (GPT-isms, répétition, phrases génériques) (FR43)"
+description = "Il existe : détecter les patterns \"AI slop\" (GPT-isms, répétition, phrases génériques)."
+verify = "le système scanne le dialogue pour patterns : GPT-isms, répétitions, phrases génériques"
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-8-détecter-patterns-ai-slop-gpt-isms-répétition-phrases-génériques-fr43"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Détecter context dropping (lore explicite vs subtil) (FR44)"
+description = "Il existe : détecter le context dropping (lore explicite vs subtil)."
+verify = "le système compare le contenu du dialogue avec le contexte GDD utilisé"
+covers = ["R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-9-détecter-context-dropping-lore-explicite-vs-subtil-fr44"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Configurer règles validation anti-context-dropping (FR45)"
+description = "Il existe : configurer des règles de validation anti-context-dropping."
+verify = "un éditeur de règles s'affiche avec options : tolérance subtilité, informations obligatoires, seuils détection"
+covers = ["R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-10-configurer-règles-validation-anti-context-dropping-fr45"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Simuler flux dialogue pour détecter dead ends (FR46)"
+description = "Il existe : simuler le flux de dialogue pour détecter les dead ends (nœuds inatteignables)."
+verify = "le système parcourt tous les chemins possibles depuis START"
+covers = ["R11"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-11-simuler-flux-dialogue-pour-détecter-dead-ends-fr46"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Afficher rapport couverture simulation (% nœuds accessibles, inatteignables) (FR47)"
+description = "Il existe : voir un rapport de couverture simulation (% nœuds accessibles, inatteignables)."
+verify = "un rapport de couverture s'affiche avec : % nœuds accessibles, % nœuds inatteignables, nombre total nœuds"
+covers = ["R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-12-afficher-rapport-couverture-simulation-nœuds-accessibles-inatteignables-fr47"
+
+[[entry]]
+id = 13
+type = "story"
+title = "Valider conformité schéma JSON Unity (100%) (FR48)"
+description = "Il existe : valider la conformité du schéma JSON Unity (100%)."
+verify = "le système valide le JSON contre le schéma Unity strict"
+covers = ["R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-13-valider-conformité-schéma-json-unity-100-fr48"
+
+[[entry]]
+id = 14
+type = "story"
+title = "Refactorer `api/routers/graph.py` — découpage en modules cohérents (dette technique)"
+description = "Il existe : éclater api/routers/graph.py (1 650+ lignes) en modules router cohérents par domaine."
+verify = "chaque module router ne dépasse pas ~400 lignes, chaque module adresse un seul domaine fonctionnel, et tous les endpoints existants répondent identiquement (zéro régression API)"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-14-refactorer-api-routers-graph-dette-technique"

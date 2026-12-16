@@ -1,3 +1,11 @@
+---
+title: Undo/Redo opérations graphe (FR35)
+type: feature
+ticket: 14
+created: '2026-03-13'
+status: done
+---
+
 # Story 2.14: Undo/Redo opérations graphe (FR35)
 
 Status: done
@@ -124,7 +132,7 @@ so that **je peux corriger mes erreurs et itérer sur le design sans crainte**.
 
 ### Project Context Reference
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.14] — AC, exigences techniques, objectif "nouvelle fonctionnalité"
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.14] — AC, exigences techniques, objectif "nouvelle fonctionnalité"
 - [Source: frontend/src/store/graphStore.ts] — combinaison des slices
 - [Source: frontend/src/store/types/graphState.ts] — GraphState, types et actions existantes
 - [Source: _bmad-output/project-context.md] — règles projet, ADR-006/007, tests
@@ -160,3 +168,57 @@ Amelia (Dev Story workflow)
 - frontend/src/components/graph/GraphEditorHeader.tsx
 - frontend/src/__tests__/graphStore.undoRedo.test.ts
 - frontend/src/__tests__/GraphEditorHeader.undoRedo.test.tsx
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **annuler et refaire les opérations d'édition du graphe (undo/redo)**,
+So that **je peux corriger mes erreurs et itérer sur le design sans crainte**.
+
+**Acceptance Criteria:**
+
+**Given** je modifie le graphe (déplacer nœud, créer connexion, supprimer nœud)
+**When** je fais une modification
+**Then** l'opération est ajoutée à l'historique undo/redo
+**And** le bouton "Undo" devient actif (Ctrl+Z disponible)
+
+**Given** je fais une erreur (suppression accidentelle)
+**When** j'appuie sur Ctrl+Z (ou bouton "Undo")
+**Then** la dernière opération est annulée
+**And** le graphe revient à l'état précédent (nœud restauré, connexion supprimée, etc.)
+
+**Given** j'ai annulé plusieurs opérations
+**When** j'appuie sur Ctrl+Y (ou bouton "Redo")
+**Then** la dernière opération annulée est refaite
+**And** le graphe revient à l'état après cette opération
+
+**Given** je fais une nouvelle modification après avoir annulé
+**When** je modifie le graphe après undo
+**Then** l'historique redo est effacé (pas de branchement)
+**And** seul l'historique undo est disponible
+
+**Given** je consulte l'historique undo/redo
+**When** j'ouvre le menu "Historique" (ou Ctrl+Shift+Z)
+**Then** une liste des opérations récentes s'affiche (dernières 50 opérations)
+**And** je peux sauter à n'importe quel point de l'historique (non-linéaire si supporté)
+
+**Technical Requirements:**
+- Store : **CRÉER** dans `graphStore.ts` — état `undoStack: GraphSnapshot[]`, `redoStack: GraphSnapshot[]` avec `type GraphSnapshot = { nodes: Node[]; edges: Edge[] }`
+- Store : **CRÉER** actions `undo()`, `redo()`, `canUndo(): boolean`, `canRedo(): boolean`
+- Snapshot : **CRÉER** helper `_pushUndoSnapshot()` — à appeler dans chaque action mutante (`addNode`, `deleteNode`, `connectNodes`, `disconnectNodes`, `updateNodePosition`) avant la modification
+- Limite : Stack limité à 50 snapshots pour éviter les fuites mémoire
+- Keyboard : **ÉTENDRE** `useKeyboardShortcuts` dans `GraphEditor.tsx` — ajouter `ctrl+z` (undo) et `ctrl+y` / `ctrl+shift+z` (redo)
+- UI : Boutons Undo/Redo dans `GraphEditor.tsx` toolbar avec état disabled quand `!canUndo()` / `!canRedo()`
+- Tests : Unit (undo/redo logic + stack), Integration (historique store), E2E (workflow undo/redo)
+
+**Dev Notes:**
+- CRÉER le système undo/redo entièrement (aucune base existante dans `graphStore.ts`).
+- Pattern : snapshots d'état (Memento) — sauvegarder `{ nodes, edges }` avant chaque mutation. Éviter les snapshots sur `updateNodePosition` pendant le drag (seulement sur `onNodeDragStop`).
+- Ne pas sauvegarder les snapshots lors des rechargements (`loadDialogue`, `resetGraph`) — réinitialiser les stacks.
+- `ctrl+z` n'est pas encore dans `useKeyboardShortcuts` — l'ajouter en vérifiant qu'il ne conflicte pas avec les inputs.
+
+**Objectif US (vérification existant):** **Nouvelle fonctionnalité.** Aucun undo/redo dans le store (pas d’`undoStack` / `redoStack`). À implémenter de bout en bout (snapshots, actions undo/redo, raccourcis, UI).
+
+**References:** FR35 (undo/redo), Story 2.4 (drag-and-drop), Story 2.5 (créer connexions), Story 2.6 (supprimer connexions)
+
+---

@@ -1,13 +1,14 @@
 ---
-title: 'Guest-first auth entry — fin des bypass DEV'
-type: 'feature'
+title: Guest-first auth entry — fin des bypass DEV
+type: feature
+ticket: story-guest-first-auth-entry
 created: '2026-07-20'
-status: 'done'
-baseline_commit: '0cb069a3858f4939debb6b2ff647879ce861d341'
+status: done
+baseline_revision: 0cb069a3858f4939debb6b2ff647879ce861d341
 review_loop_iteration: 0
 context:
-  - '{project-root}/AGENTS.md'
-  - '{project-root}/.cursor/rules/agentivity.mdc'
+- '{project-root}/AGENTS.md'
+- '{project-root}/.cursor/rules/agentivity.mdc'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

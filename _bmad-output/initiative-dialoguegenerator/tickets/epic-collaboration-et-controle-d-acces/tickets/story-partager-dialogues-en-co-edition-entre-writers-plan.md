@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.6 — Partager dialogues en co-édition entre writers (FR69)'
-type: 'feature'
+title: Story 7.6 — Partager dialogues en co-édition entre writers (FR69)
+type: feature
+ticket: 6
 created: '2026-07-17'
-baseline_commit: 'f6ebb646'
-status: 'done'
+status: done
+baseline_revision: f6ebb646
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-7-5-invites-lecture-seule-sans-compte-fr68.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -114,3 +115,40 @@ Epic cite migration `003` pour shares — **stale** : utiliser `004`. Invite par
 
 - Matrice I/O API
   [`test_dialogue_shares.py:74`](../../../tests/api/test_dialogue_shares.py#L74)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As a **propriétaire de dialogue**,
+I want **inviter un autre writer à co-éditer**,
+So that **nous collaborons sur le même fichier**.
+
+**Acceptance Criteria:**
+
+**Given** je suis propriétaire ou admin
+**When** je partage avec un writer existant
+**Then** entrée `dialogue_shares` (permission=`writer`)
+**And** le dialogue apparaît dans sa liste (filtrée via index + shares)
+
+**Given** je suis co-éditeur (share writer)
+**When** j'édite le dialogue
+**Then** modifications autorisées ; `last_modified_by` mis à jour
+
+**Given** je retire le partage
+**When** DELETE share
+**Then** le co-éditeur perd l'accès (sauf lien invité 7.5 s'il en avait un)
+
+**Given** je partage
+**When** je choisis la permission
+**Then** seul `writer` (co-édition) — pas de share read-only compte (→ utiliser lien invité 7.5)
+
+**Technical Requirements:**
+
+- Table : `dialogue_shares` (migration 003)
+- Endpoints : `POST/DELETE /api/v1/dialogues/{id}/shares`
+- Service : `DialogueSharingService`
+- Frontend : `DialogueSharingModal.tsx`
+- Tests : share/revoke, co-edit, owner-only grant
+
+**References:** FR69, Story 7.4, Story 7.5, Story 7.7
+
+---

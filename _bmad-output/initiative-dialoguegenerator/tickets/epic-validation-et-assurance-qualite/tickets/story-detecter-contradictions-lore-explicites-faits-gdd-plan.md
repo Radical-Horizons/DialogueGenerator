@@ -1,3 +1,11 @@
+---
+title: Détecter contradictions lore explicites (faits GDD conflictuels) (FR38)
+type: feature
+ticket: 3
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.3 : Détecter contradictions lore explicites (faits GDD conflictuels)
 
 Status: done
@@ -54,8 +62,8 @@ so that **je peux garantir la cohérence narrative et corriger les incohérences
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.3, FR38, frontière 4.4]  
-- [Source: `_bmad-output/implementation-artifacts/4-2-détecter-nœuds-vides-contenu-texte-manquant-fr37.md` — patterns validation UI, endpoint canon graphe, follow-ups éventuels]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.3, FR38, frontière 4.4]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-noeuds-vides-contenu-texte-manquant-fr37-plan.md` — patterns validation UI, endpoint canon graphe, follow-ups éventuels]  
 - [Source: `_bmad-output/project-context.md` — documents canoniques, tests sans entités GDD réelles, ContextBuilder, structure API]
 
 ### Architecture Compliance
@@ -140,8 +148,8 @@ Composer (implémentation agent unique session)
 - `frontend/src/__tests__/graphStructuralValidation.test.ts`
 - `frontend/src/__tests__/GraphValidationPanel.test.tsx`
 - `frontend/src/__tests__/graphStore.loreValidation.test.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/4-3-détecter-contradictions-lore-explicites-faits-gdd-conflictuels-fr38.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-contradictions-lore-explicites-faits-gdd-plan.md`
 
 ## Change Log
 
@@ -180,3 +188,50 @@ Composer (implémentation agent unique session)
 **done** — HIGH/MEDIUM code review traités ; marqué done (sprint + story) sur confirmation — 2026-04-06.
 
 **Tranchées :** (1) endpoint sous `/api/v1/unity-dialogues/graph/validate-lore-explicit` ; (2) couleur lore `theme.state.lore` (violet) ; (3) MVP faits = vitalité personnages depuis `PromptStructure` + override `gdd_lore_facts`.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **détecter les contradictions lore explicites (faits GDD conflictuels)**,
+So that **je peux garantir la cohérence narrative et corriger les incohérences**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai généré un dialogue avec contexte GDD
+**When** je lance une validation lore
+**Then** le système compare le contenu du dialogue avec les faits GDD
+**And** les contradictions explicites sont détectées (ex: personnage mort vs vivant, lieu détruit vs existant)
+
+**Given** un dialogue mentionne "Akthar est mort" mais le GDD indique "Akthar est vivant"
+**When** la validation lore est lancée
+**Then** une erreur s'affiche "Contradiction lore : Akthar est mentionné comme mort mais GDD indique vivant"
+**And** les références GDD pertinentes sont affichées (lien vers fiche GDD)
+**And** le nœud concerné est surligné dans le graphe
+
+**Given** une contradiction lore est détectée
+**When** je consulte l'erreur
+**Then** je peux voir : nœud concerné, fait contradictoire, référence GDD correcte
+**And** je peux naviguer vers la fiche GDD pour vérifier
+
+**Given** le dialogue contient des contradictions multiples
+**When** la validation est lancée
+**Then** toutes les contradictions sont listées
+**And** un résumé s'affiche "X contradictions détectées dans Y nœuds"
+
+**Given** une contradiction est ambiguë (pas explicite)
+**When** la validation est lancée
+**Then** la contradiction est marquée comme "potentielle" (warning, pas erreur)
+**And** elle apparaît dans la section "Incohérences potentielles" (voir Story 4.4)
+
+**Technical Requirements:**
+
+- Backend : Service `LoreContradictionValidator` avec méthode `detect_contradictions(dialogue, gdd_data)`
+- Analyse : Comparaison texte dialogue vs faits GDD (extraction entités + vérification faits)
+- GDD : Utiliser `ContextBuilder` pour accéder données GDD (personnages, lieux, événements)
+- API : Endpoint `/api/v1/dialogues/{id}/validate-lore` (POST) retourne contradictions
+- Frontend : Composant `LoreValidationPanel.tsx` avec liste contradictions + liens GDD
+- Tests : Unit (détection contradictions), Integration (API lore validation), E2E (workflow correction)
+
+**References:** FR38 (contradictions lore explicites), Story 4.4 (incohérences potentielles), Epic 3 (contexte GDD)
+
+---

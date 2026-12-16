@@ -1,7 +1,13 @@
+---
+type: prd
+title: PRD — DialogueGenerator
+created: '2026-01-13'
+---
+
 # Product Requirements Document - DialogueGenerator
 
 > **Exigences au-delà de FR117.** `functional-requirements.md` s'arrête à FR117. FR118 à FR146 (Epics 17, 18, 19 et 20)
-> n'existent que dans [`epics/requirements-inventory.md`](../epics/requirements-inventory.md), qui fait foi pour elles.
+> n'existent que dans [`epics/requirements-inventory.md`](../archive-v6/epics/requirements-inventory.md), qui fait foi pour elles.
 
 ## Table of Contents
 

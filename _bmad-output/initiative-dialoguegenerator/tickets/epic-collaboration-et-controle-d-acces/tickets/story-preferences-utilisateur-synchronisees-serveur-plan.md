@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.9 — Préférences utilisateur synchronisées serveur'
-type: 'feature'
+title: Story 7.9 — Préférences utilisateur synchronisées serveur
+type: feature
+ticket: 9
 created: '2026-07-19'
-baseline_commit: 'cb71d8ed'
-status: 'done'
+status: done
+baseline_revision: cb71d8ed
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-7-8-audit-logs-actions-utilisateurs-fr71.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-audit-logs-actions-utilisateurs-fr71-v1-5-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -89,26 +90,79 @@ PUT remplace/merge les clés fournies du namespace (upsert par clé, pas drop av
 **Persistence + API**
 
 - Upsert JSON isolé par user/namespace sans drop des clés omises
-  [`user_settings_repository.py:81`](../../services/repositories/sqlite/user_settings_repository.py#L81)
+  [`user_settings_repository.py:81`](../../../../../services/repositories/sqlite/user_settings_repository.py#L81)
 
 - Endpoints me/settings + résolution admin DISABLE_AUTH (FK réelle)
-  [`user_settings.py:56`](../../api/routers/user_settings.py#L56)
+  [`user_settings.py:56`](../../../../../api/routers/user_settings.py#L56)
 
 **Sync frontend**
 
 - Hydrate / migrate / garde cross-account / échec GET
-  [`useUserSettingsSync.ts:185`](../../frontend/src/hooks/useUserSettingsSync.ts#L185)
+  [`useUserSettingsSync.ts:185`](../../../../../frontend/src/hooks/useUserSettingsSync.ts#L185)
 
 - Owner LS pour bloquer la migrate d’un autre compte
-  [`useUserSettingsSync.ts:21`](../../frontend/src/hooks/useUserSettingsSync.ts#L21)
+  [`useUserSettingsSync.ts:21`](../../../../../frontend/src/hooks/useUserSettingsSync.ts#L21)
 
 - Timeout pour ne pas bloquer login sur sync hung
-  [`authStore.ts:86`](../../frontend/src/store/authStore.ts#L86)
+  [`authStore.ts:86`](../../../../../frontend/src/store/authStore.ts#L86)
 
 **Client + tests**
 
 - Client GET/PUT namespaces
-  [`userSettings.ts:10`](../../frontend/src/api/userSettings.ts#L10)
+  [`userSettings.ts:10`](../../../../../frontend/src/api/userSettings.ts#L10)
 
 - Matrice hydrate / migrate / isolation
-  [`useUserSettingsSync.test.ts:28`](../../frontend/src/hooks/useUserSettingsSync.test.ts#L28)
+  [`useUserSettingsSync.test.ts:28`](../../../../../frontend/src/hooks/useUserSettingsSync.test.ts#L28)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As a **writer**,
+I want **mes réglages (contexte, génération) suivent mon compte**,
+So that **j'ai la même expérience sur plusieurs postes**.
+
+**Acceptance Criteria:**
+
+**Given** je me connecte sur un nouveau navigateur
+**When** l'app charge mes settings
+**Then** `GET /api/v1/users/me/settings` retourne namespaces `context` et `generation`
+**And** les stores frontend s'hydratent depuis l'API
+
+**Given** je modifie le budget tokens ou profil auteur
+**When** je sauvegarde
+**Then** `PUT /api/v1/users/me/settings/{namespace}` persiste en `user_settings`
+**And** localStorage devient cache optionnel (fallback offline non requis V1.5)
+
+**Given** j'avais des prefs en localStorage avant migration
+**When** je me connecte la première fois
+**Then** migration best-effort vers serveur si clés absentes en base
+**And** pas d'écrasement si serveur a déjà des valeurs
+
+**Technical Requirements:**
+
+- Table : `user_settings` (déjà en 001)
+- Endpoints : `GET/PUT /api/v1/users/me/settings`, `GET .../settings/{namespace}`
+- Frontend : adapter `contextConfigStore`, `useAuthorProfile` — sync API post-login
+- Tests : round-trip settings, migration localStorage mock, isolation par user
+
+**References:** NFR-SC2, Story 7.2, namespaces documentés ci-dessus
+
+---
+
+## Hors périmètre SQLite (explicitement)
+
+- **Corps des dialogues** (nodes, choices) — JSON fichiers
+- **GDD / Notion sync shards** — JSON + pipeline existant
+- **Presets** — fichiers `data/presets/` (owner metadata → Epic 6 si besoin)
+- **Usage LLM journalier** — fichiers (agrégats dashboard → Epic 13 ; option SQL plus tard)
+- **`config/*.json` déployés avec le code** — Git, pas DB
+
+---
+
+## Dépendances inter-epics (mise à jour)
+
+| Epic | Relation |
+|------|----------|
+| Epic 0 | JWT, rate limit, SecurityConfig — **consommé** |
+| Epic 8 | Listing/recherche s'appuie sur `dialogues_index` (7.4) + RBAC |
+| Epic 10 | Historique par user — `last_modified_by`, audit 7.8 |
+| Epic 6 | Presets partagés équipe — metadata owner possible post-7.3 |

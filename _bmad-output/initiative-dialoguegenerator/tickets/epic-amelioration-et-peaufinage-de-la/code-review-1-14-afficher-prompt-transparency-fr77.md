@@ -41,7 +41,7 @@
 
 4. **Incohérence dans la story**  
    - **Constat :** Dans la section « Story Completion Status », il est écrit « Status : ready-for-dev » alors que l’en-tête de la story indique « Status: review ».  
-   - **Fichier :** `_bmad-output/implementation-artifacts/1-14-afficher-prompt-transparency-prompt-exact-envoyé-au-llm-fr77.md`  
+   - **Fichier :** `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-afficher-prompt-transparency-prompt-exact-envoye-plan.md`  
    - **Action :** Mettre à jour « Story Completion Status » pour refléter « review » (ou « done » après corrections).
 
 5. **File List vs git**  

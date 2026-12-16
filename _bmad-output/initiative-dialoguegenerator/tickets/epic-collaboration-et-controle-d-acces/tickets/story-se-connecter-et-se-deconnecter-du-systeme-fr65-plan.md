@@ -1,13 +1,14 @@
 ---
-title: 'Story 7.2 — Se connecter et se déconnecter du système'
-type: 'feature'
+title: Story 7.2 — Se connecter et se déconnecter du système
+type: feature
+ticket: 2
 created: '2026-07-15'
-baseline_commit: 7c869c42a311521a1e390973a684b813d2778d75
-status: 'done'
+status: done
+baseline_revision: 7c869c42a311521a1e390973a684b813d2778d75
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/7-1-créer-comptes-utilisateurs-admin-only-fr64.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-7-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-creer-comptes-utilisateurs-admin-only-fr64-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -108,31 +109,68 @@ Le router auth est importé par plusieurs routes; la dépendance doit donc reste
 **Source de vérité et authentification persistée**
 
 - Le service unique authentifie uniquement les comptes SQLite actifs.
-  [`auth_service.py:177`](../../api/services/auth_service.py#L177)
+  [`auth_service.py:177`](../../../../../api/services/auth_service.py#L177)
 
 - Les tokens signés exigent désormais un type et une expiration valides.
-  [`auth_service.py:246`](../../api/services/auth_service.py#L246)
+  [`auth_service.py:246`](../../../../../api/services/auth_service.py#L246)
 
 **Contrat API et injection FastAPI**
 
 - La dépendance injectée unifie login, résolution `/me` et erreurs génériques.
-  [`auth.py:95`](../../api/routers/auth.py#L95)
+  [`auth.py:95`](../../../../../api/routers/auth.py#L95)
 
 - Le refresh privilégie le cookie httpOnly et gère les requêtes sans body.
-  [`auth.py:247`](../../api/routers/auth.py#L247)
+  [`auth.py:247`](../../../../../api/routers/auth.py#L247)
 
 **Flux SSE et facturation**
 
 - Les jetons SSE et Bearer utilisent le même service configuré par requête.
-  [`streaming.py:94`](../../api/routers/streaming.py#L94)
+  [`streaming.py:94`](../../../../../api/routers/streaming.py#L94)
 
 - La facturation vérifie les Bearer via le container, sans singleton parallèle.
-  [`billable_user_context.py:59`](../../api/middleware/billable_user_context.py#L59)
+  [`billable_user_context.py:59`](../../../../../api/middleware/billable_user_context.py#L59)
 
 **Preuves comportementales**
 
 - Les tests couvrent comptes SQLite, inactifs, refresh cookie-only, logout et claims malformés.
-  [`test_auth.py:8`](../../tests/api/test_auth.py#L8)
+  [`test_auth.py:8`](../../../../../tests/api/test_auth.py#L8)
 
 - Les tests SSE confirment la compatibilité du flux après migration DI.
-  [`test_streaming_router.py:1`](../../tests/api/test_streaming_router.py#L1)
+  [`test_streaming_router.py:1`](../../../../../tests/api/test_streaming_router.py#L1)
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As a **utilisateur avec compte**,
+I want **me connecter et me déconnecter**,
+So that **j'accède à l'application avec ma session JWT**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un compte en base
+**When** je POST `/api/v1/auth/login` avec identifiants valides
+**Then** JWT access (15 min) + refresh cookie httpOnly (7 j)
+**And** `get_current_user` résout l'user depuis SQLite
+
+**Given** login/logout/refresh existants (brownfield)
+**When** cette story est livrée
+**Then** ils utilisent `UserRepository` — plus de dict in-memory
+**And** les tests `tests/api/test_auth.py` restent verts
+
+**Given** `DISABLE_AUTH=true` en dev
+**When** une requête API arrive
+**Then** comportement mock inchangé (frictionless local dev)
+
+**Given** je teste auth réelle en dev
+**When** `DISABLE_AUTH=false` et build preview frontend
+**Then** le flux login → dashboard fonctionne (documenté Dev Notes)
+
+**Technical Requirements:**
+
+- Brownfield : `api/routers/auth.py`, `LoginForm.tsx`, `useAuthStore`, intercepteur refresh (existants)
+- Extension : `UserRepository.authenticate()`, token `sub` = username
+- Frontend dev bypass : **ne pas supprimer** ; prod utilise vrai login
+- Tests : login success/fail, refresh, logout cookie, auth avec DB tmp
+
+**References:** FR65, Story 7.1, NFR-S2
+
+---

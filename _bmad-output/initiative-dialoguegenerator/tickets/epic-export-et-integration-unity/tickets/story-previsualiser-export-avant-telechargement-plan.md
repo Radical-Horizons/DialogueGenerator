@@ -1,3 +1,11 @@
+---
+title: Prévisualiser export avant téléchargement (structure JSON, taille) (FR53)
+type: feature
+ticket: 5
+created: '2026-06-20'
+status: done
+---
+
 # Story 5.5: Prévisualiser export avant téléchargement (structure JSON, taille) (FR53)
 
 Status: done
@@ -122,9 +130,9 @@ so that **je peux vérifier le contenu et la taille avant d'écrire sur disque o
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-05.md` — Story 5.5, FR53]
-- [Source: `_bmad-output/implementation-artifacts/5-4-télécharger-fichiers-json-exportés-fr52.md` — download post-export, anti-scope preview]
-- [Source: `_bmad-output/implementation-artifacts/5-1-exporter-dialogue-single-vers-format-unity-json-fr49.md` — save-and-write, validation bloquante]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-05.md` — Story 5.5, FR53]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-telecharger-fichiers-json-exportes-fr52-plan.md` — download post-export, anti-scope preview]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-exporter-dialogue-single-vers-format-unity-json-plan.md` — save-and-write, validation bloquante]
 - [Source: `api/routers/graph_io.py` — conversion graphe → document Unity]
 - [Source: `frontend/src/components/graph/PromptViewerModal.tsx` — pattern modal + pre + copier]
 - [Source: `frontend/src/components/generation/UnityDialogueViewer.tsx` — expand/collapse nœuds]
@@ -236,3 +244,50 @@ Composer (dev-story workflow)
 
 - **Status:** done
 - **Completion note:** AC #1–#7 validés ; review HIGH/MEDIUM corrigés ; sprint synced
+
+## Critères de l'épic (epics v6, epic-05.md)
+
+As a **utilisateur exportant des dialogues**,
+I want **prévisualiser l'export avant téléchargement (structure JSON, taille)**,
+So that **je peux vérifier le contenu et la taille avant de télécharger**.
+
+**Acceptance Criteria:**
+
+**Given** un dialogue est prêt à exporter
+**When** je clique sur "Prévisualiser export"
+**Then** un modal s'affiche avec : structure JSON (aperçu formaté), taille fichier estimée, nombre nœuds
+**And** je peux voir les premiers nœuds du JSON (expand/collapse sections)
+
+**Given** je consulte la prévisualisation
+**When** le modal s'affiche
+**Then** la structure JSON est formatée avec syntaxe highlight (code block coloré)
+**And** je peux naviguer dans la structure (scroll, expand/collapse)
+**And** je peux copier le JSON (bouton "Copier")
+
+**Given** la taille du fichier est estimée
+**When** la prévisualisation s'affiche
+**Then** la taille estimée s'affiche (ex: "~45 KB")
+**And** un warning s'affiche si taille >10MB "Fichier volumineux - téléchargement peut être lent"
+
+**Given** je prévisualise un export batch
+**When** la prévisualisation s'affiche
+**Then** un résumé s'affiche : nombre dialogues, taille totale estimée, structure globale
+**And** je peux voir la structure de chaque dialogue (expand/collapse par dialogue)
+
+**Given** je valide la prévisualisation
+**When** je clique sur "Exporter" depuis la prévisualisation
+**Then** l'export est lancé directement (pas besoin de fermer modal)
+**And** le modal se ferme après export réussi
+
+**Technical Requirements:**
+
+- Backend : Endpoint `/api/v1/dialogues/{id}/preview-export` (GET) retourne JSON + métadonnées (taille, nœuds)
+- Format : JSON formaté avec indent 2 espaces pour prévisualisation
+- Taille : Calcul taille fichier estimée (JSON stringifié) avant export réel
+- Frontend : Composant `ExportPreviewModal.tsx` avec syntaxe highlight (react-syntax-highlighter) + métadonnées
+- Navigation : Expand/collapse sections JSON pour navigation dans structure
+- Tests : Unit (prévisualisation logique), Integration (API preview), E2E (workflow preview + export)
+
+**References:** FR53 (preview export), Story 5.1 (export), Story 5.4 (télécharger)
+
+---

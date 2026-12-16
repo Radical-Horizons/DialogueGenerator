@@ -1,3 +1,11 @@
+---
+title: Tests golden, E2E, perf, non-régression
+type: chore
+ticket: 6
+created: '2026-02-09'
+status: done
+---
+
 # Story 16.6: Tests golden, E2E, perf, non-régression
 
 Status: done
@@ -78,7 +86,7 @@ so that **on vise zéro régression et la cible perf ADR-008**.
 
 ### GARDE-FOUS (epic 16)
 
-- Vérifier `docs/architecture/pipeline-unity-backend-front-architecture.md`, `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md`.
+- Vérifier `docs/architecture/pipeline-unity-backend-front-architecture.md`, `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md`.
 - Pas de régression : toute modification doit préserver les tests existants ou les adapter explicitement.
 - Les AC 16.1–16.5 doivent être tracés jusqu'à des tests concrets (liste de scénarios ou noms de tests).
 
@@ -120,9 +128,9 @@ so that **on vise zéro régression et la cible perf ADR-008**.
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md – ADR-008 Tests Required, perf]
-- [Source: _bmad-output/planning-artifacts/epics/epic-16.md – Story 16.6, GARDE-FOUS]
-- [Source: _bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md – Zéro régression]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md – ADR-008 Tests Required, perf]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-16.md – Story 16.6, GARDE-FOUS]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md – Zéro régression]
 - [Source: docs/architecture/pipeline-unity-backend-front-architecture.md]
 - [Source: tests/api/test_documents.py – tests GET/PUT document et layout]
 - [Source: frontend/src/__tests__/documentToGraph.test.ts – projection, IDs stables]
@@ -136,7 +144,7 @@ so that **on vise zéro régression et la cible perf ADR-008**.
 - **Résumé:** 1 High, 4 Medium, 2 Low. Correctifs automatiques appliqués.
 - **High corrigé:** `e2e/documents-layout-adr008.spec.ts` — appel à `readFixtureViaApi` (inexistant) remplacé par `readDialogueViaApi(request, FIXTURE_FILENAME)`.
 - **Medium corrigés:** File List complétée (GraphEditor.tsx, test_unity_dialogues.py, graph-load-display-nodes.spec.ts, graph-node-accept-reject.spec.ts, docs/troubleshooting/e2e-adr008.md) ; fixture `sample_unity_dialogue` alignée v1.1.0 (choiceId) ; commentaire ajouté sur limite couverture Task 2.2 (déconnecter).
-- **Détail:** `_bmad-output/implementation-artifacts/code-review-16-6-findings.md`
+- **Détail:** `_bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/code-review-16-6-findings.md`
 
 ## Change Log
 
@@ -164,12 +172,12 @@ claude-4.6-sonnet-medium-thinking (Cursor)
 - ✅ Task 3: tests concurrence 409 dans `test_documents.py` — test_put_document_concurrent_two_put_same_revision_first_200_second_409, test_put_document_after_409_client_can_reload_and_retry.
 - ✅ Task 4: couverture migration déjà en place (test_migrate_choiceid idempotence, test_documents GET 422 sans choiceId).
 - ✅ Task 5: `docs/architecture/adr-008-perf-targets.md` (cibles confort/stress, p95) ; `e2e/perf-document-load.spec.ts` (optionnel, PERF_STRICT pour CI).
-- ✅ Task 6: `_bmad-output/implementation-artifacts/16-6-ac-coverage-matrix.md` (AC 16.1–16.5 → tests) ; batterie pytest (347 passed) + Vitest (376 passed).
+- ✅ Task 6: `_bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/16-6-ac-coverage-matrix.md` (AC 16.1–16.5 → tests) ; batterie pytest (347 passed) + Vitest (376 passed).
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/16-6-tests-golden-e2e-perf-non-régression.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/tickets/story-tests-golden-e2e-perf-non-regression-plan.md`
 - `frontend/src/utils/graphEdgeBuilders.ts`
 - `frontend/src/utils/documentToGraph.ts`
 - `frontend/src/store/graphStore.ts`
@@ -186,4 +194,40 @@ claude-4.6-sonnet-medium-thinking (Cursor)
 - `tests/api/test_documents.py`
 - `docs/architecture/adr-008-perf-targets.md`
 - `e2e/perf-document-load.spec.ts`
-- `_bmad-output/implementation-artifacts/16-6-ac-coverage-matrix.md`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/16-6-ac-coverage-matrix.md`
+
+## Critères de l'épic (epics v6, epic-16.md)
+
+As a **équipe / qualité**,
+I want **des tests golden (projection, IDs stables), E2E (édition, connect/disconnect, dupliquer, reload layout) et perf (borne confort/stress), et une vérification de non-régression**,
+So that **on vise zéro régression et la cible perf ADR-008**.
+
+**Acceptance Criteria (conforme ADR-008) :**
+
+**Given** des tests golden
+**Then** JSON → projection nodes/edges avec IDs stables, edgeIds stables ; changement de cible → edgeId inchangé
+
+**Given** des tests E2E
+**Then** édition line/speaker/choice sans perte ; connecter/déconnecter ; dupliquer nœud (nouveaux node.id et choiceId, refs effacées) ; reload avec layout
+
+**Given** des tests de concurrence
+**Then** deux clients effectuant PUT concurrent sur le même document : l’un reçoit 200, l’autre 409 + dernier état ; le client en 409 peut recharger et réessayer
+
+**Given** des tests de migration
+**Then** l’outil one-shot est idempotent (ré-exécution ne modifie pas les choiceId existants) ; documents migrés refusés s’ils sont rechargés sans choiceId en mode strict
+
+**Given** des tests perf
+**Then** cible confort + borne stress (milliers de nœuds, 4/8 choices selon métier) ; p95 load/drag/frappe mesuré (ex. p95 load < seuil raisonnable pour N nœuds, pas de nœuds invisibles)
+
+**Given** la batterie de tests existante (API, E2E, front)
+**When** les changements ADR-008 sont livrés
+**Then** aucune régression sur les scénarios couverts ; les AC de chaque story 16.1–16.5 sont couverts par des tests
+
+**Technical Requirements:**
+- Golden : tests de projection document → nodes/edges, stabilité edgeId.
+- E2E : scénarios ADR-008 (édition, connexion, duplication, reload layout).
+- Concurrence : scénario 409 (deux PUT, un 200 un 409).
+- Migration : idempotence outil one-shot, refus strict hors migration.
+- Perf : seuils mesurables (p95 load/drag/frappe) selon ADR-008 ; documenter seuils ou référence doc test.
+
+**Dev Notes:** Jalon 5 – Qualité. Référence : ADR-008 Tests Required, objectifs-contraintes (zéro régression).

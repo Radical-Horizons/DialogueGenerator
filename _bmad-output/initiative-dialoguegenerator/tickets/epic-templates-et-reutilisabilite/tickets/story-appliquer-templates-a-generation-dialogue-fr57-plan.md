@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.3 — Appliquer un template à la génération (FR57)'
-type: 'feature'
+title: Story 6.3 — Appliquer un template à la génération (FR57)
+type: feature
+ticket: 3
 created: '2026-08-16'
-status: 'done'
-baseline_commit: 'f65f4e3ff9db15a39fd43652281015bd210dfd65'
+status: done
+baseline_revision: f65f4e3ff9db15a39fd43652281015bd210dfd65
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-2-sauvegarder-editer-supprimer-templates-fr56.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-sauvegarder-editer-et-supprimer-templates-fr56-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -102,27 +103,27 @@ Ne pas forker `applyPreset` : construire un `Preset` synthétique depuis le temp
   [`usePresetManagement.ts:199`](../../frontend/src/hooks/usePresetManagement.ts#L199)
 
 - Mapping Template → Preset sans `llmProvider`/`temperature`
-  [`templateApply.ts:15`](../../frontend/src/utils/templateApply.ts#L15)
+  [`templateApply.ts:15`](../../../../../frontend/src/utils/templateApply.ts#L15)
 
 - Branche le handler comme les presets
   [`GenerationPanel.tsx:652`](../../frontend/src/components/generation/GenerationPanel.tsx#L652)
 
 - Corps de carte = apply ; Éditer/Supprimer `stopPropagation`
-  [`PresetSelector.tsx:626`](../../frontend/src/components/generation/PresetSelector.tsx#L626)
+  [`PresetSelector.tsx:626`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L626)
 
 **GDD validate**
 
 - `GET /{id}/validate` avant `GET /{id}`, sans muter le JSON
-  [`templates.py:87`](../../api/routers/templates.py#L87)
+  [`templates.py:87`](../../../../../api/routers/templates.py#L87)
 
 - Réutilise `validate_preset_references` via Preset temporaire
-  [`template_service.py:183`](../../services/template_service.py#L183)
+  [`template_service.py:183`](../../../../../services/template_service.py#L183)
 
 - Client dédié (pas `/presets/{id}/validate`)
-  [`templates.ts:75`](../../frontend/src/api/templates.ts#L75)
+  [`templates.ts:75`](../../../../../frontend/src/api/templates.ts#L75)
 
 - « Charger quand même » omet aussi `contextSelections`
-  [`presetUtils.ts:131`](../../frontend/src/utils/presetUtils.ts#L131)
+  [`presetUtils.ts:131`](../../../../../frontend/src/utils/presetUtils.ts#L131)
 
 - Même modal Annuler / Charger quand même, libellé template
   [`PresetValidationModal.tsx:42`](../../frontend/src/components/generation/PresetValidationModal.tsx#L42)
@@ -130,10 +131,57 @@ Ne pas forker `applyPreset` : construire un `Preset` synthétique depuis le temp
 **Tests**
 
 - Validate 200 / 404 / obsolète non muté / guest
-  [`test_templates_crud.py:373`](../../tests/api/test_templates_crud.py#L373)
+  [`test_templates_crud.py:373`](../../../../../tests/api/test_templates_crud.py#L373)
 
 - Apply, modal, GET stale, IDs omis
   [`usePresetManagement.templates.test.ts:145`](../../frontend/src/__tests__/usePresetManagement.templates.test.ts#L145)
 
 - E2E clic carte remplit le brief ; Éditer n’applique pas
-  [`templates-apply.spec.ts:116`](../../e2e/templates-apply.spec.ts#L116)
+  [`templates-apply.spec.ts:116`](../../../../../e2e/templates-apply.spec.ts#L116)
+
+## Critères de l'épic (epics v6, epic-06.md)
+
+As a **utilisateur générant des dialogues**,
+I want **appliquer un template à la génération de dialogue**,
+So that **je peux utiliser rapidement des configurations éprouvées sans reconfiguration manuelle**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai créé plusieurs templates (voir Story 6.1)
+**When** j'ouvre le sélecteur de templates dans l'écran de génération
+**Then** tous mes templates sont listés avec nom, description, aperçu
+**And** je peux sélectionner un template en 1 clic
+
+**Given** je sélectionne un template
+**When** le template est chargé
+**Then** tous les champs de génération sont pré-remplis : instructions, contexte GDD, paramètres LLM
+**And** je peux immédiatement lancer une génération sans reconfiguration
+**And** je peux modifier les champs pré-remplis si nécessaire (template = point de départ)
+
+**Given** un template inclut un contexte GDD (personnages, lieux)
+**When** le template est chargé
+**Then** le contexte GDD est pré-sélectionné dans les onglets contexte
+**And** la validation des références GDD est effectuée (voir Epic 0 Story 0.9)
+
+**Given** un template inclut des paramètres LLM (provider, model)
+**When** le template est chargé
+**Then** les paramètres LLM sont pré-configurés (sélecteur provider/model mis à jour)
+**And** je peux changer de provider/model si nécessaire
+
+**Given** je lance une génération avec un template
+**When** la génération se termine
+**Then** le template utilisé est enregistré dans les logs de génération (voir Story 1.15)
+**And** je peux voir quel template a été utilisé pour chaque dialogue généré
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/templates/{id}` (GET) retourne template complet avec configuration
+- Service : `TemplateService` avec méthode `load_template(id)` retournant configuration complète
+- Frontend : Composant `TemplateSelector.tsx` avec dropdown templates + chargement automatique
+- Store : `useTemplateStore` avec méthode `loadTemplate(id)` qui pré-remplit `useGenerationStore`
+- Validation : Intégration avec Epic 0 Story 0.9 (preset validation) pour références GDD
+- Logs : Stockage template_id dans `generation_logs` (voir Story 1.15)
+- Tests : Unit (chargement template), Integration (API template), E2E (workflow template + génération)
+
+**References:** FR57 (appliquer templates), Story 6.1 (créer templates), Story 1.1 (génération), Epic 0 Story 0.9 (preset validation)
+
+---

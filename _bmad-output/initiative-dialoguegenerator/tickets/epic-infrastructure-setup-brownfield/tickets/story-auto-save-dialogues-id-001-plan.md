@@ -1,3 +1,11 @@
+---
+title: Auto-save dialogues (ID-001)
+type: feature
+ticket: 5
+created: '2026-01-19'
+status: done
+---
+
 # Story 0.5: Auto-save dialogues (ID-001)
 
 Status: review
@@ -127,8 +135,8 @@ so that **je ne perds jamais mon travail même en cas de crash, refresh, ou ferm
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/prd/epic-00.md#Story-0.5] — Story 0.5 (ID-001)
-- [Source: _bmad-output/planning-artifacts/architecture/implementation-decisions-v10-details.md#ID-001] — Auto-save (2min, LWW) + suspension pendant génération
+- [Source: _bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.5] — Story 0.5 (ID-001)
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/implementation-decisions-v10-details.md#ID-001] — Auto-save (2min, LWW) + suspension pendant génération
 - [Source: frontend/src/components/graph/GraphEditor.tsx] — Sauvegarde actuelle via `exportUnityDialogue` + raccourci Ctrl+S
 - [Source: frontend/src/store/graphStore.ts] — État graphe, `isGenerating`, `isSaving`, conversion Unity ↔ graphe
 - [Source: frontend/src/components/shared/SaveStatusIndicator.tsx] — Indicateur de statut existant
@@ -177,12 +185,12 @@ N/A
   - `api/routers/dialogues.py` (référence uniquement, non modifié)
   - `api/routers/unity_dialogues.py` (référence uniquement, non modifié)
 - Documentation/Artifacts (non code source):
-  - `_bmad-output/implementation-artifacts/sprint-status.yaml` (tracking sprint)
-  - `_bmad-output/implementation-artifacts/0-5-auto-save-completion-notes.md` (notes complémentaires)
+  - `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (tracking sprint)
+  - `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/0-5-auto-save-completion-notes.md` (notes complémentaires)
 
 ### Related Docs
 
-- `_bmad-output/implementation-artifacts/0-5-auto-save-completion-notes.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/0-5-auto-save-completion-notes.md`
 
 ---
 
@@ -216,3 +224,139 @@ N/A
 
 **Résultat** : Persistance permanente et transparente des positions des nodes, indépendante du contenu JSON.
 
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur éditant des dialogues**,
+I want **que mes modifications soient sauvegardées automatiquement toutes les 2 minutes**,
+So that **je ne perds jamais mon travail même en cas de crash ou fermeture accidentelle**.
+
+**Acceptance Criteria:**
+
+**Given** je modifie un dialogue (ajout nœud, édition texte, connexion)
+**When** 2 minutes s'écoulent sans sauvegarde manuelle
+**Then** le dialogue est sauvegardé automatiquement en arrière-plan
+**And** un indicateur visuel "Sauvegardé il y a Xs" s'affiche dans l'UI
+**And** aucune interruption de mon travail (pas de modal, pas de freeze)
+
+**Given** une génération LLM est en cours
+**When** le timer auto-save atteint 2 minutes
+**Then** l'auto-save est suspendu (pas de sauvegarde pendant génération)
+**And** l'auto-save reprend après la fin de la génération
+
+**Given** je sauvegarde manuellement (Ctrl+S)
+**When** la sauvegarde réussit
+**Then** le timer auto-save est réinitialisé (prochaine sauvegarde dans 2min)
+**And** l'indicateur "Sauvegardé il y a Xs" se met à jour
+
+**Given** deux modifications simultanées (conflit Last-Write-Wins)
+**When** l'auto-save sauvegarde
+**Then** la dernière modification écrasant la précédente (pas de merge)
+**And** aucun dialogue n'est corrompu (format JSON valide)
+
+**Given** je ferme l'application sans sauvegarder manuellement
+**When** je rouvre l'application
+**Then** mes modifications des 2 dernières minutes sont récupérées (session recovery)
+**And** un message "Modifications non sauvegardées récupérées" s'affiche
+
+**Technical Requirements:**
+- Backend : Endpoint `/api/v1/dialogues/{id}/autosave` (POST) avec stratégie LWW
+- Service : `services/autosave_service.py` pour logique timer + suspension pendant génération
+- Frontend : Hook `useAutoSave` avec `setInterval` 2min + état "saving/saved/error"
+- Zustand store : `useDialogueStore` pour état dialogue + flag "hasUnsavedChanges"
+- Session recovery : localStorage backup + restauration au démarrage
+- Tests : Unit (timer fonctionne), Integration (auto-save API), E2E (session recovery)
+
+**References:** ID-001 (Architecture Document), FR95-101 (session management), NFR-R3 (Data Loss Prevention 100%)
+
+---
+
+
+## Prior builds
+
+### 0-5-auto-save-completion-notes.md (archive-v6/implementation-artifacts/0-5-auto-save-completion-notes.md)
+
+# Story 0.5: Auto-save dialogues (ID-001) - Completion Notes
+
+## Résumé
+
+Implémentation complète de l'auto-save draft pour l'éditeur de graphe (Tasks 1-3 complétées, Task 4 optionnelle skippée).
+
+## Implémentation
+
+### Backend (Python)
+- ✅ Aucune modification backend nécessaire (auto-save draft côté frontend uniquement)
+
+### Frontend (TypeScript/React)
+
+#### Task 1 (graphStore.ts): Contrat auto-save draft
+- Ajout états: `hasUnsavedChanges`, `lastDraftSavedAt`, `lastDraftError`
+- Actions: `markDirty()`, `markDraftSaved()`, `markDraftError(message)`, `clearDraftError()`
+- Mutations du graphe appellent automatiquement `markDirty()`: addNode, updateNode, deleteNode, connectNodes, disconnectNodes, updateNodePosition, updateMetadata
+- `loadDialogue()` ne marque pas dirty (chargement initial)
+- 15 tests unitaires passent
+
+#### Task 2 (GraphEditor.tsx): Auto-save draft local
+- Debounce 3s après dernier changement (déclenché si `hasUnsavedChanges === true`)
+- Stockage localStorage: `unity_dialogue_draft:${selectedDialogue.filename}`
+- Payload: `{ filename, json_content, timestamp }`
+- Suspension écriture si: dialogue non sélectionné, génération IA, sauvegarde disque, ou chargement en cours
+- Restauration au chargement: Compare `draft.timestamp` avec `selectedDialogue.modified_time`
+- Propose restauration via `ConfirmDialog` si draft plus récent
+- Suppression draft après sauvegarde disque manuelle réussie
+- Handlers: `handleRestoreDraft()`, `handleDiscardDraft()`
+
+#### Task 3 (SaveStatusIndicator.tsx): Indicateur "Sauvegardé il y a Xs"
+- Extension props: `lastSavedAt?: number | null`, `errorMessage?: string | null`
+- Helper `formatRelativeTime()`: Formatage temps relatif (Xs, Xmin, Xh, Xj)
+- Mise à jour toutes les 10s via `useEffect` + `setInterval`
+- Intégration dans `GraphEditor.tsx` header: Statut basé sur `hasUnsavedChanges`, `lastDraftSavedAt`, `lastDraftError`
+
+## Tâches skippées
+- ❌ Task 4 (Optionnelle): Auto-save disque sur inactivité (non implémentée)
+
+## Tests
+- ✅ Frontend: 15 tests unitaires graphStore (Task 1)
+- ✅ Tests globaux: 174/178 tests passent
+- ✅ Build production: Succès (5.29s)
+- ✅ Compilation TypeScript: Aucune erreur bloquante
+
+## Fichiers
+
+**Modifiés:**
+- `frontend/src/store/graphStore.ts`: États/actions auto-save draft
+- `frontend/src/components/graph/GraphEditor.tsx`: Auto-save draft + restauration + ConfirmDialog
+- `frontend/src/components/shared/SaveStatusIndicator.tsx`: Temps relatif
+
+**Créés:**
+- `frontend/src/__tests__/useGraphStore.test.ts`: 15 tests unitaires
+
+**Total:**
+- Lignes ajoutées: ~300
+- Tests: 15 nouveaux (tous passent)
+- Build: Succès
+
+## Modifications post-implémentation
+
+### Fix persistance positions nodes (2026-01-20)
+
+**Problème identifié** : Les positions des nodes n'étaient pas persistées de manière fiable. Après plusieurs changements d'onglet, les nodes revenaient à leur position initiale.
+
+**Cause racine** : 
+- Les positions étaient sauvegardées uniquement dans le draft (`unity_dialogue_draft:{filename}`)
+- Le draft était supprimé si le contenu JSON était identique (ligne 134 GraphEditor.tsx), même si les positions avaient changé
+- Le `filename` n'était jamais passé au store, donc `dialogueMetadata.filename` restait `null`
+- Sans filename, aucune sauvegarde ni chargement des positions n'était possible
+
+**Solution appliquée** :
+1. Création d'un module dédié `frontend/src/utils/nodePositions.ts` pour gérer la persistance des positions
+2. Clé localStorage dédiée : `graph_positions:{filename}` (séparée du draft de contenu)
+3. Sauvegarde immédiate dans `updateNodePosition` (sans debounce)
+4. Ajout du paramètre `filename` à `loadDialogue()` et passage explicite de `selectedDialogue.filename` depuis GraphEditor
+5. Chargement systématique des positions depuis localStorage avec priorité : localStorage > draft > backend
+
+**Fichiers modifiés** :
+- `frontend/src/utils/nodePositions.ts` (créé)
+- `frontend/src/store/graphStore.ts` (signature loadDialogue + updateNodePosition + import utilities)
+- `frontend/src/components/graph/GraphEditor.tsx` (passage filename à loadDialogue, nettoyage draft)
+
+**Résultat** : Persistance permanente et transparente des positions des nodes, indépendante du contenu JSON.

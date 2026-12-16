@@ -75,7 +75,7 @@ Ils ne vérifient pas que, lorsqu’un fallback réussit, le `usage_service.trac
 
 ### 6. [LOW] Story — Dev Agent Record incomplet
 
-**Fichier:** `_bmad-output/implementation-artifacts/1-16-fallback-vers-provider-llm-alternatif-en-cas-déchec-fr79.md`
+**Fichier:** `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-fallback-vers-provider-llm-alternatif-en-cas-d-plan.md`
 
 **Constat:** La section « Agent Model Used » est laissée à « (à remplir par l’agent d’implémentation) ».
 

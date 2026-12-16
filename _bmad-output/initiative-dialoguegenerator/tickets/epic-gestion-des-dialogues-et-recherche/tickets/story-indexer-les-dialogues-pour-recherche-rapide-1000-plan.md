@@ -1,14 +1,15 @@
 ---
-title: 'Story 8.6 — Indexer les dialogues pour recherche rapide 1000+ (FR85)'
-type: 'feature'
+title: Story 8.6 — Indexer les dialogues pour recherche rapide 1000+ (FR85)
+type: feature
+ticket: 6
 created: '2026-08-04'
-status: 'done'
-baseline_commit: '7ff39d341869ba43e5b488f7aa429a838b46c40c'
+status: done
+baseline_revision: 7ff39d341869ba43e5b488f7aa429a838b46c40c
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-5-creer-collections-dossiers-dialogues-fr84.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-8-2-rechercher-dialogues-fr81.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-8-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-creer-des-collections-dossiers-de-dialogues-fr84-plan.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-rechercher-des-dialogues-nom-personnage-lieu-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -105,31 +106,82 @@ FTS5 `unicode61` + colonnes title/speakers/body. Content table miroir pour stats
 **Index FTS**
 
 - Service d'indexation / search / rebuild
-  [`dialogue_index_service.py:42`](../../services/dialogue_index_service.py#L42)
+  [`dialogue_index_service.py:42`](../../../../../services/dialogue_index_service.py#L42)
 
 - Migration FTS5 + meta rebuild
-  [`007_dialogues_search_fts.sql:1`](../../services/repositories/sqlite/migrations/007_dialogues_search_fts.sql#L1)
+  [`007_dialogues_search_fts.sql:1`](../../../../../services/repositories/sqlite/migrations/007_dialogues_search_fts.sql#L1)
 
 - Hooks write/delete document
-  [`document_persistence_service.py:486`](../../services/document_persistence_service.py#L486)
+  [`document_persistence_service.py:486`](../../../../../services/document_persistence_service.py#L486)
 
 **API & admin**
 
 - `GET /unity-dialogues/search`
-  [`unity_dialogues.py:357`](../../api/routers/unity_dialogues.py#L357)
+  [`unity_dialogues.py:357`](../../../../../api/routers/unity_dialogues.py#L357)
 
 - Reindex 202 + stats admin
-  [`admin.py:174`](../../api/routers/admin.py#L174)
+  [`admin.py:174`](../../../../../api/routers/admin.py#L174)
 
 **Frontend**
 
 - Debounce + FTS aligné sur query
-  [`useDialogueListData.ts:141`](../../frontend/src/hooks/useDialogueListData.ts#L141)
+  [`useDialogueListData.ts:141`](../../../../../frontend/src/hooks/useDialogueListData.ts#L141)
 
 - Panneau admin index
-  [`SearchIndexPanel.tsx:1`](../../frontend/src/components/admin/SearchIndexPanel.tsx#L1)
+  [`SearchIndexPanel.tsx:1`](../../../../../frontend/src/components/admin/SearchIndexPanel.tsx#L1)
 
 **Tests**
 
 - Matrice API search / reindex
-  [`test_dialogue_search.py:1`](../../tests/api/test_dialogue_search.py#L1)
+  [`test_dialogue_search.py:1`](../../../../../tests/api/test_dialogue_search.py#L1)
+
+## Critères de l'épic (epics v6, epic-08.md)
+
+As a **utilisateur recherchant des dialogues**,
+I want **que la recherche soit rapide même avec 1000+ dialogues**,
+So that **je peux trouver des dialogues instantanément sans attendre plusieurs secondes**.
+
+**Acceptance Criteria:**
+
+**Given** le système contient 1000+ dialogues
+**When** je lance une recherche
+**Then** la recherche se termine en <200ms (NFR-P3)
+**And** les résultats sont affichés instantanément
+
+**Given** les dialogues sont indexés
+**When** un nouveau dialogue est créé
+**Then** le dialogue est automatiquement ajouté à l'index de recherche
+**And** il devient immédiatement recherchable
+
+**Given** un dialogue est modifié (nom, métadonnées)
+**When** le dialogue est sauvegardé
+**Then** l'index est automatiquement mis à jour
+**And** la recherche reflète les modifications immédiatement
+
+**Given** un dialogue est supprimé
+**When** le dialogue est supprimé
+**Then** le dialogue est retiré de l'index
+**And** il n'apparaît plus dans les résultats de recherche
+
+**Given** l'index est corrompu ou obsolète
+**When** je détecte un problème de recherche
+**Then** je peux forcer une réindexation complète (bouton "Réindexer" admin)
+**And** la réindexation se fait en arrière-plan sans bloquer l'application
+
+**Given** je consulte les statistiques de l'index
+**When** j'ouvre "Statistiques recherche" (admin)
+**Then** je vois : nombre dialogues indexés, dernière mise à jour, taille index
+**And** je peux voir les performances de recherche (temps moyen, requêtes récentes)
+
+**Technical Requirements:**
+- Backend : Service `DialogueIndexService` avec indexation automatique (création, modification, suppression)
+- Index : Utiliser moteur de recherche (ex: Whoosh, Elasticsearch, ou SQL full-text search selon scale)
+- Indexation : Indexer champs : nom, personnages, lieux, thèmes, métadonnées (tags, description)
+- Performance : Index en mémoire ou disque rapide (SSD), requêtes optimisées pour <200ms
+- Auto-update : Écouter événements création/modification/suppression dialogues pour mise à jour index
+- Réindexation : Endpoint `/api/v1/admin/reindex` (POST) pour réindexation complète (admin uniquement)
+- Tests : Unit (indexation logique), Integration (API search performance), E2E (recherche 1000+ dialogues)
+
+**References:** FR85 (indexation 1000+), Story 8.2 (recherche), NFR-P3 (API Response <200ms), NFR-SC1 (Dialogue Storage Scalability 1000+)
+
+---

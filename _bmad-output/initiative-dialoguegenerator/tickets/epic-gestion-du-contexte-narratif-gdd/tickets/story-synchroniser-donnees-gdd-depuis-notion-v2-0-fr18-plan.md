@@ -1,3 +1,11 @@
+---
+title: Synchroniser données GDD depuis Notion (V2.0+) (FR18)
+type: feature
+ticket: 8
+created: '2026-03-26'
+status: done
+---
+
 # Story 3.8 : Synchroniser les données GDD depuis Notion (V2.0+) (FR18)
 
 Status: done
@@ -80,9 +88,9 @@ so that **j’utilise les dernières versions du lore sans copier à la main dep
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-03.md` — Story 3.8, FR18, NFR-I3]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md` — Story 3.8, FR18, NFR-I3]
 - [Source: `docs/deployment/DATA_MAINTENANCE.md` — état actuel maintenance manuelle `data/GDD_categories/`]
-- [Source: `_bmad-output/planning-artifacts/prd/non-functional-requirements.md` — NFR-I3 Notion Integration]
+- [Source: `_bmad-output/initiative-dialoguegenerator/prd/non-functional-requirements.md` — NFR-I3 Notion Integration]
 - [Source: `_bmad-output/project-context.md` — stack, interdiction secrets, Structure API]
 
 ## Technical Requirements (rappel épic — adapté au repo)
@@ -177,7 +185,7 @@ Composer / Amelia (dev-story workflow)
 - `frontend/src/components/generation/GddNotionSyncSection.tsx`
 - `frontend/src/components/generation/GddNotionSyncSection.test.tsx`
 - `frontend/src/components/generation/VocabularyGuidesTab.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ## Senior Developer Review (AI)
 
@@ -195,3 +203,50 @@ Composer / Amelia (dev-story workflow)
 
 - **Statut** : done  
 - **Note** : Code review automatique + correctifs intégrés ; smoke : onglet génération → vocabulaire/guides → section sync GDD Notion.
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **synchroniser les données GDD depuis Notion automatiquement**,
+So that **je peux utiliser les dernières versions du GDD sans import manuel**.
+
+**Acceptance Criteria:**
+
+**Given** la synchronisation Notion est configurée (V2.0+)
+**When** je configure la connexion Notion (token API, database ID)
+**Then** la connexion est testée et validée
+**And** les paramètres de sync sont sauvegardés (fréquence, types d'entités à sync)
+
+**Given** la synchronisation est activée
+**When** la période de sync est atteinte (ex: toutes les heures)
+**Then** le système synchronise automatiquement les données GDD depuis Notion
+**And** un log de sync s'affiche "Sync Notion terminée - X entités mises à jour"
+
+**Given** des entités GDD sont modifiées dans Notion
+**When** la synchronisation se déclenche
+**Then** les entités modifiées sont détectées (comparaison timestamps)
+**And** seules les entités modifiées sont mises à jour (pas de re-sync complet)
+
+**Given** une synchronisation échoue (erreur API Notion)
+**When** l'erreur se produit
+**Then** un message d'erreur s'affiche "Sync Notion échouée - [raison]"
+**And** les données GDD existantes restent disponibles (pas de corruption)
+**And** la prochaine sync est retentée automatiquement (retry avec backoff)
+
+**Given** je lance une synchronisation manuelle
+**When** je clique sur "Synchroniser maintenant"
+**Then** la synchronisation se lance immédiatement (pas d'attente période)
+**And** un indicateur de progression s'affiche "Synchronisation en cours..."
+
+**Technical Requirements:**
+- Backend : Service `NotionSyncService` avec méthode `syncFromNotion(databaseId, token)` pour synchronisation
+- API Notion : Utiliser Notion API (MCP tools ou SDK) pour récupérer données bases de données
+- Scheduler : Tâche périodique (cron ou background worker) pour sync automatique
+- Détection changements : Comparaison timestamps Notion `last_edited_time` vs cache local
+- Cache : Stockage données GDD synchronisées dans `data/GDD_synced/` avec métadonnées sync
+- Logs : Événements sync dans `data/logs/sync-notion.log` avec timestamps + résultats
+- Tests : Unit (sync logique), Integration (API Notion), E2E (workflow sync)
+
+**References:** FR18 (sync Notion V2.0+), NFR-I3 (Notion Integration), Story 3.9 (update GDD sans régénérer)
+
+---

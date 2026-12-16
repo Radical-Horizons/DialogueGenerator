@@ -1,3 +1,12 @@
+---
+epic: epic-implementation-adr-008-pipeline
+date: '2026-03-06'
+---
+
+# Rétrospective — Implémentation ADR-008 – Pipeline document canonique Unity JSON
+
+## epic-16-retro-2026-03-06.md (v6)
+
 # Rétrospective Epic 16: Implémentation ADR-008 – Pipeline document canonique Unity JSON
 
 **Date :** 2026-03-06  

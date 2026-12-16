@@ -1,0 +1,149 @@
+# Édition in-situ du dialogue dans le nœud — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Densité adaptative, réplique intégrale et titre rendu (FR123)"
+description = "Il existe : voir la réplique PNJ en entier et le titre du nœud que je travaille, sans que le graphe entier devienne illisible."
+verify = "le nœud affiche la densité résumé conforme à la maquette 2026 — speaker, réplique abrégée, N RÉPONSES · N flags"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-1-densite-adaptative-replique-integrale-et-titre-rendu-fr123"
+notes = ["Dropped: 18-1-densite-adaptative-replique-integrale-et-titre-rendu-fr123 — remplacée, non implémentée (tableau v6) ; décision du 2026-12-16, migration Q4."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Réponses PJ affichées en lignes dans le nœud (FR124 — lecture)"
+description = "Il existe : lire le texte de chaque réponse joueur directement dans le nœud déplié."
+verify = "chaque réponse apparaît comme une ligne du corps du nœud, dans l'ordre de choices[]"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-2-reponses-pj-affichees-en-lignes-dans-le-noeud-fr124"
+notes = ["Dropped: 18-2-reponses-pj-affichees-en-lignes-dans-le-noeud-fr124 — remplacée, non implémentée (tableau v6) ; décision du 2026-12-16, migration Q4."]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Synchro descendante store → panneau sur les champs texte (FR127)"
+description = "Il existe : que ce que j'écris dans le nœud ne soit jamais écrasé par le panneau de droite."
+verify = "le formulaire du panneau est resynchronisé depuis le store — l'empreinte de resync couvre désormais line, speaker, title et choices[].text"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-3-synchro-descendante-store-vers-panneau-sur-les-champs-texte-fr127"
+notes = ["Dropped: 18-3-synchro-descendante-store-vers-panneau-sur-les-champs-texte-fr127 — remplacée, non implémentée (tableau v6) ; décision du 2026-12-16, migration Q4."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Annulation — `updateNode` transactionnel et coalescence d'undo (FR126)"
+description = "Il existe : pouvoir défaire ce que je viens d'écrire."
+verify = "elle passe par runGraphTransaction et produit une entrée dans la pile undo"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-4-annulation-updatenode-transactionnel-et-coalescence-undo-fr126"
+
+[[entry]]
+id = "5a"
+type = "story"
+title = "Champ d'écriture seul, testé hors graphe (FR122, FR126) — tranche 1 bis d'Epic 20"
+description = "Il existe : un champ d'écriture unique, sûr et accessible, avant de le poser dans la carte et dans le Script."
+verify = "c'est un <textarea> auto-grandissant non contrôlé (D4), pas un contentEditable"
+covers = ["R1", "R2", "R3", "R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-5a-champ-decriture-seul-teste-hors-graphe-fr122-fr126"
+
+[[entry]]
+id = "5b"
+type = "story"
+title = "Monter le champ dans le bloc de script et la carte, verrouiller le panneau (FR122, FR126, FR127) — tranche 2 d'Epic 20"
+description = "Il existe : cliquer dans une réplique du Script ou d'une carte et écrire aussitôt."
+verify = "le champ de 18.5a se monte, curseur à la position cliquée, et je peux écrire"
+covers = ["R1", "R2", "R3", "R4", "R5", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-5b-monter-le-champ-dans-le-bloc-et-la-carte-verrouiller-le-panneau-fr122-fr127"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Éditer le texte des réponses PJ dans le nœud (FR124, FR126)"
+description = "Il existe : écrire le texte de chaque réponse joueur directement sur sa ligne dans le nœud."
+verify = "le champ de 18.5a s'y monte, curseur à la position cliquée, et je peux écrire, selon les mêmes règles qu'en 18.5a et 18.5b"
+covers = ["R3", "R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-6-editer-le-texte-des-reponses-pj-dans-le-noeud-fr124-fr126"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Éditer le speaker et le titre dans le nœud (FR125, FR126)"
+description = "Il existe : corriger qui parle et le titre du nœud sans quitter le canvas."
+verify = "je peux l'éditer sur place, selon les mêmes règles qu'en 18.5a et 18.5b"
+covers = ["R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-7-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-fr126"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Indicateur de synchronisation et annonce accessible (UX-DR4)"
+description = "Il existe : un signal permanent et honnête me disant que mon texte est enregistré."
+verify = "l'indicateur existant (GraphSaveStatusIndicator, libellés mono) affiche « ENREGISTRÉ · hh:mm », visible sans action — composant réutilisé, pas un second"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-8-indicateur-de-synchronisation-et-annonce-accessible-ux-dr4"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Clavier — pattern composite, focus visible, curseur à la création (FR128, FR122)"
+description = "Il existe : entrer dans un nœud, enchaîner ses champs, en sortir, et commencer à écrire dès qu'un nœud est créé."
+verify = "le focus navigue entre cartes — une carte = un seul arrêt de tabulation — dans un ordre stable, documenté et testé (rang du flux gauche → droite, puis ordre vertical) ; cette story implémente ce comportement (absorbe 14.1)"
+covers = ["R1", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-9-clavier-pattern-composite-focus-visible-curseur-a-la-creation-fr128"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Édition in-situ au tactile sur viewport étroit (FR128)"
+description = "Il existe : corriger une réplique ou une réponse au doigt."
+verify = "l'édition s'active et le clavier logiciel s'ouvre"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-10-edition-in-situ-au-tactile-sur-viewport-etroit-fr128"
+notes = ["Dropped: 18-10-edition-in-situ-au-tactile-sur-viewport-etroit-fr128 — remplacée, non implémentée (tableau v6) ; décision du 2026-12-16, migration Q4."]
+
+[[entry]]
+id = 11
+type = "story"
+title = "Non-régression — perf, export, sélection multiple, nœuds pending"
+description = "Il existe : que l'édition in-situ ne casse rien de ce qui marche aujourd'hui."
+verify = "p95 load < 3 s, p95 drag < 200 ms et p95 frappe < 100 ms (palier confort de docs/architecture/adr-008-perf-targets.md)"
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "18-11-non-regression-perf-export-selection-multiple-noeuds-pending"

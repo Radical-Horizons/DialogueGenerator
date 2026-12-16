@@ -1,3 +1,11 @@
+---
+title: Exporter dialogue single vers format Unity JSON (FR49)
+type: feature
+ticket: 1
+created: '2026-06-18'
+status: done
+---
+
 # Story 5.1: Exporter dialogue single vers format Unity JSON (FR49)
 
 Status: done
@@ -106,9 +114,9 @@ so that **je peux intégrer le dialogue dans Unity sans erreurs de format**.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-05.md` — Story 5.1, contexte GDD Alteir]
-- [Source: `_bmad-output/implementation-artifacts/4-13-valider-conformité-schéma-json-unity-100-fr48.md` — validate-schema, SchemaValidationPanel]
-- [Source: `_bmad-output/implementation-artifacts/4-14-refactorer-api-routers-graph-dette-technique.md` — routers split, handlers ≤ 30 L]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-05.md` — Story 5.1, contexte GDD Alteir]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-valider-conformite-schema-json-unity-100-fr48-plan.md` — validate-schema, SchemaValidationPanel]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-refactorer-api-routers-graph-py-decoupage-en-plan.md` — routers split, handlers ≤ 30 L]
 - [Source: `services/unity_dialogue_export_service.py` — write_unity_dialogue_to_file, ADR-006]
 - [Source: `api/routers/graph_io.py` — save-and-write]
 - [Source: `api/routers/graph_validation.py` — validate-schema]
@@ -171,7 +179,7 @@ claude-4.6-sonnet-medium-thinking (Cursor Agent)
 - `tests/api/test_unity_export_story_5_1.py` (new)
 - `tests/api/test_graph_crud.py` (modified — fixture schéma v1.2.0)
 - `e2e/graph-small-dialogue-unity-export.spec.ts` (modified — flux API Story 5.1)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modified)
 
 ## Story Completion Status
 
@@ -209,3 +217,58 @@ claude-4.6-sonnet-medium-thinking (Cursor Agent)
 
 - 2026-06-16 : Code review — fix seq skip export, tests AC#4 pytest + export répété Vitest (Amelia)
 - 2026-06-16 : Story 5.1 implémentée — flux export validate → save-and-write, validateur aligné 4.13, tests GDD + blocage export (Amelia / dev-story)
+
+## Critères de l'épic (epics v6, epic-05.md)
+
+As a **utilisateur créant des dialogues**,
+I want **exporter un dialogue unique vers le format Unity JSON**,
+So that **je peux intégrer le dialogue dans Unity sans erreurs de format**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue complet avec nœuds et connexions
+**When** je clique sur "Exporter vers Unity"
+**Then** le dialogue est converti au format Unity JSON strict
+**And** la validation schéma Unity est automatiquement exécutée avant export (voir Story 4.13)
+**And** l'export se termine en <200ms (NFR-P3)
+
+**Given** la validation schéma échoue (erreurs détectées)
+**When** je tente d'exporter
+**Then** l'export est bloqué avec message "Erreurs de validation détectées - corriger avant export"
+**And** la liste des erreurs est affichée avec navigation vers nœuds concernés
+**And** je peux corriger les erreurs et réessayer l'export
+
+**Given** la validation schéma réussit (100% conforme)
+**When** l'export est lancé
+**Then** le fichier JSON Unity est généré avec nom basé sur le titre du dialogue (slug)
+**And** le fichier est sauvegardé dans le répertoire Unity configuré (voir Story 5.2)
+**And** un message de succès s'affiche "Dialogue exporté : [filename].json"
+
+**Given** je configure le chemin Unity dans les paramètres
+**When** le chemin est configuré
+**Then** le chemin est sauvegardé et utilisé pour tous les exports
+**And** le répertoire est créé automatiquement s'il n'existe pas
+
+**Given** un dialogue contient des flags (bool/compteur/enum), conditions de réputation ou tests de caractéristiques (voir Epic 9 + GDD Alteir)
+**When** l'export est lancé
+**Then** chaque nœud inclut ses `conditions[]` et `actions[]` sérialisés selon le type GDD (bool, compteur, enum, reputation, skill_check)
+**And** les agrégats de réputation sont exportés en valeur entière (le tier dynamique n'est jamais stocké dans le JSON Unity)
+**And** les nœuds cut-scene (`nodeType: "cutscene"`) et exploration de souvenir (`nodeType: "memory_exploration"`) sont exportés avec leur structure spécifique
+
+**Technical Requirements:**
+
+- Backend : Endpoint `/api/v1/dialogues/unity/export` (POST) avec conversion graphe → Unity JSON (existant)
+- Service : `GraphConversionService.graph_to_unity_json()` (existant) convertit ReactFlow → Unity
+- Validation : Intégration avec Story 4.13 (validation schéma) avant export
+- Format : JSON Unity strict — tableau de `UnityDialogueNode` avec `conditions[]`, `actions[]`, `choices[]`, `nodeType`, `skillCheckConfig` optionnel
+- Sérialisation flags : 3 types GDD (bool/compteur/enum) sérialisés avec opérateurs distincts (voir section GDD ci-dessus)
+- Réputation : Valeur agrégée entière uniquement (tier dynamique jamais stocké)
+- Nœuds spéciaux : `nodeType` "cutscene" / "memory_exploration" exportés avec structure dédiée
+- Warnings export : Seuils GDD dépassés (~1000 nœuds, ~10 flags/PNJ, ~3 compteurs/PNJ) → warnings non-bloquants dans logs
+- Frontend : Bouton "Exporter vers Unity" dans `GraphEditor.tsx` avec confirmation
+- Stockage : Fichier JSON sauvegardé dans répertoire Unity configuré (`unity_dialogues_path`)
+- Tests : Unit (conversion format incluant flags/réputation/skill_check), Integration (API export), E2E (workflow export complet)
+
+**References:** FR49 (export single dialogue), Story 4.13 (validation schéma), NFR-I1 (Unity Export 100% valid), NFR-P3 (API Response <200ms)
+
+---

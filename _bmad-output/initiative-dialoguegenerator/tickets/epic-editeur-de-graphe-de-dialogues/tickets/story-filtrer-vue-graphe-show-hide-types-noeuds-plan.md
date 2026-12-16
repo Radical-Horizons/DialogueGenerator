@@ -1,3 +1,11 @@
+---
+title: Filtrer vue graphe (show/hide types nœuds, speakers) (FR30)
+type: feature
+ticket: 9
+created: '2026-03-12'
+status: done
+---
+
 # Story 2.9: Filtrer vue graphe (show/hide types nœuds, speakers) (FR30)
 
 Status: done
@@ -134,10 +142,10 @@ so that **je peux me concentrer sur des parties spécifiques du dialogue sans di
 
 ### Project Context Reference
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.9] — Story 2.9 complète, AC, contraintes techniques, FR30.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.9] — Story 2.9 complète, AC, contraintes techniques, FR30.
 - [Source: frontend/src/components/graph/GraphCanvas.tsx l.120-243] — `storeNodes`, `storeEdges`, `useMemo` de dérivation enrichie, pattern `validationErrors` filter.
 - [Source: frontend/src/store/slices/uiSlice.ts] — `setFilters` / `graphFilters` à ajouter dans ce fichier (pattern 2.8 : `jumpToNode`, `findNodesByQuery`).
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — GraphCanvas controlled mode ; filtrage node/edge uniquement côté dérivation, jamais modification du store.
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — GraphCanvas controlled mode ; filtrage node/edge uniquement côté dérivation, jamais modification du store.
 
 ## Dev Agent Record
 
@@ -179,3 +187,56 @@ so that **je peux me concentrer sur des parties spécifiques du dialogue sans di
 |------|--------|--------------|
 | (implémentation) | Dev Agent | Story 2.9 implémentée (graphFilters, GraphFiltersPanel, GraphCanvas filtrage, Actions → Filtres, Ctrl+Shift+F). |
 | 2026-03-12 | AI Code Review | Revu adversarial ; correctifs : tests TDD 3.1 et 4.1 ajoutés, focus return à la fermeture panneau ; statut → done. |
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **filtrer la vue du graphe (afficher/masquer types de nœuds, speakers)**,
+So that **je peux me concentrer sur des parties spécifiques du dialogue sans distraction**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** j'ouvre le panneau "Filtres" (bouton ou menu)
+**Then** des options de filtrage s'affichent : types de nœuds (dialogue/test/end), speakers, tags
+
+**Given** je désactive le filtre "Test Nodes"
+**When** le filtre est appliqué
+**Then** tous les nœuds de type "test" sont masqués du graphe
+**And** les connexions vers/depuis ces nœuds sont également masquées
+**And** un indicateur "3 nœuds masqués" s'affiche
+
+**Given** je filtre par speaker (ex: "Afficher uniquement Akthar")
+**When** le filtre est appliqué
+**Then** seuls les nœuds avec speaker "Akthar" sont visibles
+**And** tous les autres nœuds sont masqués
+**And** les connexions entre nœuds visibles restent affichées
+
+**Given** je combine plusieurs filtres (types + speakers)
+**When** j'applique "Dialogue nodes" ET "Speaker: Akthar"
+**Then** seuls les nœuds dialogue avec speaker Akthar sont visibles
+**And** les filtres sont appliqués en temps réel (pas besoin de valider)
+
+**Given** je réinitialise les filtres
+**When** je clique sur "Réinitialiser filtres"
+**Then** tous les nœuds redeviennent visibles
+**And** les filtres sont effacés
+
+**Technical Requirements:**
+- Frontend : **CRÉER** composant `GraphFiltersPanel.tsx` dans `frontend/src/components/graph/` — checkboxes types nœuds + dropdown speakers extraits de `state.nodes`
+- Store : **CRÉER** état `graphFilters` + action `useGraphStore.setFilters(filters)` dans `graphStore.ts` — état filtres (types visibles, speakers autorisés)
+- Filtrage : **ÉTENDRE** `GraphCanvas.tsx` — dériver `filteredNodes` et `filteredEdges` depuis les nodes/edges du store avant le `useMemo` de rendu (même pattern que le filtrage `validationErrors` déjà présent)
+- Connexions masquées : Filtrer les edges dont `source` ou `target` est un nœud masqué
+- Indicateur : Badge "X nœuds masqués" dans `GraphFiltersPanel.tsx`
+- Tests : Unit (logique setFilters), Integration (filtres dans GraphCanvas), E2E (workflow filtres)
+
+**Dev Notes:**
+- CRÉER `GraphFiltersPanel.tsx` et l'état `graphFilters` dans `graphStore.ts`.
+- ÉTENDRE `GraphCanvas.tsx` : le filtrage de nodes doit s'intercaler avant la dérivation des nodes enrichis (entre `storeNodes` et le `useMemo` de rendu) — exactement comme le `validationErrors` filter existant ligne 139.
+- Aucun appel backend nécessaire : filtrage 100% client.
+
+**Objectif US (vérification existant):** **Nouvelle fonctionnalité.** Aucun panneau de filtres (types nœuds, speakers) ni état `graphFilters` aujourd’hui. Filtrage 100 % client à créer.
+
+**References:** FR30 (filtrer vue graphe), Story 2.7 (recherche), Story 2.11 (sélection multiple)
+
+---

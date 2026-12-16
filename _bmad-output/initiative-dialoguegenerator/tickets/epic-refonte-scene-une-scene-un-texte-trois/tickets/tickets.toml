@@ -1,0 +1,337 @@
+# Refonte « Scène » — une scène, un texte, trois vues — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Conversion texte ↔ blocs et export golden en CI — 2 sessions"
+description = "Il existe : que mes répliques s'affichent mises en forme sans que le texte stocké change, afin que l'export Unity reste identique. (A3, NFR-I1, NFR-R3)."
+verify = "chaque chaîne est identique octet pour octet"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-1-conversion-texte-blocs-et-export-golden-en-ci"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Preuve de performance — cartes 360 px, flux LR, paliers de zoom — 2 sessions"
+description = "Il existe : prouver la tenue du graphe à cartes de texte avant d'engager la tranche 2. (A9, A10, NFR-P1, NFR-P4)."
+verify = "c'est l'application React Flow réelle, cartes de texte activées par un drapeau local (uiLayoutStore, désactivé par défaut) — pas une page à part ni un board .dc.html — pour que la mesure porte sur le vrai GraphCanvas, le vrai store et la vraie projection"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-2-preuve-de-performance-cartes-360-flux-lr-paliers"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Tokens en variables CSS, thème Nuit seul — 1 session"
+description = "Il existe : des tokens en variables CSS, afin que Papier (20.16) ne soit qu'un jeu de valeurs. (A8, NFR-A2)."
+verify = "chaque token est publié en variable sur :root"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-3-tokens-en-variables-css-theme-nuit"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Fiche de scène dans le document — 3 sessions"
+description = "Il existe : que chaque scène garde ses personnages et son contexte, afin qu'une suite ne parle jamais avec le PNJ d'une autre scène. (FR131, A1, README § 7 « Fiche de scène », § 13, board Fiche)."
+verify = "la fiche est déduite une fois (resolveGraphGenerationDramatis), affichée avec la mention « déduite — vérifier », et enregistrée seulement quand l'auteur la touche ou génère"
+covers = ["R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-4-fiche-de-scene-dans-le-document-fr131"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Enveloppe — en-tête, classeur, barre de vue, barre d'état — 4 sessions"
+description = "Il existe : un seul écran par scène."
+verify = "en-tête, classeur (252 px, rail sous 1280 px), barre de vue SCRIPT / GRAPHE / JOUER et barre d'état sont visibles ; ALT+1/2/3 changent de vue sans déplacer le classeur ni la fiche"
+covers = ["R16"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-5-enveloppe-entete-classeur-barre-de-vue-barre-detat-fr137"
+
+[[entry]]
+id = 28
+type = "story"
+title = "Reprise du journal après plantage — 1 session (estimation)"
+description = "Il existe : retrouver ce que j'ai écrit quand le navigateur plante ou se ferme avant l'enregistrement, afin que « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) dise vrai au-delà de l'onglet ouvert."
+verify = "l'app le dit et propose de reprendre ces modifications ou de les écarter — jamais de reprise ni de rejet en silence ; reprendre les applique comme une modification ordinaire (annulable, enregistrée par l'autosave), écarter vide le pending"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-28-reprise-du-journal-apres-plantage"
+
+[[entry]]
+id = 25
+type = "story"
+title = "Tiroir Contexte, écran Fiches du GDD, palette — 3,5 sessions (estimation)"
+description = "Il existe : voir ce que le modèle saura et retrouver le GDD sans la page Générer, afin que son retrait (20.11) ne me fasse perdre aucune fonction. (FR131, FR133, FR137, README § 7, § 13, boards Contexte, Fiches, Palette)."
+verify = "le tiroir Contexte (380 px, ÉCHAP ferme et rend le focus) montre les tokens par section, le budget (AUTO par défaut), le modèle, le raisonnement, l'estimation en tokens et en € et « voir le prompt », comme sur le board Contexte ; « retirer » et « + Ajouter une fiche @ » modifient la fiche de scène (PNJ et PJ ne se retirent pas ici). Un nouvel endpoint « aperçu du prompt » (sections, tokens, texte, issu de GraphPromptContextFactory, figurant du serveur compris) le nourrit, sans recalcul côté front ; « la prochaine suite » est celle du nœud ou de la réponse sélectionnés, sinon de l'ouverture"
+covers = ["R10", "R12", "R16"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-25-tiroir-contexte-fiches-du-gdd-palette"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Vue Script — 3 sessions"
+description = "Il existe : lire et écrire un chemin de ma scène comme un scénario. (FR132, A4, README § 7 « Bloc de script », § 8, board Main)."
+verify = "le Script affiche le chemin suivi depuis l'ouverture, réplique en serif, didascalies mises en forme (20.1) et à la ligne (comme partout en lecture), réponses avec leur état mono (README § 6)"
+covers = ["R11"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-6-vue-script-fr132"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Graphe — cartes de texte et flux gauche → droite — 2 sessions"
+description = "Il existe : lire les répliques dans le graphe sans ouvrir de panneau. (FR136, A9, A10, README § 7 « Carte de réplique », boards Graphe, Carte, Paliers)."
+verify = "il est redisposé de gauche à droite (dagre LR) et les positions précédentes sont conservées dans le layout (retour par « Disposer ▾ »)"
+covers = ["R15"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-7-graphe-cartes-de-texte-et-flux-gauche-droite-fr136"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Tests en sorties et liens hors champ — 2,5 sessions (estimation)"
+description = "Il existe : voir les 4 issues d'un test comme sorties de la réponse. (FR136, A9, board Graphe)."
+verify = "ses 4 issues (É. CRIT, ÉCHEC, RÉUSSITE, R. CRIT) sont 4 handles colorés de la réponse ; plus aucun TestNode n'est rendu sur les cartes de la scène (il reste dans le store, dérivé de la réponse, et à l'écran dans la section Graphe de /) ; testNodeSync.ts et l'export sont inchangés (fixtures 20.1)"
+covers = ["R15"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-8-tests-en-sorties-et-liens-hors-champ-fr136"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Lentille technique et popovers ancrés — 1,5 session"
+description = "Il existe : la technique à un geste, sans panneau. (FR136, README § 7 « Puce mécanique », § 8, boards Technique, Graphe)."
+verify = "la lentille Technique s'active (conditions, effets, flags, ids, tags de nœud, badge GDD↑, COND.) ; L ou la bascule cliquable la retire. Réplique sur 2 lignes sans mise en forme, réponses sur 1 ligne, pied « ENTRÉE / POSE ». L ne sert qu'à la lentille"
+covers = ["R15"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-9-lentille-technique-et-popovers-ancres-fr136"
+
+[[entry]]
+id = 10
+type = "story"
+title = "États transverses — 1 session"
+description = "Il existe : que l'app me dise toujours ce qui se passe. (NFR-R3, board Etats)."
+verify = "le Script et le Graphe sont en lecture avec le bandeau du board Etats, « LECTURE SEULE · MODE INVITÉ — Se connecter pour écrire », « LECTURE SEULE » en barre d'état et « Connexion requise pour écrire la suite » à la place de l'emplacement ; aucun champ n'est monté (règle guestfirstauth.md)"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-10-etats-transverses"
+
+[[entry]]
+id = 24
+type = "story"
+title = "Jouer — 3,5 sessions (estimation)"
+description = "Il existe : jouer ma scène comme le joueur la vivra."
+verify = "la partie démarre à l'ouverture, répliques mises en forme par parse (20.1), sans champ d'écriture monté ; le moteur est celui de l'aperçu de scénario existant (scenarioPlaythroughEngine.ts, useScenarioPlaythrough.ts), réutilisé et étendu, non réécrit"
+covers = ["R25"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-24-jouer-fr146"
+
+[[entry]]
+id = 26
+type = "story"
+title = "Accueil — 3 sessions (estimation)"
+description = "Il existe : retrouver mes scènes et reprendre où j'en étais, sans perdre ce que la liste actuelle sait faire. (README § 5, § 13, boards Bibliotheque, Ambiance écran accueil)."
+verify = "l'Accueil s'affiche comme sur le board Bibliotheque : « Scènes », les totaux « n SCÈNES · n RÉPLIQUES · n SUITES À ÉCRIRE », « Nouvelle scène ALT+N », et par scène son titre, un extrait, ses comptes (répliques, à valider, suites à écrire, réponses vides), sa date et sa distribution ; un filtre sans résultat dit « Aucune scène ne correspond » avec « Retirer les filtres »"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-26-accueil-scenes-reprise-et-fonctions-de-liste"
+
+[[entry]]
+id = 27
+type = "story"
+title = "Réglages — 3 sessions (estimation)"
+description = "Il existe : retrouver chaque réglage à une place, afin que le retrait de la page Générer et de la modale Options ne me fasse rien perdre. (README § 13, boards Reglages, Etats)."
+verify = "les sections du board sont là — Apparence, Modèles et budget, Notion et GDD, Raccourcis, Compte —, chaque réglage s'applique et s'enregistre seul, sans bouton Enregistrer ; Apparence n'apparaît qu'avec 20.16 ; l'Administration reste inchangée, liée depuis Compte"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-27-reglages-voix-et-templates"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Emplacement à écrire et options sur place — 5 sessions (estimation)"
+description = "Il existe : générer la suite là où elle manque. (FR133, FR134, A5, README § 7, boards Generer, Gestes)."
+verify = "un emplacement « à écrire » l'attend ; on peut y taper directement"
+covers = ["R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-11-emplacement-a-ecrire-et-options-sur-place-fr133-fr134"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Remplir et revoir en série — 5 sessions (estimation)"
+description = "remplir toutes les suites d'un niveau d'un coup puis les revoir\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** remplir toutes les suites d'un niveau d'un coup puis les revoir, **afin de**\ntenir l'arbre exponentiel. (FR141, A13, README § 7 « Tiroir Lot », board `Lot`)\n\n- **Given** une portée (réponse, réplique, niveau, scène), **Then** le tiroir Lot affiche le nombre d'emplacements,\n  les exclusions (réponses vides, répliques jamais atteintes, qui se recouvrent sur 5 emplacements dans la scène du\n  forgeron) et le coût total estimé **avant** tout appel ; les portées sont calculées côté serveur à partir des jobs\n  FR87/FR88.\n- **Given** le tiroir, **Then** on y entre par « Remplir les suites › » ou « n SUITES À ÉCRIRE » (CTRL+MAJ+↵),\n  CTRL+↵ lance et reprend ; quatre portées (réponse, réplique, niveau 1, scène), filtre « Profondeur maximale 0/1/2 »,\n  suites « MARQUÉES DANS LE SCRIPT », modèle et tokens, « Interrompre » et « Abandonner le lot » ; les fins voulues\n  sont exclues. La barre de lot de la sélection multiple actuelle (supprimer, taguer, valider) reste.\n- **Given** un lot, **Then** chaque réplique créée arrive À VALIDER.\n- **Lot serveur** (ajouté le 2026-11-28) : le job travaille par **emplacement** (parent, réponse, issue) et non par\n  parent, sans le plancher de 10 parents ; il porte les portées et les filtres ; ses résultats sont appliqués au fil de\n  l'eau, arrivent À VALIDER et sont retrouvés au rechargement — fermer l'application n'arrête ni ne perd rien\n  (aujourd'hui l'identifiant du job n'est pas persisté et les nœuds ne sont posés qu'à la fin).\n- **Prérequis** : les deux défauts relevés à l'audit sont corrigés avant — un test déjà rempli ne doit être ni\n  régénéré ni repayé (`graph_generation_service.py`), et le contrôle de budget des lots ne doit plus compter un forfait\n  par parent. Une session y travaille depuis le 2026-11-28.\n- **Given** les exclusions, **Then** elles ont une seule définition : le serveur les calcule et le front les affiche\n  telles quelles ; si le front doit les calculer aussi (diagnostics A6), un test miroir garde les deux alignés, comme\n  `services/dialogue_path_context.py` et `frontend/src/utils/dialoguePathContext.ts`.\n- **Given** un lot, **Then** aucun appel ne part avant la confirmation, qui affiche toujours le coût total estimé ;\n  aucun seuil en euros n'est ajouté ; un lot dont l'estimation dépasse le budget restant est refusé avant tout appel\n  (gouvernance de coût existante, 429), avec sa raison ; le refus se calcule sur la même estimation que celle affichée\n  (emplacements × `estimate-cost`), pas sur le forfait actuel par parent.\n- **Given** un lot lancé, **Then** la progression vit dans la barre d'état ; on continue d'écrire pendant le lot.\n- **Given** un redémarrage du serveur pendant le lot, **Then** le job est `interrupted` et « Reprendre » ne refait\n  que les emplacements restants (FR87/FR88, étendus ci-dessus).\n- **Given** un lot fini, **When** on ouvre la revue en série, **Then** J / K / G / R parcourent, gardent, rejettent ;\n  « TAB · À VALIDER SUIVANTE », « Réécrire CTRL+K » (réplique entière) et la correction au clic y sont disponibles.\n- Les tests recalculent les comptes de la scène du forgeron, jamais recopiés du README."
+verify = "le tiroir Lot affiche le nombre d'emplacements, les exclusions (réponses vides, répliques jamais atteintes, qui se recouvrent sur 5 emplacements dans la scène du forgeron) et le coût total estimé avant tout appel ; les portées sont calculées côté serveur à partir des jobs FR87/FR88"
+covers = ["R20"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-12-remplir-et-revoir-en-serie-fr141"
+
+[[entry]]
+id = 13
+type = "story"
+title = "Réécrire une sélection — 2 sessions"
+description = "demander une réécriture d'un passage sans quitter le texte. (FR135, A5, board Reecrire)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** demander une réécriture d'un passage sans quitter le texte. (FR135, A5, board\n`Reecrire`)\n\n- **Given** un passage sélectionné, **When** on presse CTRL+K et tape une consigne, **Then**\n  `POST …/graph/rewrite-span` (nouveau, `GraphPromptContextFactory`) renvoie **trois** passages, montrés un à un en\n  diff dans le texte ; ↵ lance et relance, l'estimation s'affiche avant, « Réessayer » est proposé.\n- **Given** une sélection faite dans le `<textarea>` brut (D4), **When** on presse CTRL+K, **Then** le champ est\n  quitté, la plage brute est projetée sur le rendu grâce aux positions `start`/`end` de `parse` (20.1), et le diff\n  s'affiche dans le bloc rendu (un `<textarea>` n'affiche pas de diff stylé). Sans sélection, CTRL+K ouvre la palette\n  (`ctrl+k` est déjà dans `allowedInInputs`).\n- **Then** pendant le diff, TAB accepte, CTRL+→ accepte le changement suivant, ÉCHAP refuse : TAB et CTRL+→\n  appartiennent au diff ; `‹ 1/3 ›` entre propositions ; CTRL+Z après acceptation ou refus, « Revoir la proposition »,\n  texte accepté teinté ; la réécriture vaut aussi dans les réponses et les cartes.\n- **Given** l'endpoint, **Then** tests pytest du contrat (schéma, coût estimé, erreurs 422/429/502), du prompt\n  (`GraphPromptContextFactory`) et des droits (invité refusé, 403 sans droit d'édition du dialogue, aucun secret dans\n  le prompt ni la réponse)."
+verify = "POST …/graph/rewrite-span (nouveau, GraphPromptContextFactory) renvoie trois passages, montrés un à un en diff dans le texte ; ↵ lance et relance, l'estimation s'affiche avant, « Réessayer » est proposé"
+covers = ["R14"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-13-reecrire-une-selection-fr135"
+
+[[entry]]
+id = 14
+type = "story"
+title = "Diagnostics continus, relecture, aide clavier — 2,5 sessions"
+description = "voir ce qui cloche à sa place, et une aide clavier juste. (FR138, A6, README § 8, board Problemes, Gestes)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** voir ce qui cloche à sa place, et une aide clavier juste. (FR138, A6, README § 8,\nboard `Problemes`, `Gestes`)\n\n- **Given** une modification, **When** 300 ms passent sans frappe, **Then** les diagnostics calculables sont recalculés\n  sans appel réseau ; marques en place et popover à jour. Avertissements : réponse vide, réplique jamais atteinte ; les\n  suites et issues à écrire restent des compteurs, jamais des problèmes.\n- **Given** le popover, **Then** le groupe ERREURS porte réponse vide mais reliée, réplique introuvable et réplique\n  ajoutée vide (« Écrire la réponse / Délier » en place) ; seul `validate-schema` bloque l'export (« Vérifier l'export\n  Unity · VALIDATION STRICTE ») ; l'export et ses golden ne changent pas. Cycles, flags non déclarés, lore et context\n  dropping restent dans leurs fenêtres actuelles, liées depuis le popover. La barre d'état dit « n ERREURS », sinon\n  « n AVERTISSEMENTS », sinon « AUCUN PROBLÈME ».\n- **Given** « Relire la scène · ≈ x € » en pied du popover, **Then** une seule relecture LLM **nouvelle** (qualité et\n  langue), à sortie ancrée sur la réplique et le passage, arrive en notes de marge et dans le groupe RELECTURE daté ;\n  le slop heuristique s'y joint sans coût ; jamais en avertissement permanent ; « ignorer » reste en mémoire de session\n  jusqu'à 20.17. La note globale de qualité reste dans sa fenêtre actuelle. 2,5 sessions.\n- **Given** la table unique des raccourcis (prolonge `generalShortcuts.ts` de la PR #104), **Then** l'aide « ? » est\n  générée depuis elle, cherchable, et un test vérifie qu'aucune touche seule (L, J, K, G, R, ?) ne tire depuis un\n  `<textarea>`.\n- **Given** chaque raccourci du README § 8, **Then** il est vérifié dans Chrome, Edge et Firefox en onglet et en PWA\n  installée, sous Windows ; un raccourci capté par le navigateur est remplacé avant la fusion."
+verify = "les diagnostics calculables sont recalculés sans appel réseau ; marques en place et popover à jour. Avertissements : réponse vide, réplique jamais atteinte ; les suites et issues à écrire restent des compteurs, jamais des problèmes"
+covers = ["R17"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-14-diagnostics-relecture-aide-clavier-fr138"
+
+[[entry]]
+id = 21
+type = "story"
+title = "Discuter d'une réplique avec l'IA — 2 sessions"
+description = "demander à l'IA pourquoi elle a écrit une réplique\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** demander à l'IA pourquoi elle a écrit une réplique, **afin de** comprendre ses\nchoix avant de garder, retoucher ou régénérer. (FR144, A15, PR #103, README § 7 « Tiroir temporaire », board\n`docs/design/refonte-scene/Discussion.dc.html`)\n\n- **Given** une réplique générée et rattachée à son appel, **When** l'auteur choisit « Pourquoi ? » dans la marge du\n  bloc, au pied de la carte ou dans la palette, **Then** le tiroir Discussion (380 px, ÉCHAP ferme) rouvre la dernière\n  discussion de la réplique, sinon la crée au premier envoi (`POST /api/v1/ai-conversations`, sujet `dialogue_node`) ;\n  « Nouvelle discussion » en ouvre une autre. Le tiroir montre « n / 40 MESSAGES », « PAS DE RÉSUMÉ DE RÉFLEXION » avec\n  son explication quand il manque, la mention « EN ANGLAIS », trois questions suggérées génériques et le rang de\n  l'option (« OPTION 1 SUR 4 »).\n- **Then** le tiroir montre d'abord ce qui a été généré : la sortie d'origine en diff avec la réplique actuelle, le\n  modèle, l'heure (la date hors du jour même), et le résumé de réflexion replié quand OpenAI l'a fourni. Le\n  composant de diff est construit **ici** (sur les positions de `parse`, 20.1) et réutilisé par Versions (20.17).\n- **Given** une scène ouverte, **Then** le front sait d'avance quelles répliques ont un appel rattaché par\n  `GET /api/v1/llm-usage/dialogue/{dialogue_id}/costs` (un appel par scène, champ `breakdown[].node_id`, avec\n  `success` vrai et `deleted` faux) ; une réplique absente de cette liste a « Pourquoi ? » grisé. Ce signal ne garantit\n  pas que la trace soit rejouable (prompt ou réponse non conservés, record antérieur au suivi par appel et ambigu) :\n  le `404 generation_trace_not_found` de `POST /api/v1/ai-conversations` reste l'autorité, son message est affiché et\n  l'entrée grisée pour la session.\n- **Then** une ligne fixe dit la limite mesurée : l'IA relit son contexte et sa réponse, pas son raisonnement ; ses\n  explications sont une reconstruction.\n- **Given** une question à envoyer, **Then** l'estimation en tokens et en € s'affiche avant (nouvel endpoint\n  d'estimation : le service la calcule, aucune route ne l'expose) ; le champ se verrouille jusqu'à la réponse (tours en\n  série) et le coût réel de chaque message s'affiche après, en dollars (`cost_usd`).\n- **Given** une réplique sans appel rattaché (écrite à la main, générée avant le traçage), **Then** « Pourquoi ? » est\n  grisé avec sa raison (état `sans-generation` du board `Discussion`).\n- **Given** un invité, **Then** le tiroir s'ouvre verrouillé et dit pourquoi, comme l'état `invite` du board\n  `Discussion` (« LECTURE SEULE · MODE INVITÉ », lien « Se connecter pour discuter ») : le back-end refuse toute\n  discussion à un invité (`require_non_guest` sur la création, l'envoi et la suppression,\n  `api/routers/ai_conversations.py`) et une discussion est privée à son auteur, donc un invité n'en a aucune à relire ;\n  aucun appel `POST` n'est tenté.\n- **Given** un lecteur connecté sans droit d'édition de la scène (partage en lecture), **Then** le tiroir s'ouvre\n  verrouillé comme l'état `lecture` du même board (« LECTURE SEULE · SCÈNE PARTAGÉE »), qui explique qu'ouvrir une\n  discussion exige le droit de modifier la scène, au lieu d'afficher le `403 dialogue_access_denied`.\n- **Given** un budget atteint (`429 QUOTA_EXCEEDED`), une conversation pleine à 40 messages\n  (`409 conversation_full`, à ne pas confondre avec le 409 de révision du document), une trace introuvable\n  (`404 generation_trace_not_found`) ou une erreur du modèle (`502 llm_error`), **Then** chaque état s'affiche comme sur\n  le board `Discussion` (états `budget`, `plein`, `sans-generation`, `erreur`) et le board `Etats`.\n- **Given** une réplique qui a des discussions, **Then** une marque « ◆ n » apparaît dans sa marge (liste par\n  `GET /api/v1/ai-conversations?dialogue_id=…&node_id=…`). La liste des discussions dans le tiroir Versions est\n  livrée par 20.17, pas ici."
+verify = "le tiroir Discussion (380 px, ÉCHAP ferme) rouvre la dernière discussion de la réplique, sinon la crée au premier envoi (POST /api/v1/ai-conversations, sujet dialoguenode) ; « Nouvelle discussion » en ouvre une autre. Le tiroir montre « n / 40 MESSAGES », « PAS DE RÉSUMÉ DE RÉFLEXION » avec son explication quand il manque, la mention « EN ANGLAIS », trois questions suggérées génériques et le rang de l'option (« OPTION 1 SUR 4 »)"
+covers = ["R23"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-21-discuter-dune-replique-avec-lia-fr144"
+
+[[entry]]
+id = 22
+type = "story"
+title = "Demander depuis la palette — interface et GDD — 3 sessions"
+description = "poser une question sur l'outil ou sur le lore sans quitter la scène. (FR145, A15, board docs/design/refonte-scene/Discussion.dc.html, états palette et gdd, palette de 20.25)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** poser une question sur l'outil ou sur le lore sans quitter la scène. (FR145, A15,\nboard `docs/design/refonte-scene/Discussion.dc.html`, états `palette` et `gdd`, palette de 20.25)\n\n- **Given** la palette (CTRL+K, « Rechercher, aller à, demander… »), **When** l'auteur tape une question et choisit\n  « Demander au GDD » ou « Demander comment faire dans l'outil », **Then** le tiroir Discussion s'ouvre question\n  préremplie, coût affiché, envoi par CTRL+↵, sur un sujet `gdd_query` (extraits de `ContextBuilder`, montrés sous\n  « EXTRAITS ENVOYÉS AU MODÈLE ») ou `ui_help` (guides d'auteur et description de l'écran ; jamais les guides de\n  sécurité ou de déploiement).\n- À TRANCHER AVEC L'AUTEUR (non urgent) : les guides d'auteur n'existent presque pas dans `docs/guides/`.\n  Recommandation : livrer `gdd_query` seul et reporter `ui_help` tant qu'ils manquent.\n- **Then** chaque réponse cite ses sources (guide, fiche du GDD) en liens cliquables ; le coût suit la règle de 20.21.\n- Back-end : deux résolveurs de sujet sur le socle de la PR #103, avec leurs tests ; aucune exécution de code ni accès\n  aux secrets ; invité refusé (`require_non_guest`, comme `dialogue_node`) et tiroir verrouillé côté front comme\n  l'état `invite` du board.\n- **Given** une question au GDD ou sur l'interface, **Then** le coût estimé vient de l'estimation du back-end pour ce\n  sujet et s'affiche avant l'envoi ; aucun chiffre fixe n'est écrit dans l'interface (le board n'en montre pas : le\n  coût de ces sujets n'est pas encore mesuré)."
+verify = "le tiroir Discussion s'ouvre question préremplie, coût affiché, envoi par CTRL+↵, sur un sujet gddquery (extraits de ContextBuilder, montrés sous « EXTRAITS ENVOYÉS AU MODÈLE ») ou uihelp (guides d'auteur et description de l'écran ; jamais les guides de sécurité ou de déploiement)"
+covers = ["R24"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-22-demander-depuis-la-palette-interface-et-gdd-fr145"
+
+[[entry]]
+id = 15
+type = "story"
+title = "Retrait du panneau de droite — 0,5 session, à date"
+description = "que l'ancien panneau disparaisse quand plus rien n'en dépend. (A2, A14)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** que l'ancien panneau disparaisse quand plus rien n'en dépend. (A2, A14)\n\n- **Given** un mois d'usage depuis la fin de la tranche 2 **et** un compteur d'ouvertures à zéro (ou décision de\n  l'auteur), 20.26 étant livrée (les fonctions de liste de la section Éditer y sont), **Then** `GraphInspector`, `NodeEditorPanel` (et le protocole flush) et `UnityDialogueEditor` sont\n  retirés ; l'ancien onglet Éditer redirige vers le Script (table de 20.5) ; les fenêtres ponctuelles (simulation,\n  règles de contexte, systèmes de jeu) s'ouvrent depuis « Actions ▾ ».\n- **Given** la table README § 13, **Then** chaque ligne dont la fonction dépend du panneau ou de l'onglet Éditer est\n  cochée avec le test e2e qui la couvre (les lignes de 20.16 et 20.17 viennent après).\n- **Given** les specs e2e qui dépendaient encore du panneau, **Then** elles sont migrées, pas supprimées ; seuls les\n  tests unitaires des composants retirés partent avec eux.\n- Si la condition n'est pas remplie, la story attend ; elle ne bloque pas la tranche 4.\n\n### Tranche 4 — confort (≈ 14,5 sessions)"
+verify = "GraphInspector, NodeEditorPanel (et le protocole flush) et UnityDialogueEditor sont retirés ; l'ancien onglet Éditer redirige vers le Script (table de 20.5) ; les fenêtres ponctuelles (simulation, règles de contexte, systèmes de jeu) s'ouvrent depuis « Actions ▾ »"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-15-retrait-du-panneau-de-droite"
+
+[[entry]]
+id = 16
+type = "story"
+title = "Papier, taille, mesure, Focus — 2 sessions"
+description = "régler la page comme un traitement de texte\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** régler la page comme un traitement de texte, **afin de** lire et écrire\nlongtemps sans fatigue, de jour comme de nuit. (FR139, A8, README § 9, § 10, boards `Papier`, `Focus`, `Reglages`)\n\n- **Given** Réglages › Apparence, **Then** Nuit / Papier / suivre le système, taille 16–24 px, mesure 64 / 72 / 80,\n  densité et mouvement s'appliquent sans bouton Enregistrer, gardés en local et suivis par le compte. Les transitions\n  durent 100 / 160 / 240 ms (board `Gestes`).\n- **Given** le Script, **Then** sa barre de vue porte « A− / A+ / Focus CTRL+\\ ».\n- **Given** le thème Papier, **Then** les 394 couleurs encore en dur dans 97 fichiers passent par les tokens\n  (`deferred-work.md`) ; l'estimation de 2 sessions est à recaler.\n- **Given** le thème Papier, **Then** chaque paire du README § 10 est testée en contraste (test automatique sur les\n  tokens).\n- **Given** CTRL+\\ dans le Script, **Then** classeur, fiche et fil sont masqués, l'en-tête atténué, la barre d'état\n  réduite à « FOCUS · ÉCHAP POUR SORTIR » (ÉCHAP ferme d'abord un champ, un popover ou un tiroir) et les blocs hors\n  focus passent à 0,5 ; un clic ou une sélection rend la pleine opacité. Exception assumée à NFR-A2, écrite ici : didascalies et puces atténuées descendent à 2,6:1 (README § 10),\n  parce qu'elles ne se lisent pas pendant le premier jet ; réplique et corps restent ≥ 4,2:1, et la pleine opacité\n  revient au premier geste.\n- **Given** `prefers-reduced-motion`, **Then** aucune transition."
+verify = "Nuit / Papier / suivre le système, taille 16–24 px, mesure 64 / 72 / 80, densité et mouvement s'appliquent sans bouton Enregistrer, gardés en local et suivis par le compte. Les transitions durent 100 / 160 / 240 ms (board Gestes)"
+covers = ["R18"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-16-papier-taille-mesure-focus-fr139"
+
+[[entry]]
+id = 17
+type = "story"
+title = "Journal d'édition — versions, variantes, provenance — 3 sessions"
+description = "retrouver d'une session à l'autre les versions, variantes et la provenance de mes répliques\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** retrouver d'une session à l'autre les versions, variantes et la provenance de mes\nrépliques, **afin de** revenir en arrière sans rien perdre. (FR140, FR134, A12, boards `Versions`, `Gestes`)\n\n- **Given** `GET/PUT /api/v1/documents/{id}/journal` avec sa propre `revision`/409, **Then** versions, variantes,\n  provenance et notes écartées sont persistées à côté du layout, jamais lues par l'export (fixtures 20.1 inchangées),\n  et une écriture du journal ne fait pas monter la révision du document.\n- **Given** une réplique, **Then** une version naît à la sortie du champ si le texte a changé, et à chaque\n  génération, régénération et restauration ; elle dit son type (Générée, Retouchée, Régénérée avec consigne,\n  Restaurée), « OPTION n SUR N » et son nombre de mots. Le tiroir s'ouvre par « VERSIONS · n » (bloc) ou le menu de\n  la carte ; invité et lecteur le lisent ; l'ancien `regenerationHistory` y est repris.\n- **Given** une réplique, **When** on ouvre Versions, **Then** chaque version est en diff (composant de diff construit\n  par 20.21) ; « Restaurer » crée une nouvelle version (rien n'est perdu).\n- **Given** une réplique qui a des discussions avec l'IA (20.21), **Then** le tiroir Versions les liste, chacune\n  ouvrant le tiroir Discussion.\n- **Given** plus de 20 versions, **Then** les plus anciennes sont résumées (texte seul)."
+verify = "versions, variantes, provenance et notes écartées sont persistées à côté du layout, jamais lues par l'export (fixtures 20.1 inchangées), et une écriture du journal ne fait pas monter la révision du document"
+covers = ["R13", "R19"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-17-journal-dedition-versions-variantes-provenance-fr140"
+
+[[entry]]
+id = 18
+type = "story"
+title = "Téléphone, tactile et petits gestes — 4 sessions (intègre 18.10)"
+description = "relire et jouer une scène au téléphone, et que chaque geste risqué se rattrape. (README § 9, § 12, boards Mobile, Gestes, Epic 17)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** relire et jouer une scène au téléphone, et que chaque geste risqué se rattrape.\n(README § 9, § 12, boards `Mobile`, `Gestes`, Epic 17)\n\n- **Given** une largeur < 768 px, **Then** Script et Jouer sont utilisables au toucher (cibles ≥ 44 px), le graphe en\n  lecture, la barre d'état réduite ; on peut y écrire et « Générer la suite », coût en € affiché avant.\n- **Given** une tablette (768–1024 px), **Then** l'édition in-situ au toucher suit les critères de 18.10, dont\n  l'arithmétique des cibles est **refaite sur la carte de la refonte** (360 px ou 280 px plan B, réplique bornée à\n  12 lignes, réponses jamais coupées, pas de hauteur maximale) et non plus sur 440 × 280 px.\n- **Given** un appui long dans la zone éditable, **Then** la sélection native s'applique et le menu du nœud ne s'ouvre\n  pas (exemption de `useGraphContextMenuLongPress.ts`, test Vitest).\n- **Given** la preuve de la story, **Then** elle se fait par émulation Playwright (presets 375 px et 768 px) ; Marc\n  vérifie sur un appareil réel en fin de tranche.\n- **Given** la suppression d'une réplique ou d'une réponse, **Then** un toast d'annulation de 6 s, sans modale (la\n  confirmation actuelle de nœud est retirée) ; supprimer une scène, irréversible, garde sa confirmation (le board\n  « ne pose jamais de question » est moins bon là) ; **given** un état vide, **then** il dit quoi faire."
+verify = "Script et Jouer sont utilisables au toucher (cibles ≥ 44 px), le graphe en lecture, la barre d'état réduite ; on peut y écrire et « Générer la suite », coût en € affiché avant"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-18-telephone-tactile-et-petits-gestes"
+
+[[entry]]
+id = 19
+type = "story"
+title = "Mécanique tirée des catalogues — 1,5 session"
+description = "ne choisir que des traits, compétences et flags qui existent dans le jeu, afin qu'une faute de frappe ne casse pas un test dans Unity. (FR142, A7, board Technique)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** ne choisir que des traits, compétences et flags qui existent dans le jeu, **afin\nqu'**une faute de frappe ne casse pas un test dans Unity. (FR142, A7, board `Technique`)\n\n- **Given** un popover de puce, **Then** traits, compétences et flags sont autocomplétés depuis `data/UnityData/*.csv` ;\n  une valeur inconnue est refusée **à la saisie** avec la raison ; les accords de genre d'un trait sont des alias\n  (« Loyal » / « Loyale ») et les flags du dialogue (`dialogueFlags`) sont acceptés en plus du catalogue ; le popover\n  porte aussi « Caractéristique » (board `Graphe`).\n- **Given** une valeur inconnue **déjà présente** dans un document, **Then** elle reste affichée et signalée, et\n  n'empêche pas l'enregistrement automatique (mode brouillon) ; seul l'export strict la refuse, comme aujourd'hui.\n- **Given** un renommage (trait, compétence ou flag), **Then** l'auteur choisit la portée — document courant ou tous\n  les dialogues —, voit avant d'appliquer la liste des occurrences (dialogue, réplique, réponse), et le renommage\n  s'applique en une transaction annulable (CTRL+Z pour le document courant) ; un renommage vers une valeur absente du\n  catalogue est refusé."
+verify = "traits, compétences et flags sont autocomplétés depuis data/UnityData/.csv ; une valeur inconnue est refusée à la saisie avec la raison ; les accords de genre d'un trait sont des alias (« Loyal » / « Loyale ») et les flags du dialogue (dialogueFlags) sont acceptés en plus du catalogue ; le popover porte aussi « Caractéristique » (board Graphe)"
+covers = ["R21"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-19-mecanique-tiree-des-catalogues-fr142"
+
+[[entry]]
+id = 20
+type = "story"
+title = "Ambiance — teinte de lieu, portraits, couvertures — 3 sessions"
+description = "que chaque scène ait la couleur de son lieu et les visages de ses personnages, afin d'avoir envie d'y écrire, sans que l'outil perde son unité. (FR143, A16, board docs/design/refonte-scene/Ambiance.dc.html, repris sur le canvas de la refonte)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** que chaque scène ait la couleur de son lieu et les visages de ses personnages,\n**afin d'**avoir envie d'y écrire, sans que l'outil perde son unité. (FR143, A16, board\n`docs/design/refonte-scene/Ambiance.dc.html`, repris sur le canvas de la refonte)\n\n**Dépendances** : après 20.4 (lieu et distribution dans la fiche), 20.5 (cartes de l'Accueil), 20.6 (marge des\nrépliques du Script), 20.3 (variables CSS) et 20.16 (thème Papier ; sinon le critère Papier ci-dessous attend 20.16).\nCôté back-end, la copie des images à la synchro Notion suit `.claude/rules/gdd_notion_sync_builder.md`.\n\n- **Given** Réglages › Apparence, **Then** Ambiance se règle sur Pleine (défaut), Réduite (teinte et initiales, aucune\n  image chargée) ou Aucune, appliquée et enregistrée seule.\n- **Given** la fiche, **Then** elle porte le bandeau et le filigrane du board ; la teinte se choisit dans la fiche.\n- À TRANCHER AVEC L'AUTEUR (non urgent) : la source des images (18 fiches seulement ont une URL, ni Grish ni\n  Uresaïr). Recommandation : dépôt manuel d'images par fiche, la synchro Notion en complément.\n- **Given** une fiche de scène avec un lieu, **Then** la scène prend la teinte du lieu (huit teintes de même clarté et\n  saturation, hors de la zone du bleu d'action) sur le fond du bandeau et de la zone de lecture, le point du lieu au\n  classeur et la puce de lieu ; aucun texte courant n'est teinté ; le bleu reste seul pour l'action et la sélection.\n- **Given** un personnage qui a un portrait, **Then** il apparaît dans la puce de la fiche (28 px), dans la marge de\n  ses répliques (44 px) et sur les cartes de l'accueil ; sinon une pastille de couleur avec initiales.\n- **Given** l'accueil, **Then** Couvertures (board `Ambiance`, défaut) et Liste (board `Bibliotheque`) se choisissent,\n  choix mémorisé ; chaque scène a une couverture : illustration propre à la scène, sinon du lieu, sinon portrait du PNJ sur la\n  teinte du lieu, sinon pastille « lieu et portrait à renseigner ».\n- **Given** une image importée, **Then** elle est copiée à la synchro Notion (les URL de fichiers Notion expirent),\n  retouchée une fois (même désaturation et assombrissement pour toutes), exportée en WebP (portrait 192 px, couverture\n  960 × 540, 200 Ko au plus) et servie par l'API ; aucun filtre, masque, flou ni animation CSS en direct.\n- **Given** le graphe de 500 répliques, **Then** NFR-P1 tient avec l'ambiance (harnais de 20.2) ; un effet qui coûte\n  plus de 5 % du p95 load mesuré sans ambiance par ce même harnais est retiré ; au palier « écrire » seulement un médaillon de 20 px par carte, rien aux paliers « lire »\n  et « situer ».\n- **Given** le thème Papier, **Then** les mêmes teintes à clarté 0,50 tiennent 4,5:1 (calculé : braise `#8e5224`\n  5,5:1, ardoise `#2b6d7c` 5,2:1, cendre `#6a6257` 5,4:1)."
+verify = "Ambiance se règle sur Pleine (défaut), Réduite (teinte et initiales, aucune image chargée) ou Aucune, appliquée et enregistrée seule"
+covers = ["R22"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-20-ambiance-teinte-de-lieu-portraits-couvertures-fr143"
+
+[[entry]]
+id = 23
+type = "story"
+title = "Notes d'intention — expérience mesurée — 1 session"
+description = "savoir si l'IA peut noter son intention au moment où elle écrit, afin d'avoir un « pourquoi » fiable plutôt qu'une reconstruction. (FR144, option C de docs/architecture/conversations-ia.md)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** savoir si l'IA peut noter son intention au moment où elle écrit, **afin d'**avoir un\n« pourquoi » fiable plutôt qu'une reconstruction. (FR144, option C de `docs/architecture/conversations-ia.md`)\n\nAprès 20.17 : l'intention se range dans le journal d'édition, que 20.17 livre.\n\n- **Given** 20 suites générées avec et sans champ d'intention (≈ 100–200 tokens de plus, ≈ 0,001–0,002 $ par nœud),\n  **When** un juge les note à l'aveugle comme pour le choix de GPT-6.2 Sol, **Then** l'intention n'est activée par\n  défaut que si la qualité ne baisse pas ; elle est alors rangée dans le journal d'édition (A12), jamais exportée, et\n  montrée en tête du tiroir Discussion comme « intention déclarée à la génération ».\n- À TRANCHER AVEC L'AUTEUR (non urgent) : qui juge et à quel seuil. Recommandation : juge LLM à l'aveugle puis\n  relecture d'un échantillon par l'auteur ; activation si la moyenne ne baisse pas de plus de 0,3 point sur 10.\n\n---\n\n### Chemin critique et tailles\n\n| Bloc | Sessions | Peut commencer |\n|---|---|---|\n| Tranche 1 (20.1–20.3) | ≈ 5 | **maintenant** |\n| Tranche 1 bis (18.4 reste, 18.8, 18.5a) | ≈ 3,5 | **maintenant**, en parallèle de la tranche 1 |\n| Tranche 2 (20.4–20.10, 20.24, 20.25, 20.26, 20.27, et 18.5b, 18.6, 18.7, 18.9, 18.11) | ≈ 37 | après la tranche 1 bis **et** 20.2 ; 20.4 dès la fin de 20.1 ; 18.5b après 20.6 et 20.7 |\n| Tranche 3 (20.11–20.15, 20.21, 20.22) | ≈ 20 | après 20.6, 20.8, 20.25, 20.26 et 20.27 ; 20.21 : PR #103 déjà fusionnée |\n| Tranche 4 (20.16–20.20, 20.23) | ≈ 14,5 | après 20.3 ; 20.17 après 20.11 et 20.21 ; 20.23 après 20.17 (l'intention se range dans le journal) ; 20.20 après 20.4, 20.5, 20.6 et 20.16 |\n\nChemin critique : tranche 1 → tranche 2 → tranche 3 → tranche 4 ≈ **77 sessions** (≈ 74 si 20.4 se fait pendant la\ntranche 1), la tranche 1 bis se faisant pendant la tranche 1. Écart avec les 57 de la première rédaction : stories\najoutées (20.24 Jouer, 20.25 Contexte / Fiches / palette), 20.4 portée à 3 sessions (interface de la fiche), 20.14 à\n2,5 (relecture « langue »), 20.19 à 1,5 (renommage) ; 18.4 réduite à son reste. Le 2026-11-28, les réponses de l'auteur à\nl'audit de la maquette ajoutent ≈ 13 sessions : travaux serveur et moteur (20.8 +1, 20.11 +2, 20.12 +2, 20.24 +1,5),\nfonctions actuelles gardées (20.25 +0,5), stories 20.26 et 20.27 (+6). Les tailles sont des estimations, à recaler\naprès les deux premières stories.\n\n**Par où commencer (trois sessions en parallèle, sans fichier commun)** : 20.2 (la preuve de fluidité décide du plan\nB), 20.1 (conversion et fixtures d'export) et 18.4 (reste à faire de l'annulation). Puis 18.8, 20.3, 18.5a, et 20.4\ndès la fin de 20.1.\n\n### Garde-fous\n\n1. **Inventaire avant suppression** : aucun écran ni panneau retiré sans sa ligne cochée dans README § 13.\n2. **Export golden en CI** à chaque PR (fixtures 20.1), plus contrôle local sur les 36 dialogues avant chaque tranche.\n3. **Preuve UI** de chaque story par parcours réel (créer une scène, écrire, générer, jouer), pas seulement par tests\n   unitaires.\n4. **Une tranche = au plus quelques PR fusionnables** ; pas de branche longue (leçon de `refonte-ui-2026`, 54 commits\n   d'avance).\n5. **Réversibilité** : panneau de droite derrière un drapeau jusqu'à 20.15 ; redisposition LR réversible (layout)."
+verify = "l'intention n'est activée par défaut que si la qualité ne baisse pas ; elle est alors rangée dans le journal d'édition (A12), jamais exportée, et montrée en tête du tiroir Discussion comme « intention déclarée à la génération »"
+covers = ["R23"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "20-23-notes-dintention-experience-mesuree-fr144"

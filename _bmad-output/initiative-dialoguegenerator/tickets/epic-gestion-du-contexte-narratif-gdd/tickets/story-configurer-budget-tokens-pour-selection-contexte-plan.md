@@ -1,3 +1,11 @@
+---
+title: Configurer budget tokens pour sélection contexte (FR20)
+type: feature
+ticket: 10
+created: '2026-03-27'
+status: done
+---
+
 # Story 3.10 : Configurer budget tokens pour sélection contexte (FR20)
 
 Status: done
@@ -86,7 +94,7 @@ so that **je contrôle la taille du bloc contexte dans le prompt et je peux mieu
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-03.md` — Story 3.10, FR20]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md` — Story 3.10, FR20]
 - [Source: `api/routers/context.py` — estimate-tokens, build]
 - [Source: `_bmad-output/project-context.md` — stack, tests, API]
 
@@ -207,3 +215,49 @@ _(aucun incident bloquant en fin de story)_
 | 4 | LOW | `ContextTokenBudgetSection.test.tsx` : plafond 10_000 + `selection_tokens` 25_000 |
 | 5 | LOW | File List enrichie (modal FR21 en note) |
 | 6 | LOW | Change log + statut **done** reflètent FR21 actif côté constantes |
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **configurer un budget de tokens pour la sélection de contexte**,
+So that **je peux contrôler la taille du prompt et optimiser les coûts LLM**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans les paramètres de contexte
+**When** j'ouvre "Budget tokens contexte"
+**Then** un champ de saisie s'affiche pour définir le budget max (plancher produit **≥ 10 000** tokens ; défaut typique ex. 50 000)
+**And** un indicateur montre le budget actuel utilisé vs budget max
+
+**Given** je définis un budget de 50 000 tokens
+**When** je sélectionne du contexte GDD
+**Then** un compteur s'affiche par ex. « Tokens contexte : 25 000 / 50 000 »
+**And** un warning s'affiche si le budget est dépassé "Budget dépassé - réduire la sélection"
+
+**Given** je sélectionne trop de contexte (dépasse budget)
+**When** le budget est dépassé
+**Then** le système suggère automatiquement d'optimiser la sélection (voir Story 3.11)
+**And** je peux accepter l'optimisation ou réduire manuellement la sélection
+
+**Given** je modifie le budget tokens
+**When** le budget est réduit (ex: 50 000 → 12 000)
+**Then** si la sélection actuelle dépasse le nouveau budget, un warning s'affiche
+**And** je dois ajuster la sélection pour respecter le nouveau budget
+
+**Given** je consulte le breakdown tokens contexte
+**When** j'ouvre "Détails tokens"
+**Then** un breakdown s'affiche : tokens par type d'entité (personnages, lieux, etc.), tokens par mode (complet vs extrait)
+**And** je peux identifier les entités les plus coûteuses en tokens
+
+**Technical Requirements:**
+- Backend : Service `TokenBudgetService` avec méthode `calculateContextTokens(selections)` retournant tokens totaux
+- Estimation : Utiliser tokenizer (tiktoken ou similaire) pour calculer tokens contexte GDD
+- API : Endpoint `/api/v1/context/estimate-tokens` (POST) avec sélections, retourne tokens estimés
+- Frontend : Composant `TokenBudgetPanel.tsx` avec champ budget + compteur + breakdown
+- Validation : Vérification budget avant génération (bloquer si dépassé ou suggérer optimisation)
+- Integration : Story 3.11 (optimisation contexte) pour suggestions automatiques
+- Tests : Unit (calcul tokens), Integration (API token budget), E2E (workflow budget)
+
+**References:** FR20 (budget tokens contexte), Story 3.11 (optimisation contexte), Story 1.11 (estimation coût)
+
+---

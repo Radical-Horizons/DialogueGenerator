@@ -1,3 +1,11 @@
+---
+title: Refactorer `api/routers/graph.py` — découpage en modules cohérents (dette technique)
+type: refactor
+ticket: 14
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.14: Refactorer `api/routers/graph.py` — découpage en modules cohérents (dette technique)
 
 Status: done
@@ -110,7 +118,7 @@ from api.routers.graph_cost import _estimate_cost_cache
 - [Source: `tests/api/test_graph_estimate_cost.py` L13 — import `_estimate_cost_cache` à mettre à jour]
 - [Source: `api/dependencies.py` — `get_cd_rules_service`, `get_current_user` et autres dépendances à réimporter dans chaque module]
 - [Source: `api/routers/auth.py` — pattern `router = APIRouter(prefix=..., dependencies=[Depends(get_current_user)])` à reproduire]
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.14, AC originaux]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.14, AC originaux]
 
 ## Dev Agent Record
 
@@ -165,10 +173,42 @@ claude-4.6-sonnet-medium-thinking
 - `tests/api/test_graph_regenerate.py`
 - `tests/services/test_graph_validation_service.py`
 - `services/graph_validation_service.py`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/4-14-refactorer-api-routers-graph-dette-technique.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-refactorer-api-routers-graph-py-decoupage-en-plan.md`
 
 ## Change Log
 
 - 2026-04-10 : Split `api/routers/graph.py` en 7 modules domaine + enregistrement `main.py` ; mise à jour tests import/patch ; sprint + story → review.
 - 2026-04-10 : Code review — 4 MEDIUM + 2 LOW corrigés ; `graph_router_helpers.py` créé ; story → done.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **développeur maintenant la codebase**,
+I want **éclater `api/routers/graph.py` (1 650+ lignes) en modules router cohérents par domaine**,
+So that **chaque module reste lisible, testable indépendamment, et que les futures stories d'epic 4+ ne continuent pas d'alimenter un god-file**.
+
+**Acceptance Criteria:**
+
+**Given** `api/routers/graph.py` contient les domaines suivants : génération de nœuds, estimation de coût, validation lore/structure, détection AI slop, context dropping, simulation de flux, layout, gestion des prompts/accept/reject
+**When** le refactor est terminé
+**Then** chaque module router ne dépasse pas ~400 lignes, chaque module adresse un seul domaine fonctionnel, et tous les endpoints existants répondent identiquement (zéro régression API).
+
+**Given** des helpers privés (`_load_unity_nodes_from_dialogue`, `_reconstruct_prompt_for_node`, etc.) sont actuellement inlined dans `graph.py`
+**When** le refactor est terminé
+**Then** ces helpers sont soit dans le service approprié, soit dans un module `graph_router_helpers.py` si vraiment transverses.
+
+**Given** le singleton `_cd_rules_service` introduit hors `ServiceContainer`
+**When** le refactor est terminé
+**Then** il est remplacé par une injection propre via `ServiceContainer` / `api/dependencies.py`.
+
+**Technical Requirements:**
+
+- Pas de nouveau comportement — refactor pur, zéro feature ajoutée
+- Taille cible par module : ≤ 400 lignes (idéalement ≤ 300)
+- Candidats de découpage : `graph_generation.py`, `graph_validation.py`, `graph_flow_simulation.py`, `graph_cost.py`, `graph_prompt_history.py` (à affiner à l'analyse)
+- `api/main.py` inclut les nouveaux routers avec les mêmes prefixes — contrat URL inchangé
+- Tests : full backend suite verte (1 550+ tests), lint ✅ — preuve de non-régression obligatoire
+
+**References:** Dette accumulée sur epic 4 (stories 4.7 → 4.13), `api/routers/graph.py` commit history
+
+---

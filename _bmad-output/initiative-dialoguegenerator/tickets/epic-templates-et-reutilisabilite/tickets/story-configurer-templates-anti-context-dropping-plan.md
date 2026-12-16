@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.5 — Configurer templates anti-context-dropping (FR59)'
-type: 'feature'
+title: Story 6.5 — Configurer templates anti-context-dropping (FR59)
+type: feature
+ticket: 5
 created: '2026-08-16'
-status: 'done'
-baseline_commit: '8f80fa557d2d45242f1eebcefbecd7710d59b02f'
+status: done
+baseline_revision: 8f80fa557d2d45242f1eebcefbecd7710d59b02f
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-4-fournir-templates-pre-built-alteir-fr58.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-fournir-templates-pre-built-salutations-plan.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -99,10 +100,10 @@ Réutiliser `ContextDroppingRulesSchema` et le merge `options` > fichier global 
 **Schéma et tampon**
 
 - Champ optionnel, copie 4.10, absent = héritage.
-  [`template.py:37`](../../api/schemas/template.py#L37)
+  [`template.py:37`](../../../../../api/schemas/template.py#L37)
 
 - Confrontation / négociation / test-caractéristique en strict.
-  [`prebuilt_templates.json:55`](../../config/prebuilt_templates.json#L55)
+  [`prebuilt_templates.json:55`](../../../../../config/prebuilt_templates.json#L55)
 
 **Overlay session**
 
@@ -110,24 +111,68 @@ Réutiliser `ContextDroppingRulesSchema` et le merge `options` > fichier global 
   [`usePresetManagement.ts:211`](../../frontend/src/hooks/usePresetManagement.ts#L211)
 
 - Detect graphe envoie `options` seulement si overlay.
-  [`GraphContextDroppingPanel.tsx:50`](../../frontend/src/components/graph/GraphContextDroppingPanel.tsx#L50)
+  [`GraphContextDroppingPanel.tsx:50`](../../../../../frontend/src/components/graph/GraphContextDroppingPanel.tsx#L50)
 
 **Création / édition sans PUT 4.10**
 
 - Mode contrôlé : jamais GET/PUT du fichier global.
-  [`ContextDroppingRulesEditor.tsx:28`](../../frontend/src/components/graph/ContextDroppingRulesEditor.tsx#L28)
+  [`ContextDroppingRulesEditor.tsx:28`](../../../../../frontend/src/components/graph/ContextDroppingRulesEditor.tsx#L28)
 
 - Create initialise depuis GET 4.10, attend la copie avant Enregistrer.
-  [`TemplateCreatorModal.tsx:383`](../../frontend/src/components/generation/TemplateCreatorModal.tsx#L383)
+  [`TemplateCreatorModal.tsx:383`](../../../../../frontend/src/components/generation/TemplateCreatorModal.tsx#L383)
 
 - Edit héritage jusqu’à Personnaliser.
-  [`TemplateEditorModal.tsx:443`](../../frontend/src/components/generation/TemplateEditorModal.tsx#L443)
+  [`TemplateEditorModal.tsx:443`](../../../../../frontend/src/components/generation/TemplateEditorModal.tsx#L443)
 
 **Génération**
 
 - Clause à l’envoi seulement ; post-detect après apply, ignoré si overlay changé.
-  [`generationSlice.ts:248`](../../frontend/src/store/slices/generationSlice.ts#L248)
+  [`generationSlice.ts:248`](../../../../../frontend/src/store/slices/generationSlice.ts#L248)
 
 - Overlay de session, pas un champ preset.
-  [`generationStore.ts:59`](../../frontend/src/store/generationStore.ts#L59)
+  [`generationStore.ts:59`](../../../../../frontend/src/store/generationStore.ts#L59)
 
+## Critères de l'épic (epics v6, epic-06.md)
+
+As a **utilisateur créant des dialogues**,
+I want **configurer des templates anti-context-dropping (subtilité lore vs explicite)**,
+So that **je peux standardiser l'utilisation du contexte GDD selon mes préférences narratives**.
+
+**Acceptance Criteria:**
+
+**Given** je crée un template custom (voir Story 6.1)
+**When** je configure le template
+**Then** une option "Règles anti-context-dropping" s'affiche
+**And** je peux choisir : "Subtilité" (références implicites OK) ou "Explicite" (références directes requises)
+
+**Given** je configure un template avec mode "Explicite"
+**When** le template est appliqué à une génération
+**Then** la validation context dropping (voir Story 4.9) utilise des règles strictes
+**And** les références implicites sont signalées comme warnings
+
+**Given** je configure un template avec mode "Subtilité"
+**When** le template est appliqué à une génération
+**Then** la validation context dropping tolère les références subtiles
+**And** seules les informations complètement absentes sont signalées
+
+**Given** je configure des règles anti-context-dropping personnalisées
+**When** j'ouvre "Règles anti-context-dropping" dans création template
+**Then** je peux définir : informations obligatoires, seuil tolérance, stratégie (agressive vs conservatrice)
+**And** les règles sont sauvegardées avec le template
+
+**Given** un template avec règles anti-context-dropping est appliqué
+**When** la génération est lancée
+**Then** les règles du template sont utilisées pour validation context dropping
+**And** les warnings/erreurs respectent les règles configurées
+
+**Technical Requirements:**
+- Backend : Structure template avec champ `anti_context_dropping_rules` (mode, seuils, informations obligatoires)
+- Service : `TemplateService` avec validation règles anti-context-dropping lors création template
+- Integration : Utiliser règles template dans `ContextDroppingDetector` (voir Story 4.9) lors génération
+- Frontend : Composant `AntiContextDroppingRulesEditor.tsx` dans `TemplateCreatorModal.tsx`
+- Stockage : Règles sauvegardées dans template JSON avec structure `{mode: "explicit"|"subtle", rules: {...}}`
+- Tests : Unit (règles template), Integration (API templates), E2E (workflow template + validation)
+
+**References:** FR59 (templates anti-context-dropping), Story 4.9 (détection context dropping), Story 4.10 (règles anti-context-dropping), Story 6.1 (créer templates)
+
+---

@@ -1,3 +1,11 @@
+---
+title: Voir sections GDD utilisées dans génération nœud (FR17)
+type: feature
+ticket: 7
+created: '2026-03-24'
+status: done
+---
+
 # Story 3.7 : Voir les sections GDD utilisées dans la génération d'un nœud (FR17)
 
 Status: done
@@ -83,8 +91,8 @@ so that **je comprends comment le LLM a exploité le contexte et je peux ajuster
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-03.md` — Story 3.7] — AC et FR17.
-- [Source: `_bmad-output/implementation-artifacts/3-6-mesurer-pertinence-contexte-gdd-utilisé-dans-dialogue-généré-fr16.md`] — persistance usage, endpoints, UI pertinence, garde-fous scoring.
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md` — Story 3.7] — AC et FR17.
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-mesurer-pertinence-contexte-gdd-utilise-dans-plan.md`] — persistance usage, endpoints, UI pertinence, garde-fous scoring.
 - [Source: `_bmad-output/project-context.md`] — architecture, interdiction tests sur entités GDD réelles, chemins API.
 
 ## Technical Requirements (rappel épic — adapté au repo)
@@ -204,6 +212,51 @@ Composer (Cursor agent / dev-story)
 - `frontend/src/components/context/ContextComparisonView.tsx`
 - `frontend/src/components/context/ContextComparisonView.test.tsx`
 - `frontend/src/components/context/ContextSelector.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/3-7-voir-sections-gdd-utilisées-dans-génération-nœud-fr17.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-voir-sections-gdd-utilisees-dans-generation-noeud-plan.md`
 
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur générant des dialogues**,
+I want **voir quelles sections GDD ont été utilisées dans la génération d'un nœud spécifique**,
+So that **je peux comprendre comment le LLM a exploité le contexte et ajuster si nécessaire**.
+
+**Acceptance Criteria:**
+
+**Given** un nœud a été généré avec contexte GDD
+**When** je sélectionne le nœud et ouvre "Détails contexte"
+**Then** un panneau s'affiche listant toutes les sections GDD utilisées
+**And** chaque section affiche : nom entité, type (personnage/lieu), section GDD (ex: "Introduction", "Qualités"), extrait utilisé
+
+**Given** je consulte les sections GDD utilisées
+**When** le panneau s'affiche
+**Then** les sections sont groupées par entité (Personnage X, Lieu Y, etc.)
+**And** je peux expand/collapse chaque groupe pour voir les détails
+
+**Given** une section GDD a été utilisée
+**When** je clique sur la section
+**Then** le contenu complet de la section s'affiche (modal ou panneau expand)
+**And** les parties utilisées dans le dialogue généré sont surlignées (highlight)
+
+**Given** une section GDD n'a pas été utilisée
+**When** je consulte les sections
+**Then** les sections non utilisées sont listées séparément (section "Non utilisées")
+**And** un indicateur visuel montre "X sections non utilisées" (couleur grise)
+
+**Given** je compare les sections utilisées entre plusieurs nœuds
+**When** je sélectionne 2 nœuds et ouvre "Comparer contexte"
+**Then** un tableau comparatif s'affiche montrant sections communes vs uniques
+**And** je peux identifier les patterns d'utilisation (ex: mêmes sections utilisées pour nœuds similaires)
+
+**Technical Requirements:**
+- Backend : Service `ContextUsageTracker` avec méthode `trackContextUsage(nodeId, contextSections)` pour stocker sections utilisées
+- Stockage : Table `context_usage_logs` (node_id, entity_type, entity_name, section_name, excerpt_used, timestamp)
+- API : Endpoint `/api/v1/dialogues/{id}/nodes/{nodeId}/context-usage` (GET) retourne sections utilisées
+- Frontend : Composant `ContextUsagePanel.tsx` avec liste sections + highlight + comparaison
+- Highlight : Surlignage texte utilisé dans `EntityDetailsModal.tsx` (couleur bleue)
+- Comparaison : Composant `ContextComparisonView.tsx` pour comparer sections entre nœuds
+- Tests : Unit (tracking usage), Integration (API context usage), E2E (workflow context usage)
+
+**References:** FR17 (voir sections GDD utilisées), Story 3.6 (mesurer pertinence), Story 1.15 (generation logs)
+
+---

@@ -1,5 +1,10 @@
 ---
-baseline_commit: dc2ee226aa13381e4b3c7d2e24aa95625cd7fc1f
+title: Fondation SQLite application (`data/app.db`)
+type: feature
+ticket: 0
+created: '2026-07-09'
+status: done
+baseline_revision: dc2ee226aa13381e4b3c7d2e24aa95625cd7fc1f
 ---
 
 # Story 7.0: fondation-sqlite-application-data-app-db
@@ -120,8 +125,8 @@ so that **auth, préférences et métadonnées multi-utilisateur sont persistant
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-07.md#Story 7.0]
-- [Source: _bmad-output/planning-artifacts/epics/epic-07.md#Architecture SQLite — périmètre]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-07.md#Story 7.0]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-07.md#Architecture SQLite — périmètre]
 - [Source: _bmad-output/project-context.md#Framework-Specific Rules]
 - [Source: api/container.py — ServiceContainer lazy getters]
 - [Source: services/repositories/cost_budget_repository.py — Protocol + file repo pattern]
@@ -174,5 +179,45 @@ GPT-5.6 Luna
 - `tests/services/repositories/sqlite/test_container_injection.py`
 - `tests/conftest.py`
 - `tests/services/repositories/sqlite/test_pytest_isolation.py`
-- `_bmad-output/implementation-artifacts/7-0-fondation-sqlite-application-data-app-db.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-fondation-sqlite-application-data-app-db-plan.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+
+## Critères de l'épic (epics v6, epic-07.md)
+
+As a **développeur / opérateur**,
+I want **une base SQLite locale versionnée par migrations**,
+So that **auth, préférences et métadonnées multi-utilisateur sont persistants et transactionnels sans serveur DB externe**.
+
+**Acceptance Criteria:**
+
+**Given** l'API démarre sans fichier `data/app.db`
+**When** le lifespan FastAPI s'exécute
+**Then** le répertoire `data/` est créé si absent
+**And** les migrations pending sont appliquées automatiquement
+**And** la version courante est enregistrée dans `schema_migrations`
+
+**Given** une migration échoue
+**When** le boot continue
+**Then** l'API refuse de servir les routes métier dépendantes (fail-fast) avec log explicite
+**And** `/health` indique `database: error` (ou équivalent)
+
+**Given** `ServiceContainer` est initialisé
+**When** un router demande `UserRepository` ou `DatabaseConnection`
+**Then** une instance partagée par processus est injectée (thread-safe)
+
+**Given** les tests pytest s'exécutent
+**When** `conftest` configure l'environnement
+**Then** une base SQLite temporaire (tmp_path) est utilisée — jamais `data/app.db` de dev
+
+**Technical Requirements:**
+
+- Fichiers : `services/repositories/sqlite/connection.py`, `migrations/runner.py`, `migrations/001_initial.sql`
+- Migration 001 : `schema_migrations`, `users`, `user_settings`, `app_settings`
+- Constante chemin : `FilePaths.APP_DATABASE` dans `constants.py` → `data/app.db`
+- Enregistrement DI : `api/container.py`
+- `.gitignore` : `data/app.db`, `data/app.db-wal`, `data/app.db-shm`
+- Tests : migration idempotente, rollback sur SQL invalide, isolation tmp_path
+
+**References:** Stories 7.1-7.9, NFR-SC2
+
+---

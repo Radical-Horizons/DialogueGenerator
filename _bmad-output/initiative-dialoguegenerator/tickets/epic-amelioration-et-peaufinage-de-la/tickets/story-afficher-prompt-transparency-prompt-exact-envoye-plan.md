@@ -1,3 +1,11 @@
+---
+title: Afficher prompt transparency (prompt exact envoyé au LLM) (FR77)
+type: feature
+ticket: 14
+created: '2026-03-06'
+status: done
+---
+
 # Story 1.14: Afficher prompt transparency (prompt exact envoyé au LLM) (FR77)
 
 Status: done
@@ -89,7 +97,7 @@ so that **je peux comprendre comment le contexte GDD et les instructions sont ut
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-01.md — Story 1.14]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md — Story 1.14]
 - [Source: _bmad-output/project-context.md — Technology Stack, Critical Implementation Rules]
 - [Source: api/schemas/dialogue.py — BuiltPrompt, raw_prompt, prompt_hash]
 - [Source: api/routers/dialogues.py — preview-prompt, _build_prompt_from_request]
@@ -173,3 +181,55 @@ so that **je peux comprendre comment le contexte GDD et les instructions sont ut
 
 - 2026-03-06 : Implémentation complète Story 1.14 (backend GET prompt reconstruit, frontend PromptViewerModal, entrée UI sur nœud, tests backend et frontend). Statut → review.
 - 2026-03-06 : Corrections post code-review : modal avec sections délimitées (Contexte précédent, Réponse du joueur, Instructions) ; « Voir le prompt » dans le menu contextuel du nœud ; backend utilise `record.prompt` si présent (préparation 1.15) ; log debug si get_by_dialogue_and_node échoue ; tests API avec record mocké (tokens + prompt stocké). File List mise à jour (NodeContextMenu, détails PromptViewerModal). Statut maintenu en review.
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🟢 **PRIORITÉ C - NICE-TO-HAVE**
+
+**Valeur :** Utile pour le debug avancé, mais pas critique pour le workflow principal.
+
+As a **utilisateur générant des dialogues**,
+I want **voir le prompt exact envoyé au LLM pour chaque génération**,
+So that **je peux comprendre comment le contexte GDD et les instructions sont utilisés et déboguer les générations**.
+
+**Acceptance Criteria:**
+
+**Given** un nœud a été généré
+**When** je sélectionne le nœud et clique sur "Voir le prompt" (menu contextuel ou panneau détails)
+**Then** un modal s'ouvre affichant le prompt complet envoyé au LLM
+**And** le prompt est formaté avec syntaxe highlight (markdown ou code block)
+**And** les sections sont clairement délimitées (System prompt, Context GDD, Instructions, etc.)
+
+**Given** je consulte le prompt d'une génération
+**When** le prompt est affiché
+**Then** je peux copier le prompt (bouton "Copier") pour l'utiliser ailleurs
+**And** je peux voir les tokens utilisés (prompt tokens, completion tokens, total)
+
+**Given** je génère un nouveau nœud
+**When** la génération se termine
+**Then** le prompt est automatiquement sauvegardé dans les logs (voir Story 1.15)
+**And** je peux consulter le prompt immédiatement après génération
+
+**Given** je consulte le prompt d'une génération batch
+**When** le prompt est affiché
+**Then** je vois le prompt de base (identique pour tous les nœuds du batch)
+**And** je peux voir les variations spécifiques par nœud (ex: "Choix 1: Accepter", "Choix 2: Refuser")
+
+**Given** je modifie le contexte GDD après une génération
+**When** je consulte le prompt d'une génération ancienne
+**Then** le prompt affiché est celui utilisé à l'époque (pas le contexte actuel)
+**And** un message informatif s'affiche "Prompt historique - contexte GDD depuis modifié"
+
+**Technical Requirements:**
+- Backend : Stockage prompt dans `generation_logs` — ⚠️ **n'existe pas encore** ; `LLMUsageRecord` actuel (`data/llm_usage/usage_YYYY-MM-DD.json`) ne stocke que tokens/cost/duration/success, **pas le prompt ni la réponse brute**. Cette story dépend de Story 1.15 qui doit d'abord étendre le schéma de log pour inclure `prompt` et `response`.
+- API : Endpoint `/api/v1/unity-dialogues/graph/nodes/{nodeId}/prompt` (GET) — namespace cohérent avec les autres endpoints graphe (⚠️ `/api/v1/dialogues/{id}/nodes/{nodeId}/prompt` n'est pas le bon namespace)
+- Frontend : Composant `PromptViewerModal.tsx` avec syntaxe highlight (react-syntax-highlighter) + bouton copier
+- Format : Prompt formaté avec sections (System, Context, Instructions) + line numbers
+- Integration : Story 1.15 (generation logs) **PRÉREQUIS** — à implémenter après Story 1.15
+- Tests : Unit (formatage prompt), Integration (API prompt), E2E (affichage prompt)
+
+**Risque bug nœuds invisibles (1.17) :** Aucun — cette US ne modifie pas l'affichage des nœuds dans le graphe (modal/panneau détail uniquement).
+
+**References:** FR77 (prompt transparency), Story 1.15 (generation logs), FR78 (logs)
+
+---

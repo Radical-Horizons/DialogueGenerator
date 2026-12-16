@@ -1,3 +1,11 @@
+---
+title: UI Refactoring - Generation Panel (Sliders, Tooltips, Templates)
+type: refactor
+ticket: 12
+created: '2026-01-21'
+status: done
+---
+
 # Story 0.12: UI Refactoring - Generation Panel (Sliders, Tooltips, Templates)
 
 Status: done

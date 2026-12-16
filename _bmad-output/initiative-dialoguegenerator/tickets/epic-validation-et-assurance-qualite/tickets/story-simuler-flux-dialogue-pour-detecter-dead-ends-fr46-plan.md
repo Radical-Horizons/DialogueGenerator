@@ -1,3 +1,11 @@
+---
+title: Simuler flux dialogue pour détecter dead ends (FR46)
+type: feature
+ticket: 11
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.11 : Simuler flux dialogue pour détecter dead ends (FR46)
 
 Status: review
@@ -50,13 +58,13 @@ so that **je peux garantir que tous les chemins narratifs sont accessibles au jo
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.11, FR46]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.11, FR46]
 - [Source: `services/graph_validation_service.py` — `_find_reachable_nodes`, `_validate_unreachable_nodes`, `_resolve_graph_entry_node_id`]
 - [Source: `api/routers/graph.py` — router prefix `/api/v1/unity-dialogues/graph`, patterns endpoint existants]
 - [Source: `frontend/src/components/graph/GraphAiSlopPanel.tsx`, `GraphContextDroppingPanel.tsx`, `CyclesSummary.tsx`]
 - [Source: `frontend/src/utils/pruneGraphValidationDiagnostics.ts`, `graphStructuralValidation.ts`, `graphValidationSummary.ts`]
 - [Source: `_bmad-output/project-context.md`]
-- [Source: `_bmad-output/implementation-artifacts/4-10-configurer-règles-validation-anti-context-dropping-fr45.md` — pattern Dev Notes, discipline états Zustand]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-configurer-regles-validation-anti-context-plan.md` — pattern Dev Notes, discipline états Zustand]
 
 ## Dev Agent Record
 
@@ -171,3 +179,52 @@ Aucun — implémentation directe sans débogage nécessaire.
 
 **Statut :** done  
 **Note :** Implémentation complète et revue terminée — story 4.11 FR46. Backend (40 pytest ✅) + Frontend (10 Vitest ✅) + ESLint 0 ✅. 4 issues corrigés en code review (H1: header status, H2: faux positif cul-de-sac sur entrée, M1: dead code highlight supprimé, L1: timeout simulateFlow). Story prête.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **simuler le flux de dialogue pour détecter les dead ends (nœuds inatteignables)**,
+So that **je peux garantir que tous les chemins narratifs sont accessibles au joueur**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec plusieurs chemins narratifs
+**When** je lance une simulation de flux
+**Then** le système parcourt tous les chemins possibles depuis START
+**And** les dead ends (nœuds inatteignables) sont détectés
+
+**Given** un nœud est inatteignable depuis START (aucun chemin)
+**When** la simulation est lancée
+**Then** une erreur s'affiche "Dead end : nœud [stableID] est inatteignable"
+**And** le nœud est surligné dans le graphe (couleur rouge)
+**And** je peux voir le chemin manquant (connexions à créer)
+
+**Given** un nœud est atteignable mais mène à un cul-de-sac (pas de sortie sauf END)
+**When** la simulation est lancée
+**Then** un warning s'affiche "Cul-de-sac : nœud [stableID] mène uniquement à END"
+**And** le warning est non-bloquant (cul-de-sac peut être intentionnel)
+
+**Given** plusieurs dead ends sont détectés
+**When** la simulation est lancée
+**Then** tous les dead ends sont listés
+**And** un résumé s'affiche "X dead ends détectés"
+**And** je peux corriger chaque dead end individuellement (créer connexions manquantes)
+
+**Given** je corrige un dead end (création connexion)
+**When** la simulation est relancée
+**Then** le dead end disparaît si le nœud est maintenant accessible
+**And** la simulation se termine en <1 seconde (performance)
+
+**Technical Requirements:**
+
+- Backend : Service `DialogueFlowSimulator` avec méthode `simulate_flow(nodes, edges)` retournant dead ends
+- Algorithme : BFS depuis START pour trouver tous les nœuds accessibles, nœuds non accessibles = dead ends
+- Cul-de-sac : Détection nœuds avec uniquement connexions vers END (warning, pas erreur)
+- API : Endpoint `/api/v1/dialogues/{id}/simulate-flow` (POST) retourne dead ends + chemins manquants
+- Frontend : Composant `FlowSimulationPanel.tsx` avec liste dead ends + visualisation chemins
+- Performance : Optimisation algorithme pour graphes larges (500+ nodes) <1s
+- Tests : Unit (simulation flow), Integration (API simulation), E2E (workflow correction)
+
+**References:** FR46 (simulation flux), Story 4.5 (détection orphelins), Story 4.12 (rapport couverture)
+
+---

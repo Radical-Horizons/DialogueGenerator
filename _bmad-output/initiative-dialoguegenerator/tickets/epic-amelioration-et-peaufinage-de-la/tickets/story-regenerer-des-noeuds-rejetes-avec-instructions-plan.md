@@ -1,8 +1,16 @@
+---
+title: Régénérer des nœuds rejetés avec instructions ajustées (FR10)
+type: feature
+ticket: 10
+created: '2026-03-05'
+status: done
+---
+
 # Story 1.10: Régénérer des nœuds rejetés avec instructions ajustées (FR10)
 
 Status: review
 
-**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) ou du flux nodes/edges doit respecter le mode controlled React Flow. Voir `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`. Note spécifique : le remplacement d'un nœud (rejet → régénération) doit conserver le même flux store/React Flow ; le nouveau nœud doit recevoir les dimensions via onNodesChange type `dimensions` (width/height reflétés dans le store). Ne pas contourner GraphCanvas.
+**Architecture (ADR-007):** Toute modification du canvas (GraphCanvas) ou du flux nodes/edges doit respecter le mode controlled React Flow. Voir `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`. Note spécifique : le remplacement d'un nœud (rejet → régénération) doit conserver le même flux store/React Flow ; le nouveau nœud doit recevoir les dimensions via onNodesChange type `dimensions` (width/height reflétés dans le store). Ne pas contourner GraphCanvas.
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -234,7 +242,7 @@ interface RegenerationEntry {
 - **RISQUE IDENTIFIÉ:** Remplacer un nœud peut causer des bugs d'affichage si mal géré
 - **SOLUTION:** Utiliser `updateNode()` du store (pas suppression/recréation brute)
 - Le nouveau nœud doit recevoir les dimensions via `onNodesChange` type `dimensions`
-- Voir post-mortem dans `_bmad-output/implementation-artifacts/1-17-adr-007-react-flow-controlled.md`
+- Voir post-mortem dans `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md`
 
 ### Préservation Connexions lors Remplacement
 
@@ -310,8 +318,8 @@ async regenerateNode(nodeId, newInstructions) {
 - **Story 1.1:** Génération single (référence patterns)
 - **Story 1.9:** Auto-link (préservation connexions)
 - **ADR-007:** React Flow controlled (risque nœuds invisibles)
-- **Source:** `_bmad-output/planning-artifacts/epics/epic-01.md#story-110`
-- **Post-mortem ADR-007:** `_bmad-output/implementation-artifacts/1-17-adr-007-react-flow-controlled.md`
+- **Source:** `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md#story-110`
+- **Post-mortem ADR-007:** `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md`
 
 ## Dev Agent Record
 
@@ -383,3 +391,57 @@ Dev Agent (Amelia) — workflow dev-story.
   - Corrigé : `DialogueNodeData` → interface locale dans `DialogueNode.tsx` (pas d'interface exportée dans `graphStore.ts`)
   - Clarifié : pattern `generateFromNode()` et ses paramètres exacts
   - Clarifié : schema `RegenerateNodeRequest` avec `dialogue_id` dans le body (pas en URL)
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🔴 **PRIORITÉ A - À IMPLÉMENTER**
+
+**Valeur :** Permet l'itération sur la qualité sans perdre le contexte. Dépend de l'US 1.4 (accept/reject).
+
+**Note:** Nécessite l'implémentation de l'US 1.4 en premier.
+
+As a **utilisateur générant des dialogues**,
+I want **régénérer des nœuds rejetés avec des instructions ajustées**,
+So that **je peux itérer sur la qualité des dialogues sans perdre le contexte de la génération précédente**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai rejeté un nœud généré (voir Story 1.4)
+**When** je sélectionne le nœud rejeté et clique sur "Régénérer"
+**Then** un panneau s'ouvre avec les instructions originales pré-remplies
+**And** je peux modifier les instructions avant régénération
+
+**Given** je modifie les instructions (ex: "Tone plus sombre, moins de répétition")
+**When** je lance la régénération
+**Then** un nouveau nœud est généré avec les instructions ajustées
+**And** le nœud rejeté est remplacé par le nouveau nœud (même position dans graphe)
+**And** les connexions du nœud rejeté sont préservées (même parent/enfant)
+
+**Given** je régénère un nœud plusieurs fois
+**When** je régénère 3 fois le même nœud
+**Then** l'historique des instructions est sauvegardé (3 versions)
+**And** je peux voir les instructions précédentes dans un dropdown "Historique"
+
+**Given** je régénère un nœud batch (partie d'un batch de 5 nœuds)
+**When** je régénère un seul nœud du batch
+**Then** seul ce nœud est régénéré (pas tout le batch)
+**And** les autres nœuds du batch restent inchangés
+
+**Given** je régénère un nœud avec un contexte GDD modifié
+**When** le contexte GDD a changé depuis la génération originale
+**Then** le nouveau contexte GDD est utilisé pour la régénération
+**And** un message informatif s'affiche "Contexte GDD mis à jour depuis la génération originale"
+
+**Technical Requirements:**
+- Frontend : Bouton "Régénérer" en **overlay hover inline** dans `DialogueNode.tsx` pour nœuds pending (⚠️ pas de menu contextuel — `DialogueNode.tsx` utilise exclusivement des overlays hover inline, comme les boutons Accept/Reject existants)
+- Composant : `RegenerateNodeModal.tsx` avec champ instructions pré-rempli + historique
+- Backend : Endpoint `/api/v1/unity-dialogues/graph/nodes/{nodeId}/regenerate` (POST) — cohérent avec `/nodes/{nodeId}/accept` et `/nodes/{nodeId}/reject` existants dans `api/routers/graph.py`
+- Historique : Stockage instructions précédentes dans metadata nœud (`regenerationHistory: [...]`)
+- Connexions : Préservation connexions lors remplacement nœud (même stableID ou mapping)
+- Tests : Unit (régénération logique), Integration (API regenerate), E2E (workflow régénération)
+
+**Risque bug nœuds invisibles (post 1.17) :** Remplacer un nœud (rejet → régénération) doit conserver le même flux store/React Flow ; le nouveau nœud doit recevoir les dimensions via onNodesChange type `dimensions` (width/height reflétés dans le store). Ne pas contourner GraphCanvas. Voir post-mortem dans `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md`.
+
+**References:** FR10 (régénération), Story 1.4 (rejeter nœuds), FR3 (instructions), Story 1.1 (génération)
+
+---

@@ -1,3 +1,11 @@
+---
+title: Afficher logs de génération (prompts, réponses, coûts) (FR78)
+type: feature
+ticket: 15
+created: '2026-03-06'
+status: done
+---
+
 # Story 1.15: Afficher logs de génération (prompts, réponses, coûts) (FR78)
 
 Status: done
@@ -106,8 +114,8 @@ so that **je peux analyser l'historique des générations et comprendre les patt
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-01.md — Story 1.15]
-- [Source: _bmad-output/implementation-artifacts/1-14-afficher-prompt-transparency-prompt-exact-envoyé-au-llm-fr77.md — Relation 1.14/1.15]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md — Story 1.15]
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-afficher-prompt-transparency-prompt-exact-envoye-plan.md — Relation 1.14/1.15]
 - [Source: _bmad-output/project-context.md — Technology Stack, Critical Implementation Rules]
 - [Source: models/llm_usage.py — LLMUsageRecord]
 - [Source: services/llm_usage_service.py — track_usage, annotate_usage]
@@ -189,3 +197,62 @@ so that **je peux analyser l'historique des générations et comprendre les patt
 - frontend/src/components/usage/GenerationLogsPanel.tsx
 - frontend/src/components/usage/GenerationLogsPanel.css
 - frontend/src/components/usage/GenerationLogsPanel.test.tsx
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🟡 **PRIORITÉ B - À IMPLÉMENTER** (UI manquante)
+
+**Valeur :** Transparence et debug. Le tracking existe déjà, mais il manque une UI de consultation.
+
+**Note:** Le tracking des coûts existe déjà (`LLMUsageService`), mais il manque une interface pour consulter les logs.
+
+As a **utilisateur générant des dialogues**,
+I want **consulter les logs de génération (prompts, réponses LLM, coûts) pour chaque nœud**,
+So that **je peux analyser l'historique des générations et comprendre les patterns de coûts/qualité**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai généré plusieurs nœuds dans un dialogue
+**When** j'ouvre le panneau "Logs de génération"
+**Then** je vois une liste chronologique de toutes les générations (plus récent → plus ancien)
+**And** chaque entrée affiche : timestamp, nœud généré, coût (€), tokens, provider, statut (succès/échec)
+
+**Given** je consulte les logs de génération
+**When** je clique sur une entrée de log
+**Then** les détails s'affichent : prompt complet, réponse LLM brute, coût détaillé, durée génération
+**And** je peux voir le prompt (voir Story 1.14) et la réponse formatée
+
+**Given** je filtre les logs par période (aujourd'hui, cette semaine, ce mois)
+**When** je sélectionne une période
+**Then** seuls les logs de cette période sont affichés
+**And** un résumé s'affiche "X générations, Y€ total"
+
+**Given** je filtre les logs par provider (OpenAI vs Mistral)
+**When** je sélectionne un provider
+**Then** seuls les logs de ce provider sont affichés
+**And** un résumé s'affiche "X générations OpenAI, Y€ total"
+
+**Given** une génération a échoué (erreur LLM API)
+**When** je consulte le log de cette génération
+**Then** le statut affiche "Échec" avec message d'erreur détaillé
+**And** le coût affiché est 0€ (pas de coût pour génération échouée)
+**And** je peux voir la tentative de prompt (si disponible)
+
+**Given** j'exporte les logs de génération
+**When** je clique sur "Exporter logs" (CSV ou JSON)
+**Then** un fichier est téléchargé avec tous les logs (format structuré)
+**And** les logs incluent : timestamp, nœud, prompt, réponse, coût, tokens, provider, statut
+
+**Technical Requirements:**
+- Backend : Extension du schéma `LLMUsageRecord` (`services/repositories/llm_usage_repository.py` + `data/llm_usage/usage_YYYY-MM-DD.json`) pour ajouter `dialogue_id`, `node_id`, `prompt`, `response` — ⚠️ **ATTENTION** : le schéma actuel ne contient que `request_id`, `model`, `tokens`, `cost`, `duration`, `success`/`error` — **les champs `dialogue_id`, `node_id`, `prompt` et `response` n'existent pas encore**. Option alternative : nouveau `GenerationLogRepository` séparé pour ne pas casser l'existant. (⚠️ `CostTrackingService` n'existe pas — vrai service : `LLMUsageService`)
+- API : Endpoint `/api/v1/llm-usage/dialogue/{id}/generation-logs` (GET) avec filtres période/provider — cohérent avec le namespace `llm-usage` existant dans `api/routers/llm_usage.py` (⚠️ `/api/v1/dialogues/{id}/generation-logs` n'est pas le bon namespace ; `/api/v1/llm-usage/history` existe déjà pour données globales sans filtrage par dialogue)
+- Frontend : Composant `GenerationLogsPanel.tsx` avec liste chronologique + filtres + export
+- Format : Logs formatés avec timestamps lisibles, coûts en €, statuts colorés (vert=succès, rouge=échec)
+- Export : Fonction export CSV/JSON côté frontend (download blob)
+- Tests : Unit (filtrage logs), Integration (API logs), E2E (affichage + export logs)
+
+**Risque bug nœuds invisibles (1.17) :** Aucun — cette US ne modifie pas l'affichage des nœuds dans le graphe (panneau logs uniquement).
+
+**References:** FR78 (generation logs), Story 1.14 (prompt transparency), FR72-74 (coûts), Epic 0 Story 0.7 (cost governance)
+
+---

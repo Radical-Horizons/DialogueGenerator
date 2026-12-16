@@ -1,6 +1,9 @@
 ---
-status: done
 title: Stabilisation du parcours graphe avant écriture en prod (v1.9.2)
+type: feature
+ticket: story-stabilisation-graphe-prod
+created: '2026-11-12'
+status: done
 date: 2026-11-12
 ---
 

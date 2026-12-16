@@ -1,3 +1,11 @@
+---
+title: Multi-Provider LLM avec abstraction Mistral (ADR-004)
+type: feature
+ticket: 3
+created: '2026-01-18'
+status: done
+---
+
 # Story 0.3: Multi-Provider LLM avec abstraction Mistral (ADR-004)
 
 Status: done
@@ -237,13 +245,13 @@ so that **j'ai plus de flexibilité et je peux réduire ma dépendance à un seu
 ### References
 
 **Architecture Documents :**
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-004] - Multi-Provider LLM Support (Mistral Small Creative)
-- [Source: _bmad-output/planning-artifacts/architecture/v10-new-patterns-detailed.md#Pattern-V1-005] - Multi-Provider LLM Abstraction pattern
-- [Source: _bmad-output/planning-artifacts/architecture/project-structure-boundaries.md] - Structure projet (`core/llm/` pour clients LLM)
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-004] - Multi-Provider LLM Support (Mistral Small Creative)
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-new-patterns-detailed.md#Pattern-V1-005] - Multi-Provider LLM Abstraction pattern
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/project-structure-boundaries.md] - Structure projet (`core/llm/` pour clients LLM)
 
 **Epic & Stories :**
-- [Source: _bmad-output/planning-artifacts/prd/epic-00.md#Story-0.3] - Story originale avec Acceptance Criteria détaillés
-- [Source: _bmad-output/implementation-artifacts/0-2-progress-feedback-modal-avec-sse-streaming-adr-001.md] - Patterns SSE streaming réutilisés
+- [Source: _bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.3] - Story originale avec Acceptance Criteria détaillés
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-progress-feedback-modal-avec-sse-streaming-adr-001-plan.md] - Patterns SSE streaming réutilisés
 
 **Code Existing :**
 - [Source: core/llm/llm_client.py] - Interface `ILLMClient` et `OpenAIClient` (référence pour `MistralClient`)
@@ -372,7 +380,7 @@ Les modèles OpenAI fonctionnent déjà. L'implémentation se concentre uniqueme
 - `tests/test_config_manager.py` - Migration vers pytest + utilisation ConfigurationService
 - `frontend/src/store/llmStore.ts` - Correction endpoint API `/api/v1/config/llm/models`
 - `frontend/src/components/generation/GenerationPanel.tsx` - Intégration ModelSelector + useLLMStore + debouncing EventSource errors
-- `_bmad-output/implementation-artifacts/0-3-multi-provider-llm-avec-abstraction-mistral-adr-004.md` - Mise à jour statut tasks + Dev Agent Record
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-multi-provider-llm-avec-abstraction-mistral-adr-plan.md` - Mise à jour statut tasks + Dev Agent Record
 
 **Total:**
 - **Lignes de code ajoutées:** ~1,400+ (backend + frontend + tests)
@@ -380,3 +388,46 @@ Les modèles OpenAI fonctionnent déjà. L'implémentation se concentre uniqueme
 - **Coverage:** 100% des nouvelles fonctionnalités testées
 - **E2E validé:** Génération Mistral fonctionnelle avec structured output et streaming SSE
 - **Refactorisation:** Nettoyage code legacy (suppression `load_llm_config()` duplicata, standardisation config paths)
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur générant des dialogues**,
+I want **sélectionner le provider LLM (OpenAI ou Mistral) et le modèle via l'interface**,
+So that **j'ai plus de flexibilité et je peux réduire ma dépendance à un seul provider**.
+
+**Acceptance Criteria:**
+
+**Given** je suis sur l'écran de génération
+**When** j'ouvre le sélecteur de modèle
+**Then** je vois deux providers : "OpenAI" (GPT-5.2) et "Mistral" (Small Creative)
+**And** chaque provider affiche son modèle disponible avec icône distincte
+
+**Given** je sélectionne "Mistral Small Creative"
+**When** je lance une génération
+**Then** le backend utilise `MistralClient` (au lieu de `OpenAIClient`)
+**And** la génération fonctionne avec le même format de sortie (Unity JSON)
+**And** le streaming SSE fonctionne identiquement
+
+**Given** je change de provider pendant une session
+**When** je sélectionne un autre provider
+**Then** ma sélection est sauvegardée dans localStorage (préférence utilisateur)
+**And** la prochaine génération utilise le provider sélectionné
+
+**Given** le provider sélectionné est indisponible (erreur API)
+**When** la génération échoue
+**Then** un message d'erreur clair s'affiche ("Mistral API unavailable")
+**And** l'utilisateur peut basculer vers OpenAI manuellement
+**And** un fallback automatique n'est PAS implémenté (V1.0)
+
+**Technical Requirements:**
+- Backend : Interface `IGenerator` existante, nouveau `services/llm/mistral_client.py`
+- Factory pattern : `LLMFactory.create(provider: str, model: str)` dans `factories/llm_factory.py`
+- Configuration : `config/llm_config.json` définit providers + modèles disponibles
+- Frontend : Composant `ModelSelector.tsx` avec dropdown providers/models
+- Zustand store : `useLLMStore` pour sélection provider/model + localStorage persistence
+- SDK Mistral : `mistralai` Python package, Chat Completions API, streaming natif
+- Tests : Unit (factory retourne bon client), Integration (génération Mistral fonctionne), E2E (sélection provider)
+
+**References:** ADR-004 (Architecture Document), FR72-79 (estimation coûts, logs, fallback provider), NFR-I2 (LLM API Reliability >99%)
+
+---

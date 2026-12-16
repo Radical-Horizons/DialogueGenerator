@@ -1,3 +1,11 @@
+---
+title: PWA — installabilité et manifest (option V1.5+) (FR121)
+type: feature
+ticket: 5
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.5: PWA — installabilité et manifest (option V1.5+) (FR121)
 
 Status: done
@@ -69,8 +77,8 @@ so that **le lancement est rapide et familier**.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.5]  
-- [Source: `_bmad-output/implementation-artifacts/17-4-clavier-logiciel-safe-areas-renfort-mobile-fr118-120.md` — décisions `index.html` / mobile guardrails]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.5]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-qualite-mobile-viewport-dynamique-clavier-plan.md` — décisions `index.html` / mobile guardrails]  
 - [Source: `frontend/vite.config.ts` — stack Vite/React, proxy API]
 
 ## Dev Agent Record
@@ -96,8 +104,8 @@ Amelia (Dev) — dev-story
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/17-5-pwa-install-manifest-option-fr121.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-pwa-installabilite-et-manifest-option-v1-5-fr121-plan.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 - `frontend/index.html`
 - `frontend/public/manifest.webmanifest`
 - `frontend/public/icons/icon-192.svg`
@@ -153,3 +161,20 @@ Amelia (Dev) — dev-story
 **Décision :** **Approuvé (réserves LOW)**.  
 **Clôture 2026-04-29 :** statut story **`done`** + `sprint-status.yaml` synchronisé.
 
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **utilisateur qui revient souvent sur mobile**,
+I want **pouvoir installer l’app comme PWA (icône écran d’accueil)**,
+So that **le lancement est rapide et familier**.
+
+**Acceptance Criteria:**
+
+**Given** un navigateur compatible  
+**When** les critères PWA minimaux sont remplis (manifest, service worker si requis par la cible)  
+**Then** l’installation est **possible** ou le gap est documenté (ex. iOS Safari contraintes)
+
+**Note :** Scope offline **hors MVP** de cette story sauf décision explicite PO ; prioriser install + shell.
+
+**References:** FR121, NFR-P5
+
+---

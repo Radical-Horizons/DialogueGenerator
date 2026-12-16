@@ -1,3 +1,11 @@
+---
+title: Actions contextuelles sur nœuds (menu clic droit) (FR33)
+type: feature
+ticket: 12
+created: '2026-03-12'
+status: done
+---
+
 # Story 2.12: Actions contextuelles sur nœuds (menu clic droit) (FR33)
 
 Status: done
@@ -124,14 +132,14 @@ so that **je peux accéder rapidement aux opérations courantes (éditer, dupliq
 
 ### Project Context Reference
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.12] — Exigences AC, objectif "enrichissement", `NodeContextMenu.tsx` existant
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.12] — Exigences AC, objectif "enrichissement", `NodeContextMenu.tsx` existant
 - [Source: frontend/src/components/graph/NodeContextMenu.tsx] — Menu clic droit nœud existant : Générer, Voir le prompt, Dupliquer, Supprimer
 - [Source: frontend/src/components/graph/GraphCanvas.tsx:181-184] — `onNodeContextMenu` handler existant + `openContextMenu` helper
 - [Source: frontend/src/components/graph/GraphCanvas.tsx:197-200] — `onPaneClick` → `setMenu(null)` (pattern à étendre pour `paneMenu`)
 - [Source: frontend/src/store/slices/nodeSlice.ts:421] — `createEmptyNode(position?)` — crée un nœud dialogue vide
 - [Source: frontend/src/store/graphStore.ts:2076] — `applyAutoLayout(algorithm, direction)` — layout backend
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — Mode controlled : mutations via store uniquement
-- [Source: _bmad-output/implementation-artifacts/2-11-appliquer-opérations-à-nœuds-sélectionnés-delete-tag-validate-fr32.md] — Patterns 2.11 : `BatchOperationsMenu`, styles theme, `useToast`
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — Mode controlled : mutations via store uniquement
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-appliquer-operations-a-noeuds-selectionnes-delete-plan.md] — Patterns 2.11 : `BatchOperationsMenu`, styles theme, `useToast`
 
 ## Dev Agent Record
 
@@ -162,9 +170,63 @@ Aucun blocage. `screenToFlowPosition` appelé via `reactFlowInstanceRef` (stock�
 - `frontend/src/__tests__/NodeContextMenu.test.tsx` (créé)
 - `frontend/src/__tests__/PaneContextMenu.test.tsx` (créé)
 - `frontend/src/__tests__/GraphCanvas.paneContextMenu.test.tsx` (créé)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (mis à jour → review)
-- `_bmad-output/implementation-artifacts/2-12-actions-contextuelles-sur-nœuds-menu-clic-droit-fr33.md` (mis à jour)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (mis à jour → review)
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-actions-contextuelles-sur-noeuds-menu-clic-droit-plan.md` (mis à jour)
 
 ## Change Log
 - 2026-03-12: Implémentation story 2.12 — menu contextuel clic droit nœud (bouton "Éditer") + menu contextuel pane (Nouveau nœud, Auto-layout) + fermeture Escape. 12 nouveaux tests ajoutés.
 - 2026-03-13: Code review (AI) — correctifs H1/H2/M1–M3 appliqués + addNode manquant ; 2 tests ajoutés (Escape, createEmptyNode position). Status → done.
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **accéder à des actions contextuelles sur les nœuds via un menu clic droit**,
+So that **je peux accéder rapidement aux opérations courantes sans naviguer dans l'interface**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans l'éditeur de graphe
+**When** je fais un clic droit sur un nœud
+**Then** un menu contextuel s'affiche avec options : "Éditer", "Dupliquer", "Supprimer", "Valider", "Voir prompt", etc.
+
+**Given** je sélectionne "Éditer" dans le menu contextuel
+**When** l'option est cliquée
+**Then** le panneau d'édition s'ouvre pour ce nœud (voir Story 1.5), y compris s'il était déjà sélectionné (Story 18.9)
+**And** le menu contextuel se ferme
+
+**Given** je sélectionne "Dupliquer" dans le menu contextuel
+**When** l'option est cliquée
+**Then** le nœud est dupliqué (voir Story 1.7)
+**And** le menu contextuel se ferme
+
+**Given** je sélectionne "Voir prompt" dans le menu contextuel
+**When** l'option est cliquée
+**Then** le modal de prompt transparency s'ouvre (voir Story 1.14)
+**And** le prompt de génération de ce nœud est affiché
+
+**Given** je fais un clic droit sur un espace vide (pane)
+**When** le menu contextuel s'affiche
+**Then** des options globales s'affichent : "Nouveau nœud", "Auto-layout", etc.
+**And** les options sont adaptées au contexte (pane vs nœud)
+
+**Technical Requirements:**
+- Frontend : **CRÉER** composant `ContextMenu.tsx` dans `frontend/src/components/graph/` — menu custom avec position absolue calculée depuis l'event clic droit
+- Handlers : **ÉTENDRE** `GraphCanvas.tsx` — ajouter `onNodeContextMenu` et `onPaneContextMenu` props sur `<ReactFlow>` + état local `contextMenuState` (nodeId, position x/y)
+- Actions "Éditer" : `requestNodeEdit(nodeId)` puis `setSelectedNode(nodeId)` — `setSelectedNode` seul n'ouvre que la vue lecture et ne fait rien sur le nœud déjà sélectionné (corrigé en Story 18.9)
+- Actions "Supprimer" : `setShowDeleteNodeConfirm(true)` **existant** dans le store
+- Actions "Dupliquer" : dispatch event `open-ai-generation-panel` **existant** ou action dédiée selon Story 1.7
+- Actions "Voir prompt" : dépend de Story 1.14 (prompt transparency)
+- Actions "Nouveau nœud" (pane) : `createEmptyNode()` + `addNode()` **existants** dans le store
+- Tests : Unit (menu contextuel + actions), Integration (interactions nœuds), E2E (workflow menu contextuel)
+
+**Dev Notes:**
+- Le menu contextuel **nœud** existe déjà : `NodeContextMenu.tsx` (Dupliquer, Supprimer, Générer, Voir le prompt). Ne pas recréer — étendre si besoin.
+- ÉTENDRE `GraphCanvas.tsx` : ajouter `onPaneContextMenu` et état pour menu sur le **pane** (clic droit sur le fond). Menu pane : « Nouveau nœud », « Auto-layout ».
+- Optionnel : ajouter entrée « Éditer » explicite dans le menu nœud (équivalent au clic = ouvrir NodeEditorPanel via `setSelectedNode`).
+- Fermer le menu sur `onPaneClick` et sur `Escape` via `useKeyboardShortcuts`.
+
+**Objectif US (vérification existant):** **Enrichissement.** Le menu contextuel sur nœud est **déjà en place** (`NodeContextMenu.tsx` : Dupliquer, Supprimer, Générer, Voir le prompt). Il manque : menu sur le **pane** (clic droit fond) avec « Nouveau nœud », « Auto-layout », et éventuellement l’entrée « Éditer » explicite.
+
+**References:** FR33 (actions contextuelles), Story 1.5 (éditer), Story 1.7 (dupliquer), Story 1.14 (prompt)
+
+---

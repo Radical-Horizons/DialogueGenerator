@@ -1,10 +1,11 @@
 ---
 title: 'Story 20.2 — Preuve de performance : cartes 360 px, flux LR, paliers de zoom'
-type: 'feature'
+type: feature
+ticket: 2
 created: '2026-11-27'
-status: 'done'
-baseline_commit: '949be1931f5d2bccc278fb3b2eaf2b418cbfd36b'
-route: 'dispatch'
+status: done
+baseline_revision: 949be1931f5d2bccc278fb3b2eaf2b418cbfd36b
+route: dispatch
 review_loop_iteration: 0
 context: []
 ---
@@ -338,3 +339,28 @@ Relecture de la reprise du 2026-11-27 (diff non commité). VG2x = trous de véri
 
 **Manual checks:**
 - App sans LLM, drapeau actif : captures aux trois paliers, comparées aux boards.
+
+## Critères de l'épic (epics v6, epic-20.md)
+
+**En tant que** développeur, **je veux** prouver la tenue du graphe à cartes de texte **avant** d'engager la
+tranche 2. (A9, A10, NFR-P1, NFR-P4)
+
+- **Given** le prototype, **Then** c'est l'application React Flow réelle, cartes de texte activées par un drapeau
+  local (`uiLayoutStore`, désactivé par défaut) — pas une page à part ni un board `.dc.html` — pour que la mesure
+  porte sur le vrai `GraphCanvas`, le vrai store et la vraie projection.
+- **Given** un graphe généré de 500 répliques aux longueurs réelles (distribution mesurée sur les fixtures de 20.1),
+  versionné avec son script de génération, **When** on l'ouvre dans le prototype, **Then** p95 load < 3 s (ADR-008,
+  palier confort), mesuré par le harnais `e2e/perf-document-load.spec.ts` étendu, avec `PERF_STRICT=1`, sur le poste
+  Windows de l'auteur. Deux mesures distinctes : la première ouverture, **redisposition LR comprise**, et une
+  ouverture suivante ; les deux tiennent le seuil.
+- **Given** ce graphe, **When** on zoome de 100 % à 20 % en continu, **Then** p95 des images ≤ 16 ms et aucune tâche
+  longue > 50 ms (trace Performance exportée dans `tmp/`, navigateur et machine nommés), et le palier change à
+  `onMoveEnd` seulement.
+- **Given** les paliers, **Then** leurs bornes sont contiguës : écrire ≥ 75 %, lire ≥ 40 % et < 75 %, situer < 40 %.
+- **Given** ce graphe, **Then** p95 frappe < 100 ms et p95 drag < 200 ms (ADR-008) sont mesurés et consignés.
+- **Given** une carte en écriture, **When** le zoom change de palier, **Then** elle reste au palier « écrire ».
+- **Given** la fin de la story, **Then** la décision plan A / plan B est écrite dans la story avec ses mesures (poste,
+  navigateur, médiane et p95).
+- **Given** l'échec d'un des seuils, **Then** le **plan B** s'applique sans rouvrir l'epic : cartes 280 px et
+  dépliage à la sélection (Epic 18 D3 inchangée), texte complet dans la vue Script ; 20.7 et 20.8 sont ajustées
+  avant la tranche 2 (README § 15, décision 3).

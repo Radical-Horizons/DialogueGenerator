@@ -1,3 +1,11 @@
+---
+title: Détecter nœuds vides (contenu texte manquant) (FR37)
+type: feature
+ticket: 2
+created: '2026-06-10'
+status: done
+---
+
 # Story 4.2 : Détecter nœuds vides (contenu texte manquant) (FR37)
 
 Status: done
@@ -65,8 +73,8 @@ so that **je peux identifier et corriger les nœuds incomplets avant export**.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.2, FR37]  
-- [Source: `_bmad-output/implementation-artifacts/4-1-valider-structure-nœuds-champs-requis-displayname-stableid-text-fr36.md` — implémentation FR36 et fichiers touchés]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.2, FR37]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-valider-structure-noeuds-champs-requis-plan.md` — implémentation FR36 et fichiers touchés]  
 - [Source: `_bmad-output/project-context.md` — documents vs graphe, tests, chemins API]
 
 ## Dev Agent Record
@@ -93,8 +101,8 @@ _(aucun incident bloquant)_
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/4-2-détecter-nœuds-vides-contenu-texte-manquant-fr37.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-validation-et-assurance-qualite/tickets/story-detecter-noeuds-vides-contenu-texte-manquant-fr37-plan.md`
 - `services/graph_validation_service.py`
 - `tests/services/test_graph_validation_service.py`
 - `tests/api/test_graph_crud.py`
@@ -187,3 +195,49 @@ _(aucun incident bloquant)_
 
 - **Statut** : `done` (LOW restants optionnels dans « Review Follow-ups »)  
 - **Note** : Marqué done (sprint + story) sur confirmation produit — 2026-04-06.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **détecter les nœuds vides (contenu texte manquant)**,
+So that **je peux identifier et corriger les nœuds incomplets avant export**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec des nœuds
+**When** je lance une validation
+**Then** tous les nœuds sont vérifiés pour contenu texte (champ `line` ou `choices`)
+**And** les nœuds vides sont détectés et listés
+
+**Given** un nœud de dialogue n'a ni `line` ni `choices`
+**When** la validation est lancée
+**Then** une erreur s'affiche "Nœud [stableID] : contenu vide (ni dialogue ni choix)"
+**And** le nœud est surligné dans le graphe (couleur orange)
+**And** je peux cliquer sur l'erreur pour éditer le nœud
+
+**Given** un nœud de test n'a pas de test défini
+**When** la validation est lancée
+**Then** une erreur s'affiche "Nœud test [stableID] : test d'attribut manquant"
+**And** le nœud est marqué comme "incomplet"
+
+**Given** un nœud END est vide
+**When** la validation est lancée
+**Then** aucun warning n'est affiché (nœuds END peuvent être vides)
+**And** la validation continue normalement
+
+**Given** je corrige un nœud vide (ajout texte)
+**When** je sauvegarde le nœud
+**Then** la validation est automatiquement relancée
+**And** l'erreur "nœud vide" disparaît si le nœud est maintenant valide
+
+**Technical Requirements:**
+
+- Backend : `GraphValidationService._validate_node_content()` (existant) détecte nœuds vides
+- Validation : Vérifier `line` ou `choices` pour dialogueNode, `test` pour testNode
+- Frontend : `ValidationPanel.tsx` affiche nœuds vides avec action "Éditer nœud"
+- Auto-validation : Relancer validation après édition nœud (déclenchement automatique)
+- Tests : Unit (détection nœuds vides), Integration (API validation), E2E (workflow correction)
+
+**References:** FR37 (détection nœuds vides), Story 4.1 (validation structure), Story 1.5 (édition nœuds)
+
+---

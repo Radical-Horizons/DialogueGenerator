@@ -1,3 +1,11 @@
+---
+title: Hardening tests toolbar — anti double-mount et mocks
+type: chore
+ticket: 11
+created: '2026-06-20'
+status: done
+---
+
 # Story 17.11: Hardening tests GraphEditorHeader — anti double-mount
 
 Status: done
@@ -70,11 +78,11 @@ so that **les refactors futurs (17.9–17.10+) ne réintroduisent pas double-mou
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.11]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.11]
 - [Source: `.cursor/skills/dialogue-frontend/references/responsive-epic17.md` — §17.11 hardening]
 - [Source: `docs/architecture/GRAPH_EDITOR.md` — Toolbar binaire 640px, `useGraphToolbarLayoutMode`]
-- [Source: `_bmad-output/implementation-artifacts/17-10-extraire-hook-usegraphtoolbartristate-tri-state.md` — mocks KISS, Dev Agent Record]
-- [Source: `_bmad-output/implementation-artifacts/17-9-extraire-sous-composants-grapheditorheader-tri-state.md` — `GraphToolbarStatusRow` segments]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-extraire-logique-layout-usegraphtoolbarlayoutmode-plan.md` — mocks KISS, Dev Agent Record]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-extraire-sous-composants-presentation-plan.md` — `GraphToolbarStatusRow` segments]
 - `frontend/src/components/graph/GraphEditorHeader.tsx` (l.260–274 — double StatusRow confort)
 - `frontend/src/components/graph/GraphToolbarStatusRow.tsx` (`GraphSaveStatusIndicator`)
 
@@ -105,7 +113,7 @@ Amelia (Dev) — dev-story workflow 2026-06-20
 - `frontend/src/__tests__/GraphEditorHeader.desktopToolbar.test.tsx` (modified)
 - `frontend/src/__tests__/GraphEditorHeader.searchRow.test.tsx` (modified)
 - `frontend/src/__tests__/GraphEditorHeader.undoRedo.test.tsx` (modified)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modified)
 
 ## Change Log
 
@@ -146,3 +154,40 @@ Amelia (Dev) — dev-story workflow 2026-06-20
 
 - `frontend/src/__tests__/graphEditorHeaderTestUtils.ts` (modified — mock stable)
 - `frontend/src/__tests__/GraphEditorHeader.saveStatusMount.test.tsx` (modified — cleanup)
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **développeur**,
+I want **des tests anti-régression explicites (dont un seul mount `SaveStatusIndicator` par mode layout) et des mocks harmonisés**,
+So that **les refactors futurs sur la toolbar ne réintroduisent pas double-mount / overflow observés en Epic 17**.
+
+**Scope :** tests + mocks uniquement ; pas de changement produit.
+
+**Acceptance Criteria:**
+
+- **Given** la toolbar en mode confort **ou** narrow, **When** les tests s’exécutent, **Then** un test vérifie qu’`SaveStatusIndicator` n’est monté qu’**une fois** (query `data-testid` ou spy mount count).
+- **Given** les tests `GraphEditorHeader.*`, **When** fixtures partagées, **Then** `makeMockToolbar` / mock `useNarrowInlineSize` sont factorisés (pas de duplication divergente par fichier).
+- **Preuve UI** : confort → narrow → confort sans scroll horizontal indésirable ni écran noir.
+- **Tests** : `GraphEditorHeader.desktopToolbar`, `searchRow`, `undoRedo`, `GraphEditor.multiSelection` + lint.
+
+**Dépend de :** Story 17.10.
+
+**Artifact :** `17-11-hardening-tests-grapheditorheader-anti-double-mount.md`
+
+---
+
+## Synthèse dépendances stories
+
+| Story | Dépend de |
+|-------|-----------|
+| 17.1 | — (fondation) |
+| 17.2 | 17.1 (shell stable) |
+| 17.3 | 17.1, 17.2 (recommandé) |
+| 17.4 | 17.1–17.3 (renfort) |
+| 17.5 | 17.1 (indépendant logiquement, peut suivre) |
+| 17.6 | 17.1 (breakpoints / shell) ; **recommandé** après 17.2–17.3 pour ne pas contredire drawers + touch |
+| 17.7 | 17.1, 17.3, 17.6 (narrow / densité / drawers) |
+| 17.8 | 17.7 (diagnostic ref tardive) ; corrige le hook pour **tous** les consommateurs |
+| 17.9 | 17.7–17.8 (toolbar stable) |
+| 17.10 | 17.9 |
+| 17.11 | 17.10 |

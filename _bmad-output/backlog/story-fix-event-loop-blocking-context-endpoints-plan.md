@@ -1,11 +1,12 @@
 ---
-title: 'Endpoints contexte GDD non-bloquants pour la boucle asyncio'
-type: 'bugfix'
+title: Endpoints contexte GDD non-bloquants pour la boucle asyncio
+type: bugfix
+ticket: story-fix-event-loop-blocking-context-endpoints
 created: '2026-08-13'
-status: 'done'
+status: done
+baseline_revision: 916e5200a8b4d459bf3eb22b352f61abac755f3c
 review_loop_iteration: 2
 context: []
-baseline_commit: '916e5200a8b4d459bf3eb22b352f61abac755f3c'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">

@@ -1,3 +1,11 @@
+---
+title: Naviguer dans de grands graphes (500+ nœuds) (FR23)
+type: feature
+ticket: 2
+created: '2026-03-11'
+status: done
+---
+
 # Story 2.2: Naviguer dans de grands graphes (500+ nœuds) (FR23)
 
 Status: done
@@ -118,9 +126,9 @@ so that **je peux travailler sur des dialogues complexes sans perte de performan
 ### Project Context Reference
 
 - [Source: _bmad-output/project-context.md] — Stack frontend (React 18, TypeScript, Zustand, React Flow 11.11), règles tests (Vitest, RTL, Playwright).
-- [Source: _bmad-output/planning-artifacts/epics/epic-02.md#Story-2.2] — Story 2.2 complète, AC, contraintes techniques, dépendance 2.7 (recherche).
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled, source unique store.
-- [Source: _bmad-output/implementation-artifacts/2-1-visualiser-la-structure-de-dialogue-comme-graphe-fr22.md] — Story 2.1 (virtualisation, tests, Dev Notes).
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-02.md#Story-2.2] — Story 2.2 complète, AC, contraintes techniques, dépendance 2.7 (recherche).
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007] — React Flow controlled, source unique store.
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/tickets/story-visualiser-la-structure-de-dialogue-comme-graphe-plan.md] — Story 2.1 (virtualisation, tests, Dev Notes).
 
 ## Dev Agent Record
 
@@ -156,3 +164,54 @@ N/A (code review)
 
 - 2026-03-11: Story 2.2 implémentée — virtualisation (501+ nœuds), highlight+fitView sur focus-generated-node, déchargement graphe (loadDialogue + reset highlight), re-render localisé (memo + updateNodePosition immuable).
 - 2026-03-11: Code review (AI) — corrections : placeholder Dev Agent Record, Dev Notes NFR-P1/P4 et Task 3.3, cleanup setTimeout focus-generated-node + commentaire fitView (GraphCanvas.tsx).
+
+## Critères de l'épic (epics v6, epic-02.md)
+
+As a **utilisateur créant des dialogues**,
+I want **naviguer efficacement dans de grands graphes (500+ nœuds)**,
+So that **je peux travailler sur des dialogues complexes sans perte de performance**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un graphe avec 500+ nœuds
+**When** je charge le graphe
+**Then** le graphe se charge en <1 seconde (NFR-P1)
+**And** la navigation (zoom, pan) reste fluide (<100ms latence, NFR-P4)
+
+**Given** je navigue dans un grand graphe
+**When** je zoome et pan
+**Then** seuls les nœuds visibles dans le viewport sont rendus (virtualisation)
+**And** les nœuds hors viewport sont déchargés (mémoire optimisée)
+
+**Given** je cherche un nœud spécifique dans un grand graphe
+**When** j'utilise la recherche (voir Story 2.7)
+**Then** le graphe se centre automatiquement sur le nœud trouvé
+**And** le nœud est surligné (highlight) pour identification rapide
+
+**Given** je navigue dans un grand graphe
+**When** je change de dialogue
+**Then** le graphe précédent est déchargé de la mémoire
+**And** le nouveau graphe se charge rapidement (<1s)
+
+**Given** je travaille sur un grand graphe
+**When** je modifie un nœud (édition, déplacement)
+**Then** seule la partie modifiée est re-rendue (optimisation React)
+**And** le reste du graphe reste stable (pas de re-render complet)
+
+**Technical Requirements:**
+- Frontend : Activer `onlyRenderVisibleElements={true}` dans `GraphCanvas.tsx` (Story 2.1)
+- Performance : Memoization composants nœuds avec `memo()` **déjà appliquée** sur `DialogueNode`, `TestNode`, `EndNode`, `GraphCanvas`, `GraphCanvasInner`
+- Store : Pas de lazy loading nécessaire — le chargement complet via `loadDialogue()` + `POST /load` est suffisant pour la cible actuelle (500 nœuds)
+- Navigation : `fitView()` React Flow **déjà utilisé** dans `GraphCanvasInner` (double rAF + setTimeout pour stabilité)
+- Highlight : `setHighlightedNodes(nodeIds)` **existant** dans `graphStore.ts` + `highlightedNodeIds` consommé dans `GraphCanvas.tsx:142`
+- Tests : Performance (mesurer rendu 500+ nodes), Integration (navigation fluide), E2E (workflow grand graphe)
+
+**Dev Notes:**
+- RÉUTILISER le mécanisme `highlightedNodeIds` + `setHighlightedNodes` existant pour le highlight des résultats de recherche (Story 2.7).
+- Pas d'endpoint lazy loading à créer : la cible 500 nœuds est atteignable avec virtualisation React Flow.
+
+**Objectif US (vérification existant):** Navigation (zoom, pan, fitView), highlight et chargement graphe existent. L’US vise un **enrichissement** : activer la virtualisation (Story 2.1), garantir perf &lt;1s / &lt;100ms, et brancher le highlight sur la recherche (Story 2.7).
+
+**References:** FR23 (navigation grands graphes), NFR-P1 (Graph Rendering <1s), NFR-P4 (UI Responsiveness <100ms), NFR-SC3 (Graph Scalability 100+ nodes)
+
+---

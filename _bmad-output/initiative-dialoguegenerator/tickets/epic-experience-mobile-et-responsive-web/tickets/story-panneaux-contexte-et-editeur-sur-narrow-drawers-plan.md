@@ -1,3 +1,11 @@
+---
+title: Panneaux contexte et éditeur sur narrow (drawers / plein écran) (FR120)
+type: feature
+ticket: 3
+created: '2026-06-10'
+status: done
+---
+
 # Story 17.3: Panneaux contexte et éditeur sur narrow (drawers / plein écran) (FR120)
 
 Status: done
@@ -52,13 +60,13 @@ so that **je peux générer et éditer avec un parcours clair**.
 ### Project Structure Notes
 
 - Point d’ancrage probable : `frontend/src/components/layout/Dashboard.tsx` (triptyque panneaux + onglets centraux).  
-- Spec UX : `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md` (drawers, breakpoints mobile / tablette).  
-- Epic : `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.3.
+- Spec UX : `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md` (drawers, breakpoints mobile / tablette).  
+- Epic : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.3.
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-17.md` — Story 17.3 / FR120]  
-- [Source: `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md` — Mobile / tablet / drawers]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` — Story 17.3 / FR120]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md` — Mobile / tablet / drawers]  
 - [Source: `frontend/src/hooks/useViewportMode.ts` — Seuils narrow]  
 - [Source: `_bmad-output/project-context.md` — Stack React / tests]
 
@@ -134,8 +142,8 @@ Composer (agent dev Cursor) — session 2026-04-08
 - `frontend/src/components/layout/Dashboard.tsx`
 - `frontend/src/components/layout/Dashboard.test.tsx`
 - `frontend/vitest.config.ts`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- `_bmad-output/implementation-artifacts/17-3-panneaux-contexte-éditeur-narrow-drawers-fr120.md`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/story-panneaux-contexte-et-editeur-sur-narrow-drawers-plan.md`
 
 ## Change Log
 
@@ -178,3 +186,23 @@ Composer (agent dev Cursor) — session 2026-04-08
 
 - **Status** : done  
 - **Note** : Code review adversarial passé ; correctifs MEDIUM appliqués dans `NarrowOverlayDrawer.tsx` + `Dashboard.test.tsx`.
+
+## Critères de l'épic (epics v6, epic-17.md)
+
+As a **utilisateur sur narrow viewport**,
+I want **ouvrir et fermer contexte GDD et détails nœud sans écraser le graphe de façon incompréhensible**,
+So that **je peux générer et éditer avec un parcours clair**.
+
+**Acceptance Criteria:**
+
+**Given** une largeur < seuil tablette défini  
+**When** j’ouvre le sélecteur de contexte et le panneau d’édition de nœud  
+**Then** ils utilisent un **pattern mobile** (drawer, modal plein écran, ou onglets explicites) avec fermeture évidente
+
+**Given** le panneau contexte ouvert  
+**When** je génère un nœud  
+**Then** le flux (sélection → génération → retour graphe) reste **réalisable** sans workaround documenté comme bloquant
+
+**References:** FR120, Epic 3 (contexte), Epic 1 (génération)
+
+---

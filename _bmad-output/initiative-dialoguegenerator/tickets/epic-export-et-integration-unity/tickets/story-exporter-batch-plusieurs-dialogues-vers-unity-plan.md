@@ -1,3 +1,11 @@
+---
+title: Exporter batch plusieurs dialogues vers Unity JSON (FR50)
+type: feature
+ticket: 2
+created: '2026-06-18'
+status: done
+---
+
 # Story 5.2: Exporter batch plusieurs dialogues vers Unity JSON (FR50)
 
 Status: done
@@ -116,8 +124,8 @@ so that **je peux intégrer toute ma bibliothèque de dialogues en une seule op�
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-05.md` — Story 5.2, FR50]
-- [Source: `_bmad-output/implementation-artifacts/5-1-exporter-dialogue-single-vers-format-unity-json-fr49.md` — validateur unifié, seq skip, fichiers créés]
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-05.md` — Story 5.2, FR50]
+- [Source: `_bmad-output/initiative-dialoguegenerator/tickets/epic-export-et-integration-unity/tickets/story-exporter-dialogue-single-vers-format-unity-json-plan.md` — validateur unifié, seq skip, fichiers créés]
 - [Source: `services/unity_dialogue_export_service.py` — write_unity_dialogue_to_file]
 - [Source: `api/routers/documents.py` — `_resolve_document_base`, stockage document = unity path]
 - [Source: `api/routers/unity_dialogues.py` — listing métadonnées]
@@ -199,7 +207,7 @@ claude-4.6-sonnet-medium-thinking (Cursor Agent)
 - `frontend/src/components/unityDialogues/UnityDialogueList.batchExport.test.tsx` (new)
 - `services/unity_dialogue_export_service.py` (modified — `preserve_source_fields`)
 
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modified)
 
 ## Senior Developer Review (AI)
 
@@ -215,3 +223,53 @@ claude-4.6-sonnet-medium-thinking (Cursor Agent)
 
 - 2026-06-16 : Implémentation Story 5.2 — export batch Unity JSON (backend service + API + UI bibliothèque)
 - 2026-06-16 : Code review — preserve metadata, guard unsaved, slug test, OSError partiel, a11y checkbox
+
+## Critères de l'épic (epics v6, epic-05.md)
+
+As a **utilisateur gérant plusieurs dialogues**,
+I want **exporter plusieurs dialogues en batch vers Unity JSON**,
+So that **je peux intégrer toute ma bibliothèque de dialogues en une seule opération**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai plusieurs dialogues dans le système
+**When** je sélectionne plusieurs dialogues (checkboxes) et clique sur "Exporter batch"
+**Then** tous les dialogues sélectionnés sont exportés vers Unity JSON
+**And** un indicateur de progression s'affiche "Export batch : 3/10 dialogues"
+**And** chaque dialogue est validé avant export (validation schéma)
+
+**Given** un dialogue du batch échoue la validation
+**When** l'export batch est lancé
+**Then** les dialogues valides sont exportés normalement
+**And** les dialogues invalides sont listés avec erreurs "X dialogues non exportés : [liste]"
+**And** je peux corriger les erreurs et réexporter uniquement les dialogues échoués
+
+**Given** l'export batch réussit
+**When** tous les dialogues sont exportés
+**Then** un résumé s'affiche "Export batch terminé : X dialogues exportés, Y échecs"
+**And** tous les fichiers JSON sont sauvegardés dans le répertoire Unity
+**And** un log d'export est généré (voir Story 5.6)
+
+**Given** je configure les options d'export batch
+**When** j'ouvre "Options export batch"
+**Then** je peux choisir : validation avant export (on/off), format nom fichiers, répertoire destination
+**And** les options sont sauvegardées pour prochains exports
+
+**Given** l'export batch est en cours
+**When** je lance l'export batch
+**Then** je peux interrompre l'export batch (bouton "Arrêter")
+**And** les dialogues déjà exportés restent sauvegardés (pas de rollback)
+
+**Technical Requirements:**
+
+- Backend : Endpoint `/api/v1/dialogues/batch-export` (POST) avec liste dialogue IDs
+- Service : `BatchExportService` avec boucle export + gestion erreurs individuelles
+- Validation : Validation schéma pour chaque dialogue avant export (optionnel selon config)
+- Progression : SSE ou polling pour mise à jour progression frontend
+- Frontend : Composant `BatchExportPanel.tsx` avec sélection dialogues + options + progression
+- Logs : Génération log export batch avec résultats (voir Story 5.6)
+- Tests : Unit (batch export logic), Integration (API batch export), E2E (workflow batch)
+
+**References:** FR50 (batch export), Story 5.1 (export single), Story 4.13 (validation schéma), Story 5.6 (export logs)
+
+---

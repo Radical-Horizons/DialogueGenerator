@@ -1,13 +1,14 @@
 ---
-title: 'Story 6.9 — Suggérer templates selon le scénario (FR63)'
-type: 'feature'
+title: Story 6.9 — Suggérer templates selon le scénario (FR63)
+type: feature
+ticket: 9
 created: '2026-08-17'
-status: 'done'
-baseline_commit: 'f958c4778'
+status: done
+baseline_revision: f958c4778
 review_loop_iteration: 0
 context:
-  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-context.md'
-  - '{project-root}/_bmad-output/implementation-artifacts/spec-6-8-partager-templates-avec-membres-équipe-fr62.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/epic-6-context.md'
+- '{project-root}/_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-6-8-partager-templates-avec-membres-équipe-fr62.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -99,33 +100,33 @@ Golden : brief « confrontation », template hint `confrontation` vs `cutscene`,
 **API et classement**
 
 - Point d’entrée : contexte → liste classée, routes avant `/{id}`
-  [`templates.py:183`](../../api/routers/templates.py#L183)
+  [`templates.py:183`](../../../../../api/routers/templates.py#L183)
 
 - Compteur perso (guest `"guest"`, pas de FK)
-  [`templates.py:211`](../../api/routers/templates.py#L211)
+  [`templates.py:211`](../../../../../api/routers/templates.py#L211)
 
 - Ignore `Generic`, vide si aucun signal de scénario
-  [`template_suggestion_service.py:34`](../../services/template_suggestion_service.py#L34)
+  [`template_suggestion_service.py:34`](../../../../../services/template_suggestion_service.py#L34)
 
 - Pool ACL + pré-built + market, dédup live + boost
-  [`template_suggestion_service.py:116`](../../services/template_suggestion_service.py#L116)
+  [`template_suggestion_service.py:116`](../../../../../services/template_suggestion_service.py#L116)
 
 - Formule kw/gdd/rencontre/perso/market (miroir TS)
-  [`template_suggestion_score.py:127`](../../services/template_suggestion_score.py#L127)
+  [`template_suggestion_score.py:127`](../../../../../services/template_suggestion_score.py#L127)
 
 - Table 010, PK `(user_id, source, candidate_id)`
-  [`010_template_suggestion_usage.sql:1`](../../services/repositories/sqlite/migrations/010_template_suggestion_usage.sql#L1)
+  [`010_template_suggestion_usage.sql:1`](../../../../../services/repositories/sqlite/migrations/010_template_suggestion_usage.sql#L1)
 
 **UI et apply**
 
 - Bouton Suggestions à côté de Marketplace
-  [`PresetSelector.tsx:671`](../../frontend/src/components/generation/PresetSelector.tsx#L671)
+  [`PresetSelector.tsx:671`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L671)
 
 - Strip `Generic` + `rencontre_initiale` des fiches déjà en store
-  [`PresetSelector.tsx:105`](../../frontend/src/components/generation/PresetSelector.tsx#L105)
+  [`PresetSelector.tsx:105`](../../../../../frontend/src/components/generation/PresetSelector.tsx#L105)
 
 - Modal plein écran : Escape, reset à l’ouverture, Charger ne ferme que si apply OK
-  [`TemplateSuggestionsModal.tsx:80`](../../frontend/src/components/generation/TemplateSuggestionsModal.tsx#L80)
+  [`TemplateSuggestionsModal.tsx:80`](../../../../../frontend/src/components/generation/TemplateSuggestionsModal.tsx#L80)
 
 - Apply 6.3 + `POST /suggestions/used` ; listing sans copie
   [`usePresetManagement.ts:329`](../../frontend/src/hooks/usePresetManagement.ts#L329)
@@ -133,10 +134,72 @@ Golden : brief « confrontation », template hint `confrontation` vs `cutscene`,
 **Périphériques**
 
 - Client API sans préfixe `use`
-  [`templates.ts:261`](../../frontend/src/api/templates.ts#L261)
+  [`templates.ts:261`](../../../../../frontend/src/api/templates.ts#L261)
 
 - Miroir TS du scorer
-  [`templateSuggestionScore.ts:65`](../../frontend/src/utils/templateSuggestionScore.ts#L65)
+  [`templateSuggestionScore.ts:65`](../../../../../frontend/src/utils/templateSuggestionScore.ts#L65)
 
 - Schémas POST
-  [`template.py:319`](../../api/schemas/template.py#L319)
+  [`template.py:319`](../../../../../api/schemas/template.py#L319)
+
+## Critères de l'épic (epics v6, epic-06.md)
+
+As a **utilisateur créant des dialogues**,
+I want **que le système suggère des templates basés sur le scénario du dialogue**,
+So that **je peux découvrir rapidement les templates les plus pertinents pour mon contexte**.
+
+**Acceptance Criteria:**
+
+**Given** je configure un dialogue avec contexte GDD (personnages, lieux, type scène)
+**When** je consulte le sélecteur de templates
+**Then** des suggestions de templates s'affichent en haut de la liste
+**And** les suggestions sont basées sur : type scène, personnages, contexte narratif
+
+**Given** je sélectionne un personnage "Akthar" et un lieu "Port de Valdris"
+**When** je consulte les suggestions de templates
+**Then** les templates pertinents pour "première rencontre" ou "conversation portuaire" sont suggérés
+**And** si le GDD indique que `Flag_perso_akthar_rencontre_initiale` n'est pas encore posé, le template "Salutation/Première rencontre" est prioritaire
+**And** un indicateur "Suggéré pour votre contexte" s'affiche
+
+**Given** je configure des instructions avec mots-clés (ex: "confrontation", "révélation")
+**When** les suggestions sont générées
+**Then** les templates correspondant aux mots-clés sont priorisés
+**And** un score de pertinence s'affiche pour chaque suggestion (ex: "95% pertinent")
+
+**Given** je consulte les suggestions de templates
+**When** les suggestions s'affichent
+**Then** je peux voir pourquoi chaque template est suggéré (raison : "Correspond à votre type scène 'confrontation'")
+**And** je peux accepter la suggestion (1 clic) ou parcourir tous les templates
+
+**Given** j'utilise fréquemment un template suggéré
+**When** le template est utilisé plusieurs fois
+**Then** le système apprend mes préférences
+**And** le template est suggéré plus souvent dans des contextes similaires
+
+**Technical Requirements:**
+- Backend : Service `TemplateSuggestionService` avec méthode `suggest_templates(context, instructions)` retournant templates pertinents
+- Algorithme : Matching contexte GDD + instructions + mots-clés avec métadonnées templates (catégorie, tags)
+- Scoring : Calcul score pertinence (0-100%) basé sur correspondance contexte + instructions
+- API : Endpoint `/api/v1/templates/suggestions` (POST) avec contexte retourne templates suggérés
+- Frontend : Composant `TemplateSuggestionsPanel.tsx` avec liste suggestions + scores + raisons
+- Machine Learning : Apprentissage préférences utilisateur (optionnel, V2.0+) pour améliorer suggestions
+- Tests : Unit (algorithme suggestions), Integration (API suggestions), E2E (workflow suggestions)
+
+**References:** FR63 (suggestions templates), Story 6.3 (appliquer templates), Story 3.3 (suggestions contexte GDD), Story 6.1 (créer templates)
+
+---
+
+## Hors périmètre (explicitement)
+
+- **Partage nominatif** — choisir des destinataires un par un. Remplacé par le statut.
+  Rouvrir supposerait un besoin que l'équipe n'a pas exprimé : partager avec *certains*
+  collègues et pas d'autres, à l'intérieur d'une équipe qui partage déjà tout le GDD.
+- **Marketplace public** — voir Story 6.6.
+- **Sections empilées dans le sélecteur** — une liste, une pastille, un filtre.
+- **Notifications de mise à jour d'un template** (« X a modifié le template Y ») — relevait
+  du modèle nominatif, où le destinataire subissait une modification qu'il n'avait pas
+  demandée. Sans objet quand tout le monde voit la même bibliothèque.
+- **Stockage navigateur d'un objet métier** — un template ou un profil nommé vit sur le
+  serveur. Seul l'état d'un champ en cours de saisie reste local.
+
+---

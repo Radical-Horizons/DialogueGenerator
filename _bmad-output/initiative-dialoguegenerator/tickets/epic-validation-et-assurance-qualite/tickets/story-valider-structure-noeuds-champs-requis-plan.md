@@ -1,3 +1,11 @@
+---
+title: 'Valider structure nœuds (champs requis: DisplayName, stableID, text) (FR36)'
+type: feature
+ticket: 1
+created: '2026-03-28'
+status: done
+---
+
 # Story 4.1 : Valider structure nœuds (champs requis : DisplayName, stableID, text)
 
 Status: done
@@ -54,9 +62,9 @@ so that **je peux détecter les erreurs structurelles avant export et garantir l
 
 ### References
 
-- [Source: `_bmad-output/planning-artifacts/epics/epic-04.md` — Story 4.1, FR36, NFR-P3]  
+- [Source: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-04.md` — Story 4.1, FR36, NFR-P3]  
 - [Source: `_bmad-output/project-context.md` — Unity JSON, documents vs graphe, tests]  
-- [Source: `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md` — ADR-003 DisplayName vs stableID]
+- [Source: `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` — ADR-003 DisplayName vs stableID]
 
 ## Dev Agent Record
 
@@ -104,7 +112,7 @@ Composer (agent Cursor)
 - `frontend/src/__tests__/useBatchOperations.test.ts`
 - `frontend/src/__tests__/GraphEditor.multiSelection.test.tsx`
 - `frontend/src/__tests__/GraphCanvas.structuralValidation.test.tsx`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
 
@@ -170,3 +178,50 @@ Composer (agent Cursor)
 
 - **Statut** : done  
 - **Note** : `pytest tests/services/test_graph_validation_service.py` + `tests/api/test_graph_validate.py` ; Vitest `GraphCanvas.structuralValidation.test.tsx` ; `npm --prefix frontend run lint` — verts après correctifs review.
+
+## Critères de l'épic (epics v6, epic-04.md)
+
+As a **utilisateur créant des dialogues**,
+I want **valider que tous les nœuds ont les champs requis (DisplayName, stableID, text)**,
+So that **je peux détecter les erreurs structurelles avant export et garantir la conformité Unity**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai un dialogue avec plusieurs nœuds
+**When** je lance une validation structurelle
+**Then** tous les nœuds sont vérifiés pour les champs requis : DisplayName, stableID, text
+**And** les erreurs sont listées avec nœud concerné et champ manquant
+
+**Given** un nœud manque le champ DisplayName
+**When** la validation est lancée
+**Then** une erreur s'affiche "Nœud [stableID] : DisplayName manquant"
+**And** le nœud est surligné dans le graphe (couleur rouge)
+**And** je peux cliquer sur l'erreur pour naviguer vers le nœud
+
+**Given** un nœud manque le champ stableID
+**When** la validation est lancée
+**Then** une erreur s'affiche "Nœud [index] : stableID manquant"
+**And** le système propose de générer automatiquement un stableID (bouton "Générer stableID")
+
+**Given** un nœud manque le champ text (contenu dialogue vide)
+**When** la validation est lancée
+**Then** une erreur s'affiche "Nœud [stableID] : text manquant" (voir Story 4.2 pour détection nœuds vides)
+**And** le nœud est marqué comme "vide" dans le graphe
+
+**Given** tous les nœuds sont valides structurellement
+**When** la validation est lancée
+**Then** un message de succès s'affiche "Validation structurelle : 0 erreurs"
+**And** la validation se termine en <200ms (NFR-P3)
+
+**Technical Requirements:**
+
+- Backend : Service `GraphValidationService.validate_graph()` (existant) avec validation champs requis
+- Validation : Vérifier DisplayName, stableID, text pour chaque nœud dialogue
+- API : Endpoint `/api/v1/graph/validate` (POST) retourne erreurs structurelles (existant)
+- Frontend : Composant `ValidationPanel.tsx` affiche erreurs avec navigation vers nœuds
+- Highlight : Surlignage nœuds avec erreurs dans graphe (couleur rouge, border)
+- Tests : Unit (validation champs), Integration (API validation), E2E (workflow validation)
+
+**References:** FR36 (validation structure), Story 4.2 (détection nœuds vides), NFR-P3 (API Response <200ms)
+
+---

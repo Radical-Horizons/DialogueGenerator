@@ -1,3 +1,11 @@
+---
+title: Schéma JSON v1.1.0 et choiceId (Fondations)
+type: feature
+ticket: 1
+created: '2026-01-30'
+status: done
+---
+
 # Story 16.1: Schéma JSON v1.1.0 et choiceId (Fondations)
 
 Status: done
@@ -74,8 +82,8 @@ so that **tout le pipeline partage une référence unique et les identités (cho
 
 ### Architecture & conformité
 
-- **ADR-008** : `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md` — modèle de données (schemaVersion, choiceId, node.id SCREAMING_SNAKE_CASE, END).
-- **Objectifs / contraintes** : `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md`.
+- **ADR-008** : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` — modèle de données (schemaVersion, choiceId, node.id SCREAMING_SNAKE_CASE, END).
+- **Objectifs / contraintes** : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md`.
 - **Validation et mise en place** : `docs/architecture/validation-et-mise-en-place-decisions.md` — aligner le schéma avec l’ADR, déposer doc de synthèse dans `docs/architecture/` si manquant.
 
 ### Stack & librairies
@@ -101,9 +109,9 @@ so that **tout le pipeline partage une référence unique et les identités (cho
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md – ADR-008]
-- [Source: _bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md]
-- [Source: _bmad-output/planning-artifacts/epics/epic-16.md – Story 16.1, GARDE-FOUS]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md – ADR-008]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-16.md – Story 16.1, GARDE-FOUS]
 - [Source: docs/architecture/validation-et-mise-en-place-decisions.md]
 - [Source: docs/resources/dialogue-format.schema.json]
 - [Source: api/utils/unity_schema_validator.py]
@@ -140,5 +148,30 @@ so that **tout le pipeline partage une référence unique et les identités (cho
 - docs/architecture/validation-et-mise-en-place-decisions.md (code review fix: créé)
 - tests/api/utils/test_unity_schema_validator.py (code review fix: test cas valide ajouté)
 - .gitignore (code review fix: test_prompt_output.txt ajouté)
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- _bmad-output/implementation-artifacts/16-1-schéma-json-v1-1-0-et-choiceid-fondations.md
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-implementation-adr-008-pipeline/tickets/story-schema-json-v1-1-0-et-choiceid-fondations-plan.md
+
+## Critères de l'épic (epics v6, epic-16.md)
+
+As a **développeur / système**,
+I want **que le schéma Unity Dialogue JSON soit en v1.1.0 avec schemaVersion et choices[].choiceId requis**,
+So that **tout le pipeline partage une référence unique et les identités (choiceId) sont stables**.
+
+**Acceptance Criteria (conforme ADR-008) :**
+
+**Given** le schéma Unity Dialogue JSON (ex. `docs/resources/dialogue-format.schema.json`)
+**When** un document est validé pour schemaVersion 1.1.0
+**Then** `schemaVersion` est requis et fixé à "1.1.0"
+**And** chaque entrée dans `choices[]` a un champ `choiceId` requis (format libre, stable)
+
+**Given** un document sans choiceId pour schemaVersion >= 1.1.0
+**When** on tente une validation export (bloquant)
+**Then** la validation échoue avec erreur structurée (refus document sans choiceId)
+
+**Technical Requirements:**
+- Mettre à jour le schéma JSON (ou équivalent) pour v1.1.0 : `schemaVersion`, `choices[].choiceId` requis ; `node.id` en SCREAMING_SNAKE_CASE ; pseudo-nœud END documenté si référencé (ADR-008).
+- Document de synthèse architecture (si pas déjà présent) : déposer dans `docs/architecture/` (ex. `pipeline-unity-backend-front-architecture.md`).
+
+**Dev Notes:** Jalon 0 – Fondations. Pas encore de changement API ni store ; uniquement schéma et doc. Référence : ADR-008 Technical Design (Modèle de données).
+
+---

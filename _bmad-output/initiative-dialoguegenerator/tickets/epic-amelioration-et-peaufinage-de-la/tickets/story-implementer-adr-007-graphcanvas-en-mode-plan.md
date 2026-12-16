@@ -1,8 +1,16 @@
+---
+title: Implémenter ADR-007 — GraphCanvas en mode controlled React Flow
+type: feature
+ticket: 17
+created: '2026-01-30'
+status: done
+---
+
 # Story 1.17: Implémenter ADR-007 — GraphCanvas en mode controlled React Flow
 
 Status: review
 
-**Architecture (ADR-007):** Cette story implémente l'ADR-007. Toute modification du canvas (GraphCanvas) doit respecter le mode controlled React Flow. Voir `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`.
+**Architecture (ADR-007):** Cette story implémente l'ADR-007. Toute modification du canvas (GraphCanvas) doit respecter le mode controlled React Flow. Voir `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`.
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -69,7 +77,7 @@ so that **il n'y ait qu'une seule source de vérité, que l'autosave, l'undo/red
 - **Story 1.17** : Implémenter ADR-007 — GraphCanvas en mode controlled. PRIORITÉ A (architecture).
 - **Valeur :** Une seule source de vérité pour le graphe → cohérence autosave, undo/redo, synchro serveur, suppression des bugs de sync (scintillement, liens qui disparaissent).
 
-**ADR-007** (source : `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`) :
+**ADR-007** (source : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`) :
 - Canvas éditeur (GraphCanvas) : nodes et edges proviennent **uniquement** du store (graphStore).
 - Pas de useNodesState / useEdgesState. Handlers onNodesChange / onEdgesChange ne font qu'appeler des actions du store.
 - Sélection dans le store ; type `select` dans onNodesChange doit mettre à jour le store.
@@ -104,8 +112,8 @@ so that **il n'y ait qu'une seule source de vérité, que l'autosave, l'undo/red
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-01.md#Story-1.17]
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-007]
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-01.md#Story-1.17]
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-007]
 - [Source: docs/architecture/state-management-frontend.md]
 - [Source: docs/architecture/graph-conversion-architecture.md]
 - React Flow controlled pattern : https://reactflow.dev/learn/concepts/building-a-flow (parent state + handlers)
@@ -142,8 +150,8 @@ _(aucun)_
 
 - frontend/src/components/graph/GraphCanvas.tsx (refactor controlled)
 - frontend/src/__tests__/graphStore.controlledMode.test.ts (new)
-- _bmad-output/implementation-artifacts/sprint-status.yaml (1-17 → in-progress puis review)
-- _bmad-output/implementation-artifacts/1-17-adr-007-react-flow-controlled.md (tasks + Dev Agent Record)
+- _bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml (1-17 → in-progress puis review)
+- _bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md (tasks + Dev Agent Record)
 
 ---
 
@@ -186,3 +194,60 @@ _(aucun)_
 - Issue MEDIUM (RAF cleanup) : corrigée.  
 - **Correctif post-review :** test `onNodesChange([{ type: "select", id, selected }]) updates store` ajouté dans graphStore.controlledMode.test.ts.
 - **Statut story :** prêt pour **done** (tous les points MEDIUM adressés).
+
+## Critères de l'épic (epics v6, epic-01.md)
+
+**Status:** 🔴 **PRIORITÉ A - CRITIQUE (architecture)**
+
+**Valeur :** Une seule source de vérité pour le graphe (store) → cohérence autosave, undo/redo, synchro serveur, suppression des bugs de sync (scintillement, liens qui disparaissent). Prérequis pour collaboration future.
+
+**Référence :** ADR-007 dans `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`. Doc : `docs/architecture/state-management-frontend.md`, `docs/architecture/graph-conversion-architecture.md`.
+
+As a **développeur / mainteneur de l'éditeur de graphe**,
+I want **que le canvas éditeur (GraphCanvas) utilise React Flow en mode controlled (nodes/edges provenant uniquement du store)**,
+So that **il n'y ait qu'une seule source de vérité, que l'autosave, l'undo/redo et la synchro serveur soient cohérents, et que les bugs de désynchronisation (étiquettes, edges) disparaissent**.
+
+**Acceptance Criteria:**
+
+**Given** je modifie le graphe (drag, clic, connexion, suppression)
+**When** l'action est effectuée
+**Then** les `nodes` et `edges` affichés par React Flow proviennent **exclusivement** du store (ou de dérivations du store, ex. enrichissement validation/highlight)
+**And** aucun `useNodesState` ni `useEdgesState` n'est utilisé dans le composant principal du canvas graphe (éditeur)
+
+**Given** React Flow émet des changements (onNodesChange, onEdgesChange)
+**When** un changement est émis
+**Then** les handlers ne font qu'appeler des actions du store (updateNodePosition, deleteNode, setSelectedNode, etc.)
+**And** aucun `setNodes` / `setEdges` local n'est utilisé
+
+**Given** je sélectionne un nœud (clic, multi-select ou programmatique)
+**When** la sélection change
+**Then** le store est mis à jour (ex. setSelectedNode) via onNodesChange (type `select`) ou handlers dédiés
+**And** les `nodes` passés à React Flow reflètent la sélection depuis le store (ex. node.selected = (node.id === selectedNodeId))
+
+**Given** je zoome ou panne le canvas
+**When** le viewport change
+**Then** le viewport reste en état local à React Flow (non persisté dans le store document)
+
+**Given** j'ai implémenté le mode controlled
+**When** je clique sur un nœud ou je déplace un nœud
+**Then** aucune régression : les edges restent visibles après clic ; pas de scintillement des étiquettes lors du drag (avec throttling si besoin)
+
+**Technical Requirements:**
+- Frontend : `frontend/src/components/graph/GraphCanvas.tsx` — supprimer `useNodesState(storeNodes)` / `useEdgesState(storeEdges)` ; dériver `nodes` et `edges` du store (useGraphStore) avec enrichissement via useMemo si besoin ; passer ces props à `<ReactFlow nodes={…} edges={…} />`.
+- Handlers : `onNodesChange` et `onEdgesChange` doivent traiter **tous** les types de changement (position, dimension, remove, **select**) et mettre à jour uniquement le store (applyNodeChanges / applyEdgeChanges côté store ou dans les handlers).
+- Sélection : `selectedNodeId` dans le store ; dériver `node.selected` depuis le store dans les nodes passés à React Flow ; gérer type `select` dans onNodesChange pour appeler setSelectedNode.
+- Viewport : ne pas stocker dans le store (laisser React Flow gérer en interne).
+- Performance : si besoin, throttler les appels updateNodePosition pendant le drag (ex. requestAnimationFrame) pour limiter les re-renders.
+- Supprimer le code de contournement existant (stableEnrichedNodes, prevNodesRef, lastSetNodesRef, comparaisons "position seule") une fois le mode controlled en place.
+- GraphView (vue read-only) : hors périmètre ADR-007 ; peut rester uncontrolled.
+- Tests : régression (edges visibles après clic ; positions dans le store après drag) ; unitaire/intégration (sélection mise à jour dans le store).
+
+**Dev Notes:**
+- **Architecture :** ADR-007 impose une seule source de vérité (store). Référence complète : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (section ADR-007).
+- **Pattern React Flow controlled :** état (nodes, edges) dans le parent (store) ; onNodesChange / onEdgesChange mettent à jour ce state uniquement. Doc React Flow : pattern "controlled" (useState + applyNodeChanges/applyEdgeChanges dans les handlers).
+- **Fichiers existants :** GraphCanvas.tsx utilise actuellement useNodesState/useEdgesState ; graphStore.ts a déjà updateNodePosition, deleteNode, setSelectedNode, connectNodes ; à réutiliser dans les handlers.
+- **Bug corrigé (nœuds invisibles) :** En mode controlled, React Flow v11 garde le conteneur des nœuds en `visibility: hidden` tant que les dimensions (width/height) ne sont pas reflétées dans le store. Détail, cause et correctif dans le post-mortem de l'artifact `_bmad-output/initiative-dialoguegenerator/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-implementer-adr-007-graphcanvas-en-mode-plan.md`. Ne pas réintroduire en omettant la propagation des changements type `dimensions` (width/height) vers le store.
+
+**References:** ADR-007, ADR-006 (store = document), docs/architecture/state-management-frontend.md, docs/architecture/graph-conversion-architecture.md
+
+---

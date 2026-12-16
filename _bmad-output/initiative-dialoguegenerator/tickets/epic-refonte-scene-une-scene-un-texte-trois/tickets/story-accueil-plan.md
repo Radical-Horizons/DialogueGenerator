@@ -1,13 +1,14 @@
 ---
 title: 'Story 20.26 lot C — Accueil : fonctions de la liste des dialogues'
-type: 'feature'
+type: feature
+ticket: 26
 created: '2026-12-11'
-status: 'done'
-baseline_commit: 'c08ad87645b1ab68da3d04071df105bcb07eb653'
-route: 'dispatch'
+status: done
+baseline_revision: c08ad87645b1ab68da3d04071df105bcb07eb653
+route: dispatch
 review_loop_iteration: 0
 context:
-  - '{project-root}/docs/design/refonte-scene/Bibliotheque.dc.html'
+- '{project-root}/docs/design/refonte-scene/Bibliotheque.dc.html'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -144,3 +145,279 @@ context:
 
 **Manual checks (if no CLI):**
 - Captures Playwright headless (1440 et 375 px) : sélection et sa barre, menu « Exports ▾ », menu Collection avec actions, menu « ⋯ ».
+
+## Critères de l'épic (epics v6, epic-20.md)
+
+**En tant qu'** auteur, **je veux** retrouver mes scènes et reprendre où j'en étais, **sans** perdre ce que la liste
+actuelle sait faire. (README § 5, § 13, boards `Bibliotheque`, `Ambiance` écran `accueil`)
+
+Ajoutée le 2026-11-28 (décision de l'auteur). Après 20.5 ; avant 20.11. Les couvertures viennent de 20.20.
+
+- **Given** aucune scène ouverte, **Then** l'Accueil s'affiche comme sur le board `Bibliotheque` : « Scènes », les
+  totaux « n SCÈNES · n RÉPLIQUES · n SUITES À ÉCRIRE », « Nouvelle scène ALT+N », et par scène son titre, un
+  extrait, ses comptes (répliques, à valider, suites à écrire, réponses vides), sa date et sa distribution ; un filtre
+  sans résultat dit « Aucune scène ne correspond » avec « Retirer les filtres ».
+- **Given** une scène déjà ouverte sur ce poste, **Then** « REPRENDRE » la nomme avec la réponse et l'issue où l'auteur
+  l'a laissée et l'heure (la date hors du jour même) ; ↵ y revient. La position est gardée en `localStorage` (A4),
+  jamais dans le document.
+- **Given** la barre de filtres, **Then** elle porte la recherche « Titre, personnage, réplique… », Collection,
+  Personnage, les états (à valider, suites à écrire, avec leurs comptes) et le tri (« récentes d'abord » par défaut),
+  plus les filtres **date** et **auteur** de la liste actuelle. « Avec problèmes » et le compte d'erreurs arrivent avec
+  20.14 et sont absents d'ici là.
+- **Lot serveur** : la liste rend les agrégats par scène (aujourd'hui `UnityDialogueMetadata` donne `node_count` et les
+  locuteurs, mais ni suites à écrire, ni réponses vides, ni à valider, ni extrait), tenus à jour à l'enregistrement,
+  avec un test miroir si le front les calcule aussi (A6).
+- **Given** les fonctions de la liste actuelle (`UnityDialogueList`), **Then** aucune ne disparaît : collections (créer,
+  modifier, supprimer, ajouter la sélection, filtrer), sélection multiple avec sa barre d'actions, export par lot et
+  ses options de téléchargement, aperçu d'export, validation par lot avec ouverture de la réplique fautive, journal
+  d'export ; en réutilisant les composants existants, specs e2e migrées.
+- **Given** un invité, **Then** l'écran est en lecture (`guest_first_auth.md`) ; `/unity-dialogues` redirige vers
+  l'Accueil (table de 20.5) et la ligne du README § 13 est cochée.
+
+
+## Prior builds
+
+### spec-20-26a-accueil-liste-et-reprise.md (archive-v6/implementation-artifacts/spec-20-26a-accueil-liste-et-reprise.md)
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** L'Accueil provisoire de 20.5 (`SceneHome`) ne montre que le titre, les répliques et la date, et ne dit pas où l'auteur s'était arrêté. La liste du serveur ne donne ni extrait, ni « à valider », ni suites à écrire, ni réponses vides, ni distribution.
+
+**Approach:** Le listing calcule ces agrégats sur chaque fichier lu (donc à jour après chaque enregistrement). Un test miroir les compare aux compteurs du front. `SceneHome` suit le board `Bibliotheque` en vue Liste : totaux, lignes complètes, distribution. Le front garde dans `localStorage` la position où l'auteur a laissé la dernière scène ouverte, et « REPRENDRE » la nomme et y ramène.
+
+## Boundaries & Constraints
+
+**Always:**
+- Mêmes définitions que le front : suites à écrire = `count_open_slots` (miroir `scriptCounters().openSlots`, fin voulue exclue) ; réponse vide = texte vide après trim (`choiceIsEmpty`) ; à valider = nœuds `status == "pending"` ; extrait = `line` de `START` (sinon premier nœud), au plus 280 caractères.
+- Distribution = fiche `Scenes/{id}.scene.json` (PNJ puis PJ). Sans fiche : `speakers` du listing, avec le rôle PJ si le nom est un `PLAYABLE_CHARACTERS` (`speakerKey`), sinon PNJ.
+- La position de reprise n'est jamais écrite dans le document (A4). Stockage refusé : pas de « REPRENDRE », rien ne casse.
+- Valeurs du board (tailles, espacements, couleurs par tokens), chiffres en mono, compte nul omis, milliers groupés (`groupThousands`).
+- Invité : la liste et « REPRENDRE » se lisent, aucun bouton de création (comportement actuel).
+
+**Never:**
+- Barre de filtres, tri, « Aucune scène ne correspond » (lot B) ; collections, sélection multiple, export et validation par lot, journal, redirection `/unity-dialogues` (lot C).
+- Bascule COUVERTURES / LISTE (avec 20.20) ; « AVEC PROBLÈMES » et le compte d'erreurs (20.14).
+- Aucun nouvel index ni cache serveur : calcul au listing, sur le JSON déjà parsé.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Ligne complète | scène avec fiche, 2 nœuds `pending`, 12 réponses vides | « 19 RÉPLIQUES · 2 À VALIDER · 209 SUITES À ÉCRIRE · 12 RÉPONSES VIDES · MODIFIÉE … », extrait, distribution PNJ / PJ | N/A |
+| Extrait narration | réplique d'ouverture qui commence par `*…*` | didascalie en italique sans-serif, sans guillemets ; sinon la parole entre « » en serif italique | `*` non fermé = texte |
+| JSON illisible | fichier corrompu | agrégats `null`, ligne sans comptes ni extrait | listing inchangé (warning) |
+| Reprise du jour | dernière scène laissée aujourd'hui à 11:24, réponse 01, issue Réussite, suite vide | « REPRENDRE  Titre — réponse 01 · Réussite, suite à écrire  LAISSÉE À 11:24 › » | N/A |
+| Reprise ancienne | laissée un autre jour | « LAISSÉE LE 09/12 À 11:24 » (année ajoutée si autre année) | N/A |
+| Reprise périmée | scène supprimée ou absente de la liste | pas de « REPRENDRE » | N/A |
+| ↵ | focus hors champ et hors bouton sur l'Accueil, ou sur « REPRENDRE » | ouvre la scène dans la vue où elle a été laissée ; le Script y reprend le chemin gardé | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `api/routers/unity_dialogues.py:287-402` -- boucle du listing, JSON déjà parsé : y brancher les agrégats et la lecture de la fiche.
+- `services/unity_dialogue_search_fields.py` -- helpers du listing (`count_replies`, `extract_speakers_and_text`) : y ajouter `count_scene_aggregates(nodes)` et `extract_excerpt(nodes)`.
+- `services/graph_choice_slots.py:91` -- `count_open_slots`, à réutiliser tel quel.
+- `services/document_persistence_service.py:35,417` -- `scene_sheet_path`, `_read_scene` : exposer une lecture publique de la fiche.
+- `api/schemas/dialogue.py:712` -- `UnityDialogueMetadata` : `excerpt`, `pending_count`, `open_slot_count`, `empty_choice_count`, `cast` (`[{name, role}]`), tous optionnels.
+- `frontend/src/types/api.ts:580` -- type miroir.
+- `frontend/src/utils/scriptPath.ts:346` -- `scriptCounters` (référence du miroir), `resolveScriptPath`, `stepLink`, `ScriptEnding`.
+- `frontend/src/utils/dialogueLineBlocks.ts` -- `parseDialogueLine` pour l'extrait.
+- `frontend/src/utils/sceneSheet.ts`, `sceneDramatis.ts` -- `PLAYABLE_CHARACTERS`, `speakerKey`.
+- `frontend/src/components/scene/shell/SceneHome.tsx` -- Accueil à compléter (garder l'état vide `Etats` 06 et ses testids).
+- `frontend/src/components/scene/shell/sceneRoute.ts:72` -- `formatSceneModified`, `buildSceneHref(id, view)`.
+- `frontend/src/components/scene/shell/SceneShell.tsx:379-437,605` -- scène ouverte (`storeHoldsScene`, `view`), montage de `SceneHome`.
+- `frontend/src/store/scriptPathStore.ts` -- chemin par scène en `localStorage` : modèle d'accès gardé (try/catch).
+- `frontend/src/theme/tokenValues.ts:89` -- `speaker.first/second` pour les pastilles PNJ.
+- `tests/fixtures/unity_dialogues/inputs/` -- corpus du test miroir.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] `services/unity_dialogue_search_fields.py` -- `count_scene_aggregates` (pending, open slots, empty choices) et `extract_excerpt` -- calcul partagé, typé, docstrings.
+- [x] `services/document_persistence_service.py` -- `read_scene_sheet(base_dir, document_id)` public (réutilise `_read_scene`) -- lecture de la distribution.
+- [x] `api/schemas/dialogue.py`, `api/routers/unity_dialogues.py` -- nouveaux champs, remplis dans la boucle ; `cast` depuis la fiche (`npcs` → PNJ, `pc` → PJ), `null` sans fiche.
+- [x] `tests/fixtures/scene_list_aggregates.json` + `tests/services/test_scene_list_aggregates.py` + `frontend/src/__tests__/sceneListAggregates.mirror.test.ts` -- attendus par fichier d'entrée, vérifiés côté serveur et par `scriptCounters` côté front.
+- [x] `tests/api/test_unity_dialogues_list_counts.py` -- champs au listing : avec et sans fiche, JSON illisible.
+- [x] `frontend/src/types/api.ts` -- champs optionnels.
+- [x] `frontend/src/utils/sceneResume.ts` (+ test) -- lecture et écriture gardées de `ui.sceneResume` (`{sceneId, view, at, position}`), libellé de position depuis `resolveScriptPath`, format « LAISSÉE … ».
+- [x] `frontend/src/components/scene/shell/SceneShell.tsx` -- tant que la scène est ouverte : enregistrer la reprise quand le chemin, la fin de lecture ou la vue change, et au départ (changement de scène, démontage, `pagehide`).
+- [x] `frontend/src/components/scene/shell/SceneHome.tsx` (+ test) -- totaux, « REPRENDRE », lignes (extrait, comptes, date, distribution en colonne de 210 px, sous le texte en dessous de 768 px), ↵.
+- [x] `e2e/scene-home.spec.ts` -- ouvrir une scène, revenir à l'Accueil, « REPRENDRE » la nomme, ↵ y ramène.
+
+**Acceptance Criteria:**
+- Given aucune scène ouverte, when l'Accueil s'affiche, then on voit « Scènes », « n SCÈNES · n RÉPLIQUES · n SUITES À ÉCRIRE », « Nouvelle scène ALT+N », et pour chaque scène son titre, son extrait, ses comptes, sa date et sa distribution.
+- Given un document enregistré qui change ses suites à écrire, when l'Accueil est relu, then le compte suit (listing recalculé, classeur invalidé à l'enregistrement).
+- Given le corpus `tests/fixtures/unity_dialogues/inputs`, when serveur et front comptent, then ils rendent les mêmes valeurs (test miroir, A6).
+- Given une scène laissée dans la vue Jouer, when on fait ↵ sur « REPRENDRE », then la scène s'ouvre en vue Jouer.
+
+## Design Notes
+
+Le libellé de reprise se calcule à l'enregistrement de la position (document chargé), jamais sur l'Accueil, qui n'a que le listing. Position = `stepLink` de la dernière étape, en minuscules sauf le nom de l'issue (« réponse 01 · Réussite »), puis l'état de la fin de lecture : `slot` → « suite à écrire », `return` → « renvoi vers TITRE », `none` → « fin ». Sans étape : « ouverture ».
+
+Initiales de la distribution : premières lettres des deux premiers mots, élision `l'`/`d'` retirée (« Korga l'Effritée » → KE).
+
+## Verification
+
+**Commands:**
+- `node scripts/getPythonPath.js -m pytest tests/services/test_scene_list_aggregates.py tests/api/test_unity_dialogues_list_counts.py -q` -- vert.
+- `cd frontend && npx vitest run src/__tests__/sceneListAggregates.mirror.test.ts src/utils/sceneResume.test.ts src/components/scene/shell/ --reporter=dot` -- vert.
+- `npm --prefix frontend run lint` et `npm --prefix frontend run typecheck` -- zéro erreur.
+- `npx playwright test e2e/scene-home.spec.ts` -- vert.
+
+**Manual checks (if no CLI):**
+- Captures Playwright headless de l'Accueil (1440 px et 375 px) comparées au board `Bibliotheque`.
+
+## Implementation Notes
+
+- `cast[].role` vaut `npc` / `pc` (clés de la fiche) ; le front affiche PNJ / PJ. Une fiche sans personnage (`[]`) retombe aussi sur `speakers`.
+- Extrait : la coupe serveur (279 caractères + « … ») peut ouvrir une didascalie ; `sceneExcerptView` la referme (même convention que `formatNodeLinePreview`). L'extrait montre les blocs du premier genre seulement (didascalie seule, ou parole seule entre « »).
+- Reprise : `SceneResumeRecorder` (composant sans rendu, clé = scène) lit le libellé par sélecteur du store du graphe, n'écrit que si le store tient bien cette scène ; `SceneHome` lit `ui.sceneResume` après montage (la scène quittée l'écrit en se démontant).
+- Téléphone (< 768 px, `layout.compact`) : distribution sous le texte, position de reprise sous « REPRENDRE » (retour à la ligne au lieu d'une coupe à 375 px).
+- Totaux : « n SUITES À ÉCRIRE » omis quand il vaut 0 ; scènes et répliques toujours montrées. Dans une ligne, le compte de répliques reste toujours montré (premier compte du board), les autres comptes nuls sont omis.
+
+## Spec Change Log
+
+## Review Triage Log
+
+| # | Couche | Constat | Verdict | Preuve / route |
+|---|---|---|---|---|
+| 1 | verification-gap | Écriture au départ (démontage, `pagehide`) non testée : `at` pourrait rester celui du dernier changement | medium | rien ne lit `at` après un départ dans les tests ; patch (test) |
+| 2 | verification-gap | `compact` de `SceneShell` vers `SceneHome` non testé | low | tests à 375 px n'affichent jamais l'Accueil ; patch (test) |
+| 3 | blind | Miroir « à valider » : compté dans le test, corpus sans `pending` | low | aucun compte front en production (l'Accueil lit le serveur) ; tests synthétiques serveur ; rejeté |
+| 4 | blind | `SCENE_VIEWS` duplique `AVAILABLE_SCENE_VIEWS` | low | correction directe ; patch |
+| 5 | blind | 3e PNJ coloré comme le PJ | low | deux tokens de locuteur seulement, libellé PNJ présent ; rare ; rejeté |
+| 6 | blind + edge | Distribution sans dédoublonnage (clés React en double) ; pas de plafond | low | doublon réel si la fiche répète un nom ; patch (dédoublonnage par `speakerKey`) ; plafond non demandé, rejeté |
+| 7 | blind | Fiche vide → repli sur les locuteurs | false | choix noté dans les Implementation Notes (fiche encore à déduire) |
+| 8 | blind | Extrait : blocs du même genre joints, ce qui est entre eux disparaît | medium | « Ah. *Il sourit.* Entrez. » → « Ah. Entrez. » ; patch (première suite de blocs) |
+| 9 | edge | Coupe serveur dans une didascalie ouverte après une parole : `*` dans les « » | low | `last.raw` ne commence pas par `*` ; patch (nombre impair de `*`) |
+| 10 | blind | Distribution : `aria-label` sur un span sans rôle, nom et rôle collés | low | correction directe ; patch |
+| 11 | blind + edge | Recorder : ref écrite au rendu ; `nodes` non tableau écrit « ouverture » | low | correction directe ; patch |
+| 12 | blind | Tests manquants : changement de scène, fiche illisible, coupe serveur dans une didascalie | low | fiche illisible : patch (test API) ; le reste couvert par 1 et 9, rejeté |
+| 13 | blind | Listing plus coûteux à chaque autosave | low | une lecture de petit fichier par document, à côté du JSON déjà parsé ; non mesuré ; rejeté |
+| 14 | blind | Position de reprise ambiguë ou figée | false | libellé défini par la spec (Design Notes) |
+| 15 | blind | Invité : « SUITES À ÉCRIRE » montrées | false | compte informatif, aucun champ ni bouton d'écriture |
+| 16 | blind | Regex e2e construite sur un id non échappé | low | ids `uniqueE2EDocumentId` sans métacaractère ; rejeté |
+| 17 | edge | Vérité Python / JS sur `choices` ou `targetNode` tableau | low | hors schéma Unity (documents validés) ; rejeté |
+| 18 | edge | `strip()` et `trim()` n'ont pas le même jeu d'espaces | low | caractères de contrôle seuls dans une réponse : improbable ; rejeté |
+| 19 | edge | Fichier avec BOM illisible au listing | low | préexistant (titre et comptes existants lus pareil) ; rejeté |
+| 20 | edge | `PermissionError` sur la fiche retire la ligne | low | `_read_scene` attrape `OSError` à la lecture ; `exists()` sous Windows : improbable ; rejeté |
+| 21 | edge | Reprise stockée avec une position vide | low | seulement un stockage altéré à la main ; rejeté |
+
+### spec-20-26b-accueil-filtres.md (archive-v6/implementation-artifacts/spec-20-26b-accueil-filtres.md)
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** L'Accueil du lot A liste toutes les scènes sans moyen de les chercher, filtrer ni trier ; la liste actuelle (`UnityDialogueList`) sait le faire (recherche, collection, date, auteur, tri).
+
+**Approach:** Barre « Filtrer et trier » du board `Bibliotheque` entre l'en-tête et la liste, filtrage et tri dans le front sur le listing déjà chargé (plus la recherche plein texte du serveur), état vide « Aucune scène ne correspond. », compte « n SUR N AFFICHÉES » dans la barre d'état.
+
+## Boundaries & Constraints
+
+**Always:**
+- Recherche (accents et casse ignorés) : titre, extrait, distribution, locuteurs, `search_text` ; plus les ids rendus par `GET /unity-dialogues/search` (même anti-rebond de 300 ms que `useDialogueListData`). Une scène passe si l'un des deux la trouve.
+- Collection : `GET /api/v1/collections`, « toutes » par défaut ; sans collection, le menu le dit. Personnage : union des noms de la distribution et des locuteurs, dédoublonnés par `speakerKey`, « tous » par défaut.
+- Puces ÉTAT : « À VALIDER » (`pending_count > 0`) et « SUITES À ÉCRIRE » (`open_slot_count > 0`), compte = scènes concernées sur toute la liste, `aria-pressed`. Tous les filtres se cumulent (ET).
+- Date (`created_at`, sinon `modified_time`, presets de `dialogueListFilters.ts`) et auteur (`owner_id`) : mêmes règles que la liste actuelle. **Décision (2026-12-11)** : ils vivent derrière un bouton « Plus ▾ » en fin de groupe de filtres, qui ouvre un petit panneau (Date, Auteur) et dit « Plus · n » quand n d'entre eux sont actifs ; la barre garde une ligne, comme au board.
+- Tri : récentes d'abord (défaut), anciennes d'abord, titre A → Z, titre Z → A, plus longues, plus courtes — mêmes comparaisons que la liste actuelle (fonction partagée), gardé sur ce poste (`localStorage` gardé, clé propre à l'Accueil).
+- Filtres gardés le temps de la session (aller-retour dans une scène), jamais dans le document.
+- Totaux de l'en-tête et « REPRENDRE » inchangés (toute la liste). Pied : « TOUTES LES SCÈNES AFFICHÉES » ou « n SUR N AFFICHÉES ».
+- Valeurs du board (hauteurs 48 / 30 / 26 px, largeur de recherche 210 px, tokens), chiffres en mono ; au téléphone la barre passe à la ligne, cibles ≥ 44 px. Invité : barre utilisable (lecture).
+
+**Never:**
+- « AVEC PROBLÈMES » et le compte d'erreurs (20.14) ; créer, modifier ou supprimer une collection, sélection multiple, lots, redirection `/unity-dialogues` (lot C).
+- Aucun nouvel endpoint ni calcul serveur.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Recherche accentuée | « eth » | trouve « L'Éthérée » (distribution) | N/A |
+| Réplique lointaine | mot au-delà des 2 000 car. de `search_text` | trouvée après l'anti-rebond (FTS) | FTS en échec : filtre client seul |
+| Aucun résultat | filtres sans scène | « Aucune scène ne correspond. », texte du board, « Retirer les filtres » remet recherche et filtres à zéro | N/A |
+| Puces cumulées | À VALIDER + SUITES À ÉCRIRE | scènes ayant les deux | N/A |
+| Collection disparue | collection active supprimée ailleurs | filtre levé | listage en échec : « toutes » seul |
+| Tri stocké invalide | valeur inconnue en `localStorage` | récentes d'abord | stockage refusé : défaut, rien ne casse |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `frontend/src/components/scene/shell/SceneHome.tsx` -- monte la barre sous l'en-tête (au-dessus du filet de la liste), liste filtrée et triée, état vide, rapporte le compte affiché.
+- `frontend/src/components/scene/shell/sceneHomeModel.ts` -- y ajouter (ou fichier voisin `sceneHomeFilters.ts`) le filtrage pur : normalisation, options Personnage, comptes des puces, pied.
+- `frontend/src/hooks/useDialogueListData.ts:240-290` -- comparateur de tri à extraire dans `utils/dialogueListSort.ts` et réutiliser (ne pas changer son comportement ; tests `useDialogueListData.test.ts`).
+- `frontend/src/utils/dialogueListSort.ts` -- `isDialogueListSortType`, load/save : paramétrer la clé de stockage.
+- `frontend/src/utils/dialogueListFilters.ts` -- `matchesDialogueDatePeriod`, `DIALOGUE_DATE_PERIOD_LABELS`.
+- `frontend/src/api/collections.ts`, `frontend/src/api/dialogueSearch.ts` -- `listCollections`, `searchUnityDialogues` (react-query, comme `SCENE_BINDER_QUERY_KEY` dans `SceneShell.tsx:172`).
+- `frontend/src/utils/formatDialogueTitle.ts` -- `normalizeDialogueFilenameKey` pour comparer ids de collection / FTS et `filename`.
+- `frontend/src/utils/sceneSheet.ts` -- `speakerKey`.
+- `frontend/src/components/scene/shell/SceneShell.tsx:613` -- passe le compte affiché de `SceneHome` à `SceneStatusBar`.
+- `frontend/src/components/scene/shell/SceneStatusBar.tsx` -- sans scène : compte affiché avant « ? RACCOURCIS ».
+- `frontend/src/store/` -- petit store Zustand de session pour filtres et tri de l'Accueil.
+- `e2e/scene-home.spec.ts` -- parcours à étendre.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] `frontend/src/utils/dialogueListSort.ts` + `useDialogueListData.ts` -- extraire `compareDialogueListEntries(sortType)`, clé de stockage en paramètre -- un seul tri pour les deux listes.
+- [x] `frontend/src/components/scene/shell/sceneHomeFilters.ts` (+ test) -- types, `filterScenes`, options Personnage, comptes des puces, libellé du pied -- logique pure, couvre la matrice.
+- [x] `frontend/src/store/sceneHomeStore.ts` -- filtres (session) et tri (persisté, gardé) -- survit à l'aller-retour dans une scène.
+- [x] `frontend/src/components/scene/shell/SceneHomeFilterBar.tsx` (+ test) -- recherche, menus Collection / Personnage / Tri, bouton « Plus ▾ » (Date, Auteur), puces ; sélecteurs natifs sous un habillage de bouton (clavier et tactile natifs).
+- [x] `SceneHome.tsx`, `SceneShell.tsx`, `SceneStatusBar.tsx` (+ tests) -- branchement, état vide, pied.
+- [x] `e2e/scene-home.spec.ts` -- chercher un titre, aucun résultat, « Retirer les filtres ».
+- [x] `_bmad-output/initiative-dialoguegenerator/deferred-work.md` -- retirer l'entrée du lot B, garder le lot C.
+
+**Acceptance Criteria:**
+- Given l'Accueil avec des scènes, when il s'affiche, then la barre porte la recherche « Titre, personnage, réplique… », Collection, Personnage, ÉTAT avec ses deux puces comptées, Tri « récentes d'abord », Date et Auteur, et le pied dit « TOUTES LES SCÈNES AFFICHÉES ».
+- Given une recherche ou un filtre actif, when la liste se réduit, then le pied dit « n SUR N AFFICHÉES » et les totaux de l'en-tête ne changent pas.
+- Given une scène ouverte puis l'Accueil rouvert, then recherche, filtres et tri sont ceux laissés.
+- Given ↵ dans le champ de recherche, then « REPRENDRE » ne se déclenche pas.
+
+## Verification
+
+**Commands:**
+- `cd frontend && npx vitest run src/components/scene/shell/ src/hooks/useDialogueListData.test.ts src/utils/ --reporter=dot` -- vert.
+- `npm --prefix frontend run lint` et `npm --prefix frontend run typecheck` -- zéro erreur.
+- `npx playwright test e2e/scene-home.spec.ts` -- vert.
+
+**Manual checks (if no CLI):**
+- Captures Playwright headless de l'Accueil (1440 et 375 px), filtre actif et état vide, comparées au board `Bibliotheque`.
+
+## Implementation Notes
+
+- Story laissée `in-progress` dans `sprint-status.yaml` : le lot C reste (`deferred-work.md`).
+- Écarts au board : cadre du champ de recherche en `control.inputBorder` (contraste 3:1 de la charte) ; « × » natif d'effacement visible (impossible à masquer en style inline) ; barre `role="group"` au lieu de `toolbar` (pas de flèches) ; barre d'état de l'Accueil réduite au compte affiché.
+- Comparateur partagé `compareDialogueListEntries` : dates illisibles ou égales départagées par titre affiché (même ordre que `sortScenesForBinder`), titres comparés sur `getDialogueDisplayTitle` (vaut aussi pour la liste des dialogues), taille par accesseur (`reply_count ?? node_count` sur l'Accueil, `node_count` ailleurs).
+- Recherche serveur en attente et liste locale vide : « Recherche… » à la place de « Aucune scène ne correspond. », pied inchangé.
+- Menu de date nommé « Créée » : il filtre sur la création, comme la liste actuelle.
+
+## Spec Change Log
+
+## Review Triage Log
+
+| # | Couche | Constat | Verdict | Preuve / route |
+|---|---|---|---|---|
+| 1 | blind + edge + gap | Ordre « récentes d'abord » différent du classeur et de la palette : pas de départage, date illisible → `NaN` | medium | `sortScenesForBinder` (`sceneRoute.ts:50`) départage par titre affiché et garde `Number.isFinite` ; patch (comparateur partagé) |
+| 2 | blind + edge + gap | Tri par titre sur `title \|\| filename`, pas sur le titre affiché | low | les deux listes affichent `getDialogueDisplayTitle` ; correction directe ; patch |
+| 3 | blind | « plus longues » trie sur `node_count`, l'Accueil montre `reply_count` | low | ordre contraire aux « n RÉPLIQUES » visibles ; patch (clé de taille de l'Accueil) |
+| 4 | blind | Filtre Date sur la création, date de ligne = modification | low | règle de la liste actuelle (spec) ; libellé ambigu ; patch (menu nommé « Créée ») |
+| 5 | blind | « Aucune scène ne correspond. » et « 0 SUR N » le temps de la recherche serveur | medium | vu dans le test « réplique lointaine » ; patch (recherche en cours : ni état vide ni pied faux) |
+| 6 | gap | Garde contre les ids d'une requête précédente non testée | low | aucun test n'observe la liste entre deux requêtes ; patch (test) |
+| 7 | blind + edge | Filtre collection ignoré pendant le listage des collections | low | cache react-query à l'aller-retour ; filtres perdus au rechargement ; rare ; rejeté |
+| 8 | blind | Texte cherchable recalculé à chaque frappe | low | corpus de quelques dizaines de scènes ; mémo à ajouter = complexité ; rejeté |
+| 9 | blind | Plage de diacritiques en caractères invisibles ; doublon des normaliseurs | low | correction directe (`\u0300-\u036f`) ; patch ; doublon rejeté (règles d'apostrophes et d'espaces propres) |
+| 10 | edge | Ligatures œ / æ non ramenées (« coeur » ≠ « cœur ») | low | correction directe ; patch |
+| 11 | blind | Store qui importe un module de `components/` | false | aucun mal nommé ; d'autres stores importent des modèles de domaine ; rejeté |
+| 12 | blind | `hasActiveSceneHomeFilters` exporté, jamais utilisé | low | suppression directe ; patch |
+| 13 | blind | Noms accessibles des puces et de « Plus » sans séparateur (« À VALIDER2 ») | low | NVDA lit les nombres collés ; patch (`aria-label`) |
+| 14 | blind | `role="toolbar"` sans flèches | low | motif ARIA non tenu ; correction directe ; patch (`group`) |
+| 15 | blind + edge | Panneau « Plus » de 240 px qui déborde au téléphone | medium | ancré `left: 0` sous un bouton passé à droite ; patch |
+| 16 | blind | Graphie du personnage qui peut changer d'un chargement à l'autre | low | ordre du listing stable (tri serveur) ; variantes rares ; rejeté |
+| 17 | blind | Clé de cache des collections privée | low | aucun mal avant le lot C, qui ajoutera les mutations ; rejeté |
+| 18 | blind | Tests liés au balisage ; e2e mince (puces, « Plus », tri après rechargement) | low | logique couverte en Vitest ; rejeté |
+| 19 | blind | Spec absente du diff | false | transmise à part, comme le veut la revue ; rejeté |
+| 20 | edge | Collection au nom vide : « toutes » affiché | low | nom requis à la création (`CollectionWritePayload.name`) ; rejeté |

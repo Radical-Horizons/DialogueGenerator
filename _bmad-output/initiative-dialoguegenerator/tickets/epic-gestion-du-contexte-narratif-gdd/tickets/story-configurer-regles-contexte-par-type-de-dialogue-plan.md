@@ -1,3 +1,11 @@
+---
+title: Configurer règles contexte par type de dialogue (FR15)
+type: feature
+ticket: 5
+created: '2026-03-24'
+status: done
+---
+
 # Story 3.5: Configurer règles contexte par type de dialogue (FR15)
 
 Status: done
@@ -87,8 +95,8 @@ so that **differents types de dialogues utilisent un contexte narratif optimise 
 
 ### References
 
-- [Source: _bmad-output/planning-artifacts/epics/epic-03.md#Story-3.5] - AC et exigences metier FR15.
-- [Source: _bmad-output/implementation-artifacts/3-4-définir-règles-explicites-de-sélection-contexte-lieu-région-personnages-thème-fr14.md] - patterns deja validates pour service/regles/API/store.
+- [Source: _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-03.md#Story-3.5] - AC et exigences metier FR15.
+- [Source: _bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-du-contexte-narratif-gdd/tickets/story-definir-regles-explicites-de-selection-contexte-plan.md] - patterns deja validates pour service/regles/API/store.
 - [Source: _bmad-output/project-context.md] - guardrails architecture, tests, conventions backend/frontend.
 - [Source: git log recents] - continuité avec le travail recent sur les regles de contexte et suggestions.
 
@@ -130,4 +138,49 @@ gpt-5.3-codex-low
 - `frontend/src/components/context/ContextSelector.tsx` (modifié)
 - `frontend/src/components/context/ContextRulesEditor.test.tsx` (modifié)
 - `frontend/src/components/context/ContextSelector.test.tsx` (modifié)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modifié)
+- `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/sprint-status.yaml` (modifié)
+
+## Critères de l'épic (epics v6, epic-03.md)
+
+As a **utilisateur créant des dialogues**,
+I want **configurer des règles de sélection de contexte spécifiques par type de dialogue**,
+So that **différents types de dialogues (salutation, confrontation, révélation) utilisent des contextes optimisés**.
+
+**Acceptance Criteria:**
+
+**Given** je suis dans les paramètres de contexte
+**When** j'ouvre "Règles par type de dialogue"
+**Then** une liste des types de dialogue s'affiche : Salutation, Confrontation, Révélation, etc.
+**And** chaque type a ses propres règles de sélection de contexte
+
+**Given** je configure les règles pour "Salutation"
+**When** je définis les règles
+**Then** les règles s'appliquent uniquement aux dialogues de type "Salutation"
+**And** les règles peuvent différer des règles globales (override)
+
+**Given** je crée un dialogue de type "Confrontation"
+**When** je sélectionne le contexte
+**Then** les règles spécifiques à "Confrontation" sont appliquées
+**And** les suggestions sont adaptées au type (ex: personnages antagonistes, lieux de tension)
+
+**Given** un type de dialogue n'a pas de règles spécifiques
+**When** je crée un dialogue de ce type
+**Then** les règles globales sont utilisées (fallback)
+**And** un message informatif s'affiche "Règles globales utilisées - configurer des règles spécifiques ?"
+
+**Given** je modifie les règles d'un type de dialogue
+**When** la modification est sauvegardée
+**Then** les dialogues existants de ce type ne sont pas affectés (règles appliquées au moment de la création)
+**And** seuls les nouveaux dialogues utilisent les règles mises à jour
+
+**Technical Requirements:**
+- Backend : Endpoints `/api/v1/context/rules/by-dialogue-type/{type}` (GET/PUT) pour règles par type
+- Service : `ContextRuleService` avec méthode `getRulesForDialogueType(type)` retournant règles spécifiques ou globales
+- Frontend : Composant `DialogueTypeRulesEditor.tsx` avec sélecteur type dialogue + éditeur règles
+- Stockage : Fichiers JSON `data/context-rules/by-type/{dialogue-type}.json` + API backend
+- Fallback : Logique fallback règles globales si règles spécifiques absentes
+- Tests : Unit (règles par type), Integration (API rules by type), E2E (workflow règles par type)
+
+**References:** FR15 (règles par type dialogue), Story 3.4 (règles explicites), FR55-63 (templates)
+
+---

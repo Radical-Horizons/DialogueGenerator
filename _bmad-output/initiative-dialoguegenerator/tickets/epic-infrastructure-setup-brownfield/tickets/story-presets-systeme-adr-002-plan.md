@@ -1,3 +1,11 @@
+---
+title: Presets système (ADR-002)
+type: feature
+ticket: 4
+created: '2026-01-18'
+status: done
+---
+
 # Story 0.4: Presets système (ADR-002)
 
 Status: done
@@ -350,13 +358,13 @@ if (!validationResult.valid) {
 ### References
 
 **Architecture Documents :**
-- [Source: _bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md#ADR-002] - Presets système (Configuration sauvegarde/chargement)
-- [Source: _bmad-output/planning-artifacts/architecture/v10-new-patterns-detailed.md#Pattern-V1-002] - Preset Storage pattern (UUID pour nom fichier)
-- [Source: _bmad-output/planning-artifacts/architecture/project-structure-boundaries.md] - Structure projet (`services/` pour services, `api/routers/` pour endpoints)
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md#ADR-002] - Presets système (Configuration sauvegarde/chargement)
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/v10-new-patterns-detailed.md#Pattern-V1-002] - Preset Storage pattern (UUID pour nom fichier)
+- [Source: _bmad-output/initiative-dialoguegenerator/architecture/project-structure-boundaries.md] - Structure projet (`services/` pour services, `api/routers/` pour endpoints)
 
 **Epic & Stories :**
-- [Source: _bmad-output/planning-artifacts/prd/epic-00.md#Story-0.4] - Story originale avec Acceptance Criteria détaillés
-- [Source: _bmad-output/planning-artifacts/prd/epic-00.md#Story-0.9] - Story 0.9 (Preset validation ID-005) - Validation références obsolètes
+- [Source: _bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.4] - Story originale avec Acceptance Criteria détaillés
+- [Source: _bmad-output/initiative-dialoguegenerator/prd/epic-00.md#Story-0.9] - Story 0.9 (Preset validation ID-005) - Validation références obsolètes
 
 **Code Existing :**
 - [Source: frontend/src/store/generationStore.ts] - Store Zustand `sceneSelection` (personnages, lieux, région, subLocation)
@@ -411,3 +419,50 @@ N/A (local debug instrumentation was added temporarily during investigation and 
   - `frontend/src/__tests__/presetStore.test.ts`
   - `frontend/src/__tests__/PresetSelector.test.tsx`
   - `frontend/src/__tests__/PresetValidationModal.test.tsx`
+
+## Critères de l'épic (epics v6, epic-00.md)
+
+As a **utilisateur créant des dialogues**,
+I want **sauvegarder et charger rapidement des configurations de génération (personnages, lieux, instructions)**,
+So that **je réduis la friction cold start de 10+ clics à 1 clic**.
+
+**Acceptance Criteria:**
+
+**Given** j'ai configuré un contexte de génération (personnages sélectionnés, lieux, région, instructions)
+**When** je clique sur "Sauvegarder comme preset"
+**Then** une modal s'ouvre me demandant un nom, une icône emoji, et un aperçu optionnel
+**And** après sauvegarde, le preset apparaît dans le dropdown "Presets"
+
+**Given** j'ai créé plusieurs presets
+**When** j'ouvre le dropdown "Presets"
+**Then** je vois tous mes presets avec nom, icône emoji, et aperçu (personnages/lieux)
+**And** je peux sélectionner un preset en 1 clic
+
+**Given** je sélectionne un preset
+**When** le preset est chargé
+**Then** tous les champs de contexte sont pré-remplis (personnages, lieux, région, instructions)
+**And** je peux immédiatement lancer une génération sans reconfiguration
+
+**Given** un preset référence un personnage/lieu qui n'existe plus dans le GDD
+**When** je charge le preset
+**Then** un warning s'affiche listant les références obsolètes
+**And** j'ai l'option "Charger quand même" (les références obsolètes sont ignorées)
+**And** les champs valides sont chargés normalement
+
+**Given** je modifie un preset existant
+**When** je sauvegarde
+**Then** le preset est mis à jour (pas de duplication)
+**And** je peux supprimer un preset via menu contextuel
+
+**Technical Requirements:**
+- Backend : API `/api/v1/presets` (GET liste, POST créer, PUT mettre à jour, DELETE supprimer)
+- Service : `services/preset_service.py` pour logique métier (validation références GDD)
+- Stockage : Fichiers JSON locaux `data/presets/*.json` + API backend (sync)
+- Frontend : Composant `PresetSelector.tsx` avec dropdown + modal création/édition
+- Zustand store : `usePresetStore` pour liste presets + chargement
+- Validation : `ID-005` (Preset validation) - vérifier références GDD avant chargement
+- Tests : Unit (validation références), Integration (CRUD presets), E2E (créer/charger preset)
+
+**References:** ADR-002 (Architecture Document), FR55-63 (templates), ID-005 (Preset validation), NFR-P3 (API Response <200ms)
+
+---
