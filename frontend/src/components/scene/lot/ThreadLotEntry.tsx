@@ -1,18 +1,20 @@
 /**
  * Entrée du lot dans le Fil du Script (story 20.12 lot B, board `Lot`) : sans lot, « Générer en
- * lot › · CTRL+MAJ+↵ » ; avec un lot, son état, « n / N SUITES » et « Détail › ».
+ * lot › · CTRL+MAJ+↵ » ; avec un lot, son état, « n / N SUITES » et « Détail › » ; s'il reste des
+ * répliques À VALIDER, « n répliques à valider — revoir en série › » (lot C).
  */
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { redesignAccent, redesignFont, redesignHairline, redesignState, redesignText } from '../../../theme/redesignTokens'
 import { drawerLinkStyle } from '../shell/contextDrawerStyles'
 import { LOT_DRAWER_ID } from './SceneLotDrawer'
 import { LOT_LABELS, lotPhase, okCount } from './sceneLotModel'
-import { useOpenSceneLot } from './useSceneLot'
+import { useLotPendingCount, useOpenSceneLot } from './useSceneLot'
 
 export function ThreadLotEntry({ onOpen }: { onOpen: () => void }) {
   const job = useOpenSceneLot()
   const drawerOpen = useSceneLotStore((s) => s.drawerOpen)
   const phase = lotPhase(job)
+  const pending = useLotPendingCount(job)
 
   if (!job || phase === 'setup') {
     return (
@@ -50,6 +52,16 @@ export function ThreadLotEntry({ onOpen }: { onOpen: () => void }) {
         <span style={{ fontSize: '19px', color: redesignText.strong }}>{okCount(job)}</span>
         <span style={{ fontSize: '11px', color: redesignText.muted }}>{LOT_LABELS.threadTotal(job.total)}</span>
       </span>
+      {pending > 0 && (
+        <button
+          type="button"
+          data-testid="script-thread-lot-review"
+          onClick={() => useSceneLotStore.getState().openReview()}
+          style={{ ...drawerLinkStyle, alignSelf: 'flex-start', fontSize: '12px', color: redesignState.pending }}
+        >
+          <span style={{ fontFamily: redesignFont.mono }}>{pending}</span> {LOT_LABELS.threadPending(pending)}
+        </button>
+      )}
       <button type="button" onClick={onOpen} style={{ ...drawerLinkStyle, alignSelf: 'flex-start', fontSize: '12px' }}>
         {LOT_LABELS.detail}
       </button>

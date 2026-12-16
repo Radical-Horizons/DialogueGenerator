@@ -29,9 +29,11 @@ interface ThreadProps {
   counters: ScriptCounters
   /** Entrée du lot (story 20.12 lot B) ; absente sans droit au tiroir. */
   lotEntry?: ReactNode
+  /** Sens de TAB : « TAB · À VALIDER SUIVANTE » tant qu'une réplique du lot attend (lot C). */
+  tabHint?: string
 }
 
-function ThreadContent({ entries, counters, lotEntry }: ThreadProps) {
+function ThreadContent({ entries, counters, lotEntry, tabHint = 'TAB · SUITE VIDE SUIVANTE' }: ThreadProps) {
   const rows: Array<[string, string, boolean]> = [
     ['RÉPLIQUES', groupThousands(counters.replies), false],
     ['MOTS', groupThousands(counters.words), false],
@@ -114,7 +116,7 @@ function ThreadContent({ entries, counters, lotEntry }: ThreadProps) {
         data-testid="script-thread-keys"
         style={{ ...monoText(10, '0.05em'), lineHeight: 1.5, color: redesignText.label }}
       >
-        TAB · SUITE VIDE SUIVANTE
+        {tabHint}
         <br />
         CTRL+CLIC · OUVRIR DANS LE GRAPHE
       </span>
@@ -188,6 +190,7 @@ export function ScriptThreadPopover({
   entries,
   counters,
   lotEntry,
+  tabHint,
   onClose,
   returnFocusRef,
 }: ThreadProps & {
@@ -261,7 +264,7 @@ export function ScriptThreadPopover({
         outline: 'none',
       }}
     >
-      <ThreadContent entries={closingEntries} counters={counters} lotEntry={lotEntry} />
+      <ThreadContent entries={closingEntries} counters={counters} lotEntry={lotEntry} tabHint={tabHint} />
     </div>
   )
 }

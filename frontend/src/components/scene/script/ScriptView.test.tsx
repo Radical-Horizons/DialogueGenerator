@@ -12,6 +12,7 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../../../api/graphGenerationJobs'
 import { estimateCost } from '../../../api/graph'
 import { postOptionKept } from '../../../api/llmUsage'
@@ -615,6 +616,54 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
     expect(screen.getByTestId('script-thread-keys')).toHaveTextContent(
       'TAB · SUITE VIDE SUIVANTECTRL+CLIC · OUVRIR DANS LE GRAPHE',
     )
+  })
+
+  it('lot avec des répliques À VALIDER (20.12 lot C) : TAB va à la suivante dans l’ordre du lot, MAJ+TAB revient', async () => {
+    const doc = {
+      ...DOC,
+      nodes: DOC.nodes.map((n) => (n.id === 'node-b' ? { ...n, status: 'pending' } : n)),
+    }
+    await loadDoc(doc)
+    const okResult = (key: string, id: string) => ({ key, status: 'ok' as const, response: { node: { id }, suggested_connections: [], parent_node_id: 'START' } })
+    useSceneLotStore.setState({
+      dialogueId: useGraphStore.getState().documentId,
+      job: {
+        job_id: 'lot-1',
+        dialogue_id: SCENE,
+        status: 'completed',
+        current: 2,
+        total: 2,
+        detail: '',
+        cancelled: false,
+        created_at: '',
+        slots: [
+          { key: 'START|1|-', parent_node_id: 'START', choice_index: 1 },
+          { key: 'START|0|1', parent_node_id: 'START', choice_index: 0, outcome: 'failure', outcome_rank: 1 },
+        ],
+        results: { 'START|1|-': okResult('START|1|-', 'node-b'), 'START|0|1': okResult('START|0|1', 'node-f') },
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        estimated_cost_eur: 0,
+        spent_cost_eur: 0,
+      },
+    })
+    renderScript()
+    expect(screen.getByTestId('script-thread-keys')).toHaveTextContent('TAB · À VALIDER SUIVANTE')
+    pressTab()
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    pressTab()
+    expect(blockIds()).toEqual(['START', 'node-f'])
+    pressTab()
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    pressTab(true)
+    expect(blockIds()).toEqual(['START', 'node-f'])
+    expect(banner()).toBeNull()
+
+    // Plus rien à valider : TAB reprend « suite vide suivante ».
+    act(() => useSceneLotStore.getState().reset())
+    expect(screen.getByTestId('script-thread-keys')).toHaveTextContent('TAB · SUITE VIDE SUIVANTE')
+    pressTab()
+    expect(banner()).not.toBeNull()
   })
 
   it('aucune suite vide atteignable : TAB ne bouge rien', async () => {

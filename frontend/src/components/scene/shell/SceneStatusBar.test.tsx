@@ -642,6 +642,28 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
     expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT TERMINÉ — 1 / 2')
   })
 
+  it('lot terminé avec des répliques À VALIDER : REVOIR ouvre la revue (lot C) ; jamais au téléphone', () => {
+    const openReview = vi.fn()
+    useGraphStore.setState({
+      nodes: [{ id: 'lot-a', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { status: 'pending' } }] as never,
+    })
+    const done = {
+      ...runningLot,
+      status: 'completed' as const,
+      current: 2,
+      detail: '',
+      results: { 'START|0|-': { key: 'START|0|-', status: 'ok' as const, response: { node: { id: 'lot-a' }, suggested_connections: [], parent_node_id: 'START' } } },
+    }
+    useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: done, openReview })
+    const { unmount } = render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('1 À VALIDER')
+    fireEvent.click(screen.getByTestId('scene-lot-status-review'))
+    expect(openReview).toHaveBeenCalled()
+    unmount()
+    render(<SceneStatusBar hasScene compact lotDrawerAllowed={false} />)
+    expect(screen.queryByTestId('scene-lot-status-review')).not.toBeInTheDocument()
+  })
+
   it('appel interrompu pas encore arrivé : REPRENDRE désactivé', () => {
     useSceneLotStore.setState({
       dialogueId: 'forgeron.json',

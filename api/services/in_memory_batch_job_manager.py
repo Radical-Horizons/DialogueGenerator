@@ -31,6 +31,13 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _BATCH_JOBS_DIR = _PROJECT_ROOT / "data" / "batch_jobs"
 
 ACTIVE_STATUSES = ("queued", "running")
+
+
+def _stopped_now() -> str:
+    """Heure d'arrêt d'un job (annulation, redémarrage, fin), ISO UTC ; effacée à la reprise."""
+    return datetime.now(timezone.utc).isoformat()
+
+
 RESUMABLE_STATUSES = ("interrupted", "cancelled", "error")
 
 
@@ -111,6 +118,7 @@ class InMemoryBatchJobManager:
             if job.get("status") in ACTIVE_STATUSES:
                 job["status"] = "interrupted"
                 job["detail"] = "Interrompu par un redémarrage du serveur"
+                job["stopped_at"] = job.get("stopped_at") or _stopped_now()
                 interrupted += 1
             self._jobs[str(job_id)] = job
         self._cleanup_expired_jobs()
@@ -173,6 +181,7 @@ class InMemoryBatchJobManager:
             job["cancelled"] = True
             if job["status"] in ACTIVE_STATUSES:
                 job["status"] = "cancelled"
+                job["stopped_at"] = job.get("stopped_at") or _stopped_now()
             self._persist()
         return True
 
@@ -233,6 +242,7 @@ class InMemoryBatchJobManager:
                     "report": None,
                     "current": 0,
                     "detail": "",
+                    "stopped_at": None,
                     "item_ids": list(item_ids),
                     "total": len(item_ids),
                     "expires_at": self._expires_at(),
@@ -256,6 +266,8 @@ class InMemoryBatchJobManager:
             if job.get("cancelled") and status == "completed":
                 status = "cancelled"
             job["status"] = status
+            # Heure de l'arrêt demandé (annulation) gardée ; sinon celle de la fin.
+            job["stopped_at"] = job.get("stopped_at") or _stopped_now()
             if report is not None:
                 job["report"] = report
             if error is not None:

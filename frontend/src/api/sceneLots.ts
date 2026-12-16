@@ -121,6 +121,8 @@ export interface SceneLotJob {
   error?: string | null
   model_id?: string | null
   created_at: string
+  /** Heure de l'arrêt (interruption, redémarrage, fin, erreur) ; `null` pendant le lot. */
+  stopped_at?: string | null
   slots: SceneSlotPayload[]
   results: Record<string, SceneLotSlotResult>
   prompt_tokens: number

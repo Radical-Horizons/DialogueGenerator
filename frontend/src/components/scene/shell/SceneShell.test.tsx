@@ -23,6 +23,7 @@ import type { SaveGraphResponse } from '../../../types/graph'
 import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
 import { usePlayStore } from '../../../store/playStore'
 import { resetSceneHomeStore } from '../../../store/sceneHomeStore'
+import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneShell } from './SceneShell'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
@@ -1580,5 +1581,91 @@ describe('SceneShell — tiroir Lot, CTRL+MAJ+↵ (story 20.12 lot B)', () => {
     await screen.findByTestId('graph-editor-stub')
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
     expect(screen.queryByTestId('scene-lot-drawer')).not.toBeInTheDocument()
+  })
+})
+
+describe('SceneShell — revue en série (story 20.12 lot C)', () => {
+  const doneLot = {
+    job_id: 'lot-1',
+    dialogue_id: 'forgeron.json',
+    status: 'completed' as const,
+    current: 1,
+    total: 1,
+    detail: '',
+    cancelled: false,
+    created_at: '',
+    slots: [{ key: 'START|0|-', parent_node_id: 'START', choice_index: 0, outcome: null, outcome_rank: null, level: 0 }],
+    results: { 'START|0|-': { key: 'START|0|-', status: 'ok' as const, response: { node: { id: 'lot-a' }, suggested_connections: [], parent_node_id: 'START' } } },
+    prompt_tokens: 0,
+    completion_tokens: 0,
+    estimated_cost_eur: 0,
+    spent_cost_eur: 0,
+  }
+
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [] },
+      nodes: [
+        { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { title: 'Ouverture', choices: [{ text: 'Oui.', targetNode: 'lot-a' }] } },
+        { id: 'lot-a', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { status: 'pending', line: 'Réplique.' } },
+      ] as never,
+    })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    useSceneLotStore.getState().reset()
+    vi.clearAllMocks()
+  })
+
+  async function openReviewIn(entry: string) {
+    renderShell(entry)
+    await screen.findByTestId('graph-editor-stub')
+    act(() => {
+      useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: doneLot })
+      useSceneLotStore.getState().openReview()
+    })
+  }
+
+  it('posée sur la vue, graphe toujours monté ; ÉCHAP revient au Script', async () => {
+    await openReviewIn('/scene?scene=forgeron&vue=graphe')
+    expect(await screen.findByTestId('scene-lot-review')).toBeInTheDocument()
+    expect(screen.getByTestId('scene-graph-pane')).toHaveStyle({ display: 'none' })
+    expect(graphEditorProps.last?.sceneView).toBe('script')
+    expect(location()).toContain('vue=graphe')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument())
+    expect(location()).toContain('vue=script')
+  })
+
+  it('CTRL+MAJ+↵ en revue : le tiroir s’ouvre, la revue se ferme', async () => {
+    await openReviewIn('/scene?scene=forgeron&vue=script')
+    expect(await screen.findByTestId('scene-lot-review')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    expect(await screen.findByTestId('scene-lot-drawer')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument()
+  })
+
+  it('ALT+2 en revue : la revue se ferme sur la vue demandée', async () => {
+    await openReviewIn('/scene?scene=forgeron&vue=script')
+    expect(await screen.findByTestId('scene-lot-review')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: '2', code: 'Digit2', altKey: true })
+    await waitFor(() => expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument())
+  })
+
+  it('invité : pas de revue', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    await openReviewIn('/scene?scene=forgeron&vue=script')
+    expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument()
+  })
+
+  it('téléphone : pas de revue', async () => {
+    viewport.restore()
+    viewport = mockViewportWidth(390)
+    await openReviewIn('/scene?scene=forgeron&vue=script')
+    expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument()
   })
 })

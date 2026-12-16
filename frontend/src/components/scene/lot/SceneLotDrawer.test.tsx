@@ -176,10 +176,11 @@ describe('SceneLotDrawer — lot', () => {
   it('interrompu par redémarrage : raison, Reprendre — k et Abandonner', () => {
     const resume = vi.fn().mockResolvedValue(undefined)
     const abandon = vi.fn().mockResolvedValue(undefined)
-    useSceneLotStore.setState({ job: lot({ status: 'interrupted', detail: '' }), resume, abandon })
+    const stoppedAt = new Date(2026, 11, 16, 11, 24).toISOString()
+    useSceneLotStore.setState({ job: lot({ status: 'interrupted', detail: '', stopped_at: stoppedAt }), resume, abandon })
     renderDrawer()
     expect(screen.getByTestId('lot-drawer-label')).toHaveTextContent(LOT_LABELS.interruptedHeader)
-    expect(screen.getByTestId('lot-drawer-sub')).toHaveTextContent(LOT_LABELS.byRestart)
+    expect(screen.getByTestId('lot-drawer-sub')).toHaveTextContent('Interrompu par un redémarrage du serveur à 11:24.')
     expect(screen.getByTestId('lot-resume')).toHaveTextContent('Reprendre : 1 suite restante')
     act(() => {
       fireEvent.keyDown(screen.getByTestId('lot-resume'), { key: 'Enter', ctrlKey: true })
@@ -212,5 +213,27 @@ describe('SceneLotDrawer — lot', () => {
     expect(screen.getByTestId('lot-drawer-sub')).toHaveTextContent(LOT_LABELS.doneLine)
     expect(screen.getByTestId('lot-rest')).toHaveTextContent('—')
     expect(screen.getByTestId('lot-new')).toBeInTheDocument()
+  })
+
+  it('interrompu ou terminé avec des répliques À VALIDER : « Revoir en série › » ouvre la revue', () => {
+    const openReview = vi.fn()
+    useGraphStore.setState({
+      nodes: [
+        ...useGraphStore.getState().nodes,
+        { id: 'lot-a', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { status: 'pending' } },
+      ] as never,
+    })
+    const results = {
+      'START|0|-': { key: 'START|0|-', status: 'ok' as const, response: { node: { id: 'lot-a' }, suggested_connections: [], parent_node_id: 'START' }, cost_usd: 0.02 },
+    }
+    useSceneLotStore.setState({ job: lot({ status: 'cancelled', detail: '', results }), openReview })
+    const { unmount } = renderDrawer()
+    fireEvent.click(screen.getByTestId('lot-review'))
+    expect(openReview).toHaveBeenCalledTimes(1)
+    unmount()
+    // En cours : pas d'entrée dans le tiroir.
+    useSceneLotStore.setState({ job: lot({ results }) })
+    renderDrawer()
+    expect(screen.queryByTestId('lot-review')).not.toBeInTheDocument()
   })
 })

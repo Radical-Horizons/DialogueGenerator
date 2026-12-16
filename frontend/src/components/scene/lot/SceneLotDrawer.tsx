@@ -26,6 +26,7 @@ import {
   depthApplies,
   errorCount,
   formatLotEuros,
+  interruptionReason,
   LOT_LABELS,
   lotParentRows,
   lotPhase,
@@ -574,6 +575,16 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
               {LOT_LABELS.interrupt}
             </button>
           )}
+          {(phase === 'interrupted' || phase === 'done') && pending > 0 && (
+            <button
+              type="button"
+              data-testid="lot-review"
+              onClick={() => useSceneLotStore.getState().openReview()}
+              style={{ ...drawerLinkStyle, color: redesignText.body }}
+            >
+              {LOT_LABELS.reviewEntry}
+            </button>
+          )}
           {phase === 'interrupted' && (
             <button
               type="button"
@@ -623,12 +634,7 @@ function useHeader(titleOf: (id: string) => string) {
     }
   }
   if (phase === 'interrupted') {
-    const reason =
-      job.status === 'interrupted'
-        ? LOT_LABELS.byRestart
-        : job.status === 'error'
-          ? LOT_LABELS.byError(job.error ?? '')
-          : LOT_LABELS.byHand
+    const reason = interruptionReason(job)
     return {
       label: LOT_LABELS.interruptedHeader,
       labelColor: redesignState.pending,
