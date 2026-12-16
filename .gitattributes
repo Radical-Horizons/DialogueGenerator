@@ -1,3 +1,9 @@
 # Normaliser les fins de ligne : tout en LF dans le dépôt.
 # Évite les "faux" diffs (LF vs CRLF) sur Windows.
 * text=auto eol=lf
+
+# Scripts écrits par `bmad setup` (BMAD 7) : copiés octet pour octet du cache du plugin, qui est en
+# CRLF sur ce poste (autocrlf global). `setup --status` compare les octets ; normalisés en LF, ils
+# seraient « stale » dans chaque worktree neuf et une session relancerait setup.
+_bmad/scripts/** -text
+_bmad/method/scripts/** -text
