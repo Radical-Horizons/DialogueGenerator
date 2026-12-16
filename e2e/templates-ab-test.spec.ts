@@ -1,28 +1,12 @@
 /**
  * E2E Story 6.7 — A/B tester templates (UI + mocks réseau, sans LLM réel).
  */
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 test.describe('Templates — A/B tester [6.7]', { tag: '@smoke' }, () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
-
-  const login = async (page: Page) => {
-    const loginHeading = page.getByRole('heading', { name: /connexion/i })
-    const isLoginPage = await loginHeading.isVisible({ timeout: E2E_MS.probe }).catch(() => false)
-    if (isLoginPage) {
-      await page.getByLabel(/nom d'utilisateur/i).fill('admin')
-      await page.getByLabel(/mot de passe/i).fill('admin123')
-      await page.getByRole('button', { name: /se connecter/i }).click()
-      await page.waitForURL('**/', { timeout: E2E_MS.short }).catch(() => {})
-    }
-  }
-
-  /** Les templates sont un onglet d'entrée depuis la refonte de la colonne. */
-  const openTemplatesTab = async (page: Page) => {
-    await page.getByTestId('input-tab-templates').click()
-  }
 
   test('ouvre le modal, empty historique, lance et voit le gagnant', async ({ page }) => {
     const result = {
@@ -122,12 +106,10 @@ test.describe('Templates — A/B tester [6.7]', { tag: '@smoke' }, () => {
       await route.continue()
     })
 
-    await page.goto('/')
-    await login(page)
-    const generateTab = page.getByTestId('header-section-generation')
-    await expect(generateTab).toBeVisible({ timeout: E2E_MS.ui })
-    await generateTab.click()
-    await openTemplatesTab(page)
+    // Les templates se gèrent dans Profils › Templates (le catalogue de `PresetSelector` en mode gestion).
+    await page.goto('/profils?section=templates')
+    await expect(page.getByTestId('templates-section')).toBeVisible({ timeout: E2E_MS.ui })
+
 
     await page.getByTestId('ab-test-open-btn').click()
     await expect(page.getByTestId('template-ab-test-modal')).toBeVisible({

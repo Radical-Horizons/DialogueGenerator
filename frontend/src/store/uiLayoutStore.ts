@@ -13,23 +13,28 @@ import { create } from 'zustand'
 /** Onglets de l'inspecteur droit de l'éditeur de graphe. */
 export type InspectorTab = 'node' | 'health' | 'quality' | 'slop' | 'cost'
 
-/** Sections applicatives, présentées dans la barre supérieure (écran 1c). */
-export type CenterPanelTab = 'generation' | 'edition' | 'graph'
-
-/** Affichage des options d'un résultat (écran 2b) : une dépliée, ou toutes côte à côte. */
-export type OptionsView = 'list' | 'columns'
+/**
+ * Sections de `/`, présentées dans la barre supérieure (écran 1c). L'ancienne page Générer
+ * (`/` sans section) mène à la scène depuis la story 20.11, lot D (`DashboardRoute`).
+ */
+export type CenterPanelTab = 'edition' | 'graph'
 
 /** Paramètre d'adresse qui porte la section active (cf. `useDashboardUrlMirror`). */
 export const SECTION_URL_PARAM = 'section'
 
+/** Section nommée par une adresse de `/`, ou `null` (adresse de l'ancienne page Générer). */
+export function dashboardSectionFromSearch(search: string): CenterPanelTab | null {
+  const section = new URLSearchParams(search).get(SECTION_URL_PARAM)
+  return section === 'edition' || section === 'graph' ? section : null
+}
+
 /**
- * L'adresse ne se lit qu'à la création du store : c'est elle qui fait revenir F5 sur la
- * même section, dès le premier rendu. Ensuite le store fait foi et l'adresse le recopie.
+ * L'adresse se lit à la création du store : c'est elle qui fait revenir F5 sur la même
+ * section, dès le premier rendu. Ensuite le store fait foi et l'adresse le recopie.
  */
 function sectionFromUrl(): CenterPanelTab {
-  if (window.location.pathname !== '/') return 'generation'
-  const section = new URLSearchParams(window.location.search).get(SECTION_URL_PARAM)
-  return section === 'edition' || section === 'graph' ? section : 'generation'
+  if (window.location.pathname !== '/') return 'edition'
+  return dashboardSectionFromSearch(window.location.search) ?? 'edition'
 }
 
 /**
@@ -99,9 +104,8 @@ interface UiLayoutState {
   /** Bascule un onglet : re-cliquer l'onglet actif replie l'inspecteur. */
   toggleInspectorTab: (tab: InspectorTab) => void
   /**
-   * Mode écriture (écran 2c) : `Ctrl+\` replie les deux panneaux latéraux et passe
-   * la colonne de lecture à 760px / brief 17px. Rien n'est supprimé — les rails
-   * gardent leurs compteurs et un clic ramène chaque panneau.
+   * Mode écriture des sections de `/` : `Ctrl+\` replie les deux panneaux latéraux et
+   * efface le chrome de la barre supérieure ; un clic sur une pilule ramène chaque panneau.
    */
   writingMode: boolean
   setWritingMode: (on: boolean) => void
@@ -114,12 +118,6 @@ interface UiLayoutState {
    */
   showGraphMinimap: boolean
   toggleGraphMinimap: () => void
-  /**
-   * Vue des options générées. Gardée d'un lot à l'autre pendant la session : un
-   * auteur qui compare en colonnes ne doit pas rebasculer à chaque génération.
-   */
-  optionsView: OptionsView
-  setOptionsView: (view: OptionsView) => void
 }
 
 export const useUiLayoutStore = create<UiLayoutState>()((set) => ({
@@ -165,7 +163,4 @@ export const useUiLayoutStore = create<UiLayoutState>()((set) => ({
 
   showGraphMinimap: false,
   toggleGraphMinimap: () => set((state) => ({ showGraphMinimap: !state.showGraphMinimap })),
-
-  optionsView: 'list',
-  setOptionsView: (view) => set({ optionsView: view }),
 }))

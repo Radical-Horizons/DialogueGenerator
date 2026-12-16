@@ -68,7 +68,7 @@ export function SettingsModelsSection({
       <SettingsBlock
         id="scene-generation"
         title="GÉNÉRATION DES SCÈNES"
-        hint="Suite, test, lot et régénération d'une scène lisent ces réglages. La page Générer garde les siens."
+        hint="Première réplique, suite, test, lot et régénération d'une scène lisent ces réglages."
       >
         <SceneGenerationSettings onSaveStateChange={onSaveStateChange} />
       </SettingsBlock>

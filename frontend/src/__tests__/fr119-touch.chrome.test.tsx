@@ -11,7 +11,6 @@ import { Header } from '../components/layout/Header'
 import { Tabs } from '../components/shared/Tabs'
 import { GraphEditorHeader } from '../components/graph/GraphEditorHeader'
 import { useGenerationStore } from '../store/generationStore'
-import { useGenerationActionsStore } from '../store/generationActionsStore'
 import { useContextStore } from '../store/contextStore'
 import { useGraphStore } from '../store/graphStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
@@ -39,9 +38,6 @@ vi.mock('../store/authStore', () => ({
 vi.mock('../store/generationStore', () => ({
   useGenerationStore: vi.fn(),
 }))
-vi.mock('../store/generationActionsStore', () => ({
-  useGenerationActionsStore: vi.fn(),
-}))
 vi.mock('../store/contextStore', () => ({
   useContextStore: vi.fn(),
 }))
@@ -49,9 +45,6 @@ vi.mock('../store/contextConfigStore', () => ({
   useContextConfigStore: vi.fn(() => ({
     loadDefaultConfig: vi.fn().mockResolvedValue(undefined),
   })),
-}))
-vi.mock('../components/generation/GenerationPanel', () => ({
-  GenerationPanel: () => <div data-testid="generation-panel">Generation Panel</div>,
 }))
 vi.mock('../components/graph/GraphEditor', () => ({
   GraphEditor: () => <div data-testid="graph-editor">Graph Editor</div>,
@@ -61,7 +54,6 @@ vi.mock('../components/context/ContextSelector', () => ({
 }))
 
 const mockUseGenerationStore = vi.mocked(useGenerationStore)
-const mockUseGenerationActionsStore = vi.mocked(useGenerationActionsStore)
 const mockUseContextStore = vi.mocked(useContextStore)
 
 const queryClient = new QueryClient({
@@ -113,22 +105,9 @@ describe('FR119 touch targets — chrome', () => {
       toggleCommunity: vi.fn(),
       clearSelections: vi.fn(),
     } as ReturnType<typeof useContextStore>)
-
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: vi.fn(),
-        handlePreview: null,
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
   })
 
-  it('Header : Options, Reset et menu utilisateur ≥ 44px (styles inline)', () => {
+  it('Header : Réglages, navigation et menu utilisateur ≥ 44px (styles inline)', () => {
     render(
       <BrowserRouter>
         <QueryClientProvider client={queryClient}>
@@ -141,10 +120,9 @@ describe('FR119 touch targets — chrome', () => {
     const settingsLink = screen.getByRole('link', { name: /^réglages$/i }) as HTMLElement
     expect(settingsLink).toHaveAttribute('href', '/reglages?section=modeles')
     expectInlineMinTouch(settingsLink, 'header Réglages')
-    expectInlineMinTouch(screen.getByTestId('header-reset-button') as HTMLElement, 'header Réinitialiser')
     expectInlineMinTouch(
-      screen.getByTestId('header-section-generation') as HTMLElement,
-      'header nav Générer',
+      screen.getByTestId('header-section-edition') as HTMLElement,
+      'header nav Éditer',
     )
     expect(screen.queryByRole('button', { name: /^actions/i })).not.toBeInTheDocument()
     const userBtn = screen.getByRole('button', { name: /menu utilisateur testuser/i }) as HTMLElement
@@ -285,7 +263,7 @@ describe('FR119 touch targets — chrome', () => {
     // que les onglets de navigation principaux restent ≥ 44px FR119.
     // (Refonte UI : la navigation a migré dans la barre supérieure ; la contrainte
     // tactile, elle, ne bouge pas — vérifiée sur le Header monté à côté.)
-    const centerTab = screen.getByTestId('header-section-generation') as HTMLElement
+    const centerTab = screen.getByTestId('header-section-edition') as HTMLElement
     expect(
       parseInt(centerTab.style.minHeight, 10),
       'center nav tab minHeight',

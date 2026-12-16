@@ -1,7 +1,9 @@
 /**
  * Emplacements à écrire d'une carte, dans le Graphe (story 20.11 lot B, board `Graphe`) : cartes
  * pointillées de 300 px posées à droite de la carte, celle qu'« À ÉCRIRE » a ouverte et toute
- * génération en cours ou finie qui part de cette carte (lancée ici ou depuis le Script).
+ * génération en cours ou finie qui part de cette carte (lancée ici ou depuis le Script). « 4 ISSUES »
+ * ouvre l'emplacement de groupe de la réponse testée (lot D) : consigne commune, pas de frappe, un
+ * job par issue vide, chaque issue arrivant dans son propre emplacement.
  * Hors du nœud pour React Flow (`nodrag nowheel nopan`, touches de la carte arrêtées) : on y tape sans glisser
  * la carte, zoomer ni la supprimer.
  */
@@ -9,6 +11,7 @@ import type { KeyboardEvent } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import {
+  isGroupTarget,
   slotChildPosition,
   toWriteTarget,
   useWriteSlotStore,
@@ -97,14 +100,17 @@ export function CardWriteSlots({
         color: redesignText.body,
       }}
     >
-      {targets.map(({ key, target }) => (
+      {targets.map(({ key, target }) => {
+        const group = isGroupTarget(target)
+        return (
         <WriteSlot
           key={key}
           variant="card"
           target={target}
-          label="Suite à écrire"
-          linkText={cardSlotLabel(target)}
-          sideLabel={cardSlotLabel(target)}
+          group={group}
+          label={group ? 'Issues à écrire' : 'Suite à écrire'}
+          linkText={cardSlotLabel(target, group)}
+          sideLabel={cardSlotLabel(target, group)}
           speakerColor={speakerColor}
           readOnly={readOnly}
           autoFocus
@@ -113,13 +119,15 @@ export function CardWriteSlots({
             onClose()
           }}
           onWrite={() => {
+            if (group) return
             const id = writeContinuation(toWriteTarget(target), { position: slotChildPosition(target) })
             if (!id) return
             useWriteSlotStore.getState().closeGraphSlot()
             enterCreatedTextCard(id)
           }}
         />
-      ))}
+        )
+      })}
     </div>
   )
 }

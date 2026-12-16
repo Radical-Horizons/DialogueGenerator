@@ -1,47 +1,32 @@
 import type { ReactNode } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within, act } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useShellKeyboardFocusScroller } from '../../hooks/useShellKeyboardFocusScroller'
 import { BrowserRouter } from 'react-router-dom'
-import { useGenerationStore } from '../../store/generationStore'
-import { useGenerationOptionsStore } from '../../store/generationOptionsStore'
-import { useGenerationActionsStore } from '../../store/generationActionsStore'
 import { useContextStore } from '../../store/contextStore'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { panelHeaderMonoLabel } from '../../theme/responsiveChrome'
-import { redesignAccent } from '../../theme/redesignTokens'
 
-const mockContextRefresh = vi.hoisted(() => vi.fn())
-const mockContextSelectorState = vi.hoisted(() => ({
-  loadState: {
-    isLoading: false,
-    error: null as string | null,
-    refresh: mockContextRefresh,
-  },
-}))
-
-// Mock des stores
-vi.mock('../../store/generationStore')
-vi.mock('../../store/generationActionsStore')
 vi.mock('../../store/contextStore')
 vi.mock('../../store/contextConfigStore', () => ({
   useContextConfigStore: vi.fn(() => ({
     loadDefaultConfig: vi.fn().mockResolvedValue(undefined),
   })),
 }))
-vi.mock('../../store/graphStore', () => ({
-  useGraphStore: vi.fn(() => ({
+vi.mock('../../store/graphStore', () => {
+  const state = {
     selectedNodeId: null,
     nodes: [],
     isGenerating: false,
-  })),
-}))
-
-// Mock des composants complexes
-vi.mock('../generation/GenerationPanel', () => ({
-  GenerationPanel: () => <div data-testid="generation-panel">Generation Panel</div>,
-}))
+    dialogueMetadata: { title: 'Nouveau Dialogue', node_count: 0, edge_count: 0 },
+    documentId: null,
+  }
+  return {
+    useGraphStore: vi.fn((selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state)),
+  }
+})
 
 vi.mock('../graph/GraphEditor', () => ({
   GraphEditor: ({ routeDialogueId }: { routeDialogueId?: string }) => (
@@ -52,35 +37,30 @@ vi.mock('../graph/GraphEditor', () => ({
 }))
 
 vi.mock('../unityDialogues/UnityDialogueDetails', () => ({
-  UnityDialogueDetails: ({ filename }: { filename: string }) => (
-    <div data-testid="unity-dialogue-details">{filename}</div>
+  UnityDialogueDetails: ({
+    filename,
+    onGenerateContinuation,
+  }: {
+    filename: string
+    onGenerateContinuation?: (target: { filename: string; nodeId: string }) => void
+  }) => (
+    <div data-testid="unity-dialogue-details">
+      {filename}
+      <button type="button" onClick={() => onGenerateContinuation?.({ filename, nodeId: 'NODE_2' })}>
+        Générer la suite
+      </button>
+    </div>
   ),
 }))
 
-vi.mock('../context/ContextSelector', async () => {
-  const React = await vi.importActual<typeof import('react')>('react')
-
-  return {
-    ContextSelector: ({
-      onLoadStateChange,
-    }: {
-      onLoadStateChange?: (state: typeof mockContextSelectorState.loadState) => void
-    }) => {
-      React.useEffect(() => {
-        if (mockContextSelectorState.loadState.isLoading || mockContextSelectorState.loadState.error) {
-          onLoadStateChange?.(mockContextSelectorState.loadState)
-        }
-      }, [onLoadStateChange])
-
-      return (
-        <div data-testid="context-selector">
-          Context Selector
-          <input type="search" placeholder="Rechercher..." aria-label="Rechercher" />
-        </div>
-      )
-    },
-  }
-})
+vi.mock('../context/ContextSelector', () => ({
+  ContextSelector: () => (
+    <div data-testid="context-selector">
+      Context Selector
+      <input type="search" placeholder="Rechercher..." aria-label="Rechercher" />
+    </div>
+  ),
+}))
 
 vi.mock('../../api/unityDialogues', () => ({
   listUnityDialogues: vi.fn().mockResolvedValue({ dialogues: [], total: 0 }),
@@ -89,8 +69,6 @@ vi.mock('../../api/unityDialogues', () => ({
   previewUnityDialogue: vi.fn(),
 }))
 
-const mockUseGenerationStore = vi.mocked(useGenerationStore)
-const mockUseGenerationActionsStore = vi.mocked(useGenerationActionsStore)
 const mockUseContextStore = vi.mocked(useContextStore)
 
 function getOpenLeftPanelButton() {
@@ -118,7 +96,7 @@ function TestShellKeyboardFocus({ children }: { children: ReactNode }) {
  * Cette suite rend `Dashboard` seul : elle change donc de section par le store
  * partagé. Le clic sur les libellés est couvert par `Header.section-nav.test.tsx`.
  */
-async function goToSection(tab: 'generation' | 'edition' | 'graph') {
+async function goToSection(tab: 'edition' | 'graph') {
   await act(async () => {
     useUiLayoutStore.getState().setCenterPanelTab(tab)
   })
@@ -135,42 +113,12 @@ describe('Dashboard', () => {
   })
 
   beforeEach(async () => {
-    // La section active est un etat de store partage : chaque test repart de 1c.
-    useUiLayoutStore.getState().setCenterPanelTab('generation')
-    window.history.replaceState(null, '', '/')
+    // La section active est un état de store partagé : chaque test repart d'Éditer.
+    useUiLayoutStore.getState().setCenterPanelTab('edition')
+    window.history.replaceState(null, '', '/?section=edition')
     vi.clearAllMocks()
-    mockContextSelectorState.loadState = {
-      isLoading: false,
-      error: null,
-      refresh: mockContextRefresh,
-    }
     Dashboard = (await import('./Dashboard')).Dashboard
-    
-    mockUseGenerationStore.mockReturnValue({
-      rawPrompt: '',
-      tokenCount: 0,
-      promptHash: null,
-      isEstimating: false,
-      unityDialogueResponse: null,
-      sceneSelection: {
-        characterA: null,
-        characterB: null,
-        sceneRegion: null,
-        subLocation: null,
-      },
-      dialogueStructure: ['', '', '', '', '', ''] as [string, string, string, string, string, string],
-      systemPromptOverride: null,
-      setDialogueStructure: vi.fn(),
-      setSystemPromptOverride: vi.fn(),
-      setRawPrompt: vi.fn(),
-      setSceneSelection: vi.fn(),
-      setUnityDialogueResponse: vi.fn(),
-      tokensUsed: null,
-      setTokensUsed: vi.fn(),
-      clearGenerationResults: vi.fn(),
-    } as ReturnType<typeof useGenerationStore>)
 
-    
     mockUseContextStore.mockReturnValue({
       selections: {
         characters: [],
@@ -187,39 +135,61 @@ describe('Dashboard', () => {
       toggleCommunity: vi.fn(),
       clearSelections: vi.fn(),
     } as ReturnType<typeof useContextStore>)
-
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: null,
-        handlePreview: null,
-        handleExportUnity: null,
-        handleReset: null,
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
   })
 
-  it('affiche les trois panneaux', async () => {
+  it('affiche les trois panneaux : contexte, section Éditer, détail de la fiche', async () => {
     render(
       <BrowserRouter>
         <Dashboard />
       </BrowserRouter>
     )
 
-    // Le composant ResizablePanels devrait être présent
     expect(screen.getByTestId('context-selector')).toBeInTheDocument()
-    expect(screen.getByTestId('generation-panel')).toBeInTheDocument()
-    // Les onglets du panneau droit (Prompt, Dialogue généré, Détails)
-    // Les vues du panneau droit sont des onglets : toutes visibles, l'active
-    // marquée par `aria-selected` (« prompt » est active au repos).
-    await waitFor(() => {
-      expect(screen.getByTestId('right-panel-tab-dialogue')).toBeInTheDocument()
-    })
-    expect(screen.getByTestId('right-panel-tab-details')).toBeInTheDocument()
-    expect(screen.getByTestId('right-panel-tab-prompt')).toHaveAttribute('aria-selected', 'true')
+    // Colonne liste ou sélecteur compact selon la largeur mesurée (17.7) : la section Éditer est là.
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('unity-dialogue-list') ?? screen.queryByTestId('dialogue-combobox-trigger'),
+      ).not.toBeNull(),
+    )
+    expect(screen.getByTestId('right-panel-header-label')).toHaveTextContent('Détails')
+    expect(screen.getByTestId('details-empty')).toBeInTheDocument()
+  })
+
+  // Story 20.11 lot D : la page Générer est partie, son panneau droit avec elle.
+  it('le panneau droit ne garde que le détail : ni Prompt, ni Dialogue généré, ni Trace', () => {
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    )
+
+    expect(screen.queryByTestId('right-panel-tablist')).toBeNull()
+    expect(screen.queryByTestId('right-panel-tab-prompt')).toBeNull()
+    expect(screen.queryByTestId('right-panel-tab-dialogue')).toBeNull()
+    expect(screen.queryByTestId('right-panel-tab-trace')).toBeNull()
+    expect(screen.queryByTestId('generation-panel')).toBeNull()
+    // L'édition de nœud vit dans l'inspecteur du graphe (écran 2e), jamais ici.
+    expect(screen.queryByRole('button', { name: /édition de nœud/i })).toBeNull()
+  })
+
+  it('« Générer la suite » de l’onglet Éditer ouvre la scène en vue Graphe, emplacement demandé', async () => {
+    const requestPendingSlot = vi.fn()
+    useWriteSlotStore.setState({ requestPendingSlot } as never)
+    window.history.replaceState(null, '', '/?section=edition&dialogue=Rencontre.json')
+    const user = userEvent.setup()
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Générer la suite' }))
+
+    expect(requestPendingSlot).toHaveBeenCalledWith({ filename: 'Rencontre.json', nodeId: 'NODE_2' })
+    await waitFor(() => expect(window.location.pathname).toBe('/scene'))
+    const params = new URLSearchParams(window.location.search)
+    expect(params.get('scene')).toBe('Rencontre')
+    expect(params.get('vue')).toBe('graphe')
   })
 
   describe('adresse : F5 revient sur la section et le dialogue', () => {
@@ -231,15 +201,16 @@ describe('Dashboard', () => {
       )
     }
 
-    it('garde l’adresse nue en Générer et recopie la section sinon', async () => {
+    // Sans section, `/` mène à la scène (`DashboardRoute`) : l'adresse la porte toujours.
+    it('recopie toujours la section dans l’adresse', async () => {
       renderDashboard()
-      expect(window.location.search).toBe('')
+      await waitFor(() => expect(window.location.search).toBe('?section=edition'))
 
       await goToSection('graph')
       await waitFor(() => expect(window.location.search).toBe('?section=graph'))
 
-      await goToSection('generation')
-      await waitFor(() => expect(window.location.search).toBe(''))
+      await goToSection('edition')
+      await waitFor(() => expect(window.location.search).toBe('?section=edition'))
     })
 
     it('rouvre en Éditer le dialogue porté par l’adresse', async () => {
@@ -267,46 +238,6 @@ describe('Dashboard', () => {
       expect(window.location.search).toBe('?section=graph&dialogue=Rencontre+%C3%A0+Nef.json')
     })
 
-    it('ignore le dialogue de l’adresse en Générer', async () => {
-      window.history.replaceState(null, '', '/?dialogue=Perime.json')
-
-      renderDashboard()
-
-      await waitFor(() => expect(window.location.search).toBe(''))
-    })
-  })
-
-  describe('lot d’options : colonne GDD', () => {
-    afterEach(() => {
-      act(() => useGenerationOptionsStore.getState().clearRun())
-    })
-
-    it('rouvre la colonne repliée par le lot quand « Garder » le range', async () => {
-      render(
-        <BrowserRouter>
-          <Dashboard />
-        </BrowserRouter>
-      )
-      expect(screen.getByTestId('context-selector')).toBeInTheDocument()
-
-      act(() => {
-        useGenerationOptionsStore.setState({
-          runId: 4242,
-          slots: [0, 1].map((index) => ({
-            index,
-            jobId: null,
-            status: 'completed' as const,
-            result: null,
-            error: null,
-          })),
-        })
-      })
-      await waitFor(() => expect(screen.queryByTestId('context-selector')).toBeNull())
-
-      act(() => useGenerationOptionsStore.getState().parkRun())
-
-      await waitFor(() => expect(screen.getByTestId('context-selector')).toBeInTheDocument())
-    })
   })
 
   describe('section Graphe (2e) : repli automatique', () => {
@@ -331,7 +262,7 @@ describe('Dashboard', () => {
       await goToSection('graph')
 
       await waitFor(() => expect(screen.queryByTestId('context-selector')).toBeNull())
-      expect(screen.queryByTestId('right-panel-tablist')).toBeNull()
+      expect(screen.queryByTestId('right-panel-header-label')).toBeNull()
     })
 
     it('la languette GDD déplie le panneau et le laisse ouvert', async () => {
@@ -350,12 +281,12 @@ describe('Dashboard', () => {
       const user = userEvent.setup()
       renderDashboard()
       await goToSection('graph')
-      await waitFor(() => expect(screen.queryByTestId('right-panel-tablist')).toBeNull())
+      await waitFor(() => expect(screen.queryByTestId('right-panel-header-label')).toBeNull())
 
       await user.click(getOpenRightPanelButton())
       await settle()
 
-      expect(screen.getByTestId('right-panel-tablist')).toBeInTheDocument()
+      expect(screen.getByTestId('right-panel-header-label')).toBeInTheDocument()
     })
 
     it('restaure les panneaux à la sortie de la section', async () => {
@@ -363,7 +294,7 @@ describe('Dashboard', () => {
       await goToSection('graph')
       await waitFor(() => expect(screen.queryByTestId('context-selector')).toBeNull())
 
-      await goToSection('generation')
+      await goToSection('edition')
 
       expect(await screen.findByTestId('context-selector')).toBeInTheDocument()
     })
@@ -380,371 +311,15 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('context-selector')).toBeInTheDocument()
   })
 
-  it('affiche le panneau de génération au centre', () => {
+  it('affiche le message par défaut dans le panneau Détails', async () => {
     render(
       <BrowserRouter>
         <Dashboard />
       </BrowserRouter>
     )
-
-    // Le GenerationPanel devrait être présent
-    expect(screen.getByTestId('generation-panel')).toBeInTheDocument()
-  })
-
-  it('affiche les onglets dans le panneau de droite', async () => {
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    // Les vues du panneau droit sont des onglets : toutes visibles, l'active
-    // marquée par `aria-selected` (« prompt » est active au repos).
-    await waitFor(() => {
-      expect(screen.getByTestId('right-panel-tab-dialogue')).toBeInTheDocument()
-    })
-    expect(screen.getByTestId('right-panel-tab-details')).toBeInTheDocument()
-    expect(screen.getByTestId('right-panel-tab-prompt')).toHaveAttribute('aria-selected', 'true')
-  })
-
-  it('affiche le message par défaut dans l\'onglet Détails', async () => {
-    const user = userEvent.setup()
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    const detailsTab = await screen.findByRole('tab', { name: /détails/i })
-    await user.click(detailsTab)
 
     await waitFor(() => {
       expect(screen.getByText(/sélectionnez un élément de contexte pour voir ses détails/i)).toBeInTheDocument()
-    })
-  })
-
-  it('permet de changer d\'onglet dans le panneau de droite', async () => {
-    const user = userEvent.setup()
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    // Les deux onglets restent visibles : la bascule se lit sur `aria-selected`.
-    await user.click(await screen.findByTestId('right-panel-tab-details'))
-
-    await waitFor(() => {
-      expect(screen.getByTestId('right-panel-tab-details')).toHaveAttribute('aria-selected', 'true')
-    })
-    expect(screen.getByTestId('right-panel-tab-prompt')).toHaveAttribute('aria-selected', 'false')
-  })
-
-  it('affiche les boutons d\'action quand handleGenerate est disponible', async () => {
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: vi.fn(),
-        handlePreview: vi.fn(),
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
-
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    // Écran 1c : l'action primaire vit désormais dans la colonne de lecture
-    // (GenerationPanel, mocké ici) ; le pied droit ne la duplique plus sur desktop.
-    // Garde de non-régression : le panneau de génération est bien monté.
-    await waitFor(() => {
-      expect(screen.getByTestId('generation-panel')).toBeInTheDocument()
-    })
-    expect(screen.queryByRole('button', { name: /générer le dialogue/i })).toBeNull()
-  })
-
-  it('désactive Générer pendant le chargement du contexte', async () => {
-    mockContextSelectorState.loadState = {
-      isLoading: true,
-      error: null,
-      refresh: mockContextRefresh,
-    }
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: vi.fn(),
-        handlePreview: vi.fn(),
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
-
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    // La désactivation pendant le chargement est couverte au niveau de l'action réelle
-    // (GenerationPanel.integration). Ici : l'indicateur de chargement reste affiché.
-    await waitFor(() => {
-      expect(screen.getByText(/chargement du contexte/i)).toBeInTheDocument()
-    })
-  })
-
-  it('désactive Générer pendant l\'estimation du contexte (sélection fiches)', async () => {
-    mockUseGenerationStore.mockReturnValue({
-      rawPrompt: '',
-      tokenCount: 0,
-      promptHash: null,
-      isEstimating: true,
-      unityDialogueResponse: null,
-      sceneSelection: {
-        characterA: null,
-        characterB: null,
-        sceneRegion: null,
-        subLocation: null,
-      },
-      dialogueStructure: ['', '', '', '', '', ''] as [string, string, string, string, string, string],
-      systemPromptOverride: null,
-      setDialogueStructure: vi.fn(),
-      setSystemPromptOverride: vi.fn(),
-      setRawPrompt: vi.fn(),
-      setSceneSelection: vi.fn(),
-      setUnityDialogueResponse: vi.fn(),
-      tokensUsed: null,
-      setTokensUsed: vi.fn(),
-      clearGenerationResults: vi.fn(),
-    } as ReturnType<typeof useGenerationStore>)
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: vi.fn(),
-        handlePreview: vi.fn(),
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
-
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    // Idem : la garde de désactivation est testée sur l'action réelle
-    // (GenerationPanel.integration) ; ici on vérifie le retour visuel d'estimation.
-    await waitFor(() => {
-      expect(screen.getByText(/estimation des tokens/i)).toBeInTheDocument()
-    })
-  })
-
-  it('remplace Générer par Rafraîchir le contexte après une erreur de chargement', async () => {
-    const handleGenerate = vi.fn()
-    mockContextSelectorState.loadState = {
-      isLoading: false,
-      error: 'Erreur de chargement',
-      refresh: mockContextRefresh,
-    }
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate,
-        handlePreview: vi.fn(),
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
-
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    const refreshButton = await screen.findByRole('button', { name: /rafraîchir le contexte/i })
-    expect(refreshButton).toBeEnabled()
-
-    await userEvent.setup().click(refreshButton)
-    expect(mockContextRefresh).toHaveBeenCalledTimes(1)
-    expect(handleGenerate).not.toHaveBeenCalled()
-  })
-
-  // L'état du brouillon a rejoint le pied de la colonne centrale, là où vit le
-  // brouillon — il rognait la place des onglets dans l'en-tête du panneau droit.
-  // Sa couverture a suivi : voir `GenerationPanel.integration.test.tsx`.
-  it('affiche le prompt estimé dans l\'onglet Prompt', async () => {
-    const testPrompt = 'Test prompt content'
-    mockUseGenerationStore.mockReturnValue({
-      rawPrompt: testPrompt,
-      tokenCount: 100,
-      promptHash: 'hash123',
-      isEstimating: false,
-      unityDialogueResponse: null,
-      sceneSelection: {
-        characterA: null,
-        characterB: null,
-        sceneRegion: null,
-        subLocation: null,
-      },
-      dialogueStructure: ['', '', '', '', '', ''] as [string, string, string, string, string, string],
-      systemPromptOverride: null,
-      setDialogueStructure: vi.fn(),
-      setSystemPromptOverride: vi.fn(),
-      setRawPrompt: vi.fn(),
-      setSceneSelection: vi.fn(),
-      setUnityDialogueResponse: vi.fn(),
-      tokensUsed: null,
-      setTokensUsed: vi.fn(),
-      clearGenerationResults: vi.fn(),
-    } as ReturnType<typeof useGenerationStore>)
-
-
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    // Ecran 1c : « Prompt » est la vue active au repos, et la bascule brut/structure
-    // est devenue deux liens discrets.
-    expect(screen.getByTestId('right-panel-tab-prompt')).toHaveAttribute('aria-selected', 'true')
-    await userEvent.setup().click(screen.getByTestId('prompt-view-raw'))
-
-    // Le EstimatedPromptPanel devrait afficher le prompt (vue brute)
-    await waitFor(() => {
-      expect(screen.getByText(testPrompt)).toBeInTheDocument()
-    })
-  })
-
-  it('affiche UnityDialogueViewer quand unityDialogueResponse est présent', () => {
-    const mockUnityResponse = {
-      json_content: JSON.stringify([{ id: 'START', speaker: 'NPC', line: 'Hello' }]),
-      title: 'Test Dialogue',
-      estimated_tokens: 100,
-    }
-
-    mockUseGenerationStore.mockReturnValue({
-      rawPrompt: '',
-      tokenCount: 0,
-      promptHash: null,
-      isEstimating: false,
-      unityDialogueResponse: mockUnityResponse,
-      sceneSelection: {
-        characterA: null,
-        characterB: null,
-        sceneRegion: null,
-        subLocation: null,
-      },
-      dialogueStructure: ['', '', '', '', '', ''] as [string, string, string, string, string, string],
-      systemPromptOverride: null,
-      setDialogueStructure: vi.fn(),
-      setSystemPromptOverride: vi.fn(),
-      setRawPrompt: vi.fn(),
-      setSceneSelection: vi.fn(),
-      setUnityDialogueResponse: vi.fn(),
-      tokensUsed: null,
-      setTokensUsed: vi.fn(),
-      clearGenerationResults: vi.fn(),
-    } as ReturnType<typeof useGenerationStore>)
-
-
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    expect(screen.getByText('Test Dialogue')).toBeInTheDocument()
-  })
-
-  // Matrice I/O, ligne 3 : résultat prêt → filet accent, diagnostic, bouton « Garder » unique.
-  it('restyle le résultat généré : filet accent, diagnostic et bouton Garder unique', async () => {
-    const mockUnityResponse = {
-      json_content: JSON.stringify([
-        { id: 'START', speaker: 'NPC', line: 'Hello', choices: [{ text: 'A' }, { text: 'B' }] },
-        { id: 'NODE_2', speaker: 'NPC', line: 'Suite' },
-      ]),
-      title: 'Test Dialogue',
-      estimated_tokens: 100,
-    }
-
-    mockUseGenerationStore.mockReturnValue({
-      rawPrompt: '',
-      tokenCount: 0,
-      promptHash: null,
-      isEstimating: false,
-      unityDialogueResponse: mockUnityResponse,
-      sceneSelection: {
-        characterA: null,
-        characterB: null,
-        sceneRegion: null,
-        subLocation: null,
-      },
-      dialogueStructure: ['', '', '', '', '', ''] as [string, string, string, string, string, string],
-      systemPromptOverride: null,
-      setDialogueStructure: vi.fn(),
-      setSystemPromptOverride: vi.fn(),
-      setRawPrompt: vi.fn(),
-      setSceneSelection: vi.fn(),
-      setUnityDialogueResponse: vi.fn(),
-      tokensUsed: null,
-      setTokensUsed: vi.fn(),
-      clearGenerationResults: vi.fn(),
-    } as ReturnType<typeof useGenerationStore>)
-
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    const resultFrame = await screen.findByTestId('generated-dialogue-result')
-    // Le raccourci reste entier : jsdom ne le développe pas quand il contient `var()`.
-    expect(resultFrame.style.borderLeft).toBe(`2px solid ${redesignAccent.base}`)
-
-    const diagnostic = screen.getByTestId('generated-dialogue-diagnostic')
-    const diagnosticValue = (label: string) =>
-      within(diagnostic).getByText(label).nextElementSibling?.textContent
-    expect(diagnosticValue('Nœuds')).toBe('2')
-    expect(diagnosticValue('Choix')).toBe('2')
-    expect(diagnosticValue('Tokens')).toBe('100')
-
-    const keepButtons = screen.getAllByRole('button', { name: /garder et continuer/i })
-    expect(keepButtons).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: /^sauvegarder$/i })).not.toBeInTheDocument()
-  })
-
-  it('affiche un message quand aucun dialogue Unity n\'est généré', async () => {
-    const user = userEvent.setup()
-    render(
-      <BrowserRouter>
-        <Dashboard />
-      </BrowserRouter>
-    )
-
-    // Cliquer sur l'onglet "Dialogue généré" — le bloc « Dernier résultat » du pied
-    // mentionne aussi ce libellé, d'où le ciblage par rôle onglet.
-    const dialogueTab = screen.getByRole('tab', { name: /dialogue/i })
-    await user.click(dialogueTab)
-
-    await waitFor(() => {
-      expect(screen.getByText(/aucun dialogue unity généré/i)).toBeInTheDocument()
     })
   })
 
@@ -808,9 +383,7 @@ describe('Dashboard', () => {
     await user.click(getOpenRightPanelButton())
     await waitFor(() => {
       expect(screen.getByRole('dialog', { name: /^détails$/i })).toHaveAttribute('aria-modal', 'true')
-      // En narrow le drawer conserve sa barre d'onglets : pas de place pour un
-      // en-tete + une rangee de liens comme sur le panneau desktop.
-      expect(screen.getByRole('button', { name: /prompt/i })).toBeInTheDocument()
+      expect(screen.getByTestId('details-empty')).toBeInTheDocument()
     })
   })
 
@@ -868,7 +441,7 @@ describe('Dashboard', () => {
     // Écran 1c : la colonne GDD n'a plus de barre de titre (le libellé
     // « CONTEXTE — N FICHES » de ContextSelector en tient lieu). Le panneau droit
     // est le dernier en-tête latéral : c'est lui qui porte la densité adaptive.
-    const titleComfortable = screen.getByTestId('right-panel-tab-prompt')
+    const titleComfortable = screen.getByTestId('right-panel-header-label')
     expect(titleComfortable).toHaveStyle({
       fontSize: `${panelHeaderMonoLabel.comfortableFontPx}px`,
     })
@@ -884,7 +457,7 @@ describe('Dashboard', () => {
     )
 
     await waitFor(() => {
-      const titleNarrow = screen.getByTestId('right-panel-tab-prompt')
+      const titleNarrow = screen.getByTestId('right-panel-header-label')
       expect(titleNarrow).toHaveStyle({
         fontSize: `${panelHeaderMonoLabel.narrowFontPx}px`,
       })
@@ -984,7 +557,7 @@ describe('Dashboard', () => {
     })
   })
 
-  it('narrow: fermeture drawer + onglets génération → graphe sans overlay persistant (FR120)', async () => {
+  it('narrow: fermeture drawer + section Éditer → Graphe sans overlay persistant (FR120)', async () => {
     const user = userEvent.setup()
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 })
     window.dispatchEvent(new Event('resize'))
@@ -1031,18 +604,6 @@ describe('Dashboard', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 })
     window.dispatchEvent(new Event('resize'))
 
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: vi.fn(),
-        handlePreview: vi.fn(),
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
 
     render(
       <BrowserRouter>
@@ -1080,42 +641,7 @@ describe('Dashboard', () => {
       Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 })
       window.dispatchEvent(new Event('resize'))
 
-      mockUseGenerationStore.mockReturnValue({
-        rawPrompt: 'contenu prompt test',
-        tokenCount: 5,
-        promptHash: 'x',
-        isEstimating: false,
-        unityDialogueResponse: null,
-        sceneSelection: {
-          characterA: null,
-          characterB: null,
-          sceneRegion: null,
-          subLocation: null,
-        },
-        dialogueStructure: ['', '', '', '', '', ''] as [string, string, string, string, string, string],
-        systemPromptOverride: null,
-        setDialogueStructure: vi.fn(),
-        setSystemPromptOverride: vi.fn(),
-        setRawPrompt: vi.fn(),
-        setSceneSelection: vi.fn(),
-        setUnityDialogueResponse: vi.fn(),
-        tokensUsed: null,
-        setTokensUsed: vi.fn(),
-        clearGenerationResults: vi.fn(),
-      } as ReturnType<typeof useGenerationStore>)
 
-      mockUseGenerationActionsStore.mockReturnValue({
-        actions: {
-          handleGenerate: vi.fn(),
-          handlePreview: vi.fn(),
-          handleExportUnity: vi.fn(),
-          handleReset: vi.fn(),
-          isLoading: false,
-          isDirty: false,
-          saveStatus: 'saved',
-          draftLastSavedAt: null,
-        },
-      } as ReturnType<typeof useGenerationActionsStore>)
 
       render(
         <BrowserRouter>
@@ -1149,56 +675,5 @@ describe('Dashboard', () => {
     }
   })
 
-  it('17.4 narrow: CTA Générer dans le drawer avec zone paddée (inset clavier)', async () => {
-    const user = userEvent.setup()
-    const listeners = { resize: new Set<EventListener>() }
-    const vv = {
-      height: 400,
-      offsetTop: 0,
-      width: 375,
-      addEventListener: vi.fn((ev: string, fn: EventListener) => {
-        if (ev === 'resize') listeners.resize.add(fn)
-      }),
-      removeEventListener: vi.fn(),
-    }
-    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true, writable: true })
-    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true, writable: true })
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 })
-    window.dispatchEvent(new Event('resize'))
-
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: vi.fn(),
-        handlePreview: vi.fn(),
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
-
-    render(
-      <BrowserRouter>
-        <TestShellKeyboardFocus>
-          <Dashboard />
-        </TestShellKeyboardFocus>
-      </BrowserRouter>
-    )
-
-    await waitFor(() => {
-      expect(screen.queryByTestId('context-selector')).not.toBeInTheDocument()
-    })
-
-    await user.click(getOpenRightPanelButton())
-    const slot = await screen.findByTestId('narrow-drawer-scroll-slot')
-    await waitFor(() => {
-      expect(slot).toHaveStyle({ paddingBottom: '400px' })
-    })
-
-    const gen = within(slot).getByRole('button', { name: /générer le dialogue/i })
-    expect(gen).toBeEnabled()
-  })
 })
 

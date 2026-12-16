@@ -1,29 +1,38 @@
 /**
- * Tests E2E pour la génération de nœuds depuis le graphe (Story 0.5.5).
+ * Tests E2E pour la génération de nœuds depuis le graphe (Story 0.5.5, repris en 20.11 lot D).
  *
- * Scénarios testés :
- * - AC#1 : Génération pour choix spécifique depuis éditeur de graphe
- * - AC#2 : Génération depuis éditeur de dialogue (NodeEditorPanel)
- * - AC#3 : Génération batch pour tous les choix
- * - AC#5 : Génération nextNode (navigation linéaire)
- * - AC#7 : Validation que targetNode et nextNode pointent vers des nœuds existants
- * - AC#8 : Filtrage des choix déjà connectés
+ * Depuis le retrait de la modale de génération (20.11 lot D), tout geste « générer » du graphe ouvre
+ * l'emplacement à écrire de la carte (consigne, CTRL+↵, job diffusé) :
+ * - AC#1 : Actions ▾ › « Générer nœud » → emplacement de la 1re réponse libre → nœud relié au choix
+ * - AC#2 : formulaire de l'onglet Édition (NodeEditorPanel, section Graphe de `/`), appel direct
+ * - AC#3 : réponses libres écrites l'une après l'autre (plus de lot « pour tous les choix » ici)
+ * - AC#5 : nextNode (réplique sans réponse) par l'emplacement « SUITE »
+ * - AC#7 : targetNode et nextNode pointent vers des nœuds existants
+ * - AC#8 : seules les réponses libres proposent d'être écrites ; rien à écrire → message, aucun appel
+ * - pied de l'inspecteur de la section Graphe de `/` : mène à la scène, emplacement ouvert
  *
- * Chaque test sème son propre dialogue (`seedDocumentWithRetry`) : les anciens tests
- * dépendaient du premier dialogue du disque et d'ids `NODE_*` quasi inexistants, donc
- * se sautaient tous. `generate-node` est simulé au contrat de l'API
- * (`GraphNodeOrchestrator._build_normal_connections`, batch `graph_generation_service`) :
- * ce qui est testé ici, c'est le parcours UI et la liaison parent → nœud, qui est la
- * responsabilité du front — pas la qualité du texte LLM (couverte par `@e2e-llm`).
+ * Chaque test sème son propre dialogue (`seedDocumentWithRetry`). Les jobs (`generate-node/jobs`)
+ * et l'appel direct de l'onglet Édition sont simulés au contrat de l'API : ce qui est testé ici est
+ * le parcours UI et la liaison parent → nœud, responsabilité du front — pas la qualité du texte LLM
+ * (couverte par `@e2e-llm`).
  */
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 import {
+  gotoSceneGraphAndWaitForDocument,
+  showCardAtFullZoom,
   openDashboardGraphTabAndSelectDocument,
   openNodeEditor,
   seedDocumentWithRetry,
   uniqueE2EDocumentId,
 } from './helpers'
+import {
+  completeEvent,
+  draftEvent,
+  mockWriteSlotJobs,
+  singleNodeResult,
+  type WriteSlotJobMock,
+} from './helpers/writeSlotJob'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 import { triggerGraphSave } from './trigger-graph-save'
 
@@ -32,6 +41,7 @@ const FIXTURE_PREFIX = 'e2e-graph-node-gen'
 
 const ROOT_ID = 'START'
 const LINEAR_ID = 'node-e2e-linear'
+const FULL_ID = 'node-e2e-full'
 const LINKED_CHOICE_INDEX = 2
 
 const FIXTURE_DOC = {
@@ -51,6 +61,12 @@ const FIXTURE_DOC = {
       id: LINEAR_ID,
       speaker: 'E2E',
       line: 'Nœud linéaire sans réponse.',
+    },
+    {
+      id: FULL_ID,
+      speaker: 'E2E',
+      line: 'Nœud dont tout est relié.',
+      choices: [{ choiceId: 'e2e_full', text: 'Retour', targetNode: LINEAR_ID }],
     },
   ],
 }
@@ -139,7 +155,7 @@ async function mockGenerateNode(page: Page): Promise<GenerateNodeCall[]> {
 }
 
 async function loginIfNeeded(page: Page): Promise<void> {
-  await page.goto('/')
+  await page.goto('/?section=edition')
   const onLogin = await page
     .getByRole('heading', { name: /connexion/i })
     .isVisible({ timeout: E2E_MS.probe })
@@ -148,8 +164,48 @@ async function loginIfNeeded(page: Page): Promise<void> {
     await page.getByLabel(/nom d'utilisateur/i).fill('admin')
     await page.getByLabel(/mot de passe/i).fill('admin123')
     await page.getByRole('button', { name: /se connecter/i }).click()
-    await expect(page).toHaveURL('/', { timeout: E2E_MS.authRedirect })
+    await expect(page).toHaveURL(/\/scene(\?|$)/, { timeout: E2E_MS.authRedirect })
   }
+}
+
+/**
+ * Jobs diffusés simulés : le job n° `n` écrit `node-e2e-gen-n`, relié à la réponse visée par la
+ * requête (`target_choice_index`) ou à `nextNode`.
+ */
+async function mockGenerationJobs(page: Page): Promise<WriteSlotJobMock> {
+  return mockWriteSlotJobs(page, {
+    events: (index, request) => {
+      const n = index + 1
+      const choiceIndex = typeof request.target_choice_index === 'number' ? request.target_choice_index : null
+      return [
+        draftEvent(generatedLine(n), { tokens: 6 }),
+        completeEvent(
+          singleNodeResult(
+            String(request.parent_node_id),
+            { id: `node-e2e-gen-${n}`, line: generatedLine(n) },
+            { choiceIndex },
+          ),
+        ),
+      ]
+    },
+  })
+}
+
+/** Actions ▾ › « Générer nœud » : ouvre l'emplacement à écrire de la carte sélectionnée. */
+async function openSlotFromActions(page: Page, nodeId: string): Promise<Locator> {
+  const actions = page.getByTestId('btn-actions-dropdown')
+  await expect(actions).toBeEnabled({ timeout: E2E_MS.graphCanvas })
+  await actions.click()
+  await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+  const slot = graphNode(page, nodeId).getByTestId('card-write-slot')
+  await expect(slot).toBeVisible({ timeout: E2E_MS.control })
+  return slot
+}
+
+/** Consigne, CTRL+↵ : le job part. */
+async function writeSlot(slot: Locator, instructions: string): Promise<void> {
+  await slot.getByTestId('write-slot-instructions').fill(instructions)
+  await slot.getByTestId('write-slot-instructions').press('Control+Enter')
 }
 
 /** Cible d'un lien, `null` si le lien est libre (`END` ou absent : deux écritures du même « rien »). */
@@ -176,15 +232,14 @@ async function selectNode(page: Page, nodeId: string): Promise<void> {
   await expect(node).toHaveClass(/selected/, { timeout: E2E_MS.short })
 }
 
-/** Menu Actions → « Générer nœud » : ouvre `AIGenerationPanel` pour le nœud sélectionné. */
-async function openAIGenerationPanel(page: Page): Promise<Locator> {
-  const actions = page.getByTestId('graph-editor').getByTestId('btn-actions-dropdown')
-  await expect(actions).toBeEnabled({ timeout: E2E_MS.graphCanvas })
-  await actions.click()
-  await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
-  const panel = page.getByTestId('ai-generation-panel')
-  await expect(panel).toBeVisible({ timeout: E2E_MS.control })
-  return panel
+/**
+ * Scène : la carte à 100 % (palier « écrire », seule vue qui garde le canvas rendu autour d'elle
+ * après un recentrage sur une carte générée), puis sélection par son en-tête.
+ */
+async function selectSceneCard(page: Page, nodeId: string): Promise<void> {
+  const card = await showCardAtFullZoom(page, nodeId)
+  await card.getByTestId('text-card-header').click()
+  await expect(card).toHaveClass(/selected/, { timeout: E2E_MS.short })
 }
 
 /** Section « Génération IA » du formulaire de nœud, dépliée. */
@@ -200,6 +255,7 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
 
   let fixtureId = ''
   let generateCalls: GenerateNodeCall[] = []
+  let jobs: WriteSlotJobMock
 
   test.beforeAll(async ({ request }) => {
     // Même garde que la suite @e2e-llm : `checkBudget` bloque la génération à 100 %,
@@ -217,10 +273,7 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
     fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
     generateCalls = await mockGenerateNode(page)
-    await loginIfNeeded(page)
-    await openDashboardGraphTabAndSelectDocument(page, fixtureId)
-    await expect(graphNode(page, ROOT_ID)).toBeVisible({ timeout: E2E_MS.graphCanvas })
-    await expect(graphNode(page, LINEAR_ID)).toBeVisible({ timeout: E2E_MS.graphCanvas })
+    jobs = await mockGenerationJobs(page)
   })
 
   test.afterEach(async ({ request }) => {
@@ -231,23 +284,38 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
     }
   })
 
-  test('AC#1: Génération pour choix spécifique depuis éditeur de graphe', async ({ page, request }) => {
-    await selectNode(page, ROOT_ID)
-    const panel = await openAIGenerationPanel(page)
-    await panel.getByPlaceholder(/Décrivez ce que vous voulez générer/i).fill('Continue la conversation de manière naturelle')
-    await panel.getByTestId('ai-gen-choice-0').click()
-    const submit = panel.getByTestId('ai-generation-submit')
-    await expect(submit).toHaveText(/^Générer :/)
-    await expect(submit).toBeEnabled({ timeout: E2E_MS.control })
-    await submit.click()
+  /** Scène du dialogue, vue Graphe : les trois cartes sont dans le canvas. */
+  async function openScene(page: Page): Promise<void> {
+    await gotoSceneGraphAndWaitForDocument(page, fixtureId)
+    for (const id of [ROOT_ID, LINEAR_ID, FULL_ID]) {
+      await expect(graphNode(page, id)).toBeVisible({ timeout: E2E_MS.graphCanvas })
+    }
+  }
 
-    await expect(page.getByText(/Nœud généré pour\s*:/)).toBeVisible({ timeout: E2E_MS.graphFlow })
-    expect(generateCalls).toHaveLength(1)
-    expect(generateCalls[0].parent_node_id).toBe(ROOT_ID)
-    expect(generateCalls[0].target_choice_index).toBe(0)
-    await expect(graphNode(page, 'node-e2e-gen-1')).toBeVisible({ timeout: E2E_MS.short })
+  /** Section Graphe de `/` : dialogue ouvert, nœuds dans le canvas. */
+  async function openGraphSection(page: Page): Promise<void> {
+    await loginIfNeeded(page)
+    await openDashboardGraphTabAndSelectDocument(page, fixtureId)
+    await expect(graphNode(page, ROOT_ID)).toBeVisible({ timeout: E2E_MS.graphCanvas })
+    await expect(graphNode(page, LINEAR_ID)).toBeVisible({ timeout: E2E_MS.graphCanvas })
+  }
 
-    await triggerGraphSave(page)
+  test('AC#1: « Générer nœud » ouvre l’emplacement de la première réponse libre, le nœud généré y est relié', async ({
+    page,
+    request,
+  }) => {
+    await openScene(page)
+    await selectSceneCard(page, ROOT_ID)
+    const slot = await openSlotFromActions(page, ROOT_ID)
+    await expect(slot).toContainText('SUITE · RÉP. 01')
+    await writeSlot(slot, 'Continue la conversation de manière naturelle')
+
+    await expect.poll(() => jobs.requests.length, { timeout: E2E_MS.graphCanvas }).toBe(1)
+    expect(jobs.requests[0]).toMatchObject({ parent_node_id: ROOT_ID, target_choice_index: 0 })
+    expect(String(jobs.requests[0].user_instructions)).toContain('Continue la conversation de manière naturelle')
+    expect(generateCalls).toHaveLength(0)
+    await expect(graphNode(page, 'node-e2e-gen-1')).toBeVisible({ timeout: E2E_MS.graphFlow })
+
     await expect
       .poll(async () => {
         const root = (await readPersistedNodes(request, fixtureId)).find((n) => n.id === ROOT_ID)
@@ -257,6 +325,7 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
   })
 
   test('AC#2: Génération depuis éditeur de dialogue (NodeEditorPanel)', async ({ page, request }) => {
+    await openGraphSection(page)
     await selectNode(page, LINEAR_ID)
     const inspector = await openNodeEditor(page)
     await expandEditorGeneration(inspector)
@@ -279,23 +348,21 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
       .toBe('node-e2e-gen-1')
   })
 
-  test('AC#3: Génération batch pour tous les choix', async ({ page, request }) => {
-    await selectNode(page, ROOT_ID)
-    const panel = await openAIGenerationPanel(page)
-    await panel.getByPlaceholder(/Décrivez ce que vous voulez générer/i).fill('Continue pour tous les choix')
-    await panel.getByRole('button', { name: /Générer la suite pour tous les choix/ }).click()
-    const submit = panel.getByTestId('ai-generation-submit')
-    await expect(submit).toHaveText(/Générer pour tous les choix \(2 nœuds\)/)
-    await expect(submit).toBeEnabled({ timeout: E2E_MS.control })
-    await submit.click()
+  test('AC#3: les réponses libres s’écrivent l’une après l’autre, chaque génération reliée à sa réponse', async ({
+    page,
+    request,
+  }) => {
+    await openScene(page)
+    for (const [round, choiceIndex] of [0, 1].entries()) {
+      await selectSceneCard(page, ROOT_ID)
+      const slot = await openSlotFromActions(page, ROOT_ID)
+      await expect(slot).toContainText(`SUITE · RÉP. 0${choiceIndex + 1}`)
+      await writeSlot(slot, 'Continue pour tous les choix')
+      await expect.poll(() => jobs.requests.length, { timeout: E2E_MS.graphCanvas }).toBe(round + 1)
+      expect(jobs.requests[round]).toMatchObject({ parent_node_id: ROOT_ID, target_choice_index: choiceIndex })
+      await expect(graphNode(page, `node-e2e-gen-${round + 1}`)).toBeVisible({ timeout: E2E_MS.graphFlow })
+    }
 
-    await expect(
-      page.getByText(/1 choix\(s\) déjà connecté\(s\), 2 nouveau\(x\) nœud\(s\) généré\(s\)/)
-    ).toBeVisible({ timeout: E2E_MS.graphFlow })
-    expect(generateCalls).toHaveLength(1)
-    expect(generateCalls[0].generate_all_choices).toBe(true)
-
-    await triggerGraphSave(page)
     await expect
       .poll(async () => {
         const root = (await readPersistedNodes(request, fixtureId)).find((n) => n.id === ROOT_ID)
@@ -304,24 +371,18 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
       .toEqual(['node-e2e-gen-1', 'node-e2e-gen-2', LINEAR_ID])
   })
 
-  test('AC#5: Génération nextNode (navigation linéaire)', async ({ page, request }) => {
-    await selectNode(page, LINEAR_ID)
-    const panel = await openAIGenerationPanel(page)
-    await panel.getByPlaceholder(/Décrivez ce que vous voulez générer/i).fill('Continue la conversation linéairement')
-    await panel.getByRole('button', { name: 'Suite (nextNode)', exact: true }).click()
-    // Nœud sans réponse : pas de sélection de choix, « Générer » tout court.
-    await expect(panel.getByTestId('ai-gen-choice-0')).toHaveCount(0)
-    const submit = panel.getByTestId('ai-generation-submit')
-    await expect(submit).toHaveText('Générer')
-    await expect(submit).toBeEnabled({ timeout: E2E_MS.control })
-    await submit.click()
+  test('AC#5: Génération nextNode (navigation linéaire) par l’emplacement « SUITE »', async ({ page, request }) => {
+    await openScene(page)
+    await selectSceneCard(page, LINEAR_ID)
+    const slot = await openSlotFromActions(page, LINEAR_ID)
+    await expect(slot).toContainText('SUITE')
+    await writeSlot(slot, 'Continue la conversation linéairement')
 
-    await expect(page.getByText('Nœud généré avec succès')).toBeVisible({ timeout: E2E_MS.graphFlow })
-    expect(generateCalls).toHaveLength(1)
-    expect(generateCalls[0].parent_node_id).toBe(LINEAR_ID)
-    await expect(graphNode(page, 'node-e2e-gen-1')).toBeVisible({ timeout: E2E_MS.short })
+    await expect.poll(() => jobs.requests.length, { timeout: E2E_MS.graphCanvas }).toBe(1)
+    expect(jobs.requests[0].parent_node_id).toBe(LINEAR_ID)
+    expect(jobs.requests[0].target_choice_index ?? null).toBeNull()
+    await expect(graphNode(page, 'node-e2e-gen-1')).toBeVisible({ timeout: E2E_MS.graphFlow })
 
-    await triggerGraphSave(page)
     await expect
       .poll(async () => {
         const linear = (await readPersistedNodes(request, fixtureId)).find((n) => n.id === LINEAR_ID)
@@ -331,19 +392,16 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
   })
 
   test('AC#7: Validation que targetNode et nextNode pointent vers des nœuds existants', async ({ page, request }) => {
-    // Une génération par type de lien : nextNode (formulaire) puis choix (panneau IA).
-    await selectNode(page, LINEAR_ID)
-    const inspector = await openNodeEditor(page)
-    await expandEditorGeneration(inspector)
-    await inspector.getByRole('button', { name: 'Générer la suite (nextNode)', exact: true }).click()
-    await expect(page.getByText('Nœud généré avec succès')).toBeVisible({ timeout: E2E_MS.graphFlow })
+    // Une génération par type de lien : nextNode (réplique sans réponse) puis choix (emplacement).
+    await openScene(page)
+    await selectSceneCard(page, LINEAR_ID)
+    await writeSlot(await openSlotFromActions(page, LINEAR_ID), 'Suite linéaire')
+    await expect(graphNode(page, 'node-e2e-gen-1')).toBeVisible({ timeout: E2E_MS.graphFlow })
 
-    await selectNode(page, ROOT_ID)
-    const panel = await openAIGenerationPanel(page)
-    await panel.getByTestId('ai-gen-choice-1').click()
-    await panel.getByTestId('ai-generation-submit').click()
-    await expect(page.getByText(/Nœud généré pour\s*:/)).toBeVisible({ timeout: E2E_MS.graphFlow })
-    expect(generateCalls).toHaveLength(2)
+    await selectSceneCard(page, ROOT_ID)
+    await writeSlot(await openSlotFromActions(page, ROOT_ID), 'Première réponse')
+    await expect(graphNode(page, 'node-e2e-gen-2')).toBeVisible({ timeout: E2E_MS.graphFlow })
+    expect(jobs.requests).toHaveLength(2)
 
     // La sauvegarde relance la validation serveur (`persistenceSlice` → POST /graph/validate).
     const validateAfterSave = page.waitForResponse(
@@ -374,33 +432,41 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
         }
       }, { timeout: E2E_MS.savePut })
       .toEqual({
-        refs: [LINEAR_ID, 'node-e2e-gen-1', 'node-e2e-gen-2'].sort(),
+        refs: [LINEAR_ID, LINEAR_ID, 'node-e2e-gen-1', 'node-e2e-gen-2'].sort(),
         dangling: [],
       })
   })
 
-  test('AC#8: Filtrage des choix déjà connectés', async ({ page }) => {
-    await selectNode(page, ROOT_ID)
-    const panel = await openAIGenerationPanel(page)
-    await panel.getByRole('button', { name: 'Branche alternative (choice)', exact: true }).click()
+  test('AC#8: seules les réponses libres s’écrivent (la reliée est sautée) ; rien à écrire → message, aucun appel', async ({
+    page,
+  }) => {
+    await openScene(page)
+    // Les deux réponses libres de START passent l'une après l'autre ; la 3e, déjà reliée, jamais.
+    for (const [round, choiceIndex] of [0, 1].entries()) {
+      await selectSceneCard(page, ROOT_ID)
+      const slot = await openSlotFromActions(page, ROOT_ID)
+      await expect(slot).toContainText(`SUITE · RÉP. 0${choiceIndex + 1}`)
+      await writeSlot(slot, 'Une réponse libre')
+      await expect.poll(() => jobs.requests.length, { timeout: E2E_MS.graphCanvas }).toBe(round + 1)
+      expect(jobs.requests[round].target_choice_index).toBe(choiceIndex)
+      await expect(graphNode(page, `node-e2e-gen-${round + 1}`)).toBeVisible({ timeout: E2E_MS.graphFlow })
+    }
 
-    // Seuls les choix libres sont sélectionnables (le test id n'existe que pour eux).
-    await expect(panel.locator('[data-testid^="ai-gen-choice-"]')).toHaveCount(2)
-    await expect(panel.getByTestId('ai-gen-choice-0')).toBeVisible()
-    await expect(panel.getByTestId('ai-gen-choice-1')).toBeVisible()
-    await expect(panel.getByTestId(`ai-gen-choice-${LINKED_CHOICE_INDEX}`)).toHaveCount(0)
-    await expect(panel.getByText('(déjà connecté)')).toHaveCount(1)
-
-    // Le lot annonce le nombre de choix non connectés.
-    await expect(panel.getByRole('button', { name: /Générer la suite pour tous les choix/ })).toContainText(
-      '2 choix'
-    )
-    // Rien de sélectionné : impossible de lancer une génération.
-    await expect(panel.getByTestId('ai-generation-submit')).toBeDisabled()
+    // Plus aucune réponse libre sur START, ni rien d'ouvert sur la carte « tout relié » : le geste
+    // n'ouvre rien et aucun appel ne part.
+    for (const id of [ROOT_ID, FULL_ID]) {
+      await selectSceneCard(page, id)
+      await page.getByTestId('btn-actions-dropdown').click()
+      await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
+      await expect(page.getByText('Rien à écrire sur cette réplique').last()).toBeVisible({ timeout: E2E_MS.toastUi })
+      await expect(page.getByTestId('card-write-slot')).toHaveCount(0)
+    }
+    expect(jobs.requests).toHaveLength(2)
     expect(generateCalls).toHaveLength(0)
   })
 
   test('Génération depuis ChoiceEditor dans NodeEditorPanel', async ({ page, request }) => {
+    await openGraphSection(page)
     await selectNode(page, ROOT_ID)
     const inspector = await openNodeEditor(page)
     // « Générer » n'est proposé que sur les choix libres (#1, #2), pas sur le choix relié.
@@ -417,6 +483,30 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
     await expect(page.getByTestId('graph-inspector')).toContainText(generatedLine(1))
 
     await triggerGraphSave(page)
+    await expect
+      .poll(async () => {
+        const root = (await readPersistedNodes(request, fixtureId)).find((n) => n.id === ROOT_ID)
+        return linkTarget(root?.choices?.[0]?.targetNode)
+      }, { timeout: E2E_MS.savePut })
+      .toBe('node-e2e-gen-1')
+  })
+
+  test('« Générer la suite » du pied de l’inspecteur (section Graphe de `/`) mène à la scène, emplacement ouvert', async ({
+    page,
+    request,
+  }) => {
+    await openGraphSection(page)
+    await selectNode(page, ROOT_ID)
+    await page.getByTestId('graph-inspector').getByRole('button', { name: /Générer la suite/ }).first().click()
+
+    await expect(page).toHaveURL(/\/scene\?.*vue=graphe/, { timeout: E2E_MS.graphField })
+    const slot = graphNode(page, ROOT_ID).getByTestId('card-write-slot')
+    await expect(slot).toBeVisible({ timeout: E2E_MS.documentLoad })
+    await expect(slot).toContainText('SUITE · RÉP. 01')
+    await writeSlot(slot, 'Depuis l’inspecteur')
+
+    await expect.poll(() => jobs.requests.length, { timeout: E2E_MS.graphCanvas }).toBe(1)
+    expect(jobs.requests[0]).toMatchObject({ parent_node_id: ROOT_ID, target_choice_index: 0 })
     await expect
       .poll(async () => {
         const root = (await readPersistedNodes(request, fixtureId)).find((n) => n.id === ROOT_ID)

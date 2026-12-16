@@ -1,9 +1,12 @@
 /**
  * « Appliquer un template… » : remplace distribution, lieu, brief et fiches liées de la
- * scène ouverte. Répliques, tons et profil restent.
+ * scène ouverte. Répliques, tons et profil restent. Les règles d'abandon de contexte du
+ * template s'appliquent aux générations suivantes, et le template appliqué entre au journal
+ * des appels (seul écrivain depuis le retrait de la page Générer, story 20.11 lot D).
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { getTemplateApi, validateTemplateApi } from '../../api/templates'
+import { useGenerationStore } from '../../store/generationStore'
 import { useGraphStore } from '../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice'
@@ -72,6 +75,9 @@ export function SceneTemplateApplyWindow({
       useGraphStore
         .getState()
         .updateScene((current) => applyTemplateToScene(current, configuration, catalogs))
+      const generation = useGenerationStore.getState()
+      generation.setContextDroppingRulesOverlay(fresh.configuration.contextDroppingRules ?? null)
+      generation.setAppliedTemplate(fresh.id, fresh.name)
       const missing = validation.obsoleteRefs ?? []
       if (missing.length > 0) {
         toast(`Absent du GDD, repris tel quel : ${missing.join(', ')}`, 'warning')

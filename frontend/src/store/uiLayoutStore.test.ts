@@ -2,7 +2,7 @@
  * uiLayoutStore — onglet inspecteur (2e), mode écriture (2c), minimap du graphe.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { useUiLayoutStore } from './uiLayoutStore'
+import { dashboardSectionFromSearch, useUiLayoutStore } from './uiLayoutStore'
 
 describe('uiLayoutStore — section au démarrage', () => {
   afterEach(() => {
@@ -16,14 +16,28 @@ describe('uiLayoutStore — section au démarrage', () => {
     return freshStore.getState().centerPanelTab
   }
 
+  // `/` sans section mène à la scène (`DashboardRoute`) : le store n'a plus de section Générer.
   it.each([
-    ['/', 'generation'],
+    ['/', 'edition'],
     ['/?section=edition', 'edition'],
     ['/?section=graph&dialogue=a.json', 'graph'],
-    ['/?section=inconnue', 'generation'],
-    ['/admin?section=graph', 'generation'],
+    ['/?section=generation', 'edition'],
+    ['/?section=inconnue', 'edition'],
+    ['/admin?section=graph', 'edition'],
   ])('%s démarre sur %s', async (url, expected) => {
     expect(await bootOn(url)).toBe(expected)
+  })
+})
+
+describe('dashboardSectionFromSearch', () => {
+  it.each([
+    ['', null],
+    ['?dialogue=a.json', null],
+    ['?section=generation', null],
+    ['?section=edition', 'edition'],
+    ['?section=graph&dialogue=a.json', 'graph'],
+  ])('« %s » → %s', (search, expected) => {
+    expect(dashboardSectionFromSearch(search)).toBe(expected)
   })
 })
 

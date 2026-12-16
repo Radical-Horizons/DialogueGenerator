@@ -1,8 +1,8 @@
 /**
  * Anciennes routes et leur place dans la scène (story 20.5, lot C ; README § « où va chaque
  * fonction »). Chaque redirection s'active avec la story qui livre sa cible (`/graph-editor` :
- * 20.7, routes de `App.tsx`). D'ici là, chaque écran porte un lien « OUVRIR DANS LA SCÈNE » ou
- * « SCÈNES ».
+ * 20.7, routes de `App.tsx` ; `/` sans section : 20.11, `DashboardRoute`). D'ici là, chaque écran
+ * porte un lien « OUVRIR DANS LA SCÈNE » ou « SCÈNES ».
  */
 import { SCENE_PATH, buildSceneHref, type SceneView } from './sceneRoute'
 
@@ -26,7 +26,7 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
     redirectStory: '20.7',
     redirectActive: true,
   },
-  { route: '/ (onglet Générer)', target: { kind: 'view', view: 'script' }, redirectStory: '20.11', redirectActive: false },
+  { route: '/ (onglet Générer)', target: { kind: 'view', view: 'script' }, redirectStory: '20.11', redirectActive: true },
   {
     route: '/?section=edition (onglet Éditer)',
     target: { kind: 'view', view: 'script' },
@@ -40,6 +40,6 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
 export const SCENE_HOME_HREF = SCENE_PATH
 
 /** Lien passerelle d'une ancienne page : la même scène si un dialogue est ouvert, sinon l'Accueil. */
-export function legacySceneHref(dialogueFilename: string | null | undefined): string {
-  return dialogueFilename ? buildSceneHref(dialogueFilename) : SCENE_HOME_HREF
+export function legacySceneHref(dialogueFilename: string | null | undefined, view?: SceneView): string {
+  return dialogueFilename ? buildSceneHref(dialogueFilename, view) : SCENE_HOME_HREF
 }

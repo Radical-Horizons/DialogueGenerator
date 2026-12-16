@@ -121,7 +121,7 @@ export const MODEL_TIER_DESCRIPTIONS: Readonly<Record<string, string>> = {
 }
 
 /**
- * Modèle par défaut des générations interactives (graphe, nœud, page Générer).
+ * Modèle par défaut des générations interactives (scène, graphe, nœud).
  * Doit correspondre à `default_model` de config/llm_config.json. Le modèle économique
  * (`Defaults.MODEL_ID`) reste celui des générations en volume (expansion d'arbre).
  * Choix du 2026-11-19 : GPT-6.2 Sol jugé à l'aveugle 7,3/10 sur Voknir, contre 6,8 pour

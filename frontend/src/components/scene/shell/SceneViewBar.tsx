@@ -2,7 +2,8 @@
  * Barre de vue d'une scène (boards `Main` et `Graphe`) : SCRIPT · GRAPHE · JOUER, puis
  * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. SCRIPT (20.6) pose son fil d'Ariane
  * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER (20.24) son fil et ses outils ;
- * GÉNÉRER et ÉDITER renvoient provisoirement à `/` jusqu'à 20.11 et 20.15.
+ * ÉDITER renvoie provisoirement à la section Éditer de `/` jusqu'à 20.15 (GÉNÉRER est parti
+ * avec la page Générer, story 20.11 lot D : on génère dans la scène).
  */
 import type { CSSProperties } from 'react'
 import {
@@ -55,11 +56,9 @@ export interface SceneViewBarProps {
   actionsSlotRef: (element: HTMLDivElement | null) => void
   /** Vues Script et Jouer : emplacement du fil d'Ariane, entre les onglets et ↶ ↷. */
   crumbSlotRef?: (element: HTMLDivElement | null) => void
-  /** Vue Script : « FIL ▾ » ; vue Jouer : revenir, rejouer, ouvrir dans le script. Avant GÉNÉRER. */
+  /** Vue Script : « FIL ▾ » ; vue Jouer : revenir, rejouer, ouvrir dans le script. Avant ÉDITER. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void
-  generateHref: string
   editHref: string
-  onOpenGenerate: () => void
   onOpenEdit: () => void
   /** Sous 768 px : marges réduites ; la barre défile seule si elle déborde. */
   compact?: boolean
@@ -71,9 +70,7 @@ export function SceneViewBar({
   actionsSlotRef,
   crumbSlotRef,
   toolsSlotRef,
-  generateHref,
   editHref,
-  onOpenGenerate,
   onOpenEdit,
   compact = false,
 }: SceneViewBarProps) {
@@ -154,17 +151,6 @@ export function SceneViewBar({
       {toolsSlotRef && (
         <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
       )}
-      <a
-        href={generateHref}
-        onClick={(event) => {
-          event.preventDefault()
-          onOpenGenerate()
-        }}
-        style={legacyLinkStyle}
-        title="Ouvrir l'écran Générer (jusqu'à la génération dans la scène)"
-      >
-        GÉNÉRER
-      </a>
       <a
         href={editHref}
         onClick={(event) => {

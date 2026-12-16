@@ -2,10 +2,11 @@
  * Écran 1c : la navigation applicative vit dans la barre supérieure, à côté du
  * logo — plus au-dessus de la colonne de lecture. Cette suite couvre ce que
  * `Dashboard.test.tsx` ne peut plus vérifier depuis qu'elle a changé de maison :
- * les trois sections sont atteignables, et un clic change bien de section.
+ * les sections Éditer et Graphe sont atteignables, et un clic change bien de section.
+ * La page Générer n'y est plus (story 20.11, lot D) : on génère dans la scène.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Header } from './Header'
@@ -29,7 +30,7 @@ function renderHeader() {
 
 describe('Header — navigation de sections (écran 1c)', () => {
   beforeEach(() => {
-    useUiLayoutStore.getState().setCenterPanelTab('generation')
+    useUiLayoutStore.getState().setCenterPanelTab('edition')
     useUiLayoutStore.getState().setWritingMode(false)
     mockUseAuthStore.mockReturnValue({
       user: { id: 1, username: 'admin', role: 'admin', email: null },
@@ -38,25 +39,36 @@ describe('Header — navigation de sections (écran 1c)', () => {
     } as unknown as ReturnType<typeof useAuthStore>)
   })
 
-  it('expose les trois sections dans la barre supérieure', () => {
+  it('expose Éditer et Graphe dans la barre supérieure, plus Générer', () => {
     renderHeader()
 
-    expect(screen.getByTestId('header-section-generation')).toHaveTextContent('Générer')
-    expect(screen.getByTestId('header-section-edition')).toHaveTextContent('Éditer')
-    expect(screen.getByTestId('header-section-graph')).toHaveTextContent('Graphe')
+    const nav = screen.getByTestId('header-section-nav')
+    expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Éditer',
+      'Graphe',
+    ])
+    expect(screen.queryByTestId('header-section-generation')).toBeNull()
+    expect(screen.queryByText('Générer')).toBeNull()
+  })
+
+  it('ni minuteur de génération ni « Réinitialiser » (emplacement et ALT+N dans la scène)', () => {
+    renderHeader()
+
+    expect(screen.queryByTestId('header-generation-timer')).toBeNull()
+    expect(screen.queryByTestId('header-reset-button')).toBeNull()
   })
 
   it('marque la section active et la change au clic', async () => {
     const user = userEvent.setup()
     renderHeader()
 
-    expect(screen.getByTestId('header-section-generation')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByTestId('header-section-edition')).toHaveAttribute('aria-current', 'page')
 
     await user.click(screen.getByTestId('header-section-graph'))
 
     expect(useUiLayoutStore.getState().centerPanelTab).toBe('graph')
     expect(screen.getByTestId('header-section-graph')).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByTestId('header-section-generation')).not.toHaveAttribute('aria-current')
+    expect(screen.getByTestId('header-section-edition')).not.toHaveAttribute('aria-current')
   })
 
   it('2c : la navigation s’efface en mode écriture', () => {

@@ -12,7 +12,7 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { useGenerationPanelNarrow } from './GenerationPanelNarrowContext'
+import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import { suggestTemplatesApi } from '../../api/templates'
 import type { TemplateSuggestion, TemplateSuggestionRequest } from '../../types/template'
 
@@ -46,7 +46,7 @@ export function TemplateSuggestionsModal({
   request,
   onLoad,
 }: TemplateSuggestionsModalProps) {
-  const isNarrow = useGenerationPanelNarrow()
+  const isNarrow = useTemplatesNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
   const type = isNarrow ? modalTypography.narrow : modalTypography.comfortable
   const [items, setItems] = useState<TemplateSuggestion[]>([])

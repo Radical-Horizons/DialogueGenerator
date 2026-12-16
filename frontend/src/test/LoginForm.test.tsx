@@ -71,6 +71,8 @@ describe('LoginForm', () => {
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith('admin', 'admin123')
     })
+    // Story 20.11, lot D : `/` n'est plus la page Générer, on arrive sur l'Accueil des scènes.
+    await waitFor(() => expect(window.location.pathname).toBe('/scene'))
   })
 
   it('appelle loginAsGuest au clic Continuer en invité', async () => {

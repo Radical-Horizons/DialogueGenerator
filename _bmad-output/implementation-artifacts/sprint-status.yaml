@@ -224,7 +224,7 @@ development_status:
   20-26-accueil-scenes-reprise-et-fonctions-de-liste: done  # avant 20-11
   20-27-reglages-voix-et-templates: done  # avant 20-11 ; lots A (PR #184), B (PR #185) et C (réglages de génération des scènes, brouillon du panneau IA) livrés
   # Tranche 3 — l'IA dans le texte
-  20-11-emplacement-a-ecrire-et-options-sur-place-fr133-fr134: in-progress  # lots A (serveur : diffusion du graphe, interruption, PR #187), B (emplacement à écrire, PR #188) et C (options sur place, Régénérer en variante, première réplique) livrés ; lot D (retrait de la page Générer) dans deferred-work.md
+  20-11-emplacement-a-ecrire-et-options-sur-place-fr133-fr134: done  # lots A (serveur : diffusion du graphe, interruption, PR #187), B (emplacement à écrire, PR #188), C (options sur place, Régénérer en variante, première réplique, PR #189) et D (retrait de la page Générer et du panneau IA, « 4 ISSUES » en groupe, reprise des jobs, e2e sur client factice) livrés
   20-12-remplir-et-revoir-en-serie-fr141: backlog
   20-13-reecrire-une-selection-fr135: backlog
   20-14-diagnostics-relecture-aide-clavier-fr138: backlog

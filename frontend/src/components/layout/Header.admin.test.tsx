@@ -10,12 +10,6 @@ vi.mock('../../store/authStore', () => ({ useAuthStore: vi.fn() }))
 vi.mock('../../hooks/useCommandPalette', () => ({
   useCommandPalette: () => ({ open: vi.fn() }),
 }))
-vi.mock('../../store/generationActionsStore', () => ({
-  useGenerationActionsStore: () => ({ actions: {} }),
-}))
-vi.mock('../../store/graphStore', () => ({
-  useGraphStore: () => ({ isGenerating: false }),
-}))
 vi.mock('../../hooks/useKeyboardShortcuts', () => ({
   useKeyboardShortcuts: vi.fn(),
 }))

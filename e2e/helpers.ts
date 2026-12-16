@@ -101,13 +101,14 @@ export async function seedDocumentWithRetry(
 }
 
 /**
- * Ouvre l'app et attend la barre supérieure (écran 1c) : la section « Générer » est
- * ouverte par défaut. Remplace l'attente de l'ancien onglet « Génération de Dialogues ».
+ * Ouvre l'app sur la section « Éditer » de `/` et attend la barre supérieure (écran 1c).
+ * `/` seul redirige vers la scène depuis le retrait de la page Générer (story 20.11 lot D) ;
+ * la section Éditer est la première des sections gardées (colonne de contexte, édition JSON).
  *
  * @param page Page Playwright (session `storageState` de l'e2e).
  */
 export async function openApp(page: Page): Promise<void> {
-  await page.goto('/')
+  await page.goto('/?section=edition')
   await expect(page.getByTestId('header-section-nav')).toBeVisible({ timeout: E2E_MS.ui })
 }
 

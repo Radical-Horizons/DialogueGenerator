@@ -6,8 +6,6 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useCommandPalette } from '../../hooks/useCommandPalette'
-import { useGenerationActionsStore } from '../../store/generationActionsStore'
-import { useGraphStore } from '../../store/graphStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { settingsHref } from '../settings/settingsModel'
 import { useOpenSettings } from '../../hooks/useOpenSettings'
@@ -21,18 +19,16 @@ import {
   redesignFont,
   redesignText,
 } from '../../theme/redesignTokens'
-import { useGenerationElapsed } from '../../hooks/useGenerationRunState'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import type { CenterPanelTab } from '../../store/uiLayoutStore'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { formatShortcut } from '../../utils/platformShortcut'
 
-/** Nom de l'animation du point de génération (déclarée localement, pas de CSS global). */
-const HEADER_BLINK_ANIMATION = 'header-generation-blink'
-
-/** Sections de la barre supérieure, dans l'ordre de la maquette. */
+/**
+ * Sections de la barre supérieure. L'ancienne page Générer n'y est plus (story 20.11, lot D) :
+ * on génère dans la scène.
+ */
 const SECTION_NAV_ITEMS: ReadonlyArray<{ id: CenterPanelTab; label: string }> = [
-  { id: 'generation', label: 'Générer' },
   { id: 'edition', label: 'Éditer' },
   { id: 'graph', label: 'Graphe' },
 ]
@@ -63,14 +59,11 @@ const headerMonoLinkStyle: CSSProperties = {
 }
 
 export function Header() {
-  const generationElapsed = useGenerationElapsed()
   const writingMode = useUiLayoutStore((s) => s.writingMode)
   const centerPanelTab = useUiLayoutStore((s) => s.centerPanelTab)
   const setCenterPanelTab = useUiLayoutStore((s) => s.setCenterPanelTab)
   const { user, isAuthenticated } = useAuthStore()
   const commandPalette = useCommandPalette()
-  const { actions } = useGenerationActionsStore()
-  const { isGenerating: isGraphGenerating } = useGraphStore()
   const unityBatchExportMenu = useUnityBatchExportMenuStore((s) => s.menu)
   
   const { openSettings } = useOpenSettings()
@@ -327,36 +320,6 @@ export function Header() {
           Meme correctif que le bloc gauche : base `auto`, sinon le contenu deborde
           par-dessus la navigation en dessous de ~400 px. */}
       <div style={{ flex: '1 1 auto', display: writingMode ? 'none' : 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
-        {/* Écran 2a : point clignotant + compteur du run — l'attente a une durée visible. */}
-        {generationElapsed && (
-          <span
-            data-testid="header-generation-timer"
-            style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}
-          >
-            <span
-              aria-hidden
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                backgroundColor: redesignAccent.base,
-                animation: `${HEADER_BLINK_ANIMATION} 1.1s steps(1, end) infinite`,
-              }}
-            />
-            <span
-              style={{
-                fontFamily: redesignFont.mono,
-                fontSize: '10.5px',
-                letterSpacing: '0.06em',
-                color: redesignAccent.text,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              GÉNÉRATION · {generationElapsed}
-            </span>
-            <style>{`@keyframes ${HEADER_BLINK_ANIMATION} { 50% { opacity: 0; } }`}</style>
-          </span>
-        )}
         {canOpenSettings && (
           <Link
             to={settingsHref()}
@@ -373,94 +336,58 @@ export function Header() {
             Réglages
           </Link>
         )}
-        {isAuthenticated && user && user.role !== 'guest' && actions.handleGenerate && (
-          <>
-            {/* Écran 1c : la barre supérieure ne porte aucun bouton encadré —
-                seulement des libellés mono (« Réglages » ci-dessus). « Réinitialiser » n'est pas dans la
-                maquette mais reste la seule sortie vers un dialogue vierge :
-                il prend le même format discret plutôt que de disparaître.
-                Reset direct : évite un menu Actions à une seule entrée. */}
+        {/* Actions uniquement s'il y a des exports batch à proposer */}
+        {isAuthenticated && user && user.role !== 'guest' && unityBatchExportMenu && (
+          <div
+            ref={actionsDropdownRef}
+            style={{
+              position: 'relative',
+              display: 'inline-block',
+            }}
+          >
             <button
-              type="button"
-              data-testid="header-reset-button"
-              onClick={() => {
-                if (actions.handleReset) {
-                  actions.handleReset()
-                }
+              data-testid="header-actions-dropdown"
+              onClick={(e) => {
+                e.stopPropagation()
+                setIsActionsDropdownOpen(!isActionsDropdownOpen)
               }}
-              disabled={actions.isLoading || isGraphGenerating || !actions.handleReset}
-              title="Nouveau dialogue (réinitialiser)"
-              style={{
-                ...headerMonoLinkStyle,
-                cursor: (actions.isLoading || isGraphGenerating || !actions.handleReset)
-                  ? 'not-allowed'
-                  : 'pointer',
-                opacity: (actions.isLoading || isGraphGenerating || !actions.handleReset) ? 0.5 : 1,
-              }}
+              style={{ ...headerMonoLinkStyle, gap: '0.3rem' }}
               onMouseEnter={(e) => {
-                if (!e.currentTarget.disabled) e.currentTarget.style.color = theme.text.secondary
+                e.currentTarget.style.color = theme.text.secondary
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = redesignText.label
               }}
             >
-              Réinitialiser
+              Actions
+              <span
+                aria-hidden
+                style={{ fontSize: redesignDisclosureArrow.solid, lineHeight: 1 }}
+              >
+                ▼
+              </span>
             </button>
-
-            {/* Actions uniquement s'il y a des exports batch à proposer */}
-            {unityBatchExportMenu && (
+            {isActionsDropdownOpen && (
               <div
-                ref={actionsDropdownRef}
                 style={{
-                  position: 'relative',
-                  display: 'inline-block',
+                  position: 'absolute',
+                  top: 'calc(100% + 0.25rem)',
+                  right: 0,
+                  backgroundColor: theme.background.panel,
+                  border: `1px solid ${theme.border.primary}`,
+                  borderRadius: '4px',
+                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+                  zIndex: 1000,
+                  minWidth: '220px',
                 }}
               >
-                <button
-                  data-testid="header-actions-dropdown"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setIsActionsDropdownOpen(!isActionsDropdownOpen)
-                  }}
-                  style={{ ...headerMonoLinkStyle, gap: '0.3rem' }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.color = theme.text.secondary
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.color = redesignText.label
-                  }}
-                >
-                  Actions
-                  <span
-                    aria-hidden
-                    style={{ fontSize: redesignDisclosureArrow.solid, lineHeight: 1 }}
-                  >
-                    ▼
-                  </span>
-                </button>
-                {isActionsDropdownOpen && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: 'calc(100% + 0.25rem)',
-                      right: 0,
-                      backgroundColor: theme.background.panel,
-                      border: `1px solid ${theme.border.primary}`,
-                      borderRadius: '4px',
-                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
-                      zIndex: 1000,
-                      minWidth: '220px',
-                    }}
-                  >
-                    <UnityBatchExportActionsMenuItems
-                      batch={unityBatchExportMenu}
-                      onClose={() => setIsActionsDropdownOpen(false)}
-                    />
-                  </div>
-                )}
+                <UnityBatchExportActionsMenuItems
+                  batch={unityBatchExportMenu}
+                  onClose={() => setIsActionsDropdownOpen(false)}
+                />
               </div>
             )}
-          </>
+          </div>
         )}
         
         <AccountMenu />

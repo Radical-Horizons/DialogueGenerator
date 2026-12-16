@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { LoginForm } from './components/auth/LoginForm'
 import { Dashboard } from './components/layout/Dashboard'
+import { DashboardRoute } from './components/layout/DashboardRoute'
 import { UsageDashboard } from './components/usage/UsageDashboard'
 import { SceneShell } from './components/scene/shell/SceneShell'
 import { SCENE_HOME_HREF } from './components/scene/shell/legacyRoutes'
@@ -92,7 +93,7 @@ export function AdminRoute({ children }: { children: React.ReactNode }) {
       </>
     )
   }
-  return <Navigate to="/" replace />
+  return <Navigate to={SCENE_HOME_HREF} replace />
 }
 
 function AppRoutes() {
@@ -111,9 +112,11 @@ function AppRoutes() {
           path="/"
           element={
             <ProtectedRoute>
-              <MainLayout>
-                <Dashboard />
-              </MainLayout>
+              <DashboardRoute>
+                <MainLayout>
+                  <Dashboard />
+                </MainLayout>
+              </DashboardRoute>
             </ProtectedRoute>
           }
         />
@@ -179,7 +182,7 @@ function AppRoutes() {
         <Route path="/admin/users" element={<Navigate to="/admin?tab=users" replace />} />
         <Route path="/admin/llm-models" element={<Navigate to="/admin?tab=llm-models" replace />} />
         <Route path="/admin/audit-logs" element={<Navigate to="/admin?tab=audit-logs" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to={SCENE_HOME_HREF} replace />} />
       </Routes>
     </>
   )

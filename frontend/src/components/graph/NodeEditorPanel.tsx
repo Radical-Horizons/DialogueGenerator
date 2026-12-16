@@ -529,8 +529,8 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
     // Vérifier si le nœud a des choix : en mode nextNode, il faut sélectionner au moins un choix
     const nodeChoices = selectedNode?.data?.choices || []
     if (nodeChoices.length > 0) {
-      // Si le nœud a des choix, il faut utiliser le panneau AIGenerationPanel pour sélectionner un choix
-      toast('Ce nœud a des choix. Utilisez le bouton "Générer la suite avec l\'IA" pour sélectionner un choix spécifique.', 'warning')
+      // Une réplique à réponses s'écrit réponse par réponse, dans l'emplacement à écrire de la scène.
+      toast('Ce nœud a des réponses : « Générer la suite » ouvre l’emplacement de la réponse à écrire.', 'warning')
       return
     }
     

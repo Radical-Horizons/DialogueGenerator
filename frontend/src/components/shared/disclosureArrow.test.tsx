@@ -10,11 +10,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
 import { StyledSelect, SELECT_ARROW_FONT_SIZE } from './StyledSelect'
-import { PromptBudgetBottomDrawer } from '../layout/PromptBudgetBottomDrawer'
 import { Header } from '../layout/Header'
 import { redesignDisclosureArrow } from '../../theme/redesignTokens'
 import { useUnityBatchExportMenuStore } from '../../store/unityBatchExportMenuStore'
-import { useGenerationActionsStore } from '../../store/generationActionsStore'
 import { useAuthStore } from '../../store/authStore'
 
 vi.mock('../../store/authStore')
@@ -68,13 +66,6 @@ describe('Flèches de dépliage — taille lisible (token partagé)', () => {
     expect(gutterRem * 14).toBeGreaterThan(parseFloat(redesignDisclosureArrow.solid))
   })
 
-  it('PromptBudgetBottomDrawer dimensionne son ▴/▾ sur le token *small*', () => {
-    render(<PromptBudgetBottomDrawer totalTokens={12000}>détail</PromptBudgetBottomDrawer>)
-
-    const toggle = screen.getByTestId('prompt-budget-drawer-toggle')
-    expect(arrowSpan(toggle).style.fontSize).toBe(redesignDisclosureArrow.small)
-  })
-
   describe('Header — menu Actions', () => {
     beforeEach(() => {
       mockUseAuthStore.mockReturnValue({
@@ -83,20 +74,8 @@ describe('Flèches de dépliage — taille lisible (token partagé)', () => {
         logout: vi.fn(),
       } as unknown as ReturnType<typeof useAuthStore>)
 
-      // La barre d'actions ne se monte que pour un utilisateur non-invité
-      // dont le panneau de génération a publié ses actions.
-      useGenerationActionsStore.getState().setActions({
-        handleGenerate: vi.fn(),
-        handlePreview: vi.fn(),
-        handleExportUnity: vi.fn(),
-        handleReset: vi.fn(),
-        estimateTokens: vi.fn(),
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      })
-
+      // Le menu Actions ne se monte que pour un utilisateur non-invité, quand la liste
+      // des dialogues a publié ses exports par lot.
       useUnityBatchExportMenuStore.getState().registerMenu({
         filteredCount: 3,
         checkedCount: 1,

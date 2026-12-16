@@ -20,9 +20,6 @@ vi.mock('../components/graph/GraphEditorHeader', () => ({
   GraphEditorHeader: () => null,
 }))
 
-vi.mock('../components/graph/AIGenerationPanel', () => ({
-  AIGenerationPanel: () => null,
-}))
 
 vi.mock('../components/graph/DeleteNodeConfirmModal', () => ({
   DeleteNodeConfirmModal: () => null,

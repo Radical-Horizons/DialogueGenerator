@@ -2,7 +2,8 @@
  * Emplacement à écrire dans le Graphe (story 20.11 lot B) : « À ÉCRIRE » d'une réponse sans test
  * ouvre la carte pointillée à droite (plus le panneau IA), ÉCHAP la referme et rend le focus à la
  * carte, « taper » crée la réplique reliée, une génération lancée ailleurs s'y voit, teinte
- * « généré » tant que le texte est celui reçu, coût réel au pied À VALIDER.
+ * « généré » tant que le texte est celui reçu, coût réel au pied À VALIDER. « 4 ISSUES · À ÉCRIRE »
+ * ouvre l'emplacement de groupe (lot D) : consigne commune, pas de frappe.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
@@ -93,7 +94,6 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
       selectedNodeId: null,
       selectedNodeIds: [],
     })
-    useGraphViewStore.getState().closeAIGeneration()
     useGraphViewStore.setState({ zoomTier: 'read' })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
   })
@@ -103,7 +103,6 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
   it('« À ÉCRIRE » d’une réponse sans test : emplacement à droite, carte sélectionnée et écrite, pas de panneau', () => {
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
-    expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
     expect(useGraphStore.getState().selectedNodeIds).toEqual(['START'])
     expect(screen.getByTestId('graph-node-content')).toHaveAttribute('data-tier', 'write')
     const slot = screen.getByTestId('card-write-slot')
@@ -112,12 +111,19 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
     expect(screen.getByTestId('write-slot-instructions')).toHaveFocus()
   })
 
-  it('« 4 ISSUES · À ÉCRIRE » garde le panneau de génération (lot D)', () => {
+  it('« 4 ISSUES · À ÉCRIRE » : emplacement de groupe, consigne commune, aucune frappe directe (lot D)', async () => {
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 02' }))
-    expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationNodeId: 'START', aiGenerationChoiceIndex: 1 })
-    expect(useWriteSlotStore.getState().graphSlot).toBeNull()
-    expect(screen.queryByTestId('card-write-slot')).toBeNull()
+    expect(useWriteSlotStore.getState().graphSlot).toMatchObject({
+      dialogueId: SCENE,
+      target: { parentNodeId: 'START', choiceIndex: 1, outcome: null },
+    })
+    const slot = screen.getByTestId('card-write-slot')
+    expect(slot).toHaveTextContent('4 ISSUES · RÉP. 02')
+    expect(within(slot).queryByTestId('write-slot-type')).toBeNull()
+    expect(within(slot).getByTestId('write-slot-generate')).toHaveTextContent('Générer les issues')
+    expect(within(slot).getByTestId('write-slot-instructions')).toHaveFocus()
+    expect(await within(slot).findByTestId('write-slot-estimate')).toHaveTextContent('4 ISSUES')
   })
 
   it('ÉCHAP au repos : l’emplacement se ferme, le focus revient à la carte', () => {
@@ -164,6 +170,8 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
             error: null,
             result: null,
             keepOnStop: false,
+            streamUrl: null,
+            resumed: false,
           },
         },
       }),
@@ -208,6 +216,8 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
     renderCard()
     expect(screen.queryByRole('button', { name: 'Écrire la suite de la réponse 01' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Écrire les 4 issues de la réponse 02' })).toBeNull()
+    expect(screen.getAllByTestId('text-card-to-write').map((el) => el.tagName)).not.toContain('BUTTON')
     expect(screen.queryByTestId('card-write-slot')).toBeNull()
   })
 

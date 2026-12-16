@@ -9,7 +9,7 @@ import { redesignRadius } from '../../theme/redesignTokens'
 import { useToast } from '../shared'
 import { ContextDroppingRulesEditor } from '../graph/ContextDroppingRulesEditor'
 import { useTemplateStore } from '../../store/templateStore'
-import { useGenerationPanelNarrow } from './GenerationPanelNarrowContext'
+import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import type { ContextDroppingRules } from '../../types/graph'
 import type { TemplateConfiguration } from '../../types/template'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
@@ -35,7 +35,7 @@ export const TemplateCreatorModal: React.FC<TemplateCreatorModalProps> = ({
   onClose,
   onCreated,
 }) => {
-  const isNarrow = useGenerationPanelNarrow()
+  const isNarrow = useTemplatesNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
   const type = isNarrow ? modalTypography.narrow : modalTypography.comfortable
   const toast = useToast()

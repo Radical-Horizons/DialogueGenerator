@@ -21,7 +21,6 @@ import { GraphCanvas } from './GraphCanvas'
 import { JumpToNodeModal } from './JumpToNodeModal'
 import { GraphFiltersPanel } from './GraphFiltersPanel'
 import { GraphSearchBar } from './GraphSearchBar'
-import { AIGenerationPanel } from './AIGenerationPanel'
 import { DeleteNodeConfirmModal } from './DeleteNodeConfirmModal'
 import { GraphEditorHeader } from './GraphEditorHeader'
 import { GraphHistoryAnnouncer } from './GraphHistoryAnnouncer'
@@ -49,6 +48,7 @@ import { GraphAiSlopPanel } from './GraphAiSlopPanel'
 import { GraphContextDroppingPanel } from './GraphContextDroppingPanel'
 import { FlowSimulationPanel } from './FlowSimulationPanel'
 import { ScenePlayRedirect } from './ScenePlayRedirect'
+import { SceneWriteSlotRedirect, useSceneWriteSlots } from './sceneWriteSlots'
 import { useInRouterContext } from 'react-router-dom'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
 import { GameSystemsIntegrationPanel } from './systems/GameSystemsIntegrationPanel'
@@ -271,10 +271,6 @@ export function GraphEditor({
     handleSchemaIssueClick,
     showCostBreakdown,
     setShowCostBreakdown,
-    showAIGenerationPanel,
-    aiGenerationChoiceIndex,
-    aiGenerationOutcome,
-    setShowAIGenerationPanel,
     showExportFormatDialog,
     setShowExportFormatDialog,
     showJumpToNodeModal,
@@ -302,6 +298,23 @@ export function GraphEditor({
     }
     useGraphViewStore.getState().requestPlayView()
   }, [isScene, inRouter, activeDialogueFilename])
+
+  // Un résultat posé change le coût du dialogue et la liste des scènes.
+  const onWriteSlotArrival = useCallback(() => {
+    dialogueListRef.current?.refresh()
+    if (activeDialogueFilename) {
+      queryClient.invalidateQueries({ queryKey: ['dialogue-costs', usageDialogueId(activeDialogueFilename)] })
+    }
+    queryClient.invalidateQueries({ queryKey: ['all-dialogues-costs'] })
+  }, [dialogueListRef, activeDialogueFilename, queryClient])
+  useSceneWriteSlots({
+    isScene,
+    inRouter,
+    filename: activeDialogueFilename ?? null,
+    loading: isGraphLoading || isLoadingDialogue,
+    toast,
+    onArrival: onWriteSlotArrival,
+  })
 
   useKeyboardShortcuts(
     [
@@ -483,8 +496,8 @@ export function GraphEditor({
   const inspectorFooter = selectedGraphNode ? (
     <GraphInspectorPrimaryAction
       label="Générer la suite"
-      shortcut="CTRL+↵"
-      onClick={() => setShowAIGenerationPanel(true)}
+      shortcut="CTRL+G"
+      onClick={() => useGraphViewStore.getState().requestWriteSlot(selectedGraphNode.id)}
     />
   ) : null
 
@@ -727,58 +740,6 @@ export function GraphEditor({
                 onClose={() => setShowCostBreakdown(false)}
               />
             )}
-            {showAIGenerationPanel && (
-              <div
-                style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  backgroundColor: 'rgba(0, 0, 0, 0.7)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  zIndex: 2000,
-                }}
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) setShowAIGenerationPanel(false)
-                }}
-              >
-                <div
-                  style={{
-                    width: '90%',
-                    maxWidth: '600px',
-                    maxHeight: '90vh',
-                    backgroundColor: theme.background.panel,
-                    borderRadius: '8px',
-                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    overflow: 'hidden',
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <AIGenerationPanel
-                    // Remonté par nœud : le choix ciblé et le mode ne suivent pas la sélection.
-                    key={`${selectedNodeId ?? 'none'}:${aiGenerationChoiceIndex ?? ''}:${aiGenerationOutcome ?? ''}`}
-                    parentNodeId={selectedNodeId}
-                    initialChoiceIndex={aiGenerationChoiceIndex}
-                    initialOutcome={aiGenerationOutcome}
-                    onClose={() => setShowAIGenerationPanel(false)}
-                    onGenerated={() => {
-                      dialogueListRef.current?.refresh()
-                      if (activeDialogueFilename) {
-                        queryClient.invalidateQueries({
-                          queryKey: ['dialogue-costs', usageDialogueId(activeDialogueFilename)],
-                        })
-                      }
-                      queryClient.invalidateQueries({ queryKey: ['all-dialogues-costs'] })
-                    }}
-                  />
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -840,6 +801,7 @@ export function GraphEditor({
         onRetryFailed={() => void retryFailedParents()}
       />
       {!isScene && inRouter && <ScenePlayRedirect filename={activeDialogueFilename ?? null} />}
+      {!isScene && inRouter && <SceneWriteSlotRedirect filename={activeDialogueFilename ?? null} />}
     </div>
   )
 }

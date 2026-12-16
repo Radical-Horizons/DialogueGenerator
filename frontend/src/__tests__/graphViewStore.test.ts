@@ -15,7 +15,7 @@ function reset() {
     edgeLabelEditRequest: null,
     contextMenuRequest: null,
     promptViewerNodeId: null,
-    aiGenerationNodeId: null,
+    writeSlotRequest: null,
     flushRequested: false,
     flushCompleted: false,
     saveRequested: false,
@@ -95,13 +95,14 @@ describe('graphViewStore', () => {
     })
   })
 
-  describe('openAIGeneration / closeAIGeneration', () => {
-    it('sets and clears aiGenerationNodeId', () => {
-      expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
-      useGraphViewStore.getState().openAIGeneration('node-gen')
-      expect(useGraphViewStore.getState().aiGenerationNodeId).toBe('node-gen')
-      useGraphViewStore.getState().closeAIGeneration()
-      expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
+  describe('requestWriteSlot / clearWriteSlotRequest (20.11 lot D)', () => {
+    it('sans réponse : première cible ouverte ; une issue sans réponse est ignorée', () => {
+      useGraphViewStore.getState().requestWriteSlot('node-gen')
+      expect(useGraphViewStore.getState().writeSlotRequest).toEqual({ nodeId: 'node-gen', choiceIndex: null, outcome: null })
+      useGraphViewStore.getState().requestWriteSlot('node-gen', 2, 'failure')
+      expect(useGraphViewStore.getState().writeSlotRequest).toEqual({ nodeId: 'node-gen', choiceIndex: 2, outcome: 'failure' })
+      useGraphViewStore.getState().clearWriteSlotRequest()
+      expect(useGraphViewStore.getState().writeSlotRequest).toBeNull()
     })
   })
 

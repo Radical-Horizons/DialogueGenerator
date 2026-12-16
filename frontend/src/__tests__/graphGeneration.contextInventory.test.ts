@@ -11,7 +11,8 @@ const SRC = resolve(process.cwd(), 'src')
 
 /** Chemin de génération du graphe : doit exister et rester propre. */
 const GRAPH_GENERATION_FILES = [
-  'components/graph/AIGenerationPanel.tsx',
+  'store/writeSlotStore.ts',
+  'components/scene/slot/useWriteSlotEstimate.ts',
   'components/graph/GraphCanvas.tsx',
   'components/graph/NodeEditorPanel.tsx',
   'hooks/useBatchGenerateFromNodes.ts',
@@ -24,11 +25,11 @@ const GRAPH_GENERATION_FILES = [
   'utils/sceneSheet.ts',
 ]
 
-/** Page Générer : inchangée jusqu'à son retrait (story 20.11). */
-const GENERATE_PAGE_EXCEPTIONS = ['hooks/useGenerationHandlers.ts']
+/** Page Générer retirée (story 20.11 lot D) : plus aucune exception. */
+const GENERATE_PAGE_EXCEPTIONS: string[] = []
 
 const GENERATION_CALL =
-  /\b(generateFromNode|applyGenerateNodeResponse|regenerateNode|generateNode|estimateCost|startBatchGenerateFromNodesJob|useEstimation|CostEstimationBadge|generateUnityDialogue|createGenerationJob)\b/
+  /\b(generateFromNode|applyGenerateNodeResponse|regenerateNode|generateNode|estimateCost|startBatchGenerateFromNodesJob|useEstimation|generateUnityDialogue|createGenerationJob)\b/
 const CONTEXT_STORE = /\bcontextStore\b|\buseContextStore\b/
 
 function sourceFiles(dir: string): string[] {
@@ -69,7 +70,7 @@ describe('inventaire des appels de génération', () => {
   it('le balayage voit bien les appels connus et les exceptions restent justifiées', () => {
     expect(callers).toEqual(
       expect.arrayContaining([
-        'components/graph/AIGenerationPanel.tsx',
+        'store/writeSlotStore.ts',
         'store/slices/generationSlice.ts',
         'hooks/useBatchGenerateFromNodes.ts',
       ]),

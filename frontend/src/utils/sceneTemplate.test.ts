@@ -1,9 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
-import { usePresetManagement } from '../hooks/usePresetManagement'
-import { useContextStore } from '../store/contextStore'
-import { useGenerationStore } from '../store/generationStore'
-import { preparePresetForApply } from './presetUtils'
+import { describe, expect, it } from 'vitest'
 import type { SceneSheet } from './sceneSheet'
 import {
   applyTemplateToScene,
@@ -171,7 +166,7 @@ describe('template → fiche', () => {
   })
 })
 
-describe('lieu dans le sélecteur de la page Générer', () => {
+describe('lieu de la fiche rangé en région et sous-lieu (Enregistrer comme template)', () => {
   const regions = async () => ['Les Fonderies', 'Le Port']
   const children = async (region: string) => (region === 'Les Fonderies' ? ['La Forge'] : [])
 
@@ -183,81 +178,3 @@ describe('lieu dans le sélecteur de la page Générer', () => {
     await expect(locateGeneratorPlace(place, regions, children)).resolves.toEqual(expected)
   })
 })
-
-describe('rechargement par la page Générer', () => {
-  beforeEach(() => {
-    useContextStore.getState().clearSelections()
-  })
-
-  it('retrouve PJ, PNJ, lieu, brief et fiches liées', () => {
-    const { result } = renderHook(() =>
-      usePresetManagement({
-        userInstructions: '',
-        setUserInstructions: instructions,
-        setIsDirty: vi.fn(),
-        setSaveStatus: vi.fn(),
-        toast: vi.fn(),
-      }),
-    )
-
-    act(() => {
-      result.current.applyPreset({
-        id: 'p',
-        name: 'Scène',
-        icon: '📋',
-        metadata: { created: '', modified: '' },
-        configuration: configuration(),
-      })
-    })
-
-    expect(useGenerationStore.getState().sceneSelection).toEqual({
-      characterA: 'Vethraak',
-      characterB: "Grish T'vok",
-      sceneRegion: 'Les Fonderies',
-      subLocation: 'La Forge',
-    })
-    expect(instructions).toHaveBeenCalledWith(SHEET.brief)
-    expect(useContextStore.getState().selections).toMatchObject({
-      characters_excerpt: ['Vethraak'],
-      locations_full: ['La Forge'],
-      items_excerpt: ['Marteau'],
-    })
-    expect(useContextStore.getState().selectedRegion).toBe('Les Fonderies')
-  })
-
-  it('lieu libre : une fois la référence obsolète écartée, ni région ni sous-lieu', () => {
-    const { result } = renderHook(() =>
-      usePresetManagement({
-        userInstructions: '',
-        setUserInstructions: instructions,
-        setIsDirty: vi.fn(),
-        setSaveStatus: vi.fn(),
-        toast: vi.fn(),
-      }),
-    )
-    const saved = buildSceneTemplateConfiguration(
-      { ...SHEET, place: { name: 'Sous un pont', entryId: null } },
-      { placeIsEntry: false },
-    )
-    const prepared = preparePresetForApply(
-      {
-        id: 'p',
-        name: 'Scène',
-        icon: '📋',
-        metadata: { created: '', modified: '' },
-        configuration: { ...saved, locations: [] },
-      },
-      { valid: false, warnings: [], obsoleteRefs: ['Sous un pont'] },
-    )
-
-    act(() => result.current.applyPreset(prepared))
-
-    expect(useGenerationStore.getState().sceneSelection).toMatchObject({
-      sceneRegion: null,
-      subLocation: null,
-    })
-    expect(useContextStore.getState().selectedSubLocations).toEqual([])
-  })
-})
-
-const instructions = vi.fn()

@@ -4,58 +4,41 @@ import { E2E_MS } from './timeouts'
 
 test.describe('Sélecteur de contexte', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/?section=edition')
   })
 
   test('le résumé des sélections doit être entièrement visible en bas du panneau', async ({ page }) => {
     await expect(page.getByRole('button', { name: /personnages/i })).toBeVisible({ timeout: E2E_MS.graphField })
     const contextPanel = page.getByTestId('context-selector')
     const checkboxes = contextPanel.locator('input[type="checkbox"]')
+    // La liste du GDD arrive de l'API après le bouton « Personnages » : compter tout de suite voyait 0.
+    await checkboxes.first().waitFor({ state: 'attached', timeout: E2E_MS.graphField }).catch(() => {})
     const count = await checkboxes.count()
     if (count === 0) {
       test.skip(true, 'Aucun personnage dans le GDD - test ignoré')
     }
     const firstCharacter = checkboxes.first()
     await expect(firstCharacter).toBeVisible({ timeout: E2E_MS.short })
-    const firstCharacterRow = firstCharacter.locator('xpath=..')
-    const selectedCharacterName = ((await firstCharacterRow.textContent()) ?? '')
-      .replace(/📄\s*Complet/gi, '')
-      .trim()
+    const label = (await firstCharacter.getAttribute('aria-label')) ?? ''
+    const selectedCharacterName = label.replace(/^Sélectionner\s+/i, '').trim()
     await firstCharacter.click()
-    
-    // Attendre que le résumé apparaisse après sélection
-    const summaryToggle = page.getByTestId('selected-context-summary-toggle')
-    await expect(summaryToggle).toBeVisible({ timeout: E2E_MS.ui })
-    
-    // Vérifier que le résumé est visible (pas tronqué)
-    const summarySection = summaryToggle.locator('xpath=../..')
-    
-    // Vérifier que le bouton "Tout effacer" est visible
-    await expect(page.getByRole('button', { name: /tout effacer/i })).toBeVisible()
 
-    // Développer explicitement le résumé pour vérifier son contenu détaillé
-    await summaryToggle.click()
-    await expect(summaryToggle).toHaveAttribute('aria-expanded', 'true')
-    
-    // Vérifier que le texte "Personnages: 1" est visible
-    await expect(page.getByText(/personnages:\s*1/i)).toBeVisible()
-    
-    // Vérifier que le nom du personnage sélectionné est visible (pas tronqué)
+    // 1c : l'en-tête « CONTEXTE — N FICHE » remplace l'ancien résumé repliable ; « vider » et la
+    // pastille du personnage sélectionné y sont lisibles, sans coupe.
+    const header = contextPanel.getByText(/Contexte — 1 fiche/i)
+    await expect(header).toBeVisible({ timeout: E2E_MS.ui })
+    await expect(contextPanel.getByRole('button', { name: 'vider', exact: true })).toBeVisible()
     if (selectedCharacterName) {
-      await expect(summarySection.getByText(selectedCharacterName, { exact: false })).toBeVisible()
+      await expect(contextPanel.getByText(selectedCharacterName, { exact: true }).first()).toBeVisible()
     }
-    
-    // Vérifier visuellement que le résumé n'est pas coupé
-    // En vérifiant que le bas du résumé est dans le viewport
-    const summaryBounds = await summarySection.boundingBox()
+
+    // L'en-tête (libellé, « vider », pastilles) est entièrement dans la fenêtre : rien n'est coupé.
+    const headerBounds = await header.boundingBox()
     const viewportHeight = page.viewportSize()?.height || 0
-    
-    if (summaryBounds) {
-      // Le bas du résumé doit être visible (pas coupé)
-      expect(summaryBounds.y + summaryBounds.height).toBeLessThanOrEqual(viewportHeight)
-      
-      // Le résumé doit avoir une hauteur raisonnable (pas tronqué)
-      expect(summaryBounds.height).toBeGreaterThan(50) // Au moins 50px de hauteur
+    expect(headerBounds).not.toBeNull()
+    if (headerBounds) {
+      expect(headerBounds.y).toBeGreaterThanOrEqual(0)
+      expect(headerBounds.y + headerBounds.height).toBeLessThanOrEqual(viewportHeight)
     }
   })
 
@@ -66,14 +49,15 @@ test.describe('Sélecteur de contexte', () => {
     })
     const scroll = contextPanel.getByTestId('context-list-scroll')
     const checkboxes = scroll.locator('input[type="checkbox"]')
+    await checkboxes.first().waitFor({ state: 'attached', timeout: E2E_MS.graphField }).catch(() => {})
     const n = await checkboxes.count()
     if (n === 0) {
       test.skip(true, 'Aucun personnage dans le GDD - test ignoré')
     }
     const row = checkboxes.first().locator('xpath=..')
-    await page.getByRole('button', { name: /^Détails$/ }).click()
+    // Section « Éditer » : le panneau Détails est celui de la colonne de droite, ouvert d'office.
     await row.click({ position: { x: 220, y: 14 } })
-    await expect(page.getByText('Sections GDD')).toBeVisible({ timeout: E2E_MS.ui })
+    await expect(page.getByRole('heading', { name: 'Sections GDD' })).toBeVisible({ timeout: E2E_MS.ui })
   })
 })
 

@@ -85,7 +85,7 @@ describe('AdminRoute', () => {
     render(
       <MemoryRouter initialEntries={['/admin']}>
         <Routes>
-          <Route path="/" element={<div>Accueil</div>} />
+          <Route path="/scene" element={<div>Accueil</div>} />
           <Route
             path="/admin"
             element={(
@@ -113,7 +113,7 @@ describe('AdminRoute', () => {
     render(
       <MemoryRouter initialEntries={['/admin']}>
         <Routes>
-          <Route path="/" element={<div>Accueil</div>} />
+          <Route path="/scene" element={<div>Accueil</div>} />
           <Route
             path="/admin"
             element={(
@@ -180,7 +180,7 @@ describe('AdminRoute', () => {
     render(
       <MemoryRouter initialEntries={['/admin']}>
         <Routes>
-          <Route path="/" element={<div>Accueil</div>} />
+          <Route path="/scene" element={<div>Accueil</div>} />
           <Route
             path="/admin"
             element={(

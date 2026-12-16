@@ -10,6 +10,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useAuthStore } from '../../store/authStore'
 import { useContextStore } from '../../store/contextStore'
+import { useGenerationStore } from '../../store/generationStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useTemplateStore } from '../../store/templateStore'
 import * as documentsAPI from '../../api/documents'
@@ -191,6 +192,7 @@ beforeEach(() => {
   useAuthStore.setState(INITIAL_AUTH, true)
   signIn('writer')
   useTemplateStore.getState().reset()
+  useGenerationStore.getState().clearTemplateSession()
   useContextStore.getState().clearSelections()
   useSceneCatalogStore.setState({
     characters: [{ name: 'Korga', data: { notion_page_id: 'page-korga' } }],
@@ -567,6 +569,47 @@ describe('templates', () => {
     expect(document.activeElement).toBe(trigger())
   })
 
+  it('appliqué : ses règles d’abandon de contexte et son nom passent aux générations (journal)', async () => {
+    const rules = {
+      rules_profile: 'light' as const,
+      tolerance: null,
+      mandatory_info: ['dette de Korga'],
+      dialogue_type_overrides: {},
+      schema_version: '1.0',
+    }
+    vi.mocked(templatesAPI.getTemplateApi).mockResolvedValue({
+      ...TEMPLATE,
+      configuration: { ...TEMPLATE.configuration, contextDroppingRules: rules },
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await openFilledScene()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Confrontation/ }))
+
+    await waitFor(() => expect(useGenerationStore.getState().appliedTemplateId).toBe(TEMPLATE.id))
+    expect(useGenerationStore.getState()).toMatchObject({
+      appliedTemplateName: 'Confrontation',
+      contextDroppingRulesOverlay: rules,
+    })
+  })
+
+  it('un template sans règles retire celles du template appliqué avant lui', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await openFilledScene()
+    useGenerationStore.getState().setContextDroppingRulesOverlay({
+      rules_profile: 'light',
+      tolerance: null,
+      mandatory_info: ['ancien'],
+      dialogue_type_overrides: {},
+      schema_version: '1.0',
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: /Confrontation/ }))
+
+    await waitFor(() => expect(useGenerationStore.getState().appliedTemplateId).toBe(TEMPLATE.id))
+    expect(useGenerationStore.getState().contextDroppingRulesOverlay).toBeNull()
+  })
+
   it('refusé à la confirmation : fiche inchangée', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await openFilledScene()
@@ -576,6 +619,7 @@ describe('templates', () => {
 
     await waitFor(() => expect(confirm).toHaveBeenCalled())
     expect(sheet()).toBe(before)
+    expect(useGenerationStore.getState().appliedTemplateId).toBeNull()
   })
 
   it('scène changée pendant la lecture du template : rien ne s’applique', async () => {

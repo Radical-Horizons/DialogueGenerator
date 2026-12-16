@@ -38,6 +38,18 @@ describe('bringCardSpanToWriteTier — la carte et son emplacement ensemble dans
     expect(setCenter).toHaveBeenCalledWith(710, 250, { zoom: 1, duration: 0 })
   })
 
+  it('zoomée au-delà de 100 % : recule jusqu’à faire tenir la carte et l’emplacement, jamais sous 100 %', () => {
+    const fits = mount({ x: 0, y: 0, zoom: 1.95 })
+    bringCardSpanToWriteTier('START', 0, 820)
+    const [, , fitted] = fits.mock.calls[0]
+    expect(fitted.zoom).toBeGreaterThan(1)
+    expect(820 * fitted.zoom).toBeLessThanOrEqual(1000)
+
+    const floor = mount({ x: 0, y: 0, zoom: 1.95 })
+    bringCardSpanToWriteTier('START', 0, 1200)
+    expect(floor).toHaveBeenCalledWith(300 + 480, 250, { zoom: 1, duration: 0 })
+  })
+
   it('plus large que la vue : la carte à la marge gauche', () => {
     const setCenter = mount({ x: 0, y: 0, zoom: 1 })
     bringCardSpanToWriteTier('START', 0, 1200)

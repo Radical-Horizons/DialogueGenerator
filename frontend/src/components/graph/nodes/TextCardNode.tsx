@@ -190,15 +190,14 @@ const writtenOutcomesOf = (choice: TextCardChoice, absentTargets: readonly strin
   TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOutcomeWritten(choice[field], absentTargets))
 
 /**
- * « À ÉCRIRE » d'une réponse sans test ou d'une ligne d'issue ouvre l'emplacement à écrire
- * (`openCardWriteSlot`, story 20.11 lot B) ; « 4 ISSUES » garde le panneau de génération (lot D).
+ * « À ÉCRIRE » ouvre l'emplacement à écrire (`openCardWriteSlot`, story 20.11) : celui de la
+ * réponse sans test, de la ligne d'issue, ou le groupe des issues vides (« 4 ISSUES », lot D).
  * Texte seul pour qui ne peut pas écrire.
  */
 function ToWrite({
   nodeId,
   choiceIndex,
   outcome,
-  opensSlot,
   label,
   readOnly,
   style,
@@ -207,8 +206,6 @@ function ToWrite({
   choiceIndex: number
   /** Issue seule à écrire (ligne d'issue, story 20.8 lot B) ; absente : toutes les issues vides. */
   outcome?: TestOutcomeHandle
-  /** Faux : « 4 ISSUES », qui garde le panneau de génération. */
-  opensSlot: boolean
   label: string
   readOnly: boolean
   style?: CSSProperties
@@ -231,8 +228,7 @@ function ToWrite({
       title={label}
       onClick={(event) => {
         event.stopPropagation()
-        if (opensSlot) openCardWriteSlot(nodeId, choiceIndex, outcome ?? null)
-        else useGraphViewStore.getState().openAIGeneration(nodeId, choiceIndex, outcome)
+        openCardWriteSlot(nodeId, choiceIndex, outcome ?? null)
       }}
       onKeyDown={stopPropagation}
       style={{
@@ -298,7 +294,6 @@ function OutcomeRows({
         <ToWrite
           nodeId={nodeId}
           choiceIndex={index}
-          opensSlot={false}
           readOnly={readOnly}
           label={`Écrire les 4 issues de la réponse ${num}`}
         />
@@ -342,7 +337,6 @@ function OutcomeRows({
                 nodeId={nodeId}
                 choiceIndex={index}
                 outcome={outcome.handleId}
-                opensSlot
                 readOnly={readOnly}
                 label={`Écrire l’issue ${outcome.label} de la réponse ${num}`}
                 style={{ color: redesignText.muted }}
@@ -1187,7 +1181,6 @@ function ReadBody({ nodeId, data, readOnly }: { nodeId: string; data: TextCardDa
                   <ToWrite
                     nodeId={nodeId}
                     choiceIndex={index}
-                    opensSlot={!choiceHasNonemptyTest(choice)}
                     readOnly={readOnly}
                     label={`Écrire ${toWriteName} de la réponse ${String(index + 1).padStart(2, '0')}`}
                   />

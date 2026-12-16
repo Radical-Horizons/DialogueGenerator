@@ -273,7 +273,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
         undoStack: [],
         redoStack: [],
       })
-      useGraphViewStore.getState().closeAIGeneration()
+      useGraphViewStore.getState().clearWriteSlotRequest()
       useGraphViewStore.getState().clearFocus()
     })
 
@@ -441,7 +441,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
         choiceIndex: 1,
         outcome: 'failure',
       })
-      expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
+      expect(useGraphViewStore.getState().writeSlotRequest).toBeNull()
       useWriteSlotStore.getState().reset()
     })
 

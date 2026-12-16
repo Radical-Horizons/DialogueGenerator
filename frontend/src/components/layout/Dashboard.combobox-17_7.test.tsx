@@ -2,30 +2,27 @@ import type { ReactNode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
-import { useGenerationStore } from '../../store/generationStore'
-import { useGenerationActionsStore } from '../../store/generationActionsStore'
 import { useContextStore } from '../../store/contextStore'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
 
-vi.mock('../../store/generationStore')
-vi.mock('../../store/generationActionsStore')
 vi.mock('../../store/contextStore')
 vi.mock('../../store/contextConfigStore', () => ({
   useContextConfigStore: vi.fn(() => ({
     loadDefaultConfig: vi.fn().mockResolvedValue(undefined),
   })),
 }))
-vi.mock('../../store/graphStore', () => ({
-  useGraphStore: vi.fn(() => ({
+vi.mock('../../store/graphStore', () => {
+  const state = {
     selectedNodeId: null,
     nodes: [],
     isGenerating: false,
-  })),
-}))
-
-vi.mock('../generation/GenerationPanel', () => ({
-  GenerationPanel: () => <div data-testid="generation-panel">Generation Panel</div>,
-}))
+    dialogueMetadata: { title: 'Nouveau Dialogue', node_count: 0, edge_count: 0 },
+    documentId: null,
+  }
+  return {
+    useGraphStore: vi.fn((selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state)),
+  }
+})
 vi.mock('../graph/GraphEditor', () => ({
   GraphEditor: () => <div data-testid="graph-editor">Graph Editor</div>,
 }))
@@ -39,8 +36,6 @@ vi.mock('../../api/unityDialogues', () => ({
   previewUnityDialogue: vi.fn(),
 }))
 
-const mockUseGenerationStore = vi.mocked(useGenerationStore)
-const mockUseGenerationActionsStore = vi.mocked(useGenerationActionsStore)
 const mockUseContextStore = vi.mocked(useContextStore)
 
 function Wrapper({ children }: { children: ReactNode }) {
@@ -52,7 +47,7 @@ function Wrapper({ children }: { children: ReactNode }) {
  * Cette suite rend `Dashboard` seul : elle change donc de section par le store
  * partagé. Le clic sur les libellés est couvert par `Header.section-nav.test.tsx`.
  */
-async function goToSection(tab: 'generation' | 'edition' | 'graph') {
+async function goToSection(tab: 'edition' | 'graph') {
   await act(async () => {
     useUiLayoutStore.getState().setCenterPanelTab(tab)
   })
@@ -62,34 +57,12 @@ describe('Dashboard — 17.7 sélecteur de dialogue dans toolbar', () => {
   let Dashboard: typeof import('./Dashboard').Dashboard
 
   beforeEach(async () => {
-    // La section active est un etat de store partage : chaque test repart de 1c.
-    useUiLayoutStore.getState().setCenterPanelTab('generation')
+    // Section Graphe au montage : la colonne Éditer se monte au changement de section,
+    // dans le conteneur déjà dimensionné (mesure de `useNarrowInlineSize`).
+    useUiLayoutStore.getState().setCenterPanelTab('graph')
     vi.clearAllMocks()
     Dashboard = (await import('./Dashboard')).Dashboard
 
-    mockUseGenerationStore.mockReturnValue({
-      rawPrompt: '',
-      tokenCount: 0,
-      promptHash: null,
-      isEstimating: false,
-      unityDialogueResponse: null,
-      sceneSelection: {
-        characterA: null,
-        characterB: null,
-        sceneRegion: null,
-        subLocation: null,
-      },
-      dialogueStructure: ['', '', '', '', '', ''] as [string, string, string, string, string, string],
-      systemPromptOverride: null,
-      setDialogueStructure: vi.fn(),
-      setSystemPromptOverride: vi.fn(),
-      setRawPrompt: vi.fn(),
-      setSceneSelection: vi.fn(),
-      setUnityDialogueResponse: vi.fn(),
-      tokensUsed: null,
-      setTokensUsed: vi.fn(),
-      clearGenerationResults: vi.fn(),
-    } as ReturnType<typeof useGenerationStore>)
 
     mockUseContextStore.mockReturnValue({
       selections: {
@@ -107,19 +80,6 @@ describe('Dashboard — 17.7 sélecteur de dialogue dans toolbar', () => {
       toggleCommunity: vi.fn(),
       clearSelections: vi.fn(),
     } as ReturnType<typeof useContextStore>)
-
-    mockUseGenerationActionsStore.mockReturnValue({
-      actions: {
-        handleGenerate: null,
-        handlePreview: null,
-        handleExportUnity: null,
-        handleReset: null,
-        isLoading: false,
-        isDirty: false,
-        saveStatus: 'saved',
-        draftLastSavedAt: null,
-      },
-    } as ReturnType<typeof useGenerationActionsStore>)
   })
 
   it('narrow: onglet Édition de Dialogues — colonne liste absente, combobox présent', async () => {

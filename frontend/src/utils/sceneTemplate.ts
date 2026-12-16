@@ -1,8 +1,8 @@
 /**
  * Fiche de scène ↔ configuration de template (fonctions pures).
  *
- * Un template gardé depuis la fiche a la forme de ceux de la page Générer, qui le
- * recharge : `characters[0]` est le PJ, le lieu est dans `subLocation` ou `region`.
+ * Un template gardé depuis la fiche garde la forme historique des templates (celle de l'ancienne
+ * page Générer) : `characters[0]` est le PJ, le lieu est dans `subLocation` ou `region`.
  * Il garde distribution, lieu, brief et fiches liées ; ni tons ni profil.
  */
 import type { ContextSelection } from '../types/api'
@@ -19,7 +19,7 @@ import {
 } from './sceneSheet'
 import { isForbiddenNpc, isPlayableCharacter } from './sceneDramatis'
 
-/** Où le sélecteur de la page Générer range un lieu : région, et sous-lieu éventuel. */
+/** Où la configuration d'un template range un lieu : région, et sous-lieu éventuel. */
 export interface GeneratorPlace {
   region: string
   subLocation?: string

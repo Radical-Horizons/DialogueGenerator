@@ -4,6 +4,7 @@
  */
 import { useGraphStore } from '../../../store/graphStore'
 import {
+  firstOpenTarget,
   slotChildPosition,
   useWriteSlotStore,
   type WriteSlotGeneration,
@@ -29,27 +30,50 @@ export function errorReason(error: NonNullable<WriteSlotGeneration['error']>): s
   return ERROR_REASONS[error.code] ?? 'ÉCHEC DE LA GÉNÉRATION'
 }
 
-/** « SUITE · RÉP. 01 », « RÉUSSITE · RÉP. 01 ». */
-export function cardSlotLabel(target: Pick<WriteSlotTarget, 'choiceIndex' | 'outcome'>): string {
+/** « SUITE · RÉP. 01 », « RÉUSSITE · RÉP. 01 », « 4 ISSUES · RÉP. 01 » (`group`). */
+export function cardSlotLabel(target: Pick<WriteSlotTarget, 'choiceIndex' | 'outcome'>, group = false): string {
   if (target.choiceIndex === null) return 'SUITE'
   const num = String(target.choiceIndex + 1).padStart(2, '0')
+  if (group) return `4 ISSUES · RÉP. ${num}`
   const outcome = TEST_RESULT_EDGE_CONFIG.find(({ handleId }) => handleId === target.outcome)
   return `${outcome ? outcome.shortLabel : 'SUITE'} · RÉP. ${num}`
 }
 
+/** Rien à écrire : ni réponse ouverte, ni issue vide, ni suite libre. */
+export const NOTHING_TO_WRITE_MESSAGE = 'Rien à écrire sur cette réplique'
+
 /**
- * « À ÉCRIRE » d'une réponse sans test ou d'une ligne d'issue : l'emplacement s'ouvre à droite de
- * la carte, seule sélectionnée, vue au palier « écrire ».
+ * « Générer nœud », CTRL+G, « Générer » du menu de carte (lot D) : l'emplacement de la carte sur sa
+ * première cible ouverte ; faux s'il n'y en a aucune.
  */
-export function openCardWriteSlot(nodeId: string, choiceIndex: number, outcome: TestOutcomeHandle | null): void {
+export function openFirstOpenSlot(nodeId: string): boolean {
+  const target = firstOpenTarget(nodeId)
+  if (!target) return false
+  openCardWriteSlot(nodeId, target.choiceIndex, target.outcome)
+  return true
+}
+
+/**
+ * « À ÉCRIRE » d'une réponse sans test, d'une ligne d'issue ou de « 4 ISSUES » (issue nulle d'une
+ * réponse testée : emplacement de groupe) : l'emplacement s'ouvre à droite de la carte, seule
+ * sélectionnée, vue au palier « écrire ».
+ */
+export function openCardWriteSlot(nodeId: string, choiceIndex: number | null, outcome: TestOutcomeHandle | null): void {
   const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
   const speaker = typeof node?.data?.speaker === 'string' ? node.data.speaker : ''
   useWriteSlotStore.getState().openGraphSlot({ parentNodeId: nodeId, choiceIndex, outcome, speaker })
   useGraphStore.getState().setSelectedNode(nodeId)
+  bringCardSlotIntoView(nodeId, choiceIndex, outcome)
+}
+
+/** La carte et son emplacement, ensemble dans la vue au palier « écrire ». */
+export function bringCardSlotIntoView(nodeId: string, choiceIndex: number | null, outcome: TestOutcomeHandle | null): void {
+  const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
   if (!node) {
     bringCardToWriteTier(nodeId)
     return
   }
+  const speaker = typeof node.data?.speaker === 'string' ? node.data.speaker : ''
   // L'emplacement est dans la colonne suivante : la carte et lui, ensemble dans la vue.
   const { left } = cardSlotOffset(node.position, [{ parentNodeId: nodeId, choiceIndex, outcome, speaker }])
   const from = Math.min(0, left)

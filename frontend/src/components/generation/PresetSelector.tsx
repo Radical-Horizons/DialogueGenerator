@@ -20,7 +20,7 @@ import {
 import { generationPanelChrome } from '../../theme/responsiveChrome';
 import { TOUCH_TARGET_MIN_PX } from '../../constants';
 import { useToast, SaveStatusIndicator, ConfirmDialog } from '../shared';
-import { useGenerationPanelNarrow } from './GenerationPanelNarrowContext';
+import { useTemplatesNarrow } from './TemplatesNarrowContext';
 import { TemplateCreatorModal } from './TemplateCreatorModal';
 import { TemplateEditorModal } from './TemplateEditorModal';
 import { PrebuiltTemplateModal } from './PrebuiltTemplateModal';
@@ -127,7 +127,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
   onAbGraphOpened,
 }) => {
   const manage = mode === 'manage';
-  const isNarrow = useGenerationPanelNarrow();
+  const isNarrow = useTemplatesNarrow();
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable;
   // Un invité consulte : proposer une action que le serveur refusera serait une
   // promesse que l'écran ne peut pas tenir.

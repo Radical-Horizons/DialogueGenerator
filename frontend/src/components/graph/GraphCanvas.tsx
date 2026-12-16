@@ -731,9 +731,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       return
     }
     if (dropOutcome) {
-      // L'issue tirée seule (story 20.8 lot B) : le panneau en dit le coût avant.
+      // L'issue tirée seule (story 20.8 lot B) : son emplacement, dans la vue Graphe de la scène.
       setDropChoiceMenu(null)
-      useGraphViewStore.getState().openAIGeneration(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome)
+      useGraphViewStore.getState().requestWriteSlot(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome)
       return
     }
     try {

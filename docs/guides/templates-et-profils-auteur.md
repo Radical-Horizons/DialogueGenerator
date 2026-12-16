@@ -247,10 +247,9 @@ marketplace, erreurs non typées dans les deux routeurs.
 | Suggestions et relation `team` | `tests/api/test_templates_suggestions.py` |
 | A/B | `tests/api/test_templates_ab_test.py` |
 | Migrations navigateur | `frontend/src/utils/migrateLocal*.test.ts` |
-| Onglets et tiroir | `frontend/src/components/generation/__tests__/` |
 | Écran Profils d'auteur, éditeur de voix | `frontend/src/components/profiles/*.test.tsx`, `e2e/author-profiles.spec.ts` |
 | Éditeur de template qui s'enregistre seul | `frontend/src/__tests__/TemplateEditorModal.test.tsx` |
 
-⚠️ `frontend/src/components/generation/__tests__/GenerationPanel.integration.test.tsx` est
-**exclu** de la config Vitest et rouge indépendamment de ce chantier. Ce qu'il couvrait — flux
-SSE, brouillon `localStorage`, chargement de preset — n'a donc aucun filet actif.
+La page Générer et ses tests (`GenerationPanel.integration.test.tsx` compris) sont retirés en 20.11 lot D :
+flux SSE et reprise de l'emplacement à écrire sont couverts par `frontend/src/store/writeSlotStore*.test.ts` et
+`e2e/write-slot-streaming.spec.ts`, l'application d'un template à la scène par `e2e/templates-apply.spec.ts`.

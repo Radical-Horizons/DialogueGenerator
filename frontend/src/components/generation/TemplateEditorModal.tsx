@@ -27,7 +27,7 @@ import { ContextDroppingRulesEditor } from '../graph/ContextDroppingRulesEditor'
 import { useTemplateStore } from '../../store/templateStore'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsGuest } from '../../store/authSelectors'
-import { useGenerationPanelNarrow } from './GenerationPanelNarrowContext'
+import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
 import { getErrorMessage } from '../../types/errors'
@@ -109,7 +109,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const isNarrow = useGenerationPanelNarrow()
+  const isNarrow = useTemplatesNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
   const type = isNarrow ? modalTypography.narrow : modalTypography.comfortable
   const toast = useToast()

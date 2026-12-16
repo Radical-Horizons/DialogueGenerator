@@ -443,7 +443,7 @@ export interface UnityDialoguesPathResponse {
 // Unity Dialogue
 /**
  * Effort de raisonnement (GPT-5.6 / GPT-6.x) — miroir du Literal backend défini dans
- * `api/schemas/dialogue.py`. Inclut `max`, que le sélecteur de GenerationPanel propose.
+ * `api/schemas/dialogue.py`. Inclut `max`.
  */
 export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
