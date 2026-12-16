@@ -1,7 +1,7 @@
 # Conversations IA — étude de faisabilité et architecture back-end
 
 *Étude du 2026-11-19, mesures sur `gpt-6.2-sol`. Spec d'implémentation :
-`_bmad-output/implementation-artifacts/spec-ai-conversation-noeud-dialogue.md`.*
+`_bmad-output/backlog/story-ai-conversation-noeud-dialogue-plan.md`.*
 
 ## Verdict
 

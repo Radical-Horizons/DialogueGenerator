@@ -85,5 +85,5 @@ Hooks DOM : voir `frontend_testing.md` (callback ref 17.8, `style.width` en RTL)
 - `frontend/src/hooks/useNarrowInlineSize.ts`, `useViewportMode.ts`, `useMobileShellKeyboardComfort.ts`
 - `frontend/src/components/layout/Dashboard.tsx`, `NarrowOverlayDrawer.tsx`
 - `frontend/src/components/graph/GraphEditorHeader.tsx`, `graphViewportInteraction.ts`
-- Spec produit : `_bmad-output/planning-artifacts/ux-design-specification/responsive-design-accessibility.md`
-- Epic : `_bmad-output/planning-artifacts/epics/epic-17.md`
+- Spec produit : `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md`
+- Epic : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md`

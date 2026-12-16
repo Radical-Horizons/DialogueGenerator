@@ -77,7 +77,7 @@
 **Workflow**: `document-project`  
 **Status**: ✅ Completed  
 **Output File**: `docs/index.md`  
-**Workflow Status File**: `_bmad-output/planning-artifacts/bmm-workflow-status.yaml`
+**Workflow Status File**: `_bmad-output/initiative-dialoguegenerator/bmm-workflow-status.yaml`
 
 ---
 

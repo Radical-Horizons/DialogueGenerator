@@ -263,6 +263,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "20-15-retrait-du-panneau-de-droite"
+notes = ["Note du tableau v6 : à date : un mois d'usage et compteur à zéro, ou décision de l'auteur."]
 
 [[entry]]
 id = 16
@@ -299,6 +300,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "20-18-telephone-tactile-et-petits-gestes"
+notes = ["Note du tableau v6 : intègre 18-10 (édition in situ au tactile, abandonnée dans l'epic 18)."]
 
 [[entry]]
 id = 19
@@ -331,7 +333,8 @@ title = "Notes d'intention — expérience mesurée — 1 session"
 description = "savoir si l'IA peut noter son intention au moment où elle écrit, afin d'avoir un « pourquoi » fiable plutôt qu'une reconstruction. (FR144, option C de docs/architecture/conversations-ia.md)\n\nCritères d'origine (epic-20.md, v6) :\n\n**En tant qu'** auteur, **je veux** savoir si l'IA peut noter son intention au moment où elle écrit, **afin d'**avoir un\n« pourquoi » fiable plutôt qu'une reconstruction. (FR144, option C de `docs/architecture/conversations-ia.md`)\n\nAprès 20.17 : l'intention se range dans le journal d'édition, que 20.17 livre.\n\n- **Given** 20 suites générées avec et sans champ d'intention (≈ 100–200 tokens de plus, ≈ 0,001–0,002 $ par nœud),\n  **When** un juge les note à l'aveugle comme pour le choix de GPT-6.2 Sol, **Then** l'intention n'est activée par\n  défaut que si la qualité ne baisse pas ; elle est alors rangée dans le journal d'édition (A12), jamais exportée, et\n  montrée en tête du tiroir Discussion comme « intention déclarée à la génération ».\n- À TRANCHER AVEC L'AUTEUR (non urgent) : qui juge et à quel seuil. Recommandation : juge LLM à l'aveugle puis\n  relecture d'un échantillon par l'auteur ; activation si la moyenne ne baisse pas de plus de 0,3 point sur 10.\n\n---\n\n### Chemin critique et tailles\n\n| Bloc | Sessions | Peut commencer |\n|---|---|---|\n| Tranche 1 (20.1–20.3) | ≈ 5 | **maintenant** |\n| Tranche 1 bis (18.4 reste, 18.8, 18.5a) | ≈ 3,5 | **maintenant**, en parallèle de la tranche 1 |\n| Tranche 2 (20.4–20.10, 20.24, 20.25, 20.26, 20.27, et 18.5b, 18.6, 18.7, 18.9, 18.11) | ≈ 37 | après la tranche 1 bis **et** 20.2 ; 20.4 dès la fin de 20.1 ; 18.5b après 20.6 et 20.7 |\n| Tranche 3 (20.11–20.15, 20.21, 20.22) | ≈ 20 | après 20.6, 20.8, 20.25, 20.26 et 20.27 ; 20.21 : PR #103 déjà fusionnée |\n| Tranche 4 (20.16–20.20, 20.23) | ≈ 14,5 | après 20.3 ; 20.17 après 20.11 et 20.21 ; 20.23 après 20.17 (l'intention se range dans le journal) ; 20.20 après 20.4, 20.5, 20.6 et 20.16 |\n\nChemin critique : tranche 1 → tranche 2 → tranche 3 → tranche 4 ≈ **77 sessions** (≈ 74 si 20.4 se fait pendant la\ntranche 1), la tranche 1 bis se faisant pendant la tranche 1. Écart avec les 57 de la première rédaction : stories\najoutées (20.24 Jouer, 20.25 Contexte / Fiches / palette), 20.4 portée à 3 sessions (interface de la fiche), 20.14 à\n2,5 (relecture « langue »), 20.19 à 1,5 (renommage) ; 18.4 réduite à son reste. Le 2026-11-28, les réponses de l'auteur à\nl'audit de la maquette ajoutent ≈ 13 sessions : travaux serveur et moteur (20.8 +1, 20.11 +2, 20.12 +2, 20.24 +1,5),\nfonctions actuelles gardées (20.25 +0,5), stories 20.26 et 20.27 (+6). Les tailles sont des estimations, à recaler\naprès les deux premières stories.\n\n**Par où commencer (trois sessions en parallèle, sans fichier commun)** : 20.2 (la preuve de fluidité décide du plan\nB), 20.1 (conversion et fixtures d'export) et 18.4 (reste à faire de l'annulation). Puis 18.8, 20.3, 18.5a, et 20.4\ndès la fin de 20.1.\n\n### Garde-fous\n\n1. **Inventaire avant suppression** : aucun écran ni panneau retiré sans sa ligne cochée dans README § 13.\n2. **Export golden en CI** à chaque PR (fixtures 20.1), plus contrôle local sur les 36 dialogues avant chaque tranche.\n3. **Preuve UI** de chaque story par parcours réel (créer une scène, écrire, générer, jouer), pas seulement par tests\n   unitaires.\n4. **Une tranche = au plus quelques PR fusionnables** ; pas de branche longue (leçon de `refonte-ui-2026`, 54 commits\n   d'avance).\n5. **Réversibilité** : panneau de droite derrière un drapeau jusqu'à 20.15 ; redisposition LR réversible (layout)."
 verify = "l'intention n'est activée par défaut que si la qualité ne baisse pas ; elle est alors rangée dans le journal d'édition (A12), jamais exportée, et montrée en tête du tiroir Discussion comme « intention déclarée à la génération »"
 covers = ["R23"]
-after = []
+after = [17]
 hitl = false
 risk = "low"
 v6_key = "20-23-notes-dintention-experience-mesuree-fr144"
+notes = ["Note du tableau v6 : après 20-17."]

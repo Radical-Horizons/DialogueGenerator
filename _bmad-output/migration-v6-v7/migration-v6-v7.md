@@ -1,7 +1,7 @@
 ---
 type: migration
 title: Migration des artefacts BMAD 6 vers BMAD 7 (initiative et arbre de tickets)
-status: approved
+status: done
 created: 2026-12-16
 ---
 
@@ -193,18 +193,211 @@ Les autres fichiers d'implémentation vont dans l'épic qu'ils concernent :
    (`bmad-agent-po`) remplace sprint-planning et correct-course.
 3. **T2** (`npm run test:premerge`), puis PR vers `main`.
 
-## Vérification (rempli après exécution)
+## Compte rendu d'exécution (2026-12-16)
 
-Les 14 points du `checklist` de la migration seront cochés ici avec leur résultat :
+Commits : `a7f098a62` (307 renommages seuls, contenu v6 intact, pour que `git log --follow` suive chaque fichier)
+puis `7973fbeea` (arbre, plans, enveloppes, chemins réécrits). Script rejouable gardé hors dépôt ; la sauvegarde
+`.v6-v7-migration-backup-20261216-1515/` reste en place, à supprimer par toi quand tu veux (git a aussi l'état v6).
 
-- `tickets.py status` sort en 0 ;
-- 197 stories retrouvées, dont 12 en backlog ;
-- `find` résout chaque plan attendu ;
-- les chemins vivants se résolvent ;
-- la sauvegarde est complète et jamais commitée ;
-- …
+### Arbre obtenu
 
-## Annexe — épics et entrées
+`uv run _bmad/method/scripts/tickets.py --project-root <racine> status initiative-dialoguegenerator` : sortie 0,
+205 tickets — 157 done, 4 dropped, 44 à faire. `next` propose 20.12 en premier.
+
+| Épic (dossier) | done | dropped | à faire |
+|---|---|---|---|
+| `epic-infrastructure-setup-brownfield` | 18 | 0 | 0 |
+| `epic-amelioration-et-peaufinage-de-la` | 17 | 0 | 0 |
+| `epic-editeur-de-graphe-de-dialogues` | 14 | 0 | 0 |
+| `epic-gestion-du-contexte-narratif-gdd` | 11 | 0 | 0 |
+| `epic-validation-et-assurance-qualite` | 14 | 0 | 0 |
+| `epic-export-et-integration-unity` | 6 | 0 | 0 |
+| `epic-templates-et-reutilisabilite` | 11 | 0 | 0 |
+| `epic-collaboration-et-controle-d-acces` | 10 | 0 | 0 |
+| `epic-gestion-des-dialogues-et-recherche` | 9 | 0 | 0 |
+| `epic-variables-et-integration-systemes-de-jeu` | 6 | 0 | 0 |
+| `epic-implementation-adr-008-pipeline` | 6 | 0 | 0 |
+| `epic-experience-mobile-et-responsive-web` | 11 | 0 | 0 |
+| `epic-edition-in-situ-du-dialogue-dans-le` | 8 | 4 | 0 |
+| `epic-refonte-scene-une-scene-un-texte-trois` | 16 | 0 | 12 |
+| `epic-gestion-de-session-et-sauvegarde` | 0 | 0 | 6 |
+| `epic-onboarding-et-guidance` | 0 | 0 | 11 |
+| `epic-experience-utilisateur-et-workflow` | 0 | 0 | 3 |
+| `epic-monitoring-et-analytics` | 0 | 0 | 2 |
+| `epic-accessibilite` | 0 | 0 | 4 |
+| `epic-rlm-context-selector-selection` | 0 | 0 | 6 |
+
+L'epic 19 (`epic-canvas-first-surfaces-a-la-demande`) est `dropped` et n'a aucune entrée. Ordre de build de
+`tickets/tickets.toml` : épics clos par numéro, puis l'epic 20 (prioritaire), puis les épics 10 à 15.
+
+### Décisions prises pendant l'exécution (en plus de Q1–Q10)
+
+- **0.10 « OpenRouter »** : absente du tableau v6, mais livrée (commit `0d9e40f43`, release v1.8.3) par la spec isolée
+  `spec-openrouter-aion-models` (done) : cette spec est devenue son plan au lieu d'aller dans `backlog/`.
+- **0.9.1–0.9.4 (« Production readiness »)** : présentes dans `epic-00-9.md` mais jamais suivies au tableau. Close
+  `done` **par déduction** (épic 0 clos, application en production) ; plan minimal qui le dit. À rouvrir si besoin.
+- **0.11, 0.12, 0.13** : fichiers de build 0-11, 0-12 et 0-10 (« tests à 4 résultats ») sans titre « Story » dans
+  `epic-00.md` (le titre 0.10 y désigne OpenRouter) : entrées écrites depuis les fichiers.
+- **6.11, 6.12** : les clés `6-1-1` et `6-1-2` deviennent les ids `11` et `12` (règle du tiret de la migration) ;
+  6.1 n'a plus de fichier de build, plan minimal `done`.
+- **0.55** : la story 0.5.5 devient l'id `55` (même règle).
+- **18.5** : découpée en 18.5a / 18.5b, pas d'entrée (noté dans l'épic 18).
+
+### Signalements
+
+- 6-1-1-creer-templates-custom-generation-dialogue-fr55 : au tableau sans titre « Story » dans l'épic, entrée écrite depuis le tableau
+- 6-1-2-filtrer-templates-nom-categorie-contexte-fr55 : au tableau sans titre « Story » dans l'épic, entrée écrite depuis le tableau
+- Story 18.5 découpée (5a/5b) : pas d'entrée, notée dans l'épic
+- 0-11-header-refactoring-ui-consolidation.md : aucun titre « Story » correspondant dans epic-00.md ; entrée 0.11 écrite depuis le fichier
+- 0-12-ui-refactoring-generation-panel-sliders-tooltips.md : aucun titre « Story » correspondant dans epic-00.md ; entrée 0.12 écrite depuis le fichier
+- 0-10-tests-4-resultats-critiques.md : aucun titre « Story » correspondant dans epic-00.md ; entrée 0.13 écrite depuis le fichier
+- 0.10 OpenRouter : plan = spec-openrouter-aion-models (done, commit 0d9e40f43)
+- 0.91 « Correction bugs comportement (nodes qui changent de place, e » : jamais suivie en v6, close done par déduction (app en production)
+- 0.92 « Vérification fluidité UX et correction friction points » : jamais suivie en v6, close done par déduction (app en production)
+- 0.93 « Refactorisation code critique si nécessaire » : jamais suivie en v6, close done par déduction (app en production)
+- 0.94 « Organisation application pour mise en ligne (deployment read » : jamais suivie en v6, close done par déduction (app en production)
+- 1.1 : done sans fichier de build, plan minimal
+- 1.2 : done sans fichier de build, plan minimal
+- 1.3 : done sans fichier de build, plan minimal
+- 1.5 : done sans fichier de build, plan minimal
+- 1.8 : done sans fichier de build, plan minimal
+- 1.9 : done sans fichier de build, plan minimal
+- 1.13 : done sans fichier de build, plan minimal
+- 6.1 : done sans fichier de build, plan minimal
+- épic 9 : rétro done au tableau, aucun fichier
+- backlog/story-profils-auteur-serveur : statut in-review conservé (voir plan, possiblement en retard)
+- backlog/story-refonte-ui-phases-4-8 : statut in-progress conservé (voir plan, possiblement en retard)
+- backlog/story-templates-objet-unique-statut-visibilite : statut draft conservé (voir plan, possiblement en retard)
+- backlog/story-ui-colonne-generation-onglets-tiroir : statut in-review conservé (voir plan, possiblement en retard)
+
+### Bases (`baseline_revision`) manquantes : 94 plans
+
+Jamais déduites de HEAD (règle de la migration) ; ce sont les fichiers de build v6 les plus anciens.
+
+| Où | Plans sans base |
+|---|---|
+| `epic-editeur-de-graphe-de-dialogues` | 14 |
+| `epic-validation-et-assurance-qualite` | 14 |
+| `epic-infrastructure-setup-brownfield` | 13 |
+| `epic-gestion-du-contexte-narratif-gdd` | 11 |
+| `epic-experience-mobile-et-responsive-web` | 11 |
+| `epic-amelioration-et-peaufinage-de-la` | 10 |
+| `epic-export-et-integration-unity` | 6 |
+| `epic-variables-et-integration-systemes-de-jeu` | 6 |
+| `epic-implementation-adr-008-pipeline` | 6 |
+| `backlog` | 3 |
+
+### Ce qui reste en place
+
+`test-artifacts/`, `test-design-epic-all.md`, `test-design-review.md`, `automation-summary-epic-00.md` (TEA),
+`project-context.md` (`bmad-project-context` propose de l'absorber), `analysis/` et `excalidraw-diagrams/` (non
+reconnus par la migration : les ranger est ton choix).
+
+### Chemins hors du store
+
+La migration elle-même n'édite rien hors du store. Dans cette même PR, je mets à jour à part nos propres fichiers :
+22 fichiers de docs, de règles et de commentaires de tests, `loop-stories` et `CLAUDE.md`. Je ne touche pas aux
+skills de l'éditeur (`bmad-loop-*`, `bmad-testarch-*`, `bmod-bmad-loop`), qui citent `sprint-status.yaml` de
+façon générique.
+
+### Checklist
+
+| # | Point | Résultat |
+|---|---|---|
+| 1 | Chaque fichier v6 placé ou laissé en place avec sa raison | ✅ 307/307 fichiers placés ; laissés en place : voir plus haut |
+| 2 | Dossiers de documents gardés, fichier principal à leur nom, `backlog/` et `archive/` créés | ✅ prd, architecture, ux-design-specification, brief ; `archive/.gitkeep` |
+| 3 | Versions datées toutes présentes | ✅ 3 rapports de readiness + clarifications, rien archivé (Q8) |
+| 4 | `tickets.py status` sort en 0 ; comptes égaux au tableau | ✅ 198 clés v6 hors épics et rétros = 197 stories (205 entrées, dont 8 non suivies en v6 : 0.10, 0.11–0.13, 0.91–0.94) + la dette e2e (`backlog/`) ; backlog : 44 + 1 = 45, comme au tableau |
+| 5 | Une entrée par story, un plan par story construite, aucun fichier de story d'épic | ✅ 161 plans joints à 161 tickets ; 11 plans de backlog joints par nom de fichier ; aucun `story-*.md` dans les épics |
+| 6 | Type de build et statut mappé sur chaque plan ; rien en `built` ; bases manquantes listées | ✅ feature 148, refactor 13, bugfix 8, chore 3 ; 0 `built` ; 94 bases manquantes ; rétros avec `epic`, sans verdict ni type |
+| 7 | `covers` cohérents ; chaque exigence a une entrée | ⚠️ aucun id orphelin ; **FR75** (limites de coût par équipe, V1.5+) et **FR95** (sauvegarde continue, livrée via ADR-006 sans story) n'ont aucune entrée, déjà le cas en v6 |
+| 8 | Aucun dossier de spec pré-release | ✅ aucun |
+| 9 | Chemins vivants résolus | ✅ 1217 chemins vérifiés, 0 cassé par la migration ; 73 déjà morts en v6 (liste ci-dessous) |
+| 10 | Initiative active | ✅ `_bmad/custom/config.user.toml` (local) ; et un seul conteneur de premier niveau, ce qui suffit aux worktrees |
+| 11 | Clés de config déplacées | ✅ sans objet : `modules.tea.test_artifacts` est hors du dossier renommé |
+| 12 | Store sous git comme répondu | ✅ dépôt du projet (Q2), aucun fichier suivi deux fois |
+| 13 | Sauvegarde complète et jamais commitée | ✅ 0 fichier manquant, absente de tout commit |
+| 14 | Plan : questions, réponses, sauvegarde, résultats | ✅ ce document |
+
+### Liens déjà morts en v6 (laissés tels quels)
+
+- …/implementation-readiness-report-2026-01-15.md -> …/ux/
+- …/implementation-readiness-report-2026-11-20.md -> ../../../docs/design/refonte-scene/README.md
+- …/implementation-readiness-report-2026-11-20.md -> ../../../docs/architecture/refonte-scene-architecture.md
+- …/implementation-readiness-report-2026-11-20.md -> ../epics/epic-20.md
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-appliquer-templates-a-generation-dialogue-fr57-plan.md -> ../../frontend/src/hooks/usePresetManagement.ts
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-appliquer-templates-a-generation-dialogue-fr57-plan.md -> ../../frontend/src/hooks/usePresetManagement.ts
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-appliquer-templates-a-generation-dialogue-fr57-plan.md -> ../../frontend/src/components/generation/GenerationPanel.tsx
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-appliquer-templates-a-generation-dialogue-fr57-plan.md -> ../../frontend/src/components/generation/PresetValidationModal.tsx
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-appliquer-templates-a-generation-dialogue-fr57-plan.md -> ../../frontend/src/__tests__/usePresetManagement.templates.test.ts
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-choisir-la-visibilite-d-un-template-fr62-revisee-plan.md -> ../../services/template_sharing_service.py
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-choisir-la-visibilite-d-un-template-fr62-revisee-plan.md -> ../../services/template_sharing_service.py
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-choisir-la-visibilite-d-un-template-fr62-revisee-plan.md -> ../../frontend/src/components/generation/TemplateSharingModal.tsx
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-choisir-la-visibilite-d-un-template-fr62-revisee-plan.md -> ../../tests/api/test_templates_share.py
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-configurer-templates-anti-context-dropping-plan.md -> ../../frontend/src/hooks/usePresetManagement.ts
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-fournir-templates-pre-built-salutations-plan.md -> ../../frontend/src/hooks/usePresetManagement.ts
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-fournir-templates-pre-built-salutations-plan.md -> ../../frontend/src/components/generation/GenerationPanel.tsx
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-marketplace-de-templates-hors-perimetre-fr60-plan.md -> ../../services/template_marketplace_service.py
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-marketplace-de-templates-hors-perimetre-fr60-plan.md -> ../../services/template_marketplace_service.py
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-marketplace-de-templates-hors-perimetre-fr60-plan.md -> ../../services/template_marketplace_service.py
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-marketplace-de-templates-hors-perimetre-fr60-plan.md -> ../../frontend/src/components/generation/TemplateMarketplaceModal.tsx
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-marketplace-de-templates-hors-perimetre-fr60-plan.md -> ../../tests/api/test_templates_marketplace.py
+- …/tickets/epic-templates-et-reutilisabilite/tickets/story-suggerer-templates-bases-sur-scenario-dialogue-plan.md -> ../../frontend/src/hooks/usePresetManagement.ts
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-auto-save-dialogues-id-001-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-cost-governance-id-003-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-cost-governance-id-003-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-generation-next-node-avec-gestion-automatique-des-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-generation-next-node-avec-gestion-automatique-des-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-multi-provider-llm-avec-abstraction-mistral-adr-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-preset-validation-id-005-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-preset-validation-id-005-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-presets-systeme-adr-002-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-presets-systeme-adr-002-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-streaming-cleanup-id-004-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-streaming-cleanup-id-004-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-validation-cycles-graphe-id-002-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-infrastructure-setup-brownfield/tickets/story-validation-cycles-graphe-id-002-plan.md -> …/prd/epic-00.md
+- …/tickets/epic-experience-mobile-et-responsive-web/tickets/story-qualite-mobile-viewport-dynamique-clavier-plan.md -> _bmad-output/implementation-artifacts/17-3-
+- …/tickets/epic-experience-mobile-et-responsive-web/tickets/story-qualite-mobile-viewport-dynamique-clavier-plan.md -> _bmad-output/implementation-artifacts/17-6-
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../api/routers/auth.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../api/services/auth_service.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../api/routers/auth.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../services/document_persistence_service.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../api/dependencies.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../frontend/src/components/auth/LoginForm.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../frontend/src/components/layout/Header.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../frontend/src/components/graph/GraphEditor.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../frontend/src/components/graph/GraphCanvas.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../frontend/src/hooks/useUnityExport.ts
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-invites-en-lecture-seule-sans-compte-fr68-plan.md -> ../../../tests/api/test_guest_access.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../services/repositories/sqlite/migrations/004_dialogue_shares.sql
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../services/repositories/sqlite/dialogue_shares_repository.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../services/document_persistence_service.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../services/document_persistence_service.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../services/dialogue_sharing_service.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../api/routers/dialogue_shares.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../frontend/src/components/unityDialogues/DialogueSharingModal.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../frontend/src/components/unityDialogues/UnityDialogueDetails.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-partager-dialogues-en-co-edition-entre-writers-plan.md -> ../../../tests/api/test_dialogue_shares.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../services/dialogue_sharing_service.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../api/routers/dialogue_shares.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../services/repositories/sqlite/dialogue_shares_repository.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../api/routers/unity_dialogues.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../frontend/src/components/unityDialogues/UnityDialogueDetails.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../frontend/src/components/unityDialogues/DialoguePermissionsPanel.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../frontend/src/components/unityDialogues/UnityDialogueItem.tsx
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../tests/api/test_dialogue_permissions.py
+- …/tickets/epic-collaboration-et-controle-d-acces/tickets/story-voir-qui-a-acces-a-chaque-dialogue-fr70-plan.md -> ../../../frontend/src/components/unityDialogues/DialoguePermissionsPanel.test.tsx
+- …/tickets/epic-amelioration-et-peaufinage-de-la/tickets/story-editer-manuellement-le-contenu-des-noeuds-generes-plan.md -> ../implementation-readiness-report-2026-10-01.md
+- _bmad-output/backlog/story-audit-rendu-ui-plan.md -> ../../frontend/src/components/generation/GenerationPanel.tsx
+- _bmad-output/backlog/story-audit-rendu-ui-plan.md -> ../../frontend/src/components/generation/__tests__/GenerationPanel.integration.test.tsx
+- _bmad-output/backlog/story-silent-unity-model-migration-plan.md -> ../../frontend/src/utils/generationConfigNormalization.ts
+- _bmad-output/backlog/story-silent-unity-model-migration-plan.md -> ../../frontend/src/hooks/useGenerationDraft.ts
+- _bmad-output/backlog/story-silent-unity-model-migration-plan.md -> ../../frontend/src/utils/generationConfigNormalization.test.ts
+
+## Annexe — épics et entrées (projection d'avant exécution)
+
+Tableau écrit avant l'exécution, gardé tel quel. Les slugs réels sont plus courts (40 caractères au plus, pour rester sous la limite de 260 caractères des chemins Windows) : voir le tableau du compte rendu.
 
 | Epic | Dossier v7 | Statut v6 → v7 | Entrées | Plans | Rétro |
 |---|---|---|---|---|---|

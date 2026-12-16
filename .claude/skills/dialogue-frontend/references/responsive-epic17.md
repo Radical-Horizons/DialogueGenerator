@@ -1,6 +1,6 @@
 # Responsive Epic 17 — référence détaillée
 
-Référence produit : FR118–121, stories **17.1–17.11**, artifacts `_bmad-output/implementation-artifacts/17-*`. Epic 17 **in-progress** jusqu’à clôture **17.11**.
+Référence produit : FR118–121, stories **17.1–17.11**, plans dans `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/tickets/`. Epic 17 **in-progress** jusqu’à clôture **17.11**.
 
 ## Deux axes de mesure
 

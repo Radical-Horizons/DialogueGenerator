@@ -268,5 +268,5 @@ En mode preview actif sur le canvas :
 - Spécifications UX V1.0 : `docs/features/v1.0-ux-specs.md`
 - Architecture frontend : `docs/architecture/architecture-frontend.md`
 - UI responsive (Epic 17) : `docs/architecture/responsive-ui.md`
-- PRD : `_bmad-output/planning-artifacts/prd.md`
+- PRD : `_bmad-output/initiative-dialoguegenerator/prd/prd.md`
 - Guide screenshots : `docs/features/SCREENSHOTS_TO_TAKE.md`

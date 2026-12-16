@@ -20,9 +20,9 @@ et s'arrêter ; ne pas se rabattre sur des sous-agents.
 - `nombre` : un entier seul (`/loop-stories 1`), le nombre de stories à enchaîner. **Sans
   nombre : toutes les stories restantes de l'epic.** Une story se compte entière :
   découpée, elle ne vaut un qu'avec son dernier lot (« Story découpée »).
-- `epic=N` : par défaut le premier epic `in-progress`.
-- `auto` : l'utilisateur approuve d'avance les specs sans question ouverte. Sans ce mot,
-  chaque spec attend son accord.
+- `epic=N` : par défaut le premier epic `in-progress` de l'arbre de tickets.
+- `auto` : l'utilisateur approuve d'avance les plans sans question ouverte. Sans ce mot,
+  chaque plan attend son accord.
 
 Invoquer ce skill vaut demande de sessions séparées (`initiation: "user_asked"`),
 commits, push, PR, fusion dans `main` d'une PR vérifiée dont la CI est verte, et mise à
@@ -33,12 +33,18 @@ jour du dossier principal après fusion. Cela ne vaut ni déploiement, ni `push 
 `B="uv run --no-project python .claude/skills/loop-stories/scripts/loop.py"`
 (écrire la commande en entier à chaque appel : le shell ne garde pas les variables).
 
+La file et les preuves viennent de l'arbre de tickets BMAD 7
+(`_bmad-output/initiative-dialoguegenerator/`), lu par `_bmad/method/scripts/tickets.py` sur
+une copie de la ref (`git archive`), jamais sur l'arbre de travail. Une story s'y désigne par
+sa **référence** `<epic>.<entrée>` (`20.12`) : c'est la clé du journal. Les clés v6 du journal
+(`20-12-…`) sont lues comme leur référence.
+
 | Commande | Rôle |
 |---|---|
 | `$B journal` | état de la boucle (partagé entre sessions et worktrees) |
 | `$B journal <clé> champ=valeur …` | écrire ; `champ=` efface |
-| `$B queue --ref <ref> [--epic N] [--limit N]` | prochaines stories, dans l'ordre du fichier |
-| `$B verify <branche> <clé> --base origin/main` | contrôle de livraison, code 1 si incomplet ; `--lot-intermediaire` s'il reste des lots |
+| `$B queue --ref <ref> [--epic N] [--limit N]` | prochaines stories prêtes, dans l'ordre de build de l'arbre (`next` : `key`, `title`, `branch`, `notes`) ; `waiting` : prérequis pas faits ; `interrupted` : plan `in-progress`, `blocked`, `built` ou `in-review` |
+| `$B verify <branche> <clé> --base origin/main` | contrôle de livraison (plan du ticket `done` et dans le diff, code hors `_bmad-output`, branche poussée), code 1 si incomplet ; `--lot-intermediaire` : plan attendu `in-progress` |
 | `$B ci <n° de PR>` | CI du dernier commit : `verte`, `rouge`, `en-cours` ou `absente` |
 | `$B ci <n° de PR> --attendre` | relit la CI chaque minute et se termine quand elle n'est plus `en-cours` (à lancer en arrière-plan) |
 
@@ -78,13 +84,14 @@ sinon prendre la première de `next`. Au premier passage, annoncer en
 quelques lignes le mode, combien de stories sont prévues (`remaining` si aucun nombre n'est
 donné) et les premières, sans attendre de confirmation.
 
-Lire le `comment` de la story. S'il pose une **condition** (une date, une décision de
-l'auteur, un compteur), demander avant de lancer.
+Lire les `notes` de la story (notes du tableau v6 reprises à la migration). Si elles posent
+une **condition** (une date, une décision de l'auteur, un compteur), demander avant de lancer.
 
 ## 3. Lancer
 
 `start_session` : `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: true`,
-`source_branch: <ref>`, `branch_name` = la clé, `title` = « Story <numéro> : <sujet> ».
+`source_branch: <ref>`, `branch_name` = le `branch` de la file (`story-20-12`), `title` =
+« Story <référence> : <sujet> ».
 Lire `references/brief.md` et remplir le modèle pour `prompt` ; `background` en reprend le
 contexte. Noter au journal `etat=en-cours session=<id> base=<git rev-parse de la ref>`, puis terminer
 le tour.
@@ -106,9 +113,9 @@ entier** : un lot par session et par PR, l'un après l'autre, jusqu'au dernier. 
 demandé n'arrête jamais la boucle entre deux lots ; seul l'utilisateur peut en abandonner.
 
 - Au découpage : noter `lot=A lots_restants=B,C` et le dire à la session en cours.
-- Tant qu'il reste des lots : `verify … --lot-intermediaire` (la story reste `in-progress`),
+- Tant qu'il reste des lots : `verify … --lot-intermediaire` (le plan reste `in-progress`),
   « story suivante » veut dire « lot suivant » et `faites` ne bouge pas. Le dernier lot
-  passe la story à `done` et compte un.
+  passe le plan à `done` et compte un.
 - Lot suivant : une fois le précédent `fusionnee`, ou `a-fusionner` et la nouvelle session
   empilée sur sa branche. Dans ce second cas, recopier d'abord sa `pr`, sa `branche` et sa
   `session` sous la clé `<clé>#<lot>` avec `etat=a-fusionner`.
@@ -120,7 +127,7 @@ demandé n'arrête jamais la boucle entre deux lots ; seul l'utilisateur peut en
 
 Le rapport de la session est une affirmation, pas une preuve.
 
-**Question ou approbation en attente** (spec à valider, question ouverte, arrêt de
+**Question ou approbation en attente** (plan à valider, question ouverte, arrêt de
 `bmad-build`) : lire la fin de la session (`list_events`), présenter la question ici avec
 ses options, et terminer le tour. Transmettre la réponse avec `SendMessage` en citant les
 mots de l'utilisateur. Lui dire de répondre ici plutôt que dans la session fille : s'il
@@ -139,8 +146,8 @@ demander (compte comme une correction). Cause hors de sa portée : le dire et s'
 1. `git fetch origin`, noter `branche` et `pr` au journal, puis
    `verify <branche> <clé> --base <base du journal>` : la base de départ, sinon le travail
    de la story du dessous compterait pour celle-ci.
-2. Lire dans la spec le `Review Triage Log` et le diff `--stat`. Relever ce qui a été
-   reporté dans `deferred-work.md`.
+2. Lire dans le plan (`plan` de `verify`) le journal de revue et le diff `--stat`. Relever
+   ce qui a été reporté dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 3. CI : `ci <n°>`, qui lit les exécutions du dernier commit. **Ne pas juger sur les compteurs
    de `get_status`** : une CI relancée par un workflow n'y figure pas, et des exécutions
    `action_required` y restent « en attente » pour toujours. `absente` n'est acceptable que si

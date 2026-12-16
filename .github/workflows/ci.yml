@@ -15,7 +15,7 @@ on:
     # règles), qui est intégralement en markdown. Une PR ne touchant que des
     # prompts d'agents ne déclencherait alors aucun run.
     #
-    # `_bmad-output/**` : stories, specs, sprint-status — aucun test ne les lit.
+    # `_bmad-output/**` : arbre de tickets, plans, archives v6 — aucun test de la CI ne les lit.
     paths-ignore:
       - "data/GDD_categories/**"
       - "data/Vision.json"

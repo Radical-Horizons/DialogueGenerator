@@ -2,7 +2,7 @@
 
 Document de suivi pour la validation et la mise en place de l'architecture **document canonique Unity JSON** (ADR-008).
 
-**Référence principale :** [ADR-008](../../_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md) dans `v10-architectural-decisions-adrs.md`.
+**Référence principale :** [ADR-008](../../_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md) dans `v10-architectural-decisions-adrs.md`.
 
 ---
 
@@ -123,9 +123,9 @@ Valider que l'implémentation de l'ADR-008 respecte les six décisions associée
 
 ## Références
 
-- **ADR-008 :** `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`
-- **Objectifs / contraintes :** `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md`
-- **Epic 16 :** `_bmad-output/planning-artifacts/epics/epic-16.md`
+- **ADR-008 :** `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`
+- **Objectifs / contraintes :** `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md`
+- **Epic 16 :** `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-16.md`
 - **Schéma JSON :** `docs/resources/dialogue-format.schema.json` (v1.1.0)
 - **Validateur :** `api/utils/unity_schema_validator.py`
 - **Tests :** `tests/api/utils/test_unity_schema_validator.py`, `tests/integration/test_frontend_backend_validation.py`

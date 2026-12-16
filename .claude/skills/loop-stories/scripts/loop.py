@@ -1,35 +1,38 @@
 #!/usr/bin/env python3
 """Partie déterministe de la boucle de stories : choisir, vérifier, se souvenir.
 
-Bibliothèque standard seulement. Tout se lit dans git (une ref, jamais l'arbre de
-travail) : les stories livrées mais pas encore fusionnées ne sont visibles que sur
-leur branche.
+Bibliothèque standard, plus `uv` pour lancer `tickets.py` (BMAD 7). Tout se lit dans
+git (une ref, jamais l'arbre de travail) : les stories livrées mais pas encore
+fusionnées ne sont visibles que sur leur branche.
 """
 
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
+import tomllib
 from pathlib import Path
 
-ARTIFACTS = "_bmad-output/implementation-artifacts"
-STATUS_PATH = f"{ARTIFACTS}/sprint-status.yaml"
-# bmad-build 7 écrit son plan à la racine de la sortie (`plan-<slug>.md`) tant qu'aucune
-# initiative n'est active ; les specs 6.x restent sous ARTIFACTS.
+# Arbre de tickets BMAD 7 : la file et les preuves de livraison se lisent par
+# `tickets.py`, sur une copie de la ref extraite par `git archive`.
 OUTPUT = "_bmad-output"
+TICKETS = "_bmad/method/scripts/tickets.py"
+TREE_PATHS = ("_bmad", OUTPUT)
 # Ancien nom du skill, gardé exprès : une série commencée sous ce nom doit rester visible,
 # sinon sa story en cours serait relancée dans une deuxième session.
 JOURNAL_NAME = "boucle-stories.json"
 
-EPIC_LINE = re.compile(r"^\s+epic-(\d+):\s*([a-z-]+)")
-STORY_LINE = re.compile(r"^\s+(\d+-\d+[a-z]?-[^:\s]+):\s*([a-z-]+)\s*(?:#\s*(.*))?$")
-STORY_KEY = re.compile(r"^(\d+)-(\d+[a-z]?)-")
+# Clé d'une story au journal avant la migration v7 (`20-12-remplir-…`) : lue comme `20.12`.
+V6_KEY = re.compile(r"^(\d+)-(\d+[a-z]?)-")
 
-ACTIONABLE = {"backlog", "ready-for-dev"}
+ACTIONABLE = {"planned", "backlog"}
 INTERRUPTED = {"in-progress", "review"}
 
 
@@ -45,84 +48,123 @@ def git(*args: str) -> str:
     return result.stdout
 
 
-def parse_blocks(text: str) -> dict[int, dict]:
-    """Un bloc = les lignes de story qui suivent `epic-N:`.
+def ref_of(key: str) -> str:
+    """Référence `<epic>.<entrée>` d'une clé du journal, ancienne (v6) ou nouvelle."""
+    base = key.split("#", 1)[0]
+    match = V6_KEY.match(base)
+    return f"{match.group(1)}.{match.group(2)}" if match else base
 
-    L'appartenance suit la place dans le fichier, pas le préfixe : le bloc epic-20
-    contient des stories 18-x, ordonnées là où elles doivent être faites.
-    """
-    blocks: dict[int, dict] = {}
-    current: dict | None = None
-    for line in text.splitlines():
-        epic = EPIC_LINE.match(line)
-        if epic:
-            current = blocks[int(epic.group(1))] = {"status": epic.group(2), "stories": []}
+
+def branch_of(ref: str) -> str:
+    """Nom de branche d'une story : `story-20-12`."""
+    return "story-" + ref.replace(".", "-")
+
+
+def extract_tree(ref: str, into: Path) -> None:
+    """Copie `_bmad/` et `_bmad-output/` tels qu'ils sont sur `ref`."""
+    result = subprocess.run(
+        ["git", "archive", "--format=tar", ref, "--", *TREE_PATHS], capture_output=True
+    )
+    if result.returncode != 0:
+        raise LoopError(f"git archive {ref} : {result.stderr.decode('utf-8', 'replace').strip()}")
+    with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
+        archive.extractall(into, filter="data")
+
+
+def run_tickets(root: Path, *args: str) -> dict:
+    """Exécute `tickets.py` sur l'arbre de `root` et rend son JSON."""
+    command = ["uv", "run", "-q", str(root / TICKETS), "--project-root", str(root), *args]
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+    if result.returncode != 0:
+        raise LoopError(f"tickets.py {' '.join(args)} : {(result.stderr or result.stdout).strip()}")
+    return json.loads(result.stdout)
+
+
+def entry_notes(root: Path, status: dict) -> dict[str, list[str]]:
+    """Notes de chaque entrée (`notes` des `tickets.toml`), par référence."""
+    tree = root / OUTPUT / status["folder"] / "tickets"
+    notes: dict[str, list[str]] = {}
+    for epic in status["epics"]:
+        epic_id, table = epic["id"], tree / epic["folder"] / "tickets" / "tickets.toml"
+        if not table.is_file():
             continue
-        story = STORY_LINE.match(line)
-        if story and current is not None:
-            key, status, comment = story.groups()
-            current["stories"].append({"key": key, "status": status, "comment": comment or ""})
-    return blocks
+        for entry in tomllib.loads(table.read_text(encoding="utf-8")).get("entry", []):
+            if entry.get("notes"):
+                notes[f"{epic_id}.{entry['id']}"] = list(entry["notes"])
+    return notes
+
+
+def tree_at(ref: str, *args: str) -> tuple[dict, dict[str, list[str]]]:
+    """`tickets.py <args>` et les notes des entrées, sur l'arbre de `ref`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        extract_tree(ref, root)
+        status = run_tickets(root, *args)
+        notes = entry_notes(root, status) if "epics" in status else {}
+        if "plan" in status and status.get("plan"):
+            status["plan"] = Path(status["plan"]).resolve().relative_to(root.resolve()).as_posix()
+    return status, notes
 
 
 def build_queue(
-    text: str, epic: int | None = None, limit: int | None = None, journal: dict | None = None
+    status: dict,
+    epic: int | None = None,
+    limit: int | None = None,
+    journal: dict | None = None,
+    notes: dict[str, list[str]] | None = None,
 ) -> dict:
-    """Prochaines stories actionnables et stories interrompues d'un epic."""
-    blocks = parse_blocks(text)
+    """Prochaines stories actionnables et stories interrompues d'un epic.
+
+    `status` est la sortie de `tickets.py status`. L'ordre est celui de `ready_entries`
+    (prérequis respectés, ordre de build) ; une story dont un prérequis n'est pas fait
+    reste dans `waiting`.
+    """
+    epics = {e["id"]: e for e in status["epics"]}
     if epic is None:
-        epic = next((n for n, b in blocks.items() if b["status"] == "in-progress"), None)
+        epic = next((e["id"] for e in status["epics"] if e["status"] == "in-progress"), None)
         if epic is None:
             raise LoopError("aucun epic `in-progress` : préciser --epic")
-    if epic not in blocks:
-        raise LoopError(f"epic-{epic} absent de {STATUS_PATH}")
-    stories = blocks[epic]["stories"]
-    # Une story lancée reste `backlog` hors de sa branche : seul le journal le sait,
+    if epic not in epics:
+        raise LoopError(f"epic {epic} absent de l'arbre de tickets")
+    slug = epics[epic]["slug"]
+    rows = [t for t in status["tickets"] if t["epic"] == slug]
+    # Une story lancée reste `planned` hors de sa branche : seul le journal le sait,
     # et la relancer ouvrirait une deuxième session sur le même travail.
-    launched = {key: e["etat"] for key, e in (journal or {}).items() if e.get("etat")}
-    todo = [s for s in stories if s["status"] in ACTIONABLE and s["key"] not in launched]
-    # Une story découpée n'est finie qu'avec son dernier lot : ceux qui restent passent
-    # avant toute nouvelle story.
-    entries = {s["key"]: (journal or {}).get(s["key"], {}) for s in stories}
-    unfinished = {key: e["lots_restants"] for key, e in entries.items() if e.get("lots_restants")}
+    launched: dict[str, str] = {}
+    unfinished: dict[str, str] = {}
+    for key, entry in (journal or {}).items():
+        if key.startswith("_") or "#" in key:
+            continue
+        if entry.get("etat"):
+            launched[ref_of(key)] = entry["etat"]
+        if entry.get("lots_restants"):
+            unfinished[ref_of(key)] = entry["lots_restants"]
+    refs = {t["ref"] for t in rows}
+    ready = [r for r in status.get("ready_entries", []) if r in refs]
+
+    def card(row: dict) -> dict:
+        """Ce que l'orchestrateur lit d'une story."""
+        ref = row["ref"]
+        return {
+            "key": ref,
+            "title": row["title"],
+            "branch": branch_of(ref),
+            "notes": (notes or {}).get(ref, []),
+            "after": row["after"],
+        }
+
+    by_ref = {t["ref"]: t for t in rows}
+    todo = [t for t in rows if t["state"] in ACTIONABLE and t["ref"] not in launched]
+    next_rows = [by_ref[r] for r in ready if r in {t["ref"] for t in todo}]
     return {
         "epic": epic,
-        "a_finir": unfinished,
-        "interrupted": [s for s in stories if s["status"] in INTERRUPTED],
-        "next": todo[:limit] if limit else todo,
+        "a_finir": {r: lots for r, lots in unfinished.items() if r in refs},
+        "interrupted": [card(t) for t in rows if t["state"] in INTERRUPTED],
+        "next": [card(t) for t in (next_rows[:limit] if limit else next_rows)],
+        "waiting": [card(t) for t in todo if t["ref"] not in ready],
         "remaining": len(todo),
-        "launched": {s["key"]: launched[s["key"]] for s in stories if s["key"] in launched},
+        "launched": {r: launched[r] for r in by_ref if r in launched},
     }
-
-
-def story_status(text: str, key: str) -> str | None:
-    """Statut d'une story dans le texte du tableau, ou None."""
-    for block in parse_blocks(text).values():
-        for story in block["stories"]:
-            if story["key"] == key:
-                return story["status"]
-    return None
-
-
-def spec_pattern(key: str) -> re.Pattern[str]:
-    """Motif des fichiers de spec (6.x) ou de plan (7) d'une story."""
-    match = STORY_KEY.match(key)
-    if not match:
-        raise LoopError(f"clé de story illisible : {key}")
-    epic, num = match.groups()
-    # Une story découpée en cours de route donne spec-20-1a / spec-20-1b pour 20-1.
-    suffix = "" if num[-1].isalpha() else "[a-z]?"
-    story = rf"{epic}-{num}{suffix}-.*\.md"
-    return re.compile(rf"^(?:{ARTIFACTS}/spec-{story}|{OUTPUT}/plan-{story})$")
-
-
-def spec_status(text: str) -> str | None:
-    """Statut du frontmatter d'une spec, ou None."""
-    front = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
-    if not front:
-        return None
-    status = re.search(r"^status:\s*['\"]?([a-z-]+)", front.group(1), re.MULTILINE)
-    return status.group(1) if status else None
 
 
 def succeeds(*args: str) -> bool:
@@ -147,29 +189,24 @@ def verify(branch: str, key: str, base: str, intermediate: bool = False) -> dict
         ):
             problems.append("commits locaux non poussés")
 
-    diff = git("diff", "--name-only", "-z", f"{base}...{delivered}")
+    diff = git("-c", "core.quotepath=false", "diff", "--name-only", "-z", f"{base}...{delivered}")
     changed = [path for path in diff.split("\0") if path]
 
-    status = story_status(git("show", f"{delivered}:{STATUS_PATH}"), key)
-    # Avant son dernier lot, une story marquée `done` sortirait de la file inachevée.
+    ref = ref_of(key)
+    ticket, _ = tree_at(delivered, "find", ref)
+    plan = ticket.get("plan")
+    # Avant son dernier lot, un plan marqué `done` sortirait la story de la file.
     expected = "in-progress" if intermediate else "done"
-    if status != expected:
-        problems.append(f"sprint-status : {key} est `{status}`, attendu `{expected}`")
+    if ticket.get("status") != expected:
+        problems.append(f"plan de {ref} : statut `{ticket.get('status') or 'aucun'}`, attendu `{expected}`")
+    if not plan or plan not in changed:
+        problems.append(f"plan de {ref} absent du diff ({plan or 'aucun plan'})")
 
-    pattern = spec_pattern(key)
-    specs = [path for path in changed if pattern.match(path)]
-    if not specs:
-        problems.append("aucune spec de la story dans le diff")
-    for path in specs:
-        found = spec_status(git("show", f"{delivered}:{path}"))
-        if found != "done":
-            problems.append(f"{path} : statut `{found}`, attendu `done`")
-
-    code = [path for path in changed if not path.startswith("_bmad-output/")]
+    code = [path for path in changed if not path.startswith(f"{OUTPUT}/")]
     if not code:
         problems.append("aucun changement hors _bmad-output : rien n'a été implémenté")
 
-    return {"ok": not problems, "problems": problems, "specs": specs, "files": len(changed)}
+    return {"ok": not problems, "problems": problems, "plan": plan, "files": len(changed)}
 
 
 def ci_verdict(runs: list[dict]) -> str:
@@ -266,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    queue = commands.add_parser("queue", help="prochaines stories d'un epic")
+    queue = commands.add_parser("queue", help="prochaines stories d'un epic (arbre de tickets)")
     queue.add_argument("--ref", default="origin/main")
     queue.add_argument("--epic", type=int)
     queue.add_argument("--limit", type=int)
@@ -289,9 +326,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "queue":
-            board = git("show", f"{args.ref}:{STATUS_PATH}")
+            status, notes = tree_at(args.ref, "status")
             known = journal_update(journal_path(), None, [])
-            result = build_queue(board, args.epic, args.limit, known)
+            result = build_queue(status, args.epic, args.limit, known, notes)
         elif args.command == "verify":
             result = verify(args.branch, args.key, args.base, args.intermediate)
         elif args.command == "ci":

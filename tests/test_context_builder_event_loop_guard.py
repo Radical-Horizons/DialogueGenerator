@@ -12,7 +12,7 @@ méthodes en synchrone direct, y compris depuis des ``async def test_*``).
 3. Silence si aucune boucle asyncio n'est active sur le thread.
 4. Throttling : deux appels rapprochés pour la même opération ne loggent qu'une fois.
 
-Voir _bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md
+Voir _bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md
 """
 from __future__ import annotations
 

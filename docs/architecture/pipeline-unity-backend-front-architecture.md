@@ -2,7 +2,7 @@
 
 Document de synthèse pour l’architecture **document canonique Unity JSON** : recommandation consolidée et six décisions associées. Référence détaillée pour l’implémentation.
 
-**Point d’entrée unique :** [ADR-008](../../_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md) dans `v10-architectural-decisions-adrs.md`.
+**Point d’entrée unique :** [ADR-008](../../_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md) dans `v10-architectural-decisions-adrs.md`.
 
 ---
 
@@ -60,7 +60,7 @@ Le pipeline actuel (Unity ⇄ Backend Python ⇄ Front React Flow) a évolué av
 
 ## Références
 
-- **ADR-008 :** `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`
-- **Objectifs / contraintes :** `_bmad-output/planning-artifacts/epics/objectifs-contraintes-implementation-adr-008.md`
+- **ADR-008 :** `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`
+- **Objectifs / contraintes :** `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md`
 - **Validation et mise en place :** [validation-et-mise-en-place-decisions.md](validation-et-mise-en-place-decisions.md)
 - **Schéma JSON :** [../resources/dialogue-format.schema.json](../resources/dialogue-format.schema.json) (v1.1.0)

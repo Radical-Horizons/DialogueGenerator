@@ -12,7 +12,7 @@ Contrôle déterministe des threads simulés via ``threading.Event`` (jamais un
 est simulé en patchant ``GDDLoader.load_all`` plutôt qu'en rechargeant le vrai
 GDD disque — isole le test du contenu GDD réel et de sa durée variable.
 
-Voir _bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md
+Voir _bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md
 """
 from __future__ import annotations
 
