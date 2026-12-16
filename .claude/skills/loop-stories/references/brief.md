@@ -89,6 +89,16 @@ compte de nouveau avec la même première ligne.
 
 Story découpée : la deuxième ligne est `LOTS RESTANTS : <noms, ou « aucun »>`.
 
+Avec `PRÊT`, une ligne `CAPTURES : <chemin absolu> — <ce qu'on y voit> | …` donne **une ou
+deux** captures PNG, prises après les derniers correctifs, que l'orchestrateur envoie à
+l'utilisateur comme preuve visuelle de la story. L'interface est chargée : une capture de
+l'écran entier noie la nouveauté. Chaque capture est donc **cadrée sur ce que la story
+change** : `locator.screenshot()` de Playwright headless sur le composant, ou `clip` autour
+de la zone avec un peu de marge, jamais la page entière. Elle montre la fonction en
+action, pas un état vide (le diff affiché, le panneau ouvert, l'erreur levée), et sa
+description dit en une phrase où regarder. Sortie dans `tmp/` du worktree. Changement sans
+rien de visible : `CAPTURES : aucune (raison)`.
+
 Ensuite, en quelques lignes : ce qui a été fait, les tests exécutés et leur résultat, ce
 qui a été reporté. N'ouvre pas d'autre session et n'envoie pas de message à la parente :
 l'application la prévient quand ton tour se termine.
