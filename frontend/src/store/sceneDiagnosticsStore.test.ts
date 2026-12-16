@@ -1,0 +1,74 @@
+/**
+ * Diagnostics continus (story 20.14) : un recalcul 300 ms après la dernière modification du
+ * document, sans requête réseau ; un autre dialogue efface aussitôt ceux du précédent.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useGraphStore } from './graphStore'
+import {
+  flushSceneDiagnostics,
+  SCENE_DIAGNOSTICS_DELAY_MS,
+  selectChoiceDiagnostic,
+  selectNodeDiagnostic,
+  useSceneDiagnosticsStore,
+} from './sceneDiagnosticsStore'
+
+const doc = (line: string, choiceText: string) => ({
+  schemaVersion: '1.1.0',
+  nodes: [
+    { id: 'START', line, choices: [{ choiceId: 'c-1', text: choiceText, targetNode: 'node-b' }] },
+    { id: 'node-b', line: 'Suite.', choices: [] },
+  ],
+})
+
+const computeCount = () => useSceneDiagnosticsStore.getState().computeCount
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  useGraphStore.setState({ documentId: 'forge', document: doc('Bonjour.', 'Oui.') as never })
+  flushSceneDiagnostics()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('sceneDiagnosticsStore', () => {
+  it('frappe continue : un seul recalcul, 300 ms après la dernière modification, sans réseau', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const before = computeCount()
+    for (let i = 0; i < 5; i += 1) {
+      useGraphStore.setState({ document: doc(`Bonjour${'.'.repeat(i)}`, i === 4 ? '' : 'Oui.') as never })
+      vi.advanceTimersByTime(SCENE_DIAGNOSTICS_DELAY_MS - 50)
+    }
+    expect(computeCount()).toBe(before)
+    vi.advanceTimersByTime(49)
+    expect(computeCount()).toBe(before)
+    vi.advanceTimersByTime(1)
+    expect(computeCount()).toBe(before + 1)
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const marked = selectChoiceDiagnostic('START', 'c-1')(useSceneDiagnosticsStore.getState())
+    expect(marked?.kind).toBe('empty-linked-choice')
+    expect(useSceneDiagnosticsStore.getState().diagnostics.errors).toHaveLength(1)
+  })
+
+  it('un document inchangé ne relance rien', () => {
+    const before = computeCount()
+    useGraphStore.setState({ isSaving: true })
+    vi.advanceTimersByTime(SCENE_DIAGNOSTICS_DELAY_MS * 2)
+    expect(computeCount()).toBe(before)
+  })
+
+  it('réplique vide marquée sur la réplique ; un autre dialogue vide les diagnostics aussitôt', () => {
+    useGraphStore.setState({ document: doc('', 'Oui.') as never })
+    vi.advanceTimersByTime(SCENE_DIAGNOSTICS_DELAY_MS)
+    expect(selectNodeDiagnostic('START')(useSceneDiagnosticsStore.getState())?.kind).toBe('empty-line')
+
+    useGraphStore.setState({ documentId: 'autre', document: doc('Salut.', 'Oui.') as never })
+    expect(selectNodeDiagnostic('START')(useSceneDiagnosticsStore.getState())).toBeNull()
+    expect(useSceneDiagnosticsStore.getState().documentId).toBe('autre')
+    vi.advanceTimersByTime(SCENE_DIAGNOSTICS_DELAY_MS)
+    expect(useSceneDiagnosticsStore.getState().diagnostics.errors).toEqual([])
+  })
+})

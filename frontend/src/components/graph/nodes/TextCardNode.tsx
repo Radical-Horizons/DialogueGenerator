@@ -60,6 +60,8 @@ import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { generatedCostLabel, useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
 import { OptionsActions, OptionsNav } from '../../scene/slot/OptionsBar'
 import { DialogueLineField } from '../../scene/DialogueLineField'
+import { DiagnosticFixes, DiagnosticMeta } from '../../scene/DiagnosticMark'
+import { useChoiceDiagnostics } from '../../../store/sceneDiagnosticsStore'
 import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
 import { DialogueSpeakerField } from '../../scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../../scene/DialogueTitleField'
@@ -683,6 +685,8 @@ function ChoiceRow({
   const num = String(index + 1).padStart(2, '0')
   const generated = useGeneratedProvenance(nodeId)
   const tinted = generated !== null && Boolean(choice.text) && generated.choices[key] === choice.text
+  // Diagnostics continus (story 20.14) : la même marque que dans le Script.
+  const diagnostic = useChoiceDiagnostics(nodeId)(key)
   return (
     <li
       data-testid="text-card-choice"
@@ -716,16 +720,25 @@ function ChoiceRow({
             />
             </GeneratedTintContext.Provider>
           </div>
-          {!displayed && (
-            <span
-              id={emptyId}
-              data-testid="text-card-empty-choice"
-              style={{ ...warningMonoStyle, lineHeight: '20px', whiteSpace: 'nowrap' }}
-            >
-              ▲ RÉPONSE VIDE
+          {diagnostic ? (
+            <span id={displayed ? undefined : emptyId} style={{ lineHeight: '20px', display: 'inline-flex' }}>
+              <DiagnosticMeta diagnostic={diagnostic} />
             </span>
+          ) : (
+            !displayed && (
+              <span
+                id={emptyId}
+                data-testid="text-card-empty-choice"
+                style={{ ...warningMonoStyle, lineHeight: '20px', whiteSpace: 'nowrap' }}
+              >
+                ▲ RÉPONSE VIDE
+              </span>
+            )
           )}
         </div>
+        {diagnostic && (
+          <DiagnosticFixes diagnostic={diagnostic} readOnly={readOnly || !removable} num={num} tabIndex={-1} />
+        )}
         {/* Puces et « + » (story 20.9 lot A) : arrêts de la chaîne après le texte, avant × et ■ Fin. */}
         <MechanicChips
           nodeId={nodeId}

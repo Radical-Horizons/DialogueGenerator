@@ -66,6 +66,7 @@ import {
 } from '../../theme/redesignTokens'
 import { useGenerationStore } from '../../store/generationStore'
 import { useContextConfigStore } from '../../store/contextConfigStore'
+import { isTextEntryElement } from '../../utils/keyboardTargets'
 
 type TabType = 'characters' | 'locations' | 'items' | 'species' | 'communities'
 
@@ -435,10 +436,7 @@ export function ContextSelector({ onItemSelected, onLoadStateChange, headerEnd }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-        return
-      }
+      if (isTextEntryElement(e.target)) return
       if (e.key === '/') {
         e.preventDefault()
         searchInputRef.current?.focus()

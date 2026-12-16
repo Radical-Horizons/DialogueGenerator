@@ -43,6 +43,7 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
+import { isTextEntryElement } from '../../utils/keyboardTargets'
 
 interface UnityDialogueListProps {
   onSelectDialogue: (dialogue: UnityDialogueMetadata | null) => void
@@ -112,10 +113,7 @@ export const UnityDialogueList = forwardRef<UnityDialogueListRef, UnityDialogueL
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-        return
-      }
+      if (isTextEntryElement(e.target)) return
       if (e.key === '/') {
         e.preventDefault()
         searchInputRef.current?.focus()

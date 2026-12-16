@@ -23,6 +23,7 @@ import { createUISlice } from './slices/uiSlice'
 import { createDialogueFlagsSlice } from './slices/dialogueFlagsSlice'
 import { createSceneSlice } from './slices/sceneSlice'
 import { installGraphJournalWriter } from './graphJournalWriter'
+import { installSceneDiagnostics } from './sceneDiagnosticsStore'
 
 export const useGraphStore = create<GraphState>()((...args) => ({
   ...initialState,
@@ -39,6 +40,8 @@ export const useGraphStore = create<GraphState>()((...args) => ({
 
 // Toute saisie non acquittée est copiée au journal local avant le réseau (story 20.27 lot B).
 installGraphJournalWriter(useGraphStore)
+// Diagnostics de la scène, recalculés 300 ms après la dernière modification (story 20.14).
+installSceneDiagnostics(useGraphStore)
 
 /** Exposé en dev pour E2E Playwright (diagnostic persistance / documentId). */
 declare global {

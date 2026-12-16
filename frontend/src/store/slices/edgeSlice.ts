@@ -21,6 +21,9 @@ import { graphDevWarn } from '../../utils/graphDevLog'
 import { isConnectionAllowed } from '../../utils/graphConnectionRules'
 import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
 import { testBarIdOf } from '../../utils/textCardGraph'
+import { choiceKeyOf } from '../../utils/stableChoiceId'
+import type { DiagnosticLinkField } from '../../utils/sceneDiagnostics'
+import { editChoiceList } from './nodeSlice'
 
 function withoutIntendedEnd<T extends object>(choice: T): T {
   if (!('intendedEnd' in choice)) return choice
@@ -31,7 +34,7 @@ function withoutIntendedEnd<T extends object>(choice: T): T {
 
 export type EdgeSlice = Pick<
   GraphState,
-  'connectNodes' | 'linkTestOutcome' | 'disconnectNodes' | 'updateChoiceEdgeLabel' | 'normalizeEdgeColors'
+  'connectNodes' | 'linkTestOutcome' | 'unlinkChoiceTarget' | 'disconnectNodes' | 'updateChoiceEdgeLabel' | 'normalizeEdgeColors'
 >
 
 export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set, get) => ({
@@ -231,6 +234,43 @@ export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set
         skipMarkDirty: txOptions?.skipMarkDirty,
       },
     )
+  },
+
+  unlinkChoiceTarget: (nodeId, choiceKey, rawFields) => {
+    // Une cible absente n'a pas d'arête : on vide le champ du document, pas une arête du canvas.
+    const fields: readonly DiagnosticLinkField[] = typeof rawFields === 'string' ? [rawFields] : rawFields
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode' || fields.length === 0) return false
+    let changed = false
+    const clear = (holder: Record<string, unknown>, field: DiagnosticLinkField) => {
+      if (field === 'targetNode') {
+        if (holder.targetNode === undefined || holder.targetNode === null || holder.targetNode === 'END') return
+        // Comme une réponse sans suite : `END`, la réponse redevient « SUITE À ÉCRIRE ».
+        holder.targetNode = 'END'
+        changed = true
+        return
+      }
+      if (holder[field] === undefined) return
+      delete holder[field]
+      changed = true
+    }
+    const patch = editChoiceList(node, state, (holder) => {
+      if (choiceKey === null) {
+        for (const field of fields) if (field === 'nextNode') clear(holder, field)
+        return
+      }
+      const list = Array.isArray(holder.choices) ? (holder.choices as Record<string, unknown>[]) : []
+      holder.choices = list.map((choice, index) => {
+        if (choiceKeyOf(choice, index) !== choiceKey) return choice
+        const next = { ...choice }
+        for (const field of fields) if (field !== 'nextNode') clear(next, field)
+        return next
+      })
+    })
+    if (!patch || !changed) return false
+    runGraphTransaction(get, set, () => patch, { skipSyncDoc: true })
+    return true
   },
 
   linkTestOutcome: (cardId, choiceIndex, outcome, targetId) => {

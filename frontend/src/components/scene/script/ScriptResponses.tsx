@@ -9,6 +9,8 @@
  */
 import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
+import { DiagnosticFixes, DiagnosticMeta } from '../DiagnosticMark'
+import { useChoiceDiagnostics } from '../../../store/sceneDiagnosticsStore'
 import { GeneratedTintContext } from '../../shared/generatedTint'
 import { useGeneratedProvenance } from '../../../store/writeSlotStore'
 import { intendedEndButtonStyle, removeChoiceButtonStyle, setIntendedEnd, useRowReveal } from '../choiceRowGestures'
@@ -128,6 +130,8 @@ export function ScriptResponses({
   const generated = useGeneratedProvenance(nodeId)
   // Lot (story 20.12 lot B) : état de lot de chaque réponse, marquage actif.
   const lotMarks = useLotResponseMarks(nodeId)
+  // Diagnostics continus (story 20.14) : une réponse en erreur porte sa marque à sa place.
+  const diagnosticOf = useChoiceDiagnostics(nodeId)
   return (
     <div style={{ margin: '20px 0 34px' }}>
       <span
@@ -170,6 +174,7 @@ export function ScriptResponses({
           const key = choiceKeyOf(choice, index)
           const emptyId = `${idPrefix}-empty-${index}`
           const empty = choiceIsEmpty(choice)
+          const diagnostic = diagnosticOf(key)
           // Mêmes conditions que la carte : réponse sans test et sans suite écrite.
           const canEnd =
             onRemove !== undefined && !tested && !isIntendedEnd(choice) && isOpenTarget(choice.targetNode)
@@ -232,10 +237,11 @@ export function ScriptResponses({
                     </div>
                     {empty && (
                       <span id={emptyId} style={visuallyHidden}>
-                        {SCRIPT_EMPTY_RESPONSE_DESCRIPTION}
+                        {diagnostic ? diagnostic.meta : SCRIPT_EMPTY_RESPONSE_DESCRIPTION}
                       </span>
                     )}
                   </div>
+                  {diagnostic && <DiagnosticFixes diagnostic={diagnostic} readOnly={readOnly} num={num} />}
                   {/* Puces et « + » (story 20.9 lot A) : 24 px, comme sur la carte. */}
                   <MechanicChips
                     nodeId={nodeId}
@@ -271,6 +277,22 @@ export function ScriptResponses({
                       }}
                     />
                   </span>
+                ) : diagnostic ? (
+                  <button
+                    type="button"
+                    aria-label={`Suivre la réponse ${num} · ${diagnostic.meta}`}
+                    data-script-response-state
+                    data-diagnostic={diagnostic.kind}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 0,
+                      lineHeight: '23px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <DiagnosticMeta diagnostic={diagnostic} />
+                  </button>
                 ) : (
                   <button
                     type="button"

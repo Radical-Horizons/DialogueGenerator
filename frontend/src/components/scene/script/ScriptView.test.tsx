@@ -13,6 +13,7 @@ import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
+import { flushSceneDiagnostics } from '../../../store/sceneDiagnosticsStore'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../../../api/graphGenerationJobs'
 import { estimateCost } from '../../../api/graph'
 import { postOptionKept } from '../../../api/llmUsage'
@@ -1629,5 +1630,65 @@ describe('ScriptView — options sur place (story 20.11 lot C)', () => {
     act(() => setWriter())
     expect(within(generated()).getByTestId('reply-options-counter')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
+  })
+})
+
+describe('ScriptView — marques des diagnostics (story 20.14)', () => {
+  const MARKED = {
+    schemaVersion: '1.1.0',
+    nodes: [
+      {
+        id: 'START',
+        title: 'Ouverture',
+        speaker: 'Grish',
+        line: 'Ah. Une présence.',
+        choices: [
+          { choiceId: 'c-reliee', text: '', targetNode: 'node-b' },
+          { choiceId: 'c-perdue', text: 'Partir.', targetNode: 'node-absente' },
+        ],
+      },
+      { id: 'node-b', title: 'Réussite', speaker: 'Grish', line: 'Bien.' },
+    ],
+  }
+
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    setWriter()
+  })
+
+  it('réponse vide reliée et suite introuvable : point, état, sous-ligne, Écrire la réponse / Délier', async () => {
+    await loadDoc(MARKED)
+    act(() => flushSceneDiagnostics())
+    renderScript()
+    const rows = screen.getAllByTestId('script-response')
+    expect(within(rows[0]).getByTestId('diagnostic-meta')).toHaveTextContent('VIDE MAIS RELIÉE')
+    expect(within(rows[0]).getByTestId('diagnostic-sub')).toHaveTextContent('→ MÈNE À « Réussite »')
+    expect(within(rows[1]).getByTestId('diagnostic-meta')).toHaveTextContent('SUITE INTROUVABLE')
+    expect(within(rows[1]).getByTestId('diagnostic-sub')).toHaveTextContent('→ node-absente · ABSENTE DE LA SCÈNE')
+    expect(within(rows[1]).queryByRole('button', { name: 'Écrire la réponse 02' })).toBeNull()
+
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Écrire la réponse 01' }))
+    // La demande est servie aussitôt par le champ de la réponse, qui s'ouvre.
+    expect(document.activeElement?.tagName).toBe('TEXTAREA')
+    expect(within(screen.getAllByTestId('script-response')[0]).getByRole('textbox')).toHaveFocus()
+    act(() => (document.activeElement as HTMLElement).blur())
+
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Délier la réponse 02' }))
+    const docChoice = (useGraphStore.getState().document as { nodes: { choices?: { targetNode?: string }[] }[] }).nodes[0]
+      .choices?.[1]
+    expect(docChoice?.targetNode).toBe('END')
+    expect(within(screen.getAllByTestId('script-response')[1]).queryByTestId('diagnostic-meta')).toBeNull()
+  })
+
+  it('invité : la marque se lit, sans correction', async () => {
+    await loadDoc(MARKED)
+    act(() => flushSceneDiagnostics())
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    renderScript()
+    const rows = screen.getAllByTestId('script-response')
+    expect(within(rows[0]).getByTestId('diagnostic-meta')).toBeInTheDocument()
+    expect(within(rows[0]).queryByRole('button', { name: /Écrire la réponse|Délier/ })).toBeNull()
   })
 })

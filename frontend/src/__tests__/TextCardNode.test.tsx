@@ -14,6 +14,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
+import { flushSceneDiagnostics } from '../store/sceneDiagnosticsStore'
 import { TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { toastManager } from '../components/shared/Toast'
@@ -1496,5 +1497,38 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(screen.getByTestId('mechanic-chip').tagName).toBe('SPAN')
       expect(screen.queryByRole('button', { name: 'Ajouter une mécanique' })).toBeNull()
     })
+  })
+})
+
+describe('TextCardNode — marques des diagnostics (story 20.14)', () => {
+  const data = {
+    id: 'START',
+    speaker: 'Grish',
+    title: 'Ouverture',
+    line: 'Ah.',
+    choices: [
+      { choiceId: 'c-reliee', text: '', targetNode: 'n-b' },
+      { choiceId: 'c-ok', text: 'Partir.', targetNode: 'END' },
+    ],
+  }
+
+  beforeEach(() => {
+    useGraphStore.getState().resetGraph()
+    useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true }, isAuthenticated: true })
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }],
+      document: { nodes: [data, { id: 'n-b', title: 'Réussite', line: 'Bien.' }] } as never,
+    })
+    act(() => flushSceneDiagnostics())
+  })
+
+  it('réponse vide reliée : point rouge et « VIDE MAIS RELIÉE » à la place de « ▲ RÉPONSE VIDE », sous-ligne, boutons hors TAB', () => {
+    renderCard(true, data)
+    expect(screen.queryByTestId('text-card-empty-choice')).toBeNull()
+    expect(screen.getByTestId('diagnostic-meta')).toHaveTextContent('VIDE MAIS RELIÉE')
+    expect(screen.getByTestId('diagnostic-sub')).toHaveTextContent('→ MÈNE À « Réussite »')
+    expect(screen.getByRole('button', { name: 'Écrire la réponse 01' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('button', { name: 'Délier la réponse 01' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getAllByTestId('diagnostic-meta')).toHaveLength(1)
   })
 })

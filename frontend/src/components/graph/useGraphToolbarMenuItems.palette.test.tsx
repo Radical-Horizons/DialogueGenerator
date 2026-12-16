@@ -95,7 +95,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
       'Simulation flow',
       'Systèmes de jeu',
     ])
-    const table = GENERAL_SHORTCUTS.map((s) => s.key)
+    const table = GENERAL_SHORTCUTS.flatMap((s) => s.keys)
     for (const command of published()) {
       if (command.shortcut) expect(table).toContain(command.shortcut)
     }

@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { isApplePlatform } from '../utils/platformShortcut'
+import { isTextEntryElement } from '../utils/keyboardTargets'
 
 export interface KeyboardShortcut {
   /** Combinaison de touches (ex: "ctrl+k", "alt+s", "/") */
@@ -127,12 +128,8 @@ export function isStoreUndoField(target: EventTarget | null): boolean {
  * chaque raccourci autant de fois qu'il y a d'instances montées.
  */
 function handleKeyDown(event: KeyboardEvent): void {
-  // Ignorer si l'utilisateur tape dans un input, textarea, ou contenteditable
   const target = event.target as HTMLElement
-  const isInputElement =
-    target.tagName === 'INPUT' ||
-    target.tagName === 'TEXTAREA' ||
-    target.isContentEditable
+  const isInputElement = isTextEntryElement(target)
 
   // Certains raccourcis doivent fonctionner même dans les inputs (ex: Ctrl+S, Ctrl+E)
   // Note: "/" n'est PAS autorisé dans les inputs car c'est un caractère normal de saisie

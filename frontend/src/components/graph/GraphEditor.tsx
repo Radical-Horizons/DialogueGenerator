@@ -316,6 +316,29 @@ export function GraphEditor({
     onArrival: onWriteSlotArrival,
   })
 
+  // Popover « Santé de la scène » (story 20.14) : ouvre la fenêtre existante de la vérification
+  // demandée, et montre le graphe s'il était masqué.
+  const sceneCheckRequest = useGraphViewStore((s) => s.sceneCheckRequest)
+  useEffect(() => {
+    if (!sceneCheckRequest) return
+    const view = useGraphViewStore.getState()
+    view.clearSceneCheckRequest(sceneCheckRequest.seq)
+    const { kind } = sceneCheckRequest
+    const layout = useUiLayoutStore.getState()
+    if (kind === 'cycles' || kind === 'lore') {
+      const graph = useGraphStore.getState()
+      void (kind === 'lore' ? graph.validateLoreExplicit() : graph.validateGraph())
+      if (inspectorShownRef.current) layout.setInspectorTab('health')
+      toolbar.setShowValidationPanel(true)
+    } else if (kind === 'quality') {
+      if (inspectorShownRef.current) layout.setInspectorTab('quality')
+      else toolbar.setShowQualityLlmPanel(true)
+    } else {
+      toolbar.setShowContextDroppingPanel(true)
+    }
+    if (isScene) view.requestRevealGraph()
+  }, [sceneCheckRequest, toolbar, isScene])
+
   useKeyboardShortcuts(
     [
       {

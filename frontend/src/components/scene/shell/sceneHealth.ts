@@ -1,99 +1,51 @@
 /**
- * Santé de la scène pour la barre d'état (board `Problemes`) : mêmes comptes que
- * `GraphHealthBadge` — erreurs du graphe, avertissements visibles (cycles intentionnels exclus).
+ * Santé de la scène (story 20.14, board `Problemes`) : textes du popover tirés des diagnostics
+ * continus (`utils/sceneDiagnostics.ts`). La validation serveur du graphe (`validateGraph`,
+ * `GraphHealthBadge` de la section Graphe de `/`) n'y entre plus.
  */
-import type { Edge, Node } from 'reactflow'
-import type { ValidationErrorDetail } from '../../../types/graph'
-import {
-  formatGraphWarningBadgeLabel,
-  summarizeGraphValidationWarnings,
-} from '../../../utils/graphValidationSummary'
+import type { SceneDiagnostics } from '../../../utils/sceneDiagnostics'
+import { warningCount } from '../../../utils/sceneDiagnostics'
+import type { ExportCheck } from '../../../store/sceneDiagnosticsStore'
 
-export type SceneHealthTone = 'error' | 'pending' | 'ok'
+export { sceneHealthStatus, type SceneHealthTone } from '../../../utils/sceneDiagnostics'
 
-export interface SceneHealthProblem {
-  message: string
-  nodeId: string | null
-  /** La réplique existe encore dans le graphe : « aller à » a un sens. */
-  canGoTo: boolean
-  /** Réplique concernée, lisible (extrait de la réplique). */
-  where: string
-  /** Locuteur de la réplique, en mono. */
-  speaker: string
-}
+export const SCENE_HEALTH_EMPTY_TEXT =
+  "Aucun problème. Les erreurs et les avertissements de la scène s'afficheront ici, chacun avec un lien vers sa réplique."
 
-export interface SceneHealthSummary {
-  tone: SceneHealthTone
-  label: string
-  errors: SceneHealthProblem[]
-  warnings: SceneHealthProblem[]
-}
+const count = (n: number, word: string) => `${n.toLocaleString('fr-FR')} ${word}${n > 1 ? 's' : ''}`
 
-const WHERE_MAX_CHARS = 48
-
-function plural(n: number, word: string): string {
-  return `${n.toLocaleString('fr-FR')} ${word}${n > 1 ? 'S' : ''}`
-}
-
-function describeProblem(problem: ValidationErrorDetail, nodesById: Map<string, Node>): SceneHealthProblem {
-  // Un cycle n'a pas de `node_id` : il désigne ses répliques par `cycle_nodes`.
-  const nodeId =
-    problem.node_id ??
-    (Array.isArray(problem.cycle_nodes) && typeof problem.cycle_nodes[0] === 'string'
-      ? problem.cycle_nodes[0]
-      : null)
-  const node = nodeId ? nodesById.get(nodeId) : undefined
-  const data = (node?.data ?? {}) as { line?: unknown; speaker?: unknown }
-  const line = typeof data.line === 'string' ? data.line.replace(/\s+/g, ' ').trim() : ''
-  const speaker = typeof data.speaker === 'string' ? data.speaker.trim() : ''
-  const where = !nodeId
-    ? 'Scène'
-    : !node
-      ? nodeId
-      : line
-        ? line.length > WHERE_MAX_CHARS
-          ? `${line.slice(0, WHERE_MAX_CHARS).trimEnd()}…`
-          : line
-        : 'Réplique sans texte'
+/** Résumé du popover : la branche commune n'est pas calculée. */
+export function sceneHealthSummary(diagnostics: SceneDiagnostics): { errors: string; warnings: string } | null {
+  const errors = diagnostics.errors.length
+  const warnings = warningCount(diagnostics)
+  if (errors === 0 && warnings === 0) return null
   return {
-    message: problem.message,
-    nodeId,
-    canGoTo: Boolean(node),
-    where,
-    speaker: speaker.toUpperCase(),
+    errors:
+      errors > 0
+        ? `${count(errors, 'erreur')} ; seule la validation du schéma bloque l'export Unity.`
+        : "Aucune erreur ; seule la validation du schéma bloque l'export Unity.",
+    warnings:
+      warnings > 0 ? `${count(warnings, 'avertissement')} ${warnings > 1 ? "n'empêchent" : "n'empêche"} rien.` : '',
   }
 }
 
-export function summarizeSceneHealth(
-  nodes: Node[],
-  edges: Edge[],
-  validationErrors: ValidationErrorDetail[] | null | undefined,
-  intentionalCycles: string[],
-): SceneHealthSummary {
-  const all = validationErrors ?? []
-  const errors = all.filter((e) => e.severity === 'error')
-  const warningSummary = summarizeGraphValidationWarnings(nodes, edges, all, intentionalCycles)
-  const warnings = warningSummary.visibleWarnings
-  // Libellé de l'en-tête du graphe (dont « N branches déconnectées ») ; s'il ne compte rien
-  // d'« à traiter », le nombre d'avertissements visibles.
-  const warningLabel =
-    warningSummary.actionableWarningCount > 0
-      ? formatGraphWarningBadgeLabel(warningSummary).toUpperCase()
-      : plural(warnings.length, 'AVERTISSEMENT')
-  const nodesById = new Map(nodes.map((n) => [n.id, n]))
+const hhmm = (iso: string) => {
+  const date = new Date(iso)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
 
-  const tone: SceneHealthTone = errors.length > 0 ? 'error' : warnings.length > 0 ? 'pending' : 'ok'
-  const label =
-    tone === 'error'
-      ? plural(errors.length, 'ERREUR')
-      : tone === 'pending'
-        ? warningLabel
-        : 'AUCUN PROBLÈME'
-
-  return {
-    tone,
-    label,
-    errors: errors.map((e) => describeProblem(e, nodesById)),
-    warnings: warnings.map((w) => describeProblem(w, nodesById)),
+/** Ligne d'état sous « Vérifier l'export Unity ». */
+export function exportCheckLine(check: ExportCheck): string {
+  switch (check.status) {
+    case 'idle':
+      return 'EXPORT : VALIDATION STRICTE · NON VÉRIFIÉE'
+    case 'running':
+      return 'EXPORT : VALIDATION STRICTE · EN COURS…'
+    case 'valid':
+      return `EXPORT : VALIDATION STRICTE · VALIDE · ${hhmm(check.at)}`
+    case 'invalid':
+      return `EXPORT : VALIDATION STRICTE · ${count(check.errors.length, 'ERREUR').toLocaleUpperCase('fr-FR')} · ${hhmm(check.at)}`
+    case 'failed':
+      return 'EXPORT : VÉRIFICATION IMPOSSIBLE'
   }
 }

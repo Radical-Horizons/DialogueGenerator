@@ -14,10 +14,10 @@ import { useSceneLotStore } from '../../../store/sceneLotStore'
 import type { ValidationErrorDetail } from '../../../types/graph'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
-import { formatGraphWarningBadgeLabel, summarizeGraphValidationWarnings } from '../../../utils/graphValidationSummary'
 import { GRAPH_GESTURE_HINT, SceneStatusBar } from './SceneStatusBar'
 import { formatTokensPerReply } from './statusBarStyles'
-import { summarizeSceneHealth } from './sceneHealth'
+import { flushSceneDiagnostics } from '../../../store/sceneDiagnosticsStore'
+import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn() }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
@@ -84,6 +84,7 @@ function setScene(validationErrors: ValidationErrorDetail[] = []) {
     isSaving: false,
     lastSaveError: null,
   })
+  act(() => flushSceneDiagnostics())
 }
 
 function setWriter() {
@@ -91,6 +92,38 @@ function setWriter() {
     user: { id: 'w', username: 'marc', role: 'writer', is_active: true },
     isAuthenticated: true,
   })
+}
+
+/** Scène aux diagnostics connus : 3 erreurs, 1 réponse vide, 1 réplique jamais atteinte. */
+const PROBLEM_NODES = [
+  {
+    id: 'START',
+    title: 'Ouverture',
+    line: 'Ah. Une présence.',
+    choices: [
+      { choiceId: 'c-perdue', text: 'Partir.', targetNode: 'node-absente' },
+      { choiceId: 'c-reliee', text: '', targetNode: 'node-vide' },
+      { choiceId: 'c-vide', text: '' },
+    ],
+  },
+  { id: 'node-vide', title: 'Vide', line: '', choices: [] },
+  { id: 'node-seule', title: 'Seule', line: 'Personne.', choices: [] },
+]
+
+function setDocument(nodes: unknown[]) {
+  useGraphStore.setState({
+    document: { title: 'Forgeron', nodes } as never,
+    layout: toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) as never,
+  })
+  // Les nœuds du graphe suivent le document : « aller à » et Délier les lisent.
+  useGraphStore.setState({
+    nodes: (nodes as { id: string; line: string }[]).map((n) => ({
+      ...dialogueNode(n.id, n.line),
+      data: { ...(n as object), id: n.id },
+    })),
+    edges: [],
+  })
+  act(() => flushSceneDiagnostics())
 }
 
 const footer = () => screen.getByRole('contentinfo', { name: 'État de la scène' })
@@ -136,95 +169,138 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(buttons.map((b) => b.textContent)).toEqual(['AUCUN PROBLÈME▴', 'GPT-6.2 SOL▴', '? RACCOURCIS'])
   })
 
-  it('3 erreurs et 2 avertissements : « 3 ERREURS », popover à deux groupes', () => {
-    setScene([
-      problem('error', 'START', 'Réponse reliée à une réplique introuvable'),
-      problem('error', 'node-1', 'Réponse vide reliée à une suite'),
-      problem('error', 'ghost', 'Réplique supprimée'),
-      problem('warning', 'node-1', 'Réplique vide'),
-      problem('warning', 'START', 'Autre avertissement'),
-    ])
+  it('erreurs et avertissements du front : « n ERREURS », popover à deux groupes, résumé', () => {
+    setScene()
+    setDocument(PROBLEM_NODES)
     render(<SceneStatusBar hasScene />)
     const button = screen.getByTestId('scene-health-button')
     expect(button).toHaveTextContent('3 ERREURS')
     fireEvent.click(button)
     const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
+    expect(within(dialog).getByTestId('scene-health-summary')).toHaveTextContent(
+      "3 erreurs ; seule la validation du schéma bloque l'export Unity. 2 avertissements n'empêchent rien.",
+    )
     expect(dialog).toHaveTextContent('ERREURS · 3')
     expect(dialog).toHaveTextContent('AVERTISSEMENTS · 2 — CALCULÉS EN CONTINU')
-    expect(within(dialog).getAllByTestId('scene-health-problem')).toHaveLength(5)
-    // Réplique introuvable : pas de « aller à ».
-    expect(within(dialog).getAllByRole('button', { name: /^aller à « / })).toHaveLength(4)
-    expect(within(dialog).getAllByRole('button', { name: 'aller à « Bien. »' })).toHaveLength(2)
+    const rows = within(dialog).getAllByTestId('scene-health-problem')
+    expect(rows.map((r) => r.firstElementChild?.nextElementSibling?.firstElementChild?.textContent)).toEqual([
+      'Réponse reliée à une réplique introuvable',
+      'Réponse vide reliée à une suite',
+      'Réplique vide',
+      'Réponses vides',
+      'Répliques jamais atteintes',
+    ])
+    expect(rows[0]).toHaveTextContent('RÉP. 01')
+    expect(within(rows[0]).getByRole('button', { name: /^délier/ })).toBeInTheDocument()
+    expect(within(rows[0]).queryByRole('button', { name: /^écrire/ })).toBeNull()
+    expect(within(rows[1]).getByRole('button', { name: /^écrire/ })).toBeInTheDocument()
+    expect(within(rows[1]).getByRole('button', { name: /^délier/ })).toBeInTheDocument()
+    expect(rows[3]).toHaveTextContent('RÉP. 03 · 1 DANS LA SCÈNE')
+    expect(rows[4]).toHaveTextContent('Aucun chemin depuis l’ouverture')
+    expect(rows[4]).toHaveTextContent('1 DANS LA SCÈNE')
+    // Pas de « Relire la scène » (lot B), lien vers les autres vérifications.
+    expect(within(dialog).queryByText(/Relire la scène/)).toBeNull()
+    expect(dialog).toHaveTextContent('AUTRES VÉRIFICATIONS : Cycles · Flags · Lore · Contexte tronqué · Note de qualité')
   })
 
   it('avertissements seuls : « 2 AVERTISSEMENTS »', () => {
-    setScene([problem('warning', 'node-1', 'Réplique vide'), problem('warning', 'START', 'Autre')])
+    setScene()
+    setDocument([
+      { id: 'START', line: 'Bonjour.', choices: [{ choiceId: 'a', text: '' }, { choiceId: 'b', text: '' }] },
+    ])
     render(<SceneStatusBar hasScene />)
     expect(screen.getByTestId('scene-health-button')).toHaveTextContent('2 AVERTISSEMENTS')
   })
 
-  it('branche orpheline : même libellé que le badge du graphe, en capitales', () => {
-    const nodes = [...NODES, dialogueNode('orphan', 'Perdu.'), dialogueNode('lost', 'Plus loin.')]
-    const edges = [
-      { id: 'e', source: 'START', target: 'node-1' },
-      { id: 'o', source: 'orphan', target: 'lost' },
-    ]
-    const warnings: ValidationErrorDetail[] = [
-      { type: 'orphan_node', severity: 'warning', node_id: 'orphan', message: 'Orphelin' },
-      { type: 'unreachable_node', severity: 'warning', node_id: 'orphan', message: 'Inaccessible' },
-      { type: 'unreachable_node', severity: 'warning', node_id: 'lost', message: 'Inaccessible' },
-    ]
-    setScene(warnings)
-    useGraphStore.setState({ nodes, edges })
+  it('la validation serveur du graphe n’entre plus dans la santé de la scène', () => {
+    setScene([problem('error', 'START', 'Réplique supprimée'), problem('warning', 'node-1', 'Orphelin')])
     render(<SceneStatusBar hasScene />)
-    const badge = formatGraphWarningBadgeLabel(summarizeGraphValidationWarnings(nodes, edges, warnings, []))
-    expect(badge).toBe('1 branche déconnectée')
-    const button = screen.getByTestId('scene-health-button')
-    expect(button).toHaveTextContent(badge.toUpperCase())
-    fireEvent.click(button)
-    expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toHaveTextContent(
-      'AVERTISSEMENTS · 3 — CALCULÉS EN CONTINU',
-    )
+    expect(screen.getByTestId('scene-health-button')).toHaveTextContent('AUCUN PROBLÈME')
   })
 
-  it('cycle sans node_id : la ligne vise la première réplique du cycle', () => {
-    setScene([
-      {
-        type: 'cycle_detected',
-        severity: 'warning',
-        message: 'Cycle',
-        cycle_id: 'c1',
-        cycle_nodes: ['node-1', 'START'],
-      },
-    ])
+  it('Délier : la cible introuvable est vidée en une étape d’undo, l’erreur part aussitôt', () => {
+    setScene()
+    setDocument(PROBLEM_NODES)
     render(<SceneStatusBar hasScene />)
     fireEvent.click(screen.getByTestId('scene-health-button'))
-    fireEvent.click(screen.getByRole('button', { name: 'aller à « Bien. »' }))
-    expect(useGraphStore.getState().selectedNodeId).toBe('node-1')
+    const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
+    fireEvent.click(within(dialog).getAllByRole('button', { name: /^délier/ })[0])
+    expect(screen.getByTestId('scene-health-button')).toHaveTextContent('2 ERREURS')
+    expect(useGraphStore.getState().undoStack).toHaveLength(1)
   })
 
-  it('graphe sain : « AUCUN PROBLÈME », popover avec phrase vide', () => {
+  it('« écrire » d’une réponse vide reliée ouvre son champ ; « suivante » parcourt les avertissements', () => {
+    setScene()
+    setDocument(PROBLEM_NODES)
+    render(<SceneStatusBar hasScene />)
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    fireEvent.click(screen.getByRole('button', { name: /^écrire — Réponse vide reliée/ }))
+    expect(useGraphViewStore.getState().choiceEditRequest).toEqual({ nodeId: 'START', choiceKey: 'c-reliee' })
+    expect(useGraphStore.getState().selectedNodeId).toBe('START')
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    fireEvent.click(screen.getByTestId('scene-health-next-unreached'))
+    expect(useGraphStore.getState().selectedNodeId).toBe('node-seule')
+    // Le popover reste ouvert pour la suivante.
+    expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toBeInTheDocument()
+  })
+
+  it('graphe sain : « AUCUN PROBLÈME », phrase du board', () => {
     setScene()
     render(<SceneStatusBar hasScene />)
     fireEvent.click(screen.getByTestId('scene-health-button'))
     expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toHaveTextContent(
-      'Aucune erreur ni avertissement.',
+      "Aucun problème. Les erreurs et les avertissements de la scène s'afficheront ici, chacun avec un lien vers sa réplique.",
     )
   })
 
   it('« aller à » sélectionne et centre le nœud, puis ferme le popover', () => {
-    setScene([problem('error', 'node-1', 'Réponse vide reliée à une suite')])
+    setScene()
+    setDocument(PROBLEM_NODES)
     const focusNode = vi.spyOn(useGraphViewStore.getState(), 'focusNode')
     try {
       render(<SceneStatusBar hasScene />)
       fireEvent.click(screen.getByTestId('scene-health-button'))
-      fireEvent.click(screen.getByRole('button', { name: 'aller à « Bien. »' }))
-      expect(useGraphStore.getState().selectedNodeId).toBe('node-1')
-      expect(focusNode).toHaveBeenCalledWith('node-1')
+      fireEvent.click(screen.getAllByRole('button', { name: 'aller à « Vide »' })[0])
+      expect(useGraphStore.getState().selectedNodeId).toBe('node-vide')
+      expect(focusNode).toHaveBeenCalledWith('node-vide')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     } finally {
       focusNode.mockRestore()
     }
+  })
+
+  it('Vérifier l’export Unity : validate-schema, état « VALIDE · hh:mm », erreurs listées, erreur réseau', async () => {
+    setScene()
+    const validateSchema = vi.fn()
+    ;(graphAPI as unknown as { validateSchema: typeof validateSchema }).validateSchema = validateSchema
+    validateSchema.mockResolvedValueOnce({ is_valid: true, errors: [], error_count: 0 })
+    render(<SceneStatusBar hasScene />)
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT : VALIDATION STRICTE · NON VÉRIFIÉE')
+    fireEvent.click(screen.getByTestId('scene-health-export-check'))
+    await waitFor(() =>
+      expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent(/^EXPORT : VALIDATION STRICTE · VALIDE · \d\d:\d\d$/),
+    )
+    expect(validateSchema).toHaveBeenCalledTimes(1)
+
+    validateSchema.mockResolvedValueOnce({ is_valid: false, errors: ['choices[0]: champ manquant'], error_count: 1 })
+    fireEvent.click(screen.getByTestId('scene-health-export-check'))
+    await waitFor(() => expect(screen.getByTestId('scene-health-export-errors')).toHaveTextContent('choices[0]: champ manquant'))
+    expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('1 ERREUR ·')
+
+    validateSchema.mockRejectedValueOnce(new Error('Réseau indisponible'))
+    fireEvent.click(screen.getByTestId('scene-health-export-check'))
+    await waitFor(() => expect(screen.getByTestId('scene-health-export-failed')).toHaveTextContent('Réseau indisponible'))
+    expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT : VÉRIFICATION IMPOSSIBLE')
+  })
+
+  it('autres vérifications : Lore passe par le graphe, qui s’affiche', () => {
+    setScene()
+    render(<SceneStatusBar hasScene />)
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    fireEvent.click(screen.getByTestId('scene-health-check-lore'))
+    expect(useGraphViewStore.getState().sceneCheckRequest).toMatchObject({ kind: 'lore' })
+    expect(screen.queryByRole('dialog', { name: 'Santé de la scène' })).not.toBeInTheDocument()
   })
 
   it('ÉCHAP ferme le popover sans propager et rend le focus à son bouton', () => {
@@ -468,20 +544,6 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     act(() => setScene())
     rerender(<SceneStatusBar hasScene homeShown="2 SUR 4 AFFICHÉES" />)
     expect(within(footer()).queryByTestId('scene-home-shown')).toBeNull()
-  })
-})
-
-describe('summarizeSceneHealth', () => {
-  it('exclut les cycles marqués intentionnels', () => {
-    const cycle: ValidationErrorDetail = {
-      type: 'cycle_detected',
-      severity: 'warning',
-      message: 'Cycle',
-      cycle_id: 'c1',
-      cycle_nodes: ['START', 'node-1'],
-    }
-    expect(summarizeSceneHealth(NODES, [], [cycle], ['c1']).label).toBe('AUCUN PROBLÈME')
-    expect(summarizeSceneHealth(NODES, [], [cycle], []).label).toBe('1 AVERTISSEMENT')
   })
 })
 

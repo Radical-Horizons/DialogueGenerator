@@ -1,84 +1,201 @@
 /**
- * Raccourcis globaux listés par l'aide (`Ctrl+/`) et par Réglages › Raccourcis (`/reglages`, story 20.27).
+ * Table unique des raccourcis (story 20.14) : l'aide « ? » de la scène, la fenêtre CTRL+/ de `/`,
+ * Réglages › Raccourcis et la palette CTRL+K la lisent toutes. Une entrée = une action dans un
+ * contexte, avec une ou plusieurs touches (`keys`, notation de `useKeyboardShortcuts`).
  *
- * `getAllShortcuts()` ne connaît que les raccourcis des composants montés et ignore les
- * écouteurs posés à la main (`Ctrl+\` dans `Dashboard` et `SceneShell`) : cette liste garantit qu'ils
- * apparaissent partout. Chaque entrée doit correspondre à un écouteur réellement monté
- * — `Ctrl+E` y figurait alors que seul un composant jamais monté l'enregistrait.
+ * Chaque entrée correspond à un écouteur réellement monté (`Ctrl+E` y figurait alors que seul un
+ * composant jamais monté l'enregistrait). ALT+1/2/3, L, CTRL+MAJ+↵, CTRL+\ et « ? » : `SceneShell` ;
+ * TAB et CTRL+CLIC du Script : `ScriptView` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
+ * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, ZQSD et
+ * CTRL+J : le graphe ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
  *
- * La palette CTRL+K (story 20.25, lot C) lit ici le raccourci de chacune de ses commandes.
- * ALT+1, ALT+2, ALT+3 et CTRL+MAJ+↵ (tiroir Lot, story 20.12) sont écoutées par l'enveloppe de
- * scène (`SceneShell`), CTRL+J par le graphe.
- * TAB et CTRL+CLIC sont écoutés par la vue Script (`ScriptView`), seulement quand aucun contrôle
- * n'a le focus pour TAB. 1–9, RETOUR ARRIÈRE, R, D et ENTRÉE le sont par la vue Jouer (`PlayView`,
- * story 20.24), hors d'un champ.
- *
- * Dans une scène (story 18.9), TAB, MAJ+TAB, ENTRÉE et ÉCHAP sont aussi les touches de la carte et
- * du bloc (`GraphCanvas`, `fieldChain`) ; l'aide dédoublonne par touche, d'où une seule entrée par
- * touche qui dit les deux vues. En Graphe, TAB et MAJ+TAB vont de carte en carte dans l'ordre du
- * flux (lot B, `cardTabOrder`).
+ * Une touche seule ne part jamais d'un champ de saisie (`utils/keyboardTargets.ts`) : l'inventaire
+ * `singleKeyShortcuts.textarea.test.tsx` échoue si une touche seule est ajoutée ici sans son cas.
  */
+export type ShortcutContext = 'Partout' | 'Scène' | 'Script' | 'Graphe' | 'Jouer' | 'Revue en série' | 'Réécriture'
+
+/** Contextes dans l'ordre de l'aide. */
+export const SHORTCUT_CONTEXTS: readonly ShortcutContext[] = [
+  'Partout',
+  'Scène',
+  'Script',
+  'Graphe',
+  'Jouer',
+  'Revue en série',
+  'Réécriture',
+]
+
+/** Groupe de l'aide pour les raccourcis d'un écran monté absents de la table. */
+export const SCREEN_SHORTCUTS_CONTEXT = 'Cet écran'
+
 export interface ShortcutHelpEntry {
-  key: string
+  keys: readonly string[]
   description: string
+  context: ShortcutContext | typeof SCREEN_SHORTCUTS_CONTEXT
 }
 
 export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
-  { key: 'ctrl+enter', description: 'Scène, emplacement à écrire : générer la réplique avec l’IA' },
+  // Partout
+  { context: 'Partout', keys: ['ctrl+k'], description: 'Ouvrir la palette de commandes' },
+  { context: 'Partout', keys: ['?'], description: 'Afficher les raccourcis, hors d’un champ' },
+  { context: 'Partout', keys: ['ctrl+,'], description: 'Ouvrir les réglages' },
+  { context: 'Partout', keys: ['alt+n'], description: 'Nouvelle scène' },
+  { context: 'Partout', keys: ['/'], description: 'Filtrer dans le panneau de gauche' },
+  { context: 'Partout', keys: ['escape'], description: 'Fermer les modals/panels, popovers et menus' },
+  // Scène
+  { context: 'Scène', keys: ['alt+1'], description: 'Vue Script de la scène' },
+  { context: 'Scène', keys: ['alt+2'], description: 'Vue Graphe de la scène' },
+  { context: 'Scène', keys: ['alt+3'], description: 'Vue Jouer de la scène' },
   {
-    key: 'ctrl+shift+enter',
-    description: 'Scène (écrivain, hors téléphone) : générer en lot — ouvrir ou fermer le tiroir Lot',
-  },
-  { key: 'ctrl+k', description: 'Ouvrir la palette de commandes' },
-  { key: '/', description: 'Filtrer dans le panneau de gauche' },
-  { key: 'ctrl+,', description: 'Ouvrir les réglages' },
-  {
-    key: 'ctrl+\\',
+    context: 'Scène',
+    keys: ['ctrl+\\'],
     description: 'Scène : mode focus (classeur et fiche repliés) ; sections Éditer et Graphe : mode écriture',
   },
+  { context: 'Scène', keys: ['ctrl+enter'], description: 'Emplacement à écrire : générer la réplique avec l’IA' },
   {
-    key: 'escape',
-    description: 'Fermer les modals/panels ; scène : sortir du champ vers la carte, puis désélectionner la carte',
+    context: 'Scène',
+    keys: ['ctrl+shift+enter'],
+    description: 'Générer en lot (écrivain, hors téléphone) : ouvrir ou fermer le tiroir Lot',
   },
-  { key: 'alt+n', description: 'Nouvelle scène' },
-  { key: 'ctrl+j', description: 'Aller à une réplique' },
-  { key: 'alt+1', description: 'Vue Script de la scène' },
-  { key: 'alt+2', description: 'Vue Graphe de la scène' },
-  { key: 'alt+3', description: 'Vue Jouer de la scène' },
-  { key: '1', description: 'Scène, vue Jouer : choisir une réponse (touches 1 à 9)' },
-  { key: 'backspace', description: 'Scène, vue Jouer : revenir d’un choix' },
-  { key: 'r', description: 'Scène, vue Jouer : rejouer depuis le début' },
-  { key: 'd', description: 'Scène, vue Jouer : replier ou déplier l’état de la partie' },
-  { key: 'j', description: 'Scène, vue Jouer : aller à une réplique (la partie suit le plus court chemin)' },
-  { key: 'g', description: 'Scène, vue Jouer : ouvrir la réplique en cours dans le graphe' },
-  { key: 'p', description: 'Graphe ou Script : ouvrir la vue Jouer de la scène' },
-  { key: 'l', description: 'Scène, vue Graphe : lentille Technique (bascule TEXTE / TECHNIQUE), hors d’un champ' },
+  { context: 'Scène', keys: ['ctrl+z'], description: 'Annuler, même dans un champ de la scène' },
+  { context: 'Scène', keys: ['ctrl+y', 'ctrl+shift+z'], description: 'Rétablir' },
   {
-    key: 'tab',
+    context: 'Scène',
+    keys: ['tab', 'shift+tab'],
+    description: 'Dans une carte ou un bloc : champ ou bouton suivant ; avant le locuteur, retour à la carte',
+  },
+  { context: 'Scène', keys: ['escape'], description: 'Sortir du champ vers la carte, puis désélectionner la carte' },
+  { context: 'Scène', keys: ['p'], description: 'Ouvrir la vue Jouer depuis le Graphe ou le Script' },
+  // Script
+  { context: 'Script', keys: ['tab'], description: 'Suite vide suivante (ou réplique du lot à valider)' },
+  { context: 'Script', keys: ['shift+tab'], description: 'Suite vide précédente' },
+  { context: 'Script', keys: ['ctrl+clic'], description: 'Ouvrir la réplique dans le graphe' },
+  // Graphe
+  {
+    context: 'Graphe',
+    keys: ['enter', 'space'],
+    description: 'Sur une carte : la sélectionner et écrire sa réplique, curseur en fin',
+  },
+  {
+    context: 'Graphe',
+    keys: ['tab', 'shift+tab'],
     description:
-      'Scène : champ ou bouton suivant de la carte ou du bloc ; Graphe : carte suivante dans l’ordre du flux (rang depuis l’ouverture, puis par position), amenée en vue, puis sortie du canvas ; Script : suite vide suivante',
+      'Carte suivante ou précédente dans l’ordre du flux (rang depuis l’ouverture, puis par position), amenée en vue, puis sortie du canvas',
   },
-  {
-    key: 'shift+tab',
-    description:
-      'Scène : champ précédent ; avant le locuteur, retour à la carte ; Graphe : carte précédente dans l’ordre du flux, puis sortie du canvas ; Script : suite vide précédente',
-  },
-  {
-    key: 'enter',
-    description:
-      'Scène : sur une carte (ou ESPACE), la sélectionner et écrire sa réplique, curseur en fin ; vue Jouer : continuer',
-  },
-  { key: 'ctrl+clic', description: 'Ouvrir la réplique dans le graphe (vue Script), dans le script (vue Jouer)' },
+  { context: 'Graphe', keys: ['l'], description: 'Lentille Technique (bascule TEXTE / TECHNIQUE)' },
+  { context: 'Graphe', keys: ['ctrl+j'], description: 'Aller à une réplique' },
+  { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée' },
+  { context: 'Graphe', keys: ['w', 'a', 's', 'd'], description: 'Déplacer la vue (comme les flèches)' },
+  // Jouer
+  { context: 'Jouer', keys: ['1'], description: 'Choisir une réponse (touches 1 à 9)' },
+  { context: 'Jouer', keys: ['enter'], description: 'Continuer' },
+  { context: 'Jouer', keys: ['backspace'], description: 'Revenir d’un choix' },
+  { context: 'Jouer', keys: ['r'], description: 'Rejouer depuis le début' },
+  { context: 'Jouer', keys: ['d'], description: 'Replier ou déplier l’état de la partie' },
+  { context: 'Jouer', keys: ['j'], description: 'Aller à une réplique (la partie suit le plus court chemin)' },
+  { context: 'Jouer', keys: ['g'], description: 'Ouvrir la réplique en cours dans le graphe' },
+  { context: 'Jouer', keys: ['ctrl+clic'], description: 'Ouvrir la réplique dans le script' },
+  // Revue en série
+  { context: 'Revue en série', keys: ['j', 'k'], description: 'Réplique suivante / précédente' },
+  { context: 'Revue en série', keys: ['g'], description: 'Garder la réplique' },
+  { context: 'Revue en série', keys: ['r'], description: 'Rejeter la réplique' },
+  { context: 'Revue en série', keys: ['tab'], description: 'Réplique suivante à valider' },
+  { context: 'Revue en série', keys: ['escape'], description: 'Revenir au script' },
+  // Réécriture
+  { context: 'Réécriture', keys: ['ctrl+k'], description: 'Réécrire la sélection (dans un champ)' },
+  { context: 'Réécriture', keys: ['tab'], description: 'Accepter toute la proposition' },
+  { context: 'Réécriture', keys: ['ctrl+arrowright'], description: 'Accepter le changement suivant' },
+  { context: 'Réécriture', keys: ['escape'], description: 'Refuser la proposition' },
+  { context: 'Réécriture', keys: ['ctrl+z'], description: 'Juste après : défaire l’acceptation ou le refus' },
 ]
 
+/** Toutes les touches de la table. */
+export const SHORTCUT_KEYS: ReadonlySet<string> = new Set(GENERAL_SHORTCUTS.flatMap((entry) => entry.keys))
+
+export function isTableShortcut(key: string): boolean {
+  return SHORTCUT_KEYS.has(key)
+}
+
+/** Touches sans CTRL / ALT / MAJ : celles qui ne doivent jamais partir d'un champ de saisie. */
+const NAMED_FIELD_KEYS = new Set(['tab', 'enter', 'space', 'escape', 'delete', 'backspace'])
+export function isSingleCharacterShortcut(key: string): boolean {
+  return !key.includes('+') && !NAMED_FIELD_KEYS.has(key) && key !== 'ctrl+clic'
+}
+
 /**
- * Raccourcis globaux complétés par ceux des composants montés, dédupliqués par touche
- * (la liste globale l'emporte).
+ * Table complétée par les raccourcis des composants montés qu'elle ne connaît pas (groupe
+ * « Cet écran »). Dédoublonnée par touche et contexte : la table l'emporte.
  */
-export function collectHelpShortcuts(dynamicShortcuts: readonly ShortcutHelpEntry[]): ShortcutHelpEntry[] {
-  const unique = new Map<string, ShortcutHelpEntry>()
-  for (const shortcut of [...GENERAL_SHORTCUTS, ...dynamicShortcuts]) {
-    if (!unique.has(shortcut.key)) unique.set(shortcut.key, shortcut)
+export function collectHelpShortcuts(
+  dynamicShortcuts: readonly { key: string; description: string }[],
+): ShortcutHelpEntry[] {
+  const seen = new Set<string>()
+  const result: ShortcutHelpEntry[] = []
+  for (const entry of GENERAL_SHORTCUTS) {
+    const keys = entry.keys.filter((key) => !seen.has(`${entry.context}|${key}`))
+    if (keys.length === 0) continue
+    for (const key of keys) seen.add(`${entry.context}|${key}`)
+    result.push(keys.length === entry.keys.length ? entry : { ...entry, keys })
   }
-  return Array.from(unique.values())
+  for (const shortcut of dynamicShortcuts) {
+    if (SHORTCUT_KEYS.has(shortcut.key) || seen.has(`${SCREEN_SHORTCUTS_CONTEXT}|${shortcut.key}`)) continue
+    seen.add(`${SCREEN_SHORTCUTS_CONTEXT}|${shortcut.key}`)
+    result.push({ context: SCREEN_SHORTCUTS_CONTEXT, keys: [shortcut.key], description: shortcut.description })
+  }
+  return result
+}
+
+/** Minuscules, sans accents : « echap » trouve « ÉCHAP ». */
+export function normalizeShortcutQuery(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLocaleLowerCase('fr-FR')
+    .trim()
+}
+
+/** Groupes de l'aide, dans l'ordre des contextes, filtrés par la recherche (touche, action ou contexte). */
+export function groupHelpShortcuts(
+  entries: readonly ShortcutHelpEntry[],
+  query: string,
+  formatKey: (key: string) => string,
+): { context: string; entries: ShortcutHelpEntry[] }[] {
+  const needle = normalizeShortcutQuery(query)
+  const matches = (entry: ShortcutHelpEntry) =>
+    needle === '' ||
+    normalizeShortcutQuery(
+      [entry.context, entry.description, ...entry.keys, ...entry.keys.map(formatKey)].join(' '),
+    ).includes(needle)
+  const order = [...SHORTCUT_CONTEXTS, SCREEN_SHORTCUTS_CONTEXT] as string[]
+  return order
+    .map((context) => ({ context, entries: entries.filter((e) => e.context === context && matches(e)) }))
+    .filter((group) => group.entries.length > 0)
+}
+
+// Noms de touches que l'app écrit ailleurs (ÉCHAP, MAJ+TAB, ENTRÉE) ; CTRL reste CTRL, jamais ⌘.
+const FRENCH_KEY_NAMES: Record<string, string> = {
+  ctrl: 'CTRL',
+  control: 'CTRL',
+  alt: 'ALT',
+  shift: 'MAJ',
+  meta: 'CTRL',
+  cmd: 'CTRL',
+  escape: 'ÉCHAP',
+  enter: 'ENTRÉE',
+  space: 'ESPACE',
+  tab: 'TAB',
+  backspace: 'RETOUR ARRIÈRE',
+  delete: 'SUPPR',
+  arrowright: '→',
+  arrowleft: '←',
+  arrowup: '↑',
+  arrowdown: '↓',
+  clic: 'CLIC',
+}
+
+/** Libellé affiché d'une touche : `ctrl+shift+enter` → `CTRL+MAJ+ENTRÉE`, `1` → `1–9`. */
+export function formatShortcutLabel(key: string): string {
+  if (key === '1') return '1–9'
+  const parts = key === '+' ? ['+'] : key.split('+')
+  return parts.map((part) => FRENCH_KEY_NAMES[part] ?? part.toLocaleUpperCase('fr-FR')).join('+')
 }

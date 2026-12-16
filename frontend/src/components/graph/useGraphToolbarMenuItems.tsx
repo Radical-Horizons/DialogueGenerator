@@ -393,7 +393,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
               : 'transparent'
           }}
         >
-          Context dropping
+          Contexte tronqué
         </button>
         <button
           type="button"

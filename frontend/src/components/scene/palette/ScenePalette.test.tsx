@@ -424,7 +424,7 @@ describe('ScenePalette (story 20.25, lot C)', () => {
 
   it('chaque raccourci de commande figure dans `generalShortcuts.ts`', () => {
     const shortcuts = ['alt+2', 'ctrl+\\', 'alt+n', 'ctrl+,', GRAPH_SHORTCUT_KEYS.jumpToNode]
-    const table = GENERAL_SHORTCUTS.map((s) => s.key)
+    const table = GENERAL_SHORTCUTS.flatMap((s) => s.keys)
     for (const key of shortcuts) expect(table).toContain(key)
     expect(paletteShortcutLabel('ctrl+\\')).toBe('CTRL+\\')
     expect(paletteShortcutLabel('ctrl+g')).toBe('')

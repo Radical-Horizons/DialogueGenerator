@@ -74,6 +74,7 @@ import {
 } from './PlayRail'
 import { PlayEntryLines, PlayMarkerLine, PlayNodeLine, PlayStep, PlayStepSection } from './PlayStep'
 import { PlaySimulation, type PlaySimFlag, type PlaySimUntested } from './PlaySimulation'
+import { isTextEntryElement } from '../../../utils/keyboardTargets'
 
 export interface PlayViewProps {
   sceneId: string
@@ -185,14 +186,7 @@ const endTextStyle: CSSProperties = {
 }
 
 /** Une case à cocher ou un bouton du rail ne prend pas les touches de la partie ; un champ, si. */
-const NON_TEXT_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'])
-
-function isTextEntry(element: Element | null): boolean {
-  if (!element) return false
-  const el = element as HTMLElement
-  if (el.tagName === 'INPUT') return !NON_TEXT_INPUTS.has((el as HTMLInputElement).type)
-  return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
-}
+const isTextEntry = isTextEntryElement
 
 /** Chiffre 1–9 par position de touche (AZERTY sans Maj), sinon par caractère. */
 function digitOf(event: KeyboardEvent): number | null {

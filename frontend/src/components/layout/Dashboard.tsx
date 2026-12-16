@@ -363,6 +363,16 @@ export function Dashboard() {
         description: 'Afficher l\'aide des raccourcis',
       },
       {
+        // Story 20.14 : « ? » hors d'un champ ouvre la même aide (dans un champ, c'est un caractère).
+        key: '?',
+        handler: (event) => {
+          if (!event.repeat) setIsHelpModalOpen(true)
+        },
+        description: 'Afficher les raccourcis',
+        enabled: () => !isHelpModalOpen,
+        preventDefault: true,
+      },
+      {
         key: 'escape',
         handler: () => {
           if (isHelpModalOpen) {

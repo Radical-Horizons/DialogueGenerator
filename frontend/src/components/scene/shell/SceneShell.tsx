@@ -73,6 +73,8 @@ import {
   sceneIdFromFilename,
   type SceneView,
 } from './sceneRoute'
+import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
+import { useSceneStatusPopoverStore } from '../../../store/sceneStatusPopoverStore'
 
 export { SCENE_BINDER_QUERY_KEY }
 
@@ -97,16 +99,7 @@ function lensShortcutAllowed(): boolean {
 }
 
 /** Une touche de vue ne tire jamais depuis un champ de saisie. */
-function focusIsInField(): boolean {
-  const el = document.activeElement as HTMLElement | null
-  if (!el) return false
-  return (
-    el.tagName === 'INPUT' ||
-    el.tagName === 'TEXTAREA' ||
-    el.tagName === 'SELECT' ||
-    el.isContentEditable
-  )
-}
+const focusIsInField = focusIsInTextEntry
 
 /**
  * Script → Graphe : la dernière réplique du chemin lu est sélectionnée et centrée. Graphe →
@@ -323,6 +316,19 @@ export function SceneShell() {
         handler: toggleLot,
         description: 'Générer en lot : ouvrir le tiroir Lot',
         enabled: () => lotAllowedRef.current,
+      },
+      {
+        // Story 20.14 : l'aide des raccourcis, hors d'un champ (le « ? » y reste un caractère).
+        key: '?',
+        handler: (event) => {
+          if (event.repeat) return
+          setContextOpen(false)
+          useSceneLotStore.getState().closeDrawer()
+          useSceneStatusPopoverStore.getState().toggle('shortcuts')
+        },
+        description: 'Afficher les raccourcis',
+        enabled: () => sceneOpenRef.current && !isGuest && lensShortcutAllowed(),
+        preventDefault: true,
       },
       {
         // Inscrit pour l'aide « ? RACCOURCIS » seulement : l'écouteur ci-dessous le sert, lui,

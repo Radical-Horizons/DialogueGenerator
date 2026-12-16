@@ -2,6 +2,7 @@
  * Types et état initial du store graphe de dialogues.
  * Centralisé ici pour éviter les imports circulaires entre slices.
  */
+import type { DiagnosticLinkField } from '../../utils/sceneDiagnostics'
 import type { Node, Edge } from 'reactflow'
 import type { SaveGraphResponse, ValidationErrorDetail } from '../../types/graph'
 import type { DialogueFlagBinding } from '../../types/dialogueFlags'
@@ -286,6 +287,16 @@ export interface GraphState {
     outcome: TestOutcomeHandle,
     targetId: string
   ) => void
+  /**
+   * Délie une réponse (`choiceKey`) ou la suite directe de la réplique (`choiceKey` nul, champ
+   * `nextNode`), cible absente comprise (story 20.14) : `targetNode` → `END`, issue et `nextNode`
+   * retirés ; une étape d'undo. `false` si rien n'a changé.
+   */
+  unlinkChoiceTarget: (
+    nodeId: string,
+    choiceKey: string | null,
+    fields: DiagnosticLinkField | readonly DiagnosticLinkField[]
+  ) => boolean
   /** @param skipMarkDirty Si true, n'appelle pas markDirty (utilisé pour batch : appeler markDirty une fois après). */
   disconnectNodes: (edgeId: string, skipMarkDirty?: boolean) => void
   /** Met à jour le libellé d'une edge de type choice (Story 2.5 AC #4). */
