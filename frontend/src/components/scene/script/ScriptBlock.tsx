@@ -53,6 +53,7 @@ import {
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
+import { NodeDiagnosticMarks } from '../DiagnosticMark'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
 export function ScriptLinkLine({ text }: { text: string }) {
@@ -292,6 +293,7 @@ export function ScriptBlock({
         />
         </GeneratedTintContext.Provider>
       </div>
+      <NodeDiagnosticMarks nodeId={node.id} readOnly={readOnly} />
       {unfolded && generated !== null && <OptionsLegend />}
       {choices.length > 0 && stepIndex !== null ? (
         <ScriptResponses

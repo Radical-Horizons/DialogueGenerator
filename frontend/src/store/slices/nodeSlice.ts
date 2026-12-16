@@ -233,7 +233,7 @@ type ChoiceListHolder = { choices?: unknown; nextNode?: unknown; [key: string]: 
  * `nextNode`) du nœud du document, puis tout est reprojeté — arêtes, barres de test et issues
  * suivent l'index des réponses. Sans document, même édition sur les données du nœud.
  */
-function editChoiceList(
+export function editChoiceList(
   node: Node,
   state: GraphState,
   edit: (holder: ChoiceListHolder) => void

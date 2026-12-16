@@ -32,6 +32,17 @@ export default defineConfig({
       // `pwa-installability` exige build + preview (SW désactivé en `vite dev` via vite-plugin-pwa) — voir `playwright.pwa.config.ts`.
       testIgnore: [/auth\.spec\.ts/, /pwa-installability\.spec\.ts/],
     },
+    // Edge installé (story 20.14) : `PW_EDGE=1` seulement, la CI Linux n'en a pas.
+    ...(process.env.PW_EDGE === '1'
+      ? [
+          {
+            name: 'msedge',
+            testMatch: /scene-health\.spec\.ts/,
+            use: { ...devices['Desktop Edge'], channel: 'msedge', storageState: AUTH_FILE },
+            dependencies: ['setup'],
+          },
+        ]
+      : []),
     {
       name: 'chromium-auth-spec',
       testMatch: /auth\.spec\.ts/,

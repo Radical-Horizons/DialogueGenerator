@@ -1,10 +1,10 @@
 /**
- * Modal d'aide affichant tous les raccourcis clavier disponibles.
+ * Fenêtre d'aide des raccourcis de `/` (CTRL+/ ou « ? ») : la feuille générée de la table, cherchable
+ * et groupée par contexte (story 20.14), la même que l'aide de la scène.
  */
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 import { theme } from '../../theme'
-import { getAllShortcuts, formatShortcut } from '../../hooks/useKeyboardShortcuts'
-import { GENERAL_SHORTCUTS, collectHelpShortcuts, type ShortcutHelpEntry } from './generalShortcuts'
+import { ShortcutsSheet } from './ShortcutsSheet'
 import {
   redesignFont,
   redesignHairline,
@@ -12,7 +12,6 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
-import { listRowHairlineBorder } from '../../theme/selectionTokens'
 
 const KBD_STYLE: React.CSSProperties = {
   fontFamily: redesignFont.mono,
@@ -31,14 +30,6 @@ export interface KeyboardShortcutsHelpProps {
 }
 
 export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelpProps) {
-  const [shortcuts, setShortcuts] = useState<readonly ShortcutHelpEntry[]>(GENERAL_SHORTCUTS)
-
-  useEffect(() => {
-    if (isOpen) {
-      setShortcuts(collectHelpShortcuts(getAllShortcuts()))
-    }
-  }, [isOpen])
-
   // Fermer avec Escape
   useEffect(() => {
     if (!isOpen) return
@@ -57,6 +48,9 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Raccourcis clavier"
       style={{
         position: 'fixed',
         top: 0,
@@ -112,24 +106,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {shortcuts.map((shortcut, index) => (
-            <div
-              key={index}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: `${redesignSpacing.md}px`,
-                padding: `${redesignSpacing.sm}px 0`,
-                borderBottom: listRowHairlineBorder,
-              }}
-            >
-              <span style={{ fontSize: '13px', color: redesignText.body }}>{shortcut.description}</span>
-              <kbd style={KBD_STYLE}>{formatShortcut(shortcut.key)}</kbd>
-            </div>
-          ))}
-        </div>
+        <ShortcutsSheet autoFocus maxListHeight="calc(80vh - 160px)" />
 
         <div
           style={{
@@ -139,7 +116,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
             textAlign: 'center',
           }}
         >
-          Appuyez sur <kbd style={KBD_STYLE}>Esc</kbd> pour fermer
+          Appuyez sur <kbd style={KBD_STYLE}>ÉCHAP</kbd> pour fermer
         </div>
       </div>
     </div>

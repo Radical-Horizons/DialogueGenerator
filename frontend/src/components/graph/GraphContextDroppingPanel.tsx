@@ -69,7 +69,7 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
 
   return (
     <GraphToolFloatingShell
-      title={<strong id="context-dropping-title">Context dropping</strong>}
+      title={<strong id="context-dropping-title">Contexte tronqué</strong>}
       onClose={onClose}
       dataTestId="graph-context-dropping-panel"
       storageKey="context-dropping"

@@ -54,6 +54,7 @@ import { useOpenSceneLot } from './useSceneLot'
 import { registerRewriteFallback, rewriteFieldWithin } from '../rewrite/rewriteRegistry'
 import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
 import { useRewriteAvailable } from '../rewrite/useRewriteAvailable'
+import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
 
 export interface SceneLotReviewProps {
   /** « Revenir au script » et ÉCHAP. */
@@ -61,11 +62,7 @@ export interface SceneLotReviewProps {
 }
 
 /** Un champ de texte a le focus : les lettres et TAB lui appartiennent. */
-function focusIsInTextField(): boolean {
-  const el = document.activeElement as HTMLElement | null
-  if (!el) return false
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
-}
+const focusIsInTextField = focusIsInTextEntry
 
 const outlineButton: CSSProperties = {
   height: 34,

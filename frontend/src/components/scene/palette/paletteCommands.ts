@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
-import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
+import { isTableShortcut } from '../../shared/generalShortcuts'
 
 /** « Aller à une réplique » (publiée par « Actions ▾ ») : en tête des commandes, comme le board. */
 export const GRAPH_JUMP_PALETTE_ID = 'graph.jump-to-node'
@@ -12,7 +12,7 @@ export const GRAPH_JUMP_PALETTE_ID = 'graph.jump-to-node'
 /** Raccourci affiché, en capitales mono (`ctrl+\` → `CTRL+\`). Vide si inconnu de la table. */
 export function paletteShortcutLabel(shortcut: string | undefined): string {
   if (!shortcut) return ''
-  return GENERAL_SHORTCUTS.some((entry) => entry.key === shortcut) ? shortcut.toUpperCase() : ''
+  return isTableShortcut(shortcut) ? shortcut.toUpperCase() : ''
 }
 
 /**

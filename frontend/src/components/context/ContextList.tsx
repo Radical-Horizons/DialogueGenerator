@@ -22,6 +22,7 @@ import {
   ContextSearchControls,
   type ContextSortType,
 } from './ContextSearchControls'
+import { isTextEntryElement } from '../../utils/keyboardTargets'
 
 export type ContextEntityTab =
   | 'characters'
@@ -203,10 +204,7 @@ export function ContextList({
   useEffect(() => {
     if (!showSearchBar) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
-        return
-      }
+      if (isTextEntryElement(e.target)) return
 
       if (e.key === '/') {
         e.preventDefault()

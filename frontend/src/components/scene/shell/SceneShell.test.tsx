@@ -464,7 +464,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
       expect(option).toHaveAttribute('data-shortcut', 'l')
       fireEvent.click(option as HTMLElement)
       expect(lens()).toBe('technique')
-      expect(GENERAL_SHORTCUTS.map((entry) => entry.key)).toContain('l')
+      expect(GENERAL_SHORTCUTS.flatMap((entry) => entry.keys)).toContain('l')
       // En TECHNIQUE, la même commande ramène le texte et le dit.
       act(() => useCommandPaletteStore.getState().close())
       fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
@@ -596,7 +596,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(option).toHaveAttribute('data-shortcut', 'tab')
     fireEvent.click(option as HTMLElement)
     expect(await screen.findByTestId('script-tab-banner')).toHaveTextContent('1 / 1')
-    expect(GENERAL_SHORTCUTS.map((entry) => entry.key)).toEqual(expect.arrayContaining(['tab', 'ctrl+clic']))
+    expect(GENERAL_SHORTCUTS.flatMap((entry) => entry.keys)).toEqual(expect.arrayContaining(['tab', 'ctrl+clic']))
   })
 
   it('la recherche et CTRL+K ouvrent la palette ; le lien Réglages du classeur mène à `/reglages`', async () => {
@@ -1004,8 +1004,38 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     await screen.findByTestId('graph-editor-stub')
     fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
     const help = screen.getByRole('dialog', { name: 'Raccourcis' })
-    expect(within(help).getByText('CTRL + \\')).toBeInTheDocument()
-    expect(within(help).getByText('Replier le classeur et la fiche (mode Focus)')).toBeInTheDocument()
+    expect(within(help).getByText('CTRL+\\')).toBeInTheDocument()
+    expect(within(help).getByText(/^Scène : mode focus/)).toBeInTheDocument()
+    // Groupée par contexte, cherchable.
+    expect(within(help).getByRole('region', { name: 'Revue en série' })).toBeInTheDocument()
+    expect(within(help).getByRole('searchbox', { name: 'Chercher un raccourci' })).toBeInTheDocument()
+  })
+
+  it('story 20.14 : « ? » hors d’un champ ouvre l’aide ; dans un champ, c’est un caractère', async () => {
+    viewport = mockViewportWidth(1440)
+    useGraphStore.setState({ lastSavedAt: Date.now() })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const field = document.createElement('textarea')
+    document.body.append(field)
+    field.focus()
+    fireEvent.keyDown(field, { key: '?', code: 'Comma', shiftKey: true })
+    expect(screen.queryByRole('dialog', { name: 'Raccourcis' })).toBeNull()
+    field.remove()
+    fireEvent.keyDown(window, { key: '?', code: 'Comma', shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Raccourcis' })).toBeInTheDocument()
+  })
+
+  it('story 20.14 : invité, « ? » et « ? RACCOURCIS » ouvrent aussi l’aide (lecture seule)', async () => {
+    viewport = mockViewportWidth(1440)
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    act(() => useGraphStore.setState({ documentId: 'forgeron.json' }))
+    fireEvent.keyDown(window, { key: '?', code: 'Comma', shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Raccourcis' })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
+    expect(screen.queryByRole('dialog', { name: 'Raccourcis' })).toBeNull()
   })
 
   it('tiroir : Réglages mène à l’écran Réglages', async () => {
@@ -1082,7 +1112,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       'Usage et coûts',
     ])
     // Le raccourci affiché par la palette vient de la table unique.
-    const table = GENERAL_SHORTCUTS.map((entry) => entry.key)
+    const table = GENERAL_SHORTCUTS.flatMap((entry) => entry.keys)
     const shortcuts = screen
       .getAllByRole('listitem')
       .map((li) => li.getAttribute('data-shortcut'))

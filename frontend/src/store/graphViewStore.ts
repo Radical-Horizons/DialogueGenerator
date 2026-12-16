@@ -23,6 +23,9 @@ import { DEFAULT_EFFORT_POOL } from '../utils/effortPreview'
 import type { ZoomTier } from '../utils/zoomTiers'
 import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 
+/** Autres vérifications du popover « Santé de la scène » servies par le graphe (fenêtres existantes). */
+export type SceneCheckKind = 'cycles' | 'lore' | 'context' | 'quality'
+
 /** Catalogue flags pour clamp preview (Story 9.4) — réglé par DialoguePreviewPanel. */
 export type PreviewCatalogMap = Record<string, FlagDefinition>
 
@@ -143,6 +146,12 @@ export interface GraphViewState {
   mechanicsPopover: MechanicsPopoverTarget | null
 
   /**
+   * Vérification à ouvrir depuis le popover « Santé de la scène » (story 20.14) : servie par le
+   * graphe (cycles, lore, contexte tronqué, note de qualité). Les flags s'ouvrent du popover même.
+   */
+  sceneCheckRequest: { kind: SceneCheckKind; seq: number } | null
+
+  /**
    * Lentille de la vue Graphe (story 20.9 lot B) : TECHNIQUE montre ids, tags et mécaniques sur les
    * cartes au palier « écrire ». Gardée au rechargement (`localStorage`).
    */
@@ -220,6 +229,8 @@ export interface GraphViewState {
   clearNodeEditRequest: () => void
   requestChoiceEdit: (nodeId: string, choiceKey: string) => void
   clearChoiceEditRequest: () => void
+  requestSceneCheck: (kind: SceneCheckKind) => void
+  clearSceneCheckRequest: (seq: number) => void
   /** Ouvre le popover de mécaniques (et ferme celui qui l'était, quel qu'il soit). */
   openMechanics: (target: MechanicsPopoverTarget) => void
   /** Ferme le popover ; avec `owner`, seulement s'il a été ouvert par cette rangée. */
@@ -287,6 +298,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   nodeEditRequest: null,
   choiceEditRequest: null,
   mechanicsPopover: null,
+  sceneCheckRequest: null,
   sceneLens: readStoredSceneLens(),
   setSceneLens: (lens) => {
     storeSceneLens(lens)
@@ -344,6 +356,10 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   clearNodeEditRequest: () => set({ nodeEditRequest: null }),
   requestChoiceEdit: (nodeId, choiceKey) => set({ choiceEditRequest: { nodeId, choiceKey } }),
   clearChoiceEditRequest: () => set({ choiceEditRequest: null }),
+  requestSceneCheck: (kind) =>
+    set((state) => ({ sceneCheckRequest: { kind, seq: (state.sceneCheckRequest?.seq ?? 0) + 1 } })),
+  clearSceneCheckRequest: (seq) =>
+    set((state) => (state.sceneCheckRequest?.seq === seq ? { sceneCheckRequest: null } : state)),
   openMechanics: (target) => set({ mechanicsPopover: target }),
   closeMechanics: (owner) =>
     set((s) =>

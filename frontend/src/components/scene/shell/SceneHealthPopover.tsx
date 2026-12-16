@@ -1,13 +1,25 @@
 /**
- * PROBLÈMES de la barre d'état et popover « Santé de la scène » (board `Problemes`) :
- * erreurs puis avertissements calculés en continu, une ligne par problème avec « aller à ».
- * Relecture et vérification de l'export viennent avec la story 20.14.
+ * PROBLÈMES de la barre d'état et popover « Santé de la scène » (board `Problemes`, story 20.14) :
+ * diagnostics continus du front (`sceneDiagnosticsStore`), une ligne par erreur avec « aller à »
+ * et sa correction (« écrire » ouvre le champ, « délier » vide la cible), une ligne par sorte
+ * d'avertissement avec « suivante » qui les parcourt. Pied : « Vérifier l'export Unity »
+ * (`validate-schema`, seule validation qui bloque l'export) et les autres vérifications existantes.
  */
-import { useMemo } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
+import * as graphAPI from '../../../api/graph'
 import { useGraphStore } from '../../../store/graphStore'
-import { useGraphViewStore } from '../../../store/graphViewStore'
-import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
-import { summarizeSceneHealth, type SceneHealthProblem } from './sceneHealth'
+import { useGraphViewStore, type SceneCheckKind } from '../../../store/graphViewStore'
+import { flushSceneDiagnostics, useSceneDiagnosticsStore } from '../../../store/sceneDiagnosticsStore'
+import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
+import { redesignControl, redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
+import { getErrorMessage } from '../../../types/errors'
+import { buildGraphSchemaApiPayload } from '../../../utils/buildGraphApiPayload'
+import { resolveScriptPath } from '../../../utils/scriptPath'
+import { DIAGNOSTIC_LABELS, sceneHealthStatus, type SceneDiagnostic } from '../../../utils/sceneDiagnostics'
+import { SceneFlagsWindow } from '../SceneFlagsWindow'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import type { SceneView } from './sceneRoute'
+import { SCENE_HEALTH_EMPTY_TEXT, exportCheckLine, sceneHealthSummary } from './sceneHealth'
 import { StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
 import { popoverLinkStyle, statusColors } from './statusBarStyles'
 
@@ -19,176 +31,379 @@ interface Props {
   onClose: () => void
   /** Barre d'état réduite (< 768 px) : popover tenu dans la fenêtre. */
   compact?: boolean
+  /** Vue affichée : en Script, « aller à » fait défiler le Script au lieu d'ouvrir le graphe. */
+  view?: SceneView
 }
 
-function ProblemGroup({
-  label,
+const groupLabelStyle = (color: string): CSSProperties => ({
+  display: 'block',
+  padding: '0 14px 5px 20px',
+  fontFamily: redesignFont.mono,
+  fontSize: '10px',
+  letterSpacing: '0.12em',
   color,
-  problems,
-  onGoTo,
+})
+
+const rowStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '6px minmax(0, 1fr) auto',
+  columnGap: 9,
+  alignItems: 'baseline',
+  padding: '7px 14px 7px 20px',
+}
+
+const fixLinkStyle: CSSProperties = { ...popoverLinkStyle, color: redesignText.body }
+
+const footButtonStyle: CSSProperties = {
+  height: 30,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 9,
+  padding: '0 12px',
+  borderRadius: 6,
+  border: `1px solid ${redesignControl.border}`,
+  background: 'transparent',
+  color: redesignText.body,
+  fontFamily: 'inherit',
+  fontSize: '12.5px',
+  cursor: 'pointer',
+}
+
+const OTHER_CHECKS: { kind: SceneCheckKind | 'flags'; label: string }[] = [
+  { kind: 'cycles', label: 'Cycles' },
+  { kind: 'flags', label: 'Flags' },
+  { kind: 'lore', label: 'Lore' },
+  { kind: 'context', label: 'Contexte tronqué' },
+  { kind: 'quality', label: 'Note de qualité' },
+]
+
+function ProblemRow({
+  color,
+  title,
+  where,
+  path,
+  actions,
 }: {
-  label: string
   color: string
-  problems: SceneHealthProblem[]
-  onGoTo: (nodeId: string) => void
+  title: string
+  where: string
+  path: string
+  actions: React.ReactNode
 }) {
   return (
-    <div style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
+    <li data-testid="scene-health-problem" style={rowStyle}>
       <span
-        style={{
-          display: 'block',
-          padding: '0 14px 5px 20px',
-          fontFamily: redesignFont.mono,
-          fontSize: '10px',
-          letterSpacing: '0.12em',
-          color,
-        }}
-      >
-        {label}
-      </span>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {problems.map((p, i) => (
-          <li
-            key={`${p.nodeId ?? 'scene'}-${i}`}
-            data-testid="scene-health-problem"
+        aria-hidden="true"
+        style={{ width: 6, height: 6, borderRadius: 99, background: color, transform: 'translateY(-2px)' }}
+      />
+      <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <span style={{ fontSize: '13px', lineHeight: 1.35, color: redesignText.strong }}>{title}</span>
+        <span
+          style={{
+            fontSize: '12px',
+            color: redesignText.secondary,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {where}
+        </span>
+        {path && (
+          <span
+            data-testid="scene-health-path"
             style={{
-              display: 'grid',
-              gridTemplateColumns: '6px minmax(0, 1fr) auto',
-              columnGap: 9,
-              alignItems: 'baseline',
-              padding: '7px 14px 7px 20px',
+              fontFamily: redesignFont.mono,
+              fontSize: '10px',
+              letterSpacing: '0.05em',
+              color: redesignText.muted,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{ width: 6, height: 6, borderRadius: 99, background: color, transform: 'translateY(-2px)' }}
-            />
-            <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <span style={{ fontSize: '13px', lineHeight: 1.35, color: redesignText.strong }}>{p.message}</span>
-              <span style={{ display: 'flex', alignItems: 'baseline', gap: 7, minWidth: 0 }}>
-                <span
-                  style={{
-                    fontSize: '12px',
-                    color: redesignText.secondary,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    minWidth: 0,
-                  }}
-                >
-                  {p.where}
-                </span>
-                {p.speaker && (
-                  <span
-                    style={{
-                      fontFamily: redesignFont.mono,
-                      fontSize: '10px',
-                      letterSpacing: '0.04em',
-                      color: redesignText.muted,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {p.speaker}
-                  </span>
-                )}
-              </span>
-            </span>
-            {p.canGoTo && p.nodeId ? (
-              <button
-                type="button"
-                aria-label={`aller à « ${p.where} »`}
-                style={popoverLinkStyle}
-                onClick={() => onGoTo(p.nodeId as string)}
-              >
-                aller à
-              </button>
-            ) : (
-              <span />
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+            {path}
+          </span>
+        )}
+      </span>
+      <span style={{ display: 'flex', gap: 9, alignItems: 'baseline' }}>{actions}</span>
+    </li>
   )
 }
 
-export function SceneHealthPopover({ open, onToggle, onClose, compact = false }: Props) {
-  const nodes = useGraphStore((s) => s.nodes)
-  const edges = useGraphStore((s) => s.edges)
-  const validationErrors = useGraphStore((s) => s.validationErrors)
-  const intentionalCycles = useGraphStore((s) => s.intentionalCycles)
-  const health = useMemo(
-    () => summarizeSceneHealth(nodes, edges, validationErrors, intentionalCycles),
-    [nodes, edges, validationErrors, intentionalCycles],
-  )
+export function SceneHealthPopover({ open, onToggle, onClose, compact = false, view }: Props) {
+  const diagnostics = useSceneDiagnosticsStore((s) => s.diagnostics)
+  const exportCheck = useSceneDiagnosticsStore((s) => s.exportCheck)
+  const health = sceneHealthStatus(diagnostics)
+  const summary = sceneHealthSummary(diagnostics)
   const color = statusColors[health.tone]
+  const [cursor, setCursor] = useState<{ emptyChoices: number; unreached: number }>({ emptyChoices: 0, unreached: 0 })
+  const [flagsOpen, setFlagsOpen] = useState(false)
+  const flagsTrigger = useRef<HTMLElement | null>(null)
+  const readOnly = useSceneReadOnly()
 
-  const goTo = (nodeId: string) => {
-    useGraphStore.getState().jumpToNode(nodeId)
+  const sceneId = () => {
+    const state = useGraphStore.getState()
+    return state.dialogueMetadata?.filename || state.documentId || null
+  }
+
+  /** En Script, une réplique atteinte s'amène dans le Script ; sinon le graphe s'ouvre dessus. */
+  const goTo = (diagnostic: SceneDiagnostic) => {
+    const graph = useGraphStore.getState()
+    const scene = sceneId()
+    if (view === 'script' && diagnostic.steps && scene) {
+      const paths = useScriptPathStore.getState()
+      const documentNodes = (graph.document as { nodes?: unknown } | null)?.nodes
+      const reading = resolveScriptPath(documentNodes, readScriptPath(scene))
+      if (!reading.blocks.some((block) => block.node.id === diagnostic.nodeId)) paths.setPath(scene, diagnostic.steps)
+      paths.requestScrollTo(scene, diagnostic.nodeId)
+      return
+    }
+    graph.jumpToNode(diagnostic.nodeId)
     useGraphViewStore.getState().requestRevealGraph()
+  }
+
+  const goToAndClose = (diagnostic: SceneDiagnostic) => {
+    goTo(diagnostic)
     onClose()
   }
 
+  const write = (diagnostic: SceneDiagnostic) => {
+    goTo(diagnostic)
+    const requests = useGraphViewStore.getState()
+    if (diagnostic.choiceKey !== null) requests.requestChoiceEdit(diagnostic.nodeId, diagnostic.choiceKey)
+    else requests.requestNodeEdit(diagnostic.nodeId)
+    onClose()
+  }
+
+  const unlink = (diagnostic: SceneDiagnostic) => {
+    useGraphStore.getState().unlinkChoiceTarget(diagnostic.nodeId, diagnostic.choiceKey, diagnostic.unlinkFields)
+    flushSceneDiagnostics()
+  }
+
+  const next = (which: 'emptyChoices' | 'unreached') => {
+    const list = diagnostics[which]
+    if (list.length === 0) return
+    const index = cursor[which] % list.length
+    goTo(list[index])
+    setCursor((current) => ({ ...current, [which]: (index + 1) % list.length }))
+  }
+
+  const checkExport = async () => {
+    const { setExportCheck } = useSceneDiagnosticsStore.getState()
+    const graph = useGraphStore.getState()
+    const documentId = graph.documentId
+    setExportCheck({ status: 'running' })
+    try {
+      const payload = buildGraphSchemaApiPayload(graph.nodes, graph.edges, graph.dialogueFlagBindings)
+      const result = await graphAPI.validateSchema(payload)
+      if (useGraphStore.getState().documentId !== documentId) return
+      const at = new Date().toISOString()
+      setExportCheck(result.is_valid ? { status: 'valid', at } : { status: 'invalid', at, errors: result.errors ?? [] })
+    } catch (error) {
+      if (useGraphStore.getState().documentId !== documentId) return
+      setExportCheck({ status: 'failed', message: getErrorMessage(error) })
+    }
+  }
+
+  const openCheck = (kind: SceneCheckKind | 'flags') => {
+    onClose()
+    if (kind === 'flags') {
+      flagsTrigger.current = document.querySelector<HTMLElement>('[data-testid="scene-health-button"]')
+      setFlagsOpen(true)
+      return
+    }
+    useGraphViewStore.getState().requestSceneCheck(kind)
+  }
+
+  const warningRow = (which: 'emptyChoices' | 'unreached') => {
+    const list = diagnostics[which]
+    if (list.length === 0) return null
+    const current = list[cursor[which] % list.length]
+    const total = `${list.length.toLocaleString('fr-FR')} DANS LA SCÈNE`
+    return (
+      <ProblemRow
+        key={which}
+        color={statusColors.pending}
+        title={current.label}
+        where={which === 'unreached' ? DIAGNOSTIC_LABELS.unreachedWhere : current.where}
+        path={which === 'unreached' ? total : `${current.path ?? current.where} · ${total}`}
+        actions={
+          <button
+            type="button"
+            data-testid={`scene-health-next-${which === 'unreached' ? 'unreached' : 'empty'}`}
+            aria-label={`suivante : ${current.label} — ${current.where}`}
+            style={popoverLinkStyle}
+            onClick={() => next(which)}
+          >
+            suivante
+          </button>
+        }
+      />
+    )
+  }
+
+  const errorActions = (d: SceneDiagnostic) => (
+    <>
+      {!readOnly && (d.kind === 'empty-linked-choice' || d.kind === 'empty-line') && (
+        <button type="button" style={fixLinkStyle} aria-label={`écrire — ${d.label}, ${d.where}`} onClick={() => write(d)}>
+          écrire
+        </button>
+      )}
+      {!readOnly && d.unlinkFields.length > 0 && (
+        <button type="button" style={fixLinkStyle} aria-label={`délier — ${d.label}, ${d.where}`} onClick={() => unlink(d)}>
+          délier
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={`aller à « ${d.where} »`}
+        style={popoverLinkStyle}
+        onClick={() => goToAndClose(d)}
+      >
+        aller à
+      </button>
+    </>
+  )
+
+  const warnings = diagnostics.emptyChoices.length + diagnostics.unreached.length
+
   return (
-    <StatusBarPopover
-      compact={compact}
-      id={SCENE_HEALTH_POPOVER_ID}
-      label="Santé de la scène"
-      open={open}
-      onToggle={onToggle}
-      onClose={onClose}
-      width={394}
-      buttonTestId="scene-health-button"
-      buttonColor={health.tone === 'error' ? statusColors.error : undefined}
-      buttonContent={
-        <>
-          <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 99, background: color }} />
-          {health.label}
-          <span aria-hidden="true" style={{ color: redesignText.muted }}>
-            {open ? '▾' : '▴'}
+    <>
+      <StatusBarPopover
+        compact={compact}
+        id={SCENE_HEALTH_POPOVER_ID}
+        label="Santé de la scène"
+        open={open}
+        onToggle={onToggle}
+        onClose={onClose}
+        width={394}
+        buttonTestId="scene-health-button"
+        buttonColor={health.tone === 'error' ? statusColors.error : undefined}
+        buttonContent={
+          <>
+            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 99, background: color }} />
+            {health.label}
+            <span aria-hidden="true" style={{ color: redesignText.muted }}>
+              {open ? '▾' : '▴'}
+            </span>
+          </>
+        }
+      >
+        <div style={{ padding: '14px 14px 9px 20px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+          <StatusPopoverHeader title="SANTÉ DE LA SCÈNE" onClose={onClose} />
+          <span data-testid="scene-health-summary" style={{ fontSize: '13px', lineHeight: 1.45, color: redesignText.body }}>
+            {summary ? `${summary.errors}${summary.warnings ? ` ${summary.warnings}` : ''}` : SCENE_HEALTH_EMPTY_TEXT}
           </span>
-        </>
-      }
-    >
-      <div style={{ padding: '14px 14px 9px 20px' }}>
-        <StatusPopoverHeader title="SANTÉ DE LA SCÈNE" onClose={onClose} />
-      </div>
-      <div style={{ maxHeight: 'min(60vh, 520px)', overflowY: 'auto' }}>
-        {health.errors.length === 0 && health.warnings.length === 0 ? (
-          <p
+        </div>
+        <div style={{ maxHeight: 'min(50vh, 420px)', overflowY: 'auto' }}>
+          {diagnostics.errors.length > 0 && (
+            <div style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
+              <span style={groupLabelStyle(statusColors.error)}>
+                {`ERREURS · ${diagnostics.errors.length.toLocaleString('fr-FR')}`}
+              </span>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {diagnostics.errors.map((d) => (
+                  <ProblemRow
+                    key={d.id}
+                    color={statusColors.error}
+                    title={d.label}
+                    where={d.where}
+                    path={d.path ?? 'JAMAIS ATTEINTE'}
+                    actions={errorActions(d)}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+          {warnings > 0 && (
+            <div style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
+              <span style={groupLabelStyle(statusColors.pending)}>
+                {`AVERTISSEMENTS · ${warnings.toLocaleString('fr-FR')} — CALCULÉS EN CONTINU`}
+              </span>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {warningRow('emptyChoices')}
+                {warningRow('unreached')}
+              </ul>
+            </div>
+          )}
+        </div>
+        <div
+          style={{
+            borderTop: `1px solid ${redesignHairline.standard}`,
+            padding: '14px 14px 14px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 9,
+          }}
+        >
+          <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              data-testid="scene-health-export-check"
+              style={footButtonStyle}
+              disabled={exportCheck.status === 'running'}
+              onClick={() => void checkExport()}
+            >
+              Vérifier l'export Unity
+            </button>
+          </div>
+          <span
+            data-testid="scene-health-export-state"
+            role="status"
             style={{
-              margin: 0,
-              padding: '9px 14px 14px 20px',
-              borderTop: `1px solid ${redesignHairline.standard}`,
-              fontSize: '13px',
-              color: redesignText.secondary,
+              fontFamily: redesignFont.mono,
+              fontSize: '10px',
+              letterSpacing: '0.05em',
+              lineHeight: 1.5,
+              color: exportCheck.status === 'invalid' ? statusColors.error : redesignText.muted,
             }}
           >
-            Aucune erreur ni avertissement.
-          </p>
-        ) : (
-          <>
-            {health.errors.length > 0 && (
-              <ProblemGroup
-                label={`ERREURS · ${health.errors.length.toLocaleString('fr-FR')}`}
-                color={statusColors.error}
-                problems={health.errors}
-                onGoTo={goTo}
-              />
-            )}
-            {health.warnings.length > 0 && (
-              <ProblemGroup
-                label={`AVERTISSEMENTS · ${health.warnings.length.toLocaleString('fr-FR')} — CALCULÉS EN CONTINU`}
-                color={statusColors.pending}
-                problems={health.warnings}
-                onGoTo={goTo}
-              />
-            )}
-          </>
-        )}
-      </div>
-    </StatusBarPopover>
+            {exportCheckLine(exportCheck)}
+          </span>
+          {exportCheck.status === 'invalid' && exportCheck.errors.length > 0 && (
+            <ul
+              data-testid="scene-health-export-errors"
+              style={{ margin: 0, paddingLeft: 14, fontSize: '12px', lineHeight: 1.45, color: redesignText.body }}
+            >
+              {exportCheck.errors.slice(0, 5).map((message, i) => (
+                <li key={i}>{message}</li>
+              ))}
+              {exportCheck.errors.length > 5 && <li>{`… et ${exportCheck.errors.length - 5} autres`}</li>}
+            </ul>
+          )}
+          {exportCheck.status === 'failed' && (
+            <span data-testid="scene-health-export-failed" style={{ fontSize: '12px', color: redesignText.secondary }}>
+              {exportCheck.message}
+            </span>
+          )}
+          <span
+            style={{
+              fontFamily: redesignFont.mono,
+              fontSize: '10px',
+              letterSpacing: '0.05em',
+              lineHeight: 1.7,
+              color: redesignText.muted,
+            }}
+          >
+            AUTRES VÉRIFICATIONS :{' '}
+            {OTHER_CHECKS.map((check, i) => (
+              <span key={check.kind}>
+                {i > 0 && ' · '}
+                <button
+                  type="button"
+                  data-testid={`scene-health-check-${check.kind}`}
+                  style={{ ...popoverLinkStyle, fontSize: '12px' }}
+                  onClick={() => openCheck(check.kind)}
+                >
+                  {check.label}
+                </button>
+              </span>
+            ))}
+          </span>
+        </div>
+      </StatusBarPopover>
+      {flagsOpen && <SceneFlagsWindow readOnly={readOnly} trigger={flagsTrigger} onClose={() => setFlagsOpen(false)} />}
+    </>
   )
 }

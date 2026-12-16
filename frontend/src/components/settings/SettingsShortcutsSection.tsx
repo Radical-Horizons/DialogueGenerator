@@ -1,8 +1,7 @@
 /**
  * Réglages › Raccourcis (story 20.27) : la table `GENERAL_SHORTCUTS`, en CTRL. Lisible par l'invité.
  */
-import { formatShortcut } from '../../hooks/useKeyboardShortcuts'
-import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
+import { GENERAL_SHORTCUTS, formatShortcutLabel } from '../shared/generalShortcuts'
 import { redesignFont, redesignText } from '../../theme/redesignTokens'
 import { SettingsBlock } from './SettingsBlock'
 import { settingsHairline } from './settingsStyles'
@@ -12,7 +11,7 @@ export function SettingsShortcutsSection() {
     <SettingsBlock
       id="shortcuts"
       title="RACCOURCIS CLAVIER"
-      hint="Hors d'un champ de saisie ; CTRL+K, ÉCHAP et CTRL+/ fonctionnent aussi dans un champ."
+      hint="Une touche seule (L, J, K, G, R, D, P, 1–9, ?) ne part jamais d'un champ de saisie ; CTRL+K, ÉCHAP et CTRL+/ fonctionnent aussi dans un champ. ? ouvre cette liste dans une scène."
     >
       <table style={{ width: '100%', maxWidth: 900, borderCollapse: 'collapse' }}>
         <thead>
@@ -23,11 +22,14 @@ export function SettingsShortcutsSection() {
             <th scope="col" style={headStyle}>
               ACTION
             </th>
+            <th scope="col" style={headStyle}>
+              OÙ
+            </th>
           </tr>
         </thead>
         <tbody>
           {GENERAL_SHORTCUTS.map((shortcut) => (
-            <tr key={shortcut.key} data-testid="settings-shortcut">
+            <tr key={`${shortcut.context}|${shortcut.keys.join(',')}`} data-testid="settings-shortcut">
               <td
                 style={{
                   padding: '9px 20px 9px 0',
@@ -40,7 +42,7 @@ export function SettingsShortcutsSection() {
                   color: redesignText.strong,
                 }}
               >
-                <kbd style={{ fontFamily: 'inherit' }}>{formatSettingsShortcut(shortcut.key)}</kbd>
+                <kbd style={{ fontFamily: 'inherit' }}>{shortcut.keys.map(formatShortcutLabel).join(' / ')}</kbd>
               </td>
               <td
                 style={{
@@ -52,6 +54,20 @@ export function SettingsShortcutsSection() {
                 }}
               >
                 {shortcut.description}
+              </td>
+              <td
+                style={{
+                  padding: '9px 0 9px 20px',
+                  borderTop: settingsHairline,
+                  verticalAlign: 'baseline',
+                  whiteSpace: 'nowrap',
+                  fontFamily: redesignFont.mono,
+                  fontSize: '10px',
+                  letterSpacing: '0.08em',
+                  color: redesignText.muted,
+                }}
+              >
+                {shortcut.context.toLocaleUpperCase('fr-FR')}
               </td>
             </tr>
           ))}
@@ -69,21 +85,4 @@ const headStyle = {
   fontWeight: 400,
   letterSpacing: '0.12em',
   color: redesignText.label,
-}
-
-// Le formateur de l'ancien onglet Raccourcis, avec les noms de touches que l'app écrit ailleurs
-// (ÉCHAP, MAJ+TAB, ENTRÉE) ; CTRL reste CTRL, jamais ⌘.
-const FRENCH_KEY_NAMES: Record<string, string> = {
-  Esc: 'ÉCHAP',
-  Shift: 'MAJ',
-  Enter: 'ENTRÉE',
-  Space: 'ESPACE',
-  BACKSPACE: 'RETOUR ARRIÈRE',
-}
-
-function formatSettingsShortcut(key: string): string {
-  return formatShortcut(key)
-    .split(' + ')
-    .map((part) => FRENCH_KEY_NAMES[part] ?? part.toUpperCase())
-    .join('+')
 }
