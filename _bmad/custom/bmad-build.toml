@@ -1,4 +1,4 @@
-# Surcharge projet DialogueGenerator pour bmad-build (plugin bmad-method 6.13), le skill qui code une story
+# Surcharge projet DialogueGenerator pour bmad-build (BMAD 7, plugin bmad-method), le skill qui code une story
 # d'un seul tenant : spec, approbation, implémentation, revue, sprint-status.
 #
 # Sans elle, une story de l'epic 20 tire son contexte UX de ux-design-specification/ (trois colonnes, panneau

@@ -18,6 +18,9 @@ from pathlib import Path
 
 ARTIFACTS = "_bmad-output/implementation-artifacts"
 STATUS_PATH = f"{ARTIFACTS}/sprint-status.yaml"
+# bmad-build 7 écrit son plan à la racine de la sortie (`plan-<slug>.md`) tant qu'aucune
+# initiative n'est active ; les specs 6.x restent sous ARTIFACTS.
+OUTPUT = "_bmad-output"
 # Ancien nom du skill, gardé exprès : une série commencée sous ce nom doit rester visible,
 # sinon sa story en cours serait relancée dans une deuxième session.
 JOURNAL_NAME = "boucle-stories.json"
@@ -102,14 +105,15 @@ def story_status(text: str, key: str) -> str | None:
 
 
 def spec_pattern(key: str) -> re.Pattern[str]:
-    """Motif des fichiers de spec d'une story."""
+    """Motif des fichiers de spec (6.x) ou de plan (7) d'une story."""
     match = STORY_KEY.match(key)
     if not match:
         raise LoopError(f"clé de story illisible : {key}")
     epic, num = match.groups()
     # Une story découpée en cours de route donne spec-20-1a / spec-20-1b pour 20-1.
     suffix = "" if num[-1].isalpha() else "[a-z]?"
-    return re.compile(rf"^{ARTIFACTS}/spec-{epic}-{num}{suffix}-.*\.md$")
+    story = rf"{epic}-{num}{suffix}-.*\.md"
+    return re.compile(rf"^(?:{ARTIFACTS}/spec-{story}|{OUTPUT}/plan-{story})$")
 
 
 def spec_status(text: str) -> str | None:
