@@ -393,7 +393,12 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     it('pied Garder / Régénérer / Rejeter branché sur le store', async () => {
       const acceptNode = vi.fn().mockResolvedValue(undefined)
       const rejectNode = vi.fn().mockResolvedValue(undefined)
-      useGraphStore.setState({ acceptNode, rejectNode })
+      // Rejeter lit le statut dans le store : une réplique validée n'est jamais retirée.
+      useGraphStore.setState({
+        acceptNode,
+        rejectNode,
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
+      })
       renderCard(false, pending)
 
       const footer = screen.getByTestId('text-card-pending-actions')

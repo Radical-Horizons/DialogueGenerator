@@ -535,4 +535,52 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
       expect(slot()).toMatchObject({ status: 'interrupted', draft: { line: 'Je pa' }, costEngagedUsd: 0.003 })
     })
   })
+
+  describe('réponse visée qui bouge pendant l’écriture', () => {
+    const complete = async () => {
+      await act(async () => {
+        source().emit({ type: 'complete', result: RESULT, cost_usd: 0.02, call_id: 'call-1' })
+      })
+    }
+
+    it('réponse d’avant retirée : l’index glisse, la réplique se relie à la même réponse', async () => {
+      await generate()
+      act(() => useGraphStore.getState().removeChoice('START', 'c-a'))
+      await complete()
+      await vi.waitFor(() => expect(slot()).toBeUndefined())
+      const choices = startNode()?.data?.choices as Array<{ choiceId: string; targetNode?: string }>
+      expect(choices.map((c) => c.choiceId)).toEqual(['c-b'])
+      expect(choices[0].targetNode).toBe('gen-1')
+    })
+
+    it('réponse visée reliée ailleurs : échec « cible », rien n’est posé, le texte reçu reste', async () => {
+      await generate()
+      act(() => {
+        useGraphStore.getState().addNode({
+          id: 'other',
+          type: 'dialogueNode',
+          position: { x: 0, y: 400 },
+          data: { id: 'other', speaker: 'Grish', line: 'Ailleurs.', choices: [] },
+        })
+        useGraphStore.getState().connectNodes('START', 'other', 1, 'choice')
+      })
+      expect(choiceTarget(1)).toBe('other')
+      await complete()
+      await vi.waitFor(() => expect(slot()?.status).toBe('error'))
+      expect(slot().error?.code).toBe('target')
+      expect(slot().draft.line).toBe('Je pars donc.')
+      expect(choiceTarget(1)).toBe('other')
+      expect(useGraphStore.getState().nodes.some((n) => n.id === 'gen-1')).toBe(false)
+    })
+
+    it('réponse visée retirée : échec « cible », rien n’est posé, le texte reçu reste', async () => {
+      await generate()
+      act(() => useGraphStore.getState().removeChoice('START', 'c-b'))
+      await complete()
+      await vi.waitFor(() => expect(slot()?.status).toBe('error'))
+      expect(slot().error?.code).toBe('target')
+      expect(slot().draft.line).toBe('Je pars donc.')
+      expect(useGraphStore.getState().nodes.some((n) => n.id === 'gen-1')).toBe(false)
+    })
+  })
 })

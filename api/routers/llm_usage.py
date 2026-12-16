@@ -550,7 +550,7 @@ async def record_option_kept(
         L'appel annoté, avec le rang et le nombre inscrits.
 
     Raises:
-        NotFoundException: Appel introuvable ou d'un autre utilisateur.
+        NotFoundException: Appel introuvable, d'un autre utilisateur ou d'un autre dialogue.
         AuthorizationException: Dialogue non éditable par l'auteur.
     """
     require_non_guest(current_user)
@@ -565,11 +565,15 @@ async def record_option_kept(
         raise AuthorizationException(
             message="Dialogue non modifiable par cet utilisateur", request_id=request_id
         ) from exc
+    if record.dialogue_id and record.dialogue_id != document_id:
+        # Un appel rattaché à un autre dialogue ne se réattribue pas : les coûts par nœud
+        # et les conversations IA de ce dialogue-là le perdraient.
+        raise NotFoundException(resource_type="Appel LLM", resource_id=call_id, request_id=request_id)
 
     written = await asyncio.to_thread(
         usage_service.record_option_kept,
         call_id,
-        body.dialogue_id,
+        document_id,
         body.node_id,
         body.option_rank,
         body.option_count,
@@ -579,7 +583,7 @@ async def record_option_kept(
     logger.info(
         "Option gardée : appel %s → %s/%s, option %d sur %d",
         call_id,
-        body.dialogue_id,
+        document_id,
         body.node_id,
         body.option_rank,
         body.option_count,

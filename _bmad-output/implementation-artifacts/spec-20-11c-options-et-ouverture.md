@@ -2,7 +2,7 @@
 title: "Story 20.11 lot C — options sur place, Régénérer en variante, première réplique d'une scène vide"
 type: 'feature'
 created: '2026-12-12'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '6948b7e3860dba71e02c0fa789d7ff0671503f02'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -92,6 +92,39 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+Revue du 2026-12-16 (blind-hunter, edge-case-hunter, verification-gap), sur `f352924a0`.
+
+| # | Source | Constat | Verdict | Preuve | Route |
+|---|---|---|---|---|---|
+| 1 | blind | `run_generation` sort de `async for … generate_with_events` au premier événement terminal : l'orchestrateur reste suspendu dans son `aclosing`, le flux du fournisseur n'est refermé qu'au GC | high | `streaming.py:330-331` `return` dans la boucle, l'orchestrateur `yield` l'erreur puis `return` (l.366-367) ; le test lisait l'orchestrateur jusqu'au bout | patch |
+| 2 | blind, edge | Rejeter la dernière option d'une réplique régénérée appelle `rejectNode` : texte de l'auteur supprimé | high | `rejectOption` → `rejectNode` sans regarder le statut ; `rejectNode` (`generationSlice.ts:1049`) supprime côté serveur | patch |
+| 3 | blind, edge | `keepOption` jette options et variante avant que `acceptNode` réussisse | medium | `discard` + `dropReply` avant `await acceptNode` | patch |
+| 4 | blind, edge, gap | `applyVariant` dialogue fermé : `replaceIndex` ignoré, 5ᵉ option coupée par `slice` et génération supprimée | medium | branche fermée l.588, rend `'applied'` | patch |
+| 5 | edge | Rejeter pendant un Réessayer en vol décale l'index visé | medium | `replaceIndex` jamais ajusté par `rejectOption` | patch |
+| 6 | edge | `regenerate` dont `startVariant` refuse laisse « OPTION 1 SUR 1 » sans rien en cours | low | réponse créée avant `startVariant`, jamais retirée | patch |
+| 7 | edge | `showNodeContent` reçoit l'option entière (consigne, callId, coût) | low | l.610 et l.985 ; le document est protégé par la liste blanche de `updateDialogueNodeInDocumentSoT`, `node.data` ne l'est pas | patch |
+| 8 | edge | Une option restaurée peut relier à un nœud supprimé depuis | medium | instantané recopié tel quel | patch |
+| 9 | gap, edge | `delete data.nextNode` n'atteint pas le document : `nextNode` et `choices` coexistent | medium | `nodeSlice.ts:207` n'écrit `nextNode` que s'il est défini | patch |
+| 10 | blind | `useReplyOptions` parcourt tous les nœuds pour chaque carte à chaque mise à jour | low | `state.nodes.some` par abonné ; correction directe | patch |
+| 11 | edge | Carte acceptée avec options : ‹ n/N › sans Garder / Rejeter / Variante | medium | `showPendingActions` exige `pending` | patch |
+| 12 | edge | ENTRÉE dans la comparaison remonte par le portail et garde l'option affichée | medium | événements React des portails remontent à l'`article` | patch |
+| 13 | edge | `comparing` reste vrai après Garder / CTRL+Z : la comparaison se rouvre seule | low | aucun effet de remise à zéro ; correction directe | patch |
+| 14 | edge | Après CTRL+Z de `START` généré, un `START` tapé hérite des anciennes options | medium | `replies` gardées pour le rétablir, clé `dialogue\|START` réutilisée | patch |
+| 15 | blind, edge | `option-kept` ne vérifie pas que l'appel appartient au dialogue nommé | medium | `record_option_kept` écrase `dialogue_id` sans contrôle | patch |
+| 16 | blind | Scène vide en lecture seule (connecté) : message « Connexion requise » | low | `WriteSlot` montre `GUEST_SLOT_MESSAGE` à tout `readOnly` ; correction directe | patch |
+| 17 | gap | Tests manquants : interruption, `metadata` et variante d'une ouverture ; cible changée d'une suite ; Régénérer d'une issue et d'un `nextNode` ; ÉCHAP et Garder pendant une variante ; Garder de la comparaison ; requête d'estimation d'une variante | medium | recherches de symboles du relecteur dans `frontend/src/**/*.test.*` | patch |
+| 18 | gap | Branchement de « Régénérer » dans `GraphCanvas` (invité, lecture seule) jamais monté en test | medium | seul `NodeContextMenu` est testé, prop passée à la main | defer |
+| 19 | blind | Variante d'une réplique qui a des suites : ses réponses repartent sur `END`, les suites deviennent « jamais atteintes » | medium | `receivedContent` pose `END` ; rien n'est perdu (revenir à l'option 1 ou CTRL+Z les relie) | defer |
+| 20 | blind | Toutes les options portent les mêmes `choiceId` : un emplacement qui vise une réponse de la réplique se pose sur l'option affichée à l'arrivée | medium | `stableChoiceId(nodeId, index)` pour chaque option | defer |
+| 21 | blind, edge | Les appels de variantes non gardées restent annotés sur des ids de nœud jamais créés | medium | le serveur ne connaît pas `reopen_node_id` (front seul) ; `annotate_generated_nodes` lie l'id généré | defer |
+| 22 | blind | Garder le texte d'origine après Régénérer n'est pas inscrit (`callId` nul) | low | choix de mesure, limite à documenter | defer |
+| 23 | blind | Comparaison : `aria-modal` sans piège du TAB ni retour du focus | low | dialogue repris de la vue 2b | defer |
+| 24 | blind | Libellé d'ouverture construit par `replace` sur `writeLabel` | low | fonctionne, tests sur le nom accessible | reject |
+| 25 | blind | Pas de total attendu pour Variante sur la carte et dans la comparaison | low | ligne « ≈ attendus » sans total, rien de faux | reject |
+| 26 | edge | Régénérer une réplique orpheline ne fait rien, sans message | low | cas rare (« jamais atteintes »), garde à ajouter | reject |
+| 27 | edge | Nouvelle variante sur une variante en erreur avec texte reçu l'écrase | low | geste explicite de l'auteur | reject |
+| 28 | edge | Options repliées dans le Script, carte toujours ‹ n/N › | low | confiance faible du relecteur ; replier ne retire rien | reject |
 
 ## Design Notes
 

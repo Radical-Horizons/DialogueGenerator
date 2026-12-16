@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { WriteSlot } from './WriteSlot'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useWriteSlotStore, writeSlotKey, type WriteSlotGeneration, type WriteSlotTarget } from '../../../store/writeSlotStore'
 import { EMPTY_GENERATION_DRAFT } from '../../../api/graphGenerationJobs'
@@ -124,6 +125,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
   })
 
   afterEach(() => {
+    useAuthStore.setState({ user: null } as never)
     useWriteSlotStore.setState(ACTIONS)
     vi.restoreAllMocks()
     vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 })
@@ -166,12 +168,21 @@ describe('WriteSlot (story 20.11 lot B)', () => {
   })
 
   it('invité : « Connexion requise », ni champ, ni bouton, ni estimation', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } } as never)
     renderSlot({ readOnly: true })
     expect(screen.getByText('Connexion requise pour écrire la suite.')).toBeInTheDocument()
     expect(screen.queryByTestId('write-slot-instructions')).toBeNull()
     expect(screen.queryByTestId('write-slot-generate')).toBeNull()
     expect(screen.queryByTestId('write-slot-estimate')).toBeNull()
     expect(screen.queryByTestId('write-slot-type')).toBeNull()
+  })
+
+  it('connecté sans droit d’écriture : « Lecture seule », pas « Connexion requise »', () => {
+    useAuthStore.setState({ user: { id: '2', username: 'lecteur', role: 'user', is_active: true } } as never)
+    renderSlot({ readOnly: true })
+    expect(screen.getByText('Lecture seule : la scène ne peut pas être écrite ici.')).toBeInTheDocument()
+    expect(screen.queryByText('Connexion requise pour écrire la suite.')).toBeNull()
+    expect(screen.queryByTestId('write-slot-generate')).toBeNull()
   })
 
   it('budget atteint : Générer éteint avec la raison, taper reste possible', async () => {

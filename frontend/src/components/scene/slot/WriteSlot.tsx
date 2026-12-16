@@ -24,6 +24,7 @@ import {
   type WriteSlotGeneration,
   type WriteSlotTarget,
 } from '../../../store/writeSlotStore'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import {
@@ -48,6 +49,7 @@ import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
 export type WriteSlotVariant = 'script' | 'card'
 
 export const GUEST_SLOT_MESSAGE = 'Connexion requise pour écrire la suite.'
+export const READ_ONLY_SLOT_MESSAGE = 'Lecture seule : la scène ne peut pas être écrite ici.'
 export const ESTIMATE_OVER_BUDGET_MESSAGE = 'Le coût estimé dépasse le budget restant : aucun appel ne part.'
 
 /** « 1 180 / ≈ 4 000 TOKENS REÇUS · 0,01 $ ENGAGÉS ». */
@@ -214,6 +216,7 @@ export function WriteSlot({
   sectionRef,
 }: WriteSlotProps) {
   const dialogueId = useGraphStore((state) => openDialogueId(state))
+  const isGuest = useAuthStore((state) => state.user?.role === 'guest')
   const key = dialogueId ? (opening ? openingSlotKey(dialogueId) : writeSlotKey(dialogueId, target)) : null
   const generation = useWriteSlotGeneration(key)
   const instructions = useWriteSlotStore((state) => (key ? state.instructions[key] ?? '' : ''))
@@ -372,7 +375,7 @@ export function WriteSlot({
               }}
             >
               <LockIcon color={redesignText.muted} />
-              <span style={{ fontSize: '13px', color: redesignText.secondary }}>{GUEST_SLOT_MESSAGE}</span>
+              <span style={{ fontSize: '13px', color: redesignText.secondary }}>{isGuest ? GUEST_SLOT_MESSAGE : READ_ONLY_SLOT_MESSAGE}</span>
               <span style={{ flex: 1 }} />
               {!card && <span style={{ ...monoText(), color: redesignText.label, whiteSpace: 'nowrap' }}>{sideLabel}</span>}
             </div>

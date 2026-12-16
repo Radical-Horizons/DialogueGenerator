@@ -785,3 +785,27 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
   summary: L'e2e `graph-test-node-generation-4results` simule le flux en un seul corps SSE : écriture progressive, trace et « Interrompre » ne sont jamais joués au navigateur.
   evidence: low ; à couvrir avec la migration des e2e du lot D.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Le branchement de « Régénérer » dans `GraphCanvas` (absent pour un invité et en lecture seule, présent pour un auteur) n'est jamais monté en test.
+  evidence: seul `NodeContextMenu.test.tsx` teste l'entrée, avec la prop passée à la main ; à couvrir avec la migration des e2e du lot D.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Une variante d'une réplique qui a déjà des suites renvoie ses réponses sur `END` ; montrée ou gardée, elle laisse ses suites « jamais atteintes ».
+  evidence: "`receivedContent` pose `targetNode: 'END'` ; rien n'est perdu (revenir à l'option d'origine ou CTRL+Z relie à nouveau). Choix produit : garder les liens par rang, prévenir, ou refuser Régénérer sur une réplique qui a des suites."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Toutes les options d'une réplique portent les mêmes `choiceId` ; si l'auteur change d'option pendant qu'un emplacement écrit la suite d'une de ses réponses, la suite se pose sous la réponse de même rang de l'option affichée.
+  evidence: "`stableChoiceId(nodeId, index)` pour chaque option ; donner des ids propres à chaque option, ou refuser l'arrivée si l'option affichée a changé."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Les appels LLM des variantes non gardées restent rattachés à des ids de nœud que le front ne crée jamais ; coût par nœud et conversations IA les listent comme des nœuds fantômes.
+  evidence: "`reopen_node_id` n'existe que côté front ; le job annote l'id généré par le serveur (`annotate_generated_nodes`). Seule l'option gardée est rattachée à la réplique (`option-kept`). Faire porter au serveur la cible rouverte, ou rattacher chaque variante à la réplique."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Garder le texte d'origine après « Régénérer » n'est inscrit nulle part au suivi d'usage (option 1 sans `callId`) ; `option_rank` ne décrit que des options générées.
+  evidence: low ; inscrire le refus sur les appels des variantes écartées, ou documenter la limite.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: La comparaison côte à côte de la scène se déclare `aria-modal` sans piéger le TAB ni rendre le focus au bloc à la fermeture.
+  evidence: low ; dialogue repris de la vue 2b.

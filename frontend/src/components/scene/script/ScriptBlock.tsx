@@ -184,6 +184,8 @@ export function ScriptBlock({
   const options = readOnly ? null : reply
   const unfolded = options !== null && !options.folded
   const [comparing, setComparing] = useState(false)
+  // Options parties (gardées, rejetées, undo) : la comparaison ne se rouvre pas à leur retour.
+  if (comparing && !options) setComparing(false)
   const dialogueId = useGraphStore((state) => openDialogueId(state))
   const variantJobActive = useWriteSlotStore((state) => {
     const job = dialogueId ? state.generations[variantKey(dialogueId, node.id)] : undefined
@@ -192,6 +194,8 @@ export function ScriptBlock({
   const onOptionKeys = (event: KeyboardEvent<HTMLElement>) => {
     if (!options || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
     if (event.nativeEvent.isComposing || isOwnKeyTarget(event.target)) return
+    // La comparaison est un portail : ses touches remontent ici par l'arbre React.
+    if (comparing || (event.target as Element).closest?.('[role="dialog"]')) return
     const store = useWriteSlotStore.getState()
     if (event.key === 'Enter') {
       event.preventDefault()

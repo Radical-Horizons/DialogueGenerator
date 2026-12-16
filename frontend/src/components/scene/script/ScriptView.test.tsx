@@ -12,7 +12,8 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
-import { createGenerateNodeJob } from '../../../api/graphGenerationJobs'
+import { cancelGenerateNodeJob, createGenerateNodeJob } from '../../../api/graphGenerationJobs'
+import { estimateCost } from '../../../api/graph'
 import { postOptionKept } from '../../../api/llmUsage'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
 import { toastManager } from '../../shared/Toast'
@@ -1415,5 +1416,97 @@ describe('ScriptView — options sur place (story 20.11 lot C)', () => {
     act(() => useGraphStore.getState().undo())
     expect(blockIds()).toEqual(['START'])
     expect(screen.queryByTestId('reply-options-counter')).toBeNull()
+  })
+
+  it('ÉCHAP pendant « VARIANTE EN ÉCRITURE » : interrompt la variante, ne replie pas', async () => {
+    await twoOptions()
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: true } as never)
+    await act(async () => {
+      fireEvent.click(within(generated()).getByTestId('reply-option-variant'))
+    })
+    await vi.waitFor(() => expect(within(generated()).getByTestId('reply-variant-job')).toHaveTextContent('VARIANTE EN ÉCRITURE'))
+    await act(async () => {
+      fireEvent.keyDown(generated(), { key: 'Escape' })
+    })
+    expect(cancelGenerateNodeJob).toHaveBeenCalledWith('job-1')
+    expect(within(generated()).queryByTestId('reply-options-folded')).toBeNull()
+    expect(within(generated()).getByTestId('reply-options-counter')).toBeInTheDocument()
+  })
+
+  it('estimation de la variante : la réponse visée est rouverte, la réplique hors des nœuds envoyés', async () => {
+    await twoOptions()
+    await vi.waitFor(() => {
+      // L'emplacement de la réponse vide de la réplique reçue estime aussi (parent `node-gen`).
+      const last = vi
+        .mocked(estimateCost)
+        .mock.calls.map(([request]) => request as unknown as {
+          parent_node_id: string
+          parent_node_content: { choices: Array<{ targetNode?: string }> }
+          dialogue_nodes?: Array<{ id?: string }>
+        })
+        .filter((request) => request.parent_node_id === 'START')
+        .at(-1)
+      expect(last).toBeDefined()
+      if (!last) return
+      expect(last.parent_node_content.choices[0].targetNode).toBe('END')
+      expect((last.dialogue_nodes ?? []).some((n) => n.id === 'node-gen')).toBe(false)
+    })
+  })
+
+  it('comparer : Retenir puis Garder l’option 1 alors que la 2 était affichée inscrit le rang 1 et pose son texte', async () => {
+    await twoOptions()
+    const acceptNode = vi.fn().mockResolvedValue(undefined)
+    const realAccept = useGraphStore.getState().acceptNode
+    useGraphStore.setState({ acceptNode })
+    try {
+      fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+      const dialog = screen.getByRole('dialog', { name: 'Comparer les 2 options' })
+      expect(within(dialog).queryByTestId('option-keep-0')).toBeNull()
+      fireEvent.click(within(dialog).getByTestId('option-retain-0'))
+      await act(async () => {
+        fireEvent.click(within(dialog).getByTestId('option-keep-0'))
+      })
+      await vi.waitFor(() => expect(postOptionKept).toHaveBeenCalled())
+      expect(postOptionKept).toHaveBeenCalledWith('call-1', {
+        dialogue_id: SCENE,
+        node_id: 'node-gen',
+        option_rank: 1,
+        option_count: 2,
+      })
+      expect(lineOf()).toBe('Je reste ici.')
+    } finally {
+      useGraphStore.setState({ acceptNode: realAccept })
+    }
+  })
+
+  it('touches du dialogue de comparaison : ni repli ni Garder sur le bloc', async () => {
+    await twoOptions()
+    const acceptNode = vi.fn().mockResolvedValue(undefined)
+    const realAccept = useGraphStore.getState().acceptNode
+    useGraphStore.setState({ acceptNode })
+    try {
+      fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+      const dialog = screen.getByRole('dialog', { name: 'Comparer les 2 options' })
+      await act(async () => {
+        fireEvent.keyDown(dialog, { key: 'Enter' })
+      })
+      expect(acceptNode).not.toHaveBeenCalled()
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
+      expect(within(generated()).queryByTestId('reply-options-folded')).toBeNull()
+    } finally {
+      useGraphStore.setState({ acceptNode: realAccept })
+    }
+  })
+
+  it('options masquées pendant la comparaison (passage en lecture seule) : elle ne se rouvre pas à leur retour', async () => {
+    await twoOptions()
+    fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+    expect(screen.getByRole('dialog', { name: 'Comparer les 2 options' })).toBeInTheDocument()
+    act(() => useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never }))
+    expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
+    act(() => setWriter())
+    expect(within(generated()).getByTestId('reply-options-counter')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
   })
 })

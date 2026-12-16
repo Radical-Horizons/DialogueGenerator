@@ -5,7 +5,7 @@
  * « généré » tant que le texte est celui reçu, coût réel au pied À VALIDER.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { ReactFlowProvider } from 'reactflow'
@@ -318,6 +318,16 @@ describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes
     fireEvent.click(screen.getByRole('button', { name: 'Option précédente' }))
     expect(screen.getByTestId('reply-options-counter')).toHaveTextContent('1/2')
     expect(useGraphStore.getState().nodes[0].data.line).toBe('Un.')
+  })
+
+  it('réplique validée qu’on régénère : les actions d’option sont au pied, même sans À VALIDER', () => {
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...data, status: 'accepted', line: 'Deux.' } }],
+    })
+    renderCard()
+    const footer = screen.getByTestId('text-card-pending-actions')
+    expect(within(footer).getByRole('button', { name: /Garder/ })).toBeInTheDocument()
+    expect(within(footer).getByRole('button', { name: /Variante/ })).toBeInTheDocument()
   })
 
   it('invité : ni compteur ni actions', () => {

@@ -105,6 +105,18 @@ def test_option_kept_refuses_call_of_another_user(
     assert record is not None and record.option_rank is None
 
 
+def test_option_kept_refuses_call_of_another_dialogue(
+    client: TestClient, usage_service: LLMUsageService
+) -> None:
+    """Un appel déjà rattaché à un autre dialogue ne s'y réattribue pas, même éditable."""
+    response = client.post(URL.format(call_id="call-own"), json={**BODY, "dialogue_id": "scene_other"})
+
+    assert response.status_code == 404
+    record = usage_service.get_call("call-own")
+    assert record is not None
+    assert (record.dialogue_id, record.node_id, record.option_rank) == ("scene_test", "NODE_GEN", None)
+
+
 def test_option_kept_unknown_call_is_404(client: TestClient) -> None:
     """Appel inconnu : 404."""
     assert client.post(URL.format(call_id="nope"), json=BODY).status_code == 404

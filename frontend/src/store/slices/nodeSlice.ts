@@ -986,8 +986,18 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     const node = state.nodes.find((n) => n.id === nodeId)
     if (!node || node.type !== 'dialogueNode') return
     const data: Record<string, unknown> = { ...(node.data as Record<string, unknown>), ...content }
-    if (Array.isArray(content.choices) && content.choices.length > 0) delete data.nextNode
-    const patch = computeNodeUpdate(node, { data }, state)
+    let base = state
+    if (Array.isArray(content.choices) && content.choices.length > 0) {
+      delete data.nextNode
+      // Le document n'écrit `nextNode` que s'il est défini : une réplique à réponses le perd ici.
+      if (state.document != null) {
+        const document = JSON.parse(JSON.stringify(state.document)) as { nodes?: Record<string, unknown>[] }
+        const docNode = document.nodes?.find((n) => n.id === nodeId)
+        if (docNode) delete docNode.nextNode
+        base = { ...state, document: document as GraphState['document'] }
+      }
+    }
+    const patch = computeNodeUpdate(node, { data }, base)
     // Aucune étape d'undo : CTRL+Z retire la réplique entière, pas l'option affichée (20.11 lot C).
     lastFieldEdit = null
     runGraphTransaction(get, set, () => patch, { skipUndo: true, skipSyncDoc: true })

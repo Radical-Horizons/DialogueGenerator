@@ -20,6 +20,7 @@ const ERROR_REASONS: Record<string, string> = {
   validation: 'RÉPONSE INVALIDE',
   internal: 'ERREUR DU SERVEUR',
   target: 'CIBLE CHANGÉE',
+  full: 'OPTIONS AU COMPLET',
 }
 
 /** « ÉCHEC · DÉLAI DÉPASSÉ APRÈS 60 S » : la raison en capitales mono. */

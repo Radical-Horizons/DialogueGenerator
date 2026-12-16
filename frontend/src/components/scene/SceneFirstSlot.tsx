@@ -8,6 +8,7 @@ import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { isDialogueGraphNode } from '../../utils/sceneDramatis'
 import { redesignSpacing, redesignSurface, redesignText } from '../../theme/redesignTokens'
 import { writeOpening } from './script/scriptModel'
@@ -34,6 +35,7 @@ function SceneFirstSlotCard() {
 
   const write = () => {
     const id = writeOpening(npc)
+    useWriteSlotStore.getState().forgetReply(id)
     useGraphViewStore.getState().requestNodeEdit(id)
     useGraphStore.getState().setSelectedNode(id)
     useGraphViewStore.getState().focusNode(id)

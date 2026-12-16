@@ -1536,7 +1536,7 @@ export const TextCardNode = memo(function TextCardNode({
           selected={selected}
           readOnly={readOnly}
           technical={technical}
-          showPendingActions={pending && canWrite && canEditDocument !== false}
+          showPendingActions={(pending || cardOptions !== null) && canWrite && canEditDocument !== false}
           onEditingChange={onFieldEditingChange}
         />
       ) : tier === 'read' ? (

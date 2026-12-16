@@ -18,6 +18,7 @@ Types d'événements :
 import logging
 import json
 import asyncio
+from contextlib import aclosing
 from typing import Annotated, AsyncGenerator, Dict, Any, Mapping, NamedTuple, Optional
 from urllib.parse import quote_plus
 
@@ -321,14 +322,17 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
         sink = _generation_sink(job_id, orchestrator, request_data.llm_model_identifier)
         job["stream_sink"] = sink
         with stream_generation_to(sink), collect_node_provenance() as provenance:
-            async for event in orchestrator.generate_with_events(
+            # aclosing : le flux quitté sur un événement terminal se referme ici, dans le
+            # contexte de facturation, et non à sa collecte dans une autre tâche.
+            async with aclosing(orchestrator.generate_with_events(
                 request_data,
                 check_cancelled=lambda: job_manager.is_cancelled(job_id)
-            ):
-                if event.type == 'error':
-                    _record_interrupted(job_id, orchestrator, str(event.data.get("message", "")))
-                if await _handle_generation_event(job_id, job, event, provenance):
-                    return
+            )) as events:
+                async for event in events:
+                    if event.type == 'error':
+                        _record_interrupted(job_id, orchestrator, str(event.data.get("message", "")))
+                    if await _handle_generation_event(job_id, job, event, provenance):
+                        return
 
         if not has_terminal_event(job):
             job_manager.update_status(job_id, "error", error="Génération terminée sans résultat")

@@ -8,6 +8,7 @@ import { SceneSheetBar } from './SceneSheetBar'
 import { SceneFirstSlot } from './SceneFirstSlot'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
+import { generatedKey, useWriteSlotStore } from '../../store/writeSlotStore'
 import { useAuthStore } from '../../store/authStore'
 import { useContextStore } from '../../store/contextStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
@@ -464,6 +465,23 @@ describe('scène neuve', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('taper l’ouverture oublie les options d’une ouverture générée puis annulée', () => {
+    openScene({}, [])
+    const gk = generatedKey('forgeron', 'START')
+    const option = { title: '', line: 'Qui va là ?', choices: [], instructions: '', costUsd: 0.02, durationMs: 900, callId: 'c', received: null }
+    useWriteSlotStore.setState({
+      replies: { [gk]: { dialogueId: 'forgeron', nodeId: 'START', source: { kind: 'opening', speaker: GRISH }, options: [option, option], shown: 0, folded: false } },
+      generated: { [gk]: { line: 'Qui va là ?', choices: {}, durationMs: 900, costUsd: 0.02 } },
+    })
+    render(<SceneFirstSlot />)
+
+    fireEvent.click(screen.getByRole('button', { name: `Écrire la première réplique de ${GRISH}…` }))
+
+    expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['START'])
+    expect(useWriteSlotStore.getState().replies[gk]).toBeUndefined()
+    expect(useWriteSlotStore.getState().generated[gk]).toBeUndefined()
+  })
+
   it('l’emplacement disparaît dès qu’une réplique existe', () => {
     openScene({}, [])
     render(<SceneFirstSlot />)
@@ -484,5 +502,16 @@ describe('scène neuve', () => {
     expect(screen.queryByRole('button', { name: /Écrire la première réplique/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Générer la première réplique/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Connexion requise/)).toBeInTheDocument()
+  })
+
+  it('connecté sans droit d’écriture : « Lecture seule », aucun geste', () => {
+    openScene({}, [])
+    useAuthStore.setState({ user: { id: '2', username: 'lecteur', role: 'user', is_active: true } } as never)
+    useGraphStore.setState({ canEditDocument: false })
+    render(<SceneFirstSlot />)
+
+    expect(screen.getByText('Lecture seule : la scène ne peut pas être écrite ici.')).toBeInTheDocument()
+    expect(screen.queryByText(/Connexion requise/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Générer la première réplique/ })).not.toBeInTheDocument()
   })
 })
