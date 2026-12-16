@@ -58,6 +58,19 @@ class LLMUsageRecord(BaseModel):
         default=None,
         description="Nom du template au moment de la génération (snapshot)",
     )
+    option_rank: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Rang (1 = première) de l'option gardée par l'auteur parmi celles de sa réplique "
+            "(story 20.11 lot C) ; absent tant qu'aucune option n'a été gardée."
+        ),
+    )
+    option_count: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Nombre d'options que la réplique avait quand l'auteur en a gardé une",
+    )
 
     model_config = ConfigDict(
         json_schema_extra={

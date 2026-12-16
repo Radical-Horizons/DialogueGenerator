@@ -249,6 +249,7 @@ async def execute_generate_node(
     persistence_service: DocumentPersistenceService,
     request_id: Optional[str],
     configure_client: Optional[Callable[[Any], None]] = None,
+    provenance_out: Optional[Dict[str, str]] = None,
 ) -> GenerateNodeResponse:
     """Génère le(s) nœud(s) d'une demande ``generate-node`` (budget déjà contrôlé).
 
@@ -266,6 +267,8 @@ async def execute_generate_node(
         persistence_service: Accès aux dialogues (annotation).
         request_id: Requête (ou job) de la génération.
         configure_client: Réglage supplémentaire du client avant l'appel (job : trace).
+        provenance_out: Reçoit la table ``node_id → call_id`` de la génération (job :
+            ``call_id`` publié dans ``complete``, suivi de l'option gardée).
 
     Returns:
         La réponse HTTP de ``generate-node``.
@@ -310,6 +313,8 @@ async def execute_generate_node(
             target_outcome=request_data.target_outcome,
             game_rules=request_data.game_rules,
         )
+    if provenance_out is not None:
+        provenance_out.update(provenance)
 
     suggested_connections = [
         SuggestedConnection(**conn) for conn in result.suggested_connections

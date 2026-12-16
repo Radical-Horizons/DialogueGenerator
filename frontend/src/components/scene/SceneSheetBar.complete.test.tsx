@@ -449,7 +449,7 @@ describe('scène neuve', () => {
     )
     expect(screen.getByRole('button', { name: /replier la fiche/ })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Écrire la première réplique' }))
+    fireEvent.click(screen.getByRole('button', { name: `Écrire la première réplique de ${GRISH}…` }))
 
     const state = useGraphStore.getState()
     expect(state.nodes).toHaveLength(1)
@@ -481,9 +481,8 @@ describe('scène neuve', () => {
     useAuthStore.setState({ user: { role: 'guest' } } as never)
     render(<SceneFirstSlot />)
 
-    expect(
-      screen.queryByRole('button', { name: 'Écrire la première réplique' }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByText(/Lecture seule/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Écrire la première réplique/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Générer la première réplique/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Connexion requise/)).toBeInTheDocument()
   })
 })

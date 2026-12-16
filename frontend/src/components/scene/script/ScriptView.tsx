@@ -310,7 +310,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
           <div style={columnStyle}>
             {isEmpty ? (
               <ScriptSlot
-                typeOnly
+                opening
                 target={{ parentNodeId: '', choiceIndex: null, outcome: null, speaker: firstNpc }}
                 label="Première réplique à écrire"
                 linkText="PREMIÈRE RÉPLIQUE — À ÉCRIRE"

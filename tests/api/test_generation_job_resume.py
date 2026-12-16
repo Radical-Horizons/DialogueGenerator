@@ -192,3 +192,24 @@ async def test_idle_stream_sends_heartbeat(
     gate.set()
     rest = [chunk async for chunk in follower]
     assert [e.get("type") for e in _parse(rest) if e] == ["chunk", "complete"]
+
+
+@pytest.mark.asyncio
+async def test_complete_carries_call_id_of_opening_node(manager: GenerationJobManager) -> None:
+    """`complete` porte le `call_id` de l'appel dont sort la réplique (option gardée, 20.11 lot C)."""
+    from services.llm_call_provenance import link_nodes_to_calls
+
+    result = {**_RESULT, "json_content": json.dumps([{"id": "START", "line": "Bonjour"}])}
+
+    async def events(request_data: Any, check_cancelled: Callable[[], bool]) -> AsyncIterator[GenerationEvent]:
+        link_nodes_to_calls(["START"], ["call-start"])
+        yield GenerationEvent(type="complete", data={"result": result})
+
+    orchestrator = MagicMock()
+    orchestrator.generate_with_events = events
+    job_id = manager.create_job(_params(), owner_username="admin")
+
+    received = [chunk async for chunk in streaming_mod.stream_generation(job_id, orchestrator)]
+    complete = [e for e in _parse(received) if e.get("type") == "complete"]
+
+    assert complete and complete[0]["call_id"] == "call-start"

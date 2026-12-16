@@ -58,7 +58,7 @@ export function TabBanner({ rank, total }: ScriptSlotHighlight) {
 
 export function ScriptSlot({
   target,
-  typeOnly = false,
+  opening = false,
   onBeforeGenerate,
   label,
   linkText,
@@ -71,8 +71,8 @@ export function ScriptSlot({
 }: {
   /** Suite visée : réplique, réponse, issue et locuteur attendu. */
   target: WriteSlotTarget
-  /** Première réplique d'une scène vide : « taper » seulement. */
-  typeOnly?: boolean
+  /** Première réplique d'une scène vide : génération par la page Générer (lot C). */
+  opening?: boolean
   onBeforeGenerate?: () => void
   /** Nom accessible de la section. */
   label: string
@@ -91,7 +91,7 @@ export function ScriptSlot({
     <WriteSlot
       variant="script"
       target={target}
-      typeOnly={typeOnly}
+      opening={opening}
       onBeforeGenerate={onBeforeGenerate}
       label={label}
       linkText={linkText}

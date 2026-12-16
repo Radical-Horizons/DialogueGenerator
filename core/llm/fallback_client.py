@@ -1,5 +1,6 @@
 """Client LLM avec retry et fallback vers des providers alternatifs (Story 1.16)."""
 import inspect
+from contextlib import aclosing
 import logging
 from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Type, Union
 from pydantic import BaseModel
@@ -302,15 +303,19 @@ class FallbackLLMClient(ILLMClient):
                             self._model_ids[i],
                             last_reason,
                         )
-                    async for item in client.generate_variants_streaming(
-                        prompt=prompt,
-                        k=k,
-                        response_model=response_model,
-                        previous_dialogue_context=previous_dialogue_context,
-                        user_system_prompt_override=user_system_prompt_override,
-                        chunk_callback=chunk_callback,
-                    ):
-                        yield item
+                    # Refermé dans la tâche de l'appelant s'il quitte avant la fin.
+                    async with aclosing(
+                        client.generate_variants_streaming(
+                            prompt=prompt,
+                            k=k,
+                            response_model=response_model,
+                            previous_dialogue_context=previous_dialogue_context,
+                            user_system_prompt_override=user_system_prompt_override,
+                            chunk_callback=chunk_callback,
+                        )
+                    ) as items:
+                        async for item in items:
+                            yield item
                     self._sync_last_usage_from(client)
                     return
                 # Pas de streaming sur ce client: dégrader en generate_variants

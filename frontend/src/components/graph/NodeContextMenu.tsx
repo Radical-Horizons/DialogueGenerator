@@ -17,6 +17,11 @@ interface NodeContextMenuProps {
   onClose: () => void
   /** Génération depuis un TestNode : on envoie l’id du TestNode, le backend renvoie les connexions avec ce même id (source de vérité unique). */
   onGenerateFromTestNode?: (testNodeId: string) => void
+  /**
+   * Scène (cartes de texte), droit d'écriture : « Régénérer » d'une réplique, dont le texte courant
+   * devient l'option 1 et une variante s'écrit (story 20.11 lot C).
+   */
+  onRegenerate?: (nodeId: string) => void
 }
 
 export function NodeContextMenu({
@@ -27,6 +32,7 @@ export function NodeContextMenu({
   bottom,
   onClose,
   onGenerateFromTestNode,
+  onRegenerate,
 }: NodeContextMenuProps) {
   const { duplicateNode, setShowDeleteNodeConfirm, setSelectedNode, nodes } = useGraphStore()
   const { getNode } = useReactFlow()
@@ -165,6 +171,39 @@ export function NodeContextMenu({
           >
             <span>Générer</span>
           </button>
+          {onRegenerate && isDialogueNode && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="node-context-regenerate"
+              onClick={(e) => {
+                e.stopPropagation()
+                onRegenerate(id)
+                onClose()
+              }}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                textAlign: 'left',
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: theme.text.primary,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = theme.state.hover.background
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+              }}
+            >
+              <span>Régénérer</span>
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

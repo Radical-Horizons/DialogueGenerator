@@ -5,6 +5,7 @@ permettant de l'utiliser à la fois pour l'endpoint REST et le streaming SSE.
 """
 import logging
 import asyncio
+from contextlib import aclosing
 import numbers
 from typing import AsyncGenerator, Callable, Dict, Any, Optional
 from dataclasses import dataclass
@@ -350,52 +351,57 @@ class UnityDialogueOrchestrator:
                         )
 
                     try:
-                        async for item in streaming_method(
-                            prompt=prompt,
-                            k=1,
-                            response_model=UnityDialogueGenerationResponse,
-                            user_system_prompt_override=request_data.system_prompt_override,
-                        ):
-                            if check_cancelled():
-                                yield GenerationEvent(type='error', data={'message': 'Génération annulée', 'code': 'cancelled'})
-                                return
-
-                            if isinstance(item, StreamChunk):
-                                if sink is not None:
-                                    sink.feed(item)
-                                if item.event_type == "response.output_text.delta":
-                                    text_delta = item.data.get("text", "")
-                                    if text_delta:
-                                        yield GenerationEvent(
-                                            type='chunk',
-                                            data={'content': text_delta, 'sequence': sequence_counter}
-                                        )
-                                        sequence_counter += 1
-
-                                elif item.event_type == "response.function_call_arguments.delta":
-                                    # Delta JSON brut du structured output (feedback visuel).
-                                    delta = item.data.get("delta", "")
-                                    if delta:
-                                        yield GenerationEvent(
-                                            type='chunk',
-                                            data={'content': delta, 'sequence': sequence_counter, 'type': 'function_call_delta'}
-                                        )
-                                        sequence_counter += 1
-
-                                elif item.event_type == "response.failed":
-                                    error_data = item.data.get("error", {})
-                                    yield GenerationEvent(type='error', data={'message': str(error_data), 'code': 'api_error'})
+                        # Refermé dans cette tâche à toute sortie (annulation, échec) :
+                        # le suivi d'usage du client court dans le contexte de facturation.
+                        async with aclosing(
+                            streaming_method(
+                                prompt=prompt,
+                                k=1,
+                                response_model=UnityDialogueGenerationResponse,
+                                user_system_prompt_override=request_data.system_prompt_override,
+                            )
+                        ) as stream_items:
+                            async for item in stream_items:
+                                if check_cancelled():
+                                    yield GenerationEvent(type='error', data={'message': 'Génération annulée', 'code': 'cancelled'})
                                     return
 
-                            elif isinstance(item, (UnityDialogueGenerationResponse, dict)):
-                                # Un dict (repli du client factice) passe par la normalisation.
-                                generation_response = item
-                            elif isinstance(item, str):
-                                if item.startswith("Erreur:") or item.startswith("Erreur "):
-                                    logger.error(f"Erreur dans la génération: {item}")
-                                    yield GenerationEvent(type='error', data={'message': item, 'code': 'generation_error'})
-                                    return
-                                logger.warning(f"Chaîne inattendue reçue du stream: {item[:200]}")
+                                if isinstance(item, StreamChunk):
+                                    if sink is not None:
+                                        sink.feed(item)
+                                    if item.event_type == "response.output_text.delta":
+                                        text_delta = item.data.get("text", "")
+                                        if text_delta:
+                                            yield GenerationEvent(
+                                                type='chunk',
+                                                data={'content': text_delta, 'sequence': sequence_counter}
+                                            )
+                                            sequence_counter += 1
+
+                                    elif item.event_type == "response.function_call_arguments.delta":
+                                        # Delta JSON brut du structured output (feedback visuel).
+                                        delta = item.data.get("delta", "")
+                                        if delta:
+                                            yield GenerationEvent(
+                                                type='chunk',
+                                                data={'content': delta, 'sequence': sequence_counter, 'type': 'function_call_delta'}
+                                            )
+                                            sequence_counter += 1
+
+                                    elif item.event_type == "response.failed":
+                                        error_data = item.data.get("error", {})
+                                        yield GenerationEvent(type='error', data={'message': str(error_data), 'code': 'api_error'})
+                                        return
+
+                                elif isinstance(item, (UnityDialogueGenerationResponse, dict)):
+                                    # Un dict (repli du client factice) passe par la normalisation.
+                                    generation_response = item
+                                elif isinstance(item, str):
+                                    if item.startswith("Erreur:") or item.startswith("Erreur "):
+                                        logger.error(f"Erreur dans la génération: {item}")
+                                        yield GenerationEvent(type='error', data={'message': item, 'code': 'generation_error'})
+                                        return
+                                    logger.warning(f"Chaîne inattendue reçue du stream: {item[:200]}")
                     finally:
                         if sink is not None:
                             sink.flush()

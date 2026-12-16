@@ -8,11 +8,25 @@
  * Au clavier (story 18.9), TAB dans un champ ouvert ou sur un bouton du bloc suit la même chaîne que
  * la carte : locuteur, titre, réplique, chaque réponse et ses boutons, « + Réponse ». Au-delà des
  * bouts, TAB garde le sens du Script (suite vide suivante, `onChainBoundary`).
+ *
+ * Réplique générée à options (story 20.11 lot C, board `Generer`, état OPTIONS) : en-tête
+ * « PROPOSITION » et « ‹ OPTION n SUR N › », légende de la teinte, actions sous les réponses.
+ * Hors champ, ↵ garde l'option affichée et ÉCHAP replie les options (ou interrompt la variante).
  */
-import { useMemo, type ReactNode, type Ref } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { GeneratedTintContext } from '../../shared/generatedTint'
-import { generatedCostLabel, useGeneratedProvenance } from '../../../store/writeSlotStore'
+import {
+  ACTIVE_STATUSES,
+  generatedCostLabel,
+  useGeneratedProvenance,
+  useReplyOptions,
+  useWriteSlotStore,
+  variantKey,
+} from '../../../store/writeSlotStore'
+import { openDialogueId } from '../../../store/utils/dialogueOrigin'
+import { CompareLink, FoldedOptions, OptionsActions, OptionsLegend, OptionsNav } from '../slot/OptionsBar'
+import { OptionsCompareDialog } from '../slot/OptionsCompareDialog'
 import { DialogueSpeakerField } from '../DialogueSpeakerField'
 import { DialogueTitleField } from '../DialogueTitleField'
 import { useGraphStore } from '../../../store/graphStore'
@@ -65,12 +79,18 @@ export function ScriptSpeakerHeader({
   color,
   status,
   title,
+  extra,
+  aside,
 }: {
   /** Nom en lecture (emplacement à écrire), ou champ du bloc. */
   speaker: ReactNode
   color: string
   status?: { label: string; color: string } | null
   title?: ReactNode
+  /** Après l'état : « ‹ OPTION n SUR N › ». */
+  extra?: ReactNode
+  /** À droite, avant le titre : « comparer les N côte à côte › ». */
+  aside?: ReactNode
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
@@ -94,7 +114,9 @@ export function ScriptSpeakerHeader({
       {status && (
         <span style={{ ...monoText(), flex: 'none', color: status.color, whiteSpace: 'nowrap' }}>{status.label}</span>
       )}
+      {extra}
       <span style={{ flex: 1 }} />
+      {aside}
       {title && (
         <span style={{ display: 'flex', minWidth: 0, fontSize: '12px', color: redesignText.muted }}>{title}</span>
       )}
@@ -103,6 +125,12 @@ export function ScriptSpeakerHeader({
 }
 
 const WRITING_STATUS = { label: 'EN ÉCRITURE', color: redesignAccent.text }
+const PROPOSAL_STATUS = { label: 'PROPOSITION', color: redesignAccent.text }
+
+/** Champ, bouton ou lien : ↵ et ÉCHAP y gardent leur sens. */
+function isOwnKeyTarget(target: EventTarget): boolean {
+  return target instanceof Element && target.closest('input, textarea, select, button, a, [contenteditable="true"]') !== null
+}
 
 function statusOf(status: unknown): { label: string; color: string } | null {
   if (status === 'accepted') return { label: 'VALIDÉ', color: redesignState.ok }
@@ -151,6 +179,36 @@ export function ScriptBlock({
   const chainHost = useMemo<FieldChainHost>(() => ({ chain: true, tabbable: true }), [])
   const generated = useGeneratedProvenance(node.id)
   const line = typeof node.line === 'string' ? node.line : ''
+  // Invité ou sans droit : aucune action d'option.
+  const reply = useReplyOptions(node.id)
+  const options = readOnly ? null : reply
+  const unfolded = options !== null && !options.folded
+  const [comparing, setComparing] = useState(false)
+  const dialogueId = useGraphStore((state) => openDialogueId(state))
+  const variantJobActive = useWriteSlotStore((state) => {
+    const job = dialogueId ? state.generations[variantKey(dialogueId, node.id)] : undefined
+    return job !== undefined && ACTIVE_STATUSES.has(job.status)
+  })
+  const onOptionKeys = (event: KeyboardEvent<HTMLElement>) => {
+    if (!options || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+    if (event.nativeEvent.isComposing || isOwnKeyTarget(event.target)) return
+    const store = useWriteSlotStore.getState()
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (options.folded) store.unfold(node.id)
+      else void store.keepOption(node.id)
+      return
+    }
+    if (event.key === 'Escape') {
+      if (variantJobActive && dialogueId) {
+        event.preventDefault()
+        void store.interrupt(variantKey(dialogueId, node.id))
+      } else if (!options.folded) {
+        event.preventDefault()
+        store.fold(node.id)
+      }
+    }
+  }
   return (
     <FieldChainContext.Provider value={chainHost}>
     <article
@@ -166,13 +224,16 @@ export function ScriptBlock({
         onOpenInGraph(node.id)
       }}
       {...{ [FIELD_CHAIN_ATTR]: '' }}
+      tabIndex={options ? -1 : undefined}
+      data-options={options ? (options.folded ? 'folded' : 'shown') : undefined}
+      onKeyDown={onOptionKeys}
       onKeyDownCapture={(event) =>
         handleFieldChainKeyDown(event, {
           fromReads: false,
           onBoundary: (backwards) => onChainBoundary?.(backwards) ?? false,
         })
       }
-      style={{ scrollMarginTop: 34 }}
+      style={{ scrollMarginTop: 34, outline: 'none' }}
     >
       {link && (
         <div style={{ marginBottom: 14 }}>
@@ -194,7 +255,11 @@ export function ScriptBlock({
             )
           }
           color={speakerColor}
-          status={writing ? WRITING_STATUS : statusOf(node.status)}
+          status={writing ? WRITING_STATUS : unfolded ? PROPOSAL_STATUS : statusOf(node.status)}
+          extra={unfolded ? <OptionsNav nodeId={node.id} reply={options} variant="script" /> : undefined}
+          aside={
+            unfolded ? <CompareLink count={options.options.length} onCompare={() => setComparing(true)} /> : undefined
+          }
           title={
             inGraph ? (
               <DialogueTitleField
@@ -223,6 +288,7 @@ export function ScriptBlock({
         />
         </GeneratedTintContext.Provider>
       </div>
+      {unfolded && generated !== null && <OptionsLegend />}
       {choices.length > 0 && stepIndex !== null ? (
         <ScriptResponses
           nodeId={node.id}
@@ -254,7 +320,18 @@ export function ScriptBlock({
           )}
         </div>
       )}
-      {generated && node.status === 'pending' && (
+      {options &&
+        (options.folded ? (
+          <FoldedOptions nodeId={node.id} reply={options} />
+        ) : (
+          <div style={{ margin: '-14px 0 34px' }}>
+            <OptionsActions nodeId={node.id} reply={options} variant="script" />
+          </div>
+        ))}
+      {comparing && unfolded && (
+        <OptionsCompareDialog nodeId={node.id} reply={options} onClose={() => setComparing(false)} />
+      )}
+      {!options && generated && node.status === 'pending' && (
         <p data-testid="script-generated-cost" style={{ ...monoText(10, '0.05em'), margin: '-20px 0 34px', color: redesignText.muted }}>
           {generatedCostLabel(generated)}
         </p>

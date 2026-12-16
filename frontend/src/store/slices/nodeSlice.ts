@@ -43,6 +43,7 @@ export type NodeSlice = Pick<
   | 'createEmptyNode'
   | 'updateNode'
   | 'updateChoiceText'
+  | 'showNodeContent'
   | 'addChoice'
   | 'removeChoice'
   | 'setChoiceIntendedEnd'
@@ -978,6 +979,18 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
           )
     // Clé propre à la réponse : une autre réponse, ou la réplique, ouvre une autre étape d'undo.
     commitFieldEdit(get, set, `${nodeId}:choice:${choiceKey}:text`, patch, false)
+  },
+
+  showNodeContent: (nodeId, content) => {
+    const state = get()
+    const node = state.nodes.find((n) => n.id === nodeId)
+    if (!node || node.type !== 'dialogueNode') return
+    const data: Record<string, unknown> = { ...(node.data as Record<string, unknown>), ...content }
+    if (Array.isArray(content.choices) && content.choices.length > 0) delete data.nextNode
+    const patch = computeNodeUpdate(node, { data }, state)
+    // Aucune étape d'undo : CTRL+Z retire la réplique entière, pas l'option affichée (20.11 lot C).
+    lastFieldEdit = null
+    runGraphTransaction(get, set, () => patch, { skipUndo: true, skipSyncDoc: true })
   },
 
   addChoice: (nodeId: string) => {

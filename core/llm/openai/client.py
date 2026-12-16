@@ -1,10 +1,11 @@
 """Client OpenAI refactorisé utilisant Responses API uniquement."""
 
+import inspect
 import json
 import logging
 import os
 import time
-from typing import List, Optional, Type, Union, Dict, Any, Callable, Coroutine, AsyncIterator
+from typing import List, Optional, Type, Union, Dict, Any, Callable, Coroutine, AsyncGenerator, AsyncIterator
 from pydantic import BaseModel
 from openai import AsyncOpenAI, APIError
 
@@ -353,6 +354,8 @@ class OpenAIClient(ILLMClient):
             parsed_output: Optional[Union[BaseModel, str]] = None
             raw_response_str: Optional[str] = None
             completed_response: Optional[Any] = None
+            stream: Optional[Any] = None
+            chunks: Optional[AsyncGenerator[StreamChunk, None]] = None
 
             try:
                 logger.info(f"Début de la génération streaming de la variante {i+1}/{k} pour le prompt.")
@@ -365,7 +368,8 @@ class OpenAIClient(ILLMClient):
                 function_call_arguments: Optional[str] = None
                 item_id: Optional[str] = None
                 
-                async for chunk in stream_parser.parse_stream(stream):
+                chunks = stream_parser.parse_stream(stream)
+                async for chunk in chunks:
                     # Yielder le chunk pour feedback temps réel (priorité sur callback)
                     yield chunk
                     
@@ -462,6 +466,9 @@ class OpenAIClient(ILLMClient):
                 yield f"Erreur: {e}"
                 error_message = str(e)
             finally:
+                # Sortie anticipée de l'appelant : fermer ici le parseur et la connexion
+                # HTTP du SDK, pas à la collecte du générateur dans une autre tâche.
+                await _close_stream(chunks, stream)
                 # Calculer la durée
                 duration_ms = int((time.time() - start_time) * 1000)
 
@@ -588,3 +595,24 @@ class OpenAIClient(ILLMClient):
         """Ferme le client OpenAI."""
         if self.client:
             await self.client.close()
+
+
+async def _close_stream(
+    chunks: Optional[AsyncGenerator[StreamChunk, None]], stream: Optional[Any]
+) -> None:
+    """Ferme le parseur puis le flux du SDK, sans masquer l'erreur en cours.
+
+    Args:
+        chunks: Générateur du parseur, ``None`` si l'appel n'a pas abouti.
+        stream: Flux rendu par le SDK (``AsyncStream`` a une méthode ``close`` asynchrone).
+    """
+    try:
+        if chunks is not None:
+            await chunks.aclose()
+        close = getattr(stream, "close", None) if stream is not None else None
+        if callable(close):
+            outcome = close()
+            if inspect.isawaitable(outcome):
+                await outcome
+    except Exception as close_error:  # noqa: BLE001
+        logger.warning("Fermeture du flux OpenAI en échec : %s", close_error)

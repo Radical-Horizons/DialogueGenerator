@@ -303,3 +303,27 @@ export async function getContextRelevanceHistory(
   return response.data
 }
 
+
+/** Option gardée parmi les options d'une réplique générée (story 20.11 lot C). */
+export interface OptionKeptRequest {
+  dialogue_id: string
+  node_id: string
+  /** Rang de l'option gardée, à partir de 1. */
+  option_rank: number
+  option_count: number
+}
+
+export interface OptionKeptResponse {
+  call_id: string
+  option_rank: number
+  option_count: number
+}
+
+/** Inscrit au suivi d'usage le rang de l'option gardée (propriétaire de l'appel seulement). */
+export async function postOptionKept(callId: string, body: OptionKeptRequest): Promise<OptionKeptResponse> {
+  const response = await apiClient.post<OptionKeptResponse>(
+    `/api/v1/llm-usage/calls/${encodeURIComponent(callId)}/option-kept`,
+    body,
+  )
+  return response.data
+}

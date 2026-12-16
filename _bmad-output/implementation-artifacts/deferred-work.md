@@ -774,28 +774,14 @@
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
 
 - source_spec: none
-  summary: "20.11 lot C — options sur place et ouverture : `‹ 1/N ›`, Variante (estimation mise à jour), Réessayer, « Garder ↵ », Rejeter (bouton), « CTRL+Z · tout retirer », ÉCHAP replie sans rejeter, « comparer côte à côte » (vue 2b conservée) ; « Régénérer » d'une réplique existante ajoute une variante (mémoire de session jusqu'à 20.17), rang de l'option gardé au suivi d'usage ; scène vide : « Générer la première réplique » depuis la fiche de scène (board `Fiche`) par `POST /api/v1/dialogues/generate/unity-dialogue`."
-  evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend du lot B.
-
-- source_spec: none
   summary: "20.11 lot D — retrait : `AIGenerationPanel`, `GenerationStreamingInline` et la page Générer (`GenerationPanel` de `Dashboard`) retirés, ancien onglet Générer redirigé vers le Script, e2e `graph-node-generation`, `graph-authoring-journey` (@smoke), `graph-node-accept-reject` et `graph-test-node-generation-4results` migrés vers l'emplacement sur client factice, « 4 ISSUES · À ÉCRIRE » de la carte (lot B l'a laissé sur `AIGenerationPanel` : l'emplacement n'écrit qu'une réplique par appel) porté sur l'emplacement, lignes du README § 13 cochées ; retirer les entrées reportées devenues sans objet (toasts de budget de la page Générer, toasts de repli d'`AIGenerationPanel`)."
   evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend des lots B et C.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
-  summary: "Page Générer (et ouverture du lot C) : une sortie anticipée de la boucle de diffusion (`check_cancelled`, `response.failed`) ne referme pas le flux du fournisseur (`aclose`), qui peut continuer à produire des tokens facturés au-delà du coût engagé inscrit."
-  evidence: "maybe-false (medium si avéré) : `UnityDialogueOrchestrator.generate_with_events` fait `return` dans `async for item in streaming_method(...)` sans `contextlib.aclosing` ; antérieur à 20.11. À trancher en vérifiant si le SDK OpenAI ferme la réponse HTTP à la finalisation du générateur."
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
   summary: "La diffusion n'a pas de relance sur un 429/5xx transitoire à l'ouverture du flux : `FallbackLLMClient.generate_variants_streaming` passe directement au modèle suivant (gpt-6-luna), là où l'appel d'un bloc relance d'abord le même modèle."
   evidence: "antérieur (chemin de la page Générer) ; touche désormais le job du graphe. Relancer l'ouverture du flux avec `retry_with_backoff` tant qu'aucun morceau n'a été reçu."
 
 
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
-  summary: L'emplacement à écrire vise sa réponse par index (`target_choice_index`) et ne vérifie pas la cible à l'arrivée : une réponse ajoutée, retirée ou reliée pendant l'écriture décale ou écrase la liaison.
-  evidence: "medium, antérieur (même voie que `generateFromNode`) ; la diffusion élargit la fenêtre. Correctif : clé `choiceKeyOf` et résolution de l'index à l'application, refus si la cible n'est plus ouverte (`isOpenTarget`)."
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
-  summary: « Régénérer » d'une carte issue de l'emplacement garde l'ancien « GÉNÉRÉ EN … » et ouvre une consigne vide (la consigne n'est plus dans le document).
-  evidence: low ; à reprendre avec le lot C (« Régénérer » ajoute une variante).
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
   summary: L'e2e `graph-test-node-generation-4results` simule le flux en un seul corps SSE : écriture progressive, trace et « Interrompre » ne sont jamais joués au navigateur.
   evidence: low ; à couvrir avec la migration des e2e du lot D.

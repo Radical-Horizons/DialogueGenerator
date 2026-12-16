@@ -203,6 +203,14 @@ export interface GraphState {
    */
   updateChoiceText: (nodeId: string, choiceKey: string, text: string) => void
   /**
+   * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique et réponses
+   * remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
+   */
+  showNodeContent: (
+    nodeId: string,
+    content: { title: string; line: string; choices: Record<string, unknown>[] },
+  ) => void
+  /**
    * Ajoute une réponse vide (story 18.6, lot B) : `choiceId` au premier `choice_<nodeId>_<i>`
    * libre, cible `END`, ou la suite écrite si c'est la première (`nextNode` repris puis retiré).
    * Une étape d'undo. Retourne la clé de la réponse, `null` au maximum du schéma (8, 4 en cutscene).

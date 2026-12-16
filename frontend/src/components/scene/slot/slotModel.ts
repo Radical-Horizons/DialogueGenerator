@@ -19,6 +19,7 @@ const ERROR_REASONS: Record<string, string> = {
   request: 'REQUÊTE REFUSÉE',
   validation: 'RÉPONSE INVALIDE',
   internal: 'ERREUR DU SERVEUR',
+  target: 'CIBLE CHANGÉE',
 }
 
 /** « ÉCHEC · DÉLAI DÉPASSÉ APRÈS 60 S » : la raison en capitales mono. */

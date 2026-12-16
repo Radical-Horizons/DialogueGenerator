@@ -180,6 +180,16 @@ def _as_int(value: Any) -> int:
     return 0
 
 
+def _call_id_of(response: Any, provenance: Mapping[str, str]) -> Optional[str]:
+    """``call_id`` de l'appel dont sort le nœud rendu (``None`` sans suivi d'usage).
+
+    Le front le renvoie quand l'auteur garde une option (``option-kept``).
+    """
+    node = getattr(response, "node", None)
+    node_id = node.get("id") if isinstance(node, Mapping) else None
+    return provenance.get(str(node_id)) if node_id else None
+
+
 def _sink_of(job: Optional[Mapping[str, Any]]) -> Optional[GenerationStreamSink]:
     """Puits de la génération du job, s'il a démarré."""
     sink = (job or {}).get("stream_sink")
@@ -259,6 +269,7 @@ async def run_graph_generation_job(
         if hasattr(llm_client, "reasoning_summary"):
             llm_client.reasoning_summary = "auto"
 
+    provenance: Dict[str, str] = {}
     billable_token = push_billable_user_id(billable_user_id)
     try:
         with stream_generation_to(sink):
@@ -272,6 +283,7 @@ async def run_graph_generation_job(
                 persistence_service=persistence_service,
                 request_id=job_id,
                 configure_client=ask_for_trace,
+                provenance_out=provenance,
             )
         llm_client = clients[0] if clients else None
         cost_usd = 0.0 if sink.simulated else _as_float(getattr(llm_client, "last_call_cost", 0.0))
@@ -288,6 +300,7 @@ async def run_graph_generation_job(
                 "trace": sink.trace,
                 "cost_engaged_usd": cost_usd,
                 "received_tokens": completion_tokens or sink.received_tokens,
+                "call_id": _call_id_of(response, provenance),
             },
         )
         manager.update_status(job_id, "completed", result=result)

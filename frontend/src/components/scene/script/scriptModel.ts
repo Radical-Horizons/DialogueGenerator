@@ -121,8 +121,11 @@ export function writeContinuation(
   return node.id
 }
 
-/** Réplique d'ouverture d'une scène vide, au nom du 1er PNJ. */
-export function writeOpening(speaker: string): string {
+/**
+ * Réplique d'ouverture d'une scène vide, au nom du 1er PNJ ; `data` : contenu reçu d'une
+ * génération (story 20.11 lot C). Une seule étape d'undo.
+ */
+export function writeOpening(speaker: string, data: Record<string, unknown> = {}): string {
   useGraphStore.getState().runAsSingleUndoStep(() => {
     const store = useGraphStore.getState()
     store.ensureSceneStored()
@@ -130,7 +133,7 @@ export function writeOpening(speaker: string): string {
       id: OPENING_NODE_ID,
       type: 'dialogueNode',
       position: { x: 0, y: 0 },
-      data: { id: OPENING_NODE_ID, speaker, line: '', choices: [] },
+      data: { id: OPENING_NODE_ID, speaker, line: '', choices: [], ...data },
     })
   })
   return OPENING_NODE_ID

@@ -407,31 +407,20 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       await waitFor(() => expect(rejectNode).toHaveBeenCalledWith('START'))
     })
 
-    it('Régénérer ouvre la modale de régénération pré-remplie', async () => {
-      const regenerateNode = vi.fn().mockResolvedValue(undefined)
-      useGraphStore.setState({ regenerateNode })
-      renderCard(false, pending)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Régénérer' }))
-      const dialog = await screen.findByRole('dialog')
-      expect(dialog.querySelector('textarea')?.value).toBe('Plus sec.')
-    })
-
-    it('un clic ou un double-clic dans la modale ne remonte pas jusqu’au nœud', async () => {
-      useGraphStore.setState({ regenerateNode: vi.fn().mockResolvedValue(undefined) })
-      const onClick = vi.fn()
-      const onDoubleClick = vi.fn()
-      renderCard(false, pending, { onClick, onDoubleClick })
-      fireEvent.click(screen.getByRole('button', { name: 'Régénérer' }))
-      onClick.mockClear()
-
-      const dialog = await screen.findByRole('dialog')
-      const field = dialog.querySelector('textarea') as HTMLTextAreaElement
-      fireEvent.click(field)
-      fireEvent.doubleClick(field)
-      fireEvent.keyDown(field, { key: 'Delete' })
-      expect(onClick).not.toHaveBeenCalled()
-      expect(onDoubleClick).not.toHaveBeenCalled()
+    it('Régénérer : le texte courant devient l’option 1 et une variante s’écrit, sans modale (story 20.11 lot C)', async () => {
+      const regenerate = vi.fn().mockResolvedValue(true)
+      const original = useWriteSlotStore.getState().regenerate
+      useWriteSlotStore.setState({ regenerate })
+      try {
+        const onClick = vi.fn()
+        renderCard(false, pending, { onClick })
+        fireEvent.click(screen.getByRole('button', { name: 'Régénérer' }))
+        await waitFor(() => expect(regenerate).toHaveBeenCalledWith('START'))
+        expect(onClick).not.toHaveBeenCalled()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      } finally {
+        useWriteSlotStore.setState({ regenerate: original })
+      }
     })
 
     it('absent sans utilisateur et pour un document en lecture seule', () => {

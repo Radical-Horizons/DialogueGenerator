@@ -1,26 +1,17 @@
 /**
- * Premier emplacement à écrire d'une scène sans réplique (board `Fiche`). Son geste crée la
- * réplique d'ouverture vide et l'amène en vue : le zoom sur la carte la met au palier « écrire »,
- * où son champ sert la demande d'édition (story 18.5b). On n'écrit pas ici.
+ * Premier emplacement à écrire d'une scène sans réplique, vue Graphe (board `Fiche`). Même corps que
+ * le Script (`WriteSlot` en ouverture, story 20.11 lot C) : « taper » crée la réplique d'ouverture
+ * vide et l'amène en vue, où son champ sert la demande d'édition (story 18.5b) ; « Générer la
+ * première réplique » (CTRL+↵) l'écrit par le job de la page Générer, nourri par la fiche.
  */
 import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { isDialogueGraphNode } from '../../utils/sceneDramatis'
-import {
-  redesignAccent,
-  redesignFont,
-  redesignHairline,
-  redesignNodeBorder,
-  redesignRadius,
-  redesignSpacing,
-  redesignSurface,
-  redesignText,
-} from '../../theme/redesignTokens'
-import { monoLabel, rowStyle } from './sceneStyles'
-
-const OPENING_NODE_ID = 'START'
+import { redesignSpacing, redesignSurface, redesignText } from '../../theme/redesignTokens'
+import { writeOpening } from './script/scriptModel'
+import { WriteSlot } from './slot/WriteSlot'
 
 /** « d’Uresaïr », « de Vethraak », « du PJ » quand il n'est pas précisé. */
 function ofPlayer(name: string | undefined): string {
@@ -42,17 +33,10 @@ function SceneFirstSlotCard() {
   const npc = sheet.npcs[0]?.name ?? ''
 
   const write = () => {
-    const store = useGraphStore.getState()
-    store.ensureSceneStored()
-    store.addNode({
-      id: OPENING_NODE_ID,
-      type: 'dialogueNode',
-      position: { x: 0, y: 0 },
-      data: { id: OPENING_NODE_ID, speaker: npc, line: '', choices: [] },
-    })
-    useGraphViewStore.getState().requestNodeEdit(OPENING_NODE_ID)
-    store.setSelectedNode(OPENING_NODE_ID)
-    useGraphViewStore.getState().focusNode(OPENING_NODE_ID)
+    const id = writeOpening(npc)
+    useGraphViewStore.getState().requestNodeEdit(id)
+    useGraphStore.getState().setSelectedNode(id)
+    useGraphViewStore.getState().focusNode(id)
   }
 
   return (
@@ -67,66 +51,17 @@ function SceneFirstSlotCard() {
       }}
     >
       <div style={{ maxWidth: 640, margin: '0 auto' }}>
-        <section
-          aria-label="Première réplique à écrire"
-          style={{
-            border: `1px dashed ${redesignNodeBorder.strong}`,
-            borderRadius: redesignRadius.node,
-            padding: '14px 20px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: redesignSpacing.sm,
-          }}
-        >
-          <div style={{ ...rowStyle, ...monoLabel, whiteSpace: 'normal' }}>
-            <span aria-hidden="true" style={{ width: 20, height: 1, background: redesignHairline.strong }} />
-            Première réplique — à écrire
-          </div>
-          <div style={rowStyle}>
-            <span style={{ ...monoLabel, color: redesignText.secondary }}>
-              {npc || 'PNJ à préciser'}
-            </span>
-            <span style={monoLabel}>À écrire</span>
-            <span style={{ flex: 1 }} />
-            <span style={{ fontSize: '12px', color: redesignText.muted }}>Ouverture</span>
-          </div>
-          <p
-            style={{
-              margin: '0 0 5px',
-              fontFamily: redesignFont.serif,
-              fontSize: '19px',
-              lineHeight: 1.6,
-              color: redesignText.muted,
-            }}
-          >
-            {npc ? `Ce que ${npc} dit en premier.` : 'Ce qui se dit en premier.'}
-          </p>
-          {readOnly ? (
-            <span style={{ fontSize: '12.5px', color: redesignText.secondary }}>
-              Lecture seule : la scène ne peut pas être écrite ici.
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={write}
-              style={{
-                alignSelf: 'flex-start',
-                height: 36,
-                padding: '0 14px',
-                border: 'none',
-                borderRadius: redesignRadius.control,
-                background: redesignAccent.fill,
-                color: '#ffffff',
-                fontFamily: 'inherit',
-                fontSize: '13.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Écrire la première réplique
-            </button>
-          )}
-        </section>
+        <WriteSlot
+          variant="script"
+          opening
+          target={{ parentNodeId: '', choiceIndex: null, outcome: null, speaker: npc }}
+          label="Première réplique à écrire"
+          linkText="PREMIÈRE RÉPLIQUE — À ÉCRIRE"
+          sideLabel="OUVERTURE"
+          speakerColor={redesignText.secondary}
+          readOnly={readOnly}
+          onWrite={write}
+        />
         <p
           style={{
             margin: '20px 0 0',
