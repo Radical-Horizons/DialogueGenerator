@@ -1,7 +1,7 @@
 """Schémas Pydantic pour les endpoints de suivi LLM."""
 from datetime import datetime, date
 from typing import Dict, List, Optional
-from pydantic import BaseModel, Field, ConfigDict, field_serializer
+from pydantic import BaseModel, Field, ConfigDict, field_serializer, model_validator
 
 
 class LLMUsageRecordResponse(BaseModel):
@@ -261,3 +261,27 @@ class ContextSectionUsageReportResponse(BaseModel):
         description="Limite du découpage (ex. prompt système XML vs en-têtes markdown ###)",
     )
 
+
+
+class OptionKeptRequest(BaseModel):
+    """Option gardée par l'auteur parmi celles d'une réplique générée (story 20.11 lot C)."""
+
+    dialogue_id: str = Field(..., min_length=1, max_length=205, description="Dialogue de la réplique")
+    node_id: str = Field(..., min_length=1, max_length=200, description="Réplique qui porte l'option")
+    option_rank: int = Field(..., ge=1, le=32, description="Rang de l'option gardée (1 = première)")
+    option_count: int = Field(..., ge=1, le=32, description="Nombre d'options de la réplique")
+
+    @model_validator(mode="after")
+    def _rank_within_count(self) -> "OptionKeptRequest":
+        """Le rang gardé ne dépasse pas le nombre d'options."""
+        if self.option_rank > self.option_count:
+            raise ValueError("option_rank ne peut dépasser option_count")
+        return self
+
+
+class OptionKeptResponse(BaseModel):
+    """Confirmation de l'inscription de l'option gardée."""
+
+    call_id: str = Field(..., description="Appel annoté")
+    option_rank: int = Field(..., description="Rang inscrit")
+    option_count: int = Field(..., description="Nombre d'options inscrit")

@@ -456,6 +456,8 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
   organization_mode?: string
   /** Aligné Pydantic ``reasoning_summary`` (ex. ``"auto"``). */
   reasoning_summary?: 'auto' | null
+  /** Dialogue auquel rattacher le nœud créé (coût par nœud, conversations IA). */
+  dialogue_id?: string | null
 }
 
 export interface ReasoningTrace {

@@ -8,18 +8,23 @@
  * Graphe montrent la même génération, qui continue hors de la vue.
  *
  * Sans droit d'écriture : la phrase « Connexion requise », sans champ, bouton ni estimation.
+ *
+ * Scène vide (`opening`, lot C) : même corps, « Générer la première réplique » passe par le job de
+ * la page Générer, nourri par la fiche ; le résultat crée `START` avec ses options.
  */
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import {
   ACTIVE_STATUSES,
   generatedCostLabel,
+  openingSlotKey,
   useWriteSlotGeneration,
   useWriteSlotStore,
   writeSlotKey,
   type WriteSlotGeneration,
   type WriteSlotTarget,
 } from '../../../store/writeSlotStore'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import {
@@ -37,16 +42,18 @@ import { parseDialogueLine, visibleDialogueBlocks } from '../../../utils/dialogu
 import { ScriptLinkLine, ScriptSpeakerHeader } from '../script/ScriptBlock'
 import { LockIcon, TabBanner, type ScriptSlotHighlight } from '../script/ScriptSlot'
 import { monoText, writeLabel } from '../script/scriptModel'
-import { useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
+import { keyHint, secondaryButton } from './slotStyles'
+import { useOpeningEstimate, useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
 import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
 
 export type WriteSlotVariant = 'script' | 'card'
 
 export const GUEST_SLOT_MESSAGE = 'Connexion requise pour écrire la suite.'
+export const READ_ONLY_SLOT_MESSAGE = 'Lecture seule : la scène ne peut pas être écrite ici.'
 export const ESTIMATE_OVER_BUDGET_MESSAGE = 'Le coût estimé dépasse le budget restant : aucun appel ne part.'
 
 /** « 1 180 / ≈ 4 000 TOKENS REÇUS · 0,01 $ ENGAGÉS ». */
-function ReceivedLine({ generation, style }: { generation: WriteSlotGeneration; style?: CSSProperties }) {
+export function ReceivedLine({ generation, style }: { generation: WriteSlotGeneration; style?: CSSProperties }) {
   const expected = generation.expectedTokens
   return (
     <span data-testid="write-slot-received" style={{ ...monoText(10, '0.05em'), color: redesignText.muted, ...style }}>
@@ -57,23 +64,6 @@ function ReceivedLine({ generation, style }: { generation: WriteSlotGeneration; 
   )
 }
 
-const secondaryButton: CSSProperties = {
-  height: 30,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 9,
-  padding: '0 12px',
-  borderRadius: 6,
-  border: `1px solid ${redesignControl.border}`,
-  background: 'transparent',
-  color: redesignText.body,
-  fontFamily: 'inherit',
-  fontSize: '12.5px',
-  cursor: 'pointer',
-  whiteSpace: 'nowrap',
-}
-
-const keyHint: CSSProperties = { ...monoText(10, '0.05em'), color: redesignText.label }
 
 /** Réplique reçue, passage par passage ; le curseur clignote au bout tant qu'elle s'écrit. */
 function DraftText({ line, caretColor, variant }: { line: string; caretColor: string | null; variant: WriteSlotVariant }) {
@@ -201,8 +191,8 @@ interface WriteSlotProps {
   onClose?: () => void
   /** Graphe : la consigne prend le focus à l'ouverture. */
   autoFocus?: boolean
-  /** Première réplique d'une scène vide : « taper » seulement (génération : lot C). */
-  typeOnly?: boolean
+  /** Première réplique d'une scène vide : « Générer la première réplique » (job de la page Générer). */
+  opening?: boolean
   /** Juste avant une génération (le Script y garde le chemin affiché). */
   onBeforeGenerate?: () => void
   highlight?: ScriptSlotHighlight | null
@@ -220,24 +210,27 @@ export function WriteSlot({
   onWrite,
   onClose,
   autoFocus = false,
-  typeOnly = false,
+  opening = false,
   onBeforeGenerate,
   highlight = null,
   sectionRef,
 }: WriteSlotProps) {
   const dialogueId = useGraphStore((state) => openDialogueId(state))
-  const key = dialogueId && !typeOnly ? writeSlotKey(dialogueId, target) : null
+  const isGuest = useAuthStore((state) => state.user?.role === 'guest')
+  const key = dialogueId ? (opening ? openingSlotKey(dialogueId) : writeSlotKey(dialogueId, target)) : null
   const generation = useWriteSlotGeneration(key)
   const instructions = useWriteSlotStore((state) => (key ? state.instructions[key] ?? '' : ''))
   const blocked = useWriteSlotStore((state) => (key ? state.blocked[key] ?? null : null))
   const reachedBudget = useWriteSlotStore((state) => state.reachedBudget)
   const atRest = generation === null
-  const estimate = useWriteSlotEstimate(target, instructions, atRest && !readOnly && !typeOnly)
+  const graphEstimate = useWriteSlotEstimate(target, instructions, atRest && !readOnly && !opening)
+  const openingEstimate = useOpeningEstimate(instructions, atRest && !readOnly && opening)
+  const estimate = opening ? openingEstimate : graphEstimate
   const modelLabel = useSessionModelLabel()
 
   useEffect(() => {
-    if (!readOnly && !typeOnly) void useWriteSlotStore.getState().refreshBudget()
-  }, [readOnly, typeOnly])
+    if (!readOnly) void useWriteSlotStore.getState().refreshBudget()
+  }, [readOnly])
 
   const card = variant === 'card'
   const overBudget = estimate.budgetExceeded
@@ -250,7 +243,8 @@ export function WriteSlot({
       generate: () => {
         if (generateDisabled) return
         onBeforeGenerate?.()
-        void store.generate(target, { expectedTokens })
+        if (opening) void store.generateOpening(target.speaker, { expectedTokens })
+        else void store.generate(target, { expectedTokens })
       },
       interrupt: () => key && void store.interrupt(key),
       keep: () => key && void store.keepWritten(key),
@@ -260,11 +254,11 @@ export function WriteSlot({
         void store.retry(key)
       },
     }
-  }, [generateDisabled, target, expectedTokens, key, reachedBudget, onBeforeGenerate])
+  }, [generateDisabled, target, expectedTokens, key, reachedBudget, onBeforeGenerate, opening])
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (readOnly || event.nativeEvent.isComposing) return
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !typeOnly) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
       event.stopPropagation()
       if (event.repeat) return
@@ -350,7 +344,14 @@ export function WriteSlot({
       ) : (
         <ScriptLinkLine text={linkText} />
       )}
-      {!card && <ScriptSpeakerHeader speaker={target.speaker} color={speakerColor} status={headerStatus} />}
+      {!card && (
+        <ScriptSpeakerHeader
+          speaker={target.speaker}
+          color={speakerColor}
+          status={headerStatus}
+          title={opening ? 'Ouverture' : undefined}
+        />
+      )}
       {card && generation && (
         <span style={{ ...monoText(10, '0.08em'), color: headerStatus.color }}>{headerStatus.label}</span>
       )}
@@ -374,13 +375,13 @@ export function WriteSlot({
               }}
             >
               <LockIcon color={redesignText.muted} />
-              <span style={{ fontSize: '13px', color: redesignText.secondary }}>{GUEST_SLOT_MESSAGE}</span>
+              <span style={{ fontSize: '13px', color: redesignText.secondary }}>{isGuest ? GUEST_SLOT_MESSAGE : READ_ONLY_SLOT_MESSAGE}</span>
               <span style={{ flex: 1 }} />
               {!card && <span style={{ ...monoText(), color: redesignText.label, whiteSpace: 'nowrap' }}>{sideLabel}</span>}
             </div>
           ) : (
             <RestBody
-              typeOnly={typeOnly}
+              opening={opening}
               variant={variant}
               target={target}
               slotKey={key}
@@ -411,7 +412,7 @@ export function WriteSlot({
 }
 
 function RestBody({
-  typeOnly,
+  opening,
   variant,
   target,
   slotKey,
@@ -423,7 +424,7 @@ function RestBody({
   estimateLine,
   reason,
 }: {
-  typeOnly: boolean
+  opening: boolean
   variant: WriteSlotVariant
   target: WriteSlotTarget
   slotKey: string | null
@@ -468,10 +469,8 @@ function RestBody({
             background: redesignAccent.base,
           }}
         />
-        {writeLabel(target.speaker)}
+        {opening ? writeLabel(target.speaker).replace('la réplique', 'la première réplique') : writeLabel(target.speaker)}
       </button>
-      {!typeOnly && (
-      <>
       <label style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
         <span style={{ ...monoText(10, '0.1em'), flex: 'none', color: redesignText.label }}>CONSIGNE</span>
         <input
@@ -523,7 +522,8 @@ function RestBody({
                   cursor: generateDisabled ? 'not-allowed' : 'pointer',
                 }
               : {
-                  height: 34,
+                  // Board `Fiche` : la première réplique porte le bouton de 36 px.
+                  height: opening ? 36 : 34,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 9,
@@ -533,13 +533,13 @@ function RestBody({
                   background: generateDisabled ? redesignSurface.nodeHeader : redesignAccent.fill,
                   color: generateDisabled ? redesignText.muted : '#ffffff',
                   fontFamily: 'inherit',
-                  fontSize: '13px',
+                  fontSize: opening ? '13.5px' : '13px',
                   fontWeight: 600,
                   cursor: generateDisabled ? 'not-allowed' : 'pointer',
                 }
           }
         >
-          {card ? 'Générer' : 'Générer la suite'}
+          {card ? 'Générer' : opening ? 'Générer la première réplique' : 'Générer la suite'}
           <span
             style={{
               ...monoText(10, '0.05em'),
@@ -551,34 +551,40 @@ function RestBody({
           </span>
         </button>
         {!card && <span style={{ fontSize: '12.5px', color: redesignText.secondary }}>ou taper directement</span>}
-        {!card && <span style={{ flex: 1 }} />}
-        {estimateLine && (
+        {!card && !opening && <span style={{ flex: 1 }} />}
+        {estimateLine && !opening && (
           <span data-testid="write-slot-estimate" style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>
             {estimateLine}
           </span>
         )}
       </div>
+      {estimateLine && opening && (
+        <span data-testid="write-slot-estimate" style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>
+          {estimateLine}
+        </span>
+      )}
       {reason && (
         <p role="status" data-testid="write-slot-blocked" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
           {reason}
         </p>
       )}
-      </>
-      )}
     </>
   )
 }
 
-function GenerationBody({
+export function GenerationBody({
   generation,
   variant,
   actions,
   reachedBudget,
+  keepLabel = 'Garder ce qui est écrit',
 }: {
   generation: WriteSlotGeneration
   variant: WriteSlotVariant
   actions: { interrupt: () => void; keep: () => void; discard: () => void; retry: () => void }
   reachedBudget: boolean
+  /** Variante : « Garder comme option ». */
+  keepLabel?: string
 }) {
   const active = ACTIVE_STATUSES.has(generation.status)
   const { status } = generation
@@ -633,7 +639,7 @@ function GenerationBody({
           onClick={actions.keep}
           style={secondaryButton}
         >
-          Garder ce qui est écrit
+          {keepLabel}
         </button>
         {active ? (
           <button

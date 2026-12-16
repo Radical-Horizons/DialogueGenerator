@@ -5,7 +5,7 @@
  * « généré » tant que le texte est celui reçu, coût réel au pied À VALIDER.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { ReactFlowProvider } from 'reactflow'
@@ -145,6 +145,11 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
         generations: {
           [writeSlotKey(SCENE, slotTarget)]: {
             runId: 1,
+            kind: 'continuation',
+            opening: false,
+            choiceKey: null,
+            nodeId: null,
+            replaceIndex: null,
             status: 'streaming',
             dialogueId: SCENE,
             target: slotTarget,
@@ -256,5 +261,79 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
     const block = screen.getByTestId('card-write-slots')
     expect(block.style.left).toBe(`${child!.x - 100}px`)
     expect(block.style.top).toBe(`${child!.y - 40}px`)
+  })
+})
+
+describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes 03)', () => {
+  const option = (line: string, callId: string) => ({
+    title: 'Ouverture',
+    line,
+    choices: data.choices as Record<string, unknown>[],
+    instructions: '',
+    costUsd: 0.02,
+    durationMs: 3000,
+    callId,
+    received: { line, choices: {} },
+  })
+
+  beforeEach(() => {
+    useWriteSlotStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({
+      documentId: SCENE,
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...data, status: 'pending', line: 'Deux.' } }],
+      canEditDocument: true,
+      selectedNodeId: null,
+      selectedNodeIds: [],
+    })
+    useGraphViewStore.setState({ zoomTier: 'write' })
+    useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
+    useWriteSlotStore.setState({
+      replies: {
+        [generatedKey(SCENE, 'START')]: {
+          dialogueId: SCENE,
+          nodeId: 'START',
+          source: { kind: 'opening', speaker: 'Grish' },
+          options: [option('Un.', 'call-1'), option('Deux.', 'call-2')],
+          shown: 1,
+          folded: false,
+        },
+      },
+    })
+  })
+
+  afterEach(() => useWriteSlotStore.getState().reset())
+
+  it('« ‹ n/N › » dans l’en-tête, mêmes actions au pied À VALIDER ; parcourir écrit l’option dans la carte', () => {
+    renderCard()
+    expect(screen.getByTestId('reply-options-counter')).toHaveTextContent('2/2')
+    expect(screen.getByRole('button', { name: 'Option suivante' })).toBeDisabled()
+    const footer = screen.getByTestId('text-card-pending-actions')
+    expect(Array.from(footer.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
+      'Garder',
+      'Réessayer',
+      'Variante',
+      'Rejeter',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Option précédente' }))
+    expect(screen.getByTestId('reply-options-counter')).toHaveTextContent('1/2')
+    expect(useGraphStore.getState().nodes[0].data.line).toBe('Un.')
+  })
+
+  it('réplique validée qu’on régénère : les actions d’option sont au pied, même sans À VALIDER', () => {
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...data, status: 'accepted', line: 'Deux.' } }],
+    })
+    renderCard()
+    const footer = screen.getByTestId('text-card-pending-actions')
+    expect(within(footer).getByRole('button', { name: /Garder/ })).toBeInTheDocument()
+    expect(within(footer).getByRole('button', { name: /Variante/ })).toBeInTheDocument()
+  })
+
+  it('invité : ni compteur ni actions', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
+    renderCard()
+    expect(screen.queryByTestId('reply-options-counter')).toBeNull()
+    expect(screen.queryByTestId('text-card-pending-actions')).toBeNull()
   })
 })

@@ -3,6 +3,7 @@ import asyncio
 import inspect
 import logging
 import uuid
+from contextlib import aclosing
 from typing import Any, Callable, Collection, Dict, List, Optional
 
 from models.dialogue_structure.unity_dialogue_node import (
@@ -160,20 +161,24 @@ class UnityDialogueGenerationService:
         )
         result: Any = None
         try:
-            async for item in streaming(
-                prompt=prompt,
-                k=1,
-                response_model=UnityDialogueGenerationResponse,
-                user_system_prompt_override=system_prompt_override,
-            ):
-                if isinstance(item, StreamChunk):
-                    sink.feed(item)
-                    if item.event_type == "response.failed":
-                        raise ProviderFailureError(
-                            f"Le fournisseur LLM a signalé un échec : {item.data.get('error')}"
-                        )
-                else:
-                    result = item
+            # Refermé dans cette tâche à toute sortie : le suivi d'usage du client y court.
+            async with aclosing(
+                streaming(
+                    prompt=prompt,
+                    k=1,
+                    response_model=UnityDialogueGenerationResponse,
+                    user_system_prompt_override=system_prompt_override,
+                )
+            ) as items:
+                async for item in items:
+                    if isinstance(item, StreamChunk):
+                        sink.feed(item)
+                        if item.event_type == "response.failed":
+                            raise ProviderFailureError(
+                                f"Le fournisseur LLM a signalé un échec : {item.data.get('error')}"
+                            )
+                    else:
+                        result = item
         finally:
             sink.flush()
         sink.end_call(result is not None and not isinstance(result, str))

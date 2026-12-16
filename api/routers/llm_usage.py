@@ -1,4 +1,5 @@
 """Router pour les endpoints de suivi d'utilisation LLM."""
+import asyncio
 import logging
 from datetime import date, datetime, timedelta
 from typing import Annotated, Optional
@@ -7,8 +8,14 @@ from fastapi import APIRouter, Depends, Query, Request, status
 
 from api.routers.auth import get_current_user
 
-from api.dependencies import get_llm_usage_service, get_request_id
-from api.exceptions import InternalServerException
+from api.dependencies import (
+    get_document_persistence_service,
+    get_llm_usage_service,
+    get_request_id,
+    require_non_guest,
+)
+from api.exceptions import AuthorizationException, InternalServerException, NotFoundException
+from api.middleware.billable_user_context import get_billable_user_id
 from api.schemas.llm_usage import (
     AllDialoguesCostResponse,
     ContextRelevanceHistoryEntry,
@@ -26,9 +33,16 @@ from api.schemas.llm_usage import (
     LLMUsageRecordResponse,
     LLMUsageStatisticsResponse,
     NodeCostEntry,
+    OptionKeptRequest,
+    OptionKeptResponse,
 )
 from services.context_relevance_scoring import extract_generated_plain_text
 from api.utils.pagination import paginate_list, PaginationParams
+from services.document_id_validation import validate_document_id
+from services.document_persistence_service import (
+    DialogueAccessDeniedError,
+    DocumentPersistenceService,
+)
 from services.llm_usage_service import LLMUsageService
 
 logger = logging.getLogger(__name__)
@@ -501,6 +515,82 @@ async def mark_node_deleted(
             details={"error": str(e), "node_id": node_id},
             request_id=request_id,
         )
+
+
+@router.post(
+    "/calls/{call_id}/option-kept",
+    response_model=OptionKeptResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def record_option_kept(
+    call_id: str,
+    body: OptionKeptRequest,
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> OptionKeptResponse:
+    """Inscrit l'option gardée d'une réplique sur le record de son appel (story 20.11 lot C).
+
+    Seul le propriétaire de l'appel (utilisateur facturé) peut l'inscrire, et seulement s'il
+    peut éditer le dialogue : le record est aussi rattaché au nœud, ce que lisent coûts par
+    nœud et conversations IA.
+
+    Args:
+        call_id: Appel dont sort l'option gardée (``call_id`` de l'événement ``complete``).
+        body: Dialogue, nœud, rang et nombre d'options.
+        current_user: Auteur (invité refusé).
+        usage_service: Suivi d'usage.
+        persistence_service: Droits sur les dialogues.
+        request_id: ID de la requête.
+
+    Returns:
+        L'appel annoté, avec le rang et le nombre inscrits.
+
+    Raises:
+        NotFoundException: Appel introuvable, d'un autre utilisateur ou d'un autre dialogue.
+        AuthorizationException: Dialogue non éditable par l'auteur.
+    """
+    require_non_guest(current_user)
+    record = await asyncio.to_thread(usage_service.get_call, call_id)
+    if record is None or record.billable_user_id != get_billable_user_id():
+        # Un appel d'un autre utilisateur ne se distingue pas d'un appel absent.
+        raise NotFoundException(resource_type="Appel LLM", resource_id=call_id, request_id=request_id)
+    try:
+        document_id = validate_document_id(body.dialogue_id)
+        await asyncio.to_thread(persistence_service.require_edit, document_id, current_user)
+    except (ValueError, DialogueAccessDeniedError) as exc:
+        raise AuthorizationException(
+            message="Dialogue non modifiable par cet utilisateur", request_id=request_id
+        ) from exc
+    if record.dialogue_id and record.dialogue_id != document_id:
+        # Un appel rattaché à un autre dialogue ne se réattribue pas : les coûts par nœud
+        # et les conversations IA de ce dialogue-là le perdraient.
+        raise NotFoundException(resource_type="Appel LLM", resource_id=call_id, request_id=request_id)
+
+    written = await asyncio.to_thread(
+        usage_service.record_option_kept,
+        call_id,
+        document_id,
+        body.node_id,
+        body.option_rank,
+        body.option_count,
+    )
+    if written is None:
+        raise NotFoundException(resource_type="Appel LLM", resource_id=call_id, request_id=request_id)
+    logger.info(
+        "Option gardée : appel %s → %s/%s, option %d sur %d",
+        call_id,
+        document_id,
+        body.node_id,
+        body.option_rank,
+        body.option_count,
+    )
+    return OptionKeptResponse(
+        call_id=call_id, option_rank=body.option_rank, option_count=body.option_count
+    )
 
 
 @router.get(

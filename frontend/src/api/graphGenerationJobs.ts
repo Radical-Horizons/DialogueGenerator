@@ -41,6 +41,8 @@ export type GraphGenerationEvent =
   | (EventBase & {
       type: 'complete'
       result: GenerateNodeResponse
+      /** Appel LLM du nœud créé (suivi d'usage de l'option gardée) ; `null` sans usage inscrit. */
+      call_id?: string | null
       cost_usd?: number
       prompt_tokens?: number
       completion_tokens?: number

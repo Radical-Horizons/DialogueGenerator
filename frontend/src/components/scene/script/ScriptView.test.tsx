@@ -12,7 +12,9 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
-import { createGenerateNodeJob } from '../../../api/graphGenerationJobs'
+import { cancelGenerateNodeJob, createGenerateNodeJob } from '../../../api/graphGenerationJobs'
+import { estimateCost } from '../../../api/graph'
+import { postOptionKept } from '../../../api/llmUsage'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
 import { toastManager } from '../../shared/Toast'
 import { SceneToastRegion } from '../shell/SceneToastRegion'
@@ -58,6 +60,11 @@ vi.mock('../../../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/graphGenerationJobs')>()),
   createGenerateNodeJob: vi.fn().mockResolvedValue({ job_id: 'job-1', stream_url: '/jobs/job-1/stream', status: 'running' }),
   cancelGenerateNodeJob: vi.fn(),
+}))
+
+vi.mock('../../../api/llmUsage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/llmUsage')>()),
+  postOptionKept: vi.fn().mockResolvedValue({ call_id: 'call-2', option_rank: 2, option_count: 2 }),
 }))
 
 /** Champ monté dans un bloc : la consigne de l'emplacement à écrire n'en est pas un. */
@@ -396,7 +403,7 @@ describe('ScriptView (story 20.6, lot A)', () => {
     await loadDoc({ schemaVersion: '1.1.0', nodes: [] })
     renderScript()
     const slot = screen.getByRole('region', { name: 'Première réplique à écrire' })
-    fireEvent.click(within(slot).getByRole('button', { name: /Écrire la réplique/ }))
+    fireEvent.click(within(slot).getByRole('button', { name: /Écrire la première réplique/ }))
     expect(docNodes().map((n) => n.id)).toEqual(['START'])
     expect(blockIds()).toEqual(['START'])
     const start = screen.getAllByRole('article').find((a) => a.getAttribute('data-block') === 'START')!
@@ -1243,7 +1250,9 @@ describe('ScriptView — emplacement à écrire et génération diffusée (story
     })
     await vi.waitFor(() => expect(blockIds()).toEqual(['START', 'node-gen']))
     const created = screen.getAllByRole('article')[1]
-    expect(within(created).getByText('À VALIDER')).toBeInTheDocument()
+    // Lot C : la réplique reçue est une proposition à une option.
+    expect(within(created).getByText('PROPOSITION')).toBeInTheDocument()
+    expect(within(created).getByTestId('reply-options-counter')).toHaveTextContent('OPTION 1 SUR 1')
     expect(created.querySelector('[data-generated]')).not.toBeNull()
     expect(within(created).getByTestId('script-generated-cost').textContent).toMatch(/GÉNÉRÉ EN \d+ S · 0,02\s\$/)
     expect(within(created).getByText('Bien.').closest('[data-generated]')).not.toBeNull()
@@ -1251,5 +1260,253 @@ describe('ScriptView — emplacement à écrire et génération diffusée (story
     expect(within(screen.getAllByRole('article')[1]).getByText('Bien, alors.').closest('[data-generated]')).toBeNull()
     expect(within(screen.getAllByRole('article')[1]).getByTestId('script-generated-cost')).toBeInTheDocument()
     expect(JSON.stringify(useGraphStore.getState().document)).not.toContain('Il refuse.')
+  })
+})
+
+describe('ScriptView — options sur place (story 20.11 lot C)', () => {
+  class FakeEventSource {
+    static readonly CLOSED = 2
+    static last: FakeEventSource | null = null
+    readyState = 1
+    onopen: (() => void) | null = null
+    onmessage: ((event: { data: string }) => void) | null = null
+    onerror: (() => void) | null = null
+    constructor(readonly url: string) {
+      FakeEventSource.last = this
+    }
+    addEventListener() {}
+    close() {
+      this.readyState = 2
+    }
+    emit(data: Record<string, unknown>) {
+      this.onmessage?.({ data: JSON.stringify(data) })
+    }
+  }
+
+  const LEAF = {
+    schemaVersion: '1.1.0',
+    nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ choiceId: 'c-a', text: 'Partez.', targetNode: 'END' }] }],
+  }
+
+  const complete = async (line: string, callId: string) => {
+    await act(async () => {
+      FakeEventSource.last?.emit({
+        type: 'complete',
+        cost_usd: 0.02,
+        call_id: callId,
+        result: {
+          node: { id: 'node-gen', speaker: 'Grish', line, choices: [{ choiceId: 'g0', text: 'Bien.' }] },
+          suggested_connections: [{ from: 'START', to: 'node-gen', via_choice_index: 0, connection_type: 'choice' }],
+          parent_node_id: 'START',
+        },
+      })
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    })
+  }
+
+  const generated = () => screen.getAllByRole('article').find((a) => a.getAttribute('data-block') === 'node-gen')!
+  const lineOf = () => useGraphStore.getState().nodes.find((n) => n.id === 'node-gen')?.data?.line
+
+  /** Réplique reçue par l'emplacement, puis une variante : deux options. */
+  async function twoOptions() {
+    await loadDoc(LEAF)
+    renderScript()
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId('write-slot-instructions'), { key: 'Enter', ctrlKey: true })
+    })
+    await vi.waitFor(() => expect(FakeEventSource.last).not.toBeNull())
+    await complete('Je reste ici.', 'call-1')
+    await vi.waitFor(() => expect(blockIds()).toEqual(['START', 'node-gen']))
+    await act(async () => {
+      fireEvent.click(within(generated()).getByTestId('reply-option-variant'))
+    })
+    await vi.waitFor(() => expect(createGenerateNodeJob).toHaveBeenCalledTimes(2))
+    expect(within(generated()).getByTestId('reply-variant-job')).toHaveTextContent('VARIANTE EN ÉCRITURE')
+    await complete('Je pars.', 'call-2')
+    await vi.waitFor(() => expect(within(generated()).getByTestId('reply-options-counter')).toHaveTextContent('OPTION 2 SUR 2'))
+  }
+
+  beforeEach(() => {
+    FakeEventSource.last = null
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useWriteSlotStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    vi.stubGlobal('EventSource', FakeEventSource)
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 0))
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id))
+    setWriter()
+  })
+
+  afterEach(() => {
+    useWriteSlotStore.getState().reset()
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+  })
+
+  it('état OPTIONS : PROPOSITION, compteur, légende, actions, pied d’estimation ; Variante → OPTION 2 SUR 2', async () => {
+    await twoOptions()
+    const article = generated()
+    expect(within(article).getByText('PROPOSITION')).toBeInTheDocument()
+    expect(within(article).getByText('TEXTE GÉNÉRÉ — S’ÉCLAIRCIT DÈS LA PREMIÈRE RETOUCHE')).toBeInTheDocument()
+    expect(within(article).getByTestId('reply-option-keep')).toHaveTextContent('Garder')
+    expect(within(article).getByTestId('reply-option-keep').style.height).toBe('32px')
+    expect(within(article).getByTestId('reply-options-footer')).toHaveTextContent('ÉCHAP REPLIE SANS REJETER · CTRL+Z RETIRE TOUT')
+    expect(within(article).getByRole('button', { name: 'Afficher l’option 2' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(article).getByTestId('reply-options-compare')).toHaveTextContent('comparer les 2 côte à côte ›')
+    expect(lineOf()).toBe('Je pars.')
+
+    fireEvent.click(within(article).getByRole('button', { name: 'Option précédente' }))
+    expect(within(generated()).getByTestId('reply-options-counter')).toHaveTextContent('OPTION 1 SUR 2')
+    expect(lineOf()).toBe('Je reste ici.')
+  })
+
+  it('ÉCHAP hors champ replie sans rejeter ; ↵ rouvre ; ↵ garde l’option affichée', async () => {
+    await twoOptions()
+    fireEvent.keyDown(generated(), { key: 'Escape' })
+    expect(within(generated()).getByTestId('reply-options-folded')).toHaveTextContent('2 OPTIONS REPLIÉES · GARDÉES')
+    expect(within(generated()).queryByTestId('reply-options-counter')).toBeNull()
+    expect(lineOf()).toBe('Je pars.')
+
+    fireEvent.keyDown(generated(), { key: 'Enter' })
+    expect(within(generated()).getByTestId('reply-options-counter')).toHaveTextContent('OPTION 2 SUR 2')
+
+    const acceptNode = vi.fn().mockResolvedValue(undefined)
+    const realAccept = useGraphStore.getState().acceptNode
+    useGraphStore.setState({ acceptNode })
+    try {
+      await act(async () => {
+        fireEvent.keyDown(generated(), { key: 'Enter' })
+      })
+      expect(acceptNode).toHaveBeenCalledWith('node-gen')
+      expect(postOptionKept).toHaveBeenCalledWith('call-2', {
+        dialogue_id: SCENE,
+        node_id: 'node-gen',
+        option_rank: 2,
+        option_count: 2,
+      })
+      expect(within(generated()).queryByTestId('reply-options-counter')).toBeNull()
+    } finally {
+      useGraphStore.setState({ acceptNode: realAccept })
+    }
+  })
+
+  it('comparer côte à côte : la vue 2b en dialogue ; Retenir affiche l’option', async () => {
+    await twoOptions()
+    fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+    const dialog = screen.getByRole('dialog', { name: 'Comparer les 2 options' })
+    expect(within(dialog).getByTestId('options-columns')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByTestId('option-retain-0'))
+    expect(lineOf()).toBe('Je reste ici.')
+    expect(within(generated()).getByTestId('reply-options-counter')).toHaveTextContent('OPTION 1 SUR 2')
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
+  })
+
+  it('invité : aucune action d’option', async () => {
+    await twoOptions()
+    act(() => useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never }))
+    expect(within(generated()).queryByTestId('reply-options-counter')).toBeNull()
+    expect(within(generated()).queryByTestId('reply-option-keep')).toBeNull()
+    expect(within(generated()).queryByText('PROPOSITION')).toBeNull()
+  })
+
+  it('CTRL+Z après les options : la réplique et ses options disparaissent', async () => {
+    await twoOptions()
+    act(() => useGraphStore.getState().undo())
+    expect(blockIds()).toEqual(['START'])
+    expect(screen.queryByTestId('reply-options-counter')).toBeNull()
+  })
+
+  it('ÉCHAP pendant « VARIANTE EN ÉCRITURE » : interrompt la variante, ne replie pas', async () => {
+    await twoOptions()
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: true } as never)
+    await act(async () => {
+      fireEvent.click(within(generated()).getByTestId('reply-option-variant'))
+    })
+    await vi.waitFor(() => expect(within(generated()).getByTestId('reply-variant-job')).toHaveTextContent('VARIANTE EN ÉCRITURE'))
+    await act(async () => {
+      fireEvent.keyDown(generated(), { key: 'Escape' })
+    })
+    expect(cancelGenerateNodeJob).toHaveBeenCalledWith('job-1')
+    expect(within(generated()).queryByTestId('reply-options-folded')).toBeNull()
+    expect(within(generated()).getByTestId('reply-options-counter')).toBeInTheDocument()
+  })
+
+  it('estimation de la variante : la réponse visée est rouverte, la réplique hors des nœuds envoyés', async () => {
+    await twoOptions()
+    await vi.waitFor(() => {
+      // L'emplacement de la réponse vide de la réplique reçue estime aussi (parent `node-gen`).
+      const last = vi
+        .mocked(estimateCost)
+        .mock.calls.map(([request]) => request as unknown as {
+          parent_node_id: string
+          parent_node_content: { choices: Array<{ targetNode?: string }> }
+          dialogue_nodes?: Array<{ id?: string }>
+        })
+        .filter((request) => request.parent_node_id === 'START')
+        .at(-1)
+      expect(last).toBeDefined()
+      if (!last) return
+      expect(last.parent_node_content.choices[0].targetNode).toBe('END')
+      expect((last.dialogue_nodes ?? []).some((n) => n.id === 'node-gen')).toBe(false)
+    })
+  })
+
+  it('comparer : Retenir puis Garder l’option 1 alors que la 2 était affichée inscrit le rang 1 et pose son texte', async () => {
+    await twoOptions()
+    const acceptNode = vi.fn().mockResolvedValue(undefined)
+    const realAccept = useGraphStore.getState().acceptNode
+    useGraphStore.setState({ acceptNode })
+    try {
+      fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+      const dialog = screen.getByRole('dialog', { name: 'Comparer les 2 options' })
+      expect(within(dialog).queryByTestId('option-keep-0')).toBeNull()
+      fireEvent.click(within(dialog).getByTestId('option-retain-0'))
+      await act(async () => {
+        fireEvent.click(within(dialog).getByTestId('option-keep-0'))
+      })
+      await vi.waitFor(() => expect(postOptionKept).toHaveBeenCalled())
+      expect(postOptionKept).toHaveBeenCalledWith('call-1', {
+        dialogue_id: SCENE,
+        node_id: 'node-gen',
+        option_rank: 1,
+        option_count: 2,
+      })
+      expect(lineOf()).toBe('Je reste ici.')
+    } finally {
+      useGraphStore.setState({ acceptNode: realAccept })
+    }
+  })
+
+  it('touches du dialogue de comparaison : ni repli ni Garder sur le bloc', async () => {
+    await twoOptions()
+    const acceptNode = vi.fn().mockResolvedValue(undefined)
+    const realAccept = useGraphStore.getState().acceptNode
+    useGraphStore.setState({ acceptNode })
+    try {
+      fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+      const dialog = screen.getByRole('dialog', { name: 'Comparer les 2 options' })
+      await act(async () => {
+        fireEvent.keyDown(dialog, { key: 'Enter' })
+      })
+      expect(acceptNode).not.toHaveBeenCalled()
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
+      expect(within(generated()).queryByTestId('reply-options-folded')).toBeNull()
+    } finally {
+      useGraphStore.setState({ acceptNode: realAccept })
+    }
+  })
+
+  it('options masquées pendant la comparaison (passage en lecture seule) : elle ne se rouvre pas à leur retour', async () => {
+    await twoOptions()
+    fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+    expect(screen.getByRole('dialog', { name: 'Comparer les 2 options' })).toBeInTheDocument()
+    act(() => useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never }))
+    expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
+    act(() => setWriter())
+    expect(within(generated()).getByTestId('reply-options-counter')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Comparer les 2 options' })).toBeNull()
   })
 })

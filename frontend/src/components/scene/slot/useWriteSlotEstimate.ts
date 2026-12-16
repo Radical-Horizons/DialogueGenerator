@@ -7,16 +7,28 @@ import { useMemo } from 'react'
 import { useEstimation } from '../../../hooks/useEstimation'
 import { useSceneGeneration } from '../../../hooks/useSceneSheet'
 import { useGraphStore } from '../../../store/graphStore'
-import { generateNodeParentContent } from '../../../store/slices/generationSlice'
+import { generateNodeParentContent, reopenTarget } from '../../../store/slices/generationSlice'
 import { useLLMStore } from '../../../store/llmStore'
 import { useSceneGenerationSettingsStore } from '../../../store/sceneGenerationSettingsStore'
 import type { WriteSlotTarget } from '../../../store/writeSlotStore'
 import type { EstimateCostRequest } from '../../../types/graph'
+import type { EstimateTokensRequest } from '../../../types/api'
 import { serializeDialogueNodesForApi } from '../../../utils/dialoguePathContext'
-import { currentGraphGenerationSettings } from '../../../utils/graphGenerationSettings'
+import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
+import { OPENING_NODE_ID } from '../../../utils/scriptPath'
+import { OPENING_DEFAULT_INSTRUCTION } from '../../../store/writeSlotStore'
 
-export function useWriteSlotEstimate(target: WriteSlotTarget, instructions: string, enabled: boolean) {
+/**
+ * `reopenNodeId` : estimation d'une variante (story 20.11 lot C), la réponse qui mène à cette
+ * réplique remise ouverte, comme la requête facturée.
+ */
+export function useWriteSlotEstimate(
+  target: WriteSlotTarget,
+  instructions: string,
+  enabled: boolean,
+  reopenNodeId: string | null = null,
+) {
   const nodes = useGraphStore((state) => state.nodes)
   const layout = useGraphStore((state) => state.layout)
   const sceneGeneration = useSceneGeneration(target.parentNodeId)
@@ -31,7 +43,9 @@ export function useWriteSlotEstimate(target: WriteSlotTarget, instructions: stri
     if (!parent) return null
     return {
       parent_node_id: parentNodeId,
-      parent_node_content: generateNodeParentContent({ nodes, layout }, parent),
+      parent_node_content: reopenNodeId
+        ? reopenTarget(generateNodeParentContent({ nodes, layout }, parent), reopenNodeId)
+        : generateNodeParentContent({ nodes, layout }, parent),
       user_instructions: composeSceneInstructions(
         sceneGeneration.brief,
         instructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
@@ -41,7 +55,7 @@ export function useWriteSlotEstimate(target: WriteSlotTarget, instructions: stri
       target_choice_index: choiceIndex ?? undefined,
       ...(outcome ? { target_outcome: outcome } : {}),
       generate_all_choices: false,
-      dialogue_nodes: serializeDialogueNodesForApi(nodes),
+      dialogue_nodes: serializeDialogueNodesForApi(reopenNodeId ? nodes.filter((node) => node.id !== reopenNodeId) : nodes),
       npc_speaker_id: sceneGeneration.npcSpeakerId,
       player_character_id: sceneGeneration.playerCharacterId,
       narrative_tags: sceneGeneration.narrativeTags,
@@ -51,13 +65,46 @@ export function useWriteSlotEstimate(target: WriteSlotTarget, instructions: stri
     }
     // `reasoningEffort` et `sceneSettings` ne servent qu'à relire les Réglages quand ils changent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, nodes, layout, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings])
+  }, [enabled, nodes, layout, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, reopenNodeId])
 
   // Une carte déplacée change `nodes` sans changer la requête : même identité, pas de nouvelle estimation.
   const json = request ? JSON.stringify(request) : null
   const stableRequest = useMemo<EstimateCostRequest | null>(() => (json ? (JSON.parse(json) as EstimateCostRequest) : null), [json])
 
   return useEstimation({ type: 'graph', request: stableRequest })
+}
+
+/**
+ * Estimation de la première réplique d'une scène vide (story 20.11 lot C) : même fiche, mêmes
+ * Réglages et même modèle que la requête du job de la page Générer (`buildOpeningRequest`).
+ */
+export function useOpeningEstimate(instructions: string, enabled: boolean) {
+  const sceneGeneration = useSceneGeneration(OPENING_NODE_ID)
+  const sceneSettings = useSceneGenerationSettingsStore((state) => state.settings)
+  const model = useLLMStore((state) => state.model)
+  const reasoningEffort = useLLMStore((state) => state.reasoningEffort)
+
+  const request = useMemo<EstimateTokensRequest | null>(() => {
+    if (!enabled) return null
+    const settings = currentGraphGenerationSettings(sceneGeneration.maxContextTokens, model)
+    return {
+      ...settings,
+      user_instructions: composeSceneInstructions(sceneGeneration.brief, instructions.trim() || OPENING_DEFAULT_INSTRUCTION),
+      context_selections: sceneGeneration.contextSelections,
+      npc_speaker_id: sceneGeneration.npcSpeakerId,
+      player_character_id: sceneGeneration.playerCharacterId,
+      narrative_tags: sceneGeneration.narrativeTags,
+      author_profile: sceneGeneration.authorProfile,
+      max_context_tokens: settings.max_context_tokens ?? GRAPH_AUTO_CONTEXT_TOKENS,
+      choices_mode: settings.choices_mode ?? 'free',
+      llm_model_identifier: model,
+    } as EstimateTokensRequest
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, instructions, sceneGeneration, model, reasoningEffort, sceneSettings])
+
+  const json = request ? JSON.stringify(request) : null
+  const stableRequest = useMemo<EstimateTokensRequest | null>(() => (json ? (JSON.parse(json) as EstimateTokensRequest) : null), [json])
+  return useEstimation({ type: 'dialogue', request: stableRequest })
 }
 
 /** Libellé du modèle de session, en capitales : « GPT-6.2 SOL ». */

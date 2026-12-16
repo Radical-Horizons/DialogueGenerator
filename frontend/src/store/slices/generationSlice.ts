@@ -26,6 +26,7 @@ import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
 import { normalizeTestBars, normalizeTestBarsAfterLayout } from '../../utils/graphNormalizers'
+import { TEST_RESULT_EDGE_CONFIG } from '../../utils/graphEdgeBuilders'
 import { cardIdOf, withoutAbsentOutcomes } from '../../utils/textCardGraph'
 import { isTextCardsWorkingLayout, syncDocAndLayout } from '../../utils/syncDocLayout'
 import {
@@ -236,6 +237,24 @@ export function generateNodeParentContent(
   return normalizeParentContentForGeneration(parentNodeContent)
 }
 
+/** Contenu du parent où chaque lien vers `nodeId` (réponse, issue, suite) est rouvert. */
+export function reopenTarget(content: Record<string, unknown>, nodeId: string): Record<string, unknown> {
+  const reopened: Record<string, unknown> = { ...content }
+  if (reopened.nextNode === nodeId) delete reopened.nextNode
+  if (Array.isArray(content.choices)) {
+    reopened.choices = content.choices.map((raw) => {
+      if (!raw || typeof raw !== 'object') return raw
+      const choice = { ...(raw as Record<string, unknown>) }
+      if (choice.targetNode === nodeId) choice.targetNode = 'END'
+      for (const { field } of TEST_RESULT_EDGE_CONFIG) {
+        if (choice[field] === nodeId) delete choice[field]
+      }
+      return choice
+    })
+  }
+  return reopened
+}
+
 /** Demande `generate-node` construite comme une génération du graphe, avec ce qu'il faut pour l'appliquer. */
 export interface BuiltGenerateNodeRequest {
   request: GenerateNodeRequest
@@ -263,7 +282,12 @@ export async function buildGenerateNodeRequest(
     throw new Error(`Nœud parent ${parentNodeId} introuvable`)
   }
 
-  const normalizedContent = generateNodeParentContent(state, parentNode)
+  // Variante (story 20.11 lot C) : la réponse qui mène à la réplique est remise ouverte, et la
+  // réplique sort du dialogue envoyé, pour que le modèle réécrive cette suite sans la recopier.
+  const reopenedNodeId = typeof options.reopen_node_id === 'string' ? options.reopen_node_id : null
+  const normalizedContent = reopenedNodeId
+    ? reopenTarget(generateNodeParentContent(state, parentNode), reopenedNodeId)
+    : generateNodeParentContent(state, parentNode)
 
   // La fiche de scène est la seule source de PNJ, PJ, lieu, brief, fiches, tons et profil.
   get().ensureSceneStored()
@@ -300,7 +324,9 @@ export async function buildGenerateNodeRequest(
 
   const overlay = useGenerationStore.getState().contextDroppingRulesOverlay
   const dialogueIdForCosts = state.dialogueMetadata.filename || undefined
-  const dialogueNodesForApi = serializeDialogueNodesForApi(state.nodes)
+  const dialogueNodesForApi = serializeDialogueNodesForApi(
+    reopenedNodeId ? state.nodes.filter((n) => n.id !== reopenedNodeId) : state.nodes,
+  )
   // Sans profil, aucune attente : l'envoi reste immédiat.
   const authorProfile = generation.authorProfileId
     ? await resolveSceneAuthorProfile(generation.authorProfileId)
@@ -609,157 +635,161 @@ export const createGenerationSlice: StateCreator<
         }
       })
 
-      const currentState = get()
-      const newNodes = [...currentState.nodes, ...nodesToAddBatch]
-      set({
-        nodes: newNodes,
-        dialogueMetadata: {
-          ...currentState.dialogueMetadata,
-          node_count: newNodes.length,
-        },
-      })
+      // Création et liaisons = une seule étape d'annulation : CTRL+Z retire la réplique reçue
+      // entière (story 20.11 lot C), au lieu de défaire d'abord les liens puis le nœud.
+      get().runAsSingleUndoStep(() => {
+        const currentState = get()
+        const newNodes = [...currentState.nodes, ...nodesToAddBatch]
+        set({
+          nodes: newNodes,
+          dialogueMetadata: {
+            ...currentState.dialogueMetadata,
+            node_count: newNodes.length,
+          },
+        })
 
-      const plannedConnections: PlannedConnection[] = []
-      const seenConnectionKeys = new Set<string>()
-      const testHandleTypes = ['critical-failure', 'failure', 'success', 'critical-success'] as const
+        const plannedConnections: PlannedConnection[] = []
+        const seenConnectionKeys = new Set<string>()
+        const testHandleTypes = ['critical-failure', 'failure', 'success', 'critical-success'] as const
 
-      for (const rawConn of suggestedConnections) {
-        const conn = normalizedConn(rawConn as Parameters<typeof normalizedConn>[0])
-        const sourceId =
-          conn.connection_type === 'choice' || conn.connection_type === 'nextNode'
-            ? parentNodeId
-            : conn.from
-        if (!sourceId || !conn.to) continue
-        const sourceHandle =
-          conn.connection_type?.startsWith('test-')
-            ? conn.connection_type.replace('test-', '')
-            : testHandleTypes.includes(conn.connection_type as (typeof testHandleTypes)[number])
-              ? conn.connection_type
-              : undefined
+        for (const rawConn of suggestedConnections) {
+          const conn = normalizedConn(rawConn as Parameters<typeof normalizedConn>[0])
+          const sourceId =
+            conn.connection_type === 'choice' || conn.connection_type === 'nextNode'
+              ? parentNodeId
+              : conn.from
+          if (!sourceId || !conn.to) continue
+          const sourceHandle =
+            conn.connection_type?.startsWith('test-')
+              ? conn.connection_type.replace('test-', '')
+              : testHandleTypes.includes(conn.connection_type as (typeof testHandleTypes)[number])
+                ? conn.connection_type
+                : undefined
 
-        if (conn.connection_type === 'choice' && conn.via_choice_index === undefined && !sourceHandle) {
-          continue
+          if (conn.connection_type === 'choice' && conn.via_choice_index === undefined && !sourceHandle) {
+            continue
+          }
+
+          appendConnectionIntent(plannedConnections, seenConnectionKeys, {
+            sourceId,
+            targetId: conn.to,
+            choiceIndex: conn.via_choice_index,
+            connectionType: conn.connection_type,
+            sourceHandle,
+          })
         }
 
-        appendConnectionIntent(plannedConnections, seenConnectionKeys, {
-          sourceId,
-          targetId: conn.to,
-          choiceIndex: conn.via_choice_index,
-          connectionType: conn.connection_type,
-          sourceHandle,
-        })
-      }
+        // Un choix testé n'a pas de fil direct : ses issues pendent à la barre de test.
+        const targetChoice =
+          targetChoiceIndex !== null
+            ? (parentNode.data?.choices as Choice[] | undefined)?.[targetChoiceIndex]
+            : undefined
+        const writesTestOutcomes =
+          isTestNode || (targetChoice != null && choiceHasNonemptyTest(targetChoice))
 
-      // Un choix testé n'a pas de fil direct : ses issues pendent à la barre de test.
-      const targetChoice =
-        targetChoiceIndex !== null
-          ? (parentNode.data?.choices as Choice[] | undefined)?.[targetChoiceIndex]
-          : undefined
-      const writesTestOutcomes =
-        isTestNode || (targetChoice != null && choiceHasNonemptyTest(targetChoice))
-
-      if (!writesTestOutcomes) {
-        if (targetChoiceIndex !== null && generatedNodeIds[0]) {
-          appendConnectionIntent(plannedConnections, seenConnectionKeys, {
-            sourceId: parentNodeId,
-            targetId: generatedNodeIds[0],
-            choiceIndex: targetChoiceIndex,
-            connectionType: 'choice',
-          })
-        } else if (
-          generateAllChoices &&
-          parentChoicesCount > 0 &&
-          suggestedConnections.length === 0
-        ) {
-          nodesToAdd.forEach(({ node, choiceIndex }) => {
-            if (choiceIndex >= parentChoicesCount) return
+        if (!writesTestOutcomes) {
+          if (targetChoiceIndex !== null && generatedNodeIds[0]) {
             appendConnectionIntent(plannedConnections, seenConnectionKeys, {
               sourceId: parentNodeId,
-              targetId: node.id,
-              choiceIndex,
+              targetId: generatedNodeIds[0],
+              choiceIndex: targetChoiceIndex,
               connectionType: 'choice',
             })
-          })
-        } else if (parentChoicesCount === 0 && generatedNodeIds[0]) {
-          appendConnectionIntent(plannedConnections, seenConnectionKeys, {
-            sourceId: parentNodeId,
-            targetId: generatedNodeIds[0],
-            connectionType: 'nextNode',
-          })
+          } else if (
+            generateAllChoices &&
+            parentChoicesCount > 0 &&
+            suggestedConnections.length === 0
+          ) {
+            nodesToAdd.forEach(({ node, choiceIndex }) => {
+              if (choiceIndex >= parentChoicesCount) return
+              appendConnectionIntent(plannedConnections, seenConnectionKeys, {
+                sourceId: parentNodeId,
+                targetId: node.id,
+                choiceIndex,
+                connectionType: 'choice',
+              })
+            })
+          } else if (parentChoicesCount === 0 && generatedNodeIds[0]) {
+            appendConnectionIntent(plannedConnections, seenConnectionKeys, {
+              sourceId: parentNodeId,
+              targetId: generatedNodeIds[0],
+              connectionType: 'nextNode',
+            })
+          }
         }
-      }
 
-      const batchConnect = plannedConnections.length > 1
-      if (batchConnect) {
-        get()._pushUndoSnapshot()
-      }
-      for (const connection of plannedConnections) {
-        get().connectNodes(
-          connection.sourceId,
-          connection.targetId,
-          connection.choiceIndex,
-          connection.connectionType,
-          connection.sourceHandle,
-          batchConnect ? { skipUndo: true, skipMarkDirty: true } : undefined
+        const batchConnect = plannedConnections.length > 1
+        if (batchConnect) {
+          get()._pushUndoSnapshot()
+        }
+        for (const connection of plannedConnections) {
+          get().connectNodes(
+            connection.sourceId,
+            connection.targetId,
+            connection.choiceIndex,
+            connection.connectionType,
+            connection.sourceHandle,
+            batchConnect ? { skipUndo: true, skipMarkDirty: true } : undefined
+          )
+        }
+
+        const stateAfterConnections = get()
+        let normalized = normalizeTestBars(
+          stateAfterConnections.nodes,
+          stateAfterConnections.edges,
+          stateAfterConnections.layout as { nodes?: Record<string, { x: number; y: number }> } | null
         )
-      }
+        const outgoingFromParentCount = normalized.edges.filter(
+          (edge) => edge.source === parentNodeId
+        ).length
+        // Une issue seule se poserait sur la barre de test ou sur ses sœurs déjà écrites.
+        const shouldAutoLayoutForReadability =
+          totalToAdd > 1 || outgoingFromParentCount > 1 || generateAllChoices || writesTestOutcomes
 
-      const stateAfterConnections = get()
-      let normalized = normalizeTestBars(
-        stateAfterConnections.nodes,
-        stateAfterConnections.edges,
-        stateAfterConnections.layout as { nodes?: Record<string, { x: number; y: number }> } | null
-      )
-      const outgoingFromParentCount = normalized.edges.filter(
-        (edge) => edge.source === parentNodeId
-      ).length
-      // Une issue seule se poserait sur la barre de test ou sur ses sœurs déjà écrites.
-      const shouldAutoLayoutForReadability =
-        totalToAdd > 1 || outgoingFromParentCount > 1 || generateAllChoices || writesTestOutcomes
-
-      if (shouldAutoLayoutForReadability) {
-        const layoutedNodes = isTextCardsWorkingLayout(stateAfterConnections.layout)
-          ? relayoutTextCards(
+        if (shouldAutoLayoutForReadability) {
+          const layoutedNodes = isTextCardsWorkingLayout(stateAfterConnections.layout)
+            ? relayoutTextCards(
+                normalized.nodes,
+                normalized.edges,
+                stateAfterConnections.layout,
+                stateAfterConnections.layoutSpacingMode
+              )
+            : calculateDagreLayout(normalized.nodes, normalized.edges, {
+                direction: 'TB',
+                spacingMode: stateAfterConnections.layoutSpacingMode,
+              })
+          // Les cartes n'ont pas de barre de test : c'est la carte de la réponse qui ne bouge pas.
+          const anchorId = textCards ? cardIdOf(parentNodeId, state.nodes) : parentNodeId
+          const anchoredNodes = translateNodesToAnchor(
+            layoutedNodes,
+            anchorId,
+            state.nodes.find((node) => node.id === anchorId)?.position ?? parentNode.position
+          )
+          normalized = normalizeTestBarsAfterLayout(anchoredNodes, normalized.edges)
+        }
+        const isDocumentSoT =
+          stateAfterConnections.document != null && stateAfterConnections.layout != null
+        const docAndLayout = isDocumentSoT
+          ? syncDocAndLayout(
               normalized.nodes,
               normalized.edges,
-              stateAfterConnections.layout,
-              stateAfterConnections.layoutSpacingMode
+              stateAfterConnections.layout as Record<string, unknown>,
+              stateAfterConnections.document as Record<string, unknown>
             )
-          : calculateDagreLayout(normalized.nodes, normalized.edges, {
-              direction: 'TB',
-              spacingMode: stateAfterConnections.layoutSpacingMode,
-            })
-        // Les cartes n'ont pas de barre de test : c'est la carte de la réponse qui ne bouge pas.
-        const anchorId = textCards ? cardIdOf(parentNodeId, state.nodes) : parentNodeId
-        const anchoredNodes = translateNodesToAnchor(
-          layoutedNodes,
-          anchorId,
-          state.nodes.find((node) => node.id === anchorId)?.position ?? parentNode.position
-        )
-        normalized = normalizeTestBarsAfterLayout(anchoredNodes, normalized.edges)
-      }
-      const isDocumentSoT =
-        stateAfterConnections.document != null && stateAfterConnections.layout != null
-      const docAndLayout = isDocumentSoT
-        ? syncDocAndLayout(
-            normalized.nodes,
-            normalized.edges,
-            stateAfterConnections.layout as Record<string, unknown>,
-            stateAfterConnections.document as Record<string, unknown>
-          )
-        : null
-      set({
-        nodes: normalized.nodes,
-        edges: normalized.edges,
-        dialogueMetadata: {
-          ...stateAfterConnections.dialogueMetadata,
-          node_count: normalized.nodes.length,
-          edge_count: normalized.edges.length,
-        },
-        ...(docAndLayout != null && {
-          document: docAndLayout.document,
-          layout: docAndLayout.layout,
-        }),
+          : null
+        set({
+          nodes: normalized.nodes,
+          edges: normalized.edges,
+          dialogueMetadata: {
+            ...stateAfterConnections.dialogueMetadata,
+            node_count: normalized.nodes.length,
+            edge_count: normalized.edges.length,
+          },
+          ...(docAndLayout != null && {
+            document: docAndLayout.document,
+            layout: docAndLayout.layout,
+          }),
+        })
       })
 
       set({ isGenerating: false })

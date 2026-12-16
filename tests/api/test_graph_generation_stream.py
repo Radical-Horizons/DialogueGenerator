@@ -278,6 +278,9 @@ async def test_continuation_streams_trace_drafts_then_complete(
     assert (complete["prompt_tokens"], complete["completion_tokens"]) == (900, 120)
     assert complete["received_tokens"] == 120
     assert complete["trace"] == "Je relis la scène."
+    # `call_id` de l'appel dont sort le nœud : le front le renvoie quand une option est gardée.
+    [record] = usage.repository.get_all()
+    assert complete["call_id"] and complete["call_id"] == record.call_id
     result = complete["result"]
     assert result["node"]["line"] == LINE
     assert result["suggested_connections"][0]["from"] == "P"
@@ -393,6 +396,7 @@ async def test_dummy_streams_with_zero_cost_and_no_usage(
     assert "trace" in types and "draft" in types and types[-1] == "complete"
     assert {event["cost_engaged_usd"] for event in events} == {0.0}
     assert events[-1]["cost_usd"] == 0.0
+    assert events[-1]["call_id"] is None
     assert usage.repository.get_all() == []
 
 

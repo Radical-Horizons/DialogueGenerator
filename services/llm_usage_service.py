@@ -247,6 +247,43 @@ class LLMUsageService:
             template_name=template_name,
         )
 
+    def record_option_kept(
+        self,
+        call_id: str,
+        dialogue_id: str,
+        node_id: str,
+        option_rank: int,
+        option_count: int,
+    ) -> Optional[LLMUsageRecord]:
+        """Inscrit l'option gardée sur le record de son appel et le rattache au nœud.
+
+        Le contrôle d'accès (propriétaire de l'appel, droit d'édition du dialogue) est fait
+        par l'appelant, sur le record rendu par :meth:`get_call`.
+
+        Args:
+            call_id: Appel dont sort l'option gardée.
+            dialogue_id: Dialogue de la réplique.
+            node_id: Réplique qui porte l'option gardée.
+            option_rank: Rang de l'option gardée (1 = première).
+            option_count: Nombre d'options de la réplique au moment du choix.
+
+        Returns:
+            Le record mis à jour, ``None`` s'il est introuvable ou non écrit.
+        """
+        record = self.repository.get_by_call_id(call_id)
+        if record is None:
+            return None
+        record.dialogue_id = dialogue_id
+        record.node_id = node_id
+        record.option_rank = option_rank
+        record.option_count = option_count
+        written = self.repository.update_many_written([record])
+        return written[0] if written else None
+
+    def get_call(self, call_id: str) -> Optional[LLMUsageRecord]:
+        """Record d'un appel, désigné par son ``call_id`` (``None`` s'il est introuvable)."""
+        return self.repository.get_by_call_id(call_id)
+
     def annotate_calls(
         self,
         annotations: Sequence[Tuple[str, str]],

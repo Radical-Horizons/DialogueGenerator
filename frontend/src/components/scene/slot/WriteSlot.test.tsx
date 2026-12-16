@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { WriteSlot } from './WriteSlot'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useWriteSlotStore, writeSlotKey, type WriteSlotGeneration, type WriteSlotTarget } from '../../../store/writeSlotStore'
 import { EMPTY_GENERATION_DRAFT } from '../../../api/graphGenerationJobs'
@@ -15,6 +16,11 @@ import { getBudget } from '../../../api/costs'
 
 vi.mock('../../../api/costs', () => ({
   getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+}))
+
+vi.mock('../../../api/dialogues', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/dialogues')>()),
+  estimateTokens: vi.fn().mockResolvedValue({ token_count: 12000, completion_tokens: 500, estimated_cost_eur: 0.05 }),
 }))
 
 vi.mock('../../../api/graph', async (importOriginal) => ({
@@ -57,6 +63,11 @@ function renderSlot(props: Partial<Parameters<typeof WriteSlot>[0]> = {}) {
 function setGeneration(patch: Partial<WriteSlotGeneration>) {
   const generation: WriteSlotGeneration = {
     runId: 1,
+    kind: 'continuation',
+    opening: false,
+    choiceKey: null,
+    nodeId: null,
+    replaceIndex: null,
     status: 'streaming',
     dialogueId: SCENE,
     target: TARGET,
@@ -76,7 +87,14 @@ function setGeneration(patch: Partial<WriteSlotGeneration>) {
   act(() => useWriteSlotStore.setState({ generations: { [KEY]: generation } }))
 }
 
-const ACTIONS = (({ generate, interrupt, keepWritten, discard, retry }) => ({ generate, interrupt, keepWritten, discard, retry }))(
+const ACTIONS = (({ generate, generateOpening, interrupt, keepWritten, discard, retry }) => ({
+  generate,
+  generateOpening,
+  interrupt,
+  keepWritten,
+  discard,
+  retry,
+}))(
   useWriteSlotStore.getState(),
 )
 
@@ -107,6 +125,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
   })
 
   afterEach(() => {
+    useAuthStore.setState({ user: null } as never)
     useWriteSlotStore.setState(ACTIONS)
     vi.restoreAllMocks()
     vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 })
@@ -149,12 +168,21 @@ describe('WriteSlot (story 20.11 lot B)', () => {
   })
 
   it('invité : « Connexion requise », ni champ, ni bouton, ni estimation', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } } as never)
     renderSlot({ readOnly: true })
     expect(screen.getByText('Connexion requise pour écrire la suite.')).toBeInTheDocument()
     expect(screen.queryByTestId('write-slot-instructions')).toBeNull()
     expect(screen.queryByTestId('write-slot-generate')).toBeNull()
     expect(screen.queryByTestId('write-slot-estimate')).toBeNull()
     expect(screen.queryByTestId('write-slot-type')).toBeNull()
+  })
+
+  it('connecté sans droit d’écriture : « Lecture seule », pas « Connexion requise »', () => {
+    useAuthStore.setState({ user: { id: '2', username: 'lecteur', role: 'user', is_active: true } } as never)
+    renderSlot({ readOnly: true })
+    expect(screen.getByText('Lecture seule : la scène ne peut pas être écrite ici.')).toBeInTheDocument()
+    expect(screen.queryByText('Connexion requise pour écrire la suite.')).toBeNull()
+    expect(screen.queryByTestId('write-slot-generate')).toBeNull()
   })
 
   it('budget atteint : Générer éteint avec la raison, taper reste possible', async () => {
@@ -292,5 +320,40 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     )
     await new Promise((resolve) => setTimeout(resolve, 500))
     expect(estimateCost).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('WriteSlot — première réplique d’une scène vide (story 20.11 lot C, board Fiche)', () => {
+  const OPENING: WriteSlotTarget = { parentNodeId: '', choiceIndex: null, outcome: null, speaker: 'Grish' }
+
+  beforeEach(() => {
+    useWriteSlotStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({ documentId: SCENE, nodes: [] })
+  })
+
+  afterEach(() => {
+    useWriteSlotStore.setState(ACTIONS)
+    useWriteSlotStore.getState().reset()
+  })
+
+  it('« Écrire la première réplique de X… », bouton de 36 px, estimation « 1 OPTION » ; CTRL+↵ = generateOpening', async () => {
+    const generateOpening = stubAction('generateOpening', vi.fn().mockResolvedValue(true))
+    const generate = stubAction('generate', vi.fn().mockResolvedValue(true))
+    renderSlot({ opening: true, target: OPENING, label: 'Première réplique à écrire' })
+    expect(screen.getByRole('button', { name: 'Écrire la première réplique de Grish…' })).toBeInTheDocument()
+    expect(generateButton()).toHaveTextContent('Générer la première réplique')
+    expect(generateButton().style.height).toBe('36px')
+    expect(screen.getByText('ou taper directement')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('write-slot-estimate')).toHaveTextContent(/≈ 12.500 TOKENS · ≈ .*€ · .* · 1 OPTION/))
+    fireEvent.keyDown(consigne(), { key: 'Enter', ctrlKey: true })
+    expect(generateOpening).toHaveBeenCalledWith('Grish', expect.anything())
+    expect(generate).not.toHaveBeenCalled()
+  })
+
+  it('invité ou lecture seule : ni Générer ni consigne', () => {
+    renderSlot({ opening: true, target: OPENING, readOnly: true })
+    expect(screen.queryByTestId('write-slot-generate')).toBeNull()
+    expect(screen.queryByTestId('write-slot-instructions')).toBeNull()
   })
 })

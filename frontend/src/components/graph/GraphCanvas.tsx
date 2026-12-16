@@ -44,6 +44,7 @@ import { bringCardIntoView, enterCreatedTextCard, enterTextCard } from './enterT
 import { openCardWriteSlot } from '../scene/slot/slotModel'
 import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
 import {
   TEXT_CARD_DRAG_HANDLE_CLASS,
@@ -1319,6 +1320,11 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           {...menu}
           onClose={() => setMenu(null)}
           onGenerateFromTestNode={handleGenerateFromTestNode}
+          onRegenerate={
+            textCards && !isGuest && !sceneReadOnly
+              ? (nodeId) => void useWriteSlotStore.getState().regenerate(nodeId)
+              : undefined
+          }
         />
       )}
       {paneMenu && (

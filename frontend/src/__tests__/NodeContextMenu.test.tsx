@@ -115,3 +115,30 @@ describe('NodeContextMenu — Story 2.12', () => {
     expect(screen.getByText('Supprimer')).toBeTruthy()
   })
 })
+
+describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetNode.mockReturnValue({ type: 'dialogueNode' })
+  })
+
+  it('sans `onRegenerate` (hors scène, invité) : pas de « Régénérer »', () => {
+    renderMenu()
+    expect(screen.queryByText('Régénérer')).toBeNull()
+  })
+
+  it('« Régénérer » d’une réplique appelle `onRegenerate(id)` puis ferme le menu', () => {
+    const onRegenerate = vi.fn()
+    const onClose = vi.fn()
+    render(
+      React.createElement(
+        ReactFlowProvider,
+        null,
+        React.createElement(NodeContextMenu, { id: 'node-r', top: 0, left: 0, onClose, onRegenerate }),
+      ),
+    )
+    fireEvent.click(screen.getByTestId('node-context-regenerate'))
+    expect(onRegenerate).toHaveBeenCalledWith('node-r')
+    expect(onClose).toHaveBeenCalled()
+  })
+})

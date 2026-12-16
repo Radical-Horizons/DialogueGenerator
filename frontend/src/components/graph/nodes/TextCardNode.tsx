@@ -34,7 +34,6 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
@@ -58,7 +57,8 @@ import { GeneratedTintContext } from '../../shared/generatedTint'
 import { CardWriteSlots } from '../../scene/slot/CardWriteSlots'
 import { openCardWriteSlot } from '../../scene/slot/slotModel'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
-import { generatedCostLabel, useGeneratedProvenance, useWriteSlotStore } from '../../../store/writeSlotStore'
+import { generatedCostLabel, useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
+import { OptionsActions, OptionsNav } from '../../scene/slot/OptionsBar'
 import { DialogueLineField } from '../../scene/DialogueLineField'
 import { DialogueChoiceField } from '../../scene/DialogueChoiceField'
 import { DialogueSpeakerField } from '../../scene/DialogueSpeakerField'
@@ -94,7 +94,6 @@ import {
   useRowReveal,
 } from '../../scene/choiceRowGestures'
 import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
-import { RegenerateNodeModal } from '../RegenerateNodeModal'
 import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
 import type { RegenerationEntry } from '../../../types/graph'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
@@ -524,16 +523,18 @@ function CardLine({
   )
 }
 
-/** Pied d'une carte à valider (board `Carte`, zone 8) : Garder, Régénérer, Rejeter, coût réel. */
+/**
+ * Pied d'une carte à valider (board `Carte`, zone 8 ; board `Gestes` 03 avec des options) : Garder,
+ * Régénérer (ou Réessayer et Variante), Rejeter, coût réel. Régénérer fait du texte courant
+ * l'option 1 et écrit une variante (story 20.11 lot C) : plus de `nodes/{id}/regenerate` ici.
+ */
 function PendingFooter({ data }: { data: TextCardData }) {
   const generated = useGeneratedProvenance(data.id)
+  const reply = useReplyOptions(data.id)
   const acceptNode = useGraphStore((s) => s.acceptNode)
-  const rejectNode = useGraphStore((s) => s.rejectNode)
-  const regenerateNode = useGraphStore((s) => s.regenerateNode)
   const [busy, setBusy] = useState(false)
-  const [regenerating, setRegenerating] = useState(false)
 
-  const run = (action: (nodeId: string) => Promise<void>) => async (event: MouseEvent) => {
+  const run = (action: (nodeId: string) => Promise<unknown>) => async (event: MouseEvent) => {
     event.stopPropagation()
     if (busy) return
     setBusy(true)
@@ -546,18 +547,22 @@ function PendingFooter({ data }: { data: TextCardData }) {
     }
   }
 
+  const footerStyle: CSSProperties = {
+    padding: '9px 14px',
+    borderTop: `1px solid ${redesignHairline.standard}`,
+  }
+  if (reply) {
+    return (
+      <div data-testid="text-card-pending-actions" className="nodrag" style={footerStyle}>
+        <OptionsActions nodeId={data.id} reply={reply} variant="card" />
+      </div>
+    )
+  }
   return (
     <div
       data-testid="text-card-pending-actions"
       className="nodrag"
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 9,
-        padding: '9px 14px',
-        borderTop: `1px solid ${redesignHairline.standard}`,
-      }}
+      style={{ ...footerStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 9 }}
     >
       <button
         type="button"
@@ -574,10 +579,8 @@ function PendingFooter({ data }: { data: TextCardData }) {
         tabIndex={-1}
         {...chainStopProps}
         disabled={busy}
-        onClick={(event) => {
-          event.stopPropagation()
-          setRegenerating(true)
-        }}
+        data-testid="text-card-regenerate"
+        onClick={run((nodeId) => useWriteSlotStore.getState().regenerate(nodeId))}
         style={pendingButtonStyle}
       >
         Régénérer
@@ -587,7 +590,7 @@ function PendingFooter({ data }: { data: TextCardData }) {
         tabIndex={-1}
         {...chainStopProps}
         disabled={busy}
-        onClick={run(rejectNode)}
+        onClick={run((nodeId) => useWriteSlotStore.getState().rejectOption(nodeId))}
         style={pendingButtonStyle}
       >
         Rejeter
@@ -599,28 +602,6 @@ function PendingFooter({ data }: { data: TextCardData }) {
         >
           {generatedCostLabel(generated)}
         </span>
-      )}
-      {/* Hors du nœud : le canvas est transformé, une modale `fixed` y serait décalée. Les
-          événements React d'un portail remontent quand même jusqu'au nœud React Flow
-          (sélection au clic, focus au double-clic, touches) : ils s'arrêtent ici. */}
-      {createPortal(
-        <div
-          onClick={stopPropagation}
-          onDoubleClick={stopPropagation}
-          onMouseDown={stopPropagation}
-          onKeyDown={stopPropagation}
-          onContextMenu={stopPropagation}
-        >
-          <RegenerateNodeModal
-            isOpen={regenerating}
-            nodeId={data.id}
-            initialInstructions={data.lastGenerationInstructions ?? ''}
-            history={data.regenerationHistory ?? []}
-            onRegenerate={regenerateNode}
-            onClose={() => setRegenerating(false)}
-          />
-        </div>,
-        document.body
       )}
     </div>
   )
@@ -1314,6 +1295,9 @@ export const TextCardNode = memo(function TextCardNode({
   const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const pending = data.status === 'pending'
   const readOnly = useSceneReadOnly()
+  // Options générées (lot C) : « ‹ n/N › » dans l'en-tête ; invité ou lecture seule, rien.
+  const replyOptions = useReplyOptions(id)
+  const cardOptions = canWrite && canEditDocument !== false && !readOnly ? replyOptions : null
   // Un seul état « en écriture » par carte, réplique ou réponse.
   const { editing, onFieldEditingChange, resetEditingFields } = useEditingFields()
   // La carte en écriture ne change jamais de palier (board `Paliers`, story 18.9) : un champ ouvert
@@ -1515,6 +1499,7 @@ export const TextCardNode = memo(function TextCardNode({
         ) : (
           pending && <span style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>À valider</span>
         )}
+        {cardOptions && <OptionsNav nodeId={id} reply={cardOptions} variant="card" />}
         {tier === 'read' && <span>{choiceCount} RÉP.</span>}
         {tier === 'read' &&
           TEST_RESULT_EDGE_CONFIG.filter(({ handleId }) => data.incomingOutcomes?.includes(handleId)).map(
@@ -1551,7 +1536,7 @@ export const TextCardNode = memo(function TextCardNode({
           selected={selected}
           readOnly={readOnly}
           technical={technical}
-          showPendingActions={pending && canWrite && canEditDocument !== false}
+          showPendingActions={(pending || cardOptions !== null) && canWrite && canEditDocument !== false}
           onEditingChange={onFieldEditingChange}
         />
       ) : tier === 'read' ? (

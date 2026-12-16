@@ -192,3 +192,46 @@ async def test_idle_stream_sends_heartbeat(
     gate.set()
     rest = [chunk async for chunk in follower]
     assert [e.get("type") for e in _parse(rest) if e] == ["chunk", "complete"]
+
+
+@pytest.mark.asyncio
+async def test_complete_carries_call_id_of_opening_node(manager: GenerationJobManager) -> None:
+    """`complete` porte le `call_id` de l'appel dont sort la réplique (option gardée, 20.11 lot C)."""
+    from services.llm_call_provenance import link_nodes_to_calls
+
+    result = {**_RESULT, "json_content": json.dumps([{"id": "START", "line": "Bonjour"}])}
+
+    async def events(request_data: Any, check_cancelled: Callable[[], bool]) -> AsyncIterator[GenerationEvent]:
+        link_nodes_to_calls(["START"], ["call-start"])
+        yield GenerationEvent(type="complete", data={"result": result})
+
+    orchestrator = MagicMock()
+    orchestrator.generate_with_events = events
+    job_id = manager.create_job(_params(), owner_username="admin")
+
+    received = [chunk async for chunk in streaming_mod.stream_generation(job_id, orchestrator)]
+    complete = [e for e in _parse(received) if e.get("type") == "complete"]
+
+    assert complete and complete[0]["call_id"] == "call-start"
+
+
+@pytest.mark.asyncio
+async def test_error_event_closes_provider_stream_before_return(manager: GenerationJobManager) -> None:
+    """Un `error` clôt le job : le flux de l'orchestrateur est refermé avant le retour de `run_generation`."""
+    closed: List[bool] = []
+
+    async def events(request_data: Any, check_cancelled: Callable[[], bool]) -> AsyncIterator[GenerationEvent]:
+        try:
+            yield GenerationEvent(type="error", data={"message": "fournisseur en panne"})
+            yield GenerationEvent(type="chunk", data={"content": "jamais lu", "sequence": 0})
+        finally:
+            closed.append(True)
+
+    orchestrator = MagicMock()
+    orchestrator.generate_with_events = events
+    job_id = manager.create_job(_params(), owner_username="admin")
+
+    await streaming_mod.run_generation(job_id, orchestrator)
+
+    assert closed == [True]
+    assert manager.get_job(job_id)["status"] == "error"

@@ -18,7 +18,8 @@ Types d'événements :
 import logging
 import json
 import asyncio
-from typing import Annotated, AsyncGenerator, Dict, Any, NamedTuple, Optional
+from contextlib import aclosing
+from typing import Annotated, AsyncGenerator, Dict, Any, Mapping, NamedTuple, Optional
 from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, Header, Request, HTTPException, Query, status
@@ -276,6 +277,19 @@ def _annotate_opening(job: Dict[str, Any], provenance: Dict[str, str], result: A
     )
 
 
+def _opening_call_id(provenance: Mapping[str, str], result: Any) -> Optional[str]:
+    """``call_id`` de l'appel dont sort la première réplique (``None`` sans suivi d'usage)."""
+    from api.routers.graph_router_helpers import nodes_of_unity_json
+
+    if not isinstance(result, dict):
+        return None
+    for node in nodes_of_unity_json(str(result.get("json_content") or "")):
+        node_id = node.get("id") if isinstance(node, Mapping) else None
+        if node_id and provenance.get(str(node_id)):
+            return provenance[str(node_id)]
+    return None
+
+
 def _sse(payload: Dict[str, Any], event_id: Optional[int] = None) -> str:
     """Formate un événement SSE ; ``id`` permet la reprise via ``Last-Event-ID``."""
     data = json.dumps(payload, ensure_ascii=False)
@@ -308,14 +322,17 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
         sink = _generation_sink(job_id, orchestrator, request_data.llm_model_identifier)
         job["stream_sink"] = sink
         with stream_generation_to(sink), collect_node_provenance() as provenance:
-            async for event in orchestrator.generate_with_events(
+            # aclosing : le flux quitté sur un événement terminal se referme ici, dans le
+            # contexte de facturation, et non à sa collecte dans une autre tâche.
+            async with aclosing(orchestrator.generate_with_events(
                 request_data,
                 check_cancelled=lambda: job_manager.is_cancelled(job_id)
-            ):
-                if event.type == 'error':
-                    _record_interrupted(job_id, orchestrator, str(event.data.get("message", "")))
-                if await _handle_generation_event(job_id, job, event, provenance):
-                    return
+            )) as events:
+                async for event in events:
+                    if event.type == 'error':
+                        _record_interrupted(job_id, orchestrator, str(event.data.get("message", "")))
+                    if await _handle_generation_event(job_id, job, event, provenance):
+                        return
 
         if not has_terminal_event(job):
             job_manager.update_status(job_id, "error", error="Génération terminée sans résultat")
@@ -400,7 +417,10 @@ async def _handle_generation_event(
         except Exception:  # noqa: BLE001 - l'annotation ne doit jamais perdre le nœud généré
             logger.exception("Annotation du nœud généré impossible (job %s)", job_id)
         job_manager.update_status(job_id, "completed", result=result)
-        job_manager.append_event(job_id, {"type": "complete", "result": result})
+        job_manager.append_event(
+            job_id,
+            {"type": "complete", "result": result, "call_id": _opening_call_id(provenance, result)},
+        )
 
         duration_seconds = _calculate_duration(job)
         now = datetime.now(timezone.utc)

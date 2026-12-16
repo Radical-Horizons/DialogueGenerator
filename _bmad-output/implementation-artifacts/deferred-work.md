@@ -774,16 +774,8 @@
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
 
 - source_spec: none
-  summary: "20.11 lot C — options sur place et ouverture : `‹ 1/N ›`, Variante (estimation mise à jour), Réessayer, « Garder ↵ », Rejeter (bouton), « CTRL+Z · tout retirer », ÉCHAP replie sans rejeter, « comparer côte à côte » (vue 2b conservée) ; « Régénérer » d'une réplique existante ajoute une variante (mémoire de session jusqu'à 20.17), rang de l'option gardé au suivi d'usage ; scène vide : « Générer la première réplique » depuis la fiche de scène (board `Fiche`) par `POST /api/v1/dialogues/generate/unity-dialogue`."
-  evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend du lot B.
-
-- source_spec: none
   summary: "20.11 lot D — retrait : `AIGenerationPanel`, `GenerationStreamingInline` et la page Générer (`GenerationPanel` de `Dashboard`) retirés, ancien onglet Générer redirigé vers le Script, e2e `graph-node-generation`, `graph-authoring-journey` (@smoke), `graph-node-accept-reject` et `graph-test-node-generation-4results` migrés vers l'emplacement sur client factice, « 4 ISSUES · À ÉCRIRE » de la carte (lot B l'a laissé sur `AIGenerationPanel` : l'emplacement n'écrit qu'une réplique par appel) porté sur l'emplacement, lignes du README § 13 cochées ; retirer les entrées reportées devenues sans objet (toasts de budget de la page Générer, toasts de repli d'`AIGenerationPanel`)."
   evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend des lots B et C.
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
-  summary: "Page Générer (et ouverture du lot C) : une sortie anticipée de la boucle de diffusion (`check_cancelled`, `response.failed`) ne referme pas le flux du fournisseur (`aclose`), qui peut continuer à produire des tokens facturés au-delà du coût engagé inscrit."
-  evidence: "maybe-false (medium si avéré) : `UnityDialogueOrchestrator.generate_with_events` fait `return` dans `async for item in streaming_method(...)` sans `contextlib.aclosing` ; antérieur à 20.11. À trancher en vérifiant si le SDK OpenAI ferme la réponse HTTP à la finalisation du générateur."
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
   summary: "La diffusion n'a pas de relance sur un 429/5xx transitoire à l'ouverture du flux : `FallbackLLMClient.generate_variants_streaming` passe directement au modèle suivant (gpt-6-luna), là où l'appel d'un bloc relance d'abord le même modèle."
@@ -791,11 +783,29 @@
 
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
-  summary: L'emplacement à écrire vise sa réponse par index (`target_choice_index`) et ne vérifie pas la cible à l'arrivée : une réponse ajoutée, retirée ou reliée pendant l'écriture décale ou écrase la liaison.
-  evidence: "medium, antérieur (même voie que `generateFromNode`) ; la diffusion élargit la fenêtre. Correctif : clé `choiceKeyOf` et résolution de l'index à l'application, refus si la cible n'est plus ouverte (`isOpenTarget`)."
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
-  summary: « Régénérer » d'une carte issue de l'emplacement garde l'ancien « GÉNÉRÉ EN … » et ouvre une consigne vide (la consigne n'est plus dans le document).
-  evidence: low ; à reprendre avec le lot C (« Régénérer » ajoute une variante).
-- source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
   summary: L'e2e `graph-test-node-generation-4results` simule le flux en un seul corps SSE : écriture progressive, trace et « Interrompre » ne sont jamais joués au navigateur.
   evidence: low ; à couvrir avec la migration des e2e du lot D.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Le branchement de « Régénérer » dans `GraphCanvas` (absent pour un invité et en lecture seule, présent pour un auteur) n'est jamais monté en test.
+  evidence: seul `NodeContextMenu.test.tsx` teste l'entrée, avec la prop passée à la main ; à couvrir avec la migration des e2e du lot D.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Une variante d'une réplique qui a déjà des suites renvoie ses réponses sur `END` ; montrée ou gardée, elle laisse ses suites « jamais atteintes ».
+  evidence: "`receivedContent` pose `targetNode: 'END'` ; rien n'est perdu (revenir à l'option d'origine ou CTRL+Z relie à nouveau). Choix produit : garder les liens par rang, prévenir, ou refuser Régénérer sur une réplique qui a des suites."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Toutes les options d'une réplique portent les mêmes `choiceId` ; si l'auteur change d'option pendant qu'un emplacement écrit la suite d'une de ses réponses, la suite se pose sous la réponse de même rang de l'option affichée.
+  evidence: "`stableChoiceId(nodeId, index)` pour chaque option ; donner des ids propres à chaque option, ou refuser l'arrivée si l'option affichée a changé."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Les appels LLM des variantes non gardées restent rattachés à des ids de nœud que le front ne crée jamais ; coût par nœud et conversations IA les listent comme des nœuds fantômes.
+  evidence: "`reopen_node_id` n'existe que côté front ; le job annote l'id généré par le serveur (`annotate_generated_nodes`). Seule l'option gardée est rattachée à la réplique (`option-kept`). Faire porter au serveur la cible rouverte, ou rattacher chaque variante à la réplique."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Garder le texte d'origine après « Régénérer » n'est inscrit nulle part au suivi d'usage (option 1 sans `callId`) ; `option_rank` ne décrit que des options générées.
+  evidence: low ; inscrire le refus sur les appels des variantes écartées, ou documenter la limite.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: La comparaison côte à côte de la scène se déclare `aria-modal` sans piéger le TAB ni rendre le focus au bloc à la fermeture.
+  evidence: low ; dialogue repris de la vue 2b.

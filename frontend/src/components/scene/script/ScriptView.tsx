@@ -32,7 +32,7 @@ import {
 import type { SceneTier } from '../shell/useSceneBinderLayout'
 import { ScriptBlock } from './ScriptBlock'
 import { ScriptSlot } from './ScriptSlot'
-import type { WriteSlotTarget } from '../../../store/writeSlotStore'
+import { useWriteSlotStore, type WriteSlotTarget } from '../../../store/writeSlotStore'
 import { TEST_RESULT_EDGE_CONFIG } from '../../../utils/graphEdgeBuilders'
 import { SceneLoading } from '../shell/SceneLoading'
 import {
@@ -219,6 +219,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
 
   const writeFirst = useCallback(() => {
     const id = writeOpening(firstNpc)
+    useWriteSlotStore.getState().forgetReply(id)
     setPendingScroll(id)
     useGraphViewStore.getState().requestNodeEdit(id)
   }, [firstNpc])
@@ -310,7 +311,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
           <div style={columnStyle}>
             {isEmpty ? (
               <ScriptSlot
-                typeOnly
+                opening
                 target={{ parentNodeId: '', choiceIndex: null, outcome: null, speaker: firstNpc }}
                 label="Première réplique à écrire"
                 linkText="PREMIÈRE RÉPLIQUE — À ÉCRIRE"
