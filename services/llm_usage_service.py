@@ -6,7 +6,7 @@ from datetime import date, datetime, UTC
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
-from models.llm_usage import LLMUsageRecord
+from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
 from services.llm_call_provenance import report_llm_call
 from services.llm_pricing_service import LLMPricingService
 from services.repositories.llm_usage_repository import ILLMUsageRepository
@@ -356,7 +356,10 @@ class LLMUsageService:
         candidates = [
             r
             for r in records
-            if r.dialogue_id in accepted and r.node_id == node_id and not r.deleted
+            if r.dialogue_id in accepted
+            and r.node_id == node_id
+            and not r.deleted
+            and r.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
         ]
         if not candidates:
             return NodeGenerationLookup(record=None)

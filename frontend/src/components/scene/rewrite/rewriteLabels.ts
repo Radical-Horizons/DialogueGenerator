@@ -1,0 +1,21 @@
+/** Libellés de « Réécrire une sélection » (story 20.13, board `Reecrire`), réunis pour les tests. */
+export const REWRITE_LABELS = {
+  dialog: 'Réécrire la sélection',
+  instruction: 'Consigne de réécriture',
+  launch: '↵ LANCER',
+  relaunch: '↵ RELANCER',
+  loading: 'PROPOSITIONS EN COURS…',
+  accept: 'ACCEPTER',
+  next: 'CHANGEMENT SUIVANT',
+  refuse: 'REFUSER',
+  proposals: 'Propositions',
+  previous: 'Proposition précédente',
+  following: 'Proposition suivante',
+  retry: 'Réessayer',
+  replaced: 'PASSAGE REMPLACÉ · CTRL+Z ANNULE',
+  refused: 'PROPOSITION REFUSÉE · CTRL+Z LA RÉAFFICHE',
+  review: 'Revoir la proposition',
+  reviewButton: 'Réécrire',
+  threadAccept: 'TAB · ACCEPTER LA RÉÉCRITURE',
+  threadRefuse: 'ÉCHAP · LA REFUSER',
+} as const

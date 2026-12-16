@@ -43,6 +43,7 @@ export type NodeSlice = Pick<
   | 'createEmptyNode'
   | 'updateNode'
   | 'updateChoiceText'
+  | 'endFieldEditBurst'
   | 'showNodeContent'
   | 'addChoice'
   | 'removeChoice'
@@ -979,6 +980,10 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
           )
     // Clé propre à la réponse : une autre réponse, ou la réplique, ouvre une autre étape d'undo.
     commitFieldEdit(get, set, `${nodeId}:choice:${choiceKey}:text`, patch, false)
+  },
+
+  endFieldEditBurst: () => {
+    lastFieldEdit = null
   },
 
   showNodeContent: (nodeId, content) => {

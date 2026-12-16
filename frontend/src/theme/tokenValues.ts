@@ -24,6 +24,12 @@ export const nightTokens = {
     selectedBg: 'rgba(79, 127, 255, 0.08)',
     selectedBgStrong: 'rgba(79, 127, 255, 0.05)',
     ring: 'rgba(79, 127, 255, 0.18)',
+    /** Plage sélectionnée d'une réécriture (story 20.13, board `Reecrire`). */
+    rewriteRange: 'rgba(79, 127, 255, 0.07)',
+    /** Texte proposé par une réécriture, souligné d'un trait `base`. */
+    rewriteInsert: 'rgba(79, 127, 255, 0.2)',
+    /** Trait du texte retiré par une réécriture. */
+    rewriteStrike: 'rgba(255, 255, 255, 0.5)',
   },
 
   /**

@@ -4,6 +4,10 @@
  * non contrôlé, curseur posé à l'endroit cliqué ; chaque frappe part à l'écrivain de l'hôte,
  * sans brouillon. Deux enveloppes : `DialogueLineField` (réplique) et `DialogueChoiceField`
  * (texte d'une réponse). Locuteur et titre, d'une ligne, passent par `InSituLineField`.
+ *
+ * Réécrire une sélection (story 20.13) : CTRL+K sur une plage choisie dans le champ ouvert ou dans
+ * le texte rendu ouvre la réécriture ; le champ revient en lecture, le diff se dessine dans le
+ * texte rendu et la carte de consigne se pose dessous.
  */
 import {
   useEffect,
@@ -16,7 +20,13 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react'
-import { DialogueLineText } from '../shared/DialogueLineText'
+import { DialogueLineText, type DialogueLineRewrite } from '../shared/DialogueLineText'
+import { acceptedRange, useRewriteStore, type ActiveRewrite } from '../../store/rewriteStore'
+import type { RewriteSpanField } from '../../types/graph'
+import { registerRewriteField } from './rewrite/rewriteRegistry'
+import { RewriteCard } from './rewrite/RewriteCard'
+import { RewriteDoneBar } from './rewrite/RewriteDoneBar'
+import { useRewriteKeys } from './rewrite/useRewriteKeys'
 import {
   redesignAccent,
   redesignFont,
@@ -79,6 +89,8 @@ export interface InSituTextFieldProps {
   /** Demande d'édition à servir : le champ s'ouvre, curseur en fin, puis `onEditRequestServed`. */
   editRequested?: boolean
   onEditRequestServed?: () => void
+  /** Réécrire une sélection (story 20.13) : ce que vise CTRL+K ; absent, pas de réécriture ici. */
+  rewriteTarget?: { nodeId: string; field: RewriteSpanField; choiceKey?: string }
 }
 
 // Board `Carte` : même boîte en lecture et en écriture, le texte ne bouge pas en entrant.
@@ -183,6 +195,28 @@ function projectedSelection(root: HTMLElement, text: string): [number, number] {
   return [caret, caret]
 }
 
+/** Ce que la lecture dessine de la réécriture, et sur quel texte. */
+function rewriteView(rewrite: ActiveRewrite, value: string): { text: string; draw?: DialogueLineRewrite } {
+  switch (rewrite.status) {
+    case 'compose':
+    case 'loading':
+      return { text: value, draw: { mode: 'range', start: rewrite.start, end: rewrite.end } }
+    case 'proposal':
+      return {
+        text: rewrite.baseText,
+        draw: { mode: 'diff', start: rewrite.start, end: rewrite.end, changes: rewrite.changes, accepted: rewrite.accepted },
+      }
+    case 'accepted':
+      return { text: value, draw: { mode: 'accepted', ...acceptedRange(rewrite) } }
+    default:
+      return { text: value }
+  }
+}
+
+/** Carte de consigne : sous le bloc du Script, elle déborde comme sur le board ; sur la carte, non. */
+const rewriteMargin = (variant: InSituTextVariant) =>
+  variant === 'script' || variant === 'choiceScript' ? '9px -14px 0' : '9px -6px 0'
+
 export function InSituTextField({
   value,
   onCommit,
@@ -201,6 +235,7 @@ export function InSituTextField({
   readScrollable = true,
   editRequested = false,
   onEditRequestServed,
+  rewriteTarget,
 }: InSituTextFieldProps) {
   const [hovered, setHovered] = useState(false)
   const { active, open, close } = useInSituEditing(targetKey, readOnly, onEditingChange)
@@ -215,6 +250,13 @@ export function InSituTextField({
   const pendingScrollRef = useRef(0)
   const focusReadRef = useRef(false)
   const hintId = useId()
+  const rewriteOwnerId = useId()
+  const rewrite = useRewriteStore((state) =>
+    state.active?.ownerId === rewriteOwnerId ? state.active : null,
+  )
+  const rewriteBusy =
+    rewrite !== null && (rewrite.status === 'compose' || rewrite.status === 'loading' || rewrite.status === 'proposal')
+  useRewriteKeys(rewrite !== null)
 
   const startEditing = (selection: [number, number]) => {
     if (readOnly) return
@@ -227,6 +269,57 @@ export function InSituTextField({
 
   const valueRef = useRef(value)
   valueRef.current = value
+
+  // CTRL+K : la plage sélectionnée du champ ouvert, ou du texte rendu (story 20.13).
+  const activeRef = useRef(active)
+  activeRef.current = active
+  const closeRef = useRef(close)
+  closeRef.current = close
+  const rewriteNodeId = rewriteTarget?.nodeId
+  const rewriteField = rewriteTarget?.field
+  const rewriteChoiceKey = rewriteTarget?.choiceKey
+  useEffect(() => {
+    const container = containerRef.current
+    if (readOnly || !container || !rewriteNodeId || !rewriteField) return
+    const openRange = (start: number, end: number) => {
+      const opened = useRewriteStore.getState().open({
+        ownerId: rewriteOwnerId,
+        nodeId: rewriteNodeId,
+        field: rewriteField,
+        choiceKey: rewriteChoiceKey ?? null,
+        start,
+        end,
+      })
+      if (opened && activeRef.current) closeRef.current()
+      return opened
+    }
+    return registerRewriteField({
+      container,
+      selection: () => {
+        const field = fieldRef.current
+        if (activeRef.current && field && document.activeElement === field) {
+          return [field.selectionStart, field.selectionEnd]
+        }
+        const read = readRef.current
+        const native = window.getSelection()
+        if (!read || !native || native.isCollapsed) return null
+        if (!read.contains(native.anchorNode) || !read.contains(native.focusNode)) return null
+        const [start, end] = projectedSelection(read, valueRef.current)
+        return start < end ? [start, end] : null
+      },
+      openRange,
+      openWhole: () => openRange(0, valueRef.current.length),
+    })
+  }, [readOnly, rewriteNodeId, rewriteField, rewriteChoiceKey, rewriteOwnerId])
+
+  // Le champ qui portait la réécriture disparaît : elle se ferme sans rien écrire.
+  useEffect(
+    () => () => {
+      const store = useRewriteStore.getState()
+      if (store.active?.ownerId === rewriteOwnerId) store.close()
+    },
+    [rewriteOwnerId],
+  )
 
   // Atteint par TAB dans la chaîne de l'hôte : curseur en fin (story 18.9).
   useChainOpen(containerRef, host.chain && !readOnly && !active, () => {
@@ -309,6 +402,10 @@ export function InSituTextField({
 
   const onReadClick = (event: MouseEvent<HTMLDivElement>) => {
     if (readOnly || !readRef.current) return
+    // Pendant la proposition, le texte rendu n'est que le diff : un clic n'y écrit rien.
+    if (rewriteBusy) return
+    // Retoucher après une acceptation ou un refus : le pied de la réécriture s'en va.
+    if (rewrite) useRewriteStore.getState().close()
     // MAJ (multi-sélection) et CTRL (ouvrir dans le graphe) restent à l'hôte.
     if (event.shiftKey || event.ctrlKey || event.metaKey) return
     if (canStartEditing && !canStartEditing()) return
@@ -323,14 +420,17 @@ export function InSituTextField({
       event.stopPropagation()
       return
     }
+    if (rewriteBusy) return
     if (canStartEditing && !canStartEditing()) return
     event.preventDefault()
     event.stopPropagation()
+    if (rewrite) useRewriteStore.getState().close()
     startEditing([value.length, value.length])
   }
 
   const stopEvent = (event: { stopPropagation: () => void }) => event.stopPropagation()
-  const hasVisibleText = visibleDialogueBlocks(parseDialogueLine(value)).length > 0
+  const view = rewrite ? rewriteView(rewrite, value) : { text: value }
+  const hasVisibleText = visibleDialogueBlocks(parseDialogueLine(view.text)).length > 0
   const boxStyle = variantStyle[variant]
   const readClamp = READ_LINE_CLAMP[variant]
   const readClassName =
@@ -342,9 +442,10 @@ export function InSituTextField({
       ref={containerRef}
       data-testid={`${testIdPrefix}-field`}
       data-editing={active ? 'true' : undefined}
+      data-rewrite-status={rewrite?.status}
       {...(host.chain && !readOnly ? chainStopProps : {})}
     >
-      {active ? (
+      {active && !rewrite ? (
         <>
           <textarea
             ref={fieldRef}
@@ -403,14 +504,19 @@ export function InSituTextField({
         >
           {hasVisibleText ? (
             <DialogueLineText
-              text={value}
+              text={view.text}
               narrationStyle={variant === 'script' ? scriptNarrationStyle : undefined}
               plain={readClamp !== undefined}
+              rewrite={view.draw}
             />
           ) : (
             <span style={emptyStyle}>{readOnly ? emptyReadOnly : readPlaceholder}</span>
           )}
         </div>
+      )}
+      {rewriteBusy && rewrite && <RewriteCard rewrite={rewrite} margin={rewriteMargin(variant)} />}
+      {rewrite && (rewrite.status === 'accepted' || rewrite.status === 'refused') && (
+        <RewriteDoneBar rewrite={rewrite} margin={rewriteMargin(variant)} />
       )}
     </div>
   )

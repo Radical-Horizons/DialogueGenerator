@@ -8,8 +8,9 @@
 import { memo } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { choiceKeyOf } from '../../utils/stableChoiceId'
 import { InSituTextField } from './InSituTextField'
+import { commitChoiceText, readChoiceText } from './nodeTextField'
+import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
 
 export const DIALOGUE_CHOICE_FIELD_PLACEHOLDER = 'Ce que répond le joueur.'
 export const DIALOGUE_CHOICE_EMPTY = 'Réponse vide'
@@ -30,24 +31,6 @@ export interface DialogueChoiceFieldProps {
   acceptEditRequest?: boolean
 }
 
-type ChoiceLike = { choiceId?: unknown; text?: unknown }
-
-const readChoiceText =
-  (nodeId: string, choiceKey: string) => (state: ReturnType<typeof useGraphStore.getState>) => {
-    const choices = state.nodes.find((n) => n.id === nodeId)?.data?.choices as ChoiceLike[] | undefined
-    const choice = choices?.find((c, i) => choiceKeyOf(c, i) === choiceKey)
-    return typeof choice?.text === 'string' ? choice.text : ''
-  }
-
-function commitChoiceText(nodeId: string, choiceKey: string, text: string): void {
-  const { nodes, updateChoiceText, clearDocumentFieldError } = useGraphStore.getState()
-  const choices = (nodes.find((n) => n.id === nodeId)?.data?.choices ?? []) as ChoiceLike[]
-  const index = choices.findIndex((c, i) => choiceKeyOf(c, i) === choiceKey)
-  if (index < 0) return
-  updateChoiceText(nodeId, choiceKey, text)
-  clearDocumentFieldError(nodeId, `choices.${index}.text`)
-}
-
 const serveEditRequest = () => useGraphViewStore.getState().clearChoiceEditRequest()
 
 export const DialogueChoiceField = memo(function DialogueChoiceField({
@@ -65,6 +48,7 @@ export const DialogueChoiceField = memo(function DialogueChoiceField({
   const editRequested = useGraphViewStore(
     (state) => state.choiceEditRequest?.nodeId === nodeId && state.choiceEditRequest.choiceKey === choiceKey
   )
+  const rewritable = useRewriteAvailable(readOnly)
   return (
     <InSituTextField
       value={text}
@@ -84,6 +68,7 @@ export const DialogueChoiceField = memo(function DialogueChoiceField({
       readScrollable={false}
       editRequested={editRequested && acceptEditRequest}
       onEditRequestServed={serveEditRequest}
+      rewriteTarget={rewritable ? { nodeId, field: 'choice', choiceKey } : undefined}
     />
   )
 })

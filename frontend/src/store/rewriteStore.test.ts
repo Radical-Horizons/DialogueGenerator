@@ -1,0 +1,250 @@
+/**
+ * Story 20.13 : réécriture d'une sélection — écrivains existants, une étape d'undo, fermeture
+ * quand le texte bouge ailleurs.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Node } from 'reactflow'
+import { useGraphStore } from './graphStore'
+import { useRewriteStore } from './rewriteStore'
+
+const rewriteSpan = vi.fn()
+const estimateRewriteSpan = vi.fn()
+vi.mock('../api/graphRewrite', () => ({
+  rewriteSpan: (...args: unknown[]) => rewriteSpan(...args),
+  estimateRewriteSpan: (...args: unknown[]) => estimateRewriteSpan(...args),
+}))
+
+const LINE = 'Vous ne cédez pas la toile, Maîtresse, vous la confiez à quelqu’un.'
+const SPAN = 'pas la toile, Maîtresse, vous la confiez'
+const START = LINE.indexOf(SPAN)
+
+const node = (): Node => ({
+  id: 'n1',
+  type: 'dialogueNode',
+  position: { x: 0, y: 0 },
+  data: {
+    id: 'n1',
+    title: '',
+    speaker: 'PNJ',
+    line: LINE,
+    choices: [{ choiceId: 'c1', text: 'Je la garde.', targetNode: 'END' }],
+  },
+})
+
+const lineOf = () => useGraphStore.getState().nodes.find((n) => n.id === 'n1')?.data.line as string
+
+function open(): void {
+  const opened = useRewriteStore.getState().open({
+    ownerId: 'owner',
+    nodeId: 'n1',
+    field: 'line',
+    start: START,
+    end: START + SPAN.length,
+  })
+  expect(opened).toBe(true)
+}
+
+async function openWithProposals(proposals = ['rien, Maîtresse, vous le confiez', 'rien du tout', 'aucune toile']) {
+  rewriteSpan.mockResolvedValueOnce({ variants: proposals, call_id: 'c', cost_usd: 0.002, cost_eur: 0.0018, model_id: 'm' })
+  open()
+  await useRewriteStore.getState().launch()
+  expect(useRewriteStore.getState().active?.status).toBe('proposal')
+}
+
+describe('rewriteStore (story 20.13)', () => {
+  beforeEach(() => {
+    rewriteSpan.mockReset()
+    estimateRewriteSpan.mockReset()
+    estimateRewriteSpan.mockResolvedValue({
+      prompt_tokens: 2000,
+      completion_tokens: 300,
+      estimated_cost_usd: 0.005,
+      estimated_cost_eur: 0.0046,
+      model_id: 'm',
+    })
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({
+      nodes: [node()],
+      edges: [],
+      undoStack: [],
+      redoStack: [],
+      dialogueMetadata: { ...useGraphStore.getState().dialogueMetadata, filename: 'scene-a' },
+    })
+  })
+
+  afterEach(() => {
+    useRewriteStore.getState().close()
+  })
+
+  it('ouvre sur la plage et estime en euros sans rien écrire', async () => {
+    open()
+    await vi.waitFor(() => expect(useRewriteStore.getState().active?.estimateState).toBe('ready'))
+    const active = useRewriteStore.getState().active!
+    expect(active.status).toBe('compose')
+    expect(active.estimate).toEqual({ tokens: 2300, costEur: 0.0046 })
+    expect(estimateRewriteSpan.mock.calls[0][0]).toMatchObject({
+      dialogue_id: 'scene-a',
+      node_id: 'n1',
+      field: 'line',
+      text: LINE,
+      start: START,
+      end: START + SPAN.length,
+    })
+    expect(lineOf()).toBe(LINE)
+  })
+
+  it('refuse une plage vide ou faite d’espaces', () => {
+    const store = useRewriteStore.getState()
+    expect(store.open({ ownerId: 'o', nodeId: 'n1', field: 'line', start: 3, end: 3 })).toBe(false)
+    expect(store.open({ ownerId: 'o', nodeId: 'n1', field: 'line', start: 4, end: 5 })).toBe(false)
+  })
+
+  it('accepte tout en une étape d’undo, et CTRL+Z rend l’original et la proposition', async () => {
+    await openWithProposals()
+    const before = useGraphStore.getState().undoStack.length
+    useRewriteStore.getState().acceptAll()
+    expect(lineOf()).toBe(LINE.replace(SPAN, 'rien, Maîtresse, vous le confiez'))
+    expect(useGraphStore.getState().undoStack.length).toBe(before + 1)
+    expect(useRewriteStore.getState().active?.status).toBe('accepted')
+
+    expect(useRewriteStore.getState().undoAfterDone()).toBe(true)
+    expect(lineOf()).toBe(LINE)
+    expect(useRewriteStore.getState().active?.status).toBe('proposal')
+    expect(useGraphStore.getState().undoStack.length).toBe(before)
+  })
+
+  it('CTRL+→ accepte un changement par pression, toute la session tient en une étape', async () => {
+    await openWithProposals()
+    const changes = useRewriteStore.getState().active!.changes
+    expect(changes.length).toBeGreaterThan(1)
+    const before = useGraphStore.getState().undoStack.length
+    useRewriteStore.getState().acceptNext()
+    expect(lineOf()).not.toBe(LINE)
+    expect(useRewriteStore.getState().active?.accepted).toBe(1)
+    for (let i = 1; i < changes.length; i++) useRewriteStore.getState().acceptNext()
+    expect(useRewriteStore.getState().active?.status).toBe('accepted')
+    expect(lineOf()).toBe(LINE.replace(SPAN, 'rien, Maîtresse, vous le confiez'))
+    expect(useGraphStore.getState().undoStack.length).toBe(before + 1)
+    useGraphStore.getState().undo()
+    expect(lineOf()).toBe(LINE)
+  })
+
+  it('une frappe juste après l’acceptation ouvre sa propre étape', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptAll()
+    const accepted = lineOf()
+    const n = useGraphStore.getState().nodes[0]
+    useGraphStore.getState().updateNode('n1', { data: { ...n.data, line: `${accepted}!` } })
+    expect(useRewriteStore.getState().active).toBeNull()
+    useGraphStore.getState().undo()
+    expect(lineOf()).toBe(accepted)
+  })
+
+  it('ÉCHAP refuse sans écrire ; CTRL+Z réaffiche la proposition', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptNext()
+    useRewriteStore.getState().refuse()
+    expect(lineOf()).toBe(LINE)
+    expect(useRewriteStore.getState().active?.status).toBe('refused')
+    expect(useRewriteStore.getState().undoAfterDone()).toBe(true)
+    expect(useRewriteStore.getState().active?.status).toBe('proposal')
+    expect(useRewriteStore.getState().active?.accepted).toBe(0)
+  })
+
+  it('changer de proposition recalcule le diff', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().select(1)
+    const active = useRewriteStore.getState().active!
+    expect(active.index).toBe(1)
+    expect(active.changes.map((c) => c.ins).join('')).toContain('rien du tout')
+    useRewriteStore.getState().select(-1)
+    useRewriteStore.getState().select(-1)
+    expect(useRewriteStore.getState().active?.index).toBe(2)
+  })
+
+  it('le texte change ailleurs pendant la proposition : elle se ferme sans écrire', async () => {
+    await openWithProposals()
+    const n = useGraphStore.getState().nodes[0]
+    useGraphStore.getState().updateNode('n1', { data: { ...n.data, line: 'Autre texte.' } })
+    expect(useRewriteStore.getState().active).toBeNull()
+    expect(lineOf()).toBe('Autre texte.')
+  })
+
+  it('la réponse arrive après une retouche : rien n’est posé', async () => {
+    let resolve: (value: unknown) => void = () => {}
+    rewriteSpan.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    open()
+    const launched = useRewriteStore.getState().launch()
+    const n = useGraphStore.getState().nodes[0]
+    useGraphStore.getState().updateNode('n1', { data: { ...n.data, line: 'Retouché.' } })
+    resolve({ variants: ['x'], call_id: null, cost_usd: 0, cost_eur: 0, model_id: 'm' })
+    await launched
+    expect(useRewriteStore.getState().active).toBeNull()
+    expect(lineOf()).toBe('Retouché.')
+  })
+
+  it('une estimation relancée pendant l’appel ne fait pas jeter la réponse', async () => {
+    let resolve: (value: unknown) => void = () => {}
+    rewriteSpan.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    open()
+    const launched = useRewriteStore.getState().launch()
+    useRewriteStore.getState().setInstruction('plus sec')
+    const estimated = useRewriteStore.getState().refreshEstimate()
+    resolve({ variants: ['rien'], call_id: null, cost_usd: 0, cost_eur: 0, model_id: 'm' })
+    await launched
+    await estimated
+    const active = useRewriteStore.getState().active!
+    expect(active.status).toBe('proposal')
+    expect(active.proposals).toEqual(['rien'])
+    expect(active.estimateState).toBe('ready')
+  })
+
+  it('fermer pendant une acceptation partielle la défait si son étape est au sommet', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptNext()
+    expect(lineOf()).not.toBe(LINE)
+    useRewriteStore.getState().close()
+    expect(lineOf()).toBe(LINE)
+    expect(useRewriteStore.getState().active).toBeNull()
+  })
+
+  it('ouvrir une autre réécriture défait aussi l’acceptation partielle', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptNext()
+    useRewriteStore.getState().open({ ownerId: 'o2', nodeId: 'n1', field: 'choice', choiceKey: 'c1', start: 0, end: 2 })
+    expect(lineOf()).toBe(LINE)
+  })
+
+  it('fermer après une autre étape d’undo ne réécrit jamais le texte', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptNext()
+    const partial = lineOf()
+    // Une autre étape au sommet (titre changé) : l'acceptation n'est plus défaisable sans elle.
+    const n = useGraphStore.getState().nodes[0]
+    useGraphStore.getState().updateNode('n1', { data: { ...n.data, title: 'Autre' } })
+    useRewriteStore.getState().close()
+    expect(lineOf()).toBe(partial)
+  })
+
+  it('429 : message dans la carte, texte intact', async () => {
+    rewriteSpan.mockRejectedValueOnce({ response: { status: 429 } })
+    open()
+    await useRewriteStore.getState().launch()
+    const active = useRewriteStore.getState().active!
+    expect(active.status).toBe('compose')
+    expect(active.error).toMatch(/Budget atteint/)
+    expect(lineOf()).toBe(LINE)
+  })
+
+  it('réécrit une réponse par updateChoiceText', async () => {
+    rewriteSpan.mockResolvedValueOnce({ variants: ['Je la rends'], call_id: null, cost_usd: 0, cost_eur: 0, model_id: 'm' })
+    expect(
+      useRewriteStore.getState().open({ ownerId: 'o', nodeId: 'n1', field: 'choice', choiceKey: 'c1', start: 0, end: 11 }),
+    ).toBe(true)
+    await useRewriteStore.getState().launch()
+    expect(rewriteSpan.mock.calls[0][0]).toMatchObject({ field: 'choice', choice_id: 'c1', text: 'Je la garde.' })
+    useRewriteStore.getState().acceptAll()
+    const choices = useGraphStore.getState().nodes[0].data.choices as Array<{ text: string; targetNode: string }>
+    expect(choices[0]).toMatchObject({ text: 'Je la rends.', targetNode: 'END' })
+  })
+})

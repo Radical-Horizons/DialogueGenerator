@@ -76,7 +76,7 @@ Largeur du graphe à 1 440 px : **1 188 px** classeur ouvert, **1 384 px** class
 | `Generer` | **Générer dans le texte** : en direct, puis options `‹ 1/4 ›`, provenance, Garder / Réessayer / Variante / Rejeter. | états, options |
 | `Lot` | **Générer en lot** : portée (réponse, réplique, niveau, scène), estimation (suites, tokens, coût), lot en cours, interrompu, terminé, revue en série. | états, portée |
 | `Palette` | **CTRL+K** : scènes, répliques, fiches, commandes. | filtre, ↑↓ |
-| `Reecrire` | **Réécrire une sélection** : diff dans le texte, TAB / CTRL+→ / ÉCHAP. | oui |
+| `Reecrire` | **Réécrire une sélection** (story 20.13) : CTRL+K sur une plage du champ ou du texte rendu (réplique ou réponse, Script, carte, revue en série), carte « CTRL+K · consigne » et estimation en euros, trois propositions (‹ 1/3 ›), diff mot à mot dans le texte rendu, TAB accepte tout, CTRL+→ le changement suivant, ÉCHAP refuse ; une acceptation = une étape d'undo. Jamais invité, lecture seule ni téléphone. | oui |
 | `Graphe` | **Graphe, palier écrire** : même enveloppe que Script, cartes 360 px, réplique bornée à 12 lignes, port par réponse, 4 issues colorées, lien lointain arrêté dans la gouttière droite sur « → TITRE DE LA CARTE » (bouton qui centre la cible). Props `lens`, `popover`. | sélection, lentille |
 | `Technique` | **Lentille Technique** + éditeur de test ancré. | idem |
 | `Paliers` | **Lire (≈ 60 %) et situer (≈ 30 %)** sur la vraie structure, répliques jamais atteintes encadrées. | — |
@@ -165,11 +165,11 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | Création à la main (barre, menu du fond, glisser d'un port vers le vide, « Nœud vide ») | Carte seule sélectionnée, curseur dans la réplique, aucune frappe perdue ; le panneau n'entre jamais en édition en scène | Epic 18.9 |
 | ÉCHAP sur une génération | Pendant : interrompre ; après : replier les options sans les rejeter | « Rejeter » est un bouton |
 | ↵ sur des options | Garder la courante | CTRL+Z retire tout |
-| CTRL+→ (diff de réécriture) | Accepter le changement suivant | TAB accepte tout |
+| CTRL+→ (diff de réécriture) | Accepter le changement suivant (« CTRL+→ CHANGEMENT SUIVANT ») ; au dernier, la proposition est acceptée. Toute la session tient en une étape d'undo | TAB accepte tout ; 20.13 |
 | CTRL+MAJ+↵ | Générer en lot (tiroir Lot, écrivain, hors téléphone) ; dans le tiroir, CTRL+↵ lance (ou reprend) | board `Lot`, 20.12 lot B |
 | CTRL+CLIC (Script, Jouer) | Ouvrir dans le graphe / le script | boards `Main`, `Jouer` |
 | CTRL+↵ | Générer la suite dans l'emplacement actif | repris de la page Générer, retirée en 20.11 lot D |
-| CTRL+K | Palette ; sur une sélection : consigne de réécriture | surchargeable par la page (usage courant : Linear, Slack) |
+| CTRL+K | Palette ; sur une sélection non vide d'une réplique ou d'une réponse (champ ouvert ou texte rendu) : carte de consigne de réécriture. Pendant une proposition, TAB, CTRL+→ et ÉCHAP lui appartiennent, avant le Script, la revue et le graphe ; juste après, CTRL+Z défait l'acceptation (ou réaffiche la proposition refusée) | surchargeable par la page (usage courant : Linear, Slack) ; 20.13 |
 | ALT+1 / 2 / 3 | Vue Script / Graphe / Jouer | **pas CTRL+1–3** : CTRL+1–9 changent d'onglet dans les navigateurs |
 | CTRL+\ | Mode Focus | existe : `frontend/src/components/layout/Dashboard.tsx` (mode écriture, `uiLayoutStore.writingMode`) |
 | L | Lentille Technique, hors champ de texte | **pas ALT** : sous Windows, ALT relâché seul donne la main aux menus du navigateur (barre de menus de Firefox, menu de Chrome et d'Edge) |
@@ -179,7 +179,7 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | ALT+N | Nouvelle scène | **pas CTRL+N** (nouvelle fenêtre, non interceptable) |
 | ? | Aide clavier cherchable, générée depuis la table des raccourcis | corrige l'aide actuelle |
 | Jouer : 1–9, RETOUR ARRIÈRE, R | Choisir, revenir d'un choix, rejouer | existe dans l'aperçu de scénario |
-| Revue en série : J / K, G, R, TAB, ÉCHAP | Suivante / précédente (bornées), garder, rejeter, à valider suivante (MAJ+TAB : la précédente, en boucle), revenir au Script ; hors champ de texte, sans CTRL / ALT. Dans le Script, tant qu'une réplique du lot est À VALIDER, TAB va à la suivante dans l'ordre du lot (« TAB · À VALIDER SUIVANTE ») | 20.12 lot C ; Réécrire (CTRL+K) arrive avec 20.13 |
+| Revue en série : J / K, G, R, TAB, ÉCHAP | Suivante / précédente (bornées), garder, rejeter, à valider suivante (MAJ+TAB : la précédente, en boucle), revenir au Script ; hors champ de texte, sans CTRL / ALT. Dans le Script, tant qu'une réplique du lot est À VALIDER, TAB va à la suivante dans l'ordre du lot (« TAB · À VALIDER SUIVANTE ») | 20.12 lot C. Réécrire (20.13) : bouton « Réécrire CTRL+K » après Rejeter, ou CTRL+K ; la sélection de la réplique ou d'une réponse courante, sinon toute la réplique ; G, R, J, K, TAB et ÉCHAP n'agissent pas pendant la réécriture |
 
 ⚠ Chaque raccourci est à vérifier dans Chrome, Edge et Firefox en onglet, et en PWA installée (critère de la story 20.14).
 

@@ -23,6 +23,7 @@ GENERATION_ENDPOINTS = [
     "/api/v1/unity-dialogues/graph/generate-node",
     "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
     "/api/v1/dialogues/generate/jobs",  # Streaming generation
+    "/api/v1/unity-dialogues/graph/rewrite-span",  # Réécrire une sélection (story 20.13)
 ]
 
 # Estimation par défaut des tokens (si non disponibles dans la requête)
@@ -55,9 +56,9 @@ def _parse_positive_int_header(request: Request, header_name: str) -> Optional[i
 
 
 def _is_cost_governed_generation_path(path: str) -> bool:
-    """True si le POST doit passer le contrôle budget (exclut /cancel)."""
+    """True si le POST doit passer le contrôle budget (exclut /cancel et les estimations)."""
     normalized = path.rstrip("/") or path
-    if normalized.endswith("/cancel"):
+    if normalized.endswith("/cancel") or normalized.endswith("/estimate"):
         return False
     return any(
         normalized == endpoint.rstrip("/") or normalized.startswith(endpoint)
