@@ -158,6 +158,7 @@ class SceneLotJobManager(InMemoryBatchJobManager):
             job["cancelled"] = True
             job["status"] = "abandoned"
             job["abandoned_at"] = datetime.now().astimezone().isoformat()
+            job["stopped_at"] = job.get("stopped_at") or job["abandoned_at"]
             self._persist()
         return True
 

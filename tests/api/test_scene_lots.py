@@ -338,6 +338,7 @@ async def test_lot_un_appel_par_emplacement_et_resultats(api: Dict[str, Any]) ->
 
     job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     assert job["status"] == "completed"
+    assert job["stopped_at"]
     assert (job["current"], job["total"]) == (5, 5)
     results = job["results"]
     assert set(results) == set(ALL_KEYS)
@@ -433,18 +434,27 @@ async def test_redemarrage_puis_reprise_sans_refaire_ni_refacturer(api: Dict[str
     )
     before.set_progress(job_id, 2, "START|1|1")
     kept = {}
-    for key in ALL_KEYS[:2]:
-        kept[key] = {"key": key, "status": "ok", "response": {"node": {"id": f"old-{key}"}}, "cost_usd": 0.02}
+    arrivals = ["2026-12-16T11:24:00+00:00", "2026-12-16T11:20:00+00:00"]
+    for key, finished_at in zip(ALL_KEYS[:2], arrivals):
+        kept[key] = {
+            "key": key,
+            "status": "ok",
+            "response": {"node": {"id": f"old-{key}"}},
+            "cost_usd": 0.02,
+            "finished_at": finished_at,
+        }
         before.record_item(job_id, key, kept[key])
 
     after = SceneLotJobManager(storage_path=api["storage"])
     app.dependency_overrides[get_scene_lot_job_manager] = _provide(after)
     restarted = (await api["http"].get(f"{BASE}/{job_id}")).json()
     assert restarted["status"] == "interrupted"
+    assert restarted["stopped_at"] == "2026-12-16T11:24:00+00:00"
     assert set(restarted["results"]) == set(ALL_KEYS[:2])
 
     created = await _launch(api, resume_job_id=job_id)
     assert created["job_id"] == job_id
+    assert created["stopped_at"] is None
     await _finish(after, job_id)
 
     calls = [(c["parent_node_id"], c["target_choice_index"], c["target_outcome"]) for c in api["orchestrator"].calls]
@@ -485,12 +495,16 @@ async def test_interrompre_puis_abandonner(api: Dict[str, Any]) -> None:
     orchestrator.gate = asyncio.Event()
     created = await _launch(api)
     await asyncio.wait_for(orchestrator.started.wait(), timeout=5)
+    assert created["stopped_at"] is None
     cancelled = (await api["http"].post(f"{BASE}/{created['job_id']}/cancel")).json()
     assert cancelled["status"] == "cancelled"
+    assert cancelled["stopped_at"]
     orchestrator.gate.set()
     await _finish(api["jobs"], created["job_id"])
     job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     assert job["status"] == "cancelled"
+    # L'heure reste celle de la demande, pas celle de la fin de l'appel en cours.
+    assert job["stopped_at"] == cancelled["stopped_at"]
     assert list(job["results"]) == ["START|0|-"]
     assert len(orchestrator.calls) == 1
 

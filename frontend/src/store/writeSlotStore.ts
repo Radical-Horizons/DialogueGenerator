@@ -293,6 +293,11 @@ interface WriteSlotState {
   keepOption: (nodeId: string) => Promise<void>
   /** Retire l'option affichée ; la dernière retire la réplique. */
   rejectOption: (nodeId: string) => Promise<void>
+  /**
+   * Revue en série (20.12 lot C) : la réplique entière part, options comprises ; l'emplacement
+   * redevient une suite à écrire. Vrai si le nœud n'est plus dans le graphe.
+   */
+  rejectReply: (nodeId: string) => Promise<boolean>
   fold: (nodeId: string) => void
   unfold: (nodeId: string) => void
   /** Régénérer une réplique existante : son texte devient l'option 1, une variante s'ajoute. */
@@ -1675,6 +1680,22 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       } catch (error) {
         console.error('Réplique non retirée :', error)
       }
+    },
+
+    rejectReply: async (nodeId) => {
+      const dialogueId = currentDialogueId()
+      try {
+        await useGraphStore.getState().rejectNode(nodeId)
+      } catch (error) {
+        console.error('Réplique non retirée :', error)
+      }
+      // Refus du serveur : rien n'est retiré, options et variante restent.
+      if (useGraphStore.getState().nodes.some((n) => n.id === nodeId)) return false
+      if (dialogueId) {
+        get().discard(variantKey(dialogueId, nodeId))
+        get().forgetReply(nodeId)
+      }
+      return true
     },
 
     fold: (nodeId) => {

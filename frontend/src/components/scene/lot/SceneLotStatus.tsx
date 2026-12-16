@@ -2,7 +2,8 @@
  * Segment LOT de la barre d'état (story 20.12 lot B, board `Lot`). Sans lot : « n SUITES À
  * ÉCRIRE · CTRL+MAJ+↵ », qui ouvre le tiroir. Avec un lot : avancement, « k RESTANTES » ou
  * « k À VALIDER », et INTERROMPRE / REPRENDRE. Sans tiroir (invité, téléphone, lecture seule) :
- * l'avancement d'un lot existant, en texte.
+ * l'avancement d'un lot existant, en texte. Lot terminé avec des répliques À VALIDER : REVOIR
+ * ouvre la revue en série (lot C).
  */
 import { useMemo, type RefObject } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
@@ -141,6 +142,19 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
             style={plainButton(redesignText.body)}
           >
             {LOT_LABELS.statusInterrupt}
+          </button>
+        </>
+      )}
+      {drawerAllowed && phase === 'done' && pending > 0 && (
+        <>
+          <span aria-hidden="true" style={{ color: redesignText.label }}>·</span>
+          <button
+            type="button"
+            data-testid="scene-lot-status-review"
+            onClick={() => useSceneLotStore.getState().openReview()}
+            style={plainButton(redesignText.strong)}
+          >
+            {LOT_LABELS.statusReview}
           </button>
         </>
       )}

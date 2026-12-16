@@ -42,7 +42,7 @@ import { SceneBinderDrawer } from './SceneBinderDrawer'
 import { SceneContextDrawer } from './SceneContextDrawer'
 import { SceneLotDrawer } from '../lot/SceneLotDrawer'
 import { LOT_LABELS } from '../lot/sceneLotModel'
-import { useLotAnchor } from '../lot/useSceneLot'
+import { useLotAnchor, useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
 import { isFocusShortcut, useSceneBinderLayout } from './useSceneBinderLayout'
@@ -55,6 +55,7 @@ import { SceneReadOnlyNote } from './SceneReadOnlyNote'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
 import { ScriptView } from '../script/ScriptView'
+import { SceneLotReview } from '../lot/SceneLotReview'
 import { PlayView } from '../play/PlayView'
 import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { resolveScriptPath, shortestScriptPaths } from '../../../utils/scriptPath'
@@ -229,6 +230,8 @@ export function SceneShell() {
 
   const selectView = useCallback(
     (nextView: SceneView) => {
+      // Revue en série : un mode posé sur la vue ; toute demande de vue, même l'actuelle, la referme.
+      if (useSceneLotStore.getState().reviewOpen) useSceneLotStore.getState().closeReview()
       if (!AVAILABLE_SCENE_VIEWS.has(nextView) || nextView === view) return
       const next = new URLSearchParams(searchParams)
       next.set('vue', nextView)
@@ -241,8 +244,7 @@ export function SceneShell() {
   // « Aller à » (palette, PROBLÈMES, CTRL+CLIC) passe par `selectView` seul et garde sa cible.
   const switchView = useCallback(
     (nextView: SceneView) => {
-      if (!AVAILABLE_SCENE_VIEWS.has(nextView) || nextView === view) return
-      if (sceneId) syncScriptPath(sceneId, view, nextView)
+      if (sceneId && AVAILABLE_SCENE_VIEWS.has(nextView) && nextView !== view) syncScriptPath(sceneId, view, nextView)
       selectView(nextView)
     },
     [sceneId, view, selectView],
@@ -266,6 +268,7 @@ export function SceneShell() {
   const sceneOpenRef = useRef(false)
   // Lu par CTRL+MAJ+↵, déclaré avant que le droit au tiroir ne soit résolu plus bas.
   const lotAllowedRef = useRef(false)
+  // En revue, le tiroir l'emporte et la revue se ferme (`openDrawer`) ; la vue reste celle de l'adresse.
   const toggleLot = useCallback(() => {
     if (!useSceneLotStore.getState().drawerOpen) setContextOpen(false)
     useSceneLotStore.getState().toggleDrawer()
@@ -427,6 +430,7 @@ export function SceneShell() {
   useEffect(() => {
     setContextOpen(false)
     useSceneLotStore.getState().closeDrawer()
+    useSceneLotStore.getState().closeReview()
   }, [sceneId])
 
   const lotDrawerAllowed = contextDrawerAllowed && !isGuest
@@ -437,6 +441,23 @@ export function SceneShell() {
     if (!lotDrawerAllowed) useSceneLotStore.getState().closeDrawer()
   }, [lotDrawerAllowed])
   const closeLot = useCallback(() => useSceneLotStore.getState().closeDrawer(), [])
+
+  // Revue en série (20.12 lot C) : mêmes droits que le tiroir (ni invité, ni lecture seule, ni téléphone).
+  const reviewOpen = useSceneLotStore((s) => s.reviewOpen)
+  const reviewShown = reviewOpen && lotDrawerAllowed && storeHoldsScene
+  useEffect(() => {
+    if (!lotDrawerAllowed) useSceneLotStore.getState().closeReview()
+  }, [lotDrawerAllowed])
+  useEffect(() => {
+    if (reviewOpen) setContextOpen(false)
+  }, [reviewOpen])
+  // Déjà refermée par une vue choisie entre-temps : cette vue reste.
+  const closeReview = useCallback(() => {
+    if (!useSceneLotStore.getState().reviewOpen) return
+    selectView('script')
+  }, [selectView])
+  const openReview = useCallback(() => useSceneLotStore.getState().openReview(), [])
+  const reviewPending = useLotPendingCount(useOpenSceneLot())
   const openLot = useCallback(() => {
     setContextOpen(false)
     useSceneLotStore.getState().openDrawer()
@@ -534,12 +555,13 @@ export function SceneShell() {
     if (contextDrawerAllowed) list.push({ id: 'scene.context', label: 'Contexte', run: toggleContext })
     if (lotDrawerAllowed) {
       list.push({ id: 'scene.lot', label: LOT_LABELS.entry, shortcut: 'ctrl+shift+enter', run: openLot })
+      if (reviewPending > 0) list.push({ id: 'scene.lot-review', label: LOT_LABELS.reviewPalette, run: openReview })
     }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
     list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
-  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, lotDrawerAllowed, openLot, navigate])
+  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, lotDrawerAllowed, openLot, reviewPending, openReview, navigate])
 
   const binderProps = {
     scenes,
@@ -612,7 +634,7 @@ export function SceneShell() {
                     flex: 1,
                     minHeight: 0,
                     minWidth: 0,
-                    display: view === 'graphe' ? 'flex' : 'none',
+                    display: view === 'graphe' && !reviewShown ? 'flex' : 'none',
                   }}
                 >
                   <GraphEditor
@@ -621,14 +643,15 @@ export function SceneShell() {
                       currentEntry ? sceneIdFromFilename(currentEntry.filename) : (sceneId ?? undefined)
                     }
                     sceneViewBarSlot={viewBarSlot}
-                    sceneView={view}
+                    sceneView={reviewShown ? 'script' : view}
                     sceneReplyCount={replyCount}
                     onShowGraphView={showGraphView}
                     onDialogueListChanged={refreshBinder}
                     onActiveDialogueDeleted={leaveDeletedScene}
                   />
                 </div>
-                {view === 'script' && sceneId && (
+                {reviewShown && <SceneLotReview onClose={closeReview} />}
+                {view === 'script' && sceneId && !reviewShown && (
                   <ScriptView
                     sceneId={sceneId}
                     loaded={storeHoldsScene}
@@ -640,7 +663,7 @@ export function SceneShell() {
                     onOpenLot={lotDrawerAllowed ? openLot : undefined}
                   />
                 )}
-                {view === 'jouer' && sceneId && (
+                {view === 'jouer' && sceneId && !reviewShown && (
                   <PlayView
                     sceneId={sceneId}
                     loaded={storeHoldsScene}

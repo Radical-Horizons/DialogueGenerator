@@ -215,6 +215,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "20-13-reecrire-une-selection-fr135"
+notes = ["Depuis 20.12 lot C : la revue en série (SceneLotReview) n'a ni bouton « Réécrire » ni CTRL+K ; le board Lot les montre. Les y ajouter ici : CTRL+K sur une sélection de la réplique courante de la revue, et le bouton « Réécrire CTRL+K » du pied de revue."]
 
 [[entry]]
 id = 14

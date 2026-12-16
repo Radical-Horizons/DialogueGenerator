@@ -298,6 +298,7 @@ def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResp
         error=job.get("error"),
         model_id=job.get("model_id"),
         created_at=str(job.get("created_at") or ""),
+        stopped_at=job.get("stopped_at") or None,
         slots=[SceneSlotPayload(**slot) for slot in job.get("slots") or []],
         results=results,
         prompt_tokens=int(job.get("prompt_tokens") or 0),

@@ -174,6 +174,10 @@ class SceneLotJobResponse(BaseModel):
     error: Optional[str] = None
     model_id: Optional[str] = None
     created_at: str = ""
+    stopped_at: Optional[str] = Field(
+        None,
+        description="Heure de l'arrêt (interruption, redémarrage, fin, erreur) ; effacée à la reprise",
+    )
     slots: List[SceneSlotPayload] = Field(default_factory=list)
     results: Dict[str, SceneLotSlotResult] = Field(default_factory=dict)
     prompt_tokens: int = Field(0, description="Tokens de prompt estimés pour tout le lot, au lancement")

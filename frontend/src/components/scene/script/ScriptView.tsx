@@ -4,6 +4,8 @@
  * chemin vit dans `scriptPathStore`. Fil d'Ariane et « FIL ▾ » partent dans la barre de vue.
  * Lot B : TAB (aucun contrôle focalisé) mène à la suite vide suivante, les flèches parcourent
  * réponses et issues, CTRL+CLIC ouvre la réplique dans le graphe.
+ * Story 20.12 lot C : tant qu'une réplique du lot est À VALIDER, TAB (hors champ) mène à la
+ * suivante dans l'ordre du lot, par son plus court chemin ; sinon, à la suite vide suivante.
  * Story 20.10 : bandeau de lecture seule et chargement montés par `SceneShell` et partagés avec
  * la vue Graphe.
  */
@@ -18,7 +20,8 @@ import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { redesignAccent, redesignText } from '../../../theme/redesignTokens'
 import { ThreadLotEntry } from '../lot/ThreadLotEntry'
-import { useLotSlotMark } from '../lot/useSceneLot'
+import { useLotSlotMark, useOpenSceneLot } from '../lot/useSceneLot'
+import { LOT_LABELS, lotReviewQueue, nodeStatusMap } from '../lot/sceneLotModel'
 import {
   endingSlotKey,
   followStep,
@@ -29,6 +32,7 @@ import {
   resolveScriptPath,
   scriptCounters,
   scriptSlotKey,
+  shortestScriptPaths,
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
@@ -147,8 +151,49 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
     },
     [openSlots, currentSlotKey, sceneId, setPath],
   )
-  const jumpRef = useRef(jumpToSlot)
-  jumpRef.current = jumpToSlot
+
+  // Répliques du lot À VALIDER, dans l'ordre du lot (jamais en lecture seule).
+  const lotJob = useOpenSceneLot()
+  const graphNodes = useGraphStore((s) => s.nodes)
+  // TAB ne mène qu'aux répliques À VALIDER que le Script sait atteindre, dans l'ordre du lot.
+  const pendingLot = useMemo(() => {
+    if (readOnly || !lotJob) return { entries: [], paths: new Map() as ReturnType<typeof shortestScriptPaths> }
+    const paths = shortestScriptPaths(nodes)
+    const position = new Map(lotJob.slots.map((slot, i) => [slot.key, i]))
+    const entries = lotReviewQueue(lotJob, nodeStatusMap(graphNodes), new Set())
+      .filter((row) => row.status === 'pending' && paths.has(row.nodeId))
+      .map((row) => ({ position: position.get(row.slot.key) ?? 0, nodeId: row.nodeId }))
+    return { entries, paths }
+  }, [readOnly, lotJob, graphNodes, nodes])
+  // Curseur = rang dans l'ordre complet du lot : une réplique gardée ou rejetée ne le perd pas.
+  const [lotTabPosition, setLotTabPosition] = useState<number | null>(null)
+  const jumpToPending = useCallback(
+    (backwards: boolean): boolean => {
+      const { entries, paths } = pendingLot
+      if (entries.length === 0) return false
+      const target =
+        lotTabPosition === null
+          ? backwards ? entries[entries.length - 1] : entries[0]
+          : backwards
+            ? [...entries].reverse().find((e) => e.position < lotTabPosition) ?? entries[entries.length - 1]
+            : entries.find((e) => e.position > lotTabPosition) ?? entries[0]
+      setPath(sceneId, paths.get(target.nodeId) ?? [])
+      setTabTarget(null)
+      setLotTabPosition(target.position)
+      setPendingScroll(target.nodeId)
+      return true
+    },
+    [pendingLot, lotTabPosition, sceneId, setPath],
+  )
+  const tabJump = useCallback(
+    (backwards: boolean): boolean => (pendingLot.entries.length > 0 ? jumpToPending(backwards) : jumpToSlot(backwards)),
+    [pendingLot.entries.length, jumpToPending, jumpToSlot],
+  )
+  const jumpRef = useRef(tabJump)
+  jumpRef.current = tabJump
+  // La palette « Suite vide suivante » garde son sens, lot ou pas.
+  const slotJumpRef = useRef(jumpToSlot)
+  slotJumpRef.current = jumpToSlot
   // Au-delà des bouts de la chaîne d'un bloc (story 18.9), TAB garde son sens : la suite vide suivante.
   const chainBoundary = useCallback((backwards: boolean) => jumpRef.current(backwards), [])
 
@@ -180,7 +225,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   useEffect(() => {
     if (nextSlotRequests === servedRequests.current) return
     servedRequests.current = nextSlotRequests
-    jumpRef.current(false)
+    slotJumpRef.current(false)
   }, [nextSlotRequests])
 
   const follow = useCallback(
@@ -266,6 +311,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   }, [reading.blocks, ending])
 
   const lotEntry = onOpenLot ? <ThreadLotEntry onOpen={onOpenLot} /> : null
+  const tabHint = pendingLot.entries.length > 0 ? LOT_LABELS.threadKeysPending : LOT_LABELS.threadKeysSlot
 
   const npcs = sheet.npcs
   const isEmpty = reading.blocks.length === 0
@@ -392,12 +438,13 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
             )}
           </div>
         </div>
-        {threadInline && !isEmpty && <ScriptThreadAside entries={threadEntries} counters={counters} lotEntry={lotEntry} />}
+        {threadInline && !isEmpty && <ScriptThreadAside entries={threadEntries} counters={counters} lotEntry={lotEntry} tabHint={tabHint} />}
         {!threadInline && threadOpen && !isEmpty && (
           <ScriptThreadPopover
             entries={threadEntries}
             counters={counters}
             lotEntry={lotEntry}
+            tabHint={tabHint}
             onClose={closeThread}
             returnFocusRef={threadButtonRef}
           />

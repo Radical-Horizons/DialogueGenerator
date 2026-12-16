@@ -6,6 +6,9 @@
  * `writeSlotStore.applyLotArrival` (À VALIDER, une étape d'undo, option et provenance), une seule
  * fois, et seulement dans le dialogue du lot, ouvert. À l'ouverture d'une scène,
  * `resumeForDialogue` relit son lot, pose ce qui attend et reprend le suivi.
+ *
+ * Lot C : revue en série. La file se dérive du job et des nœuds (`lotReviewQueue`) ; le store ne
+ * garde que l'ouverture, la ligne courante (clé d'emplacement) et les rejets de la session.
  */
 import { create } from 'zustand'
 import {
@@ -41,7 +44,10 @@ import {
   DEFAULT_LOT_SETTINGS,
   depthApplies,
   lotPhase,
+  lotReviewQueue,
   lotSlotChoiceKey,
+  nextPending,
+  nodeStatusMap,
   scopeAvailable,
   type LotAnchor,
   type LotSettings,
@@ -73,6 +79,12 @@ interface SceneLotState {
   marksVisible: boolean
   /** Lecture seule : le lot se suit (barre d'état) sans qu'aucun résultat soit posé. */
   readOnly: boolean
+  /** Revue en série ouverte (mode de la scène, par-dessus la vue). */
+  reviewOpen: boolean
+  /** Ligne courante de la revue (clé d'emplacement) ; `null` = revue terminée. */
+  reviewCurrent: string | null
+  /** Emplacements rejetés pendant cette session (leur nœud est parti) : lignes REJETÉE. */
+  reviewRejected: Set<string>
 
   openDrawer: () => void
   closeDrawer: () => void
@@ -86,8 +98,15 @@ interface SceneLotState {
   resume: () => Promise<void>
   abandon: () => Promise<void>
   resumeForDialogue: (dialogueId: string, options?: { readOnly?: boolean }) => Promise<void>
+  /** Ouvre la revue sur la première réplique À VALIDER ; ferme le tiroir. */
+  openReview: () => void
+  closeReview: () => void
+  setReviewCurrent: (slotKey: string | null) => void
+  markReviewRejected: (slotKey: string) => void
   reset: () => void
 }
+
+const EMPTY_REVIEW = { reviewOpen: false, reviewCurrent: null, reviewRejected: new Set<string>() }
 
 let previewSeq = 0
 let pollGeneration = 0
@@ -285,9 +304,11 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
     pollError: null,
     marksVisible: true,
     readOnly: false,
+    ...EMPTY_REVIEW,
 
     openDrawer: () => {
-      set({ drawerOpen: true, launchError: null })
+      // Un seul des deux à la fois : le tiroir remplace la revue (board `Lot`).
+      set({ drawerOpen: true, launchError: null, reviewOpen: false })
       if (lotPhase(get().job) === 'setup') void get().refreshPreview()
     },
     closeDrawer: () => set({ drawerOpen: false }),
@@ -405,7 +426,7 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       try {
         await abandonSceneLot(job.job_id)
         pollGeneration += 1
-        set({ job: null, pollError: null, launchError: null })
+        set({ job: null, pollError: null, launchError: null, ...EMPTY_REVIEW, reviewRejected: new Set() })
         void get().refreshPreview()
       } catch (error) {
         set({ pollError: getErrorMessage(error) })
@@ -425,6 +446,8 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
           launchError: null,
           pollError: null,
           anchor: null,
+          ...EMPTY_REVIEW,
+          reviewRejected: new Set(),
         })
       }
       try {
@@ -439,6 +462,20 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
         // Lot inconnu ou serveur absent : rien à reprendre.
       }
     },
+
+    openReview: () => {
+      const { job, readOnly } = get()
+      if (!job || readOnly) return
+      const queue = lotReviewQueue(job, nodeStatusMap(useGraphStore.getState().nodes), get().reviewRejected)
+      const first = nextPending(queue, -1, 1)
+      set({ reviewOpen: true, drawerOpen: false, reviewCurrent: first < 0 ? null : queue[first].slot.key })
+    },
+
+    closeReview: () => set({ reviewOpen: false }),
+
+    setReviewCurrent: (reviewCurrent) => set({ reviewCurrent }),
+
+    markReviewRejected: (slotKey) => set((state) => ({ reviewRejected: new Set(state.reviewRejected).add(slotKey) })),
 
     reset: () => {
       pollGeneration += 1
@@ -459,6 +496,8 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
         pollError: null,
         marksVisible: true,
         readOnly: false,
+        ...EMPTY_REVIEW,
+        reviewRejected: new Set(),
       })
     },
   }

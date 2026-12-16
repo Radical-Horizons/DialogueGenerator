@@ -20,6 +20,7 @@ import {
 } from '../api/sceneLots'
 import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
+import { rejectNode as rejectNodeApi } from '../api/graph'
 
 vi.mock('../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),
@@ -34,6 +35,18 @@ vi.mock('../api/sceneLots', () => ({
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
   createGenerateNodeJob: vi.fn(),
+}))
+
+vi.mock('../api/graph', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/graph')>()),
+  acceptNode: vi.fn().mockResolvedValue({}),
+  rejectNode: vi.fn().mockResolvedValue({}),
+}))
+
+vi.mock('../api/llmUsage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/llmUsage')>()),
+  postOptionKept: vi.fn().mockResolvedValue(undefined),
+  markNodeDeleted: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../api/costs', () => ({
@@ -439,5 +452,77 @@ describe('sceneLotStore — revue (cible par clé, accusé, aperçu, appel en co
     expect(useSceneLotStore.getState().job?.job_id).toBe('lot-1')
     expect(node('lot-a')).toBeUndefined()
     expect(acknowledgeSceneLotResults).not.toHaveBeenCalled()
+  })
+})
+
+describe('sceneLotStore — revue en série (lot C)', () => {
+  async function poseLot() {
+    vi.mocked(getSceneLotForDialogue).mockResolvedValue(job())
+    useSceneLotStore.setState({ dialogueId: null })
+    await act(async () => {
+      await useSceneLotStore.getState().resumeForDialogue(SCENE)
+    })
+    await flush()
+  }
+
+  it('ouvrir : première À VALIDER, tiroir fermé ; fermer garde la marque des rejets', async () => {
+    await poseLot()
+    useSceneLotStore.setState({ drawerOpen: true })
+    act(() => useSceneLotStore.getState().openReview())
+    expect(useSceneLotStore.getState()).toMatchObject({ reviewOpen: true, drawerOpen: false, reviewCurrent: 'START|0|-' })
+    act(() => useSceneLotStore.getState().markReviewRejected('START|0|-'))
+    act(() => useSceneLotStore.getState().closeReview())
+    expect(useSceneLotStore.getState().reviewOpen).toBe(false)
+    expect(useSceneLotStore.getState().reviewRejected.has('START|0|-')).toBe(true)
+    // Le tiroir remplace la revue.
+    act(() => useSceneLotStore.getState().openReview())
+    act(() => useSceneLotStore.getState().openDrawer())
+    expect(useSceneLotStore.getState().reviewOpen).toBe(false)
+  })
+
+  it('lecture seule ou sans lot : pas de revue', async () => {
+    act(() => useSceneLotStore.getState().openReview())
+    expect(useSceneLotStore.getState().reviewOpen).toBe(false)
+    await poseLot()
+    useSceneLotStore.setState({ readOnly: true })
+    act(() => useSceneLotStore.getState().openReview())
+    expect(useSceneLotStore.getState().reviewOpen).toBe(false)
+  })
+
+  it('reset et autre dialogue vident la revue', async () => {
+    await poseLot()
+    act(() => useSceneLotStore.getState().openReview())
+    act(() => useSceneLotStore.getState().markReviewRejected('START|1|-'))
+    vi.mocked(getSceneLotForDialogue).mockResolvedValue(null as never)
+    await act(async () => {
+      await useSceneLotStore.getState().resumeForDialogue('autre')
+    })
+    expect(useSceneLotStore.getState()).toMatchObject({ reviewOpen: false, reviewCurrent: null })
+    expect(useSceneLotStore.getState().reviewRejected.size).toBe(0)
+  })
+
+  it('rejectReply : la réplique part avec ses options, la réponse redevient à écrire', async () => {
+    await poseLot()
+    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
+    let removed = false
+    await act(async () => {
+      removed = await useWriteSlotStore.getState().rejectReply('lot-a')
+    })
+    expect(removed).toBe(true)
+    expect(node('lot-a')).toBeUndefined()
+    expect(startChoices()[0].targetNode).toBeUndefined()
+    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeUndefined()
+  })
+
+  it('rejectReply refusé par le serveur : rien ne part', async () => {
+    await poseLot()
+    vi.mocked(rejectNodeApi).mockRejectedValueOnce(new Error('500'))
+    let removed = true
+    await act(async () => {
+      removed = await useWriteSlotStore.getState().rejectReply('lot-a')
+    })
+    expect(removed).toBe(false)
+    expect(node('lot-a')?.data?.status).toBe('pending')
+    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
   })
 })

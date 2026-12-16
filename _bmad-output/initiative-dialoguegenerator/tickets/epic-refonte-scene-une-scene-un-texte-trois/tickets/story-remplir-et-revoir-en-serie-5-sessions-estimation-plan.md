@@ -1,10 +1,10 @@
 ---
-title: 'Story 20.12 lot B — tiroir Lot : réglage, en cours, interrompu, terminé ; application au fil de l''eau et reprise'
+title: 'Story 20.12 lot C — revue en série des répliques du lot (J/K/G/R, TAB, correction au clic), e2e sur client factice, README § 13'
 type: feature
 ticket: 12
 created: '2026-12-16'
-status: in-progress
-baseline_revision: 1727f30f2eb5db2c12ff7bb810584eea38387d34
+status: done
+baseline_revision: 3592e09f3ab6416dcfa27374bd5b954eab226e50
 route: full
 route_source: auto
 risk: medium
@@ -25,11 +25,136 @@ context:
 
 **Traces:** R20 (parent R141)
 
+**Problem:** Un lot pose des dizaines de répliques À VALIDER (105 sur le forgeron) ; l'auteur ne peut les valider qu'une à une, en les cherchant dans le Script ou le graphe.
+
+**Approach:** Revue en série du board `Lot` (état « INTERROMPU + REVUE ») : un mode de la scène qui remplace la vue par la réplique courante du lot (contexte du parent, réplique et réponses corrigeables au clic) et le Fil par la file des répliques du lot ; J / K parcourent, G garde, R rejette, TAB va à la suivante À VALIDER ; entrées depuis le tiroir, le Fil, la barre d'état et la palette. E2E du lot entier sur client factice ; README § 13 coché.
+
+## Boundaries & Constraints
+
+**Always:**
+- File de revue = les emplacements du job dans l'ordre du lot dont le résultat `ok` a son nœud dans le document ouvert, plus ceux rejetés pendant cette revue ; état par nœud : `pending` = À VALIDER, `accepted` = GARDÉE, rejetée = REJETÉE (mémoire de session ; au rechargement la ligne disparaît, son résultat est déjà acquitté). Pendant un lot en cours, les arrivées rejoignent la file.
+- Garder = `writeSlotStore.keepOption` (validation + `option-kept`). Rejeter = la réplique entière part (options comprises) par `rejectNode` : l'emplacement redevient une suite à écrire. Après G ou R, la courante passe à la suivante À VALIDER (en boucle) ; plus aucune : écran « REVUE TERMINÉE » avec les comptes.
+- Touches hors champ de texte, sans CTRL/ALT/MÉTA : J suivante, K précédente, G garder, R rejeter, TAB suivante À VALIDER, MAJ+TAB précédente À VALIDER ; ÉCHAP (hors champ) ou « Revenir au script » ferment la revue sur la vue Script. Boutons « Garder G », « Rejeter R », « ‹ K », « J › » ; clic sur une ligne de la file = courante.
+- Correction au clic : réplique (`DialogueLineField`) et texte des réponses (`DialogueChoiceField`) s'écrivent sur place comme dans le Script (sauvegarde au fil de la saisie, undo du store) ; mention « Clic dans le texte pour corriger ».
+- Contexte de la courante : fin de la réplique parente, locuteur et texte de la réponse suivie, test et issue s'il y en a, chemin « TITRE › RÉPONSE 02 · ISSUE », position « 03 / 12 », barre gardées / rejetées, heure d'arrivée (« GÉNÉRÉE PAR LE LOT À 11:24 », `finished_at`).
+- Entrées : tiroir (lot interrompu ou terminé avec des À VALIDER : « Revoir en série › »), Fil du Script (lot avec des À VALIDER : « n répliques à valider — revoir en série › »), barre d'état (lot terminé avec des À VALIDER : « REVOIR »), palette. Ouvrir la revue ferme le tiroir ; CTRL+MAJ+↵ en revue ouvre le tiroir et ferme la revue (board).
+- TAB dans le Script (décision de l'auteur, 2026-12-16 : le board) : tant qu'une réplique du lot est À VALIDER, TAB hors champ va à la suivante À VALIDER dans l'ordre du lot (le Script suit son chemin, `shortestScriptPaths`), MAJ+TAB à la précédente ; sans réplique à valider, TAB reprend « suite vide suivante ». L'aide du Fil dit « TAB · À VALIDER SUIVANTE » dans ce cas. Consigne de l'auteur : toujours l'option la plus ambitieuse, jamais une version réduite.
+- Invité, lecture seule, téléphone (`compact`) : pas de revue (pas d'entrée).
+- Heure dans les libellés d'interruption : « Interrompu par l'auteur à 11:24. », « Interrompu par un redémarrage du serveur à 11:24. » ; le serveur pose `stopped_at` sur le job (annulation, redémarrage, fin, erreur), effacé à la reprise.
+- Libellés réunis dans `LOT_LABELS` (termes techniques usuels, consigne de l'auteur) ; board `Lot` et README alignés. Changés par rapport au board : « FILE DE REVUE — n » → « RÉPLIQUES DU LOT — n » ; « J / K · PASSER » → « J / K · SUIVANTE / PRÉCÉDENTE » ; « REJETÉE — L'EMPLACEMENT REDEVIENT À ÉCRIRE » → « REJETÉE — SUITE À ÉCRIRE » ; « TOUT EST REVU » → « REVUE TERMINÉE » ; « Les répliques du lot sont revues. Celles gardées font partie de la scène ; les emplacements rejetés redeviennent des suites à écrire. » → « Les répliques gardées sont dans la scène ; les rejetées redeviennent des suites à écrire. ». Gardés : « REVUE EN SÉRIE », « Revoir en série › », « Garder », « Rejeter », « Revenir au script », « Clic dans le texte pour corriger », « À VALIDER », « GARDÉE ».
+
+**Never:**
+- Réécrire CTRL+K (story 20.13, pas livrée) : aucun bouton ni raccourci dans la revue ; note posée sur 20.13 pour l'y ajouter.
+- Changer le Garder / Rejeter des options sur place (20.11 lot C), la barre de sélection multiple, `BatchGenerateFromNodesModal`, les routes du lot hors `stopped_at`.
+- Persister l'état « rejetée » ; écrire le document côté serveur ; appel LLM réel en test.
+
+## I/O & Edge-Case Matrix
+
+| ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----|----------|--------------|---------------------------|----------------|
+| R20 | Ouvrir la revue | lot terminé, 3 répliques posées À VALIDER | file de 3, courante = 1re À VALIDER, « 01 / 03 » | aucune posée : pas d'entrée |
+| R20 | Garder | G sur la courante | nœud `accepted`, ligne GARDÉE, courante = suivante À VALIDER | échec de validation : reste À VALIDER, message |
+| R20 | Rejeter | R | nœud retiré, réponse du parent rouverte (suite à écrire), ligne REJETÉE | échec : rien retiré, message |
+| R20 | Parcourir | J / K / TAB / MAJ+TAB / clic file | J, K bornés ; TAB saute aux À VALIDER | aucune À VALIDER : TAB sans effet |
+| R20 | Correction | clic dans la réplique, frappe | texte écrit dans le store, J/K/G/R inertes dans le champ | — |
+| R20 | Lot en cours | arrivée pendant la revue | ajoutée en fin de file, courante inchangée | — |
+| R20 | Interruption | lot annulé à 11:24 | « Interrompu par l'auteur à 11:24. » | `stopped_at` absent : sans heure |
+| R20 | TAB au Script | lot avec 2 À VALIDER, aucun champ ouvert | TAB va à la 1re puis la 2e (bloc amené en vue), MAJ+TAB revient ; plus d'À VALIDER : suite vide suivante | — |
+| R20 | Invité / téléphone | — | aucune entrée vers la revue | — |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `frontend/src/store/sceneLotStore.ts` -- ajouter `reviewOpen`, `reviewCurrent` (clé d'emplacement), `reviewRejected` (Set de clés) et `openReview` / `closeReview` / `setReviewCurrent` / `markReviewRejected` ; `reset` et `resumeForDialogue` (autre dialogue) les vident.
+- `frontend/src/components/scene/lot/sceneLotModel.ts` -- `LOT_LABELS` (libellés de la revue, heure d'interruption), fonction pure `lotReviewQueue(job, nodesById, rejected)` → lignes `{slot, nodeId, status}` et `nextPending(queue, from, dir)`.
+- `frontend/src/store/writeSlotStore.ts:1609` (`keepOption`), `:1636` (`rejectOption`) -- garder tel quel ; ajouter `rejectReply(nodeId)` (abandonne variante et options puis `rejectNode`) pour Rejeter de la revue.
+- `frontend/src/components/scene/DialogueLineField.tsx`, `DialogueChoiceField.tsx` -- champs réutilisés (variante `script`).
+- `frontend/src/components/scene/script/scriptKeyboard.ts` (`isControlFocused`, `isModalOpen`) -- garde des touches.
+- `frontend/src/components/scene/shell/SceneShell.tsx:606-653` (zone de vue : graphe masqué, `ScriptView`, `PlayView`), palette `:457-497`, raccourcis `:266-316` -- monter `SceneLotReview` à la place de la vue quand `reviewOpen` (graphe masqué mais monté).
+- `frontend/src/components/scene/lot/SceneLotDrawer.tsx:620-635` (interruption), `ThreadLotEntry.tsx`, `SceneLotStatus.tsx` -- entrées et heure.
+- `frontend/src/utils/scriptPath.ts` (`pad2`, `SCRIPT_OUTCOME_LABELS`, `scriptTitleFallback`), `components/shared/DialogueLineText` -- lecture du contexte.
+- `api/services/in_memory_batch_job_manager.py` (`_load` :107, `cancel_job` :167, `complete` :243, `prepare_resume` :222) -- `stopped_at` ; `api/schemas/scene_lot.py:176`, `api/routers/scene_lots.py:276-300` -- l'exposer.
+- `e2e/helpers/writeSlotJob.ts` (`singleNodeResult`), `e2e/helpers.ts` (`seedDocumentWithRetry`, `gotoSceneGraphAndWaitForDocument`) -- client factice du lot à écrire dans `e2e/helpers/sceneLot.ts`.
+- `docs/design/refonte-scene/README.md` § 8 (raccourcis de la revue) et § 13 (lignes 20.12), `Lot.dc.html` (libellés).
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] `api/services/in_memory_batch_job_manager.py`, `api/schemas/scene_lot.py`, `api/routers/scene_lots.py`, `tests/api/test_scene_lots.py` -- `stopped_at` posé, exposé, effacé à la reprise.
+- [x] `sceneLotModel.ts` (+ tests) -- file de revue, suivante À VALIDER, libellés, heure d'interruption.
+- [x] `sceneLotStore.ts`, `writeSlotStore.ts` (+ tests) -- état de la revue, `rejectReply`.
+- [x] `frontend/src/components/scene/lot/SceneLotReview.tsx` (nouveau, + `SceneLotReview.test.tsx`) -- réplique courante, file, touches, boutons, fin de revue.
+- [x] `SceneShell.tsx`, `SceneLotDrawer.tsx`, `ThreadLotEntry.tsx`, `SceneLotStatus.tsx` (+ tests existants étendus) -- montage, entrées, heure, invité/téléphone.
+- [x] `ScriptView.tsx` (+ `ScriptView.test.tsx`), `ScriptThread.tsx` -- TAB / MAJ+TAB vers les À VALIDER du lot, aide du Fil.
+- [x] `e2e/helpers/sceneLot.ts`, `e2e/scene-lot.spec.ts` -- tiroir, lancement, arrivées posées À VALIDER, revue (J, G, R, TAB, correction au clic), relu par GET.
+- [x] `README.md` § 8 et § 13, `Lot.dc.html`, `CLAUDE.md` (fait « Tiroir Lot »), `deferred-work.md` (retirer le lot C) ; note sur 20.13.
+
+**Acceptance Criteria:**
+- R20: WHEN the author opens the review after a lot, the system shall show the lot's placed replies in lot order with their state, the first À VALIDER being current.
+- R20: WHEN the author presses G or R outside a text field, the system shall keep or reject the current reply and move to the next À VALIDER.
+- R20: WHILE a text field of the review is open, the system shall ignore J, K, G, R and TAB as review keys.
+
+## Implementation Notes
+
+- **Serveur** : `stopped_at` (ISO UTC) posé par `_load` (actif → interrompu), `cancel_job`, `complete` (seulement s'il manque : l'heure d'une annulation survit à l'appel en vol qui finit ensuite) et `abandon` ; remis à `None` à l'enregistrement et par `prepare_resume`. Exposé par `SceneLotJobResponse.stopped_at`. Tests : annulation (heure gardée après la fin de l'appel), redémarrage puis reprise (effacée), fin.
+- **Modèle** : `lotReviewQueue`, `nextPending`, `nodeStatusMap`, `clockOf`, `interruptionReason` (`sceneLotModel.ts`) ; `byHand`/`byRestart` deviennent des fonctions de l'heure. Libellés de la revue dans `LOT_LABELS` (`reviewDoneHeader` pour « REVUE TERMINÉE », `doneHeader` reste « LOT TERMINÉ »).
+- **Store** : `reviewOpen`, `reviewCurrent`, `reviewRejected` + `openReview` (ferme le tiroir, refusé en lecture seule ou sans lot), `closeReview`, `setReviewCurrent`, `markReviewRejected` ; `openDrawer` ferme la revue (d'où CTRL+MAJ+↵) ; `reset`, `abandon` et `resumeForDialogue` (autre dialogue) vident. `writeSlotStore.rejectReply(nodeId)` → `rejectNode`, puis variante et options oubliées si le nœud est parti ; vrai/faux.
+- **Composant** : `SceneLotReview` (bandeau du lot, en-tête position · barre gardées/rejetées · chemin, contexte parent + réponse suivie + puces + issue, réplique et réponses sur place via `DialogueLineField` / `DialogueChoiceField` variante script, ligne rejetée relue depuis la réponse du lot à 45 %, file de 220 px, pied Garder G / Rejeter R / ‹ K / J ›). G vérifie que le nœud n'est plus `pending` après `keepOption` (qui avale ses erreurs) : sinon message et rien ne bouge.
+- **SceneShell** : revue montée à la place de Script / Jouer et du volet graphe (affiché `none`, `sceneView='script'`), seulement si `lotDrawerAllowed` ; `switchView` la ferme ; ÉCHAP / « Revenir au script » → `closeReview` + `selectView('script')` ; changement de scène et perte du droit la ferment ; commande de palette « Revoir en série » s'il reste des À VALIDER.
+- **Entrées** : tiroir (`lot-review`, interrompu ou terminé), Fil (`script-thread-lot-review`, tout lot avec À VALIDER), barre d'état (`scene-lot-status-review`, lot terminé).
+- **Script** : TAB / MAJ+TAB hors champ vers les À VALIDER du lot dans son ordre (atteignables par `shortestScriptPaths`, en boucle), sinon suite vide suivante ; la palette « Suite vide suivante » garde `jumpToSlot`. Aide du Fil : `tabHint`.
+- **E2E** : `e2e/helpers/sceneLot.ts` (routes `scene-lots` simulées : aperçu, lancement en cours, premier suivi = 1 résultat, suivant = terminé, accusé `applied`), `e2e/scene-lot.spec.ts` (tiroir → lancement → 3 À VALIDER → « Revoir en série › » → J, K, TAB, MAJ+TAB, correction au clic, G, R, G → « REVUE TERMINÉE » → ÉCHAP → document relu par GET).
+- **Docs** : README § 8 (ligne Revue en série) et § 13 (deux lignes 20.12 avec la spec), `Lot.dc.html` (libellés, heure d'arrêt, rendu vérifié en headless sans erreur console), `CLAUDE.md` (fait « Revue en série »), `deferred-work.md` (lot C retiré), note sur 20.13 (Réécrire CTRL+K de la revue) via `tickets.py note`.
+- **Écart au board assumé** : « Réécrire CTRL+K » reste dessiné sur le board `Lot` mais n'est pas implémenté (frozen intent : 20.13).
+
+## Plan Change Log
+
+## Review Triage Log
+
+Passe 1 (lentille `quick`) — 0 high, 4 medium, 2 low, 1 false.
+
+| # | Constat | Verdict | Route | Preuve / action |
+|---|---|---|---|---|
+| 1 | « Aller à » (révélation du graphe, CTRL+CLIC, G de Jouer) pendant la revue : `selectView` change la vue sans fermer la revue, rien ne se voit, puis la fermeture force le Script | medium | patch | `SceneShell.tsx:231-251` : seule `switchView` ferme la revue. Correctif : `selectView` ferme la revue ; la fermeture ne réécrase pas une vue choisie entre-temps |
+| 2 | Seules des répliques À VALIDER jamais atteintes : TAB du Script ne fait rien, aide « À VALIDER SUIVANTE » | medium | patch | `ScriptView.tsx:158-184` : `tabJump` teste `pendingLotNodes.length`, `jumpToPending` filtre les atteignables et rend `false`. Correctif : liste calculée sur les atteignables |
+| 3 | TAB repart de la première À VALIDER après une validation faite ailleurs | low | patch | curseur = id de nœud, `indexOf` = -1 une fois le nœud gardé. Correctif direct : curseur = rang dans l'ordre du lot |
+| 4 | Réponse suivie retrouvée par l'index quand `choice_key` ne la trouve plus | medium | patch | `SceneLotReview.tsx:630` ; règle « jamais par l'index » (lot B, #1). Correctif : réponse dite absente |
+| 5 | TAB n'aille pas à la suivante quand un bouton de la revue a le focus | false | rejeté | Même règle que le Script (README § 8 : TAB n'appartient à la vue que sans contrôle focalisé) ; sinon un clavier ne pourrait plus atteindre les boutons de la revue (piège de focus) |
+| 6 | Heure d'arrêt par redémarrage = heure de relance | medium | patch | `_load` pose `_stopped_now()` au démarrage ; le libellé affirme l'heure de l'arrêt. Correctif : dernier `finished_at` des résultats |
+| 7 | Une arrivée de reprise (emplacement d'abord en erreur) s'insère au milieu de la file, pas en fin | low | rejeté | File dans l'ordre du lot (règle Always) ; cas rare (erreur puis reprise) ; la courante est suivie par sa clé et ne bouge pas |
+
+## Design Notes
+
+**Revue = mode de la scène, pas une vue.** L'adresse garde `vue=script|graphe` ; la revue se pose par-dessus la zone de vue (graphe toujours monté), sans entrée d'historique, comme le tiroir. Sa fermeture mène au Script (« Revenir au script »).
+
+**File dérivée, jamais stockée.** `lotReviewQueue` relit job + nœuds à chaque rendu : un nœud gardé ailleurs (Script, carte) passe GARDÉE ici sans synchronisation ; seule la marque « rejetée » vit dans le store, faute de nœud.
+
+## Verification
+
+**Commands:**
+- `node scripts/getPythonPath.js -m pytest tests/api/test_scene_lots.py -q` -- expected: vert
+- `cd frontend && npx vitest run src/components/scene/lot src/store/sceneLotStore.test.ts src/components/scene/shell/SceneShell.test.tsx src/components/scene/shell/SceneStatusBar.test.tsx --reporter=dot` -- expected: vert
+- `npx playwright test e2e/scene-lot.spec.ts` -- expected: vert
+- `npm --prefix frontend run typecheck`, `npm --prefix frontend run lint`, `npm run test:premerge` -- expected: zéro erreur, vert
+
+**Manual checks:**
+- Captures headless (client factice) : revue ouverte sur des répliques posées par un lot, garder, rejeter, revue terminée.
+
+## Prior builds
+
+### Lot B — tiroir Lot (PR #194)
+
+
+#### Intent
+
+**Traces:** R20 (parent R141)
+
 **Problem:** Le lot serveur par emplacement (lot A, PR #193) n'a ni client ni interface : l'auteur ne peut ni voir ce qu'un lot écrirait et coûterait, ni le lancer, ni le suivre, ni retrouver ses répliques après avoir fermé l'app.
 
 **Approach:** Tiroir Lot du board `Lot` (états réglage, en cours, interrompu, terminé) sur les routes `…/graph/scene-lots` ; un store de lot qui suit le job, pose chaque résultat `ok` au fil de l'eau par `applyGenerateNodeResponse` (À VALIDER), de façon idempotente, et se reprend au chargement de la scène ; entrées « Générer en lot › », « n SUITES À ÉCRIRE », CTRL+MAJ+↵ ; LOT dans la barre d'état ; emplacements du lot marqués dans le Script.
 
-## Boundaries & Constraints
+#### Boundaries & Constraints
 
 **Always:**
 - Tiroir temporaire de 380 px, même famille que Contexte (`useModalDrawer`, ÉCHAP ferme, un seul tiroir ou popover de barre d'état ouvert) ; libellés, ordre et états du board `Lot` (la maquette prime ; un écart manifestement meilleur se signale). Libellés revus par l'auteur après approbation (2026-12-16) : termes techniques usuels plutôt que formules imagées ; liste dans `sceneLotModel.ts`.
@@ -52,7 +177,7 @@ context:
 - Taux de change dans le front ; nouvelle copie de la constante `0.92` côté serveur.
 - Aucun appel LLM réel en test.
 
-## I/O & Edge-Case Matrix
+#### I/O & Edge-Case Matrix
 
 | ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----|----------|--------------|---------------------------|----------------|
@@ -66,9 +191,8 @@ context:
 | R20 | Autre scène ouverte | résultats arrivés pendant qu'une autre scène est chargée | rien posé ailleurs ; posés à la réouverture | — |
 | R20 | Invité / téléphone | — | ni tiroir ni raccourci | — |
 
-</frozen-after-approval>
 
-## Code Map
+#### Code Map
 
 - `api/routers/scene_lots.py` (`_job_response` :276, création :510-690, `_run_scene_lot` :351) et `api/schemas/scene_lot.py` (`SceneLotJobResponse` :153) -- ajouter au job, persistés à la création, `prompt_tokens`, `completion_tokens`, `estimated_cost_eur`, et calculé `spent_cost_eur` (Σ `cost_usd` × taux) ; taux importé de `api/routers/graph_cost.py:54` (déjà importé par scene_lots).
 - `api/services/scene_lot_job_manager.py` -- stockage du job (champs ajoutés au dict).
@@ -85,7 +209,7 @@ context:
 - `frontend/src/utils/budgetReached.ts:34`, `BudgetReachedNotice` -- refus 429.
 - `docs/design/refonte-scene/Lot.dc.html` (`compute`, filtre « jamais atteintes »), `docs/design/refonte-scene/README.md` § 6.
 
-## Tasks & Acceptance
+#### Tasks & Acceptance
 
 **Execution:**
 - [x] `api/schemas/scene_lot.py`, `api/routers/scene_lots.py` -- totaux estimés persistés et dépense en euros sur le job -- le tiroir garde son « SUR » après rechargement sans taux front.
@@ -104,18 +228,18 @@ context:
 - R20: WHILE a lot runs, the system shall keep the scene editable and show its progress in the status bar.
 - R20: IF the author leaves and reopens the scene, THEN the system shall show the lot and place each unplaced `ok` result exactly once.
 
-## Implementation Notes
+#### Implementation Notes
 
 - Le serveur énumère les emplacements depuis `dialogue_nodes` et lit `nextNode` et `intendedEnd`, que `serializeDialogueNodesForApi` ne garde pas : le lot envoie `serializeSceneLotNodes`.
 - CTRL+↵ de l'emplacement à écrire arrêtait aussi CTRL+MAJ+↵ (`stopPropagation`) : il ignore désormais MAJ.
 - Les tokens engagés du lot sont une proportion de l'estimation (le job ne garde pas les tokens réels) ; noté dans `deferred-work.md`.
 
-## Plan Change Log
+#### Plan Change Log
 
 - 2026-12-16 — Libellé de section « CE QUI PARTIRA » remplacé par « ESTIMATION » (décision de l'auteur après approbation) : constante, tests, board `Lot` et README.
 - 2026-12-16 — Consigne de l'auteur sur les libellés : termes techniques clairs et usuels plutôt que formules imagées (« Générer en lot », « suites générées », « Reprendre : k suites restantes », « FILTRES », « RÉPLIQUES PARENTES », « AFFICHER DANS LE SCRIPT »…) ; termes établis gardés (SUITE À ÉCRIRE, À VALIDER, RÉPONSE VIDE, JAMAIS ATTEINTE, LOT). Tous réunis dans `LOT_LABELS` ; board `Lot` et README alignés.
 
-## Review Triage Log
+#### Review Triage Log
 
 Passe 1 (lentille `quick`) — 0 high, 5 medium, 3 low, 1 false, 1 hors code (libellés).
 
@@ -132,7 +256,7 @@ Passe 1 (lentille `quick`) — 0 high, 5 medium, 3 low, 1 false, 1 hors code (li
 | 9 | Le sélecteur de modèle du tiroir change le modèle de l'app | false | rejeté | Le modèle d'une génération est le modèle courant (`useLLMStore`), le même que change le popover MODÈLE de la barre d'état ; il n'existe pas de modèle propre au lot |
 | 10 | Libellés du bloc figé changés après approbation | — | plan | Changements demandés par l'auteur après approbation (« ESTIMATION », consigne « mots techniques clairs ») ; bloc figé mis à jour en conséquence, aucun code touché |
 
-## Design Notes
+#### Design Notes
 
 **Pourquoi le store de lot garde lui-même l'idempotence.** `applyGenerateNodeResponse` ajoute sans vérifier. Le store de lot tient l'ensemble des clés posées pour le job et, avant chaque pose, vérifie que l'id du nœud n'existe pas et que la cible est encore ouverte (`resolveTargetIndex`, la même garde que l'emplacement) ; il ne dépend donc d'aucun état persisté côté front : au rechargement, un résultat déjà posé a son nœud dans le document.
 
@@ -140,7 +264,7 @@ Passe 1 (lentille `quick`) — 0 high, 5 medium, 3 low, 1 false, 1 hors code (li
 
 **Libellés en discussion.** Le titre de section « CE QUI PARTIRA » est en cours de discussion avec l'auteur (« Prompt » proposé) : il vit dans une seule constante exportée (`sceneLotModel.ts`), utilisée par le tiroir et ses tests, pour qu'un changement ne touche qu'une ligne. Tous les libellés du tiroir et de la barre LOT sont regroupés dans ce même module.
 
-## Verification
+#### Verification
 
 **Commands:**
 - `node scripts/getPythonPath.js -m pytest tests/api/test_scene_lots.py tests/services/test_scene_slots.py -q` -- expected: vert
@@ -151,7 +275,6 @@ Passe 1 (lentille `quick`) — 0 high, 5 medium, 3 low, 1 false, 1 hors code (li
 **Manual checks:**
 - Preuve navigateur (`dialogue-generator-dev-sans-llm`) : tiroir en réglage sur le forgeron, lot lancé (client factice), barre LOT, interrompu, marques du Script ; captures.
 
-## Prior builds
 
 ### Lot A — lot serveur par emplacement (PR #193)
 
