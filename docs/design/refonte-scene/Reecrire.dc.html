@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Réécrire une phrase</title>
+<title>Réécrire une sélection</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -169,16 +169,16 @@
                   <p style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-size: 19px; line-height: 1.6; color: {{t.dia}}">Ha. Vos mots ont la précision d'une lime fine. <span style="background: {{selTint}}; padding: 3px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone"><sc-for list="{{dsegs}}" as="d" hint-placeholder-count="3"><sc-if value="{{d.keep}}" hint-placeholder-val="{{true}}"><span>{{d.t}}</span></sc-if><sc-if value="{{d.isDel}}" hint-placeholder-val="{{false}}"><del style="color: {{t.muted}}; text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.5); text-decoration-thickness: 1px">{{d.t}}</del></sc-if><sc-if value="{{d.isIns}}" hint-placeholder-val="{{false}}"><ins style="margin-left: {{d.ml}}; padding: 2px 1px; color: {{t.strong}}; background: rgba(79, 127, 255, 0.2); text-decoration: underline; text-decoration-color: {{t.accent}}; text-decoration-thickness: 1.5px; text-underline-offset: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone">{{d.t}}</ins></sc-if><sc-if value="{{d.isAcc}}" hint-placeholder-val="{{false}}"><span style="color: {{t.genText}}; background: {{t.gen}}; padding: 2px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone">{{d.t}}</span></sc-if></sc-for></span></p>
 
                   <sc-if value="{{showCard}}" hint-placeholder-val="{{true}}">
-                    <div role="dialog" aria-label="Demander à l'IA sur la sélection" style="margin: 9px -14px 0; background: {{t.card}}; border: 1px solid {{t.chip}}; border-radius: 8px">
+                    <div role="dialog" aria-label="Réécrire la sélection" style="margin: 9px -14px 0; background: {{t.card}}; border: 1px solid {{t.chip}}; border-radius: 8px">
                       <label style="display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 14px; border-bottom: 1px solid {{t.hair2}}">
                         <span style="flex: none; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.accText}}">CTRL+K</span>
-                        <input aria-label="Consigne pour la phrase sélectionnée" spellCheck="false" value="{{consigne}}" onChange="{{onConsigne}}" style="flex: 1; min-width: 0; height: 100%; border: none; background: transparent; color: {{t.strong}}; font-family: inherit; font-size: 13.5px; outline: none; caret-color: {{t.accent}}">
+                        <input aria-label="Consigne de réécriture" spellCheck="false" value="{{consigne}}" onChange="{{onConsigne}}" style="flex: 1; min-width: 0; height: 100%; border: none; background: transparent; color: {{t.strong}}; font-family: inherit; font-size: 13.5px; outline: none; caret-color: {{t.accent}}">
                         <span style="flex: none; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}">≈ 2 300 TOKENS · ≈ 0,005 € · ↵ RELANCER</span>
                       </label>
                       <div style="display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 9px 0 14px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; white-space: nowrap">
                         <button type="button" onClick="{{acceptAll}}" style="border: none; background: transparent; padding: 0; font: inherit; letter-spacing: inherit; color: {{t.muted}}; cursor: pointer"><span style="color: {{t.strong}}">TAB</span> ACCEPTER</button>
                         <span aria-hidden="true">·</span>
-                        <button type="button" onClick="{{acceptNext}}" style="border: none; background: transparent; padding: 0; font: inherit; letter-spacing: inherit; color: {{t.muted}}; cursor: pointer"><span style="color: {{t.strong}}">CTRL+→</span> MOT PAR MOT</button>
+                        <button type="button" onClick="{{acceptNext}}" style="border: none; background: transparent; padding: 0; font: inherit; letter-spacing: inherit; color: {{t.muted}}; cursor: pointer"><span style="color: {{t.strong}}">CTRL+→</span> CHANGEMENT SUIVANT</button>
                         <span aria-hidden="true">·</span>
                         <button type="button" onClick="{{refuse}}" style="border: none; background: transparent; padding: 0; font: inherit; letter-spacing: inherit; color: {{t.muted}}; cursor: pointer"><span style="color: {{t.strong}}">ÉCHAP</span> REFUSER</button>
                         <span aria-hidden="true">·</span>
@@ -188,7 +188,7 @@
                           <button type="button" aria-label="Proposition suivante" onClick="{{nextP}}" style="width: 18px; height: 22px; padding: 0; border: none; background: transparent; color: {{t.body}}; font-size: 13px; cursor: pointer">›</button>
                         </span>
                         <span style="flex: 1"></span>
-                        <span>0,003 $</span>
+                        <span>0,003 €</span>
                         <button type="button" onClick="{{retry}}" style="height: 26px; display: flex; align-items: center; padding: 0 10px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; color: {{t.body}}; font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 12.5px; letter-spacing: 0; cursor: pointer">Réessayer</button>
                       </div>
                     </div>
@@ -483,7 +483,7 @@ class Component extends DCLogic {
       selTint: prop ? 'rgba(79,127,255,0.07)' : 'transparent',
       showCard: prop,
       showDone: !prop,
-      doneLabel: st.mode === 'accepted' ? 'PHRASE REMPLACÉE · CTRL+Z ANNULE' : 'PROPOSITION REFUSÉE · CTRL+Z LA RAMÈNE',
+      doneLabel: st.mode === 'accepted' ? 'PASSAGE REMPLACÉ · CTRL+Z ANNULE' : 'PROPOSITION REFUSÉE · CTRL+Z LA RÉAFFICHE',
       consigne: st.consigne,
       onConsigne: (e) => this.setState({ consigne: e.target.value }),
       pLabel: (st.p + 1) + '/3',

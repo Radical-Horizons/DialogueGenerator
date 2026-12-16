@@ -215,6 +215,11 @@ class DummyLLMClient(ILLMClient):
                     ]
                 }
             }
+        elif response_model.__name__ == "RewriteSpanLLMResponse":
+            # Réécrire une sélection (story 20.13) : trois remplacements factices de la plage.
+            dummy_data = {
+                "variants": [f"passage réécrit {n} (DummyLLMClient)" for n in range(1, 4)]
+            }
         else:
             # Pour les autres modèles (Interaction, etc.)
             dummy_data = {

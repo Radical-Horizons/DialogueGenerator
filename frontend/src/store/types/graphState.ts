@@ -203,6 +203,11 @@ export interface GraphState {
    */
   updateChoiceText: (nodeId: string, choiceKey: string, text: string) => void
   /**
+   * Clôt la rafale de saisie en cours (story 20.13) : l'écriture suivante, même sur le même
+   * champ, ouvre sa propre étape d'undo au lieu de se fondre dans la frappe d'avant.
+   */
+  endFieldEditBurst: () => void
+  /**
    * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique et réponses
    * remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
    */
@@ -417,6 +422,11 @@ export interface GraphState {
   clearUndoHistory: () => void
   /** Exécute plusieurs mutations synchrones comme une seule étape de Ctrl+Z. */
   runAsSingleUndoStep: (action: () => void) => void
+  /**
+   * Exécute des mutations synchrones sans pousser d'étape d'undo : elles prolongent l'étape au
+   * sommet de la pile (acceptation changement par changement d'une réécriture, story 20.13).
+   */
+  runWithoutUndoStep: (action: () => void) => void
 
   // Recherche (Story 2.7 - FR28)
   setHighlightedNodes: (nodeIds: string[]) => void

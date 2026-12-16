@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
+import { useRewriteStore } from '../../../store/rewriteStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import {
@@ -50,6 +51,9 @@ import {
   type LotReviewRow,
 } from './sceneLotModel'
 import { useOpenSceneLot } from './useSceneLot'
+import { registerRewriteFallback, rewriteFieldWithin } from '../rewrite/rewriteRegistry'
+import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
+import { useRewriteAvailable } from '../rewrite/useRewriteAvailable'
 
 export interface SceneLotReviewProps {
   /** « Revenir au script » et ÉCHAP. */
@@ -229,10 +233,33 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
   const latest = useRef({ queue, current, index: currentIndex, busy })
   latest.current = { queue, current, index: currentIndex, busy }
 
+  // Réécrire (story 20.13) : la sélection de la réplique ou d'une réponse courante, sinon toute la réplique.
+  const reviewRef = useRef<HTMLDivElement>(null)
+  const rewriteCurrent = useCallback((): boolean => {
+    const root = reviewRef.current?.querySelector<HTMLElement>('[data-testid="lot-review-item"]')
+    const row = latest.current.current
+    if (!root || !row || row.status === 'rejected' || latest.current.busy) return false
+    for (const container of root.querySelectorAll<HTMLElement>('[data-testid$="-field"]')) {
+      const entry = rewriteFieldWithin(container, (c) => c === container)
+      const range = entry?.selection()
+      if (entry && range && range[0] < range[1] && entry.openRange(range[0], range[1])) return true
+    }
+    const line = rewriteFieldWithin(root, (c) => c.dataset.testid === 'dialogue-line-field')
+    return line?.openWhole() ?? false
+  }, [])
+  const rewriteAvailable = useRewriteAvailableForReview()
+  useEffect(() => {
+    if (!rewriteAvailable) return
+    return registerRewriteFallback(rewriteCurrent)
+  }, [rewriteAvailable, rewriteCurrent])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
       if (useCommandPaletteStore.getState().isOpen || isModalOpen()) return
+      // Une réécriture ouverte garde ses touches : G, R, J, K, TAB et ÉCHAP n'agissent pas ici.
+      const rewriteStatus = useRewriteStore.getState().active?.status
+      if (rewriteStatus === 'compose' || rewriteStatus === 'loading' || rewriteStatus === 'proposal') return
       if (focusIsInTextField()) return
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -295,7 +322,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
   const reviewed = counts.kept + counts.rejected
 
   return (
-    <div data-testid="scene-lot-review" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
+    <div ref={reviewRef} data-testid="scene-lot-review" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
       <section
         aria-label={LOT_LABELS.reviewAria}
         style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
@@ -477,6 +504,25 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
                 {LOT_LABELS.reject}
                 <span style={keyHint()}>R</span>
               </button>
+              {rewriteAvailable && (
+                <button
+                  type="button"
+                  data-testid="lot-review-rewrite"
+                  aria-keyshortcuts="Control+K"
+                  disabled={busy || current.status === 'rejected'}
+                  // Garder la sélection du texte : sans elle, la réécriture prend toute la réplique.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => void rewriteCurrent()}
+                  style={{
+                    ...outlineButton,
+                    opacity: busy || current.status === 'rejected' ? 0.55 : 1,
+                    cursor: busy || current.status === 'rejected' ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {REWRITE_LABELS.reviewButton}
+                  <span style={keyHint()}>CTRL+K</span>
+                </button>
+              )}
               <span style={{ flex: 1 }} />
               <span style={{ fontSize: '12px', color: redesignText.muted }}>{LOT_LABELS.correctHint}</span>
               <span aria-hidden="true" style={{ width: 1, height: 16, background: redesignHairline.strong }} />
@@ -797,4 +843,9 @@ function chipStyle(border: string, color: string, height = 20): CSSProperties {
     color,
     whiteSpace: 'nowrap',
   }
+}
+
+/** Pas de réécriture au téléphone ; la revue n'est jamais ouverte en lecture seule. */
+function useRewriteAvailableForReview(): boolean {
+  return useRewriteAvailable(false)
 }

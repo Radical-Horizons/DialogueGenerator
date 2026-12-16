@@ -737,6 +737,7 @@ from api.routers import (
     graph_io,
     graph_node_history,
     graph_quality,
+    graph_rewrite,
     graph_validation,
     llm_usage,
     logs,
@@ -794,6 +795,7 @@ _GRAPH_ROUTER_MODULES = (
     graph_quality,
     graph_flow,
     graph_node_history,
+    graph_rewrite,
     scene_lots,
 )
 for _graph_mod in _GRAPH_ROUTER_MODULES:

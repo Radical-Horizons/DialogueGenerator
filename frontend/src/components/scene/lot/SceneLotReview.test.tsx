@@ -13,6 +13,22 @@ import { useWriteSlotStore } from '../../../store/writeSlotStore'
 import { getSceneLotForDialogue, type SceneLotJob } from '../../../api/sceneLots'
 import { acceptNode as acceptNodeApi, rejectNode as rejectNodeApi } from '../../../api/graph'
 import { postOptionKept } from '../../../api/llmUsage'
+import { useRewriteStore } from '../../../store/rewriteStore'
+import { rewriteSpan } from '../../../api/graphRewrite'
+import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
+
+const media = vi.hoisted(() => ({ tablet: false }))
+vi.mock('../../../hooks/useMediaQuery', () => ({ useMediaQuery: () => media.tablet }))
+vi.mock('../../../api/graphRewrite', () => ({
+  rewriteSpan: vi.fn(),
+  estimateRewriteSpan: vi.fn().mockResolvedValue({
+    prompt_tokens: 10,
+    completion_tokens: 10,
+    estimated_cost_usd: 0,
+    estimated_cost_eur: 0,
+    model_id: 'm',
+  }),
+}))
 
 vi.mock('../../../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),
@@ -156,6 +172,8 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  media.tablet = false
+  act(() => useRewriteStore.getState().close())
   useSceneLotStore.getState().reset()
 })
 
@@ -295,5 +313,57 @@ describe('SceneLotReview', () => {
     await renderReview()
     key('j', { ctrlKey: true })
     expect(screen.getByTestId('lot-review-position')).toHaveTextContent('01 / 03')
+  })
+
+  it('« Réécrire CTRL+K » sans sélection : toute la réplique courante ; G, R, J, K inertes pendant la réécriture', async () => {
+    media.tablet = true
+    await renderReview()
+    const button = screen.getByTestId('lot-review-rewrite')
+    expect(button).toHaveTextContent(`${REWRITE_LABELS.reviewButton}CTRL+K`)
+    const nodeId = screen.getByTestId('lot-review-item').getAttribute('data-node-id')!
+    fireEvent.click(button)
+    expect(screen.getByRole('dialog', { name: REWRITE_LABELS.dialog })).toBeInTheDocument()
+    const line = node(nodeId)!.data.line as string
+    expect(useRewriteStore.getState().active).toMatchObject({ nodeId, field: 'line', start: 0, end: line.length })
+    // La consigne a le focus : on la quitte pour tester les touches hors champ.
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    key('j')
+    expect(screen.getByTestId('lot-review-position')).toHaveTextContent('01 / 03')
+    key('Escape')
+    expect(useRewriteStore.getState().active).toBeNull()
+  })
+
+  it('CTRL+K dans la revue, sans sélection : la réplique courante, pas la palette', async () => {
+    media.tablet = true
+    await renderReview()
+    key('k', { ctrlKey: true, code: 'KeyK' })
+    expect(useRewriteStore.getState().active?.field).toBe('line')
+  })
+
+  it('ÉCHAP après une acceptation ferme le pied, pas la revue', async () => {
+    media.tablet = true
+    const onClose = await renderReview()
+    vi.mocked(rewriteSpan).mockResolvedValueOnce({
+      variants: ['Autre réplique.'],
+      call_id: null,
+      cost_usd: 0,
+      cost_eur: 0,
+      model_id: 'm',
+    })
+    fireEvent.click(screen.getByTestId('lot-review-rewrite'))
+    await act(async () => {
+      await useRewriteStore.getState().launch()
+    })
+    key('Tab')
+    expect(useRewriteStore.getState().active?.status).toBe('accepted')
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    key('Escape')
+    expect(useRewriteStore.getState().active).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('au téléphone : pas de bouton Réécrire', async () => {
+    await renderReview()
+    expect(screen.queryByTestId('lot-review-rewrite')).toBeNull()
   })
 })

@@ -551,3 +551,44 @@ export interface SimulateFlowResponse {
   cul_de_sacs: ValidationErrorDetail[]
   coverage?: FlowCoverageStats
 }
+
+/** Réécrire une sélection (story 20.13) : miroir de `api/schemas/graph_rewrite.py`. */
+export type RewriteSpanField = 'line' | 'choice'
+
+export interface RewriteSpanRequest extends GraphGenerationSettings {
+  dialogue_id: string
+  node_id: string
+  field: RewriteSpanField
+  /** Clé de la réponse (`choiceKeyOf`) ; obligatoire pour `choice`. */
+  choice_id?: string
+  /** Texte brut entier du champ. */
+  text: string
+  /** Plage en positions UTF-16 du texte brut, `end` exclu. */
+  start: number
+  end: number
+  /** Vide = consigne par défaut du serveur. */
+  instruction: string
+  context_selections: Record<string, unknown>
+  npc_speaker_id?: string
+  player_character_id?: string
+  narrative_tags?: string[]
+  author_profile?: string
+  llm_model_identifier?: string
+  dialogue_nodes?: Array<Record<string, unknown>>
+}
+
+export interface RewriteSpanEstimate {
+  prompt_tokens: number
+  completion_tokens: number
+  estimated_cost_usd: number
+  estimated_cost_eur: number
+  model_id: string
+}
+
+export interface RewriteSpanResponse {
+  variants: string[]
+  call_id: string | null
+  cost_usd: number
+  cost_eur: number
+  model_id: string
+}

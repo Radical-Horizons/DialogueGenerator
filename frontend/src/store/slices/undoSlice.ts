@@ -24,6 +24,7 @@ export type UndoSlice = Pick<
   | '_pushUndoSnapshot'
   | 'clearUndoHistory'
   | 'runAsSingleUndoStep'
+  | 'runWithoutUndoStep'
 >
 
 function cloneSnapshot(state: {
@@ -127,6 +128,16 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
   },
 
   clearUndoHistory: () => set({ undoStack: [], redoStack: [], historyAnnouncement: null }),
+
+  runWithoutUndoStep: (action) => {
+    // Même garde que `runAsSingleUndoStep`, sans snapshot : `_pushUndoSnapshot` ne fait rien.
+    undoStepDepth += 1
+    try {
+      action()
+    } finally {
+      undoStepDepth -= 1
+    }
+  },
 
   runAsSingleUndoStep: (action) => {
     const before = get()

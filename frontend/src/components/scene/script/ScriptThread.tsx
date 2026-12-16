@@ -2,6 +2,8 @@
  * Fil de la lecture (board `Main`) : le chemin suivi bloc par bloc et les compteurs de la
  * scène. Aside de 220 px à partir de 1280 px ; en dessous, popover ouvert par « FIL ▾ ».
  */
+import { useRewriteStore } from '../../../store/rewriteStore'
+import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
 import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import {
   redesignAccent,
@@ -34,6 +36,8 @@ interface ThreadProps {
 }
 
 function ThreadContent({ entries, counters, lotEntry, tabHint = 'TAB · SUITE VIDE SUIVANTE' }: ThreadProps) {
+  // Proposition de réécriture ouverte (story 20.13) : TAB et ÉCHAP lui appartiennent.
+  const rewriteProposed = useRewriteStore((state) => state.active?.status === 'proposal')
   const rows: Array<[string, string, boolean]> = [
     ['RÉPLIQUES', groupThousands(counters.replies), false],
     ['MOTS', groupThousands(counters.words), false],
@@ -116,9 +120,19 @@ function ThreadContent({ entries, counters, lotEntry, tabHint = 'TAB · SUITE VI
         data-testid="script-thread-keys"
         style={{ ...monoText(10, '0.05em'), lineHeight: 1.5, color: redesignText.label }}
       >
-        {tabHint}
-        <br />
-        CTRL+CLIC · OUVRIR DANS LE GRAPHE
+        {rewriteProposed ? (
+          <>
+            {REWRITE_LABELS.threadAccept}
+            <br />
+            {REWRITE_LABELS.threadRefuse}
+          </>
+        ) : (
+          <>
+            {tabHint}
+            <br />
+            CTRL+CLIC · OUVRIR DANS LE GRAPHE
+          </>
+        )}
       </span>
     </>
   )

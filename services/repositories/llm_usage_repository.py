@@ -8,7 +8,7 @@ from datetime import datetime, date
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Protocol
 
-from models.llm_usage import LLMUsageRecord
+from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
 
 logger = logging.getLogger(__name__)
 
@@ -581,7 +581,11 @@ class FileLLMUsageRepository:
         """
         records = self.get_by_dialogue_id(dialogue_id)
         for record in reversed(records):
-            if record.node_id == node_id and not record.deleted:
+            if (
+                record.node_id == node_id
+                and not record.deleted
+                and record.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
+            ):
                 return record
         return None
 
