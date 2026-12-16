@@ -3,7 +3,7 @@ title: 'Story 20.12 lot B — tiroir Lot : réglage, en cours, interrompu, termi
 type: feature
 ticket: 12
 created: '2026-12-16'
-status: in-review
+status: in-progress
 baseline_revision: 1727f30f2eb5db2c12ff7bb810584eea38387d34
 route: full
 route_source: auto
