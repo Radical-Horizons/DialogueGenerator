@@ -6,7 +6,7 @@
  *
  * Chromium par défaut ; Edge avec `PW_EDGE=1` (projet `msedge`, `playwright.config.ts`).
  */
-import { test, expect, type APIRequestContext } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Locator } from '@playwright/test'
 
 import { gotoSceneGraphAndWaitForDocument, seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
@@ -59,8 +59,16 @@ test.describe('Santé de la scène et aide clavier', () => {
   })
 
   test('marques, popover, Délier, recalcul en continu, « ? » cherchable', async ({ page, request }) => {
-    const capture = async (name: string) => {
-      if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/${name}.png` })
+    // Capture cadrée sur les éléments donnés (avec une marge), jamais la page entière.
+    const capture = async (name: string, ...targets: Locator[]) => {
+      if (!CAPTURES_DIR) return
+      const boxes = (await Promise.all(targets.map((t) => t.boundingBox()))).filter((b) => b !== null)
+      const margin = 16
+      const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - margin)
+      const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - margin)
+      const right = Math.max(...boxes.map((b) => b.x + b.width)) + margin
+      const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + margin
+      await page.screenshot({ path: `${CAPTURES_DIR}/${name}.png`, clip: { x, y, width: right - x, height: bottom - y } })
     }
     await page.setViewportSize({ width: 1440, height: 900 })
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)
@@ -76,7 +84,6 @@ test.describe('Santé de la scène et aide clavier', () => {
     await expect(rows.nth(0).getByTestId('diagnostic-sub')).toHaveText('→ MÈNE À « Réussite »')
     await expect(rows.nth(1).getByTestId('diagnostic-meta')).toHaveText('SUITE INTROUVABLE')
     await expect(rows.nth(1).getByTestId('diagnostic-sub')).toContainText('node-absente · ABSENTE DE LA SCÈNE')
-    await capture('scene-health-1-marques')
 
     // Popover : deux erreurs, résumé, pied ; « délier » vide la cible introuvable.
     await health.click()
@@ -88,7 +95,7 @@ test.describe('Santé de la scène et aide clavier', () => {
     await expect(popover.getByTestId('scene-health-problem')).toHaveCount(2)
     await expect(popover).toContainText('AUTRES VÉRIFICATIONS')
     await expect(popover.getByText('Relire la scène')).toHaveCount(0)
-    await capture('scene-health-2-popover')
+    await capture('scene-health-1-marques-et-popover', popover, health, rows.nth(0), rows.nth(1))
     await popover.getByRole('button', { name: /^délier — Réponse reliée à une réplique introuvable/ }).click()
     await expect(health).toContainText('1 ERREUR', { timeout: E2E_MS.ui })
     await expect(rows.nth(1).getByTestId('diagnostic-meta')).toHaveCount(0)
@@ -108,7 +115,7 @@ test.describe('Santé de la scène et aide clavier', () => {
     await expect(help.getByRole('region', { name: 'Revue en série' })).toBeVisible()
     await help.getByRole('searchbox', { name: 'Chercher un raccourci' }).fill('echap')
     for (const key of await help.getByTestId('shortcuts-key').allTextContents()) expect(key).toContain('ÉCHAP')
-    await capture('scene-health-3-aide')
+    await capture('scene-health-2-aide', help, page.getByTestId('scene-shortcuts-button'))
     await page.keyboard.press('Escape')
     await expect(help).toHaveCount(0)
 
