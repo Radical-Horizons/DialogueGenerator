@@ -2,7 +2,7 @@
 
 **Statut : validée le 2026-11-20, prioritaire** (epic 20, démarrée tout de suite). Compagnon technique de
 [`docs/design/refonte-scene/README.md`](../design/refonte-scene/README.md). Epic proposée :
-[`epic-20.md`](../../_bmad-output/planning-artifacts/epics/epic-20.md).
+[`epic-20.md`](../../_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-20.md).
 
 Ce document dit ce qui change **sous** l'interface pour que la refonte tienne, dans quel ordre, et ce qui ne change
 pas. Les affirmations sur le code citent leur source ; ce qui reste à vérifier est marqué ⚠.
@@ -363,5 +363,5 @@ Chemin critique : tranche 1 → 2 → 3 → 4 ≈ 77 sessions (tranche 1 bis en 
 - Recherche sur les éditeurs (articy:draft X, Arcweave, Yarn Spinner, tldraw, Heptabase, React Flow) et sur les
   outils d'écriture (iA Writer, Ulysses, Scrivener, Final Draft, Highland 2, Inky, inklewriter, Cursor, Copilot,
   Notion AI, Sudowrite, Linear, Raycast, Superhuman, NN/g, WCAG) : synthèse et URL dans
-  [`_bmad-output/planning-artifacts/research/ux-refonte-scene-2026-11-19.md`](../../_bmad-output/planning-artifacts/research/ux-refonte-scene-2026-11-19.md).
-- Cadrage antérieur : [`research/ux-edition-in-situ-articy-notion-2026-10-01.md`](../../_bmad-output/planning-artifacts/research/ux-edition-in-situ-articy-notion-2026-10-01.md), Epics 18 et 19.
+  [`_bmad-output/initiative-dialoguegenerator/research/ux-refonte-scene-2026-11-19.md`](../../_bmad-output/initiative-dialoguegenerator/research/ux-refonte-scene-2026-11-19.md).
+- Cadrage antérieur : [`research/ux-edition-in-situ-articy-notion-2026-10-01.md`](../../_bmad-output/initiative-dialoguegenerator/research/ux-edition-in-situ-articy-notion-2026-10-01.md), Epics 18 et 19.

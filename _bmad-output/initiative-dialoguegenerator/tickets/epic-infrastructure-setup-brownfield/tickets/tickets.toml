@@ -1,0 +1,221 @@
+# Infrastructure & Setup (Brownfield Adjustments) — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Fix Graph Editor stableID (ADR-003)"
+description = "Il existe : que les nœuds du graphe utilisent stableID (UUID) au lieu de displayName comme identifiant."
+verify = "toutes les connexions parent/enfant restent intactes"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-1-fix-graph-editor-stableid-adr-003"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Progress Feedback Modal avec SSE Streaming (ADR-001)"
+description = "Il existe : voir la progression de la génération LLM en temps réel dans une modal avec streaming."
+verify = "une modal centrée s'affiche avec le titre \"Génération en cours...\""
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-2-progress-feedback-modal-avec-sse-streaming-adr-001"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Multi-Provider LLM avec abstraction Mistral (ADR-004)"
+description = "Il existe : sélectionner le provider LLM (OpenAI ou Mistral) et le modèle via l'interface."
+verify = "je vois deux providers : \"OpenAI\" (GPT-5.2) et \"Mistral\" (Small Creative)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-3-multi-provider-llm-avec-abstraction-mistral-adr-004"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Multi-Provider LLM avec OpenRouter (Extension ADR-004)"
+description = "Il existe : accéder à une variété de modèles LLM via OpenRouter (en gardant OpenAI direct et Anthropic comme fallback)."
+verify = "je vois trois providers : \"OpenAI\" (direct), \"Mistral\" (direct), et \"OpenRouter\" (multi-models)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "spec-openrouter-aion-models"
+notes = ["Absente de sprint-status.yaml v6 ; livrée par la spec isolée spec-openrouter-aion-models (commit 0d9e40f43, release v1.8.3), qui devient son plan à la migration."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Presets système (ADR-002)"
+description = "Il existe : sauvegarder et charger rapidement des configurations de génération (personnages, lieux, instructions)."
+verify = "une modal s'ouvre me demandant un nom, une icône emoji, et un aperçu optionnel"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-4-presets-système-adr-002"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Auto-save dialogues (ID-001)"
+description = "Il existe : que mes modifications soient sauvegardées automatiquement toutes les 2 minutes."
+verify = "le dialogue est sauvegardé automatiquement en arrière-plan"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-5-auto-save-dialogues-id-001"
+
+[[entry]]
+id = 55
+type = "story"
+title = "Génération next node avec gestion automatique des connexions"
+description = "Il existe : générer la suite d'un dialogue (next node) pour un choix de réponse spécifique ou pour tous les choix d'un coup."
+verify = "un nouveau nœud de dialogue PNJ est généré par l'IA"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-5-5-génération-next-node-avec-gestion-automatique-des-connexions"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Validation cycles graphe (ID-002)"
+description = "Il existe : être averti si mon graphe contient des cycles (boucles)."
+verify = "un warning non-bloquant s'affiche \"Cycle détecté : A → B → C → A\""
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-6-validation-cycles-graphe-id-002"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Cost governance (ID-003)"
+description = "Il existe : configurer un budget LLM avec limite soft (90%) et limite hard (100%)."
+verify = "un warning s'affiche \"Budget atteint à 90% - 10€ restants\""
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-7-cost-governance-id-003"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Streaming cleanup (ID-004)"
+description = "Il existe : que l'interruption soit propre avec timeout de 10 secondes maximum."
+verify = "un signal d'annulation est envoyé au backend (POST /api/v1/generate/cancel)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-8-streaming-cleanup-id-004"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Preset validation (ID-005)"
+description = "Il existe : être averti si le preset référence des personnages/lieux qui n'existent plus dans le GDD."
+verify = "un warning modal s'affiche \"Références obsolètes détectées : Personnage 'Akthar'\""
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-9-preset-validation-id-005"
+
+[[entry]]
+id = 91
+type = "story"
+title = "Correction bugs comportement (nodes qui changent de place, etc.)"
+description = "Il existe : que les nœuds conservent leur position après sauvegarde/chargement et que les TestNodes suivent leur parent lors du déplacement."
+verify = "tous les TestNodes associés suivent automatiquement leur parent"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+notes = ["Absente de sprint-status.yaml v6 (épic 0.9, épic 0 clos done) : close done à la migration par déduction, l'application étant en production depuis v1.x."]
+
+[[entry]]
+id = 92
+type = "story"
+title = "Vérification fluidité UX et correction friction points"
+description = "Il existe : une expérience fluide sans friction ni latence perceptible, avec feedback visuel pendant la génération."
+verify = "les nœuds \"vides\" (squelettes) sont immédiatement créés et affichés dans le graphe"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+notes = ["Absente de sprint-status.yaml v6 (épic 0.9, épic 0 clos done) : close done à la migration par déduction, l'application étant en production depuis v1.x."]
+
+[[entry]]
+id = 93
+type = "story"
+title = "Refactorisation code critique si nécessaire"
+description = "Il existe : un code propre, maintenable et bien organisé."
+verify = "le code est refactorisé pour éliminer duplication"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+notes = ["Absente de sprint-status.yaml v6 (épic 0.9, épic 0 clos done) : close done à la migration par déduction, l'application étant en production depuis v1.x."]
+
+[[entry]]
+id = 94
+type = "story"
+title = "Organisation application pour mise en ligne (deployment readiness)"
+description = "Il existe : que l'application soit organisée et prête pour le déploiement en production."
+verify = "toutes les variables d'environnement sont documentées (.env.example à jour)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+notes = ["Absente de sprint-status.yaml v6 (épic 0.9, épic 0 clos done) : close done à la migration par déduction, l'application étant en production depuis v1.x."]
+
+[[entry]]
+id = 11
+type = "story"
+title = "Header Refactoring - UI Consolidation"
+description = "Il existe : Header Refactoring - UI Consolidation."
+verify = "Voir les critères du plan."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-11-header-refactoring-ui-consolidation"
+notes = ["Entrée écrite à la migration depuis son fichier de build : aucun titre « Story » dans epic-00.md."]
+
+[[entry]]
+id = 12
+type = "story"
+title = "UI Refactoring - Generation Panel (Sliders, Tooltips, Templates)"
+description = "Il existe : UI Refactoring - Generation Panel (Sliders, Tooltips, Templates)."
+verify = "Voir les critères du plan."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-12-ui-refactoring-generation-panel-sliders-tooltips"
+notes = ["Entrée écrite à la migration depuis son fichier de build : aucun titre « Story » dans epic-00.md."]
+
+[[entry]]
+id = 13
+type = "story"
+title = "Tests avec 4 résultats (échec critique, échec, réussite, réussite critique)"
+description = "Il existe : Tests avec 4 résultats (échec critique, échec, réussite, réussite critique)."
+verify = "Voir les critères du plan."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-10-tests-4-resultats-critiques"
+notes = ["Entrée écrite à la migration depuis son fichier de build : aucun titre « Story » dans epic-00.md."]

@@ -1,0 +1,133 @@
+# Templates et réutilisabilité — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Créer templates custom d'instructions pour génération dialogue (FR55)"
+description = "Il existe : créer des templates custom d'instructions pour la génération de dialogues."
+verify = "un modal s'ouvre me demandant : nom template, description, catégorie, icône emoji"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-1-créer-templates-custom-dinstructions-pour-génération-dialogue-fr55"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Sauvegarder, éditer, et supprimer templates (FR56)"
+description = "Il existe : sauvegarder, éditer, et supprimer mes templates."
+verify = "le template est persisté dans data/templates/custom/"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-2-sauvegarder-éditer-et-supprimer-templates-fr56"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Appliquer templates à génération dialogue (FR57)"
+description = "Il existe : appliquer un template à la génération de dialogue."
+verify = "tous mes templates sont listés avec nom, description, aperçu"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-3-appliquer-templates-à-génération-dialogue-fr57"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Fournir templates pré-built (salutations, confrontation, révélation) (FR58)"
+description = "Il existe : accéder à des templates pré-built (salutations, confrontation, révélation)."
+verify = "les templates Alteir du catalogue apparaissent dans la liste unique, marqués « fourni » : Salutation/Première rencontre, Confrontation, Révélation narrative, Négociation, Recrutement compagnon, Cut-scene, Test de caractéristique"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-4-fournir-templates-pré-built-salutations-confrontation-révélation-fr58"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Configurer templates anti-context-dropping (subtilité lore vs explicite) (FR59)"
+description = "Il existe : configurer des templates anti-context-dropping (subtilité lore vs explicite)."
+verify = "une option \"Règles anti-context-dropping\" s'affiche"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-5-configurer-templates-anti-context-dropping-subtilité-lore-vs-explicite-fr59"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Marketplace de templates — HORS PÉRIMÈTRE (FR60)"
+description = "Il existe : Marketplace de templates — HORS PÉRIMÈTRE (FR60)."
+verify = "Voir les critères du plan."
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-6-parcourir-marketplace-de-templates-v15-fr60"
+
+[[entry]]
+id = 7
+type = "story"
+title = "A/B tester templates et scorer qualité (V2.5+) (FR61)"
+description = "Il existe : A/B tester mes templates et scorer leur qualité (V2.5+)."
+verify = "je peux créer un test A/B en sélectionnant 2 templates à comparer"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-7-a-b-tester-templates-et-scorer-qualité-v25-fr61"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Choisir la visibilité d'un template (FR62 — révisée)"
+description = "Il existe : que mes templates soient visibles de l'équipe par défaut, et pouvoir en garder certains privés."
+verify = "il est partagé — visible de toute l'équipe"
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-8-partager-templates-avec-membres-équipe-fr62"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Suggérer templates basés sur scénario dialogue (FR63)"
+description = "Il existe : que le système suggère des templates basés sur le scénario du dialogue."
+verify = "des suggestions de templates s'affichent en haut de la liste"
+covers = ["R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-9-suggérer-templates-basés-sur-scénario-dialogue-fr63"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Story 6.1.1 — Créer des templates custom de génération (FR55)"
+description = "Il existe : Story 6.1.1 — Créer des templates custom de génération (FR55)."
+verify = "Voir les critères du plan."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-1-1-creer-templates-custom-generation-dialogue-fr55"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Story 6.1.2 — Filtrer les templates custom (FR55)"
+description = "Il existe : Story 6.1.2 — Filtrer les templates custom (FR55)."
+verify = "Voir les critères du plan."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-1-2-filtrer-templates-nom-categorie-contexte-fr55"

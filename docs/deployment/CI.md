@@ -48,7 +48,7 @@ La CI est **ignorée** quand une PR ne modifie **que** :
 
 - `data/GDD_categories/**`, `data/Vision.json`
 - `docs/**`
-- `_bmad-output/**` (stories, specs, sprint-status)
+- `_bmad-output/**` (arbre de tickets BMAD 7, plans, archives v6)
 - `*.md` à la racine (pas `**/*.md` — évite d’ignorer `.claude/**/*.md`)
 
 Une PR mixte code + doc lance bien la CI. **Attention** : si `Backend (pytest)`, `Frontend (Vitest)` et `Frontend lint (ESLint)` sont des checks requis en protection de branche, une PR **uniquement** documentation reste bloquée en « Waiting for status ».

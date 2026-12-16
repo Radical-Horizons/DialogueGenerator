@@ -1,0 +1,46 @@
+---
+id: 13
+type: epic
+title: Monitoring et analytics
+parent: initiative-dialoguegenerator
+covers:
+- R112
+- R113
+sources: []
+companions: []
+after: []
+risk: low
+---
+
+# Monitoring et analytics
+
+## Description
+
+Les utilisateurs peuvent monitorer les métriques de performance du système (temps génération, latence API) et visualiser les tendances dans un dashboard analytics. Le système fournit visibilité sur la santé et performance de l'application.
+
+## Outcome
+
+Les utilisateurs peuvent monitorer les métriques de performance du système (temps génération, latence API) et visualiser les tendances dans un dashboard analytics. Le système fournit visibilité sur la santé et performance de l'application.
+
+## Requirements
+
+- R1 (parent R112): Users can monitor system performance metrics (generation time, API latency)
+- R2 (parent R113): Users can view performance trends over time (dashboard analytics)
+
+## Constraints
+
+- Celles de l'initiative (C1–C4).
+
+## Done when
+
+- R1 : Users can monitor system performance metrics (generation time, API latency)
+- R2 : Users can view performance trends over time (dashboard analytics)
+
+## References
+
+- parent — _bmad-output/initiative-dialoguegenerator/initiative-dialoguegenerator.md, Requirements
+- source v6 — _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-13.md
+
+## Notes
+
+- Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.

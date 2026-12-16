@@ -37,7 +37,7 @@ DEFAULT_CONFIG_FILE = CONTEXT_BUILDER_DIR / "context_config.json"
 # Timeout d'acquisition du verrou de rechargement GDD côté lecture
 # (`build_context_json`). Court et volontaire : au-delà, la lecture se replie
 # sans verrou plutôt que d'attendre indéfiniment sur la boucle event asyncio.
-# Voir _bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md
+# Voir _bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md
 _GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS = 0.2
 
 # Throttling du garde-fou runtime `_warn_if_running_on_event_loop` (une entrée
@@ -295,7 +295,7 @@ class ContextBuilder:
         # `load_gdd_files()` (écriture) l'acquiert de façon strictement
         # bloquante ; `build_context_json()` (lecture) l'acquiert avec un
         # timeout court et se replie sans verrou en cas de contention. Voir
-        # _bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md
+        # _bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md
         self._reload_lock = threading.RLock()
 
         # Verrou dédié protégeant le couple set_previous_dialogue_context() +

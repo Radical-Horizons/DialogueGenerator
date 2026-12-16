@@ -1,0 +1,73 @@
+# Variables et intégration systèmes de jeu — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Définir variables et flags dans dialogues (V1.0+) (FR89)"
+description = "Il existe : définir des variables et flags dans mes dialogues."
+verify = "je peux voir la liste des flags disponibles depuis le catalogue Notion (343 flags, InGameFlagsModal existant)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-1-définir-variables-et-flags-dans-dialogues-v10-fr89"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Définir conditions de visibilité sur nœuds (si variable X = Y, afficher nœud) (FR90)"
+description = "Il existe : définir des conditions de visibilité sur les nœuds (si variable X = Y, afficher nœud)."
+verify = "un panneau s'affiche permettant d'ajouter des conditions par type : Flag / Réputation"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-2-définir-conditions-de-visibilité-sur-nœuds-si-variable-x-y-afficher-nœud-fr90"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Définir effets déclenchés par choix joueur (set variable, unlock flag) (FR91)"
+description = "Il existe : définir des effets déclenchés quand le joueur sélectionne un choix."
+verify = "un panneau s'affiche avec liste \"Effets déclenchés\""
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-3-définir-effets-déclenchés-par-choix-joueur-set-variable-unlock-flag-fr91"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Preview scénarios avec différents états de variables (FR92)"
+description = "Il existe : preview des scénarios avec différents états de variables."
+verify = "un panneau s'affiche avec liste des flags du dialogue"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-4-preview-scénarios-avec-différents-états-de-variables-fr92"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Valider références variables (détecter variables non définies) (FR93)"
+description = "Il existe : valider que toutes les références de variables dans les conditions et effets sont définies."
+verify = "toutes les références de flags dans conditions et effets sont vérifiées"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-5-valider-références-variables-détecter-variables-non-définies-fr93"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Intégrer stats systèmes de jeu (caractéristiques, effort, réputation) (V3.0+) (FR94)"
+description = "Il existe : référencer les caractéristiques, l'effort et la réputation réelle du jeu dans les conditions, tests et effets de dialogue."
+verify = "le panneau affiche les familles utilisables dans les dialogues : Caractéristiques & Compétences, Gestion de l'Effort, Réputation - And l'état de connexion runtime Unity/API/fichier config est visible sans bloquer l'édition locale 2. Caractéristiques et tests tentables - Given je définis un test de caractéristique sur un choix (ex: [Sociabilité + Tromperie vs DD 7]) - When le choix est affiché en jeu ou en preview - Then le choix reste visible et tentable, avec le score et le DD lisibles - And l'issue succès, succèscritique, échec ou écheccritique détermine la branche suivante - And le test ne doit pas être traité comme une condition de visibilité qui masque l'option 3. Effort intégré aux choix - Given un choix peut consommer de l'Effort - When je configure un coût (ex: Dépenser 2 PE) - Then le choix est grisé si le pool disponible est insuffisant - And le pool par défaut utilisé en preview est 10 PE, configurable pour refléter les variantes runtime 4. Réputation : référence au modèle réel - Given je configure une condition ou un effet de Réputation - When je sélectionne la cible - Then je choisis une héroïne possédée, une cible PNJ ou communauté, et un axe parmi Admiration, Prestige, Crainte - And l'UI indique clairement si la valeur utilisée est une jauge PNJ brute, une réputation PNJ finale ou une réputation communautaire calculée - And aucune donnée de Réputation n'est stockée dans dialogueFlags 5. Conditions de réputation et paliers - Given j'ajoute une condition de Réputation (ex: Prestige Culte >= 30) - When la condition est évaluée - Then elle utilise la valeur numérique appropriée et calcule le RepPalier à la volée si le design référence un palier - And les paliers disponibles sont complets : Hostilité, Rejet, Méfiance, Distance, Neutre, Sympathie, Faveur, Dévotion, Icône - And les seuils proviennent du sous-système Paliers de Réputation (<= -100, -99..-60, -59..-30, -29..-10, -9..+9, +10..+29, +30..+59, +60..+99, >= +100) 6. Effets de réputation - Given un choix modifie la Réputation - When je configure l'effet - Then l'effet cible un axe (Admiration, Prestige, Crainte) et une cible sociale explicite - And les valeurs d'impact suivent les repères Notion : mineur 1-3, majeur 4-9, critique 10+ - And la présence de témoins, la propagation alliés/rivaux et l'agrégat communautaire sont signalés comme responsabilité runtime Unity si DialogueGenerator ne possède pas ces données 7. Titres de faction séparés des paliers - Given une option de dialogue dépend d'un titre de faction - When je configure cette condition - Then elle référence un flag one-way de titre (Flagfactiontitre{faction}) ou une valeur issue du catalogue Titres - And l'UI distingue explicitement \"Titre acquis\" de \"Palier courant\" - And aucun titre n'est accordé automatiquement par simple franchissement de jauge sans événement narratif 8. Preview avec stats - Given je preview un dialogue avec stats - When je lance la simulation - Then je peux définir des valeurs simulées pour caractéristiques, compétences, Effort, Réputation PNJ/communauté et titres - And le preview explique les limites si les données runtime (témoins, poids PNJ, propagation communautaire) ne sont pas disponibles localement 9. Déconnexion runtime - Given Unity ou la source runtime n'est pas connectée - When un dialogue utilise caractéristiques, effort ou réputation - Then un warning non bloquant indique que l'évaluation runtime dépendra de l'intégration externe - And la validation syntaxique et la preview simulée restent disponibles 10. Séparation stricte des systèmes sociaux - Given un dialogue référence Influence ou Respect - When la validation système s'exécute - Then ces jauges sont traitées comme Influence & Respect (PJ possédés), pas comme Réputation - And les messages d'erreur préviennent toute confusion entre Respect et Admiration/Prestige/Crainte"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-6-intégrer-stats-systèmes-de-jeu-attributs-personnage-réputation-v30-fr94"

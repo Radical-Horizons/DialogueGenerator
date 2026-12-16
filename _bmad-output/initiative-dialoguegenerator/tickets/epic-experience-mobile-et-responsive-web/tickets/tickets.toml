@@ -1,0 +1,133 @@
+# Expérience mobile et responsive (web) — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Shell responsive et breakpoints (layout utilisable ≥320px) (FR118)"
+description = "Il existe : un agencement qui s’adapte à la largeur du viewport (≥320px) sans débordement horizontal global."
+verify = "aucun scroll horizontal sur le document entier pour le shell principal (exceptions localisées acceptées dans le canvas si documentées)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-1-shell-responsive-breakpoints-layout-320px-fr118"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Cibles tactiles et équivalents aux interactions souris (FR119)"
+description = "Il existe : des zones d’appui suffisantes et des gestes standards (pan, zoom) sur le graphe."
+verify = "les cibles respectent minimum 44×44px (ou équivalent accessibilité documenté)"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-2-touch-targets-gestes-graphe-équivalents-souris-fr119"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Panneaux contexte et éditeur sur narrow (drawers / plein écran) (FR120)"
+description = "Il existe : ouvrir et fermer contexte GDD et détails nœud sans écraser le graphe de façon incompréhensible."
+verify = "ils utilisent un pattern mobile (drawer, modal plein écran, ou onglets explicites) avec fermeture évidente"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-3-panneaux-contexte-éditeur-narrow-drawers-fr120"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Qualité mobile — viewport dynamique, clavier logiciel, safe areas (renfort FR118–FR120)"
+description = "Il existe : éviter les zones masquées par encoches / barres et les inputs clavier."
+verify = "le champ actif et les actions primaires restent visibles ou scrollables dans la zone utile (pas de CTA définitivement hors écran)"
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-4-clavier-logiciel-safe-areas-renfort-mobile-fr118-120"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Typographie et densité adaptatives (panneaux / onglets étroits) (renfort FR118 / NFR-P4)"
+description = "Il existe : que la taille du texte, des boutons et des onglets reste proportionnée à l’espace disponible."
+verify = "les tailles de police, paddings et espacements s’adaptent (ex. clamp(), rem + breakpoints, container queries ou équivalent documenté) dans des bornes définies : lisibilité minimale respectée (équivalent ≥ ~12px corps de texte sauf caption documentée), pas de régression des cibles tactiles 44×44px là où la story 17.2 s’applique"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-6-typographie-densite-adaptive-panneaux-onglets-fr118"
+
+[[entry]]
+id = 5
+type = "story"
+title = "PWA — installabilité et manifest (option V1.5+) (FR121)"
+description = "Il existe : pouvoir installer l’app comme PWA (icône écran d’accueil)."
+verify = "l’installation est possible ou le gap est documenté (ex. iOS Safari contraintes)"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-5-pwa-install-manifest-option-fr121"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Sélecteur de dialogue intégré à la toolbar en mode narrow (FR120)"
+description = "Il existe : Sélecteur de dialogue intégré à la toolbar en mode narrow (FR120)."
+verify = "Voir les critères du plan."
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-7-selecteur-dialogue-toolbar-narrow-suppression-colonne-gauche-fr120"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Fix `useNarrowInlineSize` — ref montée tardivement (dette 17.7)"
+description = "Il existe : Fix `useNarrowInlineSize` — ref montée tardivement (dette 17.7)."
+verify = "Voir les critères du plan."
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-8-fix-usenarrowinlinesize-ref-tardive-dette-technique"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Extraire sous-composants presentation `GraphEditorHeader` (toolbar responsive)"
+description = "Il existe : extraire le JSX presentation de la toolbar en sous-composants dédiés (GraphToolbarStatusRow, GraphToolbarToolsRow, GraphToolbarTitleBlock)."
+verify = "comportement et UI restent équivalents (tolérance CSS minime)"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-9-extraire-sous-composants-grapheditorheader-tri-state"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Extraire logique layout `useGraphToolbarLayoutMode`"
+description = "Il existe : centraliser la logique narrow / confort (seuil useNarrowInlineSize, tokens graphToolbarChrome, choix de rangées) dans un hook dédié."
+verify = "le contrat expose isNarrow, chrome, et la structure de rangées attendue (1 rangée confort vs grille narrow) sans duplication dans le JSX"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-10-extraire-hook-usegraphtoolbartristate-tri-state"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Hardening tests toolbar — anti double-mount et mocks"
+description = "Il existe : des tests anti-régression explicites (dont un seul mount SaveStatusIndicator par mode layout) et des mocks harmonisés."
+verify = "un test vérifie qu’SaveStatusIndicator n’est monté qu’une fois (query data-testid ou spy mount count)"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "17-11-hardening-tests-grapheditorheader-anti-double-mount"

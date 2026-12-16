@@ -1,7 +1,7 @@
 # ADR (suivi) — Cibles de connexion en UI + coque éditeur (standalone vs Dashboard)
 
-**ADR canonique (BMad) :** [`../../_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`](../../_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md) — **ADR-009**.  
-**Artifact d’implémentation :** [`../../_bmad-output/implementation-artifacts/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/implementation-artifacts/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
+**ADR canonique (BMad) :** [`../../_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`](../../_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md) — **ADR-009**.  
+**Artifact d’implémentation :** [`../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
 Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre officiel des ADR).
 
 **Statut :** Implémenté (2026-03)  

@@ -11,7 +11,7 @@ timing. Client HTTP ``httpx.AsyncClient(transport=ASGITransport(app=app))`` pour
 pouvoir tirer deux requêtes réellement concurrentes sur la même boucle asyncio
 (``TestClient`` synchrone ne le permet pas).
 
-Voir _bmad-output/implementation-artifacts/spec-fix-event-loop-blocking-context-endpoints.md
+Voir _bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md
 """
 from __future__ import annotations
 

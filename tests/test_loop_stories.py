@@ -13,95 +13,92 @@ assert SPEC is not None and SPEC.loader is not None
 loop = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(loop)
 
-BOARD = """development_status:
-  epic-6: done
-  6-1-ancienne: done
-  epic-20: in-progress
-  20-1-texte: done  # volet 1
-  # commentaire isolé
-  20-2-perf: backlog
-  18-4-annulation: ready-for-dev  # partiel livré
-  20-6-script: review
-  epic-20-retrospective: optional
-  epic-18: backlog
-  18-1-densite: done
-"""
+import shutil
 
 
-def test_queue_follows_the_block_not_the_prefix() -> None:
-    """Le bloc epic-20 garde ses stories 18-x, dans l'ordre."""
-    queue = loop.build_queue(BOARD)
+def _row(ref: str, state: str, after: list | None = None, epic: str = "epic-scene") -> dict:
+    """Ligne minimale de `tickets.py status`."""
+    return {"epic": epic, "ref": ref, "title": f"Story {ref}", "state": state, "after": after or []}
+
+
+STATUS = {
+    "folder": "initiative-x",
+    "epics": [
+        {"id": 6, "slug": "epic-ancien", "folder": "epic-ancien", "status": "done"},
+        {"id": 20, "slug": "epic-scene", "folder": "epic-scene", "status": "in-progress"},
+        {"id": 10, "slug": "epic-plus-tard", "folder": "epic-plus-tard", "status": ""},
+    ],
+    "tickets": [
+        _row("6.1", "done", epic="epic-ancien"),
+        _row("20.1", "done"),
+        _row("20.2", "planned"),
+        _row("20.4", "backlog"),
+        _row("20.6", "review"),
+        _row("20.7", "planned", after=[8]),
+        _row("20.8", "planned"),
+        _row("10.1", "planned", epic="epic-plus-tard"),
+    ],
+    # Ordre de build de tickets.py : il fait foi, pas l'ordre des lignes.
+    "ready_entries": ["20.4", "20.2", "20.8", "10.1"],
+}
+
+
+def test_queue_follows_the_build_order_of_the_tree() -> None:
+    """Premier epic en cours, ordre de `ready_entries`, prérequis non faits en attente."""
+    queue = loop.build_queue(STATUS, notes={"20.4": ["après 20.3"]})
 
     assert queue["epic"] == 20
-    assert [s["key"] for s in queue["next"]] == ["20-2-perf", "18-4-annulation"]
-    assert queue["next"][1]["comment"] == "partiel livré"
-    assert [s["key"] for s in queue["interrupted"]] == ["20-6-script"]
+    assert [s["key"] for s in queue["next"]] == ["20.4", "20.2", "20.8"]
+    assert queue["next"][0]["notes"] == ["après 20.3"]
+    assert queue["next"][0]["branch"] == "story-20-4"
+    assert [s["key"] for s in queue["waiting"]] == ["20.7"]
+    assert [s["key"] for s in queue["interrupted"]] == ["20.6"]
 
 
 def test_queue_limit_keeps_the_total() -> None:
     """La limite ne masque pas le reste à faire."""
-    queue = loop.build_queue(BOARD, epic=20, limit=1)
+    queue = loop.build_queue(STATUS, epic=20, limit=1)
 
     assert len(queue["next"]) == 1
-    assert queue["remaining"] == 2
+    assert queue["remaining"] == 4
 
 
 def test_queue_never_offers_a_story_already_launched() -> None:
-    """Une story au journal n'est pas relancée, même `backlog` sur la ref."""
-    journal = {"20-2-perf": {"etat": "bloquee"}, "_boucle": {"max": "3"}}
+    """Une story au journal n'est pas relancée, même `planned` sur la ref ; clé v6 comprise."""
+    journal = {"20-4-preuve": {"etat": "bloquee"}, "20.2": {"etat": "en-cours"}, "_boucle": {"max": "3"}}
 
-    queue = loop.build_queue(BOARD, journal=journal)
+    queue = loop.build_queue(STATUS, journal=journal)
 
-    assert [s["key"] for s in queue["next"]] == ["18-4-annulation"]
-    assert queue["launched"] == {"20-2-perf": "bloquee"}
+    assert [s["key"] for s in queue["next"]] == ["20.8"]
+    assert queue["launched"] == {"20.2": "en-cours", "20.4": "bloquee"}
 
 
 def test_queue_reports_lots_left_to_build() -> None:
     """Une story découpée reste à finir, même quand son premier lot est fusionné."""
     journal = {
-        "20-6-script": {"etat": "fusionnee", "lot": "A", "lots_restants": "B,C"},
-        "20-1-texte": {"etat": "fusionnee"},
+        "20.6": {"etat": "fusionnee", "lot": "A", "lots_restants": "B,C"},
+        "20.6#A": {"etat": "fusionnee", "lots_restants": "ignoré"},
+        "20.1": {"etat": "fusionnee"},
     }
 
-    queue = loop.build_queue(BOARD, journal=journal)
+    queue = loop.build_queue(STATUS, journal=journal)
 
-    assert queue["a_finir"] == {"20-6-script": "B,C"}
+    assert queue["a_finir"] == {"20.6": "B,C"}
 
 
 def test_queue_rejects_unknown_epic() -> None:
     """Un epic absent est une erreur."""
     with pytest.raises(loop.LoopError):
-        loop.build_queue(BOARD, epic=99)
+        loop.build_queue(STATUS, epic=99)
 
 
 @pytest.mark.parametrize(
-    ("key", "name", "expected"),
-    [
-        ("20-1-texte", "spec-20-1a-golden.md", True),
-        ("20-1-texte", "spec-20-10-etats.md", False),
-        ("18-5a-champ", "spec-18-5a-champ.md", True),
-        ("18-5a-champ", "spec-18-5b-bloc.md", False),
-    ],
+    ("key", "expected"),
+    [("20.12", "20.12"), ("20-12-remplir-en-serie", "20.12"), ("18-5a-champ", "18.5a"), ("20.6#B", "20.6")],
 )
-def test_spec_pattern(key: str, name: str, expected: bool) -> None:
-    """Une story ne prend pas la spec d'une voisine."""
-    path = f"{loop.ARTIFACTS}/{name}"
-
-    assert bool(loop.spec_pattern(key).match(path)) is expected
-
-
-@pytest.mark.parametrize(
-    ("key", "path", "expected"),
-    [
-        ("20-12-serie", "_bmad-output/plan-20-12-remplir-en-serie.md", True),
-        ("20-1-texte", "_bmad-output/plan-20-1a-golden.md", True),
-        ("20-1-texte", "_bmad-output/plan-20-10-etats.md", False),
-        ("20-12-serie", "_bmad-output/implementation-artifacts/plan-20-12-x.md", False),
-    ],
-)
-def test_spec_pattern_accepts_bmad_7_plan(key: str, path: str, expected: bool) -> None:
-    """bmad-build 7 écrit `plan-<clé>-….md` à la racine de la sortie, sans voisine."""
-    assert bool(loop.spec_pattern(key).match(path)) is expected
+def test_ref_of_reads_old_and_new_keys(key: str, expected: str) -> None:
+    """Le journal d'avant la migration v7 reste lisible."""
+    assert loop.ref_of(key) == expected
 
 
 Repo = tuple[Callable[..., None], Callable[[str, str], None], Callable[[str], None]]
@@ -125,42 +122,48 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
         run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", message)
 
     run("init", "-b", "main")
-    write(loop.STATUS_PATH, BOARD)
+    write("README.md", "base\n")
     commit("base")
     run("switch", "-c", "story")
     return run, write, commit
 
 
-def test_verify_accepts_a_delivered_story(repo: Repo) -> None:
-    """Livraison complète et poussée : aucun problème."""
+PLAN = "_bmad-output/initiative-x/tickets/epic-scene/tickets/story-perf-plan.md"
+
+
+def _fake_find(monkeypatch: pytest.MonkeyPatch, status: str) -> list[tuple[str, tuple[str, ...]]]:
+    """Remplace `tickets.py find` : le plan de 20.2 porte `status`."""
+    calls: list[tuple[str, tuple[str, ...]]] = []
+
+    def fake(ref: str, *args: str) -> tuple[dict, dict]:
+        calls.append((ref, args))
+        return {"ref": "20.2", "status": status, "plan": PLAN}, {}
+
+    monkeypatch.setattr(loop, "tree_at", fake)
+    return calls
+
+
+def test_verify_accepts_a_delivered_story(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Livraison complète et poussée : plan `done` dans le diff, code, branche à jour."""
     run, write, commit = repo
-    write(loop.STATUS_PATH, BOARD.replace("20-2-perf: backlog", "20-2-perf: done"))
-    write(f"{loop.ARTIFACTS}/spec-20-2-perf.md", "---\nstatus: 'done'\n---\n")
+    calls = _fake_find(monkeypatch, "done")
+    write(PLAN, "---\nstatus: done\n---\n")
     write("frontend/perf.ts", "export {}\n")
     commit("livraison")
     run("update-ref", "refs/remotes/origin/story", "HEAD")
 
-    assert loop.verify("story", "20-2-perf", "main")["problems"] == []
-
-
-def test_verify_accepts_a_bmad_7_plan_marked_done(repo: Repo) -> None:
-    """Le plan 7 que la session passe de `built` à `done` vaut preuve de livraison."""
-    run, write, commit = repo
-    write(loop.STATUS_PATH, BOARD.replace("20-2-perf: backlog", "20-2-perf: done"))
-    write(f"{loop.OUTPUT}/plan-20-2-perf.md", "---\nstatus: done\n---\n")
-    write("frontend/perf.ts", "export {}\n")
-    commit("livraison")
-    run("update-ref", "refs/remotes/origin/story", "HEAD")
-
-    assert loop.verify("story", "20-2-perf", "main")["problems"] == []
+    assert loop.verify("story", "20.2", "main")["problems"] == []
+    assert calls == [("refs/remotes/origin/story", ("find", "20.2"))]
 
 
 @pytest.mark.parametrize(("status", "ok"), [("in-progress", True), ("done", False)])
-def test_verify_intermediate_lot_keeps_the_story_open(repo: Repo, status: str, ok: bool) -> None:
+def test_verify_intermediate_lot_keeps_the_story_open(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, status: str, ok: bool
+) -> None:
     """Avant le dernier lot, la story ne doit pas sortir de la file."""
     run, write, commit = repo
-    write(loop.STATUS_PATH, BOARD.replace("20-2-perf: backlog", f"20-2-perf: {status}"))
-    write(f"{loop.ARTIFACTS}/spec-20-2a-perf.md", "---\nstatus: done\n---\n")
+    _fake_find(monkeypatch, status)
+    write(PLAN, f"---\nstatus: {status}\n---\n")
     write("frontend/perf.ts", "export {}\n")
     commit("lot A")
     run("update-ref", "refs/remotes/origin/story", "HEAD")
@@ -168,34 +171,50 @@ def test_verify_intermediate_lot_keeps_the_story_open(repo: Repo, status: str, o
     assert loop.verify("story", "20-2-perf", "main", intermediate=True)["ok"] is ok
 
 
-def test_verify_lists_every_missing_proof(repo: Repo) -> None:
+def test_verify_lists_every_missing_proof(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     """Chaque preuve manquante est listée."""
     _, write, commit = repo
-    write(f"{loop.ARTIFACTS}/spec-20-2-perf.md", "---\nstatus: in-review\n---\n")
+    _fake_find(monkeypatch, "built")
+    write("_bmad-output/autre.md", "x\n")
     commit("à moitié")
 
-    result = loop.verify("story", "20-2-perf", "main")
+    result = loop.verify("story", "20.2", "main")
 
     assert result["ok"] is False
     assert len(result["problems"]) == 4
 
 
-def test_verify_reads_the_pushed_branch_with_accented_names(repo: Repo) -> None:
-    """Locale en retard sur origin et nom de spec accentué : livraison valable."""
+def test_verify_reads_the_pushed_branch(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Locale en retard sur origin : la livraison se lit sur la branche poussée."""
     run, write, commit = repo
-    write(loop.STATUS_PATH, BOARD.replace("20-2-perf: backlog", "20-2-perf: done"))
-    write(f"{loop.ARTIFACTS}/spec-20-2-qualité.md", "---\nstatus: done\n---\n")
-    write("frontend/perf.ts", "export {}\n")
+    _fake_find(monkeypatch, "done")
+    write(PLAN, "---\nstatus: done\n---\n")
+    write("frontend/qualité.ts", "export {}\n")
     commit("livraison")
     write("fusion-de-main.txt", "x\n")
     commit("poussé par le workflow")
     run("update-ref", "refs/remotes/origin/story", "HEAD")
     run("reset", "--hard", "HEAD~1")
 
-    result = loop.verify("story", "20-2-perf", "main")
+    result = loop.verify("story", "20.2", "main")
 
     assert result["problems"] == []
-    assert result["specs"] == [f"{loop.ARTIFACTS}/spec-20-2-qualité.md"]
+    assert result["plan"] == PLAN
+
+
+@pytest.mark.skipif(shutil.which("uv") is None, reason="tickets.py se lance par uv")
+def test_tree_at_reads_the_real_tree_of_a_ref() -> None:
+    """`tickets.py` tourne sur l'arbre extrait de HEAD : l'epic 20 et ses plans s'y lisent."""
+    root = Path(__file__).resolve().parents[1]
+    if not (root / loop.TICKETS).is_file():
+        pytest.skip("pas d'installation BMAD 7 dans ce dépôt")
+    status, notes = loop.tree_at("HEAD", "status")
+    ticket, _ = loop.tree_at("HEAD", "find", "20.1")
+
+    assert any(e["id"] == 20 for e in status["epics"])
+    assert isinstance(notes, dict)
+    assert ticket["status"] == "done"
+    assert ticket["plan"].startswith("_bmad-output/") and (root / ticket["plan"]).is_file()
 
 
 def test_journal_sets_and_clears_fields(tmp_path: Path) -> None:

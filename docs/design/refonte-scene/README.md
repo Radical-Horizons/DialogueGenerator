@@ -1,7 +1,7 @@
 # Refonte « Scène » — handoff de design
 
 **Statut : validée le 2026-11-20, prioritaire.** Elle se réalise par l'epic BMAD
-[`epic-20.md`](../../../_bmad-output/planning-artifacts/epics/epic-20.md), qui passe devant les autres epics ;
+[`epic-20.md`](../../../_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-20.md), qui passe devant les autres epics ;
 l'architecture associée est dans [`docs/architecture/refonte-scene-architecture.md`](../../architecture/refonte-scene-architecture.md).
 
 - **Canvas de design** (privé) : <https://claude.ai/artifact/VynbrAeNhQULRXhbnVnTDW>
@@ -180,7 +180,7 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 
 ## 9. Qualité de vie
 
-Sources : [`research/ux-refonte-scene-2026-11-19.md`](../../../_bmad-output/planning-artifacts/research/ux-refonte-scene-2026-11-19.md).
+Sources : [`research/ux-refonte-scene-2026-11-19.md`](../../../_bmad-output/initiative-dialoguegenerator/research/ux-refonte-scene-2026-11-19.md).
 
 - **Thème Papier** en plus de Nuit, et « suivre le système » (NN/g).
 - **Mesure bornée** (640 px ≈ 75 caractères ; 64 / 72 / 80) et **taille des répliques** 16–24 px ; la **densité** agit aussi sur les métadonnées.
@@ -304,7 +304,7 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
    permet. **Plan B si la preuve 20.2 échoue** : cartes de 280 px et dépliage à la sélection
    (Epic 18 D3 inchangée), le texte complet restant lisible dans la vue Script. **Plan B non retenu** : la preuve
    20.2 tient les seuils à 360 px
-   (`_bmad-output/implementation-artifacts/spec-20-2-preuve-performance-cartes-360.md`).
+   (`_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`).
 4. **Tests en sorties** — **prise** (le nœud de test est déjà une vue dérivée, `testNodeSync.ts`).
 5. **Monnaie** — **ouverte** ; d'ici là, la règle actuelle s'applique (§ 6). Options : garder la règle actuelle (estimation en €, dépense en $) ou tout afficher en euros avec un taux fixé
    dans les réglages.

@@ -1,0 +1,96 @@
+---
+type: ux-design
+title: Spécification UX — DialogueGenerator
+created: '2026-01-13'
+---
+
+# UX Design Specification DialogueGenerator
+
+> ⚠️ **Remplacée le 2026-11-20 pour tout écran repris par l'epic 20 (refonte « Scène »).** Font foi :
+> [`docs/design/refonte-scene/README.md`](../../../docs/design/refonte-scene/README.md) (écrans, composants,
+> raccourcis, table « où va chaque fonction »), les boards `docs/design/refonte-scene/*.dc.html`,
+> [`docs/architecture/refonte-scene-architecture.md`](../../../docs/architecture/refonte-scene-architecture.md)
+> (A1–A16) et [`epic-20.md`](../archive-v6/epics/epic-20.md). En cas de contradiction, la refonte l'emporte. Restent valables :
+> la charte de `design-system-foundation.md` (couleurs, polices, filets, un seul bouton bleu) et les exigences
+> d'accessibilité générales. Ce document est conservé pour l'historique ; ne pas en tirer de critère d'acceptation.
+
+## Table of Contents
+
+- [UX Design Specification DialogueGenerator](#table-of-contents)
+  - [Executive Summary](executive-summary.md)
+    - [Project Vision](executive-summary.md#project-vision)
+    - [Target Users](executive-summary.md#target-users)
+    - [Key Design Challenges](executive-summary.md#key-design-challenges)
+    - [Design Opportunities](executive-summary.md#design-opportunities)
+    - [Diagrammes Excalidraw Créés](executive-summary.md#diagrammes-excalidraw-crs)
+  - [Core User Experience](core-user-experience.md)
+    - [Defining Experience](core-user-experience.md#defining-experience)
+    - [Platform Strategy](core-user-experience.md#platform-strategy)
+    - [Effortless Interactions](core-user-experience.md#effortless-interactions)
+    - [Critical Success Moments](core-user-experience.md#critical-success-moments)
+    - [Experience Principles](core-user-experience.md#experience-principles)
+  - [Desired Emotional Response](desired-emotional-response.md)
+    - [Primary Emotional Goals](desired-emotional-response.md#primary-emotional-goals)
+    - [Emotional Journey Mapping](desired-emotional-response.md#emotional-journey-mapping)
+    - [Micro-Emotions](desired-emotional-response.md#micro-emotions)
+    - [Design Implications](desired-emotional-response.md#design-implications)
+    - [Emotional Design Principles](desired-emotional-response.md#emotional-design-principles)
+  - [UX Pattern Analysis & Inspiration](ux-pattern-analysis-inspiration.md)
+    - [Inspiring Products Analysis](ux-pattern-analysis-inspiration.md#inspiring-products-analysis)
+    - [Transferable UX Patterns](ux-pattern-analysis-inspiration.md#transferable-ux-patterns)
+    - [Anti-Patterns to Avoid](ux-pattern-analysis-inspiration.md#anti-patterns-to-avoid)
+    - [Design Inspiration Strategy](ux-pattern-analysis-inspiration.md#design-inspiration-strategy)
+  - [2. Core User Experience](2-core-user-experience.md)
+    - [2.1 Defining Experience](2-core-user-experience.md#21-defining-experience)
+    - [2.2 User Mental Model](2-core-user-experience.md#22-user-mental-model)
+    - [2.3 Success Criteria](2-core-user-experience.md#23-success-criteria)
+    - [2.4 Novel UX Patterns](2-core-user-experience.md#24-novel-ux-patterns)
+    - [2.5 Experience Mechanics](2-core-user-experience.md#25-experience-mechanics)
+  - [Visual Design Foundation](visual-design-foundation.md) — couleurs, typographie et espacement obsolètes depuis la refonte 2026
+    - [Color System](visual-design-foundation.md#color-system)
+    - [Typography System](visual-design-foundation.md#typography-system)
+    - [Spacing & Layout Foundation](visual-design-foundation.md#spacing-layout-foundation)
+    - [Accessibility Considerations](visual-design-foundation.md#accessibility-considerations)
+    - [Validation Strategy](visual-design-foundation.md#validation-strategy)
+  - [Design System Foundation](design-system-foundation.md)
+    - [Où est le design system](design-system-foundation.md#où-est-le-design-system)
+    - [Choix](design-system-foundation.md#choix)
+    - [Ce qu'il faut savoir avant de dessiner ou coder un écran](design-system-foundation.md#ce-quil-faut-savoir-avant-de-dessiner-ou-coder-un-écran)
+    - [Intégration du 2026-09-27](design-system-foundation.md#intégration-du-2026-09-27)
+    - [Reste à faire traité](design-system-foundation.md#reste-à-faire-traité-2026-09-27-branche-uidesign-system-raf)
+    - [Points ouverts tranchés](design-system-foundation.md#points-ouverts-tranchés-2026-09-27-pr-75-et-76)
+    - [Écarts restants](design-system-foundation.md#écarts-restants)
+  - [Design Direction Decision](design-direction-decision.md)
+    - [Design Directions Explored](design-direction-decision.md#design-directions-explored)
+    - [Chosen Direction](design-direction-decision.md#chosen-direction)
+    - [Design Rationale](design-direction-decision.md#design-rationale)
+    - [Implementation Approach](design-direction-decision.md#implementation-approach)
+  - [User Journey Flows](user-journey-flows.md)
+    - [Journey 1: Marc - Power User "Generate Next"](user-journey-flows.md#journey-1-marc-power-user-generate-next)
+    - [Journey 2: Mathieu - Writer Occasionnel "Workflow Guidé"](user-journey-flows.md#journey-2-mathieu-writer-occasionnel-workflow-guid)
+    - [Journey Patterns](user-journey-flows.md#journey-patterns)
+    - [Flow Optimization Principles](user-journey-flows.md#flow-optimization-principles)
+  - [Component Strategy](component-strategy.md)
+    - [Design System Components](component-strategy.md#design-system-components)
+    - [Custom Components](component-strategy.md#custom-components)
+      - [1. TestNode Barre 4 Résultats](component-strategy.md#1-testnode-barre-4-rsultats)
+      - [2. Wizard Onboarding](component-strategy.md#2-wizard-onboarding)
+      - [3. Tooltip Component](component-strategy.md#3-tooltip-component)
+      - [4. Toast/Notification Component](component-strategy.md#4-toastnotification-component)
+      - [5. Badge Validation](component-strategy.md#5-badge-validation)
+    - [Component Implementation Strategy](component-strategy.md#component-implementation-strategy)
+    - [Implementation Roadmap](component-strategy.md#implementation-roadmap)
+  - [UX Consistency Patterns](ux-consistency-patterns.md)
+    - [Button Hierarchy](ux-consistency-patterns.md#button-hierarchy)
+    - [Feedback Patterns](ux-consistency-patterns.md#feedback-patterns)
+    - [Form Patterns](ux-consistency-patterns.md#form-patterns)
+    - [Navigation Patterns](ux-consistency-patterns.md#navigation-patterns)
+    - [Modal and Overlay Patterns](ux-consistency-patterns.md#modal-and-overlay-patterns)
+    - [Empty States and Loading States](ux-consistency-patterns.md#empty-states-and-loading-states)
+    - [Search and Filtering Patterns](ux-consistency-patterns.md#search-and-filtering-patterns)
+  - [Responsive Design & Accessibility](responsive-design-accessibility.md)
+    - [Responsive Strategy](responsive-design-accessibility.md#responsive-strategy)
+    - [Breakpoint Strategy](responsive-design-accessibility.md#breakpoint-strategy)
+    - [Accessibility Strategy](responsive-design-accessibility.md#accessibility-strategy)
+    - [Testing Strategy](responsive-design-accessibility.md#testing-strategy)
+    - [Implementation Guidelines](responsive-design-accessibility.md#implementation-guidelines)

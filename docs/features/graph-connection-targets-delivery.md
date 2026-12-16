@@ -1,8 +1,8 @@
 # Suivi livraison — Cibles de connexion (graphe) & cohérence formulaire
 
 **Usage :** suivi produit / technique (pas de spec fonctionnelle détaillée).  
-**ADR canonique :** [`../../_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`](../../_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md) — **ADR-009**.  
-**Artifact implémentation :** [`../../_bmad-output/implementation-artifacts/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/implementation-artifacts/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
+**ADR canonique :** [`../../_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`](../../_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md) — **ADR-009**.  
+**Artifact implémentation :** [`../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
 **Détail technique (`docs/`) :** [`../architecture/adr-graph-connection-targets-ui-shell.md`](../architecture/adr-graph-connection-targets-ui-shell.md)
 
 ## Livré (2026-03)

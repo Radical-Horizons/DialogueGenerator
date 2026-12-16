@@ -1,0 +1,149 @@
+# Épics de DialogueGenerator (migration v6 -> v7, 2026-12-16) : les épics clos dans l'ordre des numéros, puis l'epic 20,
+# prioritaire depuis le 2026-11-20, puis les épics 10 à 15, en attente.
+
+[[epic]]
+id = 0
+slug = "epic-infrastructure-setup-brownfield"
+title = "Infrastructure & Setup (Brownfield Adjustments)"
+description = "DialogueGenerator est un projet **brownfield** (architecture existante React + FastAPI déjà en place). Epic 0 ne crée PAS l'infrastructure depuis zéro, mais applique les ajustements critiques identifiés dans l'Architecture."
+covers = ["R147"]
+
+[[epic]]
+id = 1
+slug = "epic-amelioration-et-peaufinage-de-la"
+title = "Amélioration et peaufinage de la génération de dialogues"
+description = "Améliorer l'expérience utilisateur et la robustesse de la génération de dialogues existante."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R72", "R73", "R74", "R75", "R76", "R77", "R78", "R79"]
+
+[[epic]]
+id = 2
+slug = "epic-editeur-de-graphe-de-dialogues"
+title = "Éditeur de graphe de dialogues"
+description = "Les utilisateurs peuvent visualiser, naviguer et éditer la structure complète des dialogues dans un graphe interactif. Le système supporte des graphes larges (500+ nœuds), navigation fluide (zoom, pan, search, jump), édition (drag-and-drop, connexions), sélection multiple et actions contextuelles."
+covers = ["R22", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35"]
+
+[[epic]]
+id = 3
+slug = "epic-gestion-du-contexte-narratif-gdd"
+title = "Gestion du contexte narratif (GDD)"
+description = "Les utilisateurs peuvent explorer, sélectionner et utiliser le Game Design Document (500+ pages) pour enrichir la génération de dialogues. Le système permet le browse des entités (personnages, lieux, régions), sélection manuelle/automatique, règles de contexte, budget tokens, et sync Notion (V2.0+)."
+covers = ["R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21"]
+
+[[epic]]
+id = 4
+slug = "epic-validation-et-assurance-qualite"
+title = "Validation et assurance qualité"
+description = "Les utilisateurs peuvent valider la qualité, cohérence et conformité structurelle des dialogues avant export. Le système détecte orphans, cycles, nœuds vides, contradictions lore, \"AI slop\", context dropping, et fournit LLM judge scoring + simulation flow."
+covers = ["R36", "R37", "R38", "R39", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47", "R48"]
+
+[[epic]]
+id = 5
+slug = "epic-export-et-integration-unity"
+title = "Export et intégration Unity"
+description = "Les utilisateurs peuvent exporter les dialogues vers Unity JSON format avec validation 100% schema conformity. Le système valide avant export, génère logs metadata, permet preview et batch export."
+covers = ["R49", "R50", "R51", "R52", "R53", "R54"]
+
+[[epic]]
+id = 6
+slug = "epic-templates-et-reutilisabilite"
+title = "Templates et réutilisabilité"
+description = "Les utilisateurs peuvent créer, sauvegarder et réutiliser des configurations de génération (instructions, contexte, paramètres). Le système fournit templates pré-built (salutations, confrontation), marketplace (V1.5+), A/B testing (V2.5+) et partage équipe."
+covers = ["R55", "R56", "R57", "R58", "R59", "R60", "R61", "R62", "R63"]
+
+[[epic]]
+id = 7
+slug = "epic-collaboration-et-controle-d-acces"
+title = "Collaboration et contrôle d'accès"
+description = "Les utilisateurs authentifiés (Admin, Writer) travaillent en équipe avec JWT, RBAC et partage de dialogues. Les **invités sans compte** accèdent en **lecture seule à toute l’application** (session JWT `role=guest`, pas de compte SQLite). Une **base SQLite locale** (`data/app.db`) centralise identités, préférences, index dialogues, partages et audit."
+covers = ["R64", "R65", "R66", "R67", "R68", "R69", "R70", "R71"]
+
+[[epic]]
+id = 8
+slug = "epic-gestion-des-dialogues-et-recherche"
+title = "Gestion des dialogues et recherche"
+description = "Les utilisateurs peuvent gérer, rechercher, filtrer et organiser leurs dialogues efficacement. Le système permet listing, recherche avancée (nom, personnage, lieu, thème), filtrage par métadonnées, tri, collections/dossiers, indexation rapide (1000+ dialogues), visualisation métadonnées, validation batch et génération batch."
+covers = ["R80", "R81", "R82", "R83", "R84", "R85", "R86", "R87", "R88"]
+
+[[epic]]
+id = 9
+slug = "epic-variables-et-integration-systemes-de-jeu"
+title = "Variables et intégration systèmes de jeu"
+description = "Les utilisateurs peuvent définir des variables et flags dans les dialogues pour créer des branches conditionnelles dynamiques. Le système permet conditions de visibilité, effets déclenchés par choix joueur, preview de scénarios, validation références, et intégration stats de jeu (V3.0+)."
+covers = ["R89", "R90", "R91", "R92", "R93", "R94"]
+
+[[epic]]
+id = 16
+slug = "epic-implementation-adr-008-pipeline"
+title = "Implémentation ADR-008 – Pipeline document canonique Unity JSON"
+description = "Le pipeline actuel a une SoT en mémoire = nodes/edges (store) et une conversion backend (JSON → graphe au load, graphe → JSON au save). L’objectif est **une seule implémentation cohérente** : document canonique = Unity Dialogue JSON partout ; backend propriétaire ; frontend envoie le document (pas nodes/edges) ; identités stables (choiceId). Pas de livrable intermédiaire qui laisse le système en état hybride."
+covers = ["R149"]
+
+[[epic]]
+id = 17
+slug = "epic-experience-mobile-et-responsive-web"
+title = "Expérience mobile et responsive (web)"
+description = "Les utilisateurs peuvent utiliser DialogueGenerator sur **navigateur mobile et tablette** (largeurs typiques 320px–1023px) sans layout cassé : shell applicatif adaptatif, graphe utilisable au **tactile**, panneaux contexte / édition accessibles via **patterns mobile** (drawers, onglets ou plein écran). Le périmètre reste **web responsive** (pas d’app native iOS/Android dans cet epic)."
+covers = ["R118", "R119", "R120", "R121"]
+
+[[epic]]
+id = 18
+slug = "epic-edition-in-situ-du-dialogue-dans-le"
+title = "Édition in-situ du dialogue dans le nœud"
+description = "Les auteurs écrivent le dialogue dans le nœud lui-même (réplique, réponses, locuteur, titre), au clavier comme au toucher, sans passer par le panneau ; intégrée à l'epic 20 le 2026-11-20."
+covers = ["R122", "R123", "R124", "R125", "R126", "R127", "R128"]
+
+[[epic]]
+id = 19
+slug = "epic-canvas-first-surfaces-a-la-demande"
+title = "Canvas-first — surfaces à la demande, récupération de l'espace graphe"
+description = "Les auteurs lancent la **génération**, les **détails GDD** et les **variables / systèmes de jeu** en overlays appelés **depuis le nœud lui-même**. Le panneau de droite permanent disparaît et sa largeur revient au graphe."
+covers = ["R129", "R130"]
+
+[[epic]]
+id = 20
+slug = "epic-refonte-scene-une-scene-un-texte-trois"
+title = "Refonte « Scène » — une scène, un texte, trois vues"
+description = "Les auteurs ouvrent une **scène** plutôt qu'une section. La scène porte sa distribution et son contexte, se lit et s'écrit comme un scénario (SCRIPT), se structure dans un graphe dont les cartes portent le texte (GRAPHE), et se joue (JOUER). L'IA est un geste dans le texte ; la technique est à un geste ; le panneau de droite disparaît."
+covers = ["R122", "R123", "R124", "R125", "R126", "R127", "R128", "R129", "R130", "R131", "R132", "R133", "R134", "R135", "R136", "R137", "R138", "R139", "R140", "R141", "R142", "R143", "R144", "R145", "R146"]
+
+[[epic]]
+id = 10
+slug = "epic-gestion-de-session-et-sauvegarde"
+title = "Gestion de session et sauvegarde"
+description = "Les utilisateurs peuvent compter sur un travail persisté en continu et récupérer leur session après un crash. Le système gère la persistance immédiate (store → journal IndexedDB → backend, conforme ADR-006), la restauration de session, la synchronisation forcée, l'avertissement sur changements non acquittés, et l'historique basique (MVP) ou détaillé (V2.0+)."
+covers = ["R95", "R96", "R97", "R98", "R99", "R100", "R101"]
+
+[[epic]]
+id = 11
+slug = "epic-onboarding-et-guidance"
+title = "Onboarding et guidance"
+description = "Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur première création de dialogue. Le système fournit documentation in-app, tutoriels, aide contextuelle, dialogues d'exemple, et détection du niveau de compétence pour adapter l'UI (mode guidé vs mode avancé). Inclut variantes optimisées pour persona Mathieu (détection automatique, wizard simplifié 4 étapes, assistance contextuelle renforcée, validation premier run <30min)."
+covers = ["R102", "R103", "R104", "R105", "R106", "R107", "R108"]
+
+[[epic]]
+id = 12
+slug = "epic-experience-utilisateur-et-workflow"
+title = "Expérience utilisateur et workflow"
+description = "Les utilisateurs peuvent optimiser leur workflow avec preview avant génération, comparaison side-by-side de nœuds, et raccourcis clavier pour actions courantes. Le système améliore l'efficacité et réduit la friction dans le processus de création."
+covers = ["R109", "R110", "R111"]
+
+[[epic]]
+id = 13
+slug = "epic-monitoring-et-analytics"
+title = "Monitoring et analytics"
+description = "Les utilisateurs peuvent monitorer les métriques de performance du système (temps génération, latence API) et visualiser les tendances dans un dashboard analytics. Le système fournit visibilité sur la santé et performance de l'application."
+covers = ["R112", "R113"]
+
+[[epic]]
+id = 14
+slug = "epic-accessibilite"
+title = "Accessibilité"
+description = "Les utilisateurs peuvent naviguer l'éditeur de graphe entièrement au clavier avec indicateurs de focus visibles. Le système supporte personnalisation contraste couleurs (WCAG AA), et lecteurs d'écran avec ARIA labels (V2.0+)."
+covers = ["R114", "R115", "R116", "R117"]
+
+[[epic]]
+id = 15
+slug = "epic-rlm-context-selector-selection"
+title = "RLM Context Selector (Sélection Automatique Contexte GDD)"
+description = "La sélection manuelle de sous-sections et sous-parties de fiches GDD est cognitivement coûteuse et error-prone. Les contextes de 20k+ tokens causent \"context rot\" (dégradation attention, dépendances longues brouillées, rappel précis dégradé) observé en test. Cette Epic implémente un service optionnel RLM (Recursive Language Models) qui explore programmatiquement le GDD via function calling, sélectionne intelligemment les éléments pertinents (fiches, sous-sections, sous-parties), et réduit le contexte de 20k+ → 12-15k tokens (Phase 1) → 6-10k tokens (Phase 2) sans perte de pertinence."
+covers = ["R148"]

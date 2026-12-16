@@ -1,0 +1,205 @@
+# Amélioration et peaufinage de la génération de dialogues — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Générer un nœud de dialogue single depuis un nœud parent dans le graphe (FR1)"
+description = "Il existe : générer un nœud de dialogue unique depuis un nœud parent existant avec assistance LLM."
+verify = "le modal AIGenerationPanel s'ouvre avec le contexte du nœud parent (speaker + line tronquée)"
+covers = ["R1", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-1-générer-un-nœud-de-dialogue-single-depuis-un-nœud-parent-dans-le-graphe-fr1"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Générer batch de nœuds depuis tous les choix existants (FR2)"
+description = "Il existe : générer automatiquement un nœud pour chaque choix non connecté d'un nœud parent en une seule requête."
+verify = "un nœud est généré pour chaque choix non connecté"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-2-générer-batch-de-nœuds-depuis-tous-les-choix-existants-fr2"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Spécifier instructions de génération (tone, style, theme) (FR3)"
+description = "Il existe : spécifier des instructions de génération (tone, style, theme) pour chaque génération."
+verify = "les instructions sont incluses dans le prompt LLM"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-3-spécifier-instructions-de-génération-tone-style-theme-fr3"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Accepter ou rejeter nœuds générés inline (FR4)"
+description = "Il existe : accepter ou rejeter les nœuds générés directement dans le graphe."
+verify = "des boutons \"Accepter\" (✓) et \"Rejeter\" (✗) s'affichent sur le nœud"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-4-accepter-ou-rejeter-nœuds-générés-inline-fr4"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Éditer manuellement le contenu des nœuds générés (FR5)"
+description = "Il existe : éditer manuellement le contenu des nœuds générés (texte, speaker, metadata)."
+verify = "NodeEditorPanel remplace la vue résumée avec les champs : speaker, line, choices, metadata"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-5-éditer-manuellement-le-contenu-des-nœsquds-générés-fr5"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Créer manuellement des nœuds sans LLM (FR6)"
+description = "Il existe : créer des nœuds de dialogue manuellement sans génération LLM."
+verify = "un nœud vide est créé dans le graphe avec stableID unique"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-6-créer-manuellement-des-nœuds-sans-llm-fr6"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Dupliquer des nœuds existants pour créer des variantes (FR7)"
+description = "Il existe : dupliquer des nœuds existants pour créer des variantes rapidement."
+verify = "une copie du nœud est créée avec un nouveau stableID unique"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-7-dupliquer-des-nœuds-existants-pour-créer-des-variantes-fr7"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Supprimer des nœuds du dialogue (FR8)"
+description = "Il existe : supprimer des nœuds du dialogue."
+verify = "une confirmation s'affiche \"Supprimer ce nœud ? Les connexions seront également supprimées\""
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-8-supprimer-des-nœuds-du-dialogue-fr8"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Auto-link des nœuds générés au graphe existant (FR9)"
+description = "Il existe : que les nœuds générés soient automatiquement liés à la structure du graphe existante."
+verify = "une connexion automatique est créée du nœud parent vers le nouveau nœud"
+covers = ["R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-9-auto-link-des-nœuds-générés-au-graphe-existant-fr9"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Régénérer des nœuds rejetés avec instructions ajustées (FR10)"
+description = "Il existe : régénérer des nœuds rejetés avec des instructions ajustées."
+verify = "un panneau s'ouvre avec les instructions originales pré-remplies"
+covers = ["R3", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-10-régénérer-des-nœuds-rejetés-avec-instructions-ajustées-fr10"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Estimer le coût LLM avant génération (FR72)"
+description = "Il existe : voir une estimation du coût LLM avant de lancer la génération."
+verify = "une estimation s'affiche avec : coût estimé (€), tokens estimés (prompt + completion), provider sélectionné"
+covers = ["R11", "R16"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-11-estimer-le-coût-llm-avant-génération-fr72"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Afficher breakdown des coûts par dialogue (FR73)"
+description = "Il existe : voir le breakdown détaillé des coûts par dialogue (coût total, coût par nœud)."
+verify = "je vois : coût total dialogue (€), nombre de nœuds générés, coût moyen par nœud"
+covers = ["R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-12-afficher-breakdown-des-coûts-par-dialogue-fr73"
+
+[[entry]]
+id = 13
+type = "story"
+title = "Afficher coûts LLM cumulatifs (daily, monthly) (FR74)"
+description = "Il existe : voir mes coûts LLM cumulatifs (quotidien, mensuel)."
+verify = "je vois : coût aujourd'hui (€), coût ce mois (€), coût total (tous temps)"
+covers = ["R13", "R15"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-13-afficher-coûts-llm-cumulatifs-daily-monthly-fr74"
+
+[[entry]]
+id = 14
+type = "story"
+title = "Afficher prompt transparency (prompt exact envoyé au LLM) (FR77)"
+description = "Il existe : voir le prompt exact envoyé au LLM pour chaque génération."
+verify = "un modal s'ouvre affichant le prompt complet envoyé au LLM"
+covers = ["R16", "R17"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-14-afficher-prompt-transparency-prompt-exact-envoyé-au-llm-fr77"
+
+[[entry]]
+id = 15
+type = "story"
+title = "Afficher logs de génération (prompts, réponses, coûts) (FR78)"
+description = "Il existe : consulter les logs de génération (prompts, réponses LLM, coûts) pour chaque nœud."
+verify = "je vois une liste chronologique de toutes les générations (plus récent → plus ancien)"
+covers = ["R11", "R12", "R13", "R17"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-15-afficher-logs-de-génération-prompts-réponses-coûts-fr78"
+
+[[entry]]
+id = 16
+type = "story"
+title = "Fallback vers provider LLM alternatif en cas d'échec (FR79)"
+description = "Il existe : que le système bascule automatiquement vers un provider LLM alternatif si le provider principal échoue."
+verify = "le système bascule automatiquement vers Mistral"
+covers = ["R18"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-16-fallback-vers-provider-llm-alternatif-en-cas-déchec-fr79"
+
+[[entry]]
+id = 17
+type = "story"
+title = "Implémenter ADR-007 — GraphCanvas en mode controlled React Flow"
+description = "Il existe : que le canvas éditeur (GraphCanvas) utilise React Flow en mode controlled (nodes/edges provenant uniquement du store)."
+verify = "les nodes et edges affichés par React Flow proviennent exclusivement du store (ou de dérivations du store, ex. enrichissement validation/highlight)"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-17-adr-007-react-flow-controlled"

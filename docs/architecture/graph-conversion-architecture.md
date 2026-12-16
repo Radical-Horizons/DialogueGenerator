@@ -64,7 +64,7 @@ Ce document explique la distinction entre **Source of Truth métier**, **project
 - **Chemin legacy** (chargement sans document API, ex. 404) : positions fournies par la réponse de l'API (ex. `loadGraph`), pas de merge avec localStorage.
 - **Ne doit pas** influencer la sémantique (edges, handles, règles `test*Node`).
 
-**React Flow et source de vérité (ADR-007)** : Le canvas utilise React Flow en **mode controlled** : les nodes et edges passés à `<ReactFlow>` viennent **uniquement** du store (graphStore). Le **viewport** (zoom, pan, caméra) reste en état **local** à React Flow (non persisté). Détails : `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md` (ADR-007).
+**React Flow et source de vérité (ADR-007)** : Le canvas utilise React Flow en **mode controlled** : les nodes et edges passés à `<ReactFlow>` viennent **uniquement** du store (graphStore). Le **viewport** (zoom, pan, caméra) reste en état **local** à React Flow (non persisté). Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-007).
 
 **Export visuel (PNG/SVG)** : en mode controlled (ADR-007), l'export reflète l'état du store.
 
@@ -118,7 +118,7 @@ Les `TestNode` (barre avec 4 handles) sont **uniquement** des artefacts de visua
 
 **Solution** : Toujours utiliser `saveDialogue()` → API `/save-and-write` pour obtenir le JSON canonique et persister sur disque. Preview sans écriture : `POST /preview-export`.
 
-**Stratégie save/sync (ADR-006)** : Store = document (une seule source de vérité). Pas de mode draft/save : toute modification est journalisée localement (IndexedDB) et synchronisée vers le serveur en micro-batch 100 ms max avec **seq** monotone. Le serveur applique seq/last_seq et écriture atomique (tmp → fsync → rename). Détails : `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md` (ADR-006).
+**Stratégie save/sync (ADR-006)** : Store = document (une seule source de vérité). Pas de mode draft/save : toute modification est journalisée localement (IndexedDB) et synchronisée vers le serveur en micro-batch 100 ms max avec **seq** monotone. Le serveur applique seq/last_seq et écriture atomique (tmp → fsync → rename). Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-006).
 
 **Exception acceptable (hors ADR-006)** : `graphStore.exportToUnity()` reste utilisable pour export local (draft) si besoin ; la persistance disque et la cohérence passent par l'API.
 
@@ -167,9 +167,9 @@ Les `TestNode` (barre avec 4 handles) sont **uniquement** des artefacts de visua
 - Service de conversion backend : `services/graph_conversion_service.py`
 - API Graph : `api/routers/graph.py`
 - Store frontend : `frontend/src/store/graphStore.ts`
-- Documentation Story 0-10 (4 résultats de test) : `_bmad-output/implementation-artifacts/0-10-tests-4-resultats-critiques.md`
-- Stratégie autosave / seq / résilience : ADR-006 dans `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`
-- React Flow mode controlled (nodes/edges depuis le store, viewport local) : ADR-007 dans `_bmad-output/planning-artifacts/architecture/v10-architectural-decisions-adrs.md`
+- Documentation Story 0-10 (4 résultats de test) : `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-tests-avec-4-resultats-echec-critique-echec-plan.md`
+- Stratégie autosave / seq / résilience : ADR-006 dans `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`
+- React Flow mode controlled (nodes/edges depuis le store, viewport local) : ADR-007 dans `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`
 
 ---
 

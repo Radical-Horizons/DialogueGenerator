@@ -1,0 +1,133 @@
+# Gestion du contexte narratif (GDD) — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Parcourir entités GDD disponibles (personnages, lieux, régions, thèmes) (FR11)"
+description = "Il existe : parcourir les entités GDD disponibles (personnages, lieux, régions, thèmes)."
+verify = "je vois des onglets pour chaque type d'entité : Personnages, Lieux, Régions, Objets, Espèces, Communautés, Thèmes"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-1-parcourir-entités-gdd-disponibles-personnages-lieux-régions-thèmes-fr11"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Sélectionner manuellement contexte GDD pertinent (FR12)"
+description = "Il existe : sélectionner manuellement le contexte GDD pertinent pour la génération."
+verify = "l'entité est ajoutée à ma sélection de contexte"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-2-sélectionner-manuellement-contexte-gdd-pertinent-fr12"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Suggestions automatiques contexte GDD basées sur règles (FR13)"
+description = "Il existe : que le système suggère automatiquement le contexte GDD pertinent basé sur des règles configurées."
+verify = "le système suggère automatiquement : la région du lieu, les personnages associés au lieu, les thèmes du lieu"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-3-suggestions-automatiques-contexte-gdd-basées-sur-règles-fr13"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Définir règles explicites de sélection contexte (lieu → région → personnages → thème) (FR14)"
+description = "Il existe : définir des règles explicites de sélection de contexte (lieu → région → personnages → thème)."
+verify = "un éditeur de règles s'affiche avec interface visuelle (workflow builder)"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-4-définir-règles-explicites-de-sélection-contexte-lieu-région-personnages-thème-fr14"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Configurer règles contexte par type de dialogue (FR15)"
+description = "Il existe : configurer des règles de sélection de contexte spécifiques par type de dialogue."
+verify = "une liste des types de dialogue s'affiche : Salutation, Confrontation, Révélation, etc"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-5-configurer-règles-contexte-par-type-de-dialogue-fr15"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Mesurer pertinence contexte (% GDD utilisé dans dialogue généré) (FR16)"
+description = "Il existe : voir le pourcentage de contexte GDD utilisé dans le dialogue généré."
+verify = "un indicateur de pertinence s'affiche \"Contexte utilisé : 75%\" (ou \"Faible utilisation : 25%\")"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-6-mesurer-pertinence-contexte-gdd-utilisé-dans-dialogue-généré-fr16"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Voir sections GDD utilisées dans génération nœud (FR17)"
+description = "Il existe : voir quelles sections GDD ont été utilisées dans la génération d'un nœud spécifique."
+verify = "un panneau s'affiche listant toutes les sections GDD utilisées"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-7-voir-sections-gdd-utilisées-dans-génération-nœud-fr17"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Synchroniser données GDD depuis Notion (V2.0+) (FR18)"
+description = "Il existe : synchroniser les données GDD depuis Notion automatiquement."
+verify = "la connexion est testée et validée"
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-8-synchroniser-données-gdd-depuis-notion-v20-fr18"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Mettre à jour données GDD sans régénérer dialogues existants (FR19)"
+description = "Il existe : mettre à jour les données GDD sans régénérer les dialogues existants."
+verify = "l'entité GDD est mise à jour dans le système"
+covers = ["R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-9-mettre-à-jour-données-gdd-sans-régénérer-dialogues-existants-fr19"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Configurer budget tokens pour sélection contexte (FR20)"
+description = "Il existe : configurer un budget de tokens pour la sélection de contexte."
+verify = "un champ de saisie s'affiche pour définir le budget max (plancher produit ≥ 10 000 tokens ; défaut typique ex. 50 000)"
+covers = ["R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-10-configurer-budget-tokens-pour-sélection-contexte-fr20"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Optimiser contexte pour respecter budget tokens tout en maintenant pertinence (FR21)"
+description = "Il existe : que le système optimise automatiquement le contexte pour respecter le budget tokens tout en maintenant la pertinence."
+verify = "une suggestion d'optimisation s'affiche \"Optimiser contexte pour respecter budget ?\""
+covers = ["R11"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-11-optimiser-contexte-pour-respecter-budget-tokens-tout-en-maintenant-pertinence-fr21"

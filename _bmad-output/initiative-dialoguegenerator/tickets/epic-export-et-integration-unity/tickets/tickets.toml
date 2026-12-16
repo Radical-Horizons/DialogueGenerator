@@ -1,0 +1,73 @@
+# Export et intégration Unity — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Exporter dialogue single vers format Unity JSON (FR49)"
+description = "Il existe : exporter un dialogue unique vers le format Unity JSON."
+verify = "le dialogue est converti au format Unity JSON strict"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-1-exporter-dialogue-single-vers-format-unity-json-fr49"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Exporter batch plusieurs dialogues vers Unity JSON (FR50)"
+description = "Il existe : exporter plusieurs dialogues en batch vers Unity JSON."
+verify = "tous les dialogues sélectionnés sont exportés vers Unity JSON"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-2-exporter-batch-plusieurs-dialogues-vers-unity-json-fr50"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Valider JSON exporté contre schéma Unity custom (FR51)"
+description = "Il existe : valider le JSON exporté contre le schéma Unity custom."
+verify = "le JSON Unity est validé contre le schéma Unity strict (Pydantic models ou JSON Schema)"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-3-valider-json-exporté-contre-schéma-unity-custom-fr51"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Télécharger fichiers JSON exportés (FR52)"
+description = "Il existe : télécharger les fichiers JSON exportés."
+verify = "un bouton \"Télécharger\" s'affiche avec le nom du fichier"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-4-télécharger-fichiers-json-exportés-fr52"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Prévisualiser export avant téléchargement (structure JSON, taille) (FR53)"
+description = "Il existe : prévisualiser l'export avant téléchargement (structure JSON, taille)."
+verify = "un modal s'affiche avec : structure JSON (aperçu formaté), taille fichier estimée, nombre nœuds"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-5-prévisualiser-export-avant-téléchargement-structure-json-taille-fr53"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Générer logs export avec métadonnées (date génération, coût, statut validation) (FR54)"
+description = "Il existe : voir les logs d'export avec métadonnées (date génération, coût, statut validation)."
+verify = "un log d'export est généré avec : timestamp export, dialogue ID, nom fichier, statut validation, coût génération (si applicable)"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-6-générer-logs-export-avec-métadonnées-date-génération-coût-statut-validation-fr54"

@@ -31,7 +31,7 @@ ancien fichier les contient encore, il est périmé.
 Artifact « DialogueGenerator » (<https://claude.ai/artifact/REQGGaEUwUPLt2tgStXdjv>, type Design System) :
 brand book, jetons avec usage, 16 composants, écrans, correspondance avec le code. Il décrit le code
 à `dev@122dc29a7` (version 6, 27 sept. 2026) ; pour le relire : Artifact `read` sur `project/README.md`. Point d'entrée BMAD :
-`_bmad-output/planning-artifacts/ux-design-specification/design-system-foundation.md` (écarts connus
+`_bmad-output/initiative-dialoguegenerator/ux-design-specification/design-system-foundation.md` (écarts connus
 entre le code et le système). En cas de divergence, le code et la maquette HTML priment : corriger
 l'artifact ensuite, par fichier (`project/tokens.json` entier).
 
@@ -91,7 +91,7 @@ fonctionnalité a disparu (cf. `.claude/rules/tests.md`), avant de corriger l'as
 
 Branche `refonte-ui-2026`. **Les cinq écrans de la maquette sont implémentés** : 1c, 2a,
 2b, 2c, 2d, 2e. Reste ouvert seulement ce qui est listé dans
-`_bmad-output/implementation-artifacts/deferred-work.md`.
+`_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 
 Correspondance écran → code (point d'entrée). Depuis la story 20.11 lot D, la page Générer (1c, 2a, 2b, 2c,
 2d) est **retirée** : ses fonctions vivent dans la scène (fiche, emplacement à écrire, options sur place, Réglages),

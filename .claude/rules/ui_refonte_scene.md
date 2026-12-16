@@ -3,7 +3,8 @@ description: "Refonte Scène (validée le 2026-11-20, Epic 20 prioritaire) — o
 paths:
   - "docs/design/refonte-scene/**"
   - "docs/architecture/refonte-scene-architecture.md"
-  - "_bmad-output/planning-artifacts/epics/epic-20.md"
+  - "_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/**"
+  - "_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-20.md"
   - "frontend/src/components/layout/**"
   - "frontend/src/components/graph/**"
   - "frontend/src/components/generation/**"
@@ -32,14 +33,14 @@ les deux versions. Un écart se cherche **avant** d'écrire la spec.
 
 ## Coder une story
 
-- **Une session par story, un seul skill** : `bmad-build` (BMAD 7, plugin `bmad-method`) part de la section de la
-  story dans `epic-20.md`, écrit son plan (`_bmad-output/plan-<clé>.md`), le fait approuver, implémente et relit ;
-  `sprint-status.yaml` et le passage du plan de `built` à `done` restent à la charge de la session (brief de
-  `/loop-stories`). Il n'y a plus de fichier de story préparé à part : `bmad-create-story` et `bmad-dev-story` sont
+- **Une session par story, un seul skill** : `bmad-build` (BMAD 7, plugin `bmad-method`) reçoit la référence du
+  ticket (`20.12`), le lit par `tickets.py find`, écrit son plan à côté de l'entrée (`story-<slug>-plan.md` de l'epic),
+  le fait approuver, implémente et relit ; le passage du plan de `built` à `done` (`tickets.py mark`) reste à la
+  charge de la session (brief de `/loop-stories`). `sprint-status.yaml` est archivé depuis la migration v7. Il n'y a plus de fichier de story préparé à part : `bmad-create-story` et `bmad-dev-story` sont
   retirés. Détail : section BMAD de `CLAUDE.md`.
-- **La spec UX de `_bmad-output/planning-artifacts/ux-design-specification/` est remplacée** pour l'epic 20 et les
+- **La spec UX de `_bmad-output/initiative-dialoguegenerator/ux-design-specification/` est remplacée** pour l'epic 20 et les
   stories d'Epic 18 qu'elle reprend : n'en tirer aucun critère. Seule la charte de `design-system-foundation.md`
-  reste valable. Le dossier `planning-artifacts/architecture/` (v10) ne porte aucune décision de la refonte.
+  reste valable. Le dossier `_bmad-output/initiative-dialoguegenerator/architecture/` (v10) ne porte aucune décision de la refonte.
 - **Avant d'écrire la spec** : vérifier dans le code ce qui est déjà livré (ex. 18.4 : regroupement des frappes,
   commit `61462f0a8`, `frontend/src/__tests__/graphStore.updateNodeUndo.test.ts`) et partir du plan de test
   `_bmad-output/test-artifacts/test-design-epic-20.md` (couverture existante, risques, P0).
@@ -53,8 +54,8 @@ les deux versions. Un écart se cherche **avant** d'écrire la spec.
 | Écrans, composants, raccourcis, tokens Papier, table « où va chaque fonction » | `docs/design/refonte-scene/README.md` |
 | Prototypes HTML (valeurs exactes dans les `style`) | `docs/design/refonte-scene/*.dc.html` |
 | Décisions techniques (fiche de scène, éditeur unique, texte ↔ blocs, rewrite-span, paliers de zoom) | `docs/architecture/refonte-scene-architecture.md` |
-| Découpage | `_bmad-output/planning-artifacts/epics/epic-20.md` |
-| Recherche (sources) | `_bmad-output/planning-artifacts/research/ux-refonte-scene-2026-11-19.md` |
+| Découpage | arbre de tickets : `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/` (enveloppe, `tickets/tickets.toml`, plans) ; texte v6 complet (seuils, chemin critique) : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-20.md` |
+| Recherche (sources) | `_bmad-output/initiative-dialoguegenerator/research/ux-refonte-scene-2026-11-19.md` |
 | Canvas | <https://claude.ai/artifact/VynbrAeNhQULRXhbnVnTDW> |
 | Ambiance (teintes de lieu, portraits, couvertures) | board `docs/design/refonte-scene/Ambiance.dc.html` (aussi sur le canvas), architecture A16, story 20.20 |
 | Discussion avec l'IA (front de la PR #103) | architecture A15, stories 20.21–20.23, `docs/architecture/conversations-ia.md` |

@@ -1,0 +1,121 @@
+# Collaboration et contrôle d'accès — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 0
+type = "story"
+title = "Fondation SQLite application (`data/app.db`)"
+description = "Il existe : une base SQLite locale versionnée par migrations."
+verify = "le répertoire data/ est créé si absent"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-0-fondation-sqlite-application-data-app-db"
+
+[[entry]]
+id = 1
+type = "story"
+title = "Créer comptes utilisateurs — admin only (FR64)"
+description = "Il existe : créer des comptes writer pour mon équipe."
+verify = "le compte est créé avec rôle writer par défaut"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-1-créer-comptes-utilisateurs-admin-only-fr64"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Se connecter et se déconnecter du système (FR65)"
+description = "Il existe : me connecter et me déconnecter."
+verify = "JWT access (15 min) + refresh cookie httpOnly (7 j)"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-2-se-connecter-et-se-déconnecter-du-système-fr65"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Administrateurs gèrent les utilisateurs (FR66)"
+description = "Il existe : lister, créer et gérer les comptes writer."
+verify = "liste de tous les users (username, email, rôle, actif, créé le)"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-3-administrateurs-gèrent-les-utilisateurs-fr66"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Writers créent, éditent et suppriment dialogues (FR67)"
+description = "Il existe : CRUD dialogues avec traçabilité propriétaire."
+verify = "l'action est autorisée"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-4-writers-peuvent-créer-éditer-et-supprimer-dialogues-fr67"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Invités en lecture seule sans compte (FR68)"
+description = "Il existe : consulter un dialogue partagé via un lien."
+verify = "un token URL est créé dans sharelinks"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-5-invités-lecture-seule-sans-compte-fr68"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Partager dialogues en co-édition entre writers (FR69)"
+description = "Il existe : inviter un autre writer à co-éditer."
+verify = "entrée dialogueshares (permission=writer)"
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-6-partager-dialogues-co-édition-entre-writers-fr69"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Voir qui a accès à chaque dialogue (FR70)"
+description = "Il existe : voir propriétaire, co-éditeurs et liens invités actifs."
+verify = "propriétaire, liste co-éditeurs (writers), liens invités actifs (créés le, expire le)"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-7-voir-qui-a-accès-à-chaque-dialogue-fr70"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Audit logs actions utilisateurs (FR71, V1.5+)"
+description = "Il existe : consulter un journal des actions."
+verify = "entrée auditlogs append-only"
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-8-système-track-actions-utilisateurs-pour-audit-logs-v15-fr71"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Préférences utilisateur synchronisées serveur"
+description = "Il existe : mes réglages (contexte, génération) suivent mon compte."
+verify = "GET /api/v1/users/me/settings retourne namespaces context et generation"
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-9-préférences-utilisateur-synchronisées-serveur"

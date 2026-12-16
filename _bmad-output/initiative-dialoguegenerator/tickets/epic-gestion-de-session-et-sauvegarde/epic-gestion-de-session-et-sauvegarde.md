@@ -1,0 +1,61 @@
+---
+id: 10
+type: epic
+title: Gestion de session et sauvegarde
+parent: initiative-dialoguegenerator
+covers:
+- R95
+- R96
+- R97
+- R98
+- R99
+- R100
+- R101
+sources: []
+companions: []
+after: []
+risk: low
+---
+
+# Gestion de session et sauvegarde
+
+## Description
+
+Les utilisateurs peuvent compter sur un travail persisté en continu et récupérer leur session après un crash. Le système gère la persistance immédiate (store → journal IndexedDB → backend, conforme ADR-006), la restauration de session, la synchronisation forcée, l'avertissement sur changements non acquittés, et l'historique basique (MVP) ou détaillé (V2.0+).
+
+## Outcome
+
+Les utilisateurs peuvent compter sur un travail persisté en continu et récupérer leur session après un crash. Le système gère la persistance immédiate (store → journal IndexedDB → backend, conforme ADR-006), la restauration de session, la synchronisation forcée, l'avertissement sur changements non acquittés, et l'historique basique (MVP) ou détaillé (V2.0+).
+
+## Requirements
+
+- R1 (parent R95): System persists user work continuously with **no explicit save action** — store on keystroke (≤100 ms), local journal (IndexedDB, `clientSeq`), then automatic push to the backend *(REWORDED 2026-10-29 — ADR-006 supersedes « every 2 minutes »)*
+- R2 (parent R96): System can restore session after browser crash
+- R3 (parent R97): Users can **force an immediate synchronization** of the current dialogue (`Ctrl+S`) instead of waiting for the automatic push *(REWORDED 2026-10-29 — ADR-006 forbids a « Save » button; this is its optional « Synchroniser maintenant »)*
+- R4 (parent R98): Users can commit dialogue changes to Git repository (manual workflow external)
+- R5 (parent R99): System can detect changes **not yet acknowledged by the backend** and warn before leaving, without presenting them as lost work *(REWORDED 2026-10-29 — under ADR-006 nothing is ever unsaved locally)*
+- R6 (parent R100): Users can view previous versions of dialogue (basic history MVP) *(NEW - Basic history)*
+- R7 (parent R101): Users can view edit history for dialogue (detailed V2.0+)
+
+## Constraints
+
+- Celles de l'initiative (C1–C4).
+
+## Done when
+
+- R1 : System persists user work continuously with **no explicit save action** — store on keystroke (≤100 ms), local journal (IndexedDB, `clientSeq`), then automatic push to the backend *(REWORDED 2026-10-29 — ADR-006 supersedes « every 2 minutes »)*
+- R2 : System can restore session after browser crash
+- R3 : Users can **force an immediate synchronization** of the current dialogue (`Ctrl+S`) instead of waiting for the automatic push *(REWORDED 2026-10-29 — ADR-006 forbids a « Save » button; this is its optional « Synchroniser maintenant »)*
+- R4 : Users can commit dialogue changes to Git repository (manual workflow external)
+- R5 : System can detect changes **not yet acknowledged by the backend** and warn before leaving, without presenting them as lost work *(REWORDED 2026-10-29 — under ADR-006 nothing is ever unsaved locally)*
+- R6 : Users can view previous versions of dialogue (basic history MVP) *(NEW - Basic history)*
+- Et R7 à R7 : chacune tracée par au moins une entrée terminée.
+
+## References
+
+- parent — _bmad-output/initiative-dialoguegenerator/initiative-dialoguegenerator.md, Requirements
+- source v6 — _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-10.md
+
+## Notes
+
+- Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.

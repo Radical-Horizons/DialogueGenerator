@@ -1,0 +1,169 @@
+# Éditeur de graphe de dialogues — une entrée par story v6, ordre du texte de l'épic (migration v6 -> v7, 2026-12-16).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Visualiser la structure de dialogue comme graphe (FR22)"
+description = "Il existe : voir la structure de dialogue comme un graphe visuel (nœuds et connexions)."
+verify = "le graphe s'affiche avec tous les nœuds visibles (format React Flow)"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-1-visualiser-la-structure-de-dialogue-comme-graphe-fr22"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Naviguer dans de grands graphes (500+ nœuds) (FR23)"
+description = "Il existe : naviguer efficacement dans de grands graphes (500+ nœuds)."
+verify = "le graphe se charge en <1 seconde (NFR-P1)"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-2-naviguer-dans-de-grands-graphes-500-nœuds-fr23"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Zoom, pan, et focus sur zones spécifiques (FR24)"
+description = "Il existe : zoomer, panner, et me concentrer sur des zones spécifiques du graphe."
+verify = "le graphe zoome in/out autour du curseur"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-3-zoom-pan-et-focus-sur-zones-spécifiques-fr24"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Drag-and-drop nœuds pour réorganiser layout (FR25)"
+description = "Il existe : déplacer les nœuds par drag-and-drop pour réorganiser le layout du graphe."
+verify = "le nœud suit le curseur pendant le glissement"
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-4-drag-and-drop-nœuds-pour-réorganiser-layout-fr25"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Créer connexions entre nœuds manuellement (FR26)"
+description = "Il existe : créer des connexions entre nœuds manuellement."
+verify = "des handles de connexion apparaissent (points de connexion sur les bords du nœud)"
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-5-créer-connexions-entre-nœuds-manuellement-fr26"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Supprimer connexions entre nœuds (FR27)"
+description = "Il existe : supprimer des connexions entre nœuds."
+verify = "une confirmation s'affiche \"Supprimer cette connexion ?\""
+covers = ["R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-6-supprimer-connexions-entre-nœuds-fr27"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Rechercher nœuds par contenu texte ou nom speaker (FR28)"
+description = "Il existe : rechercher des nœuds par contenu texte ou nom du speaker."
+verify = "un champ de recherche s'affiche en haut du graphe"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-7-rechercher-nœuds-par-contenu-texte-ou-nom-speaker-fr28"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Jump to nœud spécifique par ID ou nom (FR29)"
+description = "Il existe : sauter directement à un nœud spécifique par ID ou nom."
+verify = "un champ de saisie s'affiche pour ID ou nom de nœud"
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-8-jump-to-nœud-spécifique-par-id-ou-nom-fr29"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Filtrer vue graphe (show/hide types nœuds, speakers) (FR30)"
+description = "Il existe : filtrer la vue du graphe (afficher/masquer types de nœuds, speakers)."
+verify = "des options de filtrage s'affichent : types de nœuds (dialogue/test/end), speakers, tags"
+covers = ["R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-9-filtrer-vue-graphe-show-hide-types-nœuds-speakers-fr30"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Sélection multiple nœuds (shift-click, lasso selection) (FR31)"
+description = "Il existe : sélectionner plusieurs nœuds en même temps (shift-click, lasso selection)."
+verify = "les deux nœuds sont sélectionnés (highlight visuel)"
+covers = ["R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-10-sélection-multiple-nœuds-shift-click-lasso-selection-fr31"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Appliquer opérations à nœuds sélectionnés (delete, tag, validate) (FR32)"
+description = "Il existe : appliquer des opérations à plusieurs nœuds sélectionnés (supprimer, taguer, valider)."
+verify = "des options d'opérations batch s'affichent : \"Supprimer sélection\", \"Tagger sélection\", \"Valider sélection\""
+covers = ["R11"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-11-appliquer-opérations-à-nœuds-sélectionnés-delete-tag-validate-fr32"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Actions contextuelles sur nœuds (menu clic droit) (FR33)"
+description = "Il existe : accéder à des actions contextuelles sur les nœuds via un menu clic droit."
+verify = "un menu contextuel s'affiche avec options : \"Éditer\", \"Dupliquer\", \"Supprimer\", \"Valider\", \"Voir prompt\", etc"
+covers = ["R12"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-12-actions-contextuelles-sur-nœuds-menu-clic-droit-fr33"
+
+[[entry]]
+id = 13
+type = "story"
+title = "Auto-layout graphe pour lisibilité (FR34)"
+description = "Il existe : que le système organise automatiquement le layout du graphe pour la lisibilité."
+verify = "le graphe est réorganisé automatiquement avec un algorithme de layout (ex: dagre, hierarchical)"
+covers = ["R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-13-auto-layout-graphe-pour-lisibilité-fr34"
+
+[[entry]]
+id = 14
+type = "story"
+title = "Undo/Redo opérations graphe (FR35)"
+description = "Il existe : annuler et refaire les opérations d'édition du graphe (undo/redo)."
+verify = "l'opération est ajoutée à l'historique undo/redo"
+covers = ["R14"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-14-undo-redo-opérations-graphe-fr35"
