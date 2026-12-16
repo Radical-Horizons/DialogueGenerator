@@ -1,0 +1,746 @@
+"""Router API — lot par emplacement d'une scène (story 20.12 lot A).
+
+Aperçu (portées, exclusions, coût estimé, aucun appel LLM) et job de lot persisté qui écrit
+un emplacement par appel (``execute_generate_node`` avec ``target_choice_index`` /
+``target_outcome``). Le serveur n'écrit jamais dans le document : chaque résultat reste dans
+le fichier du job, le front le pose (``applyGenerateNodeResponse``, lot B).
+
+Le job FR88 (``batch-generate-from-nodes/jobs``, par parent) reste celui de la sélection
+multiple ; ce router a son propre contrat. Hors du pré-filtre forfaitaire du middleware de
+coût : son contrôle est l'estimation calculée ici, avant tout appel.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import logging
+import numbers
+from datetime import datetime, timezone
+from typing import Annotated, Any, Dict, List, Mapping, Optional, Sequence
+
+from fastapi import APIRouter, Depends, Query, status
+
+from api.dependencies import (
+    get_config_service,
+    get_context_builder,
+    get_cost_governance_service,
+    get_document_persistence_service,
+    get_graph_node_orchestrator,
+    get_graph_prompt_context_factory,
+    get_llm_pricing_service,
+    get_llm_usage_service,
+    get_request_id,
+    get_scene_lot_job_manager,
+    get_token_estimation_service,
+    require_non_guest,
+)
+from api.exceptions import APIException, NotFoundException, ValidationException
+from api.middleware.billable_user_context import (
+    get_billable_user_id,
+    push_billable_user_id,
+    reset_billable_user_id,
+)
+from api.routers.auth import get_current_user
+from api.routers.graph_cost import (
+    _USD_TO_EUR_RATE,
+    _resolve_model_and_provider,
+    estimate_tokens_per_node,
+)
+from api.routers.graph_generation import execute_generate_node
+from api.schemas.batch_node_generation import BatchGenerateParentSpec
+from api.schemas.graph import EstimateCostRequest, GenerateNodeRequest
+from api.schemas.scene_lot import (
+    SceneLotCreateRequest,
+    SceneLotGeneration,
+    SceneLotJobResponse,
+    SceneLotListResponse,
+    SceneLotParentEstimate,
+    SceneLotPreviewRequest,
+    SceneLotPreviewResponse,
+    SceneLotScopeCounts,
+    SceneLotSlotResult,
+    SceneSlotPayload,
+)
+from api.services.scene_lot_job_manager import BLOCKING_STATUSES, SceneLotJobManager
+from api.services.in_memory_batch_job_manager import ACTIVE_STATUSES
+from api.utils.job_ownership import job_owner_key
+from core.context.context_builder import ContextBuilder
+from services.configuration_service import ConfigurationService
+from services.cost_governance_service import CostGovernanceService
+from services.document_persistence_service import DocumentPersistenceService
+from services.graph_choice_slots import TEST_OUTCOMES
+from services.graph_node_orchestrator import GraphNodeOrchestrator
+from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
+from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_service import LLMUsageService
+from services.scene_slots import (
+    SCENE_LOT_HARD_MAX,
+    SceneSlot,
+    SlotFilters,
+    SlotScope,
+    enumerate_scene_slots,
+    select_scene_slots,
+)
+from services.token_estimation_service import TokenEstimationService
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/scene-lots", dependencies=[Depends(get_current_user)])
+
+_RESOURCE = "SceneLot"
+
+# Champ de la cible d'un emplacement : ``targetNode`` sans test, sinon le champ de l'issue.
+_OUTCOME_FIELDS: tuple[str, ...] = tuple(field for field, _name in TEST_OUTCOMES)
+
+
+def _reject_guest_user(
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+) -> dict[str, object]:
+    """Dépendance FastAPI : refuse les sessions invitées avant le corps métier."""
+    return require_non_guest(current_user)
+
+
+def _now() -> str:
+    """Horodatage ISO UTC."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _as_float(value: Any) -> float:
+    """Valeur numérique, 0 pour un mock ou une absence."""
+    if isinstance(value, numbers.Real) and not isinstance(value, bool):
+        return float(value)
+    return 0.0
+
+
+# --- emplacements et requêtes par parent -------------------------------------------------
+
+
+def _counts(scope: SlotScope, selection: Any) -> SceneLotScopeCounts:
+    """Comptes HTTP d'une sélection."""
+    return SceneLotScopeCounts(
+        scope=scope,
+        slot_count=len(selection.slots),
+        raw_count=selection.raw_count,
+        removed_empty=selection.removed_empty,
+        removed_unreached=selection.removed_unreached,
+        removed_both=selection.removed_both,
+        removed_depth=selection.removed_depth,
+    )
+
+
+def _parent_spec(
+    request_data: SceneLotGeneration, parent_node_id: str, *, required: bool
+) -> Optional[BatchGenerateParentSpec]:
+    """Requête de génération d'un parent : celle du front, sinon les défauts + son contenu.
+
+    Args:
+        request_data: Corps reçu.
+        parent_node_id: Parent cherché.
+        required: Au lancement, un parent sans requête ni défauts est refusé (``None``).
+    """
+    for spec in request_data.parents:
+        if spec.parent_node_id == parent_node_id:
+            return spec
+    defaults = request_data.parent_defaults
+    if defaults is None and required:
+        return None
+    content = next(
+        (n for n in request_data.dialogue_nodes if isinstance(n, dict) and n.get("id") == parent_node_id),
+        None,
+    )
+    if content is None:
+        return None
+    return BatchGenerateParentSpec(
+        parent_node_id=parent_node_id,
+        parent_node_content=content,
+        context_selections=defaults.context_selections if defaults else {},
+        user_instructions=defaults.user_instructions if defaults else "",
+        npc_speaker_id=defaults.npc_speaker_id if defaults else None,
+        player_character_id=defaults.player_character_id if defaults else None,
+    )
+
+
+def _settings_fields(request_data: SceneLotGeneration) -> Dict[str, Any]:
+    """Réglages communs passés à chaque requête de génération ou d'estimation."""
+    return {
+        "dialogue_nodes": request_data.dialogue_nodes,
+        "llm_model_identifier": request_data.llm_model_identifier,
+        "narrative_tags": request_data.narrative_tags,
+        "author_profile": request_data.author_profile,
+        "max_choices": request_data.max_choices,
+        "max_context_tokens": request_data.max_context_tokens,
+        "reasoning_effort": request_data.reasoning_effort,
+        "system_prompt_override": request_data.system_prompt_override,
+        "game_rules": request_data.game_rules,
+        "max_completion_tokens": request_data.max_completion_tokens,
+    }
+
+
+def _spec_fields(spec: BatchGenerateParentSpec) -> Dict[str, Any]:
+    """Champs d'un parent dans une requête ``generate-node`` / ``estimate-cost``."""
+    return {
+        "parent_node_id": spec.parent_node_id,
+        "parent_node_content": spec.parent_node_content,
+        "context_selections": spec.context_selections,
+        "user_instructions": spec.user_instructions,
+        "npc_speaker_id": spec.npc_speaker_id,
+        "player_character_id": spec.player_character_id,
+    }
+
+
+def _group_by_parent(slots: Sequence[SceneSlot]) -> Dict[str, List[SceneSlot]]:
+    """Emplacements par parent, dans l'ordre de première apparition."""
+    grouped: Dict[str, List[SceneSlot]] = {}
+    for slot in slots:
+        grouped.setdefault(slot.parent_node_id, []).append(slot)
+    return grouped
+
+
+def _estimate_slots(
+    request_data: SceneLotGeneration,
+    slots: Sequence[SceneSlot],
+    model_id: str,
+    *,
+    token_service: TokenEstimationService,
+    prompt_context_factory: GraphPromptContextFactory,
+    context_builder: ContextBuilder,
+) -> List[SceneLotParentEstimate]:
+    """Estimation d'``estimate-cost`` calculée une fois par parent, × ses emplacements (bloquant).
+
+    Un emplacement = un appel LLM avec le prompt complet ; le prompt d'un parent est celui de
+    son premier emplacement retenu (même historique, même fiche pour les autres).
+    """
+    factory = MemoizedPromptContextFactory(prompt_context_factory)
+    settings = _settings_fields(request_data)
+    estimates: List[SceneLotParentEstimate] = []
+    for parent_id, parent_slots in _group_by_parent(slots).items():
+        spec = _parent_spec(request_data, parent_id, required=False)
+        if spec is None:
+            continue
+        first = parent_slots[0]
+        estimate_request = EstimateCostRequest(
+            **_spec_fields(spec),
+            **settings,
+            target_choice_index=first.choice_index,
+            target_outcome=first.outcome,
+            generate_all_choices=False,
+        )
+        prompt_tokens, completion_tokens = estimate_tokens_per_node(
+            estimate_request,
+            model_id,
+            token_service=token_service,
+            prompt_context_factory=factory,
+            context_builder=context_builder,
+        )
+        estimates.append(
+            SceneLotParentEstimate(
+                parent_node_id=parent_id,
+                slot_count=len(parent_slots),
+                prompt_tokens_per_slot=prompt_tokens,
+                completion_tokens_per_slot=completion_tokens,
+            )
+        )
+    return estimates
+
+
+def _totals(estimates: Sequence[SceneLotParentEstimate]) -> tuple[int, int, int]:
+    """(prompt, réponse, emplacements) totaux des estimations."""
+    prompt = sum(e.prompt_tokens_per_slot * e.slot_count for e in estimates)
+    completion = sum(e.completion_tokens_per_slot * e.slot_count for e in estimates)
+    return prompt, completion, sum(e.slot_count for e in estimates)
+
+
+def _open_target_copy(content: Mapping[str, Any], slot: SceneSlot) -> Dict[str, Any]:
+    """Copie du parent où la cible de l'emplacement est vidée si elle désigne un nœud absent.
+
+    L'énumérateur compte ouverte une cible qui désigne un nœud absent (``listOpenSlots``) ;
+    l'orchestrateur, lui, ne réécrit qu'une cible vide ou ``END``.
+    """
+    parent = copy.deepcopy(dict(content))
+    choices = parent.get("choices")
+    if not isinstance(choices, list) or not (0 <= slot.choice_index < len(choices)):
+        return parent
+    choice = choices[slot.choice_index]
+    if not isinstance(choice, dict):
+        return parent
+    field = "targetNode" if slot.outcome_rank is None else _OUTCOME_FIELDS[slot.outcome_rank]
+    if choice.get(field) and choice.get(field) != "END":
+        choice[field] = None
+    return parent
+
+
+# --- lecture d'un job -------------------------------------------------------------------
+
+
+def _job_response(job: Mapping[str, Any]) -> SceneLotJobResponse:
+    """État HTTP d'un job."""
+    results = {
+        key: SceneLotSlotResult(**raw)
+        for key, raw in (job.get("items") or {}).items()
+        if isinstance(raw, dict)
+    }
+    return SceneLotJobResponse(
+        job_id=str(job["job_id"]),
+        dialogue_id=str(job.get("dialogue_id") or ""),
+        status=job["status"],
+        current=int(job.get("current") or 0),
+        total=int(job.get("total") or 0),
+        detail=str(job.get("detail") or ""),
+        cancelled=bool(job.get("cancelled")),
+        error=job.get("error"),
+        model_id=job.get("model_id"),
+        created_at=str(job.get("created_at") or ""),
+        slots=[SceneSlotPayload(**slot) for slot in job.get("slots") or []],
+        results=results,
+    )
+
+
+def _owned_job(
+    job_manager: SceneLotJobManager,
+    job_id: str,
+    current_user: Mapping[str, object],
+    request_id: Optional[str],
+) -> Dict[str, Any]:
+    """Job de l'appelant (admin compris) ; inconnu ou d'un autre : 404 (pas d'oracle)."""
+    job = job_manager.get_job(job_id)
+    if job is None or (
+        job.get("owner_username") != job_owner_key(current_user)
+        and current_user.get("role") != "admin"
+    ):
+        raise NotFoundException(resource_type=_RESOURCE, resource_id=job_id, request_id=request_id)
+    return job
+
+
+def _refuse_if_lot_busy(
+    job_manager: SceneLotJobManager, job: Mapping[str, Any], request_id: Optional[str]
+) -> None:
+    """409 si le lot tourne encore : actif, ou interrompu mais son appel en cours pas fini.
+
+    Reprendre alors lancerait une seconde tâche sur les mêmes emplacements (appels et
+    facturation en double).
+    """
+    if job.get("status") in ACTIVE_STATUSES or job_manager.has_live_task(str(job["job_id"])):
+        raise APIException(
+            status_code=409,
+            code="JOB_ALREADY_RUNNING",
+            message="Ce lot est déjà en cours de traitement",
+            details={"job_id": job["job_id"]},
+            request_id=request_id,
+        )
+
+
+def _refuse_if_dialogue_has_lot(
+    job_manager: SceneLotJobManager, dialogue_id: str, request_id: Optional[str]
+) -> None:
+    """409 avec l'id du lot si le dialogue en a déjà un ouvert (à reprendre ou abandonner)."""
+    existing = job_manager.find_for_dialogue(dialogue_id)
+    if existing is not None and existing.get("status") in BLOCKING_STATUSES:
+        raise APIException(
+            status_code=409,
+            code="SCENE_LOT_EXISTS",
+            message="Cette scène a déjà un lot : reprenez-le ou abandonnez-le.",
+            details={"job_id": existing["job_id"], "status": existing.get("status")},
+            request_id=request_id,
+        )
+
+
+# --- exécution --------------------------------------------------------------------------
+
+
+async def _run_scene_lot(
+    job_id: str,
+    *,
+    slots: List[SceneSlot],
+    requests: Dict[str, GenerateNodeRequest],
+    done_count: int,
+    job_manager: SceneLotJobManager,
+    current_user: Mapping[str, object],
+    billable_user_id: str,
+    config_service: ConfigurationService,
+    orchestrator: GraphNodeOrchestrator,
+    usage_service: LLMUsageService,
+    context_builder: ContextBuilder,
+    persistence_service: DocumentPersistenceService,
+) -> None:
+    """Écrit les emplacements un par un ; chaque résultat est enregistré dès qu'il arrive.
+
+    Un échec d'emplacement devient un résultat ``error`` et le lot continue. Interrompre ou
+    abandonner prend effet entre deux emplacements (l'appel en cours va à son terme et son
+    résultat est gardé).
+    """
+    token = push_billable_user_id(billable_user_id)
+    try:
+        current = done_count
+        for slot in slots:
+            if job_manager.is_cancelled(job_id):
+                break
+            job_manager.set_progress(job_id, current, slot.key)
+            clients: List[Any] = []
+            provenance: Dict[str, str] = {}
+            result: Dict[str, Any] = {"key": slot.key}
+            try:
+                response = await execute_generate_node(
+                    requests[slot.key],
+                    current_user=current_user,
+                    config_service=config_service,
+                    orchestrator=orchestrator,
+                    usage_service=usage_service,
+                    context_builder=context_builder,
+                    persistence_service=persistence_service,
+                    request_id=f"{job_id}:{slot.key}",
+                    configure_client=clients.append,
+                    provenance_out=provenance,
+                )
+                node = response.node or {}
+                node_id = node.get("id") if isinstance(node, dict) else None
+                result.update(
+                    status="ok",
+                    response=response.model_dump(mode="json", by_alias=True),
+                    call_id=provenance.get(str(node_id)) if node_id else None,
+                    cost_usd=_as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - un emplacement en échec n'arrête pas le lot
+                message = str(exc.detail) if isinstance(exc, APIException) else str(exc)
+                logger.warning("Lot %s : emplacement %s en échec : %s", job_id, slot.key, message)
+                result.update(
+                    status="error",
+                    error=message or type(exc).__name__,
+                    cost_usd=_as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
+                )
+            result["finished_at"] = _now()
+            job_manager.record_item(job_id, slot.key, result)
+            current += 1
+            job_manager.set_progress(job_id, current, "")
+        cancelled = job_manager.is_cancelled(job_id)
+        job_manager.complete(job_id, status="cancelled" if cancelled else "completed")
+    except asyncio.CancelledError:
+        # Arrêt du process : le fichier relu au démarrage passera le job en ``interrupted``.
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Lot de scène %s échoué", job_id)
+        job_manager.complete(job_id, status="error", error=str(exc))
+    finally:
+        reset_billable_user_id(token)
+
+
+# --- routes ------------------------------------------------------------------------------
+
+
+@router.post("/preview", response_model=SceneLotPreviewResponse, status_code=status.HTTP_200_OK)
+async def preview_scene_lot(
+    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    request_data: SceneLotPreviewRequest,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
+    prompt_context_factory: Annotated[
+        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
+    ],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneLotPreviewResponse:
+    """Comptes de chaque portée, emplacements retenus et coût total estimé, sans appel LLM."""
+    if request_data.scope in ("choice", "node") and not request_data.parent_node_id:
+        raise ValidationException(
+            message="La portée réponse ou réplique demande un parent (parent_node_id).",
+            request_id=request_id,
+        )
+    if request_data.scope == "choice" and request_data.choice_index is None:
+        raise ValidationException(
+            message="La portée réponse demande l'index de la réponse (choice_index).",
+            request_id=request_id,
+        )
+    f = request_data.filters
+    filters = SlotFilters(
+        skip_empty_responses=f.skip_empty_responses,
+        skip_unreached=f.skip_unreached,
+        max_depth=f.max_depth,
+    )
+    slots = enumerate_scene_slots(request_data.dialogue_nodes)
+    scopes: List[SceneLotScopeCounts] = []
+    selected = None
+    for scope in ("choice", "node", "level", "scene"):
+        if scope in ("choice", "node") and not request_data.parent_node_id:
+            continue
+        if scope == "choice" and request_data.choice_index is None:
+            continue
+        selection = select_scene_slots(
+            slots,
+            scope,  # type: ignore[arg-type]
+            filters,
+            parent_node_id=request_data.parent_node_id,
+            choice_index=request_data.choice_index,
+        )
+        scopes.append(_counts(scope, selection))  # type: ignore[arg-type]
+        if scope == request_data.scope:
+            selected = selection
+    assert selected is not None
+    model_id, _provider = _resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    estimates = await asyncio.to_thread(
+        _estimate_slots,
+        request_data,
+        selected.slots,
+        model_id,
+        token_service=token_service,
+        prompt_context_factory=prompt_context_factory,
+        context_builder=context_builder,
+    )
+    prompt_tokens, completion_tokens, _count = _totals(estimates)
+    cost_usd = (
+        pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
+        if estimates
+        else 0.0
+    )
+    return SceneLotPreviewResponse(
+        counts=_counts(request_data.scope, selected),
+        scopes=scopes,
+        slots=[SceneSlotPayload(**slot.as_dict()) for slot in selected.slots],
+        parents=estimates,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        estimated_cost_usd=cost_usd,
+        estimated_cost_eur=round(cost_usd * _USD_TO_EUR_RATE, 6),
+        model_id=model_id,
+    )
+
+
+@router.post("", response_model=SceneLotJobResponse, status_code=status.HTTP_202_ACCEPTED)
+async def start_scene_lot(
+    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    request_data: SceneLotCreateRequest,
+    job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    orchestrator: Annotated[GraphNodeOrchestrator, Depends(get_graph_node_orchestrator)],
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    prompt_context_factory: Annotated[
+        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
+    ],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneLotJobResponse:
+    """Lance un lot (ou reprend ``resume_job_id``) : budget sur l'estimation, puis tâche en série.
+
+    Refus avant tout appel : 422 (emplacement fermé ou inconnu, parent sans requête, plafond),
+    409 (lot déjà ouvert sur le dialogue, lot abandonné ou en cours), 429 (budget).
+    """
+    owner = job_owner_key(_current_user)
+    current = {slot.key: slot for slot in enumerate_scene_slots(request_data.dialogue_nodes)}
+    skipped: List[str] = []
+
+    if request_data.resume_job_id:
+        job = _owned_job(job_manager, request_data.resume_job_id, _current_user, request_id)
+        if job.get("status") == "abandoned":
+            raise APIException(
+                status_code=409,
+                code="SCENE_LOT_ABANDONED",
+                message="Ce lot a été abandonné : il ne se reprend plus.",
+                details={"job_id": job["job_id"]},
+                request_id=request_id,
+            )
+        _refuse_if_lot_busy(job_manager, job, request_id)
+        if job.get("dialogue_id") != request_data.dialogue_id:
+            raise ValidationException(
+                message="Ce lot appartient à un autre dialogue.",
+                details={"job_id": job["job_id"], "dialogue_id": job.get("dialogue_id")},
+                request_id=request_id,
+            )
+        ok = {
+            key
+            for key, item in (job.get("items") or {}).items()
+            if isinstance(item, dict) and item.get("status") == "ok"
+        }
+        remaining_keys = [str(s["key"]) for s in job.get("slots") or [] if s.get("key") not in ok]
+        # Fermé depuis (écrit à la main, posé par le front) : marqué, pas rappelé.
+        skipped = [key for key in remaining_keys if key not in current]
+        to_run = [current[key] for key in remaining_keys if key in current]
+        done_count = len(ok)
+    else:
+        _refuse_if_dialogue_has_lot(job_manager, request_data.dialogue_id, request_id)
+        keys = list(dict.fromkeys(request_data.slot_keys))
+        if not keys:
+            raise ValidationException(message="Aucun emplacement à écrire.", request_id=request_id)
+        if len(keys) > SCENE_LOT_HARD_MAX:
+            raise ValidationException(
+                message=f"Maximum {SCENE_LOT_HARD_MAX} emplacements par lot",
+                details={"count": len(keys)},
+                request_id=request_id,
+            )
+        closed = [key for key in keys if key not in current]
+        if closed:
+            raise ValidationException(
+                message="Des emplacements sont déjà écrits ou inconnus : relancez l'aperçu.",
+                details={"closed_keys": closed},
+                request_id=request_id,
+            )
+        to_run = [current[key] for key in keys]
+        done_count = 0
+
+    specs: Dict[str, BatchGenerateParentSpec] = {}
+    for parent_id in _group_by_parent(to_run):
+        spec = _parent_spec(request_data, parent_id, required=True)
+        if spec is None:
+            raise ValidationException(
+                message="Un parent du lot n'a pas de requête de génération.",
+                details={"parent_node_id": parent_id},
+                request_id=request_id,
+            )
+        specs[parent_id] = spec
+
+    model_id, _provider = _resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    if to_run:
+        estimates = await asyncio.to_thread(
+            _estimate_slots,
+            request_data,
+            to_run,
+            model_id,
+            token_service=token_service,
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
+        )
+        prompt_tokens, completion_tokens, slot_count = _totals(estimates)
+        estimated_cost = pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
+        budget = cost_service.check_budget(
+            user_id=get_billable_user_id(), estimated_cost=estimated_cost
+        )
+        if not budget["allowed"]:
+            raise APIException(
+                status_code=429,
+                code="QUOTA_EXCEEDED",
+                message=budget.get("warning") or "Monthly quota reached",
+                details={
+                    "percentage": budget.get("percentage"),
+                    "estimated_cost": estimated_cost,
+                    "parent_count": len(specs),
+                    "slot_count": slot_count,
+                },
+                request_id=request_id,
+            )
+
+    settings = _settings_fields(request_data)
+    requests = {
+        slot.key: GenerateNodeRequest(
+            **{
+                **_spec_fields(specs[slot.parent_node_id]),
+                "parent_node_content": _open_target_copy(
+                    specs[slot.parent_node_id].parent_node_content, slot
+                ),
+            },
+            **settings,
+            choices_mode=request_data.choices_mode,
+            dialogue_id=request_data.dialogue_id,
+            target_choice_index=slot.choice_index,
+            target_outcome=slot.outcome,
+            generate_all_choices=False,
+        )
+        for slot in to_run
+    }
+
+    if request_data.resume_job_id:
+        job_id = request_data.resume_job_id
+        # Revérifié après l'estimation (``to_thread``) : deux reprises simultanées.
+        _refuse_if_lot_busy(
+            job_manager, _owned_job(job_manager, job_id, _current_user, request_id), request_id
+        )
+        job_manager.prepare_resume(job_id, [])
+        for key in skipped:
+            job_manager.record_item(
+                job_id,
+                key,
+                {
+                    "key": key,
+                    "status": "skipped",
+                    "error": "Emplacement déjà écrit depuis le lancement.",
+                    "finished_at": _now(),
+                },
+            )
+        done_count += len(skipped)
+        logger.info("Reprise du lot %s : %d emplacement(s) restant(s)", job_id, len(to_run))
+    else:
+        # Revérifié après l'estimation (``to_thread``) : deux lancements simultanés.
+        _refuse_if_dialogue_has_lot(job_manager, request_data.dialogue_id, request_id)
+        job_id = job_manager.create_job(
+            dialogue_id=request_data.dialogue_id,
+            owner_username=owner,
+            slots=[slot.as_dict() for slot in to_run],
+            model_id=model_id,
+        )
+
+    task = asyncio.create_task(
+        _run_scene_lot(
+            job_id,
+            slots=to_run,
+            requests=requests,
+            done_count=done_count,
+            job_manager=job_manager,
+            current_user=_current_user,
+            billable_user_id=get_billable_user_id(),
+            config_service=config_service,
+            orchestrator=orchestrator,
+            usage_service=usage_service,
+            context_builder=context_builder,
+            persistence_service=persistence_service,
+        )
+    )
+    job_manager.register_task(job_id, task)
+    job = job_manager.get_job(job_id)
+    assert job is not None
+    return _job_response(job)
+
+
+@router.get("", response_model=SceneLotListResponse)
+async def get_scene_lot_for_dialogue(
+    dialogue_id: Annotated[str, Query(min_length=1)],
+    job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
+    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+) -> SceneLotListResponse:
+    """Lot de l'appelant sur ce dialogue : l'ouvert, sinon le dernier (``job`` nul sinon)."""
+    owner = None if current_user.get("role") == "admin" else job_owner_key(current_user)
+    job = job_manager.find_for_dialogue(dialogue_id, owner)
+    return SceneLotListResponse(job=_job_response(job) if job else None)
+
+
+@router.get("/{job_id}", response_model=SceneLotJobResponse)
+async def get_scene_lot(
+    job_id: str,
+    job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
+    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneLotJobResponse:
+    """État du lot et résultats déjà écrits, par clé d'emplacement."""
+    return _job_response(_owned_job(job_manager, job_id, current_user, request_id))
+
+
+@router.post("/{job_id}/cancel", response_model=SceneLotJobResponse)
+async def cancel_scene_lot(
+    job_id: str,
+    job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
+    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneLotJobResponse:
+    """Interrompt le lot après l'emplacement en cours ; il se reprend (``resume_job_id``)."""
+    job = _owned_job(job_manager, job_id, current_user, request_id)
+    if job.get("status") != "abandoned":
+        job_manager.cancel_job(job_id)
+    return _job_response(job)
+
+
+@router.post("/{job_id}/abandon", response_model=SceneLotJobResponse)
+async def abandon_scene_lot(
+    job_id: str,
+    job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
+    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneLotJobResponse:
+    """Abandonne le lot : statut terminal, plus de reprise ; ses résultats restent lisibles."""
+    job = _owned_job(job_manager, job_id, current_user, request_id)
+    job_manager.abandon(job_id)
+    return _job_response(job)

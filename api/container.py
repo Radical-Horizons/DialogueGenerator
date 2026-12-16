@@ -69,6 +69,7 @@ from services.template_suggestion_service import TemplateSuggestionService
 from api.services.auth_service import AuthService
 from api.services.batch_validation_job_manager import BatchValidationJobManager
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
+from api.services.scene_lot_job_manager import SceneLotJobManager
 from api.services.in_memory_batch_job_manager import batch_jobs_dir
 from services.batch_node_generation_service import BatchNodeGenerationService
 
@@ -142,6 +143,7 @@ class ServiceContainer:
         self._batch_node_generation_job_manager: Optional[
             BatchNodeGenerationJobManager
         ] = None
+        self._scene_lot_job_manager: Optional[SceneLotJobManager] = None
         self._audit_logs_repository: Optional[AuditLogsRepository] = None
         self._audit_log_service: Optional[AuditLogService] = None
         self._document_persistence_service: Optional[DocumentPersistenceService] = None
@@ -373,6 +375,16 @@ class ServiceContainer:
                     "BatchNodeGenerationJobManager initialisé dans le container."
                 )
             return self._batch_node_generation_job_manager
+
+    def get_scene_lot_job_manager(self) -> SceneLotJobManager:
+        """Retourne le gestionnaire des lots par emplacement d'une scène (story 20.12)."""
+        with self._database_lock:
+            if self._scene_lot_job_manager is None:
+                self._scene_lot_job_manager = SceneLotJobManager(
+                    storage_path=batch_jobs_dir() / "scene_lot_jobs.json",
+                )
+                logger.info("SceneLotJobManager initialisé dans le container.")
+            return self._scene_lot_job_manager
 
     def get_audit_logs_repository(self) -> AuditLogsRepository:
         """Retourne le repository append-only des journaux d'audit."""
@@ -905,6 +917,7 @@ class ServiceContainer:
             self._batch_validation_job_manager = None
             self._batch_node_generation_service = None
             self._batch_node_generation_job_manager = None
+            self._scene_lot_job_manager = None
             self._audit_logs_repository = None
             self._audit_log_service = None
             self._document_persistence_service = None

@@ -296,6 +296,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             if batch_container is not None:
                 await batch_container.get_batch_validation_job_manager().start_cleanup_task()
                 await batch_container.get_batch_node_generation_job_manager().start_cleanup_task()
+                await batch_container.get_scene_lot_job_manager().start_cleanup_task()
                 await batch_container.get_template_ab_test_job_manager().start_cleanup_task()
                 logger.info("Cleanup tasks des jobs batch (validation/génération) démarrées")
         except Exception as e:
@@ -362,6 +363,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             if batch_container is not None:
                 await batch_container.get_batch_validation_job_manager().stop_cleanup_task()
                 await batch_container.get_batch_node_generation_job_manager().stop_cleanup_task()
+                await batch_container.get_scene_lot_job_manager().stop_cleanup_task()
                 await batch_container.get_template_ab_test_job_manager().stop_cleanup_task()
                 logger.info("Cleanup tasks des jobs batch (validation/génération) arrêtées")
         except Exception as e:
@@ -741,6 +743,7 @@ from api.routers import (
     mechanics_flags,
     mechanics_systems,
     presets,
+    scene_lots,
     templates,
     author_profiles,
     streaming,
@@ -791,6 +794,7 @@ _GRAPH_ROUTER_MODULES = (
     graph_quality,
     graph_flow,
     graph_node_history,
+    scene_lots,
 )
 for _graph_mod in _GRAPH_ROUTER_MODULES:
     app.include_router(

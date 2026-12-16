@@ -41,6 +41,7 @@ from services.prompt_enricher import PromptEnricher
 from services.skill_catalog_service import SkillCatalogService
 from api.services.batch_validation_job_manager import BatchValidationJobManager
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
+from api.services.scene_lot_job_manager import SceneLotJobManager
 from services.batch_node_generation_service import BatchNodeGenerationService
 from services.trait_catalog_service import TraitCatalogService
 from services.preset_service import PresetService
@@ -190,6 +191,11 @@ def get_batch_node_generation_job_manager(
 ) -> BatchNodeGenerationJobManager:
     """Retourne le gestionnaire de jobs de génération batch FR88."""
     return get_service_container(request).get_batch_node_generation_job_manager()
+
+
+def get_scene_lot_job_manager(request: Request) -> SceneLotJobManager:
+    """Retourne le gestionnaire des lots par emplacement d'une scène (story 20.12)."""
+    return get_service_container(request).get_scene_lot_job_manager()
 
 
 def get_audit_log_service(request: Request) -> AuditLogService:
