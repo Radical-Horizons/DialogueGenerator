@@ -90,6 +90,20 @@ def test_spec_pattern(key: str, name: str, expected: bool) -> None:
     assert bool(loop.spec_pattern(key).match(path)) is expected
 
 
+@pytest.mark.parametrize(
+    ("key", "path", "expected"),
+    [
+        ("20-12-serie", "_bmad-output/plan-20-12-remplir-en-serie.md", True),
+        ("20-1-texte", "_bmad-output/plan-20-1a-golden.md", True),
+        ("20-1-texte", "_bmad-output/plan-20-10-etats.md", False),
+        ("20-12-serie", "_bmad-output/implementation-artifacts/plan-20-12-x.md", False),
+    ],
+)
+def test_spec_pattern_accepts_bmad_7_plan(key: str, path: str, expected: bool) -> None:
+    """bmad-build 7 écrit `plan-<clé>-….md` à la racine de la sortie, sans voisine."""
+    assert bool(loop.spec_pattern(key).match(path)) is expected
+
+
 Repo = tuple[Callable[..., None], Callable[[str, str], None], Callable[[str], None]]
 
 
@@ -122,6 +136,18 @@ def test_verify_accepts_a_delivered_story(repo: Repo) -> None:
     run, write, commit = repo
     write(loop.STATUS_PATH, BOARD.replace("20-2-perf: backlog", "20-2-perf: done"))
     write(f"{loop.ARTIFACTS}/spec-20-2-perf.md", "---\nstatus: 'done'\n---\n")
+    write("frontend/perf.ts", "export {}\n")
+    commit("livraison")
+    run("update-ref", "refs/remotes/origin/story", "HEAD")
+
+    assert loop.verify("story", "20-2-perf", "main")["problems"] == []
+
+
+def test_verify_accepts_a_bmad_7_plan_marked_done(repo: Repo) -> None:
+    """Le plan 7 que la session passe de `built` à `done` vaut preuve de livraison."""
+    run, write, commit = repo
+    write(loop.STATUS_PATH, BOARD.replace("20-2-perf: backlog", "20-2-perf: done"))
+    write(f"{loop.OUTPUT}/plan-20-2-perf.md", "---\nstatus: done\n---\n")
     write("frontend/perf.ts", "export {}\n")
     commit("livraison")
     run("update-ref", "refs/remotes/origin/story", "HEAD")

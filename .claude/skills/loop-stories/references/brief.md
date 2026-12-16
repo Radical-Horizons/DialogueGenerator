@@ -10,8 +10,14 @@ Story `<clé>` de l'epic `<N>` de DialogueGenerator. Note du tableau de sprint :
 « <comment, ou « aucune »> ». L'ordre fait foi dans `sprint-status.yaml` : le bloc d'un
 epic peut contenir des stories d'un autre numéro, qui en font partie.
 
-**1. Construire.** Invoque le skill `bmad-method:bmad-build` avec la clé `<clé>` et suis-le
-en entier. Utilise la clé complète pour `sprint-status.yaml`. Les sous-agents que le
+**1. Construire.** Invoque le skill `bmad-method:bmad-build` (BMAD 7) et suis-le en
+entier. Le dépôt n'a pas d'arbre de tickets : ne lui donne pas la clé seule, qu'il
+chercherait dans `tickets.py` et sur laquelle il s'arrêterait. Donne-lui pour intention la
+section `### Story <N.M>` de `_bmad-output/planning-artifacts/epics/epic-<N>.md` (avec le
+fichier de story de `_bmad-output/implementation-artifacts/` s'il en existe un), et
+demande un plan dont le nom commence par la clé : `_bmad-output/plan-<clé>.md`. Si son
+lanceur échoue, rends compte `BLOQUÉ` avec sa sortie ; ne lis jamais un autre exemplaire
+du skill. Utilise la clé complète pour `sprint-status.yaml`. Les sous-agents que le
 workflow demande sont autorisés.
 
 **Lot d'une story découpée.** La story est déjà découpée ; les lots <livrés> sont faits
@@ -63,9 +69,12 @@ Aucun appel LLM facturé : un worktree hérite du `.env` du dépôt principal, d
 serveur lancé autrement doit avoir `OPENAI_API_KEY` vidée.
 
 **3. Livrer.** Passe la story à `done` dans `sprint-status.yaml` (et `last_updated`), sans
-toucher aux autres lignes : ce statut n'atteindra `main` qu'à la fusion. **S'il reste des
-lots** à la story après le tien, laisse-la `in-progress` et note chaque lot restant, avec
-son contenu, dans `deferred-work.md`. Commit, push,
+toucher aux autres lignes : ce statut n'atteindra `main` qu'à la fusion. `bmad-build`
+laisse son plan à `built` : passe-le à `done` (c'est le rôle de l'orchestrateur en
+BMAD 7). **S'il reste des lots** à la story après le tien, laisse-la `in-progress` et
+note chaque lot restant, avec son contenu, dans
+`_bmad-output/implementation-artifacts/deferred-work.md` (si `bmad-build` a écrit un
+`_bmad-output/deferred-work.md`, reporte-le là et supprime-le). Commit, push,
 puis `gh pr create --base main`. **Ne fusionne pas**, la session parente vérifie et
 fusionne. N'attends pas la CI.
 

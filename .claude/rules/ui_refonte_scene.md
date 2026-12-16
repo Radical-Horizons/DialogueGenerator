@@ -32,18 +32,19 @@ les deux versions. Un écart se cherche **avant** d'écrire la spec.
 
 ## Coder une story
 
-- **Une session par story, un seul skill** : `bmad-build` (plugin `bmad-method`) lit la story dans `epic-20.md`, écrit
-  sa spec, la fait approuver, implémente, relit et met `sprint-status.yaml` à jour. Il n'y a plus de fichier de story
-  préparé à part : `bmad-create-story` et `bmad-dev-story` sont l'ancien cycle (BMAD 6.10). Sans surveillance :
-  `bmad-loop run` (skill `bmad-dev-auto`). Détail : section BMAD de `CLAUDE.md`.
+- **Une session par story, un seul skill** : `bmad-build` (BMAD 7, plugin `bmad-method`) part de la section de la
+  story dans `epic-20.md`, écrit son plan (`_bmad-output/plan-<clé>.md`), le fait approuver, implémente et relit ;
+  `sprint-status.yaml` et le passage du plan de `built` à `done` restent à la charge de la session (brief de
+  `/loop-stories`). Il n'y a plus de fichier de story préparé à part : `bmad-create-story` et `bmad-dev-story` sont
+  retirés. Détail : section BMAD de `CLAUDE.md`.
 - **La spec UX de `_bmad-output/planning-artifacts/ux-design-specification/` est remplacée** pour l'epic 20 et les
   stories d'Epic 18 qu'elle reprend : n'en tirer aucun critère. Seule la charte de `design-system-foundation.md`
   reste valable. Le dossier `planning-artifacts/architecture/` (v10) ne porte aucune décision de la refonte.
 - **Avant d'écrire la spec** : vérifier dans le code ce qui est déjà livré (ex. 18.4 : regroupement des frappes,
   commit `61462f0a8`, `frontend/src/__tests__/graphStore.updateNodeUndo.test.ts`) et partir du plan de test
   `_bmad-output/test-artifacts/test-design-epic-20.md` (couverture existante, risques, P0).
-- Ces consignes sont injectées dans `bmad-build`, `bmad-dev-auto` et `bmad-create-story` par
-  `_bmad/custom/<skill>.toml` (`persistent_facts`, qui chargent ce fichier).
+- Ces consignes sont injectées dans `bmad-build` et `bmad-build-auto` par `_bmad/custom/<skill>.toml`
+  (`persistent_facts`, qui chargent ce fichier).
 
 ## Sources de vérité
 
