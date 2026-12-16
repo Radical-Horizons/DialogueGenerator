@@ -666,6 +666,78 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
     expect(banner()).not.toBeNull()
   })
 
+  afterEach(() => {
+    useSceneLotStore.getState().reset()
+  })
+
+  function setLot(entries: Array<[key: string, nodeId: string]>) {
+    useSceneLotStore.setState({
+      dialogueId: useGraphStore.getState().documentId,
+      job: {
+        job_id: 'lot-1',
+        dialogue_id: SCENE,
+        status: 'completed',
+        current: entries.length,
+        total: entries.length,
+        detail: '',
+        cancelled: false,
+        created_at: '',
+        slots: entries.map(([key]) => ({ key, parent_node_id: key.split('|')[0], choice_index: Number(key.split('|')[1]) })),
+        results: Object.fromEntries(
+          entries.map(([key, id]) => [
+            key,
+            { key, status: 'ok' as const, response: { node: { id }, suggested_connections: [], parent_node_id: 'START' } },
+          ]),
+        ),
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        estimated_cost_eur: 0,
+        spent_cost_eur: 0,
+      },
+    })
+  }
+
+  it('lot dont les répliques À VALIDER sont hors de portée du Script : TAB reste « suite vide suivante »', async () => {
+    await loadDoc({
+      ...DOC,
+      nodes: [
+        ...DOC.nodes.map((n) => (n.id === 'node-f' ? { ...n, status: 'accepted' } : n)),
+        { id: 'node-x', speaker: 'Grish', line: 'Perdue.', status: 'pending', choices: [] },
+      ],
+    })
+    setLot([['START|2|-', 'node-x']])
+    renderScript()
+    expect(screen.getByTestId('script-thread-keys')).toHaveTextContent('TAB · SUITE VIDE SUIVANTE')
+    pressTab()
+    expect(banner()).not.toBeNull()
+  })
+
+  it('TAB après une réplique gardée : la suivante dans l’ordre du lot, pas la première', async () => {
+    await loadDoc({
+      ...DOC,
+      nodes: DOC.nodes.map((n) => (['node-a', 'node-b', 'node-f'].includes(n.id) ? { ...n, status: 'pending' } : n)),
+    })
+    setLot([
+      ['START|0|0', 'node-a'],
+      ['START|1|-', 'node-b'],
+      ['START|0|1', 'node-f'],
+    ])
+    renderScript()
+    pressTab()
+    expect(blockIds()).toEqual(['START', 'node-a'])
+    pressTab()
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    act(() => {
+      useGraphStore.setState({
+        nodes: useGraphStore.getState().nodes.map((n) =>
+          n.id === 'node-b' ? { ...n, data: { ...n.data, status: 'accepted' } } : n,
+        ),
+      })
+    })
+    pressTab()
+    expect(blockIds()).toEqual(['START', 'node-f'])
+  })
+
   it('aucune suite vide atteignable : TAB ne bouge rien', async () => {
     await loadDoc({
       schemaVersion: '1.1.0',

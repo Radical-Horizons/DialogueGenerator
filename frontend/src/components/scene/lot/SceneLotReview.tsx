@@ -627,7 +627,7 @@ function ReviewItem({
   const parentChoices = choicesOf(parent)
   const key = lotSlotChoiceKey(row.slot)
   const followedIndex = parentChoices.findIndex((choice, i) => choiceKeyOf(choice, i) === key)
-  const followed = parentChoices[followedIndex >= 0 ? followedIndex : row.slot.choice_index]
+  const followed = followedIndex >= 0 ? parentChoices[followedIndex] : undefined
   const followedText = typeof followed?.text === 'string' ? followed.text.trim() : ''
   const outcome = row.slot.outcome_rank ?? null
   const tail = parentTail(parent?.line)
@@ -672,10 +672,13 @@ function ReviewItem({
           <span style={{ ...monoText(10, '0.09em'), color: redesignText.label, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {playerName}
           </span>
-          <span data-testid="lot-review-followed" style={{ minWidth: 0, fontSize: '14.5px', lineHeight: 1.6 }}>
-            {followedText ? (
-              <span style={{ color: redesignText.body }}>{followedText}</span>
-            ) : (
+          <span
+            data-testid="lot-review-followed"
+            data-absent={followed ? undefined : 'true'}
+            style={{ minWidth: 0, fontSize: '14.5px', lineHeight: 1.6 }}
+          >
+            {followed && followedText && <span style={{ color: redesignText.body }}>{followedText}</span>}
+            {followed && !followedText && (
               <span style={{ fontStyle: 'italic', color: redesignText.muted }}>{LOT_LABELS.emptyResponse}</span>
             )}
             {followed && (scriptChoiceChips(followed).length > 0 || outcome !== null) && (

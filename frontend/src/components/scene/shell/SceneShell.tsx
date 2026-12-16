@@ -230,6 +230,8 @@ export function SceneShell() {
 
   const selectView = useCallback(
     (nextView: SceneView) => {
+      // Revue en série : un mode posé sur la vue ; toute demande de vue, même l'actuelle, la referme.
+      if (useSceneLotStore.getState().reviewOpen) useSceneLotStore.getState().closeReview()
       if (!AVAILABLE_SCENE_VIEWS.has(nextView) || nextView === view) return
       const next = new URLSearchParams(searchParams)
       next.set('vue', nextView)
@@ -242,10 +244,7 @@ export function SceneShell() {
   // « Aller à » (palette, PROBLÈMES, CTRL+CLIC) passe par `selectView` seul et garde sa cible.
   const switchView = useCallback(
     (nextView: SceneView) => {
-      // Revue en série : un mode posé sur la vue, qu'un changement de vue referme.
-      if (useSceneLotStore.getState().reviewOpen) useSceneLotStore.getState().closeReview()
-      if (!AVAILABLE_SCENE_VIEWS.has(nextView) || nextView === view) return
-      if (sceneId) syncScriptPath(sceneId, view, nextView)
+      if (sceneId && AVAILABLE_SCENE_VIEWS.has(nextView) && nextView !== view) syncScriptPath(sceneId, view, nextView)
       selectView(nextView)
     },
     [sceneId, view, selectView],
@@ -452,8 +451,9 @@ export function SceneShell() {
   useEffect(() => {
     if (reviewOpen) setContextOpen(false)
   }, [reviewOpen])
+  // Déjà refermée par une vue choisie entre-temps : cette vue reste.
   const closeReview = useCallback(() => {
-    useSceneLotStore.getState().closeReview()
+    if (!useSceneLotStore.getState().reviewOpen) return
     selectView('script')
   }, [selectView])
   const openReview = useCallback(() => useSceneLotStore.getState().openReview(), [])

@@ -155,33 +155,39 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   // Répliques du lot À VALIDER, dans l'ordre du lot (jamais en lecture seule).
   const lotJob = useOpenSceneLot()
   const graphNodes = useGraphStore((s) => s.nodes)
-  const pendingLotNodes = useMemo(() => {
-    if (readOnly || !lotJob) return []
-    return lotReviewQueue(lotJob, nodeStatusMap(graphNodes), new Set())
-      .filter((row) => row.status === 'pending')
-      .map((row) => row.nodeId)
-  }, [readOnly, lotJob, graphNodes])
-  const [lotTabTarget, setLotTabTarget] = useState<string | null>(null)
+  // TAB ne mène qu'aux répliques À VALIDER que le Script sait atteindre, dans l'ordre du lot.
+  const pendingLot = useMemo(() => {
+    if (readOnly || !lotJob) return { entries: [], paths: new Map() as ReturnType<typeof shortestScriptPaths> }
+    const paths = shortestScriptPaths(nodes)
+    const position = new Map(lotJob.slots.map((slot, i) => [slot.key, i]))
+    const entries = lotReviewQueue(lotJob, nodeStatusMap(graphNodes), new Set())
+      .filter((row) => row.status === 'pending' && paths.has(row.nodeId))
+      .map((row) => ({ position: position.get(row.slot.key) ?? 0, nodeId: row.nodeId }))
+    return { entries, paths }
+  }, [readOnly, lotJob, graphNodes, nodes])
+  // Curseur = rang dans l'ordre complet du lot : une réplique gardée ou rejetée ne le perd pas.
+  const [lotTabPosition, setLotTabPosition] = useState<number | null>(null)
   const jumpToPending = useCallback(
     (backwards: boolean): boolean => {
-      const paths = shortestScriptPaths(nodes)
-      const reachable = pendingLotNodes.filter((id) => paths.has(id))
-      if (reachable.length === 0) return false
-      const from = lotTabTarget ? reachable.indexOf(lotTabTarget) : -1
-      const len = reachable.length
-      const index = from < 0 ? (backwards ? len - 1 : 0) : (((from + (backwards ? -1 : 1)) % len) + len) % len
-      const nodeId = reachable[index]
-      setPath(sceneId, paths.get(nodeId) ?? [])
+      const { entries, paths } = pendingLot
+      if (entries.length === 0) return false
+      const target =
+        lotTabPosition === null
+          ? backwards ? entries[entries.length - 1] : entries[0]
+          : backwards
+            ? [...entries].reverse().find((e) => e.position < lotTabPosition) ?? entries[entries.length - 1]
+            : entries.find((e) => e.position > lotTabPosition) ?? entries[0]
+      setPath(sceneId, paths.get(target.nodeId) ?? [])
       setTabTarget(null)
-      setLotTabTarget(nodeId)
-      setPendingScroll(nodeId)
+      setLotTabPosition(target.position)
+      setPendingScroll(target.nodeId)
       return true
     },
-    [nodes, pendingLotNodes, lotTabTarget, sceneId, setPath],
+    [pendingLot, lotTabPosition, sceneId, setPath],
   )
   const tabJump = useCallback(
-    (backwards: boolean): boolean => (pendingLotNodes.length > 0 ? jumpToPending(backwards) : jumpToSlot(backwards)),
-    [pendingLotNodes.length, jumpToPending, jumpToSlot],
+    (backwards: boolean): boolean => (pendingLot.entries.length > 0 ? jumpToPending(backwards) : jumpToSlot(backwards)),
+    [pendingLot.entries.length, jumpToPending, jumpToSlot],
   )
   const jumpRef = useRef(tabJump)
   jumpRef.current = tabJump
@@ -305,7 +311,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   }, [reading.blocks, ending])
 
   const lotEntry = onOpenLot ? <ThreadLotEntry onOpen={onOpenLot} /> : null
-  const tabHint = pendingLotNodes.length > 0 ? LOT_LABELS.threadKeysPending : LOT_LABELS.threadKeysSlot
+  const tabHint = pendingLot.entries.length > 0 ? LOT_LABELS.threadKeysPending : LOT_LABELS.threadKeysSlot
 
   const npcs = sheet.npcs
   const isEmpty = reading.blocks.length === 0

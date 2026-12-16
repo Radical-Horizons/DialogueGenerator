@@ -38,6 +38,19 @@ def _stopped_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _last_finished_at(job: dict[str, Any]) -> Optional[str]:
+    """Dernière arrivée d'un élément : au redémarrage, l'heure du boot n'est pas celle de l'arrêt."""
+    items = job.get("items")
+    if not isinstance(items, dict):
+        return None
+    times = [
+        item["finished_at"]
+        for item in items.values()
+        if isinstance(item, dict) and isinstance(item.get("finished_at"), str) and item["finished_at"]
+    ]
+    return max(times) if times else None
+
+
 RESUMABLE_STATUSES = ("interrupted", "cancelled", "error")
 
 
@@ -118,7 +131,7 @@ class InMemoryBatchJobManager:
             if job.get("status") in ACTIVE_STATUSES:
                 job["status"] = "interrupted"
                 job["detail"] = "Interrompu par un redémarrage du serveur"
-                job["stopped_at"] = job.get("stopped_at") or _stopped_now()
+                job["stopped_at"] = job.get("stopped_at") or _last_finished_at(job) or _stopped_now()
                 interrupted += 1
             self._jobs[str(job_id)] = job
         self._cleanup_expired_jobs()

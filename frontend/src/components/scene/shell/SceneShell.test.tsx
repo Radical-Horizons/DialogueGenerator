@@ -1656,6 +1656,16 @@ describe('SceneShell — revue en série (story 20.12 lot C)', () => {
     await waitFor(() => expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument())
   })
 
+  it('« aller à » vers le graphe en revue : la revue se ferme, la vue Graphe reste', async () => {
+    await openReviewIn('/scene?scene=forgeron&vue=script')
+    expect(await screen.findByTestId('scene-lot-review')).toBeInTheDocument()
+    act(() => useGraphViewStore.getState().requestRevealGraph())
+    await waitFor(() => expect(location()).toContain('vue=graphe'))
+    expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument()
+    expect(useSceneLotStore.getState().reviewOpen).toBe(false)
+    expect(screen.getByTestId('scene-graph-pane')).toHaveStyle({ display: 'flex' })
+  })
+
   it('invité : pas de revue', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     await openReviewIn('/scene?scene=forgeron&vue=script')

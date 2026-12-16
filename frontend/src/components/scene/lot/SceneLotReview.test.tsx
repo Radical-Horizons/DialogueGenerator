@@ -174,6 +174,31 @@ describe('SceneLotReview', () => {
     expect(screen.getByText('J / K · SUIVANTE / PRÉCÉDENTE', { exact: false })).toBeInTheDocument()
   })
 
+  it('réponse suivie introuvable par sa clé : affichée absente, jamais lue par son index', async () => {
+    act(() => {
+      useGraphStore.setState({
+        nodes: useGraphStore.getState().nodes.map((n) =>
+          n.id === 'START'
+            ? {
+                ...n,
+                data: {
+                  ...n.data,
+                  choices: [
+                    { choiceId: 'c-z', text: 'Autre chose.', targetNode: 'END', testSuccessNode: 'END' },
+                    ...((n.data as { choices: unknown[] }).choices.slice(1)),
+                  ],
+                },
+              }
+            : n,
+        ),
+      })
+    })
+    await renderReview()
+    const followed = screen.getByTestId('lot-review-followed')
+    expect(followed).toHaveAttribute('data-absent', 'true')
+    expect(followed).toBeEmptyDOMElement()
+  })
+
   it('J et K parcourent, bornés ; un clic sur une ligne la rend courante', async () => {
     await renderReview()
     key('k')

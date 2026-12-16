@@ -434,15 +434,22 @@ async def test_redemarrage_puis_reprise_sans_refaire_ni_refacturer(api: Dict[str
     )
     before.set_progress(job_id, 2, "START|1|1")
     kept = {}
-    for key in ALL_KEYS[:2]:
-        kept[key] = {"key": key, "status": "ok", "response": {"node": {"id": f"old-{key}"}}, "cost_usd": 0.02}
+    arrivals = ["2026-12-16T11:24:00+00:00", "2026-12-16T11:20:00+00:00"]
+    for key, finished_at in zip(ALL_KEYS[:2], arrivals):
+        kept[key] = {
+            "key": key,
+            "status": "ok",
+            "response": {"node": {"id": f"old-{key}"}},
+            "cost_usd": 0.02,
+            "finished_at": finished_at,
+        }
         before.record_item(job_id, key, kept[key])
 
     after = SceneLotJobManager(storage_path=api["storage"])
     app.dependency_overrides[get_scene_lot_job_manager] = _provide(after)
     restarted = (await api["http"].get(f"{BASE}/{job_id}")).json()
     assert restarted["status"] == "interrupted"
-    assert restarted["stopped_at"]
+    assert restarted["stopped_at"] == "2026-12-16T11:24:00+00:00"
     assert set(restarted["results"]) == set(ALL_KEYS[:2])
 
     created = await _launch(api, resume_job_id=job_id)

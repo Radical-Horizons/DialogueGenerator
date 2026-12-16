@@ -3,14 +3,14 @@ title: 'Story 20.12 lot C — revue en série des répliques du lot (J/K/G/R, TA
 type: feature
 ticket: 12
 created: '2026-12-16'
-status: built
+status: in-review
 baseline_revision: 3592e09f3ab6416dcfa27374bd5b954eab226e50
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
 - docs/design/refonte-scene/Lot.dc.html
@@ -111,6 +111,18 @@ context:
 ## Plan Change Log
 
 ## Review Triage Log
+
+Passe 1 (lentille `quick`) — 0 high, 4 medium, 2 low, 1 false.
+
+| # | Constat | Verdict | Route | Preuve / action |
+|---|---|---|---|---|
+| 1 | « Aller à » (révélation du graphe, CTRL+CLIC, G de Jouer) pendant la revue : `selectView` change la vue sans fermer la revue, rien ne se voit, puis la fermeture force le Script | medium | patch | `SceneShell.tsx:231-251` : seule `switchView` ferme la revue. Correctif : `selectView` ferme la revue ; la fermeture ne réécrase pas une vue choisie entre-temps |
+| 2 | Seules des répliques À VALIDER jamais atteintes : TAB du Script ne fait rien, aide « À VALIDER SUIVANTE » | medium | patch | `ScriptView.tsx:158-184` : `tabJump` teste `pendingLotNodes.length`, `jumpToPending` filtre les atteignables et rend `false`. Correctif : liste calculée sur les atteignables |
+| 3 | TAB repart de la première À VALIDER après une validation faite ailleurs | low | patch | curseur = id de nœud, `indexOf` = -1 une fois le nœud gardé. Correctif direct : curseur = rang dans l'ordre du lot |
+| 4 | Réponse suivie retrouvée par l'index quand `choice_key` ne la trouve plus | medium | patch | `SceneLotReview.tsx:630` ; règle « jamais par l'index » (lot B, #1). Correctif : réponse dite absente |
+| 5 | TAB n'aille pas à la suivante quand un bouton de la revue a le focus | false | rejeté | Même règle que le Script (README § 8 : TAB n'appartient à la vue que sans contrôle focalisé) ; sinon un clavier ne pourrait plus atteindre les boutons de la revue (piège de focus) |
+| 6 | Heure d'arrêt par redémarrage = heure de relance | medium | patch | `_load` pose `_stopped_now()` au démarrage ; le libellé affirme l'heure de l'arrêt. Correctif : dernier `finished_at` des résultats |
+| 7 | Une arrivée de reprise (emplacement d'abord en erreur) s'insère au milieu de la file, pas en fin | low | rejeté | File dans l'ordre du lot (règle Always) ; cas rare (erreur puis reprise) ; la courante est suivie par sa clé et ne bouge pas |
 
 ## Design Notes
 
