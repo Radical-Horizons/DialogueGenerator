@@ -4,6 +4,7 @@
  * « + » (lot C) crée une scène ; « Fiches du GDD » ouvre `/fiches` (20.25 lot B) ; « Profils d'auteur » ouvre `/profils` (20.27 lot B).
  * Lot D : « Replier le classeur » en tête ; le même contenu sert le tiroir (< 1024 px), cibles 44 px.
  */
+import { BinderLotLine } from '../lot/BinderLotLine'
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import type { UnityDialogueMetadata } from '../../../types/api'
@@ -223,6 +224,7 @@ export function SceneBinder({
                         {replies}
                       </span>
                     )}
+                    {current && <BinderLotLine />}
                   </button>
                 </li>
               )

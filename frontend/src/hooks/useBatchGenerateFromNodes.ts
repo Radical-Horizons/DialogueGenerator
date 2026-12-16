@@ -15,9 +15,6 @@ import type { UseToastFn } from '../components/shared'
 import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobStore'
 import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'
-import { effectiveSceneSheet, openSceneGeneration } from '../store/slices/sceneSlice'
-import { currentGraphGenerationSettings } from '../utils/graphGenerationSettings'
-import { resolveSceneAuthorProfile } from '../store/sceneProfileStore'
 import {
   captureDialogueOrigin,
   isDialogueOpen,
@@ -27,11 +24,13 @@ import {
   type DialogueRef,
 } from '../store/utils/dialogueOrigin'
 import { getErrorMessage } from '../types/errors'
-import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
-import { composeSceneInstructions, sceneAuthorProfileId, sceneTones } from '../utils/sceneSheet'
-import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
-import { withoutAbsentOutcomes } from '../utils/textCardGraph'
+import {
+  buildParentSpec,
+  buildSceneBatchCommonBody,
+  sceneGenerationFor,
+  shownParent,
+} from '../utils/sceneLotRequest'
 
 export interface BatchGenerateProgress {
   current: number
@@ -54,20 +53,6 @@ export interface UseBatchGenerateFromNodesResult {
 function hasUnconnectedChoice(node: Node | undefined): boolean {
   const choices = node?.data?.choices
   return Array.isArray(choices) && (choices as SlotChoice[]).some(choiceHasOpenSlot)
-}
-
-/** Parent tel que la vue le montre : sur les cartes, une suite vers une carte disparue est à écrire. */
-function shownParent(parentId: string): Node | undefined {
-  const { nodes, layout } = useGraphStore.getState()
-  const node = nodes.find((n) => n.id === parentId)
-  return node && isTextCardsWorkingLayout(layout)
-    ? withoutAbsentOutcomes(node, new Set(nodes.map((n) => n.id)))
-    : node
-}
-
-/** Contexte, PNJ, PJ et brief d'un parent du lot : ceux de la fiche de scène. */
-function sceneGenerationFor(parentId: string) {
-  return openSceneGeneration(useGraphStore.getState(), parentId)
 }
 
 function contextForParent(parentId: string): Record<string, unknown> {
@@ -101,20 +86,6 @@ function summarizeLocal(items: BatchGenerateParentItem[], cancelled: boolean): B
     total_nodes_generated: items
       .filter((i) => i.status === 'ok')
       .reduce((sum, i) => sum + (i.nodes?.length || 0), 0),
-  }
-}
-
-function buildParentSpec(parentId: string): BatchGenerateParentSpec | null {
-  const node = shownParent(parentId)
-  if (!node) return null
-  const generation = sceneGenerationFor(parentId)
-  return {
-    parent_node_id: parentId,
-    parent_node_content: { ...(node.data as Record<string, unknown>) },
-    context_selections: generation.contextSelections as unknown as Record<string, unknown>,
-    user_instructions: composeSceneInstructions(generation.brief, ''),
-    npc_speaker_id: generation.npcSpeakerId,
-    player_character_id: generation.playerCharacterId,
   }
 }
 
@@ -417,16 +388,10 @@ export function useBatchGenerateFromNodes(
       const state = useGraphStore.getState()
       const dialogue = openDialogueRef(state)
       // Tons et profil sont ceux du dialogue : un seul envoi pour tous les parents.
-      const sheet = effectiveSceneSheet(state)
-      const tones = sceneTones(sheet)
       const created = await startBatchGenerateFromNodesJob({
         document_id: state.dialogueMetadata.filename || undefined,
-        narrative_tags: tones.length > 0 ? tones : undefined,
-        author_profile: await resolveSceneAuthorProfile(sceneAuthorProfileId(sheet)),
+        ...(await buildSceneBatchCommonBody(specs[0].parent_node_id)),
         parents: specs,
-        dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
-        llm_model_identifier: useLLMStore.getState().model,
-        ...currentGraphGenerationSettings(sceneGenerationFor(specs[0].parent_node_id).maxContextTokens),
         ...(resumeJobId ? { resume_job_id: resumeJobId } : {}),
       })
       setProgress({

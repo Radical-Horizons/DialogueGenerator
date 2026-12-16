@@ -7,7 +7,8 @@
  * — `Ctrl+E` y figurait alors que seul un composant jamais monté l'enregistrait.
  *
  * La palette CTRL+K (story 20.25, lot C) lit ici le raccourci de chacune de ses commandes.
- * ALT+1, ALT+2 et ALT+3 sont écoutées par l'enveloppe de scène (`SceneShell`), CTRL+J par le graphe.
+ * ALT+1, ALT+2, ALT+3 et CTRL+MAJ+↵ (tiroir Lot, story 20.12) sont écoutées par l'enveloppe de
+ * scène (`SceneShell`), CTRL+J par le graphe.
  * TAB et CTRL+CLIC sont écoutés par la vue Script (`ScriptView`), seulement quand aucun contrôle
  * n'a le focus pour TAB. 1–9, RETOUR ARRIÈRE, R, D et ENTRÉE le sont par la vue Jouer (`PlayView`,
  * story 20.24), hors d'un champ.
@@ -24,6 +25,10 @@ export interface ShortcutHelpEntry {
 
 export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { key: 'ctrl+enter', description: 'Scène, emplacement à écrire : générer la réplique avec l’IA' },
+  {
+    key: 'ctrl+shift+enter',
+    description: 'Scène (écrivain, hors téléphone) : générer en lot — ouvrir ou fermer le tiroir Lot',
+  },
   { key: 'ctrl+k', description: 'Ouvrir la palette de commandes' },
   { key: '/', description: 'Filtrer dans le panneau de gauche' },
   { key: 'ctrl+,', description: 'Ouvrir les réglages' },

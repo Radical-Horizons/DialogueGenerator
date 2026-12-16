@@ -237,6 +237,21 @@ export const OPTIONS_FULL_MESSAGE =
 /** Consigne d'une première réplique quand l'auteur n'en écrit pas. */
 export const OPENING_DEFAULT_INSTRUCTION = 'Écris la première réplique de la scène, celle qui l’ouvre.'
 
+/** Résultat `ok` d'un lot, tel que le job le rend. */
+export interface LotArrival {
+  dialogueId: string
+  parentNodeId: string
+  /** Index de la réponse au lancement : sa clé (`choiceKeyOf`) est relue dans le graphe actuel. */
+  choiceIndex: number
+  outcome: TestOutcomeHandle | null
+  response: GenerateNodeResponse
+  costUsd: number
+  callId: string | null
+}
+
+/** `applied` : posé ; `exists` : nœud déjà là (déjà posé) ; `target` : plus rien à écrire là ; `closed` : autre dialogue. */
+export type LotArrivalOutcome = 'applied' | 'exists' | 'target' | 'closed'
+
 interface WriteSlotState {
   /** Consigne au repos, par emplacement. */
   instructions: Record<string, string>
@@ -287,6 +302,12 @@ interface WriteSlotState {
   /** Rouvre le flux des jobs gardés pour ce dialogue (rechargement, retour dans la scène). */
   resumeJobs: (dialogueId: string) => void
   requestPendingSlot: (request: PendingSlotRequest) => void
+  /**
+   * Résultat d'un lot (story 20.12) posé comme une arrivée d'emplacement : À VALIDER, une étape
+   * d'undo, option et provenance « généré ». Rien n'est posé (ni effacé) si le dialogue n'est pas
+   * ouvert, si le nœud existe déjà ou si la cible n'attend plus de suite.
+   */
+  applyLotArrival: (arrival: LotArrival) => Promise<LotArrivalOutcome>
   /** Retire et rend la demande différée si elle vise ce dialogue. */
   takePendingSlot: (filename: string) => PendingSlotRequest | null
   reset: () => void
@@ -726,7 +747,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
    * Réplique créée par l'emplacement (suite ou ouverture) : sa première option, la teinte de son
    * texte reçu ; consigne effacée, emplacement du Graphe refermé.
    */
-  const settleCreated = (key: string, generation: WriteSlotGeneration, nodeId: string | null, meta: JobMeta) => {
+  const settleCreated = (
+    key: string,
+    generation: Pick<WriteSlotGeneration, 'kind' | 'opening' | 'dialogueId' | 'target' | 'instructions' | 'choiceKey'>,
+    nodeId: string | null,
+    meta: JobMeta,
+  ) => {
     const content = nodeId ? nodeContentOf(nodeId) : null
     const { graphSlot } = get()
     // Ouvert dans le Graphe : la vue suit la carte posée à droite (l'ouverture : la première carte).
@@ -1710,6 +1736,42 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         set((state) => ({ generations: { ...state.generations, [key]: generation } }))
         follow(key, generation.runId, job.streamUrl, origin)
       }
+    },
+
+    applyLotArrival: async (arrival) => {
+      const graph = useGraphStore.getState()
+      if (!isDialogueOpen({ documentId: arrival.dialogueId, label: '' }, graph)) return 'closed'
+      const node = arrival.response.node as { id?: unknown; speaker?: unknown } | undefined
+      const nodeId = typeof node?.id === 'string' ? node.id : null
+      if (!nodeId) return 'target'
+      if (graph.nodes.some((n) => n.id === nodeId)) return 'exists'
+      const parent = graph.nodes.find((n) => n.id === arrival.parentNodeId)
+      const choices = (parent?.data as { choices?: unknown } | undefined)?.choices
+      const choice = Array.isArray(choices) ? (choices[arrival.choiceIndex] as Record<string, unknown> | undefined) : undefined
+      if (!choice) return 'target'
+      const choiceKey = choiceKeyOf(choice, arrival.choiceIndex)
+      const index = resolveTargetIndex(arrival.parentNodeId, choiceKey, arrival.outcome)
+      if (index === undefined || index === null) return 'target'
+      const origin = captureDialogueOrigin(graph)
+      const applied = await graph.applyGenerateNodeResponse(arrival.parentNodeId, arrival.response, {
+        instructions: '',
+        generate_all_choices: false,
+        target_choice_index: index,
+        _origin: origin,
+      })
+      const target: WriteSlotTarget = {
+        parentNodeId: arrival.parentNodeId,
+        choiceIndex: index,
+        outcome: arrival.outcome,
+        speaker: typeof node?.speaker === 'string' ? node.speaker : '',
+      }
+      settleCreated(
+        writeSlotKey(arrival.dialogueId, target),
+        { kind: 'continuation', opening: false, dialogueId: arrival.dialogueId, target, instructions: '', choiceKey },
+        applied.nodeId ?? null,
+        { durationMs: 0, costUsd: arrival.costUsd, callId: arrival.callId },
+      )
+      return 'applied'
     },
 
     requestPendingSlot: (request) => set({ pendingSlot: request }),

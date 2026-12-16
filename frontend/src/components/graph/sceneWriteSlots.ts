@@ -4,6 +4,7 @@
  * l'emplacement à écrire de la carte ; depuis la section Graphe de `/`, ils mènent à la vue Graphe
  * de la même scène, où la demande est servie une fois le dialogue chargé.
  */
+import { useSceneLotStore } from '../../store/sceneLotStore'
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useGraphStore } from '../../store/graphStore'
@@ -93,6 +94,8 @@ export function useSceneWriteSlots({
     if (filename && !sameDialogue(filename, dialogueId)) return
     const store = useWriteSlotStore.getState()
     store.resumeJobs(dialogueId)
+    // Lot de la scène (story 20.12 lot B) : ses résultats en attente sont posés, son suivi reprend.
+    if (!readOnly) void useSceneLotStore.getState().resumeForDialogue(dialogueId)
     const loaded = useGraphStore.getState().dialogueMetadata.filename || dialogueId
     const pending = store.takePendingSlot(loaded)
     if (!pending || readOnly) return

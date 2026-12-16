@@ -74,7 +74,7 @@ Largeur du graphe à 1 440 px : **1 188 px** classeur ouvert, **1 384 px** class
 | `Main` | **Script** : chemin suivi, sélecteur d'issue, fil, compteurs réels. Props `theme`, `mode`. | suivre, issue, A−/A+, Focus |
 | `Fiche` | **Nouvelle scène** : fiche dépliée, mention `@` avec aperçu de fiche réelle du GDD, premier emplacement. | tons |
 | `Generer` | **Générer dans le texte** : en direct, puis options `‹ 1/4 ›`, provenance, Garder / Réessayer / Variante / Rejeter. | états, options |
-| `Lot` | **Remplir les suites en série** : portée (réponse, réplique, niveau, scène), coût total estimé, job en cours, interrompu, revue en série. | états, portée |
+| `Lot` | **Générer en lot** : portée (réponse, réplique, niveau, scène), estimation (suites, tokens, coût), lot en cours, interrompu, terminé, revue en série. | états, portée |
 | `Palette` | **CTRL+K** : scènes, répliques, fiches, commandes. | filtre, ↑↓ |
 | `Reecrire` | **Réécrire une sélection** : diff dans le texte, TAB / CTRL+→ / ÉCHAP. | oui |
 | `Graphe` | **Graphe, palier écrire** : même enveloppe que Script, cartes 360 px, réplique bornée à 12 lignes, port par réponse, 4 issues colorées, lien lointain arrêté dans la gouttière droite sur « → TITRE DE LA CARTE » (bouton qui centre la cible). Props `lens`, `popover`. | sélection, lentille |
@@ -114,13 +114,18 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 - **Emplacements de suite (209)** : une issue de test sans suite compte 1, une réponse sans suite compte 1 ; 25 des 209
   sont sous des réponses vides, 79 de plus sous les 8 répliques jamais atteintes. Restent **105** emplacements utiles (réponse
   écrite, réplique atteinte) : 4 sous l'ouverture, 84 au niveau 1, 17 au niveau 2 — ce que propose le tiroir Lot
-  (`Lot`) avec ses deux filtres par défaut.
+  (`Lot`) avec ses deux filtres par défaut. Chaque filtre affiche ce qu'il retire **seul** (aperçu du serveur,
+  `removed_empty` / `removed_unreached`) : « Exclure les répliques jamais atteintes » retire 84 emplacements, dont 5 sont
+  aussi sous une réponse vide ; le tiroir ne recalcule rien.
 - **Mots (3 887)** : suites de lettres ou chiffres (`/[\p{L}\p{N}_]+/gu`, pas `\w+` : en JavaScript `\w` ignore les
   lettres accentuées et « Uresaïr » compterait deux mots) dans les répliques et les réponses ; lecture = mots / 200
   par minute.
 - **Monnaie** : une estimation est affichée en tokens et en **euros**, comme la renvoie `estimate-cost`
   (`estimated_cost_eur`), discussions comprises ; une dépense engagée ou réelle en **dollars**, comme le journal d'usage. La règle vient du design system (« dans la devise
-  que le champ contient vraiment ») ; l'unifier demanderait un taux de change (§ 15, question 5).
+  que le champ contient vraiment ») ; l'unifier demanderait un taux de change (§ 15, question 5). **Exception : le
+  lot** (tiroir et segment LOT de la barre d'état) affiche estimation **et** dépense engagée en euros, toutes deux
+  converties par le serveur avec le taux unique d'`estimate-cost` (`estimated_cost_eur`, `spent_cost_eur` du job) ;
+  le front n'a aucun taux.
 
 ## 7. Composants
 
@@ -161,7 +166,7 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | ÉCHAP sur une génération | Pendant : interrompre ; après : replier les options sans les rejeter | « Rejeter » est un bouton |
 | ↵ sur des options | Garder la courante | CTRL+Z retire tout |
 | CTRL+→ (diff de réécriture) | Accepter le changement suivant | TAB accepte tout |
-| CTRL+MAJ+↵ | Remplir les suites (tiroir Lot) | board `Lot` |
+| CTRL+MAJ+↵ | Générer en lot (tiroir Lot, écrivain, hors téléphone) ; dans le tiroir, CTRL+↵ lance (ou reprend) | board `Lot`, 20.12 lot B |
 | CTRL+CLIC (Script, Jouer) | Ouvrir dans le graphe / le script | boards `Main`, `Jouer` |
 | CTRL+↵ | Générer la suite dans l'emplacement actif | repris de la page Générer, retirée en 20.11 lot D |
 | CTRL+K | Palette ; sur une sélection : consigne de réécriture | surchargeable par la page (usage courant : Linear, Slack) |
@@ -186,7 +191,7 @@ Sources : [`research/ux-refonte-scene-2026-11-19.md`](../../../_bmad-output/init
 - **Mesure bornée** (640 px ≈ 75 caractères ; 64 / 72 / 80) et **taille des répliques** 16–24 px ; la **densité** agit aussi sur les métadonnées.
 - **Mode Focus** coupé dès qu'on sélectionne (iA Writer).
 - **Fil du chemin** et compteurs ; **TAB → suite vide suivante** (Cursor, Copilot).
-- **Remplir en série** puis **revoir en série** (J/K) : l'arbre exponentiel ne se remplit pas une suite à la fois.
+- **Générer en lot** puis **revoir en série** (J/K) : l'arbre exponentiel ne se remplit pas une suite à la fois.
 - **Variantes `‹ 2/3 ›`** sans perdre l'original (Final Draft) ; **provenance** teintée jusqu'à la retouche (iA, Sudowrite).
 - **Accepter mot à mot**, **refuser sans friction**, **Réessayer** (Cursor, Notion AI).
 - **Rejouer d'ici / revenir d'un choix** (inklewriter, Arcweave, Inky).

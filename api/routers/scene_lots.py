@@ -293,6 +293,12 @@ def _job_response(job: Mapping[str, Any]) -> SceneLotJobResponse:
         created_at=str(job.get("created_at") or ""),
         slots=[SceneSlotPayload(**slot) for slot in job.get("slots") or []],
         results=results,
+        prompt_tokens=int(job.get("prompt_tokens") or 0),
+        completion_tokens=int(job.get("completion_tokens") or 0),
+        estimated_cost_eur=_as_float(job.get("estimated_cost_eur")),
+        spent_cost_eur=round(
+            sum(result.cost_usd for result in results.values()) * _USD_TO_EUR_RATE, 6
+        ),
     )
 
 
@@ -596,6 +602,8 @@ async def start_scene_lot(
         specs[parent_id] = spec
 
     model_id, _provider = _resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    prompt_tokens = completion_tokens = 0
+    estimated_cost = 0.0
     if to_run:
         estimates = await asyncio.to_thread(
             _estimate_slots,
@@ -672,6 +680,9 @@ async def start_scene_lot(
             owner_username=owner,
             slots=[slot.as_dict() for slot in to_run],
             model_id=model_id,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            estimated_cost_eur=round(estimated_cost * _USD_TO_EUR_RATE, 6),
         )
 
     task = asyncio.create_task(

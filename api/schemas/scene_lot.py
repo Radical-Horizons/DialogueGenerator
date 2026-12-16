@@ -165,6 +165,12 @@ class SceneLotJobResponse(BaseModel):
     created_at: str = ""
     slots: List[SceneSlotPayload] = Field(default_factory=list)
     results: Dict[str, SceneLotSlotResult] = Field(default_factory=dict)
+    prompt_tokens: int = Field(0, description="Tokens de prompt estimés pour tout le lot, au lancement")
+    completion_tokens: int = Field(0, description="Tokens de réponse estimés pour tout le lot")
+    estimated_cost_eur: float = Field(0.0, description="Coût estimé du lot, en euros (taux d'estimate-cost)")
+    spent_cost_eur: float = Field(
+        0.0, description="Dépense engagée : somme des cost_usd des résultats, en euros"
+    )
 
 
 class SceneLotListResponse(BaseModel):

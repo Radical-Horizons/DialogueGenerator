@@ -34,8 +34,15 @@ class SceneLotJobManager(InMemoryBatchJobManager):
         owner_username: str,
         slots: List[Dict[str, Any]],
         model_id: Optional[str],
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        estimated_cost_eur: float = 0.0,
     ) -> str:
-        """Crée un lot ``queued`` sur ces emplacements et retourne son identifiant."""
+        """Crée un lot ``queued`` sur ces emplacements et retourne son identifiant.
+
+        Les totaux estimés au lancement sont gardés : le tiroir affiche la dépense « SUR »
+        l'estimation, après rechargement comme pendant le lot.
+        """
         job_id = self._new_job_id()
         keys = [str(slot["key"]) for slot in slots]
         self._register(
@@ -48,6 +55,9 @@ class SceneLotJobManager(InMemoryBatchJobManager):
                 "total": len(keys),
                 "detail": "",
                 "model_id": model_id,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "estimated_cost_eur": estimated_cost_eur,
             },
         )
         return job_id

@@ -1,0 +1,202 @@
+/**
+ * Tiroir Lot (story 20.12 lot B) : réglage (portées, retraits, estimation en euros, portée vide),
+ * lot en cours, interrompu et terminé. Les montants viennent du serveur ; aucun appel de
+ * génération avant le clic ou CTRL+↵.
+ */
+import { createRef } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { SceneLotDrawer } from './SceneLotDrawer'
+import { useSceneLotStore } from '../../../store/sceneLotStore'
+import { useLLMStore } from '../../../store/llmStore'
+import { useGraphStore } from '../../../store/graphStore'
+import type { SceneLotJob, SceneLotPreviewResponse } from '../../../api/sceneLots'
+import { LOT_LABELS } from './sceneLotModel'
+
+vi.mock('../../../api/sceneLots', () => ({
+  previewSceneLot: vi.fn(),
+  startSceneLot: vi.fn(),
+  getSceneLot: vi.fn(),
+  getSceneLotForDialogue: vi.fn(),
+  cancelSceneLot: vi.fn(),
+  abandonSceneLot: vi.fn(),
+}))
+vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
+
+const counts = (scope: 'choice' | 'node' | 'level' | 'scene', slot_count: number, raw_count: number) => ({
+  scope,
+  slot_count,
+  raw_count,
+  removed_empty: scope === 'scene' ? 12 : 0,
+  removed_unreached: scope === 'scene' ? 84 : 0,
+  removed_both: 5,
+  removed_depth: 0,
+})
+
+const PREVIEW: SceneLotPreviewResponse = {
+  counts: counts('scene', 105, 209),
+  scopes: [counts('node', 7, 7), counts('level', 31, 40), counts('scene', 105, 209)],
+  slots: [
+    { key: 'START|0|-', parent_node_id: 'START', choice_index: 0, outcome: null, outcome_rank: null, level: 0 },
+    { key: 'node-a|1|2', parent_node_id: 'node-a', choice_index: 1, outcome: 'success', outcome_rank: 2, level: 1 },
+  ],
+  parents: [],
+  prompt_tokens: 24000,
+  completion_tokens: 1000,
+  estimated_cost_usd: 0.5,
+  estimated_cost_eur: 0.46,
+  model_id: 'gpt-test',
+}
+
+function lot(overrides: Partial<SceneLotJob> = {}): SceneLotJob {
+  return {
+    job_id: 'lot-1',
+    dialogue_id: 'forge',
+    status: 'running',
+    current: 1,
+    total: 2,
+    detail: 'node-a|1|2',
+    cancelled: false,
+    created_at: '',
+    slots: PREVIEW.slots,
+    results: { 'START|0|-': { key: 'START|0|-', status: 'ok', response: null, cost_usd: 0.02 } },
+    prompt_tokens: 24000,
+    completion_tokens: 1000,
+    estimated_cost_eur: 0.46,
+    spent_cost_eur: 0.0184,
+    ...overrides,
+  }
+}
+
+function renderDrawer() {
+  const ref = createRef<HTMLButtonElement>()
+  return render(
+    <>
+      <button ref={ref}>retour</button>
+      <SceneLotDrawer onClose={vi.fn()} returnFocusRef={ref} />
+    </>,
+  )
+}
+
+beforeEach(() => {
+  useSceneLotStore.getState().reset()
+  useSceneLotStore.setState({ dialogueId: 'forge', refreshPreview: vi.fn().mockResolvedValue(undefined) })
+  useLLMStore.setState({
+    model: 'gpt-test',
+    availableModels: [{ api_identifier: 'gpt-test', display_name: 'GPT Test', client_type: 'openai' }] as never,
+  })
+  useGraphStore.setState({
+    nodes: [
+      { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { title: 'Ouverture' } },
+      { id: 'node-a', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { title: 'Réussite' } },
+    ] as never,
+  })
+})
+
+afterEach(() => {
+  useSceneLotStore.getState().reset()
+})
+
+describe('SceneLotDrawer — réglage', () => {
+  it('portées, retraits et estimation en euros lus de l’aperçu', () => {
+    useSceneLotStore.setState({ preview: PREVIEW })
+    renderDrawer()
+    expect(screen.getByTestId('lot-drawer-label')).toHaveTextContent(LOT_LABELS.setupHeader)
+    expect(screen.getByTestId('lot-drawer-title')).toHaveTextContent('209 suites à écrire dans la scène')
+    expect(screen.getByTestId('lot-scope-count-scene')).toHaveTextContent('105 / 209')
+    expect(screen.getByTestId('lot-scope-count-node')).toHaveTextContent('7')
+    expect(screen.getByTestId('lot-scope-count-node')).not.toHaveTextContent('/')
+    expect(within(screen.getByTestId('lot-filter-skipUnreached')).getByText('−84')).toBeInTheDocument()
+    expect(within(screen.getByTestId('lot-filter-skipEmpty')).getByText('−12')).toBeInTheDocument()
+    expect(screen.getByText(LOT_LABELS.estimateSection)).toBeInTheDocument()
+    expect(screen.getByTestId('lot-estimate-suites')).toHaveTextContent('2 · 2 RÉPLIQUES PARENTES')
+    expect(screen.getByTestId('lot-estimate-tokens')).toHaveTextContent('≈ 25 000 · 2 × ≈ 12 500')
+    expect(screen.getByTestId('lot-estimate-cost')).toHaveTextContent('≈ 0,46 €')
+    expect(screen.getByTestId('lot-generate')).toHaveTextContent('Générer 2 suites')
+  })
+
+  it('sans ancre, les portées réponse et réplique sont grisées', () => {
+    useSceneLotStore.setState({ preview: PREVIEW, anchor: null })
+    renderDrawer()
+    expect(within(screen.getByTestId('lot-scope-choice')).getByRole('radio')).toBeDisabled()
+    expect(within(screen.getByTestId('lot-scope-node')).getByRole('radio')).toBeDisabled()
+    expect(within(screen.getByTestId('lot-scope-level')).getByRole('radio')).toBeEnabled()
+  })
+
+  it('portée vide : message, aucun bouton Générer', () => {
+    useSceneLotStore.setState({ preview: { ...PREVIEW, slots: [], counts: counts('scene', 0, 209) } })
+    renderDrawer()
+    expect(screen.queryByTestId('lot-generate')).not.toBeInTheDocument()
+    expect(screen.getByTestId('lot-generate-empty')).toHaveTextContent(LOT_LABELS.emptyScope)
+  })
+
+  it('changer un filtre relit l’aperçu ; CTRL+↵ lance', () => {
+    const launch = vi.fn().mockResolvedValue(undefined)
+    const setSettings = vi.fn()
+    useSceneLotStore.setState({ preview: PREVIEW, launch, setSettings })
+    renderDrawer()
+    fireEvent.click(within(screen.getByTestId('lot-filter-skipEmpty')).getByRole('checkbox'))
+    expect(setSettings).toHaveBeenCalledWith({ skipEmpty: false })
+    fireEvent.keyDown(screen.getByTestId('lot-generate'), { key: 'Enter', ctrlKey: true })
+    expect(launch).toHaveBeenCalledTimes(1)
+  })
+
+  it('profondeur : seulement pour niveau et scène', () => {
+    useSceneLotStore.setState({ preview: PREVIEW, settings: { ...useSceneLotStore.getState().settings, scope: 'node' } })
+    renderDrawer()
+    expect(screen.getByTestId('lot-depth-toggle')).toBeDisabled()
+  })
+})
+
+describe('SceneLotDrawer — lot', () => {
+  it('en cours : avancement, réplique en cours, dépense SUR estimation, Interrompre', () => {
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    useSceneLotStore.setState({ job: lot(), cancel })
+    renderDrawer()
+    expect(screen.getByTestId('lot-drawer-label')).toHaveTextContent(LOT_LABELS.runningHeader)
+    expect(screen.getByTestId('lot-drawer-title')).toHaveTextContent('1 / 2 suites générées')
+    expect(screen.getByTestId('lot-drawer-sub')).toHaveTextContent('En cours : RÉUSSITE › RÉPONSE 02 · RÉUSSITE.')
+    expect(screen.getByTestId('lot-cost')).toHaveTextContent('0,02 € SUR ≈ 0,46 €')
+    expect(screen.getByTestId('lot-tokens')).toHaveTextContent('≈ 12 500 SUR ≈ 25 000')
+    expect(screen.getByTestId('lot-rest')).toHaveTextContent('1 SUITE')
+    expect(within(screen.getByTestId('lot-parents')).getByText('Ouverture')).toBeInTheDocument()
+    expect(within(screen.getByTestId('lot-parents')).getByLabelText(LOT_LABELS.stateNow)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('lot-interrupt'))
+    expect(cancel).toHaveBeenCalled()
+    expect(screen.queryByTestId('lot-resume')).not.toBeInTheDocument()
+  })
+
+  it('interrompu par redémarrage : raison, Reprendre — k et Abandonner', () => {
+    const resume = vi.fn().mockResolvedValue(undefined)
+    const abandon = vi.fn().mockResolvedValue(undefined)
+    useSceneLotStore.setState({ job: lot({ status: 'interrupted', detail: '' }), resume, abandon })
+    renderDrawer()
+    expect(screen.getByTestId('lot-drawer-label')).toHaveTextContent(LOT_LABELS.interruptedHeader)
+    expect(screen.getByTestId('lot-drawer-sub')).toHaveTextContent(LOT_LABELS.byRestart)
+    expect(screen.getByTestId('lot-resume')).toHaveTextContent('Reprendre : 1 suite restante')
+    act(() => {
+      fireEvent.keyDown(screen.getByTestId('lot-resume'), { key: 'Enter', ctrlKey: true })
+    })
+    expect(resume).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('lot-abandon'))
+    expect(abandon).toHaveBeenCalled()
+  })
+
+  it('terminé : toutes générées, Nouveau lot', () => {
+    useSceneLotStore.setState({
+      job: lot({
+        status: 'completed',
+        detail: '',
+        results: {
+          'START|0|-': { key: 'START|0|-', status: 'ok', response: null, cost_usd: 0.02 },
+          'node-a|1|2': { key: 'node-a|1|2', status: 'ok', response: null, cost_usd: 0.02 },
+        },
+      }),
+    })
+    renderDrawer()
+    expect(screen.getByTestId('lot-drawer-label')).toHaveTextContent(LOT_LABELS.doneHeader)
+    expect(screen.getByTestId('lot-drawer-sub')).toHaveTextContent(LOT_LABELS.doneLine)
+    expect(screen.getByTestId('lot-rest')).toHaveTextContent('—')
+    expect(screen.getByTestId('lot-new')).toBeInTheDocument()
+  })
+})

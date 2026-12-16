@@ -1,20 +1,21 @@
 ---
-title: 'Story 20.12 lot A — lot serveur par emplacement : portées, exclusions, estimation, job reprenable'
+title: 'Story 20.12 lot B — tiroir Lot : réglage, en cours, interrompu, terminé ; application au fil de l''eau et reprise'
 type: feature
 ticket: 12
 created: '2026-12-16'
 status: in-progress
-baseline_revision: 57a35b23007faac5e82f35bc10225e090f0a7075
+baseline_revision: 1727f30f2eb5db2c12ff7bb810584eea38387d34
 route: full
 route_source: auto
 risk: medium
-review: quick
-review_source: pinned
-lenses_ran: [quick]
+review: ''
+review_source: ''
+lenses_ran: []
 review_loop_iteration: 0
 context:
 - docs/design/refonte-scene/Lot.dc.html
-- docs/architecture/refonte-scene-architecture.md
+- docs/design/refonte-scene/README.md
+- .claude/rules/graph_editor.md
 - _bmad-output/test-artifacts/test-design-epic-20.md
 ---
 
@@ -24,11 +25,132 @@ context:
 
 **Traces:** R20 (parent R141)
 
+**Problem:** Le lot serveur par emplacement (lot A, PR #193) n'a ni client ni interface : l'auteur ne peut ni voir ce qu'un lot écrirait et coûterait, ni le lancer, ni le suivre, ni retrouver ses répliques après avoir fermé l'app.
+
+**Approach:** Tiroir Lot du board `Lot` (états réglage, en cours, interrompu, terminé) sur les routes `…/graph/scene-lots` ; un store de lot qui suit le job, pose chaque résultat `ok` au fil de l'eau par `applyGenerateNodeResponse` (À VALIDER), de façon idempotente, et se reprend au chargement de la scène ; entrées « Remplir les suites › », « n SUITES À ÉCRIRE », CTRL+MAJ+↵ ; LOT dans la barre d'état ; emplacements du lot marqués dans le Script.
+
+## Boundaries & Constraints
+
+**Always:**
+- Tiroir temporaire de 380 px, même famille que Contexte (`useModalDrawer`, ÉCHAP ferme, un seul tiroir ou popover de barre d'état ouvert) ; libellés, ordre et états du board `Lot` (la maquette prime ; un écart manifestement meilleur se signale).
+- Réglage : quatre portées (« Les issues de cette réponse », « Les suites de cette réplique », « Tout le niveau 1 », « Toute la scène ») avec, pour chacune, retenus « / brut » lus dans `scopes` de l'aperçu ; « Ignorer les réponses vides » et « Ignorer les répliques jamais atteintes », cochés par défaut, chacun avec son retrait seul (`removed_empty`, `removed_unreached`) ; « Profondeur maximale 0/1/2 » (coupée par défaut, active pour niveau et scène) avec `removed_depth` ; bloc « CE QUI PARTIRA » : suites, répliques parentes, tokens (`prompt_tokens + completion_tokens`, détail n × par suite), coût en **euros**, modèle ; bouton « Générer n suites » et CTRL+↵ ; portée vide : « Aucune suite dans cette portée : élargir ou retirer un filtre. ». Interrupteur « MARQUÉES DANS LE SCRIPT ».
+- Ancre des portées réponse et réplique : en Script, la réponse au bout de la lecture courante (emplacement de fin) ; en Graphe, la carte sélectionnée et sa première réponse ouverte. Sans ancre, ces deux portées sont grisées.
+- Aucun appel LLM avant le clic « Générer n suites » / CTRL+↵ ; l'aperçu (sans appel LLM) se recalcule à chaque réglage ; le lancement envoie les `slot_keys` de l'aperçu affiché et une requête par parent construite comme `useBatchGenerateFromNodes.buildParentSpec` (fiche de scène, `currentGraphGenerationSettings`, modèle courant). 429 : raison affichée dans le tiroir (`BudgetReachedNotice` si budget atteint), rien lancé ; 409 `SCENE_LOT_EXISTS` : le tiroir adopte le lot existant ; 422 : message, aperçu relu.
+- En cours / interrompu / terminé : « n / N suites écrites », ligne d'état (en cours : réplique › réponse · issue ; interrompu : à la main ou redémarrage du serveur, « La reprise ne refait que les k restantes »), liste « RÉPLIQUES DU LOT — n » avec écrites / dans le lot, À VALIDER, TOKENS, COÛT dépensé « SUR » estimé, en **euros**, RESTE ; « Interrompre » (cancel), « Reprendre — k suites » + CTRL+↵ (`resume_job_id`), « Abandonner le lot » (abandon, terminal). Le lien « Revoir en série › » n'apparaît pas (lot C).
+- Monnaie : tout montant du tiroir et de la barre LOT est en euros, dépense engagée comprise ; la conversion est faite par le serveur avec le taux unique d'`estimate-cost`, jamais par le front. README § 6 corrigé en ce sens.
+- Application : chaque résultat `ok` est posé une seule fois, À VALIDER, en une étape d'undo, avec provenance et option comme une arrivée d'emplacement (Garder envoie `option-kept`) ; un nœud dont l'id existe déjà ou un emplacement fermé depuis (réponse écrite, reliée, retirée ou devenue fin voulue) n'est pas reposé et n'efface rien. Les résultats n'arrivent que dans le dialogue du lot, ouvert ; sinon ils attendent dans le job jusqu'à la réouverture.
+- Reprise : à l'ouverture d'une scène, `GET …/scene-lots?dialogue_id=` rend le lot ; ses résultats `ok` non posés sont posés, et son suivi reprend s'il tourne. On continue d'écrire pendant le lot.
+- Barre d'état : au repos « n SUITES À ÉCRIRE · CTRL+MAJ+↵ » ouvre le tiroir ; avec un lot, « LOT · n / N » (interrompu : « LOT INTERROMPU — n / N », terminé : « LOT TERMINÉ — N / N ») et « k RESTANTES » ou « k À VALIDER », plus INTERROMPRE / REPRENDRE. Le Fil du Script porte « Remplir les suites › · CTRL+MAJ+↵ » ; le classeur, sur la scène ouverte, « LOT · n / N ».
+- Script : avec le marquage actif, chaque réponse touchée dit son état de lot dans son méta (« DANS LE LOT », « EN COURS », compte des issues À VALIDER), et l'emplacement de fin dans le lot est marqué.
+- Invité, téléphone (`compact`) et lecture seule : ni tiroir ni CTRL+MAJ+↵ ; la barre d'état montre seulement l'avancement d'un lot existant.
+- Libellé du board `Lot` corrigé : le retrait « jamais atteintes » affiché est le calcul du serveur (84 sur le forgeron), jamais un chiffre recopié.
+
+**Never:**
+- Revue en série (J/K/G/R, file de revue, « Revoir en série › », TAB · À VALIDER SUIVANTE, correction au clic, Réécrire CTRL+K), e2e du lot, README § 13 : lot C.
+- Retirer ou changer `BatchOperationsMenu`, `BatchGenerateFromNodesModal`, `batch-generate-from-nodes/jobs`.
+- Seuil en euros ; écriture du document par le serveur ; changement des contrats `generate-node` et `estimate-cost`.
+- Taux de change dans le front ; nouvelle copie de la constante `0.92` côté serveur.
+- Aucun appel LLM réel en test.
+
+## I/O & Edge-Case Matrix
+
+| ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----|----------|--------------|---------------------------|----------------|
+| R20 | Ouvrir le tiroir | forgeron, CTRL+MAJ+↵ | portée scène, deux filtres cochés ; comptes, retraits, tokens et coût en euros lus de l'aperçu (105 retenus sur 209, recalculés par le serveur) ; zéro appel de génération (espion) | aperçu en échec : message, bouton désactivé |
+| R20 | Lancer | clic « Générer 105 suites » | `POST /scene-lots` avec les clés de l'aperçu et une requête par parent ; tiroir et barre passent « LOT · 0 / 105 » | 429 : raison, rien lancé ; 409 : lot existant adopté |
+| R20 | Arrivée | résultat `ok` d'une issue | nœud posé À VALIDER sous la bonne issue, une étape d'undo, option et provenance « généré » | — |
+| R20 | Idempotence | même résultat relu (poll ou rechargement) ; ou emplacement écrit à la main entre-temps | rien de reposé, rien d'effacé | — |
+| R20 | Rechargement | lot `running` avec 3 `ok` déjà posés, 2 non posés | les 2 posés, suivi repris | lot inconnu : rien |
+| R20 | Interrompre / Reprendre | lot en cours, puis CTRL+↵ dans le tiroir | `cancel`, état « LOT INTERROMPU — n / N » ; reprise par `resume_job_id`, seuls les restants | — |
+| R20 | Abandonner | lot interrompu | `abandon`, retour au réglage ; répliques déjà posées gardées | — |
+| R20 | Autre scène ouverte | résultats arrivés pendant qu'une autre scène est chargée | rien posé ailleurs ; posés à la réouverture | — |
+| R20 | Invité / téléphone | — | ni tiroir ni raccourci | — |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `api/routers/scene_lots.py` (`_job_response` :276, création :510-690, `_run_scene_lot` :351) et `api/schemas/scene_lot.py` (`SceneLotJobResponse` :153) -- ajouter au job, persistés à la création, `prompt_tokens`, `completion_tokens`, `estimated_cost_eur`, et calculé `spent_cost_eur` (Σ `cost_usd` × taux) ; taux importé de `api/routers/graph_cost.py:54` (déjà importé par scene_lots).
+- `api/services/scene_lot_job_manager.py` -- stockage du job (champs ajoutés au dict).
+- `frontend/src/api/batchNodeGeneration.ts`, `api/graphGenerationJobs.ts` -- motif d'un client (types en tête du module, `apiClient`) pour un nouveau `api/sceneLots.ts`.
+- `frontend/src/hooks/useBatchGenerateFromNodes.ts:107-119,422-431` -- construction d'une requête par parent et du corps commun, à extraire en fonction partagée plutôt que copiée.
+- `frontend/src/store/batchNodeGenerationJobStore.ts:80-130` -- boucle de suivi à reprendre (compteur de génération, retries).
+- `frontend/src/store/slices/generationSlice.ts:409-843` (`applyGenerateNodeResponse` ; `generate_all_choices: false`, `target_choice_index`, `_origin`) -- non idempotent : la garde est au store de lot.
+- `frontend/src/store/writeSlotStore.ts:440-464` (`resolveTargetIndex`), `:729-771` (`settleCreated`, privé), `:842-883` (`applyJobResult`, appel de référence), `arrivals` -- exporter une action « arrivée d'un lot » qui réutilise `settleCreated` (options, provenance, `arrivals`).
+- `frontend/src/components/graph/sceneWriteSlots.ts:89-122` (`useSceneWriteSlots`, appelé par `GraphEditor.tsx:310`) -- y brancher la reprise du lot au chargement.
+- `frontend/src/components/scene/shell/SceneShell.tsx` (tiroir Contexte : état local :370-407, montage :652-672 ; raccourcis :266-316 ; palette :457-497) ; `SceneContextDrawer.tsx`, `useModalDrawer.ts`, `contextDrawerStyles.ts` (`formatEuros`, `monoCaps`) -- modèle du tiroir.
+- `frontend/src/components/scene/shell/SceneStatusBar.tsx` (props :37-49, CONTEXTE :160-187, `toggle()` :78-88) -- segment LOT / SUITES À ÉCRIRE.
+- `frontend/src/components/scene/script/ScriptThread.tsx:18-34` (Fil), `ScriptView.tsx:98,126-127,340-388`, `ScriptBlock.tsx` (méta des réponses), `ScriptSlot.tsx`, `slot/WriteSlot.tsx:325-342` (anneau `highlight`) -- marques.
+- `frontend/src/components/shared/generalShortcuts.ts:26-50`, `hooks/useKeyboardShortcuts.ts:139` (`allowedInInputs`) -- CTRL+MAJ+↵.
+- `frontend/src/utils/budgetReached.ts:34`, `BudgetReachedNotice` -- refus 429.
+- `docs/design/refonte-scene/Lot.dc.html` (`compute`, filtre « jamais atteintes »), `docs/design/refonte-scene/README.md` § 6.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] `api/schemas/scene_lot.py`, `api/routers/scene_lots.py` -- totaux estimés persistés et dépense en euros sur le job -- le tiroir garde son « SUR » après rechargement sans taux front.
+- [x] `tests/api/test_scene_lots.py` -- champs ajoutés (création, reprise, dépense après résultats).
+- [x] `frontend/src/api/sceneLots.ts` (nouveau) -- `previewSceneLot`, `startSceneLot`, `getSceneLot`, `getSceneLotForDialogue`, `cancelSceneLot`, `abandonSceneLot` et leurs types.
+- [x] `frontend/src/utils/sceneLotRequest.ts` (nouveau) + `hooks/useBatchGenerateFromNodes.ts` -- requête par parent et corps commun partagés.
+- [x] `frontend/src/store/sceneLotStore.ts` (nouveau) + `writeSlotStore.ts` -- réglage, aperçu, lancement, suivi, application idempotente, reprise, interrompre / reprendre / abandonner ; arrivée exportée.
+- [x] `frontend/src/components/scene/lot/SceneLotDrawer.tsx` (+ modèle pur `sceneLotModel.ts`) -- les quatre états.
+- [x] `SceneShell.tsx`, `SceneStatusBar.tsx`, `ScriptThread.tsx`, `ScriptView.tsx`, `ScriptBlock.tsx`, `ScriptSlot.tsx`/`WriteSlot.tsx`, classeur, `sceneWriteSlots.ts`, `generalShortcuts.ts`, `useKeyboardShortcuts.ts` -- entrées, raccourci, barre, marques, reprise.
+- [x] Tests Vitest : `sceneLotStore.test.ts` (application idempotente, emplacement fermé, autre dialogue, reprise, 429/409, aucun appel avant lancement), `SceneLotDrawer.test.tsx` (états, comptes de l'aperçu, euros), `SceneStatusBar`/`SceneShell` (raccourci, invité, téléphone).
+- [x] `docs/design/refonte-scene/README.md` § 6 et § 8, `Lot.dc.html` -- euros ; retrait « jamais atteintes » seul.
+- [x] `_bmad-output/initiative-dialoguegenerator/deferred-work.md` (retirer le lot B, garder C), `CLAUDE.md` (fait « Tiroir Lot »).
+
+**Acceptance Criteria:**
+- R20: WHEN the author changes scope or filters in the drawer, the system shall show counts, removals, tokens and euros from the server preview without any generation call.
+- R20: WHILE a lot runs, the system shall keep the scene editable and show its progress in the status bar.
+- R20: IF the author leaves and reopens the scene, THEN the system shall show the lot and place each unplaced `ok` result exactly once.
+
+## Implementation Notes
+
+- Le serveur énumère les emplacements depuis `dialogue_nodes` et lit `nextNode` et `intendedEnd`, que `serializeDialogueNodesForApi` ne garde pas : le lot envoie `serializeSceneLotNodes`.
+- CTRL+↵ de l'emplacement à écrire arrêtait aussi CTRL+MAJ+↵ (`stopPropagation`) : il ignore désormais MAJ.
+- Les tokens engagés du lot sont une proportion de l'estimation (le job ne garde pas les tokens réels) ; noté dans `deferred-work.md`.
+
+## Plan Change Log
+
+- 2026-12-16 — Libellé de section « CE QUI PARTIRA » remplacé par « ESTIMATION » (décision de l'auteur après approbation) : constante, tests, board `Lot` et README.
+- 2026-12-16 — Consigne de l'auteur sur les libellés : termes techniques clairs et usuels plutôt que formules imagées (« Générer en lot », « suites générées », « Reprendre : k suites restantes », « FILTRES », « RÉPLIQUES PARENTES », « AFFICHER DANS LE SCRIPT »…) ; termes établis gardés (SUITE À ÉCRIRE, À VALIDER, RÉPONSE VIDE, JAMAIS ATTEINTE, LOT). Tous réunis dans `LOT_LABELS` ; board `Lot` et README alignés.
+
+## Review Triage Log
+
+## Design Notes
+
+**Pourquoi le store de lot garde lui-même l'idempotence.** `applyGenerateNodeResponse` ajoute sans vérifier. Le store de lot tient l'ensemble des clés posées pour le job et, avant chaque pose, vérifie que l'id du nœud n'existe pas et que la cible est encore ouverte (`resolveTargetIndex`, la même garde que l'emplacement) ; il ne dépend donc d'aucun état persisté côté front : au rechargement, un résultat déjà posé a son nœud dans le document.
+
+**Euros côté serveur.** Le serveur connaît déjà le taux (`estimate-cost`) et la dépense réelle (`cost_usd` par résultat) : il rend les deux en euros, le front n'affiche que ce qu'il reçoit.
+
+**Libellés en discussion.** Le titre de section « CE QUI PARTIRA » est en cours de discussion avec l'auteur (« Prompt » proposé) : il vit dans une seule constante exportée (`sceneLotModel.ts`), utilisée par le tiroir et ses tests, pour qu'un changement ne touche qu'une ligne. Tous les libellés du tiroir et de la barre LOT sont regroupés dans ce même module.
+
+## Verification
+
+**Commands:**
+- `node scripts/getPythonPath.js -m pytest tests/api/test_scene_lots.py tests/services/test_scene_slots.py -q` -- expected: vert
+- `cd frontend && npx vitest run src/store/sceneLotStore.test.ts src/components/scene/lot src/components/scene/shell/SceneStatusBar.test.tsx src/components/scene/shell/SceneShell.test.tsx src/components/scene/script --reporter=dot` -- expected: vert
+- `npm --prefix frontend run typecheck` et `npm --prefix frontend run lint` -- expected: zéro erreur
+- `npm run test:premerge` -- expected: vert
+
+**Manual checks:**
+- Preuve navigateur (`dialogue-generator-dev-sans-llm`) : tiroir en réglage sur le forgeron, lot lancé (client factice), barre LOT, interrompu, marques du Script ; captures.
+
+## Prior builds
+
+### Lot A — lot serveur par emplacement (PR #193)
+
+
+
+#### Intent
+
+**Traces:** R20 (parent R141)
+
 **Problem:** Le lot actuel (FR87/FR88) travaille par parent : plancher de 10 parents (en dessous, boucle cliente), tout parent à moitié écrit refait en entier à la reprise, aucune portée ni exclusion, aucune estimation totale avant l'appel, nœuds posés seulement à la fin et perdus si l'on quitte la scène. Le tiroir Lot (board `Lot`) ne peut pas se construire dessus.
 
 **Approach:** Story découpée en trois lots (même schéma que 20.11). **Lot A (celui-ci, serveur seul, aucune interface)** : un énumérateur d'emplacements de la scène (parent, réponse, issue) avec portées, profondeur et exclusions, un aperçu qui rend comptes, exclusions, liste des emplacements et coût total estimé sans aucun appel LLM, et un job de lot persisté qui écrit un emplacement par appel (`execute_generate_node` avec `target_choice_index` / `target_outcome`), enregistre chaque résultat dans son fichier, se reprend sur les seuls emplacements restants et se retrouve par dialogue. **Lot B** : tiroir Lot (réglage, en cours, interrompu, terminé), entrées « Remplir les suites › » / « n SUITES À ÉCRIRE » / CTRL+MAJ+↵, LOT dans la barre d'état, application au fil de l'eau À VALIDER, reprise au rechargement, marques dans le Script. **Lot C** : revue en série (J/K/G/R, TAB · À VALIDER SUIVANTE, correction au clic, Réécrire CTRL+K), e2e, README § 13.
 
-## Boundaries & Constraints
+#### Boundaries & Constraints
 
 **Always:**
 - Un emplacement = (parent, index de réponse, issue ou rien), clé `parent|choix|issue` identique à `scriptSlotKey` du front. Ouvert = règles de `services/graph_choice_slots.py` (cible vide ou `END`, issues vides d'une réponse testée, fin voulue exclue) ; une réponse non testée dont la cible désigne un nœud absent compte ouverte, comme `listOpenSlots`.
@@ -48,7 +170,7 @@ context:
 - Réécriture CTRL+K (20.13) ; versions et journal d'édition (20.17) ; diagnostics continus (20.14).
 - Aucun appel LLM réel en test (`DummyLLMClient`, ou client simulé).
 
-## I/O & Edge-Case Matrix
+#### I/O & Edge-Case Matrix
 
 | ID | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----|----------|--------------|---------------------------|----------------|
@@ -62,9 +184,9 @@ context:
 | R20 | Reprise | job interrompu, 2 `ok` sur 5 | 3 appels seulement, les 2 `ok` ni refaits ni refacturés | job `abandoned` ou inconnu : 409 / 404 |
 | R20 | Lot actif par dialogue | second lancement sur le même dialogue | 409 avec l'id du lot en cours ; `GET ?dialogue_id=` le rend | — |
 
-</frozen-after-approval>
 
-## Code Map
+
+#### Code Map
 
 - `services/graph_choice_slots.py` -- règles d'ouverture (`count_open_slots`, `open_test_outcomes`, `is_intended_end`, `TEST_OUTCOMES`) : à réutiliser, pas à changer.
 - `frontend/src/utils/scriptPath.ts:346-470` -- `scriptCounters`, `scriptSlotKey`, `shortestScriptPaths`, `listOpenSlots` : référence du parcours (niveau, ordre réponse puis rang d'issue, cible absente = ouvert) ; divergences connues avec `count_open_slots` (cible absente ; réponse testée qui garde `targetNode`) à trancher dans l'énumérateur et à figer par le miroir.
@@ -78,7 +200,7 @@ context:
 - `api/schemas/batch_node_generation.py` -- `BatchGenerateParentSpec`, `GraphGenerationSettings` à réutiliser.
 - `tests/api/test_batch_jobs_restart.py`, `test_graph_batch_budget.py`, `tests/services/test_in_memory_batch_job_manager.py` -- motifs de test (redémarrage, budget, client simulé).
 
-## Tasks & Acceptance
+#### Tasks & Acceptance
 
 **Execution:**
 - [x] `services/scene_slots.py` (nouveau) -- `enumerate_scene_slots(nodes)` (clé, parent, réponse, issue, niveau du parent ou `None`, réponse vide) et `select_scene_slots(slots, scope, filters)` rendant retenus, brut et retraits -- définition unique des portées et exclusions.
@@ -94,7 +216,7 @@ context:
 - R20: WHEN a lot's estimate exceeds the remaining budget, the system shall refuse it with 429 and its reason before any LLM call.
 - R20: WHILE a lot runs, the system shall make each slot's result readable as soon as it is written, and after a server restart shall resume only the slots without an `ok` result.
 
-## Implementation Notes
+#### Implementation Notes
 
 - Énumérateur : `services/scene_slots.py` (`enumerate_scene_slots`, `select_scene_slots`, `parent_levels`, `scope_counts`). Index de réponse = index réel dans `choices` (une entrée non objet est sautée sans décaler les suivantes, contrairement à `choicesOf` du front ; aucun cas dans le corpus). Ordre : répliques atteintes dans l'ordre de découverte, puis jamais atteintes dans l'ordre du document.
 - Retraits rendus : `removed_empty` et `removed_unreached` (chaque filtre seul), `removed_both` (union), `removed_depth` (après les exclusions actives, comme `compute()` du board) ; la profondeur retire aussi les jamais atteintes (pas de niveau).
@@ -105,11 +227,11 @@ context:
 - Interrompre / Abandonner prennent effet entre deux emplacements : l'appel en cours va à son terme et son résultat est gardé.
 - Tests : `tests/services/test_scene_slots.py` (21), `tests/api/test_scene_lots.py` (16), `frontend/src/__tests__/sceneSlots.mirror.test.ts` (7).
 
-## Plan Change Log
+#### Plan Change Log
 
 - 2026-12-16 — Plafond : `SCENE_LOT_HARD_MAX = 500` emplacements au lieu de `BATCH_GENERATE_HARD_MAX` (100). Le lot par défaut du board (scène, deux exclusions) compte 105 emplacements sur la scène de démonstration (`forgeron-itinerant.json`) : le plafond FR88 l'aurait refusé. Changer la constante FR88 est exclu (« ne pas changer `batch-generate-from-nodes/jobs` ») ; la dépense reste bornée par le contrôle de budget sur l'estimation.
 
-## Review Triage Log
+#### Review Triage Log
 
 Passe 1 (lentille `quick`) — 2 medium, 4 low, 1 low-rejeté, 2 rejetés.
 
@@ -126,7 +248,7 @@ Passe 1 (lentille `quick`) — 2 medium, 4 low, 1 low-rejeté, 2 rejetés.
 | 8 | `complete()` hors verrou | low | patch | Avec #1 |
 | 9 | Réécriture complète du fichier à chaque emplacement | low | rejeté | ≤ 500 écritures de quelques Mo au pire, en série ; aucune mesure de gêne |
 
-## Design Notes
+#### Design Notes
 
 **Pourquoi le front reste le seul écrivain.** Le serveur pourrait poser les nœuds dans le document, mais l'autosave du front adopte la révision serveur au 409 puis renvoie *sa* copie : une arrivée écrite par le serveur pendant l'édition serait écrasée. Les résultats vivent donc dans le fichier du job (déjà persisté, déjà reprenable) ; le front (lot B) les pose par `applyGenerateNodeResponse`, idempotent (un id de nœud déjà présent ou un emplacement fermé n'est pas reposé). « Fermer l'app n'arrête ni ne perd rien » tient : le job continue, ses résultats attendent la réouverture de la scène.
 
@@ -134,7 +256,7 @@ Passe 1 (lentille `quick`) — 2 medium, 4 low, 1 low-rejeté, 2 rejetés.
 
 **Nouveau router plutôt qu'extension du job par parent.** Le job FR88 reste utilisé par « Générer batch depuis sélection » (barre gardée) avec son contrat ; un second contrat sur la même route brouillerait les deux. Le gestionnaire persistant est réutilisé par sous-classe, comme FR88.
 
-## Verification
+#### Verification
 
 **Commands:**
 - `node scripts/getPythonPath.js -m pytest tests/services/test_scene_slots.py tests/api/test_scene_lots.py tests/api/test_batch_jobs_restart.py tests/api/test_graph_batch_budget.py tests/services/test_scene_list_aggregates.py -q` -- expected: vert

@@ -16,10 +16,14 @@ const SRC = resolve(process.cwd(), 'src')
 const GRAPH_REQUEST_FILES = [
   'components/graph/NodeEditorPanel.tsx',
   'components/scene/slot/useWriteSlotEstimate.ts',
-  'hooks/useBatchGenerateFromNodes.ts',
   'hooks/useSceneReplyEstimate.ts',
   'store/slices/generationSlice.ts',
+  // Requête par parent et corps commun des lots (sélection multiple FR88 et tiroir Lot, 20.12 lot B).
+  'utils/sceneLotRequest.ts',
 ]
+
+/** Lots qui délèguent leur requête à `utils/sceneLotRequest.ts`. */
+const LOT_REQUEST_USERS = ['hooks/useBatchGenerateFromNodes.ts', 'store/sceneLotStore.ts']
 
 /** Une requête du graphe : contenu du parent, job de lot ou appel direct de l'API du graphe. */
 const GRAPH_REQUEST = /\bparent_node_content:|\bstartBatchGenerateFromNodesJob\(|\bgraphAPI\.(generateNode|regenerateNode)\(/
@@ -63,10 +67,15 @@ describe('inventaire des réglages de génération du graphe', () => {
 
   it('tout fichier qui construit une requête du graphe est dans l’inventaire', () => {
     const builders = sourceFiles(SRC).filter(
-      (file) => !NOT_BUILDERS.test(file) && GRAPH_REQUEST.test(read(file)),
+      (file) => !NOT_BUILDERS.test(file) && !LOT_REQUEST_USERS.includes(file) && GRAPH_REQUEST.test(read(file)),
     )
 
     expect(builders.sort()).toEqual([...GRAPH_REQUEST_FILES].sort())
+  })
+
+  it.each(LOT_REQUEST_USERS)('%s construit ses lots par la requête partagée', (file) => {
+    expect(read(file)).toMatch(/\bbuildSceneBatchCommonBody\(/)
+    expect(read(file)).toMatch(/\bbuildParentSpec\(/)
   })
 
   it('la source partagée lit bien les Réglages', () => {
