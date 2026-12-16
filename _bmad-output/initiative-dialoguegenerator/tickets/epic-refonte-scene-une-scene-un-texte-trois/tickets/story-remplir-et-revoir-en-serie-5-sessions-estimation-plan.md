@@ -3,7 +3,7 @@ title: 'Story 20.12 lot C — revue en série des répliques du lot (J/K/G/R, TA
 type: feature
 ticket: 12
 created: '2026-12-16'
-status: in-review
+status: done
 baseline_revision: 3592e09f3ab6416dcfa27374bd5b954eab226e50
 route: full
 route_source: auto

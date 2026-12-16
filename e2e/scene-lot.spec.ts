@@ -10,6 +10,8 @@ import { mockSceneLots } from './helpers/sceneLot'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
+/** Preuve UI : dossier où poser des captures des étapes de la revue (absent : aucune capture). */
+const CAPTURES_DIR = process.env.LOT_CAPTURES_DIR
 
 const FIXTURE_DOC = {
   schemaVersion: '1.1.0',
@@ -60,6 +62,9 @@ test.describe('Lot de scène — revue en série', () => {
     page,
     request,
   }) => {
+    const capture = async (name: string) => {
+      if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/${name}.png` })
+    }
     const lot = await mockSceneLots(
       page,
       LOT_NODES.map((id, index) => ({
@@ -98,6 +103,7 @@ test.describe('Lot de scène — revue en série', () => {
     await expect(review.getByTestId('lot-review-row')).toHaveCount(3)
     await expect(review.getByTestId('lot-review-followed')).toContainText('Réparez la lame.')
     await expect(review.getByTestId('lot-review-arrival')).toContainText('GÉNÉRÉE PAR LE LOT À')
+    await capture('lot-review-1-ouverte')
 
     await page.keyboard.press('j')
     await expect(position).toHaveText('02 / 03')
@@ -120,13 +126,16 @@ test.describe('Lot de scène — revue en série', () => {
     await page.keyboard.press('g')
     await expect(position).toHaveText('02 / 03')
     await expect(review.getByTestId('lot-review-row').nth(0)).toHaveAttribute('data-status', 'accepted')
+    await capture('lot-review-2-gardee')
     await page.keyboard.press('r')
     await expect(review.getByTestId('lot-review-row').nth(1)).toHaveAttribute('data-status', 'rejected')
     await expect(position).toHaveText('03 / 03')
+    await capture('lot-review-3-rejetee')
     await page.keyboard.press('g')
     const done = review.getByTestId('lot-review-done')
     await expect(done).toContainText('REVUE TERMINÉE')
     await expect(done).toContainText('2 GARDÉES · 1 REJETÉE')
+    await capture('lot-review-4-terminee')
 
     await page.keyboard.press('Escape')
     await expect(review).toBeHidden()
