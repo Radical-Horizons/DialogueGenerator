@@ -410,16 +410,11 @@ export function SceneShell() {
   const sceneFilename = currentEntry?.filename ?? (sceneId ? `${sceneId}.json` : null)
   const editHref = sceneFilename
     ? `/?${SECTION_URL_PARAM}=edition&dialogue=${encodeURIComponent(sceneFilename)}`
-    : '/'
-  const openGenerate = useCallback(() => {
-    useUiLayoutStore.getState().setCenterPanelTab('generation')
-    navigate('/')
-  }, [navigate])
+    : `/?${SECTION_URL_PARAM}=edition`
   const openEdit = useCallback(() => {
-    // La section de `/` ne se lit dans l'adresse qu'au démarrage : le store la reçoit d'abord.
-    useUiLayoutStore.getState().setCenterPanelTab(sceneFilename ? 'edition' : 'generation')
+    useUiLayoutStore.getState().setCenterPanelTab('edition')
     navigate(editHref)
-  }, [navigate, editHref, sceneFilename])
+  }, [navigate, editHref])
 
   const newScene = useNewScene()
   // Un échec de création ne survit ni à un changement de scène ni à la sortie de l'enveloppe.
@@ -564,9 +559,7 @@ export function SceneShell() {
                 actionsSlotRef={setViewBarSlot}
                 crumbSlotRef={view === 'script' || view === 'jouer' ? setCrumbSlot : undefined}
                 toolsSlotRef={view === 'script' || view === 'jouer' ? setToolsSlot : undefined}
-                generateHref="/"
                 editHref={editHref}
-                onOpenGenerate={openGenerate}
                 onOpenEdit={openEdit}
                 compact={layout.compact}
               />

@@ -1,30 +1,14 @@
 /**
  * E2E Story 6.9 — suggestions de templates (UI + mocks réseau).
  */
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 test.describe('Templates — suggestions [6.9]', { tag: '@smoke' }, () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
 
-  const login = async (page: Page) => {
-    const loginHeading = page.getByRole('heading', { name: /connexion/i })
-    const isLoginPage = await loginHeading.isVisible({ timeout: E2E_MS.probe }).catch(() => false)
-    if (isLoginPage) {
-      await page.getByLabel(/nom d'utilisateur/i).fill('admin')
-      await page.getByLabel(/mot de passe/i).fill('admin123')
-      await page.getByRole('button', { name: /se connecter/i }).click()
-      await page.waitForURL('**/', { timeout: E2E_MS.short }).catch(() => {})
-    }
-  }
-
-  /** Les templates sont un onglet d'entrée depuis la refonte de la colonne. */
-  const openTemplatesTab = async (page: Page) => {
-    await page.getByTestId('input-tab-templates').click()
-  }
-
-  test('ouvre le modal Suggestions et charge un pré-built', async ({ page }) => {
+  test('ouvre le modal Suggestions (consultation, rien ne s’applique)', async ({ page }) => {
     let usedPosted = false
     await page.route('**/api/v1/templates/suggestions**', async (route) => {
       const request = route.request()
@@ -70,12 +54,10 @@ test.describe('Templates — suggestions [6.9]', { tag: '@smoke' }, () => {
       await route.continue()
     })
 
-    await page.goto('/')
-    await login(page)
-    const generateTab = page.getByTestId('header-section-generation')
-    await expect(generateTab).toBeVisible({ timeout: E2E_MS.ui })
-    await generateTab.click()
-    await openTemplatesTab(page)
+    // Les templates se gèrent dans Profils › Templates (le catalogue de `PresetSelector` en mode gestion).
+    await page.goto('/profils?section=templates')
+    await expect(page.getByTestId('templates-section')).toBeVisible({ timeout: E2E_MS.ui })
+
 
     await expect(page.getByTestId('suggestions-open-btn')).toBeVisible({
       timeout: E2E_MS.short,
@@ -84,10 +66,13 @@ test.describe('Templates — suggestions [6.9]', { tag: '@smoke' }, () => {
     await expect(page.getByTestId('template-suggestions-modal')).toBeVisible()
     await expect(page.getByTestId('suggestion-item')).toBeVisible()
     await expect(page.getByTestId('suggestion-badge')).toHaveText(/Suggéré pour votre contexte/)
-    await page.getByTestId('suggestion-load-btn').click()
+    // Mode gestion (Profils › Templates) : on consulte, rien ne s'applique — ni bouton « charger »,
+    // ni comptage d'usage. L'application d'un template se joue dans la scène (templates-apply).
+    await expect(page.getByTestId('suggestion-load-btn')).toHaveCount(0)
+    await page.getByRole('button', { name: /fermer/i }).first().click()
     await expect(page.getByTestId('template-suggestions-modal')).toBeHidden({
       timeout: E2E_MS.short,
     })
-    expect(usedPosted).toBe(true)
+    expect(usedPosted).toBe(false)
   })
 })

@@ -2,9 +2,12 @@
  * Story 20.5, lot A — la route `/scene` monte l'enveloppe de la scène, sans `MainLayout` ;
  * `/` reste inchangé. Story 20.7, lot B : `/graph-editor(/:id)` redirige vers la scène.
  * Story 20.26, lot C : `/unity-dialogues` redirige vers l'Accueil des scènes.
+ * Story 20.11, lot D : `/` sans section (l'ancienne page Générer) mène à la scène.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { useGraphStore } from '../store/graphStore'
+import { useUiLayoutStore } from '../store/uiLayoutStore'
 
 const initialize = vi.fn().mockResolvedValue(undefined)
 const authState = { initialize, isAuthenticated: true, isLoading: false, user: { role: 'writer' } }
@@ -67,6 +70,7 @@ vi.mock('../hooks/useKeyboardShortcuts', () => ({
 describe('Route /scene', () => {
   beforeEach(() => {
     initialize.mockClear()
+    useGraphStore.getState().resetGraph()
   })
 
   it('monte l’enveloppe de la scène, hors du layout principal', async () => {
@@ -139,5 +143,67 @@ describe('Route /scene', () => {
     expect(window.location.pathname).toBe('/scene')
     expect(window.location.search).toBe('')
     expect(window.history.length).toBe(length)
+  })
+
+  it('`/` sans dialogue ouvert → Accueil des scènes, sans entrée d’historique', async () => {
+    window.history.pushState({}, '', '/usage')
+    window.history.pushState({}, '', '/')
+    const length = window.history.length
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(screen.queryByText('dashboard')).toBeNull()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('')
+    expect(window.history.length).toBe(length)
+  })
+
+  it('`/` avec un dialogue ouvert → sa scène, vue Script', async () => {
+    useGraphStore.setState({
+      dialogueMetadata: { title: 'Le forgeron', filename: 'forgeron.json', node_count: 3, edge_count: 2 },
+      documentId: 'forgeron.json',
+    })
+    window.history.pushState({}, '', '/')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('?scene=forgeron&vue=script')
+  })
+
+  it('`/?dialogue=…` sans section → la scène de ce dialogue, vue Script', async () => {
+    window.history.pushState({}, '', '/?dialogue=plis.json')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.search).toBe('?scene=plis&vue=script')
+  })
+
+  it('`/?section=graph&dialogue=…` reste sur la section Graphe de `/`', async () => {
+    useUiLayoutStore.getState().setCenterPanelTab('edition')
+    window.history.pushState({}, '', '/?section=graph&dialogue=forgeron.json')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('dashboard')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+    expect(window.location.search).toBe('?section=graph&dialogue=forgeron.json')
+    // Arrivée par un lien (Templates → « Arbre AB ») : la section suit l'adresse.
+    expect(useUiLayoutStore.getState().centerPanelTab).toBe('graph')
+  })
+
+  it('`/?section=edition` reste sur la section Éditer de `/`', async () => {
+    window.history.pushState({}, '', '/?section=edition')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('dashboard')).toBeInTheDocument()
+    expect(useUiLayoutStore.getState().centerPanelTab).toBe('edition')
+  })
+
+  it('adresse inconnue → Accueil des scènes', async () => {
+    window.history.pushState({}, '', '/nulle-part')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/scene')
   })
 })

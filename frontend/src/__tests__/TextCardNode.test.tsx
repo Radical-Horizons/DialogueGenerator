@@ -209,7 +209,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     const rows = () => screen.queryAllByTestId('text-card-outcome')
     const states = () => rows().map((row) => [row.textContent, row.dataset.written])
 
-    beforeEach(() => useGraphViewStore.getState().closeAIGeneration())
+    beforeEach(() => useWriteSlotStore.getState().reset())
 
     it('test entièrement écrit : 4 lignes dans l’ordre du board, aucun « À ÉCRIRE »', () => {
       renderCard(false, tested(ALL))
@@ -252,13 +252,17 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(rows()).toEqual([])
     })
 
-    it('« À ÉCRIRE » est un bouton qui ouvre le panneau, réponse déjà choisie, sans sélectionner la carte', () => {
+    it('« À ÉCRIRE » est un bouton qui ouvre l’emplacement de groupe de la réponse, sans clic de carte (20.11 lot D)', () => {
       const onClick = vi.fn()
+      useGraphStore.setState({ documentId: 'forge' })
       renderCard(false, { ...baseData, choices: [{ text: 'Avant', targetNode: 'n2' }, ...tested().choices] }, { onClick })
       const button = screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 02' })
       expect(button.tagName).toBe('BUTTON')
       fireEvent.click(button)
-      expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationNodeId: 'START', aiGenerationChoiceIndex: 1 })
+      expect(useWriteSlotStore.getState().graphSlot).toMatchObject({
+        dialogueId: 'forge',
+        target: { parentNodeId: 'START', choiceIndex: 1, outcome: null },
+      })
       expect(onClick).not.toHaveBeenCalled()
     })
 
@@ -1064,7 +1068,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       })
     const endButton = (num: string) => screen.queryByRole('button', { name: `Terminer la scène sur la réponse ${num}` })
 
-    beforeEach(() => useGraphViewStore.getState().closeAIGeneration())
+    beforeEach(() => useWriteSlotStore.getState().reset())
 
     it('« ■ Fin » : seulement sur une réponse sans test ni suite ; pose la fin en une étape d’undo', () => {
       setChoices([
@@ -1127,16 +1131,18 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         dialogueId: 'forge',
         target: { parentNodeId: 'START', choiceIndex: 0, outcome: 'failure', speaker: baseData.speaker },
       })
-      expect(useGraphViewStore.getState().aiGenerationNodeId).toBeNull()
       expect(screen.getByTestId('card-write-slot')).toHaveTextContent('ÉCHEC · RÉP. 01')
       act(() => useWriteSlotStore.getState().reset())
     })
 
-    it('« 4 ISSUES · À ÉCRIRE » ouvre le panneau sur toutes les issues', () => {
+    it('« 4 ISSUES · À ÉCRIRE » ouvre l’emplacement de groupe de toutes les issues vides', () => {
+      useGraphStore.setState({ documentId: 'forge' })
       setChoices([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }])
       renderStoreCard()
       fireEvent.click(screen.getByRole('button', { name: 'Écrire les 4 issues de la réponse 01' }))
-      expect(useGraphViewStore.getState()).toMatchObject({ aiGenerationChoiceIndex: 0, aiGenerationOutcome: null })
+      expect(useWriteSlotStore.getState().graphSlot?.target).toMatchObject({ choiceIndex: 0, outcome: null })
+      expect(screen.getByTestId('card-write-slot')).toHaveTextContent('4 ISSUES · RÉP. 01')
+      act(() => useWriteSlotStore.getState().reset())
     })
   })
 

@@ -940,9 +940,16 @@ export function ContextSelector({ onItemSelected, onLoadStateChange, headerEnd }
           padding: '0.5rem', 
           backgroundColor: theme.state.error.background, 
           color: theme.state.error.color, 
-          fontSize: remSize('body') 
+          fontSize: remSize('body'),
+          display: 'flex',
+          alignItems: 'center',
+          gap: 9,
         }}>
-          {error}
+          <span style={{ flex: 1 }}>{error}</span>
+          {/* Seul moyen de relire le GDD sans recharger la page (ex-repli « Rafraîchir le contexte »). */}
+          <button type="button" onClick={() => void loadData()} style={{ flexShrink: 0 }}>
+            Réessayer
+          </button>
         </div>
       )}
 

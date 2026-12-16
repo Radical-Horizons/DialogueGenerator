@@ -93,16 +93,15 @@ Branche `refonte-ui-2026`. **Les cinq écrans de la maquette sont implémentés*
 2b, 2c, 2d, 2e. Reste ouvert seulement ce qui est listé dans
 `_bmad-output/implementation-artifacts/deferred-work.md`.
 
-Correspondance écran → code (point d'entrée) :
+Correspondance écran → code (point d'entrée). Depuis la story 20.11 lot D, la page Générer (1c, 2a, 2b, 2c,
+2d) est **retirée** : ses fonctions vivent dans la scène (fiche, emplacement à écrire, options sur place, Réglages),
+voir `docs/design/refonte-scene/README.md` § 13. Reste :
 
 | Écran | Où ça vit |
 |---|---|
-| **1c** repos | `GenerationPanel`, `SceneSelectionWidget`, `Dashboard` (3 colonnes) |
-| **2a** génération | `useGenerationRunState` + `GenerationStreamingInline` + `GenerationTracePanel` |
-| **2b** comparaison | `generationOptionsStore`, `GenerationOptionsComparison` (liste), `GenerationOptionsColumns` (côte à côte, `uiLayoutStore.optionsView`), `generationOptionDiagnostics` |
-| **2c** écriture | `uiLayoutStore.writingMode`, `WritingModeRail`, `Tabs hideTabList` |
-| **2d** 1024–1200px | `PromptBudgetBottomDrawer` + `useMediaQuery` |
-| **2e** graphe | `uiLayoutStore.inspectorTab`, `GraphInspector`, `GraphInspectorNodeSummary` |
+| ~~1c, 2a, 2c, 2d~~ | retirés en 20.11 lot D (fiche de scène, emplacement à écrire `components/scene/slot/`) |
+| **2b** comparaison | `OptionsCompareDialog` (vue côte à côte des options d'une réplique, 20.11 lot C) |
+| **2e** graphe | `uiLayoutStore.inspectorTab`, `GraphInspector`, `GraphInspectorNodeSummary` (section Graphe de `/`) |
 
 ## Pièges rencontrés — ne pas les refaire
 
@@ -118,12 +117,12 @@ Correspondance écran → code (point d'entrée) :
   `redesignTab.buttonStyle()` + `redesignTab.labelStyle()` (mono capitales,
   `letter-spacing: 0.08em`, `box-shadow: inset 0 -1px 0` sur un `<span>` interne).
   Ne pas restyler une barre à la main — vécu en août 2026 sur la colonne de
-  génération. Garde : `GenerationInputTabs.test.tsx` › « charte graphique ».
+  génération. (Garde d'origine `GenerationInputTabs.test.tsx`, retirée avec la page en 20.11 lot D.)
 - **Jamais un `set` Zustand par delta SSE.** `EventSource` livre tous les messages d'une
   lecture réseau dans la même tâche, et chaque `set` y déclenche un rendu synchrone des
   abonnés sans sélecteur, dont `Dashboard`. Dès que le rendu dépasse l'intervalle entre
   deltas, plus aucune image : mesuré sur le build de prod (novembre 2026), 247 deltas à
-  25 ms, tâche unique de 9 s, zéro texte peint. Passer par `createChunkCoalescer`.
+  25 ms, tâche unique de 9 s, zéro texte peint. L'emplacement à écrire coalesce brouillon et trace à l'image (`writeSlotStore`, `requestAnimationFrame`) ; `createChunkCoalescer` n'a plus d'importeur depuis 20.11 lot D.
 - **`hidden` ne masque pas un élément qui porte un `display` inline.** La règle UA
   `[hidden] { display: none }` perd en spécificité. Calculer le `display`.
 - **`useNarrowInlineSize` : le `ResizeObserver` vit dans un effet**, pas dans la

@@ -72,7 +72,6 @@ export interface GraphToolbarMenuItemsParams {
   setSelectedNode: (id: string | null) => void
   reactFlowInstance: ReactFlowInstance | null
   setShowActionsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowAIGenerationPanel: (next: boolean | ((v: boolean) => boolean)) => void
   setShowJumpToNodeModal: (next: boolean | ((v: boolean) => boolean)) => void
   handleOpenExportDialog: () => void
   handleExportUnity: () => void | Promise<void>
@@ -132,7 +131,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     setSelectedNode,
     reactFlowInstance,
     setShowActionsDropdown,
-    setShowAIGenerationPanel,
     setShowJumpToNodeModal,
     handleOpenExportDialog,
     handleExportUnity,
@@ -199,7 +197,9 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         id: 'generate-node',
         label: 'Générer nœud',
         enabled: canEditGraph && Boolean(selectedNodeId),
-        run: () => setShowAIGenerationPanel(true),
+        run: () => {
+          if (selectedNodeId) useGraphViewStore.getState().requestWriteSlot(selectedNodeId)
+        },
       },
       {
         id: 'jump-to-node',
@@ -270,7 +270,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       reactFlowInstance,
       selectedNodeId,
       setSelectedNode,
-      setShowAIGenerationPanel,
       setShowFiltersPanel,
       setShowFlowSimulationPanel,
       setShowGameSystemsIntegrationPanel,

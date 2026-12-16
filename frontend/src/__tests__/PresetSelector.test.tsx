@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
 import { render, screen, waitFor, fireEvent, act, within } from '@testing-library/react';
 import { PresetSelector } from '../components/generation/PresetSelector';
-import { GenerationPanelNarrowProvider } from '../components/generation/GenerationPanelNarrowContext';
+import { TemplatesNarrowProvider } from '../components/generation/TemplatesNarrowContext';
 import { usePresetStore } from '../store/presetStore';
 import { useTemplateStore } from '../store/templateStore';
 import { useGenerationStore } from '../store/generationStore';
@@ -535,9 +535,9 @@ describe('PresetSelector', () => {
 
     it('ouvre un drawer de filtres en narrow avec cible tactile 44px', () => {
       render(
-        <GenerationPanelNarrowProvider value={true}>
+        <TemplatesNarrowProvider value={true}>
           <PresetSelector onPresetLoaded={mockOnPresetLoaded} />
-        </GenerationPanelNarrowProvider>
+        </TemplatesNarrowProvider>
       );
 
       expect(screen.queryByTestId('mes-templates-filters')).not.toBeInTheDocument();
@@ -553,9 +553,9 @@ describe('PresetSelector', () => {
 
     it('narrow + drawer fermé : les critères actifs restent visibles si aucun match', () => {
       render(
-        <GenerationPanelNarrowProvider value={true}>
+        <TemplatesNarrowProvider value={true}>
           <PresetSelector onPresetLoaded={mockOnPresetLoaded} />
-        </GenerationPanelNarrowProvider>
+        </TemplatesNarrowProvider>
       );
 
       fireEvent.click(screen.getByTestId('template-filters-open-btn'));

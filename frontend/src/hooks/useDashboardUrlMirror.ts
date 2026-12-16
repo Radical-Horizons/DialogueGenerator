@@ -3,7 +3,8 @@
  *
  * Le sens unique est voulu : l'adresse n'est lue qu'au démarrage, ensuite le store et
  * l'état du Dashboard font foi et l'adresse les recopie, sans ajouter d'entrée
- * d'historique. La page de génération garde l'adresse nue `/`.
+ * d'historique. L'adresse nue `/` n'est plus celle d'une section : elle mène à la scène
+ * (`DashboardRoute`).
  */
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -22,8 +23,7 @@ export function useDashboardUrlMirror(section: CenterPanelTab, dialogue: string 
   useEffect(() => {
     const current = new URLSearchParams(search)
     const next = new URLSearchParams(search)
-    if (section === 'generation') next.delete(SECTION_URL_PARAM)
-    else next.set(SECTION_URL_PARAM, section)
+    next.set(SECTION_URL_PARAM, section)
     if (dialogue) next.set(DIALOGUE_URL_PARAM, dialogue)
     else next.delete(DIALOGUE_URL_PARAM)
 

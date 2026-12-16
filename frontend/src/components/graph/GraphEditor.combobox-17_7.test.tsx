@@ -59,10 +59,6 @@ vi.mock('./GraphSearchBar', () => ({
   GraphSearchBar: () => null,
 }))
 
-vi.mock('./AIGenerationPanel', () => ({
-  AIGenerationPanel: () => null,
-}))
-
 vi.mock('./DeleteNodeConfirmModal', () => ({
   DeleteNodeConfirmModal: () => null,
 }))
@@ -169,8 +165,6 @@ vi.mock('../../hooks/useGraphToolbar', () => ({
     setShowAutoLayoutDropdown: vi.fn(),
     showActionsDropdown: false,
     setShowActionsDropdown: vi.fn(),
-    showAIGenerationPanel: false,
-    setShowAIGenerationPanel: vi.fn(),
     showExportFormatDialog: false,
     setShowExportFormatDialog: vi.fn(),
     showValidationPanel: false,

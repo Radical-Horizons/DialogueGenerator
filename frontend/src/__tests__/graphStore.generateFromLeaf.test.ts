@@ -65,7 +65,7 @@ function generatedNode() {
   }
 }
 
-/** Options exactes passées par AIGenerationPanel pour une feuille en mode « suite ». */
+/** Options d'une suite de feuille sans réponse visée (« Générer la suite » d'une feuille). */
 const PANEL_OPTIONS = {
   context_selections: {},
   max_choices: null,

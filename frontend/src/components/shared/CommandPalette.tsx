@@ -19,7 +19,6 @@ import { filterCommandPaletteItems, type CommandPaletteItem } from '../../hooks/
 import * as contextAPI from '../../api/context'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { useContextStore } from '../../store/contextStore'
-import { useGenerationActionsStore } from '../../store/generationActionsStore'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
 
@@ -48,7 +47,6 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const { selections, toggleCharacter, toggleLocation, toggleItem } = useContextStore()
-  const { actions } = useGenerationActionsStore()
 
   // Charger les données au montage ou quand la palette s'ouvre
   useEffect(() => {
@@ -66,34 +64,8 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
 
         const newItems: CommandPaletteItem[] = []
 
-        // Actions
-        if (actions.handleGenerate) {
-          newItems.push({
-            id: 'action:generate',
-            label: 'Générer un dialogue',
-            description: 'Générer un nouveau dialogue Unity',
-            category: 'action',
-            action: () => {
-              actions.handleGenerate?.()
-              onClose()
-            },
-            keywords: ['générer', 'generate', 'create'],
-          })
-        }
-
-        // Navigation
+        // Navigation (la génération se fait dans la scène, story 20.11 lot D)
         newItems.push(
-          {
-            id: 'nav:dashboard',
-            label: 'Aller au Dashboard',
-            description: 'Naviguer vers la page principale',
-            category: 'navigation',
-            action: () => {
-              navigate('/')
-              onClose()
-            },
-            keywords: ['dashboard', 'accueil', 'home'],
-          },
           {
             id: 'nav:unity',
             label: 'Aller aux scènes',
@@ -202,7 +174,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
     }
 
     loadData()
-  }, [isOpen, navigate, onClose, selections, toggleCharacter, toggleLocation, toggleItem, actions])
+  }, [isOpen, navigate, onClose, selections, toggleCharacter, toggleLocation, toggleItem])
 
   // Filtrer les items
   const filteredItems = useMemo(() => {

@@ -64,15 +64,17 @@ export function NodeContextMenu({
       if (onGenerateFromTestNode) {
         onGenerateFromTestNode(id)
       } else {
+        // Barre de test : « 4 ISSUES » de la réponse testée.
         const parentInfo = getParentChoiceForTestNode(id, nodes)
         if (parentInfo) {
           setSelectedNode(parentInfo.dialogueNodeId)
-          useGraphViewStore.getState().openAIGeneration(parentInfo.dialogueNodeId)
+          useGraphViewStore.getState().requestWriteSlot(parentInfo.dialogueNodeId, parentInfo.choiceIndex)
         }
       }
     } else {
+      // Emplacement à écrire sur la première cible ouverte de la réplique (story 20.11 lot D).
       setSelectedNode(id)
-      useGraphViewStore.getState().openAIGeneration(id)
+      useGraphViewStore.getState().requestWriteSlot(id)
     }
     onClose()
   }, [id, node?.type, nodes, setSelectedNode, onClose, onGenerateFromTestNode])

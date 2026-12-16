@@ -19,7 +19,7 @@ setup('authenticate', async ({ page }) => {
   await page.getByLabel(/nom d'utilisateur/i).fill('admin')
   await page.getByLabel(/mot de passe/i).fill('admin123')
   await page.getByRole('button', { name: /se connecter/i }).click()
-  await expect(page).toHaveURL('/', { timeout: E2E_MS.authRedirect })
+  await expect(page).toHaveURL(/\/scene(\?|$)/, { timeout: E2E_MS.authRedirect })
   const state = await page.context().storageState()
   const abs = path.resolve(AUTH_FILE)
   fs.mkdirSync(path.dirname(abs), { recursive: true })

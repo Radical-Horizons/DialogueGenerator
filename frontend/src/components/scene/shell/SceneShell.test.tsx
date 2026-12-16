@@ -728,15 +728,13 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(useGraphViewStore.getState().routeDialogueRevert).toBeNull()
   })
 
-  it('GÉNÉRER renvoie à `/`, section Générer', async () => {
-    useUiLayoutStore.getState().setCenterPanelTab('edition')
+  // Story 20.11 lot D : la page Générer est partie, on génère dans la scène.
+  it('la barre de vue n’offre plus de lien GÉNÉRER', async () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
-    fireEvent.click(screen.getByRole('link', { name: 'GÉNÉRER' }))
-
-    expect(useUiLayoutStore.getState().centerPanelTab).toBe('generation')
-    await waitFor(() => expect(location()).toBe('/'))
+    expect(screen.getByRole('link', { name: 'ÉDITER' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'GÉNÉRER' })).toBeNull()
   })
 
   it('identifiant d’adresse en casse différente : le graphe charge le nom du fichier', async () => {

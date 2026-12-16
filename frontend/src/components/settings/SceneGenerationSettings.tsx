@@ -4,8 +4,7 @@
  *
  * Tout s'enregistre seul : un texte 800 ms après la dernière frappe et au blur, un choix à son
  * changement ; une valeur invalide est dite sous son champ et rien n'est envoyé. L'état remonte
- * à la barre d'état de l'écran (`onSaveStateChange`). La page Générer garde ses propres
- * contrôles jusqu'à son retrait (20.11).
+ * à la barre d'état de l'écran (`onSaveStateChange`).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as configAPI from '../../api/config'

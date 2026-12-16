@@ -19,6 +19,8 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { LEGACY_INSPECTOR_OPENS_STORAGE_KEY, useUiLayoutStore } from '../store/uiLayoutStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
+import { toastManager } from '../components/shared/Toast'
 
 vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
   UnityDialogueList: () => <div data-testid="unity-dialogue-list" />,
@@ -220,50 +222,148 @@ describe('GraphEditor — mode scène (20.5)', () => {
     ])
   })
 
-  it('« À ÉCRIRE » : le panneau de génération s’ouvre sur la réponse choisie (20.8)', () => {
+  const testedStart = (choices: Array<Record<string, unknown>>) =>
     useGraphStore.setState({
+      documentId: 'forgeron',
+      canEditDocument: true,
       nodes: [
-        {
-          id: 'START',
-          type: 'dialogueNode',
-          position: { x: 0, y: 0 },
-          data: {
-            id: 'START',
-            line: 's',
-            choices: [{ choiceId: 'c0', text: 'Saluer' }, { choiceId: 'c1', text: 'Forcer', test: 'Force:12' }],
-          },
-        },
+        { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'START', speaker: 'Grish', line: 's', choices } },
       ],
       selectedNodeId: 'START',
       selectedNodeIds: ['START'],
     })
-    mountGraphEditor({ mode: 'scene' }, { toolbar: { showAIGenerationPanel: true, aiGenerationChoiceIndex: 1 } })
-    expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent(/^4 issues à écrire/)
-    expect(screen.getByRole('button', { name: 'Générer : Forcer' })).toBeInTheDocument()
-  })
 
-  it('« À ÉCRIRE » d’une ligne d’issue : le panneau s’ouvre sur cette issue seule (20.8 lot B)', () => {
-    useGraphStore.setState({
-      nodes: [
-        {
-          id: 'START',
-          type: 'dialogueNode',
-          position: { x: 0, y: 0 },
-          data: {
-            id: 'START',
-            line: 's',
-            choices: [{ choiceId: 'c0', text: 'Saluer' }, { choiceId: 'c1', text: 'Forcer', test: 'Force:12' }],
-          },
-        },
-      ],
-      selectedNodeId: 'START',
-      selectedNodeIds: ['START'],
+  describe('gestes de génération → emplacement à écrire (20.11 lot D)', () => {
+    beforeEach(() => {
+      useWriteSlotStore.getState().reset()
+      useGraphViewStore.getState().clearWriteSlotRequest()
+      useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
     })
-    mountGraphEditor(
-      { mode: 'scene' },
-      { toolbar: { showAIGenerationPanel: true, aiGenerationChoiceIndex: 1, aiGenerationOutcome: 'failure' } }
-    )
-    expect(screen.getByTestId('ai-generation-outcomes')).toHaveTextContent('1 issue à écrire : Échec')
+    afterEach(() => {
+      useWriteSlotStore.getState().reset()
+      vi.restoreAllMocks()
+    })
+
+    it('« Générer nœud » sans réponse visée : emplacement sur la première cible ouverte', () => {
+      testedStart([
+        { choiceId: 'c0', text: 'Forcer', test: 'Force:12' },
+        { choiceId: 'c1', text: 'Saluer' },
+      ])
+      mountGraphEditor({ mode: 'scene' })
+      act(() => useGraphViewStore.getState().requestWriteSlot('START'))
+      expect(useWriteSlotStore.getState().graphSlot).toMatchObject({
+        dialogueId: 'forgeron',
+        target: { parentNodeId: 'START', choiceIndex: 1, outcome: null },
+      })
+      expect(useGraphViewStore.getState().writeSlotRequest).toBeNull()
+    })
+
+    it('réponse testée sans issue écrite : « 4 ISSUES », emplacement de groupe', () => {
+      testedStart([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }])
+      mountGraphEditor({ mode: 'scene' })
+      act(() => useGraphViewStore.getState().requestWriteSlot('START'))
+      expect(useWriteSlotStore.getState().graphSlot?.target).toMatchObject({ choiceIndex: 0, outcome: null })
+    })
+
+    it('rien à écrire : toast, aucun emplacement', () => {
+      const show = vi.spyOn(toastManager, 'show')
+      useGraphStore.setState({
+        documentId: 'forgeron',
+        canEditDocument: true,
+        nodes: [
+          {
+            id: 'START',
+            type: 'dialogueNode',
+            position: { x: 0, y: 0 },
+            data: { id: 'START', line: 's', choices: [{ choiceId: 'c0', text: 'Fin', targetNode: 'END', intendedEnd: true }] },
+          },
+        ],
+      })
+      mountGraphEditor({ mode: 'scene' })
+      act(() => useGraphViewStore.getState().requestWriteSlot('START'))
+      expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+      expect(show.mock.calls.map(([message]) => message)).toContain('Rien à écrire sur cette réplique')
+    })
+
+    it('barre de test aux 4 issues écrites : « Rien à écrire », aucun emplacement de groupe', () => {
+      const show = vi.spyOn(toastManager, 'show')
+      const written = {
+        testCriticalFailureNode: 'node-x',
+        testFailureNode: 'node-x',
+        testSuccessNode: 'node-x',
+        testCriticalSuccessNode: 'node-x',
+      }
+      useGraphStore.setState({
+        documentId: 'forgeron',
+        canEditDocument: true,
+        nodes: [
+          {
+            id: 'START',
+            type: 'dialogueNode',
+            position: { x: 0, y: 0 },
+            data: { id: 'START', line: 's', choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', ...written }] },
+          },
+          { id: 'node-x', type: 'dialogueNode', position: { x: 400, y: 0 }, data: { id: 'node-x', line: 'x' } },
+        ],
+      })
+      mountGraphEditor({ mode: 'scene' })
+      act(() => useGraphViewStore.getState().requestWriteSlot('START', 0))
+      expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+      expect(show.mock.calls.map(([message]) => message)).toContain('Rien à écrire sur cette réplique')
+    })
+
+    it('résultat posé : liste des scènes rafraîchie et coûts du dialogue relus', () => {
+      testedStart([{ choiceId: 'c0', text: 'Saluer' }])
+      const refresh = vi.fn()
+      // Sans relecture réelle : une requête relancée rendrait l'éditeur après la restauration des mocks.
+      const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries').mockResolvedValue(undefined)
+      mountGraphEditor({ mode: 'scene', onDialogueListChanged: refresh })
+      invalidate.mockClear()
+      act(() => useWriteSlotStore.setState((state) => ({ arrivals: state.arrivals + 1 })))
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey[0])).toEqual(
+        expect.arrayContaining(['dialogue-costs', 'all-dialogues-costs']),
+      )
+      cleanup()
+    })
+
+    it('invité : la demande est retirée sans ouvrir d’emplacement', () => {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      testedStart([{ choiceId: 'c0', text: 'Saluer' }])
+      mountGraphEditor({ mode: 'scene' })
+      act(() => useGraphViewStore.getState().requestWriteSlot('START'))
+      expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+      expect(useGraphViewStore.getState().writeSlotRequest).toBeNull()
+    })
+
+    it('section Graphe de `/` : la demande mène à la vue Graphe de la scène, emplacement en attente', () => {
+      testedStart([{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }])
+      mountGraphEditor({}, { router: true })
+      act(() => useGraphViewStore.getState().requestWriteSlot('START', 0, 'failure'))
+      expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=forgeron&vue=graphe')
+      expect(useWriteSlotStore.getState().pendingSlot).toEqual({
+        filename: 'forgeron.json',
+        nodeId: 'START',
+        choiceIndex: 0,
+        outcome: 'failure',
+      })
+    })
+
+    it('demande en attente servie quand la scène a chargé ce dialogue', () => {
+      testedStart([{ choiceId: 'c0', text: 'Saluer' }])
+      useWriteSlotStore.getState().requestPendingSlot({ filename: 'forgeron.json', nodeId: 'START' })
+      mountGraphEditor({ mode: 'scene' })
+      expect(useWriteSlotStore.getState().pendingSlot).toBeNull()
+      expect(useWriteSlotStore.getState().graphSlot?.target).toMatchObject({ parentNodeId: 'START', choiceIndex: 0 })
+    })
+
+    it('demande en attente d’un autre dialogue : gardée', () => {
+      testedStart([{ choiceId: 'c0', text: 'Saluer' }])
+      useWriteSlotStore.getState().requestPendingSlot({ filename: 'autre.json', nodeId: 'START' })
+      mountGraphEditor({ mode: 'scene' })
+      expect(useWriteSlotStore.getState().pendingSlot).not.toBeNull()
+      expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+    })
   })
 
   it.each([

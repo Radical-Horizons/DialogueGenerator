@@ -82,6 +82,8 @@ function setGeneration(patch: Partial<WriteSlotGeneration>) {
     error: null,
     result: null,
     keepOnStop: false,
+    streamUrl: '/jobs/job-1/stream',
+    resumed: false,
     ...patch,
   }
   act(() => useWriteSlotStore.setState({ generations: { [KEY]: generation } }))

@@ -33,7 +33,7 @@ test.describe('Authentification', { tag: '@smoke' }, () => {
     await page.getByLabel(/nom d'utilisateur/i).fill('admin')
     await page.getByLabel(/mot de passe/i).fill('admin123')
     await page.getByRole('button', { name: /se connecter/i }).click()
-    await expect(page).toHaveURL('/', { timeout: E2E_MS.authRedirect })
+    await expect(page).toHaveURL(/\/scene(\?|$)/, { timeout: E2E_MS.authRedirect })
 
     const userMenuButton = page.getByRole('button', { name: /menu utilisateur admin/i })
     await expect(userMenuButton).toBeVisible()

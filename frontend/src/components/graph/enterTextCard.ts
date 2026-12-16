@@ -77,10 +77,15 @@ export function bringCardSpanToWriteTier(nodeId: string, from: number, width: nu
   const card = cardBox(nodeId)
   if (!card) return
   const viewport = instance.getViewport()
-  const zoom = viewport.zoom >= ZOOM_TIER_WRITE_MIN ? viewport.zoom : 1
   const paneWidth = canvasElement?.clientWidth ?? 0
   const paneHeight = canvasElement?.clientHeight ?? 0
   const box = { ...card, x: card.x + from, width }
+  let zoom = viewport.zoom >= ZOOM_TIER_WRITE_MIN ? viewport.zoom : 1
+  // Zoomée au-delà de 100 % (petite scène ajustée au chargement) : on recule jusqu'à faire tenir
+  // la carte et l'emplacement, jamais sous 100 %.
+  if (zoom > 1 && paneWidth && box.width * zoom > paneWidth - 2 * VIEW_MARGIN_PX) {
+    zoom = Math.max(1, (paneWidth - 2 * VIEW_MARGIN_PX) / box.width)
+  }
   if (zoom === viewport.zoom && paneWidth && paneHeight) {
     const left = box.x * zoom + viewport.x
     const top = box.y * zoom + viewport.y

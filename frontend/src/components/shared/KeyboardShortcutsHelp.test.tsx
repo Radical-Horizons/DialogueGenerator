@@ -21,13 +21,15 @@ describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
     expect(shownKeyLabels()).not.toContain(formatShortcut('ctrl+e'))
   })
 
-  it("annonce ALT+N (nouvelle scène) et Ctrl+\\ (mode écriture)", () => {
+  it("annonce ALT+N (nouvelle scène) et Ctrl+\\ (mode focus de la scène, mode écriture de `/`)", () => {
     const labels = shownKeyLabels()
 
     expect(labels).toContain('Alt + N')
     expect(labels).toContain('Ctrl + \\')
     expect(screen.getByText('Nouvelle scène')).toBeInTheDocument()
-    expect(screen.getByText('Entrer / sortir du mode écriture')).toBeInTheDocument()
+    expect(
+      screen.getByText('Scène : mode focus (classeur et fiche repliés) ; sections Éditer et Graphe : mode écriture'),
+    ).toBeInTheDocument()
   })
 
   it("n'annonce plus les raccourcis que le navigateur prend : CTRL+1–4, CTRL+N", () => {

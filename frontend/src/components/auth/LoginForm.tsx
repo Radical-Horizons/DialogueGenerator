@@ -7,6 +7,7 @@ import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { PasswordInput } from '../shared/PasswordInput'
+import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
 
 export function LoginForm() {
   const [username, setUsername] = useState('')
@@ -31,10 +32,10 @@ export function LoginForm() {
     })
   }, [initialize])
 
-  // Rediriger seulement si compte writer/admin (guest doit pouvoir ouvrir /login)
+  // Rediriger seulement si compte writer/admin (guest doit pouvoir ouvrir /login), vers les scènes
   useEffect(() => {
     if (isAuthenticated && user && user.role !== 'guest') {
-      navigate('/', { replace: true })
+      navigate(SCENE_HOME_HREF, { replace: true })
     }
   }, [isAuthenticated, user, navigate])
 
@@ -51,7 +52,7 @@ export function LoginForm() {
     try {
       await login(username, password)
       // Redirection après connexion réussie
-      navigate('/', { replace: true })
+      navigate(SCENE_HOME_HREF, { replace: true })
     } catch (err) {
       setError(getErrorMessage(err))
     }
@@ -61,7 +62,7 @@ export function LoginForm() {
     setError(null)
     try {
       await loginAsGuest()
-      navigate('/', { replace: true })
+      navigate(SCENE_HOME_HREF, { replace: true })
     } catch (err) {
       setError(getErrorMessage(err))
     }

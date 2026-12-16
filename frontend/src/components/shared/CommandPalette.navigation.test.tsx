@@ -34,10 +34,8 @@ const contextState = {
   toggleLocation: () => {},
   toggleItem: () => {},
 }
-const generationActions = { actions: { handleGenerate: null } }
 
 vi.mock('../../store/contextStore', () => ({ useContextStore: () => contextState }))
-vi.mock('../../store/generationActionsStore', () => ({ useGenerationActionsStore: () => generationActions }))
 
 function LocationProbe() {
   const location = useLocation()
@@ -70,5 +68,13 @@ describe('CommandPalette — scènes (20.26 lot C)', () => {
     renderPalette()
     fireEvent.click(await screen.findByText('Rencontre avec Korga'))
     expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=korga&vue=graphe')
+  })
+
+  // Story 20.11 lot D : `/` mène à la scène, on n'y génère plus.
+  it('plus de « Générer un dialogue » ni d’« Aller au Dashboard »', async () => {
+    renderPalette()
+    await screen.findByText('Aller aux scènes')
+    expect(screen.queryByText('Générer un dialogue')).toBeNull()
+    expect(screen.queryByText('Aller au Dashboard')).toBeNull()
   })
 })

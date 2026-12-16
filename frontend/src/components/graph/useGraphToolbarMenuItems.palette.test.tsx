@@ -34,7 +34,6 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
     setSelectedNode: vi.fn(),
     reactFlowInstance: {} as GraphToolbarMenuItemsParams['reactFlowInstance'],
     setShowActionsDropdown: setter(),
-    setShowAIGenerationPanel: setter(),
     setShowJumpToNodeModal: setter(),
     handleOpenExportDialog: vi.fn(),
     handleExportUnity: vi.fn(),

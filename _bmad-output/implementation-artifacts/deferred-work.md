@@ -735,9 +735,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
   summary: Le budget atteint n'est dit en place que dans le panneau de génération du graphe ; la page « Générer » (`useGenerationHandlers.ts:155`), les lots, la régénération et l'expand-tree gardent le toast générique sur un 429 `QUOTA_EXCEEDED`.
   evidence: revue de 20.10 (blind hunter) — `toast(budgetCheck.message || 'Budget dépassé', 'error')` dans `useGenerationHandlers.ts`, aucune voie hors `AIGenerationPanel` ne lit `isQuotaExceededError`.
+  status: en partie sans objet (20.11 lot D) — page Générer et panneau retirés ; l'emplacement à écrire dit le budget atteint en place (`BudgetReachedNotice`, `write-slot-blocked`, groupe des 4 issues compris). Restent les lots (20.12) et l'expand-tree, sans appelant front.
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
   summary: Les toasts de repli du panneau de génération (budget illisible, relecture du budget en échec après un 429) n'ont pas de test ; retirer le `toast` laisserait « Générer » muet.
   evidence: revue de 20.10 (verification gap) — aucun test de `AIGenerationPanel*.test.tsx` ne fait rejeter `getBudget` ; un `it` dans `AIGenerationPanel.budget.test.tsx` suffit.
+  status: sans objet (20.11 lot D) — `AIGenerationPanel` retiré ; l'emplacement à écrire n'a pas de toast de repli (budget illisible = pas de « BUDGET MENSUEL ATTEINT », la génération reste permise et le serveur tranche).
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-10-etats-transverses.md`
   summary: `CLAUDE.md` (« Faits techniques appris ») ne dit rien du routage des toasts de scène (`placement: 'scene'`, `registerSceneRegion`, repli global au démontage de la dernière région).
   evidence: revue de 20.10 (blind hunter) ; fichier de contexte agent, hors du diff d'une story.
@@ -776,6 +778,7 @@
 - source_spec: none
   summary: "20.11 lot D — retrait : `AIGenerationPanel`, `GenerationStreamingInline` et la page Générer (`GenerationPanel` de `Dashboard`) retirés, ancien onglet Générer redirigé vers le Script, e2e `graph-node-generation`, `graph-authoring-journey` (@smoke), `graph-node-accept-reject` et `graph-test-node-generation-4results` migrés vers l'emplacement sur client factice, « 4 ISSUES · À ÉCRIRE » de la carte (lot B l'a laissé sur `AIGenerationPanel` : l'emplacement n'écrit qu'une réplique par appel) porté sur l'emplacement, lignes du README § 13 cochées ; retirer les entrées reportées devenues sans objet (toasts de budget de la page Générer, toasts de repli d'`AIGenerationPanel`)."
   evidence: découpage de 20.11 accepté le 2026-12-12 ; dépend des lots B et C.
+  status: done (20.11 lot D, `spec-20-11d-retrait-page-generer.md`) — « 4 ISSUES » en emplacement de groupe (un job par issue vide), reprise des jobs en cours au rechargement, gestes « générer » de la scène, de la section Graphe et de l'onglet Éditer reroutés sur l'emplacement ; e2e migrées sur client factice (`e2e/helpers/writeSlotJob.ts`) ; `graph-authoring-journey` (@smoke) ne traversait pas la génération et reste inchangé.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11a-diffusion-du-graphe.md`
   summary: "La diffusion n'a pas de relance sur un 429/5xx transitoire à l'ouverture du flux : `FallbackLLMClient.generate_variants_streaming` passe directement au modèle suivant (gpt-6-luna), là où l'appel d'un bloc relance d'abord le même modèle."
@@ -785,10 +788,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11b-emplacement-a-ecrire.md`
   summary: L'e2e `graph-test-node-generation-4results` simule le flux en un seul corps SSE : écriture progressive, trace et « Interrompre » ne sont jamais joués au navigateur.
   evidence: low ; à couvrir avec la migration des e2e du lot D.
+  status: done (20.11 lot D) — `e2e/write-slot-streaming.spec.ts` (ex `generation-streaming-inline`) joue brouillon progressif, curseur, « TRACE ▸ », Interrompre et ÉCHAP par reconnexion SSE (`retry: 50`, un événement par réponse, `e2e/helpers/writeSlotJob.ts`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Le branchement de « Régénérer » dans `GraphCanvas` (absent pour un invité et en lecture seule, présent pour un auteur) n'est jamais monté en test.
   evidence: seul `NodeContextMenu.test.tsx` teste l'entrée, avec la prop passée à la main ; à couvrir avec la migration des e2e du lot D.
+  status: done (20.11 lot D) — `e2e/graph-node-accept-reject.spec.ts` monte « Régénérer » du menu de la carte (variante interrompue, puis menée à son terme en option 2).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Une variante d'une réplique qui a déjà des suites renvoie ses réponses sur `END` ; montrée ou gardée, elle laisse ses suites « jamais atteintes ».
@@ -809,3 +814,35 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: La comparaison côte à côte de la scène se déclare `aria-modal` sans piéger le TAB ni rendre le focus au bloc à la fermeture.
   evidence: low ; dialogue repris de la vue 2b.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "Endpoints serveur gardés sans appelant front depuis le retrait de la page Générer : `POST /api/v1/context/estimate-tokens`, `POST /api/v1/context/precomputed-entity-tokens`, `GET /api/v1/dialogues/generate/jobs/{id}` (reprise de la page), `POST /api/v1/mechanics/flags/import-snapshot` (modale des flags de la page), `POST /api/v1/templates/suggestions/used`. Leurs fonctions client (`estimateContextTokens`, `fetchPrecomputedEntityTokens`, `getGenerationJobStatus`, `importSnapshot`, `recordSuggestionUsedApi`) restent dans `frontend/src/api/`."
+  evidence: "la spec interdit de supprimer un endpoint serveur au lot D ; à retirer ou à rebrancher (import de snapshot de flags dans la vue Jouer, suggestions de templates dans Profils) dans une story dédiée."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "`NodeEditorPanel` et `ChoiceEditor` (section Graphe de `/`, inspecteur) appellent encore `generateFromNode` sur l'ancienne route non diffusée `POST /graph/generate-node`, sans emplacement ni brouillon en direct."
+  evidence: "gardé exprès jusqu'à 20.15 (spec, « Never ») ; `e2e/graph-node-generation.spec.ts` mocke cette route pour l'AC#2."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "Restes du retrait : `utils/chunkCoalescer.ts` n'a plus d'importeur (la règle `ui_redesign_2026.md` le cite encore comme motif pour les flux SSE) ; `generationStore` garde des champs de la page (`gameRules`, `systemPromptOverride`, `maxChoices`, `maxCompletionTokens`…) que seul l'inventaire des réglages surveille ; dans Profils, `PrebuiltTemplateModal` n'est plus atteignable (`setViewingPrebuilt` jamais posé, `onPrebuiltLoaded` jamais passé)."
+  evidence: "low ; élaguer dans une passe de nettoyage (vérifier chaque champ de `generationStore` contre ses lecteurs restants)."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "La reprise des jobs au rechargement (sessionStorage `dialogueGenerator.writeSlotJobs.v1`) suppose que le `sse_token` du `stream_url` gardé n'a pas expiré (`SSE_TOKEN_EXPIRE_MINUTES`) ; un jeton périmé ferme le flux avant tout message, et le job est alors oublié sans bruit alors qu'il tourne peut-être encore côté serveur (son résultat ne sera pas posé)."
+  evidence: "low (un job dure moins d'une minute) ; piste : redemander un jeton (`GET …/jobs/{id}` côté graphe) avant de rouvrir un flux repris."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "Le harnais pointe encore vers des fichiers retirés en 20.11 lot D : `.claude/skills/llm-model-update/SKILL.md:102` et `references/touchpoints.md:34,36` (`GenerationPanel.tsx`, `AIGenerationPanel.tsx`), `.claude/rules/ui_redesign_2026.md` (« cf. `GenerationPanel` », et 2c barré comme retiré alors que le mode écriture CTRL+\\ vit toujours dans les sections Éditer et Graphe)."
+  evidence: "fichiers de contexte agent : reportés par la règle de revue ; vérifié par recherche le 2026-12-16."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "`CLAUDE.md` (« Retrait de la page Générer ») dit d'un job repris « introuvable ou fermé avant tout message : oublié sans bruit » ; le code et la spec oublient aussi un job repris qui finit en `error` ou `cancelled` après un brouillon (« fini sans résultat »)."
+  evidence: "`writeSlotStore.ts`, `follow` : `forgetResumed` sans condition sur `received` dans les branches `cancelled` / `error` ; spec ligne 35. Aligner le texte de `CLAUDE.md`."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "(non vérifié, medium si vrai) Le garde « copie périmée » de l'ancien `continuationRequest` (`resetGraph()` quand Éditer venait d'écrire le dialogue chargé) n'a pas de remplaçant : `openContinuationInScene` ne fait que `requestPendingSlot` puis naviguer, et `useDialogueLoader` saute le rechargement d'un dialogue déjà chargé."
+  evidence: "à établir : l'effet `documentSaved` (source `edition`) de `useDialogueLoader` relit le document au montage de la scène si la révision a avancé ; un test « Éditer écrit X, Générer la suite, la scène montre la version d'Éditer » le trancherait."
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-20-11d-retrait-page-generer.md`
+  summary: "(préexistant, lot B) « Générer » du menu de lâcher d'un port, ou toute demande avec `choiceIndex` explicite, ouvre l'emplacement même si la réponse est déjà reliée ou finit exprès ; le job payé finit en « CIBLE CHANGÉE »."
+  evidence: "`serveWriteSlotRequest` ne vérifie que les groupes sans issue vide ; une garde « cible ouverte » (`isOpenChoiceTarget`) fermerait le cas."

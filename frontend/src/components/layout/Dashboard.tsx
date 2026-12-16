@@ -1,5 +1,7 @@
 /**
- * Composant Dashboard avec layout 3 panneaux redimensionnables.
+ * Sections Éditer et Graphe de `/` : contexte GDD à gauche, section au centre, détail de la
+ * fiche à droite, en trois panneaux redimensionnables. L'ancienne page Générer mène à la scène
+ * (story 20.11, lot D : `DashboardRoute`).
  */
 import {
   useState,
@@ -8,30 +10,21 @@ import {
   useMemo,
   useCallback,
   type CSSProperties,
-  type ReactNode,
 } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ContextSelector } from '../context/ContextSelector'
 import { GDD_CONTEXT_PANEL_TITLE } from '../context/constants'
-import { GenerationPanel } from '../generation/GenerationPanel'
-import { EstimatedPromptPanel } from '../generation/EstimatedPromptPanel'
-import { UnityDialogueEditor, type UnityDialogueEditorHandle } from '../generation/UnityDialogueEditor'
-import { ReasoningTraceViewer } from '../generation/ReasoningTraceViewer'
 import { ContextDetail } from '../context/ContextDetail'
-import { ContextSelectionBudgetBar } from '../generation/ContextSelectionBudgetBar'
 import { ResizablePanels, type ResizablePanelsRef } from '../shared/ResizablePanels'
-import { SaveStatusIndicator } from '../shared/SaveStatusIndicator'
-import { Tabs, type Tab } from '../shared/Tabs'
+import { Tabs } from '../shared/Tabs'
 import { type UnityDialogueListRef } from '../unityDialogues/UnityDialogueList'
 import { DialogueEditionTabContent } from './DialogueEditionTabContent'
 import { GraphEditor } from '../graph/GraphEditor'
-import { NodeEditorPanel } from '../graph/NodeEditorPanel'
 import { KeyboardShortcutsHelp } from '../shared/KeyboardShortcutsHelp'
-import { useGenerationStore } from '../../store/generationStore'
-import { useContextStore } from '../../store/contextStore'
-import { useGenerationActionsStore } from '../../store/generationActionsStore'
+import { buildSceneHref } from '../scene/shell/sceneRoute'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import { useGraphStore } from '../../store/graphStore'
-import { useGraphViewStore } from '../../store/graphViewStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useCommandPalette } from '../../hooks/useCommandPalette'
 import { useViewportMode } from '../../hooks/useViewportMode'
@@ -43,28 +36,15 @@ import {
   panelHeaderMonoLabel,
   panelSideHeaderChrome,
 } from '../../theme/responsiveChrome'
-import { remSize } from '../../theme/uiTypography'
 import { NarrowOverlayDrawer } from './NarrowOverlayDrawer'
 import type { CharacterResponse, LocationResponse, ItemResponse, SpeciesResponse, CommunityResponse, UnityDialogueMetadata } from '../../types/api'
 import { theme } from '../../theme'
-import { redesignAccent, redesignFont, redesignHairline, redesignTab, redesignText } from '../../theme/redesignTokens'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
-import { useGenerationRunActive } from '../../hooks/useGenerationRunState'
-import { GenerationTracePanel } from '../generation/GenerationTracePanel'
-import { WritingModeRail } from './WritingModeRail'
+import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
+import { useUiLayoutStore, type CenterPanelTab } from '../../store/uiLayoutStore'
 import { centerColumnRailPadding } from './railReserve'
-import { PromptBudgetBottomDrawer } from './PromptBudgetBottomDrawer'
-import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { PROMPT_DRAWER_MAX_WIDTH_PX, VIEWPORT_DESKTOP_MIN_PX } from '../../theme/responsiveChrome'
-import { useGenerationOptionsStore } from '../../store/generationOptionsStore'
 import { readDialogueFromUrl, useDashboardUrlMirror } from '../../hooks/useDashboardUrlMirror'
 
 type ContextItem = CharacterResponse | LocationResponse | ItemResponse | SpeciesResponse | CommunityResponse
-type ContextLoadState = {
-  isLoading: boolean
-  error: string | null
-  refresh: (() => void) | null
-}
 
 function ChevronIcon({ direction, size = 16 }: { direction: 'left' | 'right'; size?: number }) {
   const isLeft = direction === 'left'
@@ -161,22 +141,6 @@ function PanelCollapseButton({
     </button>
   )
 }
-
-/**
- * Libellés courts des vues du panneau droit.
- *
- * Les libellés complets (« Dialogue généré », « Édition de nœud ») sont ceux des
- * onglets `Tabs` et restent utilisés ailleurs ; dans une colonne de 300 px, ils
- * chassent les autres vues de la barre ou la font passer sur trois lignes.
- */
-const RIGHT_PANEL_TAB_SHORT_LABELS: Record<string, string> = {
-  prompt: 'Prompt',
-  dialogue: 'Dialogue',
-  node: 'Nœud',
-  details: 'Détails',
-}
-
-/** Largeur réservée aux rails de repli en overlay : écart 4 + rail 24 + respiration 4. */
 
 /**
  * Bouton flottant sur le bord du panneau central pour ré-ouvrir un panneau replié.
@@ -290,17 +254,13 @@ function PanelExpandButton({
   )
 }
 
+const DETAILS_PANEL_TITLE = 'Détails'
 
 export function Dashboard() {
+  const navigate = useNavigate()
   const [selectedContextItem, setSelectedContextItem] = useState<ContextItem | null>(null)
   const [selectedContextHistoryStem, setSelectedContextHistoryStem] = useState<string | null>(null)
-  const [contextLoadState, setContextLoadState] = useState<ContextLoadState>({
-    isLoading: false,
-    error: null,
-    refresh: null,
-  })
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false)
-  const [rightPanelTab, setRightPanelTab] = useState<'prompt' | 'dialogue' | 'node' | 'details'>('prompt')
   // La navigation applicative est rendue par `Header` (barre supérieure de la
   // maquette) ; l'état vit donc dans le store, pas dans ce composant.
   const centerPanelTab = useUiLayoutStore((s) => s.centerPanelTab)
@@ -315,30 +275,12 @@ export function Dashboard() {
     centerPanelTab === 'graph' ? readDialogueFromUrl() : null
   )
   const dialogueListRef = useRef<UnityDialogueListRef>(null)
-  const unityDialogueEditorRef = useRef<UnityDialogueEditorHandle>(null)
-  const [generatedEditorSaveState, setGeneratedEditorSaveState] = useState({
-    isValid: true,
-    isSaving: false,
-  })
-  const { rawPrompt, isEstimating, unityDialogueResponse, setUnityDialogueResponse } = useGenerationStore()
-  const generationState = useGenerationStore((state) => ({
-    isEstimating: state.isEstimating,
-    unityDialogueResponse: state.unityDialogueResponse,
-    tokenCount: state.tokenCount,
-  }))
-  const { actions } = useGenerationActionsStore()
 
   const { loadDefaultConfig } = useContextConfigStore()
   const commandPalette = useCommandPalette()
-  
-  // État du graphe pour détecter si un nœud est sélectionné et si une génération est en cours
-  const {
-    selectedNodeId,
-    isGenerating: isGraphGenerating,
-    applyUnityDocumentNodes,
-    dialogueMetadata,
-    documentId,
-  } = useGraphStore()
+
+  const dialogueMetadata = useGraphStore((s) => s.dialogueMetadata)
+  const documentId = useGraphStore((s) => s.documentId)
   const graphDialogueFilename = dialogueMetadata?.filename?.trim() || documentId?.trim() || null
 
   useEffect(() => {
@@ -349,26 +291,7 @@ export function Dashboard() {
     centerPanelTab,
     centerPanelTab === 'edition'
       ? selectedDialogue?.filename ?? null
-      : centerPanelTab === 'graph'
-        ? graphDialogueFilename ?? graphDialogueToRestore
-        : null
-  )
-
-  const handleGeneratedDialogueContentChange = useCallback(
-    (jsonContent: string) => {
-      try {
-        const parsed: unknown = JSON.parse(jsonContent)
-        if (!Array.isArray(parsed)) return
-        applyUnityDocumentNodes(parsed)
-        const current = useGenerationStore.getState().unityDialogueResponse
-        if (current && current.json_content !== jsonContent) {
-          setUnityDialogueResponse({ ...current, json_content: jsonContent })
-        }
-      } catch {
-        // Contenu partiellement édité / invalide : ignorer jusqu'à la prochaine saisie valide.
-      }
-    },
-    [applyUnityDocumentNodes, setUnityDialogueResponse],
+      : graphDialogueFilename ?? graphDialogueToRestore
   )
 
   // Boutons replier/déplier panneaux gauche & droite (layout 3 panneaux)
@@ -378,30 +301,6 @@ export function Dashboard() {
   const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState(false)
   const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false)
   const viewportMode = useViewportMode()
-  /** 2a : un run en cours verrouille le contexte GDD et bascule la colonne droite sur TRACE. */
-  const generationRunActive = useGenerationRunActive()
-  const [traceHidden, setTraceHidden] = useState(false)
-  /** Rails 2c : noms des fiches sélectionnées et total de tokens du prompt. */
-  const contextSelections = useContextStore((s) => s.selections)
-  const selectedEntityNames = useMemo(() => {
-    const sel = contextSelections as unknown as Record<string, unknown> | undefined
-    if (!sel) return []
-    const names: string[] = []
-    for (const value of Object.values(sel)) {
-      if (Array.isArray(value)) {
-        names.push(...value.filter((v): v is string => typeof v === 'string'))
-      }
-    }
-    return Array.from(new Set(names))
-  }, [contextSelections])
-  const generationTokenCount = useGenerationStore((s) => s.tokenCount)
-  const optionRunSize = useGenerationOptionsStore((s) => s.slots.length)
-  /** Le lot est tranché quand plus aucune option n'est en vol. */
-  const optionRunSettled = useGenerationOptionsStore((s) =>
-    s.slots.length > 0 && s.slots.every((slot) => slot.status !== 'pending' && slot.status !== 'running')
-  )
-  const optionRunId = useGenerationOptionsStore((s) => s.runId)
-  const optionRunParked = useGenerationOptionsStore((s) => s.parkedRun !== null)
   /** FR120 : &lt; 1024px — panneaux latéraux en overlay drawer, pas en colonnes compressées */
   const useNarrowSidePanels = viewportMode !== 'desktop'
   const { bottomInsetPx: keyboardBottomInsetPx } = useMobileShellKeyboardComfort(useNarrowSidePanels)
@@ -434,38 +333,7 @@ export function Dashboard() {
     ? panelSideHeaderChrome.narrow.padding
     : panelSideHeaderChrome.comfortable.padding
   const panelCollapseDensity = isNarrowCenterColumn ? 'narrow' : 'comfortable'
-  const { ref: generatedResultRef, isNarrow: isNarrowGeneratedResult } = useNarrowInlineSize(420)
 
-  /**
-   * Diagnostic du dialogue généré : uniquement des valeurs réellement présentes dans la réponse
-   * (compteurs dérivés du JSON, tokens estimés, effort de raisonnement). Rien d'inféré.
-   */
-  const generatedDialogueDiagnostic = useMemo((): Array<{ label: string; value: string }> => {
-    if (!unityDialogueResponse) return []
-    const rows: Array<{ label: string; value: string }> = []
-    try {
-      const parsed: unknown = JSON.parse(unityDialogueResponse.json_content)
-      if (Array.isArray(parsed)) {
-        rows.push({ label: 'Nœuds', value: String(parsed.length) })
-        const choiceCount = parsed.reduce<number>((total, node) => {
-          const nodeChoices = (node as { choices?: unknown }).choices
-          return total + (Array.isArray(nodeChoices) ? nodeChoices.length : 0)
-        }, 0)
-        rows.push({ label: 'Choix', value: String(choiceCount) })
-      }
-    } catch {
-      // json_content non parsable : on n'affiche simplement pas les compteurs.
-    }
-    if (typeof unityDialogueResponse.estimated_tokens === 'number') {
-      rows.push({ label: 'Tokens', value: unityDialogueResponse.estimated_tokens.toLocaleString('fr-FR') })
-    }
-    if (unityDialogueResponse.reasoning_trace?.effort) {
-      rows.push({ label: 'Effort', value: String(unityDialogueResponse.reasoning_trace.effort) })
-    }
-    return rows
-  }, [unityDialogueResponse])
-  const showCollapsedLeftAffordance = isLeftPanelCollapsed
-  const showCollapsedRightAffordance = isRightPanelCollapsed
   const lastViewportModeRef = useRef(viewportMode)
   const didApplyInitialViewportRef = useRef(false)
   
@@ -524,322 +392,6 @@ export function Dashboard() {
       isRightPanelCollapsed,
     ]
   )
-
-  
-  // Ref pour suivre l'ID du dernier dialogue pour lequel on a fait le basculement automatique
-  const lastAutoSwitchedDialogueRef = useRef<string | null>(null)
-  
-  // Ref pour suivre l'ID du dernier nœud pour lequel on a fait le basculement automatique
-  const lastAutoSwitchedNodeRef = useRef<string | null>(null)
-  
-  // Basculer automatiquement vers l'onglet Dialogue quand la génération commence
-  useEffect(() => {
-    if (actions.isLoading && rightPanelTab !== 'dialogue') {
-      setRightPanelTab('dialogue')
-    }
-  }, [actions.isLoading, rightPanelTab])
-
-  // Basculer automatiquement vers l'onglet Dialogue quand un NOUVEAU dialogue Unity est généré
-  // (seulement lors de la création, pas à chaque changement d'onglet manuel)
-  useEffect(() => {
-    if (unityDialogueResponse) {
-      // Créer un ID unique pour ce dialogue (basé sur le titre ou le contenu)
-      const dialogueId = unityDialogueResponse.title || 
-        (unityDialogueResponse.json_content ? 
-          JSON.stringify(unityDialogueResponse.json_content).slice(0, 100) : 
-          'unknown')
-      
-      // Basculer seulement si c'est un nouveau dialogue (pas encore traité)
-      if (lastAutoSwitchedDialogueRef.current !== dialogueId) {
-        setRightPanelTab('dialogue')
-        lastAutoSwitchedDialogueRef.current = dialogueId
-      }
-    } else {
-      // Si le dialogue est supprimé, réinitialiser la ref
-      lastAutoSwitchedDialogueRef.current = null
-    }
-    // Ne pas inclure rightPanelTab dans les dépendances pour éviter les basculements
-    // lors des changements manuels d'onglet
-  }, [unityDialogueResponse])
-
-  const rightPanelTabs: Tab[] = useMemo(() => [
-    {
-      id: 'prompt',
-      label: 'Prompt',
-      content: (
-        <div style={{ flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%' }}>
-          <EstimatedPromptPanel
-            raw_prompt={rawPrompt}
-            isEstimating={isEstimating}
-            isActive={rightPanelTab === 'prompt' && centerPanelTab !== 'graph'}
-          />
-        </div>
-      ),
-    },
-
-    {
-      id: 'dialogue',
-      label: 'Dialogue généré',
-      content: (
-        <div style={{ flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%' }}>
-          {unityDialogueResponse ? (
-            <div
-              ref={generatedResultRef}
-              data-testid="generated-dialogue-result"
-              style={{
-                flex: 1,
-                minHeight: 0,
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                borderLeft: `2px solid ${redesignAccent.base}`,
-                backgroundColor: redesignAccent.selectedBgStrong,
-              }}
-            >
-              <div
-                style={{
-                  flex: 1,
-                  minHeight: 0,
-                  display: 'flex',
-                  flexDirection: isNarrowGeneratedResult ? 'column' : 'row',
-                  overflow: 'hidden',
-                }}
-              >
-                <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                  {/* Reasoning Trace (dépliable en haut) */}
-                  {unityDialogueResponse.reasoning_trace && (
-                    <div style={{ flexShrink: 0, borderBottom: `1px solid ${redesignHairline.standard}` }}>
-                      <ReasoningTraceViewer
-                        reasoningTrace={unityDialogueResponse.reasoning_trace}
-                        isGenerating={false}
-                      />
-                    </div>
-                  )}
-
-                  {/* Contenu du dialogue */}
-                  <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-                    <UnityDialogueEditor
-                      ref={unityDialogueEditorRef}
-                      json_content={unityDialogueResponse.json_content}
-                      title={unityDialogueResponse.title}
-                      onContentChange={handleGeneratedDialogueContentChange}
-                      onSaveStateChange={setGeneratedEditorSaveState}
-                      onSave={() => {
-                        dialogueListRef.current?.refresh()
-                        setUnityDialogueResponse(null)
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Diagnostic : seulement ce que la réponse contient déjà */}
-                {generatedDialogueDiagnostic.length > 0 && (
-                  <aside
-                    data-testid="generated-dialogue-diagnostic"
-                    style={{
-                      flexShrink: 0,
-                      width: isNarrowGeneratedResult ? 'auto' : '132px',
-                      display: 'flex',
-                      flexDirection: isNarrowGeneratedResult ? 'row' : 'column',
-                      flexWrap: isNarrowGeneratedResult ? 'wrap' : 'nowrap',
-                      gap: isNarrowGeneratedResult ? '0.9rem' : '0.65rem',
-                      padding: '0.65rem 0.75rem',
-                      borderLeft: isNarrowGeneratedResult ? 'none' : `1px solid ${redesignHairline.standard}`,
-                      borderTop: isNarrowGeneratedResult ? `1px solid ${redesignHairline.standard}` : 'none',
-                      overflowY: isNarrowGeneratedResult ? 'visible' : 'auto',
-                    }}
-                  >
-                    {generatedDialogueDiagnostic.map((row) => (
-                      <div key={row.label} style={{ minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontFamily: redesignFont.mono,
-                            fontSize: remSize('caption'),
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            color: theme.text.tertiary,
-                          }}
-                        >
-                          {row.label}
-                        </div>
-                        <div
-                          style={{
-                            fontFamily: redesignFont.mono,
-                            fontSize: remSize('body'),
-                            color: theme.text.primary,
-                          }}
-                        >
-                          {row.value}
-                        </div>
-                      </div>
-                    ))}
-                  </aside>
-                )}
-              </div>
-
-              {/* Action unique du résultat */}
-              <div
-                style={{
-                  flexShrink: 0,
-                  padding: '0.6rem 0.75rem',
-                  borderTop: `1px solid ${redesignHairline.standard}`,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    void unityDialogueEditorRef.current?.handleSave()
-                  }}
-                  disabled={
-                    !generatedEditorSaveState.isValid ||
-                    generatedEditorSaveState.isSaving ||
-                    actions.isLoading ||
-                    isGraphGenerating
-                  }
-                  style={{
-                    width: '100%',
-                    minHeight: '44px',
-                    padding: '0.5rem 0.75rem',
-                    fontSize: remSize('body'),
-                    fontWeight: 600,
-                    backgroundColor: redesignAccent.fill,
-                    color: theme.button.primary.color,
-                    border: 'none',
-                    borderRadius: '6px',
-                    cursor:
-                      generatedEditorSaveState.isValid &&
-                      !generatedEditorSaveState.isSaving &&
-                      !actions.isLoading &&
-                      !isGraphGenerating
-                        ? 'pointer'
-                        : 'not-allowed',
-                    opacity:
-                      generatedEditorSaveState.isValid &&
-                      !generatedEditorSaveState.isSaving &&
-                      !actions.isLoading &&
-                      !isGraphGenerating
-                        ? 1
-                        : 0.6,
-                    boxSizing: 'border-box',
-                  }}
-                  title="Enregistrer ce résultat comme nouveau dialogue"
-                >
-                  {generatedEditorSaveState.isSaving ? 'Sauvegarde...' : 'Garder et continuer'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div style={{
-              padding: '2rem',
-              textAlign: 'center',
-              color: theme.text.secondary,
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-              {actions.isLoading || generationState.isEstimating || isGraphGenerating
-                ? 'Génération en cours...'
-                : 'Aucun dialogue Unity généré'}
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: 'node',
-      label: 'Édition de nœud',
-      content: (
-        <div style={{ 
-          flex: 1, 
-          minHeight: 0, 
-          maxHeight: '100%', 
-          display: 'flex', 
-          flexDirection: 'column', 
-          height: '100%',
-          padding: '0.65rem',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-        }}>
-          <NodeEditorPanel />
-        </div>
-      ),
-    },
-    {
-      id: 'details',
-      label: 'Détails',
-      content: (
-        <div style={{ flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%' }}>
-          {selectedContextItem ? (
-            <ContextDetail
-              item={selectedContextItem}
-              historyCategoryStem={selectedContextHistoryStem}
-            />
-          ) : (
-            <div style={{ 
-              padding: '2rem', 
-              textAlign: 'center', 
-              color: theme.text.secondary,
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-              Sélectionnez un élément de contexte pour voir ses détails
-            </div>
-          )}
-        </div>
-      ),
-    },
-  ], [unityDialogueResponse, rawPrompt, isEstimating, rightPanelTab, centerPanelTab, selectedContextItem, selectedContextHistoryStem, actions.isLoading, generationState.isEstimating, isGraphGenerating, setUnityDialogueResponse, handleGeneratedDialogueContentChange, generatedDialogueDiagnostic, generatedEditorSaveState, generatedResultRef, isNarrowGeneratedResult])
-
-  // En mode éditeur de graphe : masquer "Prompt". Hors graphe : masquer "Édition de nœud".
-  const visibleRightPanelTabs = useMemo(() => {
-    if (centerPanelTab === 'graph') {
-      // Écran 2e : la colonne droite du graphe, c'est l'inspecteur de GraphEditor.
-      // L'édition de nœud y a migré (onglet NŒUD) — ne pas la dupliquer ici.
-      return rightPanelTabs.filter((t) => t.id !== 'prompt' && t.id !== 'node')
-    }
-    if (centerPanelTab === 'generation' || centerPanelTab === 'edition') {
-      return rightPanelTabs.filter((t) => t.id !== 'node')
-    }
-    return rightPanelTabs
-  }, [centerPanelTab, rightPanelTabs])
-
-  // Onglet actif affiché : ne jamais rester sur un onglet caché pour le panneau central actuel
-  const effectiveRightPanelTab =
-    centerPanelTab === 'graph' && rightPanelTab === 'prompt'
-      ? 'node'
-      : (centerPanelTab === 'generation' || centerPanelTab === 'edition') && rightPanelTab === 'node'
-        ? 'prompt'
-        : rightPanelTab
-
-  // Basculer automatiquement vers l'onglet "Édition de nœud" quand un NOUVEAU nœud est sélectionné dans le graphe
-  // (seulement lors de la sélection initiale, pas à chaque changement d'onglet manuel)
-  useEffect(() => {
-    if (selectedNodeId && centerPanelTab === 'graph') {
-      // Basculer seulement si c'est un nouveau nœud (pas encore traité)
-      if (lastAutoSwitchedNodeRef.current !== selectedNodeId) {
-        setRightPanelTab('node')
-        lastAutoSwitchedNodeRef.current = selectedNodeId
-      }
-    } else if (!selectedNodeId) {
-      // Si aucun nœud n'est sélectionné, réinitialiser la ref
-      lastAutoSwitchedNodeRef.current = null
-    }
-    // Ne pas inclure rightPanelTab dans les dépendances pour éviter les basculements
-    // lors des changements manuels d'onglet
-  }, [selectedNodeId, centerPanelTab])
-
-  // Si l'onglet actif est caché pour le panneau central actuel, basculer vers un onglet visible
-  useEffect(() => {
-    if (centerPanelTab === 'graph' && rightPanelTab === 'prompt') {
-      setRightPanelTab('node')
-    } else if ((centerPanelTab === 'generation' || centerPanelTab === 'edition') && rightPanelTab === 'node') {
-      setRightPanelTab('prompt')
-    }
-  }, [centerPanelTab, rightPanelTab])
 
   const applyCollapsedLayout = useCallback(
     (nextLeftCollapsed: boolean, nextRightCollapsed: boolean) => {
@@ -945,71 +497,6 @@ export function Dashboard() {
   }, [applyCollapsedLayout, isLeftPanelCollapsed, isRightPanelCollapsed, viewportMode])
 
   /**
-   * 2b : une fois le lot **tranché**, la colonne GDD se replie en rail — elle a
-   * fait son travail, la place va à la comparaison. L'utilisateur peut la ramener,
-   * et on ne force le repli qu'une fois par lot pour ne pas contrarier ce choix.
-   * Pendant la génération (2a) elle reste ouverte, verrouillée.
-   */
-  const comparisonActive = optionRunSize >= 2
-  // Clé = identité du lot, pas sa taille : deux lots de 2 options à la suite doivent
-  // replier le rail chacun leur tour. `slots.length` ne distingue pas ces deux runs.
-  const lastForcedRailRunRef = useRef<number>(0)
-  const railForcedByRunRef = useRef(false)
-  useEffect(() => {
-    // 2a garde la colonne ouverte, verrouillée à 55 % : c'est seulement une fois
-    // le lot tranché (2b) que la place revient à la comparaison.
-    if (!comparisonActive || !optionRunSettled || viewportMode !== 'desktop') return
-    if (lastForcedRailRunRef.current === optionRunId) return
-    lastForcedRailRunRef.current = optionRunId
-    if (!expandedSizesRef.current && panelsRef.current) {
-      expandedSizesRef.current = panelsRef.current.getSizes()
-    }
-    railForcedByRunRef.current = true
-    setIsLeftPanelCollapsed(true)
-    applyCollapsedLayout(true, isRightPanelCollapsed)
-  }, [
-    comparisonActive,
-    optionRunSettled,
-    optionRunId,
-    viewportMode,
-    applyCollapsedLayout,
-    isRightPanelCollapsed,
-  ])
-
-  // Lot rangé après « Garder » : le brief revient, la colonne GDD aussi. Seul un repli
-  // imposé par le lot est annulé, jamais celui décidé par l'utilisateur.
-  useEffect(() => {
-    if (!optionRunParked || !railForcedByRunRef.current) return
-    railForcedByRunRef.current = false
-    setIsLeftPanelCollapsed(false)
-    applyCollapsedLayout(false, isRightPanelCollapsed)
-  }, [optionRunParked, applyCollapsedLayout, isRightPanelCollapsed])
-
-
-  // ── Mode écriture (écran 2c) ──────────────────────────────────────────────
-  // Ctrl+\ (ou ⌘\) bascule : les deux panneaux se replient, la colonne passe à 760px.
-  // Rien n'est supprimé : les rails restent cliquables, sortir restaure l'état d'avant.
-  const writingMode = useUiLayoutStore((s) => s.writingMode)
-  /**
-   * 2d : entre 1024 et 1200px, la troisième colonne rogne la lecture sans rien
-   * apporter — le décompte passe en barre repliée sous la colonne centrale.
-   * Sous 1024px les drawers FR120 prennent déjà le relais ; en mode écriture,
-   * la barre de pied unique de 2c suffit.
-   */
-  const isIntermediateWidth = useMediaQuery(
-    `(min-width: ${VIEWPORT_DESKTOP_MIN_PX}px) and (max-width: ${PROMPT_DRAWER_MAX_WIDTH_PX}px)`
-  )
-  const showPromptBottomDrawer =
-    isIntermediateWidth &&
-    !writingMode &&
-    (centerPanelTab === 'generation' || centerPanelTab === 'edition')
-
-  /**
-   * 2d : le décompte ne doit pas s'afficher deux fois. Quand il passe en barre
-   * basse, la colonne droite se replie ; on restaure l'état d'avant en sortant
-   * de la plage de largeur.
-   */
-  /**
    * 2e : l'écran graphe n'a que trois zones — liste de dialogues, canvas, inspecteur.
    * Le contexte GDD et le panneau droit applicatif y feraient une quatrième et une
    * cinquième colonne, réduisant le canvas au quart de la place prévue. Ils se
@@ -1047,27 +534,9 @@ export function Dashboard() {
     isRightPanelCollapsed,
   ])
 
-  const rightPanelBeforeDrawerRef = useRef<boolean | null>(null)
-  useEffect(() => {
-    if (showPromptBottomDrawer) {
-      if (rightPanelBeforeDrawerRef.current === null) {
-        rightPanelBeforeDrawerRef.current = isRightPanelCollapsed
-      }
-      if (!isRightPanelCollapsed) {
-        if (!expandedSizesRef.current && panelsRef.current) {
-          expandedSizesRef.current = panelsRef.current.getSizes()
-        }
-        setIsRightPanelCollapsed(true)
-        applyCollapsedLayout(isLeftPanelCollapsed, true)
-      }
-    } else if (rightPanelBeforeDrawerRef.current !== null) {
-      const previous = rightPanelBeforeDrawerRef.current
-      rightPanelBeforeDrawerRef.current = null
-      setIsRightPanelCollapsed(previous)
-      applyCollapsedLayout(isLeftPanelCollapsed, previous)
-    }
-  }, [showPromptBottomDrawer, applyCollapsedLayout, isRightPanelCollapsed, isLeftPanelCollapsed])
-
+  // ── Mode écriture (écran 2c) ──────────────────────────────────────────────
+  // Ctrl+\ bascule : les deux panneaux se replient, sortir restaure l'état d'avant.
+  const writingMode = useUiLayoutStore((s) => s.writingMode)
   const panelsBeforeWritingRef = useRef<{ left: boolean; right: boolean } | null>(null)
   const collapsedStateRef = useRef({ left: isLeftPanelCollapsed, right: isRightPanelCollapsed })
   collapsedStateRef.current = { left: isLeftPanelCollapsed, right: isRightPanelCollapsed }
@@ -1102,231 +571,48 @@ export function Dashboard() {
   }, [writingMode, applyCollapsedLayout])
 
 
-
   const onContextItemSelected = useCallback(
     (item: ContextItem | null, historyStem?: string | null) => {
       setSelectedContextItem(item)
       setSelectedContextHistoryStem(item ? historyStem ?? null : null)
-      if (item) {
-        setRightPanelTab('details')
-      }
     },
     []
   )
 
-  const onContextLoadStateChange = useCallback((state: ContextLoadState) => {
-    setContextLoadState(state)
-  }, [])
+  // « Générer la suite » de l'onglet Éditer : la vue Graphe de la scène, emplacement ouvert.
+  const openContinuationInScene = useCallback(
+    ({ filename, nodeId }: { filename: string; nodeId: string }) => {
+      useWriteSlotStore.getState().requestPendingSlot({ filename, nodeId })
+      navigate(buildSceneHref(filename, 'graphe'))
+    },
+    [navigate]
+  )
 
-  const narrowDetailsHeaderEnd =
-    actions.handleGenerate ? (
-      <SaveStatusIndicator
-        appearance="discreet"
-        status={actions.saveStatus}
-        lastSavedAt={actions.draftLastSavedAt}
-        style={{ flexShrink: 0, maxWidth: 'min(200px, 38vw)' }}
-      />
-    ) : null
-
-  /**
-   * Bloc « Dernier résultat » en pied de colonne droite (écran 1c).
-   * Il ne remplace pas l'onglet « Dialogue généré » : il en est le point d'entrée
-   * permanent, avec la phrase d'état vide exigée par le handoff.
-   */
-  const renderLastResultBlock = (): ReactNode => (
-    <div
-      data-testid="last-result-block"
-      style={{
-        flexShrink: 0,
-        borderTop: `1px solid ${redesignHairline.standard}`,
-        padding: '15px 20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-      }}
-    >
-      <span
-        style={{
-          fontFamily: redesignFont.mono,
-          fontSize: '10px',
-          letterSpacing: '0.12em',
-          textTransform: 'uppercase',
-          color: redesignText.label,
-        }}
-      >
-        Dernier résultat
-      </span>
-      {unityDialogueResponse ? (
-        <button
-          type="button"
-          onClick={() => setRightPanelTab('dialogue')}
+  const detailsContent = (
+    <div style={{ flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {selectedContextItem ? (
+        <ContextDetail
+          item={selectedContextItem}
+          historyCategoryStem={selectedContextHistoryStem}
+        />
+      ) : (
+        <div
+          data-testid="details-empty"
           style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            textAlign: 'left',
-            cursor: 'pointer',
-            fontSize: '12.5px',
-            lineHeight: 1.5,
-            color: redesignAccent.light,
+            padding: '2rem',
+            textAlign: 'center',
+            color: theme.text.secondary,
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          {unityDialogueResponse.title ?? 'Dialogue généré'} — ouvrir
-        </button>
-      ) : (
-        <span style={{ fontSize: '12.5px', lineHeight: 1.5, color: redesignText.muted }}>
-          Rien pour cette scène. Le dialogue généré s&apos;ouvre ici, éditable, avec sa trace de
-          raisonnement.
-        </span>
+          Sélectionnez un élément de contexte pour voir ses détails
+        </div>
       )}
     </div>
   )
-
-  /** Barre d’actions bas du panneau droit (Prompt / Dialogue) — desktop et drawer narrow. */
-  const renderRightActionsFooter = (): ReactNode => {
-    if (
-      !actions.handleGenerate ||
-      (effectiveRightPanelTab !== 'prompt' && effectiveRightPanelTab !== 'dialogue')
-    ) {
-      return null
-    }
-    const contextRefresh = contextLoadState.refresh
-    const hasContextLoadError = contextLoadState.error !== null
-    const isGenerateActionBlocked =
-      actions.isLoading ||
-      isGraphGenerating ||
-      contextLoadState.isLoading ||
-      generationState.isEstimating
-    const isRefreshActionDisabled = contextLoadState.isLoading || !contextRefresh
-    const primaryActionLabel = hasContextLoadError ? 'Rafraîchir le contexte' : 'Générer le dialogue'
-    const primaryActionTitle = hasContextLoadError
-      ? 'Rafraîchir le contexte GDD'
-      : 'Générer (Ctrl+Enter)'
-    const handlePrimaryGenerateAction = hasContextLoadError
-      ? contextRefresh ?? undefined
-      : actions.handleGenerate
-    const isPrimaryGenerateDisabled = hasContextLoadError
-      ? isRefreshActionDisabled
-      : isGenerateActionBlocked
-    // Écran 1c : l'action primaire vit en bas de la colonne de lecture. On ne garde ce
-    // bouton que là où cette colonne n'est pas visible (tiroir narrow) ou quand il porte
-    // le repli « Rafraîchir le contexte » après un échec de chargement GDD.
-    const showFooterPrimaryAction = useNarrowSidePanels || hasContextLoadError
-
-    return (
-      <div
-        style={{
-          padding: '0.5rem 0.75rem',
-          borderTop: `2px solid ${theme.border.primary}`,
-          backgroundColor: theme.background.panelHeader,
-          flexShrink: 0,
-          flexGrow: 0,
-          boxSizing: 'border-box',
-          position: 'relative',
-          zIndex: 10,
-        }}
-      >
-        {(actions.isLoading || generationState.isEstimating || isGraphGenerating || contextLoadState.isLoading) && (
-          <>
-            <div
-              style={{
-                width: '100%',
-                height: '3px',
-                backgroundColor: theme.border.primary,
-                borderRadius: '2px',
-                overflow: 'hidden',
-                marginBottom: '0.5rem',
-                position: 'relative',
-              }}
-            >
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  height: '100%',
-                  width: '40%',
-                  backgroundColor: redesignAccent.base,
-                  animation: 'loading-slide 1.5s ease-in-out infinite',
-                }}
-              />
-            </div>
-            <div
-              style={{
-                fontSize: remSize('small'),
-                color: theme.text.secondary,
-                textAlign: 'center',
-                marginBottom: '0.4rem',
-              }}
-            >
-              {contextLoadState.isLoading && !actions.isLoading && !generationState.isEstimating && !isGraphGenerating
-                ? 'Chargement du contexte...'
-                : isGraphGenerating
-                ? 'Génération de nœud...'
-                : generationState.isEstimating && !actions.isLoading
-                  ? 'Estimation des tokens...'
-                  : actions.isLoading && !generationState.unityDialogueResponse
-                    ? 'Génération du dialogue...'
-                    : actions.isLoading
-                      ? 'Validation et finalisation...'
-                      : 'Traitement en cours...'}
-            </div>
-            <style>{`
-                  @keyframes loading-slide {
-                    0% {
-                      left: -40%;
-                    }
-                    100% {
-                      left: 100%;
-                    }
-                  }
-                `}</style>
-          </>
-        )}
-        {/* Le résultat généré porte lui-même son action « Garder et continuer » (onglet Dialogue généré). */}
-        {showFooterPrimaryAction ? (
-          <>
-            <button
-              onClick={handlePrimaryGenerateAction}
-              disabled={isPrimaryGenerateDisabled}
-              style={{
-                width: '100%',
-                height: 46,
-                padding: '0 0.75rem',
-                fontSize: remSize('section'),
-                fontWeight: 600,
-                backgroundColor: redesignAccent.fill,
-                color: theme.button.primary.color,
-                border: 'none',
-                borderRadius: 6,
-                cursor: isPrimaryGenerateDisabled ? 'not-allowed' : 'pointer',
-                opacity: isPrimaryGenerateDisabled ? 0.6 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem',
-                boxSizing: 'border-box',
-              }}
-              title={primaryActionTitle}
-            >
-              <span>{primaryActionLabel}</span>
-              {!hasContextLoadError && (
-                <span
-                  style={{
-                    fontFamily: redesignFont.mono,
-                    fontSize: remSize('caption'),
-                    fontWeight: 'normal',
-                  }}
-                >
-                  CTRL+&#9166;
-                </span>
-              )}
-            </button>
-          </>
-        ) : null}
-      </div>
-    )
-  }
 
   return (
     <div
@@ -1377,59 +663,23 @@ export function Dashboard() {
         }}
       >
         {!useNarrowSidePanels && !isLeftPanelCollapsed && (
-          <>
-            <div
-              data-testid="gdd-context-lockable"
-              aria-disabled={generationRunActive || undefined}
-              style={{
-                flex: 1,
-                minHeight: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                opacity: generationRunActive ? 0.55 : 1,
-                pointerEvents: generationRunActive ? 'none' : undefined,
-                transition: 'opacity 160ms ease',
-              }}
-            >
-              <ContextSelector
-                onItemSelected={onContextItemSelected}
-                onLoadStateChange={onContextLoadStateChange}
-                // 1c : la colonne n'a pas de barre de titre — ces deux
-                // affordances se rangent au bout de « CONTEXTE — N FICHES »
-                // plutôt que d'ouvrir une bande vide au-dessus de la liste.
-                headerEnd={
-                  <>
-                    {/* 2a : le contexte est déjà parti au modèle — le dire plutôt que
-                        laisser croire qu'une coche de plus serait prise en compte. */}
-                    {generationRunActive && (
-                      <span
-                        data-testid="gdd-locked-badge"
-                        style={{
-                          fontFamily: redesignFont.mono,
-                          fontSize: '9.5px',
-                          letterSpacing: '0.08em',
-                          color: redesignText.label,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        VERROUILLÉ
-                      </span>
-                    )}
-                    <PanelCollapseButton
-                      direction="left"
-                      onClick={toggleLeftPanel}
-                      ariaLabel="Replier le panneau gauche"
-                      density={panelCollapseDensity}
-                    />
-                  </>
-                }
+          <ContextSelector
+            onItemSelected={onContextItemSelected}
+            // 1c : la colonne n'a pas de barre de titre — le repli se range au bout de
+            // « CONTEXTE — N FICHES » plutôt que d'ouvrir une bande vide au-dessus de la liste.
+            headerEnd={
+              <PanelCollapseButton
+                direction="left"
+                onClick={toggleLeftPanel}
+                ariaLabel="Replier le panneau gauche"
+                density={panelCollapseDensity}
               />
-            </div>
-          </>
+            }
+          />
         )}
       </div>
 
-      {/* Panneau central: Génération / Édition avec onglets */}
+      {/* Panneau central: Édition / Graphe */}
       <div
         ref={centerColumnRef}
         style={{
@@ -1440,47 +690,22 @@ export function Dashboard() {
           height: '100%',
           position: 'relative',
           minWidth: 0,
-          // Les rails de repli sont en overlay : la colonne leur réserve leur largeur
-          // partout où rien d'autre ne les protège (étroit, graphe, comparaison 2b,
-          // mode écriture). Mesures et règle : `railReserve.ts`.
-          paddingLeft: centerColumnRailPadding('left', {
-            collapsed: showCollapsedLeftAffordance,
-            writingMode,
-            comparisonActive,
+          // Les rails de repli sont en overlay : la colonne leur réserve leur largeur là où
+          // rien d'autre ne les protège (étroit, graphe). Mesures et règle : `railReserve.ts`.
+          paddingLeft: centerColumnRailPadding({
+            collapsed: isLeftPanelCollapsed,
             narrowOrGraph: useNarrowSidePanels || centerPanelTab === 'graph',
           }),
-          paddingRight: centerColumnRailPadding('right', {
-            collapsed: showCollapsedRightAffordance,
-            writingMode,
-            comparisonActive,
+          paddingRight: centerColumnRailPadding({
+            collapsed: isRightPanelCollapsed,
             narrowOrGraph: useNarrowSidePanels || centerPanelTab === 'graph',
           }),
           boxSizing: 'border-box',
           ...centerColumnKeyboardStyle,
         }}
       >
-        {/* Rails latéraux — visibles quand un panneau est replié.
-            Transparence "très auto" : quasi invisible au repos (17%), pleinement
-            visible au hover/focus. Centrés verticalement dans les deux modes. */}
-        {/* 2c : en mode écriture les pilules deviennent de vrais rails — compteur de
-            fiches, initiales, total de tokens. Rien n'est perdu, tout reste cliquable. */}
-        {(writingMode || comparisonActive) && showCollapsedLeftAffordance && (
-          <WritingModeRail
-            side="left"
-            onExpand={toggleLeftPanel}
-            ariaLabel="Déplier le panneau gauche"
-            entityNames={selectedEntityNames}
-          />
-        )}
-        {writingMode && showCollapsedRightAffordance && (
-          <WritingModeRail
-            side="right"
-            onExpand={toggleRightPanel}
-            ariaLabel="Déplier le panneau droit"
-            tokenCount={generationTokenCount}
-          />
-        )}
-        {!writingMode && !comparisonActive && showCollapsedLeftAffordance && (
+        {/* Rails latéraux — visibles quand un panneau est replié. */}
+        {isLeftPanelCollapsed && (
           <PanelExpandButton
             side="left"
             label="GDD"
@@ -1488,31 +713,20 @@ export function Dashboard() {
             ariaLabel="Déplier le panneau gauche"
           />
         )}
-        {!writingMode && showCollapsedRightAffordance && (
+        {isRightPanelCollapsed && (
           <PanelExpandButton
             side="right"
-            label="Détails"
+            label={DETAILS_PANEL_TITLE}
             onClick={toggleRightPanel}
             ariaLabel="Déplier le panneau droit"
           />
         )}
-          {/* 2d : sous 1200px, « ce qui part au modèle » quitte la colonne droite et
-              devient une barre repliée au-dessus de la barre d'action. */}
-          <Tabs
-            variant="nav"
-            // 1c : la navigation vit dans la barre supérieure, à côté du logo.
-            // `Tabs` ne sert plus qu'à rendre le contenu de la section active.
-            hideTabList
-            tabs={[
-              {
-                id: 'generation',
-              label: 'Générer',
-              content: (
-                <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-                  <GenerationPanel />
-                </div>
-              ),
-            },
+        <Tabs
+          variant="nav"
+          // 1c : la navigation vit dans la barre supérieure, à côté du logo.
+          // `Tabs` ne sert plus qu'à rendre le contenu de la section active.
+          hideTabList
+          tabs={[
             {
               id: 'edition',
               label: 'Éditer',
@@ -1521,10 +735,7 @@ export function Dashboard() {
                   selectedDialogue={selectedDialogue}
                   setSelectedDialogue={setSelectedDialogue}
                   dialogueListRef={dialogueListRef}
-                  onGenerateContinuation={({ filename, nodeId }) => {
-                    useGraphViewStore.getState().requestContinuation(filename, nodeId)
-                    setCenterPanelTab('graph')
-                  }}
+                  onGenerateContinuation={openContinuationInScene}
                 />
               ),
             },
@@ -1541,11 +752,9 @@ export function Dashboard() {
             },
           ]}
           activeTabId={centerPanelTab}
-          onTabChange={(tabId) => setCenterPanelTab(tabId as 'generation' | 'edition' | 'graph')}
+          onTabChange={(tabId) => setCenterPanelTab(tabId as CenterPanelTab)}
           keepAliveTabIds={['graph']}
           style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
-          // La colonne doit occuper toute la hauteur pour que la barre d'action se
-          // colle au bas ; sinon elle suit le brief et flotte au milieu de l'écran.
           contentStyle={{
             overflow: 'hidden',
             height: '100%',
@@ -1553,20 +762,9 @@ export function Dashboard() {
             flexDirection: 'column',
           }}
         />
-        {showPromptBottomDrawer && (
-          <PromptBudgetBottomDrawer totalTokens={generationTokenCount}>
-            <div style={{ height: 'min(46vh, 420px)', display: 'flex', flexDirection: 'column' }}>
-              <EstimatedPromptPanel
-                raw_prompt={rawPrompt}
-                isEstimating={isEstimating}
-                isActive
-              />
-            </div>
-          </PromptBudgetBottomDrawer>
-        )}
       </div>
 
-      {/* Panneau droit: Prompt Estimé / Détails */}
+      {/* Panneau droit: détail de la fiche de contexte */}
       <div
         style={{
           display: 'flex',
@@ -1579,132 +777,61 @@ export function Dashboard() {
           position: 'relative',
         }}
       >
-        {useNarrowSidePanels ? (
-          <div style={{ flex: 1, minHeight: 0 }} />
-        ) : isRightPanelCollapsed ? (
+        {useNarrowSidePanels || isRightPanelCollapsed ? (
           <div style={{ flex: 1, minHeight: 0 }} />
         ) : (
           <>
-        <div
-          style={{
-            padding: panelSideHeaderPadding,
-            paddingRight: '1.25rem',
-            borderBottom: `1px solid ${theme.border.primary}`,
-            backgroundColor: theme.background.panelHeader,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.5rem',
-            flexShrink: 0,
-            boxSizing: 'border-box',
-          }}
-        >
-          <PanelCollapseButton
-            direction="right"
-            chevronPosition="right"
-            onClick={toggleRightPanel}
-            ariaLabel="Replier le panneau droit"
-            density={panelCollapseDensity}
-          />
-          {/* Les vues du panneau sont des onglets, pas des liens : toutes visibles,
-              l'active soulignée d'un filet accent. Même motif que la barre supérieure
-              et que l'inspecteur du graphe — et l'onglet actif tient lieu de titre,
-              ce qui évite une rangée de plus. Pendant un run, la trace occupe le
-              panneau : on affiche son nom, il n'y a rien à choisir. */}
-          {generationRunActive && !traceHidden ? (
             <div
-              data-testid="right-panel-header-label"
               style={{
-                flex: '0 0 auto',
-                fontFamily: redesignFont.mono,
-                fontSize: `${panelHeaderMonoLabelPx}px`,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                color: redesignText.label,
-                whiteSpace: 'nowrap',
+                padding: panelSideHeaderPadding,
+                paddingRight: '1.25rem',
+                borderBottom: `1px solid ${theme.border.primary}`,
+                backgroundColor: theme.background.panelHeader,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+                flexShrink: 0,
+                boxSizing: 'border-box',
               }}
             >
-              Trace
-            </div>
-          ) : (
-            <div
-              role="tablist"
-              aria-label="Vues du panneau"
-              data-testid="right-panel-tablist"
-              // `wrap` : la barre passe à la ligne plutôt que de tronquer un onglet
-              // — à 300 px de colonne, trois libellés ne tiennent pas toujours.
-              style={{ flex: '0 0 auto', display: 'flex', gap: 14, flexWrap: 'wrap' }}
-            >
-              {visibleRightPanelTabs.map((tab) => {
-                const actif = tab.id === effectiveRightPanelTab
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={actif}
-                    data-testid={`right-panel-tab-${tab.id}`}
-                    onClick={() =>
-                      setRightPanelTab(tab.id as 'prompt' | 'dialogue' | 'node' | 'details')
-                    }
-                    // FR118 (17.6) : densité adaptive de l'étiquette d'en-tête.
-                    style={redesignTab.buttonStyle(actif, panelHeaderMonoLabelPx)}
-                  >
-                    {/* Le filet appartient au libellé, pas à la boîte du bouton. */}
-                    <span style={redesignTab.labelStyle(actif)}>
-                      {/* Libellés courts, comme l'inspecteur du graphe : « Ce qui part
-                          au modèle » à lui seul chassait les deux autres onglets de la
-                          barre. Le sens reste porté par le contenu de la vue. */}
-                      {RIGHT_PANEL_TAB_SHORT_LABELS[tab.id] ?? tab.label}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
-          {/* L'état du brouillon a rejoint le pied de la colonne centrale, où vit
-              le brouillon : ici il disputait la largeur aux onglets et se réduisait
-              à « Modific… ». L'en-tête ne porte plus que la navigation. */}
-        </div>
-        {/* Zone de contenu avec scroll (prend l'espace restant, mais laisse toujours de la place pour le bouton) */}
-        <div
-          data-testid="right-panel-keyboard-inset"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            position: 'relative',
-            ...shellKeyboardInsetStyle,
-          }}
-        >
-          {/* 2a : pendant un run, la trace remplace le décompte — il est déjà parti. */}
-          {generationRunActive && !traceHidden ? (
-            <GenerationTracePanel onHide={() => setTraceHidden(true)} />
-          ) : (
-            <>
-              {/* 1c : la jauge de budget vit dans la colonne GDD — la répéter ici
-                  ferait doublon. */}
-              <Tabs
-                variant="nav"
-                tabs={visibleRightPanelTabs}
-                activeTabId={effectiveRightPanelTab}
-                onTabChange={(tabId) => setRightPanelTab(tabId as 'prompt' | 'dialogue' | 'node' | 'details')}
-                style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
-                // 1c : les vues du panneau droit sont des liens dans son en-tête, pas
-                // une barre d'onglets ; le contenu actif reste rendu par `Tabs`.
-                hideTabList
-                // Important: overflow: 'hidden' pour éviter le double scroll, mais scrollbar-gutter réserve l'espace
-                // Le contenu enfant gère son propre scroll avec scrollbar-gutter: stable
-                contentStyle={{ overflow: 'hidden', scrollbarGutter: 'stable' }}
+              <PanelCollapseButton
+                direction="right"
+                chevronPosition="right"
+                onClick={toggleRightPanel}
+                ariaLabel="Replier le panneau droit"
+                density={panelCollapseDensity}
               />
-            </>
-          )}
-        </div>
-        {renderLastResultBlock()}
-        {renderRightActionsFooter()}
+              <div
+                data-testid="right-panel-header-label"
+                style={{
+                  flex: '0 0 auto',
+                  fontFamily: redesignFont.mono,
+                  // FR118 (17.6) : densité adaptive de l'étiquette d'en-tête.
+                  fontSize: `${panelHeaderMonoLabelPx}px`,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: redesignText.label,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {DETAILS_PANEL_TITLE}
+              </div>
+            </div>
+            <div
+              data-testid="right-panel-keyboard-inset"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                position: 'relative',
+                ...shellKeyboardInsetStyle,
+              }}
+            >
+              {detailsContent}
+            </div>
           </>
         )}
       </div>
@@ -1725,10 +852,7 @@ export function Dashboard() {
         onClose={() => setIsLeftPanelCollapsed(true)}
         contentBottomInsetPx={keyboardBottomInsetPx}
       >
-        <ContextSelector
-          onItemSelected={onContextItemSelected}
-          onLoadStateChange={onContextLoadStateChange}
-        />
+        <ContextSelector onItemSelected={onContextItemSelected} />
       </NarrowOverlayDrawer>
     )}
 
@@ -1737,38 +861,14 @@ export function Dashboard() {
         open
         side="right"
         titleId="dashboard-narrow-details-title"
-        title="Détails"
-        headerEnd={narrowDetailsHeaderEnd}
+        title={DETAILS_PANEL_TITLE}
         closeLabel="Fermer le panneau détails"
         onClose={() => setIsRightPanelCollapsed(true)}
         contentBottomInsetPx={keyboardBottomInsetPx}
       >
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            position: 'relative',
-          }}
-        >
-          <ContextSelectionBudgetBar
-            visible={centerPanelTab === 'generation' || centerPanelTab === 'edition'}
-          />
-          <Tabs
-            variant="nav"
-            tabs={visibleRightPanelTabs}
-            activeTabId={effectiveRightPanelTab}
-            onTabChange={(tabId) => setRightPanelTab(tabId as 'prompt' | 'dialogue' | 'node' | 'details')}
-            style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}
-            contentStyle={{ overflow: 'hidden', scrollbarGutter: 'stable' }}
-          />
-        </div>
-        {renderRightActionsFooter()}
+        {detailsContent}
       </NarrowOverlayDrawer>
     )}
     </div>
   )
 }
-

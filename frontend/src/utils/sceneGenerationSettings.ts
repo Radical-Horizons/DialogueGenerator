@@ -1,8 +1,7 @@
 /**
  * Réglages de génération des scènes (story 20.27 lot C) : règles du jeu, prompt système, nombre
  * de réponses et longueur maximale, écrits dans Réglages › Modèles et budget et lus par toutes
- * les générations du graphe (suite, test, lot, régénération, estimation). La page Générer garde
- * ses propres contrôles jusqu'à son retrait (20.11).
+ * les générations de la scène (première réplique, suite, test, lot, régénération, estimation).
  *
  * Rangés dans la préférence du compte `generation.scene_generation`, avec une copie locale.
  */

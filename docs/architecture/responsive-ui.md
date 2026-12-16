@@ -61,7 +61,6 @@ Layout **3 colonnes** redimensionnables (`ResizablePanels`) : Contexte GDD | Gé
 | Toolbar graphe | `GraphEditorHeader.tsx`, `useGraphToolbar.ts` | Narrow / confortable ; `useNarrowInlineSize` avec `measureParentClientWidth: true` |
 | Sélecteur dialogue narrow | `DialogueCombobox.tsx` | Story 17.7 : remplace la colonne liste Unity en toolbar narrow |
 | Contexte GDD | `ContextSelector.tsx` | Densité `balanced` → `tight` si `scrollWidth > clientWidth` |
-| Génération | `GenerationPanel.tsx` | Tokens `generationPanelChrome` selon `isNarrow` |
 | Unity | `UnityDialogueEditor.tsx` | `unityDialogueEditorChrome` ; alignement header/contenu (story 17.7) |
 | Modales | Divers | `ref` + `useNarrowInlineSize(520)` + `modalTypography` |
 | Graphe tactile | `graphViewportInteraction.ts`, `useGraphContextMenuLongPress` | Pan/zoom/pinch conservés ; équivalent clic droit par appui long |
@@ -118,7 +117,7 @@ Config Playwright dédiée : `playwright.pwa.config.ts` (non incluse dans `npm r
 | Shell / drawers | `Dashboard.test.tsx`, `MainLayout.responsive.test.tsx` |
 | Hook conteneur | `useNarrowInlineSize.test.tsx` |
 | Toolbar graphe | `GraphEditorHeader.desktopToolbar.test.tsx` |
-| Génération narrow | `GenerationPanelControls.narrow.test.tsx`, `UnityDialogueEditor.narrow.test.tsx` |
+| Génération narrow | `UnityDialogueEditor.narrow.test.tsx` |
 | Tactile FR119 | `GraphCanvas.touchLongPress.test.tsx`, `fr119-touch.chrome.test.tsx` |
 | PWA | `src/__tests__/pwa.*.test.ts` |
 

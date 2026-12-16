@@ -2,7 +2,7 @@
  * Raccourcis globaux listés par l'aide (`Ctrl+/`) et par Réglages › Raccourcis (`/reglages`, story 20.27).
  *
  * `getAllShortcuts()` ne connaît que les raccourcis des composants montés et ignore les
- * écouteurs posés à la main (`Ctrl+\` dans `Dashboard`) : cette liste garantit qu'ils
+ * écouteurs posés à la main (`Ctrl+\` dans `Dashboard` et `SceneShell`) : cette liste garantit qu'ils
  * apparaissent partout. Chaque entrée doit correspondre à un écouteur réellement monté
  * — `Ctrl+E` y figurait alors que seul un composant jamais monté l'enregistrait.
  *
@@ -23,12 +23,14 @@ export interface ShortcutHelpEntry {
 }
 
 export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
-  { key: 'ctrl+enter', description: 'Générer un dialogue' },
-  { key: 'alt+s', description: 'Échanger les personnages (swap)' },
+  { key: 'ctrl+enter', description: 'Scène, emplacement à écrire : générer la réplique avec l’IA' },
   { key: 'ctrl+k', description: 'Ouvrir la palette de commandes' },
   { key: '/', description: 'Filtrer dans le panneau de gauche' },
   { key: 'ctrl+,', description: 'Ouvrir les réglages' },
-  { key: 'ctrl+\\', description: 'Entrer / sortir du mode écriture' },
+  {
+    key: 'ctrl+\\',
+    description: 'Scène : mode focus (classeur et fiche repliés) ; sections Éditer et Graphe : mode écriture',
+  },
   {
     key: 'escape',
     description: 'Fermer les modals/panels ; scène : sortir du champ vers la carte, puis désélectionner la carte',

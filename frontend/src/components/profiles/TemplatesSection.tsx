@@ -5,7 +5,7 @@
  */
 import { useNavigate } from 'react-router-dom'
 import { PresetSelector } from '../generation/PresetSelector'
-import { GenerationPanelNarrowProvider } from '../generation/GenerationPanelNarrowContext'
+import { TemplatesNarrowProvider } from '../generation/TemplatesNarrowContext'
 import { redesignText } from '../../theme/redesignTokens'
 import { settingsHairline } from '../settings/settingsStyles'
 
@@ -19,9 +19,9 @@ export function TemplatesSection({ narrow }: { narrow: boolean }) {
       <p style={{ margin: '0 0 14px', fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
         Un template se crée depuis une scène : fiche de scène ▾ › Enregistrer comme template.
       </p>
-      <GenerationPanelNarrowProvider value={narrow}>
+      <TemplatesNarrowProvider value={narrow}>
         <PresetSelector mode="manage" onAbGraphOpened={() => navigate(AB_TREE_HREF)} />
-      </GenerationPanelNarrowProvider>
+      </TemplatesNarrowProvider>
     </div>
   )
 }

@@ -28,12 +28,6 @@ vi.mock('../../store/contextStore', () => ({
   }),
 }))
 
-vi.mock('../../store/generationActionsStore', () => ({
-  useGenerationActionsStore: () => ({
-    actions: { handleGenerate: null },
-  }),
-}))
-
 describe('CommandPalette — confort clavier (17.4)', () => {
   it('déclare data-shell-keyboard-zone et applique le padding bas (visual viewport)', async () => {
     render(

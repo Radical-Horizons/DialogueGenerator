@@ -15,12 +15,21 @@ import { useGraphViewStore } from '../store/graphViewStore'
 const mockSetSelectedNode = vi.fn()
 const mockDuplicateNode = vi.fn()
 const mockSetShowDeleteNodeConfirm = vi.fn()
+const TESTED_NODES = [
+  {
+    id: 'START',
+    type: 'dialogueNode',
+    position: { x: 0, y: 0 },
+    data: { choices: [{ text: 'Saluer' }, { text: 'Forcer', test: 'Force:12' }] },
+  },
+]
 
 vi.mock('../store/graphStore', () => ({
   useGraphStore: () => ({
     setSelectedNode: mockSetSelectedNode,
     duplicateNode: mockDuplicateNode,
     setShowDeleteNodeConfirm: mockSetShowDeleteNodeConfirm,
+    nodes: TESTED_NODES,
   }),
 }))
 
@@ -105,6 +114,24 @@ describe('NodeContextMenu — Story 2.12', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Générer' }))
     expect(onGenerateFromTestNode).toHaveBeenCalledWith('test-node-START-choice-0')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('« Générer » d’une réplique : emplacement à écrire demandé sur sa première cible ouverte (20.11 lot D)', () => {
+    useGraphViewStore.getState().clearWriteSlotRequest()
+    const onClose = vi.fn()
+    renderMenu('START', onClose)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Générer' }))
+    expect(useGraphViewStore.getState().writeSlotRequest).toMatchObject({ nodeId: 'START', choiceIndex: null, outcome: null })
+    expect(mockSetSelectedNode).toHaveBeenCalledWith('START')
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('« Générer » d’une barre de test sans handler : « 4 ISSUES » de la réponse testée (20.11 lot D)', () => {
+    useGraphViewStore.getState().clearWriteSlotRequest()
+    mockGetNode.mockReturnValue({ type: 'testNode' })
+    renderMenu('test-node-START-choice-1')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Générer' }))
+    expect(useGraphViewStore.getState().writeSlotRequest).toMatchObject({ nodeId: 'START', choiceIndex: 1, outcome: null })
   })
 
   it('AC #4.4 (non-régression) : options existantes toujours présentes', () => {

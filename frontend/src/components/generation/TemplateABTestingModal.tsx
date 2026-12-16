@@ -15,7 +15,7 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { useGenerationPanelNarrow } from './GenerationPanelNarrowContext'
+import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import { useToast } from '../shared'
 import {
   getAbTestApi,
@@ -96,7 +96,7 @@ export function TemplateABTestingModal({
   onGraphOpened,
 }: TemplateABTestingModalProps) {
   const readOnly = useAuthStore(selectIsGuest)
-  const isNarrow = useGenerationPanelNarrow()
+  const isNarrow = useTemplatesNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
   const type = isNarrow ? modalTypography.narrow : modalTypography.comfortable
   const toast = useToast()

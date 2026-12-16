@@ -3,7 +3,7 @@
  * (story 20.4 lot B). Le lot en job est couvert par `useBatchGenerateFromNodes.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, waitFor } from '@testing-library/react'
 import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
 import { useGenerationStore } from '../store/generationStore'
@@ -12,15 +12,11 @@ import { useSceneProfileStore } from '../store/sceneProfileStore'
 import { toastManager } from '../components/shared/Toast'
 import * as graphAPI from '../api/graph'
 import * as authorProfilesAPI from '../api/authorProfiles'
-import { AIGenerationPanel } from '../components/graph/AIGenerationPanel'
+import { useWriteSlotEstimate } from '../components/scene/slot/useWriteSlotEstimate'
 import { SceneContextLine } from '../components/scene/SceneContextLine'
 import type { EstimateCostRequest } from '../types/graph'
 import type { SceneSheet } from '../utils/sceneSheet'
 
-// Budget lu à l'ouverture du panneau (story 20.10) : sous le plafond.
-vi.mock('../api/costs', () => ({
-  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 0, percentage: 0, remaining: 20 }),
-}))
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   regenerateNode: vi.fn(),
@@ -37,10 +33,10 @@ vi.mock('../hooks/useCostGovernance', () => ({
   useCostGovernance: () => ({ checkBudget: vi.fn(), isBlocked: false }),
 }))
 const estimates: Array<EstimateCostRequest | null> = []
-vi.mock('../components/graph/CostEstimationBadge', () => ({
-  CostEstimationBadge: ({ estimateRequest }: { estimateRequest: EstimateCostRequest | null }) => {
-    estimates.push(estimateRequest)
-    return null
+vi.mock('../hooks/useEstimation', () => ({
+  useEstimation: ({ request }: { request: EstimateCostRequest | null }) => {
+    estimates.push(request)
+    return { result: null, state: 'idle', error: null, runEstimate: vi.fn(), budgetExceeded: false, budgetWarning90: false }
   },
 }))
 
@@ -262,17 +258,17 @@ describe('relecture des profils', () => {
   })
 })
 
-describe('panneau de génération IA', () => {
-  it('ses puces sont les tons de la fiche et l’estimation les porte avec le profil', async () => {
+describe('estimation de l’emplacement à écrire (20.11 lot D)', () => {
+  it('porte les tons de la fiche et le texte du profil, et suit un ton ajouté', async () => {
     openDialogue(sheet({ tones: ['tension'], authorProfileId: 'sobre' }))
-    render(<AIGenerationPanel parentNodeId="node-1" onClose={() => {}} />)
+    const target = { parentNodeId: 'node-1', choiceIndex: null, outcome: null, speaker: 'Korga' }
+    renderHook(() => useWriteSlotEstimate(target, '', true))
 
-    expect(screen.getByRole('button', { name: 'tension' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'menace' }))
-
-    expect(useGraphStore.getState().scene?.tones).toEqual(['tension', 'menace'])
-    expect(useGraphStore.getState().sceneDirty).toBe(true)
     await waitFor(() => expect(estimates.at(-1)?.author_profile).toBe(PROFILE_TEXT))
-    expect(estimates.at(-1)?.narrative_tags).toEqual(['tension', 'menace'])
+    expect(estimates.at(-1)?.narrative_tags).toEqual(['tension'])
+
+    useGraphStore.getState().updateScene((current) => ({ ...current, tones: ['tension', 'menace'] }))
+    await waitFor(() => expect(estimates.at(-1)?.narrative_tags).toEqual(['tension', 'menace']))
+    expect(estimates.at(-1)?.author_profile).toBe(PROFILE_TEXT)
   })
 })

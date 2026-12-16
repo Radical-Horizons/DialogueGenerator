@@ -520,6 +520,17 @@ describe('ContextSelector', () => {
     })
   })
 
+  it('erreur de chargement : « Réessayer » relit le GDD (repli de l’ex-page Générer, 20.11 lot D)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(contextAPI.listCharacters).mockRejectedValueOnce(new Error('Erreur de chargement'))
+    render(<ContextSelector />)
+    const retry = await screen.findByRole('button', { name: 'Réessayer' })
+    const callsBefore = vi.mocked(contextAPI.listCharacters).mock.calls.length
+    await user.click(retry)
+    await waitFor(() => expect(vi.mocked(contextAPI.listCharacters).mock.calls.length).toBeGreaterThan(callsBefore))
+    await waitFor(() => expect(screen.queryByText('Erreur de chargement')).not.toBeInTheDocument())
+  })
+
   it('affiche le résumé des sélections', async () => {
     mockUseContextStore.mockReturnValue({
       selections: {

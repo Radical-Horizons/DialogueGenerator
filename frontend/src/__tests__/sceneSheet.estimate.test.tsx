@@ -2,30 +2,19 @@
  * Les estimations de coût mesurent la requête de la fiche de scène (story 20.4).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, renderHook } from '@testing-library/react'
 import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
-import { AIGenerationPanel } from '../components/graph/AIGenerationPanel'
+import { useWriteSlotEstimate } from '../components/scene/slot/useWriteSlotEstimate'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
 import { useContextStore } from '../store/contextStore'
 import { useSceneProfileStore } from '../store/sceneProfileStore'
 
 const captured = vi.hoisted(() => ({
-  badge: null as Record<string, unknown> | null,
   editor: null as Record<string, unknown> | null,
 }))
 
-// Budget lu à l'ouverture du panneau (story 20.10) : sous le plafond.
-vi.mock('../api/costs', () => ({
-  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 0, percentage: 0, remaining: 20 }),
-}))
-vi.mock('../components/graph/CostEstimationBadge', () => ({
-  CostEstimationBadge: ({ estimateRequest }: { estimateRequest: Record<string, unknown> }) => {
-    captured.badge = estimateRequest
-    return null
-  },
-}))
 vi.mock('../hooks/useEstimation', () => ({
   useEstimation: (input: { request: Record<string, unknown> }) => {
     // L’estimation de lot reste nulle tant que le nœud n’offre pas « tous les choix ».
@@ -76,7 +65,6 @@ const SHEET_REQUEST = {
 }
 
 beforeEach(() => {
-  captured.badge = null
   captured.editor = null
   useGraphStore.getState().resetGraph()
   useSceneProfileStore.setState({
@@ -104,11 +92,13 @@ beforeEach(() => {
 })
 
 describe('estimations : la fiche de scène, jamais la colonne', () => {
-  it('panneau « Générer la suite »', () => {
-    render(<AIGenerationPanel parentNodeId="START" onClose={() => {}} />)
+  it('emplacement à écrire (20.11 lot D)', () => {
+    renderHook(() =>
+      useWriteSlotEstimate({ parentNodeId: 'START', choiceIndex: null, outcome: null, speaker: 'PNJ de la fiche' }, '', true),
+    )
 
-    expect(captured.badge).toMatchObject(SHEET_REQUEST)
-    expect(JSON.stringify(captured.badge)).not.toContain('Personnage de la colonne')
+    expect(captured.editor).toMatchObject(SHEET_REQUEST)
+    expect(JSON.stringify(captured.editor)).not.toContain('Personnage de la colonne')
   })
 
   it('panneau d’édition du nœud', () => {

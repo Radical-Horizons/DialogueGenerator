@@ -66,6 +66,13 @@ export interface MechanicsPopoverTarget {
 /** Lentille de la vue Graphe d'une scène (story 20.9 lot B, board `Graphe`). */
 export type SceneLens = 'texte' | 'technique'
 
+export interface WriteSlotRequest {
+  nodeId: string
+  /** `null` : première cible ouverte de la réplique. */
+  choiceIndex: number | null
+  outcome: TestOutcomeHandle | null
+}
+
 /** Clé `localStorage` de la lentille : elle survit au rechargement. */
 export const SCENE_LENS_STORAGE_KEY = 'ui.sceneLens'
 
@@ -149,17 +156,13 @@ export interface GraphViewState {
   // --- Prompt viewer ---
   promptViewerNodeId: string | null
 
-  // --- AI generation panel ---
-  aiGenerationNodeId: string | null
-  /** Réponse déjà choisie à l'ouverture (« À ÉCRIRE » d'une carte) ; null : l'auteur la choisit. */
-  aiGenerationChoiceIndex: number | null
-  /** Issue seule à écrire de cette réponse (« À ÉCRIRE » d'une ligne d'issue) ; null : toutes les vides. */
-  aiGenerationOutcome: TestOutcomeHandle | null
+  // --- Emplacement à écrire ---
   /**
-   * « Générer la suite » depuis la section Éditer : dialogue à ouvrir dans le graphe,
-   * puis nœud sur lequel ouvrir la génération. Consommé par `useDialogueLoader`.
+   * « Générer nœud », CTRL+G, « Générer » d'un menu (story 20.11 lot D) : emplacement demandé.
+   * Servi par `GraphEditor` : dans la scène, l'emplacement s'ouvre sur la carte ; dans la section
+   * Graphe de `/`, la vue Graphe de la même scène s'ouvre avec lui.
    */
-  continuationRequest: { filename: string; nodeId: string } | null
+  writeSlotRequest: WriteSlotRequest | null
 
   // --- Flush editor protocol ---
   flushRequested: boolean
@@ -230,11 +233,10 @@ export interface GraphViewState {
   openPromptViewer: (nodeId: string) => void
   closePromptViewer: () => void
 
-  // --- Actions : AI generation ---
-  openAIGeneration: (nodeId: string, choiceIndex?: number, outcome?: TestOutcomeHandle) => void
-  closeAIGeneration: () => void
-  requestContinuation: (filename: string, nodeId: string) => void
-  clearContinuationRequest: () => void
+  // --- Actions : emplacement à écrire ---
+  /** Sans réponse : première cible ouverte de la réplique ; réponse testée sans issue : « 4 ISSUES ». */
+  requestWriteSlot: (nodeId: string, choiceIndex?: number, outcome?: TestOutcomeHandle) => void
+  clearWriteSlotRequest: () => void
 
   // --- Actions : flush editor protocol ---
   requestFlush: () => void
@@ -298,10 +300,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
     }),
   contextMenuRequest: null,
   promptViewerNodeId: null,
-  aiGenerationNodeId: null,
-  aiGenerationChoiceIndex: null,
-  aiGenerationOutcome: null,
-  continuationRequest: null,
+  writeSlotRequest: null,
   flushRequested: false,
   flushCompleted: false,
   saveRequested: false,
@@ -359,16 +358,15 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   openPromptViewer: (nodeId) => set({ promptViewerNodeId: nodeId }),
   closePromptViewer: () => set({ promptViewerNodeId: null }),
 
-  openAIGeneration: (nodeId, choiceIndex, outcome) =>
+  requestWriteSlot: (nodeId, choiceIndex, outcome) =>
     set({
-      aiGenerationNodeId: nodeId,
-      aiGenerationChoiceIndex: choiceIndex ?? null,
-      aiGenerationOutcome: choiceIndex === undefined ? null : (outcome ?? null),
+      writeSlotRequest: {
+        nodeId,
+        choiceIndex: choiceIndex ?? null,
+        outcome: choiceIndex === undefined ? null : (outcome ?? null),
+      },
     }),
-  closeAIGeneration: () =>
-    set({ aiGenerationNodeId: null, aiGenerationChoiceIndex: null, aiGenerationOutcome: null }),
-  requestContinuation: (filename, nodeId) => set({ continuationRequest: { filename, nodeId } }),
-  clearContinuationRequest: () => set({ continuationRequest: null }),
+  clearWriteSlotRequest: () => set({ writeSlotRequest: null }),
 
   requestFlush: () => set({ flushRequested: true, flushCompleted: false }),
   confirmFlush: () => set({ flushRequested: false, flushCompleted: true }),

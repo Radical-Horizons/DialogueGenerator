@@ -16,9 +16,6 @@ vi.mock('../components/graph/GraphCanvas', () => ({
   GraphCanvas: () => React.createElement('div', { 'data-testid': 'graph-canvas' }),
 }))
 
-vi.mock('../components/graph/AIGenerationPanel', () => ({
-  AIGenerationPanel: () => null,
-}))
 
 vi.mock('../components/graph/DeleteNodeConfirmModal', () => ({
   DeleteNodeConfirmModal: () => null,

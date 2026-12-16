@@ -46,7 +46,7 @@ const FIXTURE_DOC = {
 }
 
 async function loginIfNeeded(page: Page): Promise<void> {
-  await page.goto('/')
+  await page.goto('/?section=edition')
   const onLogin = await page
     .getByRole('heading', { name: /connexion/i })
     .isVisible({ timeout: E2E_MS.control })

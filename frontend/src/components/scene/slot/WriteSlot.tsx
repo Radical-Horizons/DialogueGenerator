@@ -9,13 +9,17 @@
  *
  * Sans droit d'écriture : la phrase « Connexion requise », sans champ, bouton ni estimation.
  *
+ * « 4 ISSUES » (`group`, lot D) : consigne commune et estimation des issues vides ensemble ; pas
+ * de frappe directe, CTRL+↵ lance un job par issue.
+ *
  * Scène vide (`opening`, lot C) : même corps, « Générer la première réplique » passe par le job de
- * la page Générer, nourri par la fiche ; le résultat crée `START` avec ses options.
+ * l'ouverture (`/dialogues/generate/jobs`), nourri par la fiche ; le résultat crée `START` avec ses options.
  */
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import {
   ACTIVE_STATUSES,
+  freeOutcomesOf,
   generatedCostLabel,
   openingSlotKey,
   useWriteSlotGeneration,
@@ -191,8 +195,10 @@ interface WriteSlotProps {
   onClose?: () => void
   /** Graphe : la consigne prend le focus à l'ouverture. */
   autoFocus?: boolean
-  /** Première réplique d'une scène vide : « Générer la première réplique » (job de la page Générer). */
+  /** Première réplique d'une scène vide : « Générer la première réplique » (job d'un dialogue). */
   opening?: boolean
+  /** Emplacement de groupe « 4 ISSUES » : rien ne s'y tape. */
+  group?: boolean
   /** Juste avant une génération (le Script y garde le chemin affiché). */
   onBeforeGenerate?: () => void
   highlight?: ScriptSlotHighlight | null
@@ -211,6 +217,7 @@ export function WriteSlot({
   onClose,
   autoFocus = false,
   opening = false,
+  group = false,
   onBeforeGenerate,
   highlight = null,
   sectionRef,
@@ -227,6 +234,9 @@ export function WriteSlot({
   const openingEstimate = useOpeningEstimate(instructions, atRest && !readOnly && opening)
   const estimate = opening ? openingEstimate : graphEstimate
   const modelLabel = useSessionModelLabel()
+  const groupSize = useGraphStore((state) =>
+    group && target.choiceIndex !== null && state.nodes ? freeOutcomesOf(target.parentNodeId, target.choiceIndex).length : 0,
+  )
 
   useEffect(() => {
     if (!readOnly) void useWriteSlotStore.getState().refreshBudget()
@@ -281,7 +291,7 @@ export function WriteSlot({
       return
     }
     // Atteint par TAB, l'emplacement a le focus sans être un contrôle : ↵ écrit.
-    if (event.key === 'Enter' && event.target === event.currentTarget && atRest) {
+    if (event.key === 'Enter' && event.target === event.currentTarget && atRest && !group) {
       event.preventDefault()
       onWrite()
     }
@@ -382,6 +392,7 @@ export function WriteSlot({
           ) : (
             <RestBody
               opening={opening}
+              group={group}
               variant={variant}
               target={target}
               slotKey={key}
@@ -396,7 +407,7 @@ export function WriteSlot({
                       estimate.result.estimated_cost_eur !== null
                         ? formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })
                         : '—'
-                    }${card ? '' : ` · ${modelLabel} · 1 OPTION`}`
+                    }${group ? ` · ${groupSize} ISSUES` : card ? '' : ` · ${modelLabel} · 1 OPTION`}`
                   : null
               }
               reason={
@@ -411,8 +422,17 @@ export function WriteSlot({
   )
 }
 
+/**
+ * Focus de la consigne à l'ouverture, sans défilement : posé avant que la vue du graphe ne vienne
+ * sur l'emplacement (image suivante), un `focus()` simple faisait défiler le canvas lui-même.
+ */
+function focusWithoutScroll(element: HTMLInputElement | null) {
+  element?.focus({ preventScroll: true })
+}
+
 function RestBody({
   opening,
+  group,
   variant,
   target,
   slotKey,
@@ -425,6 +445,7 @@ function RestBody({
   reason,
 }: {
   opening: boolean
+  group: boolean
   variant: WriteSlotVariant
   target: WriteSlotTarget
   slotKey: string | null
@@ -440,45 +461,47 @@ function RestBody({
   const caretHeight = card ? 16 : 19
   return (
     <>
-      <button
-        type="button"
-        data-testid="write-slot-type"
-        onClick={onWrite}
-        style={{
-          alignSelf: 'stretch',
-          textAlign: 'left',
-          border: 'none',
-          background: 'transparent',
-          padding: 0,
-          margin: 0,
-          fontFamily: redesignFont.serif,
-          fontSize: card ? '15.5px' : '19px',
-          lineHeight: card ? 1.4 : 1.6,
-          color: redesignText.muted,
-          cursor: 'text',
-        }}
-      >
-        <span
-          aria-hidden="true"
+      {!group && (
+        <button
+          type="button"
+          data-testid="write-slot-type"
+          onClick={onWrite}
           style={{
-            display: 'inline-block',
-            width: 1.5,
-            height: caretHeight,
-            marginRight: 3,
-            verticalAlign: -3,
-            background: redesignAccent.base,
+            alignSelf: 'stretch',
+            textAlign: 'left',
+            border: 'none',
+            background: 'transparent',
+            padding: 0,
+            margin: 0,
+            fontFamily: redesignFont.serif,
+            fontSize: card ? '15.5px' : '19px',
+            lineHeight: card ? 1.4 : 1.6,
+            color: redesignText.muted,
+            cursor: 'text',
           }}
-        />
-        {opening ? writeLabel(target.speaker).replace('la réplique', 'la première réplique') : writeLabel(target.speaker)}
-      </button>
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: 1.5,
+              height: caretHeight,
+              marginRight: 3,
+              verticalAlign: -3,
+              background: redesignAccent.base,
+            }}
+          />
+          {opening ? writeLabel(target.speaker).replace('la réplique', 'la première réplique') : writeLabel(target.speaker)}
+        </button>
+      )}
       <label style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
         <span style={{ ...monoText(10, '0.1em'), flex: 'none', color: redesignText.label }}>CONSIGNE</span>
         <input
           data-testid="write-slot-instructions"
           spellCheck={false}
-          autoFocus={autoFocus}
+          ref={autoFocus ? focusWithoutScroll : undefined}
           value={instructions}
-          placeholder="Décrire ce qui doit se passer (facultatif)"
+          placeholder={group ? 'Ce qui se passe à chaque issue (facultatif)' : 'Décrire ce qui doit se passer (facultatif)'}
           onChange={(event) => {
             if (slotKey) useWriteSlotStore.getState().setInstructions(slotKey, event.target.value)
           }}
@@ -539,7 +562,7 @@ function RestBody({
                 }
           }
         >
-          {card ? 'Générer' : opening ? 'Générer la première réplique' : 'Générer la suite'}
+          {group ? 'Générer les issues' : card ? 'Générer' : opening ? 'Générer la première réplique' : 'Générer la suite'}
           <span
             style={{
               ...monoText(10, '0.05em'),

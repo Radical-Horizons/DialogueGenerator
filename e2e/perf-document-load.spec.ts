@@ -41,7 +41,7 @@ test.describe('ADR-008 Perf (Story 16.6)', () => {
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
 
-    await page.goto('/')
+    await page.goto('/?section=edition')
     const onLogin = await page
       .getByRole('heading', { name: /connexion/i })
       .isVisible({ timeout: E2E_MS.control })
