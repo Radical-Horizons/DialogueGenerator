@@ -169,5 +169,8 @@ tmp/
 .bmad-loop/cache/
 .bmad-loop/policy.toml
 
-# Sortie regenerée par l'installeur BMAD — git_commit.md impose `git add .`
-_bmad/render/
+# Cache de rendu des skills BMAD 7 — git_commit.md impose `git add .`. Son propre .gitignore
+# (« * », « !.gitignore », écrit par `bmad setup`) est versionné : sans lui, `setup --status`
+# réclame un setup dans chaque worktree neuf.
+_bmad/render/*
+!_bmad/render/.gitignore
