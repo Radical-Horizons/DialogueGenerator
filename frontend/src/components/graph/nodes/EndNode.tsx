@@ -12,6 +12,7 @@ import {
   redesignFont,
   redesignNodeBorder,
   redesignRadius,
+  redesignShadow,
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
@@ -75,7 +76,7 @@ export const EndNode = memo(function EndNode({
         boxShadow: selected
           ? `0 0 0 3px ${redesignAccent.ring}`
           : isHighlighted
-          ? '0 0 0 3px rgba(116, 192, 252, 0.5)'
+          ? `0 0 0 3px ${redesignNodeBorder.selectedRing}`
           : 'none',
         padding: '9px 11px',
         display: 'flex',
@@ -83,7 +84,7 @@ export const EndNode = memo(function EndNode({
         justifyContent: 'space-between',
         gap: 8,
         position: 'relative',
-        transition: 'all 0.2s ease',
+        transition: 'all var(--dg-motion-base, 160ms) ease',
       }}
     >
       {/* Badge d'erreur */}
@@ -94,7 +95,7 @@ export const EndNode = memo(function EndNode({
             top: 4,
             right: 4,
             backgroundColor: theme.state.error.border,
-            color: 'white',
+            color: theme.button.primary.color,
             borderRadius: '50%',
             width: 20,
             height: 20,
@@ -104,7 +105,7 @@ export const EndNode = memo(function EndNode({
             fontSize: '0.75rem',
             fontWeight: 'bold',
             zIndex: 10,
-            boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+            boxShadow: `0 2px 4px ${redesignShadow.a30}`,
           }}
           title={errors.map((e) => e.message).join('\n')}
         >
@@ -120,7 +121,7 @@ export const EndNode = memo(function EndNode({
             top: 4,
             right: 4,
             backgroundColor: theme.state.warning.color,
-            color: 'black',
+            color: theme.text.onWarning,
             borderRadius: '50%',
             width: 20,
             height: 20,
@@ -130,7 +131,7 @@ export const EndNode = memo(function EndNode({
             fontSize: '0.75rem',
             fontWeight: 'bold',
             zIndex: 10,
-            boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+            boxShadow: `0 2px 4px ${redesignShadow.a30}`,
           }}
           title={warnings.map((w) => w.message).join('\n')}
         >
@@ -145,7 +146,7 @@ export const EndNode = memo(function EndNode({
           background: data.incomingEdgeColor ?? EDGE_NEUTRAL_COLOR,
           width: 12,
           height: 12,
-          border: '2px solid white',
+          border: `2px solid ${theme.border.handleRing}`,
         }}
       />
 

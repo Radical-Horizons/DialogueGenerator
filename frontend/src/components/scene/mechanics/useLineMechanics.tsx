@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useId, useRef, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { redesignFont, redesignRadius, redesignText } from '../../../theme/redesignTokens'
+import { redesignFont, redesignHairline, redesignRadius, redesignText } from '../../../theme/redesignTokens'
 import { chainStopProps } from '../fieldChain'
 import { LineMechanicsPopover } from './LineMechanicsPopover'
 import { LINE_MECHANICS_ANCHOR, type LineMechanicsAnchor } from './lineMechanicsModel'
@@ -119,7 +119,7 @@ export const lineConditionChipStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   padding: '0 7px',
-  border: '1px solid rgba(255, 255, 255, 0.12)',
+  border: `1px solid ${redesignHairline.chip}`,
   borderRadius: redesignRadius.chip,
   background: 'transparent',
   fontFamily: redesignFont.mono,

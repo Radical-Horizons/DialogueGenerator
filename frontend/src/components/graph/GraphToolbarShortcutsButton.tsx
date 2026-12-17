@@ -11,6 +11,7 @@ import {
   GRAPH_SHORTCUTS_TOOLTIP_Z,
 } from './graphToolbarConstants'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 export function GraphToolbarShortcutsButton({
   isNarrowToolbar,
@@ -139,7 +140,7 @@ export function GraphToolbarShortcutsButton({
               backgroundColor: theme.background.tertiary,
               border: `1px solid ${theme.border.primary}`,
               borderRadius: '8px',
-              boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+              boxShadow: `0 4px 16px ${redesignShadow.a30}`,
               fontSize: '0.8rem',
               color: theme.text.primary,
               zIndex: GRAPH_SHORTCUTS_TOOLTIP_Z,

@@ -31,6 +31,7 @@ import { openAsk } from '../discussion/openAsk'
 import * as llmUsageAPI from '../../../api/llmUsage'
 import * as aiConversationsAPI from '../../../api/aiConversations'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
+import { useSceneFocusStore } from './useSceneFocus'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
@@ -154,6 +155,9 @@ function renderShell(entry: string) {
 const location = () => screen.getByTestId('location').textContent
 
 let viewport: ViewportMock
+
+// Le mode Focus vit en mémoire de session : chaque test part sans lui.
+beforeEach(() => useSceneFocusStore.setState({ active: false, block: null }))
 
 function resetShellStores() {
   vi.mocked(unityDialoguesAPI.listUnityDialogues).mockResolvedValue({ dialogues: SCENES, total: 3 })
@@ -957,15 +961,22 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(screen.getByTestId('scene-header-binder')).toBeInTheDocument()
   })
 
-  it('CTRL+\\ à 1440 : rail et fiche masquée ; de nouveau → classeur et fiche ; aussi depuis un champ', async () => {
+  it('CTRL+\\ à 1440 (story 20.16) : classeur et fiche masqués, en-tête à 0,4, barre réduite ; de nouveau → tout revient ; aussi depuis un champ', async () => {
     viewport = mockViewportWidth(1440)
+    useGraphStore.setState({ lastSavedAt: Date.now() })
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
     expect(screen.getByRole('region', { name: 'Fiche de scène' })).toBeInTheDocument()
 
     expect(pressFocus()).toBe(false)
-    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-binder')).toBeNull()
+    expect(screen.queryByTestId('scene-binder-rail')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Fiche de scène' })).toBeNull()
+    expect(screen.getByTestId('scene-header')).toHaveStyle({ opacity: '0.4' })
+    expect(screen.getByTestId('scene-focus-status')).toHaveTextContent('FOCUS · ÉCHAP POUR SORTIR')
+    expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
+    expect(screen.getByTestId('scene-word-count')).toBeInTheDocument()
+    expect(screen.getByTestId('scene-shortcuts-button')).toBeInTheDocument()
     // Le repli du mode Focus n'est pas une préférence.
     expect(window.localStorage.getItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)).toBeNull()
 
@@ -976,6 +987,8 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     field.remove()
     expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Fiche de scène' })).toBeInTheDocument()
+    expect(screen.getByTestId('scene-header')).toHaveStyle({ opacity: '1' })
+    expect(screen.queryByTestId('scene-focus-status')).toBeNull()
   })
 
   it('CTRL+\\ sans code de touche (clavier virtuel) : le caractère suffit ; avec ALTGR, non', async () => {
@@ -985,21 +998,49 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     fireEvent.keyDown(window, { key: '\\', code: 'Digit8', ctrlKey: true, altKey: true })
     expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
     fireEvent.keyDown(window, { key: '\\', ctrlKey: true })
-    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-binder')).toBeNull()
   })
 
-  it('CTRL+\\ puis clic sur le rail : sortie du mode Focus, classeur et fiche reviennent', async () => {
+  it('story 20.16 : ÉCHAP dans un champ ne sort pas du Focus ; ÉCHAP hors champ en sort', async () => {
     viewport = mockViewportWidth(1440)
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
     pressFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le classeur' }))
+    const field = document.createElement('textarea')
+    document.body.appendChild(field)
+    field.focus()
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(useSceneFocusStore.getState().active).toBe(true)
+    field.remove()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(useSceneFocusStore.getState().active).toBe(false)
     expect(screen.getByTestId('scene-binder')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Fiche de scène' })).toBeInTheDocument()
-    // Le mode Focus est quitté : l'appui suivant y rentre de nouveau.
+  })
+
+  it('story 20.16 : ÉCHAP pris par un popover de la barre d’état ferme le popover, pas le Focus', async () => {
+    viewport = mockViewportWidth(1440)
+    useGraphStore.setState({ lastSavedAt: Date.now() })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
     pressFocus()
-    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Fiche de scène' })).toBeNull()
+    fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
+    expect(screen.getByRole('dialog', { name: 'Raccourcis' })).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement ?? window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Raccourcis' })).toBeNull()
+    expect(useSceneFocusStore.getState().active).toBe(true)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(useSceneFocusStore.getState().active).toBe(false)
+  })
+
+  it('story 20.16 : sans scène ouverte (Accueil), CTRL+\\ ne pose aucun Focus et ÉCHAP n’est pas pris', async () => {
+    viewport = mockViewportWidth(1440)
+    renderShell('/scene')
+    await screen.findByTestId('scene-home')
+    expect(pressFocus()).toBe(true)
+    expect(useSceneFocusStore.getState().active).toBe(false)
+    act(() => useSceneFocusStore.setState({ active: true, block: null }))
+    expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(true)
+    expect(useSceneFocusStore.getState().active).toBe(true)
   })
 
   it('CTRL+\\ maintenu (répétition) : un seul basculement', async () => {
@@ -1008,7 +1049,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     await screen.findByTestId('graph-editor-stub')
     pressFocus()
     fireEvent.keyDown(window, { key: '\\', code: 'Backslash', ctrlKey: true, repeat: true })
-    expect(screen.getByTestId('scene-binder-rail')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-binder')).toBeNull()
   })
 
   it('« ? RACCOURCIS » liste CTRL+\\', async () => {
@@ -1691,6 +1732,19 @@ describe('SceneShell — revue en série (story 20.12 lot C)', () => {
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
     expect(await screen.findByTestId('scene-lot-drawer')).toBeInTheDocument()
     expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument()
+  })
+
+  it('story 20.16 : en Focus, ÉCHAP ferme d’abord la revue et garde le Focus ; CTRL+\\ y est sans effet', async () => {
+    act(() => useSceneFocusStore.setState({ active: true, block: null }))
+    await openReviewIn('/scene?scene=forgeron&vue=script')
+    expect(await screen.findByTestId('scene-lot-review')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: '\\', code: 'Backslash', ctrlKey: true })
+    expect(useSceneFocusStore.getState().active).toBe(true)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument())
+    expect(useSceneFocusStore.getState().active).toBe(true)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(useSceneFocusStore.getState().active).toBe(false)
   })
 
   it('ALT+2 en revue : la revue se ferme sur la vue demandée', async () => {

@@ -24,7 +24,7 @@
   letter-spacing: 0.12em;
   line-height: 1.4;
   text-transform: uppercase;
-  color: #84848f;
+  color: var(--dg-text-label);
 }
 
 .usage-history-table__pagination-info,
@@ -52,15 +52,15 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #84848f;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--dg-text-label);
+  border-bottom: 1px solid var(--dg-hairline-strong);
 }
 
 .usage-history-table__table td {
   padding: 9px 14px 9px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--dg-hairline-standard);
   font-size: 12.5px;
-  color: #d5d5dd;
+  color: var(--dg-text-row);
   vertical-align: baseline;
 }
 
@@ -70,7 +70,7 @@
 }
 
 .usage-history-table__table tbody tr:hover {
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--dg-hairline-row-hover);
 }
 
 .usage-history-table__table td.num-cell,
@@ -90,11 +90,11 @@
 
 .usage-history-table__table td.date-cell {
   white-space: nowrap;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 .usage-history-table__table td.endpoint-cell {
-  color: #8a8a95;
+  color: var(--dg-text-muted);
   overflow-wrap: anywhere;
 }
 
@@ -108,7 +108,7 @@
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 .usage-history-table__table .status-badge::before {
@@ -121,11 +121,11 @@
 }
 
 .usage-history-table__table .status-badge.success::before {
-  background-color: #27ae60;
+  background-color: var(--dg-state-ok);
 }
 
 .usage-history-table__table .status-badge.error {
-  color: #ff6b6b;
+  color: var(--dg-state-error);
 }
 
 .usage-history-table__pagination {
@@ -140,18 +140,18 @@
    ici pour ne pas dépendre de l'ordre de chargement des feuilles. */
 .usage-history-table .pagination-button {
   padding: 5px 14px;
-  border: 1px solid #2e2e36;
+  border: 1px solid var(--dg-control-border);
   border-radius: 6px;
   background-color: transparent;
   font-size: 12.5px;
   font-weight: 500;
-  color: #dcdce4;
+  color: var(--dg-text-body);
   cursor: pointer;
 }
 
 .usage-history-table .pagination-button:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.03);
-  border-color: #3d3d46;
+  background-color: var(--dg-ui-button-default-hover-background);
+  border-color: var(--dg-ui-button-default-hover-border);
 }
 
 .usage-history-table .pagination-button:disabled {
@@ -164,9 +164,9 @@
 .usage-history-error {
   padding: 14px 0;
   font-size: 12.5px;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 .usage-history-error {
-  color: #ff6b6b;
+  color: var(--dg-state-error);
 }

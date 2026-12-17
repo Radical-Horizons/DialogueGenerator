@@ -17,6 +17,7 @@ import {
   redesignAccent,
   redesignDisclosureArrow,
   redesignFont,
+  redesignShadow,
   redesignText,
 } from '../../theme/redesignTokens'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
@@ -376,7 +377,7 @@ export function Header() {
                   backgroundColor: theme.background.panel,
                   border: `1px solid ${theme.border.primary}`,
                   borderRadius: '4px',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+                  boxShadow: `0 4px 12px ${redesignShadow.a30}`,
                   zIndex: 1000,
                   minWidth: '220px',
                 }}

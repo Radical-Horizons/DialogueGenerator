@@ -38,6 +38,7 @@ import {
   variantBlockedReason,
 } from './optionsModel'
 import { useOpeningEstimate, useWriteSlotEstimate } from './useWriteSlotEstimate'
+import { theme } from '../../../theme'
 
 const navButton = (size: number): CSSProperties => ({
   width: size,
@@ -293,7 +294,7 @@ export function OptionsActions({
                   border: 'none',
                   borderRadius: redesignRadius.control,
                   background: redesignAccent.fill,
-                  color: '#ffffff',
+                  color: theme.button.primary.color,
                   fontFamily: 'inherit',
                   fontSize: '13px',
                   fontWeight: 600,

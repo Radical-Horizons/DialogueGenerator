@@ -23,7 +23,7 @@ import {
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
-import { redesignDisclosureArrow } from '../../theme/redesignTokens'
+import { redesignDisclosureArrow, redesignShadow } from '../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../types/api'
 import { useDialogueListData } from '../../hooks/useDialogueListData'
 import { StyledSelect } from '../shared/StyledSelect'
@@ -333,7 +333,7 @@ export const DialogueCombobox = forwardRef<DialogueComboboxRef, DialogueCombobox
               border: `1px solid ${theme.border.primary}`,
               borderRadius: '8px',
               backgroundColor: theme.background.panel,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+              boxShadow: `0 8px 24px ${redesignShadow.a35}`,
               zIndex: 1100,
               display: 'flex',
               flexDirection: 'column',

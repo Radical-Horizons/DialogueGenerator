@@ -1,0 +1,109 @@
+/**
+ * Réglages › Apparence (story 20.16) : chaque choix s'applique aussitôt sur `<html>` et
+ * s'enregistre seul ; aucun bouton Enregistrer.
+ */
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SettingsAppearanceSection } from './SettingsAppearanceSection'
+import { useAppearanceStore } from '../../store/appearanceStore'
+import { useAuthStore } from '../../store/authStore'
+import { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE } from '../../utils/appearance'
+import { settingsSaveLabel, type SettingsSaveState } from './settingsModel'
+
+const putUserSettingsNamespace = vi.hoisted(() => vi.fn())
+vi.mock('../../api/userSettings', () => ({
+  putUserSettingsNamespace,
+  getAllUserSettings: vi.fn().mockResolvedValue({}),
+  getUserSettingsNamespace: vi.fn().mockResolvedValue({}),
+}))
+
+const root = document.documentElement
+
+beforeEach(() => {
+  localStorage.clear()
+  putUserSettingsNamespace.mockReset()
+  putUserSettingsNamespace.mockResolvedValue({})
+  useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true } as never, isAuthenticated: true })
+  useAppearanceStore.setState({
+    appearance: { ...DEFAULT_APPEARANCE },
+    systemDark: true,
+    systemReducedMotion: false,
+    saveState: { status: 'idle' },
+  })
+})
+
+afterEach(() => {
+  for (const name of ['data-theme', 'data-motion', 'data-density']) root.removeAttribute(name)
+  root.removeAttribute('style')
+})
+
+describe('SettingsAppearanceSection', () => {
+  it('board `Reglages` sans Ambiance : thème, taille, mesure, densité, mouvement, aperçu ; pas de bouton Enregistrer', () => {
+    render(<SettingsAppearanceSection />)
+    const themes = within(screen.getByRole('radiogroup', { name: 'Thème' })).getAllByRole('radio')
+    expect(themes.map((t) => t.getAttribute('aria-label') ?? t.textContent)).toEqual(['Nuit', 'Papier', 'Suivre le système'])
+    expect(themes[0]).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('slider', { name: 'Taille des répliques' })).toHaveValue('19')
+    expect(screen.getByTestId('appearance-size-value')).toHaveTextContent('19 PX')
+    expect(within(screen.getByRole('radiogroup', { name: 'Mesure de lecture' })).getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      '64 CAR.',
+      '72 CAR.',
+      '80 CAR.',
+    ])
+    expect(screen.getByRole('radiogroup', { name: 'Densité' })).toBeInTheDocument()
+    expect(screen.getByTestId('appearance-motion-state')).toHaveTextContent('SYSTÈME : AUCUNE DEMANDE')
+    expect(screen.getByTestId('appearance-preview-summary')).toHaveTextContent('19 PX · 72 CAR. · CONFORTABLE')
+    expect(screen.queryByText(/Ambiance/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Enregistrer|Appliquer|Sauvegarder/ })).toBeNull()
+  })
+
+  it('choisir Papier : `data-theme="papier"` aussitôt, copie locale, puis compte ; « ENREGISTRÉ · hh:mm »', async () => {
+    const states: SettingsSaveState[] = []
+    render(<SettingsAppearanceSection onSaveStateChange={(state) => states.push(state)} />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Papier' }))
+    expect(root.getAttribute('data-theme')).toBe('papier')
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? '{}').theme).toBe('papier')
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe('saved'))
+    expect(settingsSaveLabel(states.at(-1)!)).toMatch(/^ENREGISTRÉ · \d\d:\d\d$/)
+    expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', { appearance: { ...DEFAULT_APPEARANCE, theme: 'papier' } })
+  })
+
+  it('PUT en échec : le réglage reste, « NON ENREGISTRÉ »', async () => {
+    putUserSettingsNamespace.mockRejectedValue(new Error('500'))
+    const states: SettingsSaveState[] = []
+    render(<SettingsAppearanceSection onSaveStateChange={(state) => states.push(state)} />)
+    fireEvent.click(screen.getByRole('radio', { name: '80 CAR.' }))
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe('error'))
+    expect(settingsSaveLabel(states.at(-1)!)).toMatch(/^NON ENREGISTRÉ/)
+    expect(screen.getByRole('radio', { name: '80 CAR.' })).toHaveAttribute('aria-checked', 'true')
+    expect(useAppearanceStore.getState().appearance.measure).toBe(80)
+  })
+
+  it('taille, densité, mouvement : variables et attributs posés sur <html>', () => {
+    render(<SettingsAppearanceSection />)
+    fireEvent.change(screen.getByRole('slider', { name: 'Taille des répliques' }), { target: { value: '22' } })
+    expect(root.style.getPropertyValue('--dg-reading-size')).toBe('22px')
+    expect(screen.getByTestId('appearance-preview-summary')).toHaveTextContent('22 PX · 72 CAR. · CONFORTABLE')
+    fireEvent.click(screen.getByRole('radio', { name: 'Compacte' }))
+    expect(root.getAttribute('data-density')).toBe('compact')
+    fireEvent.click(screen.getByRole('radio', { name: 'Toujours réduire' }))
+    expect(root.getAttribute('data-motion')).toBe('reduce')
+    expect(screen.getByTestId('appearance-motion-state')).toHaveTextContent('AUCUNE ANIMATION')
+  })
+
+  it('« Suivre le système » : la mention suit le système en direct', () => {
+    render(<SettingsAppearanceSection />)
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Thème' })).getByRole('radio', { name: /Suivre le système/ }))
+    act(() => useAppearanceStore.setState({ systemDark: false }))
+    expect(screen.getByTestId('appearance-system-hint')).toHaveTextContent('PAPIER EN CE MOMENT')
+    expect(screen.getByTestId('settings-appearance')).toHaveAttribute('data-effective-theme', 'papier')
+  })
+
+  it('invité : réglage appliqué et gardé en local, rien envoyé au compte', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest', is_active: true } as never, isAuthenticated: true })
+    render(<SettingsAppearanceSection />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Papier' }))
+    expect(root.getAttribute('data-theme')).toBe('papier')
+    expect(putUserSettingsNamespace).not.toHaveBeenCalled()
+  })
+})

@@ -17,6 +17,7 @@ import {
   redesignFocus,
   redesignFont,
   redesignHairline,
+  redesignShadow,
   redesignState,
   redesignSurface,
   redesignText,
@@ -311,7 +312,7 @@ function MoreFilters({ authors, compact }: { authors: readonly SceneHomeOption[]
             borderRadius: 8,
             border: `1px solid ${redesignHairline.chip}`,
             background: redesignSurface.panel,
-            boxShadow: '0 14px 34px rgba(0, 0, 0, 0.45)',
+            boxShadow: `0 14px 34px ${redesignShadow.a45}`,
           }}
         >
           <label style={panelLabel}>

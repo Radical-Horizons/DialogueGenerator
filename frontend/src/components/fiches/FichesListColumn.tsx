@@ -62,8 +62,8 @@ export function FichesListColumn({
             {`Filtrer les ${categoryPlural(category)}`}
           </span>
           <svg aria-hidden="true" width="13" height="13" viewBox="0 0 13 13" style={{ position: 'absolute', left: 10, top: 9 }}>
-            <circle cx="5.5" cy="5.5" r="4.25" fill="none" stroke="#8a8a95" strokeWidth="1.3" />
-            <line x1="8.7" y1="8.7" x2="12" y2="12" stroke="#8a8a95" strokeWidth="1.3" strokeLinecap="round" />
+            <circle cx="5.5" cy="5.5" r="4.25" fill="none" stroke={redesignText.muted} strokeWidth="1.3" />
+            <line x1="8.7" y1="8.7" x2="12" y2="12" stroke={redesignText.muted} strokeWidth="1.3" strokeLinecap="round" />
           </svg>
           <input
             type="search"

@@ -26,6 +26,7 @@ import type { SettingsSaveState } from '../settings/settingsModel'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
 import { VoiceEditor } from './VoiceEditor'
 import { duplicatedVoiceName, groupVoices, type VoiceSelection } from './profilesModel'
+import { theme } from '../../theme'
 
 export const NEW_VOICE_NAME = 'Nouvelle voix'
 export const VOICES_EMPTY_TEXT = 'Choisissez une voix pour la lire ou la modifier.'
@@ -186,7 +187,7 @@ export function VoicesSection({ readOnly, stacked, onSaveStateChange }: VoicesSe
               width: '100%',
               border: 'none',
               background: redesignAccent.fill,
-              color: '#ffffff',
+              color: theme.button.primary.color,
               fontWeight: 500,
               cursor: busy ? 'progress' : 'pointer',
             }}

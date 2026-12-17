@@ -55,6 +55,7 @@ import { registerRewriteFallback, rewriteFieldWithin } from '../rewrite/rewriteR
 import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
 import { useRewriteAvailable } from '../rewrite/useRewriteAvailable'
 import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
+import { theme } from '../../../theme'
 
 export interface SceneLotReviewProps {
   /** « Revenir au script » et ÉCHAP. */
@@ -333,7 +334,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
             gap: 9,
             padding: '9px 40px',
             borderBottom: `1px solid ${redesignHairline.standard}`,
-            background: phase === 'interrupted' ? 'rgba(245, 166, 35, 0.06)' : 'transparent',
+            background: phase === 'interrupted' ? redesignState.pendingTint : 'transparent',
           }}
         >
           <span aria-hidden="true" style={{ width: 6, height: 6, flex: 'none', borderRadius: 99, background: lotColor }} />
@@ -476,7 +477,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
                   border: 'none',
                   padding: '0 14px',
                   background: redesignAccent.fill,
-                  color: '#ffffff',
+                  color: theme.button.primary.color,
                   fontSize: '13px',
                   fontWeight: 600,
                   opacity: busy || current.status !== 'pending' ? 0.55 : 1,
@@ -765,7 +766,7 @@ function ReviewItem({
             label={`Réplique de ${speaker || 'locuteur à préciser'}`}
           />
         ) : (
-          <p style={{ margin: 0, fontFamily: redesignFont.serif, fontSize: '19px', lineHeight: 1.6, color: redesignText.dialogue }}>
+          <p style={{ margin: 0, fontFamily: redesignFont.serif, fontSize: 'var(--dg-reading-size, 19px)', lineHeight: 'var(--dg-reading-line, 1.6)', color: redesignText.dialogue }}>
             <DialogueLineText text={typeof shown.line === 'string' ? shown.line : ''} />
           </p>
         )}

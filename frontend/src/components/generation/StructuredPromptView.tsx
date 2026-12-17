@@ -130,7 +130,7 @@ function AccordionSection({
           alignItems: 'baseline',
           gap: '10px',
           fontSize: '12.5px',
-          transition: 'color 0.15s',
+          transition: 'color var(--dg-motion-fast, 100ms)',
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.color = theme.text.primary

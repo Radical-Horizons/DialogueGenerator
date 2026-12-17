@@ -14,6 +14,7 @@ import { InfoIcon } from '../shared/Tooltip'
 import { remSize } from '../../theme/uiTypography'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 type Phase = 'loading' | 'preview' | 'report'
 
@@ -178,7 +179,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
         position: 'fixed',
         inset: 0,
         zIndex: 12000,
-        backgroundColor: 'rgba(0,0,0,0.55)',
+        backgroundColor: redesignBackdrop.a55,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -196,7 +197,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
           borderRadius: 8,
           border: `1px solid ${theme.border.primary}`,
           padding: isNarrow ? '0.85rem' : '1rem',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+          boxShadow: `0 8px 32px ${redesignShadow.a35}`,
         }}
         ref={panelRef}
       >

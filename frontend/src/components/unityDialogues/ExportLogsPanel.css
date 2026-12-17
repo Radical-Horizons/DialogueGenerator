@@ -8,7 +8,7 @@
   padding: 14px;
   height: 100%;
   overflow: auto;
-  color: #dcdce4;
+  color: var(--dg-text-body);
   font-size: 12.5px;
 }
 
@@ -17,11 +17,11 @@
 .elp__empty {
   margin: 0;
   padding: 14px;
-  color: #9a9aa4;
+  color: var(--dg-text-secondary);
 }
 
 .elp--error {
-  color: #ff6b6b;
+  color: var(--dg-state-error);
 }
 
 .elp__header {
@@ -36,20 +36,20 @@
   flex: 1;
   font-size: 15px;
   font-weight: 600;
-  color: #f2f2f5;
+  color: var(--dg-text-strong);
 }
 
 .elp__close {
   border: none;
   background: transparent;
-  color: #9a9aa4;
+  color: var(--dg-text-secondary);
   font-size: 20px;
   cursor: pointer;
   line-height: 1;
 }
 
 .elp__close:hover {
-  color: #f2f2f5;
+  color: var(--dg-text-strong);
 }
 
 .elp__summary {
@@ -57,7 +57,7 @@
   font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: #9a9aa4;
+  color: var(--dg-text-secondary);
 }
 
 .elp__toolbar {
@@ -75,7 +75,7 @@
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #84848f;
+  color: var(--dg-text-label);
 }
 
 .elp__export-actions {
@@ -88,9 +88,9 @@
 .elp__export-actions button,
 .elp__detail > button {
   background: transparent;
-  border: 1px solid #2e2e36;
+  border: 1px solid var(--dg-control-border);
   border-radius: 6px;
-  color: #dcdce4;
+  color: var(--dg-text-body);
   font-size: 12px;
   padding: 5px 9px;
   cursor: pointer;
@@ -98,15 +98,15 @@
 
 .elp__export-actions button:hover,
 .elp__detail > button:hover {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: #3d3d46;
+  background: var(--dg-ui-button-default-hover-background);
+  border-color: var(--dg-ui-button-default-hover-border);
 }
 
 .elp__list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--dg-hairline-standard);
 }
 
 .elp__row {
@@ -118,22 +118,22 @@
   text-align: left;
   padding: 9px 5px;
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--dg-hairline-standard);
   border-radius: 0;
   background: transparent;
-  color: #d5d5dd;
+  color: var(--dg-text-row);
   cursor: pointer;
   font-size: 12.5px;
 }
 
 .elp__row:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--dg-hairline-row-hover);
 }
 
 .elp__row--selected,
 .elp__row--selected:hover {
-  background: rgba(79, 127, 255, 0.08);
-  box-shadow: inset 2px 0 0 #4f7fff;
+  background: var(--dg-accent-selected-bg);
+  box-shadow: inset 2px 0 0 var(--dg-accent-base);
 }
 
 .elp__date,
@@ -147,7 +147,7 @@
 
 .elp__date,
 .elp__size {
-  color: #9a9aa4;
+  color: var(--dg-text-secondary);
   white-space: nowrap;
 }
 
@@ -173,7 +173,7 @@
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #9a9aa4;
+  color: var(--dg-text-secondary);
 }
 
 .elp__badge::before {
@@ -186,15 +186,15 @@
 }
 
 .elp__badge--success::before {
-  background-color: #27ae60;
+  background-color: var(--dg-state-ok);
 }
 
 .elp__badge--failure {
-  color: #ff6b6b;
+  color: var(--dg-state-error);
 }
 
 .elp__detail {
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--dg-hairline-strong);
   padding-top: 14px;
 }
 
@@ -205,7 +205,7 @@
   font-weight: 400;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #84848f;
+  color: var(--dg-text-label);
 }
 
 .elp__detail dl {
@@ -221,13 +221,13 @@
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #84848f;
+  color: var(--dg-text-label);
   align-self: baseline;
 }
 
 .elp__detail dd {
   margin: 0;
-  color: #dcdce4;
+  color: var(--dg-text-body);
   overflow-wrap: anywhere;
 }
 

@@ -13,7 +13,7 @@ const ACCORDION_STYLES = `
   .context-panel-accordion-section > summary .context-panel-chevron {
     display: inline-flex;
     flex-shrink: 0;
-    transition: transform 0.15s ease;
+    transition: transform var(--dg-motion-fast, 100ms) ease;
     transform: rotate(0deg);
   }
   .context-panel-accordion-section[open] > summary .context-panel-chevron {

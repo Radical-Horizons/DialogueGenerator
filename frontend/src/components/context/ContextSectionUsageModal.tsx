@@ -7,6 +7,7 @@ import { remSize } from '../../theme/uiTypography'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { buildHighlightRanges, type TextRange } from '../../utils/textHighlightRanges'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface ContextSectionUsageModalProps {
   open: boolean
@@ -81,7 +82,7 @@ export function ContextSectionUsageModal({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0,0,0,0.45)',
+        backgroundColor: redesignBackdrop.a45,
         zIndex: 10020,
         display: 'flex',
         alignItems: 'center',
@@ -104,7 +105,7 @@ export function ContextSectionUsageModal({
           overflow: 'auto',
           borderRadius: 8,
           border: `1px solid ${theme.border.primary}`,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+          boxShadow: `0 8px 24px ${redesignShadow.a20}`,
           padding: isNarrow ? '0.85rem' : '1rem 1.25rem',
         }}
         onClick={(e) => e.stopPropagation()}

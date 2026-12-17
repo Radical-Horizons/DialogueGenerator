@@ -298,7 +298,7 @@ export function ContextDetail({ item, historyCategoryStem }: ContextDetailProps)
                 aria-expanded={expandedKeys.has('Propriétés')}
                 aria-controls="context-detail-proprietes"
               >
-                <span style={{ transform: expandedKeys.has('Propriétés') ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform 0.15s' }} aria-hidden>
+                <span style={{ transform: expandedKeys.has('Propriétés') ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform var(--dg-motion-fast, 100ms)' }} aria-hidden>
                   ▶
                 </span>
                 {proprietesLabel}
@@ -379,7 +379,7 @@ export function ContextDetail({ item, historyCategoryStem }: ContextDetailProps)
                   aria-expanded={isExpanded}
                   aria-controls={regionId}
                 >
-                  <span style={{ transform: isExpanded ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform 0.15s' }} aria-hidden>
+                  <span style={{ transform: isExpanded ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform var(--dg-motion-fast, 100ms)' }} aria-hidden>
                     ▶
                   </span>
                   {chunk.title}
@@ -445,7 +445,7 @@ export function ContextDetail({ item, historyCategoryStem }: ContextDetailProps)
                   aria-expanded={isExpanded}
                   aria-controls={regionId}
                 >
-                  <span style={{ transform: isExpanded ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform 0.15s' }} aria-hidden>
+                  <span style={{ transform: isExpanded ? 'rotate(90deg)' : 'none', display: 'inline-block', transition: 'transform var(--dg-motion-fast, 100ms)' }} aria-hidden>
                     ▶
                   </span>
                   {sectionLabel}

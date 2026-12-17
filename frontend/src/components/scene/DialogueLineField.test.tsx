@@ -487,14 +487,14 @@ describe('DialogueLineField — hôtes de la scène (story 18.5b)', () => {
     expect(screen.getByTestId('dialogue-line-read').style.boxShadow).toBe('')
   })
 
-  it('variante Script : 19 px, interligne 1,6, en lecture comme en écriture', () => {
+  it('variante Script : taille et interligne de l’apparence (19 px, 1,6 par défaut), en lecture comme en écriture', () => {
     renderField({ variant: 'script' })
     const read = screen.getByTestId('dialogue-line-read')
-    expect(read.style.fontSize).toBe('19px')
-    expect(read.style.lineHeight).toBe('1.6')
+    expect(read.style.fontSize).toBe('var(--dg-reading-size, 19px)')
+    expect(read.style.lineHeight).toBe('var(--dg-reading-line, 1.6)')
     clickInSegment('speech', 0)
-    expect(field().style.fontSize).toBe('19px')
-    expect(field().style.lineHeight).toBe('1.6')
+    expect(field().style.fontSize).toBe('var(--dg-reading-size, 19px)')
+    expect(field().style.lineHeight).toBe('var(--dg-reading-line, 1.6)')
   })
 
   it('demande d’édition acceptée : champ monté, curseur en fin, demande consommée', () => {

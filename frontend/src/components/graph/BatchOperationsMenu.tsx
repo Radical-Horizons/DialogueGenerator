@@ -9,6 +9,7 @@ import {
   GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
 } from './graphToolbarConstants'
 import { Badge } from '../shared'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 const PRESET_TAGS = ['À réviser', 'Validé', 'Brouillon', 'À relire'] as const
 
@@ -107,7 +108,7 @@ export function BatchOperationsMenu({
                 borderRadius: '6px',
                 backgroundColor: theme.input.background,
                 color: theme.input.color,
-                boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+                boxShadow: `0 4px 12px ${redesignShadow.a20}`,
                 zIndex: GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
               }}
             >

@@ -4,7 +4,8 @@
 import { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
-import { redesignDisclosureArrow } from '../../theme/redesignTokens'
+import { redesignDisclosureArrow, redesignShadow } from '../../theme/redesignTokens'
+import { scrollBehavior } from '../../utils/appearance'
 
 export interface ComboboxOption {
   value: string
@@ -206,7 +207,7 @@ export function Combobox({
       if (items[highlightedIndex]) {
         items[highlightedIndex].scrollIntoView({
           block: 'nearest',
-          behavior: 'smooth',
+          behavior: scrollBehavior(),
         })
       }
     }
@@ -302,7 +303,7 @@ export function Combobox({
               lineHeight: 1,
               color: theme.text.secondary,
               transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 0.2s',
+              transition: 'transform var(--dg-motion-base, 160ms)',
             }}
           >
             ▼
@@ -324,7 +325,7 @@ export function Combobox({
               backgroundColor: theme.background.panel,
               border: `1px solid ${theme.border.primary}`,
               borderRadius: '4px',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+              boxShadow: `0 4px 12px ${redesignShadow.a30}`,
               zIndex: 12000,
               maxHeight: '300px',
               overflow: 'hidden',

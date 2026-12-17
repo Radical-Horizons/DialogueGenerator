@@ -1,6 +1,8 @@
 /**
  * Libellés du tiroir Discussion et de « Pourquoi ? » (story 20.21, board `Discussion`), réunis ici.
  */
+import { redesignHairline } from '../../../theme/redesignTokens'
+
 export const DISCUSSION_DRAWER_ID = 'discussion'
 
 export const DISCUSSION_LABELS = {
@@ -102,4 +104,4 @@ export function tokensEstimateLabel(value: number): string {
 }
 
 /** Fond des bulles de question et du résumé de réflexion (`raised2` du board). */
-export const RAISED = 'rgba(255, 255, 255, 0.05)'
+export const RAISED = redesignHairline.subtle

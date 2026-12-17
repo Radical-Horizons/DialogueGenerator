@@ -5,6 +5,7 @@
  */
 import { useId, useRef, type ReactNode } from 'react'
 import {
+  redesignBackdrop,
   redesignFont,
   redesignHairline,
   redesignRadius,
@@ -63,7 +64,7 @@ export function SceneDrawerModal({
         position: 'fixed',
         inset: 0,
         zIndex: 12000,
-        background: 'rgba(0, 0, 0, 0.55)',
+        background: redesignBackdrop.a55,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

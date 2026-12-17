@@ -3,7 +3,7 @@
  */
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { theme } from '../../theme'
-import { redesignDisclosureArrow } from '../../theme/redesignTokens'
+import { redesignDisclosureArrow, redesignShadow } from '../../theme/redesignTokens'
 import { generationPanelChrome } from '../../theme/responsiveChrome'
 
 export interface SelectOption {
@@ -162,7 +162,7 @@ export function Select({
               lineHeight: 1,
               color: theme.text.secondary,
               transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 0.2s',
+              transition: 'transform var(--dg-motion-base, 160ms)',
             }}
           >
             ▼
@@ -181,7 +181,7 @@ export function Select({
             backgroundColor: theme.background.panel,
             border: `1px solid ${theme.border.primary}`,
             borderRadius: '4px',
-            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+            boxShadow: `0 4px 6px ${redesignShadow.a10}`,
             zIndex: 1000,
             maxHeight: '300px',
             overflow: 'hidden',

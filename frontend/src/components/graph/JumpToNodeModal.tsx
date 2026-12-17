@@ -7,6 +7,8 @@ import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
+import { scrollBehavior } from '../../utils/appearance'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 const DEBOUNCE_MS = 200
 
@@ -66,7 +68,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
     const nodeId = suggestions[highlightedIndex]?.id ?? suggestions[0]?.id
     const el = listRef.current?.querySelector<HTMLElement>(`#jump-option-${nodeId}`)
     if (typeof el?.scrollIntoView === 'function') {
-      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
     }
   }, [suggestions, highlightedIndex])
 
@@ -157,7 +159,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: redesignBackdrop.a50,
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'center',
@@ -175,7 +177,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
           padding: isNarrow ? '0.85rem' : '1rem 1.25rem',
           minWidth: isNarrow ? 'unset' : '320px',
           maxWidth: '90vw',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+          boxShadow: `0 4px 20px ${redesignShadow.a30}`,
           border: `1px solid ${theme.border.primary}`,
         }}
         onClick={(e) => e.stopPropagation()}

@@ -18,7 +18,7 @@ import {
   type SyntheticEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { redesignFont, redesignNodeBorder, redesignRadius, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import { redesignFont, redesignNodeBorder, redesignRadius, redesignShadow, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { isStoreUndoField, isStoreUndoShortcut, STORE_UNDO_ATTRIBUTE } from '../../../hooks/useKeyboardShortcuts'
 import { mechanicsLinkButtonStyle } from './mechanicChipsModel'
 
@@ -266,7 +266,7 @@ export function AnchoredMechanicsPopover({
         background: redesignSurface.node,
         border: `1px solid ${redesignNodeBorder.strong}`,
         borderRadius: redesignRadius.node,
-        boxShadow: '0 2px 10px rgba(0,0,0,0.4), 0 18px 40px rgba(0,0,0,0.45)',
+        boxShadow: `0 2px 10px ${redesignShadow.a40}, 0 18px 40px ${redesignShadow.a45}`,
         fontFamily: redesignFont.sans,
         color: redesignText.body,
         textAlign: 'left',

@@ -285,7 +285,7 @@ export function Tabs({
                   }),
               cursor: tab.disabled ? 'not-allowed' : 'pointer',
               opacity: tab.disabled ? 0.5 : 1,
-              transition: 'background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease',
+              transition: 'background-color var(--dg-motion-base, 160ms) ease, color var(--dg-motion-base, 160ms) ease, box-shadow var(--dg-motion-base, 160ms) ease',
             }}
             onMouseEnter={(e) => {
               if (tab.disabled) return

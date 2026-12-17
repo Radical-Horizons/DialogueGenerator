@@ -156,6 +156,7 @@ export function ScriptBlock({
   readOnly,
   speakerOf,
   reviewMargin = false,
+  dimmed = false,
 }: {
   block: ScriptBlockModel
   speakerColor: string
@@ -172,6 +173,8 @@ export function ScriptBlock({
   speakerOf?: (nodeId: string) => unknown
   /** Notes de relecture en marge (dès 1280 px, story 20.14 lot B). */
   reviewMargin?: boolean
+  /** Mode Focus (story 20.16) : bloc hors focus, à 0,5. */
+  dimmed?: boolean
 }) {
   const { node, title, link, stepIndex, step } = block
   const ownArticleRef = useRef<HTMLElement | null>(null)
@@ -256,7 +259,14 @@ export function ScriptBlock({
           onBoundary: (backwards) => onChainBoundary?.(backwards) ?? false,
         })
       }
-      style={{ scrollMarginTop: 34, outline: 'none', position: 'relative' }}
+      data-focus-dimmed={dimmed ? '' : undefined}
+      style={{
+        scrollMarginTop: 34,
+        outline: 'none',
+        position: 'relative',
+        opacity: dimmed ? 0.5 : 1,
+        transition: 'opacity var(--dg-motion-base, 160ms) ease-out',
+      }}
     >
       {reviewMargin && <ScriptReviewNotes nodeId={node.id} articleRef={ownArticleRef} readOnly={readOnly} />}
       {link && (
@@ -264,7 +274,7 @@ export function ScriptBlock({
           <ScriptLinkLine text={link} />
         </div>
       )}
-      <div style={{ marginBottom: 11 }}>
+      <div style={{ marginBottom: 'var(--dg-reading-gap-sm, 11px)' }}>
         <ScriptSpeakerHeader
           speaker={
             inGraph ? (

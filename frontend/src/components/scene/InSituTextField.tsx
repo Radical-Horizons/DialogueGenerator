@@ -123,8 +123,9 @@ const choiceBoxStyle: CSSProperties = {
 
 const variantStyle: Record<InSituTextVariant, CSSProperties> = {
   card: lineBoxStyle,
-  // Bloc de script (board `Main`) : même corps que sa lecture.
-  script: { ...lineBoxStyle, fontSize: '19px', lineHeight: 1.6 },
+  // Bloc de script (board `Main`) : même corps que sa lecture ; taille et interligne de
+  // l'apparence (story 20.16), 19 px et 1,6 par défaut.
+  script: { ...lineBoxStyle, fontSize: 'var(--dg-reading-size, 19px)', lineHeight: 'var(--dg-reading-line, 1.6)' },
   choiceCard: { ...choiceBoxStyle, fontSize: '13.5px', lineHeight: 1.5 },
   choiceScript: { ...choiceBoxStyle, fontSize: '15px', lineHeight: 1.55 },
   cardTech: { ...choiceBoxStyle, fontSize: '12.5px', lineHeight: '19px', color: redesignText.muted },
@@ -147,11 +148,11 @@ const clampStyle = (lines: number): CSSProperties => ({
   whiteSpace: 'normal',
 })
 
-/** Didascalies du bloc de script en lecture : sans-serif 15 px, comme avant le champ. */
+/** Didascalies du bloc de script en lecture : sans-serif, 15 px à la taille par défaut (story 20.16). */
 const scriptNarrationStyle: CSSProperties = {
   margin: '3px 0',
   fontFamily: redesignFont.sans,
-  fontSize: '15px',
+  fontSize: 'var(--dg-reading-direction-size, 15px)',
 }
 
 const hintStyle: CSSProperties = {

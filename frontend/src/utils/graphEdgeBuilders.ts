@@ -9,7 +9,7 @@
  */
 import type { Edge } from 'reactflow'
 import { theme } from '../theme'
-import { redesignAccent, redesignGraphEdge } from '../theme/redesignTokens'
+import { redesignAccent, redesignGraphEdge, redesignOutcome } from '../theme/redesignTokens'
 
 /** Longueur max du label affiché sur les edges de choix. */
 export const CHOICE_LABEL_MAX_LENGTH = 30
@@ -30,10 +30,10 @@ export const NEXT_EDGE_COLOR = EDGE_NEUTRAL_COLOR
  * aux libellés colorés du TestNode (`É. CRIT`, `ÉCHEC`, `RÉUSSITE`, `R. CRIT`).
  */
 export const TEST_RESULT_EDGE_COLORS = {
-  criticalFailure: '#C0392B',
-  failure: '#E74C3C',
-  success: '#27AE60',
-  criticalSuccess: '#0088FF',
+  criticalFailure: redesignOutcome.criticalFailure,
+  failure: redesignOutcome.failure,
+  success: redesignOutcome.success,
+  criticalSuccess: redesignOutcome.criticalSuccess,
 } as const
 
 /** Config des 4 résultats de test (TestNode → nœud de résultat). */

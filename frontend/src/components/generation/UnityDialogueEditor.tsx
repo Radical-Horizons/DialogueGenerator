@@ -52,6 +52,7 @@ import {
   documentIdWithNumericSuffix,
   isCanonicalRevisionConflict,
 } from '../../utils/documentIdFromTitle'
+import { scrollBehavior } from '../../utils/appearance'
 
 export interface UnityDialogueEditorProps {
   json_content: string
@@ -280,7 +281,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
       `[data-validation-field="${focusTarget.nodeId}::${focusTarget.field}"]`,
     )
     if (!(el instanceof HTMLElement)) return
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
     el.querySelector<HTMLElement>('input')?.focus()
   }, [focusTarget])
 
@@ -297,7 +298,7 @@ export const UnityDialogueEditor = memo(forwardRef<UnityDialogueEditorHandle, Un
     )
     if (!(el instanceof HTMLElement)) return
     appliedFocusNodeRef.current = focusNodeId
-    el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    el.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
     const focusable =
       el.querySelector<HTMLElement>('textarea, input, select, button') ?? el
     focusable.focus()

@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { useState } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
+import { useSceneFocusStore } from '../shell/useSceneFocus'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
@@ -119,7 +120,17 @@ async function loadDoc(doc: unknown = DOC) {
 
 const openInGraph = vi.fn()
 
-function Harness({ tier, loaded = true, replyCount = 4 }: { tier: SceneTier; loaded?: boolean; replyCount?: number }) {
+function Harness({
+  tier,
+  loaded = true,
+  replyCount = 4,
+  focusActive = false,
+}: {
+  tier: SceneTier
+  loaded?: boolean
+  replyCount?: number
+  focusActive?: boolean
+}) {
   const [crumb, setCrumb] = useState<HTMLDivElement | null>(null)
   const [tools, setTools] = useState<HTMLDivElement | null>(null)
   const props: ScriptViewProps = {
@@ -130,6 +141,7 @@ function Harness({ tier, loaded = true, replyCount = 4 }: { tier: SceneTier; loa
     crumbSlot: crumb,
     threadSlot: tools,
     onOpenInGraph: openInGraph,
+    focusActive,
   }
   return (
     <>
@@ -140,7 +152,10 @@ function Harness({ tier, loaded = true, replyCount = 4 }: { tier: SceneTier; loa
   )
 }
 
-function renderScript(tier: SceneTier = 'wide', extra: { loaded?: boolean; replyCount?: number } = {}) {
+function renderScript(
+  tier: SceneTier = 'wide',
+  extra: { loaded?: boolean; replyCount?: number; focusActive?: boolean } = {},
+) {
   return render(
     <MemoryRouter>
       <Harness tier={tier} {...extra} />
@@ -774,8 +789,9 @@ describe('ScriptView — écrire dans le bloc (story 18.5b)', () => {
 
     const field = within(success).getByRole('textbox', { name: 'Réplique de Grish' })
     expect(field).toHaveFocus()
-    expect(field.style.fontSize).toBe('19px')
-    expect(field.style.lineHeight).toBe('1.6')
+    // Taille et interligne de l'apparence (story 20.16), 19 px et 1,6 par défaut.
+    expect(field.style.fontSize).toBe('var(--dg-reading-size, 19px)')
+    expect(field.style.lineHeight).toBe('var(--dg-reading-line, 1.6)')
     expect(within(success).getByText('EN ÉCRITURE')).toBeInTheDocument()
     expect(within(success).queryByText('VALIDÉ')).toBeNull()
 
@@ -792,7 +808,7 @@ describe('ScriptView — écrire dans le bloc (story 18.5b)', () => {
     await loadDoc()
     renderScript()
     const narration = within(block('Réplique Ouverture de Grish')).getByText('Il incline sa masse.')
-    expect(narration.style.fontSize).toBe('15px')
+    expect(narration.style.fontSize).toBe('var(--dg-reading-direction-size, 15px)')
   })
 
   it('CTRL+CLIC garde « ouvrir dans le graphe » et ne monte aucun champ', async () => {
@@ -1753,3 +1769,55 @@ describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21
   })
 })
 
+
+describe('ScriptView en mode Focus (story 20.16)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useSceneFocusStore.setState({ active: true, block: null })
+    setWriter()
+  })
+
+  afterEach(() => {
+    useSceneFocusStore.setState({ active: false, block: null })
+    vi.clearAllMocks()
+  })
+
+  const slotWrapper = () => screen.getByRole('region', { name: 'Suite à écrire' }).parentElement as HTMLElement
+
+  it('fil masqué ; la suite vide en cours à 1, les blocs hors focus à 0,5', async () => {
+    await loadDoc()
+    renderScript('wide', { focusActive: true })
+    expect(screen.queryByRole('complementary', { name: 'Fil de la lecture' })).toBeNull()
+    expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '0.5' })
+    expect(block('Réplique Réussite de Grish')).toHaveStyle({ opacity: '0.5' })
+    expect(slotWrapper()).toHaveStyle({ opacity: '1' })
+  })
+
+  it('clic dans un bloc atténué : ce bloc revient à 1, les autres restent à 0,5', async () => {
+    await loadDoc()
+    renderScript('wide', { focusActive: true })
+    fireEvent.pointerDown(within(block('Réplique Ouverture de Grish')).getByText('PJ — 3 RÉPONSES'))
+    expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '1' })
+    expect(block('Réplique Réussite de Grish')).toHaveStyle({ opacity: '0.5' })
+    expect(slotWrapper()).toHaveStyle({ opacity: '0.5' })
+  })
+
+  it('focus clavier dans un bloc : ce bloc devient le bloc en focus', async () => {
+    await loadDoc()
+    renderScript('wide', { focusActive: true })
+    const success = block('Réplique Réussite de Grish')
+    act(() => within(success).getAllByRole('button')[0].focus())
+    expect(success).toHaveStyle({ opacity: '1' })
+    expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '0.5' })
+  })
+
+  it('hors Focus : aucun bloc atténué, le fil revient', async () => {
+    await loadDoc()
+    renderScript('wide')
+    expect(screen.getByRole('complementary', { name: 'Fil de la lecture' })).toBeInTheDocument()
+    expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '1' })
+    expect(screen.queryAllByRole('article').some((a) => a.hasAttribute('data-focus-dimmed'))).toBe(false)
+  })
+})

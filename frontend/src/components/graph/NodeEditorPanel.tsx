@@ -79,6 +79,7 @@ import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../..
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
 import { graphGenerationSettings } from '../../utils/graphGenerationSettings'
 import { enterCreatedTextCard } from './enterTextCard'
+import { scrollBehavior } from '../../utils/appearance'
 
 /** Texte du nœud lu dans le store : il s'écrit dans la scène, jamais ici (A14). */
 function SceneTextView({
@@ -242,7 +243,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
       `[data-validation-field="${first.nodeId}::${first.field}"]`,
     )
     if (!(el instanceof HTMLElement)) return
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
     const focusable = el.querySelector<HTMLElement>('input, textarea, select')
     focusable?.focus()
   }, [firstValidationFieldError, selectedNodeId, listsReady])

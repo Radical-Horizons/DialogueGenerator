@@ -23,6 +23,7 @@ import {
   resolveCatalogToken,
   type AttributeSkillTestField,
 } from '../../utils/attributeSkillTest'
+import { scrollBehavior } from '../../utils/appearance'
 
 export interface AttributeSkillTestEditorProps {
   value: string | undefined
@@ -136,17 +137,17 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
     if (!autoFocus) return
     if (fieldErrors.attribute || apiFieldHint.attribute) {
       attributeRef.current?.focus()
-      attributeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      attributeRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
       return
     }
     if (fieldErrors.skill || apiFieldHint.skill || apiErrorMessage) {
       skillRef.current?.focus()
-      skillRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      skillRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
       return
     }
     if (fieldErrors.dc || apiFieldHint.dc) {
       dcRef.current?.focus()
-      dcRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      dcRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
     }
   }, [
     autoFocus,

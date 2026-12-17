@@ -8,6 +8,7 @@ import type { NodeType } from '../../store/types/graphState'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { applyNodeFilters } from './graphFilterUtils'
 import { theme } from '../../theme'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 const NODE_TYPE_LABELS: Record<NodeType, string> = {
   dialogue: 'Dialogue',
@@ -110,7 +111,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: redesignBackdrop.a50,
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'center',
@@ -130,7 +131,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
           padding: '1rem 1.25rem',
           minWidth: '280px',
           maxWidth: '90vw',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+          boxShadow: `0 4px 20px ${redesignShadow.a30}`,
           border: `1px solid ${theme.border.primary}`,
         }}
         onClick={(e) => e.stopPropagation()}

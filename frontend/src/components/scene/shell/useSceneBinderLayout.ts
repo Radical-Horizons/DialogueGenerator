@@ -2,8 +2,8 @@
  * Disposition du classeur d'une scène (story 20.5, lot D ; README § 12) : ouvert (252 px) à
  * partir de 1280 px, rail (48 px) entre 1024 et 1280, tiroir en dessous. Le repli à la main
  * se mémorise au-dessus de 1280 ; en dessous, ouvrir le rail ne vaut que pour la session et se
- * perd au changement de palier. CTRL+\ replie classeur et fiche jusqu'au second appui (mode
- * Focus provisoire, jusqu'à 20.16).
+ * perd au changement de palier. En mode Focus (`useSceneFocus`, story 20.16), le classeur est
+ * masqué, tiroir compris, sans toucher au repli mémorisé.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
@@ -16,7 +16,7 @@ export const SCENE_TABLET_QUERY = '(min-width: 768px)'
 
 /** `wide` ≥ 1280 · `medium` 1024–1280 · `narrow` < 1024. */
 export type SceneTier = 'wide' | 'medium' | 'narrow'
-export type SceneBinderMode = 'open' | 'rail' | 'drawer'
+export type SceneBinderMode = 'open' | 'rail' | 'drawer' | 'hidden'
 
 function readCollapsed(): boolean {
   try {
@@ -35,15 +35,6 @@ function writeCollapsed(collapsed: boolean): void {
   }
 }
 
-/**
- * CTRL+\ sur la touche physique (sur AZERTY le caractère `\` demande ALTGR) ; le caractère
- * suffit quand l'événement ne porte pas de code (clavier virtuel, événement synthétique).
- */
-export function isFocusShortcut(event: KeyboardEvent): boolean {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false
-  return event.code === 'Backslash' || (!event.code && event.key === '\\')
-}
-
 export interface SceneBinderLayout {
   tier: SceneTier
   /** < 768 px : en-tête, barre d'état et barre de vue réduites. */
@@ -51,14 +42,12 @@ export interface SceneBinderLayout {
   binderMode: SceneBinderMode
   /** Tiroir (< 1024) ouvert. */
   drawerOpen: boolean
-  sheetHidden: boolean
   openBinder: () => void
   collapseBinder: () => void
   closeDrawer: () => void
-  toggleFocus: () => void
 }
 
-export function useSceneBinderLayout(): SceneBinderLayout {
+export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
   const wide = useMediaQuery(SCENE_WIDE_QUERY)
   const medium = useMediaQuery(SCENE_MEDIUM_QUERY)
   const tablet = useMediaQuery(SCENE_TABLET_QUERY)
@@ -67,8 +56,6 @@ export function useSceneBinderLayout(): SceneBinderLayout {
   const [wideCollapsed, setWideCollapsed] = useState(readCollapsed)
   const [mediumOpen, setMediumOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [focusBinder, setFocusBinder] = useState(false)
-  const [sheetHidden, setSheetHidden] = useState(false)
 
   // Ce qui s'ouvre sous 1280 px ne vaut que pour le palier où on l'a ouvert.
   useEffect(() => {
@@ -76,10 +63,7 @@ export function useSceneBinderLayout(): SceneBinderLayout {
     setDrawerOpen(false)
   }, [tier])
 
-  // Rouvrir le classeur sort entièrement du mode Focus : la fiche n'a pas d'autre bouton pour revenir.
   const openBinder = useCallback(() => {
-    setFocusBinder(false)
-    setSheetHidden(false)
     if (tier === 'wide') {
       setWideCollapsed(false)
       writeCollapsed(false)
@@ -103,16 +87,9 @@ export function useSceneBinderLayout(): SceneBinderLayout {
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
-  const focusActive = focusBinder || sheetHidden
-  const toggleFocus = useCallback(() => {
-    const next = !focusActive
-    setFocusBinder(next)
-    setSheetHidden(next)
-  }, [focusActive])
-
   let binderMode: SceneBinderMode
-  if (tier === 'narrow') binderMode = 'drawer'
-  else if (focusBinder) binderMode = 'rail'
+  if (focusActive) binderMode = 'hidden'
+  else if (tier === 'narrow') binderMode = 'drawer'
   else if (tier === 'wide') binderMode = wideCollapsed ? 'rail' : 'open'
   else binderMode = mediumOpen ? 'open' : 'rail'
 
@@ -120,11 +97,9 @@ export function useSceneBinderLayout(): SceneBinderLayout {
     tier,
     compact: !tablet,
     binderMode,
-    drawerOpen: tier === 'narrow' && drawerOpen && !focusBinder,
-    sheetHidden,
+    drawerOpen: tier === 'narrow' && drawerOpen && !focusActive,
     openBinder,
     collapseBinder,
     closeDrawer,
-    toggleFocus,
   }
 }

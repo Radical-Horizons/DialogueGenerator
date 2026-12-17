@@ -36,7 +36,9 @@ describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
     expect(labels).toContain('CTRL+\\')
     expect(screen.getByText('Nouvelle scène')).toBeInTheDocument()
     expect(
-      screen.getByText('Scène : mode focus (classeur et fiche repliés) ; sections Éditer et Graphe : mode écriture'),
+      screen.getByText(
+        'Scène : mode focus (classeur, fiche et fil masqués, en-tête atténué) ; sections Éditer et Graphe : mode écriture',
+      ),
     ).toBeInTheDocument()
   })
 

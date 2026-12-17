@@ -7,6 +7,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { theme } from '../../theme'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 interface NodeContextMenuProps {
   id: string
@@ -93,7 +94,7 @@ export function NodeContextMenu({
         backgroundColor: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: '4px',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.5)',
+        boxShadow: `0 4px 12px ${redesignShadow.a50}`,
         padding: '4px 0',
         minWidth: '160px',
       }}

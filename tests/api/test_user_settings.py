@@ -258,3 +258,39 @@ def test_user_settings_scene_generation_round_trip(
 
     assert saved.status_code == 200, saved.text
     assert fetched.json() == {"scene_generation": value}
+
+
+def test_user_settings_interface_appearance_round_trip(
+    authenticated_client: TestClient,
+) -> None:
+    """Story 20.16 : l'apparence (namespace `interface`, clé `appearance`) s'enregistre au compte."""
+    repository = app.state.container.get_user_repository()
+    _insert_user(repository, "writer-appearance")
+    headers = _auth_headers("writer-appearance")
+    value = {"theme": "papier", "fontSize": 21, "measure": 64, "density": "compact", "motion": "reduire"}
+
+    saved = authenticated_client.put(
+        "/api/v1/users/me/settings/interface",
+        json={"appearance": value},
+        headers=headers,
+    )
+    fetched = authenticated_client.get("/api/v1/users/me/settings", headers=headers)
+
+    assert saved.status_code == 200, saved.text
+    assert fetched.json() == {"interface": {"appearance": value}}
+
+
+def test_user_settings_interface_unknown_key_returns_422(
+    authenticated_client: TestClient,
+) -> None:
+    """Story 20.16 : le namespace `interface` n'accepte que `appearance`."""
+    repository = app.state.container.get_user_repository()
+    _insert_user(repository, "writer-interface-key")
+
+    response = authenticated_client.put(
+        "/api/v1/users/me/settings/interface",
+        json={"ambiance": "pleine"},
+        headers=_auth_headers("writer-interface-key"),
+    )
+
+    assert response.status_code == 422

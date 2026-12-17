@@ -5,6 +5,7 @@ import {
   GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
 } from './graphToolbarConstants'
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 export interface GraphActionsDropdownProps {
   canEditGraph: boolean
@@ -145,7 +146,7 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
             backgroundColor: theme.background.tertiary,
             border: `1px solid ${theme.border.primary}`,
             borderRadius: '8px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+            boxShadow: `0 4px 12px ${redesignShadow.a25}`,
             zIndex: GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
             maxHeight: GRAPH_TOOLBAR_DROPDOWN_MAX_HEIGHT,
             overflowY: 'auto',

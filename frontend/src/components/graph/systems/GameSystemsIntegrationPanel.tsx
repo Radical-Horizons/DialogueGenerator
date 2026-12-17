@@ -96,7 +96,7 @@ export function GameSystemsIntegrationPanel({
               padding: '8px 10px',
               borderRadius: 6,
               fontSize: '0.82rem',
-              backgroundColor: theme.state.warning?.background ?? 'rgba(241, 196, 15, 0.15)',
+              backgroundColor: theme.state.warning.background,
               border: `1px solid ${theme.border.primary}`,
               color: theme.text.primary,
             }}
@@ -141,7 +141,7 @@ export function GameSystemsIntegrationPanel({
                   fontSize: '0.84rem',
                   backgroundColor: catalog.runtime_source.editing_blocked
                     ? theme.state.error.background
-                    : theme.state.warning?.background ?? 'rgba(241, 196, 15, 0.15)',
+                    : theme.state.warning.background,
                   border: `1px solid ${theme.border.primary}`,
                   color: theme.text.primary,
                 }}

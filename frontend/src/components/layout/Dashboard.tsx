@@ -39,7 +39,7 @@ import {
 import { NarrowOverlayDrawer } from './NarrowOverlayDrawer'
 import type { CharacterResponse, LocationResponse, ItemResponse, SpeciesResponse, CommunityResponse, UnityDialogueMetadata } from '../../types/api'
 import { theme } from '../../theme'
-import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignFont, redesignHairline, redesignShadow, redesignText } from '../../theme/redesignTokens'
 import { useUiLayoutStore, type CenterPanelTab } from '../../store/uiLayoutStore'
 import { centerColumnRailPadding } from './railReserve'
 import { readDialogueFromUrl, useDashboardUrlMirror } from '../../hooks/useDashboardUrlMirror'
@@ -98,12 +98,12 @@ function PanelCollapseButton({
   // reste une affordance nécessaire (FR119) : il devient un chevron nu, qui ne
   // se dessine qu'au survol. Cible tactile conservée par `collapseChrome`.
   const scale = pressed ? 0.93 : 1
-  const bg = hovered ? 'rgba(255,255,255,0.05)' : 'transparent'
+  const bg = hovered ? redesignHairline.subtle : 'transparent'
   const borderColor = 'transparent'
   const textColor = hovered ? theme.text.primary : redesignText.label
 
   const chevron = (
-    <span style={{ transform: `translateX(${translateX}px)`, transition: 'transform 0.18s ease', display: 'flex' }}>
+    <span style={{ transform: `translateX(${translateX}px)`, transition: 'transform var(--dg-motion-base, 160ms) ease', display: 'flex' }}>
       <ChevronIcon direction={direction} size={13} />
     </span>
   )
@@ -133,7 +133,7 @@ function PanelCollapseButton({
         flexShrink: 0,
         justifyContent: 'center',
         transform: `scale(${scale})`,
-        transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
+        transition: 'all var(--dg-motion-base, 160ms) cubic-bezier(0.4, 0, 0.2, 1)',
       }}
     >
       {chevronSide === 'left' && chevron}
@@ -186,8 +186,8 @@ function PanelExpandButton({
   const bg = isActive ? redesignAccent.ring : theme.background.primary
   const borderColor = isActive ? accentColor : theme.button.default.border
   const glow = isActive
-    ? `0 0 18px ${redesignAccent.ring}, 0 6px 18px rgba(0,0,0,0.5)`
-    : '0 2px 8px rgba(0,0,0,0.3)'
+    ? `0 0 18px ${redesignAccent.ring}, 0 6px 18px ${redesignShadow.a50}`
+    : `0 2px 8px ${redesignShadow.a30}`
 
   const verticalStyle =
     anchor === 'bottom'
@@ -221,7 +221,7 @@ function PanelExpandButton({
         cursor: 'pointer',
         boxShadow: glow,
         opacity: globalOpacity,
-        transition: 'opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
+        transition: 'opacity var(--dg-motion-base, 160ms) ease, background-color var(--dg-motion-base, 160ms) ease, border-color var(--dg-motion-base, 160ms) ease, box-shadow var(--dg-motion-base, 160ms) ease, transform var(--dg-motion-fast, 100ms) cubic-bezier(0.4, 0, 0.2, 1)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

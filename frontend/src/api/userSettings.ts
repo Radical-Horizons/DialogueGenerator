@@ -3,7 +3,7 @@
  */
 import apiClient from './client'
 
-export type UserSettingsNamespace = 'context' | 'generation'
+export type UserSettingsNamespace = 'context' | 'generation' | 'interface'
 export type UserSettingsMap = Record<string, unknown>
 export type AllUserSettings = Partial<Record<UserSettingsNamespace, UserSettingsMap>>
 

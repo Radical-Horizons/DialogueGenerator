@@ -5,6 +5,7 @@ import { UsageDashboard } from './UsageDashboard'
 import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 interface UsageStatsModalProps {
   isOpen: boolean
@@ -24,7 +25,7 @@ export function UsageStatsModal({ isOpen, onClose }: UsageStatsModalProps) {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        backgroundColor: redesignBackdrop.a70,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -41,7 +42,7 @@ export function UsageStatsModal({ isOpen, onClose }: UsageStatsModalProps) {
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+          boxShadow: `0 4px 20px ${redesignShadow.a30}`,
           overflow: 'hidden',
         }}
         onClick={(e) => e.stopPropagation()}

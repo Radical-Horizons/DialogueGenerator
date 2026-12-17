@@ -20,7 +20,7 @@ from services.repositories.sqlite.user_settings_repository import (
 )
 
 router = APIRouter()
-SettingsNamespace = Literal["context", "generation"]
+SettingsNamespace = Literal["context", "generation", "interface"]
 
 
 async def _resolve_persisted_user(

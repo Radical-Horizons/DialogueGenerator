@@ -45,7 +45,8 @@ import { LOT_LABELS } from '../lot/sceneLotModel'
 import { useLotAnchor, useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
-import { isFocusShortcut, useSceneBinderLayout } from './useSceneBinderLayout'
+import { useSceneBinderLayout } from './useSceneBinderLayout'
+import { useSceneFocus, useSceneFocusKeys } from './useSceneFocus'
 import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
@@ -221,7 +222,10 @@ export function SceneShell() {
   const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesQuery.isError)
   const sceneMissing = Boolean(sceneId) && !canOpenScene && !scenesQuery.isLoading
 
-  const layout = useSceneBinderLayout()
+  // Mode Focus (story 20.16) : seulement sur une scène ouverte ; l'Accueil garde son classeur.
+  const sceneFocus = useSceneFocus(sceneId)
+  const focusActive = sceneFocus.active && canOpenScene
+  const layout = useSceneBinderLayout(focusActive)
   const { closeDrawer } = layout
   // Pied de l'Accueil (« n SUR N AFFICHÉES »), rapporté par `SceneHome` tant qu'il est monté.
   const [homeShown, setHomeShown] = useState<string | null>(null)
@@ -369,11 +373,11 @@ export function SceneShell() {
         preventDefault: true,
       },
       {
-        // Inscrit pour l'aide « ? RACCOURCIS » seulement : l'écouteur ci-dessous le sert, lui,
-        // sur la touche physique et depuis un champ, ce que le registre ne fait pas.
+        // Inscrit pour l'aide « ? RACCOURCIS » seulement : `useSceneFocus` le sert, lui, sur la
+        // touche physique et depuis un champ, ce que le registre ne fait pas.
         key: 'ctrl+\\',
         handler: () => {},
-        description: 'Replier le classeur et la fiche (mode Focus)',
+        description: 'Mode Focus : classeur, fiche et fil masqués',
         enabled: false,
       },
     ],
@@ -435,7 +439,7 @@ export function SceneShell() {
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null)
 
-  const { toggleFocus } = layout
+  const toggleFocus = sceneFocus.toggle
   const binderButtonRef = useRef<HTMLButtonElement>(null)
   const contextButtonRef = useRef<HTMLButtonElement>(null)
   const lotButtonRef = useRef<HTMLButtonElement>(null)
@@ -449,16 +453,6 @@ export function SceneShell() {
     setContextOpen((open) => !open)
   }, [])
   const closeContext = useCallback(() => setContextOpen(false), [])
-  // CTRL+\ part aussi d'un champ : on y écrit justement quand on veut la place.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isFocusShortcut(event) || event.repeat) return
-      event.preventDefault()
-      toggleFocus()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [toggleFocus])
 
   const storeDocumentId = useGraphStore((s) => s.documentId)
   const storeTitle = useGraphStore((s) => s.document?.title)
@@ -533,6 +527,7 @@ export function SceneShell() {
   // Revue en série (20.12 lot C) : mêmes droits que le tiroir (ni invité, ni lecture seule, ni téléphone).
   const reviewOpen = useSceneLotStore((s) => s.reviewOpen)
   const reviewShown = reviewOpen && lotDrawerAllowed && storeHoldsScene
+  useSceneFocusKeys(canOpenScene && !reviewShown && !layout.compact)
   useEffect(() => {
     if (!lotDrawerAllowed) useSceneLotStore.getState().closeReview()
   }, [lotDrawerAllowed])
@@ -701,6 +696,7 @@ export function SceneShell() {
       {/* Tout sauf les tiroirs : `inert` tant que l'un d'eux est ouvert (`useModalDrawer`). */}
       <div ref={envelopeRef} data-testid="scene-envelope" style={{ display: 'contents' }}>
       <SceneHeader
+        dimmed={focusActive}
         sceneTitle={sceneTitle}
         onOpenBinder={layout.binderMode === 'drawer' ? layout.openBinder : undefined}
         binderOpen={layout.drawerOpen}
@@ -724,7 +720,7 @@ export function SceneShell() {
         >
           {canOpenScene ? (
             <>
-              {storeHoldsScene && !layout.sheetHidden && <SceneSheetBar />}
+              {storeHoldsScene && !focusActive && <SceneSheetBar />}
               <SceneViewBar
                 view={view}
                 onSelectView={switchView}
@@ -734,6 +730,9 @@ export function SceneShell() {
                 editHref={editHref}
                 onOpenEdit={openEdit}
                 compact={layout.compact}
+                readingTools={view === 'script' && !reviewShown && !layout.compact}
+                focusActive={focusActive}
+                onToggleFocus={toggleFocus}
               />
               <SceneReadOnlyNote />
               <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
@@ -771,6 +770,7 @@ export function SceneShell() {
                     threadSlot={toolsSlot}
                     onOpenInGraph={openInGraph}
                     onOpenLot={lotDrawerAllowed ? openLot : undefined}
+                    focusActive={focusActive}
                   />
                 )}
                 {view === 'jouer' && sceneId && !reviewShown && (
@@ -821,6 +821,7 @@ export function SceneShell() {
         contextButtonRef={contextButtonRef}
         view={view}
         homeShown={homeShown}
+        focusActive={focusActive}
         lotDrawerAllowed={lotDrawerAllowed}
         lotButtonRef={lotButtonRef}
       />

@@ -91,7 +91,7 @@ function ToastComponent({ toast, onRemove }: ToastProps) {
         border: `1px solid ${redesignHairline.strong}`,
         borderRadius: `${redesignRadius.control}px`,
         boxShadow: theme.shadow.card,
-        animation: 'toastFadeIn 0.2s ease-out',
+        animation: 'toastFadeIn var(--dg-motion-base, 160ms) ease-out',
       }}
     >
       {/* Le point s'aligne sur la première ligne : titre mono si présent, sinon le message. */}

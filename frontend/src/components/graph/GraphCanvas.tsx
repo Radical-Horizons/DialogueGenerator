@@ -8,11 +8,14 @@ import type { CSSProperties, FocusEvent as ReactFocusEvent, KeyboardEvent as Rea
 import { useShallow } from 'zustand/react/shallow'
 import {
   redesignAccent,
+  redesignBackdrop,
   redesignControl,
   redesignFont,
   redesignHairline,
   redesignNodeBorder,
   redesignRadius,
+  redesignShadow,
+  redesignState,
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
@@ -900,8 +903,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         style: {
           ...node.style,
           ...(cycleOverlay && {
-            border: '3px solid orange',
-            backgroundColor: 'rgba(255, 165, 0, 0.2)',
+            border: `3px solid ${redesignState.cycleBorder}`,
+            backgroundColor: redesignState.cycleTint,
           }),
           ...(hasStructuralHighlight && {
             border: `2px solid ${theme.state.error.border}`,
@@ -1204,7 +1207,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         defaultEdgeOptions={defaultEdgeOptions}
         style={reactFlowStyle}
       >
-        <Background color="rgba(255,255,255,0.055)" gap={22} size={1} />
+        <Background color={redesignHairline.grid} gap={22} size={1} />
         {textCards ? (
           <SceneCanvasChrome
             zoom={viewport.zoom}
@@ -1380,7 +1383,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            backgroundColor: redesignBackdrop.a50,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1397,7 +1400,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
               padding: '1.25rem 1.5rem',
               maxWidth: 360,
               width: '90%',
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+              boxShadow: `0 4px 20px ${redesignShadow.a30}`,
               border: `1px solid ${theme.border.primary}`,
               display: 'flex',
               flexDirection: 'column',

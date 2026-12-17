@@ -23,6 +23,7 @@ import {
 import { GraphStructuralWarningsSummary } from './GraphStructuralWarningsSummary'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
 import { ValidationSeverityDot } from './ValidationSeverityDot'
+import { redesignSurface } from '../../theme/redesignTokens'
 
 interface GraphValidationPanelProps {
   validationErrors: ValidationErrorDetail[]
@@ -210,7 +211,7 @@ export function GraphValidationPanel({
         lineHeight: 1,
         border: `1px solid ${panelBorder}`,
         borderRadius: 6,
-        backgroundColor: 'rgba(0, 0, 0, 0.2)',
+        backgroundColor: redesignSurface.sunken,
         color: headerColor,
         fontSize: '1rem',
         display: 'inline-flex',
@@ -245,7 +246,7 @@ export function GraphValidationPanel({
               padding: '0.35rem 0.55rem',
               borderRadius: 6,
               border: `1px solid ${panelBorder}`,
-              backgroundColor: 'rgba(0, 0, 0, 0.25)',
+              backgroundColor: redesignSurface.sunkenStrong,
               color: headerColor,
               cursor: selectedOrphanIdsToDelete.length > 0 ? 'pointer' : 'not-allowed',
               opacity: selectedOrphanIdsToDelete.length > 0 ? 1 : 0.55,

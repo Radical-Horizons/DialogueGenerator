@@ -4,7 +4,8 @@
  * contexte, avec une ou plusieurs touches (`keys`, notation de `useKeyboardShortcuts`).
  *
  * Chaque entrée correspond à un écouteur réellement monté (`Ctrl+E` y figurait alors que seul un
- * composant jamais monté l'enregistrait). ALT+1/2/3, L, CTRL+MAJ+↵, CTRL+\ et « ? » : `SceneShell` ;
+ * composant jamais monté l'enregistrait). ALT+1/2/3, L, CTRL+MAJ+↵ et « ? » : `SceneShell` ; CTRL+\ et
+ * l'ÉCHAP du mode focus : `useSceneFocus` ;
  * TAB et CTRL+CLIC du Script : `ScriptView` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
  * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, W / A / S / D et
  * CTRL+J : le graphe ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
@@ -58,7 +59,8 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   {
     context: 'Scène',
     keys: ['ctrl+\\'],
-    description: 'Scène : mode focus (classeur et fiche repliés) ; sections Éditer et Graphe : mode écriture',
+    description:
+      'Scène : mode focus (classeur, fiche et fil masqués, en-tête atténué) ; sections Éditer et Graphe : mode écriture',
   },
   { context: 'Scène', keys: ['ctrl+enter'], description: 'Emplacement à écrire : générer la réplique avec l’IA' },
   {
@@ -73,7 +75,12 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
     keys: ['tab', 'shift+tab'],
     description: 'Dans une carte ou un bloc : champ ou bouton suivant ; avant le locuteur, retour à la carte',
   },
-  { context: 'Scène', keys: ['escape'], description: 'Sortir du champ vers la carte, puis désélectionner la carte' },
+  {
+    context: 'Scène',
+    keys: ['escape'],
+    description:
+      'Sortir du champ vers la carte, puis désélectionner la carte ; en mode focus, quand rien d’autre ne la prend, sortir du mode',
+  },
   { context: 'Scène', keys: ['p'], description: 'Ouvrir la vue Jouer depuis le Graphe ou le Script' },
   // Script
   { context: 'Script', keys: ['tab'], description: 'Suite vide suivante (ou réplique du lot à valider)' },

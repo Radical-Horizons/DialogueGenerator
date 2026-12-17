@@ -46,6 +46,7 @@ import {
   redesignAccent,
   redesignControl,
   redesignFont,
+  redesignGraphEdge,
   redesignHairline,
   redesignNodeBorder,
   redesignNodeShadow,
@@ -208,9 +209,9 @@ const portStyle = (color: string, dashed: boolean): CSSProperties => ({
   boxSizing: 'border-box',
 })
 
-const NEUTRAL_PORT = 'rgba(255, 255, 255, 0.55)'
+const NEUTRAL_PORT = redesignGraphEdge.port
 /** Port d'une issue à écrire (board `Graphe`). */
-const OPEN_OUTCOME_PORT = 'rgba(255, 255, 255, 0.4)'
+const OPEN_OUTCOME_PORT = redesignGraphEdge.portOpen
 /** Décalage des ports de sortie : centrés sur le bord de la carte (board `Graphe`). */
 const PORT_RIGHT_PX = -6
 const CHOICE_PADDING_RIGHT_PX = 18
@@ -684,7 +685,7 @@ const cardChipStyle: CSSProperties = {
   alignItems: 'center',
   padding: '0 9px',
   borderRadius: redesignRadius.chip,
-  border: '1px solid rgba(255, 255, 255, 0.12)',
+  border: `1px solid ${redesignHairline.chip}`,
   background: 'transparent',
   color: redesignText.muted,
   textTransform: 'uppercase',

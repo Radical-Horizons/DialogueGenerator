@@ -8,6 +8,7 @@ import type {
   BatchValidationItem,
 } from '../../api/batchValidation'
 import type { BatchValidationProgress } from '../../hooks/useBatchDialogueValidation'
+import { redesignBackdrop } from '../../theme/redesignTokens'
 
 export interface BatchValidationModalProps {
   open: boolean
@@ -122,7 +123,7 @@ export function BatchValidationModal({
         alignItems: 'center',
         justifyContent: 'center',
         padding: '1rem',
-        backgroundColor: 'rgba(0,0,0,0.45)',
+        backgroundColor: redesignBackdrop.a45,
       }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !isValidating) onClose()

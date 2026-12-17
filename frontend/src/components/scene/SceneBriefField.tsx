@@ -32,6 +32,7 @@ import {
   redesignAccent,
   redesignHairline,
   redesignRadius,
+  redesignShadow,
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
@@ -356,7 +357,7 @@ export function SceneBriefField({
             background: redesignSurface.node,
             border: `1px solid ${redesignHairline.strong}`,
             borderRadius: redesignRadius.node,
-            boxShadow: '0 18px 44px rgba(0, 0, 0, 0.5)',
+            boxShadow: `0 18px 44px ${redesignShadow.a50}`,
           }}
         >
           {suggestions.map((suggestion, index) => (

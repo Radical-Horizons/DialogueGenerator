@@ -242,7 +242,7 @@ export const ResizablePanels = forwardRef<ResizablePanelsRef, ResizablePanelsPro
             zIndex: 10,
             flexShrink: 0,
             flexGrow: 0,
-            transition: isDragging === index ? 'none' : 'border-color 0.2s',
+            transition: isDragging === index ? 'none' : 'border-color var(--dg-motion-base, 160ms)',
           }}
           onMouseEnter={(e) => {
             if (isDragging !== index) {

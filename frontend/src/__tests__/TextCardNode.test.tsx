@@ -329,7 +329,8 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         screen
           .getAllByTestId('handle')
           .filter((h) => h.dataset.handleType === 'source')
-          .map((h) => h.style.borderStyle)
+          // `border` porte une var() : jsdom ne la décompose pas en longhands.
+          .map((h) => h.style.border.split(' ')[1])
       const view = renderCard(false, data)
       expect(borders()).toEqual(['dashed', 'solid'])
       view.unmount()

@@ -12,6 +12,7 @@
  * l'avancement du lot (`SceneLotStatus`) ; un seul tiroir ou popover à la fois.
  * Accueil, sans scène (story 20.26 lot B, board `Bibliotheque`) : « TOUTES LES SCÈNES AFFICHÉES »
  * ou « n SUR N AFFICHÉES » à droite.
+ * Mode Focus (story 20.16, board `Main`) : ENREGISTRÉ · FOCUS · ÉCHAP POUR SORTIR ··· MOTS · ? RACCOURCIS.
  */
 import { useCallback, useEffect, useMemo, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
@@ -52,7 +53,11 @@ export interface SceneStatusBarProps {
   /** Le tiroir Lot peut s'ouvrir (écrivain, ni téléphone ni lecture seule). */
   lotDrawerAllowed?: boolean
   lotButtonRef?: RefObject<HTMLButtonElement>
+  /** Mode Focus : barre réduite. */
+  focusActive?: boolean
 }
+
+export const FOCUS_STATUS_LABEL = 'FOCUS · ÉCHAP POUR SORTIR'
 
 export function SceneStatusBar({
   hasScene,
@@ -64,6 +69,7 @@ export function SceneStatusBar({
   homeShown = null,
   lotDrawerAllowed = false,
   lotButtonRef,
+  focusActive = false,
 }: SceneStatusBarProps) {
   const contentNodes = useGraphStore(selectContentNodes)
   const isSaving = useGraphStore((s) => s.isSaving)
@@ -79,6 +85,8 @@ export function SceneStatusBar({
   const game = usePlayGame(view === 'jouer' ? filename : null)
   const shown = hasScene && Boolean(filename)
   const writer = shown && !isGuest
+  // Mode Focus : ni problèmes, contexte, tokens, modèle, lot, aide de gestes ni compte de partie.
+  const full = !(focusActive && shown)
 
   const { ficheCount, tokensPerReply } = useSceneReplyEstimate({ enabled: writer && !compact })
 
@@ -169,7 +177,8 @@ export function SceneStatusBar({
               syncStatus={syncStatus}
             />
           )}
-          {writer && (
+          {focusActive && shown && <span data-testid="scene-focus-status">{FOCUS_STATUS_LABEL}</span>}
+          {writer && full && (
             <SceneHealthPopover
               open={openPopover === 'health'}
               onToggle={toggleHealth}
@@ -178,7 +187,7 @@ export function SceneStatusBar({
               view={view}
             />
           )}
-          {shown && !compact && writer && onToggleContext ? (
+          {!full ? null : shown && !compact && writer && onToggleContext ? (
             <button
               ref={contextButtonRef}
               type="button"
@@ -206,10 +215,10 @@ export function SceneStatusBar({
           ) : (
             shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
           )}
-          {writer && !compact && tokensPerReply !== null && (
+          {writer && full && !compact && tokensPerReply !== null && (
             <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
           )}
-          {writer && (
+          {writer && full && (
             <SceneModelPopover
               open={openPopover === 'model'}
               onToggle={toggleModel}
@@ -217,16 +226,16 @@ export function SceneStatusBar({
               compact={compact}
             />
           )}
-          {shown && (
+          {shown && full && (
             <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={beforeLotToggle} />
           )}
           <span style={{ flex: 1 }} />
-          {writer && !compact && view === 'graphe' && (
+          {writer && full && !compact && view === 'graphe' && (
             <span data-testid="scene-gesture-hint" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {GRAPH_GESTURE_HINT}
             </span>
           )}
-          {shown && !compact && view === 'jouer' && (
+          {shown && full && !compact && view === 'jouer' && (
             <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
           )}
           {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}

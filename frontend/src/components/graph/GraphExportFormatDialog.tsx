@@ -3,6 +3,7 @@
  * Extrait de GraphEditor pour isoler ce bloc JSX auto-suffisant.
  */
 import { theme } from '../../theme'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 interface GraphExportFormatDialogProps {
   onExportPNG: () => Promise<void>
@@ -23,7 +24,7 @@ export function GraphExportFormatDialog({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: redesignBackdrop.a50,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -38,7 +39,7 @@ export function GraphExportFormatDialog({
           padding: '1.5rem',
           maxWidth: '400px',
           width: '90%',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+          boxShadow: `0 4px 20px ${redesignShadow.a30}`,
           border: `1px solid ${theme.border.primary}`,
         }}
         onClick={(e) => e.stopPropagation()}

@@ -6,6 +6,7 @@ import { theme } from '../../theme'
 import { GRAPH_TOOLBAR_DROPDOWN_Z_INDEX } from './graphToolbarConstants'
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 type LayoutDirection = GraphToolbarToolsRowProps['layoutDirection']
 
@@ -95,7 +96,7 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
             borderRadius: '6px',
             backgroundColor: theme.input.background,
             color: theme.input.color,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+            boxShadow: `0 4px 12px ${redesignShadow.a20}`,
             zIndex: GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
           }}
         >

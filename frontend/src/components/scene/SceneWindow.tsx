@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import {
+  redesignBackdrop,
   redesignHairline,
   redesignRadius,
   redesignSpacing,
@@ -128,7 +129,7 @@ export function SceneDialog({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '1rem',
-          backgroundColor: 'rgba(0, 0, 0, 0.45)',
+          backgroundColor: redesignBackdrop.a45,
         }}
       >
         <div

@@ -133,7 +133,7 @@ export function ScriptResponses({
   // Diagnostics continus (story 20.14) : une réponse en erreur porte sa marque à sa place.
   const diagnosticOf = useChoiceDiagnostics(nodeId)
   return (
-    <div style={{ margin: '20px 0 34px' }}>
+    <div style={{ margin: 'var(--dg-reading-gap-md, 20px) 0 34px' }}>
       <span
         style={{
           ...monoText(10, '0.12em'),
@@ -191,7 +191,7 @@ export function ScriptResponses({
                     : '28px minmax(0, 1fr) auto',
                   columnGap: 9,
                   alignItems: 'start',
-                  padding: '11px 12px 11px 10px',
+                  padding: 'var(--dg-reading-row-pad, 11px) 12px var(--dg-reading-row-pad, 11px) 10px',
                   cursor: 'pointer',
                 }}
               >

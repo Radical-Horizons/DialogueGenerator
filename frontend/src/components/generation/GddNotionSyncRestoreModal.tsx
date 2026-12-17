@@ -6,6 +6,7 @@ import { postGddNotionArchiveRestore } from '../../api/gddNotionSync'
 import { refreshContextAfterGddDiskChange } from '../../hooks/useGddNotionSyncRun'
 import type { GddNotionSyncUiRunResult } from '../../hooks/useGddNotionSyncUi'
 import { apiErrorDetail, buttonStyle } from './gddNotionSyncStyles'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface GddNotionSyncRestoreModalProps {
   restoreTargetId: string
@@ -37,7 +38,7 @@ export function GddNotionSyncRestoreModal({
         position: 'fixed',
         inset: 0,
         zIndex: 2100,
-        backgroundColor: 'rgba(0,0,0,0.65)',
+        backgroundColor: redesignBackdrop.a65,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -52,7 +53,7 @@ export function GddNotionSyncRestoreModal({
           padding: '1.25rem 1.5rem',
           backgroundColor: theme.background.elevated,
           border: `1px solid ${theme.border.primary}`,
-          boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+          boxShadow: `0 8px 32px ${redesignShadow.a35}`,
         }}
       >
         <h3 id="gdd-restore-title" style={{ margin: '0 0 0.75rem 0', color: theme.text.primary }}>

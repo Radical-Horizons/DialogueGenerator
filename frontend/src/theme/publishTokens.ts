@@ -2,7 +2,7 @@
  * Publie les tokens en variables CSS (`--dg-<famille>-<clé>`) et construit les références
  * `var(--dg-…)` que lisent les composants.
  */
-import { nightTokens } from './tokenValues'
+import { nightTokens, paperTokens } from './tokenValues'
 
 type TokenValue = string | number
 
@@ -11,8 +11,43 @@ export type TokenSet = Record<string, TokenValue | Readonly<Record<string, Token
 
 const STYLE_ID = 'dg-tokens'
 
-/** Un thème de plus = une entrée de plus, sous `:root[data-theme="…"]`. */
-const THEMES: Record<string, TokenSet> = { ':root': nightTokens }
+/** Un thème de plus = une entrée de plus, sous `:root[data-theme="…"]`. Nuit est le défaut. */
+const THEMES: Record<string, TokenSet> = {
+  ':root': nightTokens,
+  ':root[data-theme="papier"]': paperTokens,
+}
+
+const REDUCED = [
+  '  --dg-motion-fast: 0ms;',
+  '  --dg-motion-base: 0ms;',
+  '  --dg-motion-slow: 0ms;',
+  '  scroll-behavior: auto !important;',
+].join('\n')
+const STILL = '  transition: none !important;\n  animation: none !important;\n  scroll-behavior: auto !important;'
+
+/**
+ * Mouvement réduit (story 20.16) : « Toujours réduire » (`data-motion="reduce"`), ou « Suivre le
+ * système » (`data-motion="system"`) sous `prefers-reduced-motion`. Les `!important` de la feuille
+ * l'emportent sur les styles en ligne : aucune transition ni animation, défilement instantané.
+ */
+export const MOTION_RULES = [
+  `:root[data-motion="reduce"] {\n${REDUCED}\n}`,
+  `:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {\n${STILL}\n}`,
+  '@media (prefers-reduced-motion: reduce) {',
+  `:root[data-motion="system"] {\n${REDUCED}\n}`,
+  `:root[data-motion="system"] *, :root[data-motion="system"] *::before, :root[data-motion="system"] *::after {\n${STILL}\n}`,
+  '}',
+].join('\n')
+
+/**
+ * Densité (story 20.16, board `Reglages`) : interligne des répliques, espace autour des réponses
+ * et des listes du Script. Taille et mesure sont posées en ligne sur `<html>` par le store
+ * d'apparence (`--dg-reading-size`, `--dg-reading-measure`) ; leurs replis valent le défaut.
+ */
+export const DENSITY_RULES = [
+  ':root {\n  --dg-reading-line: 1.6;\n  --dg-reading-row-pad: 11px;\n  --dg-reading-gap-sm: 11px;\n  --dg-reading-gap-md: 20px;\n}',
+  ':root[data-density="compact"] {\n  --dg-reading-line: 1.5;\n  --dg-reading-row-pad: 6px;\n  --dg-reading-gap-sm: 7px;\n  --dg-reading-gap-md: 14px;\n}',
+].join('\n')
 
 const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
@@ -35,7 +70,7 @@ const declaration = (name: string, value: TokenValue): string =>
   `  ${name}: ${typeof value === 'number' ? `${value}px` : value};`
 
 export function buildTokenSheet(themes: Record<string, TokenSet> = THEMES): string {
-  return Object.entries(themes)
+  const sheet = Object.entries(themes)
     .map(([selector, tokens]) => {
       const lines = Object.entries(tokens).flatMap(([family, entry]) =>
         typeof entry === 'object'
@@ -45,6 +80,7 @@ export function buildTokenSheet(themes: Record<string, TokenSet> = THEMES): stri
       return `${selector} {\n${lines.join('\n')}\n}`
     })
     .join('\n')
+  return themes === THEMES ? `${sheet}\n${DENSITY_RULES}\n${MOTION_RULES}` : sheet
 }
 
 type TokenDocument = Document & { dgTokenSheet?: CSSStyleSheet }

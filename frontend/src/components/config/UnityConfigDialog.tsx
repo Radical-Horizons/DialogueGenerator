@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react'
 import * as configAPI from '../../api/config'
 import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 interface UnityConfigDialogProps {
   isOpen: boolean
@@ -59,7 +60,7 @@ export function UnityConfigDialog({ isOpen, onClose }: UnityConfigDialogProps) {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: redesignBackdrop.a50,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -74,7 +75,7 @@ export function UnityConfigDialog({ isOpen, onClose }: UnityConfigDialogProps) {
           borderRadius: '8px',
           minWidth: '400px',
           maxWidth: '600px',
-          boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+          boxShadow: `0 4px 6px ${redesignShadow.a10}`,
         }}
         onClick={(e) => e.stopPropagation()}
       >

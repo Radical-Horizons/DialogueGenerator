@@ -1,14 +1,14 @@
 /**
  * Écran « Réglages » (story 20.27, lot A ; board `Reglages`) : `/reglages?section=<id>`.
  * Source unique des sections et des liens qui y mènent. L'id d'une section est aussi son
- * slug d'URL. Apparence arrive avec 20.16, Profils d'auteur avec le lot B.
+ * slug d'URL. Apparence (20.16) en tête, ouverte à l'invité ; Profils d'auteur a son écran (lot B).
  */
 import { formatCurrency } from '../../utils/formatCurrency'
 
 export const SETTINGS_PATH = '/reglages'
 export const SETTINGS_SECTION_PARAM = 'section'
 
-export type SettingsSectionId = 'modeles' | 'notion' | 'raccourcis' | 'compte'
+export type SettingsSectionId = 'apparence' | 'modeles' | 'notion' | 'raccourcis' | 'compte'
 
 export interface SettingsSection {
   id: SettingsSectionId
@@ -16,6 +16,7 @@ export interface SettingsSection {
 }
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  { id: 'apparence', label: 'Apparence' },
   { id: 'modeles', label: 'Modèles et budget' },
   { id: 'notion', label: 'Notion et GDD' },
   { id: 'raccourcis', label: 'Raccourcis' },
@@ -26,14 +27,21 @@ export const DEFAULT_SETTINGS_SECTION: SettingsSectionId = 'modeles'
 
 /** Section absente ou inconnue : Modèles et budget. */
 export function resolveSettingsSection(raw: string | null | undefined): SettingsSection {
-  return SETTINGS_SECTIONS.find((s) => s.id === raw) ?? SETTINGS_SECTIONS[0]
+  return (
+    SETTINGS_SECTIONS.find((s) => s.id === raw) ??
+    SETTINGS_SECTIONS.find((s) => s.id === DEFAULT_SETTINGS_SECTION) ??
+    SETTINGS_SECTIONS[0]
+  )
 }
+
+/** Sections lisibles sans compte : rien de partagé n'y est écrit. */
+export const GUEST_OPEN_SETTINGS_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['apparence', 'raccourcis'])
 
 export function settingsHref(section: SettingsSectionId = DEFAULT_SETTINGS_SECTION): string {
   return `${SETTINGS_PATH}?${SETTINGS_SECTION_PARAM}=${section}`
 }
 
-/** État d'enregistrement remonté à la barre d'état (le quota est le seul réglage envoyé au serveur). */
+/** État d'enregistrement remonté à la barre d'état (quota, réglages de génération, apparence). */
 export type SettingsSaveState =
   | { status: 'idle' }
   | { status: 'saving' }

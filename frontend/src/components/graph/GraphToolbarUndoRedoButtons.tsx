@@ -7,7 +7,7 @@ import { redesignControl, redesignRadius, redesignText } from '../../theme/redes
 import type { GraphToolbarChromeStyles, GraphToolbarChromeTokens } from './graphToolbarTypes'
 
 /** Glyphe désactivé de la maquette 2e (plus sombre que l'étiquette standard). */
-const DISABLED_GLYPH_COLOR = '#3f3f47'
+const DISABLED_GLYPH_COLOR = redesignControl.disabledGlyph
 
 export interface GraphToolbarUndoRedoButtonsProps {
   /** `scene-view-bar` : boutons cadrés 28 px de la barre de vue d'une scène (board `Graphe`). */

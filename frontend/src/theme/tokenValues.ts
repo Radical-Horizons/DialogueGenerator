@@ -30,6 +30,17 @@ export const nightTokens = {
     rewriteInsert: 'rgba(79, 127, 255, 0.2)',
     /** Trait du texte retiré par une réécriture. */
     rewriteStrike: 'rgba(255, 255, 255, 0.5)',
+    /** Puce de fiche ou de section retenue (contexte, options de génération) : cadre et fond. */
+    chipBorder: 'rgba(79, 127, 255, 0.4)',
+    chipBg: 'rgba(79, 127, 255, 0.1)',
+    /** Contour de focus d'une rangée de journal (`GenerationLogsPanel`). */
+    outline: 'rgba(79, 127, 255, 0.75)',
+    /** Rampe de la barre de répartition du tiroir Contexte (board `Contexte`), une teinte par section. */
+    ramp1: 'rgba(143, 176, 255, 1)',
+    ramp2: 'rgba(143, 176, 255, 0.72)',
+    ramp3: 'rgba(143, 176, 255, 0.48)',
+    ramp4: 'rgba(143, 176, 255, 0.32)',
+    ramp5: 'rgba(143, 176, 255, 0.2)',
   },
 
   /**
@@ -51,6 +62,18 @@ export const nightTokens = {
     keycap: 'rgba(255, 255, 255, 0.22)',
     /** Puce d'état de la vue Jouer au téléphone (board `Mobile`). */
     chip: 'rgba(255, 255, 255, 0.12)',
+    /** Fond levé léger : bulles de la Discussion (`raised2`), survol du chevron de repli. */
+    subtle: 'rgba(255, 255, 255, 0.05)',
+    /** Points de la grille du canvas. */
+    grid: 'rgba(255, 255, 255, 0.055)',
+    /** Rangées et pastilles du panneau de validation (section Graphe de `/`). */
+    tint: 'rgba(255, 255, 255, 0.1)',
+    tintStrong: 'rgba(255, 255, 255, 0.15)',
+    tintHover: 'rgba(255, 255, 255, 0.2)',
+    /** Bouton d'avertissement lore du panneau de validation. */
+    badge: 'rgba(255, 255, 255, 0.12)',
+    /** Cadre pointillé de « + mécanique ». */
+    dashed: 'rgba(255, 255, 255, 0.24)',
   },
 
   surface: {
@@ -67,6 +90,13 @@ export const nightTokens = {
     /** Barrette de zoom et carte posées sur le canvas de la scène (board `Graphe`). */
     canvasOverlay: 'rgba(18, 18, 20, 0.9)',
     canvasOverlayStrong: 'rgba(18, 18, 20, 0.92)',
+    /** `base` transparent : départ du fondu qui coupe un texte replié. */
+    baseClear: 'rgba(23, 23, 27, 0)',
+    /** Creux sous un bouton du panneau de validation. */
+    sunken: 'rgba(0, 0, 0, 0.2)',
+    sunkenStrong: 'rgba(0, 0, 0, 0.25)',
+    /** Hachures d'une barre de coût supprimée. */
+    hatch: 'rgba(0, 0, 0, 0.35)',
   },
 
   control: {
@@ -77,6 +107,8 @@ export const nightTokens = {
      * tenir 3:1 contre le fond (WCAG 1.4.11), ce que `border` (1,3:1) ne faisait pas.
      */
     inputBorder: '#6a6a78',
+    /** Glyphe d'un bouton désactivé (↶ ↷ de la barre du graphe). */
+    disabledGlyph: '#3f3f47',
   },
 
   /** Palette CTRL+K (board `Palette`, story 20.25 lot C) : voile, cadre, rangée choisie, surlignage. */
@@ -109,6 +141,17 @@ export const nightTokens = {
     error: '#ff6b6b',
     /** Réussite critique : seul bleu qui ne soit pas l'accent. */
     criticalSuccess: '#3d9bff',
+    /** Fonds légers d'état : lot interrompu, avertissement d'aperçu d'export, budget dépassé. */
+    pendingTint: 'rgba(245, 166, 35, 0.06)',
+    pendingTintStrong: 'rgba(245, 166, 35, 0.08)',
+    errorTint: 'rgba(255, 107, 107, 0.08)',
+    /** Bandeau d'avertissement (`WarningBanner`) : fond et cadre. */
+    warningTint: 'rgba(255, 212, 59, 0.06)',
+    warningLine: 'rgba(255, 212, 59, 0.25)',
+    /** Nœud pris dans un cycle (surlignage de validation du graphe). */
+    cycleTint: 'rgba(255, 165, 0, 0.2)',
+    /** Cadre du même nœud : le littéral `orange` d'avant. */
+    cycleBorder: '#ffa500',
   },
 
   /**
@@ -127,6 +170,8 @@ export const nightTokens = {
   nodeBorder: {
     default: '#3d3d46',
     strong: '#4a4a54',
+    /** Anneau d'un nœud sélectionné (graphe historique de `/`). */
+    selectedRing: 'rgba(116, 192, 252, 0.5)',
   },
 
   /** Ombre portée des nœuds mis en avant (validé / sélectionné) — valeur maquette 2e. */
@@ -166,6 +211,61 @@ export const nightTokens = {
    */
   graphEdge: {
     neutral: 'rgba(255, 255, 255, 0.34)',
+    /** Port de sortie d'une carte, et port d'une issue à écrire (board `Graphe`). */
+    port: 'rgba(255, 255, 255, 0.55)',
+    portOpen: 'rgba(255, 255, 255, 0.4)',
+  },
+
+  /**
+   * Les 4 issues d'un test : liens, ports et libellés (`É. CRIT`, `ÉCHEC`, `RÉUSSITE`, `R. CRIT`).
+   * Elles encodent le résultat : une couleur par issue, identique partout.
+   */
+  outcome: {
+    criticalFailure: '#C0392B',
+    failure: '#E74C3C',
+    success: '#27AE60',
+    criticalSuccess: '#0088FF',
+  },
+
+  /**
+   * Palette catégorielle du graphe historique : pastille du locuteur, anneau d'un choix à effets.
+   * Volontairement hors des états — un locuteur en rouge ne se lit pas comme une erreur.
+   */
+  category: {
+    violet: '#9013FE',
+    amber: '#F5A623',
+    red: '#E74C3C',
+    green: '#27AE60',
+    teal: '#16A085',
+    purple: '#8E44AD',
+    orange: '#D35400',
+    effects: '#9B59B6',
+  },
+
+  /**
+   * Couleur des ombres portées (menus, popovers, modales, tiroirs) : la clé dit l'opacité Nuit,
+   * Papier suit la même échelle en encre chaude, plus légère.
+   */
+  shadow: {
+    a10: 'rgba(0, 0, 0, 0.1)',
+    a20: 'rgba(0, 0, 0, 0.2)',
+    a25: 'rgba(0, 0, 0, 0.25)',
+    a30: 'rgba(0, 0, 0, 0.3)',
+    a35: 'rgba(0, 0, 0, 0.35)',
+    a40: 'rgba(0, 0, 0, 0.4)',
+    a45: 'rgba(0, 0, 0, 0.45)',
+    a50: 'rgba(0, 0, 0, 0.5)',
+  },
+
+  /** Voile sous une modale ou un tiroir : la clé dit l'opacité Nuit. */
+  backdrop: {
+    a45: 'rgba(0, 0, 0, 0.45)',
+    a48: 'rgba(0, 0, 0, 0.48)',
+    a50: 'rgba(0, 0, 0, 0.5)',
+    a55: 'rgba(0, 0, 0, 0.55)',
+    a60: 'rgba(0, 0, 0, 0.6)',
+    a65: 'rgba(0, 0, 0, 0.65)',
+    a70: 'rgba(0, 0, 0, 0.7)',
   },
 
   /** Échelle unique d'espacement. Rien entre ces valeurs. */
@@ -229,4 +329,331 @@ export const nightTokens = {
 
   /** Rail replié (contexte GDD ou inspecteur graphe une fois la génération faite). */
   railWidth: 56,
+
+  /**
+   * Durées du mouvement (README § 9, board `Gestes` 09) : survol et pression d'un bouton,
+   * popover / toast / variante, tiroir et changement de vue. Toujours en ease-out ; sous
+   * `data-motion="reduce"` (réglage ou système), aucune transition ni animation.
+   */
+  motion: {
+    fast: '100ms',
+    base: '160ms',
+    slow: '240ms',
+  },
+
+  /**
+   * Couleurs de `theme.ts` (palette historique, lue par ~170 fichiers), à plat :
+   * `button.default.hover.background` → `buttonDefaultHoverBackground`. `theme.ts` garde sa forme
+   * d'objet et ne renvoie qu'à ces variables. Plus les couleurs globales d'`index.css`.
+   */
+  ui: {
+    colorScheme: 'dark',
+    /** Texte par défaut de la page (corps, titres, étiquettes, contrôles). */
+    textDefault: 'rgba(255, 255, 255, 0.87)',
+    link: '#8fb0ff',
+    linkHover: '#a9c3ff',
+    scrollbarThumb: 'rgba(255, 255, 255, 0.18)',
+    /** Cadre pointillé du lasso de React Flow. */
+    flowSelection: 'rgba(255, 255, 255, 0.9)',
+    backgroundPrimary: '#17171b',
+    backgroundSecondary: '#17171b',
+    backgroundTertiary: '#2a2a33',
+    backgroundPanel: '#17171b',
+    backgroundPanelHeader: '#17171b',
+    backgroundElevated: '#1f1f26',
+    borderPrimary: 'rgba(255, 255, 255, 0.06)',
+    borderSecondary: 'rgba(255, 255, 255, 0.09)',
+    borderFocus: '#4f7fff',
+    /** Anneau des poignées de connexion du graphe historique (section Graphe de `/`). */
+    borderHandleRing: '#ffffff',
+    textPrimary: 'rgba(255, 255, 255, 0.95)',
+    textSecondary: 'rgba(255, 255, 255, 0.75)',
+    textTertiary: 'rgba(255, 255, 255, 0.55)',
+    textInverse: '#213547',
+    /** Chiffre posé sur une pastille d'avertissement (`stateWarningColor`). */
+    textOnWarning: '#000000',
+    buttonDefaultColor: 'rgba(255, 255, 255, 0.87)',
+    buttonDefaultBorder: '#2e2e36',
+    buttonDefaultHoverBackground: 'rgba(255, 255, 255, 0.03)',
+    buttonDefaultHoverBorder: '#3d3d46',
+    buttonPrimaryBackground: '#3d6ae8',
+    buttonPrimaryColor: '#ffffff',
+    buttonPrimaryHoverBackground: '#3560d8',
+    buttonSecondaryColor: 'rgba(255, 255, 255, 0.87)',
+    buttonSecondaryBorder: '#2e2e36',
+    buttonSelectedBackground: '#1a3a5a',
+    buttonSelectedColor: '#ffffff',
+    buttonSelectedBorder: '#4f7fff',
+    inputBackground: '#1c1c22',
+    inputBorder: '#6a6a78',
+    inputColor: 'rgba(255, 255, 255, 0.87)',
+    inputFocusBorder: '#4f7fff',
+    inputFocusOutline: 'rgba(79, 127, 255, 0.25)',
+    stateErrorBackground: '#3a1a1a',
+    stateErrorColor: '#ff6b6b',
+    stateErrorBorder: '#ff4444',
+    stateSuccessBackground: '#1a3a2a',
+    stateSuccessColor: '#51cf66',
+    stateInfoBackground: '#1a2a3a',
+    stateInfoColor: '#74c0fc',
+    stateWarningBackground: '#3a3a1a',
+    stateWarningColor: '#ffd43b',
+    stateWarningBorder: '#ffc107',
+    stateLoreBackground: '#2a1f38',
+    stateLoreColor: '#e9d5ff',
+    stateLoreBorder: '#c084fc',
+    stateSelectedBackground: '#1a3a5a',
+    stateSelectedColor: '#74c0fc',
+    stateHoverBackground: '#323238',
+    statePendingBorder: '#F5A623',
+    stateAcceptedBorder: '#27AE60',
+    shadowCard: '0 2px 10px rgba(0, 0, 0, 0.4)',
+    shadowCardInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+  },
 } as const
+
+/** Familles qui changent d'un thème à l'autre (couleurs, ombres, `color-scheme`). */
+export const THEMED_FAMILIES = [
+  'accent',
+  'focus',
+  'hairline',
+  'surface',
+  'control',
+  'palette',
+  'speaker',
+  'state',
+  'generated',
+  'nodeBorder',
+  'nodeShadow',
+  'text',
+  'graphEdge',
+  'outcome',
+  'category',
+  'shadow',
+  'backdrop',
+  'ui',
+] as const
+
+type ThemedFamily = (typeof THEMED_FAMILIES)[number]
+type Night = typeof nightTokens
+/** Mêmes clés que Nuit, valeurs libres : un oubli ou une clé de trop ne compile pas. */
+export type ThemeTokens = {
+  readonly [F in ThemedFamily]: Night[F] extends string
+    ? string
+    : { readonly [K in keyof Night[F]]: string }
+}
+
+/**
+ * Thème Papier (story 20.16), publié sous `:root[data-theme="papier"]`. Rôle par rôle depuis le
+ * README § 10 et le board `Main` (`hair`, `chip`, `raised`, `input`, `ctrl`, `field`, `spk`, `rcrit`,
+ * `accText`) ; ce qui n'y figure pas est pris dans la même famille chaude. Chaque couple texte /
+ * fond est vérifié par `paperContrast.test.ts` (≥ 4,5:1 texte, ≥ 3:1 trait porteur de sens).
+ */
+export const paperTokens = {
+  accent: {
+    base: '#2f5bd3',
+    light: '#1f3f9a',
+    text: '#2a52c0',
+    fill: '#2f5bd3',
+    fillHover: '#284fb8',
+    selectedBg: 'rgba(47, 91, 211, 0.08)',
+    selectedBgStrong: 'rgba(47, 91, 211, 0.05)',
+    ring: 'rgba(47, 91, 211, 0.18)',
+    rewriteRange: 'rgba(47, 91, 211, 0.07)',
+    rewriteInsert: 'rgba(47, 91, 211, 0.16)',
+    rewriteStrike: 'rgba(28, 25, 20, 0.5)',
+    chipBorder: 'rgba(47, 91, 211, 0.4)',
+    chipBg: 'rgba(47, 91, 211, 0.08)',
+    outline: 'rgba(47, 91, 211, 0.75)',
+    ramp1: 'rgba(42, 82, 192, 1)',
+    ramp2: 'rgba(42, 82, 192, 0.72)',
+    ramp3: 'rgba(42, 82, 192, 0.48)',
+    ramp4: 'rgba(42, 82, 192, 0.32)',
+    ramp5: 'rgba(42, 82, 192, 0.2)',
+  },
+  focus: {
+    ring: '#2f5bd3',
+  },
+  hairline: {
+    standard: 'rgba(28, 25, 20, 0.08)',
+    strong: 'rgba(28, 25, 20, 0.13)',
+    rowHover: 'rgba(28, 25, 20, 0.03)',
+    keycap: 'rgba(28, 25, 20, 0.3)',
+    chip: 'rgba(28, 25, 20, 0.16)',
+    subtle: 'rgba(28, 25, 20, 0.04)',
+    grid: 'rgba(28, 25, 20, 0.1)',
+    tint: 'rgba(28, 25, 20, 0.06)',
+    tintStrong: 'rgba(28, 25, 20, 0.07)',
+    tintHover: 'rgba(28, 25, 20, 0.09)',
+    badge: 'rgba(28, 25, 20, 0.06)',
+    dashed: 'rgba(28, 25, 20, 0.32)',
+  },
+  surface: {
+    base: '#f5f2ea',
+    panel: '#fbfaf6',
+    node: '#fbfaf6',
+    nodeHeader: '#ebe6da',
+    nodeHeaderSelected: '#dde5f6',
+    canvas: '#ece8dd',
+    canvasMask: '#ece8dd80',
+    canvasOverlay: 'rgba(245, 242, 234, 0.9)',
+    canvasOverlayStrong: 'rgba(245, 242, 234, 0.92)',
+    baseClear: 'rgba(245, 242, 234, 0)',
+    sunken: 'rgba(28, 25, 20, 0.05)',
+    sunkenStrong: 'rgba(28, 25, 20, 0.06)',
+    hatch: 'rgba(28, 25, 20, 0.3)',
+  },
+  control: {
+    border: '#d6d0c3',
+    inputBorder: '#8a8477',
+    disabledGlyph: '#c2bbad',
+  },
+  palette: {
+    scrim: 'rgba(28, 25, 20, 0.32)',
+    border: 'rgba(28, 25, 20, 0.16)',
+    shadow: '0 28px 72px rgba(28, 25, 20, 0.22)',
+    selectedBg: 'rgba(47, 91, 211, 0.08)',
+    highlight: 'rgba(47, 91, 211, 0.18)',
+  },
+  speaker: {
+    first: '#1f7a72',
+    second: '#8a4f8b',
+  },
+  state: {
+    ok: '#1d7a44',
+    okBorder: 'rgba(29, 122, 68, 0.4)',
+    pending: '#9a5b06',
+    pendingLine: 'rgba(154, 91, 6, 0.85)',
+    pendingBg: 'rgba(154, 91, 6, 0.08)',
+    error: '#b83232',
+    criticalSuccess: '#1f5fbf',
+    pendingTint: 'rgba(154, 91, 6, 0.06)',
+    pendingTintStrong: 'rgba(154, 91, 6, 0.09)',
+    errorTint: 'rgba(184, 50, 50, 0.07)',
+    warningTint: 'rgba(138, 82, 5, 0.06)',
+    warningLine: 'rgba(138, 82, 5, 0.35)',
+    cycleTint: 'rgba(166, 92, 0, 0.08)',
+    cycleBorder: '#9a5b06',
+  },
+  generated: {
+    bg: 'rgba(47, 91, 211, 0.07)',
+    swatch: 'rgba(47, 91, 211, 0.2)',
+    text: '#1b1916',
+    secondary: '#5c574d',
+  },
+  nodeBorder: {
+    default: '#d6d0c3',
+    strong: '#bdb5a5',
+    selectedRing: 'rgba(31, 63, 154, 0.7)',
+  },
+  nodeShadow: '0 2px 10px rgba(28, 25, 20, 0.12)',
+  text: {
+    body: '#2c2924',
+    label: '#6b665b',
+    secondary: '#5c574d',
+    row: '#2c2924',
+    muted: '#625d53',
+    strong: '#1b1916',
+    dialogue: '#1f1c18',
+  },
+  graphEdge: {
+    neutral: 'rgba(28, 25, 20, 0.5)',
+    port: 'rgba(28, 25, 20, 0.6)',
+    portOpen: 'rgba(28, 25, 20, 0.5)',
+  },
+  outcome: {
+    criticalFailure: '#8f2a20',
+    failure: '#b83232',
+    success: '#1d7a44',
+    criticalSuccess: '#1f5fbf',
+  },
+  category: {
+    violet: '#6a1fb8',
+    amber: '#9a5b06',
+    red: '#b83232',
+    green: '#1d7a44',
+    teal: '#0f6e5f',
+    purple: '#6e3485',
+    orange: '#a6420a',
+    effects: '#7a3f96',
+  },
+  shadow: {
+    a10: 'rgba(28, 25, 20, 0.04)',
+    a20: 'rgba(28, 25, 20, 0.07)',
+    a25: 'rgba(28, 25, 20, 0.08)',
+    a30: 'rgba(28, 25, 20, 0.1)',
+    a35: 'rgba(28, 25, 20, 0.12)',
+    a40: 'rgba(28, 25, 20, 0.13)',
+    a45: 'rgba(28, 25, 20, 0.15)',
+    a50: 'rgba(28, 25, 20, 0.16)',
+  },
+  backdrop: {
+    a45: 'rgba(28, 25, 20, 0.26)',
+    a48: 'rgba(28, 25, 20, 0.28)',
+    a50: 'rgba(28, 25, 20, 0.3)',
+    a55: 'rgba(28, 25, 20, 0.32)',
+    a60: 'rgba(28, 25, 20, 0.35)',
+    a65: 'rgba(28, 25, 20, 0.38)',
+    a70: 'rgba(28, 25, 20, 0.4)',
+  },
+  ui: {
+    colorScheme: 'light',
+    textDefault: '#2c2924',
+    link: '#2a52c0',
+    linkHover: '#1f3f9a',
+    scrollbarThumb: 'rgba(28, 25, 20, 0.22)',
+    flowSelection: 'rgba(28, 25, 20, 0.7)',
+    backgroundPrimary: '#f5f2ea',
+    backgroundSecondary: '#f5f2ea',
+    backgroundTertiary: '#ebe6da',
+    backgroundPanel: '#f5f2ea',
+    backgroundPanelHeader: '#f5f2ea',
+    backgroundElevated: '#fbfaf6',
+    borderPrimary: 'rgba(28, 25, 20, 0.08)',
+    borderSecondary: 'rgba(28, 25, 20, 0.13)',
+    borderFocus: '#2f5bd3',
+    borderHandleRing: '#fbfaf6',
+    textPrimary: '#1b1916',
+    textSecondary: '#3d3932',
+    textTertiary: '#625d53',
+    textInverse: '#f5f2ea',
+    textOnWarning: '#ffffff',
+    buttonDefaultColor: '#2c2924',
+    buttonDefaultBorder: '#d6d0c3',
+    buttonDefaultHoverBackground: 'rgba(28, 25, 20, 0.04)',
+    buttonDefaultHoverBorder: '#bdb5a5',
+    buttonPrimaryBackground: '#2f5bd3',
+    buttonPrimaryColor: '#ffffff',
+    buttonPrimaryHoverBackground: '#284fb8',
+    buttonSecondaryColor: '#2c2924',
+    buttonSecondaryBorder: '#d6d0c3',
+    buttonSelectedBackground: '#dde5f6',
+    buttonSelectedColor: '#1b1916',
+    buttonSelectedBorder: '#2f5bd3',
+    inputBackground: '#fbfaf6',
+    inputBorder: '#8a8477',
+    inputColor: '#1b1916',
+    inputFocusBorder: '#2f5bd3',
+    inputFocusOutline: 'rgba(47, 91, 211, 0.25)',
+    stateErrorBackground: '#f6e3df',
+    stateErrorColor: '#b83232',
+    stateErrorBorder: '#b83232',
+    stateSuccessBackground: '#e8f2ea',
+    stateSuccessColor: '#1d7a44',
+    stateInfoBackground: '#e1e8f4',
+    stateInfoColor: '#2a52c0',
+    stateWarningBackground: '#f4ead3',
+    stateWarningColor: '#8a5205',
+    stateWarningBorder: '#9a5b06',
+    stateLoreBackground: '#efe5f5',
+    stateLoreColor: '#6b3d99',
+    stateLoreBorder: '#8a55c0',
+    stateSelectedBackground: '#dde5f6',
+    stateSelectedColor: '#1f3f9a',
+    stateHoverBackground: '#e6e0d3',
+    statePendingBorder: '#9a5b06',
+    stateAcceptedBorder: '#1d7a44',
+    shadowCard: '0 2px 10px rgba(28, 25, 20, 0.12)',
+    shadowCardInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.6)',
+  },
+} as const satisfies ThemeTokens

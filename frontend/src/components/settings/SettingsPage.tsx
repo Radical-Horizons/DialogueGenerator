@@ -2,7 +2,8 @@
  * Écran « Réglages » (story 20.27, lot A ; board `Reglages`) : `/reglages?section=<id>`.
  * Remplace la modale Options : aucun bouton Enregistrer ni Appliquer, tout s'enregistre seul.
  * La section se lit dans l'URL (F5 et retour arrière). Sous 1024 px, les colonnes s'empilent.
- * Invité : seul Raccourcis se lit, le reste dit que les réglages demandent un compte.
+ * Invité : Apparence (locale seulement, story 20.16) et Raccourcis ; le reste dit que les
+ * réglages demandent un compte.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -26,12 +27,16 @@ import { ScenePalette } from '../scene/palette/ScenePalette'
 import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { SettingsAccountSection } from './SettingsAccountSection'
+import { SettingsAppearanceSection } from './SettingsAppearanceSection'
+import { effectiveTheme, useAppearanceStore } from '../../store/appearanceStore'
+import { appearanceSummary } from '../../utils/appearance'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from './settingsStyles'
 import { SettingsModelsSection } from './SettingsModelsSection'
 import { SettingsNotionSection } from './SettingsNotionSection'
 import { SettingsSectionsColumn } from './SettingsSectionsColumn'
 import { SettingsShortcutsSection } from './SettingsShortcutsSection'
 import {
+  GUEST_OPEN_SETTINGS_SECTIONS,
   SETTINGS_SECTION_PARAM,
   resolveSettingsSection,
   settingsHref,
@@ -98,9 +103,13 @@ export function SettingsPage() {
   const notionResumeAvailable = checkpointQuery.data?.resumable === true
   const fichesTotal = fichesQuery.data?.total
 
+  const appearance = useAppearanceStore((s) => s.appearance)
+  const systemDark = useAppearanceStore((s) => s.systemDark)
+  const apparence = appearanceSummary(appearance, effectiveTheme({ appearance, systemDark }))
   const subtitles = isGuest
-    ? {}
+    ? { apparence }
     : {
+        apparence,
         modeles: modelLabel,
         notion: notionResumeAvailable ? 'REPRISE' : fichesTotal !== undefined ? `${fichesTotal} FICHES` : undefined,
       }
@@ -108,7 +117,7 @@ export function SettingsPage() {
   const [saveState, setSaveState] = useState<SettingsSaveState>({ status: 'idle' })
   const onSaveStateChange = useCallback((state: SettingsSaveState) => setSaveState(state), [])
 
-  const locked = isGuest && section.id !== 'raccourcis'
+  const locked = isGuest && !GUEST_OPEN_SETTINGS_SECTIONS.has(section.id)
 
   return (
     <div
@@ -214,6 +223,9 @@ export function SettingsPage() {
             </div>
           ) : (
             <>
+              {section.id === 'apparence' && (
+                <SettingsAppearanceSection compact={stacked} onSaveStateChange={onSaveStateChange} />
+              )}
               {section.id === 'modeles' && <SettingsModelsSection onSaveStateChange={onSaveStateChange} />}
               {section.id === 'notion' && <SettingsNotionSection notionResumeAvailable={notionResumeAvailable} />}
               {section.id === 'raccourcis' && <SettingsShortcutsSection />}
@@ -242,7 +254,7 @@ export function SettingsPage() {
         }}
       >
         {isGuest ? (
-          <span>LECTURE SEULE · INVITÉ</span>
+          <span>{section.id === 'apparence' ? 'INVITÉ · APPARENCE GARDÉE SUR CE POSTE' : 'LECTURE SEULE · INVITÉ'}</span>
         ) : (
           <span role="status" data-testid="settings-save-state" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <span
