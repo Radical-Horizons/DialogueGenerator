@@ -1797,6 +1797,20 @@ describe('SceneShell — Discussion (story 20.21)', () => {
     await waitFor(() => expect(useSceneLotStore.getState().drawerOpen).toBe(false))
   })
 
+  it('Discussion puis CTRL+MAJ+↵ : le Lot remplace la Discussion et la scène reste inerte derrière lui', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    await waitFor(() => expect(useDiscussionStore.getState().generated).not.toBeNull())
+    act(() => void useDiscussionStore.getState().open('START', 'writer'))
+    expect(await screen.findByTestId('scene-discussion-drawer')).toBeInTheDocument()
+    expect(document.querySelector('[inert]')).not.toBeNull()
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    expect(await screen.findByTestId('scene-lot-drawer')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-discussion-drawer')).toBeNull()
+    // Le tiroir qui part retirait l'`inert` posé pour le nouveau quand la fermeture venait d'un effet.
+    expect(document.querySelector('[inert]')).not.toBeNull()
+  })
+
   it('téléphone : ni tiroir ni « Pourquoi ? »', async () => {
     viewport.restore()
     viewport = mockViewportWidth(390)

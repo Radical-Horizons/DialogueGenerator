@@ -3,14 +3,14 @@ title: 'Discuter d''une réplique avec l''IA (tiroir Discussion)'
 type: feature
 ticket: '21'
 created: '2026-12-17'
-status: built
+status: done
 baseline_revision: 'b4181d3c90cacdf818c7bdd1895287396282bd03'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - docs/design/refonte-scene/Discussion.dc.html
@@ -117,5 +117,20 @@ Front
 
 **Manual checks:**
 - Navigateur intégré (`dialogue-generator-dev-sans-llm`) : tiroir ouvert sur une réplique générée, diff, coût estimé, réponse factice avec son coût.
-</content>
-</invoke>
+
+## Review Triage Log
+
+Lentille `quick` (1 relecteur, revue par inspection). Les 10 constats sont vérifiés dans le code. Tous ont été corrigés en `patch` par la session, faute de pouvoir reprendre l'implémenteur après compaction. Aucun `defer`, aucun bouclage.
+
+| # | Constat | Verdict | Preuve | Route |
+|---|---|---|---|---|
+| 1 | Discussion remplacée par Lot (CTRL+MAJ+↵, palette) : l'enveloppe perd `inert` | medium | Le nouveau tiroir monte pendant que l'ancien est encore là (`wasInert` vrai). Le cleanup de l'ancien retire `inert`. La fermeture se faisait par effet, contre la Design Note « chaque ouvreur ferme les autres ». | patch : `toggleLot`, `toggleContext`, `openLot` et la palette « Pourquoi » ferment les autres tiroirs dans le même rendu ; test `SceneShell` « inerte derrière lui » |
+| 2 | 404 `generation_trace_not_found` à la création : rien n'est affiché, l'envoi est muet | medium | Le drawer exigeait `!generation` pour `failed` ; `send` revenait sans rien dire. La ligne « Trace introuvable » de la matrice n'était pas tenue. | patch : `failed` ne dépend plus de la génération, le champ est verrouillé ; test drawer |
+| 3 | « Pourquoi ? » actif sur une réplique seulement réécrite (CTRL+K) | medium | `breakdown` citait les appels `rewrite-span` ; le résolveur les ignore, d'où un 404 au clic. | patch : `node_generation` dans `NodeCostEntry` (vient de `NOT_NODE_GENERATION_ENDPOINTS`) et filtre dans `generatedNodeIds` ; tests pytest et hook |
+| 4 | AC « génération arrivée ⇒ actif sans recharger » non tenu hors emplacement et lot de scène | medium | `arrivals` n'est incrémenté ni par le lot de la sélection multiple ni par `generateFromNode`. | patch : relecture 500 ms après l'apparition d'une réplique sans génération connue ; test hook |
+| 5 | Fermer puis rouvrir pendant un tour rouvre le champ (deux questions à la fois) | medium | `close` remettait `sending` à faux ; `send` abandonnait la réponse (`stillOn`). | patch : `turnsInFlight` par dialogue et réplique ; la réponse se pose dans le tiroir rouvert ; test store |
+| 6 | Tout 429 traité comme budget atteint | low | `failTurn` ne lisait pas `error.code`, contre la contrainte « codes lus sur `error.code` ». | patch : `isQuotaExceededError` ; un autre 429 devient « Réessayer » ; test store |
+| 7 | Légende du diff différente du board | low | Le board écrit sans 12 px `muted`, `ins` en `dia` avec un padding `0 3px` ; le code avait mono 10 px. | patch : valeurs du board |
+| 8 | Libellé « INCHANGÉE DEPUIS » absent du board et tronqué | low | Le board ne connaît que « COMPARÉE À L'ACTUELLE ». | patch : libellé retiré |
+| 9 | Documentation « hors chaîne de TAB » fausse pour le bouton de la carte | low | Le bouton est un arrêt de la chaîne de la carte, comme « + Réponse », mais reste hors de l'ordre de TAB de la page. | patch : texte de `CLAUDE.md` et de `conversations-ia.md` |
+| 10 | JSDoc orpheline au-dessus de `footRowStyle` | low | Commentaire de « + Réponse » rattaché au mauvais style. | patch : remis sur `addChoiceButtonStyle` |

@@ -468,6 +468,7 @@ class LLMUsageService:
                 "cost_eur": round(r.estimated_cost * self._USD_TO_EUR_RATE, 8),
                 "success": r.success,
                 "deleted": r.deleted,
+                "node_generation": r.endpoint not in NOT_NODE_GENERATION_ENDPOINTS,
                 "fallback_from": r.fallback_from,
                 "fallback_reason": r.fallback_reason,
             }

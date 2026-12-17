@@ -340,6 +340,38 @@ def test_get_dialogue_costs_aggregation(usage_service, mock_repository):
     assert len(result["breakdown"]) == 3
 
 
+def test_get_dialogue_costs_marks_calls_that_did_not_write_the_node(usage_service, mock_repository):
+    """Une réécriture de sélection rattachée au nœud n'est pas sa génération (« Pourquoi ? », 20.21)."""
+    from models.llm_usage import REWRITE_SPAN_ENDPOINT
+
+    base_time = datetime.now(UTC)
+
+    def record(request_id: str, endpoint: str) -> LLMUsageRecord:
+        return LLMUsageRecord(
+            request_id=request_id,
+            timestamp=base_time,
+            model_name="gpt-6.2-sol",
+            prompt_tokens=400,
+            completion_tokens=100,
+            total_tokens=500,
+            estimated_cost=0.01,
+            duration_ms=500,
+            success=True,
+            endpoint=endpoint,
+            dialogue_id="dialogue_test",
+            node_id="node_1",
+        )
+
+    mock_repository.get_by_dialogue_id.return_value = [
+        record("req_gen", "generate-node"),
+        record("req_rewrite", REWRITE_SPAN_ENDPOINT),
+    ]
+
+    breakdown = usage_service.get_dialogue_costs("dialogue_test")["breakdown"]
+
+    assert [entry["node_generation"] for entry in breakdown] == [True, False]
+
+
 def test_get_dialogue_costs_empty(usage_service, mock_repository):
     """Teste l'agrégation quand aucun record n'existe."""
     mock_repository.get_by_dialogue_id.return_value = []

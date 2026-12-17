@@ -626,7 +626,6 @@ function PendingFooter({ data }: { data: TextCardData }) {
 
 const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
 
-/** « + Réponse » (board `Carte`) : 30 px sous la liste, aligné sur le texte des réponses. */
 /** Pied d'écriture de la carte : « + Réponse » et « Pourquoi ? » (story 20.21), une rangée de 30 px. */
 const footRowStyle: CSSProperties = { display: 'flex', height: 30 }
 
@@ -638,6 +637,7 @@ const footCellStyle: CSSProperties = {
   borderTop: `1px solid ${redesignHairline.standard}`,
 }
 
+/** « + Réponse » (board `Carte`) : 30 px sous la liste, aligné sur le texte des réponses. */
 const addChoiceButtonStyle: CSSProperties = {
   display: 'block',
   flex: 1,

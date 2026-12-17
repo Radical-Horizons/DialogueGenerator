@@ -27,7 +27,6 @@ export const DISCUSSION_LABELS = {
   lockedFoot: 'Le texte de la réplique et ses versions restent lisibles dans la scène ; seul l’échange avec le modèle est fermé.',
   generated: 'CE QUI A ÉTÉ GÉNÉRÉ',
   comparedToCurrent: 'COMPARÉE À L’ACTUELLE',
-  unchanged: 'INCHANGÉE DEPUIS',
   noGeneratedLine: 'La sortie de cette génération ne porte pas de réplique lisible.',
   reasoning: 'RÉSUMÉ DE RÉFLEXION',
   reasoningSource: 'OPENAI · EN ANGLAIS',

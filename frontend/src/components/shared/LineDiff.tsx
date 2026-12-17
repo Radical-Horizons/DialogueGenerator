@@ -10,12 +10,11 @@ import { redesignAccent, redesignFont, redesignText } from '../../theme/redesign
 
 const legendStyle: CSSProperties = {
   display: 'flex',
-  alignItems: 'baseline',
+  alignItems: 'center',
   gap: 9,
   flexWrap: 'wrap',
-  fontFamily: redesignFont.mono,
-  fontSize: '10px',
-  letterSpacing: '0.06em',
+  fontFamily: redesignFont.sans,
+  fontSize: '12px',
   color: redesignText.muted,
 }
 
@@ -35,8 +34,8 @@ export function LineDiffLegend() {
           style={{
             textDecoration: 'none',
             background: redesignAccent.rewriteInsert,
-            color: redesignText.strong,
-            padding: '1px 3px',
+            color: redesignText.dialogue,
+            padding: '0 3px',
             borderRadius: 2,
             marginRight: 5,
           }}

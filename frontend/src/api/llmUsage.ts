@@ -29,6 +29,8 @@ export interface NodeCostEntry {
   cost_eur: number
   success: boolean
   deleted: boolean
+  /** Faux pour un appel rattaché au nœud qui ne l'a pas écrit (réécriture d'une sélection, relecture). */
+  node_generation?: boolean
   /** Provider initial en échec si fallback (Story 1.16). */
   fallback_from?: string | null
   /** Raison de l’échec du provider initial (Story 1.16). */

@@ -48,8 +48,9 @@ test.describe('Discussion avec l’IA', () => {
   test('« Pourquoi ? » ouvre le tiroir ; question à CTRL+↵, champ verrouillé, réponse ; ÉCHAP rend le focus', async ({
     page,
   }) => {
+    // Cadrées sur le tiroir : la preuve visuelle porte sur la nouveauté, pas sur l'écran entier.
     const capture = async (name: string) => {
-      if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/${name}.png` })
+      if (CAPTURES_DIR) await page.getByTestId('scene-discussion-drawer').screenshot({ path: `${CAPTURES_DIR}/${name}.png` })
     }
     const mock = await mockDiscussion(page, {
       dialogueId: fixtureId,

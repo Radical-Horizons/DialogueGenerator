@@ -294,7 +294,10 @@ export function SceneShell() {
   const lotAllowedRef = useRef(false)
   // En revue, le tiroir l'emporte et la revue se ferme (`openDrawer`) ; la vue reste celle de l'adresse.
   const toggleLot = useCallback(() => {
-    if (!useSceneLotStore.getState().drawerOpen) setContextOpen(false)
+    if (!useSceneLotStore.getState().drawerOpen) {
+      setContextOpen(false)
+      useDiscussionStore.getState().close()
+    }
     useSceneLotStore.getState().toggleDrawer()
   }, [])
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
@@ -437,6 +440,7 @@ export function SceneShell() {
   const [contextOpen, setContextOpen] = useState(false)
   const toggleContext = useCallback(() => {
     useSceneLotStore.getState().closeDrawer()
+    useDiscussionStore.getState().close()
     setContextOpen((open) => !open)
   }, [])
   const closeContext = useCallback(() => setContextOpen(false), [])
@@ -499,7 +503,8 @@ export function SceneShell() {
   const discussionOpen = useDiscussionStore((s) => s.nodeId !== null)
   const discussionShown = discussionOpen && discussionAllowed
   const closeDiscussion = useCallback(() => useDiscussionStore.getState().close(), [])
-  // Un seul tiroir à la fois : chaque ouverture ferme les deux autres.
+  // Un seul tiroir à la fois : chaque ouvreur ferme les autres dans le même rendu (sinon le tiroir
+  // qui part retire l'`inert` posé pour le nouveau) ; ces effets ne rattrapent que les autres voies.
   useEffect(() => {
     if (!discussionOpen) return
     setContextOpen(false)
@@ -530,6 +535,7 @@ export function SceneShell() {
   const reviewPending = useLotPendingCount(useOpenSceneLot())
   const openLot = useCallback(() => {
     setContextOpen(false)
+    useDiscussionStore.getState().close()
     useSceneLotStore.getState().openDrawer()
   }, [])
 
@@ -621,7 +627,12 @@ export function SceneShell() {
                   {
                     id: 'scene.why',
                     label: `${DISCUSSION_LABELS.paletteCommand} — ${whyTarget.label}`,
-                    run: () => openDiscussion(whyTarget.nodeId, discussionAccess),
+                    run: () => {
+                      // Fermés dans le même rendu : le tiroir qui part ne doit pas emporter l'`inert` du nouveau.
+                      setContextOpen(false)
+                      useSceneLotStore.getState().closeDrawer()
+                      openDiscussion(whyTarget.nodeId, discussionAccess)
+                    },
                   },
                 ]
               : []),

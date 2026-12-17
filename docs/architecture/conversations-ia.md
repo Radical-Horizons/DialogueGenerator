@@ -148,10 +148,11 @@ tiroir à la fois avec Contexte et Lot ; absent au téléphone), décision A15 d
 `docs/design/refonte-scene/Discussion.dc.html`.
 
 - **Entrées** : « Pourquoi ? » dans l'en-tête d'un bloc du Script (après le titre) et au pied d'une
-  carte au palier « écrire » (rangée de « + Réponse », hors chaîne de TAB), commande de palette
+  carte au palier « écrire » (rangée de « + Réponse », hors de l'ordre de TAB de la page, arrêt de la chaîne de la carte comme « + Réponse »), commande de palette
   « Pourquoi cette réplique ? » (réplique sélectionnée, sinon dernière lue). Actif quand
   l'historique d'usage du dialogue (`GET /llm-usage/dialogue/{id}/costs`, relu à chaque arrivée de
-  génération) cite la réplique ; grisé sinon, la raison en note au clic. « ◆ n » = discussions
+  génération et quand une réplique apparaît dans le graphe) cite la réplique par un appel qui l'a
+  écrite (`node_generation` de chaque ligne, faux pour une réécriture de sélection) ; grisé sinon, la raison en note au clic. « ◆ n » = discussions
   déjà ouvertes sur la réplique.
 - **Ouverture** : la dernière discussion de la réplique si elle existe, sinon `preview` (rien n'est
   créé tant que l'auteur n'a rien demandé) ; la conversation naît au premier envoi.
@@ -159,8 +160,9 @@ tiroir à la fois avec Contexte et Lot ; absent au téléphone), décision A15 d
   gardée, résumé de réflexion (`lang="en"`), rappel « l'IA relit son contexte… ».
 - **Tour** : CTRL+↵, champ verrouillé jusqu'à la réponse ; estimation (€) relue 400 ms après la
   frappe par `…/estimate` ; 40 messages ⇒ « Nouvelle discussion ». Erreurs : 403 ⇒ lecture seule,
-  404 ⇒ trace introuvable, 409 ⇒ plein, 429 ⇒ bandeau de budget, autre ⇒ « Réessayer » avec la
-  question remise.
+  404 ⇒ trace introuvable (aussi à la création), 409 ⇒ plein, 429 `QUOTA_EXCEEDED` ⇒ bandeau de
+  budget, autre ⇒ « Réessayer » avec la question remise. Fermer le tiroir n'interrompt pas un tour :
+  rouvert, il garde le champ verrouillé et reçoit la réponse.
 - **Invité / lecteur** : le tiroir s'ouvre verrouillé, aucun appel.
 - Code : `store/discussionStore.ts`, `hooks/useDiscussionAvailability.ts`,
   `components/scene/discussion/`, client `api/aiConversations.ts`. E2E sur client factice :

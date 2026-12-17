@@ -150,8 +150,7 @@ function TraceSections({
   const optionLabel = useOptionLabel(nodeId, generation)
   const before = generation.output_line
   const counts = useMemo(() => (before !== null ? lineDiffCounts(before, currentLine) : null), [before, currentLine])
-  const unchanged = counts !== null && counts.removed === 0 && counts.added === 0 && before === currentLine
-  const meta = [modelLabel, optionLabel, unchanged ? L.unchanged : L.comparedToCurrent].filter(Boolean).join(' · ')
+  const meta = [modelLabel, optionLabel, L.comparedToCurrent].filter(Boolean).join(' · ')
   const reasoning = generation.reasoning_summary?.trim() || null
   return (
     <>
@@ -357,10 +356,11 @@ export function DiscussionDrawer({ onClose, inertRootRef }: DiscussionDrawerProp
     .toUpperCase()
 
   const loading = !lock && !generation && (previewState === 'loading' || conversationState === 'loading')
-  const failed = !lock && !generation && !loading && previewError !== null
+  // Aperçu illisible, ou trace partie entre l'aperçu et la création (404) : le message du serveur.
+  const failed = !lock && !loading && !conversation && previewError !== null
   const showTrace = !lock && generation !== null
   const firstTurn = showTrace && messages.length === 0 && !pendingQuestion
-  const fieldLocked = sending || full || budgetBlocked
+  const fieldLocked = sending || full || budgetBlocked || failed
   const canSend = showTrace && !fieldLocked && draft.trim().length > 0
 
   useEffect(() => {

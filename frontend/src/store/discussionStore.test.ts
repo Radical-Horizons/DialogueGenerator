@@ -234,6 +234,41 @@ describe('discussionStore (story 20.21)', () => {
     expect(store().turnError).toBe('model')
   })
 
+  it('429 sans `QUOTA_EXCEEDED` (limite de débit) : échec réessayable, jamais un budget atteint', async () => {
+    await store().open('START', 'writer')
+    vi.mocked(api.createAIConversation).mockRejectedValue(httpError(429, 'RATE_LIMIT_EXCEEDED'))
+    store().setDraft('Pourquoi ?')
+    await store().send()
+    expect(store().budgetBlocked).toBe(false)
+    expect(store().turnError).toBe('model')
+    expect(store().draft).toBe('Pourquoi ?')
+  })
+
+  it('fermer puis rouvrir pendant le tour : champ toujours verrouillé, la réponse arrive dans le tiroir rouvert', async () => {
+    vi.mocked(api.createAIConversation).mockResolvedValue(conversation())
+    vi.mocked(api.getAIConversation).mockResolvedValue(conversation())
+    await store().open('START', 'writer')
+    let answer!: (value: Awaited<ReturnType<typeof api.postAIConversationMessage>>) => void
+    vi.mocked(api.postAIConversationMessage).mockImplementation(
+      () => new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    store().setDraft('Pourquoi ?')
+    const turn = store().send()
+    store().close()
+    await store().open('START', 'writer')
+    expect(store().sending).toBe(true)
+    expect(store().pendingQuestion).toBe('Pourquoi ?')
+    store().setDraft('Et encore ?')
+    await store().send()
+    expect(api.postAIConversationMessage).toHaveBeenCalledTimes(1)
+    answer({ user_message: message(0, 'user', 'Pourquoi ?'), assistant_message: message(1, 'assistant', 'Parce que.') } as never)
+    await turn
+    expect(store().sending).toBe(false)
+    expect(store().conversation?.messages.map((m) => m.content)).toEqual(['Pourquoi ?', 'Parce que.'])
+  })
+
   it('estimation relancée 400 ms après la frappe', async () => {
     await store().open('START', 'writer')
     vi.mocked(api.previewAIConversation).mockClear()

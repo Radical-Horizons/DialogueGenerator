@@ -24,7 +24,7 @@ import {
   type AIConversationTurnEstimate,
 } from '../api/aiConversations'
 import { getBudget } from '../api/costs'
-import { isBudgetReached } from '../utils/budgetReached'
+import { isBudgetReached, isQuotaExceededError } from '../utils/budgetReached'
 import { usageDialogueId } from '../utils/usageDialogueId'
 import { useGraphStore } from './graphStore'
 import { openDialogueId } from './utils/dialogueOrigin'
@@ -107,6 +107,12 @@ let openSeq = 0
 let estimateSeq = 0
 let listSeq = 0
 let estimateTimer: ReturnType<typeof setTimeout> | null = null
+/**
+ * Tours partis, par `dialogue|réplique` : fermer et rouvrir le tiroir pendant un tour ne rouvre
+ * pas le champ (une question à la fois) et la réponse arrivée se pose dans le tiroir rouvert.
+ */
+const turnsInFlight = new Map<string, string>()
+const turnKey = (dialogueId: string, nodeId: string) => `${dialogueId}|${nodeId}`
 
 interface ServerError {
   status?: number
@@ -172,6 +178,8 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
 
   const stillOn = (seq: number, dialogueId: string, nodeId: string) =>
     seq === openSeq && get().dialogueId === dialogueId && get().nodeId === nodeId
+  /** Le tiroir montre encore cette réplique, rouvert ou non depuis le départ du tour. */
+  const onNode = (dialogueId: string, nodeId: string) => get().dialogueId === dialogueId && get().nodeId === nodeId
 
   const markLost = (nodeId: string) => {
     const lost = new Set(get().lost)
@@ -250,7 +258,7 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       set({ ...restored, full: true })
       return
     }
-    if (info.status === 429) {
+    if (isQuotaExceededError(error)) {
       let budgetQuota: number | null = null
       try {
         const budget = await getBudget()
@@ -287,6 +295,8 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       estimateTimer = null
       set({ nodeId, ...perNode, lock: access === 'writer' ? null : access })
       if (access !== 'writer') return
+      const pending = turnsInFlight.get(turnKey(dialogueId, nodeId))
+      if (pending !== undefined) set({ sending: true, pendingQuestion: pending })
       if (get().lost.has(nodeId)) {
         set({ previewState: 'error', previewError: TRACE_LOST_FALLBACK })
         return
@@ -328,7 +338,9 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       if (!dialogueId || !nodeId || !question) return
       if (state.sending || state.lock || state.full || state.budgetBlocked) return
       if (state.previewState === 'error' && !state.conversation) return
-      const seq = openSeq
+      const key = turnKey(dialogueId, nodeId)
+      if (turnsInFlight.has(key)) return
+      turnsInFlight.set(key, question)
       if (estimateTimer !== null) clearTimeout(estimateTimer)
       estimateTimer = null
       set({ sending: true, pendingQuestion: question, draft: '', turnError: null })
@@ -336,11 +348,15 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       try {
         if (!conversation) {
           conversation = await createAIConversation(dialogueNodeSubject(dialogueId, nodeId))
-          if (get().dialogueId !== dialogueId) return
+          if (get().dialogueId !== dialogueId) {
+            turnsInFlight.delete(key)
+            return
+          }
           rememberConversation(conversation)
-          if (stillOn(seq, dialogueId, nodeId)) set({ conversation, conversationState: 'ready' })
+          if (onNode(dialogueId, nodeId)) set({ conversation, conversationState: 'ready' })
         }
         const exchange = await postAIConversationMessage(conversation.id, question)
+        turnsInFlight.delete(key)
         if (get().dialogueId !== dialogueId) return
         const messages: AIConversationMessage[] = [
           ...conversation.messages,
@@ -353,7 +369,7 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
           updated_at: exchange.assistant_message.created_at,
         }
         rememberConversation(updated)
-        if (!stillOn(seq, dialogueId, nodeId)) return
+        if (!onNode(dialogueId, nodeId)) return
         set({
           conversation: updated,
           sending: false,
@@ -362,7 +378,8 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
         })
         void get().refreshEstimate()
       } catch (error) {
-        if (!stillOn(seq, dialogueId, nodeId)) return
+        turnsInFlight.delete(key)
+        if (!onNode(dialogueId, nodeId)) return
         await failTurn(error, nodeId, question)
       }
     },

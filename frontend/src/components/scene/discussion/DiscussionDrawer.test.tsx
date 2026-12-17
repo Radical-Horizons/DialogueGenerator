@@ -163,6 +163,19 @@ describe('DiscussionDrawer (story 20.21)', () => {
     expect(screen.queryByTestId('discussion-field')).toBeNull()
   })
 
+  it('trace partie à la création (404 après l’aperçu) : message du serveur, champ verrouillé', () => {
+    setup({
+      ...premier(),
+      previewState: 'error',
+      previewError: 'La génération de cette réplique n’est plus rejouable.',
+      draft: 'Pourquoi ?',
+    })
+    expect(screen.getByTestId('discussion-preview-error')).toHaveTextContent('n’est plus rejouable')
+    expect(screen.getByTestId('discussion-field')).toHaveAttribute('readonly')
+    fireEvent.click(screen.getByTestId('discussion-send'))
+    expect(api.createAIConversation).not.toHaveBeenCalled()
+  })
+
   it('CTRL+↵ envoie ; pendant le tour, champ et bouton verrouillés', () => {
     setup(premier())
     vi.mocked(api.createAIConversation).mockReturnValue(new Promise(() => {}))
