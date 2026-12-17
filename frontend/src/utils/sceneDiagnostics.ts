@@ -114,6 +114,11 @@ function choicePath(steps: readonly ScriptStep[] | undefined, choiceIndex: numbe
   return [...crumbsOf(steps), `RÉP. ${pad2(choiceIndex + 1)}`].join(' › ')
 }
 
+/** Chemin court d'une réplique (`choiceIndex` nul) ou d'une de ses réponses, comme les diagnostics. */
+export function scriptPlacePath(steps: readonly ScriptStep[] | undefined, choiceIndex: number | null): string | null {
+  return choiceIndex === null ? nodePath(steps) : choicePath(steps, choiceIndex)
+}
+
 function choicesOf(node: ScriptNode): ScriptChoice[] {
   return Array.isArray(node.choices) ? node.choices.filter((c) => c && typeof c === 'object') : []
 }

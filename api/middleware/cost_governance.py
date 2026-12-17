@@ -24,6 +24,7 @@ GENERATION_ENDPOINTS = [
     "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
     "/api/v1/dialogues/generate/jobs",  # Streaming generation
     "/api/v1/unity-dialogues/graph/rewrite-span",  # Réécrire une sélection (story 20.13)
+    "/api/v1/unity-dialogues/graph/scene-review",  # Relire la scène (story 20.14 lot B)
 ]
 
 # Estimation par défaut des tokens (si non disponibles dans la requête)

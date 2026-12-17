@@ -17,6 +17,9 @@ import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import { useMediaQuery } from '../../../hooks/useMediaQuery'
+import { useVisibleReviewNotes } from '../../../store/sceneReviewStore'
+import { REVIEW_MARGIN_GAP, REVIEW_MARGIN_WIDTH } from './ScriptReviewNote'
 import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { redesignAccent, redesignText } from '../../../theme/redesignTokens'
 import { ThreadLotEntry } from '../lot/ThreadLotEntry'
@@ -76,6 +79,9 @@ const scrollerStyle: CSSProperties = {
   maskImage: 'linear-gradient(to bottom, transparent 0, #000 34px)',
 }
 
+/** Notes de relecture en marge du bloc dès cette largeur (board `Problemes`). */
+export const SCRIPT_REVIEW_MARGIN_QUERY = '(min-width: 1280px)'
+
 const columnStyle: CSSProperties = {
   maxWidth: 680,
   boxSizing: 'border-box',
@@ -106,6 +112,10 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
   const counters = useMemo(() => scriptCounters(nodes), [nodes])
   const playerName = (sheet.pc?.name ?? 'PJ').toUpperCase()
   const firstNpc = sheet.npcs[0]?.name ?? ''
+
+  const reviewNotes = useVisibleReviewNotes()
+  const wideEnough = useMediaQuery(SCRIPT_REVIEW_MARGIN_QUERY)
+  const reviewMargin = wideEnough && reviewNotes.some((note) => reading.blocks.some((block) => block.node.id === note.node_id))
 
   const blockRefs = useRef(new Map<string, HTMLElement>())
   const slotRef = useRef<HTMLDivElement>(null)
@@ -354,7 +364,11 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
         <div
           ref={scrollerRef}
           data-testid="script-scroller"
-          style={scrollerStyle}
+          style={
+            reviewMargin
+              ? { ...scrollerStyle, paddingRight: REVIEW_MARGIN_GAP + REVIEW_MARGIN_WIDTH - 20, overflowX: 'hidden' }
+              : scrollerStyle
+          }
           onKeyDown={(event) => {
             if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
             if (!event.key.startsWith('Arrow') || !scrollerRef.current) return
@@ -385,6 +399,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
                   onChainBoundary={chainBoundary}
                   readOnly={readOnly}
                   speakerOf={speakerOf}
+                  reviewMargin={reviewMargin}
                   articleRef={(element) => {
                     if (element) blockRefs.current.set(block.node.id, element)
                     else blockRefs.current.delete(block.node.id)

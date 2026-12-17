@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 from typing import Any, AsyncIterator, Dict, List, Optional, Type, Union
 from pydantic import BaseModel, ValidationError
 import inspect
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,44 @@ DUMMY_TRACE_PIECES = (
 """Résumé de raisonnement factice, diffusé quand ``reasoning_summary`` vaut ``auto``."""
 
 
+_REVIEW_LINE = re.compile(r"^\[([^\]]+)\] [^:\n]*: (.+)$", re.MULTILINE)
+
+
+def _dummy_scene_review(prompt: str) -> Dict[str, Any]:
+    """Notes factices de relecture lues dans les lignes repérées du prompt.
+
+    Une note ``quality`` avec un passage lié (si une deuxième ligne existe) et une note
+    ``language`` ; chaque extrait est un passage réel (les trois premiers mots de la ligne).
+    """
+    lines = [(m.group(1), m.group(2).split()) for m in _REVIEW_LINE.finditer(prompt)]
+    lines = [(ref, words) for ref, words in lines if words]
+    notes: List[Dict[str, Any]] = []
+    if lines:
+        ref, words = lines[0]
+        related = [{"ref": f"[{lines[1][0]}]", "excerpt": " ".join(lines[1][1][:2])}] if len(lines) > 1 else []
+        notes.append({
+            "ref": f"[{ref}]",
+            "kind": "quality",
+            "title": "Tournure fréquente (DummyLLMClient)",
+            "comment": "Note factice : cette tournure revient ailleurs dans la scène.",
+            "excerpt": " ".join(words[:3]),
+            "related": related,
+        })
+    if len(lines) > 1:
+        ref, words = lines[-1]
+        cleaned = [w.strip(".,;:!?…»«*") for w in words]
+        plain = [w for w in cleaned if re.fullmatch(r"[\w'’-]+", w)]
+        notes.append({
+            "ref": f"[{ref}]",
+            "kind": "language",
+            "title": "Faute probable (DummyLLMClient)",
+            "comment": "Note factice : vérifier l'orthographe de ce passage.",
+            "excerpt": plain[-1] if plain else words[0],
+            "related": [],
+        })
+    return {"notes": notes}
+
+
 class DummyLLMClient(ILLMClient):
     simulated = True
     """Aucun appel facturé : la diffusion et l'usage le savent (coût 0, rien d'inscrit)."""
@@ -95,7 +134,7 @@ class DummyLLMClient(ILLMClient):
         for i in range(k):
             if self.delay_seconds > 0:
                 await asyncio.sleep(self.delay_seconds)
-            variants.append(self._dummy_variant(response_model, i))
+            variants.append(self._dummy_variant(response_model, i, prompt))
         return variants
 
     async def generate_variants_streaming(
@@ -119,7 +158,7 @@ class DummyLLMClient(ILLMClient):
         from core.llm.openai.stream_parser import StreamChunk
 
         for i in range(k):
-            variant = self._dummy_variant(response_model, i)
+            variant = self._dummy_variant(response_model, i, prompt)
             if isinstance(variant, BaseModel):
                 payload = variant.model_dump_json()
             elif isinstance(variant, dict):
@@ -157,8 +196,10 @@ class DummyLLMClient(ILLMClient):
                 yield chunk
             yield variant
 
-    def _dummy_variant(self, response_model: Optional[Type[BaseModel]], i: int) -> Union[str, BaseModel, Dict[str, Any]]:
-        """Variante factice ``i`` pour ``response_model`` (texte sans modèle)."""
+    def _dummy_variant(
+        self, response_model: Optional[Type[BaseModel]], i: int, prompt: str = ""
+    ) -> Union[str, BaseModel, Dict[str, Any]]:
+        """Variante factice ``i`` pour ``response_model`` (texte sans modèle) ; ``prompt`` sert aux réponses qui le citent."""
         if not response_model:
             # DummyLLMClient : génération de variante factice (structured output ou texte)
             logger.info(f"DummyLLMClient: Variante {i+1} générée (mode test).")
@@ -220,6 +261,9 @@ class DummyLLMClient(ILLMClient):
             dummy_data = {
                 "variants": [f"passage réécrit {n} (DummyLLMClient)" for n in range(1, 4)]
             }
+        elif response_model.__name__ == "SceneReviewLLMResponse":
+            # Relire la scène (story 20.14 lot B) : notes dont l'extrait est un vrai passage du prompt.
+            dummy_data = _dummy_scene_review(prompt)
         else:
             # Pour les autres modèles (Interaction, etc.)
             dummy_data = {

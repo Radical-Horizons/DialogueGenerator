@@ -3,7 +3,7 @@ title: 'Diagnostics continus, relecture, aide clavier'
 type: feature
 ticket: '14'
 created: '2026-12-16'
-status: in-progress
+status: built
 baseline_revision: 'e09f1b1d35dedce7cb1835250f738cfde74fafa3'
 route: full
 route_source: auto
@@ -93,15 +93,23 @@ context:
 - [x] `docs/design/refonte-scene/raccourcis-navigateurs.md` -- tableau README § 8 × Chrome / Edge / Firefox / PWA, automatique là où possible, cases manuelles pour le reste.
 
 **Execution — lot B (relecture) :**
-- [ ] `api/schemas/scene_review.py`, `services/scene_review.py`, `api/routers/graph_scene_review.py` (+ middleware, Dummy, tests) -- estimate + review : notes `{node_id, field, choice_id, start, end, excerpt, kind: quality|language|slop, title, comment, related}` en UTF-16, slop joint.
-- [ ] `frontend/src/api/sceneReview.ts`, `store/sceneReviewStore.ts` -- estimation, passe, notes, `reviewedAt`, ignorées en session.
-- [ ] Popover (groupe RELECTURE, « Relire la scène · ≈ x € »), `ScriptView` (notes de marge, passage souligné), carte (passage souligné) ; « réécrire CTRL+K » par `rewriteStore`.
+- [x] `api/schemas/scene_review.py` -- `SceneReviewRequest(GraphGenerationSettings)` : `dialogue_id`, `dialogue_nodes` (obligatoire, non vide), et les champs de fiche de `RewriteSpanRequest` (`context_selections`, `npc_speaker_id`, `player_character_id`, `narrative_tags`, `author_profile`, `llm_model_identifier`) ; `SceneReviewEstimate` (`prompt_tokens`, `completion_tokens`, `estimated_cost_usd`, `estimated_cost_eur`, `model_id`) ; `SceneReviewNote` `{id, node_id, field: line|choice, choice_id, start, end (UTF-16), excerpt, kind: quality|language|slop, title, comment, related: [{node_id, field, choice_id, start, end, excerpt}]}` ; `SceneReviewResponse` `{notes, reviewed_at (ISO, serveur), call_id, cost_usd, cost_eur, model_id}`. Réutiliser `utf16_length` / `utf16_offset_to_index` de `graph_rewrite.py`.
+- [x] `services/scene_review.py` (+ `tests/services/test_scene_review.py`) -- corps du prompt (chaque réplique et chaque réponse sur une ligne repérée `[node_id|line]` / `[node_id|choice|choice_key]`, clé `choiceKeyOf` = `choiceId` sinon `__idx_<i>`, consigne : qualité d'écriture et langue — fautes, accords, tournures répétées — passage cité mot pour mot, 30 notes au plus) ; `SceneReviewLLMResponse` (notes sans positions) ; ancrage : `excerpt` cherché dans le texte brut du champ visé (première occurrence exacte, puis insensible à la casse), positions converties en UTF-16, note dont le passage est introuvable écartée, `related` introuvables écartés ; slop : `AISlopDetector` sur les mêmes champs → notes `kind: slop` ancrées sur `matched_span`, sans coût, présentes même si l'appel LLM n'apporte rien ; `id` stable par note (hash de nœud, champ, plage, sorte).
+- [x] `api/routers/graph_scene_review.py` (monté comme `graph_rewrite` sous `…/graph`) -- `POST /scene-review/estimate` (aucun appel, euros par le serveur) et `POST /scene-review` (invité 403, `_require_edit` 403 `dialogue_access_denied`, budget 429 `QUOTA_EXCEEDED` sur l'estimation, `capture_llm_calls` + `annotate_call(call_id, dialogue_id, None)`, 502 générique `llm_error`, coût 0 pour un client simulé) ; route ajoutée à `GENERATION_ENDPOINTS` (`api/middleware/cost_governance.py`), estimate hors pré-filtre comme `rewrite-span/estimate`. `core/llm/llm_client.py` : branche `DummyLLMClient` pour `SceneReviewLLMResponse` qui lit les lignes repérées du prompt et renvoie 2 ou 3 notes dont l'extrait est un vrai passage (une `quality` avec un `related`, une `language`), pour les tests et la preuve UI sans dépense. Tests `tests/api/test_graph_scene_review.py` calqués sur `test_graph_rewrite_span.py` (estimate sans appel, 403 invité, 403 sans droit, 429, 502, ancrage UTF-16 avec emoji, passage introuvable écarté, slop joint, Dummy, `annotate_call`).
+- [x] `frontend/src/api/sceneReview.ts`, `store/sceneReviewStore.ts` (+ tests) -- requête construite comme celle de la réécriture (fiche de scène, `currentGraphGenerationSettings`, nœuds du document) ; store : par dialogue, `estimate` (rafraîchie à l'ouverture du popover et 300 ms après une modification), `status` idle|loading|done|error, `error` (429 budget / 502 / réseau, message lisible), `notes`, `reviewedAt`, `ignored` (ensemble d'ids, mémoire de session, jusqu'à 20.17), `visibleNotes(nodes)` qui écarte ignorées et notes dont le passage ne correspond plus au texte courant (`text.slice(start,end) !== excerpt`) ; tout vidé au changement de dialogue.
+- [x] `SceneHealthPopover.tsx` -- groupe « RELECTURE · n — À LA DEMANDE · PASSE DE hh:mm » (absent avant la première passe), lignes titre / où / chemin court, « aller à » (Script, bloc et passage), correctif « réécrire » (quality, slop : `rewriteStore.open` sur la plage) ou « corriger » (language : ouvre le champ, passage sélectionné), « ignorer » ; pied « Relire la scène · ≈ x € » (estimation en euros du serveur, « RELECTURE EN COURS… » pendant l'appel, erreur affichée sous le bouton) ; invité, lecture seule, téléphone : ni bouton ni correctif. Le résumé et la barre d'état ne comptent jamais les notes de relecture.
+- [x] Script : notes de marge (`components/scene/script/ScriptReviewNote.tsx`, 252 px à droite du bloc dès 1280 px, filet pointillé, « RELECTURE — <TITRE> », commentaire, passages liés avec leur lieu, « ignorer », « réécrire CTRL+K » / « corriger », « voir les autres » qui va au passage lié suivant) ; sous 1280 px, soulignement seul et popover. Passage souligné (pointillé, teinte `pend`) dans le Script et la carte via `DialogueLineText` (`highlights` en positions UTF-16), sans changer la hauteur estimée de la carte.
+- [x] `e2e/scene-review.spec.ts` (client factice par `page.route`) -- relire, note en marge, passage souligné, ignorer, groupe du popover.
 
 **Acceptance Criteria:**
 - R17: WHEN le document change, the system shall recalculer les diagnostics une fois, 300 ms après la dernière modification, sans requête réseau.
 - R17: WHEN l'auteur clique « Délier » ou « Écrire la réponse », the system shall corriger en une étape d'undo et retirer l'erreur au recalcul suivant.
 - R17: WHEN l'aide « ? » est ouverte, the system shall lister chaque entrée de la table, filtrée par la recherche.
 - R17: WHILE le focus est dans un champ de saisie, the system shall ignorer toute touche seule de la table.
+- R17 (lot B): WHEN l'auteur clique « Relire la scène · ≈ x € », the system shall faire un seul appel LLM et afficher les notes ancrées (passage souligné, note en marge, groupe RELECTURE daté), slop heuristique compris.
+- R17 (lot B): IF le passage cité par le modèle est introuvable dans le texte, THEN the system shall écarter la note.
+- R17 (lot B): WHEN l'auteur clique « ignorer », the system shall retirer la note de la marge, du soulignement et du popover jusqu'à la fin de la session.
+- R17 (lot B): the system shall ne jamais compter une note de relecture dans la barre d'état ni dans les avertissements.
 
 ## Design Notes
 
@@ -113,6 +121,12 @@ Libellés changés par rapport au board `Problemes` (avant → après) :
 - Pied : ajout « AUTRES VÉRIFICATIONS : Cycles · Flags · Lore · Contexte tronqué · Note de qualité » (story : fenêtres liées) ; « Context dropping » → « Contexte tronqué ».
 - Aide : champ « Chercher un raccourci » ajouté (story : cherchable) ; groupes par contexte.
 
+Lot B (relecture), par rapport au board `Problemes` :
+- Groupe du popover : correctifs « réécrire » (qualité, slop) / « corriger » (langue), plus « ignorer » et « aller à » sur chaque ligne ; chemin « n RÉPLIQUES » quand la note cite d'autres passages, sinon le chemin court du passage.
+- Titres des notes de slop (heuristique) : « Tournure de modèle « x » », « Formule toute faite « x » », « Passage répété » ; aucune note : « Rien à relever dans cette passe. »
+- Pied : « Relire la scène » + « ≈ x € » mono, avant « Vérifier l'export Unity » ; pendant l'appel « RELECTURE EN COURS… » ; erreur sous les boutons. Résumé du board « ; la relecture se lance à la demande. » non repris : le résumé ne parle que des erreurs et avertissements.
+- Marge : passages liés suivis du titre de leur réplique en mono (« toile RÉUSSITE ») ; « réécrire » porte « CTRL+K » en mono, « corriger » n'en porte pas.
+
 Délier une cible absente : pas d'arête à supprimer ; l'action vide le champ (`targetNode` → `END` pour une réponse, issue → `null`) dans une transaction.
 
 Vérification navigateurs : Playwright peut lancer Chromium et Edge (installé) en headless, pas Firefox ni une PWA installée ; un raccourci capté par l'interface du navigateur ne se voit qu'en fenêtre. Le tableau dit pour chaque raccourci ce qui est prouvé automatiquement et ce qui reste à cocher à la main.
@@ -121,20 +135,29 @@ Vérification navigateurs : Playwright peut lancer Chromium et Edge (installé) 
 
 **Commands:**
 - `cd frontend && npx vitest run src/utils/sceneDiagnostics.test.ts src/store/sceneDiagnosticsStore.test.ts src/__tests__/singleKeyShortcuts.textarea.test.tsx src/components/scene/shell --reporter=dot` -- expected: vert
-- `node scripts/getPythonPath.js -m pytest tests/api/test_graph_scene_review.py -q` (lot B) -- expected: vert
+- `node scripts/getPythonPath.js -m pytest tests/api/test_graph_scene_review.py tests/services/test_scene_review.py -q` (lot B) -- expected: vert
+- `cd frontend && npx vitest run src/store/sceneReviewStore.test.ts src/components/scene/shell src/components/scene/script --reporter=dot` (lot B) -- expected: vert
+- `npx playwright test e2e/scene-review.spec.ts` (lot B, headless, `OPENAI_API_KEY` vidée) -- expected: vert
 - `npm --prefix frontend run typecheck` et `npm --prefix frontend run lint` -- expected: zéro erreur
 - `npm run test:premerge` -- expected: vert
 
 ## Implementation Notes
 
-- Décision de l'auteur (approbation du 2026-12-16) : **cette session ne livre que le lot A** ; le lot B (relecture) part dans une session suivante, noté dans `deferred-work.md`. Ne coder aucune tâche du lot B.
+- **Session du 2026-12-17 : livrer le lot B (relecture), dernier lot de la story.** Base du lot B : `3c019a592efecb1184733a9394b3696bf6c88a31`. Le lot A est fait (voir Prior builds) ; n'y retoucher que ce que le lot B exige (popover, test « pas de Relire la scène » de `SceneStatusBar.test.tsx` à inverser). Retirer l'entrée « 20.14 lot B » de `_bmad-output/initiative-dialoguegenerator/deferred-work.md` une fois livrée.
+- Libellés du lot B, maquette `Problemes` (avant → après) : à tenir à jour dans Design Notes ; la maquette prime.
 - Poste : aucun appel LLM facturé (tout serveur lancé avec `OPENAI_API_KEY` vidée, le worktree hérite du `.env` principal) ; jamais de fenêtre de navigateur (Playwright headless seulement) ; ne tuer aucun processus qui n'est pas à soi ; Vitest ciblé, jamais la suite complète sans filtre.
 
+### Prior builds
+
+- Lot A (2026-12-16, PR #198) : décision de l'auteur, la session ne livrait que le lot A.
 - Lot A livré (2026-12-16). Écarts et ajouts : `editChoiceList` exporté de `nodeSlice` pour `unlinkChoiceTarget` (cible `targetNode` → `END`, champs `test*Node` effacés, `nextNode` si pas de réponse) ; « Contexte tronqué » remplace le libellé « Context dropping » (menu et fenêtre) ; les liens AUTRES VÉRIFICATIONS passent par `graphViewStore.requestSceneCheck`, servi par `GraphEditor` ; « ? » aussi sur `/` (`Dashboard`) ; les trois filtres « / » (`ContextList`, `ContextSelector`, `UnityDialogueList`) lisent `isTextEntryElement` ; projet Playwright `msedge` derrière `PW_EDGE=1`.
 - Après revue : la carte ne porte que le point et l'état (hauteur estimée inchangée), sous-ligne et corrections restent au Script et au popover ; erreurs de la réplique (vide, suite introuvable) marquées sous la réplique du Script et dans « ▲ RÉPLIQUE VIDE » de la carte ; « écrire » / « délier » masqués en lecture seule ; aide « ? » ouverte aux invités ; vérification d'export « À REVÉRIFIER » après une modification.
 - Reste ouvert : colonnes Firefox et PWA de `raccourcis-navigateurs.md` à cocher à la main.
+- Lot B livré (2026-12-17). Écarts et ajouts : la clé de réponse du serveur suit `choiceKeyOf` (tout `choiceId` chaîne, sinon `__idx_<i>`) et la requête du front remet `choiceId`, que `serializeDialogueNodesForApi` retire ; `SCENE_REVIEW_ENDPOINT` rangé dans `NOT_NODE_GENERATION_ENDPOINTS` (`models/llm_usage.py`) ; une note périmée (passage retouché) disparaît d'elle-même, un passage lié retouché seul part ; « réécrire » / « corriger » passent par le registre de réécriture (`rewriteFieldFor`, entrée `target` + `editRange` d'`InSituTextField`), le bloc amené en vue d'abord (`revealPassage`) ; nouveaux tokens `state.pendingLine` / `state.pendingBg` ; `scene-health.spec.ts` (lot A) inversé comme `SceneStatusBar.test.tsx`.
 
 ## Plan Change Log
+
+- 2026-12-17 : lot B implémenté ; tâches lot B cochées, statut `built`.
 
 ## Review Triage Log
 

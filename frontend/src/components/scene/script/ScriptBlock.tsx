@@ -13,7 +13,7 @@
  * « PROPOSITION » et « ‹ OPTION n SUR N › », légende de la teinte, actions sous les réponses.
  * Hors champ, ↵ garde l'option affichée et ÉCHAP replie les options (ou interrompt la variante).
  */
-import { useMemo, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { GeneratedTintContext } from '../../shared/generatedTint'
 import {
@@ -54,6 +54,7 @@ import {
 } from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
 import { NodeDiagnosticMarks } from '../DiagnosticMark'
+import { ScriptReviewNotes } from './ScriptReviewNote'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
 export function ScriptLinkLine({ text }: { text: string }) {
@@ -149,6 +150,7 @@ export function ScriptBlock({
   articleRef,
   readOnly,
   speakerOf,
+  reviewMargin = false,
 }: {
   block: ScriptBlockModel
   speakerColor: string
@@ -163,8 +165,19 @@ export function ScriptBlock({
   onChainBoundary?: (backwards: boolean) => boolean
   /** Fiche à deux PNJ ou plus : locuteur d'une réplique, pour « → NOM » (story 20.10). */
   speakerOf?: (nodeId: string) => unknown
+  /** Notes de relecture en marge (dès 1280 px, story 20.14 lot B). */
+  reviewMargin?: boolean
 }) {
   const { node, title, link, stepIndex, step } = block
+  const ownArticleRef = useRef<HTMLElement | null>(null)
+  const setArticle = useCallback(
+    (element: HTMLElement | null) => {
+      ownArticleRef.current = element
+      if (typeof articleRef === 'function') articleRef(element)
+      else if (articleRef) (articleRef as { current: HTMLElement | null }).current = element
+    },
+    [articleRef],
+  )
   const speaker = typeof node.speaker === 'string' ? node.speaker.trim() : ''
   const titleFallback = scriptTitleFallback(node)
   /** Les champs écrivent dans le graphe : une réplique qui n'y est pas garde un en-tête en lecture. */
@@ -217,7 +230,7 @@ export function ScriptBlock({
   return (
     <FieldChainContext.Provider value={chainHost}>
     <article
-      ref={articleRef}
+      ref={setArticle}
       data-block={node.id}
       aria-label={`Réplique ${title} de ${speaker || 'locuteur à préciser'}`}
       onClickCapture={(event) => {
@@ -238,8 +251,9 @@ export function ScriptBlock({
           onBoundary: (backwards) => onChainBoundary?.(backwards) ?? false,
         })
       }
-      style={{ scrollMarginTop: 34, outline: 'none' }}
+      style={{ scrollMarginTop: 34, outline: 'none', position: 'relative' }}
     >
+      {reviewMargin && <ScriptReviewNotes nodeId={node.id} articleRef={ownArticleRef} readOnly={readOnly} />}
       {link && (
         <div style={{ marginBottom: 14 }}>
           <ScriptLinkLine text={link} />

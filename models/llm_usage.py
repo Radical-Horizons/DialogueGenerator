@@ -7,7 +7,9 @@ from pydantic import BaseModel, Field, ConfigDict, field_serializer
 # Réécrire une sélection (story 20.13) : l'appel est rattaché au nœud pour son coût, mais ce
 # n'est pas la génération du nœud (historique du prompt, conversations IA).
 REWRITE_SPAN_ENDPOINT = "graph/rewrite-span"
-NOT_NODE_GENERATION_ENDPOINTS = frozenset({REWRITE_SPAN_ENDPOINT})
+# Relire la scène (story 20.14 lot B) : rattaché au dialogue seul, jamais une génération de nœud.
+SCENE_REVIEW_ENDPOINT = "graph/scene-review"
+NOT_NODE_GENERATION_ENDPOINTS = frozenset({REWRITE_SPAN_ENDPOINT, SCENE_REVIEW_ENDPOINT})
 
 
 class LLMUsageRecord(BaseModel):

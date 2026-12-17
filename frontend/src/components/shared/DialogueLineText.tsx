@@ -11,9 +11,12 @@
  * le champ (D4) : plage teintée, diff mot à mot de la proposition (retiré barré, proposé souligné),
  * changements déjà acceptés au fond « généré ». Chaque passage se découpe par positions brutes ;
  * le texte proposé s'affiche tel quel (`*` compris) jusqu'à son acceptation.
+ *
+ * `highlights` (story 20.14 lot B, board `Problemes`) souligne en pointillé les passages relevés par
+ * la relecture, positions brutes UTF-16 ; un soulignement ne change aucune hauteur de ligne.
  */
 import { Fragment, memo, useContext, type CSSProperties, type ReactNode } from 'react'
-import { redesignAccent, redesignGenerated, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignGenerated, redesignState, redesignText } from '../../theme/redesignTokens'
 import { GeneratedTintContext } from './generatedTint'
 import { parseDialogueLine, visibleDialogueBlocks, type DialogueLineBlock } from '../../utils/dialogueLineBlocks'
 import type { WordChange } from '../../utils/wordDiff'
@@ -30,7 +33,62 @@ export interface DialogueLineRewrite {
   accepted?: number
 }
 
+/** Passage souligné par la relecture : positions brutes dans `text`, `end` exclu. */
+export interface DialogueLineHighlight {
+  start: number
+  end: number
+  /** Note qui le relève (`data-review-note`). */
+  noteId: string
+}
+
 export const DIALOGUE_NARRATION_COLOR = redesignText.secondary
+
+const highlightStyle: CSSProperties = {
+  textDecorationLine: 'underline',
+  textDecorationStyle: 'dotted',
+  textDecorationColor: redesignState.pendingLine,
+  textDecorationThickness: 1.5,
+  textUnderlineOffset: 5,
+  background: redesignState.pendingBg,
+  borderRadius: 2,
+}
+
+/** Texte d'un passage découpé aux bornes des soulignements ; chaque morceau garde sa position brute. */
+function highlightPieces(
+  block: DialogueLineBlock,
+  highlights: readonly DialogueLineHighlight[],
+): ReactNode {
+  const from = block.textStart
+  const to = block.textEnd
+  const inside = highlights.filter((h) => h.start < to && h.end > from)
+  if (inside.length === 0) return block.text
+  const cuts = new Set<number>([from, to])
+  for (const h of inside) {
+    cuts.add(Math.min(Math.max(h.start, from), to))
+    cuts.add(Math.min(Math.max(h.end, from), to))
+  }
+  const points = [...cuts].sort((a, b) => a - b)
+  const pieces: ReactNode[] = []
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]
+    const b = points[i + 1]
+    if (a === b) continue
+    const piece = block.text.slice(a - from, b - from)
+    const mark = inside.find((h) => h.start <= a && b <= h.end)
+    pieces.push(
+      mark ? (
+        <span key={a} data-text-start={a} data-review-note={mark.noteId} style={highlightStyle}>
+          {piece}
+        </span>
+      ) : (
+        <span key={a} data-text-start={a}>
+          {piece}
+        </span>
+      ),
+    )
+  }
+  return pieces
+}
 
 
 /** Fond « généré » sur la ligne de texte seulement, repris à chaque retour à la ligne. */
@@ -173,6 +231,7 @@ export const DialogueLineText = memo(function DialogueLineText({
   narrationStyle,
   plain = false,
   rewrite,
+  highlights,
 }: {
   text: string
   /** Gris de la narration ; à ajuster sur un fond clair ou accentué. */
@@ -183,6 +242,8 @@ export const DialogueLineText = memo(function DialogueLineText({
   plain?: boolean
   /** Réécriture en cours sur ce texte (story 20.13). */
   rewrite?: DialogueLineRewrite
+  /** Passages relevés par la relecture (story 20.14 lot B) ; ignorés pendant une réécriture. */
+  highlights?: readonly DialogueLineHighlight[]
 }) {
   const blocks = visibleDialogueBlocks(parseDialogueLine(text))
   const tinted = useContext(GeneratedTintContext)
@@ -222,7 +283,7 @@ export const DialogueLineText = memo(function DialogueLineText({
           <Fragment key={block.start}>
             {index > 0 && ' '}
             <span data-segment={block.kind} data-text-start={block.textStart}>
-              <Tinted on={tinted}>{block.text}</Tinted>
+              <Tinted on={tinted}>{highlights?.length ? highlightPieces(block, highlights) : block.text}</Tinted>
             </span>
           </Fragment>
         ))}
@@ -248,7 +309,7 @@ export const DialogueLineText = memo(function DialogueLineText({
             on={tinted}
             color={block.kind === 'narration' ? redesignGenerated.secondary : redesignGenerated.text}
           >
-            {block.text}
+            {highlights?.length ? highlightPieces(block, highlights) : block.text}
           </Tinted>
         </span>
       ))}

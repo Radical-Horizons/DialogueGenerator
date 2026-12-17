@@ -103,6 +103,9 @@ export const nightTokens = {
     /** Cadre d'une puce satisfaite (« EMPATHIQUE ≥ 5 ✓ », board `Jouer`). */
     okBorder: 'rgba(39, 174, 96, 0.4)',
     pending: '#f5a623',
+    /** Passage relevé par la relecture (board `Problemes`) : soulignement pointillé et fond léger. */
+    pendingLine: 'rgba(245, 166, 35, 0.75)',
+    pendingBg: 'rgba(245, 166, 35, 0.07)',
     error: '#ff6b6b',
     /** Réussite critique : seul bleu qui ne soit pas l'accent. */
     criticalSuccess: '#3d9bff',
