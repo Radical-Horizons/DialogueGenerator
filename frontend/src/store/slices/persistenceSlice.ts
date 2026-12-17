@@ -198,7 +198,10 @@ function placeNodesBesideParents(
     }
   }
   const placedNodes = nodes.filter((node) => placed.has(node.id)).map((node) => byId.get(node.id)!)
-  const right = Math.max(0, ...placedNodes.map((node) => node.position.x + TEXT_CARD_WIDTH))
+  const right = Math.max(
+    0,
+    ...placedNodes.map((node) => node.position.x + (options.textCards ? textCardNodeSize(node).width : TEXT_CARD_WIDTH))
+  )
   let nextY = Math.min(0, ...placedNodes.map((node) => node.position.y))
   return nodes.map((node) => {
     if (placed.has(node.id)) return byId.get(node.id)!

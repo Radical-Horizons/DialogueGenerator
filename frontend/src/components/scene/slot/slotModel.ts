@@ -10,7 +10,7 @@ import {
   type WriteSlotGeneration,
   type WriteSlotTarget,
 } from '../../../store/writeSlotStore'
-import { TEXT_CARD_WIDTH } from '../../../utils/textCardLayout'
+import { TEXT_CARD_WIDTH, textCardWidth } from '../../../utils/textCardLayout'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../../utils/graphEdgeBuilders'
 import { bringCardSpanToWriteTier, bringCardToWriteTier } from '../../graph/enterTextCard'
 
@@ -75,9 +75,10 @@ export function bringCardSlotIntoView(nodeId: string, choiceIndex: number | null
   }
   const speaker = typeof node.data?.speaker === 'string' ? node.data.speaker : ''
   // L'emplacement est dans la colonne suivante : la carte et lui, ensemble dans la vue.
-  const { left } = cardSlotOffset(node.position, [{ parentNodeId: nodeId, choiceIndex, outcome, speaker }])
+  const width = textCardWidth(node)
+  const { left } = cardSlotOffset(node.position, [{ parentNodeId: nodeId, choiceIndex, outcome, speaker }], width)
   const from = Math.min(0, left)
-  const to = Math.max(TEXT_CARD_WIDTH, left + CARD_SLOT_WIDTH_PX)
+  const to = Math.max(width, left + CARD_SLOT_WIDTH_PX)
   bringCardSpanToWriteTier(nodeId, from, to - from)
 }
 
@@ -94,9 +95,11 @@ export const CARD_SLOT_GAP_PX = 34
 export function cardSlotOffset(
   parentPosition: { x: number; y: number } | null,
   targets: WriteSlotTarget[],
+  /** Largeur de la carte (`textCardWidth`) : une carte à test est plus large. */
+  parentWidth: number = TEXT_CARD_WIDTH,
 ): { left: number; top: number } {
   const first = [...targets].sort((a, b) => (a.choiceIndex ?? -1) - (b.choiceIndex ?? -1))[0]
   const child = first ? slotChildPosition(first) : undefined
-  if (!child || !parentPosition) return { left: TEXT_CARD_WIDTH + CARD_SLOT_GAP_PX, top: 0 }
+  if (!child || !parentPosition) return { left: parentWidth + CARD_SLOT_GAP_PX, top: 0 }
   return { left: child.x - parentPosition.x, top: child.y - parentPosition.y }
 }

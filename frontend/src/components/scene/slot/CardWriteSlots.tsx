@@ -22,6 +22,7 @@ import { redesignText } from '../../../theme/redesignTokens'
 import { enterCreatedTextCard } from '../../graph/enterTextCard'
 import { writeContinuation } from '../script/scriptModel'
 import { WriteSlot } from './WriteSlot'
+import { TEXT_CARD_WIDTH, textCardWidth } from '../../../utils/textCardLayout'
 import { cardSlotLabel, cardSlotOffset } from './slotModel'
 
 /** Touches qu'agiraient React Flow ou la carte (sélection, déplacement, suppression). */
@@ -67,6 +68,10 @@ export function CardWriteSlots({
   const keys = useCardSlotKeys(nodeId)
   const parentX = useGraphStore((state) => state.nodes.find((node) => node.id === nodeId)?.position.x)
   const parentY = useGraphStore((state) => state.nodes.find((node) => node.id === nodeId)?.position.y)
+  const parentWidth = useGraphStore((state) => {
+    const node = state.nodes.find((candidate) => candidate.id === nodeId)
+    return node ? textCardWidth(node) : TEXT_CARD_WIDTH
+  })
   if (!keys) return null
   const targets = keys
     .split('\n')
@@ -80,6 +85,7 @@ export function CardWriteSlots({
   const offset = cardSlotOffset(
     parentX === undefined || parentY === undefined ? null : { x: parentX, y: parentY },
     targets.map((entry) => entry.target),
+    parentWidth,
   )
 
   return (
