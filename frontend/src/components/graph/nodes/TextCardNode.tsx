@@ -100,6 +100,8 @@ import {
   useRowReveal,
 } from '../../scene/choiceRowGestures'
 import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
+import { WhyButton } from '../../scene/discussion/WhyButton'
+import { useWhyState } from '../../scene/discussion/discussionAccess'
 import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
 import type { RegenerationEntry } from '../../../types/graph'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
@@ -625,9 +627,21 @@ function PendingFooter({ data }: { data: TextCardData }) {
 const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
 
 /** « + Réponse » (board `Carte`) : 30 px sous la liste, aligné sur le texte des réponses. */
+/** Pied d'écriture de la carte : « + Réponse » et « Pourquoi ? » (story 20.21), une rangée de 30 px. */
+const footRowStyle: CSSProperties = { display: 'flex', height: 30 }
+
+const footCellStyle: CSSProperties = {
+  height: 30,
+  boxSizing: 'border-box',
+  display: 'flex',
+  alignItems: 'center',
+  borderTop: `1px solid ${redesignHairline.standard}`,
+}
+
 const addChoiceButtonStyle: CSSProperties = {
   display: 'block',
-  width: '100%',
+  flex: 1,
+  minWidth: 0,
   height: 30,
   padding: '0 14px 0 45px',
   border: 'none',
@@ -938,6 +952,9 @@ function WriteBody({
   const removeAndRefocus = (choiceKey: string) => {
     if (removeChoice(choiceKey)) afterRemoval()
   }
+  const canAdd = gestures && choices.length < maxChoicesOf(data)
+  const canvasHidden = useContext(TextCardCanvasHiddenContext)
+  const whyShown = useWhyState(nodeId).shown && !canvasHidden
   return (
     <>
       {technical && <TechnicalIdRow nodeId={nodeId} data={data} condition={condition} controls={lineMechanics} />}
@@ -983,19 +1000,30 @@ function WriteBody({
         </div>
       )}
 
-      {gestures && choices.length < maxChoicesOf(data) && (
-        <button
-          ref={addButtonRef}
-          type="button"
-          className="nodrag nopan"
-          data-testid="text-card-add-choice"
-          {...chainStopProps}
-          tabIndex={-1}
-          onClick={addChoice}
-          style={addChoiceButtonStyle}
-        >
-          + Réponse
-        </button>
+      {(canAdd || whyShown) && (
+        <div style={footRowStyle}>
+          {canAdd ? (
+            <button
+              ref={addButtonRef}
+              type="button"
+              className="nodrag nopan"
+              data-testid="text-card-add-choice"
+              {...chainStopProps}
+              tabIndex={-1}
+              onClick={addChoice}
+              style={addChoiceButtonStyle}
+            >
+              + Réponse
+            </button>
+          ) : (
+            <span style={{ ...footCellStyle, flex: 1 }} />
+          )}
+          {whyShown && (
+            <span style={{ ...footCellStyle, flex: 'none', paddingRight: 14 }}>
+              <WhyButton nodeId={nodeId} className="nodrag nopan" buttonProps={{ ...chainStopProps, tabIndex: -1 }} />
+            </span>
+          )}
+        </div>
       )}
 
       {technical && <LineMechanicsFooter condition={condition} flag={lineFlagOf(data)} controls={lineMechanics} />}

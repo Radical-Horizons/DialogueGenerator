@@ -119,3 +119,19 @@ export function applyChanges(original: string, changes: readonly WordChange[], c
 export function shiftChanges(changes: readonly WordChange[], offset: number): WordChange[] {
   return changes.map((change) => ({ ...change, start: change.start + offset, end: change.end + offset }))
 }
+
+const WORD = /[\p{L}\p{N}]/u
+
+/** Mots (lettres ou chiffres) d'un texte, sans espaces ni ponctuation. */
+function countWords(text: string): number {
+  return tokenizeWords(text).filter((token) => WORD.test(token)).length
+}
+
+/** Mots retirés et ajoutés de `before` à `after`. */
+export function lineDiffCounts(before: string, after: string): { removed: number; added: number } {
+  const changes = diffWords(before, after)
+  return {
+    removed: changes.reduce((sum, change) => sum + countWords(change.del), 0),
+    added: changes.reduce((sum, change) => sum + countWords(change.ins), 0),
+  }
+}

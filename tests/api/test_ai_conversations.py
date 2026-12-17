@@ -86,7 +86,7 @@ class Env:
         app.dependency_overrides[get_current_user] = lambda: _user(user_id, role)
 
 
-def _seed_generation(usage: LLMUsageService, dialogue_id: str, node_id: str) -> None:
+def _seed_generation(usage: LLMUsageService, dialogue_id: str, node_id: str) -> str:
     """Trace une génération OpenAI Responses (avec résumé) annotée sur (dialogue, nœud)."""
     prompt = (
         "Tu es le scénariste." + STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX + "\n\n--- Input ---\n"
@@ -114,6 +114,7 @@ def _seed_generation(usage: LLMUsageService, dialogue_id: str, node_id: str) -> 
     )
     assert call_id is not None
     usage.annotate_call(call_id, dialogue_id, node_id)
+    return call_id
 
 
 @pytest.fixture
@@ -395,6 +396,93 @@ def test_real_container_wiring_with_dummy_client(
         assert len(client.get(f"{BASE}/{created.json()['id']}").json()["messages"]) == 2
     finally:
         app.dependency_overrides.clear()
+
+
+def _preview(env: Env, node_id: str = "N", content: str = "") -> Any:
+    return env.client.post(
+        f"{BASE}/preview",
+        json={
+            "subject": {"kind": "dialogue_node", "dialogue_id": "D", "node_id": node_id},
+            "content": content,
+        },
+    )
+
+
+def test_preview_shows_trace_and_estimate_without_call_or_creation(env: Env) -> None:
+    """Aperçu : réplique générée, option gardée, estimation en $ et €, aucun appel ni conversation."""
+    record = env.usage.find_node_generation_record(("D", "D.json"), "N").record
+    assert record is not None and record.call_id
+    env.usage.record_option_kept(record.call_id, "D", "N", 2, 3)
+
+    response = _preview(env)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["generation"]["output_line"] == "Halte !"
+    assert body["generation"]["reasoning_summary"] == REASONING
+    assert (body["generation"]["option_rank"], body["generation"]["option_count"]) == (2, 3)
+    assert body["max_messages"] == 40
+    estimate = body["estimate"]
+    assert estimate["model_name"] == "gpt-6.2-sol"
+    assert estimate["completion_tokens"] == 1000
+    assert estimate["prompt_tokens"] > 0
+    assert estimate["estimated_cost_eur"] == pytest.approx(estimate["estimated_cost_usd"] * 0.92, rel=1e-3)
+
+    longer = _preview(env, content="x" * 400).json()["estimate"]
+    assert longer["prompt_tokens"] == estimate["prompt_tokens"] + 100
+    assert env.llm_calls == []
+    assert env.client.get(BASE).json() == []
+
+
+def test_preview_access_trace_and_guest(env: Env) -> None:
+    """Aperçu : 404 sans trace, 403 sans droit d'édition, invité refusé."""
+    missing = _preview(env, node_id="MANUAL")
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "generation_trace_not_found"
+
+    env.as_user("writer-b")
+    denied = _preview(env)
+    assert denied.status_code == 403
+    assert denied.json()["error"]["code"] == "dialogue_access_denied"
+
+    env.as_user("guest", role="guest")
+    assert _preview(env).status_code == 403
+    assert env.llm_calls == []
+
+
+def test_conversation_carries_output_line_option_and_max_messages(env: Env) -> None:
+    """Création et détail : ``output_line``, option copiée à la création, plafond de messages."""
+    record = env.usage.find_node_generation_record(("D", "D.json"), "N").record
+    assert record is not None and record.call_id
+    env.usage.record_option_kept(record.call_id, "D", "N", 1, 4)
+    created = _create(env).json()
+    assert created["max_messages"] == 40
+    assert created["generation"]["output_line"] == "Halte !"
+    assert created["generation"]["option_rank"] == 1
+    detail = env.client.get(f"{BASE}/{created['id']}").json()
+    assert detail["generation"]["output_line"] == "Halte !"
+    assert detail["max_messages"] == 40
+
+
+def test_turn_estimate_counts_history_and_question(env: Env) -> None:
+    """Estimation d'un tour : aucun appel, grandit avec l'historique et la question ; invité refusé."""
+    conversation_id = _create(env).json()["id"]
+    first = env.client.post(f"{BASE}/{conversation_id}/estimate", json={})
+    assert first.status_code == 200, first.text
+    with_question = env.client.post(
+        f"{BASE}/{conversation_id}/estimate", json={"content": "y" * 40}
+    ).json()
+    assert with_question["prompt_tokens"] == first.json()["prompt_tokens"] + 10
+
+    env.scripted_answers.append("Une réponse assez longue pour compter." * 4)
+    env.client.post(f"{BASE}/{conversation_id}/messages", json={"content": "Pourquoi ?"})
+    after = env.client.post(f"{BASE}/{conversation_id}/estimate", json={}).json()
+    assert after["prompt_tokens"] > first.json()["prompt_tokens"]
+    assert len(env.llm_calls) == 1
+
+    env.as_user("guest", role="guest")
+    assert env.client.post(f"{BASE}/{conversation_id}/estimate", json={}).status_code == 403
+    env.as_user("writer-b")
+    assert env.client.post(f"{BASE}/{conversation_id}/estimate", json={}).status_code == 404
 
 
 def _create_with(client: TestClient) -> Any:

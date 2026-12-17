@@ -505,6 +505,8 @@ la seconde attend la première et la voit dans son contexte).
 | `GET` | `/ai-conversations` | Liste les conversations de l'utilisateur (filtres `subject_kind`, `dialogue_id`, `node_id` ; `node_id` exige `dialogue_id`) → `AIConversationSummaryResponse[]` |
 | `GET` | `/ai-conversations/{id}` | Détail : instantané de génération + messages |
 | `POST` | `/ai-conversations/{id}/messages` | Pose une question → `201` + `{user_message, assistant_message}` |
+| `POST` | `/ai-conversations/preview` | Trace de génération et estimation du premier tour, **sans** créer de conversation ni appeler le LLM → `AIConversationPreviewResponse` (story 20.21) |
+| `POST` | `/ai-conversations/{id}/estimate` | Estimation du prochain tour (historique + question en cours), aucun appel → `AIConversationTurnEstimate` (story 20.21) |
 | `DELETE` | `/ai-conversations/{id}` | Supprime → `204` (n'exige pas l'accès au dialogue) |
 
 **Corps `POST /ai-conversations`** :
@@ -530,9 +532,22 @@ La chaîne de repli (`fallback_chain`) s'applique comme pour la génération du 
 **Réponse (`AIConversationResponse`)** : `id`, `subject`, `title`, `model_name`,
 `generation` (`output_text` = arguments de l'appel de fonction ou texte produit,
 `reasoning_summary` = résumé lisible du raisonnement s'il a été fourni, `model_name` d'origine,
-`generated_at`, `request_id`, `call_id`), `messages[]` (`id`, `position`, `role`
+`generated_at`, `request_id`, `call_id`, `output_line` = réplique écrite par la génération,
+lue dans `output_text` — `node.line` ou `line` — sinon `null`, `option_rank` / `option_count`
+= option gardée par l'auteur s'il l'a notée, sinon `null`), `messages[]` (`id`, `position`, `role`
 `user`\|`assistant`, `content`, `reasoning_summary`, `llm_call_id`, `model_name`, `cost_usd`,
-`created_at`), `created_at`, `updated_at`.
+`created_at`), `created_at`, `updated_at`, `max_messages` (plafond, 40).
+
+**Corps `POST /ai-conversations/preview`** : `{"subject": {...}, "content": "", "llm_model_identifier": null}`
+(`content` = question en cours, comptée dans l'estimation),
+mêmes règles que la création (accès, trace, modèle ; invité ⇒ `403`). Réponse :
+`{generation, estimate, max_messages}`, `estimate` = `{model_name, prompt_tokens,
+completion_tokens, estimated_cost_usd, estimated_cost_eur}` (tokens ≈ caractères / 4,
+1 000 de complétion, euros convertis par le serveur). Hors pré-filtre du middleware de coût.
+
+**Corps `POST /ai-conversations/{id}/estimate`** : `{"content": ""}` (question en cours, 0–4000
+caractères). Réponse : `AIConversationTurnEstimate`. Conversation d'un autre ⇒ `404`, accès au
+dialogue perdu ⇒ `403`, invité ⇒ `403`.
 
 **Corps `POST /ai-conversations/{id}/messages`** : `{"content": "Pourquoi ce ton ?"}` (1–4000
 caractères, non blanc). La paire question/réponse n'est persistée que si le modèle répond.

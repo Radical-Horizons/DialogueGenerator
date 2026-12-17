@@ -62,11 +62,21 @@ class AIConversationGenerationResponse(BaseModel):
     """Instantané de la génération sur laquelle porte la conversation."""
 
     output_text: Optional[str] = None
+    output_line: Optional[str] = Field(
+        default=None,
+        description="Réplique écrite par la génération (``node.line`` de la sortie), texte brut.",
+    )
     reasoning_summary: Optional[str] = None
     model_name: Optional[str] = None
     generated_at: Optional[str] = None
     request_id: Optional[str] = None
     call_id: Optional[str] = None
+    option_rank: Optional[int] = Field(
+        default=None, description="Rang de l'option gardée (1 = première), si l'auteur en a gardé une."
+    )
+    option_count: Optional[int] = Field(
+        default=None, description="Nombre d'options de la réplique au moment du choix."
+    )
 
 
 class AIConversationMessageResponse(BaseModel):
@@ -94,6 +104,7 @@ class AIConversationResponse(BaseModel):
     messages: list[AIConversationMessageResponse] = Field(default_factory=list)
     created_at: str
     updated_at: str
+    max_messages: int = Field(..., description="Plafond de messages (questions et réponses) de la conversation.")
 
 
 class AIConversationSummaryResponse(BaseModel):
@@ -113,3 +124,34 @@ class AIConversationExchangeResponse(BaseModel):
 
     user_message: AIConversationMessageResponse
     assistant_message: AIConversationMessageResponse
+
+
+class AIConversationEstimateRequest(BaseModel):
+    """Question en cours de frappe, comptée dans l'estimation (facultative)."""
+
+    content: str = Field(default="", max_length=MAX_MESSAGE_LENGTH)
+
+
+class AIConversationPreviewRequest(AIConversationEstimateRequest):
+    """Aperçu d'une conversation avant sa création : même sujet que la création."""
+
+    subject: AIConversationSubject
+    llm_model_identifier: Optional[str] = Field(default=None, max_length=200)
+
+
+class AIConversationTurnEstimate(BaseModel):
+    """Coût estimé d'un tour, aucun appel LLM ; euros convertis par le serveur."""
+
+    model_name: str
+    prompt_tokens: int
+    completion_tokens: int
+    estimated_cost_usd: float
+    estimated_cost_eur: float = Field(..., description="Converti par le serveur : aucun taux dans le front")
+
+
+class AIConversationPreviewResponse(BaseModel):
+    """Trace de la génération et coût du premier tour, sans conversation créée."""
+
+    generation: AIConversationGenerationResponse
+    estimate: AIConversationTurnEstimate
+    max_messages: int

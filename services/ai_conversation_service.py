@@ -213,6 +213,26 @@ class AIConversationView:
     created_at: str
     updated_at: str
     messages: List[AIConversationMessageView] = field(default_factory=list)
+    max_messages: int = MAX_CONVERSATION_MESSAGES
+
+
+@dataclass(frozen=True)
+class TurnEstimate:
+    """Coût estimé d'un tour, avant tout appel (même calcul que le contrôle budget)."""
+
+    model_name: str
+    prompt_tokens: int
+    completion_tokens: int
+    estimated_cost_usd: float
+
+
+@dataclass(frozen=True)
+class AIConversationPreview:
+    """Ce qu'une conversation reprendrait, sans rien créer ni appeler : trace et coût du premier tour."""
+
+    generation: Dict[str, Any]
+    estimate: TurnEstimate
+    max_messages: int
 
 
 @dataclass(frozen=True)
@@ -319,6 +339,38 @@ def build_application_note(
             f"{_CURRENT_NODE_HEADER}\n{json.dumps(dict(current_node), ensure_ascii=False)}"
         )
     return "\n".join(lines)
+
+
+def generated_line(output_text: Optional[str]) -> Optional[str]:
+    """Réplique écrite par la génération : ``node.line`` des arguments ``{title, node}``.
+
+    Lue à chaque lecture de l'instantané, donc valable aussi pour les conversations ouvertes
+    avant que la route ne la renvoie.
+
+    Args:
+        output_text: Sortie exacte de la génération (JSON des arguments de l'appel de fonction).
+
+    Returns:
+        Le texte brut de la réplique, ou ``None`` si la sortie n'en porte pas.
+    """
+    if not output_text:
+        return None
+    try:
+        payload = json.loads(output_text)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    node = payload.get("node")
+    line = node.get("line") if isinstance(node, dict) else payload.get("line")
+    return line if isinstance(line, str) else None
+
+
+def _with_output_line(generation: Mapping[str, Any]) -> Dict[str, Any]:
+    """Instantané de génération complété de la réplique générée (``output_line``)."""
+    view = dict(generation)
+    view["output_line"] = generated_line(view.get("output_text"))
+    return view
 
 
 def _node_title(output_text: str, node_id: str) -> str:
@@ -456,7 +508,8 @@ class DialogueNodeSubjectResolver:
                 "La génération de ce nœud date d'avant le suivi par appel et sa requête en a "
                 "produit d'autres : le lien nœud → génération n'est pas fiable."
             )
-        trace: GenerationTrace = parse_generation_trace(lookup.record)
+        record = lookup.record
+        trace: GenerationTrace = parse_generation_trace(record)
         current_node = self._read_current_node(dialogue_id, node_id, current_user)
         context_messages = [
             *trace.input_messages,
@@ -485,6 +538,9 @@ class DialogueNodeSubjectResolver:
                 "generated_at": _aware(trace.generated_at).isoformat(),
                 "request_id": trace.request_id,
                 "call_id": trace.call_id,
+                # Option gardée parmi celles de la réplique (`option-kept`), copiée à la création.
+                "option_rank": record.option_rank,
+                "option_count": record.option_count,
             },
             origin_model_name=trace.model_name,
         )
@@ -670,10 +726,11 @@ class AIConversationService:
             subject=json.loads(entry.subject_json),
             title=entry.title,
             model_name=entry.model_name,
-            generation=dict(seed.get("generation") or {}),
+            generation=_with_output_line(seed.get("generation") or {}),
             created_at=entry.created_at,
             updated_at=entry.updated_at,
             messages=messages,
+            max_messages=self._max_messages,
         )
 
     def create(
@@ -721,6 +778,59 @@ class AIConversationService:
             entry.model_name,
         )
         return self._to_view(entry)
+
+    def preview(
+        self,
+        current_user: Mapping[str, object],
+        subject: Mapping[str, Any],
+        *,
+        content: str = "",
+        model_name: Optional[str] = None,
+    ) -> AIConversationPreview:
+        """Trace et coût du premier tour d'une conversation, sans rien créer ni appeler.
+
+        Mêmes contrôles que :meth:`create` (droit d'édition, trace rejouable, modèle) : le
+        front montre ce que verrait la conversation avant que l'auteur n'écrive.
+
+        Args:
+            current_user: Utilisateur courant.
+            subject: Sujet de la future conversation.
+            content: Question en cours de frappe, comptée dans l'estimation.
+            model_name: Modèle demandé (sinon celui de la génération, sinon le défaut).
+
+        Raises:
+            UnknownSubjectKindError, InvalidSubjectError (dont UnknownModelError),
+            SubjectAccessDeniedError, GenerationTraceUnavailableError.
+        """
+        resolver = self._resolver_for(str(subject.get("kind") or ""))
+        seed = resolver.resolve(subject, current_user)
+        chosen_model = self._choose_model(model_name, seed.origin_model_name)
+        return AIConversationPreview(
+            generation=_with_output_line(seed.generation),
+            estimate=self._estimate_turn(
+                chosen_model, seed.instructions, list(seed.context_messages), content
+            ),
+            max_messages=self._max_messages,
+        )
+
+    def estimate_turn(
+        self,
+        conversation_id: str,
+        current_user: Mapping[str, object],
+        content: str = "",
+    ) -> TurnEstimate:
+        """Coût estimé du prochain tour d'une conversation (aucun appel, rien d'écrit).
+
+        Raises:
+            AIConversationNotFoundError: Conversation absente ou d'un autre utilisateur.
+            SubjectAccessDeniedError: L'accès au sujet a été retiré.
+        """
+        entry = self._require_owned(conversation_id, current_user)
+        self._check_subject_access(entry, current_user)
+        instructions, context = self._turn_context(entry)
+        return self._estimate_turn(
+            self._model_for_turn(entry.model_name), instructions, context, content
+        )
 
     def list_for_user(
         self,
@@ -783,6 +893,29 @@ class AIConversationService:
         if not self._repository.delete(conversation_id):
             raise AIConversationNotFoundError("Conversation introuvable")
 
+    def _estimate_turn(
+        self,
+        model_id: str,
+        instructions: str,
+        context: List[Dict[str, str]],
+        question: str,
+    ) -> TurnEstimate:
+        """Tokens et coût estimés d'un tour, contexte rejoué compris."""
+        characters = len(instructions) + len(question) + sum(
+            len(message.get("content") or "") for message in context
+        )
+        prompt_tokens = max(1, characters // _CHARS_PER_TOKEN)
+        return TurnEstimate(
+            model_name=model_id,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=_ESTIMATED_COMPLETION_TOKENS,
+            estimated_cost_usd=self._usage.pricing_service.calculate_cost(
+                model_name=model_id,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=_ESTIMATED_COMPLETION_TOKENS,
+            ),
+        )
+
     def _estimate_turn_cost(
         self,
         model_id: str,
@@ -791,14 +924,21 @@ class AIConversationService:
         question: str,
     ) -> float:
         """Coût estimé d'un tour, contexte rejoué compris (contrôle budget)."""
-        characters = len(instructions) + len(question) + sum(
-            len(message.get("content") or "") for message in context
+        return self._estimate_turn(model_id, instructions, context, question).estimated_cost_usd
+
+    def _turn_context(self, entry: AIConversationEntry) -> tuple[str, List[Dict[str, str]]]:
+        """Instructions et contexte d'un tour : graine copiée, puis l'historique de la conversation."""
+        seed = json.loads(entry.seed_json)
+        instructions = str(seed.get("instructions") or "")
+        context: List[Dict[str, str]] = [
+            {"role": str(m["role"]), "content": str(m["content"])}
+            for m in seed.get("context_messages") or []
+        ]
+        context.extend(
+            {"role": m.role, "content": m.content}
+            for m in self._repository.list_messages(entry.id)
         )
-        return self._usage.pricing_service.calculate_cost(
-            model_name=model_id,
-            prompt_tokens=max(1, characters // _CHARS_PER_TOKEN),
-            completion_tokens=_ESTIMATED_COMPLETION_TOKENS,
-        )
+        return instructions, context
 
     @asynccontextmanager
     async def _turn_lock(self, conversation_id: str) -> AsyncIterator[None]:
@@ -829,16 +969,7 @@ class AIConversationService:
         if self._repository.count_messages(conversation_id) + 2 > self._max_messages:
             raise ConversationFullError("Cette conversation a atteint sa limite de messages.")
 
-        seed = json.loads(entry.seed_json)
-        instructions = str(seed.get("instructions") or "")
-        context: List[Dict[str, str]] = [
-            {"role": str(m["role"]), "content": str(m["content"])}
-            for m in seed.get("context_messages") or []
-        ]
-        context.extend(
-            {"role": m.role, "content": m.content}
-            for m in self._repository.list_messages(conversation_id)
-        )
+        instructions, context = self._turn_context(entry)
         model_id = self._model_for_turn(entry.model_name)
 
         estimated_cost = self._estimate_turn_cost(model_id, instructions, context, content)
