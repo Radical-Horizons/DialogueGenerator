@@ -1,13 +1,17 @@
 /**
  * Palette CTRL+K de la scène et de l'écran Fiches (story 20.25, lot C ; board `Palette`) :
- * SCÈNES, RÉPLIQUES DE CETTE SCÈNE, FICHES DU GDD, COMMANDES. L'ancienne palette
- * (`shared/CommandPalette`) reste celle des pages Générer / Éditer jusqu'à 20.11.
+ * SCÈNES, RÉPLIQUES DE CETTE SCÈNE, FICHES DU GDD, COMMANDES, et DEMANDER en tête dès qu'une
+ * question est tapée (story 20.22) : ↵ ouvre le tiroir « Demander », sans aucun appel au modèle.
+ * L'ancienne palette (`shared/CommandPalette`) reste celle des pages Générer / Éditer jusqu'à 20.11.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
+import type { UiHelpScreen } from '../../../api/aiConversations'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
+import { useAskStore } from '../../../store/askStore'
+import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
@@ -24,6 +28,8 @@ import {
 import type { HighlightSegment } from '../../../utils/paletteSearch'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { fichesHref } from '../../fiches/gddFichesModel'
+import { ASK_LABELS } from '../discussion/askLabels'
+import { openAsk } from '../discussion/openAsk'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { SCENE_BINDER_QUERY_KEY } from '../shell/sceneBinderQuery'
 import { buildSceneHref } from '../shell/sceneRoute'
@@ -41,6 +47,8 @@ export interface ScenePaletteProps {
   commands?: readonly PaletteCommand[]
   /** Commandes de l'écran listées après. */
   trailingCommands?: readonly PaletteCommand[]
+  /** Écran ouvert, envoyé avec une question sur l'outil ; sans lui, pas de DEMANDER. */
+  askScreen?: UiHelpScreen | null
 }
 
 const NO_COMMANDS: readonly PaletteCommand[] = []
@@ -83,7 +91,12 @@ const monoMeta: CSSProperties = {
   letterSpacing: '0.06em',
 }
 
-export function ScenePalette({ openSceneId, commands = NO_COMMANDS, trailingCommands = NO_COMMANDS }: ScenePaletteProps) {
+export function ScenePalette({
+  openSceneId,
+  commands = NO_COMMANDS,
+  trailingCommands = NO_COMMANDS,
+  askScreen = null,
+}: ScenePaletteProps) {
   const isOpen = useCommandPaletteStore((s) => s.isOpen)
   // L'état ouvert est partagé avec l'ancienne palette : un démontage sans fermeture
   // (retour arrière vers une page MainLayout) la ferait surgir là-bas.
@@ -94,7 +107,12 @@ export function ScenePalette({ openSceneId, commands = NO_COMMANDS, trailingComm
     [],
   )
   return isOpen ? (
-    <ScenePaletteDialog openSceneId={openSceneId} commands={commands} trailingCommands={trailingCommands} />
+    <ScenePaletteDialog
+      openSceneId={openSceneId}
+      commands={commands}
+      trailingCommands={trailingCommands}
+      askScreen={askScreen}
+    />
   ) : null
 }
 
@@ -102,6 +120,7 @@ function ScenePaletteDialog({
   openSceneId,
   commands,
   trailingCommands,
+  askScreen,
 }: Required<ScenePaletteProps>) {
   const navigate = useNavigate()
   const close = useCommandPaletteStore((s) => s.close)
@@ -148,6 +167,11 @@ function ScenePaletteDialog({
     return [...jump, ...commands, ...rest, ...trailingCommands]
   }, [sources, commands, trailingCommands])
 
+  // DEMANDER : écrivain seul, tiroir possible (hôte monté, hors téléphone).
+  const askDrawerAllowed = useAskStore((s) => s.drawerAllowed)
+  const guest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
+  const askEnabled = askDrawerAllowed && askScreen !== null && !guest
+
   const model = useMemo(
     () =>
       buildPaletteModel({
@@ -157,8 +181,9 @@ function ScenePaletteDialog({
         lines,
         fiches: gdd.result,
         commands: allCommands,
+        ask: askEnabled,
       }),
-    [query, scenesQuery.data, openSceneId, lines, gdd.result, allCommands],
+    [query, scenesQuery.data, openSceneId, lines, gdd.result, allCommands, askEnabled],
   )
   // Sélection tenue par clé : des rangées qui arrivent tard (scènes, fiches) ne la déplacent pas.
   const keyIndex = selectedKey === null ? -1 : model.rows.findIndex((row) => row.key === selectedKey)
@@ -193,9 +218,12 @@ function ScenePaletteDialog({
         case 'command':
           target.command.run()
           break
+        case 'ask':
+          if (askScreen) openAsk({ mode: target.mode, text: target.text, screen: askScreen }, 'writer')
+          break
       }
     },
-    [close, navigate, restoreFocus],
+    [close, navigate, restoreFocus, askScreen],
   )
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -220,6 +248,7 @@ function ScenePaletteDialog({
   }
 
   const empty = model.empty && !gdd.pending && !scenesQuery.isLoading
+  const askSelected = model.rows[selectedIndex]?.kind === 'ask'
   let rowIndex = 0
 
   return (
@@ -228,7 +257,7 @@ function ScenePaletteDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Chercher, aller à, faire"
+        aria-label="Chercher, aller à, demander"
         onKeyDown={onKeyDown}
         style={{
           position: 'absolute',
@@ -270,7 +299,7 @@ function ScenePaletteDialog({
             aria-expanded="true"
             aria-controls={`${baseId}-results`}
             aria-activedescendant={model.rows.length ? optionId(selectedIndex) : undefined}
-            aria-label="Chercher une scène, une réplique, une fiche ou une commande"
+            aria-label="Chercher, aller à ou demander"
             spellCheck={false}
             autoComplete="off"
             value={query}
@@ -383,13 +412,17 @@ function ScenePaletteDialog({
           }}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            <span style={{ color: redesignText.body }}>↑↓</span> NAVIGUER · <span style={{ color: redesignText.body }}>↵</span> OUVRIR ·{' '}
-            <span style={{ color: redesignText.body }}>ÉCHAP</span> FERMER
+            <span style={{ color: redesignText.body }}>↑↓</span> NAVIGUER · <span style={{ color: redesignText.body }}>↵</span>{' '}
+            {askSelected ? 'DEMANDER' : 'OUVRIR'} · <span style={{ color: redesignText.body }}>ÉCHAP</span> FERMER
           </span>
           <span style={{ flex: 1 }} />
-          <span data-testid="scene-palette-total">
-            {model.contentCount} RÉSULTATS · {model.commandCount} COMMANDES
-          </span>
+          {askSelected ? (
+            <span data-testid="scene-palette-ask-cost">{ASK_LABELS.palette.footer}</span>
+          ) : (
+            <span data-testid="scene-palette-total">
+              {model.contentCount} RÉSULTATS · {model.commandCount} COMMANDES
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -421,12 +454,13 @@ function PaletteOption({ id, index, row, on, touch, onHover, onPick }: PaletteOp
       onMouseDown={(e) => e.preventDefault()}
       onClick={onPick}
       style={{
-        height: touch ? SCENE_TOUCH_TARGET_PX : isLine ? 32 : 31,
+        ...(row.kind === 'ask'
+          ? { minHeight: SCENE_TOUCH_TARGET_PX, padding: '6px 20px' }
+          : { height: touch ? SCENE_TOUCH_TARGET_PX : isLine ? 32 : 31, padding: '0 20px' }),
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
         gap: 14,
-        padding: '0 20px',
         background: on ? redesignPalette.selectedBg : 'transparent',
         boxShadow: on ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
         cursor: 'pointer',
@@ -461,13 +495,19 @@ function PaletteOption({ id, index, row, on, touch, onHover, onPick }: PaletteOp
           </span>
         </span>
       )}
+      {row.kind === 'ask' && (
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontSize: '13.5px', color: textColor }}>{row.name}</span>
+          <span style={{ fontSize: '12px', color: redesignText.secondary }}>{row.sub}</span>
+        </span>
+      )}
       {row.kind === 'command' && (
         <span style={{ flex: 1, minWidth: 0, fontSize: '13.5px', color: textColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {row.name}
         </span>
       )}
       <span style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 9, whiteSpace: 'nowrap' }}>
-        {row.sub && <span style={{ fontSize: '12px', color: redesignText.secondary }}>{row.sub}</span>}
+        {row.sub && row.kind !== 'ask' && <span style={{ fontSize: '12px', color: redesignText.secondary }}>{row.sub}</span>}
         <span style={{ ...monoMeta, color: row.kind === 'command' ? redesignText.secondary : redesignText.muted }}>{row.meta}</span>
         {on && <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignAccent.text }}>↵</span>}
       </span>

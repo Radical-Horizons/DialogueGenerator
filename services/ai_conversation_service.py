@@ -184,6 +184,9 @@ class AIConversationMessageView:
     model_name: Optional[str]
     cost_usd: Optional[float]
     created_at: str
+    # Sources citées par une réponse (sujets « Demander », story 20.22) : calculées à la
+    # lecture depuis la graine, jamais stockées ; la ligne « SOURCES : … » est alors retirée.
+    sources: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -250,6 +253,8 @@ class _PreparedTurn:
     model_id: str
     instructions: str
     context: List[Dict[str, str]]
+    # Sources numérotées de la graine (``None`` : sujet sans sources).
+    sources: Optional[List[Dict[str, Any]]] = None
 
 
 class AIConversationSubjectResolver(Protocol):
@@ -564,18 +569,41 @@ def _owner_id(current_user: Mapping[str, object]) -> str:
     return user_id
 
 
-def _message_view(entry: AIConversationMessageEntry) -> AIConversationMessageView:
-    """Mappe une ligne persistée vers sa vue."""
+def _seed_sources(seed: Mapping[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """Sources numérotées d'une graine (``generation.sources``), ``None`` si le sujet n'en a pas."""
+    generation = seed.get("generation")
+    sources = generation.get("sources") if isinstance(generation, Mapping) else None
+    return [s for s in sources if isinstance(s, dict)] if isinstance(sources, list) else None
+
+
+def _message_view(
+    entry: AIConversationMessageEntry,
+    known_sources: Optional[List[Dict[str, Any]]] = None,
+) -> AIConversationMessageView:
+    """Mappe une ligne persistée vers sa vue.
+
+    Avec ``known_sources`` (sujet à sources), une réponse perd sa ligne ``SOURCES : …`` et
+    porte les sources citées connues de la graine. Le texte stocké reste complet : le modèle
+    relit sa convention dans l'historique.
+    """
+    content = entry.content
+    sources: List[Dict[str, Any]] = []
+    if known_sources is not None and entry.role == "assistant":
+        # Import local : le module des sujets importe ce service.
+        from services.ai_conversation_subjects import split_cited_sources
+
+        content, sources = split_cited_sources(entry.content, known_sources)
     return AIConversationMessageView(
         id=entry.id,
         position=entry.position,
         role=entry.role,
-        content=entry.content,
+        content=content,
         reasoning_summary=entry.reasoning_summary,
         llm_call_id=entry.llm_call_id,
         model_name=entry.model_name,
         cost_usd=entry.cost_usd,
         created_at=entry.created_at,
+        sources=sources,
     )
 
 
@@ -719,7 +747,8 @@ class AIConversationService:
     def _to_view(self, entry: AIConversationEntry) -> AIConversationView:
         """Vue complète d'une conversation."""
         seed = json.loads(entry.seed_json)
-        messages = [_message_view(m) for m in self._repository.list_messages(entry.id)]
+        known_sources = _seed_sources(seed)
+        messages = [_message_view(m, known_sources) for m in self._repository.list_messages(entry.id)]
         return AIConversationView(
             id=entry.id,
             subject_kind=entry.subject_kind,
@@ -971,6 +1000,7 @@ class AIConversationService:
 
         instructions, context = self._turn_context(entry)
         model_id = self._model_for_turn(entry.model_name)
+        sources = _seed_sources(json.loads(entry.seed_json))
 
         estimated_cost = self._estimate_turn_cost(model_id, instructions, context, content)
         budget = self._cost_governance.check_budget(
@@ -983,7 +1013,9 @@ class AIConversationService:
                 percentage=float(budget.get("percentage") or 0.0),
                 estimated_cost=estimated_cost,
             )
-        return _PreparedTurn(model_id=model_id, instructions=instructions, context=context)
+        return _PreparedTurn(
+            model_id=model_id, instructions=instructions, context=context, sources=sources
+        )
 
     async def _ask(
         self,
@@ -1049,8 +1081,12 @@ class AIConversationService:
         call_id: Optional[str],
         model_id: str,
         cost_usd: float,
+        sources: Optional[List[Dict[str, Any]]] = None,
     ) -> AIConversationExchange:
-        """Écrit la paire question/réponse (résumé de réflexion relu sur l'appel). Bloquant."""
+        """Écrit la paire question/réponse (résumé de réflexion relu sur l'appel). Bloquant.
+
+        ``sources`` : sources de la graine, pour rendre la réponse comme une relecture.
+        """
         record = self._usage.get_record_by_call_id(call_id) if call_id else None
         now = _utc_now_iso()
         try:
@@ -1082,8 +1118,8 @@ class AIConversationService:
         except AIConversationMissingError as exc:
             raise AIConversationNotFoundError("Conversation introuvable") from exc
         return AIConversationExchange(
-            user_message=_message_view(user_entry),
-            assistant_message=_message_view(assistant_entry),
+            user_message=_message_view(user_entry, sources),
+            assistant_message=_message_view(assistant_entry, sources),
         )
 
     async def post_message(
@@ -1122,4 +1158,5 @@ class AIConversationService:
                 call_id,
                 turn.model_id,
                 float(getattr(llm_client, "last_call_cost", 0.0) or 0.0),
+                turn.sources,
             )

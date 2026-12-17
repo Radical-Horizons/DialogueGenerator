@@ -1,6 +1,6 @@
 /**
  * Conversations avec l'IA (PR #103, front story 20.21) : sujet `dialogue_node`, l'IA qui a écrit
- * une réplique. Aperçu et estimation n'appellent aucun modèle et n'écrivent rien ; seule la
+ * une réplique ; sujets « Demander » `gdd_query` et `ui_help` (story 20.22). Aperçu et estimation n'appellent aucun modèle et n'écrivent rien ; seule la
  * question envoyée (`postAIConversationMessage`) fait un appel. Erreurs lues sur `error.code`.
  * Contrat : `docs/architecture/conversations-ia.md`.
  */
@@ -12,6 +12,48 @@ export interface DialogueNodeSubject {
   kind: 'dialogue_node'
   dialogue_id: string
   node_id: string
+}
+
+/** Écrans qu'une question sur l'outil peut annoncer ; leur description vient du serveur. */
+export type UiHelpScreen =
+  | 'scene.script'
+  | 'scene.graphe'
+  | 'scene.jouer'
+  | 'accueil'
+  | 'fiches'
+  | 'reglages'
+  | 'profils'
+
+/** Question au GDD, telle que tapée dans la palette. */
+export interface GddQuerySubject {
+  kind: 'gdd_query'
+  question: string
+}
+
+/** Question sur l'outil : l'écran ouvert et ses raccourcis l'accompagnent. */
+export interface UiHelpSubject {
+  kind: 'ui_help'
+  question: string
+  screen: UiHelpScreen
+  shortcuts: string[]
+}
+
+export type AskSubject = GddQuerySubject | UiHelpSubject
+export type AIConversationSubject = DialogueNodeSubject | AskSubject
+
+/** Extrait envoyé au modèle et que sa réponse peut citer : fiche du GDD ou section d'un guide. */
+export interface AIConversationSource {
+  /** Numéro de l'extrait. */
+  key: string
+  kind: 'fiche' | 'guide'
+  name: string
+  /** Catégorie de la fiche (clé de l'écran Fiches). */
+  category: string | null
+  /** Catégorie de la fiche, ou titre du guide d'une section. */
+  category_label: string | null
+  entry_id: string | null
+  guide_id: string | null
+  section_id: string | null
 }
 
 export interface AIConversationGeneration {
@@ -26,6 +68,10 @@ export interface AIConversationGeneration {
   /** Option gardée (1 = première), si l'auteur en a gardé une. */
   option_rank: number | null
   option_count: number | null
+  /** Extraits envoyés au modèle (sujets « Demander »), numérotés ; vide sinon. */
+  sources?: AIConversationSource[]
+  screen?: string | null
+  screen_label?: string | null
 }
 
 export interface AIConversationMessage {
@@ -39,11 +85,13 @@ export interface AIConversationMessage {
   /** Coût réel de la réponse, en dollars. */
   cost_usd: number | null
   created_at: string
+  /** Sources citées par la réponse (sa ligne « SOURCES : » retirée du texte). */
+  sources?: AIConversationSource[]
 }
 
 export interface AIConversation {
   id: string
-  subject: DialogueNodeSubject
+  subject: AIConversationSubject
   title: string
   model_name: string
   generation: AIConversationGeneration
@@ -55,7 +103,7 @@ export interface AIConversation {
 
 export interface AIConversationSummary {
   id: string
-  subject: DialogueNodeSubject
+  subject: AIConversationSubject
   title: string
   model_name: string
   message_count: number
@@ -88,7 +136,7 @@ export function dialogueNodeSubject(dialogueId: string, nodeId: string): Dialogu
 }
 
 /** Trace et coût du premier tour, sans conversation créée ni appel LLM. */
-export async function previewAIConversation(subject: DialogueNodeSubject, content = ''): Promise<AIConversationPreview> {
+export async function previewAIConversation(subject: AIConversationSubject, content = ''): Promise<AIConversationPreview> {
   const response = await apiClient.post<AIConversationPreview>(`${BASE}/preview`, { subject, content })
   return response.data
 }
@@ -107,7 +155,7 @@ export async function getAIConversation(conversationId: string): Promise<AIConve
 }
 
 /** Ouvre la conversation (instantané de la génération) ; appelé au premier envoi seulement. */
-export async function createAIConversation(subject: DialogueNodeSubject): Promise<AIConversation> {
+export async function createAIConversation(subject: AIConversationSubject): Promise<AIConversation> {
   const response = await apiClient.post<AIConversation>(BASE, { subject })
   return response.data
 }

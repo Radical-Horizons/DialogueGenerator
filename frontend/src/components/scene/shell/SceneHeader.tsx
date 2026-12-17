@@ -19,7 +19,7 @@ import { AccountMenu } from '../../layout/AccountMenu'
 import { SCENE_PATH } from './sceneRoute'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
-export const SCENE_SEARCH_LABEL = 'Rechercher, aller à…'
+export const SCENE_SEARCH_LABEL = 'Rechercher, aller à, demander…'
 
 export interface SceneHeaderProps {
   sceneTitle: string | null

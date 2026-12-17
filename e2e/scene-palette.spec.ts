@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS } from './timeouts'
 
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 
 interface FichesList {
   categories: { key: string; fiches: { id: string; name: string }[] }[]
@@ -48,12 +48,12 @@ test.describe('Palette CTRL+K (story 20.25)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
     const search = page.getByTestId('scene-header-search')
-    await expect(search).toHaveText(/Rechercher, aller à…\s*CTRL\+K/, { timeout: E2E_MS.graphLoad })
+    await expect(search).toHaveText(/Rechercher, aller à, demander…\s*CTRL\+K/, { timeout: E2E_MS.graphLoad })
     await expect(page.getByTestId('scene-context-count')).toBeVisible({ timeout: E2E_MS.graphLoad })
 
     // Réplique : sans accents ni casse, ↵ sélectionne et centre le nœud.
     await page.keyboard.press('Control+K')
-    const palette = page.getByRole('dialog', { name: 'Chercher, aller à, faire' })
+    const palette = page.getByRole('dialog', { name: 'Chercher, aller à, demander' })
     await expect(palette).toBeVisible()
     const input = palette.getByTestId('scene-palette-input')
     await expect(input).toBeFocused()

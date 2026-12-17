@@ -26,6 +26,8 @@ import { resetSceneHomeStore } from '../../../store/sceneHomeStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneShell } from './SceneShell'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { useAskStore } from '../../../store/askStore'
+import { openAsk } from '../discussion/openAsk'
 import * as llmUsageAPI from '../../../api/llmUsage'
 import * as aiConversationsAPI from '../../../api/aiConversations'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
@@ -97,9 +99,9 @@ vi.mock('../SceneSheetBar', () => ({ SceneSheetBar: () => <section aria-label="F
 vi.mock('../palette/ScenePalette', async () => {
   const { useCommandPaletteStore: store } = await import('../../../store/commandPaletteStore')
   type Command = { id: string; label: string; shortcut?: string; run: () => void }
-  const ScenePalette = (props: { openSceneId: string | null; commands?: Command[]; trailingCommands?: Command[] }) =>
+  const ScenePalette = (props: { openSceneId: string | null; commands?: Command[]; trailingCommands?: Command[]; askScreen?: string | null }) =>
     store((s) => s.isOpen) ? (
-      <div role="dialog" data-open-scene={String(props.openSceneId)}>
+      <div role="dialog" data-open-scene={String(props.openSceneId)} data-ask-screen={String(props.askScreen)}>
         <span>Palette</span>
         <ul aria-label="Commandes de la palette">
           {[...(props.commands ?? []), ...(props.trailingCommands ?? [])].map((c) => (
@@ -615,7 +617,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
-    fireEvent.click(screen.getByRole('button', { name: /^Rechercher, aller à…\s?CTRL\+K$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Rechercher, aller à, demander…\s?CTRL\+K$/ }))
     expect(screen.getByText('Palette')).toBeInTheDocument()
     act(() => useCommandPaletteStore.getState().close())
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
@@ -937,7 +939,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
-    const search = screen.getByRole('button', { name: /^Rechercher, aller à… CTRL\+K$/ })
+    const search = screen.getByRole('button', { name: /^Rechercher, aller à, demander… CTRL\+K$/ })
     expect(search).not.toHaveTextContent('Rechercher')
     fireEvent.click(search)
     expect(screen.getByText('Palette')).toBeInTheDocument()
@@ -1822,3 +1824,62 @@ describe('SceneShell — Discussion (story 20.21)', () => {
   })
 })
 
+describe('SceneShell — Demander (story 20.22)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useDiscussionStore.getState().reset()
+    useSceneLotStore.getState().closeDrawer()
+    useAskStore.getState().close()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [{ id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Bonjour.', choices: [] }] },
+    })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    useAskStore.getState().close()
+    vi.clearAllMocks()
+  })
+
+  it('la palette reçoit l’écran ouvert : vue de la scène, Accueil sans scène', async () => {
+    const scene = renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-ask-screen', 'scene.graphe')
+    act(() => useCommandPaletteStore.getState().close())
+    scene.unmount()
+
+    renderShell('/scene')
+    await screen.findByTestId('scene-home')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-ask-screen', 'accueil')
+  })
+
+  it('un seul tiroir : Demander ferme le Lot, le Lot ferme Demander ; la scène reste inerte', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    expect(useAskStore.getState().drawerAllowed).toBe(true)
+    act(() => useSceneLotStore.getState().openDrawer())
+    expect(await screen.findByTestId('scene-lot-drawer')).toBeInTheDocument()
+
+    act(() => openAsk({ mode: 'gdd', text: 'Qui forge ?', screen: 'scene.script' }, 'writer'))
+    expect(await screen.findByTestId('scene-ask-drawer')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-lot-drawer')).toBeNull()
+    expect(document.querySelector('[inert]')).not.toBeNull()
+    expect(aiConversationsAPI.previewAIConversation).toHaveBeenCalledWith({ kind: 'gdd_query', question: 'Qui forge ?' }, 'Qui forge ?')
+
+    act(() => useSceneLotStore.getState().openDrawer())
+    await waitFor(() => expect(useAskStore.getState().isOpen).toBe(false))
+    expect(screen.queryByTestId('scene-ask-drawer')).toBeNull()
+  })
+
+  it('téléphone : aucun tiroir Demander', async () => {
+    viewport.restore()
+    viewport = mockViewportWidth(390)
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    expect(useAskStore.getState().drawerAllowed).toBe(false)
+  })
+})

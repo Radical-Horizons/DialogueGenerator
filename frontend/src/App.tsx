@@ -13,6 +13,8 @@ import { GddFichesPage } from './components/fiches/GddFichesPage'
 import { SettingsPage } from './components/settings/SettingsPage'
 import { SETTINGS_PATH } from './components/settings/settingsModel'
 import { ProfilesPage } from './components/profiles/ProfilesPage'
+import { HelpPage } from './components/help/HelpPage'
+import { HELP_PATH } from './components/help/helpModel'
 import { PROFILES_PATH } from './components/profiles/profilesModel'
 import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
@@ -166,6 +168,15 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <ProfilesPage />
+            </ProtectedRoute>
+          }
+        />
+        {/* Story 20.22 : guides d'auteur, cités par les réponses « Demander comment faire ». */}
+        <Route
+          path={HELP_PATH}
+          element={
+            <ProtectedRoute>
+              <HelpPage />
             </ProtectedRoute>
           }
         />

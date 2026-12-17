@@ -864,6 +864,10 @@ from api.routers import gdd_fiches
 
 app.include_router(gdd_fiches.router)
 
+from api.routers import help as help_guides
+
+app.include_router(help_guides.router)
+
 # Debug endpoint (dev only): inspect PromptEngine code loaded by server
 @app.get("/debug/prompt-engine", tags=["Debug"])
 async def debug_prompt_engine() -> JSONResponse:

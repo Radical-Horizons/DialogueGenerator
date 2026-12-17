@@ -378,14 +378,13 @@ describe('GddFichesPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('en-tête : champ « Rechercher, aller à… CTRL+K » (sans « demander ») qui ouvre la palette', async () => {
+  it('en-tête : champ « Rechercher, aller à, demander… CTRL+K » qui ouvre la palette', async () => {
     renderPage()
     await screen.findByText('FICHES DU GDD — 4')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rechercher, aller à… CTRL+K' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rechercher, aller à, demander… CTRL+K' }))
 
-    expect(screen.getByRole('dialog', { name: 'Chercher, aller à, faire' })).toBeInTheDocument()
-    expect(screen.queryByText(/demander/)).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Chercher, aller à, demander' })).toBeInTheDocument()
   })
 
   it('palette sur l’écran Fiches : ni RÉPLIQUES ni commandes du graphe ; une fiche s’ouvre ici', async () => {
@@ -400,6 +399,7 @@ describe('GddFichesPage', () => {
 
     await waitFor(() =>
       expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual([
+        'DEMANDER',
         'SCÈNES',
         'FICHES DU GDD',
         'COMMANDES',

@@ -100,3 +100,6 @@ export function tokensEstimateLabel(value: number): string {
   const rounded = value >= 1000 ? Math.round(value / 100) * 100 : Math.round(value)
   return `≈ ${rounded.toLocaleString('fr-FR')} TOKENS`
 }
+
+/** Fond des bulles de question et du résumé de réflexion (`raised2` du board). */
+export const RAISED = 'rgba(255, 255, 255, 0.05)'

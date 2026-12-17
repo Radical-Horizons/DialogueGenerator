@@ -16,6 +16,11 @@ from api.main import app
 from api.routers.auth import get_current_user
 from core.llm.openai.client import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
 from services.ai_conversation_service import AIConversationService, DialogueNodeSubjectResolver
+from services.ai_conversation_subjects import (
+    GddQuerySubjectResolver,
+    UiHelpSubjectResolver,
+    gdd_fiches_reader,
+)
 from services.configuration_service import ConfigurationService
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
@@ -32,6 +37,7 @@ NODE_OUTPUT = json.dumps(
     ensure_ascii=False,
 )
 REASONING = "J'ai fait hésiter le garde pour ouvrir une négociation."
+FICHE_ID = "1996e4d2-1b45-80c4-9c73-ddac6322e9bd"
 
 
 def _user(user_id: str, role: str = "writer") -> Dict[str, object]:
@@ -149,6 +155,30 @@ def env(tmp_path: Path, isolated_app_database: DatabaseConnection) -> Iterator[E
         client = ScriptedClient(answers=answers, calls=calls)
         return client
 
+    gdd_root = tmp_path / "GDD_categories"
+    (gdd_root / "personnages").mkdir(parents=True)
+    (gdd_root / "personnages" / f"Forgeronne_{FICHE_ID}.json").write_text(
+        json.dumps(
+            {
+                "Nom": "Forgeronne",
+                "values": {"Épithète": "La Main de braise"},
+                "sections": {"resume": "La Forgeronne craint le froid."},
+                "section_titles": {"resume": "Résumé"},
+                "notion_page_id": FICHE_ID,
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    guides_dir = tmp_path / "auteur"
+    guides_dir.mkdir()
+    (guides_dir / "ecrans.md").write_text(
+        "# Les écrans\n\n## Accueil\n\nLa liste des scènes.\n", encoding="utf-8"
+    )
+    (guides_dir / "lot.md").write_text(
+        "# Lot\n\n## Lancer un lot\n\nCTRL+MAJ+↵ ouvre le tiroir Lot.\n", encoding="utf-8"
+    )
+
     repository = AIConversationsRepository(isolated_app_database)
     service = AIConversationService(
         repository=repository,
@@ -159,7 +189,9 @@ def env(tmp_path: Path, isolated_app_database: DatabaseConnection) -> Iterator[E
         resolvers=[
             DialogueNodeSubjectResolver(
                 app.state.container.get_document_persistence_service(), usage
-            )
+            ),
+            GddQuerySubjectResolver(gdd_fiches_reader(lambda: gdd_root)),
+            UiHelpSubjectResolver(lambda: guides_dir),
         ],
     )
     app.dependency_overrides[get_config_service] = lambda: config
@@ -341,7 +373,7 @@ def test_message_content_validation(env: Env, content: str) -> None:
 
 def test_unknown_subject_kind_is_rejected(env: Env) -> None:
     """Sujet inconnu de l'union discriminée ⇒ 422."""
-    response = env.client.post(BASE, json={"subject": {"kind": "gdd_query", "query": "x"}})
+    response = env.client.post(BASE, json={"subject": {"kind": "code_assist", "question": "x"}})
     assert response.status_code == 422
 
 
@@ -490,3 +522,137 @@ def _create_with(client: TestClient) -> Any:
         BASE,
         json={"subject": {"kind": "dialogue_node", "dialogue_id": "D", "node_id": "N"}},
     )
+
+
+# --- Sujets « Demander » (story 20.22) ---------------------------------------------
+
+GDD_SUBJECT = {"kind": "gdd_query", "question": "Que craint la Forgeronne ?"}
+UI_SUBJECT = {
+    "kind": "ui_help",
+    "question": "Comment lancer un lot ?",
+    "screen": "accueil",
+    "shortcuts": ["CTRL+K · Ouvrir la palette"],
+}
+
+
+def test_gdd_preview_lists_fiches_without_call_or_creation(env: Env) -> None:
+    """Aperçu GDD : fiches trouvées et estimation, aucun appel, aucune conversation."""
+    response = env.client.post(f"{BASE}/preview", json={"subject": GDD_SUBJECT, "content": "Que craint-elle ?"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["generation"]["sources"] == [
+        {
+            "key": "1",
+            "kind": "fiche",
+            "name": "Forgeronne",
+            "category": "personnages",
+            "category_label": "Personnages",
+            "entry_id": FICHE_ID,
+            "guide_id": None,
+            "section_id": None,
+        }
+    ]
+    assert body["generation"]["output_line"] is None
+    assert body["estimate"]["model_name"] == "gpt-6-luna"
+    assert body["estimate"]["prompt_tokens"] > 0
+    assert body["estimate"]["estimated_cost_eur"] >= 0
+    assert env.llm_calls == []
+    assert env.client.get(BASE).json() == []
+
+
+def test_gdd_turn_returns_cited_sources(env: Env) -> None:
+    """Création puis tour : la ligne SOURCES disparaît, la fiche citée revient en source."""
+    created = env.client.post(BASE, json={"subject": GDD_SUBJECT})
+    assert created.status_code == 201, created.text
+    conversation = created.json()
+    assert conversation["title"] == "Que craint la Forgeronne ?"
+    assert conversation["subject"] == GDD_SUBJECT
+    assert [s["key"] for s in conversation["generation"]["sources"]] == ["1"]
+
+    env.scripted_answers.append("Elle craint le froid.\n\nSOURCES : 1, 7")
+    turn = env.client.post(f"{BASE}/{conversation['id']}/messages", json={"content": GDD_SUBJECT["question"]})
+    assert turn.status_code == 201, turn.text
+    answer = turn.json()["assistant_message"]
+    assert answer["content"] == "Elle craint le froid."
+    assert [(s["name"], s["entry_id"]) for s in answer["sources"]] == [("Forgeronne", FICHE_ID)]
+    assert turn.json()["user_message"]["sources"] == []
+    call = env.llm_calls[0]
+    assert "SOURCES" in call["instructions"]
+    assert "[1] Forgeronne — Personnages" in call["context"][0]["content"]
+
+    detail = env.client.get(f"{BASE}/{conversation['id']}").json()
+    assert detail["messages"][1]["content"] == "Elle craint le froid."
+    assert detail["messages"][1]["sources"][0]["entry_id"] == FICHE_ID
+    # Le texte stocké garde la ligne : le modèle relit sa convention au tour suivant.
+    env.scripted_answers.append("Rien de plus.\nSOURCES : aucune")
+    env.client.post(f"{BASE}/{conversation['id']}/messages", json={"content": "Et encore ?"})
+    assert env.llm_calls[1]["context"][-1]["content"].endswith("SOURCES : 1, 7")
+
+
+def test_ui_help_preview_and_turn_cite_guides(env: Env) -> None:
+    """Aide : écran ouvert en premier, puis le guide pertinent ; la réponse cite la section."""
+    preview = env.client.post(f"{BASE}/preview", json={"subject": UI_SUBJECT})
+    assert preview.status_code == 200, preview.text
+    sources = preview.json()["generation"]["sources"]
+    assert [(s["guide_id"], s["section_id"]) for s in sources] == [
+        ("ecrans", "accueil"),
+        ("lot", "lancer-un-lot"),
+    ]
+    assert preview.json()["generation"]["screen_label"] == "Accueil"
+
+    conversation_id = env.client.post(BASE, json={"subject": UI_SUBJECT}).json()["id"]
+    env.scripted_answers.append("Ouvrez le tiroir Lot.\nSOURCES : 2")
+    turn = env.client.post(f"{BASE}/{conversation_id}/messages", json={"content": UI_SUBJECT["question"]})
+    answer = turn.json()["assistant_message"]
+    assert answer["content"] == "Ouvrez le tiroir Lot."
+    assert answer["sources"] == [
+        {
+            "key": "2",
+            "kind": "guide",
+            "name": "Lancer un lot",
+            "category": None,
+            "category_label": "Lot",
+            "entry_id": None,
+            "guide_id": "lot",
+            "section_id": "lancer-un-lot",
+        }
+    ]
+
+
+@pytest.mark.parametrize("subject", [GDD_SUBJECT, UI_SUBJECT])
+def test_guest_refused_on_ask_routes(env: Env, subject: Dict[str, Any]) -> None:
+    """Invité : 403 sur aperçu, création, question et estimation ; aucun appel."""
+    conversation_id = env.client.post(BASE, json={"subject": subject}).json()["id"]
+    env.as_user("guest", role="guest")
+    assert env.client.post(f"{BASE}/preview", json={"subject": subject}).status_code == 403
+    assert env.client.post(BASE, json={"subject": subject}).status_code == 403
+    assert env.client.post(f"{BASE}/{conversation_id}/messages", json={"content": "?"}).status_code == 403
+    assert env.client.post(f"{BASE}/{conversation_id}/estimate", json={"content": "?"}).status_code == 403
+    assert env.llm_calls == []
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        {"kind": "ui_help", "question": "Où ?", "screen": "admin"},
+        {"kind": "ui_help", "question": "Où ?", "screen": "accueil", "shortcuts": ["x" * 161]},
+        {"kind": "gdd_query", "question": "   "},
+    ],
+)
+def test_invalid_ask_subject_returns_422(env: Env, subject: Dict[str, Any]) -> None:
+    """Écran inconnu, raccourci trop long, question vide ⇒ 422, rien de créé."""
+    assert env.client.post(f"{BASE}/preview", json={"subject": subject}).status_code == 422
+    assert env.client.post(BASE, json={"subject": subject}).status_code == 422
+    assert env.client.get(BASE).json() == []
+
+
+def test_list_mixes_ask_and_node_subjects(env: Env) -> None:
+    """La liste sans filtre rend tous les sujets ; le filtre par dialogue ignore les questions."""
+    on_node = _create(env).json()["id"]
+    on_gdd = env.client.post(BASE, json={"subject": GDD_SUBJECT}).json()["id"]
+    on_ui = env.client.post(BASE, json={"subject": UI_SUBJECT}).json()["id"]
+    listed = env.client.get(BASE)
+    assert listed.status_code == 200, listed.text
+    assert {c["id"] for c in listed.json()} == {on_node, on_gdd, on_ui}
+    by_dialogue = env.client.get(BASE, params={"dialogue_id": "D"}).json()
+    assert [c["id"] for c in by_dialogue] == [on_node]

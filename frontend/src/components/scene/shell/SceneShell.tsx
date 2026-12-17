@@ -61,6 +61,9 @@ import { readScriptPath, useScriptPath, useScriptPathStore } from '../../../stor
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
 import { DiscussionDrawer } from '../discussion/DiscussionDrawer'
+import { AskDrawerHost } from '../discussion/AskDrawerHost'
+import { useAskStore } from '../../../store/askStore'
+import { sceneAskScreen } from '../../../utils/askScreens'
 import { DISCUSSION_LABELS } from '../discussion/discussionLabels'
 import { openDiscussion, useDiscussionAccess } from '../discussion/discussionAccess'
 import { readNodes, resolveScriptPath, scriptNodeTitle, shortestScriptPaths } from '../../../utils/scriptPath'
@@ -297,6 +300,7 @@ export function SceneShell() {
     if (!useSceneLotStore.getState().drawerOpen) {
       setContextOpen(false)
       useDiscussionStore.getState().close()
+      useAskStore.getState().close()
     }
     useSceneLotStore.getState().toggleDrawer()
   }, [])
@@ -441,6 +445,7 @@ export function SceneShell() {
   const toggleContext = useCallback(() => {
     useSceneLotStore.getState().closeDrawer()
     useDiscussionStore.getState().close()
+    useAskStore.getState().close()
     setContextOpen((open) => !open)
   }, [])
   const closeContext = useCallback(() => setContextOpen(false), [])
@@ -471,7 +476,9 @@ export function SceneShell() {
 
   // Invité, lecture seule, scène absente ou fenêtre étroite : pas de tiroir.
   const contextDrawerAllowed = !sceneReadOnly && !layout.compact && canOpenScene && storeHoldsScene
-  const contextDrawerShown = contextOpen && contextDrawerAllowed
+  // « Demander » (20.22) l'emporte dans le même rendu : le tiroir qui part ne retire pas son `inert`.
+  const askOpen = useAskStore((s) => s.isOpen)
+  const contextDrawerShown = contextOpen && contextDrawerAllowed && !askOpen
   // Fermé pour de bon dès qu'il ne peut plus s'afficher : il ne revient pas seul plus tard.
   useEffect(() => {
     if (!contextDrawerAllowed) setContextOpen(false)
@@ -516,6 +523,12 @@ export function SceneShell() {
   useEffect(() => {
     if (lotDrawerOpen) useDiscussionStore.getState().close()
   }, [lotDrawerOpen])
+  useEffect(() => {
+    if (askOpen) setContextOpen(false)
+  }, [askOpen])
+  useEffect(() => {
+    if (contextOpen || lotDrawerOpen || discussionOpen) useAskStore.getState().close()
+  }, [contextOpen, lotDrawerOpen, discussionOpen])
 
   // Revue en série (20.12 lot C) : mêmes droits que le tiroir (ni invité, ni lecture seule, ni téléphone).
   const reviewOpen = useSceneLotStore((s) => s.reviewOpen)
@@ -536,6 +549,7 @@ export function SceneShell() {
   const openLot = useCallback(() => {
     setContextOpen(false)
     useDiscussionStore.getState().close()
+    useAskStore.getState().close()
     useSceneLotStore.getState().openDrawer()
   }, [])
 
@@ -822,6 +836,7 @@ export function SceneShell() {
         <SceneLotDrawer onClose={closeLot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
       )}
       {discussionShown && <DiscussionDrawer onClose={closeDiscussion} inertRootRef={envelopeRef} />}
+      <AskDrawerHost inertRootRef={envelopeRef} />
       {layout.drawerOpen && (
         <SceneBinderDrawer
           onClose={layout.closeDrawer}
@@ -840,6 +855,7 @@ export function SceneShell() {
         openSceneId={sceneOpen ? sceneId : null}
         commands={paletteCommands}
         trailingCommands={paletteTrailingCommands}
+        askScreen={homeShown || !sceneOpen ? 'accueil' : sceneAskScreen(view)}
       />
     </div>
   )
