@@ -14,6 +14,7 @@ const execAsync = promisify(exec);
 // Import de getPythonPath pour le venv
 const getPythonPath = require('./getPythonPath');
 const devStartupTiming = require('./dev-startup-timing');
+const portGuard = require('./dev-port-guard');
 
 // Chemins
 const LOCK_FILE = path.join(__dirname, '..', '.dev', '.dev.lock');
@@ -226,40 +227,33 @@ async function killPort(port) {
   }
   
   if (process.platform === 'win32') {
-    // Windows : netstat + taskkill
+    // Un écouteur mort n'est pas sauté : ses enfants Python/Node gardent le socket hérité.
     try {
-      const { stdout } = await execAsync(`netstat -ano | findstr :${port} | findstr LISTENING`);
-      const lines = stdout.trim().split('\n').filter(l => l.trim());
-      const pids = new Set();
-      
-      for (const line of lines) {
-        const parts = line.trim().split(/\s+/);
-        const pid = parts[parts.length - 1];
-        if (pid && !isNaN(pid)) {
-          pids.add(parseInt(pid, 10));
-        }
-      }
-      
-      // Tuer chaque PID trouvé avec kill d'arbre récursif
+      const listeners = await portGuard.getListeningPids(port);
+      if (listeners.size === 0) return false;
+      const targets = portGuard.planPortCleanup(listeners, await portGuard.getProcessTable());
+
       let killed = false;
-      for (const pid of pids) {
-        if (await processExists(pid)) {
-          try {
-            await execAsync(`taskkill /F /T /PID ${pid}`);
-            killed = true;
-          } catch (error) {
-            // Ignorer les erreurs
-          }
+      for (const pid of targets) {
+        try {
+          await execAsync(`taskkill /F /T /PID ${pid}`);
+          killed = true;
+        } catch (error) {
+          // Déjà mort entre-temps
         }
       }
-      
-      // Attendre libération du port
+
       if (killed) {
         await new Promise(resolve => setTimeout(resolve, 1000));
       }
+      const remaining = await portGuard.getListeningPids(port);
+      if (remaining.size > 0) {
+        console.warn(
+          `⚠️  Port ${port} toujours tenu après nettoyage (PID ${[...remaining].join(', ')}) : vérification après démarrage.`
+        );
+      }
       return killed;
     } catch (error) {
-      // Port probablement libre
       return false;
     }
   } else {
@@ -508,6 +502,8 @@ async function startBackend(port = 4243) {
   // Attendre que le backend soit prêt
   try {
     await waitForBackend(port);
+    // /health a pu répondre depuis une autre instance restée sur le port.
+    await portGuard.assertOwnListener(port, backendProcess.pid, 'backend');
     devStartupTiming.mark('backend_ready');
     console.log(`✅ Backend démarré et prêt (PID: ${backendProcess.pid})`);
     return backendProcess;
@@ -561,6 +557,7 @@ async function startFrontend(port = 3000) {
   // Attendre que le frontend soit prêt
   try {
     await waitForFrontend(port);
+    await portGuard.assertOwnListener(port, frontendProcess.pid, 'frontend');
     devStartupTiming.mark('frontend_ready');
     console.log(`✅ Frontend démarré et prêt (PID: ${frontendProcess.pid})`);
     return frontendProcess;

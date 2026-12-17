@@ -86,6 +86,7 @@ description: Workflow — commandes essentielles, tests, déploiement, venv
   - Si ports bloqués ou processus zombies : `npm run dev:check` (vérifie ports 3000/4243, processus liés au projet, lockfile)
   - Nettoyage automatique : `npm run dev:check --clean` (arrête processus zombies, supprime lockfile stale)
   - Voir statut : `npm run dev:status` (tableau formaté avec health checks)
+  - ⚠️ Sous Windows, `netstat` garde un socket au nom de son créateur mort quand un enfant `multiprocessing` en a hérité. `killPort` tue donc ces enfants (`scripts/dev-port-guard.js`), et `dev.js` refuse d'annoncer un service « prêt » si un processus hors de son arbre écoute encore sur le port. Vécu le 2026-12-17 : `/health` répondait depuis l'API d'un worktree, et l'app de démo affichait « Aucune scène ».
   - Vérifier venv : `npm run verify:venv` (vérifie que le venv et les dépendances sont OK)
   - Script de vérification : `scripts/dev-check.js` (détecte automatiquement processus liés au projet vs autres)
 
