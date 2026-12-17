@@ -20,7 +20,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react'
-import { DialogueLineText, type DialogueLineRewrite } from '../shared/DialogueLineText'
+import { DialogueLineText, type DialogueLineHighlight, type DialogueLineRewrite } from '../shared/DialogueLineText'
 import { acceptedRange, useRewriteStore, type ActiveRewrite } from '../../store/rewriteStore'
 import type { RewriteSpanField } from '../../types/graph'
 import { registerRewriteField } from './rewrite/rewriteRegistry'
@@ -91,6 +91,8 @@ export interface InSituTextFieldProps {
   onEditRequestServed?: () => void
   /** Réécrire une sélection (story 20.13) : ce que vise CTRL+K ; absent, pas de réécriture ici. */
   rewriteTarget?: { nodeId: string; field: RewriteSpanField; choiceKey?: string }
+  /** Passages relevés par la relecture (story 20.14 lot B), soulignés dans la lecture. */
+  highlights?: readonly DialogueLineHighlight[]
 }
 
 // Board `Carte` : même boîte en lecture et en écriture, le texte ne bouge pas en entrant.
@@ -236,6 +238,7 @@ export function InSituTextField({
   editRequested = false,
   onEditRequestServed,
   rewriteTarget,
+  highlights,
 }: InSituTextFieldProps) {
   const [hovered, setHovered] = useState(false)
   const { active, open, close } = useInSituEditing(targetKey, readOnly, onEditingChange)
@@ -269,6 +272,8 @@ export function InSituTextField({
 
   const valueRef = useRef(value)
   valueRef.current = value
+  const startEditingRef = useRef(startEditing)
+  startEditingRef.current = startEditing
 
   // CTRL+K : la plage sélectionnée du champ ouvert, ou du texte rendu (story 20.13).
   const activeRef = useRef(active)
@@ -295,6 +300,13 @@ export function InSituTextField({
     }
     return registerRewriteField({
       container,
+      target: { nodeId: rewriteNodeId, field: rewriteField, choiceKey: rewriteChoiceKey ?? null },
+      editRange: (start, end) => {
+        if (canStartEditingRef.current && !canStartEditingRef.current()) return false
+        const length = valueRef.current.length
+        startEditingRef.current([Math.min(start, length), Math.min(end, length)])
+        return true
+      },
       selection: () => {
         const field = fieldRef.current
         if (activeRef.current && field && document.activeElement === field) {
@@ -508,6 +520,7 @@ export function InSituTextField({
               narrationStyle={variant === 'script' ? scriptNarrationStyle : undefined}
               plain={readClamp !== undefined}
               rewrite={view.draw}
+              highlights={view.draw ? undefined : highlights}
             />
           ) : (
             <span style={emptyStyle}>{readOnly ? emptyReadOnly : readPlaceholder}</span>

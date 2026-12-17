@@ -10,6 +10,7 @@ import { useGraphViewStore } from '../../store/graphViewStore'
 import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
 import { commitNodeText, readNodeText } from './nodeTextField'
 import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
+import { useReviewHighlights } from '../../store/sceneReviewStore'
 
 export const DIALOGUE_LINE_FIELD_HINT = IN_SITU_FIELD_HINT
 export const DIALOGUE_LINE_FIELD_PLACEHOLDER =
@@ -54,6 +55,7 @@ export const DialogueLineField = memo(function DialogueLineField({
   const line = useGraphStore(readNodeText(nodeId, 'line'))
   const editRequested = useGraphViewStore((state) => state.nodeEditRequest === nodeId)
   const rewritable = useRewriteAvailable(readOnly)
+  const highlights = useReviewHighlights(nodeId, 'line', null)
   return (
     <InSituTextField
       value={line}
@@ -73,6 +75,7 @@ export const DialogueLineField = memo(function DialogueLineField({
       editRequested={editRequested && acceptEditRequest}
       onEditRequestServed={serveEditRequest}
       rewriteTarget={rewritable ? { nodeId, field: 'line' } : undefined}
+      highlights={highlights}
     />
   )
 })

@@ -11,6 +11,7 @@ import { useGraphViewStore } from '../../store/graphViewStore'
 import { InSituTextField } from './InSituTextField'
 import { commitChoiceText, readChoiceText } from './nodeTextField'
 import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
+import { useReviewHighlights } from '../../store/sceneReviewStore'
 
 export const DIALOGUE_CHOICE_FIELD_PLACEHOLDER = 'Ce que répond le joueur.'
 export const DIALOGUE_CHOICE_EMPTY = 'Réponse vide'
@@ -49,6 +50,7 @@ export const DialogueChoiceField = memo(function DialogueChoiceField({
     (state) => state.choiceEditRequest?.nodeId === nodeId && state.choiceEditRequest.choiceKey === choiceKey
   )
   const rewritable = useRewriteAvailable(readOnly)
+  const highlights = useReviewHighlights(nodeId, 'choice', choiceKey)
   return (
     <InSituTextField
       value={text}
@@ -69,6 +71,7 @@ export const DialogueChoiceField = memo(function DialogueChoiceField({
       editRequested={editRequested && acceptEditRequest}
       onEditRequestServed={serveEditRequest}
       rewriteTarget={rewritable ? { nodeId, field: 'choice', choiceKey } : undefined}
+      highlights={highlights}
     />
   )
 })

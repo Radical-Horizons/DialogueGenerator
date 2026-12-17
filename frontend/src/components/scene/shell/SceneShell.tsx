@@ -362,6 +362,14 @@ export function SceneShell() {
     servedPlayRequests.current = playViewRequests
     switchView('jouer')
   }, [playViewRequests, switchView])
+  // Relecture : « réécrire » / « corriger » sans champ dans le graphe reviennent au Script.
+  const scriptViewRequests = useGraphViewStore((s) => s.scriptViewRequests)
+  const servedScriptRequests = useRef(scriptViewRequests)
+  useEffect(() => {
+    if (scriptViewRequests === servedScriptRequests.current) return
+    servedScriptRequests.current = scriptViewRequests
+    switchView('script')
+  }, [scriptViewRequests, switchView])
   // CTRL+CLIC du Script ; réplique absente : la vue Graphe seule.
   const openInGraph = useCallback(
     (nodeId: string) => {

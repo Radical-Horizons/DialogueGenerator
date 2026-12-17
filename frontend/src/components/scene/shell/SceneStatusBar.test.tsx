@@ -21,6 +21,16 @@ import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn() }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
+vi.mock('../../../api/sceneReview', () => ({
+  estimateSceneReview: vi.fn().mockResolvedValue({
+    prompt_tokens: 9000,
+    completion_tokens: 2500,
+    estimated_cost_usd: 0.05,
+    estimated_cost_eur: 0.04,
+    model_id: 'gpt-6.2-sol',
+  }),
+  reviewScene: vi.fn(),
+}))
 
 const MODELS = [
   {
@@ -198,8 +208,9 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(rows[3]).toHaveTextContent('RÉP. 03 · 1 DANS LA SCÈNE')
     expect(rows[4]).toHaveTextContent('Aucun chemin depuis l’ouverture')
     expect(rows[4]).toHaveTextContent('1 DANS LA SCÈNE')
-    // Pas de « Relire la scène » (lot B), lien vers les autres vérifications.
-    expect(within(dialog).queryByText(/Relire la scène/)).toBeNull()
+    // « Relire la scène » à la demande (lot B) ; aucun groupe RELECTURE avant la première passe.
+    expect(within(dialog).getByTestId('scene-health-review-run')).toHaveTextContent('Relire la scène')
+    expect(within(dialog).queryByTestId('scene-health-review')).toBeNull()
     expect(dialog).toHaveTextContent('AUTRES VÉRIFICATIONS : Cycles · Flags · Lore · Contexte tronqué · Note de qualité')
   })
 

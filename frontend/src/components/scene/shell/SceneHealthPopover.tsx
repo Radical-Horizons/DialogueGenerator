@@ -4,8 +4,12 @@
  * et sa correction (« écrire » ouvre le champ, « délier » vide la cible), une ligne par sorte
  * d'avertissement avec « suivante » qui les parcourt. Pied : « Vérifier l'export Unity »
  * (`validate-schema`, seule validation qui bloque l'export) et les autres vérifications existantes.
+ *
+ * Lot B : « Relire la scène · ≈ x € » lance une passe de relecture (un appel LLM, estimation du
+ * serveur en euros) ; ses notes forment le groupe RELECTURE, daté, jamais compté dans le résumé ni
+ * dans la barre d'état. Invité, lecture seule, téléphone : ni bouton ni correctif.
  */
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import * as graphAPI from '../../../api/graph'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore, type SceneCheckKind } from '../../../store/graphViewStore'
@@ -17,6 +21,20 @@ import { buildGraphSchemaApiPayload } from '../../../utils/buildGraphApiPayload'
 import { resolveScriptPath } from '../../../utils/scriptPath'
 import { DIAGNOSTIC_LABELS, sceneHealthStatus, type SceneDiagnostic } from '../../../utils/sceneDiagnostics'
 import { SceneFlagsWindow } from '../SceneFlagsWindow'
+import { useSceneReviewStore, useVisibleReviewNotes } from '../../../store/sceneReviewStore'
+import type { SceneReviewNote } from '../../../api/sceneReview'
+import {
+  REVIEW_LABELS,
+  correctPassage,
+  revealPassage,
+  reviewCostLabel,
+  reviewFixKind,
+  reviewNotePath,
+  reviewPlace,
+  reviewTime,
+  rewritePassage,
+} from '../review/reviewNotes'
+import { shortestScriptPaths } from '../../../utils/scriptPath'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import type { SceneView } from './sceneRoute'
 import { SCENE_HEALTH_EMPTY_TEXT, exportCheckLine, sceneHealthSummary } from './sceneHealth'
@@ -141,6 +159,35 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
   const [flagsOpen, setFlagsOpen] = useState(false)
   const flagsTrigger = useRef<HTMLElement | null>(null)
   const readOnly = useSceneReadOnly()
+  const canReview = !readOnly && !compact
+  const reviewNotes = useVisibleReviewNotes()
+  const reviewStatus = useSceneReviewStore((s) => s.status)
+  const reviewError = useSceneReviewStore((s) => s.error)
+  const reviewedAt = useSceneReviewStore((s) => s.reviewedAt)
+  const reviewDialogue = useSceneReviewStore((s) => s.dialogueId)
+  const reviewEstimate = useSceneReviewStore((s) => s.estimate)
+  const openDialogue = useGraphStore((s) => s.documentId || s.dialogueMetadata?.filename || null)
+  const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
+  const reviewPaths = useMemo(
+    () => (reviewNotes.length > 0 ? shortestScriptPaths(documentNodes) : undefined),
+    [reviewNotes.length, documentNodes],
+  )
+  const reviewDone = reviewedAt !== null && reviewDialogue === openDialogue
+
+  // Estimation de la passe : à l'ouverture, puis 300 ms après chaque modification du document.
+  const estimateOpened = useRef(false)
+  useEffect(() => {
+    if (!open || !canReview) {
+      estimateOpened.current = false
+      return
+    }
+    if (!estimateOpened.current) {
+      estimateOpened.current = true
+      void useSceneReviewStore.getState().refreshEstimate()
+      return
+    }
+    useSceneReviewStore.getState().scheduleEstimate()
+  }, [open, canReview, documentNodes])
 
   const sceneId = () => {
     const state = useGraphStore.getState()
@@ -266,6 +313,50 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
     </>
   )
 
+  const reviewActions = (note: SceneReviewNote) => {
+    const fix = reviewFixKind(note.kind)
+    const label = fix === 'rewrite' ? REVIEW_LABELS.rewrite : REVIEW_LABELS.correct
+    return (
+      <>
+        {canReview && (
+          <button
+            type="button"
+            style={fixLinkStyle}
+            data-testid={`scene-health-review-${fix}`}
+            aria-label={`${label} — ${note.title}`}
+            onClick={() => {
+              onClose()
+              if (fix === 'rewrite') rewritePassage(note, view)
+              else correctPassage(note, view)
+            }}
+          >
+            {label}
+          </button>
+        )}
+        <button
+          type="button"
+          style={popoverLinkStyle}
+          data-testid="scene-health-review-ignore"
+          aria-label={`${REVIEW_LABELS.ignore} — ${note.title}`}
+          onClick={() => useSceneReviewStore.getState().ignore(note.id)}
+        >
+          {REVIEW_LABELS.ignore}
+        </button>
+        <button
+          type="button"
+          style={popoverLinkStyle}
+          aria-label={`${REVIEW_LABELS.goTo} — ${note.title}`}
+          onClick={() => {
+            revealPassage(note, view)
+            onClose()
+          }}
+        >
+          {REVIEW_LABELS.goTo}
+        </button>
+      </>
+    )
+  }
+
   const warnings = diagnostics.emptyChoices.length + diagnostics.unreached.length
 
   return (
@@ -327,6 +418,28 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
               </ul>
             </div>
           )}
+          {reviewDone && (
+            <div data-testid="scene-health-review" style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
+              <span style={groupLabelStyle(redesignText.label)}>{REVIEW_LABELS.group(reviewNotes.length, reviewTime(reviewedAt))}</span>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {reviewNotes.length === 0 && (
+                  <li style={{ ...rowStyle, gridTemplateColumns: 'minmax(0, 1fr)', fontSize: '12px', color: redesignText.secondary }}>
+                    Rien à relever dans cette passe.
+                  </li>
+                )}
+                {reviewNotes.map((note) => (
+                  <ProblemRow
+                    key={note.id}
+                    color={redesignText.label}
+                    title={note.title}
+                    where={reviewPlace(documentNodes, note, reviewPaths).where}
+                    path={reviewNotePath(documentNodes, note, reviewPaths)}
+                    actions={reviewActions(note)}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <div
           style={{
@@ -338,6 +451,34 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
           }}
         >
           <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+            {canReview && (
+              <button
+                type="button"
+                data-testid="scene-health-review-run"
+                style={footButtonStyle}
+                disabled={reviewStatus === 'loading'}
+                aria-busy={reviewStatus === 'loading'}
+                onClick={() => void useSceneReviewStore.getState().review()}
+              >
+                {reviewStatus === 'loading' ? (
+                  <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em' }}>
+                    {REVIEW_LABELS.running}
+                  </span>
+                ) : (
+                  <>
+                    {REVIEW_LABELS.run}
+                    {reviewEstimate && reviewDialogue === openDialogue && (
+                      <span
+                        data-testid="scene-health-review-cost"
+                        style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em', color: redesignText.secondary }}
+                      >
+                        {reviewCostLabel(reviewEstimate.costEur)}
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+            )}
             <button
               type="button"
               data-testid="scene-health-export-check"
@@ -348,6 +489,11 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
               Vérifier l'export Unity
             </button>
           </div>
+          {canReview && reviewError && reviewDialogue === openDialogue && (
+            <span data-testid="scene-health-review-error" role="alert" style={{ fontSize: '12px', color: redesignText.secondary }}>
+              {reviewError}
+            </span>
+          )}
           <span
             data-testid="scene-health-export-state"
             role="status"

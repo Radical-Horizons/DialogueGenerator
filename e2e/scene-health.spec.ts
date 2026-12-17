@@ -94,7 +94,9 @@ test.describe('Santé de la scène et aide clavier', () => {
     )
     await expect(popover.getByTestId('scene-health-problem')).toHaveCount(2)
     await expect(popover).toContainText('AUTRES VÉRIFICATIONS')
-    await expect(popover.getByText('Relire la scène')).toHaveCount(0)
+    // Relecture à la demande (lot B) : bouton présent, aucun groupe avant la première passe.
+    await expect(popover.getByTestId('scene-health-review-run')).toContainText('Relire la scène')
+    await expect(popover.getByTestId('scene-health-review')).toHaveCount(0)
     await capture('scene-health-1-marques-et-popover', popover, health, rows.nth(0), rows.nth(1))
     await popover.getByRole('button', { name: /^délier — Réponse reliée à une réplique introuvable/ }).click()
     await expect(health).toContainText('1 ERREUR', { timeout: E2E_MS.ui })

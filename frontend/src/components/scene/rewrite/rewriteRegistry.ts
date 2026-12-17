@@ -5,6 +5,7 @@
  * inscrit (revue en série : toute la réplique). Sans rien, la touche passe : la palette s'ouvre.
  */
 import { useRewriteStore } from '../../../store/rewriteStore'
+import type { RewriteSpanField } from '../../../types/graph'
 
 export interface RewriteFieldEntry {
   /** Conteneur du champ : lecture ou `<textarea>`. */
@@ -15,6 +16,10 @@ export interface RewriteFieldEntry {
   openRange: (start: number, end: number) => boolean
   /** Ouvre la réécriture sur tout le texte. */
   openWhole: () => boolean
+  /** Champ visé (relecture, story 20.14 lot B : « réécrire » et « corriger » d'une note). */
+  target?: { nodeId: string; field: RewriteSpanField; choiceKey: string | null }
+  /** Ouvre le champ d'écriture, la plage sélectionnée ; faux s'il ne peut pas s'ouvrir. */
+  editRange?: (start: number, end: number) => boolean
 }
 
 const entries = new Set<RewriteFieldEntry>()
@@ -91,4 +96,27 @@ export function rewriteFieldWithin(
     if (root.contains(entry.container) && match(entry.container)) return entry
   }
   return undefined
+}
+
+/**
+ * Champ inscrit qui écrit ce texte : celui du Script d'abord (vue lue), puis tout autre affiché.
+ */
+export function rewriteFieldFor(
+  nodeId: string,
+  field: RewriteSpanField,
+  choiceKey: string | null,
+): RewriteFieldEntry | undefined {
+  const matching = [...entries].filter(
+    (entry) =>
+      entry.target?.nodeId === nodeId &&
+      entry.target.field === field &&
+      (field === 'line' || entry.target.choiceKey === choiceKey) &&
+      entry.container.isConnected,
+  )
+  const visible = (entry: RewriteFieldEntry) => entry.container.closest('[hidden], [style*="display: none"]') === null
+  return (
+    matching.find((entry) => visible(entry) && entry.container.closest('[data-testid="script-view"]') !== null) ??
+    matching.find(visible) ??
+    matching[0]
+  )
 }
