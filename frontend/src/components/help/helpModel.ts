@@ -12,7 +12,20 @@ export function helpHref(guideId?: string | null, sectionId?: string | null): st
   return sectionId ? `${base}#${encodeURIComponent(sectionId)}` : base
 }
 
-export type HelpBlock = { kind: 'paragraph'; text: string } | { kind: 'list'; items: string[] }
+/**
+ * Section visée par le hash de l'adresse. Un hash mal encodé (lien tronqué, collé) ne se décode
+ * pas : il est gardé brut, ne désigne aucune section, et la page s'ouvre en haut.
+ */
+export function helpAnchorFromHash(hash: string): string {
+  const raw = hash.replace(/^#/, '')
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
+}
+
+export type HelpBlock ={ kind: 'paragraph'; text: string } | { kind: 'list'; items: string[] }
 
 const LIST_ITEM = /^\s*[-*]\s+/
 const CONTINUATION = /^\s{2,}\S/

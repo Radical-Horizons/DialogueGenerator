@@ -14,7 +14,7 @@ import { AccountMenu } from '../layout/AccountMenu'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { settingsHref } from '../settings/settingsModel'
 import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
-import { HELP_DEFAULT_GUIDE, HELP_GUIDE_PARAM, helpHref, parseHelpInline, parseHelpText } from './helpModel'
+import { HELP_DEFAULT_GUIDE, HELP_GUIDE_PARAM, helpAnchorFromHash, helpHref, parseHelpInline, parseHelpText } from './helpModel'
 
 const HELP_WIDE_QUERY = '(min-width: 1024px)'
 
@@ -58,7 +58,7 @@ export function HelpPage() {
   }, [guideId])
 
   // L'ancre n'existe qu'une fois le guide rendu : on y va à chaque guide ou ancre nouveaux.
-  const anchor = decodeURIComponent(hash.replace(/^#/, ''))
+  const anchor = helpAnchorFromHash(hash)
   useEffect(() => {
     if (state.status !== 'ready' || !anchor) return
     document.getElementById(anchor)?.scrollIntoView?.({ block: 'start' })

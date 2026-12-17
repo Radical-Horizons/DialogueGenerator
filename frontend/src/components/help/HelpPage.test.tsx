@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as helpAPI from '../../api/help'
 import { HelpPage } from './HelpPage'
-import { helpHref, parseHelpInline, parseHelpText } from './helpModel'
+import { helpAnchorFromHash, helpHref, parseHelpInline, parseHelpText } from './helpModel'
 
 vi.mock('../../api/help', () => ({ getHelpGuide: vi.fn(), listHelpGuides: vi.fn() }))
 vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
@@ -69,6 +69,17 @@ describe('HelpPage (story 20.22)', () => {
     renderAt('/aide?guide=SECURITY')
     expect(await screen.findByTestId('help-missing')).toHaveTextContent('Ce guide n')
     expect(screen.queryByTestId('help-guide')).toBeNull()
+  })
+
+  it('hash mal encodé (lien tronqué) : la page s’affiche, aucune section visée', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    renderAt('/aide?guide=lot-et-revue#%E0%A4%A')
+    expect(await screen.findByRole('heading', { name: 'Lot et revue', level: 1 })).toBeInTheDocument()
+    expect(screen.getByTestId('help-section-lancer-un-lot')).not.toHaveAttribute('aria-current')
+    expect(scrolled).not.toHaveBeenCalled()
+    expect(helpAnchorFromHash('#%E0%A4%A')).toBe('%E0%A4%A')
+    expect(helpAnchorFromHash('#lancer%20un-lot')).toBe('lancer un-lot')
   })
 
   it('modèle : adresse et découpage du texte', () => {
