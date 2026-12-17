@@ -1,6 +1,7 @@
 /**
  * Groupes et rangées de la palette CTRL+K (story 20.25, lot C ; board `Palette`) : SCÈNES,
- * RÉPLIQUES DE CETTE SCÈNE, FICHES DU GDD, COMMANDES. Pur : la palette fournit les sources.
+ * RÉPLIQUES DE CETTE SCÈNE, FICHES DU GDD, COMMANDES ; DEMANDER en tête dès qu'une question est
+ * tapée (story 20.22, board `Discussion`, état `palette`). Pur : la palette fournit les sources.
  */
 import type { PaletteCommand } from '../../../store/commandPaletteStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
@@ -13,7 +14,11 @@ import {
   type HighlightSegment,
 } from '../../../utils/paletteSearch'
 import { isSameScene, sceneIdFromFilename, sceneReplyLabel, sortScenesForBinder } from '../shell/sceneRoute'
+import { ASK_LABELS } from '../discussion/askLabels'
 import { paletteShortcutLabel } from './paletteCommands'
+
+/** Longueur minimale d'une question pour proposer DEMANDER. */
+export const PALETTE_ASK_MIN_LENGTH = 2
 
 /** Une réplique de la scène ouverte, lue dans le graphe. */
 export interface PaletteLine {
@@ -27,10 +32,12 @@ export type PaletteTarget =
   | { type: 'line'; nodeId: string }
   | { type: 'fiche'; category: string; id: string }
   | { type: 'command'; command: PaletteCommand }
+  /** Question au GDD (`gdd`) ou sur l'outil (`ui`), texte tel que tapé. */
+  | { type: 'ask'; mode: 'gdd' | 'ui'; text: string }
 
 export interface PaletteRow {
   key: string
-  kind: 'scene' | 'line' | 'fiche' | 'command'
+  kind: 'scene' | 'line' | 'fiche' | 'command' | 'ask'
   /** Texte principal surligné (scène, réplique, extrait de fiche). */
   segments: HighlightSegment[]
   /** Nom (fiche, commande). */
@@ -57,6 +64,8 @@ export interface PaletteSources {
   /** Dernière réponse de la recherche GDD (`null` : pas cherché, en cours ou en échec). */
   fiches: GddFichesSearchResponse | null
   commands: readonly PaletteCommand[]
+  /** DEMANDER proposé (écrivain ou invité, tiroir possible : hors téléphone). */
+  ask?: boolean
 }
 
 export interface PaletteModel {
@@ -131,6 +140,31 @@ export function buildPaletteModel(sources: PaletteSources): PaletteModel {
     if (rows.length) groups.push({ label, count, rows })
   }
 
+  const question = sources.query.trim()
+  if (sources.ask && !commandOnly && question.length >= PALETTE_ASK_MIN_LENGTH) {
+    const labels = ASK_LABELS.palette
+    push(labels.group, labels.groupHint, [
+      {
+        key: 'ask:gdd',
+        kind: 'ask',
+        segments: [],
+        name: labels.gddTitle,
+        sub: labels.gddSub,
+        meta: labels.gddMeta,
+        target: { type: 'ask', mode: 'gdd', text: question },
+      },
+      {
+        key: 'ask:ui',
+        kind: 'ask',
+        segments: [],
+        name: labels.uiTitle,
+        sub: labels.uiSub,
+        meta: labels.uiMeta,
+        target: { type: 'ask', mode: 'ui', text: question },
+      },
+    ])
+  }
+
   if (!commandOnly && q) {
     const lines = sources.openSceneId ? sources.lines.filter((l) => textMatches(l.line, q)) : []
     const scenes = sceneRows(sources, q, lines.length > 0)
@@ -172,7 +206,7 @@ export function buildPaletteModel(sources: PaletteSources): PaletteModel {
   push('COMMANDES', commandOnly ? String(commands.length) : 'TAPER > POUR LES SEULES COMMANDES', commands)
 
   const rows = groups.flatMap((g) => g.rows)
-  const contentCount = rows.filter((r) => r.kind !== 'command').length
+  const contentCount = rows.filter((r) => r.kind !== 'command' && r.kind !== 'ask').length
   return {
     groups,
     rows,

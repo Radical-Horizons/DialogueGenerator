@@ -270,6 +270,7 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
 | Colonne Contexte (suggestions, pertinence, usage, comparaison, optimisation) et aperçu jouable (réglage de la partie, choix testés), hors maquette | Gardés : tiroir Contexte (suggestions et OPTIMISER sur la fiche de scène ; pertinence, usage et comparaison de la réplique sélectionnée), écran Fiches, vue Jouer ; la colonne du contexte global part avec la page Générer (20.11 lot D) | 20.25, 20.24 | ☐ |
 | Options, Admin | Réglages `/reglages` (navigation gauche : Modèles et budget, Notion et GDD, Raccourcis, Compte ; Apparence avec 20.16) ; tout s'enregistre seul, la modale Options est retirée ; Admin inchangé | 20.27, 20.16 | ☑ `settings.spec.ts` (CTRL+, depuis une scène, quatre sections, quota relu par GET, modèle repris par MODÈLE, règles du jeu des scènes relues par GET) |
 | Mode écriture (CTRL+\) | Mode Focus (même raccourci) | 20.16 | ☐ |
+| Question sur le lore ou sur l'outil (hors de l'app : écran Fiches, documentation) | Palette CTRL+K, groupe DEMANDER en tête (« Demander au GDD », « Demander comment faire dans l'outil ») : tiroir « Demander » prérempli, extraits envoyés et coût estimé avant tout appel, réponse qui cite ses sources en puces vers la fiche (`/fiches`) ou la section du guide (`/aide?guide=…#section`, guides d'auteur `docs/guides/auteur/`) ; jamais au téléphone ; invité : tiroir verrouillé | 20.22 | ☑ `scene-ask.spec.ts` (GDD jusqu'à l'écran Fiches, outil jusqu'à la page d'aide) |
 
 ## 14. Articulation avec l'existant
 

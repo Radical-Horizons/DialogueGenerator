@@ -3,7 +3,7 @@
  * Lecture seule ; « Synchroniser » relit une fiche depuis Notion (écrivain seulement).
  * Sous 1024 px, les trois colonnes s'empilent.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -31,6 +31,7 @@ import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { settingsHref } from '../settings/settingsModel'
 import { profilesHref } from '../profiles/profilesModel'
 import { ScenePalette } from '../scene/palette/ScenePalette'
+import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { FicheArticle } from './FicheArticle'
 import { FichesCategoryColumn } from './FichesCategoryColumn'
@@ -47,6 +48,7 @@ export const FICHES_WIDE_QUERY = '(min-width: 1024px)'
 export const FICHES_COMPACT_QUERY = '(max-width: 767px)'
 
 export function GddFichesPage() {
+  const envelopeRef = useRef<HTMLDivElement>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const stacked = !useMediaQuery(FICHES_WIDE_QUERY)
   const compact = useMediaQuery(FICHES_COMPACT_QUERY)
@@ -166,6 +168,8 @@ export function GddFichesPage() {
         fontFamily: redesignFont.sans,
       }}
     >
+      {/* Tout sauf le tiroir Demander : `inert` tant qu'il est ouvert (`useModalDrawer`). */}
+      <div ref={envelopeRef} style={{ display: 'contents' }}>
       <header
         style={{
           height: 48,
@@ -309,7 +313,9 @@ export function GddFichesPage() {
         <span style={{ flex: 1 }} />
         <span>LECTURE SEULE · LES FICHES SE MODIFIENT DANS NOTION</span>
       </footer>
-      <ScenePalette openSceneId={null} commands={paletteCommands} />
+      </div>
+      <ScenePalette openSceneId={null} commands={paletteCommands} askScreen="fiches" />
+      <AskDrawerHost inertRootRef={envelopeRef} />
     </div>
   )
 }

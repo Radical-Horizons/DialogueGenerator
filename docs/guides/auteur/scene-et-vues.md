@@ -1,0 +1,63 @@
+# Scène et vues
+
+Une scène est un dialogue complet : sa distribution, son contexte et toutes ses répliques. On ouvre une scène, puis on la lit, l'écrit, la structure ou la joue dans l'une de ses trois vues. Rien ne s'enregistre à la main : tout ce que vous écrivez part seul, au fil de la saisie.
+
+## Ouvrir une scène
+
+L'Accueil liste les scènes. Un clic sur une scène l'ouvre dans la vue Graphe ; « REPRENDRE » rouvre la dernière scène dans la vue où vous l'aviez laissée, au même endroit du chemin lu.
+
+Le classeur, à gauche, liste aussi les scènes : un clic en ouvre une autre sans repasser par l'Accueil. Sous 1280 px de large, le classeur se replie en rail ; sous 1024 px, il devient un tiroir ouvert par le bouton du haut.
+
+Pour créer une scène : « Nouvelle scène » dans le classeur ou sur l'Accueil, ou ALT+N.
+
+## La fiche de scène
+
+En haut de la scène, la fiche résume ce que le modèle saura : titre, PNJ, PJ, lieu, brief, tons et profil d'auteur. Dépliée, elle s'écrit directement ; tapez @ dans le brief pour citer une fiche du GDD.
+
+Ce qui est dans la fiche sert à toutes les générations de la scène : le PNJ qui parle est celui de la réplique précédente s'il est dans la fiche, sinon le premier PNJ de la fiche.
+
+Le menu « fiche de scène ▾ » rassemble les flags du dialogue, « Appliquer un template… », « Enregistrer comme template », le partage, les permissions et la suppression.
+
+## Les trois vues
+
+La barre de vue, sous la fiche, passe d'une vue à l'autre ; elle reste à la même place dans les trois.
+
+- **SCRIPT** (ALT+1) : la scène se lit comme un scénario, le long d'un chemin. Chaque bloc montre le locuteur, la réplique et ses réponses.
+- **GRAPHE** (ALT+2) : la même scène en cartes reliées, de gauche à droite. Chaque carte porte le texte de sa réplique.
+- **JOUER** (ALT+3) : la scène se joue comme dans le jeu, choix après choix, sans rien écrire dans le document.
+
+ALT+2 sélectionne dans le graphe la dernière réplique lue dans le Script ; ALT+1 fait défiler le Script jusqu'à la carte sélectionnée.
+
+## La vue Script
+
+Le Script suit un chemin dans l'arbre de la scène. Sous chaque réplique, choisissez la réponse à suivre ; le Script continue sur sa suite. Le fil, à droite (ou dans la barre de vue sur un écran plus étroit), montre le chemin et les compteurs de la scène.
+
+TAB, sans champ ouvert, va à la suite vide suivante : la prochaine réponse sans réplique, par le plus court chemin. MAJ+TAB revient à la précédente.
+
+CTRL+CLIC sur une réplique l'ouvre dans le graphe.
+
+## La vue Graphe
+
+Les cartes se lisent par paliers de zoom : à 100 % (« ÉCRIRE ») tout s'écrit dans la carte ; vers 60 % (« LIRE ») le texte reste lisible ; vers 30 % (« SITUER ») on voit la structure, et les répliques jamais atteintes depuis l'ouverture sont encadrées.
+
+Une carte se sélectionne d'un clic sur son en-tête, et se déplace en glissant cet en-tête. Au clavier, une carte est un seul arrêt de TAB : ENTRÉE ou ESPACE y entre, TAB passe à la carte suivante dans l'ordre du flux, ÉCHAP en sort.
+
+La touche L bascule la lentille TEXTE · TECHNIQUE : la vue technique montre les identifiants, tags, conditions et effets au palier « écrire ».
+
+« Disposer ▾ » range les cartes de gauche à droite, ou de haut en bas comme avant.
+
+## Barre d'état
+
+En bas de la scène, la barre d'état dit si tout est enregistré (« ENREGISTRÉ · 11:24 »), compte les problèmes, ouvre le tiroir Contexte, indique le modèle, les suites à écrire, le lot en cours, le nombre de mots et le temps de lecture. « ? RACCOURCIS » ouvre l'aide clavier ; la touche ? aussi, hors d'un champ.
+
+## Annuler et rétablir
+
+CTRL+Z annule, même dans un champ de la scène ; CTRL+Y ou CTRL+MAJ+Z rétablit. Les frappes d'une même rafale forment une seule étape. Supprimer une réponse affiche un message « Annuler » quelques secondes.
+
+## Mode Focus
+
+CTRL+\ replie le classeur et la fiche pour laisser toute la place au texte. Le même raccourci les rouvre.
+
+## Invité et lecture seule
+
+Un invité lit les scènes sans pouvoir écrire : les champs ne s'ouvrent pas, et l'interface le dit au lieu de laisser taper pour rien. Une scène partagée en lecture se lit de la même façon. Le bouton Connexion, en haut à droite, ouvre une session.

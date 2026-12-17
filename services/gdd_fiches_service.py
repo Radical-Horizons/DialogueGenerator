@@ -387,6 +387,16 @@ def search_excerpt(text: str, folded: str, query: str) -> str:
     return ("…" if start > 0 else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
+def question_words(question: str) -> list[str]:
+    """Mots porteurs d'une question, repliés : 4 lettres ou plus, hors mots vides, sans doublon."""
+    folded = fold_search_text(" ".join(question.split()))
+    return [
+        word
+        for word in dict.fromkeys(_WORD_RE.findall(folded))
+        if len(word) >= 4 and word not in _QUESTION_STOPWORDS
+    ]
+
+
 @dataclass(frozen=True)
 class _SearchDoc:
     """Une fiche prête pour la recherche plein texte."""
@@ -429,6 +439,21 @@ _SEARCH_CORPUS = _SearchCorpusCache()
 # Marques markdown sans texte (gras, code, titre, puce) : un extrait d'une ligne s'en passe.
 _MARKDOWN_MARK_RE = re.compile(r"\*\*|__|`|^\s*(?:#+|[-*]|\d+\.)\s+")
 _SEARCH_SKIPPED_VALUES = frozenset({"Nom", "Épithète", "Dernière modification", "État"})
+# Mots d'une question (repliée) ; une apostrophe sépare (« l'arche » → « l », « arche »).
+_WORD_RE = re.compile(r"[^\W_]+")
+# Un mot de la question trouvé dans le nom ou l'épithète vaut autant de mentions dans le corps.
+_NAME_WORD_WEIGHT = 25
+# Mots de 4 lettres ou plus qui ne désignent aucune fiche (forme repliée, sans accents).
+_QUESTION_STOPWORDS = frozenset(
+    """
+    alors aussi autre autres avant avec avoir bien cela celle celles cette ceux chez chose
+    choses comme comment dans depuis dire dont donc elle elles encore entre etait etre faire
+    fait font leur leurs mais meme moins nous notre parle parler peut peux plus pour pourquoi
+    quand quel quelle quelles quels quelque quelques quoi sait sais savoir sans sera serait
+    sont sous tous tout toute toutes tres vers votre vous connait connaitre existe explique
+    expliquer raconte decris decrire fiche fiches parmi selon chaque dois doit sujet
+    """.split()
+)
 
 
 class GddFichesService:
@@ -709,6 +734,71 @@ class GddFichesService:
                 }
             )
         return {"query": query, "total": len(hits), "results": results}
+
+    def find_for_question(self, question: str, limit: int) -> list[dict[str, Any]]:
+        """Fiches qu'une question en langue naturelle désigne (sujet ``gdd_query``, story 20.22).
+
+        ``search`` cherche la chaîne entière : inutilisable sur une question. Ici, d'abord les
+        fiches dont le nom entier (replié) figure dans la question, puis celles qui contiennent
+        ses mots de 4 lettres ou plus hors mots vides, au nombre d'occurrences (un mot présent
+        dans le nom ou l'épithète pèse plus que dans le corps). Sans mot exploitable : rien.
+
+        Returns:
+            Au plus ``limit`` fiches ``{id, category, category_label, name, context_key}``.
+        """
+        folded = fold_search_text(" ".join(question.split()))
+        padded = f" {' '.join(_WORD_RE.findall(folded))} "
+        words = question_words(question)
+        hits: list[tuple[bool, int, _SearchDoc]] = []
+        for doc in self._search_corpus():
+            name_words = " ".join(_WORD_RE.findall(doc.folded_name))
+            in_question = len(name_words) >= 3 and f" {name_words} " in padded
+            score = 0
+            for word in words:
+                score += _NAME_WORD_WEIGHT * (doc.folded_name.count(word) + doc.folded_epithet.count(word))
+                score += doc.folded_body.count(word)
+            if in_question or score:
+                hits.append((in_question, score, doc))
+        hits.sort(key=lambda item: (not item[0], -item[1], normalize_name(item[2].name)))
+        return [
+            {
+                "id": doc.id,
+                "category": doc.category.key,
+                "category_label": doc.category.label,
+                "name": doc.name,
+                "context_key": doc.category.context_key,
+            }
+            for _, _, doc in hits[: max(0, limit)]
+        ]
+
+    def fiche_extracts(self, refs: Iterable[tuple[str, str]]) -> dict[tuple[str, str], str]:
+        """Texte de chaque fiche ``(catégorie, id)`` tel que l'écran Fiches le montre.
+
+        Nom, épithète, faits résolus puis sections nettoyées ; fiche introuvable omise. C'est
+        l'extrait que le sujet ``gdd_query`` envoie au modèle : la source citée ouvre ce même texte.
+        """
+        wanted = list(dict.fromkeys(refs))
+        by_category: dict[str, list[_Fiche]] = {}
+        names = _NAME_INDEX.get(self._root)
+        out: dict[tuple[str, str], str] = {}
+        for category_key, entry_id in wanted:
+            category = CATEGORIES_BY_KEY.get(category_key)
+            if category is None:
+                continue
+            fiches = by_category.setdefault(category_key, self._load(category))
+            target = normalize_id(entry_id)
+            fiche = next((f for f in fiches if normalize_id(f.id) == target), None)
+            if fiche is None:
+                continue
+            lines = [f"{fiche.name} ({category.singular})"]
+            epithet = _text(fiche.values.get("Épithète"))
+            if epithet:
+                lines.append(epithet)
+            lines.extend(f"{fact['label']} : {fact['value']}" for fact in self._facts(fiche))
+            for section in self._sections(fiche.record, names):
+                lines.append(f"\n{section['title']}\n{section['text']}")
+            out[(category_key, entry_id)] = "\n".join(lines).strip()
+        return out
 
     def get_fiche(self, category_key: str, entry_id: str) -> dict[str, Any] | None:
         """Détail d'une fiche ; ``None`` si la catégorie ou la fiche est inconnue."""

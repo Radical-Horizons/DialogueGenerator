@@ -6,6 +6,7 @@ import {
   useDiscussionAvailability,
   type DiscussionAvailability,
 } from '../../../hooks/useDiscussionAvailability'
+import { useAskStore } from '../../../store/askStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useDiscussionStore, type DiscussionAccess } from '../../../store/discussionStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -28,5 +29,6 @@ export function useWhyState(nodeId: string): { shown: boolean; access: Discussio
 
 /** Ouvre le tiroir sur la réplique (tiroir Contexte et Lot fermés par la scène). */
 export function openDiscussion(nodeId: string, access: DiscussionAccess): void {
+  useAskStore.getState().close()
   void useDiscussionStore.getState().open(nodeId, access)
 }

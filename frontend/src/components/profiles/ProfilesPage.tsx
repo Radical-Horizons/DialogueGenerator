@@ -5,7 +5,7 @@
  * catalogue en mode gestion. Sous 1024 px, les colonnes s'empilent. Invité : tout se lit,
  * rien ne s'écrit, la barre d'état le dit.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -21,6 +21,7 @@ import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { ScenePalette } from '../scene/palette/ScenePalette'
+import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { settingsHref, settingsSaveLabel, type SettingsSaveState } from '../settings/settingsModel'
 import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
@@ -38,6 +39,7 @@ const SECTION_INTRO = {
 } as const
 
 export function ProfilesPage() {
+  const envelopeRef = useRef<HTMLDivElement>(null)
   const [searchParams] = useSearchParams()
   const section = resolveProfilesSection(searchParams.get(PROFILES_SECTION_PARAM))
   const stacked = !useMediaQuery(PROFILES_WIDE_QUERY)
@@ -114,6 +116,8 @@ export function ProfilesPage() {
         fontFamily: redesignFont.sans,
       }}
     >
+      {/* Tout sauf le tiroir Demander : `inert` tant qu'il est ouvert (`useModalDrawer`). */}
+      <div ref={envelopeRef} style={{ display: 'contents' }}>
       <header
         style={{
           height: 48,
@@ -243,7 +247,9 @@ export function ProfilesPage() {
           ? RACCOURCIS
         </Link>
       </footer>
-      <ScenePalette openSceneId={null} commands={paletteCommands} />
+      </div>
+      <ScenePalette openSceneId={null} commands={paletteCommands} askScreen="profils" />
+      <AskDrawerHost inertRootRef={envelopeRef} />
     </div>
   )
 }

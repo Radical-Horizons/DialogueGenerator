@@ -56,6 +56,12 @@ from services.ai_conversation_service import (
     DialogueNodeSubjectResolver,
     build_default_llm_client_factory,
 )
+from services.ai_conversation_subjects import (
+    GddQuerySubjectResolver,
+    UiHelpSubjectResolver,
+    gdd_fiches_reader,
+)
+from services.help_guides import default_guides_dir
 from services.cost_governance_service import CostGovernanceService
 from services.dialogue_index_service import DialogueIndexService
 from services.dialogue_metadata_service import DialogueMetadataService
@@ -272,7 +278,7 @@ class ServiceContainer:
             return self._ai_conversations_repository
 
     def get_ai_conversation_service(self) -> AIConversationService:
-        """Retourne le service des conversations IA (sujet ``dialogue_node`` enregistré)."""
+        """Retourne le service des conversations IA (sujets ``dialogue_node``, ``gdd_query``, ``ui_help``)."""
         with self._database_lock:
             if self._ai_conversation_service is None:
                 usage_service = self.get_llm_usage_service()
@@ -295,7 +301,9 @@ class ServiceContainer:
                             self.get_document_persistence_service(),
                             usage_service,
                             config_service,
-                        )
+                        ),
+                        GddQuerySubjectResolver(gdd_fiches_reader(self._resolve_gdd_categories_path)),
+                        UiHelpSubjectResolver(default_guides_dir),
                     ],
                 )
                 logger.info("AIConversationService initialisé dans le container.")

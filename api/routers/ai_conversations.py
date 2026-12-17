@@ -64,6 +64,7 @@ def _message_response(view: AIConversationMessageView) -> AIConversationMessageR
         model_name=view.model_name,
         cost_usd=view.cost_usd,
         created_at=view.created_at,
+        sources=view.sources,  # type: ignore[arg-type]
     )
 
 

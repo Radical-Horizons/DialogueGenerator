@@ -136,8 +136,8 @@ réflexion n'est revenu sur cette génération.
 
 | Sujet | Graine de conversation | Point d'attention |
 |---|---|---|
-| Recherche GDD (`gdd_query`) | Requête + extraits trouvés par `ContextBuilder` ; à terme, outils de recherche appelables par le modèle | Budget de tokens, fraîcheur du cache GDD |
-| Questions sur l'interface (`ui_help`) | Guides `docs/guides/` + description de l'écran courant fournie par le front | Aucun accès au code nécessaire |
+| Recherche GDD (`gdd_query`) | **Livré en 20.22** (section ci-dessous) ; à terme, outils de recherche appelables par le modèle | Budget de tokens, fraîcheur du cache GDD |
+| Questions sur l'interface (`ui_help`) | **Livré en 20.22** (section ci-dessous) | Aucun accès au code nécessaire |
 | Assistance qui corrige le code (`code_assist`) | La conversation produit un **ticket** (constat, reproduction) confié à un agent de code **isolé** (worktree ou agent cloud) qui ouvre une PR | Jamais d'exécution de code ni d'accès aux secrets depuis l'API de prod ; jamais de push direct ; revue humaine obligatoire |
 
 ## Front livré (story 20.21)
@@ -168,4 +168,37 @@ tiroir à la fois avec Contexte et Lot ; absent au téléphone), décision A15 d
   `components/scene/discussion/`, client `api/aiConversations.ts`. E2E sur client factice :
   `e2e/scene-discussion.spec.ts`, `e2e/helpers/discussion.ts`.
 
-Restent à venir : 20.22 (questions sur l'interface et le GDD) et 20.23 (option C, expérience mesurée).
+## Questions au GDD et sur l'outil (story 20.22)
+
+Deux sujets de plus sur le même socle, ouverts depuis la palette CTRL+K (groupe DEMANDER en tête
+dès qu'une question de 2 caractères ou plus est tapée, jamais avec `>` ni au téléphone) dans le
+tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discussionParts.tsx`).
+
+- **`gdd_query {kind, question}`** (`GddQuerySubjectResolver`, `services/ai_conversation_subjects.py`) :
+  fiches trouvées par `GddFichesService.find_for_question` (nom ou épithète contenu dans la
+  question d'abord, puis mots de 4 lettres ou plus hors mots vides, score par occurrences ; 5 au
+  plus), extraits = texte de la fiche tel que l'écran Fiches le montre (`fiche_extracts`), budget
+  de 6 000 tokens partagé entre les fiches. Pas `ContextBuilder` : singleton qui porte le
+  « dialogue précédent » d'une génération en cours, et une source citée doit ouvrir le texte lu.
+- **`ui_help {kind, question, screen, shortcuts[]}`** (`UiHelpSubjectResolver`) : `screen` est un id
+  fermé (`scene.script`, `scene.graphe`, `scene.jouer`, `accueil`, `fiches`, `reglages`, `profils`),
+  sa description vient du guide `ecrans`, jamais du client ; `shortcuts` (80 au plus, 160
+  caractères chacun) vient de `generalShortcuts.ts` (`utils/askScreens.ts`). Seuls les guides de
+  la liste blanche `docs/guides/auteur/*.md` sont lus (`services/help_guides.py`, id
+  `^[a-z0-9][a-z0-9-]{0,63}$` et présent dans le dossier) : section de l'écran d'abord, puis par
+  pertinence, budget de 9 000 tokens.
+- **Sources** : extraits numérotés `[n]` dans la note de l'application ; la consigne exige une
+  dernière ligne `SOURCES : 1, 3` (ou `aucune`). Le serveur la retire de la réponse affichée
+  (`split_cited_sources`, à la lecture : le contenu enregistré garde la ligne brute) et rend
+  `sources[]` sur le message ; numéros inconnus ignorés, jamais de source inventée. Une fiche mène
+  à `/fiches?cat=…&fiche=…`, une section de guide à `/aide?guide=…#section` (`HelpPage`,
+  `GET /api/v1/help/guides[/{id}]`, invité compris, 404 hors liste blanche).
+- **Coût et appels** : rien avant CTRL+↵ / Envoyer ; aperçu (`preview`, extraits et estimation en
+  €) relu 400 ms après la frappe tant que la conversation n'existe pas ; elle naît au premier
+  envoi avec la question telle que tapée, ses extraits figés. Modèle : `default_model` (pas de
+  génération d'origine). Invité : `403` sur les 4 routes d'écriture, tiroir verrouillé côté front.
+- Code : `store/askStore.ts`, `store/utils/conversationErrors.ts` (erreurs partagées avec la
+  Discussion), `components/scene/discussion/AskDrawer*.tsx`, `openAsk.ts`, `components/help/`. E2E
+  sur client factice : `e2e/scene-ask.spec.ts`, `e2e/helpers/ask.ts`.
+
+Reste à venir : 20.23 (option C, expérience mesurée).

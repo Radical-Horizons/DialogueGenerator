@@ -6,7 +6,21 @@ from typing import Annotated, Literal, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator
 
+from services.ai_conversation_subjects import MAX_SHORTCUT_LENGTH, MAX_SHORTCUTS
+
 MAX_MESSAGE_LENGTH = 4000
+
+# Écrans que le front peut annoncer pour une question sur l'outil (``ui_help``) ; leur
+# description vient du guide « ecrans », jamais du client (``services/help_guides.py``).
+UiHelpScreen = Literal[
+    "scene.script",
+    "scene.graphe",
+    "scene.jouer",
+    "accueil",
+    "fiches",
+    "reglages",
+    "profils",
+]
 
 
 class DialogueNodeSubject(BaseModel):
@@ -26,11 +40,66 @@ class DialogueNodeSubject(BaseModel):
         return trimmed
 
 
+def _question(value: str) -> str:
+    """Question sans espaces superflus ; vide refusée."""
+    trimmed = " ".join(value.split())
+    if not trimmed:
+        raise ValueError("La question est vide")
+    return trimmed
+
+
+class GddQuerySubject(BaseModel):
+    """Sujet ``gdd_query`` : une question sur le GDD, telle que tapée dans la palette."""
+
+    kind: Literal["gdd_query"] = "gdd_query"
+    question: str = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
+
+    @field_validator("question")
+    @classmethod
+    def _non_blank(cls, value: str) -> str:
+        """Refuse une question vide (espaces seuls)."""
+        return _question(value)
+
+
+class UiHelpSubject(BaseModel):
+    """Sujet ``ui_help`` : une question sur l'outil, avec l'écran ouvert et ses raccourcis."""
+
+    kind: Literal["ui_help"] = "ui_help"
+    question: str = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    screen: UiHelpScreen
+    shortcuts: list[Annotated[str, Field(max_length=MAX_SHORTCUT_LENGTH)]] = Field(
+        default_factory=list,
+        max_length=MAX_SHORTCUTS,
+        description="Raccourcis de l'écran ouvert, tels que l'aide clavier les affiche.",
+    )
+
+    @field_validator("question")
+    @classmethod
+    def _non_blank(cls, value: str) -> str:
+        """Refuse une question vide (espaces seuls)."""
+        return _question(value)
+
+
 # Union discriminée sur ``kind`` : chaque nouveau sujet y ajoute son modèle.
 AIConversationSubject = Annotated[
-    Union[DialogueNodeSubject],
+    Union[DialogueNodeSubject, GddQuerySubject, UiHelpSubject],
     Field(discriminator="kind"),
 ]
+
+
+class AIConversationSourceResponse(BaseModel):
+    """Source qu'une réponse « Demander » peut citer : fiche du GDD ou section d'un guide."""
+
+    key: str = Field(..., description="Numéro de l'extrait envoyé au modèle.")
+    kind: Literal["fiche", "guide"]
+    name: str
+    category: Optional[str] = Field(default=None, description="Catégorie de la fiche (clé de l'écran Fiches).")
+    category_label: Optional[str] = Field(
+        default=None, description="Catégorie de la fiche, ou titre du guide d'une section."
+    )
+    entry_id: Optional[str] = Field(default=None, description="Identifiant de la fiche.")
+    guide_id: Optional[str] = None
+    section_id: Optional[str] = Field(default=None, description="Ancre de la section dans le guide.")
 
 
 class AIConversationCreateRequest(BaseModel):
@@ -77,6 +146,12 @@ class AIConversationGenerationResponse(BaseModel):
     option_count: Optional[int] = Field(
         default=None, description="Nombre d'options de la réplique au moment du choix."
     )
+    sources: list[AIConversationSourceResponse] = Field(
+        default_factory=list,
+        description="Extraits envoyés au modèle (sujets gdd_query et ui_help), numérotés.",
+    )
+    screen: Optional[str] = Field(default=None, description="Écran ouvert (ui_help).")
+    screen_label: Optional[str] = Field(default=None, description="Nom de l'écran ouvert (ui_help).")
 
 
 class AIConversationMessageResponse(BaseModel):
@@ -91,6 +166,10 @@ class AIConversationMessageResponse(BaseModel):
     model_name: Optional[str] = None
     cost_usd: Optional[float] = None
     created_at: str
+    sources: list[AIConversationSourceResponse] = Field(
+        default_factory=list,
+        description="Sources citées par la réponse (sa ligne « SOURCES : » retirée du texte).",
+    )
 
 
 class AIConversationResponse(BaseModel):

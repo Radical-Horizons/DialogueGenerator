@@ -20,13 +20,13 @@ import {
   type AIConversation,
   type AIConversationGeneration,
   type AIConversationMessage,
+  type AIConversationSubject,
   type AIConversationSummary,
   type AIConversationTurnEstimate,
 } from '../api/aiConversations'
-import { getBudget } from '../api/costs'
-import { isBudgetReached, isQuotaExceededError } from '../utils/budgetReached'
 import { usageDialogueId } from '../utils/usageDialogueId'
 import { useGraphStore } from './graphStore'
+import { classifyTurnFailure, serverError } from './utils/conversationErrors'
 import { openDialogueId } from './utils/dialogueOrigin'
 
 export const DISCUSSION_ESTIMATE_DELAY_MS = 400
@@ -114,21 +114,9 @@ let estimateTimer: ReturnType<typeof setTimeout> | null = null
 const turnsInFlight = new Map<string, string>()
 const turnKey = (dialogueId: string, nodeId: string) => `${dialogueId}|${nodeId}`
 
-interface ServerError {
-  status?: number
-  code?: string
-  message?: string
-}
-
-function serverError(error: unknown): ServerError {
-  const response = (error as { response?: { status?: number; data?: { error?: { code?: unknown; message?: unknown } } } })
-    ?.response
-  const data = response?.data?.error
-  return {
-    status: response?.status,
-    code: typeof data?.code === 'string' ? data.code : undefined,
-    message: typeof data?.message === 'string' ? data.message : undefined,
-  }
+/** Réplique d'un sujet `dialogue_node` ; les questions « Demander » n'en ont pas. */
+function subjectNodeId(subject: AIConversationSubject | undefined): string | null {
+  return subject?.kind === 'dialogue_node' ? subject.node_id : null
 }
 
 const TRACE_LOST_FALLBACK = 'Aucune génération rejouable n’est rattachée à cette réplique.'
@@ -147,7 +135,7 @@ function byUpdatedDesc(a: AIConversationSummary, b: AIConversationSummary): numb
 function groupByNode(summaries: readonly AIConversationSummary[]): Record<string, AIConversationSummary[]> {
   const grouped: Record<string, AIConversationSummary[]> = {}
   for (const summary of summaries) {
-    const nodeId = summary.subject?.node_id
+    const nodeId = subjectNodeId(summary.subject)
     if (!nodeId) continue
     ;(grouped[nodeId] ??= []).push(summary)
   }
@@ -188,7 +176,8 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
   }
 
   const rememberConversation = (conversation: AIConversation) => {
-    const nodeId = conversation.subject.node_id
+    const nodeId = subjectNodeId(conversation.subject)
+    if (!nodeId) return
     const others = (get().discussions[nodeId] ?? []).filter((s) => s.id !== conversation.id)
     set({ discussions: { ...get().discussions, [nodeId]: [summaryOf(conversation), ...others].sort(byUpdatedDesc) } })
   }
@@ -243,33 +232,25 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
   }
 
   const failTurn = async (error: unknown, nodeId: string, question: string) => {
-    const info = serverError(error)
+    const failure = await classifyTurnFailure(error)
     const restored = { sending: false, pendingQuestion: null, draft: question }
-    if (info.status === 403) {
-      set({ ...restored, lock: 'reader' })
-      return
+    switch (failure.kind) {
+      case 'forbidden':
+        set({ ...restored, lock: 'reader' })
+        return
+      case 'trace_lost':
+        markLost(nodeId)
+        set({ ...restored, previewState: 'error', previewError: failure.message ?? TRACE_LOST_FALLBACK })
+        return
+      case 'full':
+        set({ ...restored, full: true })
+        return
+      case 'budget':
+        set({ ...restored, budgetBlocked: true, budgetQuota: failure.quota })
+        return
+      case 'model':
+        set({ ...restored, turnError: 'model' })
     }
-    if (info.status === 404 && info.code === 'generation_trace_not_found') {
-      markLost(nodeId)
-      set({ ...restored, previewState: 'error', previewError: info.message ?? TRACE_LOST_FALLBACK })
-      return
-    }
-    if (info.status === 409 && info.code === 'conversation_full') {
-      set({ ...restored, full: true })
-      return
-    }
-    if (isQuotaExceededError(error)) {
-      let budgetQuota: number | null = null
-      try {
-        const budget = await getBudget()
-        if (isBudgetReached(budget)) budgetQuota = budget.quota
-      } catch {
-        // Le blocage suffit : le plafond n'est qu'un détail du message.
-      }
-      set({ ...restored, budgetBlocked: true, budgetQuota })
-      return
-    }
-    set({ ...restored, turnError: 'model' })
   }
 
   return {

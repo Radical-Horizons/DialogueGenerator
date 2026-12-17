@@ -518,7 +518,16 @@ la seconde attend la première et la voit dans son contexte).
 }
 ```
 
-`subject` est une union discriminée sur `kind`. `dialogue_id` accepte la forme avec ou sans
+`subject` est une union discriminée sur `kind` : `dialogue_node`, `gdd_query`
+(`{"kind": "gdd_query", "question": "…"}`, 4 000 caractères au plus) et `ui_help`
+(`{"kind": "ui_help", "question": "…", "screen": "scene.script", "shortcuts": ["…"]}`, `screen`
+parmi `scene.script`, `scene.graphe`, `scene.jouer`, `accueil`, `fiches`, `reglages`, `profils`,
+80 raccourcis de 160 caractères au plus ; story 20.22). Pour ces deux sujets, `generation.sources[]`
+liste les extraits envoyés (`key` = numéro, `kind` `fiche`\|`guide`, `name`, `category`,
+`category_label`, `entry_id`, `guide_id`, `section_id`), `generation.screen` / `screen_label`
+l'écran d'une question sur l'outil, et chaque message assistant porte `sources[]` = extraits cités
+par sa ligne finale `SOURCES : n, m`, retirée de `content`. Le filtre `dialogue_id` de la liste
+n'en rend aucune. `dialogue_id` accepte la forme avec ou sans
 `.json` ; la trace est cherchée sous les deux, la plus récente gagne. Un record antérieur au
 suivi par appel (`call_id` absent) dont la requête a produit d'autres appels n'est pas rejoué
 (lien nœud → génération non fiable) ⇒ `404 generation_trace_not_found`.
@@ -575,6 +584,20 @@ l'utilisateur peut **éditer** le dialogue visé (`require_edit`) : sinon la gé
 servie normalement mais rien n'est rattaché au dialogue (le record annoté est ce qu'une
 conversation rejoue, instructions comprises). Les modèles GPT-5.6 / GPT-6.x reçoivent
 `reasoning.summary: "auto"` par défaut.
+
+---
+
+## Guides d'auteur (`/api/v1/help`)
+
+Story 20.22. Lecture ouverte à tout utilisateur, invité compris (JWT ou session invité). Seuls
+les fichiers de `docs/guides/auteur/*.md` sont servis (id `^[a-z0-9][a-z0-9-]{0,63}$`, présent dans
+le dossier) ; tout autre id ⇒ `404`. Router : `api/routers/help.py` ; logique :
+`services/help_guides.py`.
+
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/help/guides` | `{guides: [{id, title, sections: [{id, title}]}]}` |
+| `GET` | `/help/guides/{id}` | `{id, title, sections: [{id, title, text}]}` ; `text` = markdown simple (paragraphes, listes) ; texte avant le premier `##` = section `en-bref` |
 
 ---
 

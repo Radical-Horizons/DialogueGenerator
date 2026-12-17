@@ -4,7 +4,7 @@
  * La section se lit dans l'URL (F5 et retour arrière). Sous 1024 px, les colonnes s'empilent.
  * Invité : seul Raccourcis se lit, le reste dit que les réglages demandent un compte.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { GDD_FICHES_QUERY_KEY, listGddFiches } from '../../api/gddFiches'
@@ -23,6 +23,7 @@ import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { profilesHref } from '../profiles/profilesModel'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { ScenePalette } from '../scene/palette/ScenePalette'
+import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { SettingsAccountSection } from './SettingsAccountSection'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from './settingsStyles'
@@ -43,6 +44,7 @@ export const SETTINGS_COMPACT_QUERY = '(max-width: 767px)'
 export const SETTINGS_GUEST_TEXT = 'Les réglages demandent un compte'
 
 export function SettingsPage() {
+  const envelopeRef = useRef<HTMLDivElement>(null)
   const [searchParams] = useSearchParams()
   const section = resolveSettingsSection(searchParams.get(SETTINGS_SECTION_PARAM))
   const stacked = !useMediaQuery(SETTINGS_WIDE_QUERY)
@@ -123,6 +125,8 @@ export function SettingsPage() {
         fontFamily: redesignFont.sans,
       }}
     >
+      {/* Tout sauf le tiroir Demander : `inert` tant qu'il est ouvert (`useModalDrawer`). */}
+      <div ref={envelopeRef} style={{ display: 'contents' }}>
       <header
         style={{
           height: 48,
@@ -267,7 +271,9 @@ export function SettingsPage() {
           ? RACCOURCIS
         </Link>
       </footer>
-      <ScenePalette openSceneId={null} commands={paletteCommands} />
+      </div>
+      <ScenePalette openSceneId={null} commands={paletteCommands} askScreen="reglages" />
+      <AskDrawerHost inertRootRef={envelopeRef} />
     </div>
   )
 }
