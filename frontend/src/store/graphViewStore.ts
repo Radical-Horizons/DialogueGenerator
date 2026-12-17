@@ -126,6 +126,8 @@ export interface GraphViewState {
   revealGraphRequests: number
   /** Demandes d'ouvrir la vue Jouer de la scène (P, « Jouer », « Preview scénario »). */
   playViewRequests: number
+  /** Demandes d'ouvrir le Script (relecture : passage sans champ ouvert dans le graphe). */
+  scriptViewRequests: number
 
   // --- Edge label edit ---
   edgeLabelEditRequest: { edgeId: string } | null
@@ -215,6 +217,7 @@ export interface GraphViewState {
   clearFocus: () => void
   requestRevealGraph: () => void
   requestPlayView: () => void
+  requestScriptView: () => void
   requestFitView: () => void
   clearFitView: () => void
   /** Centre la vue sur les nœuds donnés (ids graphe), consommé par GraphCanvasInner. */
@@ -294,6 +297,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   pendingFitViewNodeIds: null,
   revealGraphRequests: 0,
   playViewRequests: 0,
+  scriptViewRequests: 0,
   edgeLabelEditRequest: null,
   nodeEditRequest: null,
   choiceEditRequest: null,
@@ -338,6 +342,7 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
   clearFocus: () => set({ focusQueue: [] }),
   requestRevealGraph: () => set((s) => ({ revealGraphRequests: s.revealGraphRequests + 1 })),
   requestPlayView: () => set((s) => ({ playViewRequests: s.playViewRequests + 1 })),
+  requestScriptView: () => set((s) => ({ scriptViewRequests: s.scriptViewRequests + 1 })),
 
   requestFitView: () => set({ pendingFitView: true }),
   clearFitView: () => set({ pendingFitView: false }),

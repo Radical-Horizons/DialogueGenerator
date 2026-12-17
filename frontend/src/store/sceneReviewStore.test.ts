@@ -1,7 +1,7 @@
 /**
  * Relire la scène (story 20.14 lot B) : store des notes, estimation, ignorées, notes périmées.
  */
-import { act } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import * as sceneReviewAPI from '../api/sceneReview'
@@ -10,7 +10,9 @@ import { useGraphStore } from './graphStore'
 import {
   SCENE_REVIEW_ESTIMATE_DELAY_MS,
   highlightsOf,
+  useReviewHighlights,
   useSceneReviewStore,
+  useVisibleReviewNotes,
   visibleReviewNotes,
 } from './sceneReviewStore'
 
@@ -99,6 +101,57 @@ describe('sceneReviewStore (story 20.14 lot B)', () => {
     expect(state.status).toBe('error')
     expect(state.error).toContain(message)
     expect(state.notes).toEqual([])
+  })
+
+  it('422 : « Scène vide » seulement pour le code `scene_empty`', async () => {
+    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValueOnce({
+      response: { status: 422, data: { error: { code: 'scene_empty', message: 'Scène vide : rien à relire.' } } },
+    })
+    await act(() => useSceneReviewStore.getState().review())
+    expect(useSceneReviewStore.getState().error).toBe('Scène vide : rien à relire.')
+    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValueOnce({
+      response: { status: 422, data: { error: { code: 'VALIDATION_ERROR' } } },
+    })
+    await act(() => useSceneReviewStore.getState().review())
+    expect(useSceneReviewStore.getState().error).toBe('La scène n’a pas pu être relue.')
+  })
+
+  it('l’estimation n’écrit rien dans le document (pas d’enregistrement à l’ouverture du popover)', async () => {
+    vi.mocked(sceneReviewAPI.estimateSceneReview).mockResolvedValue({
+      prompt_tokens: 1,
+      completion_tokens: 1,
+      estimated_cost_usd: 0,
+      estimated_cost_eur: 0,
+      model_id: 'm',
+    })
+    const ensure = vi.spyOn(useGraphStore.getState(), 'ensureSceneStored')
+    useGraphStore.setState({ ensureSceneStored: ensure } as never)
+    await act(() => useSceneReviewStore.getState().refreshEstimate())
+    expect(sceneReviewAPI.estimateSceneReview).toHaveBeenCalledTimes(1)
+    expect(ensure).not.toHaveBeenCalled()
+    vi.mocked(sceneReviewAPI.reviewScene).mockResolvedValue({
+      notes: [], reviewed_at: 'x', call_id: null, cost_usd: 0, cost_eur: 0, model_id: 'm',
+    })
+    await act(() => useSceneReviewStore.getState().review())
+    expect(ensure).toHaveBeenCalledTimes(1)
+  })
+
+  it('une frappe qui ne touche aucun passage garde le même tableau et les mêmes soulignements', () => {
+    useSceneReviewStore.setState({ dialogueId: 'forgeron.json', notes: [note()], reviewedAt: 'x', status: 'done' })
+    const notesHook = renderHook(() => useVisibleReviewNotes())
+    const highlightsHook = renderHook(() => useReviewHighlights('START', 'line', null))
+    const otherHook = renderHook(() => useVisibleReviewNotes())
+    const notesBefore = notesHook.result.current
+    const highlightsBefore = highlightsHook.result.current
+    expect(notesBefore).toHaveLength(1)
+    expect(otherHook.result.current).toBe(notesBefore)
+    act(() => {
+      useGraphStore.setState({
+        document: { title: 'Forgeron', nodes: [DOC_NODES[0], { ...DOC_NODES[1], line: 'Comme une toile. Oui.' }] } as never,
+      })
+    })
+    expect(notesHook.result.current).toBe(notesBefore)
+    expect(highlightsHook.result.current).toBe(highlightsBefore)
   })
 
   it('réseau coupé : message réseau', async () => {

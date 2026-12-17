@@ -118,6 +118,23 @@ def test_slop_notes_are_anchored_and_free() -> None:
             assert text[note.start : note.end] == note.excerpt
 
 
+def test_repetition_gives_one_note_with_other_copies_related() -> None:
+    """Un groupe de répétitions = une note ancrée sur la première copie, les autres liées."""
+    phrase = "La forge ne dort jamais vraiment."
+    nodes = [
+        {"id": "START", "line": phrase, "choices": []},
+        {"id": "N1", "line": phrase, "choices": []},
+        {"id": "N2", "line": phrase, "choices": []},
+    ]
+    repeated = [note for note in slop_notes(nodes) if note.title == "Passage répété"]
+    assert len(repeated) == 1
+    note = repeated[0]
+    assert note.node_id == "START"
+    assert sorted(p.node_id for p in note.related) == ["N1", "N2"]
+    for passage in [note, *note.related]:
+        assert phrase[passage.start : passage.end] == passage.excerpt
+
+
 async def test_dummy_client_returns_notes_on_real_passages() -> None:
     """Le client factice cite de vrais passages : ses notes s'ancrent toutes."""
     fields = review_fields(_nodes())

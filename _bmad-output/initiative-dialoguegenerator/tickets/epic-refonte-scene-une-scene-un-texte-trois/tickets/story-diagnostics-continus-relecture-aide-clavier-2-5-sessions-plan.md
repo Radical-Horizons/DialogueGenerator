@@ -3,7 +3,7 @@ title: 'Diagnostics continus, relecture, aide clavier'
 type: feature
 ticket: '14'
 created: '2026-12-16'
-status: built
+status: in-review
 baseline_revision: 'e09f1b1d35dedce7cb1835250f738cfde74fafa3'
 route: full
 route_source: auto
@@ -176,3 +176,18 @@ Passe 1 (lentille quick) — high 0 · medium 6 · low 4 · false 1 · maybe-fal
 | low | patch | Commentaire et doc disent ZQSD, la table W/A/S/D | corrigés |
 | low | patch | Doc navigateurs : Edge « auto » pour ALT+2/3 jamais pressées | colonne corrigée |
 | false | reject | « Délier » supprime le champ d'issue au lieu de `null` (Design Notes) | effet identique pour `isOpenTarget` et l'export ; écart de rédaction du plan, aucun défaut de code |
+
+Lot B, passe 1 (lentille quick) — high 0 · medium 5 · low 4 · false 0 · maybe-false 1.
+
+| Verdict | Route | Constat | Preuve / action |
+|---|---|---|---|
+| medium | patch | Chaque frappe recalcule les notes visibles dans chaque champ monté (`readNodes` + `find` par passage), nouveaux tableaux ⇒ re-rendu de tous les champs | `useVisibleReviewNotes` par champ ; calcul unique partagé, soulignements stables |
+| medium | patch | Ouvrir le popover Santé écrit le document (`ensureSceneStored` dans l'estimation) ⇒ autosave | `buildRequest` appelé par `refreshEstimate` ; réservé à la passe |
+| medium | patch | « Longueur maximale » par réplique appliquée à la relecture ⇒ JSON tronqué, 502 | `apply_max_completion_tokens` du router ; retiré pour la relecture |
+| medium | patch | Scène sans texte : appel facturé pour rien ; 422 mal libellé | `review_fields` vide sans garde ; 422 `scene_empty` avant tout appel |
+| medium | patch | « aller à » n'amène que le bloc, pas le passage | `revealPassage` ; défilement vers `[data-review-note]` |
+| low | patch | « 1 RÉPLIQUES » quand les passages liés sont dans la même réplique | `reviewNotePath` ; chemin court si une seule réplique |
+| low | patch | Répétition de slop : une note par copie, passages soulignés deux fois | `slop_notes` ; une note par groupe |
+| low | patch | Note de marge en haut du bloc champ ouvert ; pas remesurée après une édition | `ScriptReviewNotes` ; dernière position gardée, mesure au changement du document |
+| low | reject | Plusieurs occurrences du même slop dans un champ : seule la première soulignée | rare, correctif (index d'occurrence) plus complexe que le gain |
+| maybe-false | patch | Vue Graphe : « réécrire » / « corriger » abandonnent sans retour si aucun champ inscrit | repli sur « aller à » dans le Script |

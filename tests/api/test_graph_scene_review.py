@@ -33,7 +33,7 @@ from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
 from services.repositories.sqlite.connection import DatabaseConnection
-from services.scene_review import SceneReviewLLMResponse
+from services.scene_review import REVIEW_COMPLETION_TOKENS, SceneReviewLLMResponse
 
 GRAPH = "/api/v1/unity-dialogues/graph"
 SECRET = "sk-test-SECRET-123"
@@ -77,6 +77,8 @@ def _llm_notes() -> SceneReviewLLMResponse:
 class FakeReviewClient:
     """Client factice : rend ``outputs`` (ou lève ``error``) et trace l'appel réussi."""
 
+    max_tokens = 16000
+
     def __init__(self, usage: LLMUsageService, request_id: str, outputs: List[Any], error: Optional[Exception]) -> None:
         self.usage = usage
         self.request_id = request_id
@@ -84,6 +86,7 @@ class FakeReviewClient:
         self.error = error
         self.prompts: List[str] = []
         self.last_call_cost = 0.0031
+        self.max_tokens = FakeReviewClient.max_tokens
 
     async def generate_variants(
         self,
@@ -288,6 +291,26 @@ def test_empty_nodes_are_422(api: Dict[str, Any]) -> None:
     """Sans nœud : 422, aucun appel."""
     assert api["client"].post(f"{GRAPH}/scene-review", json=_body(dialogue_nodes=[])).status_code == 422
     assert api["state"]["clients"] == []
+
+
+def test_scene_without_text_is_422_scene_empty_without_llm_call(api: Dict[str, Any]) -> None:
+    """Répliques et réponses toutes vides : 422 ``scene_empty`` à l'estimation comme à la passe."""
+    nodes = [{"id": "START", "line": "  ", "choices": [{"text": ""}]}, {"id": "N1", "line": ""}]
+    for path in (f"{GRAPH}/scene-review/estimate", f"{GRAPH}/scene-review"):
+        response = api["client"].post(path, json=_body(dialogue_nodes=nodes))
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "scene_empty"
+        assert response.json()["error"]["message"] == "Scène vide : rien à relire."
+    assert api["state"]["clients"] == []
+
+
+def test_max_completion_tokens_does_not_cap_the_review(api: Dict[str, Any]) -> None:
+    """La longueur maximale d'une réplique ne borne ni l'estimation ni l'appel de la passe."""
+    estimate = api["client"].post(f"{GRAPH}/scene-review/estimate", json=_body(max_completion_tokens=200))
+    assert estimate.status_code == 200, estimate.text
+    assert estimate.json()["completion_tokens"] == REVIEW_COMPLETION_TOKENS
+    assert api["client"].post(f"{GRAPH}/scene-review", json=_body(max_completion_tokens=200)).status_code == 200
+    assert getattr(api["state"]["clients"][0], "max_tokens", None) == FakeReviewClient.max_tokens
 
 
 def test_budget_refused_is_429_without_llm_call(api: Dict[str, Any]) -> None:

@@ -7,7 +7,7 @@
  * les ignorées et celles dont `text.slice(start, end)` ne vaut plus l'extrait. Les notes ne
  * comptent jamais dans la barre d'état ni dans les avertissements (`sceneDiagnosticsStore`).
  */
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { create } from 'zustand'
 import {
   estimateSceneReview,
@@ -70,6 +70,13 @@ let estimateSeq = 0
 let reviewSeq = 0
 let estimateTimer: ReturnType<typeof setTimeout> | null = null
 
+/** Code d'erreur du serveur (`{error: {code}}` d'`APIException`). */
+function errorCode(error: unknown): string | undefined {
+  const data = (error as { response?: { data?: { error?: { code?: unknown } } } })?.response?.data
+  const code = data?.error?.code
+  return typeof code === 'string' ? code : undefined
+}
+
 function errorMessage(error: unknown): string {
   const response = (error as { response?: { status?: number } })?.response
   switch (response?.status) {
@@ -80,7 +87,7 @@ function errorMessage(error: unknown): string {
     case 403:
       return 'Vous ne pouvez pas relire cette scène.'
     case 422:
-      return 'Scène vide : rien à relire.'
+      return errorCode(error) === 'scene_empty' ? 'Scène vide : rien à relire.' : 'La scène n’a pas pu être relue.'
     default:
       return response ? 'La relecture a échoué.' : 'Réseau indisponible : la relecture n’est pas partie.'
   }
@@ -102,9 +109,12 @@ function reviewNodes(): Array<Record<string, unknown>> {
   })
 }
 
-async function buildRequest(dialogueId: string): Promise<SceneReviewRequest> {
-  const graph = useGraphStore.getState()
-  graph.ensureSceneStored()
+/**
+ * `store` vrai pour la passe seulement : `ensureSceneStored` peut écrire la fiche dans le document
+ * (donc l'enregistrer) ; ouvrir le popover pour l'estimation ne doit rien écrire.
+ */
+async function buildRequest(dialogueId: string, store = false): Promise<SceneReviewRequest> {
+  if (store) useGraphStore.getState().ensureSceneStored()
   const state = useGraphStore.getState()
   const anchor = state.nodes.find((node) => node.id === 'START')?.id ?? state.nodes[0]?.id ?? ''
   const generation = openSceneGeneration({ scene: state.scene, nodes: state.nodes }, anchor)
@@ -169,7 +179,7 @@ export const useSceneReviewStore = create<SceneReviewState>((set, get) => {
       const seq = ++reviewSeq
       set({ status: 'loading', error: null })
       try {
-        const response = await reviewScene(await buildRequest(dialogueId))
+        const response = await reviewScene(await buildRequest(dialogueId, true))
         if (seq !== reviewSeq || get().dialogueId !== dialogueId) return
         set({ status: 'done', notes: response.notes, reviewedAt: response.reviewed_at, error: null })
       } catch (error) {
@@ -209,14 +219,18 @@ function ensureGraphSubscription(): void {
   })
 }
 
+type ReviewNodeIndex = ReadonlyMap<string, ReturnType<typeof readNodes>[number]>
+
+const indexNodes = (nodes: unknown): ReviewNodeIndex => new Map(readNodes(nodes).map((node) => [node.id, node]))
+
 /** Texte brut d'un champ du document, ou `null` s'il n'existe plus. */
-export function fieldText(
-  nodes: unknown,
+function fieldTextIn(
+  byId: ReviewNodeIndex,
   nodeId: string,
   field: SceneReviewField,
   choiceKey: string | null,
 ): string | null {
-  const node = readNodes(nodes).find((n) => n.id === nodeId)
+  const node = byId.get(nodeId)
   if (!node) return null
   if (field === 'line') return typeof node.line === 'string' ? node.line : ''
   const choices = Array.isArray(node.choices) ? node.choices : []
@@ -226,9 +240,8 @@ export function fieldText(
   return typeof text === 'string' ? text : ''
 }
 
-/** Le passage est-il encore là, tel quel ? */
-export function passageHolds(nodes: unknown, passage: SceneReviewPassage): boolean {
-  const text = fieldText(nodes, passage.node_id, passage.field, passage.choice_id)
+function holdsIn(byId: ReviewNodeIndex, passage: SceneReviewPassage): boolean {
+  const text = fieldTextIn(byId, passage.node_id, passage.field, passage.choice_id)
   return text !== null && text.slice(passage.start, passage.end) === passage.excerpt
 }
 
@@ -241,12 +254,49 @@ export function visibleReviewNotes(
   ignored: ReadonlySet<string>,
   nodes: unknown,
 ): SceneReviewNote[] {
+  const byId = indexNodes(nodes)
   return notes
-    .filter((note) => !ignored.has(note.id) && passageHolds(nodes, note))
+    .filter((note) => !ignored.has(note.id) && holdsIn(byId, note))
     .map((note) => {
-      const related = note.related.filter((passage) => passageHolds(nodes, passage))
+      const related = note.related.filter((passage) => holdsIn(byId, passage))
       return related.length === note.related.length ? note : { ...note, related }
     })
+}
+
+const NO_NOTES: SceneReviewNote[] = []
+
+const samePassage = (a: SceneReviewPassage, b: SceneReviewPassage) =>
+  a.node_id === b.node_id && a.field === b.field && a.choice_id === b.choice_id && a.start === b.start && a.end === b.end
+
+const sameNotes = (a: readonly SceneReviewNote[], b: readonly SceneReviewNote[]) =>
+  a.length === b.length &&
+  a.every(
+    (note, i) =>
+      note.id === b[i].id &&
+      note.related.length === b[i].related.length &&
+      note.related.every((passage, j) => samePassage(passage, b[i].related[j])),
+  )
+
+/**
+ * Cache à une entrée partagé par tous les champs montés : un seul calcul par (notes, ignorées,
+ * nœuds du document), et le même tableau tant que le résultat ne change pas (une frappe ailleurs
+ * ne refait rendre aucun champ).
+ */
+let visibleCache: {
+  notes: readonly SceneReviewNote[]
+  ignored: ReadonlySet<string>
+  nodes: unknown
+  result: SceneReviewNote[]
+} | null = null
+
+function sharedVisibleNotes(notes: readonly SceneReviewNote[], ignored: ReadonlySet<string>, nodes: unknown): SceneReviewNote[] {
+  if (notes.length === 0) return NO_NOTES
+  const cache = visibleCache
+  if (cache && cache.notes === notes && cache.ignored === ignored && cache.nodes === nodes) return cache.result
+  const computed = visibleReviewNotes(notes, ignored, nodes)
+  const result = cache && cache.notes === notes && sameNotes(cache.result, computed) ? cache.result : computed
+  visibleCache = { notes, ignored, nodes, result }
+  return result
 }
 
 /** Notes visibles du dialogue ouvert. */
@@ -254,12 +304,14 @@ export function useVisibleReviewNotes(): SceneReviewNote[] {
   const notes = useSceneReviewStore((s) => s.notes)
   const ignored = useSceneReviewStore((s) => s.ignored)
   const reviewDialogue = useSceneReviewStore((s) => s.dialogueId)
-  const openDialogue = useGraphStore((s) => openDialogueId(s))
-  const nodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
-  return useMemo(
-    () => (notes.length === 0 || reviewDialogue !== openDialogue ? [] : visibleReviewNotes(notes, ignored, nodes)),
-    [notes, ignored, nodes, reviewDialogue, openDialogue],
+  const select = useCallback(
+    (state: ReturnType<typeof useGraphStore.getState>) =>
+      notes.length === 0 || openDialogueId(state) !== reviewDialogue
+        ? NO_NOTES
+        : sharedVisibleNotes(notes, ignored, (state.document as { nodes?: unknown } | null)?.nodes),
+    [notes, ignored, reviewDialogue],
   )
+  return useGraphStore(select)
 }
 
 /** Plage soulignée dans un champ (positions UTF-16). */
@@ -293,8 +345,14 @@ const NO_HIGHLIGHTS: ReviewHighlight[] = []
 /** Passages soulignés d'un champ du dialogue ouvert. */
 export function useReviewHighlights(nodeId: string, field: SceneReviewField, choiceKey: string | null): ReviewHighlight[] {
   const notes = useVisibleReviewNotes()
-  return useMemo(
-    () => (notes.length === 0 ? NO_HIGHLIGHTS : highlightsOf(notes, nodeId, field, choiceKey)),
-    [notes, nodeId, field, choiceKey],
-  )
+  const previous = useRef<ReviewHighlight[]>(NO_HIGHLIGHTS)
+  return useMemo(() => {
+    const next = notes.length === 0 ? NO_HIGHLIGHTS : highlightsOf(notes, nodeId, field, choiceKey)
+    const last = previous.current
+    const same =
+      next.length === last.length &&
+      next.every((h, i) => h.start === last[i].start && h.end === last[i].end && h.noteId === last[i].noteId)
+    if (!same) previous.current = next.length === 0 ? NO_HIGHLIGHTS : next
+    return previous.current
+  }, [notes, nodeId, field, choiceKey])
 }

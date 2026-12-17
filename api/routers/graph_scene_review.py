@@ -34,7 +34,6 @@ from api.middleware.billable_user_context import get_billable_user_id
 from api.routers.graph_cost import _resolve_model_and_provider
 from api.routers.graph_rewrite import _as_float, _reject_guest_user, _to_eur
 from api.routers.graph_router_helpers import (
-    apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
     resolve_and_enrich_graph_context,
@@ -97,6 +96,20 @@ def _require_edit(
         ) from exc
 
 
+SCENE_EMPTY_MESSAGE = "Scène vide : rien à relire."
+
+
+def _require_text(body: SceneReviewRequest, request_id: Optional[str]) -> None:
+    """422 ``scene_empty`` quand aucune réplique ni réponse n'a de texte (aucun appel facturé)."""
+    if not review_fields(body.dialogue_nodes):
+        raise APIException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            code="scene_empty",
+            message=SCENE_EMPTY_MESSAGE,
+            request_id=request_id,
+        )
+
+
 @dataclass(frozen=True)
 class _ReviewPrompt:
     """Prompt d'une passe et son estimation."""
@@ -144,9 +157,9 @@ def _build_review_prompt(
         else prompt_context_factory.default_system_prompt()
     )
     prompt_tokens, _default_completion = token_service.estimate_tokens(f"{system_prompt}\n\n{prompt}", model_id)
+    # La « longueur maximale » des réglages borne une réplique, pas une passe de 30 notes : la
+    # relecture garde sa propre réponse, sinon le JSON tronqué tournait en 502.
     completion_tokens = REVIEW_COMPLETION_TOKENS
-    if body.max_completion_tokens:
-        completion_tokens = min(completion_tokens, body.max_completion_tokens)
     return _ReviewPrompt(
         system_prompt=system_prompt,
         prompt=prompt,
@@ -186,6 +199,7 @@ async def estimate_scene_review(
 ) -> SceneReviewEstimate:
     """Estime une passe (prompt réellement envoyé, réponse bornée), sans appel LLM."""
     await asyncio.to_thread(_require_edit, persistence_service, current_user, body.dialogue_id, request_id)
+    _require_text(body, request_id)
     built = await asyncio.to_thread(
         _build_review_prompt,
         body,
@@ -224,6 +238,7 @@ async def review_scene(
 ) -> SceneReviewResponse:
     """Une passe de relecture : budget, appel unique, ancrage, slop joint, provenance de l'appel."""
     await asyncio.to_thread(_require_edit, persistence_service, current_user, body.dialogue_id, request_id)
+    _require_text(body, request_id)
     built = await asyncio.to_thread(
         _build_review_prompt,
         body,
@@ -252,7 +267,6 @@ async def review_scene(
             endpoint=SCENE_REVIEW_USAGE_ENDPOINT,
         )
         apply_reasoning_effort(llm_client, body.reasoning_effort)
-        apply_max_completion_tokens(llm_client, body.max_completion_tokens)
         with capture_llm_calls() as llm_calls:
             results = await llm_client.generate_variants(
                 prompt=built.prompt,

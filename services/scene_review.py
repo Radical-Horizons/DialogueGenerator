@@ -340,10 +340,15 @@ def slop_notes(nodes: Sequence[Dict[str, Any]]) -> List[SceneReviewNote]:
             anchored.append((occurrence, passage))
     notes: List[SceneReviewNote] = []
     seen: set[str] = set()
+    grouped: set[str] = set()
     for occurrence, passage in anchored:
         related: List[SceneReviewPassage] = []
         if occurrence.kind == "repetition":
+            # Une note par groupe : la première copie l'ancre, les autres en sont les passages liés.
             same = " ".join(passage.excerpt.lower().split())
+            if same in grouped:
+                continue
+            grouped.add(same)
             related = [
                 other
                 for other_occurrence, other in anchored

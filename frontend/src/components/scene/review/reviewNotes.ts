@@ -77,9 +77,8 @@ export function reviewPlace(nodes: unknown, passage: SceneReviewPassage, paths?:
 
 /** Chemin d'une note : celui du passage, ou le nombre de répliques quand d'autres passages s'y ajoutent. */
 export function reviewNotePath(nodes: unknown, note: SceneReviewNote, paths?: Map<string, ScriptStep[]>): string {
-  if (note.related.length === 0) return reviewPlace(nodes, note, paths).path
   const places = new Set([note.node_id, ...note.related.map((passage) => passage.node_id)])
-  return REVIEW_LABELS.places(places.size)
+  return places.size <= 1 ? reviewPlace(nodes, note, paths).path : REVIEW_LABELS.places(places.size)
 }
 
 function sceneId(): string | null {
@@ -87,8 +86,38 @@ function sceneId(): string | null {
   return state.dialogueMetadata?.filename || state.documentId || null
 }
 
+const RETRY_FRAMES = 20
+
+/** Rejoue `attempt` à chaque image jusqu'à ce qu'il réussisse, `RETRY_FRAMES` fois au plus. */
+function retryFrames(attempt: () => boolean, onGiveUp?: () => void): void {
+  let tries = 0
+  const step = () => {
+    if (attempt()) return
+    if (++tries < RETRY_FRAMES) requestAnimationFrame(step)
+    else onGiveUp?.()
+  }
+  step()
+}
+
+/** Valeur d'attribut citée dans un sélecteur (`CSS.escape` manque à jsdom). */
+const attr = (value: string) => value.replace(/["\\]/g, '\\$&')
+
+/** Le passage souligné du Script, une fois son bloc rendu, est amené au centre de la vue. */
+function scrollToMark(passage: SceneReviewPassage, noteId: string | undefined): void {
+  if (!noteId) return
+  retryFrames(() => {
+    const block = document.querySelector(
+      `[data-testid="script-view"] article[data-block="${attr(passage.node_id)}"]`,
+    )
+    const mark = block?.querySelector<HTMLElement>(`[data-review-note="${attr(noteId)}"]`)
+    if (!mark) return false
+    mark.scrollIntoView?.({ block: 'center' })
+    return true
+  })
+}
+
 /** Amène le passage en vue : bloc du Script (chemin le plus court s'il n'est pas lu), sinon carte du graphe. */
-export function revealPassage(passage: SceneReviewPassage, view: SceneView | undefined): void {
+export function revealPassage(passage: SceneReviewPassage, view: SceneView | undefined, noteId?: string): void {
   const scene = sceneId()
   const nodes = documentNodes()
   const steps = shortestScriptPaths(nodes).get(passage.node_id)
@@ -97,31 +126,44 @@ export function revealPassage(passage: SceneReviewPassage, view: SceneView | und
     const reading = resolveScriptPath(nodes, readScriptPath(scene))
     if (!reading.blocks.some((block) => block.node.id === passage.node_id)) paths.setPath(scene, steps)
     paths.requestScrollTo(scene, passage.node_id)
+    scrollToMark(passage, noteId ?? (passage as Partial<SceneReviewNote>).id)
     return
   }
   useGraphStore.getState().jumpToNode(passage.node_id)
   useGraphViewStore.getState().requestRevealGraph()
 }
 
-/** Essaie `act` sur le champ du passage jusqu'à ce qu'il soit monté (bloc amené en vue, graphe révélé). */
-function onField(passage: SceneReviewPassage, act: (entry: NonNullable<ReturnType<typeof rewriteFieldFor>>) => boolean): void {
-  let tries = 0
+type FieldEntry = NonNullable<ReturnType<typeof rewriteFieldFor>>
+
+/**
+ * Essaie `act` sur le champ du passage jusqu'à ce qu'il soit monté (bloc amené en vue, graphe
+ * révélé). Sans champ après les essais (graphe : carte sous le palier « écrire »), on repasse par
+ * le Script, qui a toujours le champ du bloc.
+ */
+function onField(passage: SceneReviewNote, view: SceneView | undefined, act: (entry: FieldEntry) => boolean): void {
   const attempt = () => {
     const entry = rewriteFieldFor(passage.node_id, passage.field, passage.choice_id)
-    if (entry && act(entry)) return
-    if (++tries < 20) requestAnimationFrame(attempt)
+    return entry !== undefined && act(entry)
   }
-  attempt()
+  retryFrames(attempt, () => {
+    if (view === 'script') return
+    useGraphViewStore.getState().requestScriptView()
+    // La bascule pose son propre chemin : le passage se cherche une image après.
+    requestAnimationFrame(() => {
+      revealPassage(passage, 'script', passage.id)
+      retryFrames(attempt)
+    })
+  })
 }
 
 /** « réécrire » : la réécriture (CTRL+K) s'ouvre sur la plage du passage. */
-export function rewritePassage(passage: SceneReviewPassage, view: SceneView | undefined): void {
-  revealPassage(passage, view)
-  onField(passage, (entry) => entry.openRange(passage.start, passage.end))
+export function rewritePassage(note: SceneReviewNote, view: SceneView | undefined): void {
+  revealPassage(note, view, note.id)
+  onField(note, view, (entry) => entry.openRange(note.start, note.end))
 }
 
 /** « corriger » : le champ s'ouvre, le passage sélectionné. */
-export function correctPassage(passage: SceneReviewPassage, view: SceneView | undefined): void {
-  revealPassage(passage, view)
-  onField(passage, (entry) => entry.editRange?.(passage.start, passage.end) ?? false)
+export function correctPassage(note: SceneReviewNote, view: SceneView | undefined): void {
+  revealPassage(note, view, note.id)
+  onField(note, view, (entry) => entry.editRange?.(note.start, note.end) ?? false)
 }

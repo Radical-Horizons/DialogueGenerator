@@ -5,10 +5,11 @@
  * « réécrire CTRL+K » ou « corriger », « voir les autres » (passage lié suivant). Sous 1280 px, le
  * passage reste souligné et la note se lit dans le popover Santé.
  */
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { SceneReviewNote } from '../../../api/sceneReview'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneReviewStore, useVisibleReviewNotes } from '../../../store/sceneReviewStore'
+import { shortestScriptPaths, type ScriptStep } from '../../../utils/scriptPath'
 import { redesignFont, redesignState, redesignText } from '../../../theme/redesignTokens'
 import {
   REVIEW_LABELS,
@@ -55,6 +56,12 @@ export function ScriptReviewNotes({
   const [tops, setTops] = useState<Record<string, number>>({})
   const asideRefs = useRef(new Map<string, HTMLElement>())
   const key = notes.map((note) => note.id).join('|')
+  // Une retouche ailleurs dans la réplique déplace le passage sans changer la taille du bloc.
+  const nodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
+  const hasNotes = notes.length > 0
+  const paths = useMemo(() => (hasNotes ? shortestScriptPaths(nodes) : undefined), [hasNotes, nodes])
+  /** Dernière hauteur mesurée : champ ouvert, le passage n'est plus marqué et la note reste en place. */
+  const lastTops = useRef<Record<string, number>>({})
 
   useLayoutEffect(() => {
     const article = articleRef.current
@@ -65,11 +72,12 @@ export function ScriptReviewNotes({
       let floor = 0
       for (const note of notes) {
         const mark = article.querySelector<HTMLElement>(`[data-review-note="${note.id}"]`)
-        const wanted = mark ? mark.getBoundingClientRect().top - base - 4 : 0
+        const wanted = mark ? mark.getBoundingClientRect().top - base - 4 : (lastTops.current[note.id] ?? 0)
         const top = Math.max(wanted, floor)
         next[note.id] = top
         floor = top + (asideRefs.current.get(note.id)?.offsetHeight ?? 0) + STACK_GAP
       }
+      lastTops.current = next
       setTops((current) =>
         Object.keys(next).length === Object.keys(current).length && Object.entries(next).every(([id, top]) => current[id] === top)
           ? current
@@ -83,7 +91,7 @@ export function ScriptReviewNotes({
     return () => observer.disconnect()
     // `key` résume la liste : les notes elles-mêmes changent d'identité à chaque rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, articleRef])
+  }, [key, articleRef, nodes])
 
   if (notes.length === 0) return null
   return (
@@ -94,6 +102,8 @@ export function ScriptReviewNotes({
           note={note}
           top={tops[note.id] ?? 0}
           readOnly={readOnly}
+          nodes={nodes}
+          paths={paths}
           asideRef={(element) => {
             if (element) asideRefs.current.set(note.id, element)
             else asideRefs.current.delete(note.id)
@@ -108,20 +118,23 @@ function ScriptReviewNote({
   note,
   top,
   readOnly,
+  nodes,
+  paths,
   asideRef,
 }: {
   note: SceneReviewNote
   top: number
   readOnly: boolean
+  nodes: unknown
+  paths: Map<string, ScriptStep[]> | undefined
   asideRef: (element: HTMLElement | null) => void
 }) {
-  const nodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const [nextOther, setNextOther] = useState(0)
   const fix = reviewFixKind(note.kind)
   const seeOthers = () => {
     if (note.related.length === 0) return
     const index = nextOther % note.related.length
-    revealPassage(note.related[index], 'script')
+    revealPassage(note.related[index], 'script', note.id)
     setNextOther(index + 1)
   }
   return (
@@ -160,7 +173,7 @@ function ScriptReviewNote({
             >
               {passage.excerpt}{' '}
               <span style={{ ...monoStyle(10, '0.06em'), color: redesignText.label }}>
-                {reviewPlace(nodes, passage).short}
+                {reviewPlace(nodes, passage, paths).short}
               </span>
             </li>
           ))}
