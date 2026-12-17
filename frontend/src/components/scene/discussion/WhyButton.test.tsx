@@ -1,0 +1,86 @@
+/**
+ * « Pourquoi ? » (story 20.21) : actif avec génération rattachée, grisé sinon avec sa raison,
+ * « ◆ n », ouverture du tiroir sans appel au modèle, absent hors scène.
+ */
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as api from '../../../api/aiConversations'
+import { useAuthStore } from '../../../store/authStore'
+import { useDiscussionStore } from '../../../store/discussionStore'
+import { useGraphStore } from '../../../store/graphStore'
+import { WhyButton } from './WhyButton'
+
+vi.mock('../../../api/aiConversations', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/aiConversations')>()),
+  previewAIConversation: vi.fn(),
+  createAIConversation: vi.fn(),
+  postAIConversationMessage: vi.fn(),
+}))
+
+function asWriter() {
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 'u', username: 'marc', role: 'writer' } } as never)
+}
+
+describe('WhyButton (story 20.21)', () => {
+  beforeEach(() => {
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({ documentId: 'forgeron.json', canEditDocument: true })
+    useDiscussionStore.getState().reset('forgeron')
+    useDiscussionStore.setState({ drawerAllowed: true })
+    asWriter()
+    vi.mocked(api.previewAIConversation).mockReturnValue(new Promise(() => {}))
+  })
+
+  it('absent quand le tiroir n’est pas possible (hors scène, téléphone)', () => {
+    useDiscussionStore.setState({ drawerAllowed: false, generated: new Set(['START']) })
+    render(<WhyButton nodeId="START" />)
+    expect(screen.queryByTestId('why-button')).toBeNull()
+  })
+
+  it('grisé sans génération rattachée, raison montrée au clic', async () => {
+    useDiscussionStore.setState({ generated: new Set() })
+    render(<WhyButton nodeId="START" />)
+    const button = screen.getByTestId('why-button')
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription(/AUCUNE GÉNÉRATION RATTACHÉE/)
+    await userEvent.click(button)
+    expect(screen.getByTestId('why-off-note')).toHaveTextContent('19 novembre')
+    expect(useDiscussionStore.getState().nodeId).toBeNull()
+  })
+
+  it('grisé après une trace introuvable dans la session', () => {
+    useDiscussionStore.setState({ generated: new Set(['START']), lost: new Set(['START']) })
+    render(<WhyButton nodeId="START" />)
+    expect(screen.getByTestId('why-button')).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByTestId('why-off-note')).toHaveTextContent('INTROUVABLE')
+  })
+
+  it('actif : ouvre le tiroir sans créer de discussion ni appeler le modèle, « ◆ n »', async () => {
+    useDiscussionStore.setState({
+      generated: new Set(['START']),
+      discussions: {
+        START: [
+          { id: 'c', subject: { kind: 'dialogue_node', dialogue_id: 'forgeron', node_id: 'START' }, title: '', model_name: '', message_count: 2, created_at: '', updated_at: '' },
+        ],
+      },
+    })
+    vi.mocked(api.previewAIConversation).mockClear()
+    render(<WhyButton nodeId="START" />)
+    expect(screen.getByTestId('why-count')).toHaveTextContent('◆ 1')
+    await userEvent.click(screen.getByTestId('why-button'))
+    expect(useDiscussionStore.getState().nodeId).toBe('START')
+    expect(screen.getByTestId('why-button')).toHaveAttribute('aria-expanded', 'true')
+    expect(api.createAIConversation).not.toHaveBeenCalled()
+    expect(api.postAIConversationMessage).not.toHaveBeenCalled()
+  })
+
+  it('invité : actif, ouvre le verrou sans aucun appel', async () => {
+    useAuthStore.setState({ isAuthenticated: false, user: null } as never)
+    vi.mocked(api.previewAIConversation).mockClear()
+    render(<WhyButton nodeId="START" />)
+    await userEvent.click(screen.getByTestId('why-button'))
+    expect(useDiscussionStore.getState().lock).toBe('guest')
+    expect(api.previewAIConversation).not.toHaveBeenCalled()
+  })
+})

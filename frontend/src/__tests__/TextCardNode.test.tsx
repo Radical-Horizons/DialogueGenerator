@@ -1546,3 +1546,38 @@ describe('TextCardNode — marques des diagnostics (story 20.14)', () => {
     expect(within(mark).getByTestId('diagnostic-meta')).toHaveAttribute('data-diagnostic', 'empty-line')
   })
 })
+
+describe('TextCardNode — « Pourquoi ? » au pied de la carte (story 20.21)', () => {
+  beforeEach(async () => {
+    const { useDiscussionStore } = await import('../store/discussionStore')
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: baseData }],
+      canEditDocument: true,
+    })
+    useGraphViewStore.setState({ zoomTier: 'write' })
+    useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never, isAuthenticated: true })
+    useDiscussionStore.getState().reset('forgeron')
+    useDiscussionStore.setState({ drawerAllowed: true, generated: new Set(['START']) })
+  })
+
+  it('palier écrire : dans la rangée de « + Réponse », hors chaîne de TAB, sans glisser', () => {
+    renderCard()
+    const why = screen.getByTestId('why-button')
+    expect(why).toHaveAttribute('tabindex', '-1')
+    expect(why.className).toContain('nodrag')
+    expect(why.parentElement?.parentElement).toContainElement(screen.getByTestId('text-card-add-choice'))
+  })
+
+  it('canvas masqué (vue Script) ou palier lire : absent', () => {
+    renderCard(false, baseData, {}, true)
+    expect(screen.queryByTestId('why-button')).toBeNull()
+  })
+
+  it('palier lire : absent', () => {
+    useGraphViewStore.setState({ zoomTier: 'read' })
+    renderCard()
+    expect(screen.queryByTestId('why-button')).toBeNull()
+  })
+})

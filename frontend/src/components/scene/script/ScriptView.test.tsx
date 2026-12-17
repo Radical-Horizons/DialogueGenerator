@@ -1720,3 +1720,36 @@ describe('ScriptView — marques des diagnostics (story 20.14)', () => {
     expect(screen.queryByRole('button', { name: 'Délier la suite' })).toBeNull()
   })
 })
+
+describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    setWriter()
+  })
+
+  it('actif sur la réplique générée, grisé sur les autres ; ouvre le tiroir sur la sienne', async () => {
+    await loadDoc()
+    const { useDiscussionStore } = await import('../../../store/discussionStore')
+    useDiscussionStore.getState().reset(SCENE)
+    useDiscussionStore.setState({ drawerAllowed: true, generated: new Set(['node-a']) })
+    renderScript()
+    const generated = within(block('Réplique Réussite de Grish')).getByTestId('why-button')
+    expect(generated).toHaveAttribute('data-why', 'on')
+    const manual = within(block('Réplique Ouverture de Grish')).getByTestId('why-button')
+    expect(manual).toHaveAttribute('aria-disabled', 'true')
+    useDiscussionStore.setState({ open: vi.fn() as never })
+    fireEvent.click(generated)
+    expect(useDiscussionStore.getState().open).toHaveBeenCalledWith('node-a', 'writer')
+  })
+
+  it('sans tiroir possible (téléphone) : absent', async () => {
+    await loadDoc()
+    const { useDiscussionStore } = await import('../../../store/discussionStore')
+    useDiscussionStore.setState({ drawerAllowed: false })
+    renderScript()
+    expect(screen.queryByTestId('why-button')).toBeNull()
+  })
+})
+

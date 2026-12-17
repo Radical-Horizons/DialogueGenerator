@@ -84,6 +84,8 @@ défaut (l'effort reste au défaut de l'API).
 | `GET /api/v1/ai-conversations` | Liste les conversations de l'utilisateur (filtres sujet) |
 | `GET /api/v1/ai-conversations/{id}` | Détail : trace de génération (sortie, résumé de réflexion) + messages |
 | `POST /api/v1/ai-conversations/{id}/messages` | Pose une question, renvoie la réponse |
+| `POST /api/v1/ai-conversations/preview` | Trace et estimation du premier tour, sans rien créer ni appeler (20.21) |
+| `POST /api/v1/ai-conversations/{id}/estimate` | Estimation du prochain tour, sans appel (20.21) |
 | `DELETE /api/v1/ai-conversations/{id}` | Supprime |
 
 À la création, la génération est **copiée** dans la conversation (instantané), avec le nœud
@@ -138,9 +140,32 @@ réflexion n'est revenu sur cette génération.
 | Questions sur l'interface (`ui_help`) | Guides `docs/guides/` + description de l'écran courant fournie par le front | Aucun accès au code nécessaire |
 | Assistance qui corrige le code (`code_assist`) | La conversation produit un **ticket** (constat, reproduction) confié à un agent de code **isolé** (worktree ou agent cloud) qui ouvre une PR | Jamais d'exécution de code ni d'accès aux secrets depuis l'API de prod ; jamais de push direct ; revue humaine obligatoire |
 
-Front (étape suivante) : pas de panneau sur le nœud. La refonte « Scène » ouvre la discussion
-dans le **tiroir Discussion** (tiroir temporaire de 380 px, ÉCHAP ferme), depuis « Pourquoi ? » dans
-la marge d'une réplique, au pied d'une carte ou dans la palette : décision A15 de
-[`refonte-scene-architecture.md`](refonte-scene-architecture.md), stories 20.21 (discussion sur une
-réplique, résumé de réflexion), 20.22 (questions sur l'interface et le GDD) et 20.23 (option C,
-expérience mesurée), board `docs/design/refonte-scene/Discussion.dc.html`.
+## Front livré (story 20.21)
+
+Pas de panneau sur le nœud : le **tiroir Discussion** de la scène (380 px, ÉCHAP ferme, un seul
+tiroir à la fois avec Contexte et Lot ; absent au téléphone), décision A15 de
+[`refonte-scene-architecture.md`](refonte-scene-architecture.md), board
+`docs/design/refonte-scene/Discussion.dc.html`.
+
+- **Entrées** : « Pourquoi ? » dans l'en-tête d'un bloc du Script (après le titre) et au pied d'une
+  carte au palier « écrire » (rangée de « + Réponse », hors de l'ordre de TAB de la page, arrêt de la chaîne de la carte comme « + Réponse »), commande de palette
+  « Pourquoi cette réplique ? » (réplique sélectionnée, sinon dernière lue). Actif quand
+  l'historique d'usage du dialogue (`GET /llm-usage/dialogue/{id}/costs`, relu à chaque arrivée de
+  génération et quand une réplique apparaît dans le graphe) cite la réplique par un appel qui l'a
+  écrite (`node_generation` de chaque ligne, faux pour une réécriture de sélection) ; grisé sinon, la raison en note au clic. « ◆ n » = discussions
+  déjà ouvertes sur la réplique.
+- **Ouverture** : la dernière discussion de la réplique si elle existe, sinon `preview` (rien n'est
+  créé tant que l'auteur n'a rien demandé) ; la conversation naît au premier envoi.
+- **Trace** : diff mot à mot génération → réplique actuelle (`LineDiff`, `utils/wordDiff.ts`), option
+  gardée, résumé de réflexion (`lang="en"`), rappel « l'IA relit son contexte… ».
+- **Tour** : CTRL+↵, champ verrouillé jusqu'à la réponse ; estimation (€) relue 400 ms après la
+  frappe par `…/estimate` ; 40 messages ⇒ « Nouvelle discussion ». Erreurs : 403 ⇒ lecture seule,
+  404 ⇒ trace introuvable (aussi à la création), 409 ⇒ plein, 429 `QUOTA_EXCEEDED` ⇒ bandeau de
+  budget, autre ⇒ « Réessayer » avec la question remise. Fermer le tiroir n'interrompt pas un tour :
+  rouvert, il garde le champ verrouillé et reçoit la réponse.
+- **Invité / lecteur** : le tiroir s'ouvre verrouillé, aucun appel.
+- Code : `store/discussionStore.ts`, `hooks/useDiscussionAvailability.ts`,
+  `components/scene/discussion/`, client `api/aiConversations.ts`. E2E sur client factice :
+  `e2e/scene-discussion.spec.ts`, `e2e/helpers/discussion.ts`.
+
+Restent à venir : 20.22 (questions sur l'interface et le GDD) et 20.23 (option C, expérience mesurée).

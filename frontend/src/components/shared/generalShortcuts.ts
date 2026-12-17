@@ -12,7 +12,15 @@
  * Une touche seule ne part jamais d'un champ de saisie (`utils/keyboardTargets.ts`) : l'inventaire
  * `singleKeyShortcuts.textarea.test.tsx` échoue si une touche seule est ajoutée ici sans son cas.
  */
-export type ShortcutContext = 'Partout' | 'Scène' | 'Script' | 'Graphe' | 'Jouer' | 'Revue en série' | 'Réécriture'
+export type ShortcutContext =
+  | 'Partout'
+  | 'Scène'
+  | 'Script'
+  | 'Graphe'
+  | 'Jouer'
+  | 'Revue en série'
+  | 'Réécriture'
+  | 'Discussion'
 
 /** Contextes dans l'ordre de l'aide. */
 export const SHORTCUT_CONTEXTS: readonly ShortcutContext[] = [
@@ -23,6 +31,7 @@ export const SHORTCUT_CONTEXTS: readonly ShortcutContext[] = [
   'Jouer',
   'Revue en série',
   'Réécriture',
+  'Discussion',
 ]
 
 /** Groupe de l'aide pour les raccourcis d'un écran monté absents de la table. */
@@ -107,6 +116,9 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { context: 'Réécriture', keys: ['ctrl+arrowright'], description: 'Accepter le changement suivant' },
   { context: 'Réécriture', keys: ['escape'], description: 'Refuser la proposition' },
   { context: 'Réécriture', keys: ['ctrl+z'], description: 'Juste après : défaire l’acceptation ou le refus' },
+  // Discussion avec l'IA (story 20.21)
+  { context: 'Discussion', keys: ['ctrl+enter'], description: 'Envoyer la question (Discussion)' },
+  { context: 'Discussion', keys: ['escape'], description: 'Fermer le tiroir' },
 ]
 
 /** Toutes les touches de la table. */

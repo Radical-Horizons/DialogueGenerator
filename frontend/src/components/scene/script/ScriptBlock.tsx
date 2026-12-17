@@ -54,6 +54,7 @@ import {
 } from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
 import { NodeDiagnosticMarks } from '../DiagnosticMark'
+import { WhyButton } from '../discussion/WhyButton'
 import { ScriptReviewNotes } from './ScriptReviewNote'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
@@ -83,6 +84,7 @@ export function ScriptSpeakerHeader({
   title,
   extra,
   aside,
+  trailing,
 }: {
   /** Nom en lecture (emplacement à écrire), ou champ du bloc. */
   speaker: ReactNode
@@ -93,6 +95,8 @@ export function ScriptSpeakerHeader({
   extra?: ReactNode
   /** À droite, avant le titre : « comparer les N côte à côte › ». */
   aside?: ReactNode
+  /** Après le titre : « Pourquoi ? » (story 20.21). */
+  trailing?: ReactNode
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
@@ -122,6 +126,7 @@ export function ScriptSpeakerHeader({
       {title && (
         <span style={{ display: 'flex', minWidth: 0, fontSize: '12px', color: redesignText.muted }}>{title}</span>
       )}
+      {trailing}
     </div>
   )
 }
@@ -279,6 +284,7 @@ export function ScriptBlock({
           aside={
             unfolded ? <CompareLink count={options.options.length} onCompare={() => setComparing(true)} /> : undefined
           }
+          trailing={inGraph ? <WhyButton nodeId={node.id} /> : undefined}
           title={
             inGraph ? (
               <DialogueTitleField

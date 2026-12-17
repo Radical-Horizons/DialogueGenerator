@@ -40,6 +40,10 @@ class NodeCostEntry(BaseModel):
     cost_eur: float = Field(..., ge=0.0, description="Coût en EUR")
     success: bool = Field(..., description="Génération réussie")
     deleted: bool = Field(default=False, description="Nœud supprimé du graphe")
+    node_generation: bool = Field(
+        default=True,
+        description="Appel qui a écrit le nœud (faux : réécriture d'une sélection, relecture de scène)",
+    )
     fallback_from: Optional[str] = Field(default=None, description="Provider initial en échec si fallback utilisé (Story 1.16)")
     fallback_reason: Optional[str] = Field(default=None, description="Raison de l'échec du provider initial (Story 1.16)")
 

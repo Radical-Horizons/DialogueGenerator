@@ -25,6 +25,9 @@ import { usePlayStore } from '../../../store/playStore'
 import { resetSceneHomeStore } from '../../../store/sceneHomeStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneShell } from './SceneShell'
+import { useDiscussionStore } from '../../../store/discussionStore'
+import * as llmUsageAPI from '../../../api/llmUsage'
+import * as aiConversationsAPI from '../../../api/aiConversations'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
@@ -80,6 +83,15 @@ vi.mock('../../graph/GraphEditor', () => ({
       </div>
     )
   },
+}))
+vi.mock('../../../api/llmUsage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/llmUsage')>()),
+  getDialogueCosts: vi.fn().mockResolvedValue({ dialogue_id: '', total_cost_eur: 0, node_count: 0, avg_cost_per_node_eur: 0, breakdown: [] }),
+}))
+vi.mock('../../../api/aiConversations', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/aiConversations')>()),
+  listAIConversations: vi.fn().mockResolvedValue([]),
+  previewAIConversation: vi.fn().mockReturnValue(new Promise(() => {})),
 }))
 vi.mock('../SceneSheetBar', () => ({ SceneSheetBar: () => <section aria-label="Fiche de scène" /> }))
 vi.mock('../palette/ScenePalette', async () => {
@@ -1709,3 +1721,104 @@ describe('SceneShell — revue en série (story 20.12 lot C)', () => {
     expect(screen.queryByTestId('scene-lot-review')).not.toBeInTheDocument()
   })
 })
+
+describe('SceneShell — Discussion (story 20.21)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useDiscussionStore.getState().reset()
+    useSceneLotStore.getState().closeDrawer()
+    vi.mocked(llmUsageAPI.getDialogueCosts).mockResolvedValue({
+      dialogue_id: 'forgeron',
+      total_cost_eur: 0.01,
+      node_count: 1,
+      avg_cost_per_node_eur: 0.01,
+      breakdown: [
+        { node_id: 'START', timestamp: '', model_name: 'gpt-6.2-sol', prompt_tokens: 1, completion_tokens: 1, cost_eur: 0.01, success: true, deleted: false },
+      ],
+    })
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: {
+        title: 'Forgeron',
+        nodes: [
+          { id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Salut.', targetNode: 'node-b' }] },
+          { id: 'node-b', title: 'Suite', speaker: 'Grish', line: 'Écrit à la main.', choices: [] },
+        ],
+      },
+    })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    vi.clearAllMocks()
+  })
+
+  const paletteOption = (prefix: string) =>
+    within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+      .queryAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith(prefix))
+
+  it('lit l’historique d’usage une fois par scène ; palette « Pourquoi cette réplique ? » sur la réplique sélectionnée', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    await waitFor(() => expect(useDiscussionStore.getState().generated?.has('START')).toBe(true))
+    expect(llmUsageAPI.getDialogueCosts).toHaveBeenCalledWith('forgeron')
+    expect(aiConversationsAPI.listAIConversations).toHaveBeenCalledWith('forgeron')
+
+    act(() => useGraphStore.setState({ selectedNodeId: 'START' }))
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const option = paletteOption('Pourquoi cette réplique ?')
+    expect(option).toHaveTextContent('Pourquoi cette réplique ? — Ouverture, réplique sélectionnée')
+    fireEvent.click(option as HTMLElement)
+    expect(useDiscussionStore.getState().nodeId).toBe('START')
+    expect(await screen.findByTestId('scene-discussion-drawer')).toBeInTheDocument()
+  })
+
+  it('palette : absente quand la réplique visée n’a pas de génération', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    await waitFor(() => expect(useDiscussionStore.getState().generated).not.toBeNull())
+    act(() => useGraphStore.setState({ selectedNodeId: 'node-b' }))
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(paletteOption('Pourquoi cette réplique ?')).toBeUndefined()
+  })
+
+  it('un seul tiroir : Lot ferme Discussion, Discussion ferme Lot', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    await waitFor(() => expect(useDiscussionStore.getState().generated).not.toBeNull())
+    act(() => void useDiscussionStore.getState().open('START', 'writer'))
+    expect(await screen.findByTestId('scene-discussion-drawer')).toBeInTheDocument()
+    act(() => useSceneLotStore.getState().openDrawer())
+    await waitFor(() => expect(useDiscussionStore.getState().nodeId).toBeNull())
+    expect(screen.queryByTestId('scene-discussion-drawer')).toBeNull()
+    act(() => void useDiscussionStore.getState().open('START', 'writer'))
+    await waitFor(() => expect(useSceneLotStore.getState().drawerOpen).toBe(false))
+  })
+
+  it('Discussion puis CTRL+MAJ+↵ : le Lot remplace la Discussion et la scène reste inerte derrière lui', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    await waitFor(() => expect(useDiscussionStore.getState().generated).not.toBeNull())
+    act(() => void useDiscussionStore.getState().open('START', 'writer'))
+    expect(await screen.findByTestId('scene-discussion-drawer')).toBeInTheDocument()
+    expect(document.querySelector('[inert]')).not.toBeNull()
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    expect(await screen.findByTestId('scene-lot-drawer')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-discussion-drawer')).toBeNull()
+    // Le tiroir qui part retirait l'`inert` posé pour le nouveau quand la fermeture venait d'un effet.
+    expect(document.querySelector('[inert]')).not.toBeNull()
+  })
+
+  it('téléphone : ni tiroir ni « Pourquoi ? »', async () => {
+    viewport.restore()
+    viewport = mockViewportWidth(390)
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    expect(useDiscussionStore.getState().drawerAllowed).toBe(false)
+    expect(screen.queryByTestId('why-button')).toBeNull()
+    expect(llmUsageAPI.getDialogueCosts).not.toHaveBeenCalled()
+  })
+})
+

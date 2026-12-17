@@ -17,13 +17,18 @@ from api.dependencies import get_ai_conversation_service, get_request_id, requir
 from api.exceptions import APIException, NotFoundException, ValidationException
 from api.middleware.billable_user_context import get_billable_user_id
 from api.routers.auth import get_current_user
+from api.routers.graph_cost import _USD_TO_EUR_RATE
 from api.schemas.ai_conversations import (
     AIConversationCreateRequest,
+    AIConversationEstimateRequest,
     AIConversationExchangeResponse,
     AIConversationMessageCreateRequest,
     AIConversationMessageResponse,
+    AIConversationPreviewRequest,
+    AIConversationPreviewResponse,
     AIConversationResponse,
     AIConversationSummaryResponse,
+    AIConversationTurnEstimate,
 )
 from services.ai_conversation_service import (
     DIALOGUE_NODE_SUBJECT_KIND,
@@ -37,6 +42,7 @@ from services.ai_conversation_service import (
     ConversationLLMError,
     InvalidSubjectError,
     SubjectAccessDeniedError,
+    TurnEstimate,
     UnknownSubjectKindError,
     dialogue_node_subject_key,
 )
@@ -73,7 +79,19 @@ def _conversation_response(view: AIConversationView) -> AIConversationResponse:
             "messages": [_message_response(m).model_dump() for m in view.messages],
             "created_at": view.created_at,
             "updated_at": view.updated_at,
+            "max_messages": view.max_messages,
         }
+    )
+
+
+def _estimate_response(estimate: TurnEstimate) -> AIConversationTurnEstimate:
+    """Mappe une estimation service vers le schéma API (euros au taux du serveur)."""
+    return AIConversationTurnEstimate(
+        model_name=estimate.model_name,
+        prompt_tokens=estimate.prompt_tokens,
+        completion_tokens=estimate.completion_tokens,
+        estimated_cost_usd=estimate.estimated_cost_usd,
+        estimated_cost_eur=round(estimate.estimated_cost_usd * _USD_TO_EUR_RATE, 6),
     )
 
 
@@ -188,6 +206,35 @@ async def create_ai_conversation(
     return _conversation_response(view)
 
 
+# Déclarée avant ``/{conversation_id}`` : sinon « preview » serait lu comme un identifiant.
+@router.post("/preview", response_model=AIConversationPreviewResponse)
+async def preview_ai_conversation(
+    body: AIConversationPreviewRequest,
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    service: Annotated[AIConversationService, Depends(get_ai_conversation_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> AIConversationPreviewResponse:
+    """Trace de la génération et coût du premier tour : rien n'est créé, aucun appel LLM."""
+    require_non_guest(current_user)
+    try:
+        preview = await asyncio.to_thread(
+            service.preview,
+            current_user,
+            body.subject.model_dump(),
+            content=body.content,
+            model_name=body.llm_model_identifier,
+        )
+    except _DOMAIN_ERRORS as exc:
+        _raise_http(exc, request_id)
+    return AIConversationPreviewResponse.model_validate(
+        {
+            "generation": preview.generation,
+            "estimate": _estimate_response(preview.estimate).model_dump(),
+            "max_messages": preview.max_messages,
+        }
+    )
+
+
 @router.get("", response_model=list[AIConversationSummaryResponse])
 async def list_ai_conversations(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
@@ -268,6 +315,25 @@ async def post_ai_conversation_message(
         user_message=_message_response(exchange.user_message),
         assistant_message=_message_response(exchange.assistant_message),
     )
+
+
+@router.post("/{conversation_id}/estimate", response_model=AIConversationTurnEstimate)
+async def estimate_ai_conversation_turn(
+    conversation_id: str,
+    body: AIConversationEstimateRequest,
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    service: Annotated[AIConversationService, Depends(get_ai_conversation_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> AIConversationTurnEstimate:
+    """Coût estimé du prochain tour (aucun appel LLM, rien d'écrit)."""
+    require_non_guest(current_user)
+    try:
+        estimate = await asyncio.to_thread(
+            service.estimate_turn, conversation_id, current_user, body.content
+        )
+    except _DOMAIN_ERRORS as exc:
+        _raise_http(exc, request_id, conversation_id)
+    return _estimate_response(estimate)
 
 
 @router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
