@@ -5,6 +5,8 @@
  * lire (la réplique sur toute la place réservée à la carte, une ligne par réponse) et situer
  * (titre s'il y en a un, puis la première phrase). Les 4 issues d'un test sont des sorties de la
  * réponse (story 20.8) : une ligne et un port chacune au palier « écrire », un port commun ensuite.
+ * Elles forment une colonne à droite du texte de la réponse, première issue sur sa première ligne ;
+ * la carte s'élargit de cette colonne dès qu'une réponse porte un test (`textCardWidth`).
  *
  * Seul l'en-tête se glisse (`dragHandle` posé par le canvas). Au palier « écrire », un clic dans
  * la réplique (story 18.5b), dans le texte d'une réponse (story 18.6), sur le locuteur ou le titre
@@ -109,8 +111,9 @@ import { formatVisibilityConditionsSummary } from '../../../utils/visibilityCond
 import {
   estimateTextCardLineCount,
   firstSentence,
+  OUTCOME_COLUMN_PX,
+  OUTCOME_COLUMN_TOP_PX,
   OUTCOME_GAP_PX,
-  OUTCOME_LIST_MARGIN_PX,
   OUTCOME_ROW_PX,
   READ_CHOICE_ROW_PX,
   READ_LINE_PX,
@@ -121,7 +124,8 @@ import {
   TEXT_CARD_DRAG_HANDLE_CLASS,
   TEXT_CARD_LINE_PX,
   TEXT_CARD_MAX_LINES,
-  TEXT_CARD_WIDTH,
+  textCardHasOutcomeColumn,
+  textCardWidth,
   displayedChoiceText,
   mechanicChipItems,
   type TextCardChoice,
@@ -210,6 +214,8 @@ const OPEN_OUTCOME_PORT = 'rgba(255, 255, 255, 0.4)'
 /** Décalage des ports de sortie : centrés sur le bord de la carte (board `Graphe`). */
 const PORT_RIGHT_PX = -6
 const CHOICE_PADDING_RIGHT_PX = 18
+/** Écart entre les colonnes d'une réponse (numéro, texte, issues). */
+const CHOICE_COLUMN_GAP_PX = 9
 
 const writtenOutcomesOf = (choice: TextCardChoice, absentTargets: readonly string[] | undefined) =>
   TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isOutcomeWritten(choice[field], absentTargets))
@@ -290,7 +296,10 @@ const outcomePortStyle = (color: string, dashed: boolean): CSSProperties => ({
   right: PORT_RIGHT_PX - CHOICE_PADDING_RIGHT_PX,
 })
 
-/** Issues d'une réponse testée (board `Graphe`) : 4 lignes, ou une seule tant que rien n'est écrit. */
+/**
+ * Issues d'une réponse testée : 4 lignes, ou une seule tant que rien n'est écrit. Colonne à droite
+ * du texte, la première ligne à hauteur de la première ligne de la réponse (2026-12-17).
+ */
 function OutcomeRows({
   nodeId,
   choice,
@@ -313,7 +322,7 @@ function OutcomeRows({
     return (
       <div
         data-testid="text-card-outcomes-empty"
-        style={{ ...outcomeRowStyle, gap: 0, marginTop: OUTCOME_LIST_MARGIN_PX, whiteSpace: 'pre' }}
+        style={{ ...outcomeRowStyle, gap: 0, whiteSpace: 'pre' }}
       >
         {'4 ISSUES · '}
         <ToWrite
@@ -343,7 +352,7 @@ function OutcomeRows({
         display: 'flex',
         flexDirection: 'column',
         gap: OUTCOME_GAP_PX,
-        margin: `${OUTCOME_LIST_MARGIN_PX}px 0 0`,
+        margin: 0,
         padding: 0,
       }}
     >
@@ -691,6 +700,7 @@ function ChoiceRow({
   absentTargets,
   readOnly,
   technical,
+  outcomeColumn,
   onEditingChange,
   onRemove,
 }: {
@@ -701,6 +711,11 @@ function ChoiceRow({
   readOnly: boolean
   /** Lentille Technique : une ligne, puces « Cond. » et « Effets » en plus (story 20.9 lot B). */
   technical: boolean
+  /**
+   * La carte porte une réponse testée : chaque réponse réserve la colonne des issues, pour que tous
+   * les textes gardent la même largeur (celle d'une carte de 360 px).
+   */
+  outcomeColumn: boolean
   onEditingChange: (field: string, editing: boolean) => void
   /** Absent : pas de suppression (lecture seule, multi-sélection). */
   onRemove?: (choiceKey: string) => void
@@ -727,8 +742,11 @@ function ChoiceRow({
       style={{
         position: 'relative',
         display: 'grid',
-        gridTemplateColumns: '22px minmax(0, 1fr)',
-        columnGap: 9,
+        gridTemplateColumns: outcomeColumn
+          ? `22px minmax(0, 1fr) ${OUTCOME_COLUMN_PX - CHOICE_COLUMN_GAP_PX}px`
+          : '22px minmax(0, 1fr)',
+        columnGap: CHOICE_COLUMN_GAP_PX,
+        alignItems: 'start',
         padding: `9px ${CHOICE_PADDING_RIGHT_PX}px 10px 14px`,
         borderTop: `1px solid ${redesignHairline.standard}`,
       }}
@@ -799,7 +817,9 @@ function ChoiceRow({
           }
           style={{ marginTop: 5 }}
         />
-        {tested && (
+      </div>
+      {tested && (
+        <div data-testid="text-card-outcome-column" style={{ marginTop: OUTCOME_COLUMN_TOP_PX, minWidth: 0 }}>
           <OutcomeRows
             nodeId={nodeId}
             choice={choice}
@@ -808,8 +828,8 @@ function ChoiceRow({
             absentTargets={absentTargets}
             readOnly={readOnly}
           />
-        )}
-      </div>
+        </div>
+      )}
       {/* Après le texte : dans la chaîne de champs, la réponse puis ses boutons (story 18.9). */}
       {removable && (
         <button
@@ -942,6 +962,7 @@ function WriteBody({
   onEditingChange: (field: string, editing: boolean) => void
 }) {
   const choices = data.choices ?? []
+  const outcomeColumn = textCardHasOutcomeColumn({ data })
   // Mêmes gardes que le champ : jamais en lecture seule ni pendant une multi-sélection.
   const multiSelected = useGraphStore((s) => s.selectedNodeIds.length > 1)
   const gestures = !readOnly && !multiSelected
@@ -958,7 +979,13 @@ function WriteBody({
   return (
     <>
       {technical && <TechnicalIdRow nodeId={nodeId} data={data} condition={condition} controls={lineMechanics} />}
-      <div style={{ padding: technical ? '9px 14px 10px' : '12px 14px 13px' }}>
+      {/* La réplique garde la largeur de lecture d'une carte de 360 px, colonne des issues en plus. */}
+      <div
+        style={{
+          padding: technical ? '9px 14px 10px' : '12px 14px 13px',
+          ...(outcomeColumn && { paddingRight: 14 + OUTCOME_COLUMN_PX }),
+        }}
+      >
         <CardLine
           nodeId={nodeId}
           line={data.line ?? ''}
@@ -981,6 +1008,7 @@ function WriteBody({
               absentTargets={data.absentTargets}
               readOnly={readOnly}
               technical={technical}
+              outcomeColumn={outcomeColumn}
               onEditingChange={onEditingChange}
               onRemove={gestures ? removeAndRefocus : undefined}
             />
@@ -1484,7 +1512,7 @@ export const TextCardNode = memo(function TextCardNode({
       }}
       style={{
         position: 'relative',
-        width: TEXT_CARD_WIDTH,
+        width: textCardWidth({ data }),
         boxSizing: 'border-box',
         background: redesignSurface.node,
         border: `1px solid ${selected ? redesignAccent.base : borderColor}`,

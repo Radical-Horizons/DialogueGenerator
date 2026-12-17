@@ -135,7 +135,7 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | **Classeur** | Scènes par collection, état mono, liens annexes ; rail. | `UnityDialogueList`, `DialogueCombobox` |
 | **Fiche de scène** | Titre, distribution, brief avec `@`, tons, profil ; compacte en une ligne. | `GenerationPanel`, `SceneSelectionWidget`, `ContextSelector` |
 | **Bloc de script** | Locuteur, réplique serif, didascalies, réponses avec puces et état. | `UnityDialogueEditor`, `GenerationOptionsComparison` |
-| **Carte de réplique** | Même contenu en 360 px, réplique bornée (12 lignes, défilement interne une fois sélectionnée), réponses jamais coupées, ports par réponse et par issue. | `DialogueNode` ; `TestNode` et `EndNode` deviennent des sorties |
+| **Carte de réplique** | Même contenu en 360 px, réplique bornée (12 lignes, défilement interne une fois sélectionnée), réponses jamais coupées, ports par réponse et par issue. Une carte qui porte une réponse testée s'élargit de 140 px (500 px) : les 4 issues forment une colonne à droite du texte de la réponse, la première sur sa première ligne (écart voulu au board `Carte`, demande de l'auteur du 2026-12-17). | `DialogueNode` ; `TestNode` et `EndNode` deviennent des sorties |
 | **Champ d'écriture** | Le `<textarea>` d'Epic 18 (D4) : à l'entrée dans une réplique, **toute la réplique** passe en texte brut avec ses `*…*` ; à la sortie elle redevient mise en forme. | Epic 18.5a–18.7 |
 | **Emplacement à écrire** | Au bout de toute réponse sans suite : taper (c'est la réplique) ou Générer CTRL+↵, avec la consigne dans un champ distinct ; ligne « TRACE ▸ » dépliable pendant l'écriture. | `AIGenerationPanel`, `GenerationStreamingInline`, trace de raisonnement |
 | **Tiroir Lot** | Portée, coût total, progression, reprise, revue en série. | jobs FR87/FR88, `BatchGenerateFromNodesModal` |
@@ -289,6 +289,10 @@ parcours le prouve. Le retrait du panneau de droite (20.15) attend les lignes qu
     chacune porte le port de son lien. Une carte peut donc dépasser l'écran à 100 % : la sélectionner la fait défiler
     en vue ; aux paliers « lire » et « situer », le texte remplit la place qu'elle garde de son palier « écrire », et la
     vue Script la montre entière.
+  - Écart 4 (2026-12-17, demande de l'auteur) : **issues d'un test en colonne à droite**, pas sous la réponse comme
+    au board `Carte`. La carte passe à 500 px dès qu'une réponse porte un test (`textCardWidth`), réplique et texte
+    des réponses gardent la largeur de lecture d'une carte de 360 px ; la disposition et le routage des fils lisent
+    cette largeur (`textCardNodeSize`). Une carte sans test garde ses 360 px.
 - **Epic 19 (squelette)** : **remplacée**. Elle demandait un retour d'usage d'Epic 18 et la réversibilité. Réponse :
   le panneau de droite reste disponible **derrière un drapeau** pendant toute la tranche 2 ; il n'est retiré qu'en
   tranche 3, après un mois d'usage du Script et du Graphe sans recours au panneau (mesuré par un compteur d'ouverture).

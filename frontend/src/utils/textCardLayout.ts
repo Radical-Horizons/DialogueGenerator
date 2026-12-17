@@ -37,10 +37,19 @@ const CHOICE_CHARS_PER_LINE = 44
 const CHIP_ROW_PX = 29
 const CHIP_ROW_CHARS = 34
 const NEXT_FOOTER_PX = 28
-/** Issues d'un test (board `Graphe`) : 7 px sous la réponse, lignes de 18 px espacées de 3 px. */
-export const OUTCOME_LIST_MARGIN_PX = 7
+/** Issues d'un test : lignes de 18 px espacées de 3 px (board `Graphe`). */
 export const OUTCOME_ROW_PX = 18
 export const OUTCOME_GAP_PX = 3
+/**
+ * Colonne des issues, à droite du texte des réponses (demande de l'auteur du 2026-12-17, écart
+ * voulu au board `Carte` qui les empilait sous la réponse) : 12 px d'écart, 128 px de lignes
+ * (« 4 ISSUES · À ÉCRIRE » en mono 10 px). La première ligne d'issue (18 px) se centre sur la
+ * première ligne de la réponse (20 px).
+ */
+export const OUTCOME_COLUMN_GAP_PX = 12
+export const OUTCOME_COLUMN_CONTENT_PX = 128
+export const OUTCOME_COLUMN_PX = OUTCOME_COLUMN_GAP_PX + OUTCOME_COLUMN_CONTENT_PX
+export const OUTCOME_COLUMN_TOP_PX = 1
 /** « + Réponse » sous la liste ou sous « SUITE → » (board `Carte`, story 18.6 lot B). */
 export const ADD_CHOICE_ROW_PX = 30
 /** Pied d'une carte à valider (board `Carte`, zone 8) : 9 + 26 + 9 px et son filet. */
@@ -86,7 +95,8 @@ export function textCardChildPosition(params: {
   const count = Math.max(1, siblingHeights.length)
   const index = Math.min(Math.max(0, params.siblingIndex), count - 1)
   if (direction === 'TB') {
-    const step = TEXT_CARD_WIDTH + nodesep
+    // Largeur des frères inconnue ici : la plus grande, pour qu'aucun ne chevauche son voisin.
+    const step = TEXT_CARD_WIDTH + OUTCOME_COLUMN_PX + nodesep
     return {
       x: parent.position.x + (parentSize.width - TEXT_CARD_WIDTH) / 2 + (index - (count - 1) / 2) * step,
       y: parent.position.y + parentSize.height + ranksep,
@@ -179,12 +189,26 @@ export function estimateTextCardLineCount(line: string): number {
   )
 }
 
-/** Lignes d'issue sous une réponse testée : 4, ou une seule tant qu'aucune n'est écrite. */
-function outcomesHeight(choice: TextCardChoice): number {
+/** Colonne d'issues d'une réponse testée : 4 lignes, ou une seule tant qu'aucune n'est écrite. */
+function outcomeColumnHeight(choice: TextCardChoice): number {
   if (!choiceHasNonemptyTest(choice)) return 0
   const count = TEST_RESULT_EDGE_CONFIG.length
   const rows = countOpenTestOutcomes(choice) === count ? 1 : count
-  return OUTCOME_LIST_MARGIN_PX + rows * OUTCOME_ROW_PX + (rows - 1) * OUTCOME_GAP_PX
+  return OUTCOME_COLUMN_TOP_PX + rows * OUTCOME_ROW_PX + (rows - 1) * OUTCOME_GAP_PX
+}
+
+/** Une carte qui porte une réponse testée a sa colonne d'issues, donc sa largeur élargie. */
+export function textCardHasOutcomeColumn(node: Pick<Node, 'data'>): boolean {
+  const choices = ((node.data ?? {}) as { choices?: TextCardChoice[] }).choices ?? []
+  return choices.some((choice) => choiceHasNonemptyTest(choice))
+}
+
+/**
+ * Largeur d'une carte : 360 px, plus la colonne des issues dès qu'une réponse porte un test. Le
+ * texte (réplique et réponses) garde sa largeur de lecture, la colonne s'ajoute à droite.
+ */
+export function textCardWidth(node: Pick<Node, 'data'>): number {
+  return TEXT_CARD_WIDTH + (textCardHasOutcomeColumn(node) ? OUTCOME_COLUMN_PX : 0)
 }
 
 export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
@@ -196,13 +220,9 @@ export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
     // Toute réponse non vide porte une rangée : ses puces, puis « + » (story 20.9 lot A).
     const chips = [...textCardChips(choice), ...(displayedChoiceText(choice) ? [ADD_MECHANIC_CHIP] : [])]
     const chipRows = chips.length === 0 ? 0 : Math.ceil(chips.join('     ').length / CHIP_ROW_CHARS)
-    return (
-      total +
-      CHOICE_PADDING_PX +
-      wrappedLines(choice.text ?? '', CHOICE_CHARS_PER_LINE) * CHOICE_LINE_PX +
-      chipRows * CHIP_ROW_PX +
-      outcomesHeight(choice)
-    )
+    // Texte et puces à gauche, issues à droite depuis la première ligne : la plus haute des deux.
+    const textColumn = wrappedLines(choice.text ?? '', CHOICE_CHARS_PER_LINE) * CHOICE_LINE_PX + chipRows * CHIP_ROW_PX
+    return total + CHOICE_PADDING_PX + Math.max(textColumn, outcomeColumnHeight(choice))
   }, 0)
   return Math.ceil(
     HEADER_PX +
@@ -302,7 +322,7 @@ export function toTextCardEdges(edges: Edge[], options: { neutralOutcomes?: bool
 /** Boîte d'un nœud du canvas des cartes (fin, carte au palier « écrire »). */
 export function textCardNodeSize(node: Pick<Node, 'type' | 'data'>): { width: number; height: number } {
   if (node.type === 'endNode') return { width: 200, height: 80 }
-  return { width: TEXT_CARD_WIDTH, height: estimateTextCardHeight(node) }
+  return { width: textCardWidth(node), height: estimateTextCardHeight(node) }
 }
 
 /**

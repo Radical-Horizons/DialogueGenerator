@@ -9,7 +9,7 @@
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
-import { estimateTextCardHeight, TEXT_CARD_WIDTH } from '../../utils/textCardLayout'
+import { estimateTextCardHeight, textCardWidth } from '../../utils/textCardLayout'
 import { ZOOM_TIER_WRITE_MIN } from '../../utils/zoomTiers'
 
 /** Boîte de la carte dans le repère du graphe : mesurée si React Flow l'a rendue, estimée sinon. */
@@ -22,7 +22,7 @@ function cardBox(nodeId: string): { x: number; y: number; width: number; height:
   return {
     x: position.x,
     y: position.y,
-    width: rendered?.width ?? TEXT_CARD_WIDTH,
+    width: rendered?.width ?? textCardWidth(stored ?? { data: {} }),
     height: rendered?.height ?? estimateTextCardHeight(stored ?? { data: {} }),
   }
 }

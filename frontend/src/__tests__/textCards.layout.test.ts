@@ -26,8 +26,11 @@ import {
   SITUATE_TITLE_ROW_PX,
   situateTierLineCount,
   TEXT_CARD_PENDING_FOOTER_PX,
+  OUTCOME_COLUMN_PX,
   TEXT_CARD_WIDTH,
   textCardChildPosition,
+  textCardNodeSize,
+  textCardWidth,
   textCardsDirection,
   toTextCardEdges,
 } from '../utils/textCardLayout'
@@ -237,13 +240,71 @@ describe('cartes de texte — layout', () => {
     expect(height(many) - height({ text: 'Bien.' })).toBe(29)
   })
 
-  it('issues d’un test : 25 px tant que rien n’est écrit, 88 px pour les 4 lignes', () => {
-    const height = (outcomes: Record<string, string>) =>
-      estimateTextCardHeight({ data: { line: 'Oui.', choices: [{ text: 'Bien.', test: 'Force:12', ...outcomes }] } })
-    // Réponse simple sans puce 162, rangée de puces 29, puis 7 + 18 ou 7 + 4 × 18 + 3 × 3.
-    expect(height({})).toBe(162 + 29 + 25)
-    expect(height({ testFailureNode: 'END' })).toBe(162 + 29 + 25)
-    expect(height({ testSuccessNode: 'a' })).toBe(162 + 29 + 88)
+  it('issues d’un test, colonne à droite du texte : la réponse prend la plus haute des deux colonnes', () => {
+    const height = (outcomes: Record<string, string>, text = 'Bien.') =>
+      estimateTextCardHeight({ data: { line: 'Oui.', choices: [{ text, test: 'Force:12', ...outcomes }] } })
+    // Réponse simple sans puce 162 et sa rangée de puces 29 (texte + puces : 49,25 px).
+    // « 4 ISSUES · À ÉCRIRE » (1 + 18 px) tient à côté : aucune hauteur de plus.
+    expect(height({})).toBe(162 + 29)
+    expect(height({ testFailureNode: 'END' })).toBe(162 + 29)
+    // 4 lignes (1 + 4 × 18 + 3 × 3 = 82 px) dépassent texte et puces de 32,75 px.
+    expect(height({ testSuccessNode: 'a' })).toBe(Math.ceil(31 + 38 + 22.72 + 20 + 82 + ADD_CHOICE_ROW_PX))
+    // Une réponse longue (4 lignes + puces = 110 px) dépasse les issues : sa hauteur seule compte.
+    const long = 'Une réponse assez longue pour tenir sur quatre lignes de la carte, sans plus. '.repeat(2)
+    expect(height({ testSuccessNode: 'a' }, long)).toBe(
+      estimateTextCardHeight({ data: { line: 'Oui.', choices: [{ text: long, respectDelta: 0 }] } })
+    )
+  })
+
+  it('largeur : 360 px sans test, élargie de la colonne des issues dès qu’une réponse en porte un', () => {
+    const plain = { data: { line: 'Oui.', choices: [{ text: 'Bien.', targetNode: 'a' }] } }
+    const withTest = { data: { line: 'Oui.', choices: [{ text: 'Bien.', targetNode: 'a' }, { text: 'Forcer', test: 'Force:12' }] } }
+    expect(textCardWidth(plain)).toBe(TEXT_CARD_WIDTH)
+    expect(textCardWidth({ data: { line: 'Oui.' } })).toBe(TEXT_CARD_WIDTH)
+    expect(textCardWidth(withTest)).toBe(TEXT_CARD_WIDTH + OUTCOME_COLUMN_PX)
+    expect(textCardNodeSize({ type: 'dialogueNode', ...withTest }).width).toBe(TEXT_CARD_WIDTH + OUTCOME_COLUMN_PX)
+    // Un test vide n'est pas un test : pas de colonne.
+    expect(textCardWidth({ data: { choices: [{ text: 'Bien.', test: '  ' }] } })).toBe(TEXT_CARD_WIDTH)
+  })
+
+  it('disposition : une carte élargie par un test ne chevauche ni sa suite ni sa voisine', () => {
+    const { nodes, edges } = documentToGraph(
+      {
+        schemaVersion: '1.1.0',
+        nodes: [
+          {
+            id: 'START',
+            line: 's',
+            choices: [
+              { text: 'Forcer', test: 'Force:12', testSuccessNode: 'a', testFailureNode: 'b' },
+              { text: 'Partir', targetNode: 'c' },
+            ],
+          },
+          { id: 'a', line: 'a', choices: [{ text: 'Encore', test: 'Force:14', testSuccessNode: 'd' }] },
+          { id: 'b', line: 'b' },
+          { id: 'c', line: 'c' },
+          { id: 'd', line: 'd' },
+        ],
+      } as UnityDocument,
+      undefined
+    )
+    const laidOut = calculateTextCardLayout(nodes, edges, { spacingMode: 'normal' })
+    const boxes = laidOut
+      .filter((n) => n.type !== 'testNode')
+      .map((n) => ({ id: n.id, ...n.position, ...textCardNodeSize(n) }))
+    const at = (id: string) => boxes.find((box) => box.id === id)!
+    expect(at('START').width).toBe(TEXT_CARD_WIDTH + OUTCOME_COLUMN_PX)
+    expect(at('c').width).toBe(TEXT_CARD_WIDTH)
+    // La suite d'une carte élargie commence après son bord droit réel.
+    expect(at('a').x).toBeGreaterThan(at('START').x + at('START').width)
+    expect(at('d').x).toBeGreaterThan(at('a').x + at('a').width)
+    for (const a of boxes) {
+      for (const b of boxes) {
+        if (a === b) continue
+        const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+        expect(overlap, `${a.id} chevauche ${b.id}`).toBe(false)
+      }
+    }
   })
 
   it('carte atteinte par deux chemins : dans la colonne du plus court', () => {

@@ -15,7 +15,7 @@ import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { flushSceneDiagnostics } from '../store/sceneDiagnosticsStore'
-import { TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
+import { OUTCOME_COLUMN_PX, TEXT_CARD_DRAG_HANDLE_CLASS, TEXT_CARD_WIDTH } from '../utils/textCardLayout'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { toastManager } from '../components/shared/Toast'
 
@@ -126,9 +126,10 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
   })
 
-  it('palier écrire : 360 px, réplique bornée à 12 lignes avec « LIRE TOUT », réponses entières', () => {
+  it('palier écrire : 360 px et la colonne des issues, réplique bornée à 12 lignes avec « LIRE TOUT », réponses entières', () => {
     renderCard()
-    expect(card().style.width).toBe('360px')
+    // `baseData` porte une réponse testée : 360 + 140 px de colonne d'issues.
+    expect(card().style.width).toBe(`${TEXT_CARD_WIDTH + OUTCOME_COLUMN_PX}px`)
     // 12 lignes de 22,72 px (273 px) dans la boîte du champ (8 + 9 px, board `Carte`).
     expect(readBox().style.maxHeight).toBe('290px')
     expect(readBox().style.overflowY).toBe('hidden')
@@ -245,6 +246,44 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(screen.getByTestId('text-card-outcomes-empty')).toHaveTextContent('4 ISSUES · À ÉCRIRE')
       expect(rows()).toEqual([])
       expect(handleIds()).toEqual(['choice:c0'])
+    })
+
+    it('issues en colonne à droite du texte, la première sur la première ligne ; carte élargie seulement avec un test', () => {
+      const { unmount } = renderCard(false, {
+        ...baseData,
+        choices: [{ text: 'Avant', targetNode: 'n2' }, ...tested({ testSuccessNode: 'n3' }).choices],
+      })
+      expect(card().style.width).toBe(`${TEXT_CARD_WIDTH + OUTCOME_COLUMN_PX}px`)
+      const [plainRow, testedRow] = screen.getAllByTestId('text-card-choice')
+      // Trois colonnes sur chaque réponse : numéro, texte (largeur d'une carte de 360 px), issues.
+      for (const row of [plainRow, testedRow]) {
+        expect(row.style.gridTemplateColumns).toBe('22px minmax(0, 1fr) 131px')
+        expect(row.style.alignItems).toBe('start')
+      }
+      // La colonne est une cellule de la rangée, à côté du texte, pas sous lui.
+      const column = within(testedRow).getByTestId('text-card-outcome-column')
+      expect(column.parentElement).toBe(testedRow)
+      const textCell = within(testedRow).getByTestId('text-card-choice-text').parentElement!
+      expect(textCell.parentElement).toBe(testedRow)
+      expect(textCell.contains(column)).toBe(false)
+      expect(column.style.marginTop).toBe('1px')
+      expect(within(column).getAllByTestId('text-card-outcome')).toHaveLength(4)
+      expect(within(plainRow).queryByTestId('text-card-outcome-column')).toBeNull()
+      // La réplique garde sa largeur de lecture : la colonne lui est retirée à droite.
+      expect(screen.getByTestId('text-card-line').parentElement!.style.paddingRight).toBe(`${14 + OUTCOME_COLUMN_PX}px`)
+      unmount()
+
+      renderCard(false, { ...baseData, choices: [{ text: 'Avant', targetNode: 'n2' }] })
+      expect(card().style.width).toBe(`${TEXT_CARD_WIDTH}px`)
+      expect(screen.getByTestId('text-card-choice').style.gridTemplateColumns).toBe('22px minmax(0, 1fr)')
+      expect(screen.getByTestId('text-card-line').parentElement!.style.paddingRight).toBe('14px')
+    })
+
+    it('rien d’écrit : « 4 ISSUES · À ÉCRIRE » aussi dans la colonne de droite', () => {
+      renderCard(false, tested())
+      const column = screen.getByTestId('text-card-outcome-column')
+      expect(within(column).getByTestId('text-card-outcomes-empty')).toHaveTextContent('4 ISSUES · À ÉCRIRE')
+      expect(column.parentElement).toBe(screen.getByTestId('text-card-choice'))
     })
 
     it('test retiré : un seul port, aucune ligne d’issue, même si les champs traînent', () => {
