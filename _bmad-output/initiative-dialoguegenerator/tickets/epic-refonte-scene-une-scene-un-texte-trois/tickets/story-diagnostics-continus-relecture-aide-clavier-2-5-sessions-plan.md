@@ -3,7 +3,7 @@ title: 'Diagnostics continus, relecture, aide clavier'
 type: feature
 ticket: '14'
 created: '2026-12-16'
-status: in-review
+status: done
 baseline_revision: 'e09f1b1d35dedce7cb1835250f738cfde74fafa3'
 route: full
 route_source: auto
