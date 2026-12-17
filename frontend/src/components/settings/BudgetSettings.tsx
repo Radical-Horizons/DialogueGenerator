@@ -15,6 +15,7 @@ import {
   redesignMonoLabelStyle,
   redesignRadius,
   redesignSpacing,
+  redesignState,
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
@@ -166,7 +167,7 @@ export function BudgetSettings({ onBudgetUpdated, onSaveStateChange }: BudgetSet
           style={{
             padding: redesignSpacing.sm,
             marginBottom: redesignSpacing.md,
-            backgroundColor: 'rgba(255, 107, 107, 0.08)',
+            backgroundColor: redesignState.errorTint,
             border: `1px solid ${theme.state.error.color}`,
             borderRadius: redesignRadius.control,
             color: theme.state.error.color,

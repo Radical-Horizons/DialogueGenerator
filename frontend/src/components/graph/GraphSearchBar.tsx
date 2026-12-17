@@ -9,6 +9,7 @@ import { useGraphViewStore } from '../../store/graphViewStore'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { StyledSelect } from '../shared/StyledSelect'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 const SEARCH_DEBOUNCE_MS = 200
 
@@ -127,7 +128,7 @@ export function GraphSearchBar({ onClose, embedded = false }: GraphSearchBarProp
         background: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: 8,
-        boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+        boxShadow: `0 2px 8px ${redesignShadow.a30}`,
         maxWidth: '100%',
         boxSizing: 'border-box',
       }}

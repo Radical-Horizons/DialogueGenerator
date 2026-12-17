@@ -39,6 +39,8 @@ import {
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
+import { FOCUS_SLOT_BLOCK, useSceneFocusStore } from '../shell/useSceneFocus'
+import { scrollBehavior } from '../../../utils/appearance'
 import { ScriptBlock } from './ScriptBlock'
 import { ScriptSlot } from './ScriptSlot'
 import { useWriteSlotStore, type WriteSlotTarget } from '../../../store/writeSlotStore'
@@ -68,7 +70,12 @@ export interface ScriptViewProps {
   onOpenInGraph?: (nodeId: string) => void
   /** Ouvre le tiroir Lot (story 20.12 lot B) ; absent sans droit au tiroir. */
   onOpenLot?: () => void
+  /** Mode Focus (story 20.16) : fil masqué, blocs hors focus à 0,5. */
+  focusActive?: boolean
 }
+
+/** Opacité d'un bloc hors focus (board `Main`). */
+export const FOCUS_DIMMED_OPACITY = 0.5
 
 const scrollerStyle: CSSProperties = {
   flex: 1,
@@ -82,17 +89,26 @@ const scrollerStyle: CSSProperties = {
 /** Notes de relecture en marge du bloc dès cette largeur (board `Problemes`). */
 export const SCRIPT_REVIEW_MARGIN_QUERY = '(min-width: 1280px)'
 
+/** Mesure de lecture de l'apparence (story 20.16) plus les gouttières ; 640 px par défaut. */
 const columnStyle: CSSProperties = {
-  maxWidth: 680,
+  maxWidth: 'calc(var(--dg-reading-measure, 640px) + 40px)',
   boxSizing: 'border-box',
   margin: '0 auto',
   padding: '34px 20px 240px',
 }
 
-function scrollIntoView(element: HTMLElement | null | undefined) {
+function scrollIntoView(element: HTMLElement | null | undefined, block: ScrollLogicalPosition = 'start') {
   if (element && typeof element.scrollIntoView === 'function') {
-    element.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    // Mouvement réduit (story 20.16) : défilement instantané.
+    element.scrollIntoView({ block, behavior: scrollBehavior() })
   }
+}
+
+/** Bloc du Script qui contient `target` : id de réplique, la suite en cours, ou rien. */
+function focusBlockOf(target: EventTarget | null, slot: HTMLElement | null): string | null {
+  if (!(target instanceof Element)) return null
+  if (slot?.contains(target)) return FOCUS_SLOT_BLOCK
+  return target.closest('[data-block]')?.getAttribute('data-block') ?? null
 }
 
 export function ScriptView(props: ScriptViewProps) {
@@ -101,7 +117,15 @@ export function ScriptView(props: ScriptViewProps) {
   return <ScriptReadingView {...props} />
 }
 
-function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph, onOpenLot }: ScriptViewProps) {
+function ScriptReadingView({
+  sceneId,
+  tier,
+  crumbSlot,
+  threadSlot,
+  onOpenInGraph,
+  onOpenLot,
+  focusActive = false,
+}: ScriptViewProps) {
   const nodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const savedPath = useScriptPath(sceneId)
   const setPath = useScriptPathStore((s) => s.setPath)
@@ -325,6 +349,34 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
 
   const npcs = sheet.npcs
   const isEmpty = reading.blocks.length === 0
+
+  // Mode Focus : le bloc désigné (clic, focus clavier, sélection, emplacement ouvert) ; à défaut,
+  // la suite vide en cours, sinon la dernière réplique lue.
+  const chosenBlock = useSceneFocusStore((s) => s.block)
+  const lastBlockId = reading.blocks.length > 0 ? reading.blocks[reading.blocks.length - 1].node.id : null
+  const focusBlock = !focusActive
+    ? null
+    : chosenBlock !== null && (chosenBlock === FOCUS_SLOT_BLOCK ? ending.kind === 'slot' : reading.blocks.some((b) => b.node.id === chosenBlock))
+      ? chosenBlock
+      : ending.kind === 'slot'
+        ? FOCUS_SLOT_BLOCK
+        : lastBlockId
+  const markFocusBlock = useCallback(
+    (target: EventTarget | null) => {
+      if (!focusActive) return
+      const block = focusBlockOf(target, slotRef.current)
+      if (block) useSceneFocusStore.getState().setBlock(block)
+    },
+    [focusActive],
+  )
+  // Entrer en Focus amène la suite en cours au milieu, comme le board.
+  const wasFocusActive = useRef(focusActive)
+  useEffect(() => {
+    const entered = focusActive && !wasFocusActive.current
+    wasFocusActive.current = focusActive
+    if (entered && useSceneFocusStore.getState().block === null) scrollIntoView(slotRef.current, 'center')
+  }, [focusActive])
+  const showThread = !focusActive
   // Deux PNJ ou plus (board `Etats` 07) : une réponse dit qui parle ensuite.
   const speakerOf = useMemo(() => {
     if (npcs.length < 2) return undefined
@@ -354,6 +406,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
           crumbSlot,
         )}
       {threadSlot &&
+        showThread &&
         !threadInline &&
         !isEmpty &&
         createPortal(
@@ -375,7 +428,11 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
             if (moveScriptFocus(scrollerRef.current, event.target as Element, event.key)) event.preventDefault()
           }}
         >
-          <div style={columnStyle}>
+          <div
+            style={columnStyle}
+            onPointerDownCapture={(event) => markFocusBlock(event.target)}
+            onFocusCapture={(event) => markFocusBlock(event.target)}
+          >
             {isEmpty ? (
               <ScriptSlot
                 opening
@@ -400,6 +457,7 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
                   readOnly={readOnly}
                   speakerOf={speakerOf}
                   reviewMargin={reviewMargin}
+                  dimmed={focusBlock !== null && focusBlock !== block.node.id}
                   articleRef={(element) => {
                     if (element) blockRefs.current.set(block.node.id, element)
                     else blockRefs.current.delete(block.node.id)
@@ -408,7 +466,16 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
               ))
             )}
             {ending.kind === 'slot' && (
-              <div ref={slotRef} style={{ scrollMarginTop: 34 }}>
+              <div
+                ref={slotRef}
+                style={{
+                  scrollMarginTop: 34,
+                  ...(focusActive && {
+                    opacity: focusBlock === FOCUS_SLOT_BLOCK ? 1 : FOCUS_DIMMED_OPACITY,
+                    transition: 'opacity var(--dg-motion-base, 160ms) ease-out',
+                  }),
+                }}
+              >
                 {slotLotMark && (
                   <span
                     data-testid="script-slot-lot-mark"
@@ -453,8 +520,8 @@ function ScriptReadingView({ sceneId, tier, crumbSlot, threadSlot, onOpenInGraph
             )}
           </div>
         </div>
-        {threadInline && !isEmpty && <ScriptThreadAside entries={threadEntries} counters={counters} lotEntry={lotEntry} tabHint={tabHint} />}
-        {!threadInline && threadOpen && !isEmpty && (
+        {showThread && threadInline && !isEmpty && <ScriptThreadAside entries={threadEntries} counters={counters} lotEntry={lotEntry} tabHint={tabHint} />}
+        {showThread && !threadInline && threadOpen && !isEmpty && (
           <ScriptThreadPopover
             entries={threadEntries}
             counters={counters}

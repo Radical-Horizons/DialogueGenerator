@@ -4,6 +4,7 @@
 import { theme } from '../../theme'
 import type { GddNotionPreviewDatabaseResponse } from '../../api/gddNotionSync'
 import { buttonStyle } from './gddNotionSyncStyles'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface GddNotionSyncPreviewModalProps {
   previewForFile: string | null
@@ -29,7 +30,7 @@ export function GddNotionSyncPreviewModal({
         position: 'fixed',
         inset: 0,
         zIndex: 2150,
-        backgroundColor: 'rgba(0,0,0,0.65)',
+        backgroundColor: redesignBackdrop.a65,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -45,7 +46,7 @@ export function GddNotionSyncPreviewModal({
           padding: '1.25rem 1.5rem',
           backgroundColor: theme.background.elevated,
           border: `1px solid ${theme.border.primary}`,
-          boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+          boxShadow: `0 8px 32px ${redesignShadow.a35}`,
           display: 'flex',
           flexDirection: 'column',
           gap: '0.75rem',

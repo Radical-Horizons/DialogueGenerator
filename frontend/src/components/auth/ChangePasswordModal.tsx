@@ -9,6 +9,7 @@ import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { PasswordInput } from '../shared/PasswordInput'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface ChangePasswordModalProps {
   isOpen: boolean
@@ -103,7 +104,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
         position: 'fixed',
         inset: 0,
         zIndex: 2000,
-        background: 'rgba(0, 0, 0, 0.55)',
+        background: redesignBackdrop.a55,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -122,7 +123,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
           border: `1px solid ${theme.border.primary}`,
           borderRadius: 8,
           color: theme.text.primary,
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+          boxShadow: `0 8px 24px ${redesignShadow.a40}`,
         }}
       >
         <h2

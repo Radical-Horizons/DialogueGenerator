@@ -9,6 +9,7 @@ import {
 } from '../../utils/loreWarningUi'
 import { getLabelForType, isDocumentIdRepairable } from './validationPanelLabels'
 import { ValidationSeverityDot } from './ValidationSeverityDot'
+import { redesignHairline } from '../../theme/redesignTokens'
 
 const CONSOLIDATED_BULK_REPAIR_TYPES = new Set(['missing_display_name'])
 
@@ -24,7 +25,7 @@ function loreWarnBtnStyle(border: string, color: string): CSSProperties {
     padding: '0.15rem 0.4rem',
     borderRadius: 4,
     border: `1px solid ${border}`,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: redesignHairline.badge,
     color,
     cursor: 'pointer',
   }
@@ -44,7 +45,7 @@ function repairBtnStyle(): CSSProperties {
     padding: '0.2rem 0.45rem',
     borderRadius: '4px',
     border: `1px solid ${theme.state.error.border}`,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backgroundColor: redesignHairline.tintStrong,
     color: theme.state.error.color,
     cursor: 'pointer',
     flexShrink: 0,
@@ -74,7 +75,7 @@ export function ValidationErrorsByType({
                 marginBottom: '0.75rem',
                 padding: '0.3rem 0.5rem',
                 borderRadius: '4px',
-                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                backgroundColor: redesignHairline.tint,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.5rem',
@@ -139,8 +140,8 @@ export function ValidationErrorsByType({
                 padding: '0.3rem 0.5rem',
                 borderRadius: '4px',
                 cursor: err.node_id ? 'pointer' : 'default',
-                backgroundColor: err.node_id ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-                transition: 'background-color 0.2s',
+                backgroundColor: err.node_id ? redesignHairline.tint : 'transparent',
+                transition: 'background-color var(--dg-motion-base, 160ms)',
                 marginLeft: '1.5rem',
                 display: 'flex',
                 alignItems: 'center',
@@ -148,10 +149,10 @@ export function ValidationErrorsByType({
                 flexWrap: 'wrap',
               }}
               onMouseEnter={(e) => {
-                if (err.node_id) e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.2)'
+                if (err.node_id) e.currentTarget.style.backgroundColor = redesignHairline.tintHover
               }}
               onMouseLeave={(e) => {
-                if (err.node_id) e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)'
+                if (err.node_id) e.currentTarget.style.backgroundColor = redesignHairline.tint
               }}
             >
               {LORE_BADGE_TYPES.has(type) ? (
@@ -189,7 +190,7 @@ export function ValidationErrorsByType({
                     padding: '0.2rem 0.45rem',
                     borderRadius: '4px',
                     border: `1px solid ${theme.state.error.border}`,
-                    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                    backgroundColor: redesignHairline.tintStrong,
                     color: theme.state.error.color,
                     cursor: 'pointer',
                     flexShrink: 0,
@@ -309,17 +310,17 @@ export function ValidationWarningsByType({
                   borderRadius: '4px',
                   cursor: isCycle || warn.node_id ? 'pointer' : 'default',
                   backgroundColor:
-                    isCycle || warn.node_id ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
-                  transition: 'background-color 0.2s',
+                    isCycle || warn.node_id ? redesignHairline.tint : 'transparent',
+                  transition: 'background-color var(--dg-motion-base, 160ms)',
                   marginLeft: '1.5rem',
                 }}
                 onMouseEnter={(e) => {
                   if (isCycle || warn.node_id)
-                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.2)'
+                    e.currentTarget.style.backgroundColor = redesignHairline.tintHover
                 }}
                 onMouseLeave={(e) => {
                   if (isCycle || warn.node_id)
-                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)'
+                    e.currentTarget.style.backgroundColor = redesignHairline.tint
                 }}
                 title={isCycle ? 'Cliquer pour zoomer sur les nœuds du cycle' : undefined}
               >

@@ -15,6 +15,7 @@ import type { Preset, PresetConfiguration } from '../../types/preset';
 import type { Template, TemplateConfiguration, PrebuiltTemplate, TemplateSuggestion, TemplateSuggestionRequest } from '../../types/template';
 import { theme } from '../../theme';
 import {
+  redesignBackdrop,
   redesignRadius,
 } from '../../theme/redesignTokens';
 import { generationPanelChrome } from '../../theme/responsiveChrome';
@@ -660,7 +661,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            backgroundColor: redesignBackdrop.a70,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -704,7 +705,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
                   backgroundColor: theme.state.error.color,
                   border: 'none',
                   borderRadius: '4px',
-                  color: 'white',
+                  color: theme.button.primary.color,
                   cursor: 'pointer',
                 }}
               >

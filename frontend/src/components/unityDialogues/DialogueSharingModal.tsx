@@ -7,6 +7,7 @@ import * as dialogueSharesAPI from '../../api/dialogueShares'
 import type { DialogueShare } from '../../api/dialogueShares'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface DialogueSharingModalProps {
   documentId: string
@@ -110,7 +111,7 @@ export function DialogueSharingModal({
         position: 'fixed',
         inset: 0,
         zIndex: 1000,
-        backgroundColor: 'rgba(0, 0, 0, 0.45)',
+        backgroundColor: redesignBackdrop.a45,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -127,7 +128,7 @@ export function DialogueSharingModal({
           color: theme.text.primary,
           borderRadius: 8,
           padding: '1.25rem',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+          boxShadow: `0 8px 24px ${redesignShadow.a25}`,
           border: `1px solid ${theme.border.primary}`,
         }}
       >

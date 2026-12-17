@@ -4,7 +4,7 @@
 import React, { useEffect } from 'react'
 import { theme } from '../../theme'
 import { generationPanelChrome, modalTypography } from '../../theme/responsiveChrome'
-import { redesignRadius } from '../../theme/redesignTokens'
+import { redesignBackdrop, redesignRadius } from '../../theme/redesignTokens'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import type { PrebuiltTemplate } from '../../types/template'
@@ -63,7 +63,7 @@ export function PrebuiltTemplateModal({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        backgroundColor: redesignBackdrop.a70,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

@@ -7,6 +7,7 @@ import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { GenerationLoaderContent } from './GenerationLoaderContent'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface DropChoiceModalProps {
   isOpen: boolean
@@ -38,7 +39,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: redesignBackdrop.a50,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -56,7 +57,7 @@ export const DropChoiceModal = memo(function DropChoiceModal({
           padding: isNarrow ? '0.9rem 1rem' : '1.25rem 1.5rem',
           maxWidth: 360,
           width: '90%',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
+          boxShadow: `0 4px 20px ${redesignShadow.a30}`,
           border: `1px solid ${theme.border.primary}`,
         }}
         onClick={(e) => e.stopPropagation()}

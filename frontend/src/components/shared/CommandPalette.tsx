@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import {
+  redesignBackdrop,
   redesignControl,
   redesignFont,
   redesignHairline,
@@ -21,6 +22,7 @@ import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { useContextStore } from '../../store/contextStore'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { scrollBehavior } from '../../utils/appearance'
 
 export interface CommandPaletteProps {
   isOpen: boolean
@@ -229,7 +231,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
     if (listRef.current && filteredItems.length > 0) {
       const itemElement = listRef.current.querySelector(`[data-item-index="${highlightedIndex}"]`)
       if (itemElement) {
-        itemElement.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+        itemElement.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
       }
     }
   }, [highlightedIndex, filteredItems.length])
@@ -254,7 +256,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: redesignBackdrop.a50,
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'center',

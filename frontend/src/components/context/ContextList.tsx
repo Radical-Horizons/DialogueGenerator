@@ -328,7 +328,7 @@ export function ContextList({
                     alignItems: 'flex-start',
                     gap: '0.5rem',
                     position: 'relative',
-                    transition: 'background-color 0.15s ease, opacity 0.15s ease',
+                    transition: 'background-color var(--dg-motion-fast, 100ms) ease, opacity var(--dg-motion-fast, 100ms) ease',
                   }}
                   onClick={() => onItemClick(item.name, item.entityTab)}
                   onMouseEnter={(e) => {

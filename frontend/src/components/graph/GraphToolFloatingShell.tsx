@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { GRAPH_TOOL_FLOATING_PANEL_Z_INDEX } from './graphToolbarConstants'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 const POS_PREFIX = 'graph-tool-float-pos:'
 
@@ -232,7 +233,7 @@ export function GraphToolFloatingShell({
         backgroundColor: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: 8,
-        boxShadow: '0 8px 28px rgba(0, 0, 0, 0.45)',
+        boxShadow: `0 8px 28px ${redesignShadow.a45}`,
         color: theme.text.primary,
         ...containerStyle,
       }}

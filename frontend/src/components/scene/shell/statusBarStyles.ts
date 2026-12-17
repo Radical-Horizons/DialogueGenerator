@@ -3,10 +3,10 @@
  */
 import type { CSSProperties } from 'react'
 import { theme } from '../../../theme'
-import { redesignFont, redesignText } from '../../../theme/redesignTokens'
+import { redesignFont, redesignShadow, redesignText } from '../../../theme/redesignTokens'
 
 /** Ombre du popover du board `Problemes`. */
-export const STATUS_POPOVER_SHADOW = '0 18px 48px rgba(0,0,0,0.5), 0 2px 6px rgba(0,0,0,0.3)'
+export const STATUS_POPOVER_SHADOW = `0 18px 48px ${redesignShadow.a50}, 0 2px 6px ${redesignShadow.a30}`
 
 /** Couleurs d'état des boards (erreur, en attente, validé). */
 export const statusColors = {

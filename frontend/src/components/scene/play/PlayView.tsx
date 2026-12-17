@@ -102,8 +102,9 @@ const scrollerStyle: CSSProperties = {
   maskImage: 'linear-gradient(to bottom, transparent 0, #000 24px)',
 }
 
+/** Mesure de lecture de l'apparence (story 20.16) : 740 px par défaut, comme avant. */
 const columnStyle: CSSProperties = {
-  maxWidth: 740,
+  maxWidth: 'calc(var(--dg-reading-measure, 640px) + 100px)',
   boxSizing: 'border-box',
   margin: '0 auto',
   padding: '34px 20px',

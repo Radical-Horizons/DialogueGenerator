@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react'
 import type { GddNotionSyncProgressResponse } from '../../api/gddNotionSync'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
-import { redesignText } from '../../theme/redesignTokens'
+import { redesignBackdrop, redesignShadow, redesignText } from '../../theme/redesignTokens'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 
@@ -236,7 +236,7 @@ const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
   zIndex: 2000,
-  backgroundColor: 'rgba(0,0,0,0.65)',
+  backgroundColor: redesignBackdrop.a65,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -250,7 +250,7 @@ const cardStyle: CSSProperties = {
   padding: '1.25rem 1.5rem',
   backgroundColor: theme.background.elevated,
   border: `1px solid ${theme.border.primary}`,
-  boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
+  boxShadow: `0 8px 32px ${redesignShadow.a35}`,
 }
 
 const dlStyle: CSSProperties = {
@@ -282,5 +282,5 @@ const fillStyle: CSSProperties = {
   height: '100%',
   backgroundColor: theme.border.focus,
   borderRadius: '4px',
-  transition: 'width 0.2s ease-out',
+  transition: 'width var(--dg-motion-base, 160ms) ease-out',
 }

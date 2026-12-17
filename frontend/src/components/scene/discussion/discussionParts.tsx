@@ -19,6 +19,7 @@ import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { CONTEXT_DRAWER_WIDTH, DRAWER_SHADOW, monoCaps } from '../shell/contextDrawerStyles'
 import { DISCUSSION_LABELS as L, RAISED, dollarsLabel, messageTimeLabel } from './discussionLabels'
 import { useModelLabel } from './useModelLabel'
+import { theme } from '../../../theme'
 
 const PULSE = 'dg-discussion-pulse'
 
@@ -559,7 +560,7 @@ export function QuestionComposer({
             border: 'none',
             borderRadius: 6,
             background: fieldLocked ? redesignSurface.nodeHeader : redesignAccent.fill,
-            color: fieldLocked ? redesignText.muted : '#ffffff',
+            color: fieldLocked ? redesignText.muted : theme.button.primary.color,
             fontFamily: 'inherit',
             fontSize: '13px',
             fontWeight: 600,
@@ -573,7 +574,7 @@ export function QuestionComposer({
               fontSize: '10px',
               fontWeight: 400,
               letterSpacing: '0.05em',
-              color: fieldLocked ? redesignText.label : '#ffffff',
+              color: fieldLocked ? redesignText.label : theme.button.primary.color,
             }}
           >
             {L.shortcut}

@@ -5,9 +5,9 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #17171b;
+  color-scheme: var(--dg-ui-color-scheme, dark);
+  color: var(--dg-ui-text-default);
+  background-color: var(--dg-ui-background-primary);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -41,11 +41,11 @@ html {
 
 a {
   font-weight: 500;
-  color: #8fb0ff;
+  color: var(--dg-ui-link);
   text-decoration: inherit;
 }
 a:hover {
-  color: #a9c3ff;
+  color: var(--dg-ui-link-hover);
 }
 
 body {
@@ -53,23 +53,23 @@ body {
   padding: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #17171b;
-  color: rgba(255, 255, 255, 0.87);
+  background-color: var(--dg-ui-background-primary);
+  color: var(--dg-ui-text-default);
   line-height: 1.55;
 }
 
 h1 {
   font-size: 3.2em;
   line-height: 1.1;
-  color: rgba(255, 255, 255, 0.87);
+  color: var(--dg-ui-text-default);
 }
 
 h2, h3, h4, h5, h6 {
-  color: rgba(255, 255, 255, 0.87);
+  color: var(--dg-ui-text-default);
 }
 
 label {
-  color: rgba(255, 255, 255, 0.87);
+  color: var(--dg-ui-text-default);
   display: block;
   margin-bottom: 0.5rem;
 }
@@ -81,9 +81,9 @@ input[type="email"],
 textarea,
 select {
   /* Valeurs de theme.input : fond un cran au-dessus de la page, cadre à 3:1 (WCAG 1.4.11). */
-  background-color: #1c1c22;
-  border: 1px solid #6a6a78;
-  color: rgba(255, 255, 255, 0.87);
+  background-color: var(--dg-ui-input-background);
+  border: 1px solid var(--dg-ui-input-border);
+  color: var(--dg-ui-input-color);
   border-radius: 6px;
   padding: 0.55rem 0.65rem;
   font-family: inherit;
@@ -98,8 +98,8 @@ input[type="email"]:focus,
 textarea:focus,
 select:focus {
   outline: none;
-  border-color: #4f7fff;
-  box-shadow: 0 0 0 2px rgba(79, 127, 255, 0.25);
+  border-color: var(--dg-ui-input-focus-border);
+  box-shadow: 0 0 0 2px var(--dg-ui-input-focus-outline);
 }
 
 /*
@@ -109,19 +109,19 @@ select:focus {
  */
 button {
   border-radius: 6px;
-  border: 1px solid #2e2e36;
+  border: 1px solid var(--dg-ui-button-default-border);
   padding: 0.5em 1em;
   font-size: 0.9375em;
   font-weight: 500;
   font-family: inherit;
   background-color: transparent;
-  color: rgba(255, 255, 255, 0.87);
+  color: var(--dg-ui-text-default);
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.03);
-  border-color: #3d3d46;
+  background-color: var(--dg-ui-button-default-hover-background);
+  border-color: var(--dg-ui-button-default-hover-border);
 }
 
 button:disabled {
@@ -341,11 +341,11 @@ button.context-gdd-tab:focus-visible {
 /* React Flow: sélection multiple type Photoshop (pointillés blancs, sans fond) */
 .react-flow {
   --xy-selection-background-color-default: transparent;
-  --xy-selection-border-default: 2px dashed rgba(255, 255, 255, 0.9);
+  --xy-selection-border-default: 2px dashed var(--dg-ui-flow-selection);
 }
 .react-flow .react-flow__selection {
   background: transparent !important;
-  border: 2px dashed rgba(255, 255, 255, 0.9) !important;
+  border: 2px dashed var(--dg-ui-flow-selection) !important;
 }
 
 /**
@@ -358,5 +358,5 @@ button.context-gdd-tab:focus-visible {
  */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: var(--dg-ui-scrollbar-thumb) transparent;
 }

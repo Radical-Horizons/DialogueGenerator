@@ -40,12 +40,14 @@ import {
 import { Badge } from '../../shared'
 import {
   redesignAccent,
+  redesignCategory,
   redesignControl,
   redesignFont,
   redesignHairline,
   redesignNodeBorder,
   redesignNodeShadow,
   redesignRadius,
+  redesignShadow,
   redesignSurface,
   redesignText as redesignTextTokens,
 } from '../../../theme/redesignTokens'
@@ -107,7 +109,7 @@ const PENDING_ACTIONS_ROW_HEIGHT_PX = 44
  * Anneau d'un handle de choix porteur d'effets. Violet hors palette d'état : il ne signale ni
  * une erreur ni le lore, seulement la présence d'effets sur ce choix.
  */
-const CHOICE_EFFECTS_RING_COLOR = '#9B59B6'
+const CHOICE_EFFECTS_RING_COLOR = redesignCategory.effects
 
 /**
  * Pastille du locuteur : palette catégorielle, volontairement hors des tokens d'état — un
@@ -116,13 +118,13 @@ const CHOICE_EFFECTS_RING_COLOR = '#9B59B6'
  */
 const SPEAKER_DOT_PALETTE = [
   redesignTextTokens.secondary,
-  '#9013FE',
-  '#F5A623',
-  '#E74C3C',
-  '#27AE60',
-  '#16A085',
-  '#8E44AD',
-  '#D35400',
+  redesignCategory.violet,
+  redesignCategory.amber,
+  redesignCategory.red,
+  redesignCategory.green,
+  redesignCategory.teal,
+  redesignCategory.purple,
+  redesignCategory.orange,
 ] as const
 
 /** Pastille de compteur (erreurs, avertissements) dans l'en-tête. */
@@ -417,13 +419,13 @@ export const DialogueNode = memo(function DialogueNode({
         boxShadow: selected
           ? `0 0 0 3px ${redesignAccent.ring}, ${redesignNodeShadow}`
           : isHighlighted
-          ? '0 0 0 3px rgba(116, 192, 252, 0.5)'
+          ? `0 0 0 3px ${redesignNodeBorder.selectedRing}`
           : isAccepted
             ? redesignNodeShadow
             : theme.shadow.card,
         overflow: 'visible',
         position: 'relative',
-        transition: 'all 0.2s ease',
+        transition: 'all var(--dg-motion-base, 160ms) ease',
         display: 'flex',
         flexDirection: 'column',
         opacity: showNodeDim ? 0.52 : 1,
@@ -443,7 +445,7 @@ export const DialogueNode = memo(function DialogueNode({
           background: data.incomingEdgeColor ?? EDGE_NEUTRAL_COLOR,
           width: 12,
           height: 12,
-          border: '2px solid white',
+          border: `2px solid ${theme.border.handleRing}`,
         }}
       />
       
@@ -515,7 +517,7 @@ export const DialogueNode = memo(function DialogueNode({
               padding: '1px 5px',
               borderRadius: 4,
               flexShrink: 0,
-              backgroundColor: theme.state.warning.background ?? 'rgba(255, 193, 7, 0.25)',
+              backgroundColor: theme.state.warning.background,
               color: theme.state.warning.color,
               border: `1px solid ${theme.state.warning.color}`,
             }}
@@ -551,7 +553,7 @@ export const DialogueNode = memo(function DialogueNode({
                   : validationHighlightKind === 'lore'
                     ? theme.state.lore.border
                     : theme.state.error.border,
-              color: 'white',
+              color: theme.button.primary.color,
             }}
           >
             {errors.length}
@@ -564,7 +566,7 @@ export const DialogueNode = memo(function DialogueNode({
             style={{
               ...nodeCountBadgeStyle,
               backgroundColor: topologyStyle?.border ?? theme.state.warning.color,
-              color: 'black',
+              color: theme.text.onWarning,
             }}
           >
             {warnings.length}
@@ -689,7 +691,7 @@ export const DialogueNode = memo(function DialogueNode({
             color: theme.text.primary,
             padding: '6px 8px',
             borderRadius: 8,
-            boxShadow: '0 6px 16px rgba(0, 0, 0, 0.35)',
+            boxShadow: `0 6px 16px ${redesignShadow.a35}`,
             fontSize: '0.75rem',
             maxWidth: 260,
             lineHeight: 1.25,
@@ -804,7 +806,7 @@ export const DialogueNode = memo(function DialogueNode({
                 background: CHOICE_EDGE_COLOR,
                 width: 10,
                 height: 10,
-                border: '2px solid white',
+                border: `2px solid ${theme.border.handleRing}`,
                 borderRadius: '50%',
                 left: `${leftPercent}%`,
                 bottom: 10,
@@ -829,7 +831,7 @@ export const DialogueNode = memo(function DialogueNode({
             background: NEXT_EDGE_COLOR,
             width: 12,
             height: 12,
-            border: '2px solid white',
+            border: `2px solid ${theme.border.handleRing}`,
           }}
         />
       )}

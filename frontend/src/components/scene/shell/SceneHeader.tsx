@@ -29,6 +29,8 @@ export interface SceneHeaderProps {
   binderButtonRef?: RefObject<HTMLButtonElement>
   /** Sous 768 px. */
   compact?: boolean
+  /** Mode Focus (story 20.16) : l'en-tête reste là, atténué à 0,4. */
+  dimmed?: boolean
 }
 
 function SearchIcon() {
@@ -118,6 +120,7 @@ export function SceneHeader({
   binderOpen = false,
   binderButtonRef,
   compact = false,
+  dimmed = false,
 }: SceneHeaderProps) {
   // Sous 1024 px, le bouton « Classeur » prend la place : la marque s'efface, le fil se raccourcit.
   const shortCrumb = Boolean(onOpenBinder)
@@ -136,6 +139,8 @@ export function SceneHeader({
         gap: compact ? 9 : 20,
         padding: compact ? '0 14px' : '0 20px',
         borderBottom: `1px solid ${redesignHairline.standard}`,
+        opacity: dimmed ? 0.4 : 1,
+        transition: 'opacity var(--dg-motion-slow, 240ms) ease-out',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 9 : 20, minWidth: 0, overflow: 'hidden' }}>

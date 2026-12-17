@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { theme } from '../../theme'
 import {
+  redesignBackdrop,
   redesignHairline,
   redesignRadius,
   redesignSpacing,
@@ -100,7 +101,7 @@ export function ConfirmDialog({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        backgroundColor: redesignBackdrop.a50,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

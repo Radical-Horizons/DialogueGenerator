@@ -8,6 +8,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DialogueCostBreakdown } from './DialogueCostBreakdown'
 import type { DialogueCostResponse } from '../../api/llmUsage'
+import { theme } from '../../theme'
 
 vi.mock('../../api/llmUsage', () => ({
   getDialogueCosts: vi.fn(),
@@ -191,8 +192,7 @@ describe('DialogueCostBreakdown', () => {
     await waitFor(() => screen.getAllByTestId(/^dcb-bar-/))
 
     const bar = screen.getByTestId('dcb-bar-0').querySelector('[role="button"]')!
-    // theme.state.error.color (#ff6b6b)
-    expect((bar as HTMLElement).style.background).toBe('rgb(255, 107, 107)')
+    expect((bar as HTMLElement).style.background).toBe(theme.state.error.color)
   })
 
   it('affiche la couleur « validé » du système pour un coût < 0,01 €', async () => {
@@ -219,8 +219,7 @@ describe('DialogueCostBreakdown', () => {
     await waitFor(() => screen.getAllByTestId(/^dcb-bar-/))
 
     const bar = screen.getByTestId('dcb-bar-0').querySelector('[role="button"]')!
-    // theme.state.accepted.border (#27ae60)
-    expect((bar as HTMLElement).style.background).toBe('rgb(39, 174, 96)')
+    expect((bar as HTMLElement).style.background).toBe(theme.state.accepted.border)
   })
 
   it('affiche les montants en euros au format français, sans emoji', async () => {

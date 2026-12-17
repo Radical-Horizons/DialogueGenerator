@@ -55,6 +55,7 @@ import {
   type SceneCastEntry,
   type SceneMetaTone,
 } from './sceneHomeModel'
+import { theme } from '../../../theme'
 
 export const SCENE_HOME_EMPTY_TITLE = "Aucune scène pour l'instant."
 export const SCENE_HOME_EMPTY_TEXT =
@@ -140,7 +141,7 @@ function NewSceneButton({ onClick, creating }: { onClick: () => void; creating: 
         border: 'none',
         borderRadius: 6,
         background: redesignAccent.fill,
-        color: '#ffffff',
+        color: theme.button.primary.color,
         fontFamily: 'inherit',
         fontSize: '13px',
         fontWeight: 600,
@@ -374,7 +375,7 @@ function SceneCheckbox({
           borderRadius: 4,
           border: `1px solid ${checked ? redesignAccent.fill : redesignControl.border}`,
           background: checked ? redesignAccent.fill : 'transparent',
-          color: '#ffffff',
+          color: theme.button.primary.color,
           fontSize: '11px',
           lineHeight: 1,
           pointerEvents: 'none',

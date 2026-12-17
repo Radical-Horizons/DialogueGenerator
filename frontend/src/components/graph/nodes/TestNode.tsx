@@ -22,6 +22,7 @@ import {
   redesignHairline,
   redesignNodeBorder,
   redesignRadius,
+  redesignShadow,
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
@@ -156,11 +157,11 @@ export const TestNode = memo(function TestNode({
         boxShadow: selected
           ? `0 0 0 3px ${redesignAccent.ring}`
           : isHighlighted
-          ? '0 0 0 3px rgba(116, 192, 252, 0.5)'
+          ? `0 0 0 3px ${redesignNodeBorder.selectedRing}`
           : 'none',
         overflow: 'visible',
         position: 'relative',
-        transition: 'all 0.2s ease',
+        transition: 'all var(--dg-motion-base, 160ms) ease',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -178,7 +179,7 @@ export const TestNode = memo(function TestNode({
                 : validationHighlightKind === 'lore'
                   ? theme.state.lore.border
                   : theme.state.error.border,
-            color: 'white',
+            color: theme.button.primary.color,
             borderRadius: '50%',
             width: 20,
             height: 20,
@@ -188,7 +189,7 @@ export const TestNode = memo(function TestNode({
             fontSize: '0.75rem',
             fontWeight: 'bold',
             zIndex: 10,
-            boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+            boxShadow: `0 2px 4px ${redesignShadow.a30}`,
           }}
           title={errors.map((e) => e.message).join('\n')}
         >
@@ -204,7 +205,7 @@ export const TestNode = memo(function TestNode({
             top: 4,
             right: 4,
             backgroundColor: theme.state.warning.color,
-            color: 'black',
+            color: theme.text.onWarning,
             borderRadius: '50%',
             width: 20,
             height: 20,
@@ -214,7 +215,7 @@ export const TestNode = memo(function TestNode({
             fontSize: '0.75rem',
             fontWeight: 'bold',
             zIndex: 10,
-            boxShadow: '0 2px 4px rgba(0, 0, 0, 0.3)',
+            boxShadow: `0 2px 4px ${redesignShadow.a30}`,
           }}
           title={warnings.map((w) => w.message).join('\n')}
         >
@@ -230,7 +231,7 @@ export const TestNode = memo(function TestNode({
           background: data.incomingEdgeColor ?? EDGE_NEUTRAL_COLOR,
           width: 12,
           height: 12,
-          border: '2px solid white',
+          border: `2px solid ${theme.border.handleRing}`,
           top: -1,
         }}
       />
@@ -308,7 +309,7 @@ export const TestNode = memo(function TestNode({
           background: TEST_RESULT_EDGE_CONFIG[0].color,
           width: 12,
           height: 12,
-          border: '2px solid white',
+          border: `2px solid ${theme.border.handleRing}`,
           left: '12.5%',
           bottom: 2, // Positionné légèrement à l'intérieur pour être complètement visible
         }}
@@ -322,7 +323,7 @@ export const TestNode = memo(function TestNode({
           background: TEST_RESULT_EDGE_CONFIG[1].color,
           width: 12,
           height: 12,
-          border: '2px solid white',
+          border: `2px solid ${theme.border.handleRing}`,
           left: '37.5%',
           bottom: 2, // Positionné légèrement à l'intérieur pour être complètement visible
         }}
@@ -336,7 +337,7 @@ export const TestNode = memo(function TestNode({
           background: TEST_RESULT_EDGE_CONFIG[2].color,
           width: 12,
           height: 12,
-          border: '2px solid white',
+          border: `2px solid ${theme.border.handleRing}`,
           left: '62.5%',
           bottom: 2, // Positionné légèrement à l'intérieur pour être complètement visible
         }}
@@ -350,7 +351,7 @@ export const TestNode = memo(function TestNode({
           background: TEST_RESULT_EDGE_CONFIG[3].color,
           width: 12,
           height: 12,
-          border: '2px solid white',
+          border: `2px solid ${theme.border.handleRing}`,
           left: '87.5%',
           bottom: 2, // Positionné légèrement à l'intérieur pour être complètement visible
         }}

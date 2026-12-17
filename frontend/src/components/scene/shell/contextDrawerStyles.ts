@@ -3,10 +3,12 @@
  */
 import type { CSSProperties } from 'react'
 import {
+  redesignAccent,
   redesignControl,
   redesignFont,
   redesignHairline,
   redesignRadius,
+  redesignShadow,
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
@@ -16,14 +18,14 @@ export const CONTEXT_DRAWER_WIDTH = 380
 
 /** Rampe de la barre de répartition, une teinte par section dans l'ordre du board. */
 export const SECTION_RAMP = [
-  'rgba(143,176,255,1)',
-  'rgba(143,176,255,0.72)',
-  'rgba(143,176,255,0.48)',
-  'rgba(143,176,255,0.32)',
-  'rgba(143,176,255,0.2)',
+  redesignAccent.ramp1,
+  redesignAccent.ramp2,
+  redesignAccent.ramp3,
+  redesignAccent.ramp4,
+  redesignAccent.ramp5,
 ] as const
 
-export const DRAWER_SHADOW = '-24px 0 48px rgba(0,0,0,0.45), -1px 0 0 rgba(0,0,0,0.3)'
+export const DRAWER_SHADOW = `-24px 0 48px ${redesignShadow.a45}, -1px 0 0 ${redesignShadow.a30}`
 
 export const monoCaps = (fontSize = 10, letterSpacing = '0.1em', color: string = redesignText.muted): CSSProperties => ({
   fontFamily: redesignFont.mono,

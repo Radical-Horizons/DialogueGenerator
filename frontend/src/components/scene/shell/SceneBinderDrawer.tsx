@@ -5,7 +5,7 @@
  * le reste de l'enveloppe est `inert` pendant ce temps.
  */
 import { useRef, type ReactNode, type RefObject } from 'react'
-import { redesignHairline, redesignSurface } from '../../../theme/redesignTokens'
+import { redesignBackdrop, redesignHairline, redesignSurface } from '../../../theme/redesignTokens'
 import { useModalDrawer } from './useModalDrawer'
 
 export interface SceneBinderDrawerProps {
@@ -29,7 +29,7 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
         data-testid="scene-binder-scrim"
         aria-hidden="true"
         onClick={() => onCloseRef.current()}
-        style={{ position: 'absolute', inset: 0, background: 'rgba(0, 0, 0, 0.55)' }}
+        style={{ position: 'absolute', inset: 0, background: redesignBackdrop.a55 }}
       />
       <div
         ref={panelRef}

@@ -39,6 +39,7 @@ import {
   type LotAnchor,
   type LotParentRow,
 } from './sceneLotModel'
+import { theme } from '../../../theme'
 
 export const LOT_DRAWER_ID = 'lot'
 const LOT_DRAWER_WIDTH = 380
@@ -87,7 +88,7 @@ const fillButton: CSSProperties = {
   border: 'none',
   borderRadius: 6,
   background: redesignAccent.fill,
-  color: '#ffffff',
+  color: theme.button.primary.color,
   fontFamily: redesignFont.sans,
   fontSize: '13.5px',
   fontWeight: 600,

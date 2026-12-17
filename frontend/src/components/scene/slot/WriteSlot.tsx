@@ -49,6 +49,7 @@ import { monoText, writeLabel } from '../script/scriptModel'
 import { keyHint, secondaryButton } from './slotStyles'
 import { useOpeningEstimate, useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
 import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
+import { theme } from '../../../theme'
 
 export type WriteSlotVariant = 'script' | 'card'
 
@@ -458,7 +459,7 @@ function RestBody({
   reason: string | null
 }) {
   const card = variant === 'card'
-  const caretHeight = card ? 16 : 19
+  const caretHeight = card ? 16 : '1em'
   return (
     <>
       {!group && (
@@ -474,8 +475,8 @@ function RestBody({
             padding: 0,
             margin: 0,
             fontFamily: redesignFont.serif,
-            fontSize: card ? '15.5px' : '19px',
-            lineHeight: card ? 1.4 : 1.6,
+            fontSize: card ? '15.5px' : 'var(--dg-reading-size, 19px)',
+            lineHeight: card ? 1.4 : 'var(--dg-reading-line, 1.6)',
             color: redesignText.muted,
             cursor: 'text',
           }}
@@ -554,7 +555,7 @@ function RestBody({
                   border: 'none',
                   borderRadius: 6,
                   background: generateDisabled ? redesignSurface.nodeHeader : redesignAccent.fill,
-                  color: generateDisabled ? redesignText.muted : '#ffffff',
+                  color: generateDisabled ? redesignText.muted : theme.button.primary.color,
                   fontFamily: 'inherit',
                   fontSize: opening ? '13.5px' : '13px',
                   fontWeight: 600,

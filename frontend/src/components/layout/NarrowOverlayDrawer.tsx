@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 /** z-index partagés : au-dessus du chrome Dashboard (rails ~50) */
 export const NARROW_DRAWER_Z_BACKDROP = 200
@@ -67,7 +68,7 @@ export function NarrowOverlayDrawer({
         style={{
           position: 'fixed',
           inset: 0,
-          backgroundColor: 'rgba(0,0,0,0.48)',
+          backgroundColor: redesignBackdrop.a48,
           zIndex: NARROW_DRAWER_Z_BACKDROP,
         }}
       />
@@ -90,8 +91,8 @@ export function NarrowOverlayDrawer({
           flexDirection: 'column',
           boxShadow:
             side === 'left'
-              ? '4px 0 24px rgba(0,0,0,0.35)'
-              : '-4px 0 24px rgba(0,0,0,0.35)',
+              ? `4px 0 24px ${redesignShadow.a35}`
+              : `-4px 0 24px ${redesignShadow.a35}`,
         }}
         onClick={(e) => e.stopPropagation()}
       >

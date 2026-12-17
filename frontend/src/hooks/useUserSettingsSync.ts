@@ -17,13 +17,15 @@ export const USER_SETTING_STORAGE_KEYS = {
   draft: 'generation_draft',
   slopDetection: 'dialogueGenerator.aiSlopDetection.v1',
   sceneGeneration: 'dialogueGenerator.sceneGeneration.v1',
+  appearance: 'dialogueGenerator.appearance.v1',
 } as const
 
 /** Trace le dernier compte synchronisé pour éviter une migrate cross-account. */
 export const SETTINGS_OWNER_STORAGE_KEY = 'dialogue_generator_settings_owner'
 
 type GenerationSettingKey = 'author_profile' | 'draft' | 'slop_detection' | 'scene_generation'
-type SettingKey = 'config' | GenerationSettingKey
+type SettingKey = 'config' | GenerationSettingKey | 'appearance'
+const NAMESPACES = ['context', 'generation', 'interface'] as const
 type HydrationListener = (settings: AllUserSettings) => void
 
 interface ContextSettingsAdapter {
@@ -99,6 +101,9 @@ function readLocalSetting(
   if (key === 'scene_generation') {
     return readJsonStorage(USER_SETTING_STORAGE_KEYS.sceneGeneration)
   }
+  if (key === 'appearance') {
+    return readJsonStorage(USER_SETTING_STORAGE_KEYS.appearance)
+  }
   return undefined
 }
 
@@ -145,6 +150,10 @@ function cacheServerSettings(settings: AllUserSettings): Record<string, unknown>
       JSON.stringify(sceneGeneration),
     )
   }
+  const appearance = settings.interface?.appearance
+  if (isPlainObject(appearance)) {
+    localStorage.setItem(USER_SETTING_STORAGE_KEYS.appearance, JSON.stringify(appearance))
+  }
   return migratedDraft
 }
 
@@ -161,6 +170,7 @@ function clearForeignAccountLocalCaches(userId: string): void {
   localStorage.removeItem(USER_SETTING_STORAGE_KEYS.slopDetection)
   localStorage.removeItem(USER_SETTING_STORAGE_KEYS.sceneGeneration)
   localStorage.removeItem(USER_SETTING_STORAGE_KEYS.context)
+  localStorage.removeItem(USER_SETTING_STORAGE_KEYS.appearance)
 }
 
 async function migrateMissingSettings(
@@ -172,8 +182,9 @@ async function migrateMissingSettings(
   const candidateKeys: Record<UserSettingsNamespace, SettingKey[]> = {
     context: ['config'],
     generation: ['author_profile', 'draft', 'slop_detection', 'scene_generation'],
+    interface: ['appearance'],
   }
-  for (const namespace of ['context', 'generation'] as const) {
+  for (const namespace of NAMESPACES) {
     for (const key of candidateKeys[namespace]) {
       if (server[namespace]?.[key] !== undefined) continue
       const localValue = readLocalSetting(namespace, key)
@@ -182,7 +193,7 @@ async function migrateMissingSettings(
       missingByNamespace[namespace]![key] = localValue
     }
   }
-  for (const namespace of ['context', 'generation'] as const) {
+  for (const namespace of NAMESPACES) {
     const payload = missingByNamespace[namespace]
     if (!payload) continue
     try {
@@ -194,7 +205,7 @@ async function migrateMissingSettings(
 }
 
 function flushPendingUpdatesBestEffort(accountId: string | null): void {
-  for (const namespace of ['context', 'generation'] as const) {
+  for (const namespace of NAMESPACES) {
     const timer = debounceTimers[namespace]
     if (timer) clearTimeout(timer)
     delete debounceTimers[namespace]

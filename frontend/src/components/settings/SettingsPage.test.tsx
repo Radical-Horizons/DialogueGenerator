@@ -157,6 +157,7 @@ describe('SettingsPage — coque et sections (story 20.27)', () => {
     expect(screen.getByTestId('settings-breadcrumb-section')).toHaveTextContent('Modèles et budget')
     const nav = screen.getByRole('navigation', { name: 'Réglages' })
     expect(within(nav).getAllByRole('link').map((l) => l.querySelector('span')?.textContent)).toEqual([
+      'Apparence',
       'Modèles et budget',
       'Notion et GDD',
       'Raccourcis',
@@ -505,6 +506,15 @@ describe('SettingsPage — invité', () => {
     expect(getBudget).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Connexion' }))
     expect(location()).toBe('/login')
+  })
+
+  it('story 20.16 : Apparence reste ouverte, réglage local seulement', async () => {
+    setUser('guest')
+    renderPage('/reglages?section=apparence')
+    expect(await screen.findByTestId('settings-appearance')).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeNull()
+    expect(screen.getByTestId('settings-nav-apparence-sub')).toHaveTextContent(/· \d+ PX · \d+ CAR\.$/)
+    expect(screen.getByText('INVITÉ · APPARENCE GARDÉE SUR CE POSTE')).toBeInTheDocument()
   })
 
   it('Raccourcis reste lisible', async () => {

@@ -1,0 +1,134 @@
+/**
+ * Modèle pur de l'apparence (story 20.16).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  APPEARANCE_STORAGE_KEY,
+  DEFAULT_APPEARANCE,
+  appearanceAttributes,
+  appearanceSummary,
+  applyAppearanceAttributes,
+  directionSizePx,
+  loadLocalAppearance,
+  measurePx,
+  parseAppearance,
+  resolveTheme,
+  saveLocalAppearance,
+  scrollBehavior,
+  stepFontSize,
+  systemThemeHint,
+} from './appearance'
+
+afterEach(() => {
+  localStorage.clear()
+  const root = document.documentElement
+  for (const name of ['data-theme', 'data-motion', 'data-density']) root.removeAttribute(name)
+  root.removeAttribute('style')
+  vi.restoreAllMocks()
+})
+
+describe('parseAppearance', () => {
+  it('valeur invalide : défaut champ par champ (Nuit, 19 px, 72 car., Confortable, Suivre le système)', () => {
+    expect(parseAppearance({ theme: 'rose', fontSize: 99, measure: 70, density: 'serré', motion: 'jamais' })).toEqual(DEFAULT_APPEARANCE)
+    expect(DEFAULT_APPEARANCE).toEqual({ theme: 'nuit', fontSize: 19, measure: 72, density: 'confort', motion: 'systeme' })
+  })
+
+  it('garde les champs valides à côté des invalides', () => {
+    expect(parseAppearance({ theme: 'papier', fontSize: 99, measure: 80 })).toEqual({
+      ...DEFAULT_APPEARANCE,
+      theme: 'papier',
+      measure: 80,
+    })
+  })
+
+  it('accepte les bornes, refuse les décimales et les chaînes', () => {
+    expect(parseAppearance({ fontSize: 16 }).fontSize).toBe(16)
+    expect(parseAppearance({ fontSize: 24 }).fontSize).toBe(24)
+    expect(parseAppearance({ fontSize: 18.5 }).fontSize).toBe(19)
+    expect(parseAppearance({ fontSize: '20' }).fontSize).toBe(19)
+  })
+
+  it('ni objet ni tableau : tout au défaut', () => {
+    for (const value of [null, undefined, 'papier', 12, ['papier']]) {
+      expect(parseAppearance(value)).toEqual(DEFAULT_APPEARANCE)
+    }
+  })
+})
+
+describe('taille, mesure, thème', () => {
+  it('A− à 16 et A+ à 24 : la valeur ne bouge pas', () => {
+    expect(stepFontSize(16, -1)).toBe(16)
+    expect(stepFontSize(24, 1)).toBe(24)
+    expect(stepFontSize(19, 1)).toBe(20)
+  })
+
+  it('72 caractères à 19 px = la colonne de 640 px d’avant la story', () => {
+    expect(measurePx(72, 19)).toBe(640)
+    expect(measurePx(64, 19)).toBeLessThan(640)
+    expect(measurePx(80, 19)).toBeGreaterThan(640)
+    expect(measurePx(72, 24)).toBeGreaterThan(measurePx(72, 19))
+  })
+
+  it('didascalie : 15 px à 19 px', () => {
+    expect(directionSizePx(19)).toBe(15)
+    expect(directionSizePx(24)).toBe(19)
+  })
+
+  it('« Suivre le système » suit la préférence de couleur', () => {
+    expect(resolveTheme('systeme', true)).toBe('nuit')
+    expect(resolveTheme('systeme', false)).toBe('papier')
+    expect(resolveTheme('papier', true)).toBe('papier')
+  })
+
+  it('résumés mono', () => {
+    expect(appearanceSummary(DEFAULT_APPEARANCE, 'nuit')).toBe('NUIT · 19 PX · 72 CAR.')
+    expect(systemThemeHint(false)).toBe('PAPIER EN CE MOMENT')
+  })
+})
+
+describe('application sur <html>', () => {
+  it('pose thème, mouvement, densité et variables de lecture ; retire la pose provisoire d’index.html', () => {
+    const root = document.documentElement
+    root.style.colorScheme = 'light'
+    applyAppearanceAttributes(
+      root,
+      appearanceAttributes({ theme: 'papier', fontSize: 21, measure: 80, density: 'compact', motion: 'reduire' }, true),
+    )
+    expect(root.getAttribute('data-theme')).toBe('papier')
+    expect(root.getAttribute('data-motion')).toBe('reduce')
+    expect(root.getAttribute('data-density')).toBe('compact')
+    expect(root.style.getPropertyValue('--dg-reading-size')).toBe('21px')
+    expect(root.style.getPropertyValue('--dg-reading-direction-size')).toBe('17px')
+    expect(root.style.getPropertyValue('--dg-reading-measure')).toBe(`${measurePx(80, 21)}px`)
+    expect(root.style.colorScheme).toBe('')
+  })
+
+  it('mouvement réduit : défilement instantané', () => {
+    const root = document.documentElement
+    root.setAttribute('data-motion', 'reduce')
+    expect(scrollBehavior()).toBe('auto')
+    root.setAttribute('data-motion', 'system')
+    expect(scrollBehavior()).toBe('smooth')
+  })
+})
+
+describe('copie locale', () => {
+  it('aller-retour, et valeur stockée invalide relue au défaut', () => {
+    const appearance = { ...DEFAULT_APPEARANCE, theme: 'papier' as const }
+    saveLocalAppearance(appearance)
+    expect(loadLocalAppearance()).toEqual(appearance)
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, '{pas du json')
+    expect(loadLocalAppearance()).toEqual(DEFAULT_APPEARANCE)
+  })
+
+  it('stockage refusé : défaut, sans erreur', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('refusé')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('refusé')
+    })
+    expect(loadLocalAppearance()).toEqual(DEFAULT_APPEARANCE)
+    expect(() => saveLocalAppearance(DEFAULT_APPEARANCE)).not.toThrow()
+  })
+})

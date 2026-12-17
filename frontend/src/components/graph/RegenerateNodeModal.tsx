@@ -7,6 +7,7 @@ import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import type { RegenerationEntry } from '../../types/graph'
+import { redesignBackdrop } from '../../theme/redesignTokens'
 
 export interface RegenerateNodeModalProps {
   isOpen: boolean
@@ -27,7 +28,7 @@ const modalStyle: React.CSSProperties = {
   left: 0,
   right: 0,
   bottom: 0,
-  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  backgroundColor: redesignBackdrop.a60,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',

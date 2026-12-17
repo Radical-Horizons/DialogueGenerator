@@ -1,9 +1,19 @@
 /**
- * Constantes de thème pour l'application (mode sombre).
+ * Constantes de thème pour l'application (Nuit par défaut, Papier sous `data-theme`).
  *
  * Typographie responsive : `index.css` (base `html` + champs globaux), `theme/uiTypography.ts`
  * (échelle rem pour styles inline), `theme/responsiveChrome.ts` (onglets / panneaux / graphe).
  */
+
+import { tokenRefs } from './theme/publishTokens'
+import { nightTokens } from './theme/tokenValues'
+
+/**
+ * Chaque couleur renvoie à sa variable `--dg-ui-…` (story 20.16) : valeurs dans
+ * `theme/tokenValues.ts` (`nightTokens.ui`, `paperTokens.ui`), le thème suit `data-theme`.
+ * Là où la valeur sort du CSS (canvas, option d'export), passer par `resolveToken`.
+ */
+const ui = tokenRefs('ui', nightTokens.ui)
 
 export const theme = {
   /**
@@ -27,13 +37,13 @@ export const theme = {
    * ont besoin de contraste sur leur voile.
    */
   background: {
-    primary: '#17171b',
-    secondary: '#17171b',
-    tertiary: '#2a2a33',
-    panel: '#17171b',
-    panelHeader: '#17171b',
+    primary: ui.backgroundPrimary,
+    secondary: ui.backgroundSecondary,
+    tertiary: ui.backgroundTertiary,
+    panel: ui.backgroundPanel,
+    panelHeader: ui.backgroundPanelHeader,
     /** Surface des modales — au-dessus du voile, pas dans le flux de la page. */
-    elevated: '#1f1f26',
+    elevated: ui.backgroundElevated,
   },
   /**
    * Bordures : la refonte ne connaît que des **filets**. `primary` vaut le filet
@@ -42,106 +52,110 @@ export const theme = {
    * et `button.*.border` (#2e2e36), pas ici.
    */
   border: {
-    primary: 'rgba(255, 255, 255, 0.06)',
-    secondary: 'rgba(255, 255, 255, 0.09)',
-    focus: '#4f7fff',
+    primary: ui.borderPrimary,
+    secondary: ui.borderSecondary,
+    focus: ui.borderFocus,
+    handleRing: ui.borderHandleRing,
   },
   // Couleurs de texte
   text: {
-    primary: 'rgba(255, 255, 255, 0.95)',
-    secondary: 'rgba(255, 255, 255, 0.75)',
-    tertiary: 'rgba(255, 255, 255, 0.55)',
-    inverse: '#213547',
+    /** Texte par défaut de la page (celui d'`index.css`), aussi sur l'écran de chargement. */
+    default: ui.textDefault,
+    primary: ui.textPrimary,
+    secondary: ui.textSecondary,
+    tertiary: ui.textTertiary,
+    inverse: ui.textInverse,
+    onWarning: ui.textOnWarning,
   },
   // Couleurs de bouton
   button: {
     default: {
       // Contrôle secondaire de la maquette : fond transparent, contour #2e2e36.
       background: 'transparent',
-      color: 'rgba(255, 255, 255, 0.87)',
-      border: '#2e2e36',
+      color: ui.buttonDefaultColor,
+      border: ui.buttonDefaultBorder,
       hover: {
-        background: 'rgba(255, 255, 255, 0.03)',
-        border: '#3d3d46',
+        background: ui.buttonDefaultHoverBackground,
+        border: ui.buttonDefaultHoverBorder,
       },
     },
     primary: {
       // Un seul bouton plein par écran. Un cran sous l'accent #4f7fff : c'est ce qui
       // porte le libellé blanc à 4,75:1 (AA). Les marques bleues gardent l'accent.
-      background: '#3d6ae8',
-      color: '#ffffff',
+      background: ui.buttonPrimaryBackground,
+      color: ui.buttonPrimaryColor,
       hover: {
-        background: '#3560d8',
+        background: ui.buttonPrimaryHoverBackground,
       },
     },
     secondary: {
       background: 'transparent',
-      color: 'rgba(255, 255, 255, 0.87)',
-      border: '#2e2e36',
+      color: ui.buttonSecondaryColor,
+      border: ui.buttonSecondaryBorder,
     },
     selected: {
-      background: '#1a3a5a',
-      color: '#ffffff',
-      border: '#4f7fff',
+      background: ui.buttonSelectedBackground,
+      color: ui.buttonSelectedColor,
+      border: ui.buttonSelectedBorder,
     },
   },
   // Couleurs d'input
   input: {
     // Un cran au-dessus du fond de page, sinon le champ disparaît dedans.
-    background: '#1c1c22',
+    background: ui.inputBackground,
     // 3:1 contre le fond (WCAG 1.4.11) : un champ n'a que son cadre pour se signaler.
-    border: '#6a6a78',
-    color: 'rgba(255, 255, 255, 0.87)',
+    border: ui.inputBorder,
+    color: ui.inputColor,
     focus: {
-      border: '#4f7fff',
-      outline: 'rgba(79, 127, 255, 0.25)',
+      border: ui.inputFocusBorder,
+      outline: ui.inputFocusOutline,
     },
   },
   // Couleurs d'état
   state: {
     error: {
-      background: '#3a1a1a',
-      color: '#ff6b6b',
-      border: '#ff4444',
+      background: ui.stateErrorBackground,
+      color: ui.stateErrorColor,
+      border: ui.stateErrorBorder,
     },
     success: {
-      background: '#1a3a2a',
-      color: '#51cf66',
+      background: ui.stateSuccessBackground,
+      color: ui.stateSuccessColor,
     },
     info: {
-      background: '#1a2a3a',
-      color: '#74c0fc',
+      background: ui.stateInfoBackground,
+      color: ui.stateInfoColor,
     },
     warning: {
-      background: '#3a3a1a',
-      color: '#ffd43b',
-      border: '#ffc107',
+      background: ui.stateWarningBackground,
+      color: ui.stateWarningColor,
+      border: ui.stateWarningBorder,
     },
     /** Contradictions lore explicites (FR38) — distinct structure / complétude */
     lore: {
-      background: '#2a1f38',
-      color: '#e9d5ff',
-      border: '#c084fc',
+      background: ui.stateLoreBackground,
+      color: ui.stateLoreColor,
+      border: ui.stateLoreBorder,
     },
     selected: {
-      background: '#1a3a5a',
-      color: '#74c0fc',
+      background: ui.stateSelectedBackground,
+      color: ui.stateSelectedColor,
     },
     hover: {
-      background: '#323238',
+      background: ui.stateHoverBackground,
     },
     /** Bordure nœuds pending (générés, non validés) — Story 1.4 */
     pending: {
-      border: '#F5A623',
+      border: ui.statePendingBorder,
     },
     /** Bordure nœuds accepted (validés) — Story 1.4 */
     accepted: {
-      border: '#27AE60',
+      border: ui.stateAcceptedBorder,
     },
   },
   /** Élévation légère (cartes, accordéons) — mode sombre */
   shadow: {
-    card: '0 2px 10px rgba(0, 0, 0, 0.4)',
-    cardInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.05)',
+    card: ui.shadowCard,
+    cardInset: ui.shadowCardInset,
   },
 } as const

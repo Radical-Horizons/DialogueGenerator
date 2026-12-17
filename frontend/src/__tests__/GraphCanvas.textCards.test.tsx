@@ -26,6 +26,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
+import { redesignOutcome, redesignState } from '../theme/redesignTokens'
 import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { revealTallCardViewportY, textCardNodeSize, TEXT_CARD_DRAG_HANDLE_CLASS } from '../utils/textCardLayout'
@@ -190,7 +191,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     expect(byId('node-a').data.isHighlighted).toBe(true)
 
     act(() => useGraphStore.setState({ highlightedCycleNodes: ['START'] }))
-    expect(byId('START').style?.border).toBe('3px solid orange')
+    expect(byId('START').style?.border).toBe(`3px solid ${redesignState.cycleBorder}`)
     act(() => useGraphStore.setState({ highlightedCycleNodes: [] }))
     expect(byId('START').style?.border).toBeUndefined()
 
@@ -280,10 +281,10 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     it('4 liens colorés, deux vers la même carte restent distincts', () => {
       renderCanvas()
       expect(outcomes()).toEqual([
-        ['choice:c0:critical-failure', 'a', '#C0392B'],
-        ['choice:c0:failure', 'a', '#E74C3C'],
-        ['choice:c0:success', 'b', '#27AE60'],
-        ['choice:c0:critical-success', 'c', '#0088FF'],
+        ['choice:c0:critical-failure', 'a', redesignOutcome.criticalFailure],
+        ['choice:c0:failure', 'a', redesignOutcome.failure],
+        ['choice:c0:success', 'b', redesignOutcome.success],
+        ['choice:c0:critical-success', 'c', redesignOutcome.criticalSuccess],
       ])
       expect(new Set(captured.edges.map((e) => e.id)).size).toBe(captured.edges.length)
       expect(byId('a').data.incomingOutcomes).toEqual(['critical-failure', 'failure'])

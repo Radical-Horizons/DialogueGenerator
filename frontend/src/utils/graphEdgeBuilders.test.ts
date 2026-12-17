@@ -22,7 +22,7 @@ import {
 } from './graphEdgeBuilders'
 import type { Edge } from 'reactflow'
 import { theme } from '../theme'
-import { redesignAccent, redesignGraphEdge } from '../theme/redesignTokens'
+import { redesignAccent, redesignGraphEdge, redesignOutcome } from '../theme/redesignTokens'
 
 describe('truncateChoiceLabel', () => {
   it('should return fallback "Choix N" when choiceText is undefined', () => {
@@ -147,8 +147,8 @@ describe('buildTestResultEdge', () => {
 describe('edgeStrokeFromSourceHandle', () => {
   it('maps choice and test handles to expected colors', () => {
     expect(edgeStrokeFromSourceHandle('choice:accept')).toBe(CHOICE_EDGE_COLOR)
-    expect(edgeStrokeFromSourceHandle('success')).toBe('#27AE60')
-    expect(edgeStrokeFromSourceHandle('critical-success')).toBe('#0088FF')
+    expect(edgeStrokeFromSourceHandle('success')).toBe(redesignOutcome.success)
+    expect(edgeStrokeFromSourceHandle('critical-success')).toBe(redesignOutcome.criticalSuccess)
     expect(edgeStrokeFromSourceHandle(undefined)).toBeUndefined()
   })
 })
@@ -253,7 +253,7 @@ describe('TEST_RESULT_EDGE_CONFIG', () => {
     TEST_RESULT_EDGE_CONFIG.forEach((r) => {
       expect(r.handleId).toBeDefined()
       expect(r.label).toBeDefined()
-      expect(r.color).toMatch(/^#[0-9A-Fa-f]{6}$/)
+      expect(r.color).toMatch(/^var\(--dg-outcome-[a-z-]+\)$/)
     })
   })
 })

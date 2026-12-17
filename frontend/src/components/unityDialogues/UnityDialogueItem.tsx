@@ -12,7 +12,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { theme } from '../../theme'
-import { redesignFont, redesignText } from '../../theme/redesignTokens'
+import { redesignFont, redesignShadow, redesignText } from '../../theme/redesignTokens'
 import { remSize } from '../../theme/uiTypography'
 import { listItemSelectionStyle, listRowHairlineBorder, listRowHoverBackground } from '../../theme/selectionTokens'
 import type { UnityDialogueMetadata } from '../../types/api'
@@ -57,7 +57,7 @@ const itemInteractiveStyle: CSSProperties = {
   backgroundColor: 'transparent',
   color: theme.text.primary,
   cursor: 'pointer',
-  transition: 'background-color 0.2s',
+  transition: 'background-color var(--dg-motion-base, 160ms)',
   textAlign: 'left',
   boxSizing: 'border-box',
 }
@@ -308,7 +308,7 @@ export const UnityDialogueItem = memo(
                 border: `1px solid ${theme.border.primary}`,
                 backgroundColor: theme.background.secondary,
                 color: theme.text.primary,
-                boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
+                boxShadow: `0 4px 14px ${redesignShadow.a30}`,
                 fontSize: '0.72rem',
                 pointerEvents: 'none',
               }}

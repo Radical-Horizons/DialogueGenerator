@@ -2,7 +2,7 @@
  * Ce que partagent les puces et les popovers de mécaniques (story 20.9, lots A et B).
  */
 import type { CSSProperties } from 'react'
-import { redesignText } from '../../../theme/redesignTokens'
+import { redesignHairline, redesignText } from '../../../theme/redesignTokens'
 
 /** Ancre du « + » au bout de la rangée. */
 export const ADD_MECHANIC_ANCHOR = 'add'
@@ -41,7 +41,7 @@ export const addMechanicChipStyle: CSSProperties = {
   flex: 'none',
   padding: 0,
   borderRadius: 99,
-  border: '1px dashed rgba(255, 255, 255, 0.24)',
+  border: `1px dashed ${redesignHairline.dashed}`,
   background: 'transparent',
   color: redesignText.secondary,
   fontFamily: 'inherit',

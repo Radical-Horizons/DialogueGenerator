@@ -259,7 +259,7 @@ export function GenerationOptionsColumns({
                       height: 22,
                       padding: '0 8px',
                       borderRadius: redesignRadius.chip,
-                      border: '1px solid rgba(79,127,255,0.4)',
+                      border: `1px solid ${redesignAccent.chipBorder}`,
                       background: redesignAccent.selectedBg,
                       fontSize: '11px',
                       color: redesignAccent.light,

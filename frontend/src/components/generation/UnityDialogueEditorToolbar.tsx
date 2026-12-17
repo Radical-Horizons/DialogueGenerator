@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { theme } from '../../theme'
-import { redesignFont, redesignText } from '../../theme/redesignTokens'
+import { redesignFont, redesignShadow, redesignText } from '../../theme/redesignTokens'
 import { unityDialogueEditorChrome } from '../../theme/responsiveChrome'
 import {
   countInlineActions,
@@ -346,7 +346,7 @@ export function UnityDialogueEditorActionsBar({
                 backgroundColor: theme.background.tertiary,
                 border: `1px solid ${theme.border.primary}`,
                 borderRadius: 8,
-                boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+                boxShadow: `0 4px 12px ${redesignShadow.a25}`,
                 zIndex: 30,
               }}
             >

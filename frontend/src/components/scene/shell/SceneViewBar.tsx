@@ -3,9 +3,12 @@
  * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. SCRIPT (20.6) pose son fil d'Ariane
  * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER (20.24) son fil et ses outils ;
  * ÉDITER renvoie provisoirement à la section Éditer de `/` jusqu'à 20.15 (GÉNÉRER est parti
- * avec la page Générer, story 20.11 lot D : on génère dans la scène).
+ * avec la page Générer, story 20.11 lot D : on génère dans la scène). Vue Script (story 20.16) :
+ * A− / A+ (taille des répliques, réglage d'apparence) et « Focus CTRL+\ ».
  */
 import type { CSSProperties } from 'react'
+import { useAppearanceStore } from '../../../store/appearanceStore'
+import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../../../utils/appearance'
 import {
   redesignControl,
   redesignFont,
@@ -49,6 +52,80 @@ const legacyLinkStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 }
 
+const readingButtonStyle: CSSProperties = {
+  width: 28,
+  height: 28,
+  boxSizing: 'border-box',
+  padding: 0,
+  borderRadius: 6,
+  border: `1px solid ${redesignControl.border}`,
+  background: 'transparent',
+  color: redesignText.body,
+  fontFamily: 'inherit',
+  cursor: 'pointer',
+}
+
+/** A− / A+ et Focus (board `Main`) : la taille ne bouge pas à sa borne, le bouton est grisé. */
+function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; onToggleFocus: () => void }) {
+  const fontSize = useAppearanceStore((s) => s.appearance.fontSize)
+  const step = useAppearanceStore((s) => s.stepFontSize)
+  const atMin = fontSize <= FONT_SIZE_MIN
+  const atMax = fontSize >= FONT_SIZE_MAX
+  return (
+    <div data-testid="scene-reading-tools" style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}>
+      <div style={{ display: 'flex', gap: 5 }}>
+        <button
+          type="button"
+          aria-label="Réduire le texte"
+          title={`Réduire le texte (${fontSize} PX)`}
+          disabled={atMin}
+          onClick={() => step(-1)}
+          style={{ ...readingButtonStyle, fontSize: '12px', opacity: atMin ? 0.4 : 1, cursor: atMin ? 'default' : 'pointer' }}
+        >
+          A−
+        </button>
+        <button
+          type="button"
+          aria-label="Agrandir le texte"
+          title={`Agrandir le texte (${fontSize} PX)`}
+          disabled={atMax}
+          onClick={() => step(1)}
+          style={{ ...readingButtonStyle, fontSize: '14px', opacity: atMax ? 0.4 : 1, cursor: atMax ? 'default' : 'pointer' }}
+        >
+          A+
+        </button>
+      </div>
+      <button
+        type="button"
+        aria-pressed={focusActive}
+        aria-keyshortcuts={'Control+\\'}
+        onClick={onToggleFocus}
+        style={{
+          height: 28,
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 9,
+          padding: '0 10px',
+          borderRadius: 6,
+          border: `1px solid ${redesignControl.border}`,
+          background: focusActive ? redesignSurface.nodeHeader : 'transparent',
+          color: redesignText.body,
+          fontFamily: 'inherit',
+          fontSize: '12.5px',
+          whiteSpace: 'nowrap',
+          cursor: 'pointer',
+        }}
+      >
+        Focus
+        <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em', color: redesignText.label }}>
+          {'CTRL+\\'}
+        </span>
+      </button>
+    </div>
+  )
+}
+
 export interface SceneViewBarProps {
   view: SceneView
   onSelectView: (view: SceneView) => void
@@ -62,6 +139,10 @@ export interface SceneViewBarProps {
   onOpenEdit: () => void
   /** Sous 768 px : marges réduites ; la barre défile seule si elle déborde. */
   compact?: boolean
+  /** Vue Script : A− / A+ et Focus. */
+  readingTools?: boolean
+  focusActive?: boolean
+  onToggleFocus?: () => void
 }
 
 export function SceneViewBar({
@@ -73,6 +154,9 @@ export function SceneViewBar({
   editHref,
   onOpenEdit,
   compact = false,
+  readingTools = false,
+  focusActive = false,
+  onToggleFocus,
 }: SceneViewBarProps) {
   return (
     <div
@@ -148,6 +232,7 @@ export function SceneViewBar({
         }}
       />
       {compact && <span style={{ flex: 1 }} />}
+      {readingTools && onToggleFocus && <ReadingTools focusActive={focusActive} onToggleFocus={onToggleFocus} />}
       {toolsSlotRef && (
         <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
       )}

@@ -8,6 +8,7 @@ import {
   redesignAccent,
   redesignControl,
   redesignFont,
+  redesignHairline,
   redesignRadius,
   redesignSurface,
   redesignText,
@@ -127,7 +128,7 @@ export function FicheArticle({
             gap: 7,
             padding: '0 9px',
             borderRadius: redesignRadius.chip,
-            border: '1px solid rgba(255,255,255,0.12)',
+            border: `1px solid ${redesignHairline.chip}`,
             fontFamily: redesignFont.mono,
             fontSize: '10px',
             letterSpacing: '0.06em',
@@ -414,7 +415,7 @@ export function FicheArticle({
                 right: 0,
                 bottom: 0,
                 height: 90,
-                background: `linear-gradient(to bottom, rgba(23,23,27,0), ${redesignSurface.base})`,
+                background: `linear-gradient(to bottom, ${redesignSurface.baseClear}, ${redesignSurface.base})`,
               }}
             />
           )}

@@ -14,6 +14,7 @@ import {
   redesignControl,
   redesignFont,
   redesignRadius,
+  redesignShadow,
   redesignSpacing,
   redesignSurface,
   redesignText,
@@ -147,7 +148,7 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
         justifyContent: 'center',
         fontSize: '11.5px',
         fontWeight: 600,
-        transition: 'border-color 0.2s',
+        transition: 'border-color var(--dg-motion-base, 160ms)',
       }
 
   return (
@@ -213,7 +214,7 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
             backgroundColor: theme.background.panel,
             border: `1px solid ${theme.border.primary}`,
             borderRadius: '8px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+            boxShadow: `0 4px 12px ${redesignShadow.a30}`,
             zIndex: 1000,
             minWidth: '200px',
             padding: '0.75rem',

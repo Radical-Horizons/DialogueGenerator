@@ -12,6 +12,7 @@ import {
   redesignFocus,
   redesignFont,
   redesignHairline,
+  redesignShadow,
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
@@ -346,7 +347,7 @@ export function SceneHomeExportsMenu({
             borderRadius: 8,
             border: `1px solid ${redesignHairline.chip}`,
             background: redesignSurface.panel,
-            boxShadow: '0 14px 34px rgba(0, 0, 0, 0.45)',
+            boxShadow: `0 14px 34px ${redesignShadow.a45}`,
           }}
         >
           {EXPORT_MENU_ITEMS.map((item) => (

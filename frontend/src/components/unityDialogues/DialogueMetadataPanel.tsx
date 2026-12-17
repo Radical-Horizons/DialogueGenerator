@@ -6,6 +6,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { useAuthStore } from '../../store/authStore'
 import { theme } from '../../theme'
 import {
+  redesignBackdrop,
   redesignFont,
   redesignHairline,
   redesignMonoLabelStyle,
@@ -157,7 +158,7 @@ export function DialogueMetadataPanel({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '1rem',
-          backgroundColor: 'rgba(0, 0, 0, 0.45)',
+          backgroundColor: redesignBackdrop.a45,
         }}
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) onClose()

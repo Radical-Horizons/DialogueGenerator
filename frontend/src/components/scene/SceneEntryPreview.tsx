@@ -19,8 +19,10 @@ import { entityInitials } from '../../utils/entityInitials'
 import { speakerKey, type MentionCategory } from '../../utils/sceneSheet'
 import {
   redesignAccent,
+  redesignBackdrop,
   redesignHairline,
   redesignRadius,
+  redesignShadow,
   redesignSpacing,
   redesignSurface,
   redesignText,
@@ -162,7 +164,7 @@ export function SceneEntryPreview({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'rgba(0, 0, 0, 0.5)',
+          background: redesignBackdrop.a50,
         }}
       >
         <div
@@ -226,7 +228,7 @@ export function SceneEntryPreview({
         color: redesignText.body,
         border: `1px solid ${redesignHairline.strong}`,
         borderRadius: redesignRadius.node,
-        boxShadow: '0 18px 44px rgba(0, 0, 0, 0.5)',
+        boxShadow: `0 18px 44px ${redesignShadow.a50}`,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '14px 14px 9px' }}>

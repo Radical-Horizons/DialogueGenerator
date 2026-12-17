@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from 'react'
 import {
+  redesignBackdrop,
   redesignControl,
   redesignFont,
   redesignRadius,
@@ -49,7 +50,7 @@ export function OutcomePickerModal({ isOpen, writtenOutcomes, onPick, onClose }:
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(0, 0, 0, 0.5)',
+        background: redesignBackdrop.a50,
       }}
     >
       <div

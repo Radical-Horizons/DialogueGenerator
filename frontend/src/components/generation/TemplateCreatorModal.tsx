@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { getContextDroppingRules } from '../../api/graph'
 import { theme } from '../../theme'
 import { generationPanelChrome, modalTypography } from '../../theme/responsiveChrome'
-import { redesignRadius } from '../../theme/redesignTokens'
+import { redesignBackdrop, redesignRadius } from '../../theme/redesignTokens'
 import { useToast } from '../shared'
 import { ContextDroppingRulesEditor } from '../graph/ContextDroppingRulesEditor'
 import { useTemplateStore } from '../../store/templateStore'
@@ -164,7 +164,7 @@ export const TemplateCreatorModal: React.FC<TemplateCreatorModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        backgroundColor: redesignBackdrop.a70,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

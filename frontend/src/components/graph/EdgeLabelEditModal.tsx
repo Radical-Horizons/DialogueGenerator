@@ -6,6 +6,7 @@ import { memo, useState, useEffect, useCallback, useRef } from 'react'
 import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
+import { redesignBackdrop } from '../../theme/redesignTokens'
 
 export interface EdgeLabelEditModalProps {
   isOpen: boolean
@@ -75,7 +76,7 @@ export const EdgeLabelEditModal = memo(function EdgeLabelEditModal({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        backgroundColor: redesignBackdrop.a60,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

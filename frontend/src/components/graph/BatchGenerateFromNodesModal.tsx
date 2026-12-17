@@ -5,6 +5,7 @@ import { theme } from '../../theme'
 import type { BatchGenerateProgress } from '../../hooks/useBatchGenerateFromNodes'
 import type { BatchGenerateReport } from '../../api/batchNodeGeneration'
 import { useBatchNodeGenerationJobStore } from '../../store/batchNodeGenerationJobStore'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface BatchGenerateFromNodesModalProps {
   open: boolean
@@ -45,7 +46,7 @@ export function BatchGenerateFromNodesModal({
         position: 'fixed',
         inset: 0,
         zIndex: 1200,
-        backgroundColor: 'rgba(0,0,0,0.45)',
+        backgroundColor: redesignBackdrop.a45,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -64,7 +65,7 @@ export function BatchGenerateFromNodesModal({
           borderRadius: 8,
           border: `1px solid ${theme.border.primary}`,
           padding: '1rem 1.25rem',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+          boxShadow: `0 8px 24px ${redesignShadow.a35}`,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -94,7 +95,7 @@ export function BatchGenerateFromNodesModal({
                       : 0
                   }%`,
                   backgroundColor: theme.state.info.color,
-                  transition: 'width 0.2s ease',
+                  transition: 'width var(--dg-motion-base, 160ms) ease',
                 }}
               />
             </div>

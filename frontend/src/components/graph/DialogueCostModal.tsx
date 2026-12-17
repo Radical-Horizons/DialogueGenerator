@@ -8,6 +8,7 @@ import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { GRAPH_TOOL_FLOATING_PANEL_Z_INDEX } from './graphToolbarConstants'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 interface DialogueCostModalProps {
   filename: string
@@ -61,7 +62,7 @@ export function DialogueCostModal({ filename, variant = 'floating', onClose }: D
           backgroundColor: theme.background.elevated,
           border: `1px solid ${theme.border.primary}`,
           borderRadius: '10px',
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.4)',
+          boxShadow: `0 12px 40px ${redesignShadow.a40}`,
         }}
         onClick={(e) => e.stopPropagation()}
         ref={panelRef}

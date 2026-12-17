@@ -13,6 +13,7 @@ import { BatchValidationModal } from './BatchValidationModal'
 import { DownloadExportOptionsPanel } from './DownloadExportOptionsPanel'
 import { ExportLogsPanel } from './ExportLogsPanel'
 import { ExportPreviewModal } from './ExportPreviewModal'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface DialogueBatchDialogsProps {
   actions: DialogueBatchActions
@@ -26,7 +27,7 @@ const panelStyle: CSSProperties = {
   backgroundColor: theme.background.panel,
   border: `1px solid ${theme.border.primary}`,
   borderRadius: '8px',
-  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+  boxShadow: `0 8px 24px ${redesignShadow.a35}`,
 }
 
 /**
@@ -137,7 +138,7 @@ export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDia
           onClose={() => batch.setShowOptionsPanel(false)}
           zIndex={1850}
           align="center"
-          backdrop="rgba(0,0,0,0.45)"
+          backdrop={redesignBackdrop.a45}
           contentStyle={panelStyle}
         >
           <BatchExportToolbar
@@ -153,7 +154,7 @@ export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDia
           onClose={() => actions.setShowDownloadOptionsPanel(false)}
           zIndex={1850}
           align="center"
-          backdrop="rgba(0,0,0,0.45)"
+          backdrop={redesignBackdrop.a45}
           contentStyle={panelStyle}
         >
           <DownloadExportOptionsPanel options={actions.downloadOptions} onChange={actions.setDownloadOptions} />
@@ -183,7 +184,7 @@ export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDia
           onClose={() => actions.setShowExportLogsPanel(false)}
           zIndex={1900}
           align="end"
-          backdrop="rgba(0,0,0,0.55)"
+          backdrop={redesignBackdrop.a55}
           contentStyle={{
             width: 'min(520px, 96vw)',
             height: '100%',

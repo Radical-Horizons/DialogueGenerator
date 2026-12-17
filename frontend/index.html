@@ -17,6 +17,20 @@
       rel="stylesheet"
     />
     <title>DialogueGenerator - Génération de Dialogues IA</title>
+    <!-- Story 20.16 : thème posé avant tout paint (le module ne s'exécute qu'après l'analyse du document).
+         Même lecture que `utils/appearance.ts` (clé, « Suivre le système ») ; le module la refait ensuite. -->
+    <script>
+      try {
+        var stored = JSON.parse(localStorage.getItem('dialogueGenerator.appearance.v1') || '{}')
+        var paper =
+          stored.theme === 'papier' ||
+          (stored.theme === 'systeme' && matchMedia('(prefers-color-scheme: light)').matches)
+        if (paper) {
+          document.documentElement.setAttribute('data-theme', 'papier')
+          document.documentElement.style.colorScheme = 'light'
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../types/errors'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import { getDialogueDisplayTitle } from '../../utils/formatDialogueTitle'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 export interface DialogueListContextMenuState {
   dialogue: UnityDialogueMetadata
@@ -156,7 +157,7 @@ export function DialogueListContextMenu({
         backgroundColor: theme.background.tertiary,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: '8px',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+        boxShadow: `0 4px 12px ${redesignShadow.a25}`,
         padding: '4px 0',
       }}
     >

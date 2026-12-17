@@ -3,7 +3,7 @@
 
 .glp {
   min-width: 0;
-  color: #dcdce4;
+  color: var(--dg-text-body);
 }
 
 .glp--empty,
@@ -11,7 +11,7 @@
 .glp--error {
   padding: 14px 0;
   font-size: 12.5px;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 .glp--empty p {
@@ -19,7 +19,7 @@
 }
 
 .glp--error {
-  color: #ff6b6b;
+  color: var(--dg-state-error);
 }
 
 /* ── En-tête ─────────────────────────────────────────────────────────────── */
@@ -43,7 +43,7 @@
   letter-spacing: 0.12em;
   line-height: 1.4;
   text-transform: uppercase;
-  color: #84848f;
+  color: var(--dg-text-label);
 }
 
 /* « N générations, X€ total » : ligne de compteurs, donc entièrement mono. */
@@ -53,7 +53,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 /* ── Barre d'outils : filtres + export ───────────────────────────────────── */
@@ -65,7 +65,7 @@
   flex-wrap: wrap;
   gap: 14px;
   padding-bottom: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  border-bottom: 1px solid var(--dg-hairline-strong);
 }
 
 .glp__filters {
@@ -86,20 +86,20 @@
   padding-top: 5px;
   padding-bottom: 5px;
   padding-left: 9px;
-  border: 1px solid #6a6a78;
+  border: 1px solid var(--dg-control-input-border);
   border-radius: 6px;
-  background-color: #1c1c22;
+  background-color: var(--dg-ui-input-background);
   font-family: "Instrument Sans", system-ui, sans-serif;
   font-size: 13px;
   letter-spacing: normal;
   text-transform: none;
-  color: rgba(255, 255, 255, 0.87);
+  color: var(--dg-ui-input-color);
 }
 
 .glp__select:focus {
   outline: none;
-  border-color: #4f7fff;
-  box-shadow: 0 0 0 2px rgba(79, 127, 255, 0.25);
+  border-color: var(--dg-accent-base);
+  box-shadow: 0 0 0 2px var(--dg-ui-input-focus-outline);
 }
 
 .glp__export {
@@ -109,18 +109,18 @@
 
 .glp__export-btn {
   padding: 5px 14px;
-  border: 1px solid #2e2e36;
+  border: 1px solid var(--dg-control-border);
   border-radius: 6px;
   background-color: transparent;
   font-size: 12.5px;
   font-weight: 500;
-  color: #dcdce4;
+  color: var(--dg-text-body);
   cursor: pointer;
 }
 
 .glp__export-btn:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.03);
-  border-color: #3d3d46;
+  background-color: var(--dg-ui-button-default-hover-background);
+  border-color: var(--dg-ui-button-default-hover-border);
 }
 
 .glp__export-btn:disabled {
@@ -150,14 +150,14 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #84848f;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--dg-text-label);
+  border-bottom: 1px solid var(--dg-hairline-strong);
 }
 
 .glp__table td {
   padding: 9px 14px 9px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  color: #d5d5dd;
+  border-bottom: 1px solid var(--dg-hairline-standard);
+  color: var(--dg-text-row);
   vertical-align: baseline;
 }
 
@@ -176,22 +176,22 @@
 }
 
 .glp__row:hover {
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--dg-hairline-row-hover);
 }
 
 .glp__row:focus-visible {
-  outline: 2px solid rgba(79, 127, 255, 0.75);
+  outline: 2px solid var(--dg-accent-outline);
   outline-offset: -2px;
 }
 
 /* Sélection = motif des listes de la refonte : fond bleu à 8 % + trait gauche de 2px. */
 .glp__row--selected,
 .glp__row--selected:hover {
-  background-color: rgba(79, 127, 255, 0.08);
+  background-color: var(--dg-accent-selected-bg);
 }
 
 .glp__row--selected td:first-child {
-  box-shadow: inset 2px 0 0 #4f7fff;
+  box-shadow: inset 2px 0 0 var(--dg-accent-base);
 }
 
 .glp__table td.glp__date,
@@ -207,7 +207,7 @@
 
 .glp__table td.glp__date {
   white-space: nowrap;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 .glp__table th.glp__num,
@@ -227,7 +227,7 @@
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 .glp__status::before {
@@ -240,17 +240,17 @@
 }
 
 .glp__status--ok::before {
-  background-color: #27ae60;
+  background-color: var(--dg-state-ok);
 }
 
 .glp__status--fail {
-  color: #ff6b6b;
+  color: var(--dg-state-error);
 }
 
 .glp__empty {
   padding: 14px 0;
   font-size: 12.5px;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
 }
 
 /* ── Détail d'une génération ─────────────────────────────────────────────── */
@@ -258,7 +258,7 @@
 .glp__detail {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 1px solid var(--dg-hairline-strong);
 }
 
 .glp__detail-header {
@@ -277,7 +277,7 @@
 }
 
 .glp__detail-id {
-  color: #f2f2f5;
+  color: var(--dg-text-strong);
   overflow-wrap: anywhere;
 }
 
@@ -287,13 +287,13 @@
   background: transparent;
   font-size: 20px;
   line-height: 1;
-  color: #8a8a95;
+  color: var(--dg-text-muted);
   cursor: pointer;
 }
 
 .glp__detail-close:hover:not(:disabled) {
   background: transparent;
-  color: #f2f2f5;
+  color: var(--dg-text-strong);
 }
 
 .glp__detail-meta {
@@ -301,7 +301,7 @@
   flex-wrap: wrap;
   gap: 9px 20px;
   font-size: 12.5px;
-  color: #d5d5dd;
+  color: var(--dg-text-row);
 }
 
 .glp__detail-meta > span {
@@ -311,7 +311,7 @@
 }
 
 .glp__detail-error {
-  color: #ff6b6b;
+  color: var(--dg-state-error);
 }
 
 .glp__detail-block {
@@ -324,14 +324,14 @@
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #84848f;
+  color: var(--dg-text-label);
 }
 
 /* Prompt / réponse : filet gauche plutôt qu'un bloc de fond. */
 .glp__detail-content {
   margin: 0;
   padding: 0 0 0 14px;
-  border-left: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 1px solid var(--dg-hairline-strong);
   font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   font-size: 12px;
   line-height: 1.55;
@@ -339,5 +339,5 @@
   word-break: break-word;
   max-height: 200px;
   overflow-y: auto;
-  color: #dcdce4;
+  color: var(--dg-text-body);
 }

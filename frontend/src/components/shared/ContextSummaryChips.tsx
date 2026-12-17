@@ -1,7 +1,7 @@
 /**
  * Résumé compact du contexte avec chips (PJ, PNJ, Région, etc.).
  */
-import { redesignAccent, redesignRadius, redesignSpacing, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignHairline, redesignRadius, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import type { SceneSelection } from '../../types/generation'
 import { useContextStore } from '../../store/contextStore'
 import { resolveLocationDisplayName } from '../../utils/gddEntityNames'
@@ -71,8 +71,8 @@ export function ContextSummaryChips({
               height: 22,
               padding: '0 8px',
               borderRadius: `${redesignRadius.chip}px`,
-              border: `1px solid ${isNeutral ? 'rgba(255, 255, 255, 0.12)' : 'rgba(79, 127, 255, 0.4)'}`,
-              backgroundColor: isNeutral ? 'transparent' : 'rgba(79, 127, 255, 0.1)',
+              border: `1px solid ${isNeutral ? redesignHairline.chip : redesignAccent.chipBorder}`,
+              backgroundColor: isNeutral ? 'transparent' : redesignAccent.chipBg,
               color: isNeutral ? redesignText.muted : redesignAccent.light,
               fontSize: '11px',
               whiteSpace: 'nowrap',

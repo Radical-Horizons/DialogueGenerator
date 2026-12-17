@@ -3,7 +3,7 @@
  */
 import { memo, useCallback, useState } from 'react'
 import { theme } from '../../theme'
-import { redesignRadius } from '../../theme/redesignTokens'
+import { redesignBackdrop, redesignRadius, redesignState } from '../../theme/redesignTokens'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { formatBytes } from '../../utils/formatBytes'
@@ -19,7 +19,7 @@ const modalStyle: React.CSSProperties = {
   left: 0,
   right: 0,
   bottom: 0,
-  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  backgroundColor: redesignBackdrop.a60,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -175,7 +175,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
             style={{
               padding: '0.5rem 0.75rem',
               marginBottom: '1rem',
-              backgroundColor: 'rgba(245, 166, 35, 0.08)',
+              backgroundColor: redesignState.pendingTintStrong,
               border: `1px solid ${theme.state.pending.border}`,
               borderRadius: redesignRadius.control,
               fontSize: `${typo.bodyFontRem}rem`,

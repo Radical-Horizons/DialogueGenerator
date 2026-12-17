@@ -7,6 +7,7 @@ import type { DialogueCollection } from '../../api/collections'
 import { theme } from '../../theme'
 import {
   redesignAccent,
+  redesignBackdrop,
   redesignControl,
   redesignRadius,
   redesignSpacing,
@@ -357,7 +358,7 @@ export function CollectionFormDialog({ mode, collection = null, onSubmit, onClos
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0,0,0,0.55)',
+        backgroundColor: redesignBackdrop.a55,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

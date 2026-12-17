@@ -9,6 +9,7 @@ import type { DialoguePermissions } from '../../api/dialoguePermissions'
 import * as dialogueSharesAPI from '../../api/dialogueShares'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface DialoguePermissionsPanelProps {
   documentId: string
@@ -128,7 +129,7 @@ export function DialoguePermissionsPanel({
         position: 'fixed',
         inset: 0,
         zIndex: 1000,
-        backgroundColor: 'rgba(0, 0, 0, 0.45)',
+        backgroundColor: redesignBackdrop.a45,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -145,7 +146,7 @@ export function DialoguePermissionsPanel({
           color: theme.text.primary,
           borderRadius: 8,
           padding: '1.25rem',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+          boxShadow: `0 8px 24px ${redesignShadow.a25}`,
           border: `1px solid ${theme.border.primary}`,
         }}
       >

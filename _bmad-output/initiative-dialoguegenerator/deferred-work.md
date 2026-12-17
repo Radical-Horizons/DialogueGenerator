@@ -409,6 +409,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-tokens-en-variables-css-theme-nuit-seul-plan.md`
   summary: Couleurs encore en dur, à passer en tokens avec la story 20.16 (thème Papier) ; tant qu'elles le restent, un second jeu de valeurs sous `:root[data-theme="…"]` ne les change pas.
   evidence: Au 2026-11-28, 394 littéraux (`#…`, `rgb(`) hors tests et hors `tokenValues.ts` dans 97 fichiers de `frontend/src` : 8 feuilles CSS (172, surtout `usage/*.css`, `ExportLogsPanel.css`, `index.css`), 85 composants (166), `theme.ts` (50, dont le fond de l'app `#17171b`, repris aussi par `index.css` et `App.css`) et 3 autres fichiers (6, dont les 4 couleurs des issues de test, `TEST_RESULT_EDGE_COLORS` dans `utils/graphEdgeBuilders.ts`). Redéfinir `--dg-surface-base` ne change donc pas le fond des écrans 1c et 2e. Hors de ce compte, les concaténations d'alpha sur `theme.ts` (`ContextSelectionBudgetBar`, `GenerationPanelControls`) casseraient avec des `var()`.
+  status: done — story 20.16 (lot B, 2026-12-18) : toutes les couleurs passent par un token (`tokenValues.ts`, nouvelles familles `outcome`, `category`, `shadow`, `backdrop`), Nuit inchangé au pixel près ; reste en dur une liste d'exceptions motivées (masques `#000`, vignette Nuit des Réglages), tenue par la garde `frontend/src/theme/hardcodedColors.test.ts`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-tokens-en-variables-css-theme-nuit-seul-plan.md`
   summary: L'export PNG/SVG du graphe n'embarque pas les polices de l'app en production, sauf quand une `<style>` d'un composant est montée par hasard.
@@ -853,3 +854,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-remplir-et-revoir-en-serie-5-sessions-estimation-plan.md`
   summary: "(cas limite) Une réponse testée qui garde un `targetNode` vers un nœud absent compte, comme `listOpenSlots`, un emplacement de réponse (`parent|i|-`) ; l'orchestrateur, voyant le test, écrit alors toutes ses issues vides en un passage au lieu d'une seule réplique."
   evidence: "aucun cas dans le corpus (`tests/fixtures/unity_dialogues/inputs`) ; `_open_target_copy` (`api/routers/scene_lots.py`) vide la cible absente. À trancher si un import en produit."
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-papier-taille-mesure-focus-2-sessions-plan.md`
+  summary: "(non vérifié, medium si vrai) L'hydratation du compte (`appearanceStore`, `subscribeUserSettingsHydration`) remplace l'apparence sans regarder un changement local en attente : un A+ fait pendant la lecture des préférences serait affiché puis effacé par l'instantané serveur d'avant, alors que le PUT suivant écrit la nouvelle taille."
+  evidence: "lu dans le code, non reproduit ; un test « A+ pendant `synchronizeUserSettings` en vol » le trancherait, et le motif de `sceneGenerationSettingsStore` (changement local en attente prioritaire) le fermerait."

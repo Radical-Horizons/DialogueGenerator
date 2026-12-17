@@ -5,6 +5,7 @@ import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import type { ValidationErrorDetail } from '../../types/graph'
+import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface BatchValidationReportModalProps {
   isOpen: boolean
@@ -41,7 +42,7 @@ export function BatchValidationReportModal({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        backgroundColor: redesignBackdrop.a60,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -56,7 +57,7 @@ export function BatchValidationReportModal({
           maxHeight: '80vh',
           backgroundColor: theme.background.elevated,
           borderRadius: '8px',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
+          boxShadow: `0 8px 24px ${redesignShadow.a50}`,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',

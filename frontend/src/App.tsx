@@ -41,7 +41,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
         alignItems: 'center', 
         height: '100vh',
         backgroundColor: theme.background.primary,
-        color: 'rgba(255, 255, 255, 0.87)',
+        color: theme.text.default,
       }}>
         <div>Chargement...</div>
       </div>

@@ -18,6 +18,7 @@ import { mechanicalFormClass } from '../../theme/fieldTokens'
 import { remSize } from '../../theme/uiTypography'
 import { fieldErrorBorder } from './InlineFieldError'
 import { rankFuzzyOptions } from '../../utils/fuzzyMatch'
+import { redesignShadow } from '../../theme/redesignTokens'
 
 export interface FuzzyPickerOption {
   id: string
@@ -178,7 +179,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
               backgroundColor: theme.background.panel,
               border: `1px solid ${theme.border.primary}`,
               borderRadius: 4,
-              boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+              boxShadow: `0 4px 12px ${redesignShadow.a25}`,
               maxHeight: 220,
               overflowY: 'auto',
             }}

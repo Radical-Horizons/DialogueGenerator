@@ -98,14 +98,14 @@ export function PlayNodeLine({
         style={{
           margin: '0 0 14px',
           fontFamily: redesignFont.serif,
-          fontSize: '19px',
+          fontSize: 'var(--dg-reading-size, 19px)',
           lineHeight: 1.55,
           color: redesignText.dialogue,
         }}
       >
         <DialogueLineText
           text={node.line}
-          narrationStyle={{ margin: '3px 0', fontFamily: redesignFont.sans, fontSize: '15px' }}
+          narrationStyle={{ margin: '3px 0', fontFamily: redesignFont.sans, fontSize: 'var(--dg-reading-direction-size, 15px)' }}
         />
       </div>
     </div>

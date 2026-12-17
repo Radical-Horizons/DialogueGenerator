@@ -12,6 +12,7 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useWriteSlotStore, type ReplyOptions } from '../../../store/writeSlotStore'
 import { computeOptionDiagnostics } from '../../../utils/generationOptionDiagnostics'
 import {
+  redesignBackdrop,
   redesignControl,
   redesignHairline,
   redesignRadius,
@@ -72,7 +73,7 @@ export function OptionsCompareDialog({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 20,
-        background: 'rgba(0, 0, 0, 0.55)',
+        background: redesignBackdrop.a55,
       }}
     >
       <div

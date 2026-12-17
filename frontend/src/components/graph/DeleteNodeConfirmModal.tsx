@@ -7,6 +7,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
+import { redesignBackdrop } from '../../theme/redesignTokens'
 
 export const DeleteNodeConfirmModal = memo(function DeleteNodeConfirmModal() {
   const {
@@ -40,7 +41,7 @@ export const DeleteNodeConfirmModal = memo(function DeleteNodeConfirmModal() {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        backgroundColor: redesignBackdrop.a70,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -93,7 +94,7 @@ export const DeleteNodeConfirmModal = memo(function DeleteNodeConfirmModal() {
               backgroundColor: theme.state.error.color,
               border: 'none',
               borderRadius: '4px',
-              color: 'white',
+              color: theme.button.primary.color,
               cursor: 'pointer',
             }}
           >

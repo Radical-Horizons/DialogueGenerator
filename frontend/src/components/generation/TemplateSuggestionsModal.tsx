@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { theme } from '../../theme'
 import { generationPanelChrome, modalTypography } from '../../theme/responsiveChrome'
 import {
+  redesignBackdrop,
   redesignControl,
   redesignRadius,
   redesignSpacing,
@@ -126,7 +127,7 @@ export function TemplateSuggestionsModal({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        backgroundColor: redesignBackdrop.a70,
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'center',

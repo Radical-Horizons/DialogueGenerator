@@ -1,0 +1,172 @@
+/**
+ * Apparence de l'interface (story 20.16, board `Reglages`) : thème, taille des répliques, mesure de
+ * lecture, densité, mouvement. Modèle pur — valeurs par défaut, lecture d'une valeur stockée champ
+ * par champ, bornes, et ce qui se pose sur `<html>`. L'état vit dans `store/appearanceStore.ts`.
+ */
+
+export type AppearanceTheme = 'nuit' | 'papier' | 'systeme'
+export type AppearanceDensity = 'confort' | 'compact'
+export type AppearanceMotion = 'systeme' | 'reduire'
+/** Thème réellement affiché. */
+export type EffectiveTheme = 'nuit' | 'papier'
+
+export interface Appearance {
+  theme: AppearanceTheme
+  /** Taille des répliques (Script, Jouer), en px. */
+  fontSize: number
+  /** Caractères par ligne au plus. */
+  measure: number
+  density: AppearanceDensity
+  motion: AppearanceMotion
+}
+
+export const FONT_SIZE_MIN = 16
+export const FONT_SIZE_MAX = 24
+export const MEASURES = [64, 72, 80] as const
+
+export const DEFAULT_APPEARANCE: Readonly<Appearance> = {
+  theme: 'nuit',
+  fontSize: 19,
+  measure: 72,
+  density: 'confort',
+  motion: 'systeme',
+}
+
+/** Copie locale, lue avant le premier rendu (`main.tsx`). */
+export const APPEARANCE_STORAGE_KEY = 'dialogueGenerator.appearance.v1'
+
+/**
+ * Largeur moyenne d'un caractère de la colonne de lecture, en em : 72 caractères à 19 px font la
+ * colonne de 640 px d'avant la story (board `Main`). Calibrée plutôt que mesurée sur la police : la
+ * mesure d'Instrument Serif seule (≈ 0,32 em) aurait ramené la colonne par défaut à 444 px, alors
+ * que Nuit par défaut doit rester identique au pixel ; la colonne porte aussi les réponses en sans.
+ */
+export const READING_CHAR_EM = 640 / (72 * 19)
+
+const THEMES: readonly AppearanceTheme[] = ['nuit', 'papier', 'systeme']
+const DENSITIES: readonly AppearanceDensity[] = ['confort', 'compact']
+const MOTIONS: readonly AppearanceMotion[] = ['systeme', 'reduire']
+
+function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback
+}
+
+/** Une valeur stockée (copie locale ou compte) : chaque champ invalide reprend sa valeur par défaut. */
+export function parseAppearance(value: unknown): Appearance {
+  const raw = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+  const size = raw.fontSize
+  return {
+    theme: pick(raw.theme, THEMES, DEFAULT_APPEARANCE.theme),
+    fontSize:
+      typeof size === 'number' && Number.isInteger(size) && size >= FONT_SIZE_MIN && size <= FONT_SIZE_MAX
+        ? size
+        : DEFAULT_APPEARANCE.fontSize,
+    measure: (MEASURES as readonly number[]).includes(raw.measure as number) ? (raw.measure as number) : DEFAULT_APPEARANCE.measure,
+    density: pick(raw.density, DENSITIES, DEFAULT_APPEARANCE.density),
+    motion: pick(raw.motion, MOTIONS, DEFAULT_APPEARANCE.motion),
+  }
+}
+
+/** A− / A+ : un pixel de plus ou de moins, jamais au-delà des bornes. */
+export function stepFontSize(current: number, delta: -1 | 1): number {
+  return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, current + delta))
+}
+
+export function resolveTheme(theme: AppearanceTheme, systemPrefersDark: boolean): EffectiveTheme {
+  if (theme === 'systeme') return systemPrefersDark ? 'nuit' : 'papier'
+  return theme
+}
+
+/** Largeur de lecture en px pour une mesure et une taille. */
+export function measurePx(measure: number, fontSize: number): number {
+  return Math.round(measure * READING_CHAR_EM * fontSize)
+}
+
+/** Didascalies du Script et de Jouer : 15 px à 19 px (board `Reglages`, `dirFs`). */
+export function directionSizePx(fontSize: number): number {
+  return Math.round(fontSize * 0.79)
+}
+
+export interface AppearanceAttributes {
+  theme: EffectiveTheme
+  motion: 'system' | 'reduce'
+  density: AppearanceDensity
+  readingSize: string
+  readingDirectionSize: string
+  readingMeasure: string
+}
+
+export function appearanceAttributes(appearance: Appearance, systemPrefersDark: boolean): AppearanceAttributes {
+  return {
+    theme: resolveTheme(appearance.theme, systemPrefersDark),
+    motion: appearance.motion === 'reduire' ? 'reduce' : 'system',
+    density: appearance.density,
+    readingSize: `${appearance.fontSize}px`,
+    readingDirectionSize: `${directionSizePx(appearance.fontSize)}px`,
+    readingMeasure: `${measurePx(appearance.measure, appearance.fontSize)}px`,
+  }
+}
+
+/** Pose l'apparence sur `<html>` : attributs lus par la feuille des tokens, variables de lecture. */
+export function applyAppearanceAttributes(root: HTMLElement, attributes: AppearanceAttributes): void {
+  root.setAttribute('data-theme', attributes.theme)
+  root.setAttribute('data-motion', attributes.motion)
+  root.setAttribute('data-density', attributes.density)
+  root.style.setProperty('--dg-reading-size', attributes.readingSize)
+  root.style.setProperty('--dg-reading-direction-size', attributes.readingDirectionSize)
+  root.style.setProperty('--dg-reading-measure', attributes.readingMeasure)
+  // Pose provisoire du script d'`index.html` : les tokens publiés portent désormais `color-scheme`.
+  root.style.removeProperty('color-scheme')
+}
+
+export function systemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
+  // Aucune préférence déclarée : Nuit, le défaut de l'app.
+  return !window.matchMedia('(prefers-color-scheme: light)').matches
+}
+
+export function systemPrefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Mouvement réduit en ce moment (réglage ou système) : pour ce que le CSS ne gouverne pas (`scrollIntoView`). */
+export function isMotionReduced(root: HTMLElement = document.documentElement): boolean {
+  const motion = root.getAttribute('data-motion')
+  if (motion === 'reduce') return true
+  return systemPrefersReducedMotion()
+}
+
+/** `smooth`, sauf en mouvement réduit. */
+export function scrollBehavior(): ScrollBehavior {
+  return isMotionReduced() ? 'auto' : 'smooth'
+}
+
+export function loadLocalAppearance(): Appearance {
+  try {
+    const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY)
+    return parseAppearance(raw === null ? null : JSON.parse(raw))
+  } catch {
+    return { ...DEFAULT_APPEARANCE }
+  }
+}
+
+export function saveLocalAppearance(appearance: Appearance): void {
+  try {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(appearance))
+  } catch {
+    // Stockage refusé : le réglage vaut pour la session.
+  }
+}
+
+const THEME_LABEL: Record<EffectiveTheme, string> = { nuit: 'NUIT', papier: 'PAPIER' }
+
+/** Résumé mono de la colonne des sections (board `Reglages`) : « NUIT · 19 PX · 72 CAR. ». */
+export function appearanceSummary(appearance: Appearance, effective: EffectiveTheme): string {
+  return `${THEME_LABEL[effective]} · ${appearance.fontSize} PX · ${appearance.measure} CAR.`
+}
+
+/** Mention sous « Suivre le système » : « NUIT EN CE MOMENT » / « PAPIER EN CE MOMENT ». */
+export function systemThemeHint(systemDark: boolean): string {
+  return `${systemDark ? 'NUIT' : 'PAPIER'} EN CE MOMENT`
+}
