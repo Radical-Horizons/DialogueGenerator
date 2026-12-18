@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set
 
+from services.gdd_image_service import IMAGE_COPY_WARNING_PREFIX
 from services.gdd_notion_sync_utils import (
     category_file_matches_included,
     category_stem_to_list_category_key,
@@ -516,6 +517,9 @@ def partial_errors_block_mirror_promote(partial: List[str]) -> bool:
         True si on ne doit pas promouvoir le staging vers le live.
     """
     for line in partial:
+        # Image d'une fiche non copiée (story 20.20 lot B) : la fiche, elle, est écrite.
+        if line.startswith(IMAGE_COPY_WARNING_PREFIX):
+            continue
         if ": fetch —" in line or ": fetch -" in line:
             return True
         if ": écriture —" in line:
@@ -530,6 +534,8 @@ def iter_blocking_partial_errors(partial: List[str]) -> List[str]:
     """Lignes de ``partial_errors`` qui bloquent la promotion miroir."""
     blocking: List[str] = []
     for line in partial:
+        if line.startswith(IMAGE_COPY_WARNING_PREFIX):
+            continue
         if ": fetch —" in line or ": fetch -" in line:
             blocking.append(line)
         elif ": écriture —" in line:

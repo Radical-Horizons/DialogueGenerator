@@ -226,6 +226,26 @@ def test_authenticated_get_is_never_shared_between_users():
     assert r2.headers.get("Vary") == "Authorization, Cookie"
 
 
+def test_versioned_immutable_private_response_keeps_its_cache_control():
+    """Une route qui pose un cache long privé sur une URL versionnée le garde (images GDD, 20.20).
+
+    Avec un Bearer, le middleware posait « private, no-store » : chaque portrait était relu
+    du serveur à chaque rendu.
+    """
+    from fastapi import Response
+
+    app = FastAPI()
+
+    @app.get("/api/v1/gdd-images/x/portrait")
+    def portrait() -> Response:
+        return Response(b"webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+    app.add_middleware(HTTPCacheMiddleware, enabled=True, ttl_gdd=1, ttl_static=60, max_size=100)
+    response = TestClient(app).get("/api/v1/gdd-images/x/portrait?v=abc", headers={"Authorization": "Bearer a"})
+
+    assert response.headers.get("Cache-Control") == "private, max-age=31536000, immutable"
+
+
 def test_setup_http_cache():
     """Test setup_http_cache."""
     app = FastAPI()

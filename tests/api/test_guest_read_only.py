@@ -57,6 +57,8 @@ MUTATIONS = [
     ("POST", "/api/v1/author-profiles", CORPS_PROFIL),
     ("PUT", f"/api/v1/author-profiles/{UUID_QUELCONQUE}", CORPS_PROFIL),
     ("DELETE", f"/api/v1/author-profiles/{UUID_QUELCONQUE}", None),
+    # Le PUT multipart de /gdd-images est testé avec un corps valide dans test_gdd_images.py.
+    ("DELETE", f"/api/v1/gdd-images/{UUID_QUELCONQUE}", None),
 ]
 
 

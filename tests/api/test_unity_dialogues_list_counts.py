@@ -152,9 +152,10 @@ def test_listing_comptes_extrait_et_distribution_de_la_fiche(dialogues_dir: Path
     assert item["open_slot_count"] == 1
     assert item["empty_choice_count"] == 1
     assert item["excerpt"] == "*Il lève les yeux.* Ah, une présence."
+    # Story 20.20 lot B : l'id de la fiche GDD, pour les portraits de l'accueil.
     assert item["cast"] == [
-        {"name": "Grish T'vok", "role": "npc"},
-        {"name": "Uresaïr", "role": "pc"},
+        {"name": "Grish T'vok", "role": "npc", "entry_id": "g"},
+        {"name": "Uresaïr", "role": "pc", "entry_id": None},
     ]
 
 

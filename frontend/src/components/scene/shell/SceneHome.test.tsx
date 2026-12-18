@@ -18,6 +18,18 @@ import { SCENE_HOME_EMPTY_TEXT, SCENE_HOME_READ_ONLY, SceneHome, type SceneHomeP
 import { castInitials, sceneCast, sceneExcerptView } from './sceneHomeModel'
 import { formatSceneModified } from './sceneRoute'
 import { toastManager } from '../../shared/Toast'
+import { useGddImageStore } from '../../../store/gddImageStore'
+import { useAppearanceStore } from '../../../store/appearanceStore'
+import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
+
+const gddImageApi = vi.hoisted(() => ({
+  getGddImageIndex: vi.fn(),
+  getGddImageBlob: vi.fn(),
+}))
+vi.mock('../../../api/gddImages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/gddImages')>()),
+  ...gddImageApi,
+}))
 
 vi.mock('../../../api/collections', () => ({
   listCollections: vi.fn(),
@@ -206,6 +218,61 @@ describe('SceneHome — lignes complètes (20.26)', () => {
     expect(screen.getByTestId('scene-home-cast')).toHaveTextContent("VEVoknir Esh'Maradel PNJUUresaïr PJ")
   })
 
+  it('Pleine (20.20 lot B) : chaque membre garde sa puce (nom, rôle, ordre) ; portrait à la place des initiales s’il y en a un', async () => {
+    const GRISH = '1c36e4d21b4580f28124e9ddf8d9359e'
+    const URESAIR = '2c36e4d21b4580f28124e9ddf8d9359e'
+    useGddImageStore.getState().reset()
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'pleine' } })
+    gddImageApi.getGddImageIndex.mockResolvedValue({
+      [GRISH]: { version: 'v1', source: 'notion' },
+      [URESAIR]: { version: 'v2', source: 'manual' },
+    })
+    gddImageApi.getGddImageBlob.mockResolvedValue(new Blob(['webp']))
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${Math.random()}`)
+    try {
+      renderHome({
+        scenes: [
+          {
+            ...SCENES[1],
+            cast: [
+              { name: "Grish T'vok", role: 'npc', entry_id: GRISH },
+              { name: 'Korga', role: 'npc', entry_id: null },
+              { name: 'Uresaïr', role: 'pc', entry_id: URESAIR },
+            ],
+          },
+        ],
+      })
+      const cast = screen.getByRole('group', { name: 'Distribution' })
+      await waitFor(() => expect(within(cast).getAllByTestId('scene-home-cast-portrait')).toHaveLength(2))
+      const [first, second] = within(cast).getAllByTestId('scene-home-cast-portrait')
+      // Même taille que la pastille qu'il remplace : rien ne bouge à l'arrivée de l'index.
+      expect(first).toHaveStyle({ width: '20px', height: '20px' })
+      expect(first).toHaveAttribute('alt', '')
+      expect(second).toHaveStyle({ width: '20px', height: '20px' })
+      // Noms, rôles et ordre PNJ puis PJ intacts ; Korga, sans fiche, garde ses initiales.
+      expect(cast).toHaveTextContent("Grish T'vok PNJKKorga PNJUresaïr PJ")
+      expect(within(cast).getAllByTestId('scene-home-cast-portrait')[0].nextElementSibling).toHaveTextContent("Grish T'vok")
+    } finally {
+      createObjectURL.mockRestore()
+      useGddImageStore.getState().reset()
+      useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+    }
+  })
+
+  it('Réduite (20.20 lot B) : aucune requête d’image, la distribution en initiales', () => {
+    useGddImageStore.getState().reset()
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'reduite' } })
+    try {
+      renderHome({
+        scenes: [{ ...SCENES[1], cast: [{ name: "Grish T'vok", role: 'npc', entry_id: '1c36e4d21b4580f28124e9ddf8d9359e' }] }],
+      })
+      expect(screen.getByRole('group', { name: 'Distribution' })).toHaveTextContent("GTGrish T'vok PNJ")
+      expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
+    } finally {
+      useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+    }
+  })
+
   it('JSON illisible : ni extrait ni comptes, la ligne reste', () => {
     renderHome({ scenes: [{ ...scene('casse.json', '2026-12-01T09:00:00', 'Cassée', 0), reply_count: null }] })
     const row = screen.getByTestId('scene-home-item')
@@ -304,6 +371,15 @@ describe('sceneHomeModel', () => {
       ["Grish T'vok", 'npc'],
       ['Uresaïr', 'pc'],
     ])
+    // Fiche liée (20.20 lot B) : la première graphie qui en porte une.
+    const linked = sceneCast({
+      ...SCENES[0],
+      cast: [
+        { name: 'Korga', role: 'npc', entry_id: null },
+        { name: 'korga', role: 'npc', entry_id: 'abc' },
+      ],
+    })
+    expect(linked.map((m) => [m.name, m.entryId])).toEqual([['Korga', 'abc']])
     const fromSpeakers = sceneCast({ ...SCENES[0], speakers: ['Korga', 'korga ', 'Uresair', 'Uresaïr'] })
     expect(fromSpeakers.map((m) => [m.name, m.role])).toEqual([
       ['Korga', 'npc'],

@@ -459,6 +459,11 @@ if not is_production_env:
         """Middleware qui désactive le cache en développement pour garantir le rafraîchissement."""
         async def dispatch(self, request: Request, call_next):
             response = await call_next(request)
+            # URL versionnée à cache long privé (images GDD) : son contenu ne change pas.
+            from api.middleware.http_cache import declares_immutable_cache
+
+            if declares_immutable_cache(response):
+                return response
             # Ajouter des headers anti-cache pour toutes les réponses en développement
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"
@@ -865,6 +870,10 @@ app.include_router(gdd_notion_sync.router)
 from api.routers import gdd_fiches
 
 app.include_router(gdd_fiches.router)
+
+from api.routers import gdd_images
+
+app.include_router(gdd_images.router)
 
 from api.routers import help as help_guides
 

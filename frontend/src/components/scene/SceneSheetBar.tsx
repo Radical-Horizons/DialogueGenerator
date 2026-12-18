@@ -10,6 +10,9 @@
  * Pleine ou Réduite, puces de 30 px aux initiales de 28 px, point et nom de la teinte sur la puce de
  * lieu, lavis de la teinte en fond ; dépliée, huit pastilles pour choisir la teinte du lieu.
  * En Aucune, l'écran du board `Main` : puces de 26 px, ni teinte ni lavis.
+ * Lot B (images), en Pleine seulement : portrait de 28 px à la place des initiales, filigrane du
+ * premier PNJ illustré en haut à droite du bandeau (jamais au téléphone). « Image… » à côté de chaque
+ * fiche de la distribution et du lieu dans la fiche dépliée : écrivain, quelle que soit l'ambiance.
  */
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { useGraphStore } from '../../store/graphStore'
@@ -19,6 +22,10 @@ import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
 import { useScenePhone } from './shell/useSceneBinderLayout'
+import { gddImageKey } from '../../api/gddImages'
+import { useGddImage, useGddImageIndex } from '../../store/gddImageStore'
+import { GddPortrait } from '../shared/GddPortrait'
+import { GddImageButton } from '../shared/GddImageButton'
 import {
   TINT_KEYS,
   TINT_LABELS,
@@ -114,16 +121,38 @@ function chipColor(name: string, npcs: SceneSheet['npcs']): string | null {
  */
 function DistributionChip({
   name,
+  entryId,
   role,
   color,
   large,
 }: {
   name: string
+  entryId: string | null
   role: 'PNJ' | 'PJ'
   color: string | null
   large: boolean
 }) {
   const pastille = pastilleColors(color)
+  const initials = (
+    <span
+      aria-hidden="true"
+      style={{
+        width: large ? 28 : 18,
+        height: large ? 28 : 18,
+        flex: 'none',
+        borderRadius: redesignRadius.chip,
+        background: pastille.background,
+        color: pastille.color,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: redesignFont.mono,
+        fontSize: '10px',
+      }}
+    >
+      {entityInitials(name)}
+    </span>
+  )
   return (
     <span
       data-testid="scene-sheet-chip"
@@ -140,24 +169,7 @@ function DistributionChip({
         minWidth: 0,
       }}
     >
-      <span
-        aria-hidden="true"
-        style={{
-          width: large ? 28 : 18,
-          height: large ? 28 : 18,
-          flex: 'none',
-          borderRadius: redesignRadius.chip,
-          background: pastille.background,
-          color: pastille.color,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: redesignFont.mono,
-          fontSize: '10px',
-        }}
-      >
-        {entityInitials(name)}
-      </span>
+      {large ? <GddPortrait entryId={entryId} size={28} fallback={initials} testId="scene-sheet-portrait" /> : initials}
       <span
         style={{
           fontSize: '12.5px',
@@ -197,7 +209,36 @@ const chipMono = (spacing: string): CSSProperties => ({
  * Puce de lieu du bandeau : « LIEU », nom ; teintée, point et nom de la teinte (board `Ambiance`).
  * Sans lieu (R22-A3), point pointillé et « à préciser ».
  */
-function PlaceChip({ name, tint, large }: { name: string | null; tint: TintKey | null; large: boolean }) {
+function PlaceChip({
+  name,
+  entryId,
+  tint,
+  large,
+}: {
+  name: string | null
+  entryId: string | null
+  tint: TintKey | null
+  large: boolean
+}) {
+  // Lot B : un lieu illustré montre son portrait de 28 px à la place du point (Pleine).
+  const portrait = useGddImage(large ? entryId : null, 'portrait')
+  const dot =
+    tint || name === null ? (
+      <span
+        aria-hidden="true"
+        data-testid="scene-sheet-place-dot"
+        style={{
+          width: 6,
+          height: 6,
+          flex: 'none',
+          boxSizing: 'border-box',
+          borderRadius: redesignRadius.chip,
+          ...(tint
+            ? { background: tintAccent(tint) }
+            : { background: 'transparent', border: `1px dashed ${redesignAmbiance.dashed}` }),
+        }}
+      />
+    ) : null
   return (
     <span
       data-testid="scene-sheet-place-chip"
@@ -208,29 +249,14 @@ function PlaceChip({ name, tint, large }: { name: string | null; tint: TintKey |
         gap: 7,
         height: large ? 30 : 26,
         boxSizing: 'border-box',
-        padding: '0 10px',
+        padding: portrait ? '0 10px 0 1px' : '0 10px',
         borderRadius: redesignRadius.chip,
         border: `1px solid ${redesignPalette.border}`,
         flex: '0 1 auto',
         minWidth: 0,
       }}
     >
-      {tint || name === null ? (
-        <span
-          aria-hidden="true"
-          data-testid="scene-sheet-place-dot"
-          style={{
-            width: 6,
-            height: 6,
-            flex: 'none',
-            boxSizing: 'border-box',
-            borderRadius: redesignRadius.chip,
-            ...(tint
-              ? { background: tintAccent(tint) }
-              : { background: 'transparent', border: `1px dashed ${redesignAmbiance.dashed}` }),
-          }}
-        />
-      ) : null}
+      {portrait ? <GddPortrait entryId={entryId} size={28} fallback={dot} testId="scene-sheet-place-portrait" /> : dot}
       <span style={chipMono('0.08em')}>LIEU</span>
       {name === null ? (
         <span style={{ ...ellipsis, fontSize: '12.5px', color: redesignText.muted }}>à préciser</span>
@@ -383,6 +409,16 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
   const large = ambiance.shown
   const phone = useScenePhone()
   const placeName = sheet.place?.name.trim() ? sheet.place.name : null
+  // Filigrane du bandeau (lot B) : celui du premier PNJ illustré ; Pleine seulement, jamais au téléphone.
+  const imageIndex = useGddImageIndex(sheet.npcs.some((npc) => gddImageKey(npc.entryId) !== null))
+  const filigraneEntryId =
+    !expanded && !phone && imageIndex
+      ? (sheet.npcs.find((npc) => {
+          const key = gddImageKey(npc.entryId)
+          return key !== null && imageIndex[key] !== undefined
+        })?.entryId ?? null)
+      : null
+  const filigrane = useGddImage(filigraneEntryId, 'filigrane')
 
   const newSceneLabel = isNewScene ? (
     <span style={{ ...monoLabel, whiteSpace: 'normal' }}>
@@ -424,7 +460,13 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
           : phone
             ? '14px 14px 9px'
             : '18px 40px 14px',
-        ...(!expanded && { display: 'flex', flexDirection: 'column', gap: redesignSpacing.sm }),
+        ...(!expanded && {
+          display: 'flex',
+          flexDirection: 'column',
+          gap: redesignSpacing.sm,
+          position: 'relative',
+          overflow: 'hidden',
+        }),
         borderBottom: `1px solid ${redesignHairline.standard}`,
         // Lavis de la teinte du lieu (story 20.20) : un fond, jamais une couleur de texte.
         background: ambiance.washes?.hero ?? redesignSurface.base,
@@ -462,12 +504,34 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
             spellings={issues.spellings}
             emptyNodeIds={issues.emptyNodeIds}
             tintPicker={ambiance.shown && !readOnly}
+            imageButtons={!readOnly}
           />
         </>
       ) : (
         <>
+          {filigrane ? (
+            <img
+              src={filigrane}
+              alt=""
+              width={260}
+              height={56}
+              decoding="async"
+              data-testid="scene-sheet-filigrane"
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 0,
+                width: 260,
+                height: 56,
+                objectFit: 'cover',
+                display: 'block',
+                pointerEvents: 'none',
+              }}
+            />
+          ) : null}
           <div
             style={{
+              position: 'relative',
               display: 'flex',
               alignItems: 'baseline',
               flexWrap: phone ? 'wrap' : 'nowrap',
@@ -496,6 +560,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
           <div
             data-testid="scene-sheet-summary"
             style={{
+              position: 'relative',
               minWidth: 0,
               display: 'flex',
               alignItems: 'center',
@@ -521,6 +586,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
                 <DistributionChip
                   key={`${index}:${npc.name}`}
                   name={npc.name}
+                  entryId={npc.entryId}
                   role="PNJ"
                   color={chipColor(npc.name, sheet.npcs)}
                   large={large}
@@ -528,13 +594,13 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
               ))}
               {sheet.npcs.length === 0 ? <span>PNJ à préciser</span> : null}
               {sheet.pc?.name ? (
-                <DistributionChip name={sheet.pc.name} role="PJ" color={null} large={large} />
+                <DistributionChip name={sheet.pc.name} entryId={sheet.pc.entryId} role="PJ" color={null} large={large} />
               ) : (
                 <span>PJ à préciser</span>
               )}
             </span>
             {placeName || large ? (
-              <PlaceChip name={placeName} tint={ambiance.tint} large={large} />
+              <PlaceChip name={placeName} entryId={sheet.place?.entryId ?? null} tint={ambiance.tint} large={large} />
             ) : (
               <span style={{ ...ellipsis, flex: '0 1 auto', color: redesignText.secondary }}>lieu à préciser</span>
             )}
@@ -560,6 +626,7 @@ function SceneSheetFields({
   spellings,
   emptyNodeIds,
   tintPicker,
+  imageButtons,
 }: {
   sheet: SceneSheet
   title: string
@@ -568,6 +635,8 @@ function SceneSheetFields({
   emptyNodeIds: string[]
   /** Ambiance Pleine ou Réduite, écrivain : les huit teintes du lieu (story 20.20). */
   tintPicker: boolean
+  /** Écrivain, toute ambiance : « Image… » des fiches de la distribution et du lieu (lot B). */
+  imageButtons: boolean
 }) {
   const updateScene = useGraphStore((state) => state.updateScene)
   const rewriteSpeakers = useGraphStore((state) => state.rewriteSpeakers)
@@ -680,6 +749,7 @@ function SceneSheetFields({
             <Initials name={npc.name} />
             {npc.name}
             <span style={monoLabel}>PNJ</span>
+            {imageButtons && npc.entryId ? <GddImageButton entryId={npc.entryId} name={npc.name} /> : null}
             {!readOnly ? (
               <RemoveButton
                 label={`Retirer le PNJ ${npc.name}`}
@@ -723,6 +793,7 @@ function SceneSheetFields({
             ))}
           </select>
         </label>
+        {imageButtons && sheet.pc?.entryId ? <GddImageButton entryId={sheet.pc.entryId} name={sheet.pc.name} /> : null}
         <span
           aria-hidden="true"
           style={{ width: 1, height: 16, margin: '0 5px', background: redesignHairline.strong }}
@@ -740,6 +811,9 @@ function SceneSheetFields({
             />
           </div>
         </label>
+        {imageButtons && sheet.place?.entryId ? (
+          <GddImageButton entryId={sheet.place.entryId} name={sheet.place.name} />
+        ) : null}
         {!readOnly && !addingCharacter ? (
           <button type="button" onClick={() => setAddingCharacter(true)} style={buttonStyle}>
             + Personnage

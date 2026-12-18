@@ -2,9 +2,14 @@
  * Ambiance (story 20.20 lot A, board `Ambiance`) : la teinte choisie dans la fiche dépliée colore
  * la puce de lieu, le lavis de la zone de lecture et le point du classeur, et s'enregistre dans la
  * fiche (relue par le listing) ; Réglages › Apparence › Ambiance « Aucune » rend l'écran du board
- * `Main` : ni lavis, ni point, ni marge de pastilles. Aucun appel LLM, aucune image.
+ * `Main` : ni lavis, ni point, ni marge de pastilles. Aucun appel LLM.
+ * Lot B (images) : une image générée dans la page (canvas, jamais une image d'auteur) déposée par
+ * « Image… » de la fiche dépliée donne le portrait de la puce et de la marge et le filigrane du
+ * bandeau ; en Réduite, aucune requête `/gdd-images`. Captures cadrées dans `tmp/`.
  */
-import { test, expect } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
+import path from 'node:path'
+import { test, expect, type Page } from '@playwright/test'
 
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
@@ -20,6 +25,28 @@ const DEFAULT_APPEARANCE = {
   ambiance: 'pleine',
 }
 const TITLE = 'Ambiance e2e'
+const CAPTURES = path.join(process.cwd(), 'tmp', 'e2e-ambiance-images')
+
+/** PNG dessiné dans la page : un dégradé et un disque, aucune image d'auteur. */
+async function generatedPng(page: Page): Promise<Buffer> {
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 480
+    canvas.height = 480
+    const ctx = canvas.getContext('2d')!
+    const gradient = ctx.createLinearGradient(0, 0, 480, 480)
+    gradient.addColorStop(0, '#c0703a')
+    gradient.addColorStop(1, '#2a4f7a')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 480, 480)
+    ctx.fillStyle = '#f2d8a0'
+    ctx.beginPath()
+    ctx.arc(240, 170, 110, 0, Math.PI * 2)
+    ctx.fill()
+    return canvas.toDataURL('image/png')
+  })
+  return Buffer.from(dataUrl.split(',')[1], 'base64')
+}
 
 const SCENE_DOC = {
   schemaVersion: '1.2.0',
@@ -111,6 +138,17 @@ test.describe('Ambiance de la scène', () => {
     await expect(ambiance).toBeVisible({ timeout: E2E_MS.ui })
     await ambiance.getByRole('radio', { name: /Aucune/ }).click()
     await expect(page.locator('html')).toHaveAttribute('data-ambiance', 'aucune')
+    // Le compte l'emporte à l'hydratation : attendre qu'il ait reçu « Aucune » avant de naviguer,
+    // sinon l'envoi encore en vol laisse relire « Pleine » (vu une fois sur quatre).
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(SETTINGS_URL)
+          return ((await res.json()) as { appearance?: { ambiance?: string } }).appearance?.ambiance ?? null
+        },
+        { timeout: E2E_MS.ui },
+      )
+      .toBe('aucune')
 
     await page.goto(`/scene?scene=${encodeURIComponent(fixtureId)}&vue=script`)
     await expect(opening).toBeVisible({ timeout: E2E_MS.documentLoad })
@@ -119,5 +157,84 @@ test.describe('Ambiance de la scène', () => {
     await expect(page.getByTestId('scene-binder-tint')).toHaveCount(0)
     await expect(page.getByTestId('scene-ambiance-status')).toHaveCount(0)
     await expect(page.getByTestId('scene-sheet-place-chip')).toHaveText(/^LIEU\s*Caravane-atelier$/)
+  })
+
+  test('lot B : « Image… » de la fiche dépliée ⇒ portrait en puce et en marge, filigrane ; Réduite ⇒ aucune requête', async ({
+    page,
+    request,
+  }) => {
+    const entryId = randomBytes(16).toString('hex')
+    const doc = {
+      ...SCENE_DOC,
+      scene: { ...SCENE_DOC.scene, npcs: [{ name: "Grish T'vok", entryId }] },
+    }
+    await seedDocumentWithRetry(request, API_BASE, fixtureId, doc)
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto(`/scene?scene=${encodeURIComponent(fixtureId)}&vue=script`)
+      const opening = page.getByRole('article', { name: /Réplique Ouverture de Grish/ })
+      await expect(opening).toBeVisible({ timeout: E2E_MS.documentLoad })
+      await expect(opening.getByTestId('script-margin-pastille')).toHaveText('GT')
+
+      await page.getByRole('button', { name: /déplier la fiche/ }).click()
+      await page.getByLabel("Fichier image de Grish T'vok").setInputFiles({
+        name: 'grish.png',
+        mimeType: 'image/png',
+        buffer: await generatedPng(page),
+      })
+      await expect(page.getByText('IMAGE ENREGISTRÉE')).toBeVisible({ timeout: E2E_MS.ui })
+      await page.getByRole('button', { name: /replier la fiche/ }).click()
+
+      const portrait = page.getByTestId('scene-sheet-portrait')
+      await expect(portrait).toBeVisible({ timeout: E2E_MS.ui })
+      await expect(portrait).toHaveJSProperty('naturalWidth', 192)
+      await expect(page.getByTestId('scene-sheet-filigrane')).toBeVisible()
+      await expect(opening.getByTestId('script-margin-portrait')).toBeVisible()
+      await expect(opening.getByTestId('script-margin-pastille')).toHaveCount(0)
+
+      // Le serveur sert la variante versionnée avec un cache long.
+      const index = (await (await request.get(`${API_BASE}/api/v1/gdd-images`)).json()) as {
+        images: Record<string, { version: string; source: string }>
+      }
+      expect(index.images[entryId]?.source).toBe('manual')
+      const served = await request.get(
+        `${API_BASE}/api/v1/gdd-images/${entryId}/portrait?v=${index.images[entryId].version}`,
+      )
+      expect(served.headers()['content-type']).toBe('image/webp')
+      expect(served.headers()['cache-control']).toContain('immutable')
+
+      await page.getByTestId('scene-sheet').screenshot({ path: path.join(CAPTURES, '01-bandeau-portrait-filigrane.png') })
+      // Cadre élargi : la marge de 44 px déborde à gauche du bloc.
+      const marginBox = await opening.getByTestId('script-margin-portrait').boundingBox()
+      const blockBox = await opening.boundingBox()
+      if (marginBox && blockBox) {
+        const x = Math.max(0, marginBox.x - 16)
+        const y = Math.max(0, Math.min(marginBox.y, blockBox.y) - 16)
+        await page.screenshot({
+          path: path.join(CAPTURES, '02-marge-portrait.png'),
+          clip: { x, y, width: Math.min(720, blockBox.x + blockBox.width - x + 16), height: Math.min(260, blockBox.height + 32) },
+        })
+      }
+
+      // Réduite : rechargée, la scène n'émet aucune requête d'image.
+      await request.put(SETTINGS_URL, { data: { appearance: { ...DEFAULT_APPEARANCE, ambiance: 'reduite' } } })
+      const imageRequests: string[] = []
+      page.on('request', (req) => {
+        if (req.url().includes('/gdd-images')) imageRequests.push(req.url())
+      })
+      await page.reload()
+      await expect(opening).toBeVisible({ timeout: E2E_MS.documentLoad })
+      await expect(page.locator('html')).toHaveAttribute('data-ambiance', 'reduite')
+      await expect(opening.getByTestId('script-margin-pastille')).toHaveText('GT')
+      await expect(page.getByTestId('scene-sheet-portrait')).toHaveCount(0)
+      await expect(page.getByTestId('scene-sheet-filigrane')).toHaveCount(0)
+      await page.waitForLoadState('networkidle')
+      expect(imageRequests).toEqual([])
+    } finally {
+      const res = await request.delete(`${API_BASE}/api/v1/gdd-images/${entryId}`)
+      if (!res.ok() && res.status() !== 404) {
+        throw new Error(`Cleanup image DELETE failed ${res.status()}`)
+      }
+    }
   })
 })

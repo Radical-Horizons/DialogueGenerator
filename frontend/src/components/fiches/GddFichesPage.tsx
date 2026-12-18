@@ -274,6 +274,7 @@ export function GddFichesPage() {
                   categoryKey={category.key}
                   singular={category.singular}
                   onSync={isGuest ? undefined : () => void runSync()}
+                  canEditImage={!isGuest}
                   syncing={syncState.running}
                   syncError={syncState.error}
                   compact={stacked}

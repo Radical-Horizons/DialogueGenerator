@@ -97,8 +97,8 @@ def test_distribution_de_la_fiche() -> None:
         "pc": {"entryId": None, "name": "Uresaïr"},
     }
     assert extract_scene_cast(sheet) == [
-        {"name": "Grish T'vok", "role": "npc"},
-        {"name": "Uresaïr", "role": "pc"},
+        {"name": "Grish T'vok", "role": "npc", "entry_id": "x"},
+        {"name": "Uresaïr", "role": "pc", "entry_id": None},
     ]
     assert extract_scene_cast({"npcs": [], "pc": None}) == []
     assert extract_scene_cast(None) is None

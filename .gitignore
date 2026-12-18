@@ -106,6 +106,8 @@ data/llm_usage/
 data/notion_cache/
 # État des jobs batch FR87/FR88 (reprise après redémarrage), propre à chaque serveur.
 data/batch_jobs/
+# Images des fiches du GDD (story 20.20 lot B) : dépôts d'auteur et copies Notion, des données.
+data/gdd_images/
 # Benchmarks : runs = sortie locale (plusieurs Mo) ; criteria/ et suites/ sont semés
 # au démarrage (marqueur .seeded), comme data/presets/ — régénérables, non versionnés.
 data/benchmarks/

@@ -38,6 +38,17 @@ async def _read_response_body(response: Response) -> bytes:
     return content
 
 
+def declares_immutable_cache(response: Response) -> bool:
+    """Vrai si la route a posé elle-même un cache long privé sur une URL versionnée.
+
+    Les images des fiches GDD (story 20.20 lot B) sont servies sous ``?v=<version>`` avec
+    ``private, max-age=31536000, immutable`` : leur contenu ne change jamais à URL égale, et
+    ``private`` interdit tout cache partagé. Les middlewares anti-cache les laissent passer.
+    """
+    value = response.headers.get("Cache-Control", "")
+    return value.startswith("private") and "immutable" in value
+
+
 class HTTPCacheMiddleware(BaseHTTPMiddleware):
     """Middleware de cache HTTP avec TTL pour améliorer les performances."""
     
@@ -103,6 +114,8 @@ class HTTPCacheMiddleware(BaseHTTPMiddleware):
 
     def _apply_private_no_store(self, request: Request, response: Response) -> Response:
         """Force des headers anti-cache pour les réponses liées à une identité."""
+        if declares_immutable_cache(response):
+            return response
         if self._has_auth_credentials(request) or self._is_sensitive_path(request.url.path):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["Pragma"] = "no-cache"

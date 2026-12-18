@@ -25,6 +25,17 @@ import type { SceneTier } from '../shell/useSceneBinderLayout'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
+import { useGddImageStore } from '../../../store/gddImageStore'
+
+const gddImageApi = vi.hoisted(() => ({
+  getGddImageIndex: vi.fn(),
+  getGddImageBlob: vi.fn(),
+}))
+
+vi.mock('../../../api/gddImages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/gddImages')>()),
+  ...gddImageApi,
+}))
 
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
@@ -1974,6 +1985,33 @@ describe('ScriptView — marge d’ambiance (story 20.20 lot A, board `Ambiance`
     expect(pastille).toHaveStyle({ width: '44px', height: '44px' })
     expect(pastille.style.background).toBe('var(--dg-speaker-first)')
     expect(pastille.style.boxShadow).toContain('rgba(var(--dg-ambiance-ardoise-wash), 0.6)')
+  })
+
+  it('Pleine, locuteur dont la fiche a une image (lot B) : portrait de 44 px, anneau du board, sinon la pastille', async () => {
+    const GRISH = '1c36e4d21b4580f28124e9ddf8d9359e'
+    useGddImageStore.getState().reset()
+    gddImageApi.getGddImageIndex.mockResolvedValue({ [GRISH]: { version: 'v1', source: 'manual' } })
+    gddImageApi.getGddImageBlob.mockResolvedValue(new Blob(['webp']))
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:grish')
+    try {
+      useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'pleine' }, systemDark: true })
+      await loadDoc({ ...DOC, scene: { npcs: [{ name: 'Grish', entryId: GRISH }], pc: null, place: { name: 'La Forge', entryId: null, tint: 'ardoise' }, brief: '', linkedEntries: [] } })
+      renderScript()
+
+      const opening = block('Réplique Ouverture de Grish')
+      const portrait = await within(opening).findByTestId('script-margin-portrait')
+      expect(portrait).toHaveAttribute('src', 'blob:grish')
+      // Le locuteur est déjà écrit dans l'en-tête du bloc : portrait muet, comme la pastille.
+      expect(portrait).toHaveAttribute('alt', '')
+      expect(portrait).toHaveAttribute('aria-hidden', 'true')
+      expect(portrait).toHaveStyle({ width: '44px', height: '44px' })
+      expect(portrait.style.boxShadow).toContain('rgba(var(--dg-ambiance-ardoise-wash), 0.6)')
+      expect(within(opening).queryByTestId('script-margin-pastille')).toBeNull()
+      expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'portrait', 'v1')
+    } finally {
+      createObjectURL.mockRestore()
+      useGddImageStore.getState().reset()
+    }
   })
 
   it('sans lieu : la pastille reste, anneau neutre', async () => {

@@ -56,6 +56,7 @@ import {
   type SceneMetaTone,
 } from './sceneHomeModel'
 import { theme } from '../../../theme'
+import { GddPortrait } from '../../shared/GddPortrait'
 
 export const SCENE_HOME_EMPTY_TITLE = "Aucune scène pour l'instant."
 export const SCENE_HOME_EMPTY_TEXT =
@@ -268,26 +269,30 @@ function ResumeLine({
 
 function CastChip({ member }: { member: SceneCastEntry }) {
   const npcColor = member.npcIndex !== null ? NPC_CHIP_COLORS[member.npcIndex] : undefined
+  const initials = (
+    <span
+      aria-hidden="true"
+      style={{
+        width: 20,
+        height: 20,
+        flex: 'none',
+        borderRadius: 99,
+        background: npcColor ?? redesignSurface.nodeHeader,
+        color: npcColor ? redesignSurface.canvas : redesignText.body,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: redesignFont.mono,
+        fontSize: '10px',
+      }}
+    >
+      {member.initials}
+    </span>
+  )
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-      <span
-        aria-hidden="true"
-        style={{
-          width: 20,
-          height: 20,
-          flex: 'none',
-          borderRadius: 99,
-          background: npcColor ?? redesignSurface.nodeHeader,
-          color: npcColor ? redesignSurface.canvas : redesignText.body,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: redesignFont.mono,
-          fontSize: '10px',
-        }}
-      >
-        {member.initials}
-      </span>
+      {/* Lot B (20.20) : en Pleine, le portrait de la fiche à la place des initiales, même taille. */}
+      <GddPortrait entryId={member.entryId} size={20} fallback={initials} testId="scene-home-cast-portrait" />
       <span
         style={{
           minWidth: 0,

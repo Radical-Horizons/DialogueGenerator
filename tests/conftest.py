@@ -118,6 +118,8 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(
         "services.gdd_context_precompile._PRECOMPILE_ROOT", tmp_path / ".pytest-gdd-precompile"
     )
+    # Images des fiches (story 20.20 lot B) : synchro et route écrivaient sous data/gdd_images.
+    monkeypatch.setattr("services.gdd_image_service._GDD_IMAGES_ROOT", tmp_path / ".pytest-gdd-images")
 
 
 @pytest.fixture
