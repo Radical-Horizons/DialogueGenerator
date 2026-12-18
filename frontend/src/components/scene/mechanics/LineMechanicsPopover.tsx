@@ -7,8 +7,12 @@
  * Le flag se saisit en majuscules (les minuscules converties à la frappe) ; seul un flag au format
  * Unity s'écrit ; sinon le pied le dit et nomme le flag réellement enregistré. Vidé, `consequences`
  * part entier, `description` comprise (le schéma Unity exige un flag) ; CTRL+Z le rend.
+ *
+ * Story 20.19 (R21) : le flag doit en plus venir du catalogue (`FlagCatalog.csv`) ou des flags du
+ * dialogue ; sinon il n'est pas écrit, la raison et la suggestion s'affichent sous le champ, et le
+ * pied nomme le flag réellement enregistré. Catalogue injoignable : seul le format compte.
  */
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { UNITY_FLAG_PATTERN } from '../../../store/types/graphState'
 import { redesignControl, redesignFont, redesignRadius, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
@@ -17,6 +21,10 @@ import { ConditionEditor } from '../../graph/conditions/ConditionEditor'
 import { scriptNodeTitle } from '../../../utils/scriptPath'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
+import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
+import { useCatalogField, type CatalogFieldMode } from '../../../hooks/useCatalogField'
+import { resolveFlag, type CatalogResolution } from '../../../utils/mechanicsCatalog'
+import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { AnchoredMechanicsPopover, MechanicsRow } from './AnchoredMechanicsPopover'
 import { mechanicsRowsStyle } from './mechanicChipsModel'
 import { NodeMechanicsForm } from './choiceMechanicsForm'
@@ -53,16 +61,41 @@ export function LineMechanicsPopover({
   const node = useGraphStore((s) => s.nodes.find((n) => n.id === nodeId))
   const data = node?.data as Record<string, unknown> | undefined
   const [conditionOpen, setConditionOpen] = useState(anchor !== LINE_MECHANICS_ANCHOR.flag)
+  const [conditionPending, setConditionPending] = useState(false)
+  const [conditionRefused, setConditionRefused] = useState(false)
   const flagRef = useRef<HTMLInputElement>(null)
   const storeFlag = lineFlagOf(data)
-  /** Saisie du flag depuis son dernier écho du store ; `null` : le champ montre le store. */
-  const [flagDraft, setFlagDraft] = useState<string | null>(null)
-  useEffect(() => setFlagDraft(null), [storeFlag])
+  const { flags, status } = useFlagCatalog()
+  const bindings = useGraphStore((s) => s.dialogueFlagBindings)
+  const catalogIds = useMemo(() => flags.map((flag) => flag.id), [flags])
+  const dialogueIds = useMemo(() => (bindings ?? []).map((binding) => binding.flagId), [bindings])
+  // Catalogue vide ou injoignable : seul le format compte (comportement d'avant).
+  const checked = status === 'ready' && catalogIds.length > 0
+  const flagMode: CatalogFieldMode = status === 'loading' || status === 'idle' ? 'wait' : 'check'
+  const resolveLineFlag = (raw: string): CatalogResolution => {
+    const flag = raw.trim()
+    if (!UNITY_FLAG_PATTERN.test(flag)) return { known: false, suggestion: null, prefix: false }
+    return checked ? resolveFlag(flag, catalogIds, dialogueIds) : { known: true, value: flag }
+  }
+  const field = useCatalogField({
+    stored: storeFlag,
+    mode: flagMode,
+    resolve: resolveLineFlag,
+    onCommit: (flag) => useGraphStore.getState().updateNodeMechanics(nodeId, 'consequences', flag),
+    transform: (raw) => raw.toUpperCase(),
+  })
 
   if (!node || !data) return null
 
-  const flagShown = flagDraft ?? storeFlag
-  const flagInvalid = flagDraft !== null && flagDraft.trim() !== '' && !UNITY_FLAG_PATTERN.test(flagDraft.trim())
+  const flagShown = field.shown
+  const draftFlag = flagShown.trim()
+  const formatInvalid = draftFlag !== '' && draftFlag !== storeFlag && !UNITY_FLAG_PATTERN.test(draftFlag)
+  // Hors catalogue seulement quand la raison s'affiche ; avant (« CADRAN_ »), la saisie est en cours.
+  const outsideCatalog = !formatInvalid && Boolean(field.refused)
+  const flagTyping = !formatInvalid && field.pending && !field.refused
+  // Le refus de format est immédiat, comme avant (« 1ER », « MET- »).
+  const flagInvalid = formatInvalid || Boolean(field.refused)
+  const refusal = formatInvalid ? null : field.refused ?? field.storedUnknown
   const visibility = data.visibilityConditions as VisibilityConditionsBlock | undefined
   const condition = formatVisibilityConditionsSummary(visibility)
   const title = scriptNodeTitle({
@@ -71,32 +104,31 @@ export function LineMechanicsPopover({
     displayName: data.displayName as string | undefined,
   })
 
-  const onFlagChange = (event: ChangeEvent<HTMLInputElement>) => {
-    // Minuscules converties à la frappe, curseur gardé : le champ ne saute pas en fin de texte.
-    const field = event.target
-    const { selectionStart, selectionEnd } = field
-    const upper = field.value.toUpperCase()
-    if (upper !== field.value) {
-      field.value = upper
-      field.setSelectionRange(selectionStart, selectionEnd)
-    }
-    setFlagDraft(upper)
-    const flag = upper.trim()
-    if (flag === '' || UNITY_FLAG_PATTERN.test(flag)) {
-      useGraphStore.getState().updateNodeMechanics(nodeId, 'consequences', flag)
-    }
-  }
+  const saved = storeFlag || 'aucun flag'
+  const footer = formatInvalid
+    ? `FLAG INVALIDE — ENREGISTRÉ : ${saved}`
+    : flagTyping && flagMode === 'wait'
+      ? `CATALOGUE EN CHARGEMENT — ENREGISTRÉ : ${saved}`
+      : outsideCatalog
+        ? `FLAG HORS CATALOGUE — ENREGISTRÉ : ${saved}`
+        : flagTyping
+          ? `SAISIE EN COURS — ENREGISTRÉ : ${saved}`
+          : conditionRefused
+            ? 'HORS CATALOGUE — NON ENREGISTRÉ'
+            : conditionPending
+              ? flagMode === 'wait'
+                ? 'CATALOGUE EN CHARGEMENT — NON ENREGISTRÉ'
+                : 'SAISIE EN COURS — NON ENREGISTRÉ'
+              : 'ENREGISTRÉ AU FIL DE LA SAISIE'
 
   return (
     <AnchoredMechanicsPopover
       label="Mécaniques de la réplique"
       testId="line-mechanics-popover"
       title={`Mécaniques — réplique, ${title}`}
-      footer={
-        flagInvalid ? `FLAG INVALIDE — ENREGISTRÉ : ${storeFlag || 'aucun flag'}` : 'ENREGISTRÉ AU FIL DE LA SAISIE'
-      }
+      footer={footer}
       footerTestId="line-mechanics-footer"
-      footerEmphasis={flagInvalid}
+      footerEmphasis={formatInvalid || outsideCatalog || conditionRefused}
       getAnchorElement={getAnchorElement}
       isInsideOwner={isInsideOwner}
       getInitialFocus={anchor === LINE_MECHANICS_ANCHOR.flag ? () => flagRef.current : undefined}
@@ -112,7 +144,7 @@ export function LineMechanicsPopover({
             open={conditionOpen}
             onToggle={() => setConditionOpen((open) => !open)}
           >
-            <ConditionEditor variant="node" />
+            <ConditionEditor variant="node" onPendingChange={setConditionPending} onRefusedChange={setConditionRefused} />
           </MechanicsRow>
           <label htmlFor={`${nodeId}-line-flag`} style={{ color: redesignText.secondary }}>
             Flag posé
@@ -127,14 +159,47 @@ export function LineMechanicsPopover({
             autoComplete="off"
             spellCheck={false}
             placeholder={FLAG_PLACEHOLDER}
+            list={`${nodeId}-line-flag-options`}
+            aria-describedby={refusal ? `${nodeId}-line-flag-catalog` : undefined}
             value={flagShown}
-            onChange={onFlagChange}
+            onChange={(event) => {
+              // Minuscules converties à la frappe, curseur gardé : le champ ne saute pas en fin de texte.
+              const input = event.target
+              const { selectionStart, selectionEnd } = input
+              const upper = input.value.toUpperCase()
+              if (upper !== input.value) {
+                input.value = upper
+                input.setSelectionRange(selectionStart, selectionEnd)
+              }
+              field.change(upper)
+            }}
+            onBlur={field.settle}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') field.settle()
+            }}
             style={{
               ...flagInputStyle,
               gridColumn: '2 / 4',
               border: `1px solid ${flagInvalid ? redesignState.error : redesignControl.inputBorder}`,
             }}
           />
+          <datalist id={`${nodeId}-line-flag-options`}>
+            {[...new Set([...catalogIds, ...dialogueIds])].map((id) => (
+              <option key={id} value={id} />
+            ))}
+          </datalist>
+          {refusal && (
+            <CatalogRefusal
+              id={`${nodeId}-line-flag-catalog`}
+              kind="flag"
+              value={field.refused ? flagShown : storeFlag}
+              suggestion={refusal.suggestion}
+              present={!field.refused}
+              onAccept={field.accept}
+              onCancel={field.refused ? field.cancel : undefined}
+              style={{ gridColumn: '2 / 4' }}
+            />
+          )}
         </div>
       </NodeMechanicsForm>
     </AnchoredMechanicsPopover>

@@ -18,6 +18,7 @@ import { flushSceneDiagnostics } from '../store/sceneDiagnosticsStore'
 import { OUTCOME_COLUMN_PX, TEXT_CARD_DRAG_HANDLE_CLASS, TEXT_CARD_WIDTH } from '../utils/textCardLayout'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { toastManager } from '../components/shared/Toast'
+import { skillCheckCatalogResource } from '../hooks/useSkillCheckCatalog'
 
 vi.mock('../api/costs', () => ({
   getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
@@ -1462,7 +1463,11 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(stops.indexOf(chips[0])).toBeLessThan(stops.indexOf(add))
     })
 
-    it('critère : « + », test posé, ÉCHAP → 4 issues à écrire, focus sur « + », test dans la réponse', () => {
+    it('critère : « + », test posé, ÉCHAP → 4 issues à écrire, focus sur « + », test dans la réponse', async () => {
+      // Catalogue des compétences chargé d'avance (cache de module) : sans lui, la saisie attend son arrivée (story 20.19).
+      await act(async () => {
+        await skillCheckCatalogResource.ensureLoaded()
+      })
       setChoices([{ choiceId: 'c0', text: 'Forcer' }])
       renderStoreCard()
       const add = screen.getByRole('button', { name: 'Ajouter une mécanique' })

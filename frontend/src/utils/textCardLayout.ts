@@ -141,6 +141,11 @@ export interface MechanicChipItem {
   label: string
   /** Puce résumé, coupée sur une ligne (vue technique, lot B) : le résumé entier. */
   title?: string
+  /**
+   * Valeur à confronter au catalogue (story 20.19) : la puce la marque « hors catalogue » au rendu,
+   * sans que son libellé change (la disposition l'estime).
+   */
+  catalog?: { kind: 'trait' | 'test'; value: string }
 }
 
 /** Puce de test du board `Carte` (« TEST ARTISANAT · DD 12 ») ; un test sans compétence ou sans DD reste brut. */
@@ -158,9 +163,13 @@ export function mechanicChipItems(choice: TextCardChoice, options: { technical?:
   const items: MechanicChipItem[] = []
   ;(choice.traitRequirements ?? []).forEach((requirement, index) => {
     const trait = requirement.trait?.trim()
-    if (trait) items.push({ anchor: `trait-${index}`, label: `${trait} ≥ ${requirement.minValue ?? 0}` })
+    if (trait) {
+      items.push({ anchor: `trait-${index}`, label: `${trait} ≥ ${requirement.minValue ?? 0}`, catalog: { kind: 'trait', value: trait } })
+    }
   })
-  if (typeof choice.test === 'string' && choice.test.trim()) items.push({ anchor: 'test', label: testChipLabel(choice.test) })
+  if (typeof choice.test === 'string' && choice.test.trim()) {
+    items.push({ anchor: 'test', label: testChipLabel(choice.test), catalog: { kind: 'test', value: choice.test } })
+  }
   if (choice.respectDelta) items.push({ anchor: 'respect', label: `Respect ${signed(choice.respectDelta)}` })
   if (choice.influenceDelta) items.push({ anchor: 'influence', label: `Influence ${signed(choice.influenceDelta)}` })
   if (options.technical) {

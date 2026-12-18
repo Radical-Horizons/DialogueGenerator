@@ -3,10 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { TraitRequirementsEditor, type TraitRequirementValue } from './TraitRequirementsEditor'
-import * as flagsAPI from '../../api/flags'
+import * as traitCatalogAPI from '../../api/traitCatalog'
+import { traitCatalogResource } from '../../hooks/useTraitCatalog'
 
-vi.mock('../../api/flags', () => ({
-  listFlags: vi.fn(),
+vi.mock('../../api/traitCatalog', () => ({
+  getTraitCatalog: vi.fn(),
 }))
 
 function StatefulEditor() {
@@ -24,19 +25,10 @@ function StatefulEditor() {
 describe('TraitRequirementsEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(flagsAPI.listFlags).mockResolvedValue({
-      total: 1,
-      flags: [
-        {
-          id: 'autoritaire',
-          label: 'Autoritaire',
-          type: 'int',
-          category: 'traits',
-          defaultValue: '0',
-          tags: [],
-          isFavorite: false,
-        },
-      ],
+    traitCatalogResource.reset()
+    // Les traits viennent du catalogue des traits, plus de celui des flags (story 20.19).
+    vi.mocked(traitCatalogAPI.getTraitCatalog).mockResolvedValue({
+      traits: [{ label: 'Autoritaire', aliases: [], axis: 'Conciliante_Autoritaire', sphere: 'Caractère', pole: 'negative' }],
     })
   })
 
@@ -57,7 +49,7 @@ describe('TraitRequirementsEditor', () => {
     expect(traitInput).toHaveValue('Autoritaire')
     expect(minimumInput).toHaveValue(5)
     await waitFor(() => {
-      expect(flagsAPI.listFlags).toHaveBeenCalled()
+      expect(traitCatalogAPI.getTraitCatalog).toHaveBeenCalled()
     })
   })
 })

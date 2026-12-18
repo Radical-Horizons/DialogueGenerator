@@ -14,6 +14,8 @@
  * zone qui se glisse ; titre au palier « situer ».
  * Story 20.9 lot A : « + » d'une réponse ouvre le popover de mécaniques ; un delta et un test
  * s'écrivent au fil de la saisie, ÉCHAP rend le focus au « + », le document relu les porte.
+ * Story 20.19 : un trait hors catalogue est refusé à la saisie, la suggestion s'écrit au clic ; le
+ * flag posé est pris au catalogue.
  * Story 20.18 lot C : supprimer une réplique (menu de la carte, Suppr) ne pose aucune question ;
  * le toast « Réplique supprimée · Annuler » la rend.
  * Aucun appel LLM.
@@ -424,7 +426,51 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       .toEqual({ choiceId: 'c-3', text: 'Belle.', targetNode: 'END', respectDelta: 1, test: 'Intelligence+Artisanat:12' })
   })
 
-  test('lentille Technique : L, carte technique, POSE au clavier écrit un flag relu par GET, L revient au texte (20.9 lot B)', async ({ page, request }, testInfo) => {
+  test('trait tiré du catalogue : « Empatique » refusé, non écrit ; « Au catalogue : Empathique » écrit, relu par GET (20.19)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    await focusAtFullZoom(page, 'node-a')
+    const card = page.locator('.react-flow__node[data-id="node-a"]')
+    await card.getByRole('button', { name: 'Ajouter une mécanique' }).click()
+    const popover = page.getByRole('dialog', { name: 'Mécaniques de la réponse' })
+    await popover.getByRole('button', { name: 'Ajouter : Trait requis' }).click()
+    await popover.getByRole('button', { name: 'Ajouter un trait requis' }).click()
+    const trait = popover.getByLabel('Trait', { exact: true })
+    await trait.fill('Empatique')
+    await expect(popover.getByRole('alert')).toHaveText("« Empatique » n'est pas au catalogue des traits : saisie refusée.")
+    await expect(trait).toHaveAttribute('aria-invalid', 'true')
+    await expect(popover).toContainText('HORS CATALOGUE — NON ENREGISTRÉ')
+    const storeTraits = () =>
+      page.evaluate(() => {
+        const api = (window as unknown as {
+          __graphStoreE2E?: { getState: () => { nodes: Array<{ id: string; data?: { choices?: Array<Record<string, unknown>> } }> } }
+        }).__graphStoreE2E
+        if (!api) throw new Error('window.__graphStoreE2E absent')
+        return api.getState().nodes.find((n) => n.id === 'node-a')?.data?.choices?.[0]?.traitRequirements
+      })
+    expect(await storeTraits()).toEqual([{ trait: '', minValue: 0 }])
+
+    await popover.getByTestId('catalog-refusal').getByRole('button', { name: 'Empathique' }).click()
+    await expect(trait).toHaveValue('Empathique')
+    await expect(popover).toContainText('ENREGISTRÉ AU FIL DE LA SAISIE')
+    await popover.getByLabel('Minimum').fill('5')
+    await expect(card.getByRole('button', { name: 'Empathique ≥ 5' })).toBeVisible()
+
+    await expect
+      .poll(
+        async () => {
+          const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+          const body = (await res.json()) as {
+            document?: { nodes?: Array<{ id: string; choices?: Array<Record<string, unknown>> }> }
+          }
+          return body.document?.nodes?.find((n) => n.id === 'node-a')?.choices?.[0]?.traitRequirements
+        },
+        { timeout: E2E_MS.graphLoad },
+      )
+      .toEqual([{ trait: 'Empathique', minValue: 5 }])
+  })
+
+  test('lentille Technique : L, carte technique, POSE au clavier écrit un flag du catalogue relu par GET, L revient au texte (20.9 lot B)', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id)
     await focusAtFullZoom(page, 'node-a')
@@ -444,13 +490,15 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await page.keyboard.press('Enter')
     const popover = page.getByRole('dialog', { name: 'Mécaniques de la réplique' })
     await expect(popover).toContainText(/Mécaniques — réplique, La lame/i)
-    await expect(popover.getByRole('textbox', { name: 'Flag posé' })).toBeFocused()
-    await page.keyboard.type('met_grish')
-    await expect(popover.getByRole('textbox', { name: 'Flag posé' })).toHaveValue('MET_GRISH')
+    await expect(popover.getByRole('combobox', { name: 'Flag posé' })).toBeFocused()
+    // Un flag du catalogue (`FlagCatalog.csv`) : un flag inconnu serait refusé (story 20.19).
+    await page.keyboard.type('cadran_emporte')
+    await expect(popover.getByRole('combobox', { name: 'Flag posé' })).toHaveValue('CADRAN_EMPORTE')
+    await expect(popover.getByTestId('line-mechanics-footer')).toHaveText('ENREGISTRÉ AU FIL DE LA SAISIE')
     await page.keyboard.press('Escape')
     await expect(popover).toHaveCount(0)
     await expect(pose).toBeFocused()
-    await expect(pose).toHaveText('MET_GRISH')
+    await expect(pose).toHaveText('CADRAN_EMPORTE')
 
     await expect
       .poll(
@@ -461,7 +509,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
         },
         { timeout: E2E_MS.graphLoad },
       )
-      .toEqual({ flag: 'MET_GRISH' })
+      .toEqual({ flag: 'CADRAN_EMPORTE' })
 
     // L depuis la carte (pas depuis un champ) ramène la vue texte.
     await node.focus()
