@@ -2,9 +2,9 @@
  * Page d'aide `/aide?guide=…#section` (story 20.22) : guide en lecture, ancre de section, liste
  * des guides, guide inconnu.
  */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as helpAPI from '../../api/help'
 import { HelpPage } from './HelpPage'
 import { helpAnchorFromHash, helpHref, parseHelpInline, parseHelpText } from './helpModel'
@@ -31,7 +31,13 @@ function renderAt(path: string) {
   )
 }
 
+const originalScrollIntoView = Element.prototype.scrollIntoView
+
 describe('HelpPage (story 20.22)', () => {
+  afterEach(() => {
+    Element.prototype.scrollIntoView = originalScrollIntoView
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(helpAPI.listHelpGuides).mockResolvedValue([
@@ -53,7 +59,8 @@ describe('HelpPage (story 20.22)', () => {
     expect(within(section).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Choisir la portée', 'Lancer'])
     expect(within(section).getByText('tiroir').tagName).toBe('STRONG')
     expect(section).not.toHaveTextContent('**')
-    expect(scrolled).toHaveBeenCalled()
+    // Le défilement vers l'ancre part d'un effet postérieur au rendu du guide.
+    await waitFor(() => expect(scrolled).toHaveBeenCalled())
     expect(await screen.findByTestId('help-nav-lot-et-revue')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByTestId('help-breadcrumb-guide')).toHaveTextContent('Lot et revue')
   })
