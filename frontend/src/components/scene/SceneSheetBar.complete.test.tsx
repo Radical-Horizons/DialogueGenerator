@@ -14,6 +14,7 @@ import { useContextStore } from '../../store/contextStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import * as authorProfilesAPI from '../../api/authorProfiles'
+import { mockViewportWidth } from '../../test/mockViewportWidth'
 
 vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn(),
@@ -463,6 +464,20 @@ describe('scène neuve', () => {
     expect(
       screen.queryByRole('region', { name: 'Première réplique à écrire' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('téléphone (20.18 lot A) : l’emplacement du graphe se lit, ni « taper » ni Générer', () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      openScene({}, [])
+      render(<SceneFirstSlot />)
+      expect(screen.getByRole('region', { name: 'Première réplique à écrire' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: `Écrire la première réplique de ${GRISH}…` })).toBeNull()
+      expect(screen.queryByTestId('write-slot-generate')).toBeNull()
+      expect(useGraphStore.getState().nodes).toHaveLength(0)
+    } finally {
+      viewport.restore()
+    }
   })
 
   it('taper l’ouverture oublie les options d’une ouverture générée puis annulée', () => {

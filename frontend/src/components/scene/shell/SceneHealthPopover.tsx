@@ -38,7 +38,7 @@ import { shortestScriptPaths } from '../../../utils/scriptPath'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import type { SceneView } from './sceneRoute'
 import { SCENE_HEALTH_EMPTY_TEXT, exportCheckLine, sceneHealthSummary } from './sceneHealth'
-import { StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
+import { ShrinkableLabel, StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
 import { popoverLinkStyle, statusColors } from './statusBarStyles'
 
 export const SCENE_HEALTH_POPOVER_ID = 'scene-health-popover'
@@ -290,9 +290,13 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
     )
   }
 
+  // Au téléphone, le graphe se lit (story 20.18 lot A) : « écrire » n'est offert que pour une
+  // réplique que le Script atteint, le seul endroit où sa demande d'édition est servie.
+  const writableHere = (d: SceneDiagnostic) => !compact || (view === 'script' && Boolean(d.steps))
+
   const errorActions = (d: SceneDiagnostic) => (
     <>
-      {!readOnly && (d.kind === 'empty-linked-choice' || d.kind === 'empty-line') && (
+      {!readOnly && writableHere(d) && (d.kind === 'empty-linked-choice' || d.kind === 'empty-line') && (
         <button type="button" style={fixLinkStyle} aria-label={`écrire — ${d.label}, ${d.where}`} onClick={() => write(d)}>
           écrire
         </button>
@@ -370,11 +374,12 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
         onClose={onClose}
         width={394}
         buttonTestId="scene-health-button"
+        shrinkable
         buttonColor={health.tone === 'error' ? statusColors.error : undefined}
         buttonContent={
           <>
-            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 99, background: color }} />
-            {health.label}
+            <span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, borderRadius: 99, background: color }} />
+            <ShrinkableLabel>{health.label}</ShrinkableLabel>
             <span aria-hidden="true" style={{ color: redesignText.muted }}>
               {open ? '▾' : '▴'}
             </span>

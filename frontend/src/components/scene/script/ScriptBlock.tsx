@@ -13,7 +13,7 @@
  * « PROPOSITION » et « ‹ OPTION n SUR N › », légende de la teinte, actions sous les réponses.
  * Hors champ, ↵ garde l'option affichée et ÉCHAP replie les options (ou interrompt la variante).
  */
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { GeneratedTintContext } from '../../shared/generatedTint'
 import {
@@ -58,6 +58,8 @@ import { WhyButton } from '../discussion/WhyButton'
 import { VersionsButton } from '../versions/VersionsButton'
 import { ScriptReviewNotes } from './ScriptReviewNote'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 export function ScriptLinkLine({ text }: { text: string }) {
   return (
@@ -201,6 +203,11 @@ export function ScriptBlock({
   const canAdd = !readOnly && choices.length < maxChoicesOf(node)
   const chainHost = useMemo<FieldChainHost>(() => ({ chain: true, tabbable: true }), [])
   const generated = useGeneratedProvenance(node.id)
+  const phone = useScenePhone()
+  // Au téléphone, locuteur et titre s'ouvrent au doigt : zone de 44 px (hauteur de ligne, pas de
+  // corps de texte plus gros), story 20.18 lot A.
+  const headerFieldStyle: CSSProperties | undefined =
+    phone && !readOnly ? { minHeight: SCENE_TOUCH_TARGET_PX, lineHeight: `${SCENE_TOUCH_TARGET_PX - 2}px` } : undefined
   const line = typeof node.line === 'string' ? node.line : ''
   // Invité ou sans droit : aucune action d'option.
   const reply = useReplyOptions(node.id)
@@ -283,6 +290,7 @@ export function ScriptBlock({
                 nodeId={node.id}
                 readOnly={readOnly}
                 placeholder={NO_SPEAKER}
+                style={headerFieldStyle}
                 onEditingChange={(editing) => onFieldEditingChange('speaker', editing)}
               />
             ) : (
@@ -311,6 +319,7 @@ export function ScriptBlock({
                 fallbackText={titleFallback.text}
                 placeholder={titleFallback.placeholder}
                 emptyReadOnly={titleFallback.placeholder}
+                style={headerFieldStyle}
                 onEditingChange={(editing) => onFieldEditingChange('title', editing)}
               />
             ) : (
@@ -357,7 +366,12 @@ export function ScriptBlock({
               data-testid="script-add-choice"
               {...chainStopProps}
               onClick={addChoice}
-              style={{ ...scriptAddChoiceButtonStyle, marginTop: 9, paddingLeft: 0 }}
+              style={{
+                ...scriptAddChoiceButtonStyle,
+                marginTop: 9,
+                paddingLeft: 0,
+                ...(phone ? { height: SCENE_TOUCH_TARGET_PX } : {}),
+              }}
             >
               + Réponse
             </button>

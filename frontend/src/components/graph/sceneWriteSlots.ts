@@ -16,6 +16,7 @@ import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { normalizeDialogueFilenameKey } from '../../utils/formatDialogueTitle'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { isScenePhoneNow } from '../scene/shell/useSceneBinderLayout'
 import { bringCardSlotIntoView, NOTHING_TO_WRITE_MESSAGE, openCardWriteSlot, openFirstOpenSlot } from '../scene/slot/slotModel'
 import type { UseToastFn } from '../shared'
 
@@ -35,8 +36,13 @@ function normalized(request: SlotRequest): WriteSlotRequest {
   return { nodeId: request.nodeId, choiceIndex: request.choiceIndex ?? null, outcome: request.outcome ?? null }
 }
 
-/** Ouvre l'emplacement demandé dans le Graphe de la scène ; faux s'il n'y a rien à écrire. */
+/**
+ * Ouvre l'emplacement demandé dans le Graphe de la scène ; faux s'il n'y a rien à écrire. Au
+ * téléphone, le graphe se lit (story 20.18 lot A) : aucun emplacement de carte ni bascule vers lui,
+ * l'appelant dit qu'il n'y a rien à écrire ici et le Script garde ses propres emplacements.
+ */
 export function serveWriteSlotRequest(request: SlotRequest): boolean {
+  if (isScenePhoneNow()) return false
   const { nodeId, choiceIndex, outcome } = normalized(request)
   if (!useGraphStore.getState().nodes.some((node) => node.id === nodeId)) return false
   // Barre de test dont les 4 issues sont écrites : le groupe n'aurait rien à lancer.

@@ -12,6 +12,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { STATUS_POPOVER_SHADOW, popoverLinkStyle, statusBarButtonStyle } from './statusBarStyles'
+import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
 export interface StatusBarPopoverProps {
   id: string
@@ -33,7 +34,18 @@ export interface StatusBarPopoverProps {
    * deux bords, sans pointe — ancré au bouton il sortirait d'une fenêtre de 375 px.
    */
   compact?: boolean
+  /**
+   * Barre réduite : le bouton cède de la largeur (libellé en points de suspension, jamais sous
+   * 44 px) pour que « ? » tienne dans 375 px (story 20.18 lot A). Le libellé passe par
+   * `ShrinkableLabel`.
+   */
+  shrinkable?: boolean
   children: ReactNode
+}
+
+/** Libellé qui se coupe en points de suspension dans un bouton `shrinkable`. */
+export function ShrinkableLabel({ children }: { children: ReactNode }) {
+  return <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</span>
 }
 
 export function StatusBarPopover({
@@ -49,8 +61,10 @@ export function StatusBarPopover({
   align = 'left',
   width,
   compact = false,
+  shrinkable = false,
   children,
 }: StatusBarPopoverProps) {
+  const shrink = compact && shrinkable
   const buttonRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLElement>(null)
   const [buttonWidth, setButtonWidth] = useState(0)
@@ -107,7 +121,14 @@ export function StatusBarPopover({
   const caretOffset = Math.max(9, buttonWidth / 2 - 5)
 
   return (
-    <span style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+    <span
+      style={{
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        ...(shrink ? { minWidth: SCENE_TOUCH_TARGET_PX, flex: '0 1 auto' } : {}),
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"
@@ -118,7 +139,10 @@ export function StatusBarPopover({
         onClick={handleClick}
         style={{
           ...statusBarButtonStyle,
-          height: 20,
+          // Au téléphone, la barre fait 44 px et le bouton la prend toute (story 20.18 lot A).
+          height: compact ? SCENE_TOUCH_TARGET_PX : 20,
+          minWidth: compact ? SCENE_TOUCH_TARGET_PX : undefined,
+          justifyContent: 'center',
           display: 'flex',
           alignItems: 'center',
           gap: 7,
@@ -128,6 +152,7 @@ export function StatusBarPopover({
           background: open ? redesignSurface.nodeHeader : 'transparent',
           color: buttonColor ?? redesignText.muted,
           whiteSpace: 'nowrap',
+          ...(shrink ? { flex: '0 1 auto', minWidth: 0, overflow: 'hidden' } : {}),
         }}
       >
         {buttonContent}
@@ -141,7 +166,7 @@ export function StatusBarPopover({
           tabIndex={-1}
           style={{
             ...(compact
-              ? { position: 'fixed' as const, bottom: 28 + 9, left: 9, right: 9, maxWidth: width }
+              ? { position: 'fixed' as const, bottom: SCENE_TOUCH_TARGET_PX + 9, left: 9, right: 9, maxWidth: width }
               : {
                   position: 'absolute' as const,
                   bottom: 'calc(100% + 13px)',

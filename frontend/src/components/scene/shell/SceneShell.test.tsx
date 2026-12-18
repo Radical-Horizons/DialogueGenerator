@@ -963,7 +963,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
       document: { title: 'Forgeron', nodes: [{ id: 'START', line: 'Bonjour.' }] },
       lastSavedAt: Date.now(),
     })
-    renderShell('/scene?scene=forgeron&vue=graphe')
+    renderShell('/scene?scene=forgeron&vue=script')
     await screen.findByTestId('graph-editor-stub')
 
     const search = screen.getByRole('button', { name: /^Rechercher, aller à, demander… CTRL\+K$/ })
@@ -980,8 +980,64 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(within(footer).queryByTestId('scene-word-count')).toBeNull()
     expect(within(footer).queryByTestId('scene-tokens-per-reply')).toBeNull()
 
-    expect(screen.getByTestId('scene-view-bar')).toHaveStyle({ overflowX: 'auto' })
+    expect(footer).toHaveStyle({ height: '44px' })
+
+    expect(screen.getByTestId('scene-view-bar-row')).toHaveStyle({ overflowX: 'auto', minHeight: '44px' })
     expect(screen.getByTestId('scene-header-binder')).toBeInTheDocument()
+  })
+
+  it('téléphone 375, scène ouverte (story 20.18 lot A, board `Mobile`) : ‹, titre, recherche et ⋯ à 44 ; onglets en grille', async () => {
+    viewport = mockViewportWidth(375)
+    useGraphStore.setState({
+      document: { title: 'Forgeron', nodes: [{ id: 'START', line: 'Bonjour.' }] },
+      lastSavedAt: Date.now(),
+    })
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('graph-editor-stub')
+
+    const header = screen.getByTestId('scene-header')
+    const home = within(header).getByRole('link', { name: 'Toutes les scènes' })
+    expect(home).toHaveStyle({ width: '44px', height: '44px' })
+    expect(within(header).getByTestId('scene-breadcrumb-title')).toHaveTextContent('Forgeron')
+    expect(within(header).getByTestId('scene-header-search')).toHaveStyle({ width: '44px', height: '44px' })
+    // ⋯ prend la place de CLASSEUR et ouvre le même tiroir.
+    const more = within(header).getByRole('button', { name: "Plus d'actions" })
+    expect(more).toHaveStyle({ width: '44px', height: '44px' })
+    expect(more).not.toHaveTextContent('CLASSEUR')
+    // Board `Mobile` : ni marque ni compte, la recherche et ⋯ seuls à côté du titre.
+    expect(within(header).getAllByRole('button')).toEqual([within(header).getByTestId('scene-header-search'), more])
+    fireEvent.click(more)
+    expect(screen.getByRole('dialog', { name: 'Classeur' })).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement ?? window, { key: 'Escape' })
+    expect(document.activeElement).toBe(more)
+
+    const tabs = within(screen.getByRole('navigation', { name: 'Vue de la scène' })).getAllByRole('button')
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['SCRIPT', 'GRAPHE', 'JOUER'])
+    expect(screen.getByRole('navigation', { name: 'Vue de la scène' })).toHaveStyle({
+      display: 'grid',
+      gridTemplateColumns: '1fr 1fr 1fr',
+    })
+    for (const tab of tabs) expect(tab).toHaveStyle({ height: '42px' })
+
+    fireEvent.click(home)
+    await screen.findByTestId('scene-home')
+  })
+
+  it('téléphone 375, vue Graphe : la barre d’état dit « GRAPHE · LECTURE AU TÉLÉPHONE » ; à 900 l’en-tête de tablette revient', async () => {
+    viewport = mockViewportWidth(375)
+    useGraphStore.setState({
+      document: { title: 'Forgeron', nodes: [{ id: 'START', line: 'Bonjour.' }] },
+      lastSavedAt: Date.now(),
+    })
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const footer = screen.getByRole('contentinfo', { name: 'État de la scène' })
+    expect(within(footer).getByTestId('scene-graph-phone-notice')).toHaveTextContent('GRAPHE · LECTURE AU TÉLÉPHONE')
+
+    act(() => viewport.setWidth(900))
+    expect(screen.queryByTestId('scene-graph-phone-notice')).toBeNull()
+    expect(screen.getByTestId('scene-header-binder')).toHaveTextContent('CLASSEUR')
+    expect(screen.queryByRole('link', { name: 'Toutes les scènes' })).toBeNull()
   })
 
   it('CTRL+\\ à 1440 (story 20.16) : classeur et fiche masqués, en-tête à 0,4, barre réduite ; de nouveau → tout revient ; aussi depuis un champ', async () => {

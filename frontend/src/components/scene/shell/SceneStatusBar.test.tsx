@@ -266,6 +266,26 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toBeInTheDocument()
   })
 
+  it('téléphone (20.18 lot A) : « écrire » seulement pour une réplique que le Script atteint', () => {
+    setScene()
+    setDocument([...PROBLEM_NODES, { id: 'node-orpheline', title: 'Orpheline', line: '', choices: [] }])
+    render(<SceneStatusBar hasScene compact view="script" />)
+    fireEvent.click(screen.getByTestId('scene-health-button'))
+    const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
+    const writes = within(dialog).getAllByRole('button', { name: /^écrire —/ })
+    expect(writes.map((b) => b.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/^écrire — Réponse vide reliée/),
+      expect.stringMatching(/^écrire — Réplique vide, .*Vide/),
+    ])
+    // La réplique jamais atteinte ne s'écrit qu'au graphe, en lecture au téléphone : « aller à » seul.
+    const orphan = within(dialog)
+      .getAllByTestId('scene-health-problem')
+      .find((row) => row.textContent?.includes('Orpheline'))
+    expect(orphan).toBeDefined()
+    expect(within(orphan as HTMLElement).queryByRole('button', { name: /^écrire/ })).toBeNull()
+    expect(within(orphan as HTMLElement).getByRole('button', { name: /^aller à/ })).toBeInTheDocument()
+  })
+
   it('graphe sain : « AUCUN PROBLÈME », phrase du board', () => {
     setScene()
     render(<SceneStatusBar hasScene />)
@@ -599,6 +619,16 @@ describe('formatTokensPerReply', () => {
     setScene()
     render(<SceneStatusBar hasScene compact />)
     const bar = footer()
+    // Story 20.18 lot A (board `Mobile`) : barre de 44 px, chaque bouton la prend toute.
+    expect(bar).toHaveStyle({ height: '44px' })
+    for (const id of ['scene-health-button', 'scene-model-button', 'scene-shortcuts-button']) {
+      expect(within(bar).getByTestId(id)).toHaveStyle({ height: '44px' })
+    }
+    expect(within(bar).getByTestId('scene-shortcuts-button')).toHaveStyle({ minWidth: '44px' })
+    // Santé et modèle cèdent de la largeur (libellé coupé) pour que « ? » tienne, jamais sous 44 px.
+    for (const id of ['scene-health-button', 'scene-model-button']) {
+      expect(within(bar).getByTestId(id).parentElement).toHaveStyle({ minWidth: '44px', flex: '0 1 auto' })
+    }
     expect(bar).toHaveTextContent('ENREGISTRÉ')
     expect(within(bar).getByTestId('scene-health-button')).toBeInTheDocument()
     expect(within(bar).getByTestId('scene-model-button')).toBeInTheDocument()
@@ -611,7 +641,7 @@ describe('formatTokensPerReply', () => {
       position: 'fixed',
       left: '9px',
       right: '9px',
-      bottom: '37px',
+      bottom: '53px',
     })
     fireEvent.click(within(bar).getByTestId('scene-health-button'))
     expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toHaveStyle({
@@ -631,6 +661,31 @@ describe('formatTokensPerReply', () => {
     expect(within(bar).queryByTestId('scene-word-count')).toBeNull()
     await new Promise((resolve) => setTimeout(resolve, SCENE_ESTIMATE_DEBOUNCE_MS + 50))
     expect(graphAPI.estimateCost).not.toHaveBeenCalled()
+  })
+  it('téléphone, vue Graphe (story 20.18 lot A) : ENREGISTRÉ · « GRAPHE · LECTURE AU TÉLÉPHONE » ··· ?', () => {
+    useGraphStore.getState().resetGraph()
+    setWriter()
+    setScene()
+    render(<SceneStatusBar hasScene compact view="graphe" />)
+    const bar = footer()
+    expect(within(bar).getByTestId('scene-graph-phone-notice')).toHaveTextContent('GRAPHE · LECTURE AU TÉLÉPHONE')
+    // ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement reste, avant l'avis.
+    expect(bar).toHaveTextContent(/^ENREGISTRÉ.*GRAPHE · LECTURE AU TÉLÉPHONE/)
+    expect(within(bar).getByTestId('scene-shortcuts-button')).toHaveStyle({ height: '44px' })
+    expect(within(bar).queryByTestId('scene-health-button')).toBeNull()
+    expect(within(bar).queryByTestId('scene-model-button')).toBeNull()
+    expect(within(bar).queryByTestId('scene-gesture-hint')).toBeNull()
+  })
+
+  it('bureau : barre de 28 px, boutons de 20 (inchangé)', () => {
+    useGraphStore.getState().resetGraph()
+    setWriter()
+    setScene()
+    render(<SceneStatusBar hasScene view="graphe" />)
+    const bar = footer()
+    expect(bar).toHaveStyle({ height: '28px' })
+    expect(within(bar).getByTestId('scene-health-button')).toHaveStyle({ height: '20px' })
+    expect(within(bar).queryByTestId('scene-graph-phone-notice')).toBeNull()
   })
 })
 
@@ -710,6 +765,16 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
     expect(status).not.toHaveTextContent('1 RESTANTES')
     fireEvent.click(screen.getByTestId('scene-lot-interrupt'))
     expect(cancel).toHaveBeenCalled()
+  })
+
+  it('téléphone, vue Graphe (20.18 lot A) : le segment LOT reste, avant « GRAPHE · LECTURE AU TÉLÉPHONE »', () => {
+    useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: runningLot })
+    render(<SceneStatusBar hasScene compact view="graphe" />)
+    const status = screen.getByTestId('scene-lot-status')
+    expect(status).toHaveTextContent('LOT · 1 / 2')
+    expect(status.compareDocumentPosition(screen.getByTestId('scene-graph-phone-notice'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
   })
 
   it('lot terminé avec une erreur : « LOT TERMINÉ — 1 / 2 », comme le tiroir', () => {

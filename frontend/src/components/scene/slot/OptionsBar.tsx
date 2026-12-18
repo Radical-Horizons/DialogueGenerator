@@ -6,6 +6,8 @@
  * Une variante en cours s'écrit sous les actions (« VARIANTE EN ÉCRITURE »), avec le même corps que
  * l'emplacement à écrire : reçus, engagés, Interrompre ; interrompue ou en échec, elle se garde
  * comme option, se retire ou se relance.
+ *
+ * Au téléphone (story 20.18 lot A), dans le Script : toute cible fait 44 px de haut.
  */
 import { useMemo, type CSSProperties } from 'react'
 import {
@@ -30,7 +32,9 @@ import { formatCost } from '../../../utils/formatCurrency'
 import { monoText } from '../script/scriptModel'
 import { chainStopProps } from '../fieldChain'
 import { GenerationBody, type WriteSlotVariant } from './WriteSlot'
-import { keyHint, secondaryButton } from './slotStyles'
+import { keyHint, secondaryButtonFor } from './slotStyles'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import {
   OPTIONS_LEGEND,
   useVariantGeneration,
@@ -64,7 +68,8 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
   const shown = reply.shown
   const show = (index: number) => useWriteSlotStore.getState().showOption(nodeId, index)
   const card = variant === 'card'
-  const size = card ? 26 : 24
+  const phone = useScenePhone() && !card
+  const size = card ? 26 : phone ? SCENE_TOUCH_TARGET_PX : 24
   return (
     <div
       role="group"
@@ -126,8 +131,8 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
               onClick={() => show(index)}
               style={{
                 width: 16,
-                height: 14,
-                padding: '6px 0',
+                height: phone ? SCENE_TOUCH_TARGET_PX : 14,
+                padding: phone ? '21px 0' : '6px 0',
                 boxSizing: 'border-box',
                 border: 'none',
                 background: 'transparent',
@@ -152,6 +157,7 @@ export function OptionsNav({ nodeId, reply, variant }: { nodeId: string; reply: 
 
 /** « comparer les N côte à côte › » (Script, dès deux options). */
 export function CompareLink({ count, onCompare }: { count: number; onCompare: () => void }) {
+  const phone = useScenePhone()
   if (count < 2) return null
   return (
     <button
@@ -160,6 +166,7 @@ export function CompareLink({ count, onCompare }: { count: number; onCompare: ()
       onClick={onCompare}
       style={{
         flex: 'none',
+        minHeight: phone ? SCENE_TOUCH_TARGET_PX : undefined,
         border: 'none',
         background: 'transparent',
         padding: 0,
@@ -227,6 +234,8 @@ export function OptionsActions({
   variant: WriteSlotVariant
 }) {
   const card = variant === 'card'
+  const phone = useScenePhone() && !card
+  const height = phone ? SCENE_TOUCH_TARGET_PX : 32
   const variantJob = useVariantGeneration(nodeId)
   const budgetReached = useWriteSlotStore((state) => state.reachedBudget !== null)
   const jobActive = variantJob !== null && ACTIVE_STATUSES.has(variantJob.status)
@@ -254,7 +263,7 @@ export function OptionsActions({
         fontSize: '12px',
         cursor: 'pointer',
       }
-    : { ...secondaryButton, height: 32 }
+    : { ...secondaryButtonFor(phone), height }
   const disabledStyle = (disabled: boolean): CSSProperties =>
     disabled ? { color: redesignText.muted, cursor: 'not-allowed' } : {}
   const retryDisabled = jobActive || budgetReached
@@ -286,7 +295,7 @@ export function OptionsActions({
             card
               ? buttonStyle
               : {
-                  height: 32,
+                  height,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 9,
@@ -303,7 +312,7 @@ export function OptionsActions({
           }
         >
           Garder
-          {!card && <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}>↵</span>}
+          {!card && !phone && <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}>↵</span>}
         </button>
         <button
           type="button"
@@ -406,6 +415,7 @@ export function OptionsActions({
 /** ÉCHAP : « N OPTIONS REPLIÉES · GARDÉES » et « Rouvrir ↵ » (board `Generer`). */
 export function FoldedOptions({ nodeId, reply }: { nodeId: string; reply: ReplyOptions }) {
   const count = reply.options.length
+  const phone = useScenePhone()
   return (
     <div
       data-testid="reply-options-folded"
@@ -427,9 +437,9 @@ export function FoldedOptions({ nodeId, reply }: { nodeId: string; reply: ReplyO
         type="button"
         data-testid="reply-options-unfold"
         onClick={() => useWriteSlotStore.getState().unfold(nodeId)}
-        style={{ ...secondaryButton }}
+        style={{ ...secondaryButtonFor(phone) }}
       >
-        Rouvrir<span style={keyHint}>↵</span>
+        Rouvrir{!phone && <span style={keyHint}>↵</span>}
       </button>
     </div>
   )

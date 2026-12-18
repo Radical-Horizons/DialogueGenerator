@@ -4,7 +4,9 @@
  * Invité : LECTURE SEULE · CONTEXTE ··· MOTS · LECTURE, rien d'autre et aucune estimation.
  * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25), tenu par `SceneShell` ; un
  * seul tiroir ou popover de la barre à la fois.
- * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?.
+ * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?. Barre de 44 px et cibles
+ * de 44 (story 20.18 lot A, board `Mobile`) ; vue Graphe : ENREGISTRÉ · LOT · « GRAPHE · LECTURE AU
+ * TÉLÉPHONE » ··· ?.
  * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : « PARTIE · n CHOIX » avant MOTS, invité compris.
  * Au téléphone (lot C, board `Mobile`) : « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls.
@@ -29,6 +31,7 @@ import { SceneModelPopover } from './SceneModelPopover'
 import { SceneShortcutsPopover } from './SceneShortcutsPopover'
 import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle } from './statusBarStyles'
 import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
+import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import { redesignSurface } from '../../../theme/redesignTokens'
 import type { SceneView } from './sceneRoute'
 import { SceneLotStatus } from '../lot/SceneLotStatus'
@@ -58,6 +61,8 @@ export interface SceneStatusBarProps {
 }
 
 export const FOCUS_STATUS_LABEL = 'FOCUS · ÉCHAP POUR SORTIR'
+/** Vue Graphe au téléphone : le graphe s'y lit, il ne s'y écrit pas (README § 12). */
+export const GRAPH_PHONE_STATUS_LABEL = 'GRAPHE · LECTURE AU TÉLÉPHONE'
 
 export function SceneStatusBar({
   hasScene,
@@ -124,13 +129,13 @@ export function SceneStatusBar({
       aria-label="État de la scène"
       data-testid="scene-status-bar"
       style={{
-        height: 28,
+        height: compact ? SCENE_TOUCH_TARGET_PX : 28,
         flex: 'none',
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
-        gap: compact ? 14 : 20,
-        padding: compact ? '0 14px' : '0 20px',
+        gap: compact ? 9 : 20,
+        padding: compact ? '0 9px 0 14px' : '0 20px',
         borderTop: `1px solid ${redesignHairline.standard}`,
         fontFamily: redesignFont.mono,
         fontSize: '10.5px',
@@ -146,6 +151,31 @@ export function SceneStatusBar({
           </span>
           <span style={{ flex: 1 }} />
           <span data-testid="scene-play-count">{playCountLabel(countPlayedChoices(game.steps))}</span>
+        </>
+      ) : shown && compact && view === 'graphe' ? (
+        <>
+          {/* ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement et le lot restent. */}
+          {writer && (
+            <GraphSaveStatusIndicator
+              activeDialogueFilename={filename}
+              lastSaveError={lastSaveError}
+              isGraphSaving={isSaving}
+              hasUnsavedChanges={hasUnsavedChanges}
+              lastSavedAt={lastSavedAt}
+              syncStatus={syncStatus}
+            />
+          )}
+          {full && <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={beforeLotToggle} />}
+          <span data-testid="scene-graph-phone-notice" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {GRAPH_PHONE_STATUS_LABEL}
+          </span>
+          <span style={{ flex: 1 }} />
+          <SceneShortcutsPopover
+            open={openPopover === 'shortcuts'}
+            onToggle={toggleShortcuts}
+            onClose={close}
+            compact
+          />
         </>
       ) : (
         <>

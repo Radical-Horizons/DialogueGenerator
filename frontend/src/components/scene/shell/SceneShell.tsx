@@ -741,6 +741,7 @@ export function SceneShell() {
         binderOpen={layout.drawerOpen}
         binderButtonRef={binderButtonRef}
         compact={layout.compact}
+        sceneOpen={canOpenScene}
       />
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
         {layout.binderMode === 'open' && (

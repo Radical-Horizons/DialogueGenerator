@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
 import { SCENE_LENS_STORAGE_KEY, useGraphViewStore } from '../store/graphViewStore'
+import { mockViewportWidth } from '../test/mockViewportWidth'
 
 describe('GraphEditorHeader — mode scène (20.5)', () => {
   beforeEach(() => {
@@ -99,6 +100,46 @@ describe('GraphEditorHeader — mode scène (20.5)', () => {
     // Un espace flexible la cale à droite de la barre.
     expect((lens.previousElementSibling as HTMLElement).style.flex).toMatch(/^1/)
     slot.remove()
+  })
+
+  it('téléphone (20.18 lot A), même depuis le Script : Nouveau, Générer et Disposer coupés ; ↶ ↷ restent', () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      for (const canvasHidden of [true, false]) {
+        const slot = document.createElement('div')
+        document.body.appendChild(slot)
+        const { unmount } = renderGraphEditorHeader({
+          narrow: false,
+          toolbar: makeMockToolbar({ showActionsDropdown: true }),
+          activeDialogueFilename: 'forgeron.json',
+          canEditGraph: true,
+          canOpenGraphActions: true,
+          scene: { viewBarSlot: slot, canvasHidden },
+        })
+        const menu = within(slot).getByRole('menu')
+        expect(within(menu).getByRole('menuitem', { name: 'Nouveau nœud' })).toBeDisabled()
+        expect(within(menu).getByRole('menuitem', { name: 'Générer nœud' })).toBeDisabled()
+        expect(screen.getByRole('button', { name: /Auto-layout/ })).toBeDisabled()
+        expect(within(slot).getByRole('button', { name: 'Annuler CTRL+Z' })).toBeInTheDocument()
+        unmount()
+        slot.remove()
+      }
+      viewport.setWidth(900)
+      const slot = document.createElement('div')
+      document.body.appendChild(slot)
+      renderGraphEditorHeader({
+        narrow: false,
+        toolbar: makeMockToolbar({ showActionsDropdown: true }),
+        activeDialogueFilename: 'forgeron.json',
+        canEditGraph: true,
+        canOpenGraphActions: true,
+        scene: { viewBarSlot: slot, canvasHidden: true },
+      })
+      expect(within(within(slot).getByRole('menu')).getByRole('menuitem', { name: 'Nouveau nœud' })).toBeEnabled()
+      slot.remove()
+    } finally {
+      viewport.restore()
+    }
   })
 
   it('vue Script : pas de lentille, ↶ ↷ et Actions ▾ restent', () => {
