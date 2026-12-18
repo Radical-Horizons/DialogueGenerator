@@ -14,6 +14,10 @@
  *
  * Scène vide (`opening`, lot C) : même corps, « Générer la première réplique » passe par le job de
  * l'ouverture (`/dialogues/generate/jobs`), nourri par la fiche ; le résultat crée `START` avec ses options.
+ *
+ * Au téléphone (story 20.18 lot A, board `Mobile`), Script seulement : au repos, ni en-tête de
+ * locuteur ni « ou taper directement » ; consigne de 44 px, « Générer la suite » pleine largeur de
+ * 44 px, l'estimation dedans (« ≈ N TOKENS · ≈ X € ») et sans CTRL+↵ ; boutons de 44 px.
  */
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
@@ -46,7 +50,9 @@ import { parseDialogueLine, visibleDialogueBlocks } from '../../../utils/dialogu
 import { ScriptLinkLine, ScriptSpeakerHeader } from '../script/ScriptBlock'
 import { LockIcon, TabBanner, type ScriptSlotHighlight } from '../script/ScriptSlot'
 import { monoText, writeLabel } from '../script/scriptModel'
-import { keyHint, secondaryButton } from './slotStyles'
+import { keyHint, secondaryButtonFor } from './slotStyles'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { useOpeningEstimate, useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
 import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
 import { theme } from '../../../theme'
@@ -136,7 +142,7 @@ function spokenStatus(generation: WriteSlotGeneration | null): string {
 }
 
 /** « TRACE ▸ » : absente tant qu'aucune trace n'est arrivée, repliée par défaut. */
-function TraceToggle({ trace }: { trace: string }) {
+function TraceToggle({ trace, phone = false }: { trace: string; phone?: boolean }) {
   const [open, setOpen] = useState(false)
   if (!trace) return null
   return (
@@ -148,7 +154,7 @@ function TraceToggle({ trace }: { trace: string }) {
         onClick={() => setOpen((value) => !value)}
         style={{
           ...monoText(10, '0.08em'),
-          height: 24,
+          height: phone ? SCENE_TOUCH_TARGET_PX : 24,
           border: 'none',
           background: 'transparent',
           padding: 0,
@@ -244,6 +250,7 @@ export function WriteSlot({
   }, [readOnly])
 
   const card = variant === 'card'
+  const phone = useScenePhone() && !card
   const overBudget = estimate.budgetExceeded
   const generateDisabled = readOnly || !key || reachedBudget !== null || overBudget
   const expectedTokens = estimate.result?.completion_tokens ?? null
@@ -326,7 +333,7 @@ export function WriteSlot({
         boxShadow: highlight ? `0 0 0 3px ${redesignAccent.ring}` : 'none',
         border: `1px ${atRest ? 'dashed' : 'solid'} ${atRest ? redesignNodeBorder.strong : redesignHairline.strong}`,
         borderRadius: 8,
-        padding: '14px 18px 16px',
+        padding: phone ? 14 : '14px 18px 16px',
         display: 'flex',
         flexDirection: 'column',
         gap: 11,
@@ -355,7 +362,7 @@ export function WriteSlot({
       ) : (
         <ScriptLinkLine text={linkText} />
       )}
-      {!card && (
+      {!card && !(phone && atRest) && (
         <ScriptSpeakerHeader
           speaker={target.speaker}
           color={speakerColor}
@@ -402,13 +409,14 @@ export function WriteSlot({
               onGenerate={actions.generate}
               generateDisabled={generateDisabled}
               autoFocus={autoFocus}
+              phone={phone}
               estimateLine={
                 estimate.result
                   ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${
                       estimate.result.estimated_cost_eur !== null
                         ? formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })
                         : '—'
-                    }${group ? ` · ${groupSize} ISSUES` : card ? '' : ` · ${modelLabel} · 1 OPTION`}`
+                    }${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
                   : null
               }
               reason={
@@ -444,6 +452,7 @@ function RestBody({
   autoFocus,
   estimateLine,
   reason,
+  phone = false,
 }: {
   opening: boolean
   group: boolean
@@ -457,6 +466,8 @@ function RestBody({
   autoFocus: boolean
   estimateLine: string | null
   reason: string | null
+  /** Script au téléphone : cibles de 44 px, estimation dans le bouton. */
+  phone?: boolean
 }) {
   const card = variant === 'card'
   const caretHeight = card ? 16 : '1em'
@@ -479,6 +490,7 @@ function RestBody({
             lineHeight: card ? 1.4 : 'var(--dg-reading-line, 1.6)',
             color: redesignText.muted,
             cursor: 'text',
+            ...(phone ? { minHeight: SCENE_TOUCH_TARGET_PX } : {}),
           }}
         >
           <span
@@ -509,7 +521,7 @@ function RestBody({
           style={{
             flex: 1,
             minWidth: 0,
-            height: 30,
+            height: phone ? SCENE_TOUCH_TARGET_PX : 30,
             boxSizing: 'border-box',
             padding: '0 9px',
             borderRadius: 6,
@@ -530,7 +542,26 @@ function RestBody({
           aria-keyshortcuts="Control+Enter"
           onClick={onGenerate}
           style={
-            card
+            phone
+              ? {
+                  width: '100%',
+                  minHeight: SCENE_TOUCH_TARGET_PX,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0 9px',
+                  padding: '0 14px',
+                  border: 'none',
+                  borderRadius: 6,
+                  background: generateDisabled ? redesignSurface.nodeHeader : redesignAccent.fill,
+                  color: generateDisabled ? redesignText.muted : theme.button.primary.color,
+                  fontFamily: 'inherit',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: generateDisabled ? 'not-allowed' : 'pointer',
+                }
+              : card
               ? {
                   height: 28,
                   display: 'flex',
@@ -564,25 +595,36 @@ function RestBody({
           }
         >
           {group ? 'Générer les issues' : card ? 'Générer' : opening ? 'Générer la première réplique' : 'Générer la suite'}
-          <span
-            style={{
-              ...monoText(10, '0.05em'),
-              fontWeight: 400,
-              color: card || generateDisabled ? redesignText.label : undefined,
-            }}
-          >
-            CTRL+↵
-          </span>
+          {phone ? (
+            estimateLine && (
+              <span
+                data-testid="write-slot-estimate"
+                style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}
+              >
+                {estimateLine}
+              </span>
+            )
+          ) : (
+            <span
+              style={{
+                ...monoText(10, '0.05em'),
+                fontWeight: 400,
+                color: card || generateDisabled ? redesignText.label : undefined,
+              }}
+            >
+              CTRL+↵
+            </span>
+          )}
         </button>
-        {!card && <span style={{ fontSize: '12.5px', color: redesignText.secondary }}>ou taper directement</span>}
-        {!card && !opening && <span style={{ flex: 1 }} />}
-        {estimateLine && !opening && (
+        {!card && !phone && <span style={{ fontSize: '12.5px', color: redesignText.secondary }}>ou taper directement</span>}
+        {!card && !opening && !phone && <span style={{ flex: 1 }} />}
+        {estimateLine && !opening && !phone && (
           <span data-testid="write-slot-estimate" style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>
             {estimateLine}
           </span>
         )}
       </div>
-      {estimateLine && opening && (
+      {estimateLine && opening && !phone && (
         <span data-testid="write-slot-estimate" style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>
           {estimateLine}
         </span>
@@ -612,13 +654,15 @@ export function GenerationBody({
 }) {
   const active = ACTIVE_STATUSES.has(generation.status)
   const { status } = generation
+  const phone = useScenePhone() && variant !== 'card'
+  const secondaryButton = secondaryButtonFor(phone)
   const caretColor = active ? redesignAccent.base : status === 'error' ? redesignState.error : null
   const hasText = Boolean(generation.draft.line.trim() || generation.draft.choices.some((text) => text.trim()))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: variant === 'card' ? 9 : 11 }}>
       <DraftText line={generation.draft.line} caretColor={caretColor} variant={variant} />
       <DraftChoices choices={generation.draft.choices} />
-      <TraceToggle trace={generation.trace} />
+      <TraceToggle trace={generation.trace} phone={phone} />
       {status === 'error' && generation.error && (
         <div
           role="alert"
@@ -653,7 +697,7 @@ export function GenerationBody({
             onClick={actions.retry}
             style={{ ...secondaryButton, cursor: reachedBudget ? 'not-allowed' : 'pointer' }}
           >
-            Réessayer<span style={keyHint}>CTRL+↵</span>
+            Réessayer{!phone && <span style={keyHint}>CTRL+↵</span>}
           </button>
         )}
         <button
@@ -673,7 +717,7 @@ export function GenerationBody({
             onClick={actions.interrupt}
             style={secondaryButton}
           >
-            Interrompre<span style={keyHint}>ÉCHAP</span>
+            Interrompre{!phone && <span style={keyHint}>ÉCHAP</span>}
           </button>
         ) : (
           <button type="button" data-testid="write-slot-discard" onClick={actions.discard} style={secondaryButton}>

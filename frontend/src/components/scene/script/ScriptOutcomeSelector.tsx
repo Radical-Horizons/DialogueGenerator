@@ -1,7 +1,9 @@
-/** Sélecteur d'issue sous la réponse suivie qui porte un test (board `Main`). */
+/** Sélecteur d'issue sous la réponse suivie qui porte un test (board `Main`) ; 44 px au téléphone. */
 import { redesignPalette, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from '../../../utils/scriptPath'
 import { monoText } from './scriptModel'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 const OUTCOME_COLORS = [
   redesignState.error,
@@ -17,11 +19,12 @@ export function ScriptOutcomeSelector({
   outcome: ScriptOutcome
   onPick: (outcome: ScriptOutcome) => void
 }) {
+  const phone = useScenePhone()
   return (
     <div
       role="group"
       aria-label="Issue du test à suivre"
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '0 12px 12px 47px' }}
+      style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: phone ? '0 10px 11px 43px' : '0 12px 12px 47px' }}
     >
       {SCRIPT_OUTCOME_LABELS.map((label, index) => {
         const on = index === outcome
@@ -38,8 +41,8 @@ export function ScriptOutcomeSelector({
             }}
             style={{
               ...monoText(),
-              height: 24,
-              padding: '0 9px',
+              height: phone ? SCENE_TOUCH_TARGET_PX : 24,
+              padding: phone ? '0 11px' : '0 9px',
               borderRadius: 99,
               border: `1px solid ${on ? color : redesignPalette.border}`,
               background: on ? redesignSurface.nodeHeader : 'transparent',

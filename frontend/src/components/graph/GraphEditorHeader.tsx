@@ -15,6 +15,8 @@ import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
 import { GraphActionsDropdown } from './GraphActionsDropdown'
 import { OpenInSceneLink, ScenesHomeLink } from './OpenInSceneLink'
 import { SceneLensToggle } from './SceneLensToggle'
+import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 
 interface GraphEditorHeaderProps {
@@ -62,6 +64,10 @@ export function GraphEditorHeader({
   scene,
 }: GraphEditorHeaderProps) {
   const inScene = scene !== undefined
+  const phone = useScenePhone() && inScene
+  // Graphe d'une scène au téléphone : il se lit (story 20.18 lot A, README § 12). Créer, générer,
+  // disposer et les gestes de sélection multiple s'y coupent ; le Script (canvas masqué) les garde.
+  const graphWritable = canEditGraph && !(phone && !scene?.canvasHidden)
   const {
     nodes,
     edges,
@@ -140,7 +146,7 @@ export function GraphEditorHeader({
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     chrome,
     hasActiveDialogue,
-    canEditGraph,
+    canEditGraph: graphWritable,
     publishToPalette: inScene,
     canvasHidden: scene?.canvasHidden,
     revealCanvas: scene?.revealCanvas,
@@ -180,7 +186,7 @@ export function GraphEditorHeader({
     isNarrowToolbar,
     chrome,
     chromeStyles,
-    canEditGraph,
+    canEditGraph: graphWritable,
     canOpenGraphActions: canOpenGraphActions ?? canEditGraph,
     omitActionsMenu: inScene,
     hasActiveDialogue,
@@ -219,7 +225,7 @@ export function GraphEditorHeader({
     isNarrowToolbar,
     chrome,
     selectedNodeIds,
-    canEditGraph,
+    canEditGraph: graphWritable,
     onBatchDeleteClick: handleBatchDeleteSelection,
     onBatchTagApply,
     onBatchValidateClick: handleBatchValidateSelection,
@@ -285,7 +291,9 @@ export function GraphEditorHeader({
                 canEditGraph={canEditGraph}
                 menuEnabled={canOpenGraphActions ?? canEditGraph}
                 isNarrow={false}
-                graphChromeTouch={chromeStyles.graphChromeTouch}
+                graphChromeTouch={
+                  phone ? { ...chromeStyles.graphChromeTouch, minHeight: SCENE_TOUCH_TARGET_PX } : chromeStyles.graphChromeTouch
+                }
                 buttonPadding={chromeStyles.effectiveButtonPadding}
                 buttonFontSizeRem={chromeStyles.effectiveButtonFontSizeRem}
                 groupGapRem={chrome.groupGapRem}
@@ -297,8 +305,9 @@ export function GraphEditorHeader({
                 triggerVariant="text"
                 fixedMenu
               />
-              {/* Vue Graphe seulement : la vue Script garde ↶ ↷ et Actions ▾, pas de lentille. */}
-              {!scene.canvasHidden && <SceneLensToggle />}
+              {/* Vue Graphe seulement : la vue Script garde ↶ ↷ et Actions ▾, pas de lentille. Au
+                  téléphone, le graphe se lit sans lentille (story 20.18 lot A). */}
+              {!scene.canvasHidden && !phone && <SceneLensToggle />}
             </>,
             viewBarSlot,
           )}

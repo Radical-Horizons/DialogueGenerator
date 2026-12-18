@@ -6,6 +6,8 @@
  * « ■ Fin », montré de la même façon ; sa puce « ■ FIN » prend la place de « SUITE À ÉCRIRE » et
  * retire la fin d'un clic (story 20.8, lot B). Scène à deux PNJ : « → NOM » à la place de « SUITE
  * ÉCRITE » quand la suite est dite par un autre locuteur (story 20.10, board `Etats` 07).
+ * Au téléphone (story 20.18 lot A, board `Mobile`) : numéro et texte seuls sur la ligne, l'état et
+ * « ■ Fin » passent sous le texte avec les puces ; toute cible y fait 44 px de haut.
  */
 import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
@@ -41,6 +43,8 @@ import { MechanicChips } from '../mechanics/MechanicChips'
 import { useLotResponseMarks } from '../lot/useSceneLot'
 import { addMechanicChipStyle } from '../mechanics/mechanicChipsModel'
 import { monoText, nextSpeakerLabel, scriptAddChoiceButtonStyle } from './scriptModel'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 /** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
 export const SCRIPT_EMPTY_RESPONSE_DESCRIPTION = '▲ RÉPONSE VIDE'
@@ -85,6 +89,14 @@ const scriptChipStyle: CSSProperties = {
   background: 'transparent',
   color: redesignText.muted,
   whiteSpace: 'nowrap',
+}
+
+/** Téléphone : puces et « + » de 44 px (README § 11, cibles sous 768 px). */
+const phoneChipStyle: CSSProperties = { ...scriptChipStyle, height: SCENE_TOUCH_TARGET_PX, padding: '0 11px' }
+const phoneAddChipStyle: CSSProperties = {
+  ...addMechanicChipStyle,
+  width: SCENE_TOUCH_TARGET_PX,
+  height: SCENE_TOUCH_TARGET_PX,
 }
 
 const visuallyHidden: CSSProperties = {
@@ -132,6 +144,8 @@ export function ScriptResponses({
   const lotMarks = useLotResponseMarks(nodeId)
   // Diagnostics continus (story 20.14) : une réponse en erreur porte sa marque à sa place.
   const diagnosticOf = useChoiceDiagnostics(nodeId)
+  const phone = useScenePhone()
+  const touch = phone ? SCENE_TOUCH_TARGET_PX : 24
   return (
     <div style={{ margin: 'var(--dg-reading-gap-md, 20px) 0 34px' }}>
       <span
@@ -180,18 +194,103 @@ export function ScriptResponses({
             onRemove !== undefined && !tested && !isIntendedEnd(choice) && isOpenTarget(choice.targetNode)
           return (
             <ResponseRow key={key} removable={onRemove !== undefined} selected={selected}>
-              {(removeShown) => (
+              {(removeShown) => {
+              const stateEl = state.intendedEnd ? (
+                  <span data-script-response-state style={{ display: 'flex', alignItems: 'center', height: phone ? touch : 23 }}>
+                    <IntendedEndChip
+                      nodeId={nodeId}
+                      choiceKey={key}
+                      num={num}
+                      readOnly={onRemove === undefined}
+                      style={{
+                        ...monoText(),
+                        height: onRemove === undefined ? 24 : touch,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '0 8px',
+                        borderRadius: 99,
+                        border: `1px solid ${redesignPalette.border}`,
+                        background: 'transparent',
+                        color: redesignText.muted,
+                        whiteSpace: 'nowrap',
+                        cursor: onRemove === undefined ? 'inherit' : 'pointer',
+                      }}
+                    />
+                  </span>
+                ) : diagnostic ? (
+                  <button
+                    type="button"
+                    aria-label={`Suivre la réponse ${num} · ${diagnostic.meta}`}
+                    data-script-response-state
+                    data-diagnostic={diagnostic.kind}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 0,
+                      lineHeight: '23px',
+                      cursor: 'pointer',
+                      ...(phone ? { minHeight: touch } : {}),
+                    }}
+                  >
+                    <DiagnosticMeta diagnostic={diagnostic} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Suivre la réponse ${num} · ${shownState}`}
+                    data-script-response-state
+                    data-lot-mark={lotMark ? lotMark.label : undefined}
+                    style={{
+                      ...monoText(),
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 0,
+                      lineHeight: '23px',
+                      color: stateColor,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                      ...(phone ? { minHeight: touch } : {}),
+                    }}
+                  >
+                    {shownState}
+                  </button>
+                )
+              const endEl =
+                onRemove && canEnd ? (
+                  <button
+                    type="button"
+                    data-testid="script-intended-end"
+                    {...chainStopProps}
+                    aria-label={`Terminer la scène sur la réponse ${num}`}
+                    title={`Terminer la scène sur la réponse ${num}`}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setIntendedEnd(nodeId, key, true)
+                    }}
+                    style={{ ...intendedEndButtonStyle(removeShown, touch), background: 'transparent' }}
+                  >
+                    ■ Fin
+                  </button>
+                ) : null
+              const chipsEditable = !(readOnly || onRemove === undefined)
+              return (
               <>
               <div
                 onClick={follow}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: onRemove
-                    ? '28px minmax(0, 1fr) auto auto 24px'
-                    : '28px minmax(0, 1fr) auto',
-                  columnGap: 9,
+                  gridTemplateColumns: phone
+                    ? onRemove
+                      ? `26px minmax(0, 1fr) ${touch}px`
+                      : '26px minmax(0, 1fr)'
+                    : onRemove
+                      ? '28px minmax(0, 1fr) auto auto 24px'
+                      : '28px minmax(0, 1fr) auto',
+                  columnGap: phone ? 7 : 9,
                   alignItems: 'start',
-                  padding: 'var(--dg-reading-row-pad, 11px) 12px var(--dg-reading-row-pad, 11px) 10px',
+                  padding: phone
+                    ? '0 0 0 10px'
+                    : 'var(--dg-reading-row-pad, 11px) 12px var(--dg-reading-row-pad, 11px) 10px',
                   cursor: 'pointer',
                 }}
               >
@@ -204,16 +303,19 @@ export function ScriptResponses({
                     ...monoText(11, '0'),
                     border: 'none',
                     background: 'transparent',
-                    padding: 0,
+                    padding: phone ? '11px 0 0' : 0,
                     textAlign: 'left',
                     lineHeight: '23px',
                     color: redesignText.muted,
                     cursor: 'pointer',
+                    ...(phone
+                      ? { height: touch, boxSizing: 'border-box' as const, display: 'flex', alignItems: 'flex-start' }
+                      : {}),
                   }}
                 >
                   {num}
                 </button>
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, padding: phone ? '11px 0' : undefined }}>
                   <div
                     data-testid="script-response-text"
                     onClick={(event) => event.stopPropagation()}
@@ -250,88 +352,22 @@ export function ScriptResponses({
                     items={scriptChoiceChipItems(choice)}
                     readOnly={readOnly || onRemove === undefined}
                     canAdd={!empty}
-                    chipStyle={scriptChipStyle}
-                    addStyle={addMechanicChipStyle}
+                    chipStyle={phone && chipsEditable ? phoneChipStyle : scriptChipStyle}
+                    addStyle={phone ? phoneAddChipStyle : addMechanicChipStyle}
                     style={{ marginTop: 7 }}
+                    extra={
+                      phone ? (
+                        <>
+                          {stateEl}
+                          {endEl}
+                        </>
+                      ) : undefined
+                    }
                   />
                 </div>
-                {state.intendedEnd ? (
-                  <span data-script-response-state style={{ display: 'flex', alignItems: 'center', height: 23 }}>
-                    <IntendedEndChip
-                      nodeId={nodeId}
-                      choiceKey={key}
-                      num={num}
-                      readOnly={onRemove === undefined}
-                      style={{
-                        ...monoText(),
-                        height: 24,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        padding: '0 8px',
-                        borderRadius: 99,
-                        border: `1px solid ${redesignPalette.border}`,
-                        background: 'transparent',
-                        color: redesignText.muted,
-                        whiteSpace: 'nowrap',
-                        cursor: onRemove === undefined ? 'inherit' : 'pointer',
-                      }}
-                    />
-                  </span>
-                ) : diagnostic ? (
-                  <button
-                    type="button"
-                    aria-label={`Suivre la réponse ${num} · ${diagnostic.meta}`}
-                    data-script-response-state
-                    data-diagnostic={diagnostic.kind}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      padding: 0,
-                      lineHeight: '23px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <DiagnosticMeta diagnostic={diagnostic} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`Suivre la réponse ${num} · ${shownState}`}
-                    data-script-response-state
-                    data-lot-mark={lotMark ? lotMark.label : undefined}
-                    style={{
-                      ...monoText(),
-                      border: 'none',
-                      background: 'transparent',
-                      padding: 0,
-                      lineHeight: '23px',
-                      color: stateColor,
-                      whiteSpace: 'nowrap',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {shownState}
-                  </button>
-                )}
-                {onRemove && (
-                  <span style={{ display: 'flex', alignItems: 'center', height: 23 }}>
-                    {canEnd && (
-                      <button
-                        type="button"
-                        data-testid="script-intended-end"
-                        {...chainStopProps}
-                        aria-label={`Terminer la scène sur la réponse ${num}`}
-                        title={`Terminer la scène sur la réponse ${num}`}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          setIntendedEnd(nodeId, key, true)
-                        }}
-                        style={{ ...intendedEndButtonStyle(removeShown), background: 'transparent' }}
-                      >
-                        ■ Fin
-                      </button>
-                    )}
-                  </span>
+                {!phone && stateEl}
+                {!phone && onRemove && (
+                  <span style={{ display: 'flex', alignItems: 'center', height: 23 }}>{endEl}</span>
                 )}
                 {onRemove && (
                   <button
@@ -344,7 +380,7 @@ export function ScriptResponses({
                       event.stopPropagation()
                       onRemove(key)
                     }}
-                    style={{ ...removeChoiceButtonStyle(removeShown), background: 'transparent' }}
+                    style={{ ...removeChoiceButtonStyle(removeShown, touch), background: 'transparent' }}
                   >
                     ×
                   </button>
@@ -354,7 +390,8 @@ export function ScriptResponses({
                 <ScriptOutcomeSelector outcome={step.outcome} onPick={(outcome) => onFollow(index, outcome)} />
               )}
               </>
-              )}
+              )
+              }}
             </ResponseRow>
           )
         })}
@@ -366,7 +403,7 @@ export function ScriptResponses({
           data-testid="script-add-choice"
           {...chainStopProps}
           onClick={onAdd}
-          style={scriptAddChoiceButtonStyle}
+          style={phone ? { ...scriptAddChoiceButtonStyle, height: touch, paddingLeft: 43 } : scriptAddChoiceButtonStyle}
         >
           + Réponse
         </button>

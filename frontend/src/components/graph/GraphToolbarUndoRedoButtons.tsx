@@ -5,12 +5,14 @@
 import { theme } from '../../theme'
 import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
 import type { GraphToolbarChromeStyles, GraphToolbarChromeTokens } from './graphToolbarTypes'
+import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
 
 /** Glyphe désactivé de la maquette 2e (plus sombre que l'étiquette standard). */
 const DISABLED_GLYPH_COLOR = redesignControl.disabledGlyph
 
 export interface GraphToolbarUndoRedoButtonsProps {
-  /** `scene-view-bar` : boutons cadrés 28 px de la barre de vue d'une scène (board `Graphe`). */
+  /** `scene-view-bar` : boutons cadrés 28 px de la barre de vue d'une scène (board `Graphe`), 44 au téléphone. */
   variant: 'comfort-icon' | 'narrow-labeled' | 'scene-view-bar'
   chrome: GraphToolbarChromeTokens
   chromeStyles: GraphToolbarChromeStyles
@@ -118,10 +120,12 @@ function SceneViewBarUndoRedo({
   undo,
   redo,
 }: Pick<GraphToolbarUndoRedoButtonsProps, 'canUndoNow' | 'canRedoNow' | 'undo' | 'redo'>) {
+  // Téléphone (story 20.18 lot A) : cibles de 44 px.
+  const size = useScenePhone() ? SCENE_TOUCH_TARGET_PX : 28
   const style = (enabled: boolean) =>
     ({
-      width: 28,
-      height: 28,
+      width: size,
+      height: size,
       padding: 0,
       border: `1px solid ${redesignControl.border}`,
       borderRadius: redesignRadius.control,

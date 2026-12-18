@@ -14,6 +14,16 @@ export const SCENE_WIDE_QUERY = '(min-width: 1280px)'
 export const SCENE_MEDIUM_QUERY = '(min-width: 1024px)'
 export const SCENE_TABLET_QUERY = '(min-width: 768px)'
 
+/**
+ * Téléphone (< 768 px, README § 12, story 20.18 lot A) : la même requête que `compact`, pour les
+ * composants profonds (Script, emplacement, cartes) sans passage de prop.
+ */
+export function useScenePhone(): boolean {
+  const tablet = useMediaQuery(SCENE_TABLET_QUERY)
+  // Sans `matchMedia` (jsdom nu, vieux moteur), rien ne dit qu'on est au téléphone : rendu de bureau.
+  return !tablet && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+}
+
 /** `wide` ≥ 1280 · `medium` 1024–1280 · `narrow` < 1024. */
 export type SceneTier = 'wide' | 'medium' | 'narrow'
 export type SceneBinderMode = 'open' | 'rail' | 'drawer' | 'hidden'
@@ -50,7 +60,7 @@ export interface SceneBinderLayout {
 export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
   const wide = useMediaQuery(SCENE_WIDE_QUERY)
   const medium = useMediaQuery(SCENE_MEDIUM_QUERY)
-  const tablet = useMediaQuery(SCENE_TABLET_QUERY)
+  const phone = useScenePhone()
   const tier: SceneTier = wide ? 'wide' : medium ? 'medium' : 'narrow'
 
   const [wideCollapsed, setWideCollapsed] = useState(readCollapsed)
@@ -95,7 +105,7 @@ export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
 
   return {
     tier,
-    compact: !tablet,
+    compact: phone,
     binderMode,
     drawerOpen: tier === 'narrow' && drawerOpen && !focusActive,
     openBinder,

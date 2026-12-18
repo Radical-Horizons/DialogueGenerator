@@ -38,7 +38,7 @@ import { shortestScriptPaths } from '../../../utils/scriptPath'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import type { SceneView } from './sceneRoute'
 import { SCENE_HEALTH_EMPTY_TEXT, exportCheckLine, sceneHealthSummary } from './sceneHealth'
-import { StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
+import { ShrinkableLabel, StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
 import { popoverLinkStyle, statusColors } from './statusBarStyles'
 
 export const SCENE_HEALTH_POPOVER_ID = 'scene-health-popover'
@@ -370,11 +370,12 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
         onClose={onClose}
         width={394}
         buttonTestId="scene-health-button"
+        shrinkable
         buttonColor={health.tone === 'error' ? statusColors.error : undefined}
         buttonContent={
           <>
-            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 99, background: color }} />
-            {health.label}
+            <span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, borderRadius: 99, background: color }} />
+            <ShrinkableLabel>{health.label}</ShrinkableLabel>
             <span aria-hidden="true" style={{ color: redesignText.muted }}>
               {open ? '▾' : '▴'}
             </span>

@@ -22,6 +22,7 @@ import { ScriptView, type ScriptViewProps } from './ScriptView'
 import { toastManager } from '../../shared/Toast'
 import { SceneToastRegion } from '../shell/SceneToastRegion'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
+import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
@@ -1819,5 +1820,64 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
     expect(screen.getByRole('complementary', { name: 'Fil de la lecture' })).toBeInTheDocument()
     expect(block('Réplique Ouverture de Grish')).toHaveStyle({ opacity: '1' })
     expect(screen.queryAllByRole('article').some((a) => a.hasAttribute('data-focus-dimmed'))).toBe(false)
+  })
+})
+
+/** Hauteur de cible déclarée (jsdom ne mesure rien) : `height`, sinon `minHeight`. */
+function touchHeight(element: HTMLElement): number {
+  return Number.parseFloat(element.style.height || element.style.minHeight || '0')
+}
+
+describe('ScriptView au téléphone (story 20.18 lot A, board `Mobile`)', () => {
+  let viewport: ViewportMock
+  beforeEach(() => {
+    viewport = mockViewportWidth(375)
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    setWriter()
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    vi.clearAllMocks()
+  })
+
+  it('réponses, issues, puces, « + Réponse », × et l’emplacement : toutes les cibles font 44 px', async () => {
+    await loadDoc()
+    renderScript('narrow')
+    const opening = block('Réplique Ouverture de Grish')
+    const targets: HTMLElement[] = [
+      ...within(opening).getAllByRole('button', { name: /^Suivre la réponse \d\d/ }),
+      ...within(within(opening).getByRole('group', { name: 'Issue du test à suivre' })).getAllByRole('button'),
+      ...within(opening).getAllByTestId('mechanic-chip').filter((chip) => chip.tagName === 'BUTTON'),
+      ...within(opening).getAllByTestId('mechanic-add'),
+      ...within(opening).getAllByTestId('script-remove-choice'),
+      within(opening).getByTestId('script-add-choice'),
+    ]
+    const slot = screen.getByRole('region', { name: 'Suite à écrire' })
+    targets.push(
+      within(slot).getByTestId('write-slot-type'),
+      within(slot).getByTestId('write-slot-instructions'),
+      within(slot).getByTestId('write-slot-generate'),
+    )
+    expect(targets.length).toBeGreaterThan(12)
+    for (const target of targets) expect([target.textContent, touchHeight(target)]).toEqual([target.textContent, 44])
+    expect(within(slot).getByTestId('write-slot-generate')).toHaveStyle({ width: '100%' })
+    // L'état de la réponse passe sous son texte, avec les puces (board `Mobile`).
+    const state = within(opening).getByRole('button', { name: 'Suivre la réponse 02 · → KORGA' })
+    expect(state.closest('[data-testid="mechanic-chips"]')).not.toBeNull()
+  })
+
+  it('repassé à 1300 px : cibles de 24 px, état en bout de ligne, rendu de bureau', async () => {
+    await loadDoc()
+    renderScript('narrow')
+    act(() => viewport.setWidth(1300))
+    const opening = block('Réplique Ouverture de Grish')
+    expect(within(opening).getAllByTestId('script-remove-choice')[0]).toHaveStyle({ width: '24px', height: '24px' })
+    expect(within(opening).getByTestId('script-add-choice')).toHaveStyle({ height: '30px' })
+    const state = within(opening).getByRole('button', { name: 'Suivre la réponse 02 · → KORGA' })
+    expect(state.closest('[data-testid="mechanic-chips"]')).toBeNull()
+    expect(screen.getByTestId('write-slot-generate')).toHaveTextContent('CTRL+↵')
   })
 })

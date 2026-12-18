@@ -102,7 +102,7 @@ import {
   useFocusAddAfterRemoval,
   useRowReveal,
 } from '../../scene/choiceRowGestures'
-import { TextCardCanvasHiddenContext } from './textCardCanvasContext'
+import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './textCardCanvasContext'
 import { WhyButton } from '../../scene/discussion/WhyButton'
 import { useWhyState } from '../../scene/discussion/discussionAccess'
 import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
@@ -1368,14 +1368,17 @@ export const TextCardNode = memo(function TextCardNode({
         ? `choice:${s.choiceEditRequest.choiceKey}`
         : null
   )
-  const canWrite = useAuthStore((s) => !!s.user && s.user.role !== 'guest')
+  // Téléphone : la carte se lit comme pour un invité (story 20.18 lot A).
+  const canvasReadOnly = useContext(TextCardCanvasReadOnlyContext)
+  const signedIn = useAuthStore((s) => !!s.user && s.user.role !== 'guest')
+  const canWrite = signedIn && !canvasReadOnly
   const canEditDocument = useGraphStore((s) => s.canEditDocument)
   const errors = data.validationErrors ?? []
   const warnings = data.validationWarnings ?? []
   const choiceCount = data.choices?.length ?? 0
   const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const pending = data.status === 'pending'
-  const readOnly = useSceneReadOnly()
+  const readOnly = useSceneReadOnly() || canvasReadOnly
   // Options générées (lot C) : « ‹ n/N › » dans l'en-tête ; invité ou lecture seule, rien.
   const replyOptions = useReplyOptions(id)
   const cardOptions = canWrite && canEditDocument !== false && !readOnly ? replyOptions : null
@@ -1509,7 +1512,7 @@ export const TextCardNode = memo(function TextCardNode({
       onContextMenu={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        useGraphViewStore.getState().openContextMenu(id, event.clientX, event.clientY)
+        if (!canvasReadOnly) useGraphViewStore.getState().openContextMenu(id, event.clientX, event.clientY)
       }}
       style={{
         position: 'relative',

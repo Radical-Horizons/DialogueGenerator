@@ -16,6 +16,8 @@ import {
 } from '../../../theme/redesignTokens'
 import { groupThousands, type ScriptCounters } from '../../../utils/scriptPath'
 import { monoText } from './scriptModel'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 export interface ThreadEntry {
   key: string
@@ -38,6 +40,7 @@ interface ThreadProps {
 function ThreadContent({ entries, counters, lotEntry, tabHint = 'TAB · SUITE VIDE SUIVANTE' }: ThreadProps) {
   // Proposition de réécriture ouverte (story 20.13) : TAB et ÉCHAP lui appartiennent.
   const rewriteProposed = useRewriteStore((state) => state.active?.status === 'proposal')
+  const phone = useScenePhone()
   const rows: Array<[string, string, boolean]> = [
     ['RÉPLIQUES', groupThousands(counters.replies), false],
     ['MOTS', groupThousands(counters.words), false],
@@ -50,12 +53,14 @@ function ThreadContent({ entries, counters, lotEntry, tabHint = 'TAB · SUITE VI
       <span style={{ ...monoText(10, '0.12em'), color: redesignText.label }}>FIL — CHEMIN SUIVI</span>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {entries.map((entry) => (
-          <li key={entry.key} style={{ paddingBottom: 12 }}>
+          <li key={entry.key} style={{ paddingBottom: phone ? 0 : 12 }}>
             <button
               type="button"
               onClick={entry.onSelect}
               style={{
                 width: '100%',
+                minHeight: phone ? SCENE_TOUCH_TARGET_PX : undefined,
+                alignItems: phone ? 'center' : undefined,
                 display: 'grid',
                 gridTemplateColumns: '14px minmax(0, 1fr)',
                 columnGap: 9,
@@ -170,6 +175,7 @@ export function ScriptThreadButton({
   onToggle: () => void
   buttonRef: RefObject<HTMLButtonElement>
 }) {
+  const phone = useScenePhone()
   return (
     <button
       ref={buttonRef}
@@ -181,7 +187,7 @@ export function ScriptThreadButton({
       style={{
         ...monoText(10, '0.08em'),
         flex: 'none',
-        height: 28,
+        height: phone ? SCENE_TOUCH_TARGET_PX : 28,
         padding: '0 10px',
         borderRadius: 6,
         border: `1px solid ${redesignControl.border}`,

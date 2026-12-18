@@ -12,6 +12,8 @@ import { flushSceneDiagnostics, useSceneDiagnosticsStore } from '../../store/sce
 import { redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import type { SceneDiagnostic } from '../../utils/sceneDiagnostics'
 import { chainStopProps } from './fieldChain'
+import { useScenePhone } from './shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from './shell/binderStyles'
 
 const monoMeta: CSSProperties = {
   fontFamily: redesignFont.mono,
@@ -33,7 +35,8 @@ export function DiagnosticMeta({ diagnostic, style }: { diagnostic: SceneDiagnos
   )
 }
 
-const fixButtonStyle = (strong: boolean): CSSProperties => ({
+const fixButtonStyle = (strong: boolean, phone = false): CSSProperties => ({
+  minHeight: phone ? SCENE_TOUCH_TARGET_PX : undefined,
   border: 'none',
   background: 'transparent',
   padding: 0,
@@ -62,6 +65,7 @@ export function DiagnosticFixes({
 }) {
   const canWrite = diagnostic.kind === 'empty-linked-choice' && diagnostic.choiceKey !== null
   const canUnlink = diagnostic.unlinkFields.length > 0
+  const phone = useScenePhone()
   return (
     <span
       data-testid="diagnostic-fixes"
@@ -83,7 +87,7 @@ export function DiagnosticFixes({
               tabIndex={tabIndex}
               aria-label={`Écrire la réponse ${num}`}
               className="nodrag nopan"
-              style={fixButtonStyle(true)}
+              style={fixButtonStyle(true, phone)}
               onClick={() =>
                 useGraphViewStore.getState().requestChoiceEdit(diagnostic.nodeId, diagnostic.choiceKey as string)
               }
@@ -99,7 +103,7 @@ export function DiagnosticFixes({
               tabIndex={tabIndex}
               aria-label={unlinkLabel ?? `Délier la réponse ${num}`}
               className="nodrag nopan"
-              style={fixButtonStyle(false)}
+              style={fixButtonStyle(false, phone)}
               onClick={() => {
                 useGraphStore
                   .getState()

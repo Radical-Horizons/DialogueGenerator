@@ -58,6 +58,8 @@ import { WhyButton } from '../discussion/WhyButton'
 import { VersionsButton } from '../versions/VersionsButton'
 import { ScriptReviewNotes } from './ScriptReviewNote'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 export function ScriptLinkLine({ text }: { text: string }) {
   return (
@@ -201,6 +203,7 @@ export function ScriptBlock({
   const canAdd = !readOnly && choices.length < maxChoicesOf(node)
   const chainHost = useMemo<FieldChainHost>(() => ({ chain: true, tabbable: true }), [])
   const generated = useGeneratedProvenance(node.id)
+  const phone = useScenePhone()
   const line = typeof node.line === 'string' ? node.line : ''
   // Invité ou sans droit : aucune action d'option.
   const reply = useReplyOptions(node.id)
@@ -357,7 +360,12 @@ export function ScriptBlock({
               data-testid="script-add-choice"
               {...chainStopProps}
               onClick={addChoice}
-              style={{ ...scriptAddChoiceButtonStyle, marginTop: 9, paddingLeft: 0 }}
+              style={{
+                ...scriptAddChoiceButtonStyle,
+                marginTop: 9,
+                paddingLeft: 0,
+                ...(phone ? { height: SCENE_TOUCH_TARGET_PX } : {}),
+              }}
             >
               + Réponse
             </button>
