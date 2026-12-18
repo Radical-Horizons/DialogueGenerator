@@ -4,7 +4,7 @@
  * relu par GET, puis un seul CTRL+Z rend l'original (relu par GET). Une seconde scène, renommée par
  * le serveur en portée « Toutes les scènes ». Aucun appel LLM.
  */
-import { test, expect, type APIRequestContext } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Locator } from '@playwright/test'
 
 import { gotoSceneGraphAndWaitForDocument, seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
@@ -12,6 +12,11 @@ import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 /** Preuve UI : dossier où poser des captures (absent : aucune capture). */
 const CAPTURES_DIR = process.env.RENAME_CAPTURES_DIR
+
+/** Capture cadrée sur la fenêtre de renommage (preuve de story), seulement si `RENAME_CAPTURES_DIR` est posé. */
+async function captureWindow(dialog: Locator, name: string): Promise<void> {
+  if (CAPTURES_DIR) await dialog.screenshot({ path: `${CAPTURES_DIR}/${name}.png` })
+}
 
 function sceneDoc(title: string, trait = 'Empatique') {
   return {
@@ -65,9 +70,6 @@ test.describe('Renommer une mécanique', () => {
   })
 
   test('Empatique → Empathique : occurrences, Appliquer, GET, CTRL+Z', async ({ page, request }) => {
-    const capture = async (name: string) => {
-      if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/${name}.png` })
-    }
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)
 
     await page.getByTestId('btn-actions-dropdown').click()
@@ -85,13 +87,13 @@ test.describe('Renommer une mécanique', () => {
     await to.fill('empathique')
     await expect(dialog.getByTestId('rename-mechanic-count')).toHaveText('2 OCCURRENCES · 1 SCÈNE', { timeout: E2E_MS.ui })
     await expect(dialog.getByTestId('rename-mechanic-group')).toContainText('réponse 2 · trait requis')
-    await capture('rename-1-occurrences')
+    await captureWindow(dialog, 'rename-1-occurrences')
 
     await dialog.getByTestId('rename-mechanic-apply').click()
     await expect(dialog.getByTestId('rename-mechanic-summary')).toContainText(
       '2 occurrences renommées en « Empathique » dans 1 scène.',
     )
-    await capture('rename-2-applique')
+    await captureWindow(dialog, 'rename-2-applique')
     await expect.poll(() => persistedTraits(request, fixtureId), { timeout: E2E_MS.ui }).toEqual(['Empathique', 'Empathique'])
     expect(await persistedTraits(request, otherId)).toEqual(['Empatique', 'empatique'])
 
@@ -119,6 +121,7 @@ test.describe('Renommer une mécanique', () => {
     await expect(dialog.getByTestId('rename-mechanic-group').filter({ hasText: 'Renommage ouvert' })).toContainText('OUVERTE')
 
     await expect(dialog.getByTestId('rename-mechanic-count')).toHaveText('4 OCCURRENCES · 2 SCÈNES')
+    await captureWindow(dialog, 'rename-3-toutes-les-scenes')
     await dialog.getByTestId('rename-mechanic-apply').click()
     await expect(dialog.getByTestId('rename-mechanic-summary')).toContainText('dans 2 scènes', { timeout: E2E_MS.ui })
     expect(await persistedTraits(request, otherId)).toEqual(['Empathique', 'Empathique'])

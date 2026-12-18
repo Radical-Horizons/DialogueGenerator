@@ -3,7 +3,7 @@ title: 'Mécanique tirée des catalogues (20.19)'
 type: feature
 ticket: '19'
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: '9b8a68a37831de4ce341ecc426173b15c6039b78'
 route: full
 route_source: auto
