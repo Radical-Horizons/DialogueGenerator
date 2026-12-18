@@ -23,6 +23,8 @@ import { toastManager } from '../../shared/Toast'
 import { SceneToastRegion } from '../shell/SceneToastRegion'
 import type { SceneTier } from '../shell/useSceneBinderLayout'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
+import { useAppearanceStore } from '../../../store/appearanceStore'
+import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
@@ -1943,5 +1945,62 @@ describe('ScriptView au doigt sur tablette (story 20.18 lot B, densité tactile)
     ]
     for (const target of targets) expect([target.textContent, touchHeight(target)]).toEqual([target.textContent, 44])
     for (const row of within(opening).getAllByTestId('mechanic-chips')) expect(row.style.gap).toBe('8px')
+  })
+})
+
+describe('ScriptView — marge d’ambiance (story 20.20 lot A, board `Ambiance`)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    setWriter()
+  })
+
+  afterEach(() => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+    vi.clearAllMocks()
+  })
+
+  it('Pleine : pastille de 44 px aux initiales du locuteur dans une colonne de 44 px à 20 px du texte, anneau à la teinte du lieu', async () => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'pleine' }, systemDark: true })
+    await loadDoc({ ...DOC, scene: { npcs: [{ name: 'Grish', entryId: null }], pc: null, place: { name: 'La Forge', entryId: null, tint: 'ardoise' }, brief: '', linkedEntries: [] } })
+    renderScript()
+
+    const opening = block('Réplique Ouverture de Grish')
+    expect(opening).toHaveStyle({ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr)', columnGap: '20px' })
+    const pastille = within(opening).getByTestId('script-margin-pastille')
+    expect(pastille).toHaveTextContent('GR')
+    expect(pastille).toHaveAttribute('aria-hidden', 'true')
+    expect(pastille).toHaveStyle({ width: '44px', height: '44px' })
+    expect(pastille.style.background).toBe('var(--dg-speaker-first)')
+    expect(pastille.style.boxShadow).toContain('rgba(var(--dg-ambiance-ardoise-wash), 0.6)')
+  })
+
+  it('sans lieu : la pastille reste, anneau neutre', async () => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'reduite' }, systemDark: true })
+    await loadDoc()
+    renderScript()
+    const pastille = within(block('Réplique Ouverture de Grish')).getByTestId('script-margin-pastille')
+    expect(pastille.style.boxShadow).toContain('var(--dg-hairline-chip)')
+  })
+
+  it('Aucune : aucune marge, le bloc du board `Main`', async () => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'aucune' }, systemDark: true })
+    await loadDoc()
+    renderScript()
+    expect(screen.queryAllByTestId('script-margin-pastille')).toHaveLength(0)
+    expect(block('Réplique Ouverture de Grish').style.display).toBe('')
+  })
+
+  it('téléphone : aucune marge', async () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'pleine' }, systemDark: true })
+      await loadDoc()
+      renderScript('narrow')
+      expect(screen.queryAllByTestId('script-margin-pastille')).toHaveLength(0)
+    } finally {
+      viewport.restore()
+    }
   })
 })

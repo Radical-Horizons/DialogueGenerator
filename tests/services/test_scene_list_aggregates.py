@@ -16,6 +16,7 @@ from services.unity_dialogue_search_fields import (
     count_scene_aggregates,
     extract_excerpt,
     extract_scene_cast,
+    extract_scene_place,
 )
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -101,3 +102,18 @@ def test_distribution_de_la_fiche() -> None:
     ]
     assert extract_scene_cast({"npcs": [], "pc": None}) == []
     assert extract_scene_cast(None) is None
+
+
+def test_lieu_et_teinte_de_la_fiche() -> None:
+    """Lieu et teinte telle qu'écrite (story 20.20) ; sans lieu, jamais de teinte."""
+    assert extract_scene_place({"place": {"entryId": "p", "name": " La Forge ", "tint": "braise"}}) == (
+        "La Forge",
+        "braise",
+    )
+    # Teinte inconnue rendue telle quelle : le front retombe sur celle du nom.
+    assert extract_scene_place({"place": {"name": "La Forge", "tint": "turquoise"}}) == ("La Forge", "turquoise")
+    assert extract_scene_place({"place": {"name": "La Forge"}}) == ("La Forge", None)
+    assert extract_scene_place({"place": {"name": "La Forge", "tint": 3}}) == ("La Forge", None)
+    assert extract_scene_place({"place": {"name": "  ", "tint": "braise"}}) == (None, None)
+    assert extract_scene_place({"place": None}) == (None, None)
+    assert extract_scene_place(None) == (None, None)

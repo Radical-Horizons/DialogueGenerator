@@ -7,6 +7,11 @@
 export type AppearanceTheme = 'nuit' | 'papier' | 'systeme'
 export type AppearanceDensity = 'confort' | 'compact'
 export type AppearanceMotion = 'systeme' | 'reduire'
+/**
+ * Ambiance (story 20.20, board `Ambiance`) : teinte du lieu et visages. Pleine : teinte, portraits
+ * et couvertures ; Réduite : teinte et initiales, aucune image ; Aucune : l'écran sans ambiance.
+ */
+export type AppearanceAmbiance = 'pleine' | 'reduite' | 'aucune'
 /** Thème réellement affiché. */
 export type EffectiveTheme = 'nuit' | 'papier'
 
@@ -18,6 +23,7 @@ export interface Appearance {
   measure: number
   density: AppearanceDensity
   motion: AppearanceMotion
+  ambiance: AppearanceAmbiance
 }
 
 export const FONT_SIZE_MIN = 16
@@ -30,6 +36,7 @@ export const DEFAULT_APPEARANCE: Readonly<Appearance> = {
   measure: 72,
   density: 'confort',
   motion: 'systeme',
+  ambiance: 'pleine',
 }
 
 /** Copie locale, lue avant le premier rendu (`main.tsx`). */
@@ -46,6 +53,7 @@ export const READING_CHAR_EM = 640 / (72 * 19)
 const THEMES: readonly AppearanceTheme[] = ['nuit', 'papier', 'systeme']
 const DENSITIES: readonly AppearanceDensity[] = ['confort', 'compact']
 const MOTIONS: readonly AppearanceMotion[] = ['systeme', 'reduire']
+export const AMBIANCES: readonly AppearanceAmbiance[] = ['pleine', 'reduite', 'aucune']
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback
@@ -64,6 +72,7 @@ export function parseAppearance(value: unknown): Appearance {
     measure: (MEASURES as readonly number[]).includes(raw.measure as number) ? (raw.measure as number) : DEFAULT_APPEARANCE.measure,
     density: pick(raw.density, DENSITIES, DEFAULT_APPEARANCE.density),
     motion: pick(raw.motion, MOTIONS, DEFAULT_APPEARANCE.motion),
+    ambiance: pick(raw.ambiance, AMBIANCES, DEFAULT_APPEARANCE.ambiance),
   }
 }
 
@@ -91,6 +100,7 @@ export interface AppearanceAttributes {
   theme: EffectiveTheme
   motion: 'system' | 'reduce'
   density: AppearanceDensity
+  ambiance: AppearanceAmbiance
   readingSize: string
   readingDirectionSize: string
   readingMeasure: string
@@ -101,6 +111,7 @@ export function appearanceAttributes(appearance: Appearance, systemPrefersDark: 
     theme: resolveTheme(appearance.theme, systemPrefersDark),
     motion: appearance.motion === 'reduire' ? 'reduce' : 'system',
     density: appearance.density,
+    ambiance: appearance.ambiance,
     readingSize: `${appearance.fontSize}px`,
     readingDirectionSize: `${directionSizePx(appearance.fontSize)}px`,
     readingMeasure: `${measurePx(appearance.measure, appearance.fontSize)}px`,
@@ -112,6 +123,8 @@ export function applyAppearanceAttributes(root: HTMLElement, attributes: Appeara
   root.setAttribute('data-theme', attributes.theme)
   root.setAttribute('data-motion', attributes.motion)
   root.setAttribute('data-density', attributes.density)
+  // Pour les tests et un CSS éventuel : les composants lisent le store.
+  root.setAttribute('data-ambiance', attributes.ambiance)
   root.style.setProperty('--dg-reading-size', attributes.readingSize)
   root.style.setProperty('--dg-reading-direction-size', attributes.readingDirectionSize)
   root.style.setProperty('--dg-reading-measure', attributes.readingMeasure)
@@ -161,9 +174,16 @@ export function saveLocalAppearance(appearance: Appearance): void {
 
 const THEME_LABEL: Record<EffectiveTheme, string> = { nuit: 'NUIT', papier: 'PAPIER' }
 
-/** Résumé mono de la colonne des sections (board `Reglages`) : « NUIT · 19 PX · 72 CAR. ». */
+const AMBIANCE_LABEL: Record<AppearanceAmbiance, string> = { pleine: 'PLEINE', reduite: 'RÉDUITE', aucune: 'AUCUNE' }
+
+/** « AMBIANCE PLEINE » (barre d'état, résumé des réglages). */
+export function ambianceLabel(ambiance: AppearanceAmbiance): string {
+  return `AMBIANCE ${AMBIANCE_LABEL[ambiance]}`
+}
+
+/** Résumé mono de la colonne des sections (board `Ambiance`, `reglage`) : « NUIT · AMBIANCE PLEINE ». */
 export function appearanceSummary(appearance: Appearance, effective: EffectiveTheme): string {
-  return `${THEME_LABEL[effective]} · ${appearance.fontSize} PX · ${appearance.measure} CAR.`
+  return `${THEME_LABEL[effective]} · ${ambianceLabel(appearance.ambiance)}`
 }
 
 /** Mention sous « Suivre le système » : « NUIT EN CE MOMENT » / « PAPIER EN CE MOMENT ». */

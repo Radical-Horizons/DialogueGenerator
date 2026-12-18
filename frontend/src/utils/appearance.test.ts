@@ -22,15 +22,30 @@ import {
 afterEach(() => {
   localStorage.clear()
   const root = document.documentElement
-  for (const name of ['data-theme', 'data-motion', 'data-density']) root.removeAttribute(name)
+  for (const name of ['data-theme', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
   root.removeAttribute('style')
   vi.restoreAllMocks()
 })
 
 describe('parseAppearance', () => {
   it('valeur invalide : défaut champ par champ (Nuit, 19 px, 72 car., Confortable, Suivre le système)', () => {
-    expect(parseAppearance({ theme: 'rose', fontSize: 99, measure: 70, density: 'serré', motion: 'jamais' })).toEqual(DEFAULT_APPEARANCE)
-    expect(DEFAULT_APPEARANCE).toEqual({ theme: 'nuit', fontSize: 19, measure: 72, density: 'confort', motion: 'systeme' })
+    expect(
+      parseAppearance({ theme: 'rose', fontSize: 99, measure: 70, density: 'serré', motion: 'jamais', ambiance: 'forte' }),
+    ).toEqual(DEFAULT_APPEARANCE)
+    expect(DEFAULT_APPEARANCE).toEqual({
+      theme: 'nuit',
+      fontSize: 19,
+      measure: 72,
+      density: 'confort',
+      motion: 'systeme',
+      ambiance: 'pleine',
+    })
+  })
+
+  it('ambiance : Pleine par défaut (réglage d’avant 20.20 compris), Réduite et Aucune relues', () => {
+    expect(parseAppearance({ theme: 'papier' }).ambiance).toBe('pleine')
+    expect(parseAppearance({ ambiance: 'reduite' }).ambiance).toBe('reduite')
+    expect(parseAppearance({ ambiance: 'aucune' }).ambiance).toBe('aucune')
   })
 
   it('garde les champs valides à côté des invalides', () => {
@@ -81,19 +96,24 @@ describe('taille, mesure, thème', () => {
   })
 
   it('résumés mono', () => {
-    expect(appearanceSummary(DEFAULT_APPEARANCE, 'nuit')).toBe('NUIT · 19 PX · 72 CAR.')
+    expect(appearanceSummary(DEFAULT_APPEARANCE, 'nuit')).toBe('NUIT · AMBIANCE PLEINE')
+    expect(appearanceSummary({ ...DEFAULT_APPEARANCE, ambiance: 'reduite' }, 'papier')).toBe('PAPIER · AMBIANCE RÉDUITE')
     expect(systemThemeHint(false)).toBe('PAPIER EN CE MOMENT')
   })
 })
 
 describe('application sur <html>', () => {
-  it('pose thème, mouvement, densité et variables de lecture ; retire la pose provisoire d’index.html', () => {
+  it('pose thème, mouvement, densité, ambiance et variables de lecture ; retire la pose provisoire d’index.html', () => {
     const root = document.documentElement
     root.style.colorScheme = 'light'
     applyAppearanceAttributes(
       root,
-      appearanceAttributes({ theme: 'papier', fontSize: 21, measure: 80, density: 'compact', motion: 'reduire' }, true),
+      appearanceAttributes(
+        { theme: 'papier', fontSize: 21, measure: 80, density: 'compact', motion: 'reduire', ambiance: 'aucune' },
+        true,
+      ),
     )
+    expect(root.getAttribute('data-ambiance')).toBe('aucune')
     expect(root.getAttribute('data-theme')).toBe('papier')
     expect(root.getAttribute('data-motion')).toBe('reduce')
     expect(root.getAttribute('data-density')).toBe('compact')

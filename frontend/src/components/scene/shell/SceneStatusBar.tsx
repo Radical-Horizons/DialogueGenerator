@@ -15,6 +15,8 @@
  * Accueil, sans scène (story 20.26 lot B, board `Bibliotheque`) : « TOUTES LES SCÈNES AFFICHÉES »
  * ou « n SUR N AFFICHÉES » à droite.
  * Mode Focus (story 20.16, board `Main`) : ENREGISTRÉ · FOCUS · ÉCHAP POUR SORTIR ··· MOTS · ? RACCOURCIS.
+ * Ambiance (story 20.20, board `Ambiance`) : « AMBIANCE PLEINE · BRAISE » avant l'espace, la teinte
+ * seulement dans une scène teintée ; ni au téléphone, ni en mode Focus, ni en Ambiance Aucune.
  */
 import { useCallback, useEffect, useMemo, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
@@ -37,6 +39,8 @@ import type { SceneView } from './sceneRoute'
 import { SceneLotStatus } from '../lot/SceneLotStatus'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { useSceneStatusPopoverStore, type SceneStatusPopover } from '../../../store/sceneStatusPopoverStore'
+import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
+import { ambianceStatusLabel } from '../../../utils/sceneAmbiance'
 
 /** Aide de gestes du board `Graphe`, telle quelle : le clic dans le texte écrit depuis 18.5b, L attend 20.9. */
 export const GRAPH_GESTURE_HINT = 'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE'
@@ -92,6 +96,9 @@ export function SceneStatusBar({
   const writer = shown && !isGuest
   // Mode Focus : ni problèmes, contexte, tokens, modèle, lot, aide de gestes ni compte de partie.
   const full = !(focusActive && shown)
+
+  const ambiance = useSceneAmbiance()
+  const ambianceStatus = ambianceStatusLabel(ambiance.level, shown ? ambiance.tint : null)
 
   const { ficheCount, tokensPerReply } = useSceneReplyEstimate({ enabled: writer && !compact })
 
@@ -258,6 +265,11 @@ export function SceneStatusBar({
           )}
           {shown && full && (
             <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={beforeLotToggle} />
+          )}
+          {full && !compact && ambianceStatus && (
+            <span data-testid="scene-ambiance-status" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {ambianceStatus}
+            </span>
           )}
           <span style={{ flex: 1 }} />
           {writer && full && !compact && view === 'graphe' && (

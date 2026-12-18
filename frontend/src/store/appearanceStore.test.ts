@@ -56,7 +56,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  for (const name of ['data-theme', 'data-motion', 'data-density']) root.removeAttribute(name)
+  for (const name of ['data-theme', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
   root.removeAttribute('style')
 })
 
@@ -83,6 +83,23 @@ describe('appearanceStore', () => {
     expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', {
       appearance: { ...DEFAULT_APPEARANCE, theme: 'papier' },
     })
+  })
+
+  it('Ambiance Aucune (story 20.20) : posée sur <html>, gardée en local, envoyée au compte, relue au rechargement', async () => {
+    putUserSettingsNamespace.mockResolvedValue({})
+    const first = await loadStore()
+    first.auth.useAuthStore.setState({ user: writer, isAuthenticated: true })
+
+    first.useAppearanceStore.getState().update({ ambiance: 'aucune' })
+
+    expect(root.getAttribute('data-ambiance')).toBe('aucune')
+    await vi.waitFor(() => expect(first.useAppearanceStore.getState().saveState.status).toBe('saved'))
+    expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', {
+      appearance: { ...DEFAULT_APPEARANCE, ambiance: 'aucune' },
+    })
+
+    const reloaded = await loadStore()
+    expect(reloaded.useAppearanceStore.getState().appearance.ambiance).toBe('aucune')
   })
 
   it('PUT en échec : réglage gardé, « NON ENREGISTRÉ »', async () => {

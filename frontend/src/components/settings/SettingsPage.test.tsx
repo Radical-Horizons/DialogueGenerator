@@ -513,7 +513,7 @@ describe('SettingsPage — invité', () => {
     renderPage('/reglages?section=apparence')
     expect(await screen.findByTestId('settings-appearance')).toBeInTheDocument()
     expect(screen.queryByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeNull()
-    expect(screen.getByTestId('settings-nav-apparence-sub')).toHaveTextContent(/· \d+ PX · \d+ CAR\.$/)
+    expect(screen.getByTestId('settings-nav-apparence-sub')).toHaveTextContent(/^(NUIT|PAPIER) · AMBIANCE (PLEINE|RÉDUITE|AUCUNE)$/)
     expect(screen.getByText('INVITÉ · APPARENCE GARDÉE SUR CE POSTE')).toBeInTheDocument()
   })
 

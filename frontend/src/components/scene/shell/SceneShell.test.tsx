@@ -9,6 +9,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import * as documentsAPI from '../../../api/documents'
+import { useAppearanceStore } from '../../../store/appearanceStore'
+import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 import * as batchValidationAPI from '../../../api/batchValidation'
 import * as pendingValidationFocus from '../../../utils/pendingValidationFocus'
 import { useNewSceneStore } from '../../../hooks/useNewScene'
@@ -2123,5 +2125,47 @@ describe('SceneShell — Demander (story 20.22)', () => {
     renderShell('/scene?scene=forgeron&vue=script')
     await screen.findByTestId('script-view')
     expect(useAskStore.getState().drawerAllowed).toBe(false)
+  })
+})
+
+describe('SceneShell — lavis de la zone de lecture (story 20.20 lot A)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(SCENE_BINDER_COLLAPSED_STORAGE_KEY)
+    resetShellStores()
+    viewport = mockViewportWidth(1440)
+  })
+
+  afterEach(() => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+    viewport.restore()
+    vi.clearAllMocks()
+  })
+
+  const withPlace = () =>
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [] },
+      scene: { npcs: [], pc: null, place: { name: 'Caravane-atelier', entryId: null, tint: 'braise' }, brief: '', linkedEntries: [] } as never,
+    })
+
+  it('Pleine, lieu teinté : halo de la teinte sur <main>', async () => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'pleine' }, systemDark: true })
+    withPlace()
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const main = screen.getByTestId('scene-main')
+    expect(main).toHaveAttribute('data-ambiance-tint', 'braise')
+    expect(main.style.background).toContain('radial-gradient(90% 70% at 20% 0%')
+    expect(main.style.background).toContain('var(--dg-ambiance-braise-wash)')
+  })
+
+  it('Aucune : ni halo ni teinte (board `Main`)', async () => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'aucune' }, systemDark: true })
+    withPlace()
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const main = screen.getByTestId('scene-main')
+    expect(main).not.toHaveAttribute('data-ambiance-tint')
+    expect(main.style.background).toBe('')
   })
 })

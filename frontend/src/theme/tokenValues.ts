@@ -127,6 +127,35 @@ export const nightTokens = {
   speaker: {
     first: '#5fb8ac',
     second: '#c895c9',
+    /** Initiales posées sur la couleur d'un locuteur (`onSpk` des boards `Main` et `Ambiance`). */
+    on: '#101013',
+  },
+
+  /**
+   * Teintes de lieu (story 20.20, architecture A16, board `Ambiance` : `TINTS`). Huit ambiances
+   * hors de la zone du bleu d'action. `…Accent` : point du classeur et de la puce de lieu, jamais
+   * un texte courant. `…Wash` : triplet RVB des lavis (bandeau, zone de lecture, anneau de marge),
+   * composé avec une opacité par `ambianceWashes` (`utils/sceneAmbiance.ts`).
+   */
+  ambiance: {
+    braiseAccent: '#f0ad7f',
+    braiseWash: '213, 128, 66',
+    cuivreAccent: '#f7a792',
+    cuivreWash: '220, 120, 95',
+    ocreAccent: '#d2bd70',
+    ocreWash: '178, 151, 34',
+    mousseAccent: '#9bce90',
+    mousseWash: '107, 172, 92',
+    ardoiseAccent: '#88cada',
+    ardoiseWash: '77, 166, 187',
+    violetAccent: '#cdaef2',
+    violetWash: '171, 130, 216',
+    pruneAccent: '#eda4cc',
+    pruneWash: '208, 117, 171',
+    cendreAccent: '#c5bcb0',
+    cendreWash: '162, 150, 136',
+    /** Point pointillé d'une scène sans lieu (classeur, puce de lieu ; `t.dashed` du board `Ambiance`). */
+    dashed: '#5a5a66',
   },
 
   /** États mono de la vue Script (README § 6) et pastilles d'issue (board `Main`). */
@@ -421,6 +450,7 @@ export const THEMED_FAMILIES = [
   'control',
   'palette',
   'speaker',
+  'ambiance',
   'state',
   'generated',
   'nodeBorder',
@@ -518,6 +548,27 @@ export const paperTokens = {
   speaker: {
     first: '#1f7a72',
     second: '#8a4f8b',
+    on: '#ffffff',
+  },
+  /** Clarté 0,50 : chaque accent tient 4,5:1 sur le fond ; le lavis reprend l'accent (board `Ambiance`). */
+  ambiance: {
+    braiseAccent: '#8e5224',
+    braiseWash: '142, 82, 36',
+    cuivreAccent: '#934c3a',
+    cuivreWash: '147, 76, 58',
+    ocreAccent: '#766207',
+    ocreWash: '118, 98, 7',
+    mousseAccent: '#427138',
+    mousseWash: '66, 113, 56',
+    ardoiseAccent: '#2b6d7c',
+    ardoiseWash: '43, 109, 124',
+    violetAccent: '#715391',
+    violetWash: '113, 83, 145',
+    pruneAccent: '#8b4a70',
+    pruneWash: '139, 74, 112',
+    cendreAccent: '#6a6257',
+    cendreWash: '106, 98, 87',
+    dashed: '#8a8477',
   },
   state: {
     ok: '#1d7a44',

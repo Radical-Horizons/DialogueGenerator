@@ -25,6 +25,7 @@ from services.unity_dialogue_search_fields import (
     count_scene_aggregates as _count_scene_aggregates,
     extract_excerpt as _extract_excerpt,
     extract_scene_cast as _extract_scene_cast,
+    extract_scene_place as _extract_scene_place,
     extract_speakers_and_text as _extract_speakers_and_text,
     extract_document_title as _extract_document_title,
     extract_explicit_title as _extract_explicit_title,
@@ -383,6 +384,10 @@ async def list_unity_dialogues(
                             owner_username_cache[owner_id] = None
                     owner_username = owner_username_cache[owner_id]
 
+                scene_sheet = persistence_service.read_scene_sheet(
+                    unity_dir, document_id
+                )
+                place_name, place_tint = _extract_scene_place(scene_sheet)
                 metadata = UnityDialogueMetadata(
                     filename=json_file.name,
                     file_path=str(json_file.absolute()),
@@ -401,9 +406,9 @@ async def list_unity_dialogues(
                     empty_choice_count=(
                         aggregates.empty_choice_count if aggregates else None
                     ),
-                    cast=_extract_scene_cast(
-                        persistence_service.read_scene_sheet(unity_dir, document_id)
-                    ),
+                    cast=_extract_scene_cast(scene_sheet),
+                    place_name=place_name,
+                    place_tint=place_tint,
                     owner_id=owner_id,
                     owner_username=owner_username,
                     share_count=share_counts.get(document_id, 0),

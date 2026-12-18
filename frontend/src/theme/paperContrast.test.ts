@@ -40,7 +40,7 @@ function luminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 }
 
-export function contrast(foreground: string, background: string, base = paperTokens.surface.base): number {
+export function contrast(foreground: string, background: string, base: string = paperTokens.surface.base): number {
   const bg = over(background, base)
   const fg = over(foreground, `rgb(${bg.join(',')})`)
   const [l1, l2] = [luminance(fg), luminance(bg)].sort((a, b) => b - a)
@@ -94,6 +94,67 @@ describe('Papier — paires du README § 10', () => {
   it('point de locuteur (trait porteur de sens) ≥ 3:1', () => {
     expect(contrast(P.speaker.first, P.surface.base)).toBeGreaterThanOrEqual(STROKE)
     expect(contrast(P.speaker.second, P.surface.base)).toBeGreaterThanOrEqual(STROKE)
+  })
+
+  it('initiales sur la couleur d’un locuteur ≥ 4,5:1, dans les deux thèmes', () => {
+    for (const background of [P.speaker.first, P.speaker.second]) {
+      expect(contrast(P.speaker.on, background), background).toBeGreaterThanOrEqual(TEXT)
+    }
+    const N = nightTokens
+    for (const background of [N.speaker.first, N.speaker.second]) {
+      expect(contrast(N.speaker.on, background, N.surface.base), background).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
+})
+
+describe('Papier — teintes de lieu (story 20.20)', () => {
+  const TINTS = ['braise', 'cuivre', 'ocre', 'mousse', 'ardoise', 'violet', 'prune', 'cendre'] as const
+  const accent = (tint: (typeof TINTS)[number]) => P.ambiance[`${tint}Accent`]
+  const wash = (tint: (typeof TINTS)[number], alpha: number) => `rgba(${P.ambiance[`${tint}Wash`]}, ${alpha})`
+
+  it.each(TINTS)('%s : accent ≥ 4,5:1 sur le fond', (tint) => {
+    expect(contrast(accent(tint), P.surface.base)).toBeGreaterThanOrEqual(TEXT)
+  })
+
+  it.each(TINTS)('%s : point ≥ 3:1 sur le lavis le plus fort du bandeau (0,16 × 0,75)', (tint) => {
+    expect(contrast(accent(tint), wash(tint, 0.12))).toBeGreaterThanOrEqual(STROKE)
+  })
+
+  it.each(TINTS)('%s : le lavis Papier reprend l’accent (clarté 0,50)', (tint) => {
+    const [r, g, b] = parseColor(accent(tint))
+    expect(P.ambiance[`${tint}Wash`]).toBe(`${r}, ${g}, ${b}`)
+  })
+
+  it.each(TINTS)('%s : texte courant ≥ 4,5:1 sur le lavis le plus fort (bord droit du bandeau)', (tint) => {
+    for (const color of [P.text.strong, P.text.body, P.text.dialogue, P.text.secondary, P.text.muted]) {
+      expect(contrast(color, wash(tint, 0.12)), color).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
+
+  /*
+   * Halo de lecture (0,0675 au plus) : les libellés y restent en `text.label`. Sur le bandeau, ils
+   * passent en `text.secondary` (describe suivant) : `label` tomberait à 4,3:1 au bord droit (0,12).
+   */
+  it.each(TINTS)('%s : libellé mono ≥ 4,5:1 sur le halo de lecture et la gauche du bandeau', (tint) => {
+    expect(contrast(P.text.label, wash(tint, 0.0675))).toBeGreaterThanOrEqual(TEXT)
+    expect(contrast(P.text.label, wash(tint, 0.09))).toBeGreaterThanOrEqual(TEXT)
+  })
+})
+
+describe('Lavis du bandeau : libellés en `text.secondary` (story 20.20)', () => {
+  const TINTS = ['braise', 'cuivre', 'ocre', 'mousse', 'ardoise', 'violet', 'prune', 'cendre'] as const
+  const themes = [
+    { name: 'Nuit', tokens: nightTokens, peak: 0.16 },
+    { name: 'Papier', tokens: paperTokens, peak: 0.12 },
+  ] as const
+
+  // `text.label` et `text.muted` y tombent sous 4,5:1 (Nuit ≈ 3,8 et 4,1 à 0,16 ; Papier 4,32 à
+  // 0,12) : tant que le lavis est posé, la fiche les rend en `text.secondary`.
+  it.each(themes)('$name : text.secondary ≥ 4,5:1 sur le pic du lavis, pour les 8 teintes', ({ tokens, peak }) => {
+    for (const tint of TINTS) {
+      const wash = `rgba(${tokens.ambiance[`${tint}Wash`]}, ${peak})`
+      expect(contrast(tokens.text.secondary, wash, tokens.surface.base), tint).toBeGreaterThanOrEqual(TEXT)
+    }
   })
 })
 
@@ -209,6 +270,7 @@ describe('Papier — paires employées par l’interface', () => {
       P.ui.stateAcceptedBorder,
       P.ui.buttonSelectedBorder,
       P.state.pendingLine,
+      P.ambiance.dashed,
     ]
     for (const stroke of strokes) {
       expect(contrast(stroke, P.surface.base), stroke).toBeGreaterThanOrEqual(STROKE)

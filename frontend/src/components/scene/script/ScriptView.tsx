@@ -43,6 +43,10 @@ import { FOCUS_SLOT_BLOCK, useSceneFocusStore } from '../shell/useSceneFocus'
 import { scrollBehavior } from '../../../utils/appearance'
 import { ScriptBlock } from './ScriptBlock'
 import { ScriptSlot } from './ScriptSlot'
+import { SCRIPT_MARGIN_INSET, scriptMargin } from './scriptMarginModel'
+import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
+import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { redesignHairline } from '../../../theme/redesignTokens'
 import { useWriteSlotStore, type WriteSlotTarget } from '../../../store/writeSlotStore'
 import { TEST_RESULT_EDGE_CONFIG } from '../../../utils/graphEdgeBuilders'
 import { SceneLoading } from '../shell/SceneLoading'
@@ -96,6 +100,14 @@ const columnStyle: CSSProperties = {
   margin: '0 auto',
   padding: '34px 20px 240px',
 }
+
+/** Ambiance (story 20.20) : la marge des pastilles s'ajoute à gauche, le texte garde sa mesure. */
+const marginColumnStyle: CSSProperties = {
+  ...columnStyle,
+  maxWidth: `calc(var(--dg-reading-measure, 640px) + ${40 + SCRIPT_MARGIN_INSET}px)`,
+}
+
+const marginInset: CSSProperties = { paddingLeft: SCRIPT_MARGIN_INSET }
 
 function scrollIntoView(element: HTMLElement | null | undefined, block: ScrollLogicalPosition = 'start') {
   if (element && typeof element.scrollIntoView === 'function') {
@@ -348,6 +360,10 @@ function ScriptReadingView({
   const tabHint = pendingLot.entries.length > 0 ? LOT_LABELS.threadKeysPending : LOT_LABELS.threadKeysSlot
 
   const npcs = sheet.npcs
+  const ambiance = useSceneAmbiance()
+  const phone = useScenePhone()
+  const withMargin = ambiance.shown && !phone
+  const marginRing = ambiance.washes?.ring ?? redesignHairline.chip
   const isEmpty = reading.blocks.length === 0
 
   // Mode Focus : le bloc désigné (clic, focus clavier, sélection, emplacement ouvert) ; à défaut,
@@ -429,11 +445,13 @@ function ScriptReadingView({
           }}
         >
           <div
-            style={columnStyle}
+            style={withMargin ? marginColumnStyle : columnStyle}
+            data-script-margin={withMargin ? '' : undefined}
             onPointerDownCapture={(event) => markFocusBlock(event.target)}
             onFocusCapture={(event) => markFocusBlock(event.target)}
           >
             {isEmpty ? (
+              <div style={withMargin ? marginInset : undefined}>
               <ScriptSlot
                 opening
                 target={{ parentNodeId: '', choiceIndex: null, outcome: null, speaker: firstNpc }}
@@ -444,6 +462,7 @@ function ScriptReadingView({
                 readOnly={readOnly}
                 onWrite={writeFirst}
               />
+              </div>
             ) : (
               reading.blocks.map((block) => (
                 <ScriptBlock
@@ -458,6 +477,11 @@ function ScriptReadingView({
                   speakerOf={speakerOf}
                   reviewMargin={reviewMargin}
                   dimmed={focusBlock !== null && focusBlock !== block.node.id}
+                  margin={
+                    withMargin
+                      ? scriptMargin(block.node.speaker ?? '', speakerColor(block.node.speaker, npcs), marginRing)
+                      : null
+                  }
                   articleRef={(element) => {
                     if (element) blockRefs.current.set(block.node.id, element)
                     else blockRefs.current.delete(block.node.id)
@@ -470,6 +494,7 @@ function ScriptReadingView({
                 ref={slotRef}
                 style={{
                   scrollMarginTop: 34,
+                  ...(withMargin && marginInset),
                   ...(focusActive && {
                     opacity: focusBlock === FOCUS_SLOT_BLOCK ? 1 : FOCUS_DIMMED_OPACITY,
                     transition: 'opacity var(--dg-motion-base, 160ms) ease-out',
@@ -499,7 +524,7 @@ function ScriptReadingView({
               </div>
             )}
             {ending.kind === 'return' && (
-              <p style={{ margin: 0, padding: '14px 0' }}>
+              <p style={{ margin: 0, padding: '14px 0', ...(withMargin && marginInset) }}>
                 <button
                   type="button"
                   data-testid="script-return"

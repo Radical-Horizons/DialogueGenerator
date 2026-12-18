@@ -1,6 +1,6 @@
 /**
- * Réglages › Apparence (story 20.16, board `Reglages` sans le bloc Ambiance, qui arrive avec
- * 20.20) : thème, taille des répliques, mesure de lecture, densité, mouvement réduit, et un
+ * Réglages › Apparence (story 20.16, board `Reglages` ; bloc Ambiance de la story 20.20, board
+ * `Ambiance`, `reglage`) : thème, ambiance, taille des répliques, mesure de lecture, densité, mouvement réduit, et un
  * aperçu réel (il lit les mêmes variables que le Script). Chaque choix s'applique aussitôt et
  * s'enregistre seul (`appearanceStore`) ; ouvert à l'invité, pour qui il reste sur ce poste.
  * « Ancien éditeur » (story 20.15) : panneau de droite et onglet Éditer, réglage de ce poste
@@ -25,6 +25,7 @@ import {
   FONT_SIZE_MIN,
   MEASURES,
   systemThemeHint,
+  type AppearanceAmbiance,
   type AppearanceDensity,
   type AppearanceMotion,
   type AppearanceTheme,
@@ -239,6 +240,119 @@ const THEMES: readonly { value: AppearanceTheme; label: string; a: Palette; b: P
   { value: 'papier', label: 'Papier', a: PAPIER, b: PAPIER },
   { value: 'systeme', label: 'Suivre le système', a: NUIT, b: PAPIER },
 ]
+
+/** Textes du board `Ambiance` (`reglage`), tels quels. */
+const AMBIANCE_LEVELS: readonly { value: AppearanceAmbiance; label: string; desc: string; weight: string }[] = [
+  {
+    value: 'pleine',
+    label: 'Pleine',
+    desc: 'Teinte du lieu, portraits en puce et en marge, couvertures à l’accueil.',
+    weight: 'IMAGES WEBP · 5 À 65 KO CHACUNE',
+  },
+  {
+    value: 'reduite',
+    label: 'Réduite',
+    desc: 'Teinte du lieu et pastilles d’initiales : aucune image chargée.',
+    weight: 'AUCUNE IMAGE',
+  },
+  {
+    value: 'aucune',
+    label: 'Aucune',
+    desc: 'L’interface seule, sans teinte ni image, comme une scène sans lieu.',
+    weight: 'AUCUNE TEINTE · AUCUNE IMAGE',
+  },
+]
+
+function AmbianceRow({
+  compact,
+  value,
+  onPick,
+}: {
+  compact: boolean
+  value: AppearanceAmbiance
+  onPick: (value: AppearanceAmbiance) => void
+}) {
+  return (
+    <Row
+      labelId="appearance-ambiance"
+      label="Ambiance"
+      compact={compact}
+      hint={<span style={hintStyle}>La couleur du lieu et les visages des personnages. Le texte n'est jamais teinté.</span>}
+      style={{
+        padding: '20px 0',
+        borderTop: settingsHairline,
+        alignItems: 'start',
+        gridTemplateColumns: compact ? 'minmax(0, 1fr)' : '240px minmax(0, 1fr)',
+      }}
+    >
+      <div
+        role="radiogroup"
+        aria-labelledby="appearance-ambiance"
+        data-testid="appearance-ambiance"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))',
+          gap: 14,
+        }}
+      >
+        {AMBIANCE_LEVELS.map((level) => {
+          const on = level.value === value
+          return (
+            <button
+              key={level.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={level.label}
+              aria-describedby={`appearance-ambiance-${level.value}-desc`}
+              onClick={() => onPick(level.value)}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 7,
+                padding: '14px 16px',
+                boxSizing: 'border-box',
+                borderRadius: 8,
+                border: `1px solid ${on ? redesignAccent.base : redesignHairline.strong}`,
+                boxShadow: on ? `0 0 0 1px ${redesignAccent.base}` : 'none',
+                background: on ? redesignAccent.selectedBg : 'transparent',
+                textAlign: 'left',
+                fontFamily: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 12,
+                    height: 12,
+                    flex: 'none',
+                    boxSizing: 'border-box',
+                    borderRadius: 99,
+                    border: `1.5px solid ${on ? redesignAccent.base : redesignHairline.keycap}`,
+                    background: on ? redesignAccent.base : 'transparent',
+                    boxShadow: on ? `inset 0 0 0 2px ${redesignSurface.base}` : 'none',
+                  }}
+                />
+                <span style={{ fontSize: '13.5px', fontWeight: 500, color: on ? redesignText.strong : redesignText.body }}>
+                  {level.label}
+                </span>
+              </span>
+              <span
+                id={`appearance-ambiance-${level.value}-desc`}
+                style={{ fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}
+              >
+                {level.desc}
+              </span>
+              <span style={{ ...mono(10, '0.05em'), color: redesignText.label }}>{level.weight}</span>
+            </button>
+          )
+        })}
+      </div>
+    </Row>
+  )
+}
 
 const DENSITIES: readonly { value: AppearanceDensity; label: string }[] = [
   { value: 'confort', label: 'Confortable' },
@@ -476,6 +590,8 @@ export function SettingsAppearanceSection({
           })}
         </div>
       </Row>
+
+      <AmbianceRow compact={compact} value={appearance.ambiance} onPick={(ambiance) => update({ ambiance })} />
 
       <div
         style={{

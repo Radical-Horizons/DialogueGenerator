@@ -862,3 +862,15 @@
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-telephone-tactile-et-petits-gestes-4-sessions-integre-18-10-plan.md`
   summary: Au téléphone, la fiche de scène compacte n'est pas le bandeau de 44 px « fiche de scène ▾ » du board Mobile.
   evidence: Le board `docs/design/refonte-scene/Mobile.dc.html` montre un bandeau repliable de 44 px sous l'en-tête ; le rendu actuel garde la fiche compacte livrée en 20.4/20.5, antérieure au lot A (écart préexistant, non causé par 20.18).
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-ambiance-teinte-de-lieu-portraits-couvertures-3-sessions-plan.md`
+  summary: "(20.20 lot B, session suivante) Images de l'ambiance : dépôt manuel par fiche GDD (bouton « Image… » sur l'écran Fiches et sur la puce de la fiche de scène), complété par la copie à la synchro Notion sans écraser un dépôt manuel ; retouche unique (désaturation et assombrissement communs), WebP portrait 192 px et couverture 960 × 540, 200 Ko au plus, servis par l'API avec cache long ; portraits en puce 28 px, marge 44 px et cast de l'accueil ; filigrane du bandeau ; Réduite = aucune requête d'image."
+  evidence: "Plan 20.20, lot A livré seul (décision de l'auteur du 2026-12-18 : un lot par session et par PR, source d'images option (a)). Images validées du board dans `docs/design/refonte-scene/ambiance/`."
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-ambiance-teinte-de-lieu-portraits-couvertures-3-sessions-plan.md`
+  summary: "(20.20 lot C, session suivante) Accueil : vue Couvertures (défaut, board `Ambiance` écran `accueil`) / Liste (board `Bibliotheque`), choix mémorisé ; couverture par scène : illustration de la scène > du lieu > portrait du PNJ sur la teinte > pastille « lieu et portrait à renseigner » ; carte REPRENDRE teintée ; médaillon de 20 px au palier « écrire » du graphe, rien aux paliers « lire » et « situer » ; NFR-P1 mesuré par le harnais de 20.2 avec et sans ambiance, tout effet > 5 % du p95 retiré."
+  evidence: "Plan 20.20, lot A livré seul ; le listing porte déjà `place_name` / `place_tint` (lot A)."
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-ambiance-teinte-de-lieu-portraits-couvertures-3-sessions-plan.md`
+  summary: "(préexistant) Aucun champ de la fiche de scène (lieu, teinte, brief, tons, distribution) n'est une étape d'undo : CTRL+Z ne défait pas un changement de fiche."
+  evidence: "`store/slices/sceneSlice.ts` `updateScene` ne fait que `set` + `markDirty`, sans `runGraphTransaction` ; `GraphSnapshot` (`store/types/graphState.ts`) n'a pas de `scene`. Relevé à la revue du lot A de 20.20."
