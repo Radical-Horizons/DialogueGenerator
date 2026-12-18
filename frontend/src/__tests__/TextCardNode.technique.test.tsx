@@ -3,7 +3,7 @@
  * la réplique ». Rangée d'id, réplique sur 2 lignes sans mise en forme, réponses sur une ligne avec
  * puces « Cond. » et « Effets », pied ENTRÉE / POSE ; le flag posé s'écrit au fil de la saisie.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
@@ -13,6 +13,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
+import { flagCatalogResource } from '../hooks/useFlagCatalog'
 
 vi.mock('../api/graph', () => ({
   loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
@@ -94,9 +95,13 @@ const linePopover = () => screen.queryByRole('dialog', { name: 'Mécaniques de l
 const choicePopover = () => screen.queryByRole('dialog', { name: 'Mécaniques de la réponse' })
 const entry = () => screen.getByRole('button', { name: /^ENTRÉE : / })
 const pose = () => screen.getByRole('button', { name: /^POSE : / })
-const flagField = () => screen.getByRole('textbox', { name: 'Flag posé' })
+const flagField = () => screen.getByRole('combobox', { name: 'Flag posé' })
 
 describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
+  // Catalogue des flags vide (mock) : chargé d'avance, il laisse la saisie libre au format Unity (story 20.19).
+  beforeAll(async () => {
+    await flagCatalogResource.ensureLoaded()
+  })
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({ canEditDocument: true })
@@ -228,6 +233,41 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     expect(flagField()).toHaveValue('MET-')
     expect(storeData().consequences).toEqual({ flag: 'MET' })
     expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG INVALIDE — ENREGISTRÉ : MET')
+  })
+
+  it('story 20.19 : POSE hors catalogue refusé (pied « FLAG HORS CATALOGUE »), suggestion écrite au clic ; flag du dialogue accepté', async () => {
+    const { listFlags } = await import('../api/flags')
+    vi.mocked(listFlags).mockResolvedValueOnce({
+      total: 1,
+      flags: [{ id: 'CADRAN_EMPORTE', label: 'Cadran emporté', type: 'bool', category: 'Item', defaultValue: 'false', tags: [], isFavorite: false }],
+    })
+    flagCatalogResource.reset()
+    await act(async () => {
+      await flagCatalogResource.ensureLoaded()
+    })
+    try {
+      useGraphStore.setState({ dialogueFlagBindings: [{ flagId: 'MET_GRISH', type: 'bool', initialValue: false }] })
+      renderStoreCard()
+      fireEvent.click(pose())
+      fireEvent.change(flagField(), { target: { value: 'cadran_emportx' } })
+      expect(storeData()).not.toHaveProperty('consequences')
+      expect(flagField()).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "« CADRAN_EMPORTX » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.",
+      )
+      expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('FLAG HORS CATALOGUE — ENREGISTRÉ : aucun flag')
+      fireEvent.click(screen.getByRole('button', { name: 'CADRAN_EMPORTE' }))
+      expect(storeData().consequences).toEqual({ flag: 'CADRAN_EMPORTE' })
+      expect(screen.getByTestId('line-mechanics-footer')).toHaveTextContent('ENREGISTRÉ AU FIL DE LA SAISIE')
+      fireEvent.change(flagField(), { target: { value: 'met_grish' } })
+      expect(storeData().consequences).toEqual({ flag: 'MET_GRISH' })
+    } finally {
+      useGraphStore.setState({ dialogueFlagBindings: [] })
+      flagCatalogResource.reset()
+      await act(async () => {
+        await flagCatalogResource.ensureLoaded()
+      })
+    }
   })
 
   it('flag vidé : `consequences` retiré, POSE revient à « — »', () => {

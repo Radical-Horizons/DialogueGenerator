@@ -9,8 +9,12 @@
  * rendent le focus à la puce ; un clic dehors ferme en laissant le focus où l'auteur a cliqué. TAB
  * boucle dans le popover (socle commun : `AnchoredMechanicsPopover`). Seul un test complet
  * s'écrit : une saisie incomplète reste dans l'éditeur, et le pied le dit.
+ *
+ * Story 20.19 (R21) : trait, caractéristique, compétence et flag viennent des catalogues ; une
+ * saisie inconnue n'est pas écrite (le pied le dit, « … — NON ENREGISTRÉ »), une valeur déjà au
+ * document hors catalogue reste, signalée dans le résumé de sa rangée.
  */
-import { useEffect, useId, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import type { ChoiceMechanicsField } from '../../../store/types/graphState'
 import { redesignControl, redesignFont, redesignHairline, redesignRadius, redesignSurface, redesignText } from '../../../theme/redesignTokens'
@@ -19,7 +23,11 @@ import { ConditionEditor } from '../../graph/conditions/ConditionEditor'
 import { EffectEditor } from '../../graph/effects/EffectEditor'
 import { TraitRequirementsEditor, type TraitRequirementValue } from '../../shared/TraitRequirementsEditor'
 import { choiceHasNonemptyTest } from '../../../utils/graphChoiceLabels'
-import { isCompleteAttributeSkillTest, parseAttributeSkillTest } from '../../../utils/attributeSkillTest'
+import { catalogTestValue } from '../../../utils/attributeSkillTest'
+import { useSkillCheckCatalog } from '../../../hooks/useSkillCheckCatalog'
+import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
+import { useTraitCatalog } from '../../../hooks/useTraitCatalog'
+import { OUT_OF_CATALOG_SUFFIX, isKnownTrait } from '../../../utils/mechanicsCatalog'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import { scriptNodeTitle } from '../../../utils/scriptPath'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
@@ -106,11 +114,42 @@ export function ChoiceMechanicsPopover({
   const [testDraft, setTestDraft] = useState<string | null>(null)
   const storeTest = typeof choice?.test === 'string' ? choice.test : undefined
   useEffect(() => setTestDraft(null), [storeTest])
+  const skillCatalog = useSkillCheckCatalog()
+  // Catalogue injoignable (ou vide) : saisie libre, seul le format compte ; en chargement, rien ne s'écrit.
+  const testCatalog = skillCatalog.status === 'ready' ? skillCatalog : skillCatalog.status === 'error' ? null : undefined
+  // Une partie restée celle du test au document passe telle quelle, même hors catalogue.
+  const testValueOf = (value: string) => (testCatalog === undefined ? null : catalogTestValue(value, testCatalog, storeTest))
   const testIncomplete =
-    showTest &&
-    testDraft !== null &&
-    !isCompleteAttributeSkillTest(parseAttributeSkillTest(testDraft)) &&
-    (testDraft !== '' || tested)
+    showTest && testDraft !== null && testValueOf(testDraft) === null && (testDraft !== '' || tested)
+  const { traits: traitCatalog, status: traitStatus } = useTraitCatalog()
+  const { status: flagStatus } = useFlagCatalog()
+  const [traitPending, setTraitPending] = useState(false)
+  const [conditionPending, setConditionPending] = useState(false)
+  const [traitRefused, setTraitRefused] = useState(false)
+  const [conditionRefused, setConditionRefused] = useState(false)
+  // Hors catalogue seulement quand la raison s'affiche ; avant (« Empa »), la saisie est en cours.
+  const refused = traitRefused || conditionRefused
+  const typing = traitPending || conditionPending
+  const loading = (status: string) => status === 'idle' || status === 'loading'
+  // Saisie tenue en attente d'un catalogue qui n'est pas encore arrivé : ni refusée ni incomplète.
+  const catalogLoading =
+    (testIncomplete && loading(skillCatalog.status) && testDraft !== null && catalogTestValue(testDraft, null) !== null) ||
+    (traitPending && loading(traitStatus)) ||
+    (conditionPending && loading(flagStatus))
+
+  // Catalogue des compétences arrivé pendant la frappe : le test saisi s'écrit s'il passe, comme
+  // un champ de `useCatalogField` au passage de l'attente à la vérification.
+  const skillStatusRef = useRef(skillCatalog.status)
+  useEffect(() => {
+    const previous = skillStatusRef.current
+    skillStatusRef.current = skillCatalog.status
+    if (!loading(previous) || loading(skillCatalog.status) || testDraft === null) return
+    const value = testValueOf(testDraft)
+    if (value !== null && value !== storeTest) {
+      useGraphStore.getState().updateChoiceMechanics(nodeId, choiceKey, 'test', value)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul le passage du chargement à un état final compte
+  }, [skillCatalog.status])
   if (!node || !choice) return null
 
   const write = (field: ChoiceMechanicsField, value: unknown) =>
@@ -124,7 +163,10 @@ export function ChoiceMechanicsPopover({
   const traits = choice.traitRequirements ?? []
   const traitSummary = traits
     .filter((requirement) => requirement.trait?.trim())
-    .map((requirement) => `${requirement.trait} ≥ ${requirement.minValue ?? 0}`)
+    .map((requirement) => {
+      const outside = traitCatalog.length > 0 && !isKnownTrait(requirement.trait, traitCatalog)
+      return `${requirement.trait} ≥ ${requirement.minValue ?? 0}${outside ? OUT_OF_CATALOG_SUFFIX : ''}`
+    })
     .join(', ')
   const respect = typeof choice.respectDelta === 'number' && Number.isFinite(choice.respectDelta) ? choice.respectDelta : null
   const influence =
@@ -160,6 +202,8 @@ export function ChoiceMechanicsPopover({
           idPrefix={`${idPrefix}-traits`}
           value={traits}
           onChange={(value) => write('traitRequirements', value)}
+          onPendingChange={setTraitPending}
+          onRefusedChange={setTraitRefused}
         />
       </Row>
       <Row
@@ -190,7 +234,12 @@ export function ChoiceMechanicsPopover({
         open={openRow === 'condition'}
         onToggle={() => toggle('condition')}
       >
-        <ConditionEditor variant="choice" choiceIndex={index} />
+        <ConditionEditor
+          variant="choice"
+          choiceIndex={index}
+          onPendingChange={setConditionPending}
+          onRefusedChange={setConditionRefused}
+        />
       </Row>
       <Row
         label="Effets"
@@ -211,10 +260,18 @@ export function ChoiceMechanicsPopover({
       testId="choice-mechanics-popover"
       title={`Mécaniques — réponse ${num}, ${title}`}
       footer={`${tested ? '4 ISSUES · CHACUNE SA SUITE · ' : ''}${
-        testIncomplete ? 'TEST INCOMPLET — NON ENREGISTRÉ' : 'ENREGISTRÉ AU FIL DE LA SAISIE'
+        catalogLoading
+          ? 'CATALOGUE EN CHARGEMENT — NON ENREGISTRÉ'
+          : testIncomplete
+          ? 'TEST INCOMPLET — NON ENREGISTRÉ'
+          : refused
+            ? 'HORS CATALOGUE — NON ENREGISTRÉ'
+            : typing
+              ? 'SAISIE EN COURS — NON ENREGISTRÉ'
+              : 'ENREGISTRÉ AU FIL DE LA SAISIE'
       }`}
       footerTestId="choice-mechanics-footer"
-      footerEmphasis={testIncomplete}
+      footerEmphasis={testIncomplete || refused}
       getAnchorElement={getAnchorElement}
       isInsideOwner={isInsideOwner}
       onClose={onClose}
@@ -227,9 +284,8 @@ export function ChoiceMechanicsPopover({
               // Un test incomplet reste dans l'éditeur : l'écrire déplacerait déjà la suite en
               // « Réussite » (ou retirerait les issues). Retirer passe par « retirer le test ».
               setTestDraft(value ?? '')
-              if (value !== undefined && isCompleteAttributeSkillTest(parseAttributeSkillTest(value))) {
-                write('test', value)
-              }
+              const written = value === undefined ? null : testValueOf(value)
+              if (written !== null) write('test', written)
             }}
             dcLabel="Difficulté"
           />

@@ -7,17 +7,21 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 
-from api.dependencies import get_request_id, get_skill_catalog_service
+from api.dependencies import get_request_id, get_skill_catalog_service, get_trait_catalog_service
 from api.exceptions import InternalServerException
 from api.routers.auth import get_current_user
 from api.schemas.game_systems import (
     GameSystemsIntegrationCatalogResponse,
     SkillCheckCatalogEntrySchema,
     SkillCheckCatalogResponse,
+    TraitCatalogEntrySchema,
+    TraitCatalogResponse,
 )
 from services.game_systems_integration_service import GameSystemsIntegrationService
 from services.skill_catalog_service import SkillCatalogService
 from services.skill_check_catalog import load_attribute_entries
+from services.trait_catalog_service import TraitCatalogService
+from services.trait_gender_aliases import gender_aliases
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +91,48 @@ async def get_skill_check_catalog(
         )
         raise InternalServerException(
             message="Erreur lors de la récupération du catalogue skill-check",
+            details={"error": str(exc)},
+            request_id=request_id,
+        ) from exc
+
+
+@router.get(
+    "/trait-catalog",
+    response_model=TraitCatalogResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_trait_catalog(
+    trait_service: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> TraitCatalogResponse:
+    """Expose les traits du catalogue Unity (deux pôles par axe) et leurs alias de genre.
+
+    Un alias se reconnaît à la saisie mais s'écrit sous `label` : Unity compare des chaînes.
+    """
+    try:
+        entries: list[TraitCatalogEntrySchema] = []
+        for trait in trait_service.load_traits():
+            for pole in ("positive", "negative"):
+                label = (trait.get(pole) or "").strip()
+                if not label:
+                    continue
+                entries.append(
+                    TraitCatalogEntrySchema(
+                        label=label,
+                        aliases=gender_aliases(label),
+                        axis=trait.get("axis", ""),
+                        sphere=trait.get("sphere", ""),
+                        pole=pole,
+                    )
+                )
+        return TraitCatalogResponse(traits=entries)
+    except Exception as exc:
+        logger.exception(
+            "Erreur catalogue des traits (request_id: %s)",
+            request_id,
+        )
+        raise InternalServerException(
+            message="Erreur lors de la récupération du catalogue des traits",
             details={"error": str(exc)},
             request_id=request_id,
         ) from exc

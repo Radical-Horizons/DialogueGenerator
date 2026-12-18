@@ -4,7 +4,8 @@ import {
   isCompleteAttributeSkillTest,
   localAttributeSkillTestFieldError,
   parseAttributeSkillTest,
-  resolveCatalogToken,
+  catalogTestValue,
+  compactCatalogToken,
 } from './attributeSkillTest'
 
 describe('attributeSkillTest', () => {
@@ -40,14 +41,26 @@ describe('attributeSkillTest', () => {
     ).toBe(true)
   })
 
-  it('résout un libellé avec espaces vers l’identifiant catalogue', () => {
-    const options = [
-      { id: 'Créationd\'artefacts', label: 'Création d\'artefacts' },
-      { id: 'Rhétorique', label: 'Rhétorique' },
-    ]
-    expect(resolveCatalogToken('Création d\'artefacts', options)).toBe('Créationd\'artefacts')
-    expect(resolveCatalogToken('Armes de Poing', [{ id: 'ArmesDePoing', label: 'Armes de Poing' }])).toBe(
-      'ArmesDePoing',
-    )
+  it('saisie libre : le nom perd ses espaces, comme l’id Unity', () => {
+    expect(compactCatalogToken(' Armes de Poing ')).toBe('ArmesdePoing')
+  })
+
+  it('un test ne s’écrit que complet et au catalogue, sous ses ids Unity (story 20.19)', () => {
+    const catalog = {
+      attributes: [{ id: 'Intelligence', label: 'Intelligence' }],
+      skills: [
+        { id: 'Créationd\'artefacts', label: 'Création d\'artefacts' },
+        { id: 'Rhétorique', label: 'Rhétorique' },
+      ],
+    }
+    expect(catalogTestValue('intelligence+Création d\'artefacts:8', catalog)).toBe('Intelligence+Créationd\'artefacts:8')
+    expect(catalogTestValue('Intelligence+Rhetorik:8', catalog)).toBeNull()
+    // Partie restée celle du test au document : gardée telle quelle, même hors catalogue.
+    expect(catalogTestValue('Intelligence+Rhetorik:9', catalog, 'Intelligence+Rhetorik:8')).toBe('Intelligence+Rhetorik:9')
+    expect(catalogTestValue('Intelligence+Rhetorikk:9', catalog, 'Intelligence+Rhetorik:8')).toBeNull()
+    expect(catalogTestValue('Raison+Rhétorique:8', catalog)).toBeNull()
+    expect(catalogTestValue('Intelligence+Rhétorique:', catalog)).toBeNull()
+    expect(catalogTestValue('Raison+Rhetorik:8', null)).toBe('Raison+Rhetorik:8')
+    expect(catalogTestValue('Raison+Rhétorique:8', { attributes: [], skills: catalog.skills })).toBe('Raison+Rhétorique:8')
   })
 })

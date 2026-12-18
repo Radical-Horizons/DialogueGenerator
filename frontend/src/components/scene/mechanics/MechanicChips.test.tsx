@@ -5,7 +5,7 @@
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../../../hooks/useGraphToolbar'
 import { useGraphStore } from '../../../store/graphStore'
@@ -16,6 +16,10 @@ import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 import { mechanicChipItems, type TextCardChoice } from '../../../utils/textCardLayout'
 import { MechanicChips } from './MechanicChips'
 import { rowOfAnchor } from './mechanicChipsModel'
+import { skillCheckCatalogResource } from '../../../hooks/useSkillCheckCatalog'
+import { traitCatalogResource } from '../../../hooks/useTraitCatalog'
+import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
+import * as skillCheckCatalogAPI from '../../../api/skillCheckCatalog'
 
 vi.mock('../../../api/graph', () => ({
   loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
@@ -25,7 +29,18 @@ vi.mock('../../../api/context', () => ({ listCommunities: vi.fn().mockResolvedVa
 vi.mock('../../../api/skillCheckCatalog', () => ({
   getSkillCheckCatalog: vi.fn().mockResolvedValue({
     attributes: [{ id: 'Raison', label: 'Raison' }],
-    skills: [{ id: 'Artisanat', label: 'Artisanat' }],
+    skills: [
+      { id: 'Artisanat', label: 'Artisanat' },
+      { id: 'Rhétorique', label: 'Rhétorique' },
+    ],
+  }),
+}))
+vi.mock('../../../api/traitCatalog', () => ({
+  getTraitCatalog: vi.fn().mockResolvedValue({
+    traits: [
+      { label: 'Empathique', aliases: [], axis: 'Empathique_Insensible', sphere: 'Caractère', pole: 'positive' },
+      { label: 'Loyale', aliases: ['Loyal'], axis: 'Loyale_Traîtresse', sphere: 'Caractère', pole: 'positive' },
+    ],
   }),
 }))
 
@@ -43,6 +58,7 @@ function load() {
           { choiceId: 'c1', text: 'Partir.', targetNode: 'node-a' },
           { choiceId: 'c2', text: '', respectDelta: 1 },
           { choiceId: 'c3', text: 'Tenter.', traitRequirements: [{ trait: '', minValue: 1 }] },
+          { choiceId: 'c4', text: 'Comprendre.', traitRequirements: [{ trait: 'Empatique', minValue: 5 }] },
         ],
       },
       { id: 'node-a', speaker: 'Grish', line: 'Bien.' },
@@ -97,6 +113,11 @@ const rect = (top: number, left: number, height = 24) =>
 /** Laisse passer quelques images : le popover suit son ancre par `requestAnimationFrame`. */
 const frames = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)))
 const row = (key: string) => within(screen.getByTestId(`row-${key}`))
+
+// Catalogues chargés d'avance (cache de module) : chaque test écrit dès sa première frappe.
+beforeAll(async () => {
+  await Promise.all([skillCheckCatalogResource.ensureLoaded(), traitCatalogResource.ensureLoaded(), flagCatalogResource.ensureLoaded()])
+})
 
 describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)', () => {
   beforeEach(() => {
@@ -390,9 +411,10 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter un trait requis' }))
     expect(docChoice('c1').traitRequirements).toEqual([{ trait: '', minValue: 0 }])
     expect(row('c1').queryAllByTestId('mechanic-chip')).toHaveLength(0)
-    fireEvent.change(within(popover()!).getByLabelText('Trait'), { target: { value: 'Fier' } })
-    expect(docChoice('c1').traitRequirements).toEqual([{ trait: 'Fier', minValue: 0 }])
-    expect(row('c1').getByTestId('mechanic-chip')).toHaveTextContent('Fier ≥ 0')
+    // Un trait du catalogue (story 20.19) : un trait inconnu ne s'écrirait pas.
+    fireEvent.change(within(popover()!).getByLabelText('Trait'), { target: { value: 'Loyale' } })
+    expect(docChoice('c1').traitRequirements).toEqual([{ trait: 'Loyale', minValue: 0 }])
+    expect(row('c1').getByTestId('mechanic-chip')).toHaveTextContent('Loyale ≥ 0')
   })
 
   it('CTRL+Z dans Respect : l’undo du store ; dans l’éditeur de test : celui du champ', () => {
@@ -480,3 +502,152 @@ describe('placement du popover', () => {
   })
 })
 
+describe('MechanicChips — mécanique tirée des catalogues (story 20.19)', () => {
+  beforeEach(() => {
+    load()
+    useGraphViewStore.setState({ mechanicsPopover: null })
+  })
+  afterEach(() => useGraphViewStore.setState({ mechanicsPopover: null }))
+
+  it('R21-f : trait hors catalogue au document — puce gardée et marquée, résumé suffixé, autosave intact', () => {
+    render(<Row choiceKey="c4" num="05" />)
+    const chip = row('c4').getByTestId('mechanic-chip')
+    expect(chip).toHaveTextContent('Empatique ≥ 5')
+    expect(chip).toHaveAttribute('data-out-of-catalog', 'true')
+    expect(chip).toHaveAttribute('title', 'Empatique ≥ 5 — hors catalogue des traits')
+    fireEvent.click(chip)
+    const dialog = popover()!
+    expect(within(dialog).getByRole('button', { name: /^Replier : Trait requis/ }).closest('div')).toBeTruthy()
+    expect(dialog).toHaveTextContent('Empatique ≥ 5 (hors catalogue)')
+    expect(within(dialog).getByTestId('catalog-refusal')).toHaveTextContent("« Empatique » n'est pas au catalogue des traits ; gardé tel quel.")
+    expect(footer()).toHaveTextContent('ENREGISTRÉ AU FIL DE LA SAISIE')
+    // Une autre mécanique s'écrit ; le trait inconnu reste tel quel.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ajouter : Respect' }))
+    fireEvent.change(within(dialog).getByRole('spinbutton', { name: 'Respect' }), { target: { value: '2' } })
+    expect(docChoice('c4')).toMatchObject({ respectDelta: 2, traitRequirements: [{ trait: 'Empatique', minValue: 5 }] })
+  })
+
+  it('trait connu : puce sans marque', () => {
+    render(<Row choiceKey="c4" num="05" />)
+    fireEvent.click(row('c4').getByTestId('mechanic-chip'))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Empathique' }))
+    expect(docChoice('c4').traitRequirements).toEqual([{ trait: 'Empathique', minValue: 5 }])
+    expect(row('c4').getByTestId('mechanic-chip')).not.toHaveAttribute('data-out-of-catalog')
+  })
+
+  it('R21-c : « Empatique » refusé dans le popover, pied « HORS CATALOGUE », suggestion écrite au clic', () => {
+    render(<Row choiceKey="c1" num="02" />)
+    fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Trait requis' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter un trait requis' }))
+    fireEvent.change(within(popover()!).getByLabelText('Trait'), { target: { value: 'Empatique' } })
+    expect(within(popover()!).getByRole('alert')).toHaveTextContent("« Empatique » n'est pas au catalogue des traits : saisie refusée.")
+    expect(footer()).toHaveTextContent('HORS CATALOGUE — NON ENREGISTRÉ')
+    expect(docChoice('c1').traitRequirements).toEqual([{ trait: '', minValue: 0 }])
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Empathique' }))
+    expect(docChoice('c1').traitRequirements).toEqual([{ trait: 'Empathique', minValue: 0 }])
+    expect(footer()).toHaveTextContent('ENREGISTRÉ AU FIL DE LA SAISIE')
+  })
+
+  it('R21-b : « Loyal » s’écrit `Loyale`', () => {
+    render(<Row choiceKey="c1" num="02" />)
+    fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Trait requis' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter un trait requis' }))
+    fireEvent.change(within(popover()!).getByLabelText('Trait'), { target: { value: 'Loyal' } })
+    expect(docChoice('c1').traitRequirements).toEqual([{ trait: 'Loyale', minValue: 0 }])
+  })
+
+  it('R21-d : compétence inconnue — test non écrit, raison sous le sous-champ, suggestion écrite au clic', () => {
+    render(<Row choiceKey="c1" num="02" />)
+    fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Test' }))
+    const dialog = popover()!
+    fireEvent.change(within(dialog).getByLabelText('Caractéristique'), { target: { value: 'Raison' } })
+    fireEvent.change(within(dialog).getByLabelText('Compétence'), { target: { value: 'Rhetorik' } })
+    fireEvent.change(within(dialog).getByLabelText('Difficulté'), { target: { value: '8' } })
+    expect('test' in docChoice('c1')).toBe(false)
+    expect(footer()).toHaveTextContent('TEST INCOMPLET — NON ENREGISTRÉ')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("« Rhetorik » n'est pas au catalogue des compétences : saisie refusée.")
+    expect(within(dialog).getByLabelText('Compétence')).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rhétorique' }))
+    expect(docChoice('c1').test).toBe('Raison+Rhétorique:8')
+    expect(footer()).toHaveTextContent('4 ISSUES · CHACUNE SA SUITE · ENREGISTRÉ AU FIL DE LA SAISIE')
+  })
+
+  it('caractéristique saisie en minuscules : écrite sous son id du catalogue', () => {
+    render(<Row choiceKey="c1" num="02" />)
+    fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Test' }))
+    const dialog = popover()!
+    fireEvent.change(within(dialog).getByLabelText('Caractéristique'), { target: { value: 'raison' } })
+    fireEvent.change(within(dialog).getByLabelText('Compétence'), { target: { value: 'artisanat' } })
+    fireEvent.change(within(dialog).getByLabelText('Difficulté'), { target: { value: '9' } })
+    expect(docChoice('c1').test).toBe('Raison+Artisanat:9')
+  })
+
+  it('test hors catalogue au document : puce marquée, test gardé tel quel', () => {
+    act(() => useGraphStore.getState().updateChoiceMechanics('START', 'c1', 'test', 'Raison+Rhetorik:8'))
+    render(<Row choiceKey="c1" num="02" />)
+    const chip = row('c1').getAllByTestId('mechanic-chip')[0]
+    expect(chip).toHaveTextContent('Test Rhetorik · DD 8')
+    expect(chip).toHaveAttribute('title', 'Test Rhetorik · DD 8 — hors catalogue des compétences')
+    fireEvent.click(chip)
+    expect(within(popover()!).getByTestId('catalog-refusal')).toHaveTextContent("« Rhetorik » n'est pas au catalogue des compétences ; gardé tel quel.")
+    expect(docChoice('c1').test).toBe('Raison+Rhetorik:8')
+  })
+
+  it('test hors catalogue au document : changer le seul DD s’écrit, la compétence gardée telle quelle', () => {
+    act(() => useGraphStore.getState().updateChoiceMechanics('START', 'c1', 'test', 'Raison+Rhetorik:8'))
+    render(<Row choiceKey="c1" num="02" />)
+    fireEvent.click(row('c1').getAllByTestId('mechanic-chip')[0])
+    fireEvent.change(within(popover()!).getByLabelText('Difficulté'), { target: { value: '9' } })
+    expect(docChoice('c1').test).toBe('Raison+Rhetorik:9')
+    expect(footer()).toHaveTextContent('4 ISSUES · CHACUNE SA SUITE · ENREGISTRÉ AU FIL DE LA SAISIE')
+    // Une nouvelle compétence inconnue, elle, est refusée.
+    fireEvent.change(within(popover()!).getByLabelText('Compétence'), { target: { value: 'Rhetorikk' } })
+    expect(docChoice('c1').test).toBe('Raison+Rhetorik:9')
+    expect(footer()).toHaveTextContent('TEST INCOMPLET — NON ENREGISTRÉ')
+  })
+
+  it('début d’un trait du catalogue (« Empa ») : pied « SAISIE EN COURS », pas « HORS CATALOGUE »', () => {
+    render(<Row choiceKey="c1" num="02" />)
+    fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Trait requis' }))
+    fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter un trait requis' }))
+    const trait = within(popover()!).getByLabelText('Trait')
+    fireEvent.change(trait, { target: { value: 'Empa' } })
+    expect(within(popover()!).queryByRole('alert')).toBeNull()
+    expect(footer()).toHaveTextContent('SAISIE EN COURS — NON ENREGISTRÉ')
+    expect(footer()).not.toHaveTextContent('HORS CATALOGUE')
+    fireEvent.blur(trait)
+    expect(footer()).toHaveTextContent('HORS CATALOGUE — NON ENREGISTRÉ')
+  })
+
+  it('test tapé pendant le chargement du catalogue : écrit à son arrivée', async () => {
+    let resolve!: (value: { attributes: Array<{ id: string; label: string }>; skills: Array<{ id: string; label: string }> }) => void
+    vi.mocked(skillCheckCatalogAPI.getSkillCheckCatalog).mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    skillCheckCatalogResource.reset()
+    try {
+      render(<Row choiceKey="c1" num="02" />)
+      fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+      fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Test' }))
+      const dialog = popover()!
+      fireEvent.change(within(dialog).getByLabelText('Caractéristique'), { target: { value: 'Raison' } })
+      fireEvent.change(within(dialog).getByLabelText('Compétence'), { target: { value: 'Artisanat' } })
+      fireEvent.change(within(dialog).getByLabelText('Difficulté'), { target: { value: '7' } })
+      expect('test' in docChoice('c1')).toBe(false)
+      expect(footer()).toHaveTextContent('CATALOGUE EN CHARGEMENT — NON ENREGISTRÉ')
+      await act(async () => {
+        resolve({ attributes: [{ id: 'Raison', label: 'Raison' }], skills: [{ id: 'Artisanat', label: 'Artisanat' }] })
+      })
+      await waitFor(() => expect(docChoice('c1').test).toBe('Raison+Artisanat:7'))
+      expect(footer()).toHaveTextContent('ENREGISTRÉ AU FIL DE LA SAISIE')
+    } finally {
+      skillCheckCatalogResource.reset()
+      await act(async () => {
+        await skillCheckCatalogResource.ensureLoaded()
+      })
+    }
+  })
+})

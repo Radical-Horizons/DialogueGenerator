@@ -202,7 +202,7 @@ describe('états mono et puces', () => {
         text: 'a',
         traitRequirements: [{ trait: '', minValue: 1 }, { trait: 'Fier', minValue: 2 }],
       }),
-    ).toEqual([{ anchor: 'trait-1', label: 'FIER ≥ 2' }])
+    ).toEqual([{ anchor: 'trait-1', label: 'FIER ≥ 2', catalog: { kind: 'trait', value: 'Fier' } }])
   })
 
   it('titre : titre, sinon « Ouverture » pour START, sinon nom affiché', () => {

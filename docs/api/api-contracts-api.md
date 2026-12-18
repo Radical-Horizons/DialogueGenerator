@@ -758,6 +758,26 @@ Catalogue caractéristiques + compétences pour l'éditeur de tests Unity (`Attr
 
 **Client TS :** `frontend/src/api/skillCheckCatalog.ts`. Guide : [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md).
 
+### GET `/mechanics/systems/trait-catalog`
+
+Catalogue des traits (story 20.19) pour l'autocomplétion et le refus à la saisie des traits requis : chaque libellé de `data/UnityData/TraitCatalog.csv`, ses alias de genre (dérivés côté serveur par `services/trait_gender_aliases.py`, écrits sous le libellé : « Loyal » ⇒ `Loyale`), son axe, sa sphère et son pôle.
+
+**Response:** `TraitCatalogResponse`
+
+```json
+{
+  "traits": [
+    { "label": "Loyale", "aliases": ["Loyal"], "axis": "Loyale_Traîtresse", "sphere": "Caractère", "pole": "positive" },
+    { "label": "Empathique", "aliases": [], "axis": "Empathique_Insensible", "sphere": "Caractère", "pole": "positive" }
+  ]
+}
+```
+
+- `pole` : `positive` ou `negative` (colonne du CSV) ; épicène ⇒ `aliases: []`.
+- Catalogue introuvable : `{ "traits": [] }` (le front passe en saisie libre).
+
+**Client TS :** `frontend/src/api/traitCatalog.ts` (`useTraitCatalog`, cache de module).
+
 ---
 
 ## Documents Endpoints (`/api/v1/documents`)
@@ -1221,6 +1241,14 @@ Attribute and skill catalog for Unity test editor autocomplete (`Attribute+Skill
 **Response:** `SkillCheckCatalogResponse` — `{ attributes: [{ id, label }], skills: [{ id, label }] }`
 
 Sources: `CORE_ATTRIBUTE_ENTRIES` (8 attributes) + `data/UnityData/SkillCatalog.csv` via `SkillCatalogService`.
+
+### GET `/mechanics/systems/trait-catalog`
+
+Trait catalog for trait-requirement autocomplete and at-input refusal (story 20.19).
+
+**Response:** `TraitCatalogResponse` — `{ traits: [{ label, aliases, axis, sphere, pole: "positive" | "negative" }] }`
+
+Source: `data/UnityData/TraitCatalog.csv` via `TraitCatalogService`; gender aliases from `services/trait_gender_aliases.py`. Missing CSV ⇒ `{ traits: [] }`.
 
 ---
 

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { redesignFont, redesignHairline, redesignRadius, redesignText } from '../../../theme/redesignTokens'
 import { LINE_ENTRY_ALWAYS, LINE_MECHANICS_ANCHOR } from './lineMechanicsModel'
 import type { LineMechanicsControls } from './useLineMechanics'
+import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
 
 const footerValueStyle: CSSProperties = {
   display: 'block',
@@ -45,6 +46,9 @@ export function LineMechanicsFooter({
   controls: LineMechanicsControls
 }) {
   const entry = condition || LINE_ENTRY_ALWAYS
+  // Catalogue des flags chargé dès la vue technique (cache de module) : le popover qui s'ouvre
+  // vérifie la première frappe au lieu de la tenir en attente (story 20.19).
+  useFlagCatalog()
   return (
     <dl
       data-testid="text-card-tech-footer"

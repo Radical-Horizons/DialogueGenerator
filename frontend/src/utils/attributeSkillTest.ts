@@ -1,7 +1,8 @@
 /**
  * Parse et compose le format Unity ``Attribut+Compétence:DD``.
  */
-import { rankFuzzyOptions } from './fuzzyMatch'
+import type { SkillCheckCatalogEntry } from '../types/skillCheckCatalog'
+import { resolveCatalogId } from './mechanicsCatalog'
 
 export interface AttributeSkillTestParts {
   attribute: string
@@ -92,28 +93,43 @@ export function isCompleteAttributeSkillTest(parts: AttributeSkillTestParts): bo
   return /^\d+$/u.test(dc)
 }
 
-export interface CatalogTokenOption {
-  id: string
-  label: string
+/** Catalogue d'un test : caractéristiques et compétences (id Unity + libellé). */
+export interface AttributeSkillCatalog {
+  attributes: SkillCheckCatalogEntry[]
+  skills: SkillCheckCatalogEntry[]
 }
 
-/** Résout une saisie vers l'identifiant catalogue (exact ou meilleur match). */
-export function resolveCatalogToken(
-  raw: string,
-  options: CatalogTokenOption[],
-): string {
-  const trimmed = raw.trim()
-  if (!trimmed) return ''
-  const exact = options.find(
-    (option) => option.id === trimmed || option.label === trimmed,
-  )
-  if (exact) return exact.id
-  const compact = trimmed.replace(/\s+/g, '')
-  const compactMatch = options.find(
-    (option) => option.id.replace(/\s+/g, '') === compact,
-  )
-  if (compactMatch) return compactMatch.id
-  const ranked = rankFuzzyOptions(options, trimmed, 1)
-  if (ranked[0]?.score >= 40) return ranked[0].id
-  return trimmed.replace(/\s+/g, '')
+/** Saisie libre (catalogue injoignable) : le nom perd ses espaces, comme l'id Unity. */
+export function compactCatalogToken(raw: string): string {
+  return raw.trim().replace(/\s+/g, '')
+}
+
+/**
+ * Ce qu'un test saisi écrirait (story 20.19) : complet **et** au catalogue, sous ses ids Unity
+ * (« intelligence+Armes de Poing:8 » ⇒ `Intelligence+ArmesdePoing:8`) ; sinon `null`, rien ne
+ * s'écrit. `catalog` nul : saisie libre, seul le format compte. Une liste vide du catalogue compte
+ * comme injoignable pour sa partie. `stored` : test déjà au document.
+ */
+export function catalogTestValue(
+  value: string | undefined,
+  catalog: AttributeSkillCatalog | null,
+  stored?: string,
+): string | null {
+  const parts = parseAttributeSkillTest(value)
+  if (!parts.attribute.trim() || !parts.skill.trim() || !/^\d+$/u.test(parts.dc.trim())) return null
+  // Une partie restée celle du test déjà au document passe telle quelle, même hors catalogue :
+  // une valeur présente n'est jamais bloquante (changer le DD de `Raison+Rhetorik:8` s'écrit).
+  const storedParts = stored ? parseAttributeSkillTest(stored) : null
+  const keep = (field: 'attribute' | 'skill') =>
+    storedParts !== null && storedParts[field].trim() !== '' && parts[field].trim() === storedParts[field].trim()
+  const attribute =
+    catalog && catalog.attributes.length > 0 && !keep('attribute') ? resolveCatalogId(parts.attribute, catalog.attributes) : null
+  const skill = catalog && catalog.skills.length > 0 && !keep('skill') ? resolveCatalogId(parts.skill, catalog.skills) : null
+  if ((attribute && !attribute.known) || (skill && !skill.known)) return null
+  const resolved = {
+    attribute: attribute?.known ? attribute.value : parts.attribute.trim(),
+    skill: skill?.known ? skill.value : parts.skill.trim(),
+    dc: parts.dc.trim(),
+  }
+  return isCompleteAttributeSkillTest(resolved) ? `${resolved.attribute}+${resolved.skill}:${resolved.dc}` : null
 }

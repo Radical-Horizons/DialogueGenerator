@@ -1,5 +1,10 @@
 /**
  * Éditeur en trois champs pour un test d'attribut Unity (Attribut+Compétence:DD).
+ *
+ * Story 20.19 (R21) : caractéristique et compétence viennent du catalogue. Une saisie inconnue
+ * n'est plus ramenée en silence vers une valeur voisine : elle reste telle quelle, la raison
+ * s'affiche sous son sous-champ avec la suggestion la plus proche, et c'est à l'hôte de ne pas
+ * l'écrire (`catalogTestValue`). Une valeur connue prend son id Unity à la sortie du champ.
  */
 import {
   memo,
@@ -15,14 +20,16 @@ import { theme } from '../../theme'
 import { mechanicalFormClass } from '../../theme/fieldTokens'
 import { FuzzyPickerInput } from '../shared/FuzzyPickerInput'
 import { InlineFieldError, fieldErrorBorder } from '../shared/InlineFieldError'
+import { CatalogRefusal } from '../shared/CatalogRefusal'
 import { useSkillCheckCatalog } from '../../hooks/useSkillCheckCatalog'
 import {
+  compactCatalogToken,
   formatAttributeSkillTest,
   localAttributeSkillTestFieldError,
   parseAttributeSkillTest,
-  resolveCatalogToken,
   type AttributeSkillTestField,
 } from '../../utils/attributeSkillTest'
+import { resolveCatalogId, type CatalogResolution } from '../../utils/mechanicsCatalog'
 import { scrollBehavior } from '../../utils/appearance'
 
 export interface AttributeSkillTestEditorProps {
@@ -67,18 +74,43 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
   const dcRef = useRef<HTMLInputElement>(null)
   const parsed = useMemo(() => parseAttributeSkillTest(value), [value])
   const [parts, setParts] = useState(parsed)
+  /** Sous-champ quitté (ou ENTRÉE) depuis sa dernière frappe : son refus s'affiche même en début de mot. */
+  const [settled, setSettled] = useState<Record<'attribute' | 'skill', boolean>>({ attribute: false, skill: false })
 
   useEffect(() => {
     setParts(parsed)
   }, [parsed])
 
+  const catalogResolution = useCallback(
+    (field: 'attribute' | 'skill'): CatalogResolution | null => {
+      const options = field === 'attribute' ? attributeOptions : skillOptions
+      const raw = parts[field].trim()
+      return options.length > 0 && raw ? resolveCatalogId(raw, options) : null
+    },
+    [attributeOptions, skillOptions, parts],
+  )
+
+  /** Refus (saisie) ou signalement (valeur reçue) d'une partie hors catalogue. */
+  const catalogNotice = (field: 'attribute' | 'skill') => {
+    const resolution = catalogResolution(field)
+    if (!resolution || resolution.known) return null
+    const present = parts[field].trim() === parsed[field].trim()
+    if (!present && resolution.prefix && !settled[field]) return null
+    return { present, suggestion: resolution.suggestion }
+  }
+  const attributeNotice = catalogNotice('attribute')
+  const skillNotice = catalogNotice('skill')
+
   const fieldErrors = useMemo(
     () => ({
-      attribute: localAttributeSkillTestFieldError('attribute', parts.attribute),
-      skill: localAttributeSkillTestFieldError('skill', parts.skill),
+      // Un nom du catalogue écrit en libellé (« Armes de Poing ») prend son id à la sortie : pas d'erreur d'espace.
+      attribute: catalogResolution('attribute')?.known
+        ? undefined
+        : localAttributeSkillTestFieldError('attribute', parts.attribute),
+      skill: catalogResolution('skill')?.known ? undefined : localAttributeSkillTestFieldError('skill', parts.skill),
       dc: localAttributeSkillTestFieldError('dc', parts.dc),
     }),
-    [parts],
+    [parts, catalogResolution],
   )
 
   const apiFieldHint = useMemo((): Partial<Record<AttributeSkillTestField, string>> => {
@@ -102,7 +134,10 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
   const showError = (field: AttributeSkillTestField): string | undefined =>
     fieldErrors[field] ?? apiFieldHint[field]
 
-  const hasFieldError = (field: AttributeSkillTestField): boolean => Boolean(showError(field))
+  const hasFieldError = (field: AttributeSkillTestField): boolean =>
+    Boolean(showError(field)) ||
+    (field === 'attribute' && Boolean(attributeNotice)) ||
+    (field === 'skill' && Boolean(skillNotice))
 
   const commitParts = useCallback(
     (next: typeof parts) => {
@@ -115,6 +150,7 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
 
   const updatePart = useCallback(
     (field: AttributeSkillTestField, nextValue: string) => {
+      if (field !== 'dc') setSettled((current) => (current[field] ? { ...current, [field]: false } : current))
       commitParts({ ...parts, [field]: nextValue })
     },
     [parts, commitParts],
@@ -123,12 +159,23 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
   const normalizePart = useCallback(
     (field: 'attribute' | 'skill') => {
       const options = field === 'attribute' ? attributeOptions : skillOptions
-      const current = field === 'attribute' ? parts.attribute : parts.skill
-      const resolved = resolveCatalogToken(current, options)
-      if (resolved === current) {
-        return
+      const current = parts[field]
+      if (!current.trim()) return
+      let resolved: string
+      if (options.length === 0) {
+        resolved = compactCatalogToken(current)
+      } else {
+        const resolution = resolveCatalogId(current, options)
+        if (!resolution.known) {
+          // Inconnue : jamais remplacée par une voisine, le refus s'affiche ; elle perd au moins ses
+          // espaces, comme avant, pour les hôtes qui écrivent chaque saisie (`ChoiceEditor`…).
+          setSettled((state) => ({ ...state, [field]: true }))
+          resolved = compactCatalogToken(current)
+        } else {
+          resolved = resolution.value
+        }
       }
-      commitParts({ ...parts, [field]: resolved })
+      if (resolved !== current) commitParts({ ...parts, [field]: resolved })
     },
     [attributeOptions, skillOptions, parts, commitParts],
   )
@@ -227,11 +274,33 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
           style={{ ...dcInputStyle(hasFieldError('dc')), gridColumn: 3, gridRow: 2 }}
         />
 
-        <div style={{ gridColumn: 1, gridRow: 3 }}>
-          <InlineFieldError message={showError('attribute')} />
+        <div style={{ gridColumn: 1, gridRow: 3, minWidth: 0 }}>
+          {attributeNotice ? (
+            <CatalogRefusal
+              kind="attribute"
+              value={parts.attribute}
+              suggestion={attributeNotice.suggestion}
+              present={attributeNotice.present}
+              readOnly={disabled}
+              onAccept={(next) => commitParts({ ...parts, attribute: next })}
+            />
+          ) : (
+            <InlineFieldError message={showError('attribute')} />
+          )}
         </div>
-        <div style={{ gridColumn: 2, gridRow: 3 }}>
-          <InlineFieldError message={showError('skill')} />
+        <div style={{ gridColumn: 2, gridRow: 3, minWidth: 0 }}>
+          {skillNotice ? (
+            <CatalogRefusal
+              kind="skill"
+              value={parts.skill}
+              suggestion={skillNotice.suggestion}
+              present={skillNotice.present}
+              readOnly={disabled}
+              onAccept={(next) => commitParts({ ...parts, skill: next })}
+            />
+          ) : (
+            <InlineFieldError message={showError('skill')} />
+          )}
         </div>
         <div style={{ gridColumn: 3, gridRow: 3 }}>
           <InlineFieldError message={showError('dc')} />

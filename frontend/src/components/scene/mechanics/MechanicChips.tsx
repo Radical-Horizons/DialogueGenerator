@@ -7,11 +7,21 @@
  *
  * La rangée qui a ouvert le popover le rend ; démontée (carte sortie du palier « écrire »,
  * réponse supprimée) ou rendue inactive (canvas masqué), elle le ferme.
+ *
+ * Story 20.19 (R21-f) : un trait ou un test hors catalogue garde sa puce et son libellé (la
+ * disposition l'estime), mais la puce prend le cadre d'avertissement et le titre le dit. Calculé
+ * ici, au rendu, sur les catalogues en cache de module : jamais dans le modèle de disposition.
  */
 import { useCallback, useEffect, useId, useRef, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { chainStopProps } from '../fieldChain'
 import type { MechanicChipItem } from '../../../utils/textCardLayout'
+import { useTraitCatalog } from '../../../hooks/useTraitCatalog'
+import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
+import { useSkillCheckCatalog } from '../../../hooks/useSkillCheckCatalog'
+import { redesignState } from '../../../theme/redesignTokens'
+import { isKnownCatalogId, isKnownTrait, outOfCatalogTitle, type CatalogKind } from '../../../utils/mechanicsCatalog'
+import { parseAttributeSkillTest } from '../../../utils/attributeSkillTest'
 import { ChoiceMechanicsPopover } from './ChoiceMechanicsPopover'
 import {
   ADD_MECHANIC_ANCHOR,
@@ -22,6 +32,32 @@ import {
 
 
 const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
+
+/** Cadre d'une puce hors catalogue : même puce, filet d'avertissement. */
+const outOfCatalogChipStyle: CSSProperties = {
+  border: `1px dashed ${redesignState.pending}`,
+}
+
+/** Catalogues lus par la rangée, chargés seulement si elle porte un trait ou un test. */
+function useOutOfCatalog(items: MechanicChipItem[], editable: boolean): (item: MechanicChipItem) => CatalogKind | null {
+  const hasTrait = items.some((item) => item.catalog?.kind === 'trait')
+  const hasTest = items.some((item) => item.catalog?.kind === 'test')
+  // Rangée écrivable : les trois catalogues partent dès maintenant (cache de module), pour que le
+  // popover vérifie la première frappe au lieu de la tenir en attente.
+  const { traits } = useTraitCatalog(hasTrait || editable)
+  const { attributes, skills } = useSkillCheckCatalog(hasTest || editable)
+  useFlagCatalog(editable)
+  return (item) => {
+    if (!item.catalog) return null
+    if (item.catalog.kind === 'trait') {
+      return traits.length > 0 && !isKnownTrait(item.catalog.value, traits) ? 'trait' : null
+    }
+    const { attribute, skill } = parseAttributeSkillTest(item.catalog.value)
+    if (attributes.length > 0 && attribute && !isKnownCatalogId(attribute, attributes)) return 'attribute'
+    if (skills.length > 0 && skill && !isKnownCatalogId(skill, skills)) return 'skill'
+    return null
+  }
+}
 
 export function MechanicChips({
   nodeId,
@@ -71,6 +107,7 @@ export function MechanicChips({
   )
   const editable = !readOnly
   const shown = editable && active
+  const outOfCatalog = useOutOfCatalog(items, editable)
 
   useEffect(() => {
     if (!shown) useGraphViewStore.getState().closeMechanics(owner)
@@ -110,7 +147,8 @@ export function MechanicChips({
     label: ReactNode,
     buttonStyle: CSSProperties,
     ariaLabel?: string,
-    title?: string
+    title?: string,
+    outside = false
   ) => (
     <button
       key={anchor}
@@ -127,6 +165,7 @@ export function MechanicChips({
       className={buttonProps?.className}
       data-testid={anchor === ADD_MECHANIC_ANCHOR ? 'mechanic-add' : 'mechanic-chip'}
       data-anchor={anchor}
+      data-out-of-catalog={outside ? 'true' : undefined}
       {...chainStopProps}
       tabIndex={buttonProps?.tabIndex}
       aria-label={ariaLabel}
@@ -155,17 +194,26 @@ export function MechanicChips({
       }}
     >
       {items.map((item) => {
-        const style = item.title
+        const outside = outOfCatalog(item)
+        const base = item.title
           ? {
               ...chipStyle,
               ...summaryChipStyle,
               ...(touch && typeof chipStyle.height === 'number' ? { lineHeight: `${chipStyle.height - 2}px` } : null),
             }
           : chipStyle
+        const style = outside ? { ...base, ...outOfCatalogChipStyle } : base
+        const title = outside ? `${item.title ?? item.label} — ${outOfCatalogTitle(outside)}` : item.title
         return editable ? (
-          chipButton(item.anchor, item.label, style, undefined, item.title)
+          chipButton(item.anchor, item.label, style, undefined, title, outside !== null)
         ) : (
-          <span key={item.anchor} data-testid="mechanic-chip" title={item.title} style={style}>
+          <span
+            key={item.anchor}
+            data-testid="mechanic-chip"
+            data-out-of-catalog={outside ? 'true' : undefined}
+            title={title}
+            style={style}
+          >
             {item.label}
           </span>
         )
