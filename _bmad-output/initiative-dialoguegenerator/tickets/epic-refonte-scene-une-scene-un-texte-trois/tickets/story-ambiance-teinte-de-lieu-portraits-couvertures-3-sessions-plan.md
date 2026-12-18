@@ -3,14 +3,14 @@ title: 'Ambiance — teinte de lieu, portraits, couvertures (20.20)'
 type: feature
 ticket: '20'
 created: '2026-12-18'
-status: in-progress
+status: in-review
 baseline_revision: 'f16c81bda14cc3e92659aa0ceb7bc2511400cc46'
 route: full
 route_source: auto
 risk: low
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - docs/design/refonte-scene/Ambiance.dc.html
@@ -78,7 +78,7 @@ context:
 - [x] `SceneStatusBar.tsx` -- segment AMBIANCE.
 - [x] `e2e/scene-ambiance.spec.ts` -- choisir une teinte dans la fiche, la voir au classeur ; Réglages › Ambiance Aucune ⇒ plus de lavis.
 
-*Lot A livré (2026-12-18), décisions prises en route :* Ambiance Aucune = l'écran exact du board `Main` (ni lavis, ni colonne de points, puces 26/18, ni marge, ni segment AMBIANCE), comme le veut R22 ; le board `Ambiance` qui montre « AMBIANCE AUCUNE » en barre d'état est corrigé par cette règle. Le bouton garde son libellé « déplier la fiche ▾ » (5 tests et specs l'utilisent) au lieu de « fiche de scène ▾ », qui est déjà le nom du menu. Réduite se comporte comme Pleine tant qu'il n'y a pas d'image (lot B). Papier : `text.label` (#6b665b) tombe à 4,32:1 sur le lavis à 0,12 : aucun libellé mono n'est posé sur la partie la plus dense du bandeau (test `paperContrast`). Le classeur suit la fiche de la scène ouverte en direct, les autres scènes au prochain listing. Couleurs des marges : `scriptMarginModel.ts`.
+*Lot A livré (2026-12-18), décisions prises en route :* Ambiance Aucune = l'écran exact du board `Main` (ni lavis, ni colonne de points, puces 26/18, ni marge, ni segment AMBIANCE), comme le veut R22 ; le board `Ambiance` qui montre « AMBIANCE AUCUNE » en barre d'état est corrigé par cette règle. Le bouton garde son libellé « déplier la fiche ▾ » (5 tests et specs l'utilisent) au lieu de « fiche de scène ▾ », qui est déjà le nom du menu. Réduite se comporte comme Pleine tant qu'il n'y a pas d'image (lot B). Sur le lavis du bandeau, `text.label` et `text.muted` tombent sous 4,5:1 (Nuit ≈ 3,8 / 4,1 à 0,16 ; Papier 4,32 à 0,12) : tant que le lavis est posé, la fiche remappe ces deux variables sur `text.secondary` (≥ 5:1, test `paperContrast`). Sans lieu, la puce LIEU garde sa place avec un point pointillé (`ambiance.dashed`, valeurs du board) et « à préciser ». Une teinte choisie suit la frappe en fin de nom (`keepsPlaceTint`) ; un autre lieu la perd. Le classeur suit la fiche de la scène ouverte en direct, les autres scènes au prochain listing. Couleurs des marges : `scriptMarginModel.ts`.
 
 **Lot B (session suivante) :** stockage des images par fiche GDD, retouche unique (Pillow : désaturation et assombrissement communs, WebP portrait 192 px, couverture 960 × 540, ≤ 200 Ko), copie à la synchro Notion, route de lecture avec cache long ; portraits en puce 28, marge 44, cast de l'accueil ; filigrane du bandeau ; Réduite ⇒ aucune requête.
 **Lot C (session suivante) :** accueil Couvertures (défaut) / Liste mémorisée ; couverture : illustration de la scène > du lieu > portrait du PNJ sur la teinte > pastille ; carte REPRENDRE teintée ; médaillon 20 px au palier « écrire » ; mesure p95 du harnais 20.2 avec / sans ambiance, effet > 5 % retiré.

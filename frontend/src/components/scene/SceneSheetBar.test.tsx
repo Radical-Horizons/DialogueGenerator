@@ -194,15 +194,59 @@ describe('SceneSheetBar', () => {
     expect(screen.getByTestId('scene-sheet').style.background).toContain(`var(--dg-ambiance-${tint}-wash)`)
   })
 
-  it('R22-A3 : sans lieu, ni lavis ni puce de lieu, « lieu à préciser »', () => {
+  it('R22-A3 : sans lieu, ni lavis ; puce LIEU à point pointillé, « à préciser » ; Aucune : « lieu à préciser »', () => {
     setAmbiance('pleine')
     useGraphStore.setState({
       scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [] } as never,
     })
+    const view = render(<SceneSheetBar />)
+    const chip = screen.getByTestId('scene-sheet-place-chip')
+    expect(chip).toHaveTextContent(/^LIEUà préciser$/)
+    expect(chip).not.toHaveAttribute('data-tint')
+    const dot = screen.getByTestId('scene-sheet-place-dot')
+    expect(dot.style.border).toBe('1px dashed var(--dg-ambiance-dashed)')
+    expect(dot.style.background).toBe('transparent')
+    expect(screen.getByTestId('scene-sheet').style.background).toBe('var(--dg-surface-base)')
+    view.unmount()
+
+    setAmbiance('aucune')
     render(<SceneSheetBar />)
     expect(screen.queryByTestId('scene-sheet-place-chip')).toBeNull()
     expect(screen.getByTestId('scene-sheet-summary')).toHaveTextContent('lieu à préciser')
-    expect(screen.getByTestId('scene-sheet').style.background).toBe('var(--dg-surface-base)')
+  })
+
+  it('lavis posé : libellés et texte estompé passent en text.secondary ; sans lavis, inchangés', () => {
+    setAmbiance('pleine')
+    useGraphStore.setState({
+      scene: {
+        npcs: [],
+        pc: null,
+        place: { name: 'La Forge', entryId: null, tint: 'ocre' },
+        brief: '',
+        linkedEntries: [],
+      } as never,
+    })
+    const view = render(<SceneSheetBar />)
+    const section = screen.getByTestId('scene-sheet')
+    expect(section.style.getPropertyValue('--dg-text-label')).toBe('var(--dg-text-secondary)')
+    expect(section.style.getPropertyValue('--dg-text-muted')).toBe('var(--dg-text-secondary)')
+    view.unmount()
+
+    setAmbiance('aucune')
+    render(<SceneSheetBar />)
+    expect(screen.getByTestId('scene-sheet').style.getPropertyValue('--dg-text-label')).toBe('')
+  })
+
+  it('nouvelle scène repliée : « Nouvelle scène · chaque champ s’écrit sur place » sur la ligne du titre', () => {
+    useGraphStore.setState({
+      nodes: [],
+      scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [] } as never,
+    })
+    render(<SceneSheetBar />)
+    expect(screen.getByText('Nouvelle scène · chaque champ s’écrit sur place')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /replier la fiche/ }))
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.getByText('Nouvelle scène · chaque champ s’écrit sur place')).toBeInTheDocument()
   })
 
   it('R22-A6 : huit teintes sous le lieu ; un clic écrit `place.tint`, garde le lieu, marque à enregistrer', () => {
@@ -247,6 +291,9 @@ describe('SceneSheetBar', () => {
     // La teinte suit le lieu pendant la frappe ; lieu effacé, elle part avec.
     fireEvent.change(screen.getByTestId('scene-sheet-place'), { target: { value: 'La Forge basse' } })
     expect(useGraphStore.getState().scene?.place).toMatchObject({ name: 'La Forge basse', tint: pick.toLowerCase() })
+    // Un autre lieu perd la teinte choisie : même lieu, même teinte (R22-A1).
+    fireEvent.change(screen.getByTestId('scene-sheet-place'), { target: { value: 'Sous un pont' } })
+    expect(useGraphStore.getState().scene?.place).toEqual({ name: 'Sous un pont', entryId: null })
     fireEvent.change(screen.getByTestId('scene-sheet-place'), { target: { value: '' } })
     expect(useGraphStore.getState().scene?.place).toBeNull()
     expect(screen.queryByRole('radiogroup', { name: 'Teinte' })).toBeNull()

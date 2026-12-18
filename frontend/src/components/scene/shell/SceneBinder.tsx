@@ -20,6 +20,7 @@ import { profilesHref } from '../../profiles/profilesModel'
 import {
   redesignAccent,
   redesignFont,
+  redesignAmbiance,
   redesignHairline,
   redesignText,
 } from '../../../theme/redesignTokens'
@@ -87,7 +88,7 @@ function BinderTintDot({ place }: { place: PlaceLike | null }) {
         boxSizing: 'border-box',
         borderRadius: 99,
         background: tint ? tintAccent(tint) : 'transparent',
-        border: tint ? 'none' : `1px dashed ${redesignHairline.dashed}`,
+        border: tint ? 'none' : `1px dashed ${redesignAmbiance.dashed}`,
       }}
     />
   )

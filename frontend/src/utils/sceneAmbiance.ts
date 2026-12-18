@@ -86,6 +86,16 @@ export function withPlaceTint(sheet: SceneSheet, tint: TintKey): SceneSheet {
 }
 
 /** Point du classeur et de la puce de lieu. */
+/**
+ * La teinte choisie suit le lieu tant qu'on écrit ou efface en fin de nom (l'un des noms normalisés
+ * commence par l'autre) ; un autre lieu la perd, pour que même lieu donne même teinte (R22-A1).
+ */
+export function keepsPlaceTint(previousName: string, nextName: string): boolean {
+  const before = speakerKey(previousName)
+  const after = speakerKey(nextName)
+  return before.startsWith(after) || after.startsWith(before)
+}
+
 export function tintAccent(tint: TintKey): string {
   return tokenRef('ambiance', `${tint}Accent`)
 }

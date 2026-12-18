@@ -132,13 +132,29 @@ describe('Papier — teintes de lieu (story 20.20)', () => {
   })
 
   /*
-   * Les libellés mono (`text.label` : PNJ, LIEU, BRIEF, teinte) sont dans la moitié gauche du
-   * bandeau (≤ 0,09 jusqu'à 60 % de la largeur) et sur le halo de lecture (0,0675 au plus). Au
-   * bord droit du bandeau (0,12), ils tomberaient à 4,3:1 : rien de mono n'y est posé en `label`.
+   * Halo de lecture (0,0675 au plus) : les libellés y restent en `text.label`. Sur le bandeau, ils
+   * passent en `text.secondary` (describe suivant) : `label` tomberait à 4,3:1 au bord droit (0,12).
    */
   it.each(TINTS)('%s : libellé mono ≥ 4,5:1 sur le halo de lecture et la gauche du bandeau', (tint) => {
     expect(contrast(P.text.label, wash(tint, 0.0675))).toBeGreaterThanOrEqual(TEXT)
     expect(contrast(P.text.label, wash(tint, 0.09))).toBeGreaterThanOrEqual(TEXT)
+  })
+})
+
+describe('Lavis du bandeau : libellés en `text.secondary` (story 20.20)', () => {
+  const TINTS = ['braise', 'cuivre', 'ocre', 'mousse', 'ardoise', 'violet', 'prune', 'cendre'] as const
+  const themes = [
+    { name: 'Nuit', tokens: nightTokens, peak: 0.16 },
+    { name: 'Papier', tokens: paperTokens, peak: 0.12 },
+  ] as const
+
+  // `text.label` et `text.muted` y tombent sous 4,5:1 (Nuit ≈ 3,8 et 4,1 à 0,16 ; Papier 4,32 à
+  // 0,12) : tant que le lavis est posé, la fiche les rend en `text.secondary`.
+  it.each(themes)('$name : text.secondary ≥ 4,5:1 sur le pic du lavis, pour les 8 teintes', ({ tokens, peak }) => {
+    for (const tint of TINTS) {
+      const wash = `rgba(${tokens.ambiance[`${tint}Wash`]}, ${peak})`
+      expect(contrast(tokens.text.secondary, wash, tokens.surface.base), tint).toBeGreaterThanOrEqual(TEXT)
+    }
   })
 })
 
@@ -254,6 +270,7 @@ describe('Papier — paires employées par l’interface', () => {
       P.ui.stateAcceptedBorder,
       P.ui.buttonSelectedBorder,
       P.state.pendingLine,
+      P.ambiance.dashed,
     ]
     for (const stroke of strokes) {
       expect(contrast(stroke, P.surface.base), stroke).toBeGreaterThanOrEqual(STROKE)

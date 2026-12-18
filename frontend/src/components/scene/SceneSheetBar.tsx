@@ -24,6 +24,7 @@ import {
   TINT_LABELS,
   TINT_NAMES,
   chosenPlaceTint,
+  keepsPlaceTint,
   placeTint,
   tintAccent,
   withPlaceTint,
@@ -45,6 +46,7 @@ import { formatDialogueTitle } from '../../utils/formatDialogueTitle'
 import { FuzzyPickerInput } from '../shared/FuzzyPickerInput'
 import {
   redesignAccent,
+  redesignAmbiance,
   redesignFont,
   redesignHairline,
   redesignPalette,
@@ -53,6 +55,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { tokenVarName } from '../../theme/publishTokens'
 import { speakerColor } from './script/scriptModel'
 import { pastilleColors } from './script/scriptMarginModel'
 import { SceneBriefField } from './SceneBriefField'
@@ -190,8 +193,11 @@ const chipMono = (spacing: string): CSSProperties => ({
   flex: 'none',
 })
 
-/** Puce de lieu du bandeau : « LIEU », nom ; teintée, point et nom de la teinte (board `Ambiance`). */
-function PlaceChip({ name, tint, large }: { name: string; tint: TintKey | null; large: boolean }) {
+/**
+ * Puce de lieu du bandeau : « LIEU », nom ; teintée, point et nom de la teinte (board `Ambiance`).
+ * Sans lieu (R22-A3), point pointillé et « à préciser ».
+ */
+function PlaceChip({ name, tint, large }: { name: string | null; tint: TintKey | null; large: boolean }) {
   return (
     <span
       data-testid="scene-sheet-place-chip"
@@ -209,15 +215,28 @@ function PlaceChip({ name, tint, large }: { name: string; tint: TintKey | null; 
         minWidth: 0,
       }}
     >
-      {tint ? (
+      {tint || name === null ? (
         <span
           aria-hidden="true"
           data-testid="scene-sheet-place-dot"
-          style={{ width: 6, height: 6, flex: 'none', borderRadius: redesignRadius.chip, background: tintAccent(tint) }}
+          style={{
+            width: 6,
+            height: 6,
+            flex: 'none',
+            boxSizing: 'border-box',
+            borderRadius: redesignRadius.chip,
+            ...(tint
+              ? { background: tintAccent(tint) }
+              : { background: 'transparent', border: `1px dashed ${redesignAmbiance.dashed}` }),
+          }}
         />
       ) : null}
       <span style={chipMono('0.08em')}>LIEU</span>
-      <span style={{ ...ellipsis, fontSize: '12.5px', color: redesignText.body }}>{name}</span>
+      {name === null ? (
+        <span style={{ ...ellipsis, fontSize: '12.5px', color: redesignText.muted }}>à préciser</span>
+      ) : (
+        <span style={{ ...ellipsis, fontSize: '12.5px', color: redesignText.body }}>{name}</span>
+      )}
       {tint ? <span style={chipMono('0.06em')}>{TINT_NAMES[tint]}</span> : null}
     </span>
   )
@@ -365,8 +384,15 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
   const phone = useScenePhone()
   const placeName = sheet.place?.name.trim() ? sheet.place.name : null
 
+  const newSceneLabel = isNewScene ? (
+    <span style={{ ...monoLabel, whiteSpace: 'normal' }}>
+      Nouvelle scène{readOnly ? '' : ' · chaque champ s’écrit sur place'}
+    </span>
+  ) : null
+
   const states = (
     <>
+      {!expanded ? newSceneLabel : null}
       {isDeduced ? <span style={{ ...monoLabel, color: redesignAccent.text }}>Déduite — vérifier</span> : null}
       {readOnly ? <span style={monoLabel}>Lecture seule</span> : null}
       {!expanded && issueCount > 0 ? (
@@ -402,6 +428,12 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         borderBottom: `1px solid ${redesignHairline.standard}`,
         // Lavis de la teinte du lieu (story 20.20) : un fond, jamais une couleur de texte.
         background: ambiance.washes?.hero ?? redesignSurface.base,
+        // Sur ce lavis, `text.label` et `text.muted` passent sous 4,5:1 (Nuit 0,16, Papier 0,12) :
+        // tant qu'il est posé, tous les libellés de la fiche prennent `text.secondary`.
+        ...(ambiance.washes && {
+          [tokenVarName('text', 'label')]: redesignText.secondary,
+          [tokenVarName('text', 'muted')]: redesignText.secondary,
+        }),
         color: redesignText.body,
         minWidth: 0,
       }}
@@ -419,11 +451,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
             }}
           >
             <span style={monoLabel}>Fiche de scène</span>
-            {isNewScene ? (
-              <span style={{ ...monoLabel, whiteSpace: 'normal' }}>
-                Nouvelle scène{readOnly ? '' : ' · chaque champ s’écrit sur place'}
-              </span>
-            ) : null}
+            {newSceneLabel}
             <span style={{ flex: 1 }} />
             {states}
           </div>
@@ -505,7 +533,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
                 <span>PJ à préciser</span>
               )}
             </span>
-            {placeName ? (
+            {placeName || large ? (
               <PlaceChip name={placeName} tint={ambiance.tint} large={large} />
             ) : (
               <span style={{ ...ellipsis, flex: '0 1 auto', color: redesignText.secondary }}>lieu à préciser</span>
@@ -621,14 +649,16 @@ function SceneSheetFields({
     // Nom du GDD quand il correspond ; une espace en bordure garde la saisie, pour
     // pouvoir taper un nom plus long.
     const name = match && value === value.trim() ? match.name : value
-    // La teinte choisie (story 20.20) suit le lieu pendant la frappe ; lieu effacé, elle part avec.
+    // La teinte choisie (story 20.20) suit le lieu pendant la frappe ; un autre lieu ou un lieu
+    // effacé la perd.
     updateScene((current) => ({
       ...current,
       place: value.trim()
         ? {
             name,
             entryId: typeof pageId === 'string' ? pageId : null,
-            ...(current.place?.tint !== undefined && { tint: current.place.tint }),
+            ...(current.place?.tint !== undefined &&
+              keepsPlaceTint(current.place.name, value) && { tint: current.place.tint }),
           }
         : null,
     }))

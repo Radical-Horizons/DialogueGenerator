@@ -9,6 +9,7 @@ import {
   ambianceWashes,
   chosenPlaceTint,
   defaultPlaceTint,
+  keepsPlaceTint,
   placeTint,
   tintAccent,
   withPlaceTint,
@@ -97,5 +98,18 @@ describe('ambianceStatusLabel', () => {
     expect(ambianceStatusLabel('reduite', 'cendre')).toBe('AMBIANCE RÉDUITE · CENDRE')
     expect(ambianceStatusLabel('pleine', null)).toBe('AMBIANCE PLEINE')
     expect(ambianceStatusLabel('aucune', 'braise')).toBeNull()
+  })
+})
+
+describe('keepsPlaceTint — la teinte suit la frappe, pas un autre lieu', () => {
+  it('écrire ou effacer en fin de nom garde la teinte, casse et accents ignorés', () => {
+    expect(keepsPlaceTint('La Forge', 'La Forge basse')).toBe(true)
+    expect(keepsPlaceTint('La Forge basse', 'La Forg')).toBe(true)
+    expect(keepsPlaceTint('la forge', 'LA FÔRGE')).toBe(true)
+  })
+
+  it('un autre lieu la perd', () => {
+    expect(keepsPlaceTint('La Forge', 'Sous un pont')).toBe(false)
+    expect(keepsPlaceTint('La Forge', 'La Fonderie')).toBe(false)
   })
 })

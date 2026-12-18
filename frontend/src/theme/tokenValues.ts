@@ -154,6 +154,8 @@ export const nightTokens = {
     pruneWash: '208, 117, 171',
     cendreAccent: '#c5bcb0',
     cendreWash: '162, 150, 136',
+    /** Point pointillé d'une scène sans lieu (classeur, puce de lieu ; `t.dashed` du board `Ambiance`). */
+    dashed: '#5a5a66',
   },
 
   /** États mono de la vue Script (README § 6) et pastilles d'issue (board `Main`). */
@@ -566,6 +568,7 @@ export const paperTokens = {
     pruneWash: '139, 74, 112',
     cendreAccent: '#6a6257',
     cendreWash: '106, 98, 87',
+    dashed: '#8a8477',
   },
   state: {
     ok: '#1d7a44',
