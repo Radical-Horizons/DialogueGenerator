@@ -91,7 +91,7 @@ describe('VersionsDrawer (story 20.17)', () => {
     expect(within(list[2]).getByTestId('versions-row-instruction')).toHaveTextContent('consigne « plus sec »')
     expect(list[3]).toHaveTextContent('Version actuelle')
     expect(list[3]).toHaveTextContent('ACTUELLE')
-    expect(within(list[3]).getByTestId('versions-row-meta')).toHaveTextContent('RETOUCHÉE · À LA MAIN · 5 MOTS')
+    expect(within(list[3]).getByTestId('versions-row-meta')).toHaveTextContent('RETOUCHÉE À LA MAIN · 5 MOTS')
     expect(list[3]).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('versions-diff-title')).toHaveTextContent('DE 11:20 À LA VERSION ACTUELLE')
     expect(screen.getByTestId('versions-restore')).toHaveTextContent('Version en cours')
@@ -112,7 +112,7 @@ describe('VersionsDrawer (story 20.17)', () => {
     const list = rows()
     expect(list).toHaveLength(5)
     expect(list[4]).toHaveTextContent('Version actuelle')
-    expect(within(list[4]).getByTestId('versions-row-meta')).toHaveTextContent('RESTAURÉE · DEPUIS 11:05')
+    expect(within(list[4]).getByTestId('versions-row-meta')).toHaveTextContent('RESTAURÉE DEPUIS 11:05')
   })
 
   it('lecture seule : tout se lit, pied « LECTURE SEULE » sans bouton', () => {
@@ -147,6 +147,9 @@ describe('VersionsDrawer (story 20.17)', () => {
     expect(list[0]).toHaveTextContent('consigne « plus court »')
     expect(within(list[0]).getByTestId('versions-row-meta')).toHaveTextContent('TEXTE NON CONSERVÉ')
     expect(within(list[1]).getByTestId('versions-row-meta')).toHaveTextContent('TEXTE DE LA RÉPLIQUE')
+    // Le texte non consigné n'est pas une version : même compte que la pastille.
+    expect(screen.getByTestId('versions-subline')).toHaveTextContent('1 VERSION')
+    expect(screen.getByTestId('versions-subline')).not.toHaveTextContent('2 VERSIONS')
     fireEvent.click(list[0])
     expect(screen.getByTestId('versions-diff')).toHaveTextContent('n’a pas été conservé')
     expect(screen.getByTestId('versions-restore')).toHaveAttribute('aria-disabled', 'true')

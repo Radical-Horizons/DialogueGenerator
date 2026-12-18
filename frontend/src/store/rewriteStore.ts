@@ -12,7 +12,7 @@ import type { RewriteSpanField, RewriteSpanRequest } from '../types/graph'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { currentGraphGenerationSettings } from '../utils/graphGenerationSettings'
 import { applyChanges, diffWords, shiftChanges, type WordChange } from '../utils/wordDiff'
-import { recordLineRetouche } from './editJournalStore'
+import { lineEditStartText, recordLineRetouche } from './editJournalStore'
 import { useGraphStore } from './graphStore'
 import { useLLMStore } from './llmStore'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
@@ -129,7 +129,10 @@ function writeFieldText(rewrite: ActiveRewrite, text: string): void {
 
 /** Réécriture de la réplique acceptée en entier : une version « Retouchée » au journal (20.17). */
 function recordAcceptedRewrite(rewrite: ActiveRewrite): void {
-  if (rewrite.field === 'line') recordLineRetouche(rewrite.nodeId, rewrite.baseText, { rewrite: true })
+  if (rewrite.field !== 'line') return
+  // Champ ouvert : la version d'avant est le texte de l'ouverture, pas la saisie en cours.
+  const before = lineEditStartText(rewrite.nodeId) ?? rewrite.baseText
+  recordLineRetouche(rewrite.nodeId, before, { rewrite: true, dialogueId: rewrite.dialogueId })
 }
 
 /** Écrit le texte d'une acceptation : la première ouvre l'étape d'undo, les suivantes la prolongent. */

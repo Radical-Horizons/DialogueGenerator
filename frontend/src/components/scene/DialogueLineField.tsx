@@ -11,7 +11,7 @@ import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
 import { commitNodeText, readNodeText } from './nodeTextField'
 import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
 import { useReviewHighlights } from '../../store/sceneReviewStore'
-import { recordLineRetouche } from '../../store/editJournalStore'
+import { beginLineEdit, endLineEdit } from '../../store/editJournalStore'
 
 export const DIALOGUE_LINE_FIELD_HINT = IN_SITU_FIELD_HINT
 export const DIALOGUE_LINE_FIELD_PLACEHOLDER =
@@ -57,16 +57,17 @@ export const DialogueLineField = memo(function DialogueLineField({
   const editRequested = useGraphViewStore((state) => state.nodeEditRequest === nodeId)
   const rewritable = useRewriteAvailable(readOnly)
   const highlights = useReviewHighlights(nodeId, 'line', null)
-  // Texte à l'ouverture du champ : à la sortie (démontage compris), une retouche devient une version (20.17).
-  const editStart = useRef<{ nodeId: string; text: string } | null>(null)
+  // À la sortie du champ (démontage compris), une retouche devient une version (20.17).
+  const editedNode = useRef<string | null>(null)
   const handleEditingChange = useCallback(
     (editing: boolean) => {
       if (editing) {
-        editStart.current = { nodeId, text: readNodeText(nodeId, 'line')(useGraphStore.getState()) }
-      } else if (editStart.current) {
-        const start = editStart.current
-        editStart.current = null
-        recordLineRetouche(start.nodeId, start.text)
+        editedNode.current = nodeId
+        beginLineEdit(nodeId)
+      } else if (editedNode.current) {
+        const edited = editedNode.current
+        editedNode.current = null
+        endLineEdit(edited)
       }
       onEditingChange?.(editing)
     },

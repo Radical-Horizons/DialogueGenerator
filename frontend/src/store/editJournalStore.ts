@@ -56,7 +56,12 @@ interface EditJournalState {
    * Ajoute une version à la réplique. `before` : texte d'avant, gardé comme « texte d'origine »
    * quand la réplique n'a encore aucune version (rien ne se perd).
    */
-  recordVersion: (dialogueId: string, nodeId: string, version: NewJournalVersion, options?: { before?: string }) => void
+  recordVersion: (
+    dialogueId: string,
+    nodeId: string,
+    version: NewJournalVersion,
+    options?: { before?: string; restore?: boolean },
+  ) => void
   /** La dernière version générée suit l'option affichée. */
   followShownOption: (dialogueId: string, nodeId: string, shown: ShownOption) => void
   /** Copie des options et de la provenance tenues par `writeSlotStore`. */
@@ -317,8 +322,13 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
         const before = options.before
         if (!hasVersions(base) && typeof before === 'string' && before.trim() && before !== version.text) {
           base = appendVersion(base, { by: 'auteur', kind: 'originale', text: before })
+        } else if (options.restore && typeof before === 'string' && before.trim() && before !== version.text) {
+          // Texte courant jamais consigné (undo, frappe hors journal) : gardé avant d'être remplacé.
+          const last = base?.versions?.[base.versions.length - 1]
+          if (last && last.text !== before) base = appendVersion(base, { by: 'auteur', kind: 'retouchee', text: before })
         }
-        return appendVersion(base, version)
+        // Une restauration est toujours une version, même vers le texte de la dernière.
+        return appendVersion(base, version, undefined, { allowRepeat: options.restore })
       })
     },
 
@@ -396,16 +406,18 @@ export function installEditJournalReplies(store: ReplyStoreLike): () => void {
   })
 }
 
-/** Le journal tenu est-il celui de ce dialogue ? (Le graphe nomme son dialogue par `openDialogueId`.) */
-export function editJournalDialogueOf(): string | null {
-  return openDialogueId(useGraphStore.getState())
-}
-
-// Onglet fermé ou page quittée : ce qui attend part en keepalive (axios serait annulé).
+// Onglet masqué : ce qui attend part tout de suite, la page est encore vivante.
+// Page quittée : en keepalive (axios serait annulé), mais seulement si le document n'a rien à
+// enregistrer — le quota keepalive (64 Kio, partagé) lui revient : un historique perdu vaut
+// mieux qu'une réplique perdue.
 if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void useEditJournalStore.getState().flush()
+  })
   window.addEventListener('pagehide', () => {
     const { dialogueId, entries, revision, canWrite, status } = useEditJournalStore.getState()
     if (!dialogueId || !canWrite || status !== 'ready' || editSeq === savedSeq) return
+    if (useGraphStore.getState().hasUnsavedChanges) return
     if (saveTimer !== null) clearTimeout(saveTimer)
     saveTimer = null
     const body = { journal: { entries }, revision }
@@ -450,12 +462,46 @@ function currentLine(nodeId: string): string | null {
   return node ? (typeof line === 'string' ? line : '') : null
 }
 
+/** Champs de réplique ouverts : texte et dialogue à l'ouverture, par nœud. */
+const lineEdits = new Map<string, { dialogueId: string; text: string }>()
+
+/**
+ * Ouverture du champ de la réplique : son texte de départ fait foi pour la retouche consignée à la
+ * sortie, et pour une réécriture CTRL+K acceptée pendant la saisie (jamais le texte à moitié tapé).
+ */
+export function beginLineEdit(nodeId: string): void {
+  const graph = useGraphStore.getState()
+  const dialogueId = openDialogueId(graph)
+  const text = currentLine(nodeId)
+  if (dialogueId && text !== null) lineEdits.set(nodeId, { dialogueId, text })
+}
+
+/** Sortie du champ : une version « Retouchée » si le texte a changé, dans le dialogue d'ouverture. */
+export function endLineEdit(nodeId: string): void {
+  const start = lineEdits.get(nodeId)
+  if (!start) return
+  lineEdits.delete(nodeId)
+  recordLineRetouche(nodeId, start.text, { dialogueId: start.dialogueId })
+}
+
+/** Texte de la réplique à l'ouverture de son champ, s'il est ouvert dans le dialogue affiché. */
+export function lineEditStartText(nodeId: string): string | null {
+  const start = lineEdits.get(nodeId)
+  if (!start || start.dialogueId !== openDialogueId(useGraphStore.getState())) return null
+  return start.text
+}
+
 /**
  * Retouche de la réplique (sortie du champ, réécriture acceptée) : une version « Retouchée » si le
  * texte n'est plus `before` ; rien sinon, ni si la dernière version a déjà ce texte.
  */
-export function recordLineRetouche(nodeId: string, before: string, options: { rewrite?: boolean } = {}): void {
+export function recordLineRetouche(
+  nodeId: string,
+  before: string,
+  options: { rewrite?: boolean; dialogueId?: string } = {},
+): void {
   const dialogueId = openDialogueId(useGraphStore.getState())
+  if (options.dialogueId && options.dialogueId !== dialogueId) return
   const text = currentLine(nodeId)
   if (!dialogueId || text === null || text === before) return
   useEditJournalStore.getState().recordVersion(
@@ -482,7 +528,7 @@ export function restoreLineVersion(nodeId: string, source: { text: string; at: s
     dialogueId,
     nodeId,
     { by: 'auteur', kind: 'restauree', ...(source.at ? { restoredFrom: source.at } : {}), text: source.text },
-    { before },
+    { before, restore: true },
   )
   return true
 }

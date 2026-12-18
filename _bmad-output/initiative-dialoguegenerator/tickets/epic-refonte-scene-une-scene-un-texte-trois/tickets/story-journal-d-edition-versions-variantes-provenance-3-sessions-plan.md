@@ -8,9 +8,9 @@ baseline_revision: 'fe25b888919cdf34bd40bebcfc7e999827dfeffc'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - docs/design/refonte-scene/Versions.dc.html
@@ -81,20 +81,20 @@ Front
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `services/configuration_service.py`, `services/document_persistence_service.py` -- `get_unity_journal_path`, `read_edit_journal` / `write_edit_journal` (`Journal/{id}.journal.json` + `.journal.meta`, même verrou, révision propre, `require_access` / `require_edit`, sans `update_after_write`) ; suppression avec le document -- artefact distinct comme le layout.
-- [ ] `api/schemas/documents.py`, `api/routers/documents.py`, `api/routers/unity_dialogues.py` -- `GET/PUT /documents/{id}/journal` ; contenu validé (objet `entries`, taille bornée à 2 Mo → 413) ; suppression passe le dossier.
-- [ ] `tests/api/test_documents_edit_journal.py`, `tests/api/test_dialogues_rbac.py` -- 200, absent = révision 1, 409 avec état serveur, révision et `updated_at` du document inchangés, 403 lecteur/invité en écriture, suppression ; golden : un journal présent ne change aucune sortie.
-- [ ] `frontend/src/api/editJournal.ts`, `types/editJournal.ts` -- client et types (`EditJournal`, `JournalVersion`, …).
-- [ ] `frontend/src/utils/editJournalModel.ts` -- fonctions pures : ajouter une version (dédoublonne le texte identique à la dernière, résume au-delà de 20), fusion de deux journaux (409), migration de `regenerationHistory`, libellés de méta.
-- [ ] `frontend/src/store/editJournalStore.ts` -- chargé avec la scène (`dialogueId`, ordre des chargements), écrit 800 ms après la dernière modification, à `pagehide` (keepalive) et au changement de dialogue ; 409 → fusion + une relance ; invité / lecture seule : jamais de `PUT`.
-- [ ] `writeSlotStore.ts` -- versions à l'arrivée (`settleCreated`, `applyVariant`), suivi de l'option affichée (`showIndex`), modèle gardé avec la génération ; options et provenance recopiées au journal et réhydratées au chargement.
-- [ ] `DialogueLineField.tsx`, `rewriteStore.ts` -- version « Retouchée » à la sortie du champ si le texte a changé, et à l'acceptation d'une réécriture.
-- [ ] `sceneReviewStore.ts` -- « ignorer » écrit `{rule, nodeId, field, choiceId, span}` au journal ; une note qui y correspond n'est plus montrée.
-- [ ] `frontend/src/components/scene/versions/` -- `VersionsDrawer.tsx`, `VersionsButton.tsx`, `versionsLabels.ts` ; `store/versionsDrawerStore.ts` (nœud ouvert, `drawerAllowed`).
-- [ ] `ScriptBlock.tsx`, `NodeContextMenu.tsx`, `GraphCanvas.tsx`, `SceneShell.tsx` -- pastille, entrée « Versions » du menu de la carte, montage et exclusivité, commande de palette « Versions de la réplique ».
-- [ ] Vitest : modèle, store (chargement, 409, invité), `VersionsDrawer.test.tsx` (liste, diff, restaurer, lecture seule, résumé, discussions, historique ancien), arrivées et retouche, notes écartées, exclusivité dans `SceneShell.test.tsx`.
-- [ ] `e2e/scene-versions.spec.ts` -- retoucher une réplique, recharger, ouvrir Versions, restaurer, relire par GET (document et journal).
-- [ ] `docs/architecture/refonte-scene-architecture.md` (A12 : chemin réel, forme de la provenance), `docs/design/refonte-scene/README.md` § 13, `docs/api/api-contracts-api.md`, `CLAUDE.md` (Faits techniques).
+- [x] `services/configuration_service.py`, `services/document_persistence_service.py` -- `get_unity_journal_path`, `read_edit_journal` / `write_edit_journal` (`Journal/{id}.journal.json` + `.journal.meta`, même verrou, révision propre, `require_access` / `require_edit`, sans `update_after_write`) ; suppression avec le document -- artefact distinct comme le layout.
+- [x] `api/schemas/documents.py`, `api/routers/documents.py`, `api/routers/unity_dialogues.py` -- `GET/PUT /documents/{id}/journal` ; contenu validé (objet `entries`, taille bornée à 2 Mo → 413) ; suppression passe le dossier.
+- [x] `tests/api/test_documents_edit_journal.py`, `tests/api/test_dialogues_rbac.py` -- 200, absent = révision 1, 409 avec état serveur, révision et `updated_at` du document inchangés, 403 lecteur/invité en écriture, suppression ; golden : un journal présent ne change aucune sortie.
+- [x] `frontend/src/api/editJournal.ts`, `types/editJournal.ts` -- client et types (`EditJournal`, `JournalVersion`, …).
+- [x] `frontend/src/utils/editJournalModel.ts` -- fonctions pures : ajouter une version (dédoublonne le texte identique à la dernière, résume au-delà de 20), fusion de deux journaux (409), migration de `regenerationHistory`, libellés de méta.
+- [x] `frontend/src/store/editJournalStore.ts` -- chargé avec la scène (`dialogueId`, ordre des chargements), écrit 800 ms après la dernière modification, à `pagehide` (keepalive) et au changement de dialogue ; 409 → fusion + une relance ; invité / lecture seule : jamais de `PUT`.
+- [x] `writeSlotStore.ts` -- versions à l'arrivée (`settleCreated`, `applyVariant`), suivi de l'option affichée (`showIndex`), modèle gardé avec la génération ; options et provenance recopiées au journal et réhydratées au chargement.
+- [x] `DialogueLineField.tsx`, `rewriteStore.ts` -- version « Retouchée » à la sortie du champ si le texte a changé, et à l'acceptation d'une réécriture.
+- [x] `sceneReviewStore.ts` -- « ignorer » écrit `{rule, nodeId, field, choiceId, span}` au journal ; une note qui y correspond n'est plus montrée.
+- [x] `frontend/src/components/scene/versions/` -- `VersionsDrawer.tsx`, `VersionsButton.tsx`, `versionsLabels.ts` ; `store/versionsDrawerStore.ts` (nœud ouvert, `drawerAllowed`).
+- [x] `ScriptBlock.tsx`, `NodeContextMenu.tsx`, `GraphCanvas.tsx`, `SceneShell.tsx` -- pastille, entrée « Versions » du menu de la carte, montage et exclusivité, commande de palette « Versions de la réplique ».
+- [x] Vitest : modèle, store (chargement, 409, invité), `VersionsDrawer.test.tsx` (liste, diff, restaurer, lecture seule, résumé, discussions, historique ancien), arrivées et retouche, notes écartées, exclusivité dans `SceneShell.test.tsx`.
+- [x] `e2e/scene-versions.spec.ts` -- retoucher une réplique, recharger, ouvrir Versions, restaurer, relire par GET (document et journal).
+- [x] `docs/architecture/refonte-scene-architecture.md` (A12 : chemin réel, forme de la provenance), `docs/design/refonte-scene/README.md` § 13, `docs/api/api-contracts-api.md`, `CLAUDE.md` (Faits techniques).
 
 **Acceptance Criteria:**
 - R19: WHEN le journal est écrit, the system shall laisser inchangés la révision du document, sa date de modification et chaque sortie d'export golden.
@@ -133,3 +133,19 @@ Front
 ## Plan Change Log
 
 ## Review Triage Log
+
+Passe `quick` (itération 0), 11 constats. Correctifs appliqués par la session (l'implémenteur n'était plus joignable après la compaction), chacun avec son test de régression.
+
+| # | Constat | Verdict | Route | Suite |
+|---|---|---|---|---|
+| 1 | Restaurer vers le texte de la dernière version (après un undo) : la version « Restaurée » était avalée par la déduplication et le texte courant, jamais consigné, était perdu | medium | patch | `recordVersion(…, { restore: true })` consigne d'abord le texte courant non consigné (« Retouchée »), puis ajoute toujours « Restaurée » (`appendVersion` `allowRepeat`) ; test `editJournalStore.test.ts` « après un undo… » |
+| 2 | Le keepalive du journal, inscrit à l'import, partait avant celui du document et pouvait lui prendre le quota de 64 Kio partagé (la réplique retombait sur axios, annulé au déchargement) | high | patch | à `pagehide`, le journal ne part en keepalive que si le document n'a rien à enregistrer ; envoi immédiat à `visibilitychange: hidden` ; test « page quittée » |
+| 3 | Journal > 2 Mio : 413, chaque modification suivante échoue en silence | low | reject | hors usage courant (20 versions par réplique, 4 options) ; le corriger ajoute un état d'erreur et un signal, plus qu'une correction directe |
+| 4 | Fichier de journal corrompu : GET et chaque PUT en 500, le journal ne se réparait jamais | medium | patch | `_read_edit_journal_unlocked` : illisible ⇒ vide à la révision du `.meta`, journalisé ; la prochaine écriture le remplace ; test `test_unreadable_journal_starts_empty_and_can_be_rewritten` |
+| 5 | Une arrivée de lot citait le modèle du réglage courant, pas celui du lot | low | patch | `LotArrival.model` = `job.model_id`, passé à `settleCreated` ; test `sceneLotStore.test.ts` |
+| 6 | CTRL+K partiel en revue en série (sans champ) ne crée aucune version | maybe-false | reject | vérifié : une acceptation partielle est toujours défaite (ÉCHAP = `refuse`, `close`) sauf si l'auteur écrit ensuite, ce qui passe par un champ qui consigne sa retouche |
+| 7 | CTRL+K pendant la saisie : la version « d'origine » prenait le texte à moitié tapé | medium | patch | registre `beginLineEdit` / `endLineEdit` / `lineEditStartText` (texte à l'ouverture du champ) lu par `recordAcceptedRewrite` ; test `rewriteStore.test.ts` |
+| 8 | Méta de la version actuelle : « RETOUCHÉE · À LA MAIN » au lieu de « RETOUCHÉE À LA MAIN » (maquette, `Versions.dc.html` l. 489) | low | patch | séparateur retiré ; tests et e2e alignés |
+| 9 | En-tête du tiroir « n VERSIONS » comptait la rangée « TEXTE DE LA RÉPLIQUE », pas la pastille | low | patch | l'en-tête lit `recorded`, comme la pastille ; assertion ajoutée |
+| 10 | Une retouche refermée après un changement de dialogue (même id de nœud) s'écrivait dans le journal de l'autre dialogue | low | patch | le dialogue d'ouverture est gardé avec le texte ; `recordLineRetouche({ dialogueId })` ne consigne que dans celui-là ; test « champ refermé après un changement de dialogue » |
+| 11 | Code mort : `editJournalDialogueOf`, `VERSIONS_LABELS.diffCounts`, `contextMenu` non lu | low | patch | les deux premiers retirés ; le menu de la carte lit `VERSIONS_LABELS.contextMenu` |

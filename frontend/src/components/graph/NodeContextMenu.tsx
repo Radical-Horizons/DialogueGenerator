@@ -8,6 +8,7 @@ import { useGraphViewStore } from '../../store/graphViewStore'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { VERSIONS_LABELS } from '../scene/versions/versionsLabels'
 
 interface NodeContextMenuProps {
   id: string
@@ -240,7 +241,7 @@ export function NodeContextMenu({
                 e.currentTarget.style.backgroundColor = 'transparent'
               }}
             >
-              <span>Versions</span>
+              <span>{VERSIONS_LABELS.contextMenu}</span>
             </button>
           )}
           <button

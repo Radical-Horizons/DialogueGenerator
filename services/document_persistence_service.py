@@ -775,13 +775,17 @@ class DocumentPersistenceService:
         journal_path, meta_path = edit_journal_paths(journal_base_dir, document_id)
         if not journal_path.exists():
             return PersistedEditJournal(journal=empty_edit_journal(), revision=1)
-        journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        revision = self._read_revision(meta_path)
+        try:
+            journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            journal = None
         if not isinstance(journal, dict):
-            raise ValueError("Le journal d'édition persisté doit être un objet")
-        return PersistedEditJournal(
-            journal=journal,
-            revision=self._read_revision(meta_path),
-        )
+            # Un historique illisible ne doit pas bloquer le dialogue : il repart vide à sa
+            # révision, et la prochaine écriture le remplace.
+            logger.warning("Journal d'édition illisible pour %s : repart vide", document_id)
+            journal = empty_edit_journal()
+        return PersistedEditJournal(journal=journal, revision=revision)
 
     def write_edit_journal(
         self,

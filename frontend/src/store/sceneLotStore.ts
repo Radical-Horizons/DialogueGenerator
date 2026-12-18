@@ -206,6 +206,7 @@ function applyResults(job: SceneLotJob): Promise<void> {
           response: result.response,
           costUsd: result.cost_usd ?? 0,
           callId: result.call_id ?? null,
+          model: job.model_id ?? null,
         })
       } catch (error) {
         console.error('Lot : résultat non posé', slot.key, error)

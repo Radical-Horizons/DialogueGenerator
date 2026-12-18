@@ -8,13 +8,15 @@ import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
 import {
   EDIT_JOURNAL_SAVE_DELAY_MS,
+  beginLineEdit,
   editJournalReplyKey,
+  endLineEdit,
   recordLineRetouche,
   restoreLineVersion,
   useEditJournalStore,
 } from './editJournalStore'
 import { generatedKey, useWriteSlotStore } from './writeSlotStore'
-import { getEditJournal, putEditJournal } from '../api/editJournal'
+import { getEditJournal, putEditJournal, putEditJournalKeepalive } from '../api/editJournal'
 import { commitNodeText } from '../components/scene/nodeTextField'
 import type { EditJournal } from '../types/editJournal'
 
@@ -182,6 +184,22 @@ describe('retouche et restauration', () => {
     expect(versions()).toHaveLength(2)
   })
 
+  it('champ refermé après un changement de dialogue : aucune version, ni ici ni là-bas', async () => {
+    await loadJournal()
+    beginLineEdit('START')
+    act(() => commitNodeText('START', 'line', 'Tapé dans la forge.'))
+    await act(async () => {
+      await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), 'autre-scene')
+    })
+    getMock.mockResolvedValueOnce({ journal: { entries: {} }, revision: 1 })
+    await act(async () => {
+      await useEditJournalStore.getState().load('autre-scene', { canWrite: true })
+    })
+    endLineEdit('START')
+    expect(useEditJournalStore.getState().dialogueId).toBe('autre-scene')
+    expect(versions()).toHaveLength(0)
+  })
+
   it('restaurer = une étape d’undo et une version « Restaurée », aucune retirée', async () => {
     await loadJournal()
     act(() => commitNodeText('START', 'line', 'Version deux.'))
@@ -199,5 +217,45 @@ describe('retouche et restauration', () => {
     act(() => useGraphStore.getState().undo())
     expect(lineOf('START')).toBe('Version deux.')
     expect(versions()).toHaveLength(3)
+  })
+
+  it('après un undo, restaurer la dernière version garde le texte courant et ajoute « Restaurée »', async () => {
+    await loadJournal()
+    act(() => commitNodeText('START', 'line', 'Version deux.'))
+    recordLineRetouche('START', 'Bonjour.')
+    useGraphStore.getState().endFieldEditBurst()
+    act(() => useGraphStore.getState().undo())
+    expect(lineOf('START')).toBe('Bonjour.')
+    act(() => commitNodeText('START', 'line', 'Version trois, jamais consignée.'))
+    const last = versions()[1]
+    act(() => {
+      expect(restoreLineVersion('START', last)).toBe(true)
+    })
+    expect(lineOf('START')).toBe('Version deux.')
+    expect(versions().map((v) => [v.kind, v.text])).toEqual([
+      ['originale', 'Bonjour.'],
+      ['retouchee', 'Version deux.'],
+      ['retouchee', 'Version trois, jamais consignée.'],
+      ['restauree', 'Version deux.'],
+    ])
+  })
+})
+
+describe('page quittée', () => {
+  it('le journal ne part en keepalive que si le document n’a rien à enregistrer', async () => {
+    const keepaliveMock = vi.mocked(putEditJournalKeepalive)
+    await loadJournal()
+    act(() => commitNodeText('START', 'line', 'Bonjour, voyageuse.'))
+    recordLineRetouche('START', 'Bonjour.')
+    keepaliveMock.mockClear()
+
+    useGraphStore.setState({ hasUnsavedChanges: true })
+    window.dispatchEvent(new Event('pagehide'))
+    expect(keepaliveMock).not.toHaveBeenCalled()
+
+    useGraphStore.setState({ hasUnsavedChanges: false })
+    window.dispatchEvent(new Event('pagehide'))
+    expect(keepaliveMock).toHaveBeenCalledTimes(1)
+    expect(keepaliveMock.mock.calls[0][0]).toBe(SCENE)
   })
 })

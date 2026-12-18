@@ -168,4 +168,24 @@ describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () =>
     expect(onRegenerate).toHaveBeenCalledWith('node-r')
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('« Versions » d’une réplique appelle `onOpenVersions(id)` puis ferme le menu (20.17)', () => {
+    const onOpenVersions = vi.fn()
+    const onClose = vi.fn()
+    render(
+      React.createElement(
+        ReactFlowProvider,
+        null,
+        React.createElement(NodeContextMenu, { id: 'node-v', top: 0, left: 0, onClose, onOpenVersions }),
+      ),
+    )
+    fireEvent.click(screen.getByTestId('node-context-versions'))
+    expect(onOpenVersions).toHaveBeenCalledWith('node-v')
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('sans `onOpenVersions` (hors scène) : pas de « Versions »', () => {
+    renderMenu()
+    expect(screen.queryByTestId('node-context-versions')).toBeNull()
+  })
 })

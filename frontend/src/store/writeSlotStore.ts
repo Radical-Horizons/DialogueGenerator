@@ -253,6 +253,8 @@ export interface LotArrival {
   response: GenerateNodeResponse
   costUsd: number
   callId: string | null
+  /** Modèle du lot (`model_id` du job) : la version « Générée » cite celui-là, pas le réglage courant. */
+  model?: string | null
 }
 
 /** `applied` : posé ; `exists` : nœud déjà là (déjà posé) ; `target` : plus rien à écrire là ; `closed` : autre dialogue. */
@@ -1836,7 +1838,15 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       }
       settleCreated(
         writeSlotKey(arrival.dialogueId, target),
-        { kind: 'continuation', opening: false, dialogueId: arrival.dialogueId, target, instructions: '', choiceKey },
+        {
+          kind: 'continuation',
+          opening: false,
+          dialogueId: arrival.dialogueId,
+          target,
+          instructions: '',
+          choiceKey,
+          ...(arrival.model ? { model: arrival.model } : {}),
+        },
         applied.nodeId ?? null,
         { durationMs: 0, costUsd: arrival.costUsd, callId: arrival.callId },
       )

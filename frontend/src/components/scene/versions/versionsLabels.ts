@@ -20,7 +20,6 @@ export const VERSIONS_LABELS = {
   discussionsLabel: 'Discussions sur la réplique',
   discussionMeta: (messages: number) => `${messages} ${messages > 1 ? 'MESSAGES' : 'MESSAGE'} · OUVRIR LA DISCUSSION ›`,
   diffTitle: (time: string) => `DE ${time} À LA VERSION ACTUELLE`,
-  diffCounts: (removed: number, added: number) => ({ removed: `−${removed}`, added: `+${added}` }),
   firstVersion: 'PREMIÈRE VERSION',
   legacyText: 'Le texte de cette régénération n’a pas été conservé : elle date d’avant le journal des versions.',
   restore: 'Restaurer cette version',

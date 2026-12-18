@@ -207,7 +207,7 @@ function VersionsContent({ nodeId, versions, readOnly }: { nodeId: string; versi
     if (row.summarized) return `${L.olderMeta} · ${countWords(row.text)} MOTS`
     if (!row.version) return `${L.currentUnrecorded} · ${countWords(row.text)} MOTS`
     const meta = versionMeta(row.version, modelLabel)
-    return rowIsCurrent ? `${VERSION_KIND_LABELS[row.kind].toUpperCase()} · ${meta}` : meta
+    return rowIsCurrent ? `${VERSION_KIND_LABELS[row.kind].toUpperCase()} ${meta}` : meta
   }
 
   const restorable = !isCurrent && !selected.legacy && selected.text !== versions.line
@@ -374,7 +374,8 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
   const { sheet } = useSceneSheet()
   const speaker = typeof nodeData?.speaker === 'string' ? nodeData.speaker.trim() : ''
   const nodeTitle = typeof nodeData?.title === 'string' ? nodeData.title.trim() : ''
-  const shownCount = versions ? versions.older.length + versions.rows.length : 0
+  // Même compte que la pastille : le texte non consigné n'est pas une version.
+  const shownCount = versions ? versions.recorded : 0
   const subline = [speaker || null, nodeTitle || null, versions && status === 'ready' ? L.count(shownCount) : null]
     .filter(Boolean)
     .join(' · ')

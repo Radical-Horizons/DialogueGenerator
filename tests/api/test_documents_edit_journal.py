@@ -95,6 +95,30 @@ def test_get_absent_journal_is_empty_at_revision_one(journal_client: Storage) ->
     assert not journal_dir.exists()
 
 
+def test_unreadable_journal_starts_empty_and_can_be_rewritten(journal_client: Storage) -> None:
+    """Un fichier de journal corrompu ne bloque ni la lecture ni l'écriture suivante."""
+    client, _, journal_dir = journal_client
+    assert (
+        client.put(
+            "/api/v1/documents/scene/journal", json={"journal": _journal(), "revision": 1}
+        ).status_code
+        == 200
+    )
+    (journal_dir / "scene.journal.json").write_text("{pas du json", encoding="utf-8")
+
+    read = client.get("/api/v1/documents/scene/journal")
+    assert read.status_code == 200
+    assert read.json() == {"journal": {"entries": {}}, "revision": 2}
+
+    written = client.put(
+        "/api/v1/documents/scene/journal",
+        json={"journal": _journal("Bonsoir."), "revision": 2},
+    )
+    assert written.status_code == 200
+    assert written.json() == {"revision": 3}
+    assert client.get("/api/v1/documents/scene/journal").json()["journal"] == _journal("Bonsoir.")
+
+
 def test_get_journal_of_missing_document_is_404(journal_client: Storage) -> None:
     """404 seulement quand le document lui-même n'existe pas."""
     client, _, _ = journal_client

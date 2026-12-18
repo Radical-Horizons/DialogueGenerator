@@ -54,11 +54,12 @@ export function appendVersion(
   entry: EditJournalEntry | undefined,
   version: NewJournalVersion,
   now: Date = new Date(),
+  options: { allowRepeat?: boolean } = {},
 ): EditJournalEntry {
   const base = entry ?? {}
   const versions = base.versions ?? []
   const last = versions[versions.length - 1]
-  if (last && last.text === version.text) return base
+  if (!options.allowRepeat && last && last.text === version.text) return base
   const full: JournalVersion = { ...version, id: version.id ?? newVersionId(), at: version.at ?? now.toISOString() }
   return capVersions(base, [...versions, full])
 }

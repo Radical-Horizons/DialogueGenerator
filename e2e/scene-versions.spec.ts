@@ -115,7 +115,7 @@ test.describe('Versions de la réplique', () => {
     await expect(block()).not.toContainText('Écoutez.')
     await expect(rows).toHaveCount(3)
     await expect(rows.nth(2)).toContainText('Version actuelle')
-    await expect(rows.nth(2).getByTestId('versions-row-meta')).toContainText('RESTAURÉE · DEPUIS')
+    await expect(rows.nth(2).getByTestId('versions-row-meta')).toContainText('RESTAURÉE DEPUIS')
 
     await expect.poll(async () => (await lineOf(request, fixtureId, 'node-lame')).line, { timeout: E2E_MS.graphLoad }).toBe(ORIGINAL)
     await expect

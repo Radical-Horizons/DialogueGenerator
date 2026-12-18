@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
 import { useSceneLotStore } from './sceneLotStore'
+import { useEditJournalStore } from './editJournalStore'
 import { generatedKey, useWriteSlotStore } from './writeSlotStore'
 import {
   acknowledgeSceneLotResults,
@@ -47,6 +48,12 @@ vi.mock('../api/llmUsage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/llmUsage')>()),
   postOptionKept: vi.fn().mockResolvedValue(undefined),
   markNodeDeleted: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('../api/editJournal', () => ({
+  getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
+  putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
+  putEditJournalKeepalive: vi.fn().mockResolvedValue({ revision: 2 }),
 }))
 
 vi.mock('../api/costs', () => ({
@@ -273,6 +280,23 @@ describe('sceneLotStore — réglage et lancement', () => {
     act(() => useGraphStore.getState().undo())
     expect(node('lot-b')).toBeUndefined()
     expect(startChoices()[1].targetNode).toBe('END')
+  })
+
+  it('la version « Générée » d’une arrivée cite le modèle du lot', async () => {
+    await act(async () => {
+      await useEditJournalStore.getState().load(SCENE, { canWrite: true })
+    })
+    vi.mocked(getSceneLotForDialogue).mockResolvedValue(
+      job({ model_id: 'gpt-du-lot', slots: [SLOTS[1]], total: 1, results: { 'START|1|-': job().results['START|1|-'] } }),
+    )
+    useSceneLotStore.setState({ dialogueId: null })
+    await act(async () => {
+      await useSceneLotStore.getState().resumeForDialogue(SCENE)
+    })
+    await flush()
+    const versions = useEditJournalStore.getState().entries['lot-b']?.versions ?? []
+    expect(versions.map((v) => [v.kind, v.model])).toEqual([['generee', 'gpt-du-lot']])
+    useEditJournalStore.getState().reset()
   })
 
   it('un emplacement écrit à la main entre-temps ne reçoit rien et ne perd rien', async () => {
