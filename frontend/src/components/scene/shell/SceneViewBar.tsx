@@ -2,11 +2,12 @@
  * Barre de vue d'une scène (boards `Main` et `Graphe`) : SCRIPT · GRAPHE · JOUER, puis
  * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. SCRIPT (20.6) pose son fil d'Ariane
  * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER (20.24) son fil et ses outils ;
- * ÉDITER renvoie provisoirement à la section Éditer de `/` jusqu'à 20.15 (GÉNÉRER est parti
- * avec la page Générer, story 20.11 lot D : on génère dans la scène). Vue Script (story 20.16) :
+ * ÉDITER renvoie à la section Éditer de `/`, seulement avec le réglage « Ancien éditeur » (story
+ * 20.15 ; GÉNÉRER est parti avec la page Générer, story 20.11 lot D). Vue Script (story 20.16) :
  * A− / A+ (taille des répliques, réglage d'apparence) et « Focus CTRL+\ ».
  * Au téléphone (story 20.18 lot A, board `Mobile`) : les onglets en grille de trois colonnes de
- * 42 px, puis une rangée de 44 px pour ↶ ↷, Actions ▾, le fil et ÉDITER, qui défile seule.
+ * 42 px, puis une rangée de 44 px pour ↶ ↷, Actions ▾, le fil et ÉDITER (réglage « Ancien éditeur »
+ * affiché seulement), qui défile seule.
  */
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import type { CSSProperties } from 'react'
@@ -138,8 +139,9 @@ export interface SceneViewBarProps {
   crumbSlotRef?: (element: HTMLDivElement | null) => void
   /** Vue Script : « FIL ▾ » ; vue Jouer : revenir, rejouer, ouvrir dans le script. Avant ÉDITER. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void
-  editHref: string
-  onOpenEdit: () => void
+  /** Lien ÉDITER vers la section Éditer de `/` : absent sans le réglage « Ancien éditeur ». */
+  editHref?: string
+  onOpenEdit?: () => void
   /** Sous 768 px : onglets en grille et rangée de commandes de 44 px qui défile (board `Mobile`). */
   compact?: boolean
   /** Vue Script : A− / A+ et Focus. */
@@ -247,17 +249,19 @@ export function SceneViewBar({
       {toolsSlotRef && (
         <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
       )}
-      <a
-        href={editHref}
-        onClick={(event) => {
-          event.preventDefault()
-          onOpenEdit()
-        }}
-        style={legacyLinkStyle}
-        title="Ouvrir ce dialogue dans l'écran Éditer"
-      >
-        ÉDITER
-      </a>
+      {editHref && onOpenEdit && (
+        <a
+          href={editHref}
+          onClick={(event) => {
+            event.preventDefault()
+            onOpenEdit()
+          }}
+          style={legacyLinkStyle}
+          title="Ouvrir ce dialogue dans l'écran Éditer"
+        >
+          ÉDITER
+        </a>
+      )}
     </div>
   )
 }
@@ -350,24 +354,26 @@ function PhoneViewBar({
         {toolsSlotRef && (
           <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
         )}
-        <a
-          href={editHref}
-          onClick={(event) => {
-            event.preventDefault()
-            onOpenEdit()
-          }}
-          style={{
-            ...legacyLinkStyle,
-            minHeight: SCENE_TOUCH_TARGET_PX,
-            display: 'flex',
-            alignItems: 'center',
-            padding: '0 9px',
-            flex: 'none',
-          }}
-          title="Ouvrir ce dialogue dans l'écran Éditer"
-        >
-          ÉDITER
-        </a>
+        {editHref && onOpenEdit && (
+          <a
+            href={editHref}
+            onClick={(event) => {
+              event.preventDefault()
+              onOpenEdit()
+            }}
+            style={{
+              ...legacyLinkStyle,
+              minHeight: SCENE_TOUCH_TARGET_PX,
+              display: 'flex',
+              alignItems: 'center',
+              padding: '0 9px',
+              flex: 'none',
+            }}
+            title="Ouvrir ce dialogue dans l'écran Éditer"
+          >
+            ÉDITER
+          </a>
+        )}
       </div>
     </div>
   )

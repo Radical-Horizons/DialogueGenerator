@@ -2,7 +2,8 @@
  * Story 20.5, lot A — le graphe monté dans l'enveloppe d'une scène : ni bibliothèque de
  * dialogues ni fiche interne (l'enveloppe porte les siennes), et la relecture de la liste
  * après une écriture est renvoyée au classeur. Depuis 20.9 lot C, la scène n'a plus d'inspecteur
- * par défaut (`ui.legacyInspector = '1'` le remonte) : ses outils s'ouvrent en panneaux flottants.
+ * par défaut ; depuis 20.15, nulle part (réglage « Ancien éditeur », `ui.legacyInspector = '1'`,
+ * qui le remonte partout) : ses outils s'ouvrent en panneaux flottants.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -18,7 +19,7 @@ import { useGraphStore } from '../store/graphStore'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
-import { LEGACY_INSPECTOR_OPENS_STORAGE_KEY, useUiLayoutStore } from '../store/uiLayoutStore'
+import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { toastManager } from '../components/shared/Toast'
 import { mockViewportWidth } from '../test/mockViewportWidth'
@@ -419,9 +420,24 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
   })
 
-  it('drapeau faux : le graphe hors scène garde son inspecteur', () => {
+  it('réglage masqué (20.15) : le graphe hors scène n’a pas d’inspecteur non plus', () => {
+    mountGraphEditor({ mode: 'embedded' })
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+  })
+
+  it('réglage affiché : le graphe hors scène garde son inspecteur', () => {
+    useUiLayoutStore.getState().setLegacyInspector(true)
     mountGraphEditor({ mode: 'embedded' })
     expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
+  })
+
+  it('R9-4 : repasser à masqué retire l’inspecteur de la scène sans remontage', () => {
+    useUiLayoutStore.getState().setLegacyInspector(true)
+    mountGraphEditor({ mode: 'scene' })
+    expect(screen.getByTestId('graph-inspector')).toBeInTheDocument()
+    act(() => useUiLayoutStore.getState().setLegacyInspector(false))
+    expect(screen.queryByTestId('graph-inspector')).toBeNull()
+    expect(window.localStorage.getItem('ui.legacyInspector')).toBeNull()
   })
 
   it('scène sans inspecteur : « Qualités ▾ › Coûts » ouvre le panneau Coûts flottant', () => {
@@ -460,33 +476,6 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(screen.queryByTestId('graph-inspector')).toBeNull()
   })
 
-  it("compteur : chaque passage en édition de nœud incrémente `ui.legacyInspectorOpens`", () => {
-    window.localStorage.clear()
-    useUiLayoutStore.getState().setLegacyInspector(true)
-    useGraphStore.getState().resetGraph()
-    const node = (id: string) => ({
-      id,
-      type: 'dialogueNode',
-      position: { x: 0, y: 0 },
-      data: { id, speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Oui.' }] },
-    })
-    useGraphStore.setState({ nodes: [node('START'), node('node-2')] })
-    mountGraphEditor({ mode: 'scene' })
-    const openEditor = () =>
-      fireEvent.click(within(screen.getByTestId('graph-inspector')).getAllByRole('button', { name: 'éditer' })[0])
-    act(() => useGraphStore.setState({ selectedNodeId: 'START' }))
-    openEditor()
-    const stored = JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')
-    expect(stored?.count).toBe(1)
-    expect(typeof stored?.lastOpenedAt).toBe('string')
-    act(() => useGraphStore.setState({ selectedNodeId: 'node-2' }))
-    openEditor()
-    expect(JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? 'null')?.count).toBe(2)
-    act(() => {
-      useGraphStore.setState({ selectedNodeId: null })
-    })
-  })
-
   it('scène : une demande d’édition va au champ de la carte, pas au formulaire de l’inspecteur (18.5b)', () => {
     window.localStorage.clear()
     useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer' } as never, isAuthenticated: true })
@@ -510,7 +499,6 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
     // jsdom ne mesure pas les nœuds : React Flow les garde en `visibility: hidden`, sans nom calculé.
     expect(document.querySelector('textarea[aria-label="Réplique de Grish"]')).toHaveFocus()
-    expect(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)).toBeNull()
     act(() => {
       useGraphStore.setState({ selectedNodeId: null })
     })
@@ -580,13 +568,13 @@ describe('GraphEditor — mode scène (20.5)', () => {
     expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
     expect(screen.queryByTestId('graph-inspector')).toBeNull()
     expect(screen.queryByTestId('graph-inspector-node-editor')).toBeNull()
-    expect(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)).toBeNull()
     act(() => {
       useGraphStore.setState({ selectedNodeId: null })
     })
   })
 
-  it('hors scène : la demande d’édition ouvre toujours le formulaire', () => {
+  it('hors scène, réglage affiché : la demande d’édition ouvre toujours le formulaire', () => {
+    useUiLayoutStore.getState().setLegacyInspector(true)
     useGraphStore.setState({
       nodes: [
         {
@@ -604,18 +592,6 @@ describe('GraphEditor — mode scène (20.5)', () => {
     })
     expect(screen.getByTestId('graph-inspector-node-editor')).toBeInTheDocument()
     expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
-    act(() => {
-      useGraphStore.setState({ selectedNodeId: null })
-    })
-  })
-
-  it('drapeau faux : une demande d’édition dans la scène ne compte pas (inspecteur absent)', () => {
-    mountGraphEditor({ mode: 'scene' })
-    act(() => {
-      useGraphViewStore.setState({ nodeEditRequest: 'START' })
-      useGraphStore.setState({ selectedNodeId: 'START' })
-    })
-    expect(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)).toBeNull()
     act(() => {
       useGraphStore.setState({ selectedNodeId: null })
     })

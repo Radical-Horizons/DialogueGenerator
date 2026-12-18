@@ -81,6 +81,9 @@ export interface GraphToolbarMenuItemsParams {
   showFlowSimulationPanel: boolean
   setShowGameSystemsIntegrationPanel: (next: boolean | ((v: boolean) => boolean)) => void
   showGameSystemsIntegrationPanel: boolean
+  /** Fenêtre « Règles de contexte » (story 20.15) ; absente, l'entrée n'est pas proposée. */
+  setShowContextRulesModal?: (next: boolean | ((v: boolean) => boolean)) => void
+  showContextRulesModal?: boolean
   setShowValidationToolsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   setShowQualityLlmPanel: (next: boolean | ((v: boolean) => boolean)) => void
   showQualityLlmPanel: boolean
@@ -140,6 +143,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     showFlowSimulationPanel,
     setShowGameSystemsIntegrationPanel,
     showGameSystemsIntegrationPanel,
+    setShowContextRulesModal,
+    showContextRulesModal = false,
     setShowValidationToolsDropdown,
     setShowQualityLlmPanel,
     showQualityLlmPanel,
@@ -257,6 +262,20 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         active: showGameSystemsIntegrationPanel,
         run: () => setShowGameSystemsIntegrationPanel((v) => !v),
       },
+      ...(setShowContextRulesModal
+        ? [
+            {
+              id: 'context-rules',
+              label: 'Règles de contexte',
+              testId: 'btn-context-rules',
+              title: 'Règles de sélection du contexte GDD (fenêtre)',
+              // L'éditeur écrit les règles : jamais pour l'invité (lecture seule).
+              enabled: canEditGraph,
+              active: showContextRulesModal,
+              run: () => setShowContextRulesModal(true),
+            },
+          ]
+        : []),
     ],
     [
       addNode,
@@ -272,8 +291,10 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       setSelectedNode,
       setShowFiltersPanel,
       setShowFlowSimulationPanel,
+      setShowContextRulesModal,
       setShowGameSystemsIntegrationPanel,
       setShowJumpToNodeModal,
+      showContextRulesModal,
       showFlowSimulationPanel,
       showGameSystemsIntegrationPanel,
     ]
@@ -284,7 +305,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     return allActionDescriptors
       .filter((action) => action.id !== 'export-image')
       .map((action) =>
-        action.id === 'export-unity' || !revealCanvas
+        // Export Unity et Règles de contexte ne regardent pas le canvas : rien à montrer.
+        action.id === 'export-unity' || action.id === 'context-rules' || !revealCanvas
           ? action
           : {
               ...action,

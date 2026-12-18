@@ -262,6 +262,11 @@ technique (popovers de 20.9), puis passe à **faux** avec 20.9 — sinon un aute
 entre 20.5 et 18.5b. Le retrait définitif (story 20.15) n'a lieu qu'après un mois d'usage avec un compteur à zéro, ou
 sur décision de l'auteur.
 
+**État après 20.15 (décision de l'auteur, 2026-12-18)** : le panneau et l'onglet Éditer sont masqués par défaut,
+partout ; le drapeau devient le réglage « Ancien éditeur » de Réglages › Apparence (Masqué / Affiché, `localStorage`
+`ui.legacyInspector`, sur ce poste, jamais au compte). Masqué, `/?section=edition|graph` mène à la scène. Le compteur
+d'ouvertures est retiré ; les composants restent, derrière le réglage.
+
 **Un seul écrivain du texte** (constat B2 du contrôle de readiness, garantie qui remplace la story 18.3) : chaque champ
 de `NodeEditorPanel` passe en lecture seule, et son flush ne l'écrit plus, quand son champ in-situ entre en service —
 `line` (18.5b), `choices[].text` (18.6), `speaker` et `title` (18.7) ; un test de régression couvre les scénarios A,

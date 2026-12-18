@@ -9,7 +9,7 @@
  */
 import { test, expect, type APIRequestContext } from '@playwright/test'
 
-import { openApp, openGraphSection } from './helpers'
+import { openGraphSection } from './helpers'
 
 test.describe('Graph Cycle Validation (Story 0.6)', () => {
   /**
@@ -239,7 +239,6 @@ test.describe('Graph Cycle Validation (Story 0.6)', () => {
   // Note: Les tests suivants nécessitent une intégration complète avec l'UI
   test.describe('UI (placeholders)', () => {
     test.beforeEach(async ({ page }) => {
-      await openApp(page)
       await openGraphSection(page)
     })
 

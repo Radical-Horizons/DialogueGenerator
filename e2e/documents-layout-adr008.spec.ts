@@ -13,8 +13,8 @@ import {
   centerOf,
   dragPortTo,
   gotoSceneGraphAndWaitForDocument,
-  openApp,
   openDashboardGraphTabAndSelectDocument,
+  openLegacyDashboard,
   openNodeEditor,
   sceneCardOf,
   seedCardPositions,
@@ -203,14 +203,15 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     expect(persistedStart).not.toHaveProperty('title')
   })
 
-  // ── Task 2.1 bis : lecture seule du panneau de `/` (retrait en 20.15) ───
+  // ── Task 2.1 bis : lecture seule du panneau (réglage « Ancien éditeur », 20.15) ───
   test('section Graphe de `/` : influence écrite dans le panneau, relue par GET ; réplique, locuteur, titre et réponses en lecture seule', async ({
     page,
     request,
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedFixture(request, fixtureId)
-    await openApp(page)
+    // Surface historique : réglage « Ancien éditeur » affiché (story 20.15).
+    await openLegacyDashboard(page, 'graph')
     await openDashboardGraphTabAndSelectDocument(page, fixtureId)
     await expect(page.locator('[data-testid="graph-node-content"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
 

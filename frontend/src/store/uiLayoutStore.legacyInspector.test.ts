@@ -1,14 +1,10 @@
 /**
- * Story 20.5, lot D — drapeau `legacyInspector` et compteur d'ouvertures de l'édition de nœud ;
- * éteint par défaut depuis 20.9 lot C.
+ * Story 20.15 — réglage « Ancien éditeur » (`legacyInspector`, `ui.legacyInspector`) : masqué
+ * par défaut, sur ce poste seulement ; le compteur d'ouvertures (20.5 lot D) est retiré.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  LEGACY_INSPECTOR_OPENS_STORAGE_KEY,
-  LEGACY_INSPECTOR_STORAGE_KEY,
-  readLegacyInspectorOpens,
-  useUiLayoutStore,
-} from './uiLayoutStore'
+import * as uiLayoutModule from './uiLayoutStore'
+import { LEGACY_INSPECTOR_STORAGE_KEY, useUiLayoutStore } from './uiLayoutStore'
 
 async function freshStore() {
   vi.resetModules()
@@ -16,7 +12,7 @@ async function freshStore() {
   return mod.useUiLayoutStore
 }
 
-describe('uiLayoutStore — legacyInspector (20.5, lot D)', () => {
+describe('uiLayoutStore — réglage « Ancien éditeur » (20.15)', () => {
   beforeEach(() => {
     window.localStorage.clear()
   })
@@ -25,7 +21,7 @@ describe('uiLayoutStore — legacyInspector (20.5, lot D)', () => {
     window.localStorage.clear()
   })
 
-  it('faux par défaut (20.9 lot C)', async () => {
+  it('R9-1 : masqué par défaut, rien en stockage', async () => {
     const store = await freshStore()
     expect(store.getState().legacyInspector).toBe(false)
   })
@@ -36,7 +32,7 @@ describe('uiLayoutStore — legacyInspector (20.5, lot D)', () => {
     expect(store.getState().legacyInspector).toBe(true)
   })
 
-  it.each(['0', 'true', 'oui', ''])("toute autre valeur (%j) le laisse éteint", async (value) => {
+  it.each(['0', 'true', 'oui', ''])("R6-1 : toute autre valeur (%j) vaut masqué", async (value) => {
     window.localStorage.setItem(LEGACY_INSPECTOR_STORAGE_KEY, value)
     const store = await freshStore()
     expect(store.getState().legacyInspector).toBe(false)
@@ -59,30 +55,22 @@ describe('uiLayoutStore — legacyInspector (20.5, lot D)', () => {
     expect(useUiLayoutStore.getState().legacyInspector).toBe(false)
   })
 
-  it('compteur : count + 1 et lastOpenedAt en ISO', () => {
-    expect(readLegacyInspectorOpens()).toEqual({ count: 0, lastOpenedAt: null })
-    useUiLayoutStore.getState().recordLegacyInspectorOpen()
-    useUiLayoutStore.getState().recordLegacyInspectorOpen()
-    const stored = JSON.parse(window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY) ?? '{}')
-    expect(stored.count).toBe(2)
-    expect(new Date(stored.lastOpenedAt).toISOString()).toBe(stored.lastOpenedAt)
-  })
-
-  it('compteur corrompu : repart de zéro', () => {
-    window.localStorage.setItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY, '{pas du json')
-    useUiLayoutStore.getState().recordLegacyInspectorOpen()
-    expect(readLegacyInspectorOpens()?.count).toBe(1)
-  })
-
-  it('stockage indisponible : aucune erreur', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('SecurityError')
-    })
+  it("R9-3 / R9-4 : stockage refusé, le réglage vaut pour la session", () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError')
     })
-    expect(() => useUiLayoutStore.getState().recordLegacyInspectorOpen()).not.toThrow()
-    vi.mocked(Storage.prototype.getItem).mockReturnValue(null)
-    expect(() => useUiLayoutStore.getState().recordLegacyInspectorOpen()).not.toThrow()
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('SecurityError')
+    })
+    expect(() => useUiLayoutStore.getState().setLegacyInspector(true)).not.toThrow()
+    expect(useUiLayoutStore.getState().legacyInspector).toBe(true)
+    expect(() => useUiLayoutStore.getState().setLegacyInspector(false)).not.toThrow()
+    expect(useUiLayoutStore.getState().legacyInspector).toBe(false)
+  })
+
+  it("le compteur d'ouvertures est retiré (plus d'usage)", () => {
+    expect(uiLayoutModule).not.toHaveProperty('readLegacyInspectorOpens')
+    expect(uiLayoutModule).not.toHaveProperty('LEGACY_INSPECTOR_OPENS_STORAGE_KEY')
+    expect(useUiLayoutStore.getState()).not.toHaveProperty('recordLegacyInspectorOpen')
   })
 })

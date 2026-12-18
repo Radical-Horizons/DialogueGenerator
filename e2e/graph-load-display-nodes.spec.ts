@@ -39,7 +39,7 @@ test.describe('Graph load – affichage des nœuds', { tag: '@smoke' }, () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.apiMedium)
 
   const login = async (page: Page) => {
-    await page.goto('/?section=edition')
+    await page.goto('/scene')
     const onLogin = await page.getByRole('heading', { name: /connexion/i }).isVisible({ timeout: E2E_MS.control }).catch(() => false)
     if (onLogin) {
       await page.getByLabel(/nom d'utilisateur/i).fill('admin')
@@ -66,7 +66,7 @@ test.describe('Graph load – affichage des nœuds', { tag: '@smoke' }, () => {
 
   test('ouvrir un dialogue et vérifier que les nœuds du graphe s\'affichent', async ({ page, request }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
-    await page.goto('/?section=edition')
+    await page.goto('/scene')
     await login(page)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)
@@ -84,7 +84,7 @@ test.describe('Graph load – affichage des nœuds', { tag: '@smoke' }, () => {
     request,
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
-    await page.goto('/?section=edition')
+    await page.goto('/scene')
     await login(page)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)

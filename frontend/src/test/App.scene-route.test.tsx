@@ -3,6 +3,7 @@
  * `/` reste inchangé. Story 20.7, lot B : `/graph-editor(/:id)` redirige vers la scène.
  * Story 20.26, lot C : `/unity-dialogues` redirige vers l'Accueil des scènes.
  * Story 20.11, lot D : `/` sans section (l'ancienne page Générer) mène à la scène.
+ * Story 20.15 : les sections Éditer et Graphe aussi, sauf réglage « Ancien éditeur » affiché.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
@@ -71,6 +72,7 @@ describe('Route /scene', () => {
   beforeEach(() => {
     initialize.mockClear()
     useGraphStore.getState().resetGraph()
+    useUiLayoutStore.setState({ legacyInspector: false })
   })
 
   it('monte l’enveloppe de la scène, hors du layout principal', async () => {
@@ -179,7 +181,29 @@ describe('Route /scene', () => {
     expect(window.location.search).toBe('?scene=plis&vue=script')
   })
 
-  it('`/?section=graph&dialogue=…` reste sur la section Graphe de `/`', async () => {
+  it('R9-1 : `/?section=edition&dialogue=…` → Script de la scène, sans entrée d’historique', async () => {
+    window.history.pushState({}, '', '/?section=edition&dialogue=forgeron.json')
+    const length = window.history.length
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(screen.queryByText('dashboard')).toBeNull()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('?scene=forgeron&vue=script')
+    expect(window.history.length).toBe(length)
+  })
+
+  it('R9-2 : `/?section=graph` sans dialogue → Accueil des scènes', async () => {
+    window.history.pushState({}, '', '/?section=graph')
+    const { default: App } = await import('../App')
+    render(<App />)
+    expect(await screen.findByText('scene-shell')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/scene')
+    expect(window.location.search).toBe('')
+  })
+
+  it('réglage affiché : `/?section=graph&dialogue=…` reste sur la section Graphe de `/`', async () => {
+    useUiLayoutStore.setState({ legacyInspector: true })
     useUiLayoutStore.getState().setCenterPanelTab('edition')
     window.history.pushState({}, '', '/?section=graph&dialogue=forgeron.json')
     const { default: App } = await import('../App')
@@ -191,7 +215,8 @@ describe('Route /scene', () => {
     expect(useUiLayoutStore.getState().centerPanelTab).toBe('graph')
   })
 
-  it('`/?section=edition` reste sur la section Éditer de `/`', async () => {
+  it('réglage affiché : `/?section=edition` reste sur la section Éditer de `/`', async () => {
+    useUiLayoutStore.setState({ legacyInspector: true })
     window.history.pushState({}, '', '/?section=edition')
     const { default: App } = await import('../App')
     render(<App />)

@@ -274,16 +274,18 @@ describe('GraphEditor — panneau vide sans dialogue (design system)', () => {
   })
 })
 
+// Inspecteur = réglage « Ancien éditeur » affiché (story 20.15), posé pour toute la suite.
 describe('GraphEditor — inspecteur du nœud sélectionné (2e)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockHasActiveDialogue = true
-    useUiLayoutStore.setState({ inspectorTab: 'node' })
+    useUiLayoutStore.setState({ inspectorTab: 'node', legacyInspector: true })
     graphStoreState.nodes = [{ id: 'n1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { line: '' } }]
     graphStoreState.selectedNodeId = 'n1'
   })
 
   afterEach(() => {
+    useUiLayoutStore.setState({ legacyInspector: false })
     mockHasActiveDialogue = false
     mockGraphView.nodeEditRequest = null
     graphStoreState.nodes = []
@@ -343,7 +345,8 @@ describe('GraphEditor — inspecteur du nœud sélectionné (2e)', () => {
     }
   })
 
-  it('en scène sans inspecteur (défaut, 20.9 lot C) : ni lecture ni formulaire, la demande reste au champ de la carte', () => {
+  it('en scène sans inspecteur (réglage masqué, défaut) : ni lecture ni formulaire, la demande reste au champ de la carte', () => {
+    useUiLayoutStore.setState({ legacyInspector: false })
     mockGraphView.nodeEditRequest = 'n1'
     render(<GraphEditor mode="scene" />)
 

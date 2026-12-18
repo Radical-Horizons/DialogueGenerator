@@ -1,10 +1,24 @@
 /**
  * Anciennes routes et leur place dans la scène (story 20.5, lot C ; README § « où va chaque
  * fonction »). Chaque redirection s'active avec la story qui livre sa cible (`/graph-editor` :
- * 20.7, routes de `App.tsx` ; `/` sans section : 20.11, `DashboardRoute`). D'ici là, chaque écran
- * porte un lien « OUVRIR DANS LA SCÈNE » ou « SCÈNES ».
+ * 20.7, routes de `App.tsx` ; `/` sans section : 20.11, `DashboardRoute`). Les sections Éditer et
+ * Graphe de `/` (20.15, `DashboardRoute`) redirigent sauf ancien éditeur affiché (réglage
+ * « Ancien éditeur » de Réglages › Apparence).
  */
 import { SCENE_PATH, buildSceneHref, type SceneView } from './sceneRoute'
+
+/**
+ * Arbre d'un essai A/B (Profils › Templates) : chargé depuis son JSON sous l'id
+ * `ab-<essai>-<génération>`, ce n'est pas une scène. `/?section=graph&ab=1` le garde dans la
+ * section Graphe de `/` tant qu'il est le document chargé, réglage « Ancien éditeur » masqué
+ * compris (story 20.15).
+ */
+export const AB_TREE_DOCUMENT_PREFIX = 'ab-'
+export const AB_TREE_URL_PARAM = 'ab'
+
+export function isAbTreeDocument(id: string | null | undefined): boolean {
+  return Boolean(id?.startsWith(AB_TREE_DOCUMENT_PREFIX))
+}
 
 export type LegacySceneTarget = { kind: 'view'; view: SceneView } | { kind: 'home' }
 
@@ -31,7 +45,13 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
     route: '/?section=edition (onglet Éditer)',
     target: { kind: 'view', view: 'script' },
     redirectStory: '20.15',
-    redirectActive: false,
+    redirectActive: true,
+  },
+  {
+    route: '/?section=graph (onglet Graphe)',
+    target: { kind: 'view', view: 'graphe' },
+    redirectStory: '20.15',
+    redirectActive: true,
   },
   { route: '/unity-dialogues', target: { kind: 'home' }, redirectStory: '20.26', redirectActive: true },
 ]

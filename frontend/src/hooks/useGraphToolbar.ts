@@ -51,6 +51,9 @@ export interface UseGraphToolbarReturn {
   /** Story 9.4 — panneau preview scénario (variables / historique). */
   showGameSystemsIntegrationPanel: boolean
   setShowGameSystemsIntegrationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
+  /** Fenêtre « Règles de contexte » d'Actions ▾ (story 20.15), même éditeur que le tiroir Contexte. */
+  showContextRulesModal: boolean
+  setShowContextRulesModal: (v: boolean | ((prev: boolean) => boolean)) => void
   showSchemaValidationPanel: boolean
   schemaValidationLoading: boolean
   schemaValidationIsValid: boolean
@@ -175,6 +178,7 @@ export function useGraphToolbar(
   const [showContextDroppingPanel, setShowContextDroppingPanel] = useState(false)
   const [showFlowSimulationPanel, setShowFlowSimulationPanel] = useState(false)
   const [showGameSystemsIntegrationPanel, setShowGameSystemsIntegrationPanel] = useState(false)
+  const [showContextRulesModal, setShowContextRulesModal] = useState(false)
   const [showSchemaValidationPanel, setShowSchemaValidationPanel] = useState(false)
   const [schemaValidationLoading, setSchemaValidationLoading] = useState(false)
   const [schemaValidationIsValid, setSchemaValidationIsValid] = useState(false)
@@ -572,6 +576,8 @@ export function useGraphToolbar(
     setShowFlowSimulationPanel,
     showGameSystemsIntegrationPanel,
     setShowGameSystemsIntegrationPanel,
+    showContextRulesModal,
+    setShowContextRulesModal,
     showSchemaValidationPanel,
     schemaValidationLoading,
     schemaValidationIsValid,

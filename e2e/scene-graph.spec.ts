@@ -17,7 +17,7 @@
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { enableLegacyEditor, seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -186,7 +186,9 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       .toEqual(moved)
     expect((await serverLayout(request, id)).nodes).toMatchObject(topToBottom)
 
-    // Même dialogue hors scène (section Graphe de `/`) : graphe historique, positions `nodes`.
+    // Même dialogue hors scène (section Graphe de `/`, réglage « Ancien éditeur » depuis 20.15) :
+    // graphe historique, positions `nodes`.
+    await enableLegacyEditor(page)
     await page.goto(`/?section=graph&dialogue=${encodeURIComponent(`${id}.json`)}`)
     await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
     await expect(page.locator('[data-card="text"]')).toHaveCount(0)

@@ -3,10 +3,11 @@
  * logo — plus au-dessus de la colonne de lecture. Cette suite couvre ce que
  * `Dashboard.test.tsx` ne peut plus vérifier depuis qu'elle a changé de maison :
  * les sections Éditer et Graphe sont atteignables, et un clic change bien de section.
- * La page Générer n'y est plus (story 20.11, lot D) : on génère dans la scène.
+ * La page Générer n'y est plus (story 20.11, lot D) : on génère dans la scène. Depuis la story
+ * 20.15, Éditer et Graphe n'y sont qu'avec le réglage « Ancien éditeur ».
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Header } from './Header'
@@ -29,7 +30,12 @@ function renderHeader() {
 }
 
 describe('Header — navigation de sections (écran 1c)', () => {
+  afterEach(() => {
+    useUiLayoutStore.getState().setLegacyInspector(false)
+  })
+
   beforeEach(() => {
+    useUiLayoutStore.setState({ legacyInspector: true })
     useUiLayoutStore.getState().setCenterPanelTab('edition')
     useUiLayoutStore.getState().setWritingMode(false)
     mockUseAuthStore.mockReturnValue({
@@ -49,6 +55,17 @@ describe('Header — navigation de sections (écran 1c)', () => {
     ])
     expect(screen.queryByTestId('header-section-generation')).toBeNull()
     expect(screen.queryByText('Générer')).toBeNull()
+  })
+
+  it('R9-1 / R9-4 : réglage masqué, ni Éditer ni Graphe ; il disparaît sans rechargement', () => {
+    useUiLayoutStore.setState({ legacyInspector: false })
+    renderHeader()
+    expect(screen.queryByTestId('header-section-nav')).toBeNull()
+
+    act(() => useUiLayoutStore.getState().setLegacyInspector(true))
+    expect(screen.getByTestId('header-section-nav')).toBeInTheDocument()
+    act(() => useUiLayoutStore.getState().setLegacyInspector(false))
+    expect(screen.queryByTestId('header-section-nav')).toBeNull()
   })
 
   it('ni minuteur de génération ni « Réinitialiser » (emplacement et ALT+N dans la scène)', () => {

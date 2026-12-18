@@ -64,7 +64,8 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
   test.describe.configure({ mode: 'serial' })
 
   const login = async (page: Page) => {
-    await page.goto('/?section=edition')
+    // Les sections de `/` mènent à la scène sans l'ancien éditeur (story 20.15) : on y va droit.
+    await page.goto('/scene')
     const loginHeading = page.getByRole('heading', { name: /connexion/i })
     const isLoginPage = await loginHeading.isVisible({ timeout: E2E_MS.graphField }).catch(() => false)
     if (isLoginPage) {

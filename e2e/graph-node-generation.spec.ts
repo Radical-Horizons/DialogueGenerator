@@ -155,7 +155,7 @@ async function mockGenerateNode(page: Page): Promise<GenerateNodeCall[]> {
 }
 
 async function loginIfNeeded(page: Page): Promise<void> {
-  await page.goto('/?section=edition')
+  await page.goto('/scene')
   const onLogin = await page
     .getByRole('heading', { name: /connexion/i })
     .isVisible({ timeout: E2E_MS.probe })
@@ -292,7 +292,10 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
     }
   }
 
-  /** Section Graphe de `/` : dialogue ouvert, nœuds dans le canvas. */
+  /**
+   * Section Graphe de `/` (réglage « Ancien éditeur » posé par le helper, story 20.15) : dialogue
+   * ouvert, nœuds dans le canvas.
+   */
   async function openGraphSection(page: Page): Promise<void> {
     await loginIfNeeded(page)
     await openDashboardGraphTabAndSelectDocument(page, fixtureId)

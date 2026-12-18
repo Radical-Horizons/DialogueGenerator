@@ -15,8 +15,8 @@ import {
   entryPortOf,
   gotoSceneGraphAndWaitForDocument,
   nextPortOf,
-  openApp,
   openDashboardGraphTabAndSelectDocument,
+  openLegacyDashboard,
   openNodeEditor,
   sceneCardOf,
   seedCardPositions,
@@ -160,7 +160,8 @@ test.describe('Graph — suite d’une réplique sans réponse', () => {
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, PANEL_FIXTURE_DOC)
-    await openApp(page)
+    // Surface historique : réglage « Ancien éditeur » affiché (story 20.15).
+    await openLegacyDashboard(page, 'graph')
     await openDashboardGraphTabAndSelectDocument(page, fixtureId)
 
     const canvasNodes = page.locator('[data-testid="graph-editor"] .react-flow__viewport .react-flow__node')

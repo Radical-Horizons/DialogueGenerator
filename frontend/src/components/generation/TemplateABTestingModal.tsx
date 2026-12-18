@@ -43,6 +43,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsGuest } from '../../store/authSelectors'
+import { AB_TREE_DOCUMENT_PREFIX } from '../scene/shell/legacyRoutes'
 
 export interface TemplateABTestingModalProps {
   isOpen: boolean
@@ -253,7 +254,7 @@ export function TemplateABTestingModal({
         .getState()
         .loadDialogueFromRawJson(
           JSON.stringify(generation.document),
-          `ab-${result?.testId ?? 'test'}-${generation.id}`,
+          `${AB_TREE_DOCUMENT_PREFIX}${result?.testId ?? 'test'}-${generation.id}`,
         )
       useUiLayoutStore.getState().setCenterPanelTab('graph')
       onClose()

@@ -1,9 +1,13 @@
 import { test, expect } from '@playwright/test'
 
+import { enableLegacyEditor } from './helpers'
 import { E2E_MS } from './timeouts'
 
+// Colonne Contexte de la section Éditer : surface historique, derrière le réglage « Ancien
+// éditeur » depuis la story 20.15.
 test.describe('Sélecteur de contexte', () => {
   test.beforeEach(async ({ page }) => {
+    await enableLegacyEditor(page)
     await page.goto('/?section=edition')
   })
 
