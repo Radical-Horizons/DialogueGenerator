@@ -2,6 +2,8 @@
  * En-tête 48 px d'une scène ouverte (boards `Main` et `Graphe`) : marque, fil d'Ariane,
  * recherche qui ouvre la palette, pastille de compte. Lot D : bouton « Classeur » en tête sous
  * 1024 px (tiroir), qui prend la place de la marque ; sous 768 px, la recherche se réduit à une icône.
+ * Scène ouverte au téléphone (story 20.18 lot A, board `Mobile`) : ‹ vers l'Accueil, titre en serif,
+ * recherche et ⋯ « Plus d'actions », qui ouvre le classeur ; tous à 44 × 44.
  */
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
@@ -31,6 +33,88 @@ export interface SceneHeaderProps {
   compact?: boolean
   /** Mode Focus (story 20.16) : l'en-tête reste là, atténué à 0,4. */
   dimmed?: boolean
+  /** Une scène est ouverte : au téléphone, l'en-tête du board `Mobile`. */
+  sceneOpen?: boolean
+}
+
+/** En-tête d'une scène ouverte au téléphone (board `Mobile`) : 52 px, cibles de 44. */
+function PhoneSceneHeader({
+  sceneTitle,
+  onOpenBinder,
+  binderOpen,
+  binderButtonRef,
+}: Pick<SceneHeaderProps, 'sceneTitle' | 'onOpenBinder' | 'binderOpen' | 'binderButtonRef'>) {
+  const square = {
+    width: SCENE_TOUCH_TARGET_PX,
+    height: SCENE_TOUCH_TARGET_PX,
+    flex: 'none',
+    boxSizing: 'border-box' as const,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 0,
+    border: 'none',
+    borderRadius: redesignRadius.control,
+    background: 'transparent',
+    color: redesignText.body,
+    textDecoration: 'none',
+    cursor: 'pointer',
+  }
+  return (
+    <header
+      data-testid="scene-header"
+      data-phone="true"
+      style={{
+        height: 52,
+        flex: 'none',
+        boxSizing: 'border-box',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        padding: '0 4px',
+      }}
+    >
+      <Link to={SCENE_PATH} aria-label="Toutes les scènes" data-testid="scene-header-home" style={{ ...square, fontSize: '22px' }}>
+        <span aria-hidden="true">‹</span>
+      </Link>
+      <span
+        data-testid="scene-breadcrumb-title"
+        aria-current="page"
+        style={{
+          flex: 1,
+          minWidth: 0,
+          fontFamily: redesignFont.serif,
+          fontSize: '19px',
+          lineHeight: 1.1,
+          color: redesignText.strong,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {sceneTitle}
+      </span>
+      <SceneSearchButton compact />
+      {onOpenBinder && (
+        <button
+          ref={binderButtonRef}
+          type="button"
+          data-testid="scene-header-binder"
+          aria-label="Plus d'actions"
+          aria-expanded={binderOpen}
+          aria-haspopup="dialog"
+          onClick={onOpenBinder}
+          style={{
+            ...square,
+            fontSize: '18px',
+            background: binderOpen ? redesignSurface.nodeHeader : 'transparent',
+          }}
+        >
+          <span aria-hidden="true">⋯</span>
+        </button>
+      )}
+    </header>
+  )
 }
 
 function SearchIcon() {
@@ -121,7 +205,18 @@ export function SceneHeader({
   binderButtonRef,
   compact = false,
   dimmed = false,
+  sceneOpen = false,
 }: SceneHeaderProps) {
+  if (compact && sceneOpen) {
+    return (
+      <PhoneSceneHeader
+        sceneTitle={sceneTitle}
+        onOpenBinder={onOpenBinder}
+        binderOpen={binderOpen}
+        binderButtonRef={binderButtonRef}
+      />
+    )
+  }
   // Sous 1024 px, le bouton « Classeur » prend la place : la marque s'efface, le fil se raccourcit.
   const shortCrumb = Boolean(onOpenBinder)
   return (

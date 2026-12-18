@@ -6,7 +6,7 @@ import { useEffect, useMemo } from 'react'
 import { useLLMStore } from '../../../store/llmStore'
 import { MODEL_TIER_DESCRIPTIONS } from '../../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../../theme/redesignTokens'
-import { StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
+import { ShrinkableLabel, StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
 
 export const SCENE_MODEL_POPOVER_ID = 'scene-model-popover'
 
@@ -45,9 +45,10 @@ export function SceneModelPopover({ open, onToggle, onClose, compact = false }: 
       onClose={onClose}
       width={300}
       buttonTestId="scene-model-button"
+      shrinkable
       buttonContent={
         <>
-          {label}
+          <ShrinkableLabel>{label}</ShrinkableLabel>
           <span aria-hidden="true">{open ? '▾' : '▴'}</span>
         </>
       }

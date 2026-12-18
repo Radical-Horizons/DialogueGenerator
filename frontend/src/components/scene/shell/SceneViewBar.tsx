@@ -5,7 +5,10 @@
  * ÉDITER renvoie provisoirement à la section Éditer de `/` jusqu'à 20.15 (GÉNÉRER est parti
  * avec la page Générer, story 20.11 lot D : on génère dans la scène). Vue Script (story 20.16) :
  * A− / A+ (taille des répliques, réglage d'apparence) et « Focus CTRL+\ ».
+ * Au téléphone (story 20.18 lot A, board `Mobile`) : les onglets en grille de trois colonnes de
+ * 42 px, puis une rangée de 44 px pour ↶ ↷, Actions ▾, le fil et ÉDITER, qui défile seule.
  */
+import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import type { CSSProperties } from 'react'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../../../utils/appearance'
@@ -137,7 +140,7 @@ export interface SceneViewBarProps {
   toolsSlotRef?: (element: HTMLDivElement | null) => void
   editHref: string
   onOpenEdit: () => void
-  /** Sous 768 px : marges réduites ; la barre défile seule si elle déborde. */
+  /** Sous 768 px : onglets en grille et rangée de commandes de 44 px qui défile (board `Mobile`). */
   compact?: boolean
   /** Vue Script : A− / A+ et Focus. */
   readingTools?: boolean
@@ -158,6 +161,19 @@ export function SceneViewBar({
   focusActive = false,
   onToggleFocus,
 }: SceneViewBarProps) {
+  if (compact) {
+    return (
+      <PhoneViewBar
+        view={view}
+        onSelectView={onSelectView}
+        actionsSlotRef={actionsSlotRef}
+        crumbSlotRef={crumbSlotRef}
+        toolsSlotRef={toolsSlotRef}
+        editHref={editHref}
+        onOpenEdit={onOpenEdit}
+      />
+    )
+  }
   return (
     <div
       data-testid="scene-view-bar"
@@ -168,10 +184,7 @@ export function SceneViewBar({
         display: 'flex',
         alignItems: 'center',
         gap: 14,
-        padding: compact ? '0 14px' : '0 40px',
-        // Défiler coupe aussi les menus ancrés (Actions ▾) : seulement là où la barre déborde.
-        overflowX: compact ? 'auto' : undefined,
-        overflowY: compact ? 'hidden' : undefined,
+        padding: '0 40px',
         borderTop: `1px solid ${redesignHairline.standard}`,
         borderBottom: `1px solid ${redesignHairline.standard}`,
       }}
@@ -221,17 +234,15 @@ export function SceneViewBar({
       <div
         ref={actionsSlotRef}
         data-testid="scene-view-bar-actions"
-        // Étroite : les commandes gardent leur largeur et c'est la barre qui défile. Large :
-        // l'emplacement prend la place libre, où la vue Graphe cale sa lentille à droite.
+        // L'emplacement prend la place libre, où la vue Graphe cale sa lentille à droite.
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 14,
           minWidth: 0,
-          flex: compact || view === 'jouer' ? 'none' : '1 1 auto',
+          flex: view === 'jouer' ? 'none' : '1 1 auto',
         }}
       />
-      {compact && <span style={{ flex: 1 }} />}
       {readingTools && onToggleFocus && <ReadingTools focusActive={focusActive} onToggleFocus={onToggleFocus} />}
       {toolsSlotRef && (
         <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
@@ -247,6 +258,117 @@ export function SceneViewBar({
       >
         ÉDITER
       </a>
+    </div>
+  )
+}
+
+/** Barre de vue au téléphone (board `Mobile`). */
+function PhoneViewBar({
+  view,
+  onSelectView,
+  actionsSlotRef,
+  crumbSlotRef,
+  toolsSlotRef,
+  editHref,
+  onOpenEdit,
+}: Pick<
+  SceneViewBarProps,
+  'view' | 'onSelectView' | 'actionsSlotRef' | 'crumbSlotRef' | 'toolsSlotRef' | 'editHref' | 'onOpenEdit'
+>) {
+  return (
+    <div
+      data-testid="scene-view-bar"
+      data-phone="true"
+      style={{ flex: 'none', display: 'flex', flexDirection: 'column', borderBottom: `1px solid ${redesignHairline.standard}` }}
+    >
+      <div style={{ padding: '9px 14px' }}>
+        <nav
+          aria-label="Vue de la scène"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr 1fr',
+            border: `1px solid ${redesignControl.border}`,
+            borderRadius: 6,
+            overflow: 'hidden',
+          }}
+        >
+          {SCENE_VIEW_TABS.map((tab, index) => {
+            const active = tab.id === view
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                aria-keyshortcuts={tab.shortcut}
+                onClick={() => onSelectView(tab.id)}
+                style={{
+                  ...tabBase,
+                  height: SCENE_TOUCH_TARGET_PX - 2,
+                  justifyContent: 'center',
+                  padding: 0,
+                  fontSize: '10.5px',
+                  borderLeft: index > 0 ? `1px solid ${redesignControl.border}` : 'none',
+                  background: active ? redesignSurface.nodeHeader : 'transparent',
+                  color: active ? redesignText.strong : redesignText.secondary,
+                  cursor: active ? 'default' : 'pointer',
+                }}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </nav>
+      </div>
+      <div
+        data-testid="scene-view-bar-row"
+        style={{
+          minHeight: SCENE_TOUCH_TARGET_PX,
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          padding: '0 14px',
+          // Défiler coupe aussi les menus ancrés (Actions ▾) : seulement cette rangée, qui déborde.
+          overflowX: 'auto',
+          overflowY: 'hidden',
+          borderTop: `1px solid ${redesignHairline.standard}`,
+        }}
+      >
+        <div
+          ref={actionsSlotRef}
+          data-testid="scene-view-bar-actions"
+          style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}
+        />
+        {crumbSlotRef && (
+          <div
+            ref={crumbSlotRef}
+            data-testid="scene-view-bar-crumb"
+            style={{ minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}
+          />
+        )}
+        {!crumbSlotRef && <span style={{ flex: 1 }} />}
+        {toolsSlotRef && (
+          <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
+        )}
+        <a
+          href={editHref}
+          onClick={(event) => {
+            event.preventDefault()
+            onOpenEdit()
+          }}
+          style={{
+            ...legacyLinkStyle,
+            minHeight: SCENE_TOUCH_TARGET_PX,
+            display: 'flex',
+            alignItems: 'center',
+            padding: '0 9px',
+            flex: 'none',
+          }}
+          title="Ouvrir ce dialogue dans l'écran Éditer"
+        >
+          ÉDITER
+        </a>
+      </div>
     </div>
   )
 }

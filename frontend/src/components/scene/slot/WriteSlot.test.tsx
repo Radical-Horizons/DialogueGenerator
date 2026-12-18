@@ -13,6 +13,7 @@ import { useWriteSlotStore, writeSlotKey, type WriteSlotGeneration, type WriteSl
 import { EMPTY_GENERATION_DRAFT } from '../../../api/graphGenerationJobs'
 import { estimateCost } from '../../../api/graph'
 import { getBudget } from '../../../api/costs'
+import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
 vi.mock('../../../api/costs', () => ({
   getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
@@ -357,5 +358,80 @@ describe('WriteSlot — première réplique d’une scène vide (story 20.11 lot
     renderSlot({ opening: true, target: OPENING, readOnly: true })
     expect(screen.queryByTestId('write-slot-generate')).toBeNull()
     expect(screen.queryByTestId('write-slot-instructions')).toBeNull()
+  })
+})
+
+describe('WriteSlot au téléphone (story 20.18 lot A, board `Mobile`)', () => {
+  let viewport: ViewportMock
+  beforeEach(() => {
+    viewport = mockViewportWidth(375)
+    useWriteSlotStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({
+      documentId: SCENE,
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ choiceId: 'c0', text: 'Réparez.' }] },
+        },
+      ],
+    })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    useWriteSlotStore.setState(ACTIONS)
+    vi.restoreAllMocks()
+    vi.mocked(estimateCost).mockResolvedValue({
+      prompt_tokens: 12000,
+      completion_tokens: 500,
+      estimated_cost_eur: 0.05,
+      provider: 'openai',
+      model_id: 'gpt-6.2-sol',
+    } as never)
+    useWriteSlotStore.getState().reset()
+  })
+
+  it('« Générer la suite » pleine largeur de 44 px, l’estimation en € dedans, sans CTRL+↵ ; consigne et taper à 44', async () => {
+    const generate = stubAction('generate', vi.fn().mockResolvedValue(true))
+    renderSlot()
+    expect(screen.getByText('SUITE DE LA RÉPONSE 01 — À ÉCRIRE')).toBeInTheDocument()
+    expect(generateButton()).toHaveStyle({ width: '100%', minHeight: '44px' })
+    expect(generateButton()).not.toHaveTextContent('CTRL+↵')
+    expect(screen.queryByText('ou taper directement')).toBeNull()
+    expect(consigne()).toHaveStyle({ height: '44px' })
+    expect(screen.getByTestId('write-slot-type')).toHaveStyle({ minHeight: '44px' })
+    // L'estimation est dans le bouton, avant tout appel, sans modèle ni nombre d'options.
+    const estimate = await waitFor(() => {
+      const element = screen.getByTestId('write-slot-estimate')
+      expect(element).toHaveTextContent(/^≈ 12.500 TOKENS · ≈ 0,05.€$/)
+      return element
+    })
+    expect(generateButton()).toContainElement(estimate)
+    expect(generate).not.toHaveBeenCalled()
+    fireEvent.click(generateButton())
+    expect(generate).toHaveBeenCalledWith(TARGET, expect.anything())
+  })
+
+  it('estimation en échec : bouton actif, aucune ligne d’estimation', async () => {
+    vi.mocked(estimateCost).mockRejectedValue(new Error('hors service'))
+    renderSlot()
+    await waitFor(() => expect(estimateCost).toHaveBeenCalled())
+    await act(async () => {})
+    expect(generateButton()).toBeEnabled()
+    expect(screen.queryByTestId('write-slot-estimate')).toBeNull()
+  })
+
+  it('en écriture : Garder et Interrompre à 44 px, sans ÉCHAP ; repasser à 900 px rend le rendu de tablette', () => {
+    setGeneration({ status: 'streaming' })
+    renderSlot()
+    expect(screen.getByTestId('write-slot-keep')).toHaveStyle({ height: '44px' })
+    expect(screen.getByTestId('write-slot-interrupt')).toHaveStyle({ height: '44px' })
+    expect(screen.getByTestId('write-slot-interrupt')).not.toHaveTextContent('ÉCHAP')
+    act(() => viewport.setWidth(900))
+    expect(screen.getByTestId('write-slot-interrupt')).toHaveStyle({ height: '30px' })
+    expect(screen.getByTestId('write-slot-interrupt')).toHaveTextContent('ÉCHAP')
   })
 })

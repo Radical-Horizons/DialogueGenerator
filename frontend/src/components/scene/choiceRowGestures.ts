@@ -25,10 +25,13 @@ export function useRowReveal(enabled = true) {
   return { shown: enabled && (hovered || focused), rowProps }
 }
 
-/** Bouton « Supprimer la réponse NN » : 24 px ; chaque hôte ajoute sa place et son fond. */
-export const removeChoiceButtonStyle = (shown: boolean): CSSProperties => ({
-  width: 24,
-  height: 24,
+/**
+ * Bouton « Supprimer la réponse NN » : 24 px (44 au téléphone, story 20.18 lot A) ; chaque hôte
+ * ajoute sa place et son fond.
+ */
+export const removeChoiceButtonStyle = (shown: boolean, size = 24): CSSProperties => ({
+  width: size,
+  height: size,
   padding: 0,
   border: `1px solid ${redesignControl.border}`,
   borderRadius: redesignRadius.control,
@@ -42,9 +45,9 @@ export const removeChoiceButtonStyle = (shown: boolean): CSSProperties => ({
   pointerEvents: shown ? 'auto' : 'none',
 })
 
-/** « ■ Fin » : 24 px de haut comme le bouton de suppression, libellé mono ; chaque hôte le place. */
-export const intendedEndButtonStyle = (shown: boolean): CSSProperties => ({
-  ...removeChoiceButtonStyle(shown),
+/** « ■ Fin » : de la hauteur du bouton de suppression, libellé mono ; chaque hôte le place. */
+export const intendedEndButtonStyle = (shown: boolean, size = 24): CSSProperties => ({
+  ...removeChoiceButtonStyle(shown, size),
   width: 'auto',
   padding: '0 8px',
   fontFamily: redesignFont.mono,

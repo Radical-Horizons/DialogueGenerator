@@ -32,7 +32,8 @@ import ReactFlow, {
 import 'reactflow/dist/style.css'
 import { DialogueNode, TestNode, EndNode } from './nodes'
 import { TextCardNode } from './nodes/TextCardNode'
-import { TextCardCanvasHiddenContext } from './nodes/textCardCanvasContext'
+import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './nodes/textCardCanvasContext'
+import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
 import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
 import {
@@ -511,6 +512,11 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const toggleGraphMinimap = useUiLayoutStore((s) => s.toggleGraphMinimap)
   // Cartes de texte de la scène (story 20.7), posé par `GraphEditor mode="scene"`.
   const textCards = useUiLayoutStore((s) => s.textCards)
+  // Graphe d'une scène au téléphone (story 20.18 lot A, README § 12) : en lecture, comme un invité ;
+  // repassé à 768 px ou plus, il redevient éditable sans rechargement.
+  const phone = useScenePhone()
+  const canvasReadOnly = textCards && phone
+  const canvasLocked = isGuest || canvasReadOnly
   const zoomTierHandlers = useZoomTierMoveHandlers()
   const zoomTier = useGraphViewStore((s) => s.zoomTier)
   // Nœuds du document, pas ceux du canvas : répliques comptées sur la carte, jamais atteintes.
@@ -797,7 +803,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   }, [])
 
   const longPress = useGraphContextMenuLongPress({
-    enabled: coarsePointer,
+    enabled: coarsePointer && !canvasReadOnly,
     onNodeLongPress: (nodeId, x, y) => {
       suppressNextPaneClickRef.current = true
       openContextMenuAt(nodeId, x, y)
@@ -810,6 +816,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   const onNodeContextMenu = (event: React.MouseEvent, node: ReactFlowNode) => {
     event.preventDefault()
+    if (canvasReadOnly) return
     openContextMenuAt(node.id, event.clientX, event.clientY)
   }
 
@@ -817,8 +824,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   useEffect(() => {
     if (!contextMenuRequest) return
     useGraphViewStore.getState().closeContextMenu()
+    if (canvasReadOnly) return
     openContextMenuAt(contextMenuRequest.nodeId, contextMenuRequest.x, contextMenuRequest.y)
-  }, [contextMenuRequest, openContextMenuAt])
+  }, [contextMenuRequest, openContextMenuAt, canvasReadOnly])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -852,6 +860,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   const onPaneContextMenu = (event: React.MouseEvent) => {
     event.preventDefault()
+    if (canvasReadOnly) return
     openPaneContextMenuAt(event.clientX, event.clientY)
   }
 
@@ -1111,7 +1120,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     event.preventDefault()
     event.stopPropagation()
     if (event.repeat) return
-    enterTextCard(nodeId, !sceneReadOnly)
+    enterTextCard(nodeId, !sceneReadOnly && !canvasReadOnly)
   }
 
   /**
@@ -1155,6 +1164,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       <GraphCanvasInner hidden={hidden} />
       {textCards && <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />}
       <TextCardCanvasHiddenContext.Provider value={hidden}>
+      <TextCardCanvasReadOnlyContext.Provider value={canvasReadOnly}>
       <ReactFlow
         nodes={shownNodes}
         edges={edges}
@@ -1192,16 +1202,16 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         onNodeDragStop={onNodeDragStop}
         // À 0, React Flow lance le « drag » au mousedown : un simple clic poussait un snapshot.
         nodeDragThreshold={NODE_DRAG_THRESHOLD_PX}
-        nodesDraggable={!isGuest}
-        nodesConnectable={!isGuest}
+        nodesDraggable={!canvasLocked}
+        nodesConnectable={!canvasLocked}
         elementsSelectable
         // En scène, TAB ne va que de carte en carte (story 18.9, lot B) ; un lien reste cliquable.
         edgesFocusable={!textCards}
         multiSelectionKeyCode="Shift"
         // Masqué, le RETOUR ARRIÈRE de React Flow supprimerait la sélection sans qu'on la voie.
-        deleteKeyCode={hidden ? null : undefined}
-        selectionOnDrag={!isGuest}
-        autoPanOnNodeDrag={!isGuest}
+        deleteKeyCode={hidden || canvasReadOnly ? null : undefined}
+        selectionOnDrag={!canvasLocked}
+        autoPanOnNodeDrag={!canvasLocked}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         snapToGrid
@@ -1319,6 +1329,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           </>
         )}
       </ReactFlow>
+      </TextCardCanvasReadOnlyContext.Provider>
       </TextCardCanvasHiddenContext.Provider>
       {menu && (
         <NodeContextMenu
@@ -1326,7 +1337,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           onClose={() => setMenu(null)}
           onGenerateFromTestNode={handleGenerateFromTestNode}
           onRegenerate={
-            textCards && !isGuest && !sceneReadOnly
+            textCards && !canvasLocked && !sceneReadOnly
               ? (nodeId) => void useWriteSlotStore.getState().regenerate(nodeId)
               : undefined
           }

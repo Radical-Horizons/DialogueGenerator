@@ -21,6 +21,7 @@ import { useAuthStore } from '../store/authStore'
 import { LEGACY_INSPECTOR_OPENS_STORAGE_KEY, useUiLayoutStore } from '../store/uiLayoutStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { toastManager } from '../components/shared/Toast'
+import { mockViewportWidth } from '../test/mockViewportWidth'
 
 vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
   UnityDialogueList: () => <div data-testid="unity-dialogue-list" />,
@@ -263,6 +264,22 @@ describe('GraphEditor — mode scène (20.5)', () => {
       mountGraphEditor({ mode: 'scene' })
       act(() => useGraphViewStore.getState().requestWriteSlot('START'))
       expect(useWriteSlotStore.getState().graphSlot?.target).toMatchObject({ choiceIndex: 0, outcome: null })
+    })
+
+    it('téléphone (20.18 lot A) : ni emplacement de carte ni bascule vers le graphe en lecture, toast « rien à écrire »', () => {
+      const viewport = mockViewportWidth(375)
+      try {
+        const show = vi.spyOn(toastManager, 'show')
+        testedStart([{ choiceId: 'c1', text: 'Saluer' }])
+        mountGraphEditor({ mode: 'scene' })
+        const reveals = useGraphViewStore.getState().revealGraphRequests
+        act(() => useGraphViewStore.getState().requestWriteSlot('START', 0))
+        expect(useWriteSlotStore.getState().graphSlot).toBeNull()
+        expect(useGraphViewStore.getState().revealGraphRequests).toBe(reveals)
+        expect(show.mock.calls.map(([message]) => message)).toContain('Rien à écrire sur cette réplique')
+      } finally {
+        viewport.restore()
+      }
     })
 
     it('rien à écrire : toast, aucun emplacement', () => {

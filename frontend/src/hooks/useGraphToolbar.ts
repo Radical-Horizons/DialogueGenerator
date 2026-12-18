@@ -7,6 +7,8 @@ import type { RefObject } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
+import { useUiLayoutStore } from '../store/uiLayoutStore'
+import { useScenePhone } from '../components/scene/shell/useSceneBinderLayout'
 import { exportGraphToPNG, exportGraphToSVG } from '../utils/graphExport'
 import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../components/graph/graphToolbarConstants'
@@ -298,6 +300,9 @@ export function useGraphToolbar(
   }, [reactFlowInstance, activeDialogueFilename, toast])
 
   const PAN_DELTA = 50
+  // Graphe d'une scène au téléphone : en lecture (story 20.18 lot A), ni Suppr ni CTRL+G.
+  const phone = useScenePhone()
+  const cardsReadOnly = useUiLayoutStore((s) => s.textCards) && phone
 
   useKeyboardShortcuts(
     silencedWhen(canvasHidden, [
@@ -305,12 +310,13 @@ export function useGraphToolbar(
         key: GRAPH_SHORTCUT_KEYS.aiGeneration,
         handler: (e) => {
           e.preventDefault()
-          if (selectedNodeId && !isGraphLoading && !isLoadingDialogue && activeDialogueFilename) {
+          if (!cardsReadOnly && selectedNodeId && !isGraphLoading && !isLoadingDialogue && activeDialogueFilename) {
             useGraphViewStore.getState().requestWriteSlot(selectedNodeId)
           }
         },
         description: 'Ouvrir l’emplacement à écrire de la réplique',
-        enabled: !!selectedNodeId && !isGraphLoading && !isLoadingDialogue && !!activeDialogueFilename,
+        enabled:
+          !cardsReadOnly && !!selectedNodeId && !isGraphLoading && !isLoadingDialogue && !!activeDialogueFilename,
       },
       {
         key: GRAPH_SHORTCUT_KEYS.jumpToNode,
@@ -331,7 +337,7 @@ export function useGraphToolbar(
           }
         },
         description: 'Supprimer le nœud sélectionné',
-        enabled: () => !!useGraphStore.getState().selectedNodeId,
+        enabled: () => !cardsReadOnly && !!useGraphStore.getState().selectedNodeId,
       },
       {
         key: GRAPH_SHORTCUT_KEYS.search,
