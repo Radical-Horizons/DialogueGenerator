@@ -3,7 +3,7 @@ title: 'Ambiance — teinte de lieu, portraits, couvertures (20.20)'
 type: feature
 ticket: '20'
 created: '2026-12-18'
-status: in-progress
+status: done
 baseline_revision: '6b42ea057cbffa654d81327a6c9e865182dc1aa2'
 route: full
 route_source: auto
@@ -151,9 +151,10 @@ Board `docs/design/refonte-scene/Ambiance.dc.html`, écran `accueil` (l. 210–3
 - [x] `SceneHome.tsx` (+ `SceneHome.test.tsx` étendu : bascule et mémoire, grille de cartes avec mêmes gestes (ouvrir, case, menu), couverture par type, carte REPRENDRE teintée, Aucune sans couverture, Réduite sans requête d'image) -- vue Couvertures par défaut.
 - [x] `textCardAmbiance` + `TextCardNode.tsx` (+ `TextCardNode.test.tsx` : médaillon au palier `write` seulement, portrait en Pleine, initiales en Réduite, rien en Aucune ; hauteur d'en-tête inchangée) -- médaillon.
 - [x] `e2e/scene-ambiance.spec.ts` -- accueil : Couvertures par défaut, couverture illustrée d'une scène dont le lieu a une image déposée (PNG généré), bascule Liste mémorisée après rechargement ; graphe d'une scène au palier « écrire » : médaillon présent, absent au palier « situer ». Captures cadrées dans `tmp/`.
-- [x] `e2e/perf-document-load.spec.ts` -- mode `PERF_AMBIANCE=compare` ; mode écrit et typé ; **mesure à lancer par la session** (charge du poste consignée), effet > 5 % du p95 de chargement sans ambiance ⇒ l'effet est retiré.
+- [x] `e2e/perf-document-load.spec.ts` -- mode `PERF_AMBIANCE=compare` ; mode écrit et typé ; mesuré par la session le 2026-12-19 (`tmp/perf-20-2/run-2026-12-18T23-28-37-741Z`, 4 passages × 10 ouvertures, bras entrelacés, build de prod, Chrome headless GPU), effet > 5 % du p95 de chargement sans ambiance ⇒ l'effet est retiré.
 
 *Notes d'implémentation (lot C) :*
+- **Mesure NFR-P1 avec et sans ambiance** (scène de 500 répliques, fiche avec deux PNJ portraiturés) : médiane des p95, première ouverture 3 403 ms (Aucune, plage 3 020–3 556) contre 3 425 ms (Pleine, 3 034–3 970), **+0,6 %** ; ouverture suivante 3 176 ms (2 752–3 545) contre 3 049 ms (2 714–3 478), **−4 %**. Les deux écarts sont sous 5 % et dans le bruit des bras : l'ambiance n'a aucun effet mesurable, rien n'est retiré. Charge du poste (des modèles IA tournent en parallèle) : passages 1–2 à 1–3 cœurs occupés, GPU libre ; passages 3–4 à 5–16 cœurs, GPU de 25 à 99 % (bras alternés, la charge pèse sur les deux). En absolu, sous cette charge, les p95 dépassent le seuil de 3 000 ms dans **les deux bras à égalité** : l'écart avec la mesure de référence de 20.2 tient au poste, pas à l'ambiance (comparaison relative imposée par le brief). Le résumé de ce passage a été produit avant le correctif du constat 2 (verdicts par bras « non mesuré ») ; les p95 par bras ci-dessus sont lus dans les résultats.
 - Le contexte du médaillon vit dans `textCardAmbianceContext.ts` (types, `TextCardAmbianceContext`, valeur vide), le fournisseur et `TextCardMedallion` dans `textCardAmbiance.tsx` : un module qui exporte un contexte et des composants casse le rafraîchissement à chaud (`react-refresh/only-export-components`). Locuteur hors fiche : ses initiales sur le fond relevé (`pastilleColors(null)`) ; filet `hairline.chip` autour de la pastille et du portrait.
 - Carte de l'accueil : les comptes (« n RÉPLIQUES ») sont à côté des visages sous `scene-home-counts`, le reste de la méta dessous sous `scene-home-meta` (board l. 290–302) ; `e2e/scene-home.spec.ts` suit. Titre de chaque ligne et carte sous `scene-home-title`. Case et menu posés sur la couverture (coins haut gauche et haut droit, 9 px). Citation de l'extrait en `text.row` (le `t.quote` du board n'a pas de token propre).
 - `SceneShell.test.tsx` (reprise de l'Accueil, 20.26) décrit la ligne REPRENDRE et les lignes de la Liste : ce bloc pose `view: 'liste'`.
@@ -242,6 +243,19 @@ Board `docs/design/refonte-scene/Ambiance.dc.html`, écran `accueil` (l. 210–3
 | 10 | Filigrane sous les commandes de la ligne de titre, contraste non vérifié | maybe-false (medium si vrai) | defer | Nuit lisible (capture) ; Papier non mesuré. Reporté dans `deferred-work.md` avec la mesure qui tranche. |
 | 11 | `normalize_entry_id` recopie `normalize_id` | low | patch | Deux normalisations d'une même clé divergeraient ; bâtie sur `normalize_id`. |
 | 12 | `guest_first_auth.md` : séparateur perdu dans la liste | low | patch | Correction directe d'un texte que ce diff a abîmé. |
+
+**Lot B, constat 10 repris par le lot C :** contraste mesuré (Playwright headless, deux images générées, Nuit et Papier) : les commandes de la ligne de titre tombaient à 1,54:1 sur le filigrane. Le filigrane s'arrête désormais avant elles ; libellés ≥ 5,08:1 (Nuit) et ≥ 5,37:1 (Papier). Entrée retirée de `deferred-work.md`.
+
+**Lot C, passe 1 (quick)** — high 0 · medium 2 · low 3 · false 1 · maybe-false 0 ; quatre entrées en patch, deux rejetées.
+
+| # | Constat | Verdict | Route | Preuve / action |
+|---|---------|---------|-------|-----------------|
+| 1 | Carte REPRENDRE encore teintée en Aucune (data-tint, libellé en accent, point teinté) | medium | patch | `sceneCover` garde `tint` en Aucune ; seul le fond passait par `washesOf`. R22-A4 (Aucune = board `Main`). Teinte affichée = celle des lavis ; test Aucune complété. |
+| 2 | Mode `PERF_AMBIANCE=compare` : verdicts NFR-P1 tous « non mesuré » | medium | patch | `summarize` lisait le groupe `-apres`, vide en comparaison. Verdicts calculés pour chaque bras. La règle du bruit (`withinNoise`) reste : le brief impose de ne pas conclure sur un écart dans le bruit. |
+| 3 | Apparence du compte admin changée avant le `try`/`finally` du bras | low | patch | Échec des contrôles GPU ou de la connexion ⇒ compte laissé sur l'apparence du bras. Écriture déplacée dans le `try` ; aucune restauration inventée si la lecture initiale échoue. |
+| 4 | Papier `ambiance.emptyCover` hors `paperContrast.test.ts`, anneau pointillé à 2,99:1 | low | patch | `#8a8477` sur `#ebe6da` = 2,99:1. `emptyCover` Papier passé à `#ede8dd` (3,04:1), paires ajoutées au test. |
+| 5 | Repli « portrait du premier PNJ » prend le premier PNJ illustré | false | rejet | La Code Map dit « premier PNJ de `cast` illustré » ; pendant le chargement, les initiales sont celles du PNJ du portrait (`initials: portrait.initials`) : aucune bascule de visage en Pleine. Réduite n'a pas d'image par définition. |
+| 6 | `TextCardAmbianceProvider` déduit la fiche même hors scène (`enabled` faux) | low | rejet | Seule la section Graphe de `/`, masquée par défaut (réglage « Ancien éditeur »), paie une déduction de fiche par modification ; le corriger demande un composant de plus pour ne pas remonter le sous-arbre React Flow. |
 
 ## Prior builds
 

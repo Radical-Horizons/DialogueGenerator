@@ -245,10 +245,15 @@ test.describe('Ambiance de la scène', () => {
     request,
   }) => {
     const placeId = randomBytes(16).toString('hex')
+    const npcId = randomBytes(16).toString('hex')
     const doc = {
       ...SCENE_DOC,
       title: `${TITLE} ${fixtureId}`,
-      scene: { ...SCENE_DOC.scene, place: { name: 'Caravane-atelier', entryId: placeId, tint: 'braise' } },
+      scene: {
+        ...SCENE_DOC.scene,
+        npcs: [{ name: "Grish T'vok", entryId: npcId }],
+        place: { name: 'Caravane-atelier', entryId: placeId, tint: 'braise' },
+      },
     }
     await seedDocumentWithRetry(request, API_BASE, fixtureId, doc)
     try {
@@ -261,6 +266,11 @@ test.describe('Ambiance de la scène', () => {
         multipart: { file: { name: 'lieu.png', mimeType: 'image/png', buffer: await generatedPng(page) } },
       })
       expect(uploaded.ok()).toBe(true)
+      // Portrait du PNJ : la couverture garde l'image du lieu (priorité), le médaillon du graphe le montre.
+      const portrait = await request.put(`${API_BASE}/api/v1/gdd-images/${npcId}`, {
+        multipart: { file: { name: 'pnj.png', mimeType: 'image/png', buffer: await generatedPng(page) } },
+      })
+      expect(portrait.ok()).toBe(true)
       await page.reload()
 
       await expect(home.getByRole('button', { name: 'COUVERTURES' })).toHaveAttribute('aria-pressed', 'true', {
@@ -289,10 +299,15 @@ test.describe('Ambiance de la scène', () => {
       // Graphe : médaillon du locuteur au palier « écrire », rien au palier « situer ».
       await page.goto(`/scene?scene=${encodeURIComponent(fixtureId)}&vue=graphe`)
       const opening = await showCardAtFullZoom(page, 'START')
-      const medallion = opening.getByTestId('text-card-medallion')
-      await expect(medallion).toHaveText('GT')
+      const medallion = opening.getByTestId('text-card-medallion-portrait')
+      await expect(medallion).toHaveJSProperty('naturalWidth', 192, { timeout: E2E_MS.ui })
       await expect(medallion).toHaveCSS('width', '20px')
-      await opening.locator('[data-testid="text-card-header"]').screenshot({ path: path.join(CAPTURES, '04-medaillon.png') })
+      const box = await opening.boundingBox()
+      expect(box).not.toBeNull()
+      await page.screenshot({
+        path: path.join(CAPTURES, '04-medaillon.png'),
+        clip: { x: box!.x - 12, y: box!.y - 12, width: Math.min(box!.width, 380) + 24, height: Math.min(box!.height, 120) + 24 },
+      })
       await page.evaluate(() => {
         const api = (window as unknown as {
           __graphViewStoreE2E?: {
@@ -303,10 +318,13 @@ test.describe('Ambiance de la scène', () => {
       })
       await expect(page.getByTestId('graph-zoom-level')).toContainText('SITUER', { timeout: E2E_MS.ui })
       await expect(sceneCardOf(page, 'START').getByTestId('text-card-medallion')).toHaveCount(0)
+      await expect(sceneCardOf(page, 'START').getByTestId('text-card-medallion-portrait')).toHaveCount(0)
     } finally {
-      const res = await request.delete(`${API_BASE}/api/v1/gdd-images/${placeId}`)
-      if (!res.ok() && res.status() !== 404) {
-        throw new Error(`Cleanup image DELETE failed ${res.status()}`)
+      for (const entryId of [placeId, npcId]) {
+        const res = await request.delete(`${API_BASE}/api/v1/gdd-images/${entryId}`)
+        if (!res.ok() && res.status() !== 404) {
+          throw new Error(`Cleanup image DELETE failed ${res.status()}`)
+        }
       }
     }
   })

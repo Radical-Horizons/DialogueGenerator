@@ -575,7 +575,7 @@ export const paperTokens = {
     cendreAccent: '#6a6257',
     cendreWash: '106, 98, 87',
     dashed: '#8a8477',
-    emptyCover: '#ebe6da',
+    emptyCover: '#ede8dd',
     coverFadeDown: 'linear-gradient(180deg, rgba(245, 242, 234, 0) 40%, rgba(245, 242, 234, 0.94) 100%)',
     coverFadeRight: 'linear-gradient(90deg, rgba(245, 242, 234, 0) 60%, rgba(245, 242, 234, 0.9) 100%)',
   },

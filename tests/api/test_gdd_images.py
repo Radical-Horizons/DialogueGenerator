@@ -104,7 +104,9 @@ def test_lecture_sans_image_404(client: TestClient, images: GddImageService) -> 
 def test_id_invalide_422(client: TestClient, images: GddImageService, writer: None, bad: str) -> None:
     """Un id hors UUID / 32 hex est refusé avant tout accès disque."""
     assert client.get(f"/api/v1/gdd-images/{bad}/portrait").status_code in (404, 422)
-    assert _upload(client, _png(), entry=bad).status_code in (404, 422)
+    # 405 : avec `frontend/dist` sur le poste, l'app monte le front statique sur `/`, qui reçoit le
+    # chemin normalisé (`..`) et refuse le PUT — refus lui aussi, sans accès au disque des images.
+    assert _upload(client, _png(), entry=bad).status_code in (404, 405, 422)
     assert client.get(f"/api/v1/gdd-images/{'z' * 32}/portrait").status_code == 422
 
 

@@ -278,6 +278,14 @@ describe('Papier — paires employées par l’interface', () => {
     }
   })
 
+  it('couverture vide de l’accueil (20.20 lot C) : anneau pointillé ≥ 3:1, libellé ≥ 4,5:1', () => {
+    expect(contrast(P.ambiance.dashed, P.ambiance.emptyCover)).toBeGreaterThanOrEqual(STROKE)
+    // Libellé de la couverture (`text.secondary`) et texte secondaire historique.
+    for (const color of [P.text.secondary, P.ui.textSecondary]) {
+      expect(contrast(color, P.ambiance.emptyCover), color).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
+
   it('rangées du panneau de validation : textes historiques ≥ 4,5:1, survol compris', () => {
     for (const background of [P.hairline.tint, P.hairline.tintStrong, P.hairline.tintHover, P.hairline.badge]) {
       for (const color of [P.ui.textPrimary, P.ui.textSecondary, P.ui.textTertiary]) {

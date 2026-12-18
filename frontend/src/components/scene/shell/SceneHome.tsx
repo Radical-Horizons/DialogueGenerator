@@ -355,6 +355,8 @@ function ResumeCard({
   const leftAt = formatSceneLeftAt(resume.at)
   const data = sceneCover(scene, { level: cover.level, index: cover.index })
   const washes = cover.washesOf(data.tint)
+  // Aucune : écran exact du board `Main`, ni point ni libellé teinté (les lavis sont nuls).
+  const tint = washes ? data.tint : null
   const none = data.kind === 'none'
   const excerpt = sceneExcerptView(scene.excerpt)
   const { counts, tallies } = sceneCardMeta(scene)
@@ -365,7 +367,7 @@ function ResumeCard({
       type="button"
       data-testid="scene-home-resume"
       data-view="couvertures"
-      data-tint={data.tint ?? undefined}
+      data-tint={tint ?? undefined}
       onClick={onResume}
       aria-keyshortcuts="Enter"
       style={{
@@ -404,17 +406,18 @@ function ResumeCard({
             fontFamily: redesignFont.mono,
             fontSize: '10px',
             letterSpacing: '0.12em',
-            color: data.tint ? tintAccent(data.tint) : redesignText.secondary,
+            color: tint ? tintAccent(tint) : redesignText.secondary,
             whiteSpace: 'nowrap',
           }}
         >
-          {data.tint && (
+          {tint && (
             <span
               aria-hidden="true"
-              style={{ width: 6, height: 6, flex: 'none', borderRadius: 99, background: tintAccent(data.tint) }}
+              data-testid="scene-home-resume-dot"
+              style={{ width: 6, height: 6, flex: 'none', borderRadius: 99, background: tintAccent(tint) }}
             />
           )}
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <span data-testid="scene-home-resume-label" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             REPRENDRE{place ? ` · ${place.toLocaleUpperCase('fr')}` : ''}
           </span>
           <span style={{ flex: 1 }} />

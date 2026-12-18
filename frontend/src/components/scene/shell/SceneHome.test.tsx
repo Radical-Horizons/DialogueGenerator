@@ -21,6 +21,7 @@ import { toastManager } from '../../shared/Toast'
 import { useGddImageStore } from '../../../store/gddImageStore'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
+import { redesignText } from '../../../theme/redesignTokens'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -1200,7 +1201,12 @@ describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
     expect(screen.queryByTestId('scene-cover')).toBeNull()
     expect(screen.getByTestId('scene-home-item')).toHaveStyle({ gridTemplateRows: 'auto' })
     expect(screen.getByTestId('scene-home').style.background).toBe('')
-    expect(screen.getByTestId('scene-home-resume')).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr)' })
+    const resume = screen.getByTestId('scene-home-resume')
+    expect(resume).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr)' })
+    // Écran du board `Main` : ni teinte, ni point, libellé en texte secondaire.
+    expect(resume).not.toHaveAttribute('data-tint')
+    expect(within(resume).queryByTestId('scene-home-resume-dot')).toBeNull()
+    expect(within(resume).getByTestId('scene-home-resume-label').parentElement?.style.color).toBe(redesignText.secondary)
     expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
   })
 
@@ -1211,6 +1217,7 @@ describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
     const card = screen.getByTestId('scene-home-resume')
     expect(card).toHaveAttribute('data-view', 'couvertures')
     expect(card).toHaveAttribute('data-tint', 'braise')
+    expect(within(card).getByTestId('scene-home-resume-dot')).toBeInTheDocument()
     expect(card.style.background).toContain('--dg-ambiance-braise-wash')
     expect(card).toHaveTextContent('REPRENDRE · CARAVANE-ATELIER')
     expect(card).toHaveTextContent('Rencontre avec le forgeron itinérant')

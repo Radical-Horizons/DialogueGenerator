@@ -701,22 +701,20 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       if (!variant.scene) await enableLegacyEditor(page)
       const ambiance = ambianceOf(build)
       const npcIds: [string, string] = [randomBytes(16).toString('hex'), randomBytes(16).toString('hex')]
-      let previousAppearance: unknown = undefined
-      if (ambiance) {
+      const armAppearance = ambiance ? { ...AMBIANCE_APPEARANCE, ambiance } : null
+      // Apparence du compte d'avant le bras : remise dans le `finally`, seulement si elle a été lue.
+      let previousAppearance: { value: unknown } | null = null
+      if (armAppearance) {
         fixture.scene = ambianceSceneSheet(npcIds)
-        const res = await request.get(SETTINGS_URL)
-        previousAppearance = res.ok() ? ((await res.json()) as Record<string, unknown>).appearance : undefined
-        const appearance = { ...AMBIANCE_APPEARANCE, ambiance }
-        const put = await request.put(SETTINGS_URL, { data: { appearance } })
-        expect(put.ok(), `apparence du bras ${build}`).toBe(true)
         // Copie locale posée avant tout script de l'app : le premier rendu est déjà celui du bras.
+        // Le compte, lui, ne s'écrit que dans le `try` : son `finally` le rétablit.
         await page.addInitScript((value) => {
           try {
             localStorage.setItem('dialogueGenerator.appearance.v1', value)
           } catch {
             // about:blank n'a pas de stockage.
           }
-        }, JSON.stringify(appearance))
+        }, JSON.stringify(armAppearance))
       }
       // Identifiants de test du seed local : un invité ne pourrait ni écrire ni enregistrer.
       await page.goto('/login')
@@ -777,7 +775,12 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       }
 
       try {
-        if (ambiance) {
+        if (armAppearance) {
+          const res = await request.get(SETTINGS_URL)
+          expect(res.ok(), `apparence du compte lue avant le bras ${build}`).toBe(true)
+          previousAppearance = { value: ((await res.json()) as Record<string, unknown>).appearance }
+          const put = await request.put(SETTINGS_URL, { data: { appearance: armAppearance } })
+          expect(put.ok(), `apparence du bras ${build}`).toBe(true)
           const portraits: Array<[string, string]> = [
             ['#c0703a', '#2a4f7a'],
             ['#6a8f4e', '#3b2a5e'],
@@ -968,10 +971,11 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         await request.delete(`${API_BASE}/api/v1/documents/${witnessId}`)
         if (ambiance) {
           for (const id of npcIds) await request.delete(`${API_BASE}/api/v1/gdd-images/${id}`)
-          // Le compte admin local est celui du poste : il retrouve son apparence d'avant.
-          await request.put(SETTINGS_URL, {
-            data: { appearance: previousAppearance ?? { ...AMBIANCE_APPEARANCE, ambiance: 'pleine' } },
-          })
+        }
+        // Le compte admin local est celui du poste : il retrouve son apparence d'avant, jamais une
+        // valeur inventée (non lue ⇒ rien n'a été écrit, rien à rétablir).
+        if (previousAppearance) {
+          await request.put(SETTINGS_URL, { data: { appearance: previousAppearance.value ?? null } })
         }
       }
 
@@ -1078,7 +1082,6 @@ function summarize(target: string, judged: boolean) {
       },
     ])
   )
-  const results = groups[`${JUDGED_VARIANT.name}-apres`] ?? []
   type Criterion = [string, string, (r: PassResult) => number | undefined, number, string?]
   const criteria: Criterion[] = [
     ['load', 'p95 première ouverture (ms)', (r) => read(r, 'firstOpen.fromGet.p95'), PERF_500.loadMs],
@@ -1090,7 +1093,21 @@ function summarize(target: string, judged: boolean) {
     ['zoom', 'tâche la plus longue au zoom (ms)', (r) => read(r, 'zoom.longestTaskMs'), PERF_500.longTaskMs],
   ]
   const expected = criteria.filter(([step]) => judged && wants(step))
-  const verdicts = expected.map(([, label, pick, limit, witnessKey]) => {
+  // En comparaison d'ambiance, NFR-P1 se juge sur chaque bras : les deux doivent le tenir.
+  const arms: Array<[string | null, Build]> = AMBIANCE_COMPARE
+    ? AMBIANCE_ARMS.map((arm) => [arm, arm])
+    : [[null, 'apres']]
+  const verdicts = arms.flatMap(([arm, build]) => {
+    const results = groups[`${JUDGED_VARIANT.name}-${build}`] ?? []
+    return expected.map((criterion) => ({ ...(arm ? { arm } : {}), ...judge(results, criterion) }))
+  })
+  return { runDir: RUN_DIR, passes: PASSES, repetitions: REPS, table, verdicts, ...ambianceSummary() }
+
+  function ambianceSummary() {
+    return AMBIANCE_COMPARE ? { ambianceEffect: ambianceEffectOf(groups) } : {}
+  }
+
+  function judge(results: PassResult[], [, label, pick, limit, witnessKey]: Criterion) {
     const value = across(results, pick)
     const witness = witnessKey ? across(results, (r) => read(r, witnessKey)) : null
     // Asymétrie du protocole : tenu sous charge est tenu ; dépassé quand le témoin dépasse
@@ -1113,9 +1130,7 @@ function summarize(target: string, judged: boolean) {
       witness,
       verdict,
     }
-  })
-  const ambianceEffect = AMBIANCE_COMPARE ? ambianceEffectOf(groups) : undefined
-  return { runDir: RUN_DIR, passes: PASSES, repetitions: REPS, table, verdicts, ambianceEffect }
+  }
 }
 
 /**
