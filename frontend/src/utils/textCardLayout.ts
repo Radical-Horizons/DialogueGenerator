@@ -19,6 +19,7 @@ import type { VisibilityConditionsBlock } from '../types/visibilityConditions'
 import type { ChoiceEffect } from '../types/choiceEffects'
 import { EDGE_NEUTRAL_COLOR, outcomeOfHandle, TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { cardIdOf, findFarEdgeIds, projectTextCardGraph, sortByPortOrder } from './textCardGraph'
+import { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../components/scene/shell/binderStyles'
 
 export const TEXT_CARD_WIDTH = 360
 /** Zone qui glisse une carte (son en-tête), posée en `dragHandle` sur le nœud par le canvas. */
@@ -37,6 +38,16 @@ const CHOICE_CHARS_PER_LINE = 44
 const CHIP_ROW_PX = 29
 const CHIP_ROW_CHARS = 34
 const NEXT_FOOTER_PX = 28
+/**
+ * Densité tactile (story 20.18 lot B) : le texte d'une réponse perd la colonne du × (44 + 9 px sur
+ * 297), les puces et « ■ Fin » passent à 44 px, 8 px entre elles et 9 au-dessus.
+ */
+const TOUCH_CHOICE_CHARS_PER_LINE = 36
+const TOUCH_CHIP_ROW_CHARS = 24
+const TOUCH_CHIP_SEPARATOR = ' '.repeat(7)
+const TOUCH_CHIP_ROW_TOP_PX = 9
+const INTENDED_END_BUTTON_LABEL = '■ Fin'
+
 /** Issues d'un test : lignes de 18 px espacées de 3 px (board `Graphe`). */
 export const OUTCOME_ROW_PX = 18
 export const OUTCOME_GAP_PX = 3
@@ -211,17 +222,42 @@ export function textCardWidth(node: Pick<Node, 'data'>): number {
   return TEXT_CARD_WIDTH + (textCardHasOutcomeColumn(node) ? OUTCOME_COLUMN_PX : 0)
 }
 
-export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
+/**
+ * Pointeur grossier au moment de l'appel : la carte se dessine alors en densité tactile (story 20.18
+ * lot B), et l'estimation qui nourrit dagre et les placements suit. Faux sans `matchMedia`.
+ */
+export function textCardTouchDensity(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(pointer: coarse)').matches
+}
+
+/** « ■ Fin » proposé au doigt dans la rangée des puces : réponse sans test, sans suite, pas déjà fin. */
+const touchOffersIntendedEnd = (choice: TextCardChoice): boolean =>
+  !choiceHasNonemptyTest(choice) && !isIntendedEnd(choice) && !choice.targetNode
+
+function choiceChipColumnHeight(choice: TextCardChoice, touch: boolean): number {
+  // Toute réponse non vide porte une rangée : ses puces, puis « + » (story 20.9 lot A).
+  const chips = [...textCardChips(choice), ...(displayedChoiceText(choice) ? [ADD_MECHANIC_CHIP] : [])]
+  if (!touch) return chips.length === 0 ? 0 : Math.ceil(chips.join('     ').length / CHIP_ROW_CHARS) * CHIP_ROW_PX
+  if (touchOffersIntendedEnd(choice)) chips.push(INTENDED_END_BUTTON_LABEL)
+  if (chips.length === 0) return 0
+  const rows = Math.ceil(chips.join(TOUCH_CHIP_SEPARATOR).length / TOUCH_CHIP_ROW_CHARS)
+  return TOUCH_CHIP_ROW_TOP_PX + rows * SCENE_TOUCH_TARGET_PX + (rows - 1) * SCENE_TOUCH_TARGET_GAP_PX
+}
+
+export function estimateTextCardHeight(
+  node: Pick<Node, 'data'>,
+  { touch = textCardTouchDensity() }: { touch?: boolean } = {}
+): number {
   const data = (node.data ?? {}) as { line?: string; choices?: TextCardChoice[]; status?: string }
   const textLines = estimateTextCardLineCount(data.line ?? '')
   const lineHeight = Math.min(TEXT_CARD_MAX_LINES, Math.max(1, textLines)) * TEXT_CARD_LINE_PX
   const choices = data.choices ?? []
+  const charsPerLine = touch ? TOUCH_CHOICE_CHARS_PER_LINE : CHOICE_CHARS_PER_LINE
   const choicesHeight = choices.reduce((total, choice) => {
-    // Toute réponse non vide porte une rangée : ses puces, puis « + » (story 20.9 lot A).
-    const chips = [...textCardChips(choice), ...(displayedChoiceText(choice) ? [ADD_MECHANIC_CHIP] : [])]
-    const chipRows = chips.length === 0 ? 0 : Math.ceil(chips.join('     ').length / CHIP_ROW_CHARS)
     // Texte et puces à gauche, issues à droite depuis la première ligne : la plus haute des deux.
-    const textColumn = wrappedLines(choice.text ?? '', CHOICE_CHARS_PER_LINE) * CHOICE_LINE_PX + chipRows * CHIP_ROW_PX
+    const textColumn =
+      wrappedLines(choice.text ?? '', charsPerLine) * CHOICE_LINE_PX + choiceChipColumnHeight(choice, touch)
     return total + CHOICE_PADDING_PX + Math.max(textColumn, outcomeColumnHeight(choice))
   }, 0)
   return Math.ceil(
@@ -229,7 +265,7 @@ export function estimateTextCardHeight(node: Pick<Node, 'data'>): number {
       LINE_BLOCK_PADDING_PX +
       lineHeight +
       (choices.length > 0 ? choicesHeight : NEXT_FOOTER_PX) +
-      ADD_CHOICE_ROW_PX +
+      (touch ? SCENE_TOUCH_TARGET_PX : ADD_CHOICE_ROW_PX) +
       (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX : 0)
   )
 }

@@ -13,7 +13,12 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { chainStopProps } from '../fieldChain'
 import type { MechanicChipItem } from '../../../utils/textCardLayout'
 import { ChoiceMechanicsPopover } from './ChoiceMechanicsPopover'
-import { ADD_MECHANIC_ANCHOR, ADD_MECHANIC_LABEL, summaryChipStyle } from './mechanicChipsModel'
+import {
+  ADD_MECHANIC_ANCHOR,
+  ADD_MECHANIC_LABEL,
+  MECHANIC_CHIPS_TOUCH_GAP_PX,
+  summaryChipStyle,
+} from './mechanicChipsModel'
 
 
 const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
@@ -30,6 +35,7 @@ export function MechanicChips({
   addStyle,
   buttonProps,
   extra,
+  touch = false,
   style,
 }: {
   nodeId: string
@@ -49,6 +55,11 @@ export function MechanicChips({
   buttonProps?: { tabIndex?: number; className?: string }
   /** Puce qui ne s'ouvre pas sur le popover (« ■ FIN » de la carte), avant le « + ». */
   extra?: ReactNode
+  /**
+   * Densité tactile (story 20.18 lot B) : 8 px entre les cibles ; la hauteur des puces vient de
+   * `chipStyle` (`touchMechanicChipStyle`), le résumé d'une ligne s'y centre.
+   */
+  touch?: boolean
   style?: CSSProperties
 }) {
   const owner = useId()
@@ -135,10 +146,22 @@ export function MechanicChips({
     <div
       ref={rowRef}
       data-testid="mechanic-chips"
-      style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5, ...style }}
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: touch ? MECHANIC_CHIPS_TOUCH_GAP_PX : 5,
+        ...style,
+      }}
     >
       {items.map((item) => {
-        const style = item.title ? { ...chipStyle, ...summaryChipStyle } : chipStyle
+        const style = item.title
+          ? {
+              ...chipStyle,
+              ...summaryChipStyle,
+              ...(touch && typeof chipStyle.height === 'number' ? { lineHeight: `${chipStyle.height - 2}px` } : null),
+            }
+          : chipStyle
         return editable ? (
           chipButton(item.anchor, item.label, style, undefined, item.title)
         ) : (

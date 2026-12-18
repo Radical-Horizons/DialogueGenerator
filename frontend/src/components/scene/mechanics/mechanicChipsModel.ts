@@ -3,6 +3,7 @@
  */
 import type { CSSProperties } from 'react'
 import { redesignHairline, redesignText } from '../../../theme/redesignTokens'
+import { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 /** Ancre du « + » au bout de la rangée. */
 export const ADD_MECHANIC_ANCHOR = 'add'
@@ -47,6 +48,24 @@ export const addMechanicChipStyle: CSSProperties = {
   fontFamily: 'inherit',
   fontSize: '13px',
   lineHeight: 1,
+}
+
+/**
+ * Densité tactile (story 20.18 lot B, pointeur grossier) : puces et « + » à 44 px de haut, 8 px
+ * entre elles ; la typographie reste celle de la souris. `chip` est le style de la puce de l'hôte.
+ */
+export const MECHANIC_CHIPS_TOUCH_GAP_PX = SCENE_TOUCH_TARGET_GAP_PX
+
+export const touchMechanicChipStyle = (chip: CSSProperties): CSSProperties => ({
+  ...chip,
+  height: SCENE_TOUCH_TARGET_PX,
+  padding: '0 11px',
+})
+
+export const touchAddMechanicChipStyle: CSSProperties = {
+  ...addMechanicChipStyle,
+  width: SCENE_TOUCH_TARGET_PX,
+  height: SCENE_TOUCH_TARGET_PX,
 }
 
 /** Lien texte des rangées (« modifier », « + ajouter ») et du bouton « ÉCHAP ». */

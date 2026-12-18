@@ -19,6 +19,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
 } from 'react'
 import { DialogueLineText, type DialogueLineHighlight, type DialogueLineRewrite } from '../shared/DialogueLineText'
 import { acceptedRange, useRewriteStore, type ActiveRewrite } from '../../store/rewriteStore'
@@ -37,12 +38,22 @@ import {
 } from '../../theme/redesignTokens'
 import { parseDialogueLine, visibleDialogueBlocks } from '../../utils/dialogueLineBlocks'
 import { placeCaretAfterRestore } from '../../utils/restoredCaret'
-import { lastInteractionWasKeyboard } from '../../utils/inputModality'
+import { lastInteractionWasKeyboard, lastInteractionWasTouch } from '../../utils/inputModality'
+import {
+  IN_SITU_FIELD_CLASS,
+  IN_SITU_TOUCH_SELECTABLE_STYLE,
+  IN_SITU_READ_CLASS,
+  useCoarsePointerMatch,
+} from '../../hooks/useGraphContextMenuLongPress'
+import { InSituDoneButton } from './InSituDoneButton'
+import { useKeepFieldAboveKeyboard } from './useKeepFieldAboveKeyboard'
 import { chainStopProps, focusOpenedField, useChainOpen, useFieldChainHost } from './fieldChain'
 import { useInSituEditing } from './useInSituEditing'
 
 /** Écrit en minuscules : c'est aussi la description lue par le lecteur d'écran. */
 export const IN_SITU_FIELD_HINT = 'Texte brut · Échap pour sortir'
+/** Ouvert au doigt (story 20.18 lot B) : pas d'ÉCHAP sur un clavier logiciel, « Terminé » en sort. */
+export const IN_SITU_FIELD_TOUCH_HINT = 'Texte brut'
 
 /**
  * `card` / `script` : réplique (carte : serif 16 px ; bloc : serif 19 px, 1,6).
@@ -167,6 +178,16 @@ const hintStyle: CSSProperties = {
 
 const emptyStyle: CSSProperties = { fontStyle: 'italic', color: redesignText.muted }
 
+/** Champ ouvert au doigt : l'aide et « Terminé » sur une rangée (story 20.18 lot B). */
+const touchHintRowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 9,
+  marginTop: 9,
+}
+
+
 /**
  * Position dans le texte brut d'un point de la sélection native, posé dans le nœud texte
  * d'un passage dont `data-text-start` donne le début. `null` hors passage.
@@ -247,6 +268,10 @@ export function InSituTextField({
   // Anneau de focus du champ ouvert : seulement s'il a été ouvert au clavier (`:focus-visible`
   // vaut toujours pour un champ de texte, même ouvert au clic).
   const [keyboardRing, setKeyboardRing] = useState(false)
+  // Ouvert au doigt (story 20.18 lot B) : « Terminé » visible, champ gardé au-dessus du clavier.
+  const [touchOpened, setTouchOpened] = useState(false)
+  const coarsePointer = useCoarsePointerMatch()
+  const lastReadPointerRef = useRef('')
   const containerRef = useRef<HTMLDivElement>(null)
   const readRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
@@ -268,6 +293,7 @@ export function InSituTextField({
     pendingScrollRef.current = readRef.current?.scrollTop ?? 0
     setHovered(false)
     setKeyboardRing(lastInteractionWasKeyboard())
+    setTouchOpened(lastInteractionWasTouch())
     open()
   }
 
@@ -354,8 +380,12 @@ export function InSituTextField({
     pendingScrollRef.current = readRef.current?.scrollHeight ?? 0
     setHovered(false)
     setKeyboardRing(lastInteractionWasKeyboard())
+    setTouchOpened(lastInteractionWasTouch())
     open()
   }, [editRequested, readOnly, open])
+
+  const touchEditing = active && !rewrite && touchOpened
+  useKeepFieldAboveKeyboard(containerRef, touchEditing)
 
   // Lecture qui ne défile pas : elle reprend au début (carte désélectionnée).
   useLayoutEffect(() => {
@@ -442,13 +472,21 @@ export function InSituTextField({
   }
 
   const stopEvent = (event: { stopPropagation: () => void }) => event.stopPropagation()
+  // Appui long au doigt sur le texte rendu : le menu de la carte ne s'ouvre pas, la sélection
+  // native reste. Le clic droit de la souris garde le menu.
+  const onReadPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    lastReadPointerRef.current = event.pointerType
+  }
+  const onReadContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    if (lastReadPointerRef.current === 'touch' || lastReadPointerRef.current === 'pen') event.stopPropagation()
+  }
   const view = rewrite ? rewriteView(rewrite, value) : { text: value }
   const hasVisibleText = visibleDialogueBlocks(parseDialogueLine(view.text)).length > 0
   const boxStyle = variantStyle[variant]
   const readClamp = READ_LINE_CLAMP[variant]
-  const readClassName =
-    [readOnly ? null : 'nodrag nopan', readScrollable ? 'nowheel' : null].filter(Boolean).join(' ') ||
-    undefined
+  const readClassName = [IN_SITU_READ_CLASS, readOnly ? null : 'nodrag nopan', readScrollable ? 'nowheel' : null]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div
@@ -464,7 +502,7 @@ export function InSituTextField({
             ref={fieldRef}
             data-store-undo
             data-focus-ring={keyboardRing ? '' : undefined}
-            className="nodrag nopan nowheel dg-in-situ-field"
+            className={`nodrag nopan nowheel ${IN_SITU_FIELD_CLASS}`}
             aria-label={label}
             aria-describedby={describedBy ? `${hintId} ${describedBy}` : hintId}
             placeholder={fieldPlaceholder}
@@ -488,9 +526,18 @@ export function InSituTextField({
               overflowY: maxHeight !== undefined ? 'auto' : 'hidden',
             }}
           />
-          <span id={hintId} style={hintStyle}>
-            {IN_SITU_FIELD_HINT}
-          </span>
+          {touchEditing ? (
+            <span style={touchHintRowStyle}>
+              <span id={hintId} style={{ ...hintStyle, marginTop: 0 }}>
+                {IN_SITU_FIELD_TOUCH_HINT}
+              </span>
+              <InSituDoneButton fieldRef={fieldRef} testId={`${testIdPrefix}-done`} />
+            </span>
+          ) : (
+            <span id={hintId} style={hintStyle}>
+              {IN_SITU_FIELD_HINT}
+            </span>
+          )}
         </>
       ) : (
         <div
@@ -501,12 +548,15 @@ export function InSituTextField({
           tabIndex={readOnly ? undefined : host.tabbable ? 0 : -1}
           aria-label={readOnly ? undefined : `${label}, Entrée pour écrire`}
           aria-describedby={describedBy}
+          onPointerDown={onReadPointerDown}
+          onContextMenu={onReadContextMenu}
           onClick={onReadClick}
           onKeyDown={readOnly ? undefined : onReadKeyDown}
           onMouseEnter={readOnly ? undefined : () => setHovered(true)}
           onMouseLeave={readOnly ? undefined : () => setHovered(false)}
           style={{
             ...boxStyle,
+            ...(coarsePointer ? IN_SITU_TOUCH_SELECTABLE_STYLE : null),
             cursor: readOnly ? 'default' : 'text',
             // Filet de survol en ombre interne : la mise en page ne bouge pas.
             boxShadow: hovered && !readOnly ? `inset 0 0 0 1px ${redesignHairline.strong}` : undefined,

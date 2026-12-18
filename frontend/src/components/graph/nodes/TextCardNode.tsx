@@ -82,7 +82,12 @@ import { useEditingFields } from '../../scene/useEditingFields'
 import { useChoiceGestures } from '../../scene/useChoiceGestures'
 import { IntendedEndChip } from '../../scene/intendedEnd'
 import { MechanicChips } from '../../scene/mechanics/MechanicChips'
-import { addMechanicChipStyle } from '../../scene/mechanics/mechanicChipsModel'
+import {
+  addMechanicChipStyle,
+  touchAddMechanicChipStyle,
+  touchMechanicChipStyle,
+} from '../../scene/mechanics/mechanicChipsModel'
+import { SCENE_TOUCH_TARGET_PX } from '../../scene/shell/binderStyles'
 import { LineMechanicsFooter } from '../../scene/mechanics/LineMechanics'
 import { lineConditionChipStyle, useLineMechanics, type LineMechanicsControls } from '../../scene/mechanics/useLineMechanics'
 import { LINE_MECHANICS_ANCHOR, lineFlagOf } from '../../scene/mechanics/lineMechanicsModel'
@@ -98,9 +103,11 @@ import type { ZoomTier } from '../../../utils/zoomTiers'
 import {
   intendedEndButtonStyle,
   removeChoiceButtonStyle,
+  rowTargetSize,
   setIntendedEnd,
   useFocusAddAfterRemoval,
   useRowReveal,
+  useTouchDensity,
 } from '../../scene/choiceRowGestures'
 import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './textCardCanvasContext'
 import { WhyButton } from '../../scene/discussion/WhyButton'
@@ -636,8 +643,11 @@ function PendingFooter({ data }: { data: TextCardData }) {
 
 const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
 
-/** Pied d'écriture de la carte : « + Réponse » et « Pourquoi ? » (story 20.21), une rangée de 30 px. */
-const footRowStyle: CSSProperties = { display: 'flex', height: 30 }
+/**
+ * Pied d'écriture de la carte : « + Réponse » et « Pourquoi ? » (story 20.21), une rangée de 30 px,
+ * 44 au doigt (story 20.18 lot B).
+ */
+const footRowStyle = (height: number): CSSProperties => ({ display: 'flex', height })
 
 const footCellStyle: CSSProperties = {
   height: 30,
@@ -664,17 +674,31 @@ const addChoiceButtonStyle: CSSProperties = {
   cursor: 'pointer',
 }
 
-/** Bouton de suppression d'une réponse, à la place du numéro tant qu'il est montré. */
-const cardRemoveChoiceButtonStyle = (shown: boolean): CSSProperties => ({
-  ...removeChoiceButtonStyle(shown),
-  position: 'absolute',
-  left: 12,
-  top: 7,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  background: redesignSurface.node,
-})
+/**
+ * Bouton de suppression d'une réponse, à la place du numéro tant qu'il est montré. Au doigt
+ * (story 20.18 lot B), toujours montré : 44 px, dans sa colonne après le texte, le numéro reste.
+ */
+const cardRemoveChoiceButtonStyle = (shown: boolean, touch: boolean): CSSProperties =>
+  touch
+    ? {
+        ...removeChoiceButtonStyle(shown, SCENE_TOUCH_TARGET_PX),
+        gridColumn: 3,
+        gridRow: 1,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: redesignSurface.node,
+      }
+    : {
+        ...removeChoiceButtonStyle(shown),
+        position: 'absolute',
+        left: 12,
+        top: 7,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: redesignSurface.node,
+      }
 
 /** Puce mécanique d'une réponse (board `Carte`, zone 5 ; « ■ FIN » du board `Graphe`). */
 const cardChipStyle: CSSProperties = {
@@ -692,6 +716,46 @@ const cardChipStyle: CSSProperties = {
 }
 
 const hiddenPortStyle: CSSProperties = { opacity: 0, pointerEvents: 'none' }
+
+/**
+ * « ■ Fin » : au survol, en haut à droite de la réponse, par-dessus son texte ; au doigt (story
+ * 20.18 lot B), toujours montré, à 44 px dans la rangée des puces.
+ */
+function IntendedEndButton({
+  nodeId,
+  choiceKey,
+  num,
+  shown,
+  touch,
+}: {
+  nodeId: string
+  choiceKey: string
+  num: string
+  shown: boolean
+  touch: boolean
+}) {
+  const size = rowTargetSize(touch)
+  return (
+    <button
+      type="button"
+      className="nodrag nopan"
+      data-testid="text-card-intended-end"
+      {...chainStopProps}
+      tabIndex={-1}
+      aria-label={`Terminer la scène sur la réponse ${num}`}
+      title={`Terminer la scène sur la réponse ${num}`}
+      onClick={() => setIntendedEnd(nodeId, choiceKey, true)}
+      onKeyDown={stopPropagation}
+      style={
+        touch
+          ? { ...intendedEndButtonStyle(shown, size), background: 'transparent' }
+          : { ...intendedEndButtonStyle(shown, size), position: 'absolute', right: 12, top: 7, background: redesignSurface.node }
+      }
+    >
+      ■ Fin
+    </button>
+  )
+}
 
 /** Le texte d'une réponse s'écrit sur place (story 18.6) ; vide, il porte « ▲ RÉPONSE VIDE ». */
 function ChoiceRow({
@@ -731,6 +795,10 @@ function ChoiceRow({
   // « ■ Fin » : réponse sans test et sans suite, mêmes gestes que la suppression.
   const canEnd = removable && !tested && !intendedEnd && !hasWrittenFollowUp(choice, absentTargets)
   const { shown, rowProps } = useRowReveal(removable)
+  // Densité tactile (story 20.18 lot B) : × dans sa colonne, « ■ Fin » avec les puces, 44 px.
+  const touch = useTouchDensity() && removable
+  const chipsEditable = !readOnly && removable
+  const chipStyle = touch && chipsEditable ? touchMechanicChipStyle(cardChipStyle) : cardChipStyle
   const num = String(index + 1).padStart(2, '0')
   const generated = useGeneratedProvenance(nodeId)
   const tinted = generated !== null && Boolean(choice.text) && generated.choices[key] === choice.text
@@ -743,9 +811,10 @@ function ChoiceRow({
       style={{
         position: 'relative',
         display: 'grid',
-        gridTemplateColumns: outcomeColumn
-          ? `22px minmax(0, 1fr) ${OUTCOME_COLUMN_PX - CHOICE_COLUMN_GAP_PX}px`
-          : '22px minmax(0, 1fr)',
+        // Au doigt, la colonne du × se glisse avant celle des issues : leurs ports restent au bord.
+        gridTemplateColumns: `22px minmax(0, 1fr)${touch ? ` ${SCENE_TOUCH_TARGET_PX}px` : ''}${
+          outcomeColumn ? ` ${OUTCOME_COLUMN_PX - CHOICE_COLUMN_GAP_PX}px` : ''
+        }`,
         columnGap: CHOICE_COLUMN_GAP_PX,
         alignItems: 'start',
         padding: `9px ${CHOICE_PADDING_RIGHT_PX}px 10px 14px`,
@@ -796,12 +865,13 @@ function ChoiceRow({
           choiceKey={key}
           num={num}
           items={mechanicChipItems(choice, { technical })}
-          readOnly={readOnly || !removable}
+          readOnly={!chipsEditable}
           canAdd={Boolean(displayed)}
           active={!canvasHidden}
-          chipStyle={cardChipStyle}
-          addStyle={addMechanicChipStyle}
+          chipStyle={chipStyle}
+          addStyle={touch ? touchAddMechanicChipStyle : addMechanicChipStyle}
           buttonProps={{ tabIndex: -1, className: 'nodrag nopan' }}
+          touch={touch}
           extra={
             intendedEnd ? (
               <IntendedEndChip
@@ -809,18 +879,27 @@ function ChoiceRow({
                 nodeId={nodeId}
                 choiceKey={key}
                 num={num}
-                readOnly={readOnly || !removable}
+                readOnly={!chipsEditable}
                 tabIndex={-1}
                 className="nodrag nopan"
-                style={{ ...cardChipStyle, cursor: readOnly || !removable ? 'default' : 'pointer' }}
+                style={{ ...chipStyle, cursor: chipsEditable ? 'pointer' : 'default' }}
               />
+            ) : touch && canEnd ? (
+              <IntendedEndButton key="end" nodeId={nodeId} choiceKey={key} num={num} shown={shown} touch />
             ) : undefined
           }
-          style={{ marginTop: 5 }}
+          style={{ marginTop: touch ? 9 : 5 }}
         />
       </div>
       {tested && (
-        <div data-testid="text-card-outcome-column" style={{ marginTop: OUTCOME_COLUMN_TOP_PX, minWidth: 0 }}>
+        <div
+          data-testid="text-card-outcome-column"
+          style={{
+            marginTop: OUTCOME_COLUMN_TOP_PX,
+            minWidth: 0,
+            ...(touch ? { gridColumn: 4, gridRow: 1 } : null),
+          }}
+        >
           <OutcomeRows
             nodeId={nodeId}
             choice={choice}
@@ -842,26 +921,13 @@ function ChoiceRow({
           aria-label={`Supprimer la réponse ${num}`}
           title={`Supprimer la réponse ${num}`}
           onClick={() => onRemove(key)}
-          style={cardRemoveChoiceButtonStyle(shown)}
+          style={cardRemoveChoiceButtonStyle(shown, touch)}
         >
           ×
         </button>
       )}
-      {canEnd && (
-        <button
-          type="button"
-          className="nodrag nopan"
-          data-testid="text-card-intended-end"
-          {...chainStopProps}
-          tabIndex={-1}
-          aria-label={`Terminer la scène sur la réponse ${num}`}
-          title={`Terminer la scène sur la réponse ${num}`}
-          onClick={() => setIntendedEnd(nodeId, key, true)}
-          onKeyDown={stopPropagation}
-          style={{ ...intendedEndButtonStyle(shown), position: 'absolute', right: 12, top: 7, background: redesignSurface.node }}
-        >
-          ■ Fin
-        </button>
+      {canEnd && !touch && (
+        <IntendedEndButton nodeId={nodeId} choiceKey={key} num={num} shown={shown} touch={false} />
       )}
       {!tested && (
         <Handle
@@ -977,6 +1043,8 @@ function WriteBody({
   const canAdd = gestures && choices.length < maxChoicesOf(data)
   const canvasHidden = useContext(TextCardCanvasHiddenContext)
   const whyShown = useWhyState(nodeId).shown && !canvasHidden
+  // Au doigt (story 20.18 lot B), « + Réponse » a 44 px de haut.
+  const footHeight = useTouchDensity() && canAdd ? SCENE_TOUCH_TARGET_PX : 30
   return (
     <>
       {technical && <TechnicalIdRow nodeId={nodeId} data={data} condition={condition} controls={lineMechanics} />}
@@ -1030,7 +1098,7 @@ function WriteBody({
       )}
 
       {(canAdd || whyShown) && (
-        <div style={footRowStyle}>
+        <div style={footRowStyle(footHeight)}>
           {canAdd ? (
             <button
               ref={addButtonRef}
@@ -1040,7 +1108,7 @@ function WriteBody({
               {...chainStopProps}
               tabIndex={-1}
               onClick={addChoice}
-              style={addChoiceButtonStyle}
+              style={{ ...addChoiceButtonStyle, height: footHeight }}
             >
               + Réponse
             </button>
@@ -1048,7 +1116,7 @@ function WriteBody({
             <span style={{ ...footCellStyle, flex: 1 }} />
           )}
           {whyShown && (
-            <span style={{ ...footCellStyle, flex: 'none', paddingRight: 14 }}>
+            <span style={{ ...footCellStyle, height: footHeight, flex: 'none', paddingRight: 14 }}>
               <WhyButton nodeId={nodeId} className="nodrag nopan" buttonProps={{ ...chainStopProps, tabIndex: -1 }} />
             </span>
           )}

@@ -266,7 +266,16 @@ export function SceneViewBar({
   )
 }
 
-/** Barre de vue au téléphone (board `Mobile`). */
+/**
+ * Fil d'Ariane de la rangée du téléphone : de quoi lire « START › 0… ». Plus étroit, il se lisait
+ * « S… », pris pour un bouton coupé (capture du lot A, réglage « Ancien éditeur » affiché).
+ */
+export const PHONE_CRUMB_MIN_WIDTH_PX = 64
+
+/**
+ * Barre de vue au téléphone (board `Mobile`). Dans la rangée de commandes, aucun bouton ne rétrécit
+ * (`flex: none`) : trop long, l'ensemble défile au lieu de couper un libellé.
+ */
 function PhoneViewBar({
   view,
   onSelectView,
@@ -344,10 +353,11 @@ function PhoneViewBar({
           style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}
         />
         {crumbSlotRef && (
+          // Jamais réduit à « S… » (story 20.18 lot B) : sous sa largeur minimale, la rangée défile.
           <div
             ref={crumbSlotRef}
             data-testid="scene-view-bar-crumb"
-            style={{ minWidth: 0, flex: '1 1 auto', overflow: 'hidden' }}
+            style={{ minWidth: PHONE_CRUMB_MIN_WIDTH_PX, flex: `1 1 ${PHONE_CRUMB_MIN_WIDTH_PX}px`, overflow: 'hidden' }}
           />
         )}
         {!crumbSlotRef && <span style={{ flex: 1 }} />}

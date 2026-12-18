@@ -209,6 +209,11 @@ export interface GraphViewState {
   /** `null` réinitialise la référence — l'état la porte déjà comme valeur initiale. */
   registerReactFlowInstance: (instance: ReactFlowInstance | null) => void
   registerCanvasElement: (element: HTMLElement | null) => void
+  /**
+   * Décale la vue du canvas de (dx, dy) px à l'écran, zoom inchangé (story 20.18 lot B : champ
+   * gardé au-dessus du clavier logiciel). Faux sans instance React Flow.
+   */
+  panCanvasBy: (dx: number, dy: number) => boolean
 
   // --- Actions : focus / fitView ---
   focusNode: (nodeId: string) => void
@@ -284,7 +289,7 @@ export interface GraphViewState {
 
 }
 
-export const useGraphViewStore = create<GraphViewState>()((set) => ({
+export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
   zoomTier: 'write',
   setZoomTier: (tier) => set({ zoomTier: tier }),
   dragPositions: null,
@@ -330,6 +335,13 @@ export const useGraphViewStore = create<GraphViewState>()((set) => ({
 
   registerReactFlowInstance: (instance) => set({ reactFlowInstance: instance }),
   registerCanvasElement: (element) => set({ canvasElement: element }),
+  panCanvasBy: (dx, dy) => {
+    const instance = get().reactFlowInstance
+    if (!instance || typeof instance.getViewport !== 'function') return false
+    const { x, y, zoom } = instance.getViewport()
+    instance.setViewport({ x: x + dx, y: y + dy, zoom })
+    return true
+  },
 
   focusNode: (nodeId) =>
     set((s) => ({

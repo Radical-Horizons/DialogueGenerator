@@ -1,11 +1,15 @@
 /**
- * Story 20.18 lot A : la scène au téléphone (375 px, board `Mobile`).
+ * Story 20.18 lot A : la scène au téléphone (375 px, board `Mobile`) ; lot B : au doigt sur tablette
+ * (768 px, `hasTouch`).
  *
  * - En-tête : ‹ « Toutes les scènes », titre, recherche et ⋯ « Plus d'actions », cibles de 44 px.
  * - Script : réponses de 44 px ; la réplique s'écrit dans le bloc (enregistrée au document).
  * - Emplacement à écrire : « Générer la suite » pleine largeur, l'estimation en euros visible
  *   dans le bouton AVANT tout appel, puis la génération (client factice, aucun appel LLM).
  * - Graphe : lecture seule (« GRAPHE · LECTURE AU TÉLÉPHONE »), ni glisser ni champ ni « + Réponse ».
+ *
+ * - Tablette au doigt : toucher ouvre le champ, « Terminé » (44 px) le ferme, le texte est relu par
+ *   GET ; un appui long sur le texte rendu de la carte n'ouvre pas le menu du nœud.
  *
  * L'estimation est servie par une route factice : sans clé (`OPENAI_API_KEY=`), le serveur répond
  * avec ses propres chiffres, que la spec n'a pas à connaître.
@@ -171,5 +175,78 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
     await expect
       .poll(async () => (await readNodes(request, id)).map((node) => node.id).sort(), { timeout: E2E_MS.savePut })
       .toEqual(['START', GENERATED_ID])
+  })
+})
+
+const TOUCH_LINE = '*Il repose le marteau.* Au doigt, cette fois.'
+const TOUCH_CHOICE = 'Je reviendrai.'
+
+test.describe('Scène au doigt sur tablette (story 20.18 lot B)', () => {
+  test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test.afterEach(async ({ request }, testInfo) => {
+    const id = uniqueE2EDocumentId(`${PREFIX}-touch`, testInfo)
+    await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+  })
+
+  test('toucher ouvre le champ, « Terminé » le ferme ; appui long sur la carte : pas de menu', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const id = uniqueE2EDocumentId(`${PREFIX}-touch`, testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, FIXTURE_DOC)
+
+    // Script : la réplique s'ouvre au toucher, « Terminé » en sort, le document a le texte.
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+    // `hasTouch` : pointeur grossier, la densité tactile et l'appui long sont actifs.
+    expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true)
+    const opening = page.getByRole('article', { name: /Réplique .* de Grish/ }).first()
+    await expect(opening).toBeVisible({ timeout: E2E_MS.documentLoad })
+    await opening.getByTestId('dialogue-line-read').tap()
+    const field = opening.getByRole('textbox').first()
+    await expect(field).toBeFocused()
+    await field.fill(TOUCH_LINE)
+    const done = opening.getByRole('button', { name: 'Terminé' })
+    expect((await done.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH)
+    await done.tap()
+    await expect(opening.getByRole('textbox')).toHaveCount(0)
+    await expect(opening.getByTestId('dialogue-line-read')).toContainText('Au doigt, cette fois.')
+    await expect
+      .poll(async () => (await readNodes(request, id)).find((node) => node.id === 'START')?.line, {
+        timeout: E2E_MS.savePut,
+      })
+      .toBe(TOUCH_LINE)
+
+    // Graphe : la réponse s'écrit au doigt dans la carte, même sortie.
+    await page.getByRole('navigation', { name: 'Vue de la scène' }).getByRole('button', { name: 'GRAPHE' }).tap()
+    await expect(page).toHaveURL(/vue=graphe/)
+    // Par son id : le texte tapé n'est plus dans le contenu de la carte (valeur du champ).
+    const card = page.locator('.react-flow__node[data-id="START"]')
+    await expect(card).toBeVisible({ timeout: E2E_MS.graphLoad })
+    // Appui long (500 ms) sur le texte rendu : aucun menu du nœud.
+    const choiceRead = card.getByTestId('dialogue-choice-read').first()
+    const box = await choiceRead.boundingBox()
+    expect(box).not.toBeNull()
+    const cdp = await page.context().newCDPSession(page)
+    const point = { x: box!.x + 12, y: box!.y + box!.height / 2 }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+    await page.waitForTimeout(800)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    await choiceRead.tap()
+    const choiceField = card.getByRole('textbox')
+    await expect(choiceField).toBeFocused({ timeout: E2E_MS.graphField })
+    await choiceField.fill(TOUCH_CHOICE)
+    await card.getByRole('button', { name: 'Terminé' }).tap()
+    await expect(card.getByRole('textbox')).toHaveCount(0)
+    await expect
+      .poll(
+        async () =>
+          ((await readNodes(request, id)).find((node) => node.id === 'START')?.choices as Array<{ text: string }>)?.[0]?.text,
+        { timeout: E2E_MS.savePut },
+      )
+      .toBe(TOUCH_CHOICE)
   })
 })

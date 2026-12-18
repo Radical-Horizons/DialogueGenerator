@@ -250,6 +250,13 @@ du board n'est pas encore là : la fiche compacte de 20.4/20.5 reste (différé,
 le graphe se lit seulement : tout geste « écrire » qui y mènerait (Nouveau / Générer nœud, CTRL+G, « écrire » de
 Santé hors Script) reste dans le Script ou ne s'offre pas.
 
+**Au doigt (20.18 lot B, pointeur grossier, à toute largeur).** Un appui long sur le texte d'une réplique ou d'une
+réponse (rendu ou champ) sélectionne le texte, sans menu de la carte ; un champ ouvert au toucher porte « Terminé »
+(44 px, la sortie sans ÉCHAP) et reste au-dessus du clavier logiciel (le Script défile, le graphe se décale, du seul
+dépassement). Carte et bloc du Script passent en densité tactile : × visible sans survol, « ■ Fin », puces, « + » et
+« + Réponse » à 44 px, 8 px entre eux ; à la souris, rien ne change. Au téléphone, le fil d'Ariane de la rangée de
+commandes garde 64 px au moins, la rangée défile au-delà.
+
 ## 13. Rien ne se perd : où va chaque fonction actuelle
 
 La colonne « Story » dit qui livre le déplacement ; « Test e2e » se coche (☐ → ☑, avec le nom de la spec) quand un

@@ -4,6 +4,8 @@
  * ouvert au clavier (ENTRÉE, ESPACE, TAB de la chaîne, création au clavier), jamais au clic.
  */
 let lastWasKeyboard = false
+/** Type du dernier `pointerdown` (`mouse`, `touch`, `pen`) ; vide avant le premier. */
+let lastPointerType = ''
 let installed = false
 
 function install(): void {
@@ -19,7 +21,14 @@ function install(): void {
   const toPointer = () => {
     lastWasKeyboard = false
   }
-  window.addEventListener('pointerdown', toPointer, true)
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      lastPointerType = event.pointerType
+      toPointer()
+    },
+    true
+  )
   window.addEventListener('mousedown', toPointer, true)
 }
 
@@ -28,4 +37,13 @@ install()
 /** La dernière interaction est-elle une touche (hors raccourci) plutôt qu'un pointeur ? */
 export function lastInteractionWasKeyboard(): boolean {
   return lastWasKeyboard
+}
+
+/**
+ * La dernière interaction est-elle un doigt ou un stylet (story 20.18 lot B) ? Un champ ouvert
+ * ainsi montre « Terminé » et se garde au-dessus du clavier logiciel. Le `mousedown` de
+ * compatibilité qui suit un toucher ne change rien : seul `pointerdown` dit le type.
+ */
+export function lastInteractionWasTouch(): boolean {
+  return !lastWasKeyboard && (lastPointerType === 'touch' || lastPointerType === 'pen')
 }
