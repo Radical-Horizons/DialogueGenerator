@@ -33,6 +33,7 @@ import 'reactflow/dist/style.css'
 import { DialogueNode, TestNode, EndNode } from './nodes'
 import { TextCardNode } from './nodes/TextCardNode'
 import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './nodes/textCardCanvasContext'
+import { TextCardAmbianceProvider } from './nodes/textCardAmbiance'
 import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
 import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
@@ -1165,6 +1166,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       {textCards && <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />}
       <TextCardCanvasHiddenContext.Provider value={hidden}>
       <TextCardCanvasReadOnlyContext.Provider value={canvasReadOnly}>
+      <TextCardAmbianceProvider enabled={textCards}>
       <ReactFlow
         nodes={shownNodes}
         edges={edges}
@@ -1329,6 +1331,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           </>
         )}
       </ReactFlow>
+      </TextCardAmbianceProvider>
       </TextCardCanvasReadOnlyContext.Provider>
       </TextCardCanvasHiddenContext.Provider>
       {menu && (

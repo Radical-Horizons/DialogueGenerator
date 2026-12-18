@@ -3,6 +3,7 @@
  * Optionnel en CI (peut être exclu si flaky). Seuils : docs/architecture/adr-008-perf-targets.md
  */
 import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -584,10 +585,72 @@ async function typingWork(browser: Browser, page: Page, name: string, variant: V
   }
 }
 
-type Build = 'avant' | 'apres'
+type Build = 'avant' | 'apres' | 'ambiance-aucune' | 'ambiance-pleine'
+
+/**
+ * `PERF_AMBIANCE=compare` (story 20.20 lot C) : sur le même build, deux bras par passage, Ambiance
+ * « Aucune » et « Pleine », à la place de `avant`/`apres`. Le document reçoit une fiche de scène
+ * illustrée (deux portraits dessinés dans la page, aucun appel payant).
+ */
+const AMBIANCE_COMPARE = process.env.PERF_AMBIANCE === 'compare'
+const AMBIANCE_ARMS: Build[] = ['ambiance-aucune', 'ambiance-pleine']
+const SETTINGS_URL = `${API_BASE}/api/v1/users/me/settings/interface`
+const AMBIANCE_APPEARANCE = {
+  theme: 'nuit',
+  fontSize: 19,
+  measure: 72,
+  density: 'confort',
+  motion: 'systeme',
+}
+
+function ambianceOf(build: Build): 'aucune' | 'pleine' | null {
+  if (build === 'ambiance-aucune') return 'aucune'
+  if (build === 'ambiance-pleine') return 'pleine'
+  return null
+}
+
+/** Fiche de scène du bras ambiance : deux PNJ illustrés, un PJ, un lieu. */
+function ambianceSceneSheet(npcIds: [string, string]) {
+  return {
+    npcs: [
+      { name: "Grish T'vok", entryId: npcIds[0] },
+      { name: "Zaehria Neth'Varu", entryId: npcIds[1] },
+    ],
+    pc: { name: 'Uresaïr', entryId: null },
+    place: { name: 'Caravane-atelier', entryId: null },
+    brief: 'Mesure de l’effet de l’ambiance au chargement.',
+    linkedEntries: [],
+  }
+}
+
+/** PNG dessiné dans la page (dégradé et disque), jamais une image d'auteur. */
+async function generatedPortrait(page: Page, from: string, to: string): Promise<Buffer> {
+  const dataUrl = await page.evaluate(
+    ({ a, b }) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 384
+      canvas.height = 384
+      const ctx = canvas.getContext('2d')!
+      const gradient = ctx.createLinearGradient(0, 0, 384, 384)
+      gradient.addColorStop(0, a)
+      gradient.addColorStop(1, b)
+      ctx.fillStyle = gradient
+      ctx.fillRect(0, 0, 384, 384)
+      ctx.fillStyle = '#f2d8a0'
+      ctx.beginPath()
+      ctx.arc(192, 150, 90, 0, Math.PI * 2)
+      ctx.fill()
+      return canvas.toDataURL('image/png')
+    },
+    { a: from, b: to }
+  )
+  return Buffer.from(dataUrl.split(',')[1], 'base64')
+}
 const BUILD_URL: Record<Build, string | undefined> = {
   apres: undefined,
   avant: 'http://localhost:4174',
+  'ambiance-aucune': undefined,
+  'ambiance-pleine': undefined,
 }
 
 test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
@@ -598,14 +661,20 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
 
   const runs: Array<{ variant: Variant; build: Build; pass: number }> = []
   const judgedVariant = JUDGED_VARIANT
-  const builds: Build[] = process.env.PERF_BEFORE_DIST ? ['avant', 'apres'] : ['apres']
+  const builds: Build[] = AMBIANCE_COMPARE
+    ? AMBIANCE_ARMS
+    : process.env.PERF_BEFORE_DIST
+      ? ['avant', 'apres']
+      : ['apres']
   for (let pass = 1; pass <= PASSES; pass++) {
     // Ordre inversé un passage sur deux : une charge qui monte ne pèse pas toujours du même côté.
     for (const build of pass % 2 === 1 ? builds : [...builds].reverse()) {
       runs.push({ variant: judgedVariant, build, pass })
     }
   }
-  for (const variant of VARIANTS.filter((v) => v !== judgedVariant)) runs.push({ variant, build: 'apres', pass: 1 })
+  if (!AMBIANCE_COMPARE) {
+    for (const variant of VARIANTS.filter((v) => v !== judgedVariant)) runs.push({ variant, build: 'apres', pass: 1 })
+  }
 
   for (const { variant, build, pass } of runs) {
     test.describe(`${variant.name}, ${build}, passage ${pass}`, () => {
@@ -630,6 +699,23 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       })
       // Graphe historique : section Graphe de `/`, derrière le réglage « Ancien éditeur » (20.15).
       if (!variant.scene) await enableLegacyEditor(page)
+      const ambiance = ambianceOf(build)
+      const npcIds: [string, string] = [randomBytes(16).toString('hex'), randomBytes(16).toString('hex')]
+      const armAppearance = ambiance ? { ...AMBIANCE_APPEARANCE, ambiance } : null
+      // Apparence du compte d'avant le bras : remise dans le `finally`, seulement si elle a été lue.
+      let previousAppearance: { value: unknown } | null = null
+      if (armAppearance) {
+        fixture.scene = ambianceSceneSheet(npcIds)
+        // Copie locale posée avant tout script de l'app : le premier rendu est déjà celui du bras.
+        // Le compte, lui, ne s'écrit que dans le `try` : son `finally` le rétablit.
+        await page.addInitScript((value) => {
+          try {
+            localStorage.setItem('dialogueGenerator.appearance.v1', value)
+          } catch {
+            // about:blank n'a pas de stockage.
+          }
+        }, JSON.stringify(armAppearance))
+      }
       // Identifiants de test du seed local : un invité ne pourrait ni écrire ni enregistrer.
       await page.goto('/login')
       await page.getByLabel(/nom d'utilisateur/i).fill('admin')
@@ -689,6 +775,26 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       }
 
       try {
+        if (armAppearance) {
+          const res = await request.get(SETTINGS_URL)
+          expect(res.ok(), `apparence du compte lue avant le bras ${build}`).toBe(true)
+          previousAppearance = { value: ((await res.json()) as Record<string, unknown>).appearance }
+          const put = await request.put(SETTINGS_URL, { data: { appearance: armAppearance } })
+          expect(put.ok(), `apparence du bras ${build}`).toBe(true)
+          const portraits: Array<[string, string]> = [
+            ['#c0703a', '#2a4f7a'],
+            ['#6a8f4e', '#3b2a5e'],
+          ]
+          for (const [i, [from, to]] of portraits.entries()) {
+            const uploaded = await request.put(`${API_BASE}/api/v1/gdd-images/${npcIds[i]}`, {
+              multipart: {
+                file: { name: `portrait-${i}.png`, mimeType: 'image/png', buffer: await generatedPortrait(page, from, to) },
+              },
+            })
+            expect(uploaded.ok(), `portrait ${i + 1} du bras ${build}`).toBe(true)
+          }
+          Object.assign(results, { ambiance })
+        }
         loads.start = await machineLoad(page)
         if (!wants('load')) {
           // Sans l'étape de chargement : un document neuf, ouvert une fois pour le disposer.
@@ -863,6 +969,14 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         await page.goto('about:blank')
         await request.delete(documentUrl)
         await request.delete(`${API_BASE}/api/v1/documents/${witnessId}`)
+        if (ambiance) {
+          for (const id of npcIds) await request.delete(`${API_BASE}/api/v1/gdd-images/${id}`)
+        }
+        // Le compte admin local est celui du poste : il retrouve son apparence d'avant, jamais une
+        // valeur inventée (non lue ⇒ rien n'a été écrit, rien à rétablir).
+        if (previousAppearance) {
+          await request.put(SETTINGS_URL, { data: { appearance: previousAppearance.value ?? null } })
+        }
       }
 
     })
@@ -968,7 +1082,6 @@ function summarize(target: string, judged: boolean) {
       },
     ])
   )
-  const results = groups[`${JUDGED_VARIANT.name}-apres`] ?? []
   type Criterion = [string, string, (r: PassResult) => number | undefined, number, string?]
   const criteria: Criterion[] = [
     ['load', 'p95 première ouverture (ms)', (r) => read(r, 'firstOpen.fromGet.p95'), PERF_500.loadMs],
@@ -980,7 +1093,21 @@ function summarize(target: string, judged: boolean) {
     ['zoom', 'tâche la plus longue au zoom (ms)', (r) => read(r, 'zoom.longestTaskMs'), PERF_500.longTaskMs],
   ]
   const expected = criteria.filter(([step]) => judged && wants(step))
-  const verdicts = expected.map(([, label, pick, limit, witnessKey]) => {
+  // En comparaison d'ambiance, NFR-P1 se juge sur chaque bras : les deux doivent le tenir.
+  const arms: Array<[string | null, Build]> = AMBIANCE_COMPARE
+    ? AMBIANCE_ARMS.map((arm) => [arm, arm])
+    : [[null, 'apres']]
+  const verdicts = arms.flatMap(([arm, build]) => {
+    const results = groups[`${JUDGED_VARIANT.name}-${build}`] ?? []
+    return expected.map((criterion) => ({ ...(arm ? { arm } : {}), ...judge(results, criterion) }))
+  })
+  return { runDir: RUN_DIR, passes: PASSES, repetitions: REPS, table, verdicts, ...ambianceSummary() }
+
+  function ambianceSummary() {
+    return AMBIANCE_COMPARE ? { ambianceEffect: ambianceEffectOf(groups) } : {}
+  }
+
+  function judge(results: PassResult[], [, label, pick, limit, witnessKey]: Criterion) {
     const value = across(results, pick)
     const witness = witnessKey ? across(results, (r) => read(r, witnessKey)) : null
     // Asymétrie du protocole : tenu sous charge est tenu ; dépassé quand le témoin dépasse
@@ -1003,6 +1130,39 @@ function summarize(target: string, judged: boolean) {
       witness,
       verdict,
     }
-  })
-  return { runDir: RUN_DIR, passes: PASSES, repetitions: REPS, table, verdicts }
+  }
+}
+
+/**
+ * Effet de l'ambiance sur le chargement : écart relatif des médianes de p95 (Pleine contre Aucune)
+ * et plage min–max de chaque bras, pour juger si l'écart sort du bruit. Au-delà de 5 %, l'effet est
+ * retiré (story 20.20).
+ */
+function ambianceEffectOf(groups: Record<string, PassResult[]>) {
+  const name = JUDGED_VARIANT.name
+  const keys = ['firstOpen.fromGet.p95', 'nextOpen.fromGet.p95']
+  return Object.fromEntries(
+    keys.map((key) => {
+      const aucune = across(groups[`${name}-ambiance-aucune`] ?? [], (r) => read(r, key))
+      const pleine = across(groups[`${name}-ambiance-pleine`] ?? [], (r) => read(r, key))
+      const relative =
+        aucune && pleine && aucune.median > 0 ? round1(((pleine.median - aucune.median) / aucune.median) * 100) : null
+      // Dans le bruit : la médiane d'un bras tombe dans la plage de l'autre.
+      const withinNoise =
+        aucune && pleine
+          ? (pleine.median >= aucune.min && pleine.median <= aucune.max) ||
+            (aucune.median >= pleine.min && aucune.median <= pleine.max)
+          : null
+      return [
+        key,
+        {
+          relativePercent: relative,
+          withinNoise,
+          aucune: aucune && { median: aucune.median, min: aucune.min, max: aucune.max, passes: aucune.passes },
+          pleine: pleine && { median: pleine.median, min: pleine.min, max: pleine.max, passes: pleine.passes },
+          verdict: relative == null ? 'non mesuré' : relative <= 5 || withinNoise ? 'tenu' : 'dépassé',
+        },
+      ]
+    })
+  )
 }

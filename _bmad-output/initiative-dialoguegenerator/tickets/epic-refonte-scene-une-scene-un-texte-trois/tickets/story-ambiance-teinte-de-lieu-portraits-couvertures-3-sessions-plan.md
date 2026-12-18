@@ -3,8 +3,8 @@ title: 'Ambiance — teinte de lieu, portraits, couvertures (20.20)'
 type: feature
 ticket: '20'
 created: '2026-12-18'
-status: in-progress
-baseline_revision: 'e6bc8fc0f8a853271584bed9ee2f9bb93d8dc2e5'
+status: done
+baseline_revision: '6b42ea057cbffa654d81327a6c9e865182dc1aa2'
 route: full
 route_source: auto
 risk: low
@@ -17,6 +17,10 @@ prior_builds:
     baseline_revision: 'f16c81bda14cc3e92659aa0ceb7bc2511400cc46'
     head_revision: 'e6bc8fc0f8a853271584bed9ee2f9bb93d8dc2e5'
     pr: 213
+  - lot: B
+    baseline_revision: 'e6bc8fc0f8a853271584bed9ee2f9bb93d8dc2e5'
+    head_revision: 'baf6ded1a1222cdb103eba6b26004ab74f011aeb'
+    pr: 214
 context:
   - docs/design/refonte-scene/Ambiance.dc.html
   - docs/design/refonte-scene/Bibliotheque.dc.html
@@ -89,6 +93,24 @@ context:
 - `frontend/src/components/scene/shell/SceneHome.tsx` -- distribution de la carte : portraits 32 px qui se chevauchent (−10 px, board l. 245–246) pour les membres du `cast` qui ont une image, initiales sinon. Pas de couverture (lot C).
 - `frontend/src/components/fiches/FicheArticle.tsx` -- portrait 96 px en tête de fiche quand il existe ; bouton « Image… » (et « Retirer l'image » si `source` manuelle) pour un écrivain ; mêmes états que dans la fiche de scène.
 
+### Code Map — lot C (accueil, graphe, mesure)
+
+Board `docs/design/refonte-scene/Ambiance.dc.html`, écran `accueil` (l. 210–305 pour le balisage, l. 520–580 et 625–640 pour les valeurs : `coverOf`, `resumeWash`, `coverWash`, `coverRing`, `homeWash`, `person`, `cards`) : **relever chaque valeur dans le HTML**, ne pas l'approximer. Vue Liste = l'écran actuel (board `Bibliotheque`), inchangé.
+
+- `frontend/src/theme/tokenValues.ts` -- famille `ambiance` : ajouter `emptyCover` (Nuit `#1c1c22`, Papier `#ebe6da`) et les fondus d'image `coverFadeDown` / `coverFadeRight` (valeurs `fadeDown` / `fadeRight` du board, Nuit et Papier) ; exportés comme les autres (`redesignTokens.ts` si la famille y est publiée). Garde `hardcodedColors.test.ts` : aucune couleur ailleurs.
+- `services/unity_dialogue_search_fields.py` (`extract_scene_place` → rendre aussi `entry_id` du lieu ; nouveau `extract_scene_entry_id(sheet)` = `entryId` de la première `linkedEntries` de `category == "scenes"` qui en a un) + `api/routers/unity_dialogues.py` l. 387–411 + `api/schemas/dialogue.py` (`place_entry_id`, `scene_entry_id`, `Optional[str]`, documentés) + `frontend/src/types/api.ts` en miroir. Une « illustration propre à la scène » est l'image de la fiche GDD **Scène** liée à la fiche de scène (Contexte › Scènes) : aucune nouvelle source, aucun nouveau stockage.
+- **Nouveau** `frontend/src/components/scene/shell/sceneCoverModel.ts` (+ test) -- modèle pur `sceneCover(scene, { level, index })` → `{ kind: 'illustration' | 'portrait' | 'initials' | 'none', entryId, tint, label, initials, dashed }` : Aucune ⇒ `none` ; Pleine ⇒ illustration de `scene_entry_id` si l'index la connaît, sinon de `place_entry_id`, sinon portrait du **premier PNJ** de `cast` illustré, sinon initiales ; Réduite ⇒ initiales du premier PNJ sur la teinte, jamais d'image. Teinte = `placeTint({name: place_name, tint: place_tint})` ; libellé = nom du lieu en capitales, sinon « LIEU ET PORTRAIT À RENSEIGNER » (initiales en pointillé `ambiance.dashed`, fond `emptyCover`) ; un portrait sans lieu dit « LIEU À RENSEIGNER ».
+- **Nouveau** `frontend/src/components/scene/shell/SceneCover.tsx` -- bloc de couverture de 150 px du board (`c.coverBg`, illustration 100 % × 150 `object-position: 50% 30%` + fondu, portrait 96 px `margin-top: -14px` avec anneau `0 0 0 1px chip, 0 0 0 7px ring`, initiales 96 px, libellé en bas à gauche avec point teinté) ; image `cover` ou `portrait` par `useGddImage`, demandée **seulement quand le bloc entre à l'écran** (`IntersectionObserver`, absent ⇒ considéré visible) ; `alt` = nom du lieu ou du PNJ ; tant que l'image n'est pas là, les initiales tiennent la place (aucun saut).
+- `frontend/src/store/sceneHomeStore.ts` -- `view: 'couvertures' | 'liste'` (défaut `couvertures`), gardé sur ce poste sous `dialogueGenerator.sceneHomeView` (lectures et écritures dans `try/catch`, valeur inconnue ⇒ défaut), `setView` ; `resetSceneHomeStore` le relit.
+- `frontend/src/components/scene/shell/SceneHome.tsx` (+ `SceneHomeFilterBar.tsx` si le groupe y va mieux) -- groupe « Affichage » COUVERTURES | LISTE (`role="group"`, `aria-pressed`, valeurs du board l. 217–220) sur la ligne du titre, à côté de « Exports ▾ » ; vue Couvertures = grille `repeat(3, minmax(0, 1fr))`, gap 18 (2 colonnes sous 1100 px de large, 1 au téléphone `compact`), une carte par scène (board l. 271–303 : couverture, titre serif 21 px en ellipse, extrait, portraits 30 px qui se chevauchent −6 px + comptes, méta). **La carte garde les testids et les gestes de la ligne** (`scene-home-row` sur le conteneur, `scene-home-item` sur le bouton d'ouverture, case `scene-home-item-checkbox` pour l'écrivain, `scene-home-item-menu`, clic droit, `scene-home-excerpt`, `scene-home-meta`, `scene-home-cast`) pour que sélection, menu et tests restent valables dans les deux vues ; ajouter `data-view` sur la liste. En Aucune : cartes sans couverture (`rows: auto`). Lavis de page `homeWash` (teinte de la scène à reprendre, sinon aucun). Les tests existants qui décrivent la mise en page de la Liste posent `view: 'liste'` ; les autres doivent passer dans la vue par défaut.
+- `SceneHome.tsx` (`ResumeLine`) -- en vue Couvertures, carte REPRENDRE du board (l. 225–259 : 208 px, colonnes `370px minmax(0,1fr)` ou une seule en Aucune, `resumeWash` de la teinte du lieu, couverture de la scène — même `sceneCover`, en 370 × 208 avec `fadeRight` —, « REPRENDRE · LIEU » en accent de teinte avec point, « LAISSÉE À hh:mm », titre serif 28, extrait, portraits 32 px (−10 px), position, comptes, bouton « Reprendre ↵ ») ; garder `data-testid="scene-home-resume"` sur l'élément cliquable, ↵ et `aria-keyshortcuts` inchangés. Vue Liste : la ligne actuelle. Au téléphone : la ligne actuelle dans les deux vues.
+- **Nouveau** `frontend/src/components/graph/nodes/textCardAmbiance.ts(x)` -- contexte `TextCardAmbianceContext` posé par `GraphCanvas` en scène (à côté de `TextCardCanvasReadOnlyContext`) : `{ shown, speakers: Map<speakerKey, { entryId, initials, background, color }> }`, calculé **une fois** depuis `useSceneSheet` + `useAmbianceLevel` (`speakerColor` de `scriptModel.ts`, `pastilleColors`, `speakerEntryId` de `scriptMarginModel.ts`) et mémoïsé sur une clé texte de la table : la valeur ne change pas quand un nœud change, sinon chaque frappe re-rendrait 500 cartes. Aucune ⇒ `shown: false`.
+- `frontend/src/components/graph/nodes/TextCardNode.tsx` (en-tête, palier `write` seulement, avant `WriteHeaderText`) -- médaillon de 20 px : `GddPortrait` (Pleine) avec repli pastille d'initiales 20 px aux couleurs du locuteur (Réduite : pastille seule) ; `aria-hidden`, `margin: -2px 0` pour que l'en-tête garde sa hauteur (16 px de ligne) : ni `estimateTextCardHeight` ni dagre ne bougent. Rien aux paliers `read` et `situate`, rien en Aucune, rien hors scène (`DialogueNode`).
+- `e2e/perf-document-load.spec.ts` -- mode `PERF_AMBIANCE=compare` : sur le même build, chaque passage joue deux bras `ambiance-aucune` et `ambiance-pleine` (ordre inversé un passage sur deux, à la place des bras `avant`/`apres`, champ `build` des résultats) ; le document de 500 répliques reçoit une fiche de scène (`scene` : PNJ « Grish T'vok » et « Zaehria Neth'Varu » avec `entryId`, PJ, lieu « Caravane-atelier ») et deux portraits générés dans la page (canvas → PNG → `PUT /api/v1/gdd-images/{id}`, aucun appel payant) ; le bras pose l'apparence au compte (`PUT /api/v1/users/me/settings/interface`) et en local (`dialogueGenerator.appearance.v1`) avant d'ouvrir, et la remet à sa valeur d'avant à la fin. Le résumé ajoute `ambianceEffect` : écart relatif des médianes de p95 (première et suivante ouverture) pleine vs aucune, et la plage min–max de chaque bras pour juger du bruit.
+
+**Contraste du filigrane (report du lot B)** — fait par la session qui pilote le build, pas par l'implémenteur : mesuré (Playwright headless, image de test à zones claires et sombres, Nuit et Papier) sous « déplier la fiche ▾ », le menu et les libellés mono de la ligne de titre ; sous 4,5:1, le filigrane ne passe plus sous ces commandes (correctif dans `SceneSheetBar.tsx`, test Vitest de position).
+*Mesuré le 2026-12-18 (1440 px, contraste de la couleur du libellé contre chaque pixel de fond sous sa boîte, libellés masqués) :* avant, « fiche de scène ▾ » 2,14:1 au pire (médiane 2,78) en Nuit sur une image de type portrait, 1,54 sur une image à bandes noires et blanches ; « déplier la fiche ▾ » 4,39 au pire en Papier. **Corrigé** : le filigrane finit 20 px avant les commandes de la ligne de titre (`right` = 40 + largeur des commandes + 20, suivie par `ResizeObserver`) ; après, ≥ 5,08:1 en Nuit et ≥ 5,37:1 en Papier sur les deux images. Le titre (serif 30 px, gros texte, seuil 3:1) peut encore le croiser, comme sur le board : ≥ 5,3:1 sur l'image de type portrait, 3,0:1 au pire sur les bandes.
+
 ## Tasks & Acceptance
 
 **Execution (lot A, cette session) :**
@@ -120,6 +142,31 @@ context:
 - R22 : WHEN la synchro Notion lit une fiche dont la page porte une image, the system shall la copier, sauf si la fiche a un dépôt manuel.
 - R22 : WHEN un personnage a un portrait et l'ambiance est Pleine, the system shall le montrer dans la puce (28 px), dans la marge de ses répliques (44 px) et sur la carte de l'accueil, et le filigrane du premier PNJ dans le bandeau.
 - R22 : WHILE l'ambiance est Réduite ou Aucune, the system shall n'émettre aucune requête d'image.
+
+**Execution (lot C, cette session) :**
+- [x] `tokenValues.ts` -- `emptyCover`, `coverFadeDown`, `coverFadeRight` (Nuit, Papier).
+- [x] Listing serveur (`extract_scene_place`, `extract_scene_entry_id`, router, schéma, `types/api.ts`) (+ pytest `tests/services/test_scene_list_aggregates.py` ou voisin, et test du listing) -- `place_entry_id`, `scene_entry_id`.
+- [x] `sceneCoverModel.ts` (+ test : 4 cas de Pleine, Réduite, Aucune, sans lieu, lieu sans image, portrait sans lieu) et `SceneCover.tsx`.
+- [x] `sceneHomeStore.ts` (+ test : défaut, mémorisé, valeur illisible) -- vue mémorisée.
+- [x] `SceneHome.tsx` (+ `SceneHome.test.tsx` étendu : bascule et mémoire, grille de cartes avec mêmes gestes (ouvrir, case, menu), couverture par type, carte REPRENDRE teintée, Aucune sans couverture, Réduite sans requête d'image) -- vue Couvertures par défaut.
+- [x] `textCardAmbiance` + `TextCardNode.tsx` (+ `TextCardNode.test.tsx` : médaillon au palier `write` seulement, portrait en Pleine, initiales en Réduite, rien en Aucune ; hauteur d'en-tête inchangée) -- médaillon.
+- [x] `e2e/scene-ambiance.spec.ts` -- accueil : Couvertures par défaut, couverture illustrée d'une scène dont le lieu a une image déposée (PNG généré), bascule Liste mémorisée après rechargement ; graphe d'une scène au palier « écrire » : médaillon présent, absent au palier « situer ». Captures cadrées dans `tmp/`.
+- [x] `e2e/perf-document-load.spec.ts` -- mode `PERF_AMBIANCE=compare` ; mode écrit et typé ; mesuré par la session le 2026-12-19 (`tmp/perf-20-2/run-2026-12-18T23-28-37-741Z`, 4 passages × 10 ouvertures, bras entrelacés, build de prod, Chrome headless GPU), effet > 5 % du p95 de chargement sans ambiance ⇒ l'effet est retiré.
+
+*Notes d'implémentation (lot C) :*
+- **Mesure NFR-P1 avec et sans ambiance** (scène de 500 répliques, fiche avec deux PNJ portraiturés) : médiane des p95, première ouverture 3 403 ms (Aucune, plage 3 020–3 556) contre 3 425 ms (Pleine, 3 034–3 970), **+0,6 %** ; ouverture suivante 3 176 ms (2 752–3 545) contre 3 049 ms (2 714–3 478), **−4 %**. Les deux écarts sont sous 5 % et dans le bruit des bras : l'ambiance n'a aucun effet mesurable, rien n'est retiré. Charge du poste (des modèles IA tournent en parallèle) : passages 1–2 à 1–3 cœurs occupés, GPU libre ; passages 3–4 à 5–16 cœurs, GPU de 25 à 99 % (bras alternés, la charge pèse sur les deux). En absolu, sous cette charge, les p95 dépassent le seuil de 3 000 ms dans **les deux bras à égalité** : l'écart avec la mesure de référence de 20.2 tient au poste, pas à l'ambiance (comparaison relative imposée par le brief). Le résumé de ce passage a été produit avant le correctif du constat 2 (verdicts par bras « non mesuré ») ; les p95 par bras ci-dessus sont lus dans les résultats.
+- Le contexte du médaillon vit dans `textCardAmbianceContext.ts` (types, `TextCardAmbianceContext`, valeur vide), le fournisseur et `TextCardMedallion` dans `textCardAmbiance.tsx` : un module qui exporte un contexte et des composants casse le rafraîchissement à chaud (`react-refresh/only-export-components`). Locuteur hors fiche : ses initiales sur le fond relevé (`pastilleColors(null)`) ; filet `hairline.chip` autour de la pastille et du portrait.
+- Carte de l'accueil : les comptes (« n RÉPLIQUES ») sont à côté des visages sous `scene-home-counts`, le reste de la méta dessous sous `scene-home-meta` (board l. 290–302) ; `e2e/scene-home.spec.ts` suit. Titre de chaque ligne et carte sous `scene-home-title`. Case et menu posés sur la couverture (coins haut gauche et haut droit, 9 px). Citation de l'extrait en `text.row` (le `t.quote` du board n'a pas de token propre).
+- `SceneShell.test.tsx` (reprise de l'Accueil, 20.26) décrit la ligne REPRENDRE et les lignes de la Liste : ce bloc pose `view: 'liste'`.
+- `PERF_AMBIANCE=compare` : les bras remplacent `avant`/`apres` (variante témoin non jouée) ; `ambianceEffect` donne, pour `firstOpen.fromGet.p95` et `nextOpen.fromGet.p95`, l'écart relatif des médianes, la plage min–max de chaque bras, `withinNoise` (la médiane d'un bras tombe dans la plage de l'autre) et un verdict (≤ 5 % ou dans le bruit ⇒ tenu). Portraits supprimés et apparence du compte remise à sa valeur d'avant dans le `finally`.
+
+**Lot C — critères :**
+- R22 : WHEN l'auteur ouvre l'Accueil, the system shall montrer la vue Couvertures par défaut, et la vue Liste quand il l'a choisie, choix gardé sur ce poste.
+- R22 : WHILE l'ambiance est Pleine, the system shall donner à chaque scène l'illustration de sa fiche Scène, sinon celle de son lieu, sinon le portrait de son premier PNJ sur la teinte du lieu, sinon une pastille « lieu et portrait à renseigner ».
+- R22 : WHILE l'ambiance est Réduite, the system shall faire de chaque couverture la teinte du lieu avec les initiales du PNJ, sans aucune requête d'image ; WHILE elle est Aucune, the system shall montrer des cartes sans couverture.
+- R22 : WHEN une scène est à reprendre, the system shall teinter sa carte REPRENDRE de la teinte de son lieu.
+- R22 : WHILE une carte du graphe est au palier « écrire », the system shall montrer un médaillon de 20 px de son locuteur, et rien aux paliers « lire » et « situer ».
+- R22 : WHEN le graphe de 500 répliques est mesuré par le harnais de 20.2 avec et sans ambiance, the system shall tenir NFR-P1, et aucun effet d'ambiance ne coûte plus de 5 % du p95 de chargement sans ambiance.
 
 **Acceptance Criteria :**
 - R22 : WHEN l'auteur choisit Pleine, Réduite ou Aucune dans Réglages › Apparence, the system shall l'appliquer aussitôt et l'enregistrer seul (relu après rechargement).
@@ -157,6 +204,10 @@ context:
 - `node scripts/getPythonPath.js -m pytest tests/api -k "unity_dialogue and list" -q` -- expected: vert
 - `node scripts/getPythonPath.js -m pytest tests/services/test_gdd_image_service.py tests/api/test_gdd_images.py tests/services -k "gdd_image or notion_sync" -q` -- expected: vert (lot B)
 - `cd frontend && npx vitest run src/store/gddImageStore.test.ts src/components/shared/GddPortrait.test.tsx src/components/fiches src/components/scene --reporter=dot` -- expected: vert (lot B)
+- `node scripts/getPythonPath.js -m pytest tests/services/test_scene_list_aggregates.py tests/api -k "unity_dialogue and list or scene_list" -q` -- expected: vert (lot C)
+- `cd frontend && npx vitest run src/components/scene/shell src/store/sceneHomeStore.test.ts src/__tests__/TextCardNode.test.tsx src/__tests__/GraphCanvas.textCards.test.tsx src/theme --reporter=dot` -- expected: vert (lot C)
+- `npx playwright test e2e/scene-ambiance.spec.ts e2e/scene-home.spec.ts` -- expected: vert (lot C)
+- `PERF_AMBIANCE=compare PERF_VARIANTS=scene PERF_STEPS=load npx playwright test -c playwright.perf.config.ts` -- expected: `ambianceEffect` ≤ 5 % sur les p95 de chargement, ou écart dans le bruit des bras (lot C, lancé par la session)
 - `npm --prefix frontend run typecheck` et `npm --prefix frontend run lint` -- expected: zéro erreur
 - `npm run test:premerge` -- expected: vert
 - `npx playwright test e2e/scene-ambiance.spec.ts` -- expected: vert, captures dans `tmp/`
@@ -193,6 +244,20 @@ context:
 | 11 | `normalize_entry_id` recopie `normalize_id` | low | patch | Deux normalisations d'une même clé divergeraient ; bâtie sur `normalize_id`. |
 | 12 | `guest_first_auth.md` : séparateur perdu dans la liste | low | patch | Correction directe d'un texte que ce diff a abîmé. |
 
+**Lot B, constat 10 repris par le lot C :** contraste mesuré (Playwright headless, deux images générées, Nuit et Papier) : les commandes de la ligne de titre tombaient à 1,54:1 sur le filigrane. Le filigrane s'arrête désormais avant elles ; libellés ≥ 5,08:1 (Nuit) et ≥ 5,37:1 (Papier). Entrée retirée de `deferred-work.md`.
+
+**Lot C, passe 1 (quick)** — high 0 · medium 2 · low 3 · false 1 · maybe-false 0 ; quatre entrées en patch, deux rejetées.
+
+| # | Constat | Verdict | Route | Preuve / action |
+|---|---------|---------|-------|-----------------|
+| 1 | Carte REPRENDRE encore teintée en Aucune (data-tint, libellé en accent, point teinté) | medium | patch | `sceneCover` garde `tint` en Aucune ; seul le fond passait par `washesOf`. R22-A4 (Aucune = board `Main`). Teinte affichée = celle des lavis ; test Aucune complété. |
+| 2 | Mode `PERF_AMBIANCE=compare` : verdicts NFR-P1 tous « non mesuré » | medium | patch | `summarize` lisait le groupe `-apres`, vide en comparaison. Verdicts calculés pour chaque bras. La règle du bruit (`withinNoise`) reste : le brief impose de ne pas conclure sur un écart dans le bruit. |
+| 3 | Apparence du compte admin changée avant le `try`/`finally` du bras | low | patch | Échec des contrôles GPU ou de la connexion ⇒ compte laissé sur l'apparence du bras. Écriture déplacée dans le `try` ; aucune restauration inventée si la lecture initiale échoue. |
+| 4 | Papier `ambiance.emptyCover` hors `paperContrast.test.ts`, anneau pointillé à 2,99:1 | low | patch | `#8a8477` sur `#ebe6da` = 2,99:1. `emptyCover` Papier passé à `#ede8dd` (3,04:1), paires ajoutées au test. |
+| 5 | Repli « portrait du premier PNJ » prend le premier PNJ illustré | false | rejet | La Code Map dit « premier PNJ de `cast` illustré » ; pendant le chargement, les initiales sont celles du PNJ du portrait (`initials: portrait.initials`) : aucune bascule de visage en Pleine. Réduite n'a pas d'image par définition. |
+| 6 | `TextCardAmbianceProvider` déduit la fiche même hors scène (`enabled` faux) | low | rejet | Seule la section Graphe de `/`, masquée par défaut (réglage « Ancien éditeur »), paie une déduction de fiche par modification ; le corriger demande un composant de plus pour ne pas remonter le sous-arbre React Flow. |
+
 ## Prior builds
 
-- **Lot A** (PR #213) : `f16c81bda14cc3e92659aa0ceb7bc2511400cc46` → `e6bc8fc0f8a853271584bed9ee2f9bb93d8dc2e5` — teintes, réglage Ambiance, fiche en bandeau, pastilles d'initiales, point du classeur. Revue quick, triage ci-dessus. Le lot B part de `e6bc8fc0f…` (frontmatter `baseline_revision`).
+- **Lot A** (PR #213) : `f16c81bda14cc3e92659aa0ceb7bc2511400cc46` → `e6bc8fc0f8a853271584bed9ee2f9bb93d8dc2e5` — teintes, réglage Ambiance, fiche en bandeau, pastilles d'initiales, point du classeur. Revue quick, triage ci-dessus.
+- **Lot B** (PR #214) : `e6bc8fc0f8a853271584bed9ee2f9bb93d8dc2e5` → `baf6ded1a1222cdb103eba6b26004ab74f011aeb` — images des fiches (dépôt, synchro Notion, WebP), portraits, filigrane. Revue quick, triage ci-dessus. Le lot C part de `6b42ea057…` (fusion de la PR #214, frontmatter `baseline_revision`).

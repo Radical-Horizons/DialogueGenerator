@@ -24,7 +24,7 @@ import type { UnityDialogueMetadata } from '../../../types/api'
 import type { SaveGraphResponse } from '../../../types/graph'
 import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
 import { usePlayStore } from '../../../store/playStore'
-import { resetSceneHomeStore } from '../../../store/sceneHomeStore'
+import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneShell } from './SceneShell'
 import { useDiscussionStore } from '../../../store/discussionStore'
@@ -1571,6 +1571,8 @@ describe('SceneShell — reprise de l’Accueil (story 20.26, lot A)', () => {
     usePlayStore.getState().reset()
     window.localStorage.removeItem(SCENE_RESUME_STORAGE_KEY)
     useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: NODES } })
+    // Ligne REPRENDRE et lignes de la vue Liste (board `Bibliotheque`) ; Couvertures : `SceneHome.test.tsx`.
+    useSceneHomeStore.setState({ view: 'liste' })
   })
 
   afterEach(() => {

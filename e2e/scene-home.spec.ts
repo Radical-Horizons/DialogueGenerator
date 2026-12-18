@@ -50,8 +50,10 @@ test.describe('Accueil des scènes (story 20.26 lot A)', () => {
 
     const row = home.getByTestId('scene-home-item').filter({ hasText: title })
     await expect(row.getByTestId('scene-home-excerpt')).toHaveText('« Bienvenue à la forge, voyageuse. »')
-    await expect(row.getByTestId('scene-home-meta')).toContainText(/^2 RÉPLIQUES · 1 SUITE À ÉCRIRE · 1 RÉPONSE VIDE · MODIFIÉE /)
-    await expect(row.getByTestId('scene-home-cast')).toContainText('Forgeron')
+    // Vue Couvertures par défaut (story 20.20 lot C) : comptes à côté des visages, le reste dessous.
+    await expect(row.getByTestId('scene-home-counts')).toHaveText('2 RÉPLIQUES')
+    await expect(row.getByTestId('scene-home-meta')).toContainText(/^1 SUITE À ÉCRIRE · 1 RÉPONSE VIDE · MODIFIÉE /)
+    await expect(row.getByTestId('scene-home-cast').getByRole('img', { name: 'Forgeron, PNJ' })).toBeVisible()
 
     const resume = home.getByTestId('scene-home-resume')
     await expect(resume).toContainText(title)

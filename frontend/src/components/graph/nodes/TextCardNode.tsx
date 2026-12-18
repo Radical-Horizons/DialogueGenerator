@@ -110,6 +110,7 @@ import {
   useTouchDensity,
 } from '../../scene/choiceRowGestures'
 import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './textCardCanvasContext'
+import { TextCardMedallion } from './textCardAmbiance'
 import { WhyButton } from '../../scene/discussion/WhyButton'
 import { useWhyState } from '../../scene/discussion/discussionAccess'
 import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
@@ -1622,6 +1623,7 @@ export const TextCardNode = memo(function TextCardNode({
             ⋮⋮
           </span>
         )}
+        {tier === 'write' && <TextCardMedallion speaker={data.speaker} />}
         {tier === 'write' ? (
           <WriteHeaderText
             nodeId={id}

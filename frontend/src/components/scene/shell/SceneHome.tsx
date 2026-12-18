@@ -8,6 +8,11 @@
  * dialogues (`useDialogueBatchActions`) — case de sélection dans la marge de chaque ligne, barre
  * « n SÉLECTIONNÉES », « Exports ▾ », actions du menu Collection, menu d'une scène (clic droit
  * ou « ⋯ »). Invité : ni case, ni barre, ni écriture de collection.
+ *
+ * Story 20.20 lot C (board `Ambiance`, écran `accueil`) : vue Couvertures par défaut, Liste
+ * gardée sur ce poste (`sceneHomeStore.view`). Une carte par scène avec sa couverture
+ * (`sceneCover`), mêmes gestes que la ligne ; carte REPRENDRE teintée du lieu. Au téléphone, la
+ * reprise reste la ligne. Ambiance Aucune : cartes sans couverture, page sans lavis.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -20,7 +25,14 @@ import { DialogueBatchDialogs } from '../../unityDialogues/DialogueBatchDialogs'
 import { DialogueListContextMenu } from '../../unityDialogues/DialogueListContextMenu'
 import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
 import { searchUnityDialogues } from '../../../api/dialogueSearch'
-import { useSceneHomeStore } from '../../../store/sceneHomeStore'
+import { useSceneHomeStore, type SceneHomeView } from '../../../store/sceneHomeStore'
+import { effectiveTheme, useAppearanceStore } from '../../../store/appearanceStore'
+import { useGddImageIndex } from '../../../store/gddImageStore'
+import { useAmbianceLevel } from '../../../hooks/useSceneAmbiance'
+import { useNarrowInlineSize } from '../../../hooks/useNarrowInlineSize'
+import { homeWashes, tintAccent, type HomeWashes } from '../../../utils/sceneAmbiance'
+import type { AppearanceAmbiance } from '../../../utils/appearance'
+import type { GddImageEntry } from '../../../api/gddImages'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { compareDialogueListEntries, type DialogueSizeAccessor } from '../../../utils/dialogueListSort'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
@@ -48,6 +60,7 @@ import {
   sceneStateCounts,
 } from './sceneHomeFilters'
 import {
+  sceneCardMeta,
   sceneCast,
   sceneExcerptView,
   sceneHomeSummary,
@@ -57,6 +70,8 @@ import {
 } from './sceneHomeModel'
 import { theme } from '../../../theme'
 import { GddPortrait } from '../../shared/GddPortrait'
+import { SceneCover } from './SceneCover'
+import { sceneCover, sceneCoverWantsIndex } from './sceneCoverModel'
 
 export const SCENE_HOME_EMPTY_TITLE = "Aucune scène pour l'instant."
 export const SCENE_HOME_EMPTY_TEXT =
@@ -70,6 +85,8 @@ export const SCENE_HOME_COLLECTIONS_QUERY_KEY = ['scene-home', 'collections'] as
 /** Même anti-rebond que la recherche plein texte de la liste des dialogues. */
 export const SCENE_HOME_SEARCH_DEBOUNCE_MS = 300
 export const SCENE_HOME_SEARCHING = 'Recherche…'
+/** Vue Couvertures : trois cartes par rangée, deux sous cette largeur, une au téléphone. */
+export const SCENE_HOME_TWO_COLUMNS_BELOW = 1100
 
 /** « Plus longues / plus courtes » : les répliques que montre la ligne. */
 const sceneSize: DialogueSizeAccessor = (scene) => scene.reply_count ?? scene.node_count
@@ -267,6 +284,223 @@ function ResumeLine({
   )
 }
 
+const VIEW_LABELS: Array<[SceneHomeView, string]> = [
+  ['couvertures', 'COUVERTURES'],
+  ['liste', 'LISTE'],
+]
+
+/** Groupe « Affichage » du board `Ambiance` (l. 217–220) : COUVERTURES | LISTE. */
+function SceneHomeViewToggle({
+  view,
+  compact,
+  onChange,
+}: {
+  view: SceneHomeView
+  compact: boolean
+  onChange: (view: SceneHomeView) => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Affichage"
+      data-testid="scene-home-view"
+      style={{ display: 'flex', border: `1px solid ${redesignControl.border}`, borderRadius: 6, overflow: 'hidden' }}
+    >
+      {VIEW_LABELS.map(([value, label], index) => {
+        const on = view === value
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={on}
+            data-testid={`scene-home-view-${value}`}
+            onClick={() => onChange(value)}
+            style={{
+              height: compact ? 44 : 30,
+              padding: '0 11px',
+              border: 'none',
+              borderLeft: index === 0 ? 'none' : `1px solid ${redesignControl.border}`,
+              background: on ? redesignSurface.nodeHeader : 'transparent',
+              color: on ? redesignText.strong : redesignText.secondary,
+              fontFamily: redesignFont.mono,
+              fontSize: '10px',
+              letterSpacing: '0.08em',
+              cursor: 'pointer',
+            }}
+          >
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * Carte REPRENDRE de la vue Couvertures (board `Ambiance`, l. 225–259) : couverture de la scène à
+ * gauche (sauf Aucune), lavis de la teinte du lieu, « REPRENDRE · LIEU », titre, extrait, visages,
+ * position et comptes, « Reprendre ↵ ». Un seul bouton : tout le bloc reprend.
+ */
+function ResumeCard({
+  resume,
+  scene,
+  cover,
+  onResume,
+}: {
+  resume: SceneResume
+  scene: UnityDialogueMetadata
+  cover: CoverContext
+  onResume: () => void
+}) {
+  const leftAt = formatSceneLeftAt(resume.at)
+  const data = sceneCover(scene, { level: cover.level, index: cover.index })
+  const washes = cover.washesOf(data.tint)
+  // Aucune : écran exact du board `Main`, ni point ni libellé teinté (les lavis sont nuls).
+  const tint = washes ? data.tint : null
+  const none = data.kind === 'none'
+  const excerpt = sceneExcerptView(scene.excerpt)
+  const { counts, tallies } = sceneCardMeta(scene)
+  const cast = sceneCast(scene)
+  const place = scene.place_name?.trim()
+  return (
+    <button
+      type="button"
+      data-testid="scene-home-resume"
+      data-view="couvertures"
+      data-tint={tint ?? undefined}
+      onClick={onResume}
+      aria-keyshortcuts="Enter"
+      style={{
+        width: '100%',
+        height: 208,
+        flex: 'none',
+        boxSizing: 'border-box',
+        display: 'grid',
+        gridTemplateColumns: none ? 'minmax(0, 1fr)' : '370px minmax(0, 1fr)',
+        padding: 0,
+        border: `1px solid ${redesignHairline.strong}`,
+        borderRadius: 10,
+        overflow: 'hidden',
+        background: washes?.resume ?? redesignSurface.base,
+        color: 'inherit',
+        fontFamily: 'inherit',
+        textAlign: 'left',
+        cursor: 'pointer',
+      }}
+    >
+      {!none && <SceneCover cover={data} washes={washes} variant="resume" />}
+      <span
+        style={{
+          padding: `20px 28px 18px ${none ? 28 : 12}px`,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 9,
+          minWidth: 0,
+        }}
+      >
+        <span
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 9,
+            fontFamily: redesignFont.mono,
+            fontSize: '10px',
+            letterSpacing: '0.12em',
+            color: tint ? tintAccent(tint) : redesignText.secondary,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {tint && (
+            <span
+              aria-hidden="true"
+              data-testid="scene-home-resume-dot"
+              style={{ width: 6, height: 6, flex: 'none', borderRadius: 99, background: tintAccent(tint) }}
+            />
+          )}
+          <span data-testid="scene-home-resume-label" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            REPRENDRE{place ? ` · ${place.toLocaleUpperCase('fr')}` : ''}
+          </span>
+          <span style={{ flex: 1 }} />
+          {leftAt && <span style={{ color: redesignText.label, letterSpacing: '0.06em' }}>{leftAt}</span>}
+        </span>
+        <span
+          style={{
+            fontFamily: redesignFont.serif,
+            fontSize: '28px',
+            lineHeight: 1.1,
+            color: redesignText.strong,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {getDialogueDisplayTitle(scene)}
+        </span>
+        {excerpt && (
+          <span
+            data-testid="scene-home-resume-excerpt"
+            style={{
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              fontStyle: 'italic',
+              lineHeight: 1.45,
+              ...(excerpt.kind === 'speech'
+                ? { fontFamily: redesignFont.serif, fontSize: '16.5px', color: redesignText.row }
+                : { fontSize: '13.5px', color: redesignText.secondary }),
+            }}
+          >
+            {excerpt.kind === 'speech' ? `« ${excerpt.text} »` : excerpt.text}
+          </span>
+        )}
+        <span style={{ flex: 1 }} />
+        <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+          {cast.length > 0 && <CastFaces cast={cast} size={32} overlap={10} leadColors={cover.level !== 'pleine'} />}
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+            <span
+              style={{
+                fontSize: '13px',
+                color: redesignText.row,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {withMonoDigits(resume.position)}
+            </span>
+            {counts.length + tallies.length > 0 && (
+              <span style={{ ...monoMeta, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <MetaParts parts={[...counts, ...tallies]} />
+              </span>
+            )}
+          </span>
+          <span style={{ flex: 1 }} />
+          <span
+            aria-hidden="true"
+            style={{
+              height: 34,
+              flex: 'none',
+              boxSizing: 'border-box',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 9,
+              padding: '0 14px',
+              border: `1px solid ${redesignControl.border}`,
+              borderRadius: 6,
+              color: redesignText.strong,
+              fontSize: '13px',
+            }}
+          >
+            Reprendre
+            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>↵</span>
+          </span>
+        </span>
+      </span>
+    </button>
+  )
+}
+
 function CastChip({ member }: { member: SceneCastEntry }) {
   const npcColor = member.npcIndex !== null ? NPC_CHIP_COLORS[member.npcIndex] : undefined
   const initials = (
@@ -334,11 +568,14 @@ function SceneCheckbox({
   checked,
   title,
   compact,
+  card,
   onChange,
 }: {
   checked: boolean
   title: string
   compact: boolean
+  /** Carte de la vue Couvertures : posée sur la couverture, en haut à gauche. */
+  card: boolean
   onChange: (checked: boolean) => void
 }) {
   const [keyboardFocus, setKeyboardFocus] = useState(false)
@@ -347,8 +584,8 @@ function SceneCheckbox({
     <label
       data-testid="scene-home-item-check"
       style={{
-        position: compact ? 'relative' : 'absolute',
-        ...(compact ? {} : { left: -38, top: 20 }),
+        position: compact && !card ? 'relative' : 'absolute',
+        ...(card ? { left: 9, top: 9, zIndex: 1 } : compact ? {} : { left: -38, top: 20 }),
         width: size,
         height: size,
         flex: 'none',
@@ -379,7 +616,7 @@ function SceneCheckbox({
           justifyContent: 'center',
           borderRadius: 4,
           border: `1px solid ${checked ? redesignAccent.fill : redesignControl.border}`,
-          background: checked ? redesignAccent.fill : 'transparent',
+          background: checked ? redesignAccent.fill : card ? redesignSurface.base : 'transparent',
           color: theme.button.primary.color,
           fontSize: '11px',
           lineHeight: 1,
@@ -401,6 +638,181 @@ interface SceneMenuRequest {
   returnFocus: HTMLElement | null
 }
 
+/** Ambiance de la vue Couvertures, calculée une fois pour toutes les cartes. */
+interface CoverContext {
+  level: AppearanceAmbiance
+  index: Record<string, GddImageEntry> | null
+  washesOf: (tint: ReturnType<typeof sceneCover>['tint']) => HomeWashes | null
+}
+
+function MetaParts({ parts }: { parts: ReturnType<typeof sceneMetaParts> }) {
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={part.text}>
+          <span style={{ color: META_COLORS[part.tone], whiteSpace: 'nowrap' }}>{part.text}</span>
+          {index < parts.length - 1 && <span style={{ color: redesignText.label }}> · </span>}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/**
+ * Visages d'une carte ou de la carte REPRENDRE (board `Ambiance`, `person`) : portraits qui se
+ * chevauchent en Pleine, initiales sur le fond relevé sinon ; le nom et le rôle restent dits.
+ */
+function CastFaces({
+  cast,
+  size,
+  overlap,
+  leadColors = false,
+}: {
+  cast: SceneCastEntry[]
+  size: 30 | 32
+  /** Chevauchement d'un portrait ; les initiales se chevauchent de 6 px (board). */
+  overlap: number
+  /** Carte REPRENDRE réduite : le premier PNJ sur la couleur du locuteur (`t.spk`). */
+  leadColors?: boolean
+}) {
+  return (
+    <span data-testid="scene-home-cast" role="group" aria-label="Distribution" style={{ display: 'flex', flex: 'none' }}>
+      {cast.map((member, index) => {
+        const first = index === 0
+        const ring = first
+          ? `0 0 0 1px ${redesignHairline.chip}`
+          : `0 0 0 2px ${redesignSurface.base}, 0 0 0 3px ${redesignHairline.chip}`
+        const lead = leadColors && first && member.npcIndex === 0
+        const initials = (
+          <span
+            aria-hidden="true"
+            style={{
+              width: size,
+              height: size,
+              flex: 'none',
+              marginLeft: first ? 0 : -6,
+              borderRadius: 99,
+              background: lead ? redesignSpeaker.first : redesignSurface.nodeHeader,
+              color: lead ? redesignSpeaker.on : redesignText.body,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontFamily: redesignFont.mono,
+              fontSize: '10px',
+              boxShadow: leadColors ? (first ? 'none' : `0 0 0 2px ${redesignSurface.base}`) : ring,
+            }}
+          >
+            {member.initials}
+          </span>
+        )
+        return (
+          <span
+            key={`${member.role}:${member.name}`}
+            role="img"
+            aria-label={`${member.name}, ${member.role === 'pc' ? 'PJ' : 'PNJ'}`}
+            title={member.name}
+            style={{ display: 'flex', position: 'relative', zIndex: cast.length - index }}
+          >
+            <GddPortrait
+              entryId={member.entryId}
+              size={size}
+              fallback={initials}
+              ariaHidden
+              testId="scene-home-cast-portrait"
+              style={{ marginLeft: first ? 0 : -overlap, boxShadow: ring }}
+            />
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+const cardExcerptClamp: CSSProperties = {
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+  fontStyle: 'italic',
+  lineHeight: 1.45,
+}
+
+/** Corps d'une carte (board `Ambiance`, l. 288–301) : titre, extrait, visages et comptes, méta. */
+function SceneCardBody({
+  scene,
+  title,
+  inset,
+}: {
+  scene: UnityDialogueMetadata
+  title: string
+  /** Sans couverture (Aucune), case et « ⋯ » se posent sur le corps : il leur laisse la place. */
+  inset: { left: number; right: number } | null
+}) {
+  const excerpt = sceneExcerptView(scene.excerpt)
+  const { counts, tallies, modified } = sceneCardMeta(scene)
+  const rest = [...tallies, ...modified]
+  const cast = sceneCast(scene)
+  return (
+    <span
+      style={{
+        padding: inset ? `12px ${inset.right}px 16px ${inset.left}px` : '12px 16px 16px',
+        display: 'grid',
+        gridTemplateRows: '26px 44px 32px 14px',
+        rowGap: 8,
+        minWidth: 0,
+      }}
+    >
+      <span
+        data-testid="scene-home-title"
+        style={{
+          fontFamily: redesignFont.serif,
+          fontSize: '21px',
+          lineHeight: 1.15,
+          color: redesignText.strong,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {title}
+      </span>
+      {excerpt?.kind === 'speech' ? (
+        <span
+          data-testid="scene-home-excerpt"
+          data-kind="speech"
+          style={{ ...cardExcerptClamp, fontFamily: redesignFont.serif, fontSize: '15px', color: redesignText.row }}
+        >
+          « {excerpt.text} »
+        </span>
+      ) : excerpt?.kind === 'narration' ? (
+        <span
+          data-testid="scene-home-excerpt"
+          data-kind="narration"
+          style={{ ...cardExcerptClamp, fontSize: '13px', color: redesignText.secondary }}
+        >
+          {excerpt.text}
+        </span>
+      ) : (
+        <span />
+      )}
+      <span style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+        {cast.length > 0 && <CastFaces cast={cast} size={30} overlap={6} />}
+        {counts.length > 0 && (
+          <span data-testid="scene-home-counts" style={{ ...monoMeta, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+            <MetaParts parts={counts} />
+          </span>
+        )}
+      </span>
+      <span
+        data-testid="scene-home-meta"
+        style={{ ...monoMeta, lineHeight: 1.4, color: redesignText.label, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+      >
+        <MetaParts parts={rest} />
+      </span>
+    </span>
+  )
+}
+
 function SceneRow({
   scene,
   compact,
@@ -409,6 +821,7 @@ function SceneRow({
   menuOpen,
   onOpenMenu,
   onCloseMenu,
+  cover,
 }: {
   scene: UnityDialogueMetadata
   compact: boolean
@@ -418,6 +831,8 @@ function SceneRow({
   menuOpen: boolean
   onOpenMenu: (request: SceneMenuRequest) => void
   onCloseMenu: () => void
+  /** Vue Couvertures : une carte au lieu d'une ligne, mêmes gestes. */
+  cover?: CoverContext
 }) {
   const [hover, setHover] = useState(false)
   const [focusWithin, setFocusWithin] = useState(false)
@@ -426,9 +841,13 @@ function SceneRow({
   const cast = sceneCast(scene)
   const title = getDialogueDisplayTitle(scene)
   const menuShown = compact || hover || focusWithin || menuOpen
+  const card = cover !== undefined
+  const coverData = cover ? sceneCover(scene, { level: cover.level, index: cover.index }) : null
+  const hasCover = coverData !== null && coverData.kind !== 'none'
   return (
     <li
       data-testid="scene-home-row"
+      data-view={card ? 'couvertures' : 'liste'}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocusWithin(true)}
@@ -448,97 +867,135 @@ function SceneRow({
         }
         onOpenMenu({ scene, clientX: event.clientX, clientY: event.clientY, returnFocus })
       }}
-      style={{
-        position: 'relative',
-        borderBottom: `1px solid ${redesignHairline.standard}`,
-        ...(compact
-          ? {
-              display: 'grid',
-              gridTemplateColumns: `${selection ? '44px ' : ''}minmax(0, 1fr) 44px`,
-              alignItems: 'start',
-              columnGap: 5,
+      style={
+        card
+          ? { position: 'relative', minWidth: 0 }
+          : {
+              position: 'relative',
+              borderBottom: `1px solid ${redesignHairline.standard}`,
+              ...(compact
+                ? {
+                    display: 'grid',
+                    gridTemplateColumns: `${selection ? '44px ' : ''}minmax(0, 1fr) 44px`,
+                    alignItems: 'start',
+                    columnGap: 5,
+                  }
+                : {}),
             }
-          : {}),
-      }}
+      }
     >
       {selection && (
-        <SceneCheckbox checked={selection.checked} title={title} compact={compact} onChange={selection.onChange} />
+        <SceneCheckbox
+          checked={selection.checked}
+          title={title}
+          compact={compact}
+          card={card}
+          onChange={selection.onChange}
+        />
       )}
-      <button
-        type="button"
-        data-testid="scene-home-item"
-        onClick={onOpen}
-        style={{
-          width: compact ? '100%' : 'calc(100% + 28px)',
-          margin: compact ? 0 : '0 -14px',
-          boxSizing: 'border-box',
-          display: compact ? 'flex' : 'grid',
-          flexDirection: 'column',
-          gridTemplateColumns: 'minmax(0, 1fr) 210px',
-          columnGap: 34,
-          rowGap: 14,
-          padding: compact ? '20px 0' : '20px 14px',
-          border: 'none',
-          borderRadius: 6,
-          background: 'transparent',
-          textAlign: 'left',
-          fontFamily: 'inherit',
-          color: 'inherit',
-          cursor: 'pointer',
-        }}
-      >
-        <span style={{ display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
-          <span style={{ fontFamily: redesignFont.serif, fontSize: '20px', lineHeight: 1.2, color: redesignText.strong }}>
-            {title}
+      {cover && coverData ? (
+        <button
+          type="button"
+          data-testid="scene-home-item"
+          onClick={onOpen}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            display: 'grid',
+            gridTemplateRows: hasCover ? '150px auto' : 'auto',
+            padding: 0,
+            border: `1px solid ${redesignHairline.strong}`,
+            borderRadius: 10,
+            overflow: 'hidden',
+            background: redesignSurface.base,
+            textAlign: 'left',
+            fontFamily: 'inherit',
+            color: 'inherit',
+            cursor: 'pointer',
+          }}
+        >
+          {hasCover && <SceneCover cover={coverData} washes={cover.washesOf(coverData.tint)} variant="card" />}
+          <SceneCardBody
+            scene={scene}
+            title={title}
+            inset={hasCover ? null : { left: selection ? (compact ? 58 : 40) : 16, right: compact ? 58 : 40 }}
+          />
+        </button>
+      ) : (
+        <button
+          type="button"
+          data-testid="scene-home-item"
+          onClick={onOpen}
+          style={{
+            width: compact ? '100%' : 'calc(100% + 28px)',
+            margin: compact ? 0 : '0 -14px',
+            boxSizing: 'border-box',
+            display: compact ? 'flex' : 'grid',
+            flexDirection: 'column',
+            gridTemplateColumns: 'minmax(0, 1fr) 210px',
+            columnGap: 34,
+            rowGap: 14,
+            padding: compact ? '20px 0' : '20px 14px',
+            border: 'none',
+            borderRadius: 6,
+            background: 'transparent',
+            textAlign: 'left',
+            fontFamily: 'inherit',
+            color: 'inherit',
+            cursor: 'pointer',
+          }}
+        >
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 9, minWidth: 0 }}>
+            <span
+              data-testid="scene-home-title"
+              style={{ fontFamily: redesignFont.serif, fontSize: '20px', lineHeight: 1.2, color: redesignText.strong }}
+            >
+              {title}
+            </span>
+            {excerpt?.kind === 'speech' && (
+              <span
+                data-testid="scene-home-excerpt"
+                data-kind="speech"
+                style={{
+                  ...excerptClamp,
+                  fontFamily: redesignFont.serif,
+                  fontStyle: 'italic',
+                  fontSize: '16.5px',
+                  lineHeight: 1.5,
+                }}
+              >
+                « {excerpt.text} »
+              </span>
+            )}
+            {excerpt?.kind === 'narration' && (
+              <span
+                data-testid="scene-home-excerpt"
+                data-kind="narration"
+                style={{ ...excerptClamp, fontStyle: 'italic', fontSize: '14px', lineHeight: 1.6 }}
+              >
+                {excerpt.text}
+              </span>
+            )}
+            {meta.length > 0 && (
+              <span data-testid="scene-home-meta" style={monoMeta}>
+                <MetaParts parts={meta} />
+              </span>
+            )}
           </span>
-          {excerpt?.kind === 'speech' && (
+          {cast.length > 0 && (
             <span
-              data-testid="scene-home-excerpt"
-              data-kind="speech"
-              style={{
-                ...excerptClamp,
-                fontFamily: redesignFont.serif,
-                fontStyle: 'italic',
-                fontSize: '16.5px',
-                lineHeight: 1.5,
-              }}
+              data-testid="scene-home-cast"
+              role="group"
+              aria-label="Distribution"
+              style={{ display: 'flex', flexDirection: 'column', gap: 9, paddingTop: compact ? 0 : 2, minWidth: 0 }}
             >
-              « {excerpt.text} »
-            </span>
-          )}
-          {excerpt?.kind === 'narration' && (
-            <span
-              data-testid="scene-home-excerpt"
-              data-kind="narration"
-              style={{ ...excerptClamp, fontStyle: 'italic', fontSize: '14px', lineHeight: 1.6 }}
-            >
-              {excerpt.text}
-            </span>
-          )}
-          {meta.length > 0 && (
-            <span data-testid="scene-home-meta" style={monoMeta}>
-              {meta.map((part, index) => (
-                <span key={part.text}>
-                  <span style={{ color: META_COLORS[part.tone], whiteSpace: 'nowrap' }}>{part.text}</span>
-                  {index < meta.length - 1 && <span style={{ color: redesignText.label }}> · </span>}
-                </span>
+              {cast.map((member) => (
+                <CastChip key={`${member.role}:${member.name}`} member={member} />
               ))}
             </span>
           )}
-        </span>
-        {cast.length > 0 && (
-          <span
-            data-testid="scene-home-cast"
-            role="group"
-            aria-label="Distribution"
-            style={{ display: 'flex', flexDirection: 'column', gap: 9, paddingTop: compact ? 0 : 2, minWidth: 0 }}
-          >
-            {cast.map((member) => (
-              <CastChip key={`${member.role}:${member.name}`} member={member} />
-            ))}
-          </span>
-        )}
-      </button>
+        </button>
+      )}
       <button
         type="button"
         data-testid="scene-home-item-menu"
@@ -558,7 +1015,11 @@ function SceneRow({
           onOpenMenu({ scene, clientX: rect.right - 220, clientY: rect.bottom + 5, returnFocus: event.currentTarget })
         }}
         style={{
-          ...(compact ? { position: 'relative' } : { position: 'absolute', right: -38, top: 20 }),
+          ...(card
+            ? { position: 'absolute', right: 9, top: 9, zIndex: 1 }
+            : compact
+              ? { position: 'relative' }
+              : { position: 'absolute', right: -38, top: 20 }),
           width: compact ? 44 : 24,
           height: compact ? 44 : 24,
           boxSizing: 'border-box',
@@ -568,7 +1029,7 @@ function SceneRow({
           padding: 0,
           border: `1px solid ${menuOpen ? redesignControl.border : 'transparent'}`,
           borderRadius: 6,
-          background: 'transparent',
+          background: card ? redesignSurface.base : 'transparent',
           color: redesignText.secondary,
           fontSize: '15px',
           lineHeight: 1,
@@ -613,7 +1074,33 @@ export function SceneHome({
   const sort = useSceneHomeStore((s) => s.sort)
   const setFilters = useSceneHomeStore((s) => s.setFilters)
   const clearFilters = useSceneHomeStore((s) => s.clearFilters)
+  const view = useSceneHomeStore((s) => s.view)
+  const setView = useSceneHomeStore((s) => s.setView)
   const hasList = Boolean(scenes && scenes.length > 0)
+  const couvertures = view === 'couvertures'
+
+  const { level } = useAmbianceLevel()
+  const theme = useAppearanceStore((s) => effectiveTheme(s))
+  // Index des images : en Pleine seulement (le hook ne demande rien sinon), et s'il y a une fiche.
+  const wantsIndex = useMemo(() => couvertures && sceneCoverWantsIndex(scenes ?? []), [couvertures, scenes])
+  const imageIndex = useGddImageIndex(wantsIndex)
+  const coverContext = useMemo<CoverContext>(() => {
+    const cache = new Map<string, HomeWashes>()
+    return {
+      level,
+      index: imageIndex,
+      washesOf: (tint) => {
+        if (!tint || level === 'aucune') return null
+        let washes = cache.get(tint)
+        if (!washes) {
+          washes = homeWashes(tint, theme, redesignSurface.base)
+          cache.set(tint, washes)
+        }
+        return washes
+      },
+    }
+  }, [level, imageIndex, theme])
+  const { ref: gridRef, isNarrow: gridNarrow } = useNarrowInlineSize(SCENE_HOME_TWO_COLUMNS_BELOW)
 
   const collectionsQuery = useQuery({
     queryKey: SCENE_HOME_COLLECTIONS_QUERY_KEY,
@@ -831,13 +1318,25 @@ export function SceneHome({
   }
 
   const summary = scenes ? sceneHomeSummary(scenes) : null
+  const resumeTint =
+    couvertures && resumeEntry ? sceneCover(resumeEntry, { level, index: null }).tint : null
+  // Lavis de page de la vue Couvertures : la teinte de la scène à reprendre, sinon aucun.
+  const homeWash = coverContext.washesOf(resumeTint)?.home
 
   return (
     <section
       ref={homeRef}
       data-testid="scene-home"
+      data-view={view}
       aria-label="Accueil"
-      style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        ...(homeWash ? { background: homeWash } : {}),
+      }}
     >
       <div
         style={{
@@ -886,6 +1385,7 @@ export function SceneHome({
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 20 }}>
+            {hasList && <SceneHomeViewToggle view={view} compact={compact} onChange={setView} />}
             {hasList && (
               <SceneHomeExportsMenu
                 compact={compact}
@@ -903,7 +1403,15 @@ export function SceneHome({
         </div>
         {createError && <ErrorLine message={createError} />}
         {noticeLine}
-        {resumable && resumeEntry && (
+        {resumable && resumeEntry && couvertures && !compact && (
+          <ResumeCard
+            resume={resumable}
+            scene={resumeEntry}
+            cover={coverContext}
+            onResume={() => onResumeScene?.(resumable)}
+          />
+        )}
+        {resumable && resumeEntry && !(couvertures && !compact) && (
           <ResumeLine
             resume={resumable}
             title={getDialogueDisplayTitle(resumeEntry)}
@@ -1001,7 +1509,24 @@ export function SceneHome({
           </div>
         )}
         {visible.length > 0 && (
-          <ol aria-label="Toutes les scènes" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          <div ref={gridRef}>
+          <ol
+            aria-label="Toutes les scènes"
+            data-view={view}
+            style={
+              couvertures
+                ? {
+                    listStyle: 'none',
+                    margin: 0,
+                    padding: '20px 0',
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(${compact ? 1 : gridNarrow ? 2 : 3}, minmax(0, 1fr))`,
+                    gap: 18,
+                    alignItems: 'start',
+                  }
+                : { listStyle: 'none', margin: 0, padding: 0 }
+            }
+          >
             {visible.map((scene) => {
               const documentId = toDocumentId(scene.filename)
               return (
@@ -1021,10 +1546,12 @@ export function SceneHome({
                   menuOpen={menu?.scene.filename === scene.filename}
                   onOpenMenu={setMenu}
                   onCloseMenu={closeMenu}
+                  cover={couvertures ? coverContext : undefined}
                 />
               )
             })}
           </ol>
+          </div>
         )}
       </div>
       {menu && (

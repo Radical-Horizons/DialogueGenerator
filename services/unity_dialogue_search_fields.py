@@ -260,26 +260,56 @@ def extract_scene_cast(sheet: dict[str, Any] | None) -> list[dict[str, str | Non
     return cast
 
 
-def extract_scene_place(sheet: dict[str, Any] | None) -> tuple[str | None, str | None]:
-    """Lieu de la fiche de scène et sa teinte choisie (story 20.20, ``place.tint``).
+def extract_scene_place(
+    sheet: dict[str, Any] | None,
+) -> tuple[str | None, str | None, str | None]:
+    """Lieu de la fiche de scène, sa teinte choisie et sa fiche GDD (story 20.20, ``place``).
 
     La teinte est rendue telle qu'écrite : le front la valide contre ses huit teintes et retombe
-    sur la teinte tirée du nom du lieu si elle est absente ou inconnue. Sans lieu, pas de teinte.
+    sur la teinte tirée du nom du lieu si elle est absente ou inconnue. Sans lieu, ni teinte ni
+    fiche. L'``entryId`` du lieu désigne l'illustration de sa couverture à l'accueil (lot C).
 
     Args:
         sheet: Fiche ``Scenes/{id}.scene.json`` déjà lue, ou ``None``.
 
     Returns:
-        ``(nom du lieu, teinte)``, chacun ``None`` s'il est absent ou vide.
+        ``(nom du lieu, teinte, entry_id)``, chacun ``None`` s'il est absent ou vide.
     """
     if sheet is None:
-        return None, None
+        return None, None, None
     place = sheet.get("place")
     name = _sheet_ref_name(place)
     if name is None or not isinstance(place, dict):
-        return None, None
+        return None, None, None
     tint = place.get("tint")
-    return name, tint.strip() if isinstance(tint, str) and tint.strip() else None
+    return (
+        name,
+        tint.strip() if isinstance(tint, str) and tint.strip() else None,
+        _sheet_ref_entry_id(place),
+    )
+
+
+def extract_scene_entry_id(sheet: dict[str, Any] | None) -> str | None:
+    """Fiche GDD **Scène** liée à la fiche de scène (Contexte › Scènes), pour sa couverture.
+
+    Première ``linkedEntries`` de catégorie ``scenes`` qui porte un ``entryId`` (story 20.20
+    lot C) : l'illustration propre à la scène est l'image de cette fiche, aucune autre source.
+
+    Args:
+        sheet: Fiche ``Scenes/{id}.scene.json`` déjà lue, ou ``None``.
+
+    Returns:
+        L'``entryId`` (``notion_page_id``), ``None`` sans fiche Scène liée par id.
+    """
+    if sheet is None:
+        return None
+    linked = sheet.get("linkedEntries")
+    for entry in linked if isinstance(linked, list) else []:
+        if isinstance(entry, dict) and entry.get("category") == "scenes":
+            entry_id = _sheet_ref_entry_id(entry)
+            if entry_id:
+                return entry_id
+    return None
 
 
 def extract_speakers_and_text(

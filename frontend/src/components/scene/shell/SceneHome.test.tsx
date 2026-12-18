@@ -21,6 +21,7 @@ import { toastManager } from '../../shared/Toast'
 import { useGddImageStore } from '../../../store/gddImageStore'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
+import { redesignText } from '../../../theme/redesignTokens'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -108,6 +109,7 @@ function renderHome(props: Partial<SceneHomeProps> = {}) {
 
 describe('SceneHome', () => {
   it('titre « Scènes », compteur mono, une ligne par scène, la plus récente en haut', () => {
+    useSceneHomeStore.setState({ view: 'liste' })
     const { onOpenScene } = renderHome()
 
     expect(screen.getByRole('heading', { name: 'Scènes' })).toBeInTheDocument()
@@ -179,6 +181,11 @@ function storeResume(resume: Partial<SceneResume> = {}) {
 }
 
 describe('SceneHome — lignes complètes (20.26)', () => {
+  // Mise en page de la vue Liste (board `Bibliotheque`) ; la vue Couvertures a ses propres tests.
+  beforeEach(() => {
+    useSceneHomeStore.setState({ view: 'liste' })
+  })
+
   it('totaux : scènes, répliques, suites à écrire (milliers groupés)', () => {
     renderHome({ scenes: [FORGERON, SCENES[0]] })
     expect(screen.getByTestId('scene-home-summary')).toHaveTextContent('2 SCÈNES · 30 RÉPLIQUES · 1 209 SUITES À ÉCRIRE')
@@ -289,6 +296,11 @@ describe('SceneHome — lignes complètes (20.26)', () => {
 })
 
 describe('SceneHome — REPRENDRE (20.26)', () => {
+  // Ligne REPRENDRE de la vue Liste ; la carte de la vue Couvertures est testée plus bas.
+  beforeEach(() => {
+    useSceneHomeStore.setState({ view: 'liste' })
+  })
+
   it('nomme la scène, sa position et l’heure ; le clic la reprend', () => {
     storeResume({ at: new Date(2026, 11, 11, 11, 24).toISOString() })
     const { onResumeScene } = renderHome({ scenes: [FORGERON] })
@@ -445,7 +457,7 @@ function lastShown(onShownChange: ReturnType<typeof vi.fn>): unknown {
 function rowTitles(): string[] {
   return screen
     .queryAllByTestId('scene-home-item')
-    .map((row) => row.querySelector('span > span')?.textContent ?? '')
+    .map((row) => within(row).getByTestId('scene-home-title').textContent ?? '')
 }
 
 describe('SceneHome — barre « Filtrer et trier » (20.26 lot B)', () => {
@@ -1051,5 +1063,183 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     await waitFor(() => expect(screen.getAllByTestId('scene-home-item')).toHaveLength(3))
     await waitFor(() => expect(screen.getAllByTestId('scene-home-item')[0]).toHaveFocus())
     confirmSpy.mockRestore()
+  })
+})
+
+describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
+  const SCENE_ENTRY = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'
+  const PLACE_ENTRY = 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2'
+  const GRISH_ENTRY = 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'
+  const ILLUSTRATED: UnityDialogueMetadata = {
+    ...FORGERON,
+    place_name: 'Caravane-atelier',
+    place_tint: 'braise',
+    place_entry_id: PLACE_ENTRY,
+    scene_entry_id: SCENE_ENTRY,
+    cast: [
+      { name: "Grish T'vok", role: 'npc', entry_id: GRISH_ENTRY },
+      { name: 'Uresaïr', role: 'pc', entry_id: null },
+    ],
+  }
+
+  function withAmbiance(ambiance: 'pleine' | 'reduite' | 'aucune') {
+    useGddImageStore.getState().reset()
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance } })
+    // Le démontage du test précédent peut encore relire l'index (Pleine par défaut) : on repart de zéro.
+    gddImageApi.getGddImageIndex.mockClear()
+    gddImageApi.getGddImageBlob.mockClear()
+  }
+
+  afterEach(() => {
+    useGddImageStore.getState().reset()
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+  })
+
+  it('Couvertures par défaut ; LISTE bascule, gardée sur ce poste', () => {
+    renderHome()
+    const group = screen.getByRole('group', { name: 'Affichage' })
+    expect(within(group).getByRole('button', { name: 'COUVERTURES' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('list', { name: 'Toutes les scènes' })).toHaveAttribute('data-view', 'couvertures')
+    expect(screen.getAllByTestId('scene-home-row')[0]).toHaveAttribute('data-view', 'couvertures')
+
+    fireEvent.click(within(group).getByRole('button', { name: 'LISTE' }))
+    expect(within(group).getByRole('button', { name: 'LISTE' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('list', { name: 'Toutes les scènes' })).toHaveAttribute('data-view', 'liste')
+    expect(window.localStorage.getItem('dialogueGenerator.sceneHomeView')).toBe('liste')
+    resetSceneHomeStore()
+    expect(useSceneHomeStore.getState().view).toBe('liste')
+  })
+
+  it('carte : mêmes gestes que la ligne (ouvrir, case, menu, clic droit)', () => {
+    const { onOpenScene } = renderHome({ canWrite: true })
+    const cards = screen.getAllByTestId('scene-home-row')
+    expect(cards).toHaveLength(4)
+    const first = cards[0]
+    expect(within(first).getByTestId('scene-home-title')).toHaveTextContent('Rencontre avec le forgeron itinérant')
+
+    fireEvent.click(within(first).getByTestId('scene-home-item'))
+    expect(onOpenScene).toHaveBeenCalledWith(SCENES[1])
+
+    fireEvent.click(within(first).getByTestId('scene-home-item-checkbox'))
+    expect(screen.getByText('1 SÉLECTIONNÉE')).toBeInTheDocument()
+
+    fireEvent.click(within(first).getByTestId('scene-home-item-menu'))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    fireEvent.contextMenu(cards[1], { clientX: 10, clientY: 10 })
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
+  it('carte : extrait, visages nommés, comptes puis suites et date', () => {
+    renderHome({ scenes: [FORGERON] })
+    const card = screen.getByTestId('scene-home-row')
+    expect(within(card).getByTestId('scene-home-excerpt')).toHaveTextContent('« Ah. Une présence')
+    const cast = within(card).getByRole('group', { name: 'Distribution' })
+    expect(within(cast).getByRole('img', { name: "Grish T'vok, PNJ" })).toHaveTextContent('GT')
+    expect(within(cast).getByRole('img', { name: 'Uresaïr, PJ' })).toBeInTheDocument()
+    expect(within(card).getByTestId('scene-home-counts')).toHaveTextContent('19 RÉPLIQUES · 2 À VALIDER')
+    expect(within(card).getByTestId('scene-home-meta')).toHaveTextContent(
+      /^1 209 SUITES À ÉCRIRE · 12 RÉPONSES VIDES · MODIFIÉE /,
+    )
+  })
+
+  it('Pleine : illustration de la fiche Scène, lue en blob ; libellé du lieu en bas', async () => {
+    withAmbiance('pleine')
+    gddImageApi.getGddImageIndex.mockResolvedValue({ [SCENE_ENTRY]: { version: 'v1', source: 'manual' } })
+    gddImageApi.getGddImageBlob.mockResolvedValue(new Blob(['webp']))
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:couverture')
+    try {
+      renderHome({ scenes: [ILLUSTRATED] })
+      const cover = screen.getByTestId('scene-cover')
+      await waitFor(() => expect(cover).toHaveAttribute('data-kind', 'illustration'))
+      await waitFor(() => expect(within(cover).getByTestId('scene-cover-illustration')).toHaveAttribute('src', 'blob:couverture'))
+      expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(SCENE_ENTRY, 'cover', 'v1')
+      expect(within(cover).getByTestId('scene-cover-label')).toHaveTextContent('CARAVANE-ATELIER')
+    } finally {
+      createObjectURL.mockRestore()
+    }
+  })
+
+  it('Pleine : sans image de scène ni de lieu, portrait du PNJ ; sans rien, ses initiales', async () => {
+    withAmbiance('pleine')
+    gddImageApi.getGddImageIndex.mockResolvedValue({ [GRISH_ENTRY]: { version: 'v3', source: 'notion' } })
+    gddImageApi.getGddImageBlob.mockResolvedValue(new Blob(['webp']))
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:portrait')
+    try {
+      renderHome({
+        scenes: [ILLUSTRATED, { ...SCENES[0], cast: [{ name: 'Zaehria', role: 'npc', entry_id: null }] }],
+      })
+      const [illustrated, bare] = screen.getAllByTestId('scene-cover')
+      await waitFor(() => expect(illustrated).toHaveAttribute('data-kind', 'portrait'))
+      await waitFor(() => expect(within(illustrated).getByTestId('scene-cover-portrait')).toHaveAttribute('alt', "Grish T'vok"))
+      expect(bare).toHaveAttribute('data-kind', 'initials')
+      expect(within(bare).getByTestId('scene-cover-initials')).toHaveTextContent('Z')
+      // Sans lieu : initiales en pointillé, ce qui manque est dit.
+      expect(within(bare).getByTestId('scene-cover-initials')).toHaveAttribute('data-dashed', 'true')
+      expect(within(bare).getByTestId('scene-cover-label')).toHaveTextContent('LIEU ET PORTRAIT À RENSEIGNER')
+    } finally {
+      createObjectURL.mockRestore()
+    }
+  })
+
+  it('Réduite : teinte et initiales, aucune requête d’image', () => {
+    withAmbiance('reduite')
+    renderHome({ scenes: [ILLUSTRATED] })
+    const cover = screen.getByTestId('scene-cover')
+    expect(cover).toHaveAttribute('data-kind', 'initials')
+    expect(cover).toHaveAttribute('data-tint', 'braise')
+    expect(within(cover).getByTestId('scene-cover-initials')).toHaveTextContent('GT')
+    expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
+    expect(gddImageApi.getGddImageBlob).not.toHaveBeenCalled()
+  })
+
+  it('Aucune : cartes sans couverture, page sans lavis', () => {
+    withAmbiance('aucune')
+    storeResume()
+    renderHome({ scenes: [ILLUSTRATED] })
+    expect(screen.queryByTestId('scene-cover')).toBeNull()
+    expect(screen.getByTestId('scene-home-item')).toHaveStyle({ gridTemplateRows: 'auto' })
+    expect(screen.getByTestId('scene-home').style.background).toBe('')
+    const resume = screen.getByTestId('scene-home-resume')
+    expect(resume).toHaveStyle({ gridTemplateColumns: 'minmax(0, 1fr)' })
+    // Écran du board `Main` : ni teinte, ni point, libellé en texte secondaire.
+    expect(resume).not.toHaveAttribute('data-tint')
+    expect(within(resume).queryByTestId('scene-home-resume-dot')).toBeNull()
+    expect(within(resume).getByTestId('scene-home-resume-label').parentElement?.style.color).toBe(redesignText.secondary)
+    expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
+  })
+
+  it('REPRENDRE : carte teintée du lieu, couverture, position ; clic et ↵ reprennent', () => {
+    withAmbiance('reduite')
+    storeResume({ at: new Date(2026, 11, 11, 11, 24).toISOString() })
+    const { onResumeScene } = renderHome({ scenes: [ILLUSTRATED] })
+    const card = screen.getByTestId('scene-home-resume')
+    expect(card).toHaveAttribute('data-view', 'couvertures')
+    expect(card).toHaveAttribute('data-tint', 'braise')
+    expect(within(card).getByTestId('scene-home-resume-dot')).toBeInTheDocument()
+    expect(card.style.background).toContain('--dg-ambiance-braise-wash')
+    expect(card).toHaveTextContent('REPRENDRE · CARAVANE-ATELIER')
+    expect(card).toHaveTextContent('Rencontre avec le forgeron itinérant')
+    expect(card).toHaveTextContent('réponse 01 · Réussite, suite à écrire')
+    expect(card).toHaveTextContent(/LAISSÉE (À|LE \d\d\/\d\d(\/\d{4})? À) 11:24/)
+    expect(within(card).getByTestId('scene-cover')).toHaveAttribute('data-kind', 'initials')
+    // Lavis de page : la teinte de la scène à reprendre.
+    expect(screen.getByTestId('scene-home').style.background).toContain('--dg-ambiance-braise-wash')
+
+    fireEvent.click(card)
+    expect(onResumeScene).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(onResumeScene).toHaveBeenCalledTimes(2)
+  })
+
+  it('téléphone : une carte par rangée, la reprise reste la ligne', () => {
+    storeResume()
+    renderHome({ scenes: [ILLUSTRATED, SCENES[0]], compact: true })
+    expect(screen.getByRole('list', { name: 'Toutes les scènes' })).toHaveStyle({
+      gridTemplateColumns: 'repeat(1, minmax(0, 1fr))',
+    })
+    expect(screen.getByTestId('scene-home-resume')).not.toHaveAttribute('data-view')
+    expect(screen.getByTestId('scene-home-resume')).toHaveStyle({ flexWrap: 'wrap' })
   })
 })

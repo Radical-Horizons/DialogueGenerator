@@ -6,12 +6,14 @@
  * Lot B (images) : une image générée dans la page (canvas, jamais une image d'auteur) déposée par
  * « Image… » de la fiche dépliée donne le portrait de la puce et de la marge et le filigrane du
  * bandeau ; en Réduite, aucune requête `/gdd-images`. Captures cadrées dans `tmp/`.
+ * Lot C (accueil, graphe) : Couvertures par défaut, couverture illustrée par l'image du lieu,
+ * Liste gardée après rechargement ; médaillon du locuteur au palier « écrire », absent à « situer ».
  */
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 
-import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { sceneCardOf, seedDocumentWithRetry, showCardAtFullZoom, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -234,6 +236,95 @@ test.describe('Ambiance de la scène', () => {
       const res = await request.delete(`${API_BASE}/api/v1/gdd-images/${entryId}`)
       if (!res.ok() && res.status() !== 404) {
         throw new Error(`Cleanup image DELETE failed ${res.status()}`)
+      }
+    }
+  })
+
+  test('lot C : accueil en Couvertures (illustration du lieu), Liste gardée ; médaillon au palier « écrire »', async ({
+    page,
+    request,
+  }) => {
+    const placeId = randomBytes(16).toString('hex')
+    const npcId = randomBytes(16).toString('hex')
+    const doc = {
+      ...SCENE_DOC,
+      title: `${TITLE} ${fixtureId}`,
+      scene: {
+        ...SCENE_DOC.scene,
+        npcs: [{ name: "Grish T'vok", entryId: npcId }],
+        place: { name: 'Caravane-atelier', entryId: placeId, tint: 'braise' },
+      },
+    }
+    await seedDocumentWithRetry(request, API_BASE, fixtureId, doc)
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/scene')
+      const home = page.getByTestId('scene-home')
+      await expect(home).toBeVisible({ timeout: E2E_MS.dashboardList })
+      // Image du lieu déposée par l'API (PNG dessiné dans la page) : la couverture la reprend.
+      const uploaded = await request.put(`${API_BASE}/api/v1/gdd-images/${placeId}`, {
+        multipart: { file: { name: 'lieu.png', mimeType: 'image/png', buffer: await generatedPng(page) } },
+      })
+      expect(uploaded.ok()).toBe(true)
+      // Portrait du PNJ : la couverture garde l'image du lieu (priorité), le médaillon du graphe le montre.
+      const portrait = await request.put(`${API_BASE}/api/v1/gdd-images/${npcId}`, {
+        multipart: { file: { name: 'pnj.png', mimeType: 'image/png', buffer: await generatedPng(page) } },
+      })
+      expect(portrait.ok()).toBe(true)
+      await page.reload()
+
+      await expect(home.getByRole('button', { name: 'COUVERTURES' })).toHaveAttribute('aria-pressed', 'true', {
+        timeout: E2E_MS.dashboardList,
+      })
+      await home.getByTestId('scene-home-search').fill(fixtureId)
+      const card = home.getByTestId('scene-home-row').filter({ hasText: fixtureId })
+      await expect(card).toHaveAttribute('data-view', 'couvertures', { timeout: E2E_MS.dashboardList })
+      const cover = card.getByTestId('scene-cover')
+      await expect(cover).toHaveAttribute('data-kind', 'illustration', { timeout: E2E_MS.ui })
+      await expect(cover.getByTestId('scene-cover-illustration')).toHaveJSProperty('naturalWidth', 960)
+      await expect(cover.getByTestId('scene-cover-label')).toHaveText('CARAVANE-ATELIER')
+      await card.screenshot({ path: path.join(CAPTURES, '03-carte-couverture.png') })
+
+      // Vue Liste : gardée sur ce poste, relue après rechargement.
+      await home.getByRole('button', { name: 'LISTE' }).click()
+      await expect(home.getByRole('list', { name: 'Toutes les scènes' })).toHaveAttribute('data-view', 'liste')
+      await page.reload()
+      await expect(page.getByTestId('scene-home').getByRole('button', { name: 'LISTE' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+        { timeout: E2E_MS.dashboardList },
+      )
+      await page.getByTestId('scene-home').getByRole('button', { name: 'COUVERTURES' }).click()
+
+      // Graphe : médaillon du locuteur au palier « écrire », rien au palier « situer ».
+      await page.goto(`/scene?scene=${encodeURIComponent(fixtureId)}&vue=graphe`)
+      const opening = await showCardAtFullZoom(page, 'START')
+      const medallion = opening.getByTestId('text-card-medallion-portrait')
+      await expect(medallion).toHaveJSProperty('naturalWidth', 192, { timeout: E2E_MS.ui })
+      await expect(medallion).toHaveCSS('width', '20px')
+      const box = await opening.boundingBox()
+      expect(box).not.toBeNull()
+      await page.screenshot({
+        path: path.join(CAPTURES, '04-medaillon.png'),
+        clip: { x: box!.x - 12, y: box!.y - 12, width: Math.min(box!.width, 380) + 24, height: Math.min(box!.height, 120) + 24 },
+      })
+      await page.evaluate(() => {
+        const api = (window as unknown as {
+          __graphViewStoreE2E?: {
+            getState: () => { reactFlowInstance: { setViewport: (v: { x: number; y: number; zoom: number }) => void } | null }
+          }
+        }).__graphViewStoreE2E
+        api?.getState().reactFlowInstance?.setViewport({ x: 40, y: 40, zoom: 0.3 })
+      })
+      await expect(page.getByTestId('graph-zoom-level')).toContainText('SITUER', { timeout: E2E_MS.ui })
+      await expect(sceneCardOf(page, 'START').getByTestId('text-card-medallion')).toHaveCount(0)
+      await expect(sceneCardOf(page, 'START').getByTestId('text-card-medallion-portrait')).toHaveCount(0)
+    } finally {
+      for (const entryId of [placeId, npcId]) {
+        const res = await request.delete(`${API_BASE}/api/v1/gdd-images/${entryId}`)
+        if (!res.ok() && res.status() !== 404) {
+          throw new Error(`Cleanup image DELETE failed ${res.status()}`)
+        }
       }
     }
   })
