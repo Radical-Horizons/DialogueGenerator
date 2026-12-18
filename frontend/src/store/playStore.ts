@@ -45,6 +45,11 @@ export interface SceneGame {
   visited: Record<string, true>
   /** Départ de la partie choisi par J ; `null` : l'ouverture. */
   startNodeId: string | null
+  /**
+   * Le départ choisi par J a été supprimé ailleurs : la partie est repartie de l'ouverture, et la
+   * vue Jouer le dit (story 20.18 lot C) jusqu'au premier geste qui fait bouger la partie.
+   */
+  startLost?: true
 }
 
 export interface PlayRelationBase {
@@ -80,6 +85,8 @@ interface PlayState {
   markVisited: (sceneId: string, nodeIds: readonly string[]) => void
   /** J : remplace la partie par `steps`, joués depuis `startNodeId` (`null` : l'ouverture). */
   jumpTo: (sceneId: string, steps: PlayStep[], startNodeId: string | null) => void
+  /** Départ de J disparu du graphe : la partie repart de l'ouverture, avec `startLost`. */
+  loseStart: (sceneId: string) => void
   /** Règle la valeur d'un trait du PJ pour la suite de la partie. */
   setTrait: (sceneId: string, trait: string, value: number) => void
   /** Règle la base de respect ou d'influence envers un locuteur. */
@@ -133,10 +140,16 @@ export function playingAt(sceneId: string): string | null {
 
 export const usePlayStore = create<PlayState>((set, get) => {
   /** Écrit la partie de la scène et recopie le chemin joué pour le Script. */
-  const write = (sceneId: string, next: (game: SceneGame) => SceneGame) => {
+  const write = (sceneId: string, next: (game: SceneGame) => SceneGame, startLost = false) => {
     const key = keyOf(sceneId)
     const current = get().games[key] ?? EMPTY_GAME
-    const game = next(current)
+    let game = next(current)
+    if (startLost) game = { ...game, startLost: true }
+    else if (game.startLost && (game.steps !== current.steps || game.startNodeId !== current.startNodeId)) {
+      // La partie a bougé : l'avis du départ perdu a été lu.
+      game = { ...game }
+      delete game.startLost
+    }
     set((state) => ({ games: { ...state.games, [key]: game } }))
     if (game.steps !== current.steps || game.startNodeId !== current.startNodeId) {
       // Une partie partie d'ailleurs que l'ouverture n'a pas de chemin de Script.
@@ -149,6 +162,16 @@ export const usePlayStore = create<PlayState>((set, get) => {
     flagOverrides: keepOverrides<PlayFlagOverrides[number]>(game.flagOverrides, steps.length),
     reputationOverrides: keepOverrides<PlayReputationOverrides[number]>(game.reputationOverrides, steps.length),
     historyClearedAt: game.historyClearedAt !== null && game.historyClearedAt > steps.length ? null : game.historyClearedAt,
+  })
+
+  const jumped = (game: SceneGame, steps: PlayStep[], startNodeId: string | null): SceneGame => ({
+    ...game,
+    steps,
+    // Les réglages de l'ouverture restent : ce sont eux qui ouvrent le chemin choisi.
+    flagOverrides: keepOverrides<PlayFlagOverrides[number]>(game.flagOverrides, 0),
+    reputationOverrides: keepOverrides<PlayReputationOverrides[number]>(game.reputationOverrides, 0),
+    historyClearedAt: null,
+    startNodeId,
   })
 
   return {
@@ -225,16 +248,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
         return { ...current, visited }
       })
     },
-    jumpTo: (sceneId, steps, startNodeId) =>
-      write(sceneId, (game) => ({
-        ...game,
-        steps,
-        // Les réglages de l'ouverture restent : ce sont eux qui ouvrent le chemin choisi.
-        flagOverrides: keepOverrides<PlayFlagOverrides[number]>(game.flagOverrides, 0),
-        reputationOverrides: keepOverrides<PlayReputationOverrides[number]>(game.reputationOverrides, 0),
-        historyClearedAt: null,
-        startNodeId,
-      })),
+    jumpTo: (sceneId, steps, startNodeId) => write(sceneId, (game) => jumped(game, steps, startNodeId)),
+    loseStart: (sceneId) => write(sceneId, (game) => jumped(game, [], null), true),
     setTrait: (sceneId, trait, value) =>
       write(sceneId, (game) => ({ ...game, traits: { ...game.traits, [trait]: value } })),
     setRelationBase: (sceneId, speaker, field, value) =>

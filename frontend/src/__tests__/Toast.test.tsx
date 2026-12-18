@@ -1,7 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { ToastContainer, toastManager } from '../components/shared/Toast'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ToastContainer, toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
 import { SceneToastRegion } from '../components/scene/shell/SceneToastRegion'
+import { mockViewportWidth } from '../test/mockViewportWidth'
 
 describe('Toast', () => {
   beforeEach(() => {
@@ -104,5 +105,102 @@ describe('Toast — région de la scène (story 20.10)', () => {
     region.unmount()
     expect(toastManager.getToasts()[0].placement).toBeUndefined()
     expect(screen.getByText('Réponse supprimée')).toBeInTheDocument()
+  })
+})
+
+describe('Toast d’annulation — 6 s et barre de décompte (story 20.18 lot C)', () => {
+  beforeEach(() => {
+    toastManager.clear()
+    document.documentElement.removeAttribute('data-motion')
+  })
+
+  const undoToast = () =>
+    toastManager.show('Réplique supprimée', 'info', UNDO_TOAST_MS, [{ label: 'Annuler', hint: 'CTRL+Z', action: () => {} }], {
+      placement: 'scene',
+      countdown: true,
+    })
+
+  it('région de la scène : barre de 2 px d’accent qui se vide en 6 s', () => {
+    render(<SceneToastRegion />)
+    act(() => {
+      undoToast()
+    })
+    const bar = within(screen.getByTestId('scene-toast')).getByTestId('toast-countdown')
+    expect(bar).toHaveStyle({ height: '2px', position: 'absolute', bottom: '0px' })
+    expect(bar.style.animation).toContain('6000ms')
+    expect(bar).not.toHaveAttribute('data-still')
+  })
+
+  it('téléphone (375 px) : toast et « Annuler » à 44 px ; au bureau, 40 et 30 px', () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      const { unmount } = render(<SceneToastRegion />)
+      act(() => {
+        undoToast()
+      })
+      expect(screen.getByTestId('scene-toast')).toHaveStyle({ height: '44px' })
+      expect(screen.getByRole('button', { name: /Annuler/ })).toHaveStyle({ height: '44px' })
+      unmount()
+      toastManager.clear()
+      viewport.setWidth(1300)
+      render(<SceneToastRegion />)
+      act(() => {
+        undoToast()
+      })
+      expect(screen.getByTestId('scene-toast')).toHaveStyle({ height: '40px' })
+      expect(screen.getByRole('button', { name: /Annuler/ })).toHaveStyle({ height: '30px' })
+    } finally {
+      viewport.restore()
+    }
+  })
+
+  it('les nombres du message sont en mono (charte : aucun chiffre en sans-serif)', () => {
+    render(<SceneToastRegion />)
+    render(<ToastContainer />)
+    act(() => {
+      toastManager.show('2 répliques supprimées', 'info', UNDO_TOAST_MS, undefined, { placement: 'scene' })
+      toastManager.show('12 nœuds supprimés', 'info', 2000)
+    })
+    const numbers = screen.getAllByTestId('toast-number')
+    expect(numbers.map((n) => n.textContent)).toEqual(['2', '12'])
+    for (const n of numbers) expect(n.style.fontFamily).not.toBe('')
+    expect(within(screen.getByTestId('scene-toast')).getByText(/répliques supprimées/)).toBeInTheDocument()
+  })
+
+  it('mouvement réduit : la barre reste immobile', () => {
+    document.documentElement.setAttribute('data-motion', 'reduce')
+    render(<SceneToastRegion />)
+    act(() => {
+      undoToast()
+    })
+    const bar = screen.getByTestId('toast-countdown')
+    expect(bar).toHaveAttribute('data-still', 'true')
+    expect(bar.style.animation).toBe('none')
+    document.documentElement.removeAttribute('data-motion')
+  })
+
+  it('hors scène (conteneur global) : même barre ; un toast sans décompte n’en a pas', () => {
+    render(<ToastContainer />)
+    act(() => {
+      undoToast()
+      toastManager.show('Layout appliqué', 'success', 2000)
+    })
+    expect(screen.getAllByTestId('toast-countdown')).toHaveLength(1)
+  })
+
+  it('le toast se retire de lui-même au bout de 6 s', () => {
+    vi.useFakeTimers()
+    try {
+      render(<SceneToastRegion />)
+      act(() => {
+        undoToast()
+      })
+      act(() => vi.advanceTimersByTime(UNDO_TOAST_MS - 1))
+      expect(toastManager.getToasts()).toHaveLength(1)
+      act(() => vi.advanceTimersByTime(1))
+      expect(toastManager.getToasts()).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

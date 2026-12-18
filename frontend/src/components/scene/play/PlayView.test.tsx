@@ -733,11 +733,26 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
     expect(game().startNodeId).toBe('n-cible')
   })
 
-  it('départ de J supprimé du graphe : la partie repart de l’ouverture', () => {
+  it('départ de J supprimé du graphe : la partie repart de l’ouverture, et la vue le dit (20.18 lot C)', () => {
     usePlayStore.getState().jumpTo(SCENE, [{ kind: 'choice', choiceIndex: 0 }], 'n-disparue')
     renderPlay()
     expect(game().startNodeId).toBeNull()
     expect(game().steps).toEqual([])
+    expect(screen.getByTestId('play-start-lost')).toHaveTextContent(
+      "La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture. Pour partir d'une autre réplique : J.",
+    )
+    // Le premier choix fait bouger la partie : l'avis a été lu.
+    press('2', 'Digit2')
+    expect(game().startLost).toBeUndefined()
+    expect(screen.queryByTestId('play-start-lost')).toBeNull()
+  })
+
+  it('téléphone : départ de J supprimé, l\'avis dit quoi faire sans parler de J (20.18 lot C)', () => {
+    usePlayStore.getState().jumpTo(SCENE, [{ kind: 'choice', choiceIndex: 0 }], 'n-disparue')
+    renderPlay({ compact: true })
+    expect(screen.getByTestId('play-start-lost')).toHaveTextContent(
+      "La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture. Choisissez une réponse pour continuer.",
+    )
   })
 
   it('téléphone : les pastilles « FORCER L’ISSUE » font 44 px de haut', () => {

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NodeChange } from 'reactflow'
 
 import { useGraphStore } from '../store/graphStore'
+import { toastManager } from '../components/shared/Toast'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
 import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
@@ -180,5 +181,32 @@ describe('useReactFlowHandlers', () => {
 
     expect(useGraphStore.getState().nodes).toHaveLength(0)
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
+  })
+
+  it('Retour arrière (story 20.18 lot C) : la réplique part sans question, ses liens aussi, toast « Annuler »', () => {
+    toastManager.clear()
+    useGraphStore.setState({
+      edges: [{ id: 'e-ab', source: 'a', target: 'b', sourceHandle: 'choice:c1' }],
+    })
+    const { result } = renderHandlers()
+
+    // React Flow signale d'abord les liens du nœud, puis le nœud, dans la même touche.
+    act(() => {
+      result.current.onEdgesChange([{ type: 'remove', id: 'e-ab' }])
+      result.current.onNodesChange([{ type: 'remove', id: 'b' }])
+    })
+
+    expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['a'])
+    expect(result.current.edgeIdsToDelete).toBeNull()
+    expect(toastManager.getToasts().at(-1)?.message).toBe('Réplique supprimée')
+  })
+
+  it('Retour arrière sur un lien seul : sa confirmation reste', () => {
+    useGraphStore.setState({
+      edges: [{ id: 'e-ab', source: 'a', target: 'b', sourceHandle: 'choice:c1' }],
+    })
+    const { result } = renderHandlers()
+    act(() => result.current.onEdgesChange([{ type: 'remove', id: 'e-ab' }]))
+    expect(result.current.edgeIdsToDelete).toEqual(['e-ab'])
   })
 })

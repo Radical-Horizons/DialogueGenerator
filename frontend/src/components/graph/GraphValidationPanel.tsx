@@ -5,6 +5,7 @@
  */
 import { useCallback, useMemo } from 'react'
 import { useGraphStore } from '../../store/graphStore'
+import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { theme } from '../../theme'
 import type { ValidationErrorDetail } from '../../types/graph'
 import { useLoreWarningPanelState } from '../../hooks/useLoreWarningPanelState'
@@ -55,7 +56,6 @@ export function GraphValidationPanel({
     pruneMissingDisplayNameErrors,
     markCycleAsIntentional,
     unmarkCycleAsIntentional,
-    batchDeleteNodes,
     validateGraph,
   } = useGraphStore()
 
@@ -139,13 +139,13 @@ export function GraphValidationPanel({
 
   const handleDeleteSelectedOrphans = useCallback(async () => {
     if (selectedOrphanIdsToDelete.length === 0) return
-    batchDeleteNodes(selectedOrphanIdsToDelete)
+    removeNodesWithUndoToast(selectedOrphanIdsToDelete)
     try {
       await validateGraph()
     } catch {
       /* validateGraph loggue déjà */
     }
-  }, [batchDeleteNodes, selectedOrphanIdsToDelete, validateGraph])
+  }, [selectedOrphanIdsToDelete, validateGraph])
 
   const handleDisplayNamesRepaired = useCallback(
     async (fixedNodeIds: string[]) => {

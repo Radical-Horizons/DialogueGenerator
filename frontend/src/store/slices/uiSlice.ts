@@ -55,7 +55,6 @@ export type UISlice = Pick<
   | 'markDirty'
   | 'updateMetadata'
   | 'resetGraph'
-  | 'setShowDeleteNodeConfirm'
   | 'setDocumentFieldErrors'
   | 'clearDocumentFieldError'
   | 'clearDocumentFieldErrors'
@@ -353,10 +352,6 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       activeLoadSeq: currentSeq,
       layoutSpacingMode: currentLayoutSpacingMode,
     })
-  },
-
-  setShowDeleteNodeConfirm: (show) => {
-    set({ showDeleteNodeConfirm: show })
   },
 
   setDocumentFieldErrors: (errors) => {

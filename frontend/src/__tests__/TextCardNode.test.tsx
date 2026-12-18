@@ -996,6 +996,8 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(storeChoices()).toEqual([baseData.choices[1]])
       expect(lastToast()?.message).toBe('Réponse supprimée')
       expect(lastToast()?.actions?.[0]).toMatchObject({ label: 'Annuler', hint: 'CTRL+Z' })
+      // Story 20.18 lot C : 6 s, barre de décompte, comme la suppression d'une réplique.
+      expect(lastToast()).toMatchObject({ duration: 6000, countdown: true })
 
       act(() => lastToast()!.actions![0].action())
       expect(storeChoices()).toEqual(baseData.choices)

@@ -140,9 +140,6 @@ export interface GraphState {
   upsertDialogueFlagBinding: (binding: DialogueFlagBinding) => void
   removeDialogueFlagBinding: (flagId: string) => void
 
-  // Modale confirmation suppression nœud (Supr.)
-  showDeleteNodeConfirm: boolean
-
   // Story 2.9 FR30: filtres vue graphe (types nœuds, speakers)
   graphFilters: GraphFilters
   layoutSpacingMode: GraphLayoutSpacingMode
@@ -460,8 +457,6 @@ export interface GraphState {
   /** Efface le journal proposé sans rien changer au graphe. */
   discardJournalRecovery: () => void
 
-  setShowDeleteNodeConfirm: (show: boolean) => void
-
   setDocumentFieldErrors: (errors: DocumentFieldError[]) => void
   clearDocumentFieldError: (nodeId: string, field: string) => void
   clearDocumentFieldErrors: () => void
@@ -498,7 +493,6 @@ export const initialState = {
   lastSaveError: null as string | null,
   documentFieldErrors: [] as DocumentFieldError[],
   lastSavedAt: null as number | null,
-  showDeleteNodeConfirm: false,
   clientSeq: 1,
   documentId: null as string | null,
   syncStatus: 'synced' as const,

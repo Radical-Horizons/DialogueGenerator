@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { GraphState } from '../store/graphStore'
 import { useGraphStore } from '../store/graphStore'
 import { GraphEditor } from '../components/graph/GraphEditor'
+import { toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
 
 const toastMock = vi.fn()
 
@@ -14,11 +15,6 @@ function makeQueryClient() {
 
 vi.mock('../components/graph/GraphCanvas', () => ({
   GraphCanvas: () => React.createElement('div', { 'data-testid': 'graph-canvas' }),
-}))
-
-
-vi.mock('../components/graph/DeleteNodeConfirmModal', () => ({
-  DeleteNodeConfirmModal: () => null,
 }))
 
 vi.mock('../components/graph/JumpToNodeModal', () => ({
@@ -185,23 +181,21 @@ describe('GraphEditor multi-selection toolbar (Story 2.10)', () => {
     })
   })
 
-  it('confirms batch delete, deletes all selected nodes and clears the selection', async () => {
+  it('supprime la sélection sans question : aucune modale, toast « 2 répliques supprimées · Annuler » (20.18 lot C)', async () => {
+    toastManager.clear()
     renderGraphEditor()
 
     await act(async () => {
       screen.getByRole('button', { name: 'Supprimer sélection' }).click()
     })
 
-    expect(screen.getByRole('dialog', { name: 'Supprimer les nœuds sélectionnés' })).toBeInTheDocument()
-    expect(screen.getByText('Supprimer 2 nœuds ?')).toBeInTheDocument()
-
-    await act(async () => {
-      screen.getByRole('button', { name: 'Supprimer' }).click()
-    })
-
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(useGraphStore.getState().nodes).toHaveLength(0)
     expect(useGraphStore.getState().selectedNodeIds).toEqual([])
     expect(useGraphStore.getState().selectedNodeId).toBeNull()
-    expect(toastMock).toHaveBeenCalledWith('2 nœuds supprimés', 'success', 3000)
+    const undoToast = toastManager.getToasts().at(-1)
+    expect(undoToast).toMatchObject({ message: '2 répliques supprimées', duration: UNDO_TOAST_MS, countdown: true })
+    expect(undoToast?.actions?.[0]).toMatchObject({ label: 'Annuler', hint: 'CTRL+Z' })
   })
 })

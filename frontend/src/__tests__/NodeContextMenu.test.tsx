@@ -14,7 +14,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 
 const mockSetSelectedNode = vi.fn()
 const mockDuplicateNode = vi.fn()
-const mockSetShowDeleteNodeConfirm = vi.fn()
+const mockRemoveNodes = vi.fn()
 const TESTED_NODES = [
   {
     id: 'START',
@@ -28,9 +28,12 @@ vi.mock('../store/graphStore', () => ({
   useGraphStore: () => ({
     setSelectedNode: mockSetSelectedNode,
     duplicateNode: mockDuplicateNode,
-    setShowDeleteNodeConfirm: mockSetShowDeleteNodeConfirm,
     nodes: TESTED_NODES,
   }),
+}))
+
+vi.mock('../hooks/useNodeRemovalToast', () => ({
+  removeNodesWithUndoToast: (ids: string[]) => mockRemoveNodes(ids),
 }))
 
 const mockGetNode = vi.fn()
@@ -132,6 +135,15 @@ describe('NodeContextMenu — Story 2.12', () => {
     renderMenu('test-node-START-choice-1')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Générer' }))
     expect(useGraphViewStore.getState().writeSlotRequest).toMatchObject({ nodeId: 'START', choiceIndex: 1, outcome: null })
+  })
+
+  it('« Supprimer » retire la réplique sans question (toast d’annulation, story 20.18 lot C)', () => {
+    const onClose = vi.fn()
+    renderMenu('node-xyz', onClose)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer' }))
+    expect(mockRemoveNodes).toHaveBeenCalledWith(['node-xyz'])
+    expect(onClose).toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('AC #4.4 (non-régression) : options existantes toujours présentes', () => {

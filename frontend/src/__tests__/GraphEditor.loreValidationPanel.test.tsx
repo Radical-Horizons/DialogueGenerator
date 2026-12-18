@@ -13,11 +13,6 @@ vi.mock('../components/graph/GraphCanvas', () => ({
   GraphCanvas: () => React.createElement('div', { 'data-testid': 'graph-canvas' }),
 }))
 
-
-vi.mock('../components/graph/DeleteNodeConfirmModal', () => ({
-  DeleteNodeConfirmModal: () => null,
-}))
-
 vi.mock('../components/shared', () => ({
   useToast: () => vi.fn(),
   SaveStatusIndicator: () => React.createElement('div', { 'data-testid': 'save-status-indicator' }),

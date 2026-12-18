@@ -22,7 +22,6 @@ import { GraphCanvas } from './GraphCanvas'
 import { JumpToNodeModal } from './JumpToNodeModal'
 import { GraphFiltersPanel } from './GraphFiltersPanel'
 import { GraphSearchBar } from './GraphSearchBar'
-import { DeleteNodeConfirmModal } from './DeleteNodeConfirmModal'
 import { GraphEditorHeader } from './GraphEditorHeader'
 import { GraphHistoryAnnouncer } from './GraphHistoryAnnouncer'
 import { GraphSaveStatusAnnouncer } from './GraphSaveStatusAnnouncer'
@@ -50,8 +49,8 @@ import { GraphContextDroppingPanel } from './GraphContextDroppingPanel'
 import { FlowSimulationPanel } from './FlowSimulationPanel'
 import { ScenePlayRedirect } from './ScenePlayRedirect'
 import { SceneWriteSlotRedirect, useSceneWriteSlots } from './sceneWriteSlots'
-import { useInRouterContext } from 'react-router-dom'
-import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { Link, useInRouterContext } from 'react-router-dom'
+import { buildSceneHref, SCENE_PATH } from '../scene/shell/sceneRoute'
 import { GameSystemsIntegrationPanel } from './systems/GameSystemsIntegrationPanel'
 import { SceneDrawerModal } from '../scene/shell/SceneDrawerModal'
 import { ContextRulesEditor } from '../context/ContextRulesEditor'
@@ -64,9 +63,9 @@ import { cardIdOf } from '../../utils/textCardGraph'
 import { textCardsDirection } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useGenerationStore } from '../../store/generationStore'
-import { useToast, ConfirmDialog } from '../shared'
+import { useToast } from '../shared'
 import { theme } from '../../theme'
-import { redesignMonoLabelStyle, redesignSpacing, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignMonoLabelStyle, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import {
   unityDialogueListColumnStyle,
   unityDialogueWorkspaceColumnStyle,
@@ -349,10 +348,7 @@ export function GraphEditor({
   )
 
   const {
-    selectedNodeIdsToDelete,
     handleBatchDeleteSelection,
-    handleConfirmBatchDelete,
-    handleCancelBatchDelete,
     handleBatchTagSelection,
     handleBatchValidateSelection,
     showValidationReportForSelection,
@@ -653,8 +649,19 @@ export function GraphEditor({
                 color: redesignText.secondary,
               }}
             >
-              Sélectionnez un dialogue Unity dans
-              la liste à gauche pour le visualiser et l'éditer sous forme de graphe.
+              {/* État vide qui dit quoi faire (story 20.18 lot C, board `Gestes` n° 06). */}
+              {isGraphEditorNarrow ? 'Choisissez une scène dans le menu ci-dessus' : 'Choisissez une scène dans la liste à gauche'}
+              , ou ouvrez-en une depuis{' '}
+              {inRouter ? (
+                <Link to={SCENE_PATH} style={{ color: redesignAccent.text }}>
+                  l'Accueil
+                </Link>
+              ) : (
+                <a href={SCENE_PATH} style={{ color: redesignAccent.text }}>
+                  l'Accueil
+                </a>
+              )}
+              {' '}: son graphe s'affichera ici, prêt à lire et à modifier.
             </p>
           </div>
         ) : (
@@ -785,7 +792,6 @@ export function GraphEditor({
         />
       )}
 
-      <DeleteNodeConfirmModal />
       <JumpToNodeModal
         isOpen={showJumpToNodeModal}
         onClose={() => setShowJumpToNodeModal(false)}
@@ -796,24 +802,6 @@ export function GraphEditor({
           setShowFiltersPanel(false)
           requestAnimationFrame(() => actionsDropdownBtnRef.current?.focus())
         }}
-      />
-      <ConfirmDialog
-        isOpen={selectedNodeIdsToDelete != null && selectedNodeIdsToDelete.length > 0}
-        title={
-          selectedNodeIdsToDelete?.length === 1
-            ? 'Supprimer le nœud sélectionné'
-            : 'Supprimer les nœuds sélectionnés'
-        }
-        message={
-          selectedNodeIdsToDelete?.length === 1
-            ? 'Supprimer ce nœud ?'
-            : `Supprimer ${selectedNodeIdsToDelete?.length ?? 0} nœuds ?`
-        }
-        confirmLabel="Supprimer"
-        cancelLabel="Annuler"
-        onConfirm={handleConfirmBatchDelete}
-        onCancel={handleCancelBatchDelete}
-        variant="danger"
       />
       <BatchValidationReportModal
         isOpen={showValidationReportForSelection}

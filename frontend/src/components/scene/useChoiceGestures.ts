@@ -4,9 +4,10 @@
  * d'annuler dans un toast (board `Gestes` n° 02). « Annuler » ne défait que la suppression : si
  * une autre étape l'a recouverte (une frappe ailleurs, un CTRL+Z), il ne fait rien.
  * Story 20.10 : le toast se pose dans la région de la scène, en bas de la surface d'écriture.
+ * Story 20.18 lot C : même toast que la suppression d'une réplique (`showUndoToast`), 6 s.
  */
 import { useCallback } from 'react'
-import { toastManager, useToast } from '../shared/Toast'
+import { showUndoToast } from '../../hooks/useNodeRemovalToast'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { readScriptPath, useScriptPathStore } from '../../store/scriptPathStore'
@@ -14,9 +15,6 @@ import { pathAfterChoiceRemoved } from '../../utils/scriptPath'
 import { choiceKeyOf } from '../../utils/stableChoiceId'
 
 export const CHOICE_REMOVED_TOAST = 'Réponse supprimée'
-
-/** Un seul toast de suppression à la fois : celui d'avant ne pourrait plus rien annuler. */
-let lastRemovalToastId: string | null = null
 
 /** Le chemin du Script range des index de réponse : il suit la suppression. */
 function keepScriptPathOnRemoval(nodeId: string, choiceKey: string): () => void {
@@ -31,18 +29,11 @@ function keepScriptPathOnRemoval(nodeId: string, choiceKey: string): () => void 
   }
 }
 
-const topOfUndoStack = () => {
-  const { undoStack } = useGraphStore.getState()
-  return undoStack[undoStack.length - 1]
-}
-
 export function useChoiceGestures(nodeId: string): {
   addChoice: () => void
   /** Vrai si la réponse a été retirée. */
   removeChoice: (choiceKey: string) => boolean
 } {
-  const toast = useToast()
-
   const addChoice = useCallback(() => {
     const { addChoice: add, clearDocumentFieldError } = useGraphStore.getState()
     const choiceKey = add(nodeId)
@@ -58,23 +49,10 @@ export function useChoiceGestures(nodeId: string): {
       if (!remove(nodeId, choiceKey)) return false
       updateScriptPath()
       clearDocumentFieldError(nodeId, 'choices')
-      const removalStep = topOfUndoStack()
-      if (lastRemovalToastId !== null) toastManager.remove(lastRemovalToastId)
-      lastRemovalToastId = toast(CHOICE_REMOVED_TOAST, 'info', undefined, [
-        {
-          label: 'Annuler',
-          hint: 'CTRL+Z',
-          style: 'primary',
-          action: () => {
-            if (removalStep !== undefined && topOfUndoStack() === removalStep) {
-              useGraphStore.getState().undo()
-            }
-          },
-        },
-      ], { placement: 'scene' })
+      showUndoToast(CHOICE_REMOVED_TOAST)
       return true
     },
-    [nodeId, toast]
+    [nodeId]
   )
 
   return { addChoice, removeChoice }

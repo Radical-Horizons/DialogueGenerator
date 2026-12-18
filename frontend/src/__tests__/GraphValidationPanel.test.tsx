@@ -56,6 +56,11 @@ vi.mock('../store/graphStore', () => ({
   useGraphStore: vi.fn(() => hoisted.defaultGraphStoreMock()),
 }))
 
+// Story 20.18 lot C : la suppression passe par le toast d'annulation, qui appelle `batchDeleteNodes`.
+vi.mock('../hooks/useNodeRemovalToast', () => ({
+  removeNodesWithUndoToast: (ids: string[]) => hoisted.batchDeleteNodesMock(ids),
+}))
+
 vi.mock('../store/graphViewStore', () => ({
   useGraphViewStore: Object.assign(vi.fn(), {
     getState: () => ({
@@ -313,7 +318,7 @@ describe('GraphValidationPanel (FR36)', () => {
     expect(focusNodeMock).toHaveBeenCalledWith('O1')
   })
 
-  it('FR40 : bouton supprimer orphelins sélectionnés appelle batchDeleteNodes + validateGraph', () => {
+  it('FR40 : bouton supprimer orphelins sélectionnés les retire (toast d’annulation) puis revalide', () => {
     vi.mocked(useGraphStore).mockImplementation(
       () =>
         ({

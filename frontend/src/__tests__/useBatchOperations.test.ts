@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useBatchOperations } from '../hooks/useBatchOperations'
 import { useGraphStore } from '../store/graphStore'
+import { toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
 
 const toastMock = vi.fn()
 
@@ -34,16 +35,24 @@ describe('useBatchOperations', () => {
     })
   })
 
-  it('handleBatchDeleteSelection sets selectedNodeIdsToDelete when multiple nodes selected', () => {
+  // Story 20.18 lot C : plus de confirmation, une étape d'undo et un toast « Annuler ».
+  it('handleBatchDeleteSelection supprime la sélection sans question, en une étape d’undo, et pose le toast', () => {
+    toastManager.clear()
+    useGraphStore.setState({ undoStack: [], redoStack: [] })
     const { result } = renderHook(() => useBatchOperations(toastMock))
-
-    expect(result.current.selectedNodeIdsToDelete).toBeNull()
 
     act(() => {
       result.current.handleBatchDeleteSelection()
     })
 
-    expect(result.current.selectedNodeIdsToDelete).toEqual(['n1', 'n2'])
+    expect(useGraphStore.getState().nodes).toHaveLength(0)
+    expect(useGraphStore.getState().selectedNodeIds).toEqual([])
+    expect(useGraphStore.getState().undoStack).toHaveLength(1)
+    expect(toastManager.getToasts().at(-1)).toMatchObject({ message: '2 répliques supprimées', duration: UNDO_TOAST_MS })
+    expect(toastMock).not.toHaveBeenCalled()
+
+    act(() => toastManager.getToasts().at(-1)!.actions![0].action())
+    expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['n1', 'n2'])
   })
 
   it('handleBatchDeleteSelection does nothing when only one node selected', () => {
@@ -54,26 +63,10 @@ describe('useBatchOperations', () => {
       result.current.handleBatchDeleteSelection()
     })
 
-    expect(result.current.selectedNodeIdsToDelete).toBeNull()
+    expect(useGraphStore.getState().nodes).toHaveLength(2)
   })
 
-  it('handleConfirmBatchDelete deletes all nodes and clears selection', () => {
-    const { result } = renderHook(() => useBatchOperations(toastMock))
-
-    act(() => {
-      result.current.handleBatchDeleteSelection()
-    })
-    act(() => {
-      result.current.handleConfirmBatchDelete()
-    })
-
-    expect(useGraphStore.getState().nodes).toHaveLength(0)
-    expect(useGraphStore.getState().selectedNodeIds).toEqual([])
-    expect(result.current.selectedNodeIdsToDelete).toBeNull()
-    expect(toastMock).toHaveBeenCalledWith('2 nœuds supprimés', 'success', 3000)
-  })
-
-  it('handleConfirmBatchDelete on partial failure shows toast with reasons and keeps failed ids in selection', () => {
+  it('handleBatchDeleteSelection on partial failure shows toast with reasons and keeps failed ids in selection', () => {
     const batchDeleteNodesMock = vi.fn().mockReturnValue({
       deleted: ['n1'],
       failed: [
@@ -87,9 +80,6 @@ describe('useBatchOperations', () => {
     act(() => {
       result.current.handleBatchDeleteSelection()
     })
-    act(() => {
-      result.current.handleConfirmBatchDelete()
-    })
 
     expect(batchDeleteNodesMock).toHaveBeenCalledWith(['n1', 'n2'])
     expect(toastMock).toHaveBeenCalledWith(
@@ -98,21 +88,6 @@ describe('useBatchOperations', () => {
       5000
     )
     expect(useGraphStore.getState().selectedNodeIds).toEqual(['n2'])
-    expect(result.current.selectedNodeIdsToDelete).toBeNull()
-  })
-
-  it('handleCancelBatchDelete clears selectedNodeIdsToDelete', () => {
-    const { result } = renderHook(() => useBatchOperations(toastMock))
-
-    act(() => {
-      result.current.handleBatchDeleteSelection()
-    })
-    act(() => {
-      result.current.handleCancelBatchDelete()
-    })
-
-    expect(result.current.selectedNodeIdsToDelete).toBeNull()
-    expect(useGraphStore.getState().nodes).toHaveLength(2)
   })
 
   it('handleBatchTagSelection applies given tag to all selected nodes', () => {

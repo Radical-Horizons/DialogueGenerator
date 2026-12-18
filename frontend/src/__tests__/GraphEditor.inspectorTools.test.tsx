@@ -22,11 +22,6 @@ vi.mock('../components/graph/GraphEditorHeader', () => ({
   GraphEditorHeader: () => null,
 }))
 
-
-vi.mock('../components/graph/DeleteNodeConfirmModal', () => ({
-  DeleteNodeConfirmModal: () => null,
-}))
-
 vi.mock('../components/shared', () => ({
   useToast: () => vi.fn(),
   SaveStatusIndicator: () => null,
