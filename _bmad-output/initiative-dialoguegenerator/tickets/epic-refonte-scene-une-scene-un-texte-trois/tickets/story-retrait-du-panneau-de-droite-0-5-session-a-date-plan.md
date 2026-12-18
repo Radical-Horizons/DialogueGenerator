@@ -3,7 +3,7 @@ title: 'Retrait du panneau de droite (masqué par défaut, réglage on/off)'
 type: feature
 ticket: '15'
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: 'f107d004bb064bdf472518ec11b168ab7ae372ff'
 route: full
 route_source: auto
