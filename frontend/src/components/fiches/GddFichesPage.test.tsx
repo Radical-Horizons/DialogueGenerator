@@ -2,7 +2,7 @@
  * Écran « Fiches du GDD » (story 20.25, lot B) : groupes, filtre, synchro, invité, fiche inconnue, liens.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { GddFicheDetail, GddFichesListResponse, GddFicheSummary } from '../../types/gddFiches'
@@ -13,6 +13,16 @@ vi.mock('../../api/gddFiches', async (importOriginal) => {
   return { ...actual, listGddFiches: vi.fn(), getGddFiche: vi.fn(), syncGddEntity: vi.fn(), searchGddFiches: vi.fn() }
 })
 vi.mock('../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
+const gddImageApi = vi.hoisted(() => ({
+  getGddImageIndex: vi.fn(),
+  getGddImageBlob: vi.fn(),
+  uploadGddImage: vi.fn(),
+  deleteGddImage: vi.fn(),
+}))
+vi.mock('../../api/gddImages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/gddImages')>()),
+  ...gddImageApi,
+}))
 vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
 vi.mock('../context/GddEntityHistoryViewer', () => ({
   GddEntityHistoryViewer: ({ categoryStem, entityName }: { categoryStem: string; entityName: string }) => (
@@ -27,6 +37,9 @@ import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useGraphStore } from '../../store/graphStore'
 import { GddFichesPage } from './GddFichesPage'
 import { NO_USES_TEXT } from './FicheArticle'
+import { useGddImageStore } from '../../store/gddImageStore'
+import { useAppearanceStore } from '../../store/appearanceStore'
+import { DEFAULT_APPEARANCE, saveLocalAppearance } from '../../utils/appearance'
 
 const fiche = (id: string, name: string, extra: Partial<GddFicheSummary> = {}): GddFicheSummary => ({
   id,
@@ -426,5 +439,82 @@ describe('GddFichesPage', () => {
 
     const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
     expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(["Profils d'auteur", 'Usage et coûts'])
+  })
+})
+
+describe('GddFichesPage — image de la fiche (story 20.20 lot B)', () => {
+  const ID = '1c36e4d21b4580f28124e9ddf8d9359e'
+  const VALDA = fiche(ID, 'Valda')
+
+  beforeEach(() => {
+    useGddImageStore.getState().reset()
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'pleine' } })
+    vi.mocked(listGddFiches).mockResolvedValue({
+      ...LIST,
+      categories: LIST.categories.map((c) => (c.key === 'personnages' ? { ...c, count: 4, fiches: [...c.fiches, VALDA] } : c)),
+    })
+    vi.mocked(getGddFiche).mockImplementation(async () => detailOf(VALDA))
+    gddImageApi.getGddImageIndex.mockResolvedValue({ [ID]: { version: 'v1', source: 'manual' } })
+    gddImageApi.getGddImageBlob.mockResolvedValue(new Blob(['webp']))
+    gddImageApi.deleteGddImage.mockResolvedValue(undefined)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:valda')
+  })
+
+  afterEach(() => {
+    // Démonter d'abord : une page encore montée relirait l'index dès que l'ambiance repasse en Pleine.
+    cleanup()
+    saveLocalAppearance({ ...DEFAULT_APPEARANCE })
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+    useGddImageStore.getState().reset()
+  })
+
+  it('écrivain : portrait de 96 px en tête, « Image… » et « Retirer l’image » pour un dépôt manuel', async () => {
+    renderPage(`/fiches?cat=personnages&fiche=${ID}`)
+
+    const portrait = await screen.findByTestId('fiche-portrait')
+    expect(portrait).toHaveAttribute('alt', 'Valda')
+    expect(portrait).toHaveStyle({ width: '96px', height: '96px' })
+    expect(screen.getByRole('button', { name: 'Image de Valda…' })).toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer l’image' }))
+    await waitFor(() => expect(gddImageApi.deleteGddImage).toHaveBeenCalledWith(ID))
+    await waitFor(() => expect(screen.queryByTestId('fiche-portrait')).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Retirer l’image' })).toBeNull()
+  })
+
+  it('image venue de Notion : pas de « Retirer l’image »', async () => {
+    gddImageApi.getGddImageIndex.mockResolvedValue({ [ID]: { version: 'v1', source: 'notion' } })
+    renderPage(`/fiches?cat=personnages&fiche=${ID}`)
+    await screen.findByTestId('fiche-portrait')
+    expect(screen.getByRole('button', { name: 'Image de Valda…' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retirer l’image' })).toBeNull()
+  })
+
+  it('invité : le portrait se lit, aucun bouton d’image', async () => {
+    setRole('guest')
+    renderPage(`/fiches?cat=personnages&fiche=${ID}`)
+    await screen.findByTestId('fiche-portrait')
+    expect(screen.queryByRole('button', { name: 'Image de Valda…' })).toBeNull()
+    expect(screen.queryByTestId('fiche-image-actions')).toBeNull()
+  })
+
+  it('Réduite : « Image… » reste à l’écrivain ; ni portrait ni requête d’image', async () => {
+    // La copie locale aussi : l'hydratation des réglages du compte la relit au montage.
+    const reduite = { ...DEFAULT_APPEARANCE, ambiance: 'reduite' as const }
+    saveLocalAppearance(reduite)
+    useAppearanceStore.setState({ appearance: reduite })
+    gddImageApi.uploadGddImage.mockResolvedValue({ entry_id: ID, version: 'v2', source: 'manual' })
+    renderPage(`/fiches?cat=personnages&fiche=${ID}`)
+    await screen.findByText('ESPÈCE')
+    expect(screen.queryByTestId('fiche-portrait')).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Fichier image de Valda'), {
+      target: { files: [new File(['png'], 'valda.png', { type: 'image/png' })] },
+    })
+    expect(await screen.findByText('IMAGE ENREGISTRÉE')).toBeInTheDocument()
+    expect(gddImageApi.uploadGddImage).toHaveBeenCalledWith(ID, expect.any(File), 'valda.png')
+    expect(screen.queryByTestId('fiche-portrait')).toBeNull()
+    expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
+    expect(gddImageApi.getGddImageBlob).not.toHaveBeenCalled()
   })
 })

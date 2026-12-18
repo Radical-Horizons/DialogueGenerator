@@ -43,7 +43,7 @@ import { FOCUS_SLOT_BLOCK, useSceneFocusStore } from '../shell/useSceneFocus'
 import { scrollBehavior } from '../../../utils/appearance'
 import { ScriptBlock } from './ScriptBlock'
 import { ScriptSlot } from './ScriptSlot'
-import { SCRIPT_MARGIN_INSET, scriptMargin } from './scriptMarginModel'
+import { SCRIPT_MARGIN_INSET, scriptMargin, speakerEntryId } from './scriptMarginModel'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
 import { useScenePhone } from '../shell/useSceneBinderLayout'
 import { redesignHairline } from '../../../theme/redesignTokens'
@@ -479,7 +479,12 @@ function ScriptReadingView({
                   dimmed={focusBlock !== null && focusBlock !== block.node.id}
                   margin={
                     withMargin
-                      ? scriptMargin(block.node.speaker ?? '', speakerColor(block.node.speaker, npcs), marginRing)
+                      ? scriptMargin(
+                          block.node.speaker ?? '',
+                          speakerColor(block.node.speaker, npcs),
+                          marginRing,
+                          speakerEntryId(block.node.speaker ?? '', sheet),
+                        )
                       : null
                   }
                   articleRef={(element) => {

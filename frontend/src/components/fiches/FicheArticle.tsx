@@ -1,6 +1,9 @@
 /**
  * Fiche en lecture seule (board `Fiches`, colonne centrale) : état Notion, synchro, faits,
  * « UTILISÉE DANS », sections bornées à 520 px et historique local replié.
+ * Story 20.20 lot B : portrait de 96 px en tête quand la fiche a une image (Ambiance Pleine) ;
+ * « Image… » (et « Retirer l'image » pour un dépôt manuel connu de l'index) pour un écrivain,
+ * quelle que soit l'ambiance.
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -26,6 +29,9 @@ import {
   splitDigits,
 } from './gddFichesModel'
 import { fichesHairline, fichesMonoLabel, notionToneColor } from './fichesStyles'
+import { GddPortrait } from '../shared/GddPortrait'
+import { GddImageButton } from '../shared/GddImageButton'
+import { useAmbianceLevel } from '../../hooks/useSceneAmbiance'
 
 export const SECTIONS_MAX_HEIGHT_PX = 520
 export const NO_USES_TEXT =
@@ -44,6 +50,8 @@ export interface FicheArticleProps {
   syncError: string | null
   /** Sous 1024 px : la ligne de synchro passe à la ligne au lieu d'être coupée. */
   compact?: boolean
+  /** Écrivain (jamais l'invité) : déposer ou retirer l'image de la fiche. */
+  canEditImage?: boolean
 }
 
 function Digits({ text, monoSize }: { text: string; monoSize: string }) {
@@ -79,8 +87,10 @@ export function FicheArticle({
   syncing,
   syncError,
   compact = false,
+  canEditImage = false,
 }: FicheArticleProps) {
   const fiche = detail ?? summary
+  const imagesShown = useAmbianceLevel().level === 'pleine'
   const sections = detail?.sections ?? []
   const [expanded, setExpanded] = useState(false)
   const [overflowing, setOverflowing] = useState(false)
@@ -139,6 +149,16 @@ export function FicheArticle({
           NOTION · {notionStateLabel(fiche.notion_state)}
         </span>
       </div>
+      {imagesShown ? (
+        <GddPortrait
+          entryId={fiche.id}
+          size={96}
+          alt={fiche.name}
+          fallback={null}
+          testId="fiche-portrait"
+          style={{ marginTop: 20, boxShadow: `0 0 0 1px ${redesignHairline.chip}` }}
+        />
+      ) : null}
       <h1
         style={{
           margin: '14px 0 0',
@@ -152,6 +172,11 @@ export function FicheArticle({
       >
         {fiche.name}
       </h1>
+      {canEditImage ? (
+        <div data-testid="fiche-image-actions" style={{ marginTop: 9 }}>
+          <GddImageButton entryId={fiche.id} name={fiche.name} allowRemove />
+        </div>
+      ) : null}
       {fiche.epithet && (
         <p
           style={{

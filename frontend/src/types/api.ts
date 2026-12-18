@@ -605,6 +605,8 @@ export interface UnityDialogueMetadata {
 export interface SceneCastMember {
   name: string
   role: 'npc' | 'pc'
+  /** `notion_page_id` de la fiche GDD (portrait de l'accueil, story 20.20 lot B) ; `null` pour un nom libre. */
+  entry_id?: string | null
 }
 
 export interface UnityDialogueListResponse {

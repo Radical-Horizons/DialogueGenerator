@@ -82,10 +82,24 @@ from services.gdd_notion_sync_utils import (
 )
 from services.notion_api_client import NotionAPIClient
 from services.gdd_context_refresh import clear_gdd_runtime_caches
+from services.gdd_image_service import (
+    IMAGE_COPY_WARNING_PREFIX,
+    GddImageService,
+    default_gdd_images_root,
+    first_notion_image_url,
+)
 
 logger = logging.getLogger(__name__)
 
 _TNotionRead = TypeVar("_TNotionRead")
+
+# Copie de l'image d'une fiche : ``(page_id, url) -> {"status", "error"?}``, ne lève jamais.
+ImageCopier = Callable[[str, str], Dict[str, Any]]
+
+
+def _default_image_copier(page_id: str, url: str) -> Dict[str, Any]:
+    """Copie réelle vers ``data/gdd_images/`` (téléchargement par ``httpx``)."""
+    return GddImageService(default_gdd_images_root()).copy_from_notion(page_id, url)
 
 
 class GddNotionSyncUserCancelled(Exception):
@@ -263,7 +277,21 @@ class GddNotionSyncService:
         client_factory: Optional[Callable[[str], NotionAPIClient]] = None,
         *,
         after_gdd_disk_mutation: Optional[Callable[[], None]] = None,
+        image_copier: Optional[ImageCopier] = None,
     ) -> None:
+        """Service de synchro.
+
+        Args:
+            config_store: Réglages de la synchro.
+            manifest_path: Manifeste des dates d'édition Notion.
+            gdd_categories_path: Dossier ``GDD_categories``.
+            status_path: ``status.json`` (son dossier porte aussi le checkpoint).
+            client_factory: Fabrique du client Notion (tests).
+            after_gdd_disk_mutation: Rappel après écriture disque.
+            image_copier: Copie de l'image d'une fiche ``(page_id, url) -> résultat`` (story
+                20.20 lot B) ; défaut : ``GddImageService`` sur ``data/gdd_images/``. Les tests
+                l'injectent pour ne jamais aller sur le réseau.
+        """
         self._store = config_store
         self._manifest_path = manifest_path
         self._gdd_categories_path = gdd_categories_path
@@ -277,6 +305,7 @@ class GddNotionSyncService:
         self._sync_unpaused.set()
         self._sync_cancel_requested = False
         self._active_mirror_staging: Optional[Path] = None
+        self._image_copier: ImageCopier = image_copier or _default_image_copier
 
     def is_auto_sync_enabled(self) -> bool:
         """True si la sync périodique est activée dans settings.json."""
@@ -986,6 +1015,7 @@ class GddNotionSyncService:
 
         page_id = resolution.notion_page_id
         rec_out: Dict[str, Any]
+        image_url: Optional[str] = None
         try:
             try:
                 norm_source_id = normalize_notion_id(notion_id)
@@ -1020,6 +1050,7 @@ class GddNotionSyncService:
                     rec_out = notion_page_to_gdd_record_merge_body_and_properties(
                         full_page, body
                     )
+                    image_url = first_notion_image_url(rec_out, full_page)
             pid_str = str(page_id or "").strip()
             if pid_str:
                 try:
@@ -1095,6 +1126,9 @@ class GddNotionSyncService:
             )
             self._clear_gdd_file_cache_and_notify_context()
             canonical = str(rec_out.get("Nom") or resolution.resolved_name or query)
+            if image_url and pid_str:
+                for warning in self._copy_record_images([(pid_str, image_url)]):
+                    log_sync_event(f"Sync entité {cat_file}: {warning}", request_id=request_id)
             log_sync_event(
                 f"Sync entité {cat_file}: {canonical} ({page_id})",
                 request_id=request_id,
@@ -1849,6 +1883,25 @@ class GddNotionSyncService:
         state.cp_state.updated_entities = state.updated
         save_checkpoint(self._sync_checkpoint_dir, state.cp_state, state.manifest)
 
+    def _copy_record_images(self, images: List[Tuple[str, str]]) -> List[str]:
+        """Copie l'image de chaque fiche écrite ; rend les avertissements (jamais bloquants).
+
+        Args:
+            images: ``(page_id, url)`` des fiches écrites qui portent une image.
+
+        Returns:
+            Une ligne ``IMAGE_COPY_WARNING_PREFIX …`` par échec.
+        """
+        warnings: List[str] = []
+        for page_id, url in images:
+            result = self._image_copier(page_id, url)
+            if result.get("status") == "error":
+                warnings.append(
+                    f"{IMAGE_COPY_WARNING_PREFIX} ({self._notion_id_short(page_id)}) : "
+                    f"{redact_notion_token_from_text(str(result.get('error') or 'erreur inconnue'))}"
+                )
+        return warnings
+
     async def _sync_one_source(
         self,
         client: NotionAPIClient,
@@ -1974,6 +2027,7 @@ class GddNotionSyncService:
                 )
 
         written_page_records: List[Tuple[str, Dict[str, Any]]] = []
+        record_images: List[Tuple[str, str]] = []
         manifest_touched = False
         for page_num, p in enumerate(stale_pages, start=1):
             await self._cooperative_sync_point()
@@ -1982,6 +2036,7 @@ class GddNotionSyncService:
                 current_page_in_source=page_num,
                 current_page_id_short=self._notion_id_short(pid),
             )
+            image_url: Optional[str] = None
             try:
                 if compact_table:
                     page_for_record: Mapping[str, Any] = p
@@ -2014,6 +2069,7 @@ class GddNotionSyncService:
                     rec = notion_page_to_gdd_record_merge_body_and_properties(
                         full_page, body
                     )
+                    image_url = first_notion_image_url(rec, full_page)
                 edited = p.get("last_edited_time") or ""
                 if is_record_empty_for_sync(rec):
                     if edited:
@@ -2032,6 +2088,8 @@ class GddNotionSyncService:
                         except ValueError:
                             rec_out["notion_page_id"] = pid_str
                     written_page_records.append((pid_str, rec_out))
+                    if image_url and pid_str:
+                        record_images.append((pid_str, image_url))
                     if edited:
                         state.manifest.set_edited(pid, edited)
                         manifest_touched = True
@@ -2077,6 +2135,8 @@ class GddNotionSyncService:
                 scope.partial.append(f"{cat_file}: écriture — {_format_partial_error_detail(exc)}")
                 self._sync_progress_update(sources_completed=index)
                 return
+
+            scope.partial.extend(self._copy_record_images(record_images))
 
             if not state.defer_manifest_persist:
                 save_manifest(self._manifest_path, state.manifest)

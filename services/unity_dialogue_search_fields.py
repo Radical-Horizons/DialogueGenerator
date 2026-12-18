@@ -226,26 +226,37 @@ def _sheet_ref_name(ref: Any) -> str | None:
     return None
 
 
-def extract_scene_cast(sheet: dict[str, Any] | None) -> list[dict[str, str]] | None:
+def _sheet_ref_entry_id(ref: Any) -> str | None:
+    """``entryId`` d'une référence de fiche (``notion_page_id``), ``None`` pour un nom libre."""
+    if not isinstance(ref, dict):
+        return None
+    entry_id = ref.get("entryId")
+    return entry_id.strip() if isinstance(entry_id, str) and entry_id.strip() else None
+
+
+def extract_scene_cast(sheet: dict[str, Any] | None) -> list[dict[str, str | None]] | None:
     """Distribution de la fiche de scène : PNJ (``npcs``) puis PJ (``pc``).
 
     Args:
         sheet: Fiche ``Scenes/{id}.scene.json`` déjà lue, ou ``None``.
 
     Returns:
-        ``[{"name", "role"}]`` (``role`` : ``npc`` ou ``pc``), ``None`` sans fiche.
+        ``[{"name", "role", "entry_id"}]`` (``role`` : ``npc`` ou ``pc`` ; ``entry_id`` : id de la
+        fiche GDD, ``None`` pour un nom libre — portraits de l'accueil, story 20.20 lot B),
+        ``None`` sans fiche.
     """
     if sheet is None:
         return None
-    cast: list[dict[str, str]] = []
+    cast: list[dict[str, str | None]] = []
     npcs = sheet.get("npcs")
     for ref in npcs if isinstance(npcs, list) else []:
         name = _sheet_ref_name(ref)
         if name:
-            cast.append({"name": name, "role": "npc"})
-    pc_name = _sheet_ref_name(sheet.get("pc"))
+            cast.append({"name": name, "role": "npc", "entry_id": _sheet_ref_entry_id(ref)})
+    pc = sheet.get("pc")
+    pc_name = _sheet_ref_name(pc)
     if pc_name:
-        cast.append({"name": pc_name, "role": "pc"})
+        cast.append({"name": pc_name, "role": "pc", "entry_id": _sheet_ref_entry_id(pc)})
     return cast
 
 

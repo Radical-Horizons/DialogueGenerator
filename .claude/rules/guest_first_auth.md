@@ -47,6 +47,6 @@ croit avoir testé la garde.
 plus un test qui vérifie que la lecture reste ouverte. Une route d'écriture ajoutée sans
 garde-fou fait échouer la suite.
 
-**Périmètre couvert à ce jour** : `api/routers/templates.py`, `api/routers/author_profiles.py` et `POST /gdd-notion-sync/sync-entity` (story 20.25 lot B, test `tests/api/test_gdd_fiches.py`).
+**Périmètre couvert à ce jour** : `api/routers/templates.py`, `api/routers/author_profiles.py`, `POST /gdd-notion-sync/sync-entity` (story 20.25 lot B, test `tests/api/test_gdd_fiches.py`) et `PUT`/`DELETE /gdd-images/{id}` (story 20.20 lot B, test `tests/api/test_gdd_images.py` : le `PUT` est multipart, son refus se teste avec un fichier valide).
 Le reste de l'API (documents, graphe, presets, flags, sync GDD) compte encore des routes
 d'écriture sans cette garde — antérieures à cette règle, à traiter séparément.

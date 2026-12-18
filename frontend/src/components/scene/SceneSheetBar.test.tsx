@@ -11,6 +11,19 @@ import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useAppearanceStore } from '../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../utils/appearance'
 import { defaultPlaceTint } from '../../utils/sceneAmbiance'
+import { useGddImageStore } from '../../store/gddImageStore'
+
+const gddImageApi = vi.hoisted(() => ({
+  getGddImageIndex: vi.fn(),
+  getGddImageBlob: vi.fn(),
+  uploadGddImage: vi.fn(),
+  deleteGddImage: vi.fn(),
+}))
+
+vi.mock('../../api/gddImages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/gddImages')>()),
+  ...gddImageApi,
+}))
 
 vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn().mockResolvedValue([]),
@@ -464,5 +477,108 @@ describe('SceneSheetBar', () => {
     expect(
       screen.queryByRole('button', { name: /Reprendre les fiches cochées/ }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
+  const GRISH = '1c36e4d21b4580f28124e9ddf8d9359e'
+  const URESAIR = '2c36e4d21b4580f28124e9ddf8d9359e'
+
+  beforeEach(() => {
+    useGddImageStore.getState().reset()
+    gddImageApi.getGddImageIndex.mockReset().mockResolvedValue({ [GRISH]: { version: 'v1', source: 'notion' } })
+    gddImageApi.getGddImageBlob.mockReset().mockResolvedValue(new Blob(['webp']))
+    gddImageApi.uploadGddImage.mockReset().mockResolvedValue({ entry_id: URESAIR, version: 'v9', source: 'manual' })
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:${Math.random()}`)
+    useGraphStore.setState({
+      scene: {
+        npcs: [{ name: "Grish T'vok", entryId: GRISH }],
+        pc: { name: 'Uresaïr', entryId: URESAIR },
+        place: { name: 'Caravane-atelier', entryId: null, tint: 'braise' },
+        brief: '',
+        linkedEntries: [],
+      } as never,
+    })
+  })
+
+  it('Pleine : portrait de 28 px dans la puce du PNJ illustré, filigrane en haut à droite du bandeau', async () => {
+    setAmbiance('pleine')
+    render(<SceneSheetBar />)
+
+    const portrait = await screen.findByTestId('scene-sheet-portrait')
+    expect(portrait).toHaveStyle({ width: '28px', height: '28px', objectFit: 'cover' })
+    expect(within(screen.getAllByTestId('scene-sheet-chip')[0]).getByTestId('scene-sheet-portrait')).toBe(portrait)
+    // Le PJ, sans image, garde ses initiales.
+    expect(within(screen.getAllByTestId('scene-sheet-chip')[1]).queryByTestId('scene-sheet-portrait')).toBeNull()
+    const filigrane = await screen.findByTestId('scene-sheet-filigrane')
+    expect(filigrane).toHaveAttribute('alt', '')
+    expect(filigrane).toHaveStyle({ position: 'absolute', right: '0px', top: '0px', width: '260px', height: '56px' })
+    expect(gddImageApi.getGddImageIndex).toHaveBeenCalledTimes(1)
+    expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'portrait', 'v1')
+    expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'filigrane', 'v1')
+  })
+
+  it.each(['reduite', 'aucune'] as const)('%s : ni portrait, ni filigrane, ni requête', (level) => {
+    setAmbiance(level)
+    render(<SceneSheetBar />)
+    expect(screen.queryByTestId('scene-sheet-portrait')).toBeNull()
+    expect(screen.queryByTestId('scene-sheet-filigrane')).toBeNull()
+    expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
+    expect(gddImageApi.getGddImageBlob).not.toHaveBeenCalled()
+  })
+
+  it('« Image… » dépose le fichier choisi pour la fiche et dit « IMAGE ENREGISTRÉE »', async () => {
+    setAmbiance('pleine')
+    render(<SceneSheetBar />)
+    expand()
+
+    expect(screen.getByRole('button', { name: "Image de Grish T'vok…" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Image de Uresaïr…' })).toBeInTheDocument()
+    // Le lieu n'a pas de fiche : pas de bouton.
+    expect(screen.queryByRole('button', { name: 'Image de Caravane-atelier…' })).toBeNull()
+
+    const file = new File(['png'], 'uresair.png', { type: 'image/png' })
+    fireEvent.change(screen.getByLabelText('Fichier image de Uresaïr'), { target: { files: [file] } })
+    expect(await screen.findByText('IMAGE ENREGISTRÉE')).toBeInTheDocument()
+    expect(gddImageApi.uploadGddImage).toHaveBeenCalledWith(URESAIR, file, 'uresair.png')
+  })
+
+  it('refus du serveur : son message, rien d’enregistré', async () => {
+    setAmbiance('pleine')
+    gddImageApi.uploadGddImage.mockRejectedValue(new Error('Image illisible.'))
+    render(<SceneSheetBar />)
+    expand()
+
+    fireEvent.change(screen.getByLabelText('Fichier image de Uresaïr'), {
+      target: { files: [new File(['x'], 'x.png', { type: 'image/png' })] },
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Image illisible.')
+    expect(screen.queryByText('IMAGE ENREGISTRÉE')).toBeNull()
+  })
+
+  it.each(['reduite', 'aucune'] as const)(
+    '%s : « Image… » reste à l’écrivain ; le dépôt est enregistré sans aucune lecture d’image',
+    async (level) => {
+      setAmbiance(level)
+      render(<SceneSheetBar />)
+      expand()
+
+      fireEvent.change(screen.getByLabelText("Fichier image de Grish T'vok"), {
+        target: { files: [new File(['png'], 'grish.png', { type: 'image/png' })] },
+      })
+      expect(await screen.findByText('IMAGE ENREGISTRÉE')).toBeInTheDocument()
+      expect(gddImageApi.uploadGddImage).toHaveBeenCalledTimes(1)
+      expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
+      expect(gddImageApi.getGddImageBlob).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('scene-sheet-portrait')).toBeNull()
+    },
+  )
+
+  it('invité : aucun « Image… »', () => {
+    setAmbiance('pleine')
+    useAuthStore.setState({ user: { role: 'guest' } } as never)
+    render(<SceneSheetBar />)
+    expand()
+    expect(screen.queryByRole('button', { name: /^Image de / })).toBeNull()
   })
 })

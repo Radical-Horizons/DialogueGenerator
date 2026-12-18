@@ -4,6 +4,7 @@
  */
 import { redesignSpeaker, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { entityInitials } from '../../../utils/entityInitials'
+import { speakerKey, type SceneSheet } from '../../../utils/sceneSheet'
 
 export const SCRIPT_MARGIN_WIDTH = 44
 export const SCRIPT_MARGIN_GAP = 20
@@ -16,6 +17,16 @@ export interface ScriptMargin {
   background: string
   color: string
   ring: string
+  /** Fiche GDD du locuteur (portrait du lot B) ; `null` pour un nom libre ou hors fiche. */
+  entryId: string | null
+}
+
+/** Fiche GDD d'un locuteur, retrouvée dans la distribution de la fiche de scène (même `speakerKey`). */
+export function speakerEntryId(speaker: string, sheet: Pick<SceneSheet, 'npcs' | 'pc'>): string | null {
+  const key = speakerKey(speaker)
+  if (!key) return null
+  const ref = [...sheet.npcs, ...(sheet.pc ? [sheet.pc] : [])].find((item) => speakerKey(item.name) === key)
+  return ref?.entryId ?? null
 }
 
 /**
@@ -27,10 +38,11 @@ export function pastilleColors(color: string | null): { background: string; colo
 }
 
 /** La couleur grise des libellés ne porte pas d'initiales lisibles : elle passe au fond relevé. */
-export function scriptMargin(speaker: string, color: string, ring: string): ScriptMargin {
+export function scriptMargin(speaker: string, color: string, ring: string, entryId: string | null = null): ScriptMargin {
   return {
     initials: entityInitials(speaker || '?'),
     ...pastilleColors(color === redesignText.label ? null : color),
     ring,
+    entryId,
   }
 }

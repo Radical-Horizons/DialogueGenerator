@@ -76,6 +76,8 @@ export interface SceneCastEntry {
   initials: string
   /** Rang parmi les PNJ (pastille `speaker.first`, `speaker.second`) ; `null` pour le PJ. */
   npcIndex: number | null
+  /** Fiche GDD de la fiche de scène (portrait du lot B, story 20.20) ; `null` sans fiche ou nom libre. */
+  entryId: string | null
 }
 
 const PLAYABLE_KEYS = new Set(PLAYABLE_CHARACTERS.map((name) => speakerKey(name)))
@@ -106,8 +108,11 @@ export function sceneCast(scene: UnityDialogueMetadata): SceneCastEntry[] {
   for (const member of members) {
     const key = speakerKey(member.name)
     const seen = unique.get(key)
-    if (!seen) unique.set(key, { name: member.name, role: member.role })
-    else if (member.role === 'pc') seen.role = 'pc'
+    if (!seen) unique.set(key, { name: member.name, role: member.role, entry_id: member.entry_id ?? null })
+    else {
+      if (member.role === 'pc') seen.role = 'pc'
+      if (!seen.entry_id && member.entry_id) seen.entry_id = member.entry_id
+    }
   }
   const deduped = [...unique.values()]
   const ordered = [...deduped.filter((m) => m.role === 'npc'), ...deduped.filter((m) => m.role === 'pc')]
@@ -117,6 +122,7 @@ export function sceneCast(scene: UnityDialogueMetadata): SceneCastEntry[] {
     role: member.role,
     initials: castInitials(member.name),
     npcIndex: member.role === 'npc' ? npcRank++ : null,
+    entryId: member.entry_id ?? null,
   }))
 }
 

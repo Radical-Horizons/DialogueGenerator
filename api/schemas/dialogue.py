@@ -721,6 +721,10 @@ class SceneCastMember(BaseModel):
 
     name: str = Field(..., description="Nom du personnage tel qu'écrit dans la fiche")
     role: Literal["npc", "pc"] = Field(..., description="PNJ (`npcs` de la fiche) ou PJ (`pc`)")
+    entry_id: Optional[str] = Field(
+        default=None,
+        description="`notion_page_id` de la fiche GDD (portraits, story 20.20 lot B) ; null pour un nom libre",
+    )
 
 
 class UnityDialogueMetadata(BaseModel):
