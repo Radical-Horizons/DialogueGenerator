@@ -3,7 +3,7 @@ title: 'Journal d''édition — versions, variantes, provenance'
 type: feature
 ticket: '17'
 created: '2026-12-18'
-status: built
+status: done
 baseline_revision: 'fe25b888919cdf34bd40bebcfc7e999827dfeffc'
 route: full
 route_source: auto
