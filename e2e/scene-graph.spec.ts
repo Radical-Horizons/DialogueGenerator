@@ -14,6 +14,8 @@
  * zone qui se glisse ; titre au palier « situer ».
  * Story 20.9 lot A : « + » d'une réponse ouvre le popover de mécaniques ; un delta et un test
  * s'écrivent au fil de la saisie, ÉCHAP rend le focus au « + », le document relu les porte.
+ * Story 20.18 lot C : supprimer une réplique (menu de la carte, Suppr) ne pose aucune question ;
+ * le toast « Réplique supprimée · Annuler » la rend.
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
@@ -339,6 +341,39 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     })
     await focusAtFullZoom(page, 'START')
     await expect(responses()).toHaveText(['Parlez-moi du marteau.', 'Je reviendrai.'])
+  })
+
+  test('supprimer une réplique sans modale : menu puis toast « Annuler » de 6 s, puis Suppr, relu par GET (20.18 lot C)', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    const persistedIds = async () => {
+      const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+      const body = (await res.json()) as { document?: { nodes?: Array<{ id: string }> } }
+      return body.document?.nodes?.map((n) => n.id) ?? []
+    }
+    await focusAtFullZoom(page, 'node-b')
+    const card = page.locator('.react-flow__node[data-id="node-b"]')
+
+    // Menu de la carte : aucune question, le toast propose d'annuler, barre de décompte comprise.
+    await card.getByTestId('text-card-header').click({ button: 'right' })
+    await page.getByRole('menu', { name: 'Actions sur le nœud' }).getByRole('menuitem', { name: 'Supprimer' }).click()
+    await expect(card).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const toast = page.getByTestId('scene-toast-region').getByTestId('scene-toast')
+    await expect(toast).toContainText('Réplique supprimée')
+    await expect(toast.getByTestId('toast-countdown')).toBeVisible()
+    await toast.getByRole('button').filter({ hasText: /^AnnulerCTRL\+Z$/ }).click()
+    await expect(card).toHaveCount(1)
+    await expect.poll(persistedIds, { timeout: E2E_MS.graphLoad }).toEqual(['START', 'node-a', 'node-b'])
+
+    // Suppr sur la carte sélectionnée : même geste, sans modale ; le document relu ne l'a plus.
+    await focusAtFullZoom(page, 'node-b')
+    await card.getByTestId('text-card-header').click()
+    await page.keyboard.press('Delete')
+    await expect(card).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(toast).toContainText('Réplique supprimée')
+    await expect.poll(persistedIds, { timeout: E2E_MS.graphLoad }).toEqual(['START', 'node-a'])
   })
 
   test('mécaniques d’une réponse : « + », Respect +1 et un test, ÉCHAP, relu par GET (20.9 lot A)', async ({ page, request }, testInfo) => {

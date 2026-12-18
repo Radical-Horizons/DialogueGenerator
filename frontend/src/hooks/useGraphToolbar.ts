@@ -24,6 +24,7 @@ import {
 import { useUnityExport } from './useUnityExport'
 import { useUnityExportDownload } from './useUnityExportDownload'
 import { useUnityExportPreview } from './useUnityExportPreview'
+import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { LastExportDownload } from './useUnityExportDownload'
 import type { SchemaValidationIssue, ExportPreviewResponse } from '../types/graph'
 import type { BatchExportPreviewResponse } from '../types/api'
@@ -209,7 +210,6 @@ export function useGraphToolbar(
 
   const {
     selectedNodeId,
-    setShowDeleteNodeConfirm,
     setHighlightedNodes,
     applyAutoLayout,
     layoutSpacingMode,
@@ -335,10 +335,9 @@ export function useGraphToolbar(
         key: 'delete',
         handler: (e) => {
           e.preventDefault()
-          const currentSelectedNodeId = useGraphStore.getState().selectedNodeId
-          if (currentSelectedNodeId) {
-            setShowDeleteNodeConfirm(true)
-          }
+          // Sans question : un toast propose d'annuler (story 20.18 lot C).
+          const { selectedNodeId: current, selectedNodeIds } = useGraphStore.getState()
+          removeNodesWithUndoToast(selectedNodeIds.length > 0 ? selectedNodeIds : current ? [current] : [])
         },
         description: 'Supprimer le nœud sélectionné',
         enabled: () => !cardsReadOnly && !!useGraphStore.getState().selectedNodeId,
@@ -477,7 +476,6 @@ export function useGraphToolbar(
       selectedNodeId,
       isGraphLoading,
       isLoadingDialogue,
-      setShowDeleteNodeConfirm,
       setHighlightedNodes,
       reactFlowInstance,
     ]

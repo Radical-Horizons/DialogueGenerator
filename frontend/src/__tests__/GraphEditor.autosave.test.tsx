@@ -16,11 +16,6 @@ vi.mock('../components/graph/GraphCanvas', () => ({
   GraphCanvas: () => React.createElement('div', { 'data-testid': 'graph-canvas' }),
 }))
 
-
-vi.mock('../components/graph/DeleteNodeConfirmModal', () => ({
-  DeleteNodeConfirmModal: () => null,
-}))
-
 vi.mock('../utils/graphExport', () => ({
   exportGraphToPNG: vi.fn(),
   exportGraphToSVG: vi.fn(),

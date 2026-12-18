@@ -25,10 +25,7 @@ function mountGraphEditor() {
     makeMockGraphToolbar({ showSearchBar: true })
   )
   vi.spyOn(batchOps, 'useBatchOperations').mockReturnValue({
-    selectedNodeIdsToDelete: null,
     handleBatchDeleteSelection: () => {},
-    handleConfirmBatchDelete: () => {},
-    handleCancelBatchDelete: () => {},
     handleBatchTagSelection: () => {},
     handleBatchValidateSelection: async () => {},
     showValidationReportForSelection: false,

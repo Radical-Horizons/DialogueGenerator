@@ -13,6 +13,7 @@ import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { collectOutgoingDescendantIds } from '../utils/collectOutgoingDescendantIds'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
 import { findFarEdgeIds, projectTextCardGraph } from '../utils/textCardGraph'
+import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 
 type DragGroupMode = 'multi' | 'with-children' | null
 
@@ -124,7 +125,6 @@ export function useReactFlowHandlers(
     _pushUndoSnapshot,
     connectNodes,
     linkTestOutcome,
-    deleteNode,
     disconnectNodes,
     updateChoiceEdgeLabel,
     runAsSingleUndoStep,
@@ -198,7 +198,15 @@ export function useReactFlowHandlers(
       const dimensionUpdates: Record<string, { width: number; height: number }> = {}
       const removedIds = changes.flatMap((c) => (c.type === 'remove' && c.id ? [c.id] : []))
       if (removedIds.length > 0) {
-        runAsSingleUndoStep(() => removedIds.forEach((id) => deleteNode(id)))
+        // Retour arrière : sans question, toast « Annuler » (story 20.18 lot C). React Flow vient
+        // de proposer aussi les liens de ces nœuds (`onEdgesChange`, avant celui-ci) : partis avec
+        // eux, ils ne demandent pas de confirmation.
+        removeNodesWithUndoToast(removedIds)
+        const remaining = new Set(useGraphStore.getState().edges.map((edge) => edge.id))
+        setEdgeIdsToDelete((pending) => {
+          const kept = pending?.filter((id) => remaining.has(id)) ?? []
+          return kept.length > 0 ? kept : null
+        })
       }
       for (const change of changes) {
         if (change.type === 'select' && change.id !== undefined) {
@@ -283,8 +291,6 @@ export function useReactFlowHandlers(
       }
     },
     [
-      deleteNode,
-      runAsSingleUndoStep,
       setSelectedNodes,
       updateNodePosition,
       updateNodeDimensionsBatch,

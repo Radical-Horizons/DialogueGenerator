@@ -178,6 +178,13 @@ const endBoxStyle: CSSProperties = {
   gap: 9,
 }
 
+const startLostStyle: CSSProperties = {
+  margin: '-9px 0 20px',
+  fontSize: '13px',
+  lineHeight: 1.5,
+  color: redesignText.secondary,
+}
+
 const endTextStyle: CSSProperties = {
   margin: 0,
   fontFamily: redesignFont.serif,
@@ -315,10 +322,11 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
     setPlayingAt(sceneId, replay.currentNodeId)
   }, [replay.currentNodeId, sceneId])
 
-  // Départ de J supprimé ailleurs : ses pas ne valent rien depuis l'ouverture, la partie repart.
+  // Départ de J supprimé ailleurs : ses pas ne valent rien depuis l'ouverture, la partie repart,
+  // et la vue le dit (`startLost`, story 20.18 lot C) au lieu de changer de début en silence.
   const startMissing = Boolean(game.startNodeId) && nodes.length > 0 && !nodes.some((node) => node.id === game.startNodeId)
   useEffect(() => {
-    if (startMissing) usePlayStore.getState().jumpTo(sceneId, [], null)
+    if (startMissing) usePlayStore.getState().loseStart(sceneId)
   }, [startMissing, sceneId])
 
   // Un pas devenu invalide (édition ailleurs) tronque la partie : le store et le Script suivent.
@@ -852,6 +860,12 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
                   prefix={startTitle ? `DÉBUT DE LA PARTIE À ${startTitle}` : 'DÉBUT DE LA SCÈNE'}
                   flag={(replay.steps.length > 0 ? replay.steps[0].entry : replay.currentEntry)?.flag}
                 />
+                {game.startLost && (
+                  <p data-testid="play-start-lost" style={startLostStyle}>
+                    La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture.
+                    {compact ? ' Choisissez une réponse pour continuer.' : " Pour partir d'une autre réplique : J."}
+                  </p>
+                )}
                 {replay.steps.map((step) => (
                   <PlayStep
                     key={`${step.index}:${step.node.id}`}

@@ -5,6 +5,7 @@ import { useCallback } from 'react'
 import { useReactFlow } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
+import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
@@ -39,7 +40,7 @@ export function NodeContextMenu({
   onRegenerate,
   onOpenVersions,
 }: NodeContextMenuProps) {
-  const { duplicateNode, setShowDeleteNodeConfirm, setSelectedNode, nodes } = useGraphStore()
+  const { duplicateNode, setSelectedNode, nodes } = useGraphStore()
   const { getNode } = useReactFlow()
 
   const handleDuplicate = useCallback(() => {
@@ -53,11 +54,11 @@ export function NodeContextMenu({
     onClose()
   }, [id, setSelectedNode, onClose])
 
+  // Sans question : un toast propose d'annuler (story 20.18 lot C).
   const handleDelete = useCallback(() => {
-    setSelectedNode(id)
-    setShowDeleteNodeConfirm(true)
+    removeNodesWithUndoToast([id])
     onClose()
-  }, [id, setSelectedNode, setShowDeleteNodeConfirm, onClose])
+  }, [id, onClose])
 
   const node = getNode(id)
   const isDialogueNode = node?.type === 'dialogueNode'

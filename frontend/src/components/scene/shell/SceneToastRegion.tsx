@@ -4,7 +4,16 @@
  * `placement: 'scene'` tant qu'elle est montée ; sans elle, ils vont au conteneur global.
  */
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
-import { toastManager, useToastExpiry, type Toast } from '../../shared/Toast'
+import {
+  ToastCountdownBar,
+  ToastMessageText,
+  toastDurationMs,
+  toastManager,
+  useToastExpiry,
+  type Toast,
+} from '../../shared/Toast'
+import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
+import { useScenePhone } from './useSceneBinderLayout'
 import {
   redesignAccent,
   redesignFont,
@@ -56,16 +65,28 @@ function MonoAnnouncement({ toast }: { toast: Toast }) {
   )
 }
 
-/** « Réponse supprimée · Annuler CTRL+Z » : message, puis les actions en lien d'accent. */
+/**
+ * « Réponse supprimée · Annuler CTRL+Z » : message, puis les actions en lien d'accent ; un toast
+ * d'annulation porte sa barre de décompte (story 20.18 lot C).
+ */
 function MessageToast({ toast, onRemove }: { toast: Toast; onRemove: (id: string) => void }) {
+  // Au téléphone, « Annuler » est le seul moyen tactile de défaire une suppression : cible de 44 px.
+  const phone = useScenePhone()
   return (
     <div
       role="status"
       data-testid="scene-toast"
-      style={{ ...toastStyle, height: 40, gap: 14, padding: '0 5px 0 14px' }}
+      style={{
+        ...toastStyle,
+        position: 'relative',
+        height: phone ? SCENE_TOUCH_TARGET_PX : 40,
+        gap: 14,
+        padding: '0 5px 0 14px',
+      }}
     >
+      {toast.countdown && <ToastCountdownBar durationMs={toastDurationMs(toast)} />}
       <span style={{ fontSize: '13px', color: redesignText.strong, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {toast.message}
+        <ToastMessageText message={toast.message} />
       </span>
       {(toast.actions ?? []).map((action) => (
         <button
@@ -76,7 +97,7 @@ function MessageToast({ toast, onRemove }: { toast: Toast; onRemove: (id: string
             onRemove(toast.id)
           }}
           style={{
-            height: 30,
+            height: phone ? SCENE_TOUCH_TARGET_PX : 30,
             display: 'flex',
             alignItems: 'center',
             gap: 9,

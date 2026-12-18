@@ -4,7 +4,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useState, useCallback, useEffect } from 'react'
 import { theme } from '../../theme'
+import { isMotionReduced } from '../../utils/appearance'
 import {
+  redesignAccent,
   redesignFont,
   redesignHairline,
   redesignRadius,
@@ -28,10 +30,18 @@ export interface ToastAction {
  */
 export type ToastPlacement = 'scene'
 
+/**
+ * Durée d'un toast d'annulation (« Réponse supprimée · Annuler », story 20.18 lot C) : assez pour
+ * lire puis viser « Annuler » ; CTRL+Z reste valable après.
+ */
+export const UNDO_TOAST_MS = 6000
+
 export interface ToastOptions {
   placement?: ToastPlacement
   /** Annonce d'état en mono capitales, une ligne par `\n` (board `Etats` 04). */
   mono?: boolean
+  /** Barre de décompte de 2 px sur la durée du toast (board `Gestes` n° 02). */
+  countdown?: boolean
 }
 
 export interface Toast {
@@ -44,6 +54,7 @@ export interface Toast {
   /** Résolu à l'affichage : absent = conteneur global. */
   placement?: ToastPlacement
   mono?: boolean
+  countdown?: boolean
 }
 
 interface ToastProps {
@@ -51,17 +62,69 @@ interface ToastProps {
   onRemove: (id: string) => void
 }
 
-/** Retire le toast à la fin de sa durée ; les erreurs durent 30 s pour être bien vues. */
+/** Durée d'affichage : celle demandée, sinon 30 s pour une erreur (pour être bien vue), 5 s sinon. */
+export function toastDurationMs(toast: Pick<Toast, 'type' | 'duration'>): number {
+  return toast.duration ?? (toast.type === 'error' ? 30000 : 5000)
+}
+
+/** Retire le toast à la fin de sa durée. */
 export function useToastExpiry(toast: Toast, onRemove: (id: string) => void): void {
   useEffect(() => {
-    const defaultDuration = toast.type === 'error' ? 30000 : 5000
-    const duration = toast.duration ?? defaultDuration
+    const duration = toastDurationMs(toast)
     const timer = setTimeout(() => {
       onRemove(toast.id)
     }, duration)
 
     return () => clearTimeout(timer)
   }, [toast, onRemove])
+}
+
+const COUNTDOWN_KEYFRAMES = '@keyframes dgToastCountdown { from { width: 100%; } to { width: 0%; } }'
+
+/**
+ * Barre de décompte d'un toast d'annulation (board `Gestes` n° 02) : 2 px d'accent qui se vident
+ * sur la durée du toast. En mouvement réduit, elle reste pleine et immobile.
+ */
+/** Charte : aucun chiffre en sans-serif. Les nombres d'un message (« 2 répliques supprimées ») passent en mono. */
+export function ToastMessageText({ message }: { message: string }) {
+  return (
+    <>
+      {message.split(/(\d+)/).map((part, index) =>
+        index % 2 === 1 ? (
+          <span key={index} data-testid="toast-number" style={{ fontFamily: redesignFont.mono }}>
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  )
+}
+
+export function ToastCountdownBar({ durationMs }: { durationMs: number }) {
+  const [still] = useState(isMotionReduced)
+  return (
+    <>
+      {!still && <style>{COUNTDOWN_KEYFRAMES}</style>}
+      <span
+        aria-hidden="true"
+        data-testid="toast-countdown"
+        data-still={still ? 'true' : undefined}
+        style={{
+          position: 'absolute',
+          left: 0,
+          bottom: 0,
+          height: 2,
+          width: '100%',
+          background: redesignAccent.base,
+          opacity: 0.6,
+          pointerEvents: 'none',
+          animation: still ? 'none' : `dgToastCountdown ${durationMs}ms linear forwards`,
+        }}
+      />
+    </>
+  )
 }
 
 function ToastComponent({ toast, onRemove }: ToastProps) {
@@ -92,8 +155,11 @@ function ToastComponent({ toast, onRemove }: ToastProps) {
         borderRadius: `${redesignRadius.control}px`,
         boxShadow: theme.shadow.card,
         animation: 'toastFadeIn var(--dg-motion-base, 160ms) ease-out',
+        position: 'relative',
+        overflow: 'hidden',
       }}
     >
+      {toast.countdown && <ToastCountdownBar durationMs={toastDurationMs(toast)} />}
       {/* Le point s'aligne sur la première ligne : titre mono si présent, sinon le message. */}
       <span
         aria-hidden
@@ -130,7 +196,7 @@ function ToastComponent({ toast, onRemove }: ToastProps) {
             wordBreak: 'break-word',
           }}
         >
-          {toast.message}
+          <ToastMessageText message={toast.message} />
         </span>
         {toast.actions && toast.actions.length > 0 && (
           <div style={{ display: 'flex', gap: `${redesignSpacing.xs}px`, marginTop: `${redesignSpacing.xs}px` }}>
@@ -280,6 +346,7 @@ class ToastManager {
       count: 1,
       ...(placement ? { placement } : {}),
       ...(options?.mono ? { mono: true } : {}),
+      ...(options?.countdown ? { countdown: true } : {}),
     }
     this.toasts.push(toast)
     this.notify()

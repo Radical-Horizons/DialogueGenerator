@@ -73,7 +73,6 @@ describe('NodeEditorPanel - connection resync when store updates same selected T
       generateFromNode: vi.fn(),
       isGenerating: false,
       setSelectedNode: vi.fn(),
-      setShowDeleteNodeConfirm: vi.fn(),
       createEmptyNode: vi.fn(),
       addNode: vi.fn(),
       connectNodes: vi.fn(),

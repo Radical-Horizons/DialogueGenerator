@@ -73,6 +73,7 @@ import { AttributeSkillTestEditor } from './AttributeSkillTestEditor'
 import { ConditionEditor } from './conditions/ConditionEditor'
 import { ConnectionTargetSelect } from './ConnectionTargetSelect'
 import { useEstimation } from '../../hooks/useEstimation'
+import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { EstimationBadge, EstimationLine } from '../estimation'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
@@ -184,7 +185,6 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
     generateFromNode,
     isGenerating,
     setSelectedNode,
-    setShowDeleteNodeConfirm,
     createEmptyNode,
     addNode,
     connectNodes,
@@ -512,7 +512,7 @@ export const NodeEditorPanel = memo(function NodeEditorPanel() {
   
   const handleDelete = () => {
     if (!selectedNodeId) return
-    setShowDeleteNodeConfirm(true)
+    removeNodesWithUndoToast([selectedNodeId])
   }
 
   const handleDuplicate = () => {

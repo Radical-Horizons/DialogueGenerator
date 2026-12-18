@@ -945,7 +945,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       documentFieldErrors: [],
       graphFilters: {},
       isGenerating: false,
-      showDeleteNodeConfirm: false,
     })
     return true
   },

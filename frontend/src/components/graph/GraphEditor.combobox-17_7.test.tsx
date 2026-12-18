@@ -6,7 +6,7 @@
  * test déterministe et rapide ; le calcul réel est couvert ailleurs.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import {
   PANEL_COMFORT_MIN_WIDTH_PX,
   GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX,
@@ -57,10 +57,6 @@ vi.mock('./GraphFiltersPanel', () => ({
 
 vi.mock('./GraphSearchBar', () => ({
   GraphSearchBar: () => null,
-}))
-
-vi.mock('./DeleteNodeConfirmModal', () => ({
-  DeleteNodeConfirmModal: () => null,
 }))
 
 vi.mock('./BatchValidationReportModal', () => ({
@@ -200,10 +196,7 @@ vi.mock('../../hooks/useGraphToolbar', () => ({
 
 vi.mock('../../hooks/useBatchOperations', () => ({
   useBatchOperations: vi.fn(() => ({
-    selectedNodeIdsToDelete: null,
     handleBatchDeleteSelection: vi.fn(),
-    handleConfirmBatchDelete: vi.fn(),
-    handleCancelBatchDelete: vi.fn(),
     handleBatchTagSelection: vi.fn(),
     handleBatchValidateSelection: vi.fn(),
     showValidationReportForSelection: false,
@@ -268,7 +261,11 @@ describe('GraphEditor — panneau vide sans dialogue (design system)', () => {
 
     const empty = await screen.findByTestId('graph-empty-state')
     expect(empty).toHaveTextContent(/^Graphe/)
-    expect(empty).toHaveTextContent(/Sélectionnez un dialogue Unity dans la liste à gauche/)
+    // Story 20.18 lot C : la phrase dit quoi faire, et mène à l'Accueil des scènes.
+    expect(empty).toHaveTextContent(
+      "Choisissez une scène dans la liste à gauche, ou ouvrez-en une depuis l'Accueil : son graphe s'affichera ici",
+    )
+    expect(within(empty).getByRole('link', { name: "l'Accueil" })).toHaveAttribute('href', '/scene')
     expect(empty.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u)
     expect(empty.querySelector('svg, img')).toBeNull()
   })

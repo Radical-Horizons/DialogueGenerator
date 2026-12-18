@@ -64,7 +64,6 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
       generateFromNode: vi.fn(),
       isGenerating: false,
       setSelectedNode: vi.fn(),
-      setShowDeleteNodeConfirm: vi.fn(),
       createEmptyNode: vi.fn(),
       addNode: vi.fn(),
       connectNodes: vi.fn(),
