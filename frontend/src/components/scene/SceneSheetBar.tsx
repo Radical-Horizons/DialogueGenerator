@@ -5,13 +5,30 @@
  * place et s'enregistre seule avec le dialogue. Sa distribution, ses fiches, ses tons et son
  * profil sont les seuls envoyés aux générations. Le reste est dans « fiche de scène ▾ ».
  * Story 20.10 : la ligne repliée montre la distribution en puces (boards `Main` et `Etats` 05, 07).
+ * Story 20.20 lot A (boards `Main` et `Ambiance`) : repliée, c'est le bandeau de la scène — titre
+ * serif de 30 px (états, déplier et menu sur sa ligne), puis PNJ · PJ · LIEU · BRIEF. En Ambiance
+ * Pleine ou Réduite, puces de 30 px aux initiales de 28 px, point et nom de la teinte sur la puce de
+ * lieu, lavis de la teinte en fond ; dépliée, huit pastilles pour choisir la teinte du lieu.
+ * En Aucune, l'écran du board `Main` : puces de 26 px, ni teinte ni lavis.
  */
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useContextStore } from '../../store/contextStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
+import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
+import { useScenePhone } from './shell/useSceneBinderLayout'
+import {
+  TINT_KEYS,
+  TINT_LABELS,
+  TINT_NAMES,
+  chosenPlaceTint,
+  placeTint,
+  tintAccent,
+  withPlaceTint,
+  type TintKey,
+} from '../../utils/sceneAmbiance'
 import {
   findSpeakerIssues,
   newLinkedEntries,
@@ -37,6 +54,7 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { speakerColor } from './script/scriptModel'
+import { pastilleColors } from './script/scriptMarginModel'
 import { SceneBriefField } from './SceneBriefField'
 import { SceneContextLine } from './SceneContextLine'
 import { SceneEntryPreview, type ScenePreviewTarget } from './SceneEntryPreview'
@@ -87,10 +105,22 @@ function chipColor(name: string, npcs: SceneSheet['npcs']): string | null {
 }
 
 /**
- * Puce de distribution de la ligne repliée : rond de 18 px aux initiales sur la couleur du
- * locuteur (celle du Script ; le PJ sur fond relevé), nom, rôle en mono, capsule de 26 px.
+ * Puce de distribution du bandeau : rond aux initiales sur la couleur du locuteur (celle du Script ;
+ * le PJ sur fond relevé), nom, rôle en mono. Board `Main` (Ambiance Aucune) : capsule de 26 px, rond
+ * de 18 px ; board `Ambiance` (Pleine, Réduite) : capsule de 30 px, pastille de 28 px.
  */
-function DistributionChip({ name, role, color }: { name: string; role: 'PNJ' | 'PJ'; color: string | null }) {
+function DistributionChip({
+  name,
+  role,
+  color,
+  large,
+}: {
+  name: string
+  role: 'PNJ' | 'PJ'
+  color: string | null
+  large: boolean
+}) {
+  const pastille = pastilleColors(color)
   return (
     <span
       data-testid="scene-sheet-chip"
@@ -98,9 +128,9 @@ function DistributionChip({ name, role, color }: { name: string; role: 'PNJ' | '
         display: 'inline-flex',
         alignItems: 'center',
         gap: 7,
-        height: 26,
+        height: large ? 30 : 26,
         boxSizing: 'border-box',
-        padding: '0 10px 0 4px',
+        padding: large ? '0 10px 0 1px' : '0 10px 0 4px',
         borderRadius: redesignRadius.chip,
         border: `1px solid ${redesignPalette.border}`,
         flex: '0 1 auto',
@@ -110,12 +140,12 @@ function DistributionChip({ name, role, color }: { name: string; role: 'PNJ' | '
       <span
         aria-hidden="true"
         style={{
-          width: 18,
-          height: 18,
+          width: large ? 28 : 18,
+          height: large ? 28 : 18,
           flex: 'none',
           borderRadius: redesignRadius.chip,
-          background: color ?? redesignSurface.nodeHeader,
-          color: color ? redesignSurface.canvas : redesignText.body,
+          background: pastille.background,
+          color: pastille.color,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -149,6 +179,130 @@ function DistributionChip({ name, role, color }: { name: string; role: 'PNJ' | '
         {role}
       </span>
     </span>
+  )
+}
+
+const chipMono = (spacing: string): CSSProperties => ({
+  fontFamily: redesignFont.mono,
+  fontSize: '10px',
+  letterSpacing: spacing,
+  color: redesignText.label,
+  flex: 'none',
+})
+
+/** Puce de lieu du bandeau : « LIEU », nom ; teintée, point et nom de la teinte (board `Ambiance`). */
+function PlaceChip({ name, tint, large }: { name: string; tint: TintKey | null; large: boolean }) {
+  return (
+    <span
+      data-testid="scene-sheet-place-chip"
+      data-tint={tint ?? undefined}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 7,
+        height: large ? 30 : 26,
+        boxSizing: 'border-box',
+        padding: '0 10px',
+        borderRadius: redesignRadius.chip,
+        border: `1px solid ${redesignPalette.border}`,
+        flex: '0 1 auto',
+        minWidth: 0,
+      }}
+    >
+      {tint ? (
+        <span
+          aria-hidden="true"
+          data-testid="scene-sheet-place-dot"
+          style={{ width: 6, height: 6, flex: 'none', borderRadius: redesignRadius.chip, background: tintAccent(tint) }}
+        />
+      ) : null}
+      <span style={chipMono('0.08em')}>LIEU</span>
+      <span style={{ ...ellipsis, fontSize: '12.5px', color: redesignText.body }}>{name}</span>
+      {tint ? <span style={chipMono('0.06em')}>{TINT_NAMES[tint]}</span> : null}
+    </span>
+  )
+}
+
+/**
+ * Teinte du lieu (story 20.20, R22-A6) : huit pastilles en radiogroupe sous le lieu. La teinte
+ * affichée est cochée, choisie ou tirée du nom ; un clic l'écrit dans la fiche (`place.tint`).
+ */
+function PlaceTintPicker({
+  place,
+  onPick,
+}: {
+  place: NonNullable<SceneSheet['place']>
+  onPick: (tint: TintKey) => void
+}) {
+  const shown = placeTint(place)
+  const chosen = chosenPlaceTint(place)
+  const phone = useScenePhone()
+  const size = phone ? 44 : 28
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
+    if (step === 0) return
+    event.preventDefault()
+    const from = TINT_KEYS.indexOf(shown ?? TINT_KEYS[0])
+    const next = TINT_KEYS[(from + step + TINT_KEYS.length) % TINT_KEYS.length]
+    onPick(next)
+    event.currentTarget.querySelector<HTMLButtonElement>(`[data-tint="${next}"]`)?.focus()
+  }
+  return (
+    <div style={rowStyle}>
+      <span id="scene-sheet-tint-label" style={rowLabel}>
+        Teinte
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby="scene-sheet-tint-label"
+        data-testid="scene-sheet-tints"
+        onKeyDown={onKeyDown}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: phone ? 0 : 5 }}
+      >
+        {TINT_KEYS.map((tint) => {
+          const on = tint === shown
+          return (
+            <button
+              key={tint}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={TINT_LABELS[tint]}
+              title={TINT_LABELS[tint]}
+              data-tint={tint}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onPick(tint)}
+              style={{
+                width: size,
+                height: size,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                flex: 'none',
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: redesignRadius.chip,
+                  background: tintAccent(tint),
+                  boxShadow: on ? `0 0 0 2px ${redesignSurface.base}, 0 0 0 3.5px ${redesignAccent.base}` : 'none',
+                }}
+              />
+            </button>
+          )
+        })}
+      </div>
+      <span data-testid="scene-sheet-tint-state" style={monoLabel}>
+        {shown ? `${TINT_NAMES[shown]}${chosen ? '' : ' · TIRÉE DU NOM DU LIEU'}` : ''}
+      </span>
+    </div>
   )
 }
 
@@ -206,9 +360,34 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
       : formatDialogueTitle(documentId)
   const brief = sheet.brief.trim()
 
+  const ambiance = useSceneAmbiance()
+  const large = ambiance.shown
+  const phone = useScenePhone()
+  const placeName = sheet.place?.name.trim() ? sheet.place.name : null
+
+  const states = (
+    <>
+      {isDeduced ? <span style={{ ...monoLabel, color: redesignAccent.text }}>Déduite — vérifier</span> : null}
+      {readOnly ? <span style={monoLabel}>Lecture seule</span> : null}
+      {!expanded && issueCount > 0 ? (
+        <span style={{ ...monoLabel, color: redesignAccent.text }}>{issueCount} à vérifier</span>
+      ) : null}
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setChosen(!expanded)}
+        style={{ ...buttonStyle, border: 'none', padding: 0 }}
+      >
+        {expanded ? 'replier la fiche ▴' : 'déplier la fiche ▾'}
+      </button>
+      <SceneSheetMenu documentId={documentId} title={title} readOnly={readOnly} />
+    </>
+  )
+
   return (
     <section
       data-testid="scene-sheet"
+      data-ambiance-tint={ambiance.tint ?? undefined}
       aria-label="Fiche de scène"
       style={{
         flexShrink: 0,
@@ -216,118 +395,132 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         overflowY: expanded ? 'auto' : undefined,
         padding: expanded
           ? `${redesignSpacing.md}px ${redesignSpacing.lg}px`
-          : `${redesignSpacing.xs}px ${redesignSpacing.lg}px`,
+          : phone
+            ? '14px 14px 9px'
+            : '18px 40px 14px',
+        ...(!expanded && { display: 'flex', flexDirection: 'column', gap: redesignSpacing.sm }),
         borderBottom: `1px solid ${redesignHairline.standard}`,
-        background: redesignSurface.base,
+        // Lavis de la teinte du lieu (story 20.20) : un fond, jamais une couleur de texte.
+        background: ambiance.washes?.hero ?? redesignSurface.base,
         color: redesignText.body,
         minWidth: 0,
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          // Écran étroit : le résumé passe à la ligne plutôt que de sortir du cadre.
-          flexWrap: 'wrap',
-          columnGap: redesignSpacing.md,
-          rowGap: redesignSpacing.xs,
-          minWidth: 0,
-        }}
-      >
-        <span style={monoLabel}>Fiche de scène</span>
-        {isNewScene ? (
-          <span style={{ ...monoLabel, whiteSpace: 'normal' }}>
-            Nouvelle scène{readOnly ? '' : ' · chaque champ s’écrit sur place'}
-          </span>
-        ) : null}
-        {isDeduced ? (
-          <span style={{ ...monoLabel, color: redesignAccent.text }}>Déduite — vérifier</span>
-        ) : null}
-        {readOnly ? <span style={monoLabel}>Lecture seule</span> : null}
-        {expanded ? (
-          <span style={{ flex: 1 }} />
-        ) : (
+      {expanded ? (
+        <>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              columnGap: redesignSpacing.md,
+              rowGap: redesignSpacing.xs,
+              minWidth: 0,
+            }}
+          >
+            <span style={monoLabel}>Fiche de scène</span>
+            {isNewScene ? (
+              <span style={{ ...monoLabel, whiteSpace: 'normal' }}>
+                Nouvelle scène{readOnly ? '' : ' · chaque champ s’écrit sur place'}
+              </span>
+            ) : null}
+            <span style={{ flex: 1 }} />
+            {states}
+          </div>
+          <SceneSheetFields
+            sheet={sheet}
+            title={title}
+            readOnly={readOnly}
+            spellings={issues.spellings}
+            emptyNodeIds={issues.emptyNodeIds}
+            tintPicker={ambiance.shown && !readOnly}
+          />
+        </>
+      ) : (
+        <>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              flexWrap: phone ? 'wrap' : 'nowrap',
+              columnGap: 20,
+              rowGap: redesignSpacing.xs,
+              minWidth: 0,
+            }}
+          >
+            <h1
+              data-testid="scene-sheet-title"
+              style={{
+                ...ellipsis,
+                flex: '1 1 auto',
+                margin: 0,
+                fontFamily: redesignFont.serif,
+                fontWeight: 400,
+                fontSize: phone ? '22px' : '30px',
+                lineHeight: 1.12,
+                color: redesignText.strong,
+              }}
+            >
+              {title}
+            </h1>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: redesignSpacing.md, flex: 'none' }}>{states}</div>
+          </div>
           <div
             data-testid="scene-sheet-summary"
             style={{
-              flex: '1 1 260px',
               minWidth: 0,
               display: 'flex',
               alignItems: 'center',
-              gap: redesignSpacing.md,
+              gap: redesignSpacing.sm,
               fontSize: '12.5px',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
             }}
           >
             <span
-              style={{
-                ...ellipsis,
-                fontFamily: redesignFont.serif,
-                fontSize: '15px',
-                color: redesignText.strong,
-                flex: '0 1 auto',
-              }}
-            >
-              {title}
-            </span>
-            <span
-              aria-hidden="true"
-              style={{ width: 1, height: 16, flex: 'none', background: redesignHairline.strong }}
-            />
-            <span
               role="group"
               aria-label="Distribution"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: redesignSpacing.xs,
+                gap: redesignSpacing.sm,
                 flex: '0 1 auto',
                 minWidth: 0,
                 overflow: 'hidden',
               }}
             >
               {sheet.npcs.map((npc, index) => (
-                <DistributionChip key={`${index}:${npc.name}`} name={npc.name} role="PNJ" color={chipColor(npc.name, sheet.npcs)} />
+                <DistributionChip
+                  key={`${index}:${npc.name}`}
+                  name={npc.name}
+                  role="PNJ"
+                  color={chipColor(npc.name, sheet.npcs)}
+                  large={large}
+                />
               ))}
               {sheet.npcs.length === 0 ? <span>PNJ à préciser</span> : null}
               {sheet.pc?.name ? (
-                <DistributionChip name={sheet.pc.name} role="PJ" color={null} />
+                <DistributionChip name={sheet.pc.name} role="PJ" color={null} large={large} />
               ) : (
                 <span>PJ à préciser</span>
               )}
             </span>
-            <span style={{ ...ellipsis, flex: '0 1 auto', color: redesignText.secondary }}>
-              {sheet.place?.name || 'lieu à préciser'}
-            </span>
-            <span style={{ ...ellipsis, flex: '1 1 0', color: redesignText.muted }}>
+            {placeName ? (
+              <PlaceChip name={placeName} tint={ambiance.tint} large={large} />
+            ) : (
+              <span style={{ ...ellipsis, flex: '0 1 auto', color: redesignText.secondary }}>lieu à préciser</span>
+            )}
+            <span
+              aria-hidden="true"
+              style={{ width: 1, height: 16, flex: 'none', background: redesignHairline.strong }}
+            />
+            <span style={chipMono('0.1em')}>BRIEF</span>
+            <span style={{ ...ellipsis, flex: '1 1 0', color: brief ? redesignText.secondary : redesignText.muted }}>
               {brief || 'sans brief'}
             </span>
           </div>
-        )}
-        {!expanded && issueCount > 0 ? (
-          <span style={{ ...monoLabel, color: redesignAccent.text }}>{issueCount} à vérifier</span>
-        ) : null}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setChosen(!expanded)}
-          style={{ ...buttonStyle, border: 'none', padding: 0 }}
-        >
-          {expanded ? 'replier la fiche ▴' : 'déplier la fiche ▾'}
-        </button>
-        <SceneSheetMenu documentId={documentId} title={title} readOnly={readOnly} />
-      </div>
-
-      {expanded ? (
-        <SceneSheetFields
-          sheet={sheet}
-          title={title}
-          readOnly={readOnly}
-          spellings={issues.spellings}
-          emptyNodeIds={issues.emptyNodeIds}
-        />
-      ) : null}
+        </>
+      )}
     </section>
   )
 }
@@ -338,12 +531,15 @@ function SceneSheetFields({
   readOnly,
   spellings,
   emptyNodeIds,
+  tintPicker,
 }: {
   sheet: SceneSheet
   title: string
   readOnly: boolean
   spellings: ReturnType<typeof findSpeakerIssues>['spellings']
   emptyNodeIds: string[]
+  /** Ambiance Pleine ou Réduite, écrivain : les huit teintes du lieu (story 20.20). */
+  tintPicker: boolean
 }) {
   const updateScene = useGraphStore((state) => state.updateScene)
   const rewriteSpeakers = useGraphStore((state) => state.rewriteSpeakers)
@@ -425,10 +621,15 @@ function SceneSheetFields({
     // Nom du GDD quand il correspond ; une espace en bordure garde la saisie, pour
     // pouvoir taper un nom plus long.
     const name = match && value === value.trim() ? match.name : value
+    // La teinte choisie (story 20.20) suit le lieu pendant la frappe ; lieu effacé, elle part avec.
     updateScene((current) => ({
       ...current,
       place: value.trim()
-        ? { name, entryId: typeof pageId === 'string' ? pageId : null }
+        ? {
+            name,
+            entryId: typeof pageId === 'string' ? pageId : null,
+            ...(current.place?.tint !== undefined && { tint: current.place.tint }),
+          }
         : null,
     }))
   }
@@ -542,6 +743,13 @@ function SceneSheetFields({
           </form>
         ) : null}
       </div>
+
+      {tintPicker && sheet.place?.name.trim() ? (
+        <PlaceTintPicker
+          place={sheet.place}
+          onPick={(tint) => updateScene((current) => withPlaceTint(current, tint))}
+        />
+      ) : null}
 
       <SceneBriefField sheet={sheet} readOnly={readOnly} onPreview={showPreview} />
 

@@ -76,6 +76,7 @@ import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
 import type { SceneResume } from '../../../utils/sceneResume'
 import { setPendingValidationFocus } from '../../../utils/pendingValidationFocus'
 import {
@@ -467,6 +468,9 @@ export function SceneShell() {
     Boolean(sceneId) &&
     Boolean(storeDocumentId) &&
     normalizeDialogueFilenameKey(storeDocumentId ?? '') === normalizeDialogueFilenameKey(sceneId ?? '')
+  // Ambiance (story 20.20) : halo de la teinte du lieu sur la zone de lecture, scène ouverte seulement.
+  const ambiance = useSceneAmbiance()
+  const mainWash = canOpenScene && storeHoldsScene ? (ambiance.washes?.main ?? null) : null
   const sceneTitle = !canOpenScene
     ? null
     : storeHoldsScene && typeof storeTitle === 'string' && storeTitle.trim()
@@ -757,7 +761,16 @@ export function SceneShell() {
         )}
         <main
           aria-label="Scène"
-          style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+          data-testid="scene-main"
+          data-ambiance-tint={mainWash ? (ambiance.tint ?? undefined) : undefined}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            ...(mainWash && { background: mainWash }),
+          }}
         >
           {canOpenScene ? (
             <>

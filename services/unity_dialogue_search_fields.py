@@ -249,6 +249,28 @@ def extract_scene_cast(sheet: dict[str, Any] | None) -> list[dict[str, str]] | N
     return cast
 
 
+def extract_scene_place(sheet: dict[str, Any] | None) -> tuple[str | None, str | None]:
+    """Lieu de la fiche de scène et sa teinte choisie (story 20.20, ``place.tint``).
+
+    La teinte est rendue telle qu'écrite : le front la valide contre ses huit teintes et retombe
+    sur la teinte tirée du nom du lieu si elle est absente ou inconnue. Sans lieu, pas de teinte.
+
+    Args:
+        sheet: Fiche ``Scenes/{id}.scene.json`` déjà lue, ou ``None``.
+
+    Returns:
+        ``(nom du lieu, teinte)``, chacun ``None`` s'il est absent ou vide.
+    """
+    if sheet is None:
+        return None, None
+    place = sheet.get("place")
+    name = _sheet_ref_name(place)
+    if name is None or not isinstance(place, dict):
+        return None, None
+    tint = place.get("tint")
+    return name, tint.strip() if isinstance(tint, str) and tint.strip() else None
+
+
 def extract_speakers_and_text(
     nodes: list[Any],
 ) -> tuple[list[str], str | None]:

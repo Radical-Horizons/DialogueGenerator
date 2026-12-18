@@ -59,6 +59,8 @@ import { VersionsButton } from '../versions/VersionsButton'
 import { ScriptReviewNotes } from './ScriptReviewNote'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { ScriptMarginPastille } from './ScriptMargin'
+import { SCRIPT_MARGIN_COLUMNS, SCRIPT_MARGIN_GAP, type ScriptMargin } from './scriptMarginModel'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 export function ScriptLinkLine({ text }: { text: string }) {
@@ -160,6 +162,7 @@ export function ScriptBlock({
   speakerOf,
   reviewMargin = false,
   dimmed = false,
+  margin = null,
 }: {
   block: ScriptBlockModel
   speakerColor: string
@@ -178,6 +181,8 @@ export function ScriptBlock({
   reviewMargin?: boolean
   /** Mode Focus (story 20.16) : bloc hors focus, à 0,5. */
   dimmed?: boolean
+  /** Ambiance (story 20.20) : pastille du locuteur dans une colonne de 44 px ; absente en Aucune ou au téléphone. */
+  margin?: ScriptMargin | null
 }) {
   const { node, title, link, stepIndex, step } = block
   const ownArticleRef = useRef<HTMLElement | null>(null)
@@ -243,40 +248,8 @@ export function ScriptBlock({
       }
     }
   }
-  return (
-    <FieldChainContext.Provider value={chainHost}>
-    <article
-      ref={setArticle}
-      data-block={node.id}
-      aria-label={`Réplique ${title} de ${speaker || 'locuteur à préciser'}`}
-      onClickCapture={(event) => {
-        if (!onOpenInGraph || !(event.ctrlKey || event.metaKey)) return
-        if ((event.target as Element).closest('button')) return
-        // Avant la marge de la réponse, qui suivrait le chemin sur le même clic.
-        event.preventDefault()
-        event.stopPropagation()
-        onOpenInGraph(node.id)
-      }}
-      {...{ [FIELD_CHAIN_ATTR]: '' }}
-      tabIndex={options ? -1 : undefined}
-      data-options={options ? (options.folded ? 'folded' : 'shown') : undefined}
-      onKeyDown={onOptionKeys}
-      onKeyDownCapture={(event) =>
-        handleFieldChainKeyDown(event, {
-          fromReads: false,
-          onBoundary: (backwards) => onChainBoundary?.(backwards) ?? false,
-        })
-      }
-      data-focus-dimmed={dimmed ? '' : undefined}
-      style={{
-        scrollMarginTop: 34,
-        outline: 'none',
-        position: 'relative',
-        opacity: dimmed ? 0.5 : 1,
-        transition: 'opacity var(--dg-motion-base, 160ms) ease-out',
-      }}
-    >
-      {reviewMargin && <ScriptReviewNotes nodeId={node.id} articleRef={ownArticleRef} readOnly={readOnly} />}
+  const content = (
+    <>
       {link && (
         <div style={{ marginBottom: 14 }}>
           <ScriptLinkLine text={link} />
@@ -393,6 +366,51 @@ export function ScriptBlock({
         <p data-testid="script-generated-cost" style={{ ...monoText(10, '0.05em'), margin: '-20px 0 34px', color: redesignText.muted }}>
           {generatedCostLabel(generated)}
         </p>
+      )}
+    </>
+  )
+  return (
+    <FieldChainContext.Provider value={chainHost}>
+    <article
+      ref={setArticle}
+      data-block={node.id}
+      aria-label={`Réplique ${title} de ${speaker || 'locuteur à préciser'}`}
+      onClickCapture={(event) => {
+        if (!onOpenInGraph || !(event.ctrlKey || event.metaKey)) return
+        if ((event.target as Element).closest('button')) return
+        // Avant la marge de la réponse, qui suivrait le chemin sur le même clic.
+        event.preventDefault()
+        event.stopPropagation()
+        onOpenInGraph(node.id)
+      }}
+      {...{ [FIELD_CHAIN_ATTR]: '' }}
+      tabIndex={options ? -1 : undefined}
+      data-options={options ? (options.folded ? 'folded' : 'shown') : undefined}
+      onKeyDown={onOptionKeys}
+      onKeyDownCapture={(event) =>
+        handleFieldChainKeyDown(event, {
+          fromReads: false,
+          onBoundary: (backwards) => onChainBoundary?.(backwards) ?? false,
+        })
+      }
+      data-focus-dimmed={dimmed ? '' : undefined}
+      style={{
+        scrollMarginTop: 34,
+        outline: 'none',
+        position: 'relative',
+        opacity: dimmed ? 0.5 : 1,
+        transition: 'opacity var(--dg-motion-base, 160ms) ease-out',
+        ...(margin && { display: 'grid', gridTemplateColumns: SCRIPT_MARGIN_COLUMNS, columnGap: SCRIPT_MARGIN_GAP }),
+      }}
+    >
+      {reviewMargin && <ScriptReviewNotes nodeId={node.id} articleRef={ownArticleRef} readOnly={readOnly} />}
+      {margin ? (
+        <>
+          <ScriptMarginPastille margin={margin} />
+          <div style={{ minWidth: 0 }}>{content}</div>
+        </>
+      ) : (
+        content
       )}
     </article>
     </FieldChainContext.Provider>

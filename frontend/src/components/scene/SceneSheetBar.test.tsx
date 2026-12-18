@@ -8,6 +8,9 @@ import { useGraphStore } from '../../store/graphStore'
 import { useAuthStore } from '../../store/authStore'
 import { useContextStore } from '../../store/contextStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
+import { useAppearanceStore } from '../../store/appearanceStore'
+import { DEFAULT_APPEARANCE } from '../../utils/appearance'
+import { defaultPlaceTint } from '../../utils/sceneAmbiance'
 
 vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn().mockResolvedValue([]),
@@ -29,8 +32,14 @@ function expand() {
   fireEvent.click(screen.getByRole('button', { name: /déplier la fiche/ }))
 }
 
+function setAmbiance(ambiance: 'pleine' | 'reduite' | 'aucune') {
+  useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance }, systemDark: true })
+}
+
 beforeEach(() => {
   useAuthStore.setState(INITIAL_AUTH, true)
+  // Les cas d'avant la story 20.20 décrivent le board `Main`, qui est l'Ambiance Aucune.
+  setAmbiance('aucune')
   useGraphStore.getState().resetGraph()
   // Catalogue déjà chargé à la révision GDD courante : aucun appel réseau.
   useSceneCatalogStore.setState({
@@ -51,11 +60,12 @@ beforeEach(() => {
 })
 
 describe('SceneSheetBar', () => {
-  it('repliée en une ligne, déduite sans rien écrire', () => {
+  it('repliée en bandeau, déduite sans rien écrire', () => {
     render(<SceneSheetBar />)
 
     const summary = screen.getByTestId('scene-sheet-summary')
-    expect(summary).toHaveTextContent('Rencontre avec le forgeron')
+    // Board `Main` : titre serif de 30 px sur sa ligne, avec états et dépliage.
+    expect(screen.getByRole('heading', { level: 1, name: 'Rencontre avec le forgeron' })).toHaveStyle({ fontSize: '30px' })
     // Story 20.10 : la distribution en puces (initiales, nom, rôle), plus de « face à ».
     const chips = within(summary).getAllByTestId('scene-sheet-chip')
     expect(chips.map((chip) => chip.textContent)).toEqual(["GTGrish T'vokPNJ", 'URUresaïrPJ'])
@@ -95,8 +105,11 @@ describe('SceneSheetBar', () => {
     expect(dot(chips[1]).style.background).toBe('var(--dg-speaker-second)')
     expect(dot(chips[2]).style.background).toBe('var(--dg-surface-node-header)')
     expect(chips[0]).toHaveStyle({ height: '26px', borderRadius: '99px' })
-    // Lieu et brief suivent les puces.
-    expect(summary.textContent).toMatch(/UresaïrPJLa ForgeDeux mains pour une fissure\.$/)
+    expect(dot(chips[0])).toHaveStyle({ width: '18px' })
+    // Lieu et brief suivent les puces (board `Main` : ni point ni nom de teinte en Aucune).
+    expect(summary.textContent).toMatch(/UresaïrPJLIEULa ForgeBRIEFDeux mains pour une fissure\.$/)
+    expect(screen.queryByTestId('scene-sheet-place-dot')).toBeNull()
+    expect(screen.getByTestId('scene-sheet').style.background).toBe('var(--dg-surface-base)')
   })
 
   it('ligne repliée, trois PNJ : le troisième sur fond relevé, noms tronqués sans perdre rond ni rôle', () => {
@@ -140,6 +153,119 @@ describe('SceneSheetBar', () => {
     expect(within(summary).getByRole('group', { name: 'Distribution' })).toHaveTextContent(
       'PNJ à préciserPJ à préciser',
     )
+  })
+
+  it('Ambiance Pleine (story 20.20) : puces de 30 px aux initiales de 28 px, lieu teinté, lavis du bandeau', () => {
+    setAmbiance('pleine')
+    useGraphStore.setState({
+      scene: {
+        npcs: [{ name: "Grish T'vok", entryId: null }],
+        pc: { name: 'Uresaïr', entryId: null },
+        place: { name: 'Caravane-atelier', entryId: null, tint: 'braise' },
+        brief: 'Deux mains pour une fissure.',
+        linkedEntries: [],
+      } as never,
+    })
+    render(<SceneSheetBar />)
+
+    const chips = screen.getAllByTestId('scene-sheet-chip')
+    expect(chips[0]).toHaveStyle({ height: '30px' })
+    const initials = chips[0].firstElementChild as HTMLElement
+    expect(initials).toHaveStyle({ width: '28px', height: '28px' })
+    expect(initials.style.color).toBe('var(--dg-speaker-on)')
+    const place = screen.getByTestId('scene-sheet-place-chip')
+    expect(place).toHaveTextContent('LIEUCaravane-atelierBRAISE')
+    expect(screen.getByTestId('scene-sheet-place-dot').style.background).toBe('var(--dg-ambiance-braise-accent)')
+    const section = screen.getByTestId('scene-sheet')
+    expect(section.style.background).toContain('linear-gradient(90deg')
+    expect(section.style.background).toContain('var(--dg-ambiance-braise-wash)')
+    // Aucun texte teinté : titre, noms et brief gardent leurs couleurs.
+    expect(screen.getByRole('heading', { level: 1 }).style.color).toBe('var(--dg-text-strong)')
+  })
+
+  it('Ambiance Réduite (lot A) : comme Pleine ; teinte tirée du nom du lieu sans choix', () => {
+    setAmbiance('reduite')
+    useGraphStore.setState({
+      scene: { npcs: [], pc: null, place: { name: 'La Forge', entryId: null }, brief: '', linkedEntries: [] } as never,
+    })
+    render(<SceneSheetBar />)
+    const tint = defaultPlaceTint('La Forge')!
+    expect(screen.getByTestId('scene-sheet-place-chip')).toHaveAttribute('data-tint', tint)
+    expect(screen.getByTestId('scene-sheet').style.background).toContain(`var(--dg-ambiance-${tint}-wash)`)
+  })
+
+  it('R22-A3 : sans lieu, ni lavis ni puce de lieu, « lieu à préciser »', () => {
+    setAmbiance('pleine')
+    useGraphStore.setState({
+      scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [] } as never,
+    })
+    render(<SceneSheetBar />)
+    expect(screen.queryByTestId('scene-sheet-place-chip')).toBeNull()
+    expect(screen.getByTestId('scene-sheet-summary')).toHaveTextContent('lieu à préciser')
+    expect(screen.getByTestId('scene-sheet').style.background).toBe('var(--dg-surface-base)')
+  })
+
+  it('R22-A6 : huit teintes sous le lieu ; un clic écrit `place.tint`, garde le lieu, marque à enregistrer', () => {
+    setAmbiance('pleine')
+    useGraphStore.setState({
+      scene: {
+        npcs: [],
+        pc: null,
+        place: { name: 'La Forge', entryId: 'page-forge' },
+        brief: '',
+        linkedEntries: [],
+      } as never,
+    })
+    render(<SceneSheetBar />)
+    expand()
+
+    const group = screen.getByRole('radiogroup', { name: 'Teinte' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios.map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      'Braise',
+      'Cuivre',
+      'Ocre',
+      'Mousse',
+      'Ardoise',
+      'Violet',
+      'Prune',
+      'Cendre',
+    ])
+    const fallback = defaultPlaceTint('La Forge')!
+    expect(group.querySelector(`[data-tint="${fallback}"]`)).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('scene-sheet-tint-state')).toHaveTextContent('TIRÉE DU NOM DU LIEU')
+
+    const pick = fallback === 'ardoise' ? 'Mousse' : 'Ardoise'
+    fireEvent.click(within(group).getByRole('radio', { name: pick }))
+
+    const state = useGraphStore.getState()
+    expect(state.scene?.place).toEqual({ name: 'La Forge', entryId: 'page-forge', tint: pick.toLowerCase() })
+    expect(state.sceneDirty).toBe(true)
+    expect(within(group).getByRole('radio', { name: pick })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('scene-sheet-tint-state')).toHaveTextContent(pick.toUpperCase())
+
+    // La teinte suit le lieu pendant la frappe ; lieu effacé, elle part avec.
+    fireEvent.change(screen.getByTestId('scene-sheet-place'), { target: { value: 'La Forge basse' } })
+    expect(useGraphStore.getState().scene?.place).toMatchObject({ name: 'La Forge basse', tint: pick.toLowerCase() })
+    fireEvent.change(screen.getByTestId('scene-sheet-place'), { target: { value: '' } })
+    expect(useGraphStore.getState().scene?.place).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Teinte' })).toBeNull()
+  })
+
+  it('R22-A6 : ni teintes en lecture seule ni en Ambiance Aucune', () => {
+    useGraphStore.setState({
+      scene: { npcs: [], pc: null, place: { name: 'La Forge', entryId: null }, brief: '', linkedEntries: [] } as never,
+    })
+    const view = render(<SceneSheetBar />)
+    expand()
+    expect(screen.queryByRole('radiogroup', { name: 'Teinte' })).toBeNull()
+    view.unmount()
+
+    setAmbiance('pleine')
+    useAuthStore.setState({ user: { role: 'guest' } } as never)
+    render(<SceneSheetBar />)
+    expand()
+    expect(screen.queryByRole('radiogroup', { name: 'Teinte' })).toBeNull()
   })
 
   it('absente sans dialogue ouvert', () => {

@@ -796,6 +796,17 @@ class UnityDialogueMetadata(BaseModel):
             "None sans fiche lisible."
         ),
     )
+    place_name: Optional[str] = Field(
+        default=None,
+        description="Lieu de la fiche de scène (`place.name`). None sans fiche ni lieu.",
+    )
+    place_tint: Optional[str] = Field(
+        default=None,
+        description=(
+            "Teinte choisie pour le lieu (`place.tint`, story 20.20), telle qu'écrite : le front "
+            "retombe sur la teinte tirée du nom si elle est absente ou inconnue. None sans lieu."
+        ),
+    )
     speakers: Optional[List[str]] = Field(
         default=None,
         description=(

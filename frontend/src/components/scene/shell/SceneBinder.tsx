@@ -10,6 +10,9 @@ import type { CSSProperties } from 'react'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
 import { isSameScene, sceneReplyLabel, sortScenesForBinder } from './sceneRoute'
+import { useGraphStore } from '../../../store/graphStore'
+import { useAmbianceLevel } from '../../../hooks/useSceneAmbiance'
+import { placeTint, tintAccent, type PlaceLike } from '../../../utils/sceneAmbiance'
 import { SCENE_TOUCH_TARGET_PX, binderIconButtonStyle } from './binderStyles'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { settingsHref } from '../../settings/settingsModel'
@@ -66,6 +69,30 @@ const footerLinkStyle: CSSProperties = {
   boxSizing: 'border-box',
 }
 
+/**
+ * Point de teinte d'une scène (story 20.20, board `Ambiance`) : la teinte de son lieu, ou un rond en
+ * pointillé tant que la scène n'a pas de lieu. Décoratif, comme au board : le lieu se lit dans la fiche.
+ */
+function BinderTintDot({ place }: { place: PlaceLike | null }) {
+  const tint = placeTint(place)
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="scene-binder-tint"
+      data-tint={tint ?? undefined}
+      style={{
+        width: 7,
+        height: 7,
+        marginTop: 6,
+        boxSizing: 'border-box',
+        borderRadius: 99,
+        background: tint ? tintAccent(tint) : 'transparent',
+        border: tint ? 'none' : `1px dashed ${redesignHairline.dashed}`,
+      }}
+    />
+  )
+}
+
 export function SceneBinder({
   scenes,
   isLoading,
@@ -84,6 +111,16 @@ export function SceneBinder({
   const buttonSize = drawer ? SCENE_TOUCH_TARGET_PX : 28
   const touchRow: CSSProperties = drawer ? { minHeight: SCENE_TOUCH_TARGET_PX } : {}
   const sorted = scenes ? sortScenesForBinder(scenes) : []
+  const { shown: ambianceShown } = useAmbianceLevel()
+  // La scène ouverte suit sa fiche en direct ; les autres, le listing (relu à l'enregistrement).
+  const openDocumentId = useGraphStore((state) => state.documentId)
+  const openPlace = useGraphStore((state) => (state.scene ? state.scene.place : undefined))
+  const livePlace = (scene: UnityDialogueMetadata): PlaceLike | null =>
+    openPlace !== undefined && openDocumentId && isSameScene(scene.filename, openDocumentId)
+      ? openPlace
+      : scene.place_name
+        ? { name: scene.place_name, tint: scene.place_tint }
+        : null
   const countLabel = scenes
     ? `CLASSEUR — ${scenes.length} ${scenes.length <= 1 ? 'SCÈNE' : 'SCÈNES'}`
     : 'CLASSEUR'
@@ -175,34 +212,8 @@ export function SceneBinder({
             {sorted.map((scene, index) => {
               const current = isSameScene(scene.filename, currentSceneId)
               const replies = sceneReplyLabel(scene)
-              return (
-                <li key={scene.filename}>
-                  <button
-                    type="button"
-                    data-testid="scene-binder-item"
-                    aria-current={current ? 'page' : undefined}
-                    onClick={() => onOpenScene(scene)}
-                    style={{
-                      width: '100%',
-                      boxSizing: 'border-box',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'stretch',
-                      gap: 3,
-                      padding: '9px 20px',
-                      ...touchRow,
-                      justifyContent: 'center',
-                      border: 'none',
-                      borderTop: index > 0 ? `1px solid ${redesignHairline.standard}` : 'none',
-                      borderBottom:
-                        index === sorted.length - 1 ? `1px solid ${redesignHairline.standard}` : 'none',
-                      background: current ? redesignAccent.selectedBg : 'transparent',
-                      boxShadow: current ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
-                      textAlign: 'left',
-                      fontFamily: 'inherit',
-                      cursor: 'pointer',
-                    }}
-                  >
+              const rowText = (
+                <>
                     <span
                       style={{
                         fontSize: '13.5px',
@@ -225,6 +236,42 @@ export function SceneBinder({
                       </span>
                     )}
                     {current && <BinderLotLine />}
+                </>
+              )
+              return (
+                <li key={scene.filename}>
+                  <button
+                    type="button"
+                    data-testid="scene-binder-item"
+                    aria-current={current ? 'page' : undefined}
+                    onClick={() => onOpenScene(scene)}
+                    style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      ...(ambianceShown
+                        ? { display: 'grid', gridTemplateColumns: '8px minmax(0, 1fr)', columnGap: 11, padding: '9px 20px 9px 18px', alignItems: 'start' }
+                        : { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 3, padding: '9px 20px' }),
+                      ...touchRow,
+                      justifyContent: 'center',
+                      border: 'none',
+                      borderTop: index > 0 ? `1px solid ${redesignHairline.standard}` : 'none',
+                      borderBottom:
+                        index === sorted.length - 1 ? `1px solid ${redesignHairline.standard}` : 'none',
+                      background: current ? redesignAccent.selectedBg : 'transparent',
+                      boxShadow: current ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
+                      textAlign: 'left',
+                      fontFamily: 'inherit',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {ambianceShown ? (
+                      <>
+                        <BinderTintDot place={livePlace(scene)} />
+                        <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>{rowText}</span>
+                      </>
+                    ) : (
+                      rowText
+                    )}
                   </button>
                 </li>
               )

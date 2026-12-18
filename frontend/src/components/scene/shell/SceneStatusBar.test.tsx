@@ -18,6 +18,8 @@ import { GRAPH_GESTURE_HINT, SceneStatusBar } from './SceneStatusBar'
 import { formatTokensPerReply } from './statusBarStyles'
 import { flushSceneDiagnostics } from '../../../store/sceneDiagnosticsStore'
 import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
+import { useAppearanceStore } from '../../../store/appearanceStore'
+import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn() }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
@@ -587,6 +589,59 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     act(() => setScene())
     rerender(<SceneStatusBar hasScene homeShown="2 SUR 4 AFFICHÉES" />)
     expect(within(footer()).queryByTestId('scene-home-shown')).toBeNull()
+  })
+})
+
+describe('SceneStatusBar — ambiance (story 20.20 lot A, board `Ambiance`)', () => {
+  beforeEach(() => {
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
+    vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_eur: 0.01,
+      prompt_tokens: 12_000,
+      completion_tokens: 480,
+      model_id: 'gpt-6.2-sol',
+      provider: 'openai',
+    })
+    setWriter()
+  })
+
+  afterEach(() => {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+    vi.clearAllMocks()
+  })
+
+  const setAmbiance = (ambiance: 'pleine' | 'reduite' | 'aucune') =>
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance }, systemDark: true })
+
+  it('scène teintée : « AMBIANCE PLEINE · BRAISE » avant l’espace, MOTS après', () => {
+    setAmbiance('pleine')
+    setScene()
+    useGraphStore.setState({ scene: { ...SHEET, place: { name: 'Caravane-atelier', entryId: null, tint: 'braise' } } as never })
+    render(<SceneStatusBar hasScene />)
+    const segment = within(footer()).getByTestId('scene-ambiance-status')
+    expect(segment).toHaveTextContent('AMBIANCE PLEINE · BRAISE')
+    const text = footer().textContent ?? ''
+    expect(text.indexOf('AMBIANCE PLEINE')).toBeLessThan(text.indexOf('MOTS'))
+  })
+
+  it('sans lieu, Réduite : « AMBIANCE RÉDUITE », sans teinte ; Accueil aussi', () => {
+    setAmbiance('reduite')
+    setScene()
+    const { rerender } = render(<SceneStatusBar hasScene />)
+    expect(within(footer()).getByTestId('scene-ambiance-status')).toHaveTextContent(/^AMBIANCE RÉDUITE$/)
+    rerender(<SceneStatusBar hasScene={false} />)
+    expect(within(footer()).getByTestId('scene-ambiance-status')).toHaveTextContent(/^AMBIANCE RÉDUITE$/)
+  })
+
+  it('Aucune : la barre du board `Main`, sans segment ; ni en mode Focus', () => {
+    setAmbiance('aucune')
+    setScene()
+    const { rerender } = render(<SceneStatusBar hasScene />)
+    expect(within(footer()).queryByTestId('scene-ambiance-status')).toBeNull()
+    act(() => setAmbiance('pleine'))
+    rerender(<SceneStatusBar hasScene focusActive />)
+    expect(within(footer()).queryByTestId('scene-ambiance-status')).toBeNull()
   })
 })
 

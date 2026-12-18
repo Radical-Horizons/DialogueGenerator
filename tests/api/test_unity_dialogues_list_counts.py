@@ -158,6 +158,23 @@ def test_listing_comptes_extrait_et_distribution_de_la_fiche(dialogues_dir: Path
     ]
 
 
+def test_listing_lieu_et_teinte_de_la_fiche(dialogues_dir: Path) -> None:
+    """Story 20.20 : le listing porte le lieu et la teinte de la fiche, pour le point du classeur."""
+    for name, place in (
+        ("teinte", {"entryId": None, "name": "Caravane-atelier", "tint": "ardoise"}),
+        ("lieu", {"entryId": "p", "name": "La Forge"}),
+        ("vide", None),
+    ):
+        (dialogues_dir / f"{name}.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+        scenes = dialogues_dir.parent / "Scenes"
+        scenes.mkdir(exist_ok=True)
+        (scenes / f"{name}.scene.json").write_text(json.dumps({"npcs": [], "pc": None, "place": place}), encoding="utf-8")
+
+    assert (_listed("teinte.json")["place_name"], _listed("teinte.json")["place_tint"]) == ("Caravane-atelier", "ardoise")
+    assert (_listed("lieu.json")["place_name"], _listed("lieu.json")["place_tint"]) == ("La Forge", None)
+    assert (_listed("vide.json")["place_name"], _listed("vide.json")["place_tint"]) == (None, None)
+
+
 def test_listing_sans_fiche_distribution_nulle(dialogues_dir: Path) -> None:
     """Sans fiche : comptes présents, ``cast`` à null (le front retombe sur ``speakers``)."""
     (dialogues_dir / "nu.json").write_text(json.dumps(SCENE_DOCUMENT["nodes"]), encoding="utf-8")
@@ -165,6 +182,8 @@ def test_listing_sans_fiche_distribution_nulle(dialogues_dir: Path) -> None:
     item = _listed("nu.json")
 
     assert item["cast"] is None
+    assert item["place_name"] is None
+    assert item["place_tint"] is None
     assert item["open_slot_count"] == 1
     assert item["speakers"] == ["Grish T'vok", "Uresaïr"]
 

@@ -7,7 +7,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const COLOR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g
+/**
+ * `rgba(var(…), a)` n'est pas une couleur en dur : le triplet vient d'un token à thème (lavis des
+ * teintes de lieu, story 20.20, `ambianceWashes`) ; seule l'opacité est écrite dans le code.
+ */
+const COLOR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|rgba?\((?!var\()[^)]*\)|hsla?\([^)]*\)/g
 
 type Exception = { file: string; literal: string; reason: string }
 
@@ -76,6 +80,11 @@ describe('couleurs en dur hors des tokens', () => {
     rel: relative(root, path).split(sep).join('/'),
     text: stripComments(readFileSync(path, 'utf8')),
   }))
+
+  it('un triplet tiré d’un token passe, une couleur écrite non', () => {
+    expect('rgba(var(--dg-ambiance-braise-wash), 0.05)'.match(COLOR)).toBeNull()
+    expect('rgba(213, 128, 66, 0.05)'.match(COLOR)).toEqual(['rgba(213, 128, 66, 0.05)'])
+  })
 
   it('parcourt bien le code', () => {
     expect(files.length).toBeGreaterThan(100)

@@ -35,12 +35,12 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  for (const name of ['data-theme', 'data-motion', 'data-density']) root.removeAttribute(name)
+  for (const name of ['data-theme', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
   root.removeAttribute('style')
 })
 
 describe('SettingsAppearanceSection', () => {
-  it('board `Reglages` sans Ambiance : thème, taille, mesure, densité, mouvement, aperçu ; pas de bouton Enregistrer', () => {
+  it('board `Reglages` : thème, ambiance, taille, mesure, densité, mouvement, aperçu ; pas de bouton Enregistrer', () => {
     render(<SettingsAppearanceSection />)
     const themes = within(screen.getByRole('radiogroup', { name: 'Thème' })).getAllByRole('radio')
     expect(themes.map((t) => t.getAttribute('aria-label') ?? t.textContent)).toEqual(['Nuit', 'Papier', 'Suivre le système'])
@@ -55,7 +55,9 @@ describe('SettingsAppearanceSection', () => {
     expect(screen.getByRole('radiogroup', { name: 'Densité' })).toBeInTheDocument()
     expect(screen.getByTestId('appearance-motion-state')).toHaveTextContent('SYSTÈME : AUCUNE DEMANDE')
     expect(screen.getByTestId('appearance-preview-summary')).toHaveTextContent('19 PX · 72 CAR. · CONFORTABLE')
-    expect(screen.queryByText(/Ambiance/)).toBeNull()
+    const levels = within(screen.getByRole('radiogroup', { name: 'Ambiance' })).getAllByRole('radio')
+    expect(levels.map((r) => r.getAttribute('aria-label'))).toEqual(['Pleine', 'Réduite', 'Aucune'])
+    expect(levels[0]).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByRole('button', { name: /Enregistrer|Appliquer|Sauvegarder/ })).toBeNull()
   })
 
@@ -68,6 +70,25 @@ describe('SettingsAppearanceSection', () => {
     await vi.waitFor(() => expect(states.at(-1)?.status).toBe('saved'))
     expect(settingsSaveLabel(states.at(-1)!)).toMatch(/^ENREGISTRÉ · \d\d:\d\d$/)
     expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', { appearance: { ...DEFAULT_APPEARANCE, theme: 'papier' } })
+  })
+
+  it('Ambiance (story 20.20) : textes du board, Aucune posée aussitôt, gardée en local et envoyée au compte', async () => {
+    const states: SettingsSaveState[] = []
+    render(<SettingsAppearanceSection onSaveStateChange={(state) => states.push(state)} />)
+    const group = screen.getByRole('radiogroup', { name: 'Ambiance' })
+    expect(within(group).getByRole('radio', { name: 'Réduite' })).toHaveAccessibleDescription(
+      'Teinte du lieu et pastilles d’initiales : aucune image chargée.',
+    )
+    expect(group).toHaveTextContent('AUCUNE TEINTE · AUCUNE IMAGE')
+    expect(screen.getByText("La couleur du lieu et les visages des personnages. Le texte n'est jamais teinté.")).toBeInTheDocument()
+
+    fireEvent.click(within(group).getByRole('radio', { name: 'Aucune' }))
+
+    expect(within(group).getByRole('radio', { name: 'Aucune' })).toHaveAttribute('aria-checked', 'true')
+    expect(root.getAttribute('data-ambiance')).toBe('aucune')
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? '{}').ambiance).toBe('aucune')
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe('saved'))
+    expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', { appearance: { ...DEFAULT_APPEARANCE, ambiance: 'aucune' } })
   })
 
   it('PUT en échec : le réglage reste, « NON ENREGISTRÉ »', async () => {

@@ -25,6 +25,14 @@ export interface SceneRef {
   name: string
 }
 
+/**
+ * Lieu de la fiche. `tint` : teinte choisie (story 20.20), une des huit de `utils/sceneAmbiance.ts` ;
+ * absente, la teinte se tire du nom. Vit dans le fichier compagnon, jamais dans l'export Unity.
+ */
+export interface ScenePlace extends SceneRef {
+  tint?: string
+}
+
 export type SceneLinkedMode = 'full' | 'excerpt'
 
 export interface SceneLinkedEntry {
@@ -39,7 +47,7 @@ export interface SceneLinkedEntry {
 export interface SceneSheet {
   npcs: SceneRef[]
   pc: SceneRef | null
-  place: SceneRef | null
+  place: ScenePlace | null
   brief: string
   linkedEntries: SceneLinkedEntry[]
   /** Tons cochés ; lus par `sceneTones`. */
