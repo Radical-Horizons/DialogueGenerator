@@ -1,7 +1,9 @@
 /**
  * Relire la scène (story 20.14 lot B, board `Problemes`) : une passe à la demande, en mémoire de
  * session, par dialogue. Le store garde l'estimation (euros du serveur), l'état de la passe, ses
- * notes et l'heure de la passe, et les notes ignorées (jusqu'à 20.17, rien n'est persisté).
+ * notes et l'heure de la passe, et les notes ignorées. Depuis 20.17, « ignorer » écrit aussi la note
+ * au journal d'édition (`{rule, nodeId, field, choiceId, span}`) : une passe suivante, même après
+ * un rechargement, ne la remontre pas tant que le passage est le même.
  *
  * Une note ne se montre que si son passage est encore là, tel quel : `visibleReviewNotes` écarte
  * les ignorées et celles dont `text.slice(start, end)` ne vaut plus l'extrait. Les notes ne
@@ -26,6 +28,8 @@ import { useLLMStore } from './llmStore'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { openSceneGeneration } from './slices/sceneSlice'
 import { openDialogueId } from './utils/dialogueOrigin'
+import { useDismissedNotes, useEditJournalStore } from './editJournalStore'
+import type { JournalDismissed } from '../types/editJournal'
 
 export const SCENE_REVIEW_ESTIMATE_DELAY_MS = 300
 
@@ -193,6 +197,9 @@ export const useSceneReviewStore = create<SceneReviewState>((set, get) => {
       const ignored = new Set(get().ignored)
       ignored.add(noteId)
       set({ ignored })
+      const { dialogueId, notes } = get()
+      const note = notes.find((item) => item.id === noteId)
+      if (dialogueId && note) useEditJournalStore.getState().dismiss(dialogueId, dismissedOfNote(note))
     },
 
     reset: (dialogueId = null) => {
@@ -245,18 +252,36 @@ function holdsIn(byId: ReviewNodeIndex, passage: SceneReviewPassage): boolean {
   return text !== null && text.slice(passage.start, passage.end) === passage.excerpt
 }
 
+/** Ce que le journal garde d'une note ignorée : sa règle (le genre de note) et son passage. */
+export function dismissedOfNote(note: SceneReviewNote): JournalDismissed {
+  return { rule: note.kind, nodeId: note.node_id, field: note.field, choiceId: note.choice_id, span: note.excerpt }
+}
+
+const NO_DISMISSED: readonly JournalDismissed[] = []
+
+const isDismissed = (note: SceneReviewNote, dismissed: readonly JournalDismissed[]) =>
+  dismissed.some(
+    (item) =>
+      item.rule === note.kind &&
+      item.nodeId === note.node_id &&
+      item.field === note.field &&
+      item.choiceId === note.choice_id &&
+      item.span === note.excerpt,
+  )
+
 /**
- * Notes à montrer : ni ignorées, ni périmées (passage retouché ou parti) ; leurs passages liés
- * périmés sont retirés.
+ * Notes à montrer : ni ignorées (dans la session ou au journal), ni périmées (passage retouché ou
+ * parti) ; leurs passages liés périmés sont retirés.
  */
 export function visibleReviewNotes(
   notes: readonly SceneReviewNote[],
   ignored: ReadonlySet<string>,
   nodes: unknown,
+  dismissed: readonly JournalDismissed[] = NO_DISMISSED,
 ): SceneReviewNote[] {
   const byId = indexNodes(nodes)
   return notes
-    .filter((note) => !ignored.has(note.id) && holdsIn(byId, note))
+    .filter((note) => !ignored.has(note.id) && !isDismissed(note, dismissed) && holdsIn(byId, note))
     .map((note) => {
       const related = note.related.filter((passage) => holdsIn(byId, passage))
       return related.length === note.related.length ? note : { ...note, related }
@@ -285,17 +310,25 @@ const sameNotes = (a: readonly SceneReviewNote[], b: readonly SceneReviewNote[])
 let visibleCache: {
   notes: readonly SceneReviewNote[]
   ignored: ReadonlySet<string>
+  dismissed: readonly JournalDismissed[]
   nodes: unknown
   result: SceneReviewNote[]
 } | null = null
 
-function sharedVisibleNotes(notes: readonly SceneReviewNote[], ignored: ReadonlySet<string>, nodes: unknown): SceneReviewNote[] {
+function sharedVisibleNotes(
+  notes: readonly SceneReviewNote[],
+  ignored: ReadonlySet<string>,
+  dismissed: readonly JournalDismissed[],
+  nodes: unknown,
+): SceneReviewNote[] {
   if (notes.length === 0) return NO_NOTES
   const cache = visibleCache
-  if (cache && cache.notes === notes && cache.ignored === ignored && cache.nodes === nodes) return cache.result
-  const computed = visibleReviewNotes(notes, ignored, nodes)
+  if (cache && cache.notes === notes && cache.ignored === ignored && cache.dismissed === dismissed && cache.nodes === nodes) {
+    return cache.result
+  }
+  const computed = visibleReviewNotes(notes, ignored, nodes, dismissed)
   const result = cache && cache.notes === notes && sameNotes(cache.result, computed) ? cache.result : computed
-  visibleCache = { notes, ignored, nodes, result }
+  visibleCache = { notes, ignored, dismissed, nodes, result }
   return result
 }
 
@@ -304,12 +337,13 @@ export function useVisibleReviewNotes(): SceneReviewNote[] {
   const notes = useSceneReviewStore((s) => s.notes)
   const ignored = useSceneReviewStore((s) => s.ignored)
   const reviewDialogue = useSceneReviewStore((s) => s.dialogueId)
+  const dismissed = useDismissedNotes()
   const select = useCallback(
     (state: ReturnType<typeof useGraphStore.getState>) =>
       notes.length === 0 || openDialogueId(state) !== reviewDialogue
         ? NO_NOTES
-        : sharedVisibleNotes(notes, ignored, (state.document as { nodes?: unknown } | null)?.nodes),
-    [notes, ignored, reviewDialogue],
+        : sharedVisibleNotes(notes, ignored, dismissed, (state.document as { nodes?: unknown } | null)?.nodes),
+    [notes, ignored, dismissed, reviewDialogue],
   )
   return useGraphStore(select)
 }

@@ -15,8 +15,14 @@ import {
   useVisibleReviewNotes,
   visibleReviewNotes,
 } from './sceneReviewStore'
+import { useEditJournalStore } from './editJournalStore'
 
 vi.mock('../api/sceneReview', () => ({ estimateSceneReview: vi.fn(), reviewScene: vi.fn() }))
+vi.mock('../api/editJournal', () => ({
+  getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
+  putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
+  putEditJournalKeepalive: vi.fn().mockResolvedValue(null),
+}))
 
 const LINE = 'Ah. 😀 Vous ne cédez pas la toile.'
 
@@ -188,6 +194,26 @@ describe('sceneReviewStore (story 20.14 lot B)', () => {
     useSceneReviewStore.getState().ignore('n-1')
     const { notes, ignored } = useSceneReviewStore.getState()
     expect(visibleReviewNotes(notes, ignored, DOC_NODES)).toEqual([])
+  })
+
+  it('ignorer écrit la note au journal d’édition : une passe suivante ne la remontre pas (20.17)', async () => {
+    useEditJournalStore.getState().reset()
+    await act(async () => {
+      await useEditJournalStore.getState().load('forgeron.json', { canWrite: true })
+    })
+    useSceneReviewStore.setState({ dialogueId: 'forgeron.json', notes: [note()], reviewedAt: 'x', status: 'done' })
+    useSceneReviewStore.getState().ignore('n-1')
+    expect(useEditJournalStore.getState().entries.START?.dismissed).toEqual([
+      { rule: 'quality', nodeId: 'START', field: 'line', choiceId: null, span: 'pas la toile' },
+    ])
+    // Nouvelle passe (autre id, même passage) : écartée par le journal, pas par la session.
+    useSceneReviewStore.setState({ notes: [note({ id: 'n-9' })], ignored: new Set() })
+    const { result } = renderHook(() => useVisibleReviewNotes())
+    expect(result.current).toEqual([])
+    // Le passage change : la note revient.
+    const other = visibleReviewNotes([note({ id: 'n-9', kind: 'language' })], new Set(), DOC_NODES, useEditJournalStore.getState().entries.START?.dismissed)
+    expect(other).toHaveLength(1)
+    act(() => useEditJournalStore.getState().reset())
   })
 
   it('un passage retouché périme la note ; un passage lié retouché seul part', () => {

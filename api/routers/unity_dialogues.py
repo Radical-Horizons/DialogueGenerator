@@ -774,11 +774,17 @@ async def delete_unity_dialogue(
             if isinstance(layouts_path, (str, Path)) and str(layouts_path)
             else None
         )
+        journal_path = config_service.get_unity_journal_path()
         persistence_service.delete_document(
             unity_dir,
             layout_dir,
             document_key,
             current_user,
+            journal_base_dir=(
+                Path(journal_path)
+                if isinstance(journal_path, (str, Path)) and str(journal_path)
+                else None
+            ),
         )
         logger.info(
             "Dialogue Unity supprimé: %s (request_id: %s)",

@@ -10,6 +10,10 @@ import { defineConfig, devices } from '@playwright/test'
 const AUTH_FILE = 'e2e/.auth/user.json'
 // Une seule instance Uvicorn : 4 workers locaux provoquent ECONNREFUSED/proxy Vite sous charge E2E.
 const LOCAL_WORKERS = 1
+// Ports surchargeables (`E2E_API_PORT`, `E2E_WEB_PORT`) : un agent lance ses e2e sans réutiliser l'app de l'auteur.
+const API_PORT = process.env.E2E_API_PORT || '4243'
+const WEB_PORT = process.env.E2E_WEB_PORT || '3000'
+if (process.env.E2E_API_PORT && !process.env.API_BASE) process.env.API_BASE = `http://127.0.0.1:${API_PORT}`
 
 export default defineConfig({
   testDir: './e2e',
@@ -20,7 +24,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : LOCAL_WORKERS,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'on-first-retry',
   },
   projects: [
@@ -53,10 +57,10 @@ export default defineConfig({
   webServer: [
     {
       command: 'node scripts/getPythonPath.js -m api.main',
-      url: 'http://localhost:4243/health',
+      url: `http://localhost:${API_PORT}/health`,
       reuseExistingServer: !process.env.CI,
       env: {
-        API_PORT: '4243',
+        API_PORT,
         HEALTH_CHECK_LLM_PING: 'true',
         RELOAD: 'false',
         DISABLE_AUTH: 'true',
@@ -70,11 +74,13 @@ export default defineConfig({
     {
       command: 'cd frontend && npm run dev',
       // Root `/` peut répondre 404 (proxy / autre stack) alors que l’app Vite est servie ; évite un second `vite` → EADDRINUSE.
-      url: 'http://localhost:3000/index.html',
+      url: `http://localhost:${WEB_PORT}/index.html`,
       reuseExistingServer: !process.env.CI,
       env: {
         // Force proxy Vite (/api → localhost:4243) ; ignore VITE_API_BASE_URL du .env utilisateur
         VITE_API_BASE_URL: '',
+        VITE_DEV_PORT: WEB_PORT,
+        VITE_API_PROXY_TARGET: `http://localhost:${API_PORT}`,
       },
     },
   ],

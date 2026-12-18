@@ -6,12 +6,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from './graphStore'
 import { useRewriteStore } from './rewriteStore'
+import { beginLineEdit, endLineEdit, useEditJournalStore } from './editJournalStore'
+import { commitNodeText } from '../components/scene/nodeTextField'
 
 const rewriteSpan = vi.fn()
 const estimateRewriteSpan = vi.fn()
 vi.mock('../api/graphRewrite', () => ({
   rewriteSpan: (...args: unknown[]) => rewriteSpan(...args),
   estimateRewriteSpan: (...args: unknown[]) => estimateRewriteSpan(...args),
+}))
+
+const getEditJournal = vi.fn()
+vi.mock('../api/editJournal', () => ({
+  getEditJournal: (...args: unknown[]) => getEditJournal(...args),
+  putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
+  putEditJournalKeepalive: vi.fn().mockResolvedValue({ revision: 2 }),
 }))
 
 const LINE = 'Vous ne cédez pas la toile, Maîtresse, vous la confiez à quelqu’un.'
@@ -127,6 +136,53 @@ describe('rewriteStore (story 20.13)', () => {
     expect(useGraphStore.getState().undoStack.length).toBe(before + 1)
     useGraphStore.getState().undo()
     expect(lineOf()).toBe(LINE)
+  })
+
+  it('réplique réécrite en entier : une version « Retouchée » au journal, après le texte d’origine (20.17)', async () => {
+    getEditJournal.mockResolvedValueOnce({ journal: { entries: {} }, revision: 1 })
+    useEditJournalStore.getState().reset()
+    await useEditJournalStore.getState().load('scene-a', { canWrite: true })
+    await openWithProposals()
+    useRewriteStore.getState().acceptAll()
+    const versions = useEditJournalStore.getState().entries.n1?.versions ?? []
+    expect(versions.map((v) => [v.kind, v.text])).toEqual([
+      ['originale', LINE],
+      ['retouchee', lineOf()],
+    ])
+    expect(versions[1].rewrite).toBe(true)
+    useEditJournalStore.getState().reset()
+  })
+
+  it('réécriture acceptée pendant la saisie : la version d’avant est le texte à l’ouverture du champ (20.17)', async () => {
+    getEditJournal.mockResolvedValueOnce({ journal: { entries: {} }, revision: 1 })
+    useEditJournalStore.getState().reset()
+    await useEditJournalStore.getState().load('scene-a', { canWrite: true })
+    beginLineEdit('n1')
+    commitNodeText('n1', 'line', `${LINE} Encore`)
+    await openWithProposals()
+    useRewriteStore.getState().acceptAll()
+    endLineEdit('n1')
+    const versions = useEditJournalStore.getState().entries.n1?.versions ?? []
+    expect(versions.map((v) => [v.kind, v.text])).toEqual([
+      ['originale', LINE],
+      ['retouchee', lineOf()],
+    ])
+    expect(versions[1].rewrite).toBe(true)
+    useEditJournalStore.getState().reset()
+  })
+
+  it('CTRL+→ jusqu’au dernier changement : une seule version, à la fin (20.17)', async () => {
+    getEditJournal.mockResolvedValueOnce({ journal: { entries: {} }, revision: 1 })
+    useEditJournalStore.getState().reset()
+    await useEditJournalStore.getState().load('scene-a', { canWrite: true })
+    await openWithProposals()
+    const total = useRewriteStore.getState().active?.changes.length ?? 0
+    expect(total).toBeGreaterThan(1)
+    useRewriteStore.getState().acceptNext()
+    expect(useEditJournalStore.getState().entries.n1?.versions ?? []).toHaveLength(0)
+    for (let i = 1; i < total; i++) useRewriteStore.getState().acceptNext()
+    expect((useEditJournalStore.getState().entries.n1?.versions ?? []).map((v) => v.kind)).toEqual(['originale', 'retouchee'])
+    useEditJournalStore.getState().reset()
   })
 
   it('une frappe juste après l’acceptation ouvre sa propre étape', async () => {

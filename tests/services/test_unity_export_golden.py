@@ -475,3 +475,32 @@ def test_unity_export_drops_scene_sheet(fixture: str, path_name: str, tmp_path: 
     assert "Jamais exporté" not in actual
     message = compare_with_golden(path_name, fixture, extension, actual)
     assert message is None, message
+
+
+@pytest.mark.p0
+@pytest.mark.unit
+@pytest.mark.parametrize("path_name", SCENE_PATHS)
+@pytest.mark.parametrize("fixture", fixture_names())
+def test_unity_export_ignores_edit_journal(fixture: str, path_name: str, tmp_path: Path) -> None:
+    """Un journal d'édition (story 20.17, A12) à côté du document ne change aucune sortie."""
+    work_dir = tmp_path / "Dialogue"
+    journal_dir = tmp_path / "Journal"
+    journal_dir.mkdir(parents=True)
+    journal = {
+        "entries": {
+            "START": {
+                "versions": [{"id": "v1", "kind": "retouchee", "text": "Jamais exporté"}],
+                "dismissed": [{"rule": "tournure", "span": "Jamais exporté"}],
+            }
+        }
+    }
+    (journal_dir / f"{fixture}.journal.json").write_text(
+        json.dumps(journal, ensure_ascii=False), encoding="utf-8"
+    )
+    (journal_dir / f"{fixture}.journal.meta").write_text('{"revision": 4}', encoding="utf-8")
+
+    extension, actual = render(path_name, read_input(fixture), fixture, work_dir)
+
+    assert "Jamais exporté" not in actual
+    message = compare_with_golden(path_name, fixture, extension, actual)
+    assert message is None, message

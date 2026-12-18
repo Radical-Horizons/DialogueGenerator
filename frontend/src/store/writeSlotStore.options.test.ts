@@ -20,6 +20,9 @@ import { cancelGenerationJob, createGenerationJob } from '../api/dialogues'
 import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
 import { commitNodeText } from '../components/scene/nodeTextField'
+import { useEditJournalStore } from './editJournalStore'
+import { useLLMStore } from './llmStore'
+import { writeSlotKey } from './writeSlotStore'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -49,6 +52,12 @@ vi.mock('../api/documents', () => ({
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
+}))
+
+vi.mock('../api/editJournal', () => ({
+  getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
+  putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
+  putEditJournalKeepalive: vi.fn().mockResolvedValue(null),
 }))
 
 vi.mock('../utils/graphJournal', async (importOriginal) => ({
@@ -742,5 +751,90 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     })
     await vi.waitFor(() => expect(reply(gk).options).toHaveLength(2))
     expect(lineOf('START')).toBe('Halte !')
+  })
+})
+
+describe('writeSlotStore — versions au journal d’édition (story 20.17)', () => {
+  const journalVersions = (nodeId = 'gen-1') => useEditJournalStore.getState().entries[nodeId]?.versions ?? []
+
+  beforeEach(async () => {
+    FakeEventSource.instances = []
+    jobCount = 0
+    vi.stubGlobal('EventSource', FakeEventSource)
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+      callback()
+      return 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.mocked(createGenerateNodeJob).mockReset()
+    useWriteSlotStore.getState().reset()
+    useEditJournalStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol' })
+    await load()
+    await act(async () => {
+      await useEditJournalStore.getState().load(SCENE, { canWrite: true })
+    })
+  })
+
+  afterEach(() => {
+    useWriteSlotStore.getState().reset()
+    useEditJournalStore.getState().reset()
+    vi.unstubAllGlobals()
+  })
+
+  it('arrivée : version « Générée » avec modèle, option 1 sur 1 et consigne de l’auteur', async () => {
+    useWriteSlotStore.getState().setInstructions(writeSlotKey(SCENE, TARGET), 'plus sec')
+    await firstReply()
+    expect(journalVersions()).toHaveLength(1)
+    expect(journalVersions()[0]).toMatchObject({
+      by: 'llm',
+      kind: 'generee',
+      model: 'gpt-6.2-sol',
+      instruction: 'plus sec',
+      optionRank: 1,
+      optionCount: 1,
+      text: 'Je pars donc.',
+    })
+    expect(useEditJournalStore.getState().entries['gen-1']?.variants?.options).toHaveLength(1)
+    expect(useEditJournalStore.getState().entries['gen-1']?.provenance?.line).toBe('Je pars donc.')
+  })
+
+  it('consigne par défaut : rien n’est cité', async () => {
+    await firstReply()
+    expect(journalVersions()[0].instruction).toBeUndefined()
+  })
+
+  it('variante : version « Régénérée » option 2 sur 2 ; ‹ › fait suivre la dernière sans en créer', async () => {
+    await firstReply()
+    await variant('Je reste.', 'call-2')
+    expect(journalVersions().map((v) => [v.kind, v.optionRank, v.optionCount, v.text])).toEqual([
+      ['generee', 1, 1, 'Je pars donc.'],
+      ['regeneree', 2, 2, 'Je reste.'],
+    ])
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
+    expect(journalVersions()).toHaveLength(2)
+    expect(journalVersions()[1]).toMatchObject({ kind: 'regeneree', optionRank: 1, optionCount: 2, text: 'Je pars donc.' })
+    expect(useEditJournalStore.getState().entries['gen-1']?.variants?.shown).toBe(0)
+  })
+
+  it('Régénérer une réplique écrite à la main garde son texte comme version d’origine', async () => {
+    await load({
+      schemaVersion: '1.1.0',
+      nodes: [
+        { id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ choiceId: 'c-a', text: 'Réparez.', targetNode: 'gen-1' }] },
+        { id: 'gen-1', speaker: 'Grish', line: 'Je répare.', choices: [] },
+      ],
+    })
+    vi.mocked(createGenerateNodeJob).mockResolvedValue({ job_id: 'job-r', stream_url: '/jobs/job-r/stream', status: 'running' })
+    await act(async () => {
+      await useWriteSlotStore.getState().regenerate('gen-1')
+    })
+    await complete('Je ne répare rien.', 'call-r')
+    await vi.waitFor(() => expect(journalVersions()).toHaveLength(2))
+    expect(journalVersions().map((v) => [v.kind, v.text])).toEqual([
+      ['originale', 'Je répare.'],
+      ['regeneree', 'Je ne répare rien.'],
+    ])
   })
 })

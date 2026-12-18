@@ -39,6 +39,7 @@ def rbac_client(
     config = MagicMock(spec=ConfigurationService)
     config.get_unity_dialogues_path.return_value = dialogue_dir
     config.get_unity_layouts_path.return_value = layout_dir
+    config.get_unity_journal_path.return_value = tmp_path / "Journal"
     for user_id, role in (
         ("writer-a", "writer"),
         ("writer-b", "writer"),
@@ -107,6 +108,10 @@ def test_other_writer_get_put_layout_and_delete_are_403_without_mutation(
         "/api/v1/documents/private/layout",
         json={"layout": {"nodes": {}}, "revision": 1},
     ).status_code == 200
+    assert client.put(
+        "/api/v1/documents/private/journal",
+        json={"journal": {"entries": {}}, "revision": 1},
+    ).status_code == 200
 
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
     attempts = [
@@ -122,6 +127,11 @@ def test_other_writer_get_put_layout_and_delete_are_403_without_mutation(
         client.put(
             "/api/v1/documents/private/layout",
             json={"layout": {"nodes": {"START": {"x": 1, "y": 2}}}, "revision": 1},
+        ),
+        client.get("/api/v1/documents/private/journal"),
+        client.put(
+            "/api/v1/documents/private/journal",
+            json={"journal": {"entries": {"START": {"versions": []}}}, "revision": 2},
         ),
         client.get("/api/v1/unity-dialogues/private.json"),
         client.delete("/api/v1/unity-dialogues/private.json"),
@@ -153,6 +163,9 @@ def test_other_writer_get_put_layout_and_delete_are_403_without_mutation(
     assert json.loads(
         (layout_dir / "private.layout.json").read_text(encoding="utf-8")
     ) == {"nodes": {}}
+    assert json.loads(
+        (layout_dir.parent / "Journal" / "private.journal.json").read_text(encoding="utf-8")
+    ) == {"entries": {}}
     listed = client.get("/api/v1/unity-dialogues")
     assert listed.status_code == 200
     assert listed.json()["dialogues"] == []

@@ -10,6 +10,7 @@ import { useAskStore } from '../../../store/askStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useDiscussionStore, type DiscussionAccess } from '../../../store/discussionStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 
 /** Même règle que la scène : sans session écrivain, invité ; sans droit d'écriture, lecteur. */
 export function useDiscussionAccess(): DiscussionAccess {
@@ -28,7 +29,8 @@ export function useWhyState(nodeId: string): { shown: boolean; access: Discussio
 }
 
 /** Ouvre le tiroir sur la réplique (tiroir Contexte et Lot fermés par la scène). */
-export function openDiscussion(nodeId: string, access: DiscussionAccess): void {
+export function openDiscussion(nodeId: string, access: DiscussionAccess, conversationId?: string): void {
   useAskStore.getState().close()
-  void useDiscussionStore.getState().open(nodeId, access)
+  useVersionsDrawerStore.getState().close()
+  void useDiscussionStore.getState().open(nodeId, access, conversationId)
 }

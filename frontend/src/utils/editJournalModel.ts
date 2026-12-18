@@ -1,0 +1,326 @@
+/**
+ * Journal d'édition (story 20.17, A12) — fonctions pures : versions d'une réplique (ajout
+ * dédoublonné, résumé au-delà de 20), suivi de l'option affichée, fusion de deux journaux (409),
+ * reprise de `regenerationHistory` et libellés de méta du tiroir Versions.
+ */
+import type {
+  EditJournal,
+  EditJournalEntry,
+  JournalDismissed,
+  JournalSummarizedVersion,
+  JournalVersion,
+  JournalVersionKind,
+} from '../types/editJournal'
+import { countWords } from './sceneWordCount'
+
+/** Versions gardées entières par réplique ; les plus anciennes ne gardent que `{at, text}`. */
+export const MAX_JOURNAL_VERSIONS = 20
+
+export const EMPTY_EDIT_JOURNAL: EditJournal = { entries: {} }
+
+let idSeq = 0
+
+/** Identifiant de version unique entre deux onglets (fusion par `id` au 409). */
+export function newVersionId(): string {
+  idSeq += 1
+  const random =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  return `v-${random}-${idSeq}`
+}
+
+/** Version à ajouter : `id` et `at` posés par {@link appendVersion} s'ils manquent. */
+export type NewJournalVersion = Omit<JournalVersion, 'id' | 'at'> & Partial<Pick<JournalVersion, 'id' | 'at'>>
+
+const isGeneratedKind = (kind: JournalVersionKind) => kind === 'generee' || kind === 'regeneree'
+
+/** Résume au-delà de {@link MAX_JOURNAL_VERSIONS} : les plus anciennes passent dans `summarized`. */
+function capVersions(entry: EditJournalEntry, versions: JournalVersion[]): EditJournalEntry {
+  if (versions.length <= MAX_JOURNAL_VERSIONS) return { ...entry, versions }
+  const overflow = versions.slice(0, versions.length - MAX_JOURNAL_VERSIONS)
+  const summarized: JournalSummarizedVersion[] = [
+    ...(entry.summarized ?? []),
+    ...overflow.filter((version) => !version.legacy).map(({ at, text }) => ({ at, text })),
+  ]
+  return { ...entry, versions: versions.slice(-MAX_JOURNAL_VERSIONS), summarized }
+}
+
+/**
+ * Ajoute une version ; rien si son texte est celui de la dernière (sortie d'un champ sans
+ * changement, réécriture suivie de la sortie du champ). Renvoie la même entrée si rien n'a changé.
+ */
+export function appendVersion(
+  entry: EditJournalEntry | undefined,
+  version: NewJournalVersion,
+  now: Date = new Date(),
+  options: { allowRepeat?: boolean } = {},
+): EditJournalEntry {
+  const base = entry ?? {}
+  const versions = base.versions ?? []
+  const last = versions[versions.length - 1]
+  if (!options.allowRepeat && last && last.text === version.text) return base
+  const full: JournalVersion = { ...version, id: version.id ?? newVersionId(), at: version.at ?? now.toISOString() }
+  return capVersions(base, [...versions, full])
+}
+
+/** L'entrée a-t-elle une version (entière ou résumée) ? */
+export function hasVersions(entry: EditJournalEntry | undefined): boolean {
+  return Boolean(entry && ((entry.versions?.length ?? 0) > 0 || (entry.summarized?.length ?? 0) > 0))
+}
+
+/** Option affichée d'une réplique générée : rang (à partir de 1), nombre, texte et génération. */
+export interface ShownOption {
+  rank: number
+  count: number
+  text: string
+  model?: string
+  instruction?: string
+  /** Genre d'une version ajoutée ; une version suivie garde le sien. */
+  kind: 'generee' | 'regeneree'
+}
+
+/**
+ * Tant que la réplique a des options, la dernière version générée suit l'option affichée (rang,
+ * texte) au lieu d'en créer une par clic ‹ › ; si une retouche l'a suivie, l'option affichée
+ * devient une version de plus (rien ne se perd).
+ */
+export function followShownOption(entry: EditJournalEntry | undefined, shown: ShownOption, now: Date = new Date()): EditJournalEntry {
+  const base = entry ?? {}
+  const versions = base.versions ?? []
+  const last = versions[versions.length - 1]
+  const fields = {
+    optionRank: shown.rank,
+    optionCount: shown.count,
+    text: shown.text,
+    kind: shown.kind,
+    ...(shown.model ? { model: shown.model } : {}),
+    ...(shown.instruction ? { instruction: shown.instruction } : {}),
+  }
+  if (last && isGeneratedKind(last.kind) && !last.legacy) {
+    const next: JournalVersion = { ...last, ...fields, kind: last.kind }
+    if (!shown.instruction) delete next.instruction
+    if (JSON.stringify(next) === JSON.stringify(last)) return base
+    return { ...base, versions: [...versions.slice(0, -1), next] }
+  }
+  return appendVersion(base, { by: 'llm', ...fields }, now)
+}
+
+const dismissedKey = (d: JournalDismissed) => JSON.stringify([d.rule, d.nodeId, d.field, d.choiceId, d.span])
+
+/** Ajoute une note écartée, sans doublon. */
+export function appendDismissed(entry: EditJournalEntry | undefined, dismissed: JournalDismissed): EditJournalEntry {
+  const base = entry ?? {}
+  const list = base.dismissed ?? []
+  const key = dismissedKey(dismissed)
+  if (list.some((item) => dismissedKey(item) === key)) return base
+  return { ...base, dismissed: [...list, dismissed] }
+}
+
+const byAt = (a: { at: string }, b: { at: string }) => a.at.localeCompare(b.at)
+
+function unionVersions(local: JournalVersion[] = [], server: JournalVersion[] = []): JournalVersion[] {
+  const byId = new Map<string, JournalVersion>()
+  for (const version of server) byId.set(version.id, version)
+  // Une version suivie (option affichée) a pu changer ici depuis : la copie locale l'emporte.
+  for (const version of local) byId.set(version.id, version)
+  return [...byId.values()].sort(byAt)
+}
+
+function unionSummarized(
+  local: JournalSummarizedVersion[] = [],
+  server: JournalSummarizedVersion[] = [],
+): JournalSummarizedVersion[] {
+  const seen = new Set<string>()
+  const out: JournalSummarizedVersion[] = []
+  for (const item of [...server, ...local]) {
+    const key = `${item.at}\u0000${item.text}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(item)
+  }
+  return out.sort(byAt)
+}
+
+function unionDismissed(local: JournalDismissed[] = [], server: JournalDismissed[] = []): JournalDismissed[] {
+  const seen = new Set<string>()
+  return [...server, ...local].filter((item) => {
+    const key = dismissedKey(item)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+function withoutEmpty(entry: EditJournalEntry): EditJournalEntry {
+  const next: EditJournalEntry = { ...entry }
+  if (!next.versions?.length) delete next.versions
+  if (!next.summarized?.length) delete next.summarized
+  if (!next.dismissed?.length) delete next.dismissed
+  if (!next.variants) delete next.variants
+  if (!next.provenance) delete next.provenance
+  return next
+}
+
+/**
+ * Fusion au 409 : versions et notes écartées par union (versions par `id`, triées par heure,
+ * plafonnées) ; options et provenance de la copie locale pour les répliques touchées ici
+ * (`localState`, absence comprise), du serveur sinon.
+ */
+export function mergeEditJournals(
+  local: EditJournal,
+  server: EditJournal,
+  localState: ReadonlySet<string> = new Set(),
+): EditJournal {
+  const entries: Record<string, EditJournalEntry> = {}
+  const ids = new Set([...Object.keys(server.entries ?? {}), ...Object.keys(local.entries ?? {})])
+  for (const nodeId of ids) {
+    const mine = local.entries?.[nodeId] ?? {}
+    const theirs = server.entries?.[nodeId] ?? {}
+    const state = localState.has(nodeId) ? mine : theirs
+    const merged = capVersions(
+      { summarized: unionSummarized(mine.summarized, theirs.summarized) },
+      unionVersions(mine.versions, theirs.versions),
+    )
+    const entry = withoutEmpty({
+      ...merged,
+      variants: state.variants,
+      provenance: state.provenance,
+      dismissed: unionDismissed(mine.dismissed, theirs.dismissed),
+    })
+    if (Object.keys(entry).length > 0) entries[nodeId] = entry
+  }
+  return { entries }
+}
+
+/** Lecture tolérante d'un journal venu du serveur : une entrée mal formée est ignorée. */
+export function readEditJournal(raw: unknown): EditJournal {
+  const entries = (raw as { entries?: unknown } | null)?.entries
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return { entries: {} }
+  const out: Record<string, EditJournalEntry> = {}
+  for (const [nodeId, value] of Object.entries(entries as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+    const entry = value as EditJournalEntry
+    out[nodeId] = {
+      ...entry,
+      ...(Array.isArray(entry.versions)
+        ? { versions: entry.versions.filter((v) => v && typeof v.text === 'string' && typeof v.id === 'string') }
+        : {}),
+    }
+  }
+  return { entries: out }
+}
+
+interface RegenerationEntryLike {
+  timestamp?: unknown
+  instructions?: unknown
+  generationId?: unknown
+}
+
+/**
+ * `regenerationHistory` d'un nœud (anciennes régénérations, sans texte) en versions « Régénérée »
+ * marquées `legacy` : heure et consigne, ni diff ni restauration. Jamais réécrites dans le nœud.
+ */
+export function legacyVersions(history: unknown): JournalVersion[] {
+  if (!Array.isArray(history)) return []
+  return history
+    .filter((item): item is RegenerationEntryLike => Boolean(item) && typeof item === 'object')
+    .filter((item) => typeof item.timestamp === 'string')
+    .map((item, index) => ({
+      id: `legacy-${typeof item.generationId === 'string' ? item.generationId : index}`,
+      at: item.timestamp as string,
+      by: 'llm' as const,
+      kind: 'regeneree' as const,
+      ...(typeof item.instructions === 'string' && item.instructions.trim() ? { instruction: item.instructions.trim() } : {}),
+      text: '',
+      legacy: true as const,
+    }))
+}
+
+/** Une ligne du tiroir Versions : version entière, ancienne (legacy) ou résumée. */
+export interface VersionRow {
+  id: string
+  at: string
+  kind: JournalVersionKind
+  text: string
+  version: JournalVersion | null
+  /** Ancienne régénération : texte non conservé, ni diff ni restauration. */
+  legacy: boolean
+  /** Résumée (au-delà des 20 dernières). */
+  summarized: boolean
+}
+
+/** Lignes du tiroir, de la plus ancienne à la plus récente : résumées, puis versions du journal et anciennes régénérations. */
+export function versionRows(entry: EditJournalEntry | undefined, history: unknown): { summarized: VersionRow[]; rows: VersionRow[] } {
+  const summarized = (entry?.summarized ?? []).map((item, index) => ({
+    id: `summarized-${index}-${item.at}`,
+    at: item.at,
+    kind: 'retouchee' as const,
+    text: item.text,
+    version: null,
+    legacy: false,
+    summarized: true,
+  }))
+  // Ordre du journal (ordre d'écriture) ; les anciennes régénérations s'y glissent à leur heure.
+  const ordered = [...(entry?.versions ?? [])]
+  for (const legacy of legacyVersions(history)) {
+    const index = ordered.findIndex((version) => !version.legacy && version.at > legacy.at)
+    ordered.splice(index < 0 ? ordered.length : index, 0, legacy)
+  }
+  const rows = ordered.map((version) => ({
+      id: version.id,
+      at: version.at,
+      kind: version.kind,
+      text: version.text,
+      version,
+      legacy: Boolean(version.legacy),
+      summarized: false,
+    }))
+  return { summarized, rows }
+}
+
+/** Heure locale « HH:MM » d'une version. */
+export function versionTime(at: string): string {
+  const date = new Date(at)
+  if (Number.isNaN(date.getTime())) return '--:--'
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+export const VERSION_KIND_LABELS: Record<JournalVersionKind, string> = {
+  generee: 'Générée',
+  retouchee: 'Retouchée',
+  regeneree: 'Régénérée',
+  restauree: 'Restaurée',
+  originale: 'Texte d’origine',
+}
+
+/** Partie « comment » de la méta (sans les mots) : modèle et option, À LA MAIN, DEPUIS HH:MM… */
+export function versionOrigin(version: JournalVersion, modelLabel: (model: string | undefined) => string): string {
+  if (version.legacy) return 'TEXTE NON CONSERVÉ'
+  switch (version.kind) {
+    case 'generee':
+    case 'regeneree': {
+      const parts = [modelLabel(version.model)]
+      if (version.optionRank && version.optionCount) parts.push(`OPTION ${version.optionRank} SUR ${version.optionCount}`)
+      return parts.join(' · ')
+    }
+    case 'retouchee':
+      return version.rewrite ? 'RÉÉCRITE' : 'À LA MAIN'
+    case 'restauree':
+      return version.restoredFrom ? `DEPUIS ${versionTime(version.restoredFrom)}` : 'RESTAURÉE'
+    case 'originale':
+      return 'AVANT LE JOURNAL'
+  }
+}
+
+/** Méta complète d'une ligne : « GPT-6.2 SOL · OPTION 1 SUR 4 · 212 MOTS ». */
+export function versionMeta(version: JournalVersion, modelLabel: (model: string | undefined) => string): string {
+  const origin = versionOrigin(version, modelLabel)
+  return version.legacy ? origin : `${origin} · ${countWords(version.text)} MOTS`
+}
+
+/** Consigne citée (« consigne « plus sec » »), seulement si l'auteur en a écrit une. */
+export function versionInstruction(version: JournalVersion): string | null {
+  const text = version.instruction?.trim()
+  return text ? text : null
+}

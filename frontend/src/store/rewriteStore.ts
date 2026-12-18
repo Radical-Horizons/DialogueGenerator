@@ -12,6 +12,7 @@ import type { RewriteSpanField, RewriteSpanRequest } from '../types/graph'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { currentGraphGenerationSettings } from '../utils/graphGenerationSettings'
 import { applyChanges, diffWords, shiftChanges, type WordChange } from '../utils/wordDiff'
+import { lineEditStartText, recordLineRetouche } from './editJournalStore'
 import { useGraphStore } from './graphStore'
 import { useLLMStore } from './llmStore'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
@@ -124,6 +125,14 @@ function writeFieldText(rewrite: ActiveRewrite, text: string): void {
   } finally {
     writing = false
   }
+}
+
+/** Réécriture de la réplique acceptée en entier : une version « Retouchée » au journal (20.17). */
+function recordAcceptedRewrite(rewrite: ActiveRewrite): void {
+  if (rewrite.field !== 'line') return
+  // Champ ouvert : la version d'avant est le texte de l'ouverture, pas la saisie en cours.
+  const before = lineEditStartText(rewrite.nodeId) ?? rewrite.baseText
+  recordLineRetouche(rewrite.nodeId, before, { rewrite: true, dialogueId: rewrite.dialogueId })
 }
 
 /** Écrit le texte d'une acceptation : la première ouvre l'étape d'undo, les suivantes la prolongent. */
@@ -319,6 +328,7 @@ export const useRewriteStore = create<RewriteStoreState>((set, get) => {
       const active = get().active
       if (!active || active.status !== 'proposal') return
       writeAcceptance(active, applyChanges(active.baseText, active.changes, active.changes.length))
+      recordAcceptedRewrite(active)
       patch({ status: 'accepted', accepted: active.changes.length })
     },
 
@@ -327,6 +337,7 @@ export const useRewriteStore = create<RewriteStoreState>((set, get) => {
       if (!active || active.status !== 'proposal') return
       const accepted = Math.min(active.accepted + 1, active.changes.length)
       writeAcceptance(active, applyChanges(active.baseText, active.changes, accepted))
+      if (accepted >= active.changes.length) recordAcceptedRewrite(active)
       patch({ accepted, status: accepted >= active.changes.length ? 'accepted' : 'proposal' })
     },
 

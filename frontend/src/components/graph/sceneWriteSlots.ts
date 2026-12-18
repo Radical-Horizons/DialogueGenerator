@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore, type WriteSlotRequest } from '../../store/graphViewStore'
+import { useEditJournalStore } from '../../store/editJournalStore'
 import { freeOutcomesOf, isGroupTarget, useWriteSlotStore, type PendingSlotRequest } from '../../store/writeSlotStore'
 import { openDialogueId } from '../../store/utils/dialogueOrigin'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
@@ -92,6 +93,10 @@ export function useSceneWriteSlots({
     if (!isScene || loading || !dialogueId) return
     // Au montage, le store peut encore porter la scène quittée : attendre celle demandée.
     if (filename && !sameDialogue(filename, dialogueId)) return
+    // Journal d'édition (story 20.17) : versions, options et provenance d'un document enregistré.
+    if (useGraphStore.getState().documentId === dialogueId) {
+      void useEditJournalStore.getState().load(dialogueId, { canWrite: !readOnly })
+    }
     const store = useWriteSlotStore.getState()
     store.resumeJobs(dialogueId)
     // Lot de la scène (story 20.12 lot B) : son suivi reprend ; ses résultats en attente ne sont

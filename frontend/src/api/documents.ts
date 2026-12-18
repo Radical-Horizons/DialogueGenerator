@@ -57,7 +57,7 @@ let keepaliveBytesInFlight = 0
  * l'appelant se replie sur axios. Le quota est réservé dès l'appel, de façon synchrone.
  * Une erreur HTTP est rejetée sous la forme `{ response: { status, data } }` d'axios.
  */
-async function putKeepalive<T>(path: string, body: unknown): Promise<T | null> {
+export async function putKeepalive<T>(path: string, body: unknown): Promise<T | null> {
   const payload = JSON.stringify(body)
   const size = new Blob([payload]).size
   if (keepaliveBytesInFlight + size > KEEPALIVE_BODY_MAX_BYTES) return null

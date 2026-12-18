@@ -4,13 +4,14 @@
  * `NodeEditorPanel` et `UnityDialogueEditor` la montrent en lecture (A14). La demande d'édition
  * (`nodeEditRequest`) d'un nœud ouvre ce champ.
  */
-import { memo } from 'react'
+import { memo, useCallback, useRef } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
 import { commitNodeText, readNodeText } from './nodeTextField'
 import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
 import { useReviewHighlights } from '../../store/sceneReviewStore'
+import { beginLineEdit, endLineEdit } from '../../store/editJournalStore'
 
 export const DIALOGUE_LINE_FIELD_HINT = IN_SITU_FIELD_HINT
 export const DIALOGUE_LINE_FIELD_PLACEHOLDER =
@@ -56,6 +57,22 @@ export const DialogueLineField = memo(function DialogueLineField({
   const editRequested = useGraphViewStore((state) => state.nodeEditRequest === nodeId)
   const rewritable = useRewriteAvailable(readOnly)
   const highlights = useReviewHighlights(nodeId, 'line', null)
+  // À la sortie du champ (démontage compris), une retouche devient une version (20.17).
+  const editedNode = useRef<string | null>(null)
+  const handleEditingChange = useCallback(
+    (editing: boolean) => {
+      if (editing) {
+        editedNode.current = nodeId
+        beginLineEdit(nodeId)
+      } else if (editedNode.current) {
+        const edited = editedNode.current
+        editedNode.current = null
+        endLineEdit(edited)
+      }
+      onEditingChange?.(editing)
+    },
+    [nodeId, onEditingChange],
+  )
   return (
     <InSituTextField
       value={line}
@@ -69,7 +86,7 @@ export const DialogueLineField = memo(function DialogueLineField({
       readPlaceholder={DIALOGUE_LINE_READ_PLACEHOLDER}
       emptyReadOnly={DIALOGUE_LINE_EMPTY_READONLY}
       maxHeight={maxHeight}
-      onEditingChange={onEditingChange}
+      onEditingChange={handleEditingChange}
       canStartEditing={canStartEditing}
       readScrollable={readScrollable}
       editRequested={editRequested && acceptEditRequest}
