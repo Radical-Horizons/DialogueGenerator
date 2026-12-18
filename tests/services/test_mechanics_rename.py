@@ -128,6 +128,7 @@ def test_empty_source_or_source_equal_to_target_is_refused(source: str) -> None:
 
 
 def _document(trait: str) -> Dict[str, Any]:
+    """Scène d'une réplique dont la réponse exige ``trait``."""
     return {
         "schemaVersion": "1.1.0",
         "title": f"Scène {trait}",
@@ -146,9 +147,11 @@ class FakePersistence:
     bump_before_write: Optional[str] = None
 
     def can_list(self, document_id: str, current_user: Mapping[str, object], path: Path) -> bool:
+        """Listable si le document existe en mémoire."""
         return document_id in self.documents
 
     def read_document(self, base_dir: Path, document_id: str, current_user: Mapping[str, object]) -> PersistedDocument:
+        """Copie du document, avec sa révision et ses droits."""
         editable = self.editable.get(document_id, True)
         return PersistedDocument(
             document=json.loads(json.dumps(self.documents[document_id])),
@@ -166,6 +169,7 @@ class FakePersistence:
         current_user: Mapping[str, object],
         must_exist: bool = False,
     ) -> int:
+        """Écrit à la révision attendue, sinon conflit ; ``bump_before_write`` simule une écriture concurrente."""
         if self.bump_before_write == document_id:
             self.revisions[document_id] += 1
         if client_revision != self.revisions[document_id]:
@@ -236,6 +240,15 @@ def test_apply_never_writes_the_open_document(library: FakePersistence, tmp_path
     service = MechanicsRenameService(library, tmp_path)
     rows = service.apply("trait", "Empatique", "Empathique", {"scene-a": 3}, "scene-a", USER)
     assert rows == []
+    assert library.writes == []
+
+
+def test_open_document_is_excluded_whatever_the_case(library: FakePersistence, tmp_path: Path) -> None:
+    """L'id du document ouvert se compare sans casse, à l'aperçu comme à l'écriture."""
+    service = MechanicsRenameService(library, tmp_path)
+    listed = service.preview("trait", "Empatique", "Empathique", "all", "Scene-A", "SCENE-A", USER)
+    assert "scene-a" not in [item.document_id for item in listed]
+    assert service.apply("trait", "Empatique", "Empathique", {"scene-a": 3}, "Scene-A", USER) == []
     assert library.writes == []
 
 

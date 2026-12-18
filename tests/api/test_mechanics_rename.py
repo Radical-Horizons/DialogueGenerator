@@ -25,6 +25,7 @@ def _user(user_id: str, role: str = "writer") -> dict[str, object]:
 
 
 def _document(title: str, trait: str, flag: str | None = None) -> dict[str, Any]:
+    """Scène d'une réplique dont la réponse exige ``trait`` (et pose ``flag`` s'il est donné)."""
     choice: dict[str, Any] = {
         "choiceId": "choice_START_0",
         "text": "Je paie.",
@@ -76,6 +77,7 @@ def rename_client(
 
 
 def _body(**overrides: Any) -> dict[str, Any]:
+    """Corps d'aperçu par défaut (trait, toutes les scènes, la scène ouverte exclue)."""
     body: dict[str, Any] = {
         "kind": "trait",
         "from": "Empatique",

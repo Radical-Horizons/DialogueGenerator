@@ -16,7 +16,10 @@ export interface RenameMechanicPrefill {
 interface RenameMechanicState {
   open: boolean
   prefill: RenameMechanicPrefill | null
-  /** Élément qui a ouvert la fenêtre : le focus y revient (sinon l'en-tête de la scène). */
+  /**
+   * Élément qui a ouvert la fenêtre : le focus y revient ; disparu, il va à la carte sélectionnée,
+   * sinon à « Actions ▾ », sinon à l'en-tête de la scène (`RenameMechanicWindow`).
+   */
   trigger: HTMLElement | null
   allowed: boolean
   setAllowed: (allowed: boolean) => void

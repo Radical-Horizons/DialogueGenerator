@@ -693,6 +693,10 @@ function normalizeNodeMechanicValue(
     const items = (value as { items?: unknown[] } | null | undefined)?.items
     return Array.isArray(items) && items.length > 0 ? value : undefined
   }
+  if (field === 'test') {
+    const test = typeof value === 'string' ? value.trim() : ''
+    return test === '' ? undefined : test
+  }
   const flag = typeof value === 'string' ? value.trim() : ''
   if (flag === '') return undefined
   if (!UNITY_FLAG_PATTERN.test(flag)) return null

@@ -157,6 +157,7 @@ def _atom_flag_paths(
 
 
 def _matches(raw: Any, source: str, target: Optional[str]) -> bool:
+    """Vrai si ``raw`` désigne ``source`` (replié) sans être déjà exactement ``target``."""
     if not isinstance(raw, str) or not raw.strip():
         return False
     if target is not None and raw.strip() == target:
@@ -165,6 +166,7 @@ def _matches(raw: Any, source: str, target: Optional[str]) -> bool:
 
 
 def _nodes_of(document: Mapping[str, Any]) -> List[Any]:
+    """Liste ``nodes`` du document (vide si absente ou mal formée)."""
     nodes = document.get("nodes")
     return nodes if isinstance(nodes, list) else []
 
@@ -199,6 +201,7 @@ def find_occurrences(
         path: str,
         value: str,
     ) -> None:
+        """Ajoute une occurrence, avec l'extrait et la clé de réponse de son nœud."""
         node_id = node.get("id") if node is not None else None
         found.append(
             MechanicOccurrence(
@@ -485,6 +488,11 @@ def document_title(document: Mapping[str, Any], document_id: str) -> str:
     return document_id
 
 
+def _excluded_id(document_id: Optional[str]) -> Optional[str]:
+    """Id du document ouvert, comparé sans casse (Windows : ``Scene.json`` = ``scene.json``)."""
+    return document_id.casefold() if document_id else None
+
+
 class MechanicsRenameService:
     """Liste et renomme une mécanique dans les dialogues de ``Assets/Dialogue``.
 
@@ -522,6 +530,7 @@ class MechanicsRenameService:
         return resolution.value
 
     def _document_ids(self, scope: RenameScope, document_id: Optional[str]) -> List[str]:
+        """Ids de la portée : le seul ``document_id``, ou tous les dialogues du dossier."""
         if scope == "document":
             return [document_id] if document_id else []
         if not self._base_dir.exists():
@@ -556,9 +565,10 @@ class MechanicsRenameService:
         Returns:
             Un élément par document qui a au moins une occurrence, par id.
         """
+        excluded = _excluded_id(exclude_document_id)
         listed: List[DocumentOccurrences] = []
         for doc_id in self._document_ids(scope, document_id):
-            if doc_id == exclude_document_id:
+            if doc_id.casefold() == excluded:
                 continue
             path = self._base_dir / f"{doc_id}.json"
             if not path.exists() or not self._persistence.can_list(doc_id, current_user, path):
@@ -604,15 +614,24 @@ class MechanicsRenameService:
         Returns:
             ``(document_id, titre, statut, occurrences renommées, nouvelle révision)`` par document.
         """
+        excluded = _excluded_id(exclude_document_id)
         results: List[Tuple[str, str, RenameStatus, int, Optional[int]]] = []
         for doc_id in sorted(revisions):
-            if doc_id == exclude_document_id:
+            if doc_id.casefold() == excluded:
                 continue
             path = self._base_dir / f"{doc_id}.json"
             if not path.exists() or not self._persistence.can_list(doc_id, current_user, path):
                 results.append((doc_id, doc_id, "missing", 0, None))
                 continue
-            persisted = self._persistence.read_document(self._base_dir, doc_id, current_user)
+            try:
+                persisted = self._persistence.read_document(self._base_dir, doc_id, current_user)
+            except DialogueAccessDeniedError:
+                results.append((doc_id, doc_id, "forbidden", 0, None))
+                continue
+            except (ValueError, OSError):
+                logger.warning("Renommage : dialogue %s illisible, non modifié", doc_id, exc_info=True)
+                results.append((doc_id, doc_id, "missing", 0, None))
+                continue
             title = document_title(persisted.document, doc_id)
             if not persisted.capabilities.can_edit:
                 results.append((doc_id, title, "forbidden", 0, None))

@@ -14,6 +14,7 @@ import { normalizeTestBars } from '../../../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 import { buildSavePayload } from '../../../store/slices/persistenceSlice'
 import { traitCatalogResource } from '../../../hooks/useTraitCatalog'
+import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import { applyMechanicRename, previewMechanicRename } from '../../../api/mechanicsRename'
 
 vi.mock('../../../api/graph', () => ({
@@ -26,6 +27,9 @@ vi.mock('../../../api/traitCatalog', () => ({
       { label: 'Loyale', aliases: ['Loyal'], axis: 'Loyale_Traîtresse', sphere: 'Caractère', pole: 'positive' },
     ],
   }),
+}))
+vi.mock('../../../api/flags', () => ({
+  listFlags: vi.fn().mockResolvedValue({ flags: [{ id: 'CADRAN_EMPORTE' }] }),
 }))
 vi.mock('../../../api/mechanicsRename', () => ({
   previewMechanicRename: vi.fn(),
@@ -82,6 +86,7 @@ function openWindow(prefill: { kind: 'trait'; from: string } | null = { kind: 't
 describe('RenameMechanicWindow (story 20.19 lot B)', () => {
   beforeAll(async () => {
     await traitCatalogResource.ensureLoaded()
+    await flagCatalogResource.ensureLoaded()
   })
   beforeEach(() => {
     load()
@@ -198,6 +203,35 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     fireEvent.keyDown(screen.getByTestId('rename-mechanic-to'), { key: 'Escape' })
     expect(screen.queryByTestId('rename-mechanic-window')).toBeNull()
     expect(useRenameMechanicStore.getState().open).toBe(false)
+  })
+
+  it('ouvreur disparu à la fermeture : le focus va à « Actions ▾ », pas à la page', async () => {
+    render(
+      <>
+        <button type="button" data-testid="btn-actions-dropdown">
+          Actions
+        </button>
+        <RenameMechanicHost allowed />
+      </>,
+    )
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    act(() => useRenameMechanicStore.getState().openRename(null))
+    opener.remove()
+    fireEvent.keyDown(screen.getByTestId('rename-mechanic-to'), { key: 'Escape' })
+    await waitFor(() => expect(screen.getByTestId('btn-actions-dropdown')).toHaveFocus())
+  })
+
+  it('cible de flag refusée : message du renommage, sans les flags du dialogue', () => {
+    openWindow(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Flag' }))
+    const to = screen.getByTestId('rename-mechanic-to')
+    fireEvent.change(to, { target: { value: 'ZZZ_INCONNU' } })
+    fireEvent.blur(to)
+    const alert = within(windowEl()).getByRole('alert')
+    expect(alert).toHaveTextContent("« ZZZ_INCONNU » n'est pas au catalogue des flags : renommage refusé.")
+    expect(alert).not.toHaveTextContent('flags du dialogue')
   })
 
   it('non autorisée (invité, lecture seule, téléphone) : rien ne s’ouvre', () => {

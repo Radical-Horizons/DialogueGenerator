@@ -34,6 +34,7 @@ import { getErrorMessage } from '../../../types/errors'
 import {
   resolveCatalogId,
   resolveFlag,
+  renameTargetRefusalMessage,
   resolveTrait,
   traitDatalistOptions,
   type CatalogResolution,
@@ -85,13 +86,26 @@ const applyStyle = (disabled: boolean): CSSProperties => ({
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
+const monoNumber: CSSProperties = { fontFamily: redesignFont.mono, fontSize: '11px' }
+
+/** Nombre en mono (aucun chiffre en sans-serif). */
+const Num = ({ value }: { value: number }) => <span style={monoNumber}>{value}</span>
+
 /** « Réplique « … » · réponse 2 · trait requis » */
-function occurrenceLabel(occurrence: MechanicOccurrence): string {
-  if (occurrence.field === 'declaration') return FIELD_LABELS.declaration
-  const parts = [`Réplique « ${occurrence.excerpt || occurrence.node_id} »`]
-  if (occurrence.choice_index !== null) parts.push(`réponse ${occurrence.choice_index + 1}`)
-  parts.push(FIELD_LABELS[occurrence.field])
-  return parts.join(' · ')
+function OccurrenceLabel({ occurrence }: { occurrence: MechanicOccurrence }) {
+  if (occurrence.field === 'declaration') return <>{FIELD_LABELS.declaration}</>
+  return (
+    <>
+      Réplique « {occurrence.excerpt || occurrence.node_id} »
+      {occurrence.choice_index !== null && (
+        <>
+          {' · réponse '}
+          <Num value={occurrence.choice_index + 1} />
+        </>
+      )}
+      {` · ${FIELD_LABELS[occurrence.field]}`}
+    </>
+  )
 }
 
 interface Group {
@@ -125,12 +139,34 @@ function useTargetResolution(kind: MechanicKind, raw: string) {
   return { resolution, options, loading, unavailable: !loading && (status === 'error' || empty) }
 }
 
+/**
+ * Repli du focus à la fermeture quand l'ouvreur a disparu (popover, menu « Actions ▾ ») : la carte
+ * sélectionnée, sinon « Actions ▾ », sinon le premier contrôle de l'en-tête de la scène.
+ */
+function focusSceneFallback(): void {
+  const active = document.activeElement
+  if (active && active !== document.body) return
+  const selected = useGraphStore.getState().selectedNodeId
+  const candidates = [
+    selected ? document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(selected)}"]`) : null,
+    document.querySelector<HTMLElement>('[data-testid="btn-actions-dropdown"]'),
+    document.querySelector<HTMLElement>('[data-testid="scene-header"] a, [data-testid="scene-header"] button'),
+  ]
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    candidate.focus()
+    if (document.activeElement === candidate) return
+  }
+}
+
 export function RenameMechanicWindow() {
   const prefill = useRenameMechanicStore((state) => state.prefill)
   const trigger = useRenameMechanicStore((state) => state.trigger)
   const close = useRenameMechanicStore((state) => state.close)
   const triggerRef = useRef<HTMLElement>(trigger)
   const fieldId = useId()
+  // Après le retour du focus sur l'ouvreur (`SceneWindowFocus`) : il n'a lieu que s'il est encore là.
+  useEffect(() => () => queueMicrotask(focusSceneFallback), [])
 
   const documentId = useGraphStore((state) => state.documentId)
   const documentTitle = useGraphStore((state) => {
@@ -309,7 +345,7 @@ export function RenameMechanicWindow() {
           </datalist>
         </label>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: redesignSpacing.xs }}>
           <label style={rowStyle}>
             <span style={rowLabel}>VERS</span>
             <input
@@ -339,11 +375,12 @@ export function RenameMechanicWindow() {
               kind={kind}
               value={to.trim()}
               suggestion={refused.suggestion}
+              message={renameTargetRefusalMessage(kind, to)}
               onAccept={(value) => {
                 setTo(value)
                 setToSettled(false)
               }}
-              style={{ marginLeft: 120 + redesignSpacing.sm }}
+              style={{ paddingLeft: (rowLabel.width as number) + redesignSpacing.sm }}
             />
           )}
         </div>
@@ -375,7 +412,7 @@ export function RenameMechanicWindow() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: redesignSpacing.md, maxHeight: 260, overflowY: 'auto' }}>
             {groups.map((group) => (
               <div key={group.id} data-testid="rename-mechanic-group">
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: redesignSpacing.sm, marginBottom: 5 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: redesignSpacing.sm, marginBottom: redesignSpacing.xs }}>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: redesignText.strong }}>{group.title}</span>
                   <span style={{ ...monoLabel, color: redesignText.label }}>
                     {group.occurrences.length}
@@ -385,10 +422,10 @@ export function RenameMechanicWindow() {
                     <span style={{ fontSize: '12px', color: redesignState.pending }}>lecture seule — non modifiée</span>
                   )}
                 </div>
-                <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <ul style={{ margin: 0, paddingLeft: redesignSpacing.lg, display: 'flex', flexDirection: 'column', gap: redesignSpacing.xs }}>
                   {group.occurrences.map((occurrence) => (
                     <li key={occurrence.path} style={{ fontSize: '12.5px', color: redesignText.body }}>
-                      {occurrenceLabel(occurrence)}{' '}
+                      <OccurrenceLabel occurrence={occurrence} />{' '}
                       <span style={{ fontFamily: redesignFont.mono, fontSize: '11px', color: redesignText.secondary }}>
                         {occurrence.value}
                       </span>
@@ -433,9 +470,10 @@ function RenameSummary({
   const conflicts = titles('conflict')
   const missing = titles('missing')
   return (
-    <div data-testid="rename-mechanic-summary" role="status" style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: '12.5px' }}>
+    <div data-testid="rename-mechanic-summary" role="status" style={{ display: 'flex', flexDirection: 'column', gap: redesignSpacing.xs, fontSize: '12.5px' }}>
       <span style={{ color: redesignState.ok }}>
-        {plural(count, 'occurrence renommée', 'occurrences renommées')} en « {target} » dans {plural(scenes, 'scène', 'scènes')}.
+        <Num value={count} /> {count === 1 ? 'occurrence renommée' : 'occurrences renommées'} en « {target} » dans{' '}
+        <Num value={scenes} /> {scenes === 1 ? 'scène' : 'scènes'}.
         {summary.local > 0 ? ' CTRL+Z annule le renommage dans la scène ouverte.' : ''}
       </span>
       {forbidden.length > 0 && <span style={{ color: redesignState.pending }}>Lecture seule, non modifiée : {forbidden.join(', ')}.</span>}

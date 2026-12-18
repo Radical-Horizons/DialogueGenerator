@@ -48,7 +48,8 @@ export type ChoiceMechanicsField =
   | 'choiceEffects'
 
 /** Champs d'une réplique qu'écrit le popover « Mécaniques de la réplique » (story 20.9 lot B). */
-export type NodeMechanicsField = 'visibilityConditions' | 'consequences'
+/** `test` : test porté par la réplique elle-même (ancien format), écrit par le renommage (20.19 lot B). */
+export type NodeMechanicsField = 'visibilityConditions' | 'consequences' | 'test'
 
 /** Format Unity d'un flag posé : majuscules, chiffres et soulignés, une lettre en tête. */
 export const UNITY_FLAG_PATTERN = /^[A-Z][A-Z0-9_]*$/
@@ -253,6 +254,7 @@ export interface GraphState {
    * rafale sur un champ = une étape d'undo. `visibilityConditions` : bloc sans condition retiré.
    * `consequences` : la valeur est le flag posé ; vide, `consequences` est retiré ; sinon seul un
    * flag au format Unity (`UNITY_FLAG_PATTERN`) s'écrit, la `description` existante est gardée.
+   * `test` : chaîne du test de la réplique (vide : retiré), sans toucher aux issues.
    * Faux si rien ne change ou si le flag est refusé.
    */
   updateNodeMechanics: (nodeId: string, field: NodeMechanicsField, value: unknown) => boolean

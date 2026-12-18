@@ -5,7 +5,8 @@
  * comprises, en **une** étape d'undo (déclarations de flags comprises, `runAsSingleUndoStep`).
  * Occurrences et valeurs renommées viennent du miroir `utils/mechanicsOccurrences.ts`, sur le
  * document que l'enregistrement enverrait (`buildSavePayload`) ; chaque champ s'écrit par l'action
- * du store qui l'écrit déjà (popover des mécaniques), aucune nouvelle voie d'écriture du graphe.
+ * du store qui écrit les mécaniques (`updateChoiceMechanics`, `updateNodeMechanics`, test de la
+ * réplique compris), aucune nouvelle voie d'écriture du graphe.
  */
 import type { GraphState } from '../types/graphState'
 import { buildSavePayload } from '../slices/persistenceSlice'
@@ -16,6 +17,7 @@ import {
   type MechanicOccurrence,
 } from '../../utils/mechanicsOccurrences'
 import { parseBindingsFromDocument } from '../../utils/dialogueFlagBindings'
+import { choiceKeyOf } from '../../utils/stableChoiceId'
 
 type Json = Record<string, unknown>
 
@@ -48,7 +50,11 @@ const CHOICE_FIELD = {
 /**
  * Renomme `source` en `target` (déjà canonique) dans la scène ouverte, en une étape d'undo.
  *
- * @returns Nombre d'occurrences renommées (0 : rien n'a changé, aucune étape).
+ * La réponse se retrouve par son index dans le store (`choiceKeyOf`) : la clé du document
+ * enregistré (`choice_<nœud>_<i>` pour une réponse sans `choiceId`) n'est pas celle du store.
+ *
+ * @returns Nombre d'occurrences renommées : seules comptent celles dont l'écriture a pris (0 : rien
+ * n'a changé).
  */
 export function renameMechanicInStore(
   get: () => GraphState,
@@ -61,42 +67,46 @@ export function renameMechanicInStore(
   if (occurrences.length === 0) return 0
   const renamed = renameMechanicInDocument(document, kind, source, target).document
 
-  const done = new Set<string>()
+  const written = new Map<string, boolean>()
+  const keyOf = (occurrence: MechanicOccurrence): string =>
+    occurrence.field === 'declaration'
+      ? 'declaration'
+      : `${occurrence.node_id}|${occurrence.choice_index ?? ''}|${occurrence.field}`
+
+  const write = (occurrence: MechanicOccurrence): boolean => {
+    if (occurrence.field === 'declaration') {
+      get().setDialogueFlagBindings(parseBindingsFromDocument(renamed))
+      return true
+    }
+    const nodeId = occurrence.node_id
+    const node = nodeId ? at(renamed, occurrence.path, 2) : undefined
+    const storeNode = nodeId ? get().nodes.find((candidate) => candidate.id === nodeId) : undefined
+    if (!nodeId || !node || !storeNode) return false
+    if (occurrence.choice_index !== null) {
+      const field = CHOICE_FIELD[occurrence.field as keyof typeof CHOICE_FIELD]
+      const storeChoices = (storeNode.data as { choices?: unknown[] }).choices ?? []
+      const choice = at(renamed, occurrence.path, 4)
+      if (!field || !choice || occurrence.choice_index >= storeChoices.length) return false
+      const choiceKey = choiceKeyOf(storeChoices[occurrence.choice_index], occurrence.choice_index)
+      return get().updateChoiceMechanics(nodeId, choiceKey, field, choice[field])
+    }
+    if (occurrence.field === 'condition') {
+      return get().updateNodeMechanics(nodeId, 'visibilityConditions', node.visibilityConditions)
+    }
+    if (occurrence.field === 'pose') {
+      return get().updateNodeMechanics(nodeId, 'consequences', (node.consequences as Json | undefined)?.flag)
+    }
+    if (occurrence.field === 'test') return get().updateNodeMechanics(nodeId, 'test', node.test)
+    return false
+  }
+
   get().endFieldEditBurst()
   get().runAsSingleUndoStep(() => {
     for (const occurrence of occurrences) {
-      const nodeId = occurrence.node_id
-      if (occurrence.field === 'declaration') {
-        if (done.has('declaration')) continue
-        done.add('declaration')
-        get().setDialogueFlagBindings(parseBindingsFromDocument(renamed))
-        continue
-      }
-      if (!nodeId) continue
-      const node = at(renamed, occurrence.path, 2)
-      if (!node) continue
-      if (occurrence.choice_key !== null) {
-        const field = CHOICE_FIELD[occurrence.field as keyof typeof CHOICE_FIELD]
-        const key = `${nodeId}|${occurrence.choice_key}|${field}`
-        if (!field || done.has(key)) continue
-        done.add(key)
-        const choice = at(renamed, occurrence.path, 4)
-        if (choice) get().updateChoiceMechanics(nodeId, occurrence.choice_key, field, choice[field])
-        continue
-      }
-      const key = `${nodeId}|${occurrence.field}`
-      if (done.has(key)) continue
-      done.add(key)
-      if (occurrence.field === 'condition') {
-        get().updateNodeMechanics(nodeId, 'visibilityConditions', node.visibilityConditions)
-      } else if (occurrence.field === 'pose') {
-        get().updateNodeMechanics(nodeId, 'consequences', (node.consequences as Json | undefined)?.flag)
-      } else if (occurrence.field === 'test') {
-        const graphNode = get().nodes.find((candidate) => candidate.id === nodeId)
-        if (graphNode) get().updateNode(nodeId, { data: { ...graphNode.data, test: node.test } })
-      }
+      const key = keyOf(occurrence)
+      if (!written.has(key)) written.set(key, write(occurrence))
     }
   })
   get().endFieldEditBurst()
-  return occurrences.length
+  return occurrences.filter((occurrence) => written.get(keyOf(occurrence)) === true).length
 }

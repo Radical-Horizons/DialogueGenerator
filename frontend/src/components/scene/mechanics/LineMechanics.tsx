@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { redesignFont, redesignHairline, redesignRadius, redesignState, redesignText } from '../../../theme/redesignTokens'
-import { outOfCatalogTitle, resolveFlag } from '../../../utils/mechanicsCatalog'
+import { isKnownFlag, outOfCatalogTitle } from '../../../utils/mechanicsCatalog'
 import { LINE_ENTRY_ALWAYS, LINE_MECHANICS_ANCHOR } from './lineMechanicsModel'
 import type { LineMechanicsControls } from './useLineMechanics'
 import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
@@ -64,11 +64,11 @@ export function LineMechanicsFooter({
     flag.trim() !== '' &&
     status === 'ready' &&
     flags.length > 0 &&
-    !resolveFlag(
+    !isKnownFlag(
       flag,
       flags.map((item) => item.id),
       declared.map((item) => item.flagId),
-    ).known
+    )
   const poseLabel = `POSE : ${flag || 'aucun flag'}${flagOutside ? ` — ${outOfCatalogTitle('flag')}` : ''}`
   return (
     <dl

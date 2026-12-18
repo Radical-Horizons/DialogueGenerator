@@ -3,7 +3,7 @@ title: 'Mécanique tirée des catalogues (20.19)'
 type: feature
 ticket: '19'
 created: '2026-12-18'
-status: in-progress
+status: built
 baseline_revision: '9b8a68a37831de4ce341ecc426173b15c6039b78'
 route: full
 route_source: auto
@@ -124,6 +124,7 @@ context:
 - 2026-12-18, lot B : **scène ouverte** — renommée par `store/utils/renameMechanic.ts` (`renameMechanicInStore`) via les actions existantes (`updateChoiceMechanics`, `updateNodeMechanics`, `updateNode` pour le test d'un nœud, `setDialogueFlagBindings`) dans un seul `runAsSingleUndoStep`, encadré de `endFieldEditBurst` (une frappe qui suit ouvre sa propre étape). Le snapshot d'undo ne porte `dialogueFlagBindings` que si l'étape les a changées (`GraphSnapshot.dialogueFlagBindings?`) : une étape ordinaire ne revient pas sur le panneau des flags.
 - 2026-12-18, lot B : **entrées** — « Actions ▾ » publie déjà ses commandes dans la palette en scène : une seule description (`rename-mechanic`) donne le menu et la palette. Droit d'ouvrir posé par `SceneShell` (`lotDrawerAllowed` : ni invité, ni lecture seule, ni téléphone, scène chargée) dans `store/renameMechanicStore.ts`. Lien « Renommer… » dans `CatalogRefusal` pour une valeur présente de type trait, compétence ou flag (jamais caractéristique ni saisie refusée).
 - 2026-12-18, lot B : **points mineurs du lot A** — POSE hors catalogue marqué dans le pied technique (`data-out-of-catalog`, filet pointillé, titre « hors catalogue des flags », libellé inchangé ; flag déclaré par le dialogue = connu). ÉCHAP pendant le chargement d'un catalogue lent : déjà sans écriture (le popover fermé emporte son brouillon), prouvé par `TextCardNode.escapeWhileCatalogLoading.test.tsx` ; aucun correctif nécessaire.
+- 2026-12-18, lot B (revue) : **test d'une réplique** — `updateNode` passe par `updateDialogueNodeInDocumentSoT`, qui ignore `data.test` : la compétence d'un test porté par la réplique n'était jamais renommée. `NodeMechanicsField` accepte `'test'` (`normalizeNodeMechanicValue` : chaîne nettoyée, vide = retiré) et le renommage l'écrit par `updateNodeMechanics`. Réponse du store retrouvée par `choice_index` (une réponse sans `choiceId` n'a pas la même clé dans le document d'enregistrement) ; seules les écritures acceptées comptent. Repli du focus à la fermeture de la fenêtre (`focusSceneFallback` : carte sélectionnée, sinon « Actions ▾ », sinon l'en-tête de scène).
 
 ## Review Triage Log
 
@@ -143,6 +144,22 @@ Lentille quick, itération 0 (2026-12-18).
 | 10 | « annuler » placé sous le champ, le board `Graphe` (prop `inconnu`) le met en colonne 3 | low | patch | corrigé : `CatalogCancelButton` à la place de « Retirer » |
 | 11 | Suggestion calculée à chaque rendu de chaque puce inconnue | low | patch | corrigé : `isKnownTrait` / `isKnownCatalogId` sans suggestion |
 | 12 | `TextCardNode.test.tsx` « test posé » échoue lancé seul (catalogue non préchargé) | medium | patch | corrigé : `await skillCheckCatalogResource.ensureLoaded()` |
+
+Lot B — lentille quick, itération 0 (2026-12-18), diff depuis `6a0b72fa1`. Avant la revue, la session a déjà corrigé : routes en `asyncio.to_thread` (lecture de toutes les scènes hors de la boucle), dialogue illisible à l'application ⇒ `missing` au lieu d'une 500.
+
+| # | Constat | Verdict | Catégorie | Suite |
+|---|---|---|---|---|
+| B1 | `renameMechanicInStore` cherche la réponse par la clé du document d'enregistrement (`choice_<id>_<i>` posé par `graphToDocument`) alors que le store garde `__idx_<i>` pour une réponse sans `choiceId` : trait, test, condition, effet non renommés | medium | patch | vérifié (`documentToGraph.ts` l. 272, `choiceKeyOf`) ; résoudre la réponse du store par `choice_index` |
+| B2 | Le compte rendu « n occurrences renommées » compte aussi les écritures refusées par l'action du store | low | patch | compter les seules occurrences dont l'écriture a réussi |
+| B3 | Branche « test d'un nœud » (`updateNode`) sans test | low | patch | test ajouté |
+| B4 | Exclusion de la scène ouverte par égalité exacte d'id | maybe-false | patch | ids venus du même listing ; si la casse différait, la scène serait renommée deux fois sans dommage (409 adopté) ; comparaison sans casse (Windows), correction directe |
+| B5 | Renommer un flag vers un flag du catalogue d'un autre type (bool → compteur) garde atomes et déclaration de l'ancien type | low | reject | geste rare (on renomme une faute vers le flag voulu, de même type) ; les validateurs du brouillon et l'export strict le signalent déjà ; le refuser ajouterait une branche et un code d'erreur |
+| B6 | `LineMechanicsFooter` appelle `resolveFlag` (suggestion comprise) à chaque rendu de chaque carte technique | low | patch | test connu/inconnu sans suggestion, comme `isKnownCatalogId` |
+| B7 | Fenêtre fermée : le focus tombe sur `<body>` quand l'ouvreur (popover, menu) a disparu, contrairement au commentaire du store | medium | patch | repli de focus sur un élément stable de la scène |
+| B8 | Refus de « Vers » (flag) : le message cite « les flags du dialogue », qui ne sont pas une cible admise | low | patch | message propre à la cible du renommage |
+| B9 | Espacements hors échelle (3, 18, 120 + 9) et chiffres en sans-serif dans la fenêtre | low | patch | échelle 5/9/14/20/34, chiffres en mono |
+| B10 | Docstrings et annotations manquantes (règle `python.md`) | low | patch | ajoutées |
+| B11 | `get_flag_catalog_service` recopié ; CSV des catalogues lus sur la boucle | low | patch | réutiliser le fournisseur existant ; catalogue chargé dans le même `to_thread` |
 
 ## Design Notes
 

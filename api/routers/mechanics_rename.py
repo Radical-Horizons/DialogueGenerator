@@ -9,6 +9,7 @@ Invité : 403. Cible hors catalogue, valeur vide ou déjà égale à la cible : 
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 from typing import Annotated, List
@@ -25,6 +26,7 @@ from api.dependencies import (
 )
 from api.exceptions import ValidationException
 from api.routers.auth import get_current_user
+from api.routers.mechanics_flags import get_flag_catalog_service
 from api.schemas.mechanics_rename import (
     MechanicOccurrenceSchema,
     MechanicRenameApplyRequest,
@@ -60,11 +62,6 @@ router = APIRouter(
 )
 
 
-def get_flag_catalog_service() -> FlagCatalogService:
-    """Catalogue des flags (`FlagCatalog.csv`)."""
-    return FlagCatalogService()
-
-
 def _non_guest(current_user: Annotated[dict[str, object], Depends(get_current_user)]) -> dict[str, object]:
     """Refuse l'invité (403) : renommer écrit des documents."""
     return require_non_guest(current_user)
@@ -76,6 +73,7 @@ def _catalog(
     skills: SkillCatalogService,
     flags: FlagCatalogService,
 ) -> List[CatalogName]:
+    """Noms du catalogue du type (lecture des CSV : à appeler hors de la boucle)."""
     if kind == "trait":
         return trait_catalog_names(traits.load_traits())
     if kind == "skill":
@@ -84,6 +82,7 @@ def _catalog(
 
 
 def _safe_id(document_id: str | None, request_id: str) -> str | None:
+    """Identifiant validé (``None`` s'il est absent ou vide), sinon 422."""
     if document_id is None:
         return None
     try:
@@ -101,6 +100,7 @@ def _service(
     persistence_service: DocumentPersistenceService,
     request_id: str,
 ) -> MechanicsRenameService:
+    """Service de renommage sur le dossier des dialogues Unity, sinon 422 (chemin absent)."""
     unity_path = config_service.get_unity_dialogues_path()
     if not unity_path:
         raise ValidationException(
@@ -151,9 +151,11 @@ async def preview_mechanic_rename(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> MechanicRenamePreviewResponse:
     """Occurrences de la mécanique dans les documents listables de la portée ; aucune écriture."""
-    target = _target(body, _catalog(body.kind, traits, skills, flags), request_id)
+    catalog = await asyncio.to_thread(_catalog, body.kind, traits, skills, flags)
+    target = _target(body, catalog, request_id)
     service = _service(config_service, persistence_service, request_id)
-    documents = service.preview(
+    documents = await asyncio.to_thread(
+        service.preview,
         body.kind,
         body.source,
         target,
@@ -198,14 +200,16 @@ async def apply_mechanic_rename(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> MechanicRenameApplyResponse:
     """Écrit le renommage dans chaque document modifiable de l'aperçu, à sa révision."""
-    target = _target(body, _catalog(body.kind, traits, skills, flags), request_id)
+    catalog = await asyncio.to_thread(_catalog, body.kind, traits, skills, flags)
+    target = _target(body, catalog, request_id)
     service = _service(config_service, persistence_service, request_id)
-    revisions = {}
+    revisions: dict[str, int] = {}
     for document_id, revision in body.revisions.items():
         safe = _safe_id(document_id, request_id)
         if safe:
             revisions[safe] = revision
-    rows = service.apply(
+    rows = await asyncio.to_thread(
+        service.apply,
         body.kind,
         body.source,
         target,

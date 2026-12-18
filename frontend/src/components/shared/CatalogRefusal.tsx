@@ -61,6 +61,7 @@ export function CatalogRefusal({
   onAccept,
   onCancel,
   readOnly = false,
+  message,
   id,
   style,
 }: {
@@ -74,6 +75,8 @@ export function CatalogRefusal({
   /** « annuler » : absent pour une valeur présente (rien à annuler). */
   onCancel?: () => void
   readOnly?: boolean
+  /** Raison propre à l'appelant (fenêtre de renommage), à la place du message de saisie. */
+  message?: string
   id?: string
   style?: CSSProperties
 }) {
@@ -87,7 +90,7 @@ export function CatalogRefusal({
         role={present ? undefined : 'alert'}
         style={{ ...lineStyle, color: present ? redesignState.pending : redesignState.error }}
       >
-        {present ? catalogPresentUnknownMessage(kind, value) : catalogRefusalMessage(kind, value)}
+        {message ?? (present ? catalogPresentUnknownMessage(kind, value) : catalogRefusalMessage(kind, value))}
       </span>
       {(suggestion || onCancel) && (
         <span style={{ ...lineStyle, color: redesignText.secondary }}>

@@ -50,8 +50,10 @@ const DOCUMENT = {
   ],
 }
 
-function load() {
-  const document = JSON.parse(JSON.stringify(DOCUMENT)) as Record<string, unknown>
+function load(edit?: (document: typeof DOCUMENT) => void) {
+  const copy = JSON.parse(JSON.stringify(DOCUMENT)) as typeof DOCUMENT
+  edit?.(copy)
+  const document = copy as unknown as Record<string, unknown>
   const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
   const projected = documentToGraph(document, layout as never)
   const { nodes, edges } = normalizeTestBars(projected.nodes, projected.edges, layout as never)
@@ -131,6 +133,30 @@ describe('graphStore — renommer une mécanique (story 20.19 lot B)', () => {
     state().upsertDialogueFlagBinding({ flagId: 'NOUVEAU', type: 'bool', initialValue: false })
     state().undo()
     expect(state().dialogueFlagBindings.map((flag) => flag.flagId)).toContain('NOUVEAU')
+  })
+
+  it('réponse sans choiceId : retrouvée par son index dans le store, renommée', () => {
+    load((document) => {
+      for (const choice of document.nodes[0].choices!) delete (choice as { choiceId?: string }).choiceId
+    })
+    expect(renameMechanicInStore(state, 'trait', 'Empatique', 'Empathique')).toBe(2)
+    const [c0, c1] = saved().nodes[0].choices!
+    expect(c0.traitRequirements![0].trait).toBe('Empathique')
+    expect(c1.traitRequirements![0].trait).toBe('Empathique')
+    expect(state().undoStack).toHaveLength(1)
+  })
+
+  it('test d’une réplique : la compétence change dans la même étape que celle des réponses', () => {
+    load((document) => {
+      Object.assign(document.nodes[1], { test: 'Force+Rhetorik:5' })
+    })
+    const before = JSON.stringify(saved())
+    expect(renameMechanicInStore(state, 'skill', 'Rhetorik', 'Rhetorique')).toBe(2)
+    expect((saved().nodes[1] as { test?: string }).test).toBe('Force+Rhetorique:5')
+    expect(saved().nodes[0].choices![0].test).toBe('Raison+Rhetorique:8')
+    expect(state().undoStack).toHaveLength(1)
+    state().undo()
+    expect(JSON.stringify(saved())).toBe(before)
   })
 
   it('rien à renommer : aucune étape', () => {
