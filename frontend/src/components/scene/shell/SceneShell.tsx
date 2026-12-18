@@ -63,6 +63,9 @@ import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
 import { DiscussionDrawer } from '../discussion/DiscussionDrawer'
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
+import { VersionsDrawer } from '../versions/VersionsDrawer'
+import { VERSIONS_LABELS } from '../versions/versionsLabels'
+import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import { useAskStore } from '../../../store/askStore'
 import { sceneAskScreen } from '../../../utils/askScreens'
 import { DISCUSSION_LABELS } from '../discussion/discussionLabels'
@@ -305,6 +308,7 @@ export function SceneShell() {
       setContextOpen(false)
       useDiscussionStore.getState().close()
       useAskStore.getState().close()
+      useVersionsDrawerStore.getState().close()
     }
     useSceneLotStore.getState().toggleDrawer()
   }, [])
@@ -366,6 +370,7 @@ export function SceneShell() {
           if (event.repeat) return
           setContextOpen(false)
           useSceneLotStore.getState().closeDrawer()
+          useVersionsDrawerStore.getState().close()
           useSceneStatusPopoverStore.getState().toggle('shortcuts')
         },
         description: 'Afficher les raccourcis',
@@ -450,6 +455,7 @@ export function SceneShell() {
     useSceneLotStore.getState().closeDrawer()
     useDiscussionStore.getState().close()
     useAskStore.getState().close()
+    useVersionsDrawerStore.getState().close()
     setContextOpen((open) => !open)
   }, [])
   const closeContext = useCallback(() => setContextOpen(false), [])
@@ -472,7 +478,9 @@ export function SceneShell() {
   const contextDrawerAllowed = !sceneReadOnly && !layout.compact && canOpenScene && storeHoldsScene
   // « Demander » (20.22) l'emporte dans le même rendu : le tiroir qui part ne retire pas son `inert`.
   const askOpen = useAskStore((s) => s.isOpen)
-  const contextDrawerShown = contextOpen && contextDrawerAllowed && !askOpen
+  // Versions (20.17) aussi : son ouvreur est un store, il ne peut pas fermer cet état local.
+  const versionsOpen = useVersionsDrawerStore((s) => s.nodeId !== null)
+  const contextDrawerShown = contextOpen && contextDrawerAllowed && !askOpen && !versionsOpen
   // Fermé pour de bon dès qu'il ne peut plus s'afficher : il ne revient pas seul plus tard.
   useEffect(() => {
     if (!contextDrawerAllowed) setContextOpen(false)
@@ -482,6 +490,7 @@ export function SceneShell() {
     useSceneLotStore.getState().closeDrawer()
     useSceneLotStore.getState().closeReview()
     useDiscussionStore.getState().close()
+    useVersionsDrawerStore.getState().close()
   }, [sceneId])
 
   const lotDrawerAllowed = contextDrawerAllowed && !isGuest
@@ -524,6 +533,21 @@ export function SceneShell() {
     if (contextOpen || lotDrawerOpen || discussionOpen) useAskStore.getState().close()
   }, [contextOpen, lotDrawerOpen, discussionOpen])
 
+  // Versions (story 20.17) : mêmes droits que la Discussion (invité et lecteur lisent).
+  const versionsAllowed = discussionAllowed
+  useEffect(() => {
+    useVersionsDrawerStore.getState().setDrawerAllowed(versionsAllowed)
+  }, [versionsAllowed])
+  useEffect(() => () => useVersionsDrawerStore.getState().setDrawerAllowed(false), [])
+  const versionsShown = versionsOpen && versionsAllowed
+  const closeVersions = useCallback(() => useVersionsDrawerStore.getState().close(), [])
+  useEffect(() => {
+    if (versionsOpen) setContextOpen(false)
+  }, [versionsOpen])
+  useEffect(() => {
+    if (contextOpen || lotDrawerOpen || discussionOpen || askOpen) useVersionsDrawerStore.getState().close()
+  }, [contextOpen, lotDrawerOpen, discussionOpen, askOpen])
+
   // Revue en série (20.12 lot C) : mêmes droits que le tiroir (ni invité, ni lecture seule, ni téléphone).
   const reviewOpen = useSceneLotStore((s) => s.reviewOpen)
   const reviewShown = reviewOpen && lotDrawerAllowed && storeHoldsScene
@@ -545,6 +569,7 @@ export function SceneShell() {
     setContextOpen(false)
     useDiscussionStore.getState().close()
     useAskStore.getState().close()
+    useVersionsDrawerStore.getState().close()
     useSceneLotStore.getState().openDrawer()
   }, [])
 
@@ -645,10 +670,22 @@ export function SceneShell() {
                   },
                 ]
               : []),
+            ...(versionsAllowed && whyTarget
+              ? [
+                  {
+                    id: 'scene.versions',
+                    label: `${VERSIONS_LABELS.paletteCommand} — ${whyTarget.label}`,
+                    run: () => {
+                      setContextOpen(false)
+                      useVersionsDrawerStore.getState().open(whyTarget.nodeId)
+                    },
+                  },
+                ]
+              : []),
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
         : [],
-    [sceneOpen, switchView, toggleFocus, view, sceneLens, discussionAllowed, whyTarget, whyAvailable, discussionAccess],
+    [sceneOpen, switchView, toggleFocus, view, sceneLens, discussionAllowed, whyTarget, whyAvailable, discussionAccess, versionsAllowed],
   )
   const createNewScene = newScene.createNewScene
   const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {
@@ -837,6 +874,7 @@ export function SceneShell() {
         <SceneLotDrawer onClose={closeLot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
       )}
       {discussionShown && <DiscussionDrawer onClose={closeDiscussion} inertRootRef={envelopeRef} />}
+      {versionsShown && <VersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />}
       <AskDrawerHost inertRootRef={envelopeRef} />
       {layout.drawerOpen && (
         <SceneBinderDrawer

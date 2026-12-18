@@ -55,6 +55,7 @@ import {
 import { ScriptResponses } from './ScriptResponses'
 import { NodeDiagnosticMarks } from '../DiagnosticMark'
 import { WhyButton } from '../discussion/WhyButton'
+import { VersionsButton } from '../versions/VersionsButton'
 import { ScriptReviewNotes } from './ScriptReviewNote'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
 
@@ -95,7 +96,7 @@ export function ScriptSpeakerHeader({
   extra?: ReactNode
   /** À droite, avant le titre : « comparer les N côte à côte › ». */
   aside?: ReactNode
-  /** Après le titre : « Pourquoi ? » (story 20.21). */
+  /** Après le titre : « VERSIONS · n » (story 20.17), « Pourquoi ? » (story 20.21). */
   trailing?: ReactNode
 }) {
   return (
@@ -294,7 +295,14 @@ export function ScriptBlock({
           aside={
             unfolded ? <CompareLink count={options.options.length} onCompare={() => setComparing(true)} /> : undefined
           }
-          trailing={inGraph ? <WhyButton nodeId={node.id} /> : undefined}
+          trailing={
+            inGraph ? (
+              <>
+                <VersionsButton nodeId={node.id} />
+                <WhyButton nodeId={node.id} />
+              </>
+            ) : undefined
+          }
           title={
             inGraph ? (
               <DialogueTitleField

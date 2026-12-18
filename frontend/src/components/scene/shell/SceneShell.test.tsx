@@ -28,6 +28,8 @@ import { SceneShell } from './SceneShell'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useAskStore } from '../../../store/askStore'
 import { openAsk } from '../discussion/openAsk'
+import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
+import { useEditJournalStore } from '../../../store/editJournalStore'
 import * as llmUsageAPI from '../../../api/llmUsage'
 import * as aiConversationsAPI from '../../../api/aiConversations'
 import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from './useSceneBinderLayout'
@@ -44,6 +46,11 @@ vi.mock('../../../api/batchValidation', () => ({
   cancelBatchValidateJob: vi.fn(),
 }))
 vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))
+vi.mock('../../../api/editJournal', () => ({
+  getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
+  putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
+  putEditJournalKeepalive: vi.fn().mockResolvedValue(null),
+}))
 // Tiroir Lot (20.12 lot B) : aperçu et lot de la scène, sans réseau.
 vi.mock('../../../api/sceneLots', () => ({
   previewSceneLot: vi.fn().mockReturnValue(new Promise(() => {})),
@@ -1875,6 +1882,87 @@ describe('SceneShell — Discussion (story 20.21)', () => {
     expect(useDiscussionStore.getState().drawerAllowed).toBe(false)
     expect(screen.queryByTestId('why-button')).toBeNull()
     expect(llmUsageAPI.getDialogueCosts).not.toHaveBeenCalled()
+  })
+})
+
+describe('SceneShell — Versions (story 20.17)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useDiscussionStore.getState().reset()
+    useSceneLotStore.getState().closeDrawer()
+    useVersionsDrawerStore.getState().close()
+    useEditJournalStore.getState().reset()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Forgeron', nodes: [{ id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Bonjour.', choices: [] }] },
+    })
+    useEditJournalStore.setState({
+      dialogueId: 'forgeron.json',
+      status: 'ready',
+      canWrite: true,
+      entries: { START: { versions: [{ id: 'v1', at: '2026-12-18T10:00:00Z', by: 'auteur', kind: 'retouchee', text: 'Bonjour.' }] } },
+    })
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    useVersionsDrawerStore.getState().close()
+    useEditJournalStore.getState().reset()
+    vi.clearAllMocks()
+  })
+
+  it('un seul tiroir : Versions ferme le Lot et Demander, eux la ferment ; la scène reste inerte', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    expect(useVersionsDrawerStore.getState().drawerAllowed).toBe(true)
+    act(() => useSceneLotStore.getState().openDrawer())
+    expect(await screen.findByTestId('scene-lot-drawer')).toBeInTheDocument()
+
+    act(() => useVersionsDrawerStore.getState().open('START'))
+    expect(await screen.findByTestId('scene-versions-drawer')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-lot-drawer')).toBeNull()
+    expect(document.querySelector('[inert]')).not.toBeNull()
+
+    act(() => openAsk({ mode: 'gdd', text: 'Qui forge ?', screen: 'scene.script' }, 'writer'))
+    expect(await screen.findByTestId('scene-ask-drawer')).toBeInTheDocument()
+    expect(useVersionsDrawerStore.getState().nodeId).toBeNull()
+    expect(screen.queryByTestId('scene-versions-drawer')).toBeNull()
+
+    act(() => useVersionsDrawerStore.getState().open('START'))
+    expect(await screen.findByTestId('scene-versions-drawer')).toBeInTheDocument()
+    expect(useAskStore.getState().isOpen).toBe(false)
+    act(() => useSceneLotStore.getState().openDrawer())
+    await waitFor(() => expect(useVersionsDrawerStore.getState().nodeId).toBeNull())
+    expect(screen.queryByTestId('scene-versions-drawer')).toBeNull()
+  })
+
+  it('pastille « VERSIONS · n » sur le bloc ; palette « Versions de la réplique »', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    act(() =>
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'START', speaker: 'Grish', title: 'Ouverture', line: 'Bonjour.', choices: [] } }],
+      }),
+    )
+    expect(await screen.findByTestId('versions-button')).toHaveTextContent('VERSIONS · 1')
+    act(() => useGraphStore.setState({ selectedNodeId: 'START' }))
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const option = within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+      .queryAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Versions de la réplique'))
+    expect(option).toBeDefined()
+    fireEvent.click(option as HTMLElement)
+    expect(useVersionsDrawerStore.getState().nodeId).toBe('START')
+  })
+
+  it('téléphone : ni tiroir ni pastille', async () => {
+    viewport.restore()
+    viewport = mockViewportWidth(390)
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    expect(useVersionsDrawerStore.getState().drawerAllowed).toBe(false)
+    expect(screen.queryByTestId('versions-button')).toBeNull()
   })
 })
 

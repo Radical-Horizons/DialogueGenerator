@@ -801,7 +801,7 @@ Codes diagnostic sociaux possibles dans `validationReport` :
 | `reputation_palier_runtime_only` | `RepPalier*` stocké dans `dialogueFlags` |
 
 ### DELETE `/documents/{document_id}`
-Supprime le document et ses fichiers associés (`.meta`, layout).
+Supprime le document et ses fichiers associés (`.meta`, layout, journal d'édition).
 
 **Response:** `204 No Content`
 
@@ -816,6 +816,24 @@ Persiste le layout avec contrôle de révision.
 **Request Body:** `PutLayoutRequest` — `revision`, `layout`.
 
 **Response:** `PutLayoutResponse`
+
+### GET `/documents/{document_id}/journal`
+Charge le journal d'édition du dialogue (story 20.17, architecture A12) : versions, options,
+provenance et notes écartées par réplique. Jamais lu par l'export Unity.
+
+**Response:** `EditJournalGetResponse` — `{ journal: { entries }, revision }` ; journal absent →
+`{ journal: { entries: {} }, revision: 1 }`. Lecture ouverte à qui peut lire le document
+(invité compris). `404` si le document n'existe pas.
+
+### PUT `/documents/{document_id}/journal`
+Enregistre le journal avec son **propre** compteur de révision : ni la révision ni la date de
+modification du document ne bougent.
+
+**Request Body:** `PutEditJournalRequest` — `{ journal, revision }`.
+
+**Response:** `PutEditJournalResponse` — `{ revision }`. `409` avec `{ journal, revision }` du
+serveur si la révision est périmée (le front fusionne par id de version et relance une fois),
+`403` sans droit d'édition, `404` document absent, `413` (`edit_journal_too_large`) au-delà de 2 Mio.
 
 ### POST `/documents/{document_id}/preview`
 Preview scénario avec état simulé (flags, réputation legacy, stats FR94).
@@ -1079,7 +1097,7 @@ Validate and persist document. Optimistic locking via `revision` in body.
 
 ### DELETE `/documents/{document_id}`
 
-Delete document, layout, revision/sequence sidecars, and ownership index entry atomically from the caller's perspective.
+Delete document, layout, edit journal, revision/sequence sidecars, and ownership index entry atomically from the caller's perspective.
 
 **Response:** `204 No Content`
 
@@ -1102,6 +1120,24 @@ Persist layout with optimistic locking.
 **Response:** `PutLayoutResponse` — `{ revision }`
 
 **Errors:** `403` if the caller cannot edit; `409` with current `LayoutGetResponse` if revision stale.
+
+### GET `/documents/{document_id}/journal`
+
+Load the per-dialogue edit journal (story 20.17): versions, reply options, provenance, dismissed review notes. Never read by the Unity export.
+
+**Response:** `EditJournalGetResponse` — `{ journal: { entries }, revision }`; a missing journal returns `{ journal: { entries: {} }, revision: 1 }`.
+
+**Errors:** `403` if the caller cannot read; `404` if the document is missing.
+
+### PUT `/documents/{document_id}/journal`
+
+Persist the journal with its own revision counter; the document revision and modification date never change.
+
+**Request Body:** `PutEditJournalRequest` — `{ journal, revision }`
+
+**Response:** `PutEditJournalResponse` — `{ revision }`
+
+**Errors:** `403` if the caller cannot edit; `404` if the document is missing; `409` with the server `{ journal, revision }` if revision stale; `413` (`edit_journal_too_large`) above 2 MiB.
 
 ### POST `/documents/{document_id}/preview`
 

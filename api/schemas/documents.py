@@ -92,6 +92,43 @@ class PutLayoutResponse(BaseModel):
     revision: int = Field(..., ge=1, description="Numéro de révision après persistance")
 
 
+# --- Journal d'édition (Story 20.17, A12) ---
+
+#: Taille maximale d'un journal d'édition sérialisé (413 au-delà).
+EDIT_JOURNAL_MAX_BYTES = 2 * 1024 * 1024
+
+
+class EditJournalContent(BaseModel):
+    """Contenu du journal : une entrée par réplique (versions, variantes, provenance, notes écartées)."""
+
+    model_config = {"extra": "allow"}
+
+    entries: Dict[str, Dict[str, Any]] = Field(
+        default_factory=dict,
+        description="Entrées par id de nœud : versions, variants, provenance, dismissed",
+    )
+
+
+class EditJournalGetResponse(BaseModel):
+    """Réponse GET /documents/{id}/journal (et corps du 409) : journal + révision propre."""
+
+    journal: Dict[str, Any] = Field(..., description="Journal d'édition ({entries: {...}})")
+    revision: int = Field(..., ge=1, description="Révision du journal (indépendante du document)")
+
+
+class PutEditJournalRequest(BaseModel):
+    """Corps PUT /documents/{id}/journal : journal complet + révision connue du client."""
+
+    journal: EditJournalContent = Field(..., description="Journal d'édition complet")
+    revision: int = Field(..., ge=1, description="Révision du journal côté client")
+
+
+class PutEditJournalResponse(BaseModel):
+    """Réponse PUT /documents/{id}/journal en succès."""
+
+    revision: int = Field(..., ge=1, description="Révision du journal après écriture")
+
+
 # --- Validation références flags (Story 9.5 / FR93) ---
 
 

@@ -375,6 +375,17 @@ class ConfigurationService:
         layouts_path = Path(dialogue_path).parent / "Layouts"
         return layouts_path
 
+    def get_unity_journal_path(self) -> Optional[Path]:
+        """Retourne le dossier des journaux d'édition (``Journal``), frère de ``Dialogue``.
+
+        Le journal (versions, options, provenance, notes écartées) n'est pas du dialogue :
+        il vit à part, comme le layout, et l'export Unity ne le lit jamais.
+        """
+        dialogue_path = self.get_unity_dialogues_path()
+        if not dialogue_path:
+            return None
+        return Path(dialogue_path).parent / "Journal"
+
     def set_unity_dialogues_path(self, new_path_str: Union[str, Path]) -> bool:
         """Sets and saves the new Unity dialogues path after validation.
         

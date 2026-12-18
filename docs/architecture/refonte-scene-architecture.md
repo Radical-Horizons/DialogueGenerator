@@ -208,27 +208,41 @@ la main, notes de relecture ignorées : rien de cela n'est du dialogue Unity, et
 `status`, `regenerationHistory`, `lastGenerationInstructions` vivent déjà dans les nœuds comme métadonnées éditeur).
 
 **Décision.** Un **journal d'édition** par dialogue, artefact distinct comme le layout (ADR-008) :
-`journal/<dialogueId>.json` à côté de `Layouts/`, lu et écrit par `GET/PUT /api/v1/documents/{id}/journal`. Le
+`Journal/<dialogueId>.journal.json` (+ `.journal.meta` pour la révision) à côté de `Layouts/`
+(`ConfigurationService.get_unity_journal_path`), lu et écrit par `GET/PUT /api/v1/documents/{id}/journal`, supprimé
+avec le document. Le
 journal a **son propre compteur `revision`** et son propre 409 (même protocole que le document : révision serveur
 adoptée, une relance) : écrire une version ne fait jamais monter la révision du document, donc ne provoque aucun
 conflit sur le texte.
 
+Forme livrée (20.17, `frontend/src/types/editJournal.ts`) :
+
 ```json
-{ "revision": 12, "entries": {
+{ "journal": { "entries": {
   "node-3836…": {
-    "versions":   [{ "at": "…", "by": "llm|auteur", "kind": "generee|retouchee|regeneree|restauree",
-                     "model": "gpt-6.2-sol", "instruction": "…", "optionRank": 1, "restoredFrom": "…", "text": "…" }],
-    "variants":   [{ "id": "v2", "text": "…", "kept": false }],
-    "provenance": [{ "start": 0, "end": 212, "source": "llm" }],
-    "dismissed":  [{ "rule": "tournure-frequente", "span": "comme une …" }]
-  } } }
+    "versions":   [{ "id": "…", "at": "…", "by": "llm|auteur",
+                     "kind": "originale|generee|retouchee|regeneree|restauree",
+                     "model": "gpt-6.2-sol", "instruction": "…", "optionRank": 1, "optionCount": 4,
+                     "rewrite": true, "restoredFrom": "…", "text": "…" }],
+    "summarized": [{ "at": "…", "text": "…" }],
+    "variants":   { "source": { … }, "options": [ … ], "shown": 0 },
+    "provenance": { "line": "…", "choices": { … }, "durationMs": 1200, "costUsd": 0.01 },
+    "dismissed":  [{ "rule": "quality", "nodeId": "…", "field": "line", "choiceId": null, "span": "comme une …" }]
+  } } },
+  "revision": 12 }
 ```
+
+- `variants` et `provenance` sont l'état de `writeSlotStore` (options `‹ n/N ›`, teinte « généré ») recopié tel quel
+  et rendu à l'ouverture de la scène : la provenance reste celle de la réplique entière, pas par plage (hors périmètre
+  de 20.17). `originale` est le texte d'avant la première version journalisée (réplique écrite avant le journal),
+  ajoutée une seule fois pour que rien ne se perde. Une ancienne `regenerationHistory` du nœud se montre en
+  « Régénérée · TEXTE NON CONSERVÉ », sans diff ni restauration.
 
 - Jamais lu par l'export Unity (aucun changement d'export) ; les champs éditeur déjà présents dans les nœuds y migrent
   à terme, en option.
 - Une version naît à la sortie du champ si le texte a changé, et à chaque génération, régénération et restauration.
 - Plafond : 20 versions par réplique, les plus anciennes résumées (texte seul).
-- Provenance recalculée à chaque frappe : une plage retouchée sort de la provenance « llm ».
+- Restaurer = une étape d'undo et une version « Restaurée » de plus ; aucune version n'est retirée.
 
 ### A13 — Lots : réutiliser les jobs existants
 

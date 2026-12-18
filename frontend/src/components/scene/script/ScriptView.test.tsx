@@ -1757,7 +1757,7 @@ describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21
     expect(manual).toHaveAttribute('aria-disabled', 'true')
     useDiscussionStore.setState({ open: vi.fn() as never })
     fireEvent.click(generated)
-    expect(useDiscussionStore.getState().open).toHaveBeenCalledWith('node-a', 'writer')
+    expect(useDiscussionStore.getState().open).toHaveBeenCalledWith('node-a', 'writer', undefined)
   })
 
   it('sans tiroir possible (téléphone) : absent', async () => {

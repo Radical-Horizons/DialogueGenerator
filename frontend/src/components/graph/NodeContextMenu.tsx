@@ -23,6 +23,8 @@ interface NodeContextMenuProps {
    * devient l'option 1 et une variante s'écrit (story 20.11 lot C).
    */
   onRegenerate?: (nodeId: string) => void
+  /** Scène : « Versions » ouvre le tiroir Versions de la réplique (story 20.17). */
+  onOpenVersions?: (nodeId: string) => void
 }
 
 export function NodeContextMenu({
@@ -34,6 +36,7 @@ export function NodeContextMenu({
   onClose,
   onGenerateFromTestNode,
   onRegenerate,
+  onOpenVersions,
 }: NodeContextMenuProps) {
   const { duplicateNode, setShowDeleteNodeConfirm, setSelectedNode, nodes } = useGraphStore()
   const { getNode } = useReactFlow()
@@ -205,6 +208,39 @@ export function NodeContextMenu({
               }}
             >
               <span>Régénérer</span>
+            </button>
+          )}
+          {onOpenVersions && isDialogueNode && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="node-context-versions"
+              onClick={(e) => {
+                e.stopPropagation()
+                onOpenVersions(id)
+                onClose()
+              }}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                textAlign: 'left',
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: theme.text.primary,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = theme.state.hover.background
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+              }}
+            >
+              <span>Versions</span>
             </button>
           )}
           <button

@@ -30,6 +30,7 @@ import { create } from 'zustand'
 import { useGraphStore } from './graphStore'
 import { useGraphViewStore } from './graphViewStore'
 import { useLLMStore } from './llmStore'
+import { installEditJournalReplies, useEditJournalStore } from './editJournalStore'
 import { buildGenerateNodeRequest } from './slices/generationSlice'
 import { openSceneGeneration } from './slices/sceneSlice'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
@@ -113,6 +114,8 @@ export interface WriteSlotGeneration {
   target: WriteSlotTarget
   /** Consigne envoyée (celle du défaut si l'auteur n'en a pas écrit). */
   instructions: string
+  /** Modèle demandé (`api_identifier`), cité par la version au journal d'édition. */
+  model?: string
   jobId: string | null
   draft: GenerationDraft
   trace: string
@@ -144,6 +147,7 @@ type PersistedJob = Pick<
   | 'dialogueId'
   | 'target'
   | 'instructions'
+  | 'model'
   | 'jobId'
   | 'expectedTokens'
   | 'startedAt'
@@ -194,6 +198,8 @@ export interface ReplyOption extends ReplyContent {
   durationMs: number
   /** Appel LLM qui l'a écrite (suivi d'usage de l'option gardée). */
   callId: string | null
+  /** Modèle qui l'a écrite (journal d'édition, 20.17). */
+  model?: string
   /** Texte reçu, pour la teinte « généré » ; `null` : texte qui n'a pas été généré ici. */
   received: Pick<GeneratedProvenance, 'line' | 'choices'> | null
   /** Texte de la réplique avant « Régénérer » (sa provenance n'a pas été posée par une variante). */
@@ -394,6 +400,13 @@ function receivedOf(content: ReplyContent): Pick<GeneratedProvenance, 'line' | '
   return { line: content.line, choices }
 }
 
+/** Consigne écrite par l'auteur, citée par la version ; rien pour la consigne par défaut. */
+function authorInstruction(instructions: string | undefined): { instruction?: string } {
+  const text = instructions?.trim() ?? ''
+  if (!text || text === GRAPH_DEFAULT_REPLY_INSTRUCTION || text === OPENING_DEFAULT_INSTRUCTION) return {}
+  return { instruction: text }
+}
+
 function provenanceForOption(option: ReplyOption): GeneratedProvenance | null {
   return option.received ? { ...option.received, durationMs: option.durationMs, costUsd: option.costUsd } : null
 }
@@ -568,6 +581,7 @@ function persistedJobOf(generation: WriteSlotGeneration): PersistedJob | null {
     dialogueId: generation.dialogueId,
     target: generation.target,
     instructions: generation.instructions,
+    ...(generation.model ? { model: generation.model } : {}),
     jobId: generation.jobId,
     expectedTokens: generation.expectedTokens,
     startedAt: generation.startedAt,
@@ -754,11 +768,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
    */
   const settleCreated = (
     key: string,
-    generation: Pick<WriteSlotGeneration, 'kind' | 'opening' | 'dialogueId' | 'target' | 'instructions' | 'choiceKey'>,
+    generation: Pick<WriteSlotGeneration, 'kind' | 'opening' | 'dialogueId' | 'target' | 'instructions' | 'choiceKey' | 'model'>,
     nodeId: string | null,
     meta: JobMeta,
   ) => {
     const content = nodeId ? nodeContentOf(nodeId) : null
+    const model = generation.model ?? useLLMStore.getState().model
     const { graphSlot } = get()
     // Ouvert dans le Graphe : la vue suit la carte posée à droite (l'ouverture : la première carte).
     if (nodeId && (generation.kind === 'opening' || (graphSlot && writeSlotKey(graphSlot.dialogueId, graphSlot.target) === key))) {
@@ -766,8 +781,19 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     }
     const { target } = generation
     const option: ReplyOption | null = content
-      ? { ...content, instructions: generation.instructions, ...meta, received: receivedOf(content) }
+      ? { ...content, instructions: generation.instructions, ...meta, model, received: receivedOf(content) }
       : null
+    if (option && nodeId) {
+      useEditJournalStore.getState().recordVersion(generation.dialogueId, nodeId, {
+        by: 'llm',
+        kind: 'generee',
+        model,
+        ...authorInstruction(generation.instructions),
+        optionRank: 1,
+        optionCount: 1,
+        text: option.line,
+      })
+    }
     set((state) => {
       const generations = { ...state.generations }
       delete generations[key]
@@ -816,7 +842,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     const gk = generatedKey(generation.dialogueId, nodeId)
     const reply = get().replies[gk]
     if (!reply) return 'gone'
-    const option: ReplyOption = { ...content, instructions: generation.instructions, ...meta, received: receivedOf(content) }
+    const model = generation.model ?? useLLMStore.getState().model
+    const option: ReplyOption = { ...content, instructions: generation.instructions, ...meta, model, received: receivedOf(content) }
     const graph = useGraphStore.getState()
     if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) {
       const options = [...reply.options]
@@ -853,6 +880,20 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       return 'full'
     }
     graph.showNodeContent(nodeId, restorableContent(option))
+    useEditJournalStore.getState().recordVersion(
+      generation.dialogueId,
+      nodeId,
+      {
+        by: 'llm',
+        kind: 'regeneree',
+        model,
+        ...authorInstruction(generation.instructions),
+        optionRank: shown + 1,
+        optionCount: options.length,
+        text: option.line,
+      },
+      { before: current.line },
+    )
     set((state) => {
       const generations = { ...state.generations }
       delete generations[key]
@@ -1195,6 +1236,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     closeRunner(key)
     const generation: WriteSlotGeneration = {
       ...fields,
+      model: useLLMStore.getState().model,
       runId: nextRunId++,
       status: 'starting',
       jobId: null,
@@ -1260,6 +1302,16 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const showIndex = (gk: string, reply: ReplyOptions, options: ReplyOption[], index: number) => {
     const option = options[index]
     useGraphStore.getState().showNodeContent(reply.nodeId, restorableContent(option))
+    if (!option.seed) {
+      useEditJournalStore.getState().followShownOption(reply.dialogueId, reply.nodeId, {
+        rank: index + 1,
+        count: options.length,
+        text: option.line,
+        kind: index === 0 ? 'generee' : 'regeneree',
+        ...(option.model ? { model: option.model } : {}),
+        ...authorInstruction(option.instructions),
+      })
+    }
     set((state) => {
       const generated = { ...state.generated }
       const provenance = provenanceForOption(option)
@@ -1879,3 +1931,6 @@ export function useReplyOptions(nodeId: string): ReplyOptions | null {
   const present = useGraphStore((state) => (reply ? state.nodes.some((node) => node.id === nodeId) : false))
   return present ? reply : null
 }
+
+// Options et provenance du dialogue ouvert recopiées dans son journal d'édition (20.17).
+installEditJournalReplies(useWriteSlotStore)

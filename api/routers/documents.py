@@ -33,9 +33,13 @@ from api.schemas.documents import (
     CheckMigrationResponse,
     DocumentGetResponse,
     DocumentMigrationItem,
+    EDIT_JOURNAL_MAX_BYTES,
+    EditJournalGetResponse,
     LayoutGetResponse,
     PutDocumentRequest,
     PutDocumentResponse,
+    PutEditJournalRequest,
+    PutEditJournalResponse,
     PutLayoutRequest,
     PutLayoutResponse,
     ValidateFlagReferencesRequest,
@@ -573,6 +577,151 @@ async def put_layout(
         )
 
 
+def _resolve_journal_base(
+    config_service: ConfigurationService,
+    request_id: str,
+) -> Path:
+    """Retourne le dossier des journaux d'édition (``Journal``, frère de ``Dialogue``)."""
+    journal_path = config_service.get_unity_journal_path()
+    if not journal_path:
+        raise ValidationException(
+            message="Le chemin Unity dialogues n'est pas configuré.",
+            details={"field": "unity_dialogues_path"},
+            request_id=request_id,
+        )
+    return Path(journal_path)
+
+
+@router.get(
+    "/{document_id}/journal",
+    response_model=EditJournalGetResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_edit_journal(
+    document_id: str,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> EditJournalGetResponse:
+    """Retourne le journal d'édition (A12) ; absent = ``{entries: {}}`` à la révision 1.
+
+    404 seulement si le document n'existe pas. Jamais lu par l'export Unity.
+    """
+    try:
+        doc_base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        journal_base_dir = _resolve_journal_base(config_service, request_id)
+        persisted = persistence_service.read_edit_journal(
+            doc_base_dir,
+            journal_base_dir,
+            doc_id,
+            current_user,
+        )
+        return EditJournalGetResponse(journal=persisted.journal, revision=persisted.revision)
+    except DialogueAccessDeniedError:
+        _raise_access_denied(document_id)
+    except (FileNotFoundError, DialogueNotFoundError):
+        raise NotFoundException(
+            resource_type="Document",
+            resource_id=document_id,
+            request_id=request_id,
+        )
+    except (ValidationException, NotFoundException):
+        raise
+    except Exception as e:
+        logger.exception(
+            "Erreur GET journal %s (request_id: %s)", document_id, request_id
+        )
+        raise InternalServerException(
+            message="Erreur lors de la lecture du journal d'édition",
+            details={"error": str(e)},
+            request_id=request_id,
+        )
+
+
+@router.put(
+    "/{document_id}/journal",
+    status_code=status.HTTP_200_OK,
+    response_model=PutEditJournalResponse,
+    responses={
+        409: {
+            "description": "Révision du journal périmée. Corps : journal actuel + revision.",
+            "model": EditJournalGetResponse,
+        },
+        413: {"description": "Journal sérialisé au-delà de 2 Mo."},
+    },
+)
+async def put_edit_journal(
+    document_id: str,
+    body: PutEditJournalRequest,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> PutEditJournalResponse | JSONResponse:
+    """Écrit le journal d'édition à sa révision propre ; 409 si elle est périmée.
+
+    La révision et la date de modification du document ne bougent pas.
+    """
+    journal = body.journal.model_dump()
+    encoded_size = len(json.dumps(journal, ensure_ascii=False).encode("utf-8"))
+    if encoded_size > EDIT_JOURNAL_MAX_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail={
+                "code": "edit_journal_too_large",
+                "document_id": document_id,
+                "max_bytes": EDIT_JOURNAL_MAX_BYTES,
+            },
+        )
+    try:
+        doc_base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        journal_base_dir = _resolve_journal_base(config_service, request_id)
+        new_revision = persistence_service.write_edit_journal(
+            doc_base_dir,
+            journal_base_dir,
+            doc_id,
+            journal,
+            body.revision,
+            current_user,
+        )
+        logger.info(
+            "PUT journal %s revision=%s (request_id: %s)", doc_id, new_revision, request_id
+        )
+        return PutEditJournalResponse(revision=new_revision)
+    except DialogueRevisionConflictError as exc:
+        payload = EditJournalGetResponse(journal=exc.payload, revision=exc.revision)
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content=payload.model_dump(),
+        )
+    except DialogueAccessDeniedError:
+        _raise_access_denied(document_id)
+    except DialogueNotFoundError:
+        raise NotFoundException(
+            resource_type="Document",
+            resource_id=document_id,
+            request_id=request_id,
+        )
+    except (APIException, ValidationException, NotFoundException):
+        raise
+    except Exception as e:
+        logger.exception(
+            "Erreur PUT journal %s (request_id: %s)", document_id, request_id
+        )
+        raise InternalServerException(
+            message="Erreur lors de l'écriture du journal d'édition",
+            details={"error": str(e)},
+            request_id=request_id,
+        )
+
+
 @router.put(
     "/{document_id}",
     status_code=status.HTTP_200_OK,
@@ -806,11 +955,18 @@ async def delete_document(
             if configured_layout_path
             else None
         )
+        configured_journal_path = config_service.get_unity_journal_path()
         persistence_service.delete_document(
             base_dir,
             layout_base_dir,
             resolved_id,
             current_user,
+            journal_base_dir=(
+                Path(configured_journal_path)
+                if isinstance(configured_journal_path, (str, Path))
+                and str(configured_journal_path)
+                else None
+            ),
         )
         logger.info(
             "DELETE document %s (request_id: %s)",

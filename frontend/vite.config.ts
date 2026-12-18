@@ -20,6 +20,9 @@ const appVersion =
 const pwaManifestPath = resolve(__dirname, 'public', 'manifest.webmanifest')
 const pwaManifest = JSON.parse(readFileSync(pwaManifestPath, 'utf-8')) as Record<string, unknown>
 
+const devPort = Number(process.env.VITE_DEV_PORT) || 3000
+const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:4243'
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -54,7 +57,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(appVersion),
   },
   server: {
-    port: 3000,
+    // Ports surchargeables pour lancer un second serveur (worktree, e2e d'agent) sans toucher à 3000/4243.
+    port: devPort,
     // true = 0.0.0.0 : joignable en 127.0.0.1 ET localhost (évite ::1-only sous Windows, compatible scripts/dev.js)
     host: true,
     strictPort: true, // Échoue si le port est déjà utilisé au lieu de prendre un autre port
@@ -63,8 +67,8 @@ export default defineConfig({
     hmr: {
       protocol: 'ws',
       host: 'localhost',
-      port: 3000,
-      clientPort: 3000,
+      port: devPort,
+      clientPort: devPort,
       // Forcer le rechargement complet si le HMR échoue
       overlay: true,
     },
@@ -86,7 +90,7 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'http://localhost:4243',  // Port dev (4243), production utilise 4242
+        target: apiProxyTarget,  // Port dev (4243), production utilise 4242
         changeOrigin: true,
         secure: false, // Désactiver la vérification SSL en dev
         ws: false, // Désactiver le proxy WebSocket (non utilisé)
@@ -106,7 +110,7 @@ export default defineConfig({
             if (debugProxy) {
               const url = req.url || '';
               const method = req.method || 'UNKNOWN';
-              const targetUrl = `${proxyReq.getHeader('host') || 'localhost:4243'}${proxyReq.path || url}`;
+              const targetUrl = `${proxyReq.getHeader('host') || apiProxyTarget}${proxyReq.path || url}`;
               console.error(`=== VITE PROXY REQ: ${method} ${url} -> ${targetUrl} ===`);
             }
             

@@ -118,6 +118,35 @@ class PersistedLayout:
 
 
 @dataclass(frozen=True)
+class PersistedEditJournal:
+    """Journal d'édition lu avec sa révision propre (A12)."""
+
+    journal: dict[str, object]
+    revision: int
+
+
+def edit_journal_paths(journal_base_dir: Path, document_id: str) -> tuple[Path, Path]:
+    """Chemins du journal d'édition et de son sidecar de révision.
+
+    Args:
+        journal_base_dir: Dossier des journaux (``Assets/Journal``).
+        document_id: Identifiant du document.
+
+    Returns:
+        ``({id}.journal.json, {id}.journal.meta)``.
+    """
+    return (
+        journal_base_dir / f"{document_id}.journal.json",
+        journal_base_dir / f"{document_id}.journal.meta",
+    )
+
+
+def empty_edit_journal() -> dict[str, object]:
+    """Journal d'un dialogue qui n'en a pas encore."""
+    return {"entries": {}}
+
+
+@dataclass(frozen=True)
 class DialogueListingIndexFields:
     """Champs d'index utiles au listing bibliothèque (Story 8.1 / 8.3)."""
 
@@ -718,14 +747,94 @@ class DocumentPersistenceService:
                 raise
             return new_revision
 
+    def read_edit_journal(
+        self,
+        document_base_dir: Path,
+        journal_base_dir: Path,
+        document_id: str,
+        current_user: Mapping[str, object],
+    ) -> PersistedEditJournal:
+        """Lit le journal d'édition après contrôle de lecture.
+
+        Un journal absent vaut ``{"entries": {}}`` à la révision 1 ; seul un document
+        absent lève ``DialogueNotFoundError``.
+        """
+        with self._lock:
+            document_path = document_base_dir / f"{document_id}.json"
+            if not document_path.exists():
+                raise DialogueNotFoundError(document_id)
+            self.require_access(document_id, current_user, document_path)
+            return self._read_edit_journal_unlocked(journal_base_dir, document_id)
+
+    def _read_edit_journal_unlocked(
+        self,
+        journal_base_dir: Path,
+        document_id: str,
+    ) -> PersistedEditJournal:
+        """Lit le journal et sa révision, sans verrou ni contrôle d'accès."""
+        journal_path, meta_path = edit_journal_paths(journal_base_dir, document_id)
+        if not journal_path.exists():
+            return PersistedEditJournal(journal=empty_edit_journal(), revision=1)
+        journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        if not isinstance(journal, dict):
+            raise ValueError("Le journal d'édition persisté doit être un objet")
+        return PersistedEditJournal(
+            journal=journal,
+            revision=self._read_revision(meta_path),
+        )
+
+    def write_edit_journal(
+        self,
+        document_base_dir: Path,
+        journal_base_dir: Path,
+        document_id: str,
+        journal: dict[str, object],
+        client_revision: int,
+        current_user: Mapping[str, object],
+    ) -> int:
+        """Écrit le journal d'édition à sa révision propre.
+
+        Ne touche ni au document, ni à son sidecar, ni à l'index : écrire une version
+        ne fait jamais monter la révision ni la date de modification du dialogue.
+
+        Raises:
+            DialogueRevisionConflictError: révision cliente périmée (porte l'état serveur).
+        """
+        with self._lock:
+            document_path = document_base_dir / f"{document_id}.json"
+            if not document_path.exists():
+                raise DialogueNotFoundError(document_id)
+            self.require_edit(document_id, current_user, document_path)
+            current = self._read_edit_journal_unlocked(journal_base_dir, document_id)
+            if client_revision != current.revision:
+                raise DialogueRevisionConflictError(
+                    payload=current.journal,
+                    revision=current.revision,
+                )
+            new_revision = current.revision + 1
+            journal_path, meta_path = edit_journal_paths(journal_base_dir, document_id)
+            snapshot = self._snapshot([journal_path, meta_path])
+            try:
+                self._replace_file(journal_path, self._document_bytes(journal))
+                self._replace_file(meta_path, self._meta_bytes(new_revision))
+            except Exception:
+                self._restore(snapshot)
+                logger.exception(
+                    "Compensation après échec de persistance du journal d'édition %s",
+                    document_id,
+                )
+                raise
+            return new_revision
+
     def delete_document(
         self,
         document_base_dir: Path,
         layout_base_dir: Path | None,
         document_id: str,
         current_user: Mapping[str, object],
+        journal_base_dir: Path | None = None,
     ) -> None:
-        """Supprime document, révisions, layout, séquence, fiche et index en compensation."""
+        """Supprime document, révisions, layout, journal, séquence, fiche et index en compensation."""
         with self._lock:
             document_path = document_base_dir / f"{document_id}.json"
             self.require_delete(document_id, current_user, document_path)
@@ -744,6 +853,8 @@ class DocumentPersistenceService:
                         layout_base_dir / f"{document_id}.layout.meta",
                     ]
                 )
+            if journal_base_dir is not None:
+                paths.extend(edit_journal_paths(journal_base_dir, document_id))
             snapshot = self._snapshot(paths)
             try:
                 for path in paths:

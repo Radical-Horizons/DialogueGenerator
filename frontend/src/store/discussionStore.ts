@@ -74,7 +74,8 @@ interface DiscussionState {
   drawerAllowed: boolean
   setDrawerAllowed: (allowed: boolean) => void
 
-  open: (nodeId: string, access: DiscussionAccess) => Promise<void>
+  /** `conversationId` : une discussion précise de la réplique (tiroir Versions), sinon la dernière. */
+  open: (nodeId: string, access: DiscussionAccess, conversationId?: string) => Promise<void>
   close: () => void
   /** Repartir de la génération, sans l'échange en cours (état « premier »). */
   newDiscussion: () => Promise<void>
@@ -267,10 +268,11 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       if (!allowed && get().nodeId !== null) get().close()
     },
 
-    open: async (nodeId, access) => {
+    open: async (nodeId, access, conversationId) => {
       const dialogueId = current()
       if (!dialogueId) return
-      if (get().nodeId === nodeId && !get().lock && access === 'writer') return
+      const sameConversation = !conversationId || get().conversation?.id === conversationId
+      if (get().nodeId === nodeId && !get().lock && access === 'writer' && sameConversation) return
       const seq = ++openSeq
       if (estimateTimer !== null) clearTimeout(estimateTimer)
       estimateTimer = null
@@ -282,7 +284,8 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
         set({ previewState: 'error', previewError: TRACE_LOST_FALLBACK })
         return
       }
-      const latest = get().discussions[nodeId]?.[0]
+      const listed = get().discussions[nodeId] ?? []
+      const latest = listed.find((item) => item.id === conversationId) ?? listed[0]
       if (latest) await loadConversation(seq, dialogueId, nodeId, latest.id)
       else await loadPreview(seq, dialogueId, nodeId)
     },
