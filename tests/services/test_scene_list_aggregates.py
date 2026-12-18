@@ -16,6 +16,7 @@ from services.unity_dialogue_search_fields import (
     count_scene_aggregates,
     extract_excerpt,
     extract_scene_cast,
+    extract_scene_entry_id,
     extract_scene_place,
 )
 
@@ -105,15 +106,38 @@ def test_distribution_de_la_fiche() -> None:
 
 
 def test_lieu_et_teinte_de_la_fiche() -> None:
-    """Lieu et teinte telle qu'écrite (story 20.20) ; sans lieu, jamais de teinte."""
+    """Lieu, teinte telle qu'écrite et fiche du lieu (story 20.20) ; sans lieu, ni teinte ni fiche."""
     assert extract_scene_place({"place": {"entryId": "p", "name": " La Forge ", "tint": "braise"}}) == (
         "La Forge",
         "braise",
+        "p",
     )
     # Teinte inconnue rendue telle quelle : le front retombe sur celle du nom.
-    assert extract_scene_place({"place": {"name": "La Forge", "tint": "turquoise"}}) == ("La Forge", "turquoise")
-    assert extract_scene_place({"place": {"name": "La Forge"}}) == ("La Forge", None)
-    assert extract_scene_place({"place": {"name": "La Forge", "tint": 3}}) == ("La Forge", None)
-    assert extract_scene_place({"place": {"name": "  ", "tint": "braise"}}) == (None, None)
-    assert extract_scene_place({"place": None}) == (None, None)
-    assert extract_scene_place(None) == (None, None)
+    assert extract_scene_place({"place": {"name": "La Forge", "tint": "turquoise"}}) == (
+        "La Forge",
+        "turquoise",
+        None,
+    )
+    assert extract_scene_place({"place": {"entryId": None, "name": "La Forge"}}) == ("La Forge", None, None)
+    assert extract_scene_place({"place": {"entryId": " ", "name": "La Forge", "tint": 3}}) == ("La Forge", None, None)
+    assert extract_scene_place({"place": {"entryId": "p", "name": "  ", "tint": "braise"}}) == (None, None, None)
+    assert extract_scene_place({"place": None}) == (None, None, None)
+    assert extract_scene_place(None) == (None, None, None)
+
+
+def test_fiche_scene_liee() -> None:
+    """Story 20.20 lot C : première fiche Scène liée qui a un id ; autres catégories ignorées."""
+    sheet = {
+        "linkedEntries": [
+            {"category": "locations", "name": "La Forge", "entryId": "lieu"},
+            {"category": "scenes", "name": "Sans id", "entryId": None},
+            {"category": "scenes", "name": "Rencontre", "entryId": " s1 "},
+            {"category": "scenes", "name": "Autre", "entryId": "s2"},
+            "bruit",
+        ]
+    }
+    assert extract_scene_entry_id(sheet) == "s1"
+    assert extract_scene_entry_id({"linkedEntries": [{"category": "chapters", "name": "I", "entryId": "c"}]}) is None
+    assert extract_scene_entry_id({"linkedEntries": "pas une liste"}) is None
+    assert extract_scene_entry_id({}) is None
+    assert extract_scene_entry_id(None) is None

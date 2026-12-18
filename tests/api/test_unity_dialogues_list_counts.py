@@ -176,6 +176,31 @@ def test_listing_lieu_et_teinte_de_la_fiche(dialogues_dir: Path) -> None:
     assert (_listed("vide.json")["place_name"], _listed("vide.json")["place_tint"]) == (None, None)
 
 
+def test_listing_fiches_du_lieu_et_de_la_scene(dialogues_dir: Path) -> None:
+    """Story 20.20 lot C : ids des fiches du lieu et de la Scène liée, pour la couverture de l'accueil."""
+    (dialogues_dir / "couverte.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    scenes = dialogues_dir.parent / "Scenes"
+    scenes.mkdir()
+    (scenes / "couverte.scene.json").write_text(
+        json.dumps(
+            {
+                "npcs": [],
+                "pc": None,
+                "place": {"entryId": "lieu-1", "name": "Plis d'ossements"},
+                "linkedEntries": [
+                    {"category": "characters", "name": "Grish", "mode": "full", "entryId": "g"},
+                    {"category": "scenes", "name": "Rencontre", "entryId": "scene-1"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    item = _listed("couverte.json")
+
+    assert (item["place_entry_id"], item["scene_entry_id"]) == ("lieu-1", "scene-1")
+
+
 def test_listing_sans_fiche_distribution_nulle(dialogues_dir: Path) -> None:
     """Sans fiche : comptes présents, ``cast`` à null (le front retombe sur ``speakers``)."""
     (dialogues_dir / "nu.json").write_text(json.dumps(SCENE_DOCUMENT["nodes"]), encoding="utf-8")
@@ -185,6 +210,8 @@ def test_listing_sans_fiche_distribution_nulle(dialogues_dir: Path) -> None:
     assert item["cast"] is None
     assert item["place_name"] is None
     assert item["place_tint"] is None
+    assert item["place_entry_id"] is None
+    assert item["scene_entry_id"] is None
     assert item["open_slot_count"] == 1
     assert item["speakers"] == ["Grish T'vok", "Uresaïr"]
 

@@ -594,6 +594,10 @@ export interface UnityDialogueMetadata {
   place_name?: string | null
   /** Teinte choisie pour le lieu, telle qu'écrite : à valider par `placeTint` (inconnue ⇒ teinte du nom). */
   place_tint?: string | null
+  /** Fiche GDD du lieu : illustration de la couverture à l'accueil (story 20.20 lot C). */
+  place_entry_id?: string | null
+  /** Fiche GDD Scène liée (Contexte › Scènes) : illustration propre de la scène (lot C). */
+  scene_entry_id?: string | null
   capabilities?: {
     can_read: boolean
     can_edit: boolean

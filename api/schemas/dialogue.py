@@ -811,6 +811,21 @@ class UnityDialogueMetadata(BaseModel):
             "retombe sur la teinte tirée du nom si elle est absente ou inconnue. None sans lieu."
         ),
     )
+    place_entry_id: Optional[str] = Field(
+        default=None,
+        description=(
+            "Fiche GDD du lieu (`place.entryId`, `notion_page_id`) : illustration de la couverture "
+            "à l'accueil (story 20.20 lot C). None sans lieu ou pour un lieu en nom libre."
+        ),
+    )
+    scene_entry_id: Optional[str] = Field(
+        default=None,
+        description=(
+            "Fiche GDD Scène liée à la fiche de scène (première `linkedEntries` de catégorie "
+            "`scenes` avec un `entryId`) : illustration propre de la scène à l'accueil "
+            "(story 20.20 lot C). None sans telle fiche."
+        ),
+    )
     speakers: Optional[List[str]] = Field(
         default=None,
         description=(

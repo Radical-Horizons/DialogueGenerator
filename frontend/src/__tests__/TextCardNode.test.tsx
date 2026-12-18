@@ -4,7 +4,7 @@
  * valider, entrée sous condition ; ajouter et supprimer une réponse (18.6, lot B) ; locuteur et titre
  * écrits dans l'en-tête (18.7).
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
@@ -19,9 +19,23 @@ import { OUTCOME_COLUMN_PX, TEXT_CARD_DRAG_HANDLE_CLASS, TEXT_CARD_WIDTH } from 
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { toastManager } from '../components/shared/Toast'
 import { skillCheckCatalogResource } from '../hooks/useSkillCheckCatalog'
+import { TextCardAmbianceProvider } from '../components/graph/nodes/textCardAmbiance'
+import { useAppearanceStore } from '../store/appearanceStore'
+import { useGddImageStore } from '../store/gddImageStore'
+import { DEFAULT_APPEARANCE, type AppearanceAmbiance } from '../utils/appearance'
+import { redesignSpeaker } from '../theme/redesignTokens'
 
 vi.mock('../api/costs', () => ({
   getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+}))
+
+const gddImageApi = vi.hoisted(() => ({
+  getGddImageIndex: vi.fn(),
+  getGddImageBlob: vi.fn(),
+}))
+vi.mock('../api/gddImages', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/gddImages')>()),
+  ...gddImageApi,
 }))
 
 vi.mock('../api/skillCheckCatalog', () => ({
@@ -1628,3 +1642,114 @@ describe('TextCardNode — « Pourquoi ? » au pied de la carte (story 20.21)', 
     expect(screen.queryByTestId('why-button')).toBeNull()
   })
 })
+
+describe('TextCardNode — médaillon du locuteur (story 20.20 lot C)', () => {
+  const GRISH = '1c36e4d21b4580f28124e9ddf8d9359e'
+
+  function renderInScene(ambiance: AppearanceAmbiance, enabled = true) {
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance } })
+    const props = { id: 'START', data: baseData, selected: false } as unknown as ComponentProps<typeof TextCardNode>
+    return render(
+      <ReactFlowProvider>
+        <TextCardAmbianceProvider enabled={enabled}>
+          <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
+            <TextCardNode {...props} />
+          </div>
+        </TextCardAmbianceProvider>
+      </ReactFlowProvider>,
+    )
+  }
+
+  beforeEach(() => {
+    useGraphStore.getState().resetGraph()
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: baseData }],
+      canEditDocument: true,
+      scene: {
+        npcs: [{ entryId: GRISH, name: 'Grish' }],
+        pc: { entryId: null, name: 'Uresaïr' },
+        place: { entryId: null, name: 'Caravane-atelier' },
+        brief: '',
+        linkedEntries: [],
+      },
+    })
+    useGraphViewStore.setState({ zoomTier: 'write' })
+    useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
+    useGddImageStore.getState().reset()
+    // Une relecture de l'index peut partir au démontage, après la remise à zéro du store.
+    gddImageApi.getGddImageIndex.mockReset().mockResolvedValue({})
+    gddImageApi.getGddImageBlob.mockReset().mockResolvedValue(new Blob(['webp']))
+  })
+
+  afterEach(() => {
+    useGddImageStore.getState().reset()
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE } })
+  })
+
+  it('Réduite, palier « écrire » : pastille de 20 px aux couleurs du locuteur, sans requête d’image', () => {
+    renderInScene('reduite')
+    const header = screen.getByTestId('text-card-header')
+    const medallion = within(header).getByTestId('text-card-medallion')
+    expect(medallion).toHaveTextContent('GR')
+    expect(medallion).toHaveAttribute('aria-hidden', 'true')
+    expect(medallion).toHaveStyle({ width: '20px', height: '20px', margin: '-2px 0px' })
+    expect(medallion.style.background).toBe(redesignSpeaker.first)
+    // L'en-tête garde sa ligne de 16 px : la hauteur estimée de la carte ne bouge pas.
+    expect(header).toHaveStyle({ lineHeight: '16px' })
+    expect(medallion.nextElementSibling).toHaveAttribute('data-testid', 'text-card-header-text')
+    expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
+  })
+
+  it('Pleine : portrait de la fiche du locuteur, même place', async () => {
+    gddImageApi.getGddImageIndex.mockResolvedValue({ [GRISH]: { version: 'v1', source: 'manual' } })
+    gddImageApi.getGddImageBlob.mockResolvedValue(new Blob(['webp']))
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:grish')
+    try {
+      renderInScene('pleine')
+      const portrait = await screen.findByTestId('text-card-medallion-portrait')
+      expect(portrait).toHaveAttribute('src', 'blob:grish')
+      expect(portrait).toHaveStyle({ width: '20px', height: '20px', margin: '-2px 0px' })
+      expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'portrait', 'v1')
+    } finally {
+      createObjectURL.mockRestore()
+    }
+  })
+
+  it('paliers « lire » et « situer » : aucun médaillon', () => {
+    useGraphViewStore.setState({ zoomTier: 'read' })
+    const { unmount } = renderInScene('pleine')
+    expect(screen.queryByTestId('text-card-medallion')).toBeNull()
+    unmount()
+    useGraphViewStore.setState({ zoomTier: 'situate' })
+    renderInScene('pleine')
+    expect(screen.queryByTestId('text-card-medallion')).toBeNull()
+    expect(screen.queryByTestId('text-card-medallion-portrait')).toBeNull()
+  })
+
+  it('Aucune, ou hors scène : rien', () => {
+    const { unmount } = renderInScene('aucune')
+    expect(screen.queryByTestId('text-card-medallion')).toBeNull()
+    unmount()
+    renderInScene('reduite', false)
+    expect(screen.queryByTestId('text-card-medallion')).toBeNull()
+  })
+
+  it('locuteur hors fiche : ses initiales sur le fond relevé', () => {
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, speaker: 'Korga' } }],
+    })
+    const props = { id: 'START', data: { ...baseData, speaker: 'Korga' }, selected: false } as unknown as ComponentProps<
+      typeof TextCardNode
+    >
+    useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'reduite' } })
+    render(
+      <ReactFlowProvider>
+        <TextCardAmbianceProvider enabled>
+          <TextCardNode {...props} />
+        </TextCardAmbianceProvider>
+      </ReactFlowProvider>,
+    )
+    expect(screen.getByTestId('text-card-medallion')).toHaveTextContent('KO')
+  })
+})
+

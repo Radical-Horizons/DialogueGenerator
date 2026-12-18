@@ -156,6 +156,12 @@ export const nightTokens = {
     cendreWash: '162, 150, 136',
     /** Point pointillé d'une scène sans lieu (classeur, puce de lieu ; `t.dashed` du board `Ambiance`). */
     dashed: '#5a5a66',
+    /** Couverture d'une scène sans lieu à l'accueil (lot C, `t.emptyCover`). */
+    emptyCover: '#1c1c22',
+    /** Fondu de l'illustration d'une carte vers le fond (lot C, `t.fadeDown`). */
+    coverFadeDown: 'linear-gradient(180deg, rgba(23, 23, 27, 0) 40%, rgba(23, 23, 27, 0.92) 100%)',
+    /** Fondu de la couverture de la carte REPRENDRE vers son texte (lot C, `t.fadeRight`). */
+    coverFadeRight: 'linear-gradient(90deg, rgba(23, 23, 27, 0) 60%, rgba(23, 23, 27, 0.9) 100%)',
   },
 
   /** États mono de la vue Script (README § 6) et pastilles d'issue (board `Main`). */
@@ -569,6 +575,9 @@ export const paperTokens = {
     cendreAccent: '#6a6257',
     cendreWash: '106, 98, 87',
     dashed: '#8a8477',
+    emptyCover: '#ebe6da',
+    coverFadeDown: 'linear-gradient(180deg, rgba(245, 242, 234, 0) 40%, rgba(245, 242, 234, 0.94) 100%)',
+    coverFadeRight: 'linear-gradient(90deg, rgba(245, 242, 234, 0) 60%, rgba(245, 242, 234, 0.9) 100%)',
   },
   state: {
     ok: '#1d7a44',

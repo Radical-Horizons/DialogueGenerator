@@ -20,16 +20,36 @@ function counted(count: number | null | undefined, one: string, many: string): s
   return `${groupThousands(count)} ${count > 1 ? many : one}`
 }
 
+function parts(entries: Array<[string | null, SceneMetaTone]>): SceneMetaPart[] {
+  return entries.flatMap(([text, tone]) => (text ? [{ text, tone }] : []))
+}
+
+/**
+ * Carte de la vue Couvertures (story 20.20 lot C, board `Ambiance`) : répliques et « À VALIDER » à
+ * côté des portraits (`counts`), puis suites et réponses vides (`tallies`) et la date (`modified`),
+ * dans l'ordre de la ligne.
+ */
+export function sceneCardMeta(
+  scene: UnityDialogueMetadata,
+  now: Date = new Date(),
+): { counts: SceneMetaPart[]; tallies: SceneMetaPart[]; modified: SceneMetaPart[] } {
+  return {
+    counts: parts([
+      [sceneReplyLabel(scene), 'body'],
+      [counted(scene.pending_count, 'À VALIDER', 'À VALIDER'), 'pending'],
+    ]),
+    tallies: parts([
+      [counted(scene.open_slot_count, 'SUITE À ÉCRIRE', 'SUITES À ÉCRIRE'), 'muted'],
+      [counted(scene.empty_choice_count, 'RÉPONSE VIDE', 'RÉPONSES VIDES'), 'muted'],
+    ]),
+    modified: parts([[formatSceneModified(scene.modified_time, now), 'muted']]),
+  }
+}
+
 /** « 19 RÉPLIQUES · 2 À VALIDER · 209 SUITES À ÉCRIRE · 12 RÉPONSES VIDES · MODIFIÉE … » ; compte nul omis. */
 export function sceneMetaParts(scene: UnityDialogueMetadata, now: Date = new Date()): SceneMetaPart[] {
-  const parts: Array<[string | null, SceneMetaTone]> = [
-    [sceneReplyLabel(scene), 'body'],
-    [counted(scene.pending_count, 'À VALIDER', 'À VALIDER'), 'pending'],
-    [counted(scene.open_slot_count, 'SUITE À ÉCRIRE', 'SUITES À ÉCRIRE'), 'muted'],
-    [counted(scene.empty_choice_count, 'RÉPONSE VIDE', 'RÉPONSES VIDES'), 'muted'],
-    [formatSceneModified(scene.modified_time, now), 'muted'],
-  ]
-  return parts.flatMap(([text, tone]) => (text ? [{ text, tone }] : []))
+  const { counts, tallies, modified } = sceneCardMeta(scene, now)
+  return [...counts, ...tallies, ...modified]
 }
 
 /** « 4 SCÈNES · 84 RÉPLIQUES · 363 SUITES À ÉCRIRE » ; aucune suite : le dernier compte est omis. */

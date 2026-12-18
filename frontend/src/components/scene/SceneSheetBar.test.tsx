@@ -501,8 +501,15 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
     })
   })
 
-  it('Pleine : portrait de 28 px dans la puce du PNJ illustré, filigrane en haut à droite du bandeau', async () => {
+  it('Pleine : portrait de 28 px dans la puce du PNJ illustré, filigrane en haut du bandeau, avant les commandes du titre', async () => {
     setAmbiance('pleine')
+    // Commandes de la ligne de titre larges de 230 px : le filigrane finit 20 px avant elles
+    // (posées sur l'image, elles passaient sous 4,5:1).
+    const rect = HTMLElement.prototype.getBoundingClientRect
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.testid === 'scene-sheet-title-controls') return { width: 230 } as DOMRect
+      return rect.call(this)
+    })
     render(<SceneSheetBar />)
 
     const portrait = await screen.findByTestId('scene-sheet-portrait')
@@ -512,7 +519,8 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
     expect(within(screen.getAllByTestId('scene-sheet-chip')[1]).queryByTestId('scene-sheet-portrait')).toBeNull()
     const filigrane = await screen.findByTestId('scene-sheet-filigrane')
     expect(filigrane).toHaveAttribute('alt', '')
-    expect(filigrane).toHaveStyle({ position: 'absolute', right: '0px', top: '0px', width: '260px', height: '56px' })
+    expect(filigrane).toHaveStyle({ position: 'absolute', right: '290px', top: '0px', width: '260px', height: '56px' })
+    spy.mockRestore()
     expect(gddImageApi.getGddImageIndex).toHaveBeenCalledTimes(1)
     expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'portrait', 'v1')
     expect(gddImageApi.getGddImageBlob).toHaveBeenCalledWith(GRISH, 'filigrane', 'v1')

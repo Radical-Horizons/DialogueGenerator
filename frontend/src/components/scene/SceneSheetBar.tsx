@@ -14,7 +14,7 @@
  * premier PNJ illustré en haut à droite du bandeau (jamais au téléphone). « Image… » à côté de chaque
  * fiche de la distribution et du lieu dans la fiche dépliée : écrivain, quelle que soit l'ambiance.
  */
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useContextStore } from '../../store/contextStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
@@ -372,6 +372,28 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
   )
 }
 
+/** Marge latérale du bandeau replié (board `Ambiance` : padding 18/40/14) et écart titre ↔ commandes. */
+const SHEET_BAND_PADDING_X = 40
+const TITLE_ROW_GAP = 20
+
+/** Largeur d'un élément, suivie par `ResizeObserver` ; `null` tant qu'il n'est pas mesuré. */
+function useElementWidth(element: HTMLElement | null): number | null {
+  const [width, setWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    if (!element) {
+      setWidth(null)
+      return
+    }
+    const measure = () => setWidth(element.getBoundingClientRect().width)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [element])
+  return width
+}
+
 export function SceneSheetBar() {
   const documentId = useGraphStore((state) => state.documentId)
   const isLoading = useGraphStore((state) => state.isLoading)
@@ -419,6 +441,11 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         })?.entryId ?? null)
       : null
   const filigrane = useGddImage(filigraneEntryId, 'filigrane')
+  // Le filigrane s'arrête avant les commandes de la ligne de titre : posées sur l'image, elles
+  // tombaient sous 4,5:1 (mesuré en 20.20 lot C : 2,1:1 en Nuit, 4,4:1 en Papier). Seul le titre,
+  // gros texte (3:1), peut encore le croiser, comme sur le board.
+  const [titleControls, setTitleControls] = useState<HTMLDivElement | null>(null)
+  const controlsWidth = useElementWidth(filigrane ? titleControls : null)
 
   const newSceneLabel = isNewScene ? (
     <span style={{ ...monoLabel, whiteSpace: 'normal' }}>
@@ -459,7 +486,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
           ? `${redesignSpacing.md}px ${redesignSpacing.lg}px`
           : phone
             ? '14px 14px 9px'
-            : '18px 40px 14px',
+            : `18px ${SHEET_BAND_PADDING_X}px 14px`,
         ...(!expanded && {
           display: 'flex',
           flexDirection: 'column',
@@ -509,7 +536,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         </>
       ) : (
         <>
-          {filigrane ? (
+          {filigrane && controlsWidth !== null ? (
             <img
               src={filigrane}
               alt=""
@@ -519,7 +546,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
               data-testid="scene-sheet-filigrane"
               style={{
                 position: 'absolute',
-                right: 0,
+                right: SHEET_BAND_PADDING_X + controlsWidth + TITLE_ROW_GAP,
                 top: 0,
                 width: 260,
                 height: 56,
@@ -535,7 +562,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
               display: 'flex',
               alignItems: 'baseline',
               flexWrap: phone ? 'wrap' : 'nowrap',
-              columnGap: 20,
+              columnGap: TITLE_ROW_GAP,
               rowGap: redesignSpacing.xs,
               minWidth: 0,
             }}
@@ -555,7 +582,13 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
             >
               {title}
             </h1>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: redesignSpacing.md, flex: 'none' }}>{states}</div>
+            <div
+              ref={setTitleControls}
+              data-testid="scene-sheet-title-controls"
+              style={{ display: 'flex', alignItems: 'baseline', gap: redesignSpacing.md, flex: 'none' }}
+            >
+              {states}
+            </div>
           </div>
           <div
             data-testid="scene-sheet-summary"

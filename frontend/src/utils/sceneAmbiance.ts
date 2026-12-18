@@ -138,3 +138,35 @@ export function ambianceStatusLabel(level: AppearanceAmbiance, tint: TintKey | n
   const name = ambianceLabel(level)
   return tint ? `${name} · ${TINT_NAMES[tint]}` : name
 }
+
+export interface HomeWashes {
+  /** Halo de la page d'accueil, de la teinte de la scène à reprendre (`homeWash`). */
+  home: string
+  /** Carte REPRENDRE (`resumeWash`). */
+  resume: string
+  /** Fond de la couverture d'une carte (`coverOf`). */
+  cover: string
+  /** Fond de la couverture réduite de la carte REPRENDRE (`coverWash`). */
+  resumeCover: string
+  /** Anneau du portrait d'une couverture (`c.ring`). */
+  portraitRing: string
+  /** Anneau des initiales d'une couverture (`c.initRing`, `coverRing`). */
+  initialsRing: string
+}
+
+/**
+ * Lavis de l'accueil (board `Ambiance`, écran `accueil`, lot C), tels quels ; en Papier, opacités
+ * × 0,75. Les fonds se posent sur le fond de l'app, comme au board (`…, t.app`).
+ */
+export function homeWashes(tint: TintKey, theme: EffectiveTheme, base: string): HomeWashes {
+  const scale = theme === 'papier' ? 0.75 : 1
+  const a = (alpha: number) => Number((alpha * scale).toFixed(4))
+  return {
+    home: `radial-gradient(70% 45% at 25% 0%, ${wash(tint, a(0.07))} 0%, ${wash(tint, 0)} 80%), ${base}`,
+    resume: `radial-gradient(70% 160% at 0% 0%, ${wash(tint, a(0.14))} 0%, ${wash(tint, a(0.03))} 60%, ${wash(tint, 0)} 85%), ${base}`,
+    cover: `radial-gradient(60% 90% at 50% 40%, ${wash(tint, a(0.28))} 0%, ${wash(tint, a(0.07))} 60%, ${wash(tint, 0)} 90%), ${base}`,
+    resumeCover: `radial-gradient(60% 90% at 50% 45%, ${wash(tint, a(0.28))} 0%, ${wash(tint, a(0.07))} 60%, ${wash(tint, 0)} 90%), ${base}`,
+    portraitRing: wash(tint, a(0.12)),
+    initialsRing: wash(tint, a(0.14)),
+  }
+}

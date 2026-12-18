@@ -1,9 +1,14 @@
 /**
  * Filtres (session) et tri (gardé sur ce poste) de l'Accueil, story 20.26 lot B.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPTY_SCENE_HOME_FILTERS } from '../components/scene/shell/sceneHomeFilters'
-import { SCENE_HOME_SORT_STORAGE_KEY, resetSceneHomeStore, useSceneHomeStore } from './sceneHomeStore'
+import {
+  SCENE_HOME_SORT_STORAGE_KEY,
+  SCENE_HOME_VIEW_STORAGE_KEY,
+  resetSceneHomeStore,
+  useSceneHomeStore,
+} from './sceneHomeStore'
 
 describe('sceneHomeStore', () => {
   beforeEach(() => {
@@ -44,5 +49,34 @@ describe('sceneHomeStore', () => {
     expect(useSceneHomeStore.getState().filters).toEqual(EMPTY_SCENE_HOME_FILTERS)
     expect(useSceneHomeStore.getState().sort).toBe('name-asc')
     expect(localStorage.length).toBe(1)
+  })
+
+  it('vue : Couvertures par défaut, Liste gardée sur ce poste (story 20.20 lot C)', () => {
+    expect(useSceneHomeStore.getState().view).toBe('couvertures')
+    useSceneHomeStore.getState().setView('liste')
+    expect(localStorage.getItem(SCENE_HOME_VIEW_STORAGE_KEY)).toBe('liste')
+    resetSceneHomeStore()
+    expect(useSceneHomeStore.getState().view).toBe('liste')
+  })
+
+  it('vue illisible ou stockage refusé : Couvertures', () => {
+    localStorage.setItem(SCENE_HOME_VIEW_STORAGE_KEY, 'mosaïque')
+    resetSceneHomeStore()
+    expect(useSceneHomeStore.getState().view).toBe('couvertures')
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('refusé')
+    })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('refusé')
+    })
+    try {
+      resetSceneHomeStore()
+      expect(useSceneHomeStore.getState().view).toBe('couvertures')
+      useSceneHomeStore.getState().setView('liste')
+      expect(useSceneHomeStore.getState().view).toBe('liste')
+    } finally {
+      getItem.mockRestore()
+      setItem.mockRestore()
+    }
   })
 })
