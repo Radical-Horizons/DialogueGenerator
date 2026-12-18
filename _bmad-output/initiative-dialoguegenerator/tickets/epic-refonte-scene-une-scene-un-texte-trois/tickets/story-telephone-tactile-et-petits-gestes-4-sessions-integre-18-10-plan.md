@@ -3,7 +3,7 @@ title: 'Téléphone, tactile et petits gestes (intègre 18.10)'
 type: feature
 ticket: '18'
 created: '2026-12-18'
-status: in-review
+status: in-progress
 baseline_revision: 'f107d004bb064bdf472518ec11b168ab7ae372ff'
 route: full
 route_source: auto
