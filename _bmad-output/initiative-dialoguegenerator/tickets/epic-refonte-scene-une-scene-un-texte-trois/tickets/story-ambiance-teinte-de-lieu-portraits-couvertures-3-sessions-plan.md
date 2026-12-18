@@ -3,7 +3,7 @@ title: 'Ambiance — teinte de lieu, portraits, couvertures (20.20)'
 type: feature
 ticket: '20'
 created: '2026-12-18'
-status: in-review
+status: in-progress
 baseline_revision: 'f16c81bda14cc3e92659aa0ceb7bc2511400cc46'
 route: full
 route_source: auto
@@ -103,3 +103,18 @@ context:
 - `npm --prefix frontend run typecheck` et `npm --prefix frontend run lint` -- expected: zéro erreur
 - `npm run test:premerge` -- expected: vert
 - `npx playwright test e2e/scene-ambiance.spec.ts` -- expected: vert, captures dans `tmp/`
+
+## Review Triage Log
+
+**Lot A, passe 1 (quick)** — high 0 · medium 3 · low 3 · false 1 · maybe-false 0 ; patches appliqués (commit `141e7153b`), un report.
+
+| # | Constat | Verdict | Route | Preuve / action |
+|---|---------|---------|-------|-----------------|
+| 1 | R22-A6 : choisir une teinte n'est pas une étape d'undo | low (préexistant) | defer | `sceneSlice.updateScene` ne passe par aucune transaction ; `GraphSnapshot` n'a pas `scene` : aucun champ de la fiche n'a d'undo, la ligne de la matrice le supposait à tort. Reporté dans `deferred-work.md`. |
+| 2 | Libellés mono (états à droite du titre) sur le pic du lavis Papier : 4,32:1 | medium | patch | Libellés en `text.label` sur 0,12 ; remappage `--dg-text-label`/`--dg-text-muted` → `text.secondary` tant que le lavis est posé, test 8 teintes au pic (≥ 5:1). |
+| 3 | Nuit : `text.label` 3,8–4,3:1 sur le lavis du bandeau, aucun test Nuit | medium | patch | Même cause de fond que 2, mais thème distinct ; même correctif, le test couvre Nuit à 0,16. |
+| 4 | R22-A3 : pas de puce « lieu à préciser » sans lieu | low | patch | Puce LIEU avec point pointillé et « à préciser » en Pleine/Réduite ; Aucune inchangée. |
+| 5 | Pointillé du classeur hors board, Papier ≈ 2:1 (< 3:1 trait) | medium | patch | Token `ambiance.dashed` (Nuit `#5a5a66`, Papier `#8a8477`, 3,32:1). |
+| 6 | Une teinte choisie survit au passage à un autre lieu (R22-A1) | low | patch | `keepsPlaceTint` : gardée seulement si un nom normalisé prolonge l'autre. |
+| 7 | « Nouvelle scène · chaque champ s'écrit sur place » perdu fiche repliée | low | patch | Rendu aussi sur la ligne du titre repliée, testé. |
+| 8 | La spec e2e ne prend pas de capture | false | rejet | Les captures sont prises hors spec, cadrées, dans `tmp/20-20-lotA-*.png` (spec temporaire non versionnée). |
