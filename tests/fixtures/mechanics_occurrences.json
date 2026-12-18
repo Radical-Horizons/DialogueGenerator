@@ -1,0 +1,698 @@
+{
+  "_comment": "Attendus partagés du renommage d'une mécanique (story 20.19 lot B) : relus par tests/services/test_mechanics_rename.py et frontend/src/utils/mechanicsOccurrences.test.ts. Cible déjà canonique (le catalogue n'intervient pas ici).",
+  "document": {
+    "schemaVersion": "1.1.0",
+    "title": "Le forgeron et la dette",
+    "dialogueFlags": [
+      {
+        "flagId": "dette_reglee",
+        "type": "bool",
+        "initialValue": false
+      },
+      {
+        "flagId": "CADRAN_EMPORTE",
+        "type": "bool",
+        "initialValue": false
+      },
+      {
+        "flagId": "PLAYER_KILLED_BOSS",
+        "type": "bool",
+        "initialValue": false
+      }
+    ],
+    "nodes": [
+      {
+        "id": "START",
+        "speaker": "Grish T'vok",
+        "line": "*Le forgeron essuie ses mains sur son tablier.*   Tu reviens pour la dette, ou pour   autre chose ?",
+        "visibilityConditions": {
+          "combinator": "and",
+          "items": [
+            {
+              "kind": "flag_bool",
+              "flagId": "DETTE_REGLEE",
+              "expected": false
+            }
+          ]
+        },
+        "consequences": {
+          "flag": "DETTE_REGLEE",
+          "description": "La dette est posée"
+        },
+        "choices": [
+          {
+            "choiceId": "choice_START_0",
+            "text": "Je paie.",
+            "traitRequirements": [
+              {
+                "trait": "Empatique",
+                "minValue": 5
+              },
+              {
+                "trait": "Loyale",
+                "minValue": 2
+              }
+            ],
+            "test": "Raison+Rhetorik:8",
+            "testSuccessNode": "END",
+            "choiceEffects": [
+              {
+                "kind": "set_bool",
+                "flagId": "Dette_Réglée",
+                "value": true
+              }
+            ]
+          },
+          {
+            "text": "Plus tard.",
+            "traitRequirements": [
+              {
+                "trait": "empatique ",
+                "minValue": 1
+              }
+            ],
+            "visibilityConditions": {
+              "combinator": "or",
+              "items": [
+                {
+                  "kind": "flag_bool",
+                  "flagId": "DETTE_REGLEE",
+                  "expected": true
+                },
+                {
+                  "kind": "reputation",
+                  "faction": "forge",
+                  "operator": ">=",
+                  "value": 2
+                }
+              ]
+            },
+            "targetNode": "node-2"
+          }
+        ]
+      },
+      {
+        "id": "node-2",
+        "speaker": "Grish T'vok",
+        "line": "",
+        "title": "La menace",
+        "test": "Volonte+rhetorik:12",
+        "choices": [
+          {
+            "choiceId": "choice_node-2_0",
+            "text": "Soit.",
+            "test": "Raison+Rhétorique:6",
+            "targetNode": "END"
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "kind": "trait",
+      "from": "Empatique",
+      "to": "Empathique",
+      "count": 2,
+      "occurrences": [
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 0,
+          "choice_key": "choice_START_0",
+          "field": "trait",
+          "path": "nodes.0.choices.0.traitRequirements.0.trait",
+          "value": "Empatique"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 1,
+          "choice_key": "__idx_1",
+          "field": "trait",
+          "path": "nodes.0.choices.1.traitRequirements.0.trait",
+          "value": "empatique "
+        }
+      ],
+      "renamed": {
+        "schemaVersion": "1.1.0",
+        "title": "Le forgeron et la dette",
+        "dialogueFlags": [
+          {
+            "flagId": "dette_reglee",
+            "type": "bool",
+            "initialValue": false
+          },
+          {
+            "flagId": "CADRAN_EMPORTE",
+            "type": "bool",
+            "initialValue": false
+          },
+          {
+            "flagId": "PLAYER_KILLED_BOSS",
+            "type": "bool",
+            "initialValue": false
+          }
+        ],
+        "nodes": [
+          {
+            "id": "START",
+            "speaker": "Grish T'vok",
+            "line": "*Le forgeron essuie ses mains sur son tablier.*   Tu reviens pour la dette, ou pour   autre chose ?",
+            "visibilityConditions": {
+              "combinator": "and",
+              "items": [
+                {
+                  "kind": "flag_bool",
+                  "flagId": "DETTE_REGLEE",
+                  "expected": false
+                }
+              ]
+            },
+            "consequences": {
+              "flag": "DETTE_REGLEE",
+              "description": "La dette est posée"
+            },
+            "choices": [
+              {
+                "choiceId": "choice_START_0",
+                "text": "Je paie.",
+                "traitRequirements": [
+                  {
+                    "trait": "Empathique",
+                    "minValue": 5
+                  },
+                  {
+                    "trait": "Loyale",
+                    "minValue": 2
+                  }
+                ],
+                "test": "Raison+Rhetorik:8",
+                "testSuccessNode": "END",
+                "choiceEffects": [
+                  {
+                    "kind": "set_bool",
+                    "flagId": "Dette_Réglée",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "text": "Plus tard.",
+                "traitRequirements": [
+                  {
+                    "trait": "Empathique",
+                    "minValue": 1
+                  }
+                ],
+                "visibilityConditions": {
+                  "combinator": "or",
+                  "items": [
+                    {
+                      "kind": "flag_bool",
+                      "flagId": "DETTE_REGLEE",
+                      "expected": true
+                    },
+                    {
+                      "kind": "reputation",
+                      "faction": "forge",
+                      "operator": ">=",
+                      "value": 2
+                    }
+                  ]
+                },
+                "targetNode": "node-2"
+              }
+            ]
+          },
+          {
+            "id": "node-2",
+            "speaker": "Grish T'vok",
+            "line": "",
+            "title": "La menace",
+            "test": "Volonte+rhetorik:12",
+            "choices": [
+              {
+                "choiceId": "choice_node-2_0",
+                "text": "Soit.",
+                "test": "Raison+Rhétorique:6",
+                "targetNode": "END"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "skill",
+      "from": "Rhetorik",
+      "to": "Rhetorique",
+      "count": 2,
+      "occurrences": [
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 0,
+          "choice_key": "choice_START_0",
+          "field": "test",
+          "path": "nodes.0.choices.0.test",
+          "value": "Rhetorik"
+        },
+        {
+          "node_id": "node-2",
+          "excerpt": "La menace",
+          "choice_index": null,
+          "choice_key": null,
+          "field": "test",
+          "path": "nodes.1.test",
+          "value": "rhetorik"
+        }
+      ],
+      "renamed": {
+        "schemaVersion": "1.1.0",
+        "title": "Le forgeron et la dette",
+        "dialogueFlags": [
+          {
+            "flagId": "dette_reglee",
+            "type": "bool",
+            "initialValue": false
+          },
+          {
+            "flagId": "CADRAN_EMPORTE",
+            "type": "bool",
+            "initialValue": false
+          },
+          {
+            "flagId": "PLAYER_KILLED_BOSS",
+            "type": "bool",
+            "initialValue": false
+          }
+        ],
+        "nodes": [
+          {
+            "id": "START",
+            "speaker": "Grish T'vok",
+            "line": "*Le forgeron essuie ses mains sur son tablier.*   Tu reviens pour la dette, ou pour   autre chose ?",
+            "visibilityConditions": {
+              "combinator": "and",
+              "items": [
+                {
+                  "kind": "flag_bool",
+                  "flagId": "DETTE_REGLEE",
+                  "expected": false
+                }
+              ]
+            },
+            "consequences": {
+              "flag": "DETTE_REGLEE",
+              "description": "La dette est posée"
+            },
+            "choices": [
+              {
+                "choiceId": "choice_START_0",
+                "text": "Je paie.",
+                "traitRequirements": [
+                  {
+                    "trait": "Empatique",
+                    "minValue": 5
+                  },
+                  {
+                    "trait": "Loyale",
+                    "minValue": 2
+                  }
+                ],
+                "test": "Raison+Rhetorique:8",
+                "testSuccessNode": "END",
+                "choiceEffects": [
+                  {
+                    "kind": "set_bool",
+                    "flagId": "Dette_Réglée",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "text": "Plus tard.",
+                "traitRequirements": [
+                  {
+                    "trait": "empatique ",
+                    "minValue": 1
+                  }
+                ],
+                "visibilityConditions": {
+                  "combinator": "or",
+                  "items": [
+                    {
+                      "kind": "flag_bool",
+                      "flagId": "DETTE_REGLEE",
+                      "expected": true
+                    },
+                    {
+                      "kind": "reputation",
+                      "faction": "forge",
+                      "operator": ">=",
+                      "value": 2
+                    }
+                  ]
+                },
+                "targetNode": "node-2"
+              }
+            ]
+          },
+          {
+            "id": "node-2",
+            "speaker": "Grish T'vok",
+            "line": "",
+            "title": "La menace",
+            "test": "Volonte+Rhetorique:12",
+            "choices": [
+              {
+                "choiceId": "choice_node-2_0",
+                "text": "Soit.",
+                "test": "Raison+Rhétorique:6",
+                "targetNode": "END"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "flag",
+      "from": "DETTE_REGLEE",
+      "to": "CADRAN_EMPORTE",
+      "count": 5,
+      "occurrences": [
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": null,
+          "choice_key": null,
+          "field": "condition",
+          "path": "nodes.0.visibilityConditions.items.0.flagId",
+          "value": "DETTE_REGLEE"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": null,
+          "choice_key": null,
+          "field": "pose",
+          "path": "nodes.0.consequences.flag",
+          "value": "DETTE_REGLEE"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 0,
+          "choice_key": "choice_START_0",
+          "field": "effect",
+          "path": "nodes.0.choices.0.choiceEffects.0.flagId",
+          "value": "Dette_Réglée"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 1,
+          "choice_key": "__idx_1",
+          "field": "condition",
+          "path": "nodes.0.choices.1.visibilityConditions.items.0.flagId",
+          "value": "DETTE_REGLEE"
+        },
+        {
+          "node_id": null,
+          "excerpt": "",
+          "choice_index": null,
+          "choice_key": null,
+          "field": "declaration",
+          "path": "dialogueFlags.0.flagId",
+          "value": "dette_reglee"
+        }
+      ],
+      "renamed": {
+        "schemaVersion": "1.1.0",
+        "title": "Le forgeron et la dette",
+        "dialogueFlags": [
+          {
+            "flagId": "CADRAN_EMPORTE",
+            "type": "bool",
+            "initialValue": false
+          },
+          {
+            "flagId": "PLAYER_KILLED_BOSS",
+            "type": "bool",
+            "initialValue": false
+          }
+        ],
+        "nodes": [
+          {
+            "id": "START",
+            "speaker": "Grish T'vok",
+            "line": "*Le forgeron essuie ses mains sur son tablier.*   Tu reviens pour la dette, ou pour   autre chose ?",
+            "visibilityConditions": {
+              "combinator": "and",
+              "items": [
+                {
+                  "kind": "flag_bool",
+                  "flagId": "CADRAN_EMPORTE",
+                  "expected": false
+                }
+              ]
+            },
+            "consequences": {
+              "flag": "CADRAN_EMPORTE",
+              "description": "La dette est posée"
+            },
+            "choices": [
+              {
+                "choiceId": "choice_START_0",
+                "text": "Je paie.",
+                "traitRequirements": [
+                  {
+                    "trait": "Empatique",
+                    "minValue": 5
+                  },
+                  {
+                    "trait": "Loyale",
+                    "minValue": 2
+                  }
+                ],
+                "test": "Raison+Rhetorik:8",
+                "testSuccessNode": "END",
+                "choiceEffects": [
+                  {
+                    "kind": "set_bool",
+                    "flagId": "CADRAN_EMPORTE",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "text": "Plus tard.",
+                "traitRequirements": [
+                  {
+                    "trait": "empatique ",
+                    "minValue": 1
+                  }
+                ],
+                "visibilityConditions": {
+                  "combinator": "or",
+                  "items": [
+                    {
+                      "kind": "flag_bool",
+                      "flagId": "CADRAN_EMPORTE",
+                      "expected": true
+                    },
+                    {
+                      "kind": "reputation",
+                      "faction": "forge",
+                      "operator": ">=",
+                      "value": 2
+                    }
+                  ]
+                },
+                "targetNode": "node-2"
+              }
+            ]
+          },
+          {
+            "id": "node-2",
+            "speaker": "Grish T'vok",
+            "line": "",
+            "title": "La menace",
+            "test": "Volonte+rhetorik:12",
+            "choices": [
+              {
+                "choiceId": "choice_node-2_0",
+                "text": "Soit.",
+                "test": "Raison+Rhétorique:6",
+                "targetNode": "END"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "flag",
+      "from": "dette_reglee",
+      "to": "DETTE_REGLEE_V2",
+      "count": 5,
+      "occurrences": [
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": null,
+          "choice_key": null,
+          "field": "condition",
+          "path": "nodes.0.visibilityConditions.items.0.flagId",
+          "value": "DETTE_REGLEE"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": null,
+          "choice_key": null,
+          "field": "pose",
+          "path": "nodes.0.consequences.flag",
+          "value": "DETTE_REGLEE"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 0,
+          "choice_key": "choice_START_0",
+          "field": "effect",
+          "path": "nodes.0.choices.0.choiceEffects.0.flagId",
+          "value": "Dette_Réglée"
+        },
+        {
+          "node_id": "START",
+          "excerpt": "*Le forgeron essuie ses mains sur son tablier.* Tu reviens pour la dette, ou po…",
+          "choice_index": 1,
+          "choice_key": "__idx_1",
+          "field": "condition",
+          "path": "nodes.0.choices.1.visibilityConditions.items.0.flagId",
+          "value": "DETTE_REGLEE"
+        },
+        {
+          "node_id": null,
+          "excerpt": "",
+          "choice_index": null,
+          "choice_key": null,
+          "field": "declaration",
+          "path": "dialogueFlags.0.flagId",
+          "value": "dette_reglee"
+        }
+      ],
+      "renamed": {
+        "schemaVersion": "1.1.0",
+        "title": "Le forgeron et la dette",
+        "dialogueFlags": [
+          {
+            "flagId": "DETTE_REGLEE_V2",
+            "type": "bool",
+            "initialValue": false
+          },
+          {
+            "flagId": "CADRAN_EMPORTE",
+            "type": "bool",
+            "initialValue": false
+          },
+          {
+            "flagId": "PLAYER_KILLED_BOSS",
+            "type": "bool",
+            "initialValue": false
+          }
+        ],
+        "nodes": [
+          {
+            "id": "START",
+            "speaker": "Grish T'vok",
+            "line": "*Le forgeron essuie ses mains sur son tablier.*   Tu reviens pour la dette, ou pour   autre chose ?",
+            "visibilityConditions": {
+              "combinator": "and",
+              "items": [
+                {
+                  "kind": "flag_bool",
+                  "flagId": "DETTE_REGLEE_V2",
+                  "expected": false
+                }
+              ]
+            },
+            "consequences": {
+              "flag": "DETTE_REGLEE_V2",
+              "description": "La dette est posée"
+            },
+            "choices": [
+              {
+                "choiceId": "choice_START_0",
+                "text": "Je paie.",
+                "traitRequirements": [
+                  {
+                    "trait": "Empatique",
+                    "minValue": 5
+                  },
+                  {
+                    "trait": "Loyale",
+                    "minValue": 2
+                  }
+                ],
+                "test": "Raison+Rhetorik:8",
+                "testSuccessNode": "END",
+                "choiceEffects": [
+                  {
+                    "kind": "set_bool",
+                    "flagId": "DETTE_REGLEE_V2",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "text": "Plus tard.",
+                "traitRequirements": [
+                  {
+                    "trait": "empatique ",
+                    "minValue": 1
+                  }
+                ],
+                "visibilityConditions": {
+                  "combinator": "or",
+                  "items": [
+                    {
+                      "kind": "flag_bool",
+                      "flagId": "DETTE_REGLEE_V2",
+                      "expected": true
+                    },
+                    {
+                      "kind": "reputation",
+                      "faction": "forge",
+                      "operator": ">=",
+                      "value": 2
+                    }
+                  ]
+                },
+                "targetNode": "node-2"
+              }
+            ]
+          },
+          {
+            "id": "node-2",
+            "speaker": "Grish T'vok",
+            "line": "",
+            "title": "La menace",
+            "test": "Volonte+rhetorik:12",
+            "choices": [
+              {
+                "choiceId": "choice_node-2_0",
+                "text": "Soit.",
+                "test": "Raison+Rhétorique:6",
+                "targetNode": "END"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

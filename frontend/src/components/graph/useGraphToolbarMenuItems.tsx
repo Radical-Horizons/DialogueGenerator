@@ -84,6 +84,11 @@ export interface GraphToolbarMenuItemsParams {
   /** Fenêtre « Règles de contexte » (story 20.15) ; absente, l'entrée n'est pas proposée. */
   setShowContextRulesModal?: (next: boolean | ((v: boolean) => boolean)) => void
   showContextRulesModal?: boolean
+  /**
+   * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (hors scène, invité, lecture
+   * seule, téléphone), l'entrée n'est pas proposée.
+   */
+  onRenameMechanic?: () => void
   setShowValidationToolsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   setShowQualityLlmPanel: (next: boolean | ((v: boolean) => boolean)) => void
   showQualityLlmPanel: boolean
@@ -125,6 +130,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     publishToPalette = false,
     canvasHidden = false,
     revealCanvas,
+    onRenameMechanic,
     inspectorAvailable,
     onToggleDialoguePreview,
     nodes,
@@ -276,8 +282,21 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             },
           ]
         : []),
+      ...(onRenameMechanic
+        ? [
+            {
+              id: 'rename-mechanic',
+              label: 'Renommer une mécanique…',
+              testId: 'btn-rename-mechanic',
+              title: 'Renommer un trait, une compétence ou un flag, dans cette scène ou dans toutes',
+              enabled: canEditGraph && hasActiveDialogue,
+              run: onRenameMechanic,
+            },
+          ]
+        : []),
     ],
     [
+      onRenameMechanic,
       addNode,
       canEditGraph,
       createEmptyNode,
@@ -306,7 +325,10 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       .filter((action) => action.id !== 'export-image')
       .map((action) =>
         // Export Unity et Règles de contexte ne regardent pas le canvas : rien à montrer.
-        action.id === 'export-unity' || action.id === 'context-rules' || !revealCanvas
+        action.id === 'export-unity' ||
+        action.id === 'context-rules' ||
+        action.id === 'rename-mechanic' ||
+        !revealCanvas
           ? action
           : {
               ...action,

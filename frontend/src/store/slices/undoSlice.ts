@@ -59,12 +59,30 @@ function restoreDocument(
   return restored
 }
 
+/** L'étape opposée garde les déclarations du moment, si l'étape restaurée en porte. */
+function withFlagBindings(
+  opposite: GraphSnapshot,
+  restored: GraphSnapshot,
+  state: Pick<GraphState, 'dialogueFlagBindings'>,
+): GraphSnapshot {
+  if (restored.dialogueFlagBindings === undefined) return opposite
+  return { ...opposite, dialogueFlagBindings: state.dialogueFlagBindings.map((b) => ({ ...b })) }
+}
+
+function restoredFlagBindings(snapshot: GraphSnapshot): Partial<GraphState> {
+  if (snapshot.dialogueFlagBindings === undefined) return {}
+  return {
+    dialogueFlagBindings: snapshot.dialogueFlagBindings.map((b) => ({ ...b })),
+    flagsDirty: true,
+  }
+}
+
 export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set, get) => ({
   undo: () => {
     const state = get()
     if (state.undoStack.length === 0) return
     const snapshot = state.undoStack[state.undoStack.length - 1]
-    const redoSnapshot = cloneSnapshot(state)
+    const redoSnapshot = withFlagBindings(cloneSnapshot(state), snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,
       data: JSON.parse(JSON.stringify(n.data)),
@@ -83,6 +101,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
         message: describeHistoryChange('undo', state.nodes, restoredNodes),
         seq: (state.historyAnnouncement?.seq ?? 0) + 1,
       },
+      ...restoredFlagBindings(snapshot),
     }
     set(updates)
     get().markDirty()
@@ -92,7 +111,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
     const state = get()
     if (state.redoStack.length === 0) return
     const snapshot = state.redoStack[state.redoStack.length - 1]
-    const undoSnapshot = cloneSnapshot(state)
+    const undoSnapshot = withFlagBindings(cloneSnapshot(state), snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,
       data: JSON.parse(JSON.stringify(n.data)),
@@ -110,6 +129,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
         message: describeHistoryChange('redo', state.nodes, restoredNodes),
         seq: (state.historyAnnouncement?.seq ?? 0) + 1,
       },
+      ...restoredFlagBindings(snapshot),
     }
     set(redoUpdates)
     get().markDirty()
@@ -151,15 +171,26 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
     }
     // Une action qui ne touche pas le graphe n'est pas une étape : on rend la pile undo et le redo.
     const after = get()
+    const stepPushed = pushed.undoStack !== before.undoStack && after.undoStack === pushed.undoStack
+    const flagsChanged = after.dialogueFlagBindings !== before.dialogueFlagBindings
     if (
-      pushed.undoStack !== before.undoStack &&
-      after.undoStack === pushed.undoStack &&
+      stepPushed &&
+      !flagsChanged &&
       after.nodes === before.nodes &&
       after.edges === before.edges &&
       after.document === before.document &&
       after.layout === before.layout
     ) {
       set({ undoStack: before.undoStack, redoStack: before.redoStack })
+    } else if (stepPushed && flagsChanged) {
+      const stack = after.undoStack
+      const top = stack[stack.length - 1]
+      set({
+        undoStack: [
+          ...stack.slice(0, -1),
+          { ...top, dialogueFlagBindings: before.dialogueFlagBindings.map((b) => ({ ...b })) },
+        ],
+      })
     }
   },
 })

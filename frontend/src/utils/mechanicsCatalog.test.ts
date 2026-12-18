@@ -8,6 +8,7 @@ import {
   catalogPresentUnknownMessage,
   catalogRefusalMessage,
   isKnownCatalogId,
+  isKnownFlag,
   isKnownTrait,
   outOfCatalogTitle,
   resolveCatalogId,
@@ -116,5 +117,8 @@ describe('isKnownTrait / isKnownCatalogId', () => {
     expect(isKnownTrait('Empatique', traits)).toBe(false)
     expect(isKnownCatalogId('armes de poing', skills)).toBe(true)
     expect(isKnownCatalogId('Rhetorik', skills)).toBe(false)
+    expect(isKnownFlag('cadran_emporte', ['CADRAN_EMPORTE'], [])).toBe(true)
+    expect(isKnownFlag('MET_GRISH', ['CADRAN_EMPORTE'], ['MET_GRISH'])).toBe(true)
+    expect(isKnownFlag('MET_GRIS', ['CADRAN_EMPORTE'], ['MET_GRISH'])).toBe(false)
   })
 })

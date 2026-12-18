@@ -109,6 +109,11 @@ export function isKnownCatalogId(raw: string, entries: SkillCheckCatalogEntry[])
   return entries.some((entry) => knownAmong(raw, [entry.id, entry.label]))
 }
 
+/** Le flag est-il au catalogue Unity ou déclaré par le dialogue ? Sans suggestion. */
+export function isKnownFlag(raw: string, catalogIds: string[], dialogueFlagIds: string[]): boolean {
+  return knownAmong(raw, [...catalogIds, ...dialogueFlagIds].filter(Boolean))
+}
+
 /** Flag : catalogue Unity ou flags déclarés par le dialogue (`dialogueFlags`). */
 export function resolveFlag(raw: string, catalogIds: string[], dialogueFlagIds: string[]): CatalogResolution {
   const ids = [...new Set([...catalogIds, ...dialogueFlagIds].filter(Boolean))]
@@ -129,6 +134,15 @@ export function catalogRefusalMessage(kind: CatalogKind, raw: string): string {
   const value = raw.trim()
   if (kind === 'flag') return `« ${value} » n'est ni au catalogue des flags ni dans les flags du dialogue : saisie refusée.`
   return `« ${value} » n'est pas au ${CATALOG_NAME[kind]} : saisie refusée.`
+}
+
+/**
+ * Cible de renommage refusée (story 20.19 lot B) : seul le catalogue Unity fait foi, les flags
+ * déclarés par le dialogue ne sont pas une cible.
+ */
+export function renameTargetRefusalMessage(kind: CatalogKind, raw: string): string {
+  const name = kind === 'flag' ? 'catalogue des flags' : CATALOG_NAME[kind]
+  return `« ${raw.trim()} » n'est pas au ${name} : renommage refusé.`
 }
 
 /** Valeur déjà au document mais hors catalogue : signalée, gardée telle quelle. */

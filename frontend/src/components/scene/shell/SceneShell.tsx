@@ -64,6 +64,7 @@ import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAva
 import { DiscussionDrawer } from '../discussion/DiscussionDrawer'
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
 import { VersionsDrawer } from '../versions/VersionsDrawer'
+import { RenameMechanicHost } from '../mechanics/RenameMechanicWindow'
 import { VERSIONS_LABELS } from '../versions/versionsLabels'
 import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import { useAskStore } from '../../../store/askStore'
@@ -879,6 +880,7 @@ export function SceneShell() {
       {discussionShown && <DiscussionDrawer onClose={closeDiscussion} inertRootRef={envelopeRef} />}
       {versionsShown && <VersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />}
       <AskDrawerHost inertRootRef={envelopeRef} />
+      <RenameMechanicHost allowed={lotDrawerAllowed} />
       {layout.drawerOpen && (
         <SceneBinderDrawer
           onClose={layout.closeDrawer}

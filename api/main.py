@@ -743,6 +743,7 @@ from api.routers import (
     llm_usage,
     logs,
     mechanics_flags,
+    mechanics_rename,
     mechanics_systems,
     presets,
     scene_lots,
@@ -785,6 +786,7 @@ app.include_router(narrative_guides.router)
 # Router pour les mechanics (flags in-game)
 app.include_router(mechanics_flags.router)
 app.include_router(mechanics_systems.router)
+app.include_router(mechanics_rename.router)
 
 # Routers éditeur de graphe (Story 4.14 — split api/routers/graph.py)
 _GRAPH_ROUTER_MODULES = (
