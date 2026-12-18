@@ -194,7 +194,9 @@ export function ScriptResponses({
             onRemove !== undefined && !tested && !isIntendedEnd(choice) && isOpenTarget(choice.targetNode)
           return (
             <ResponseRow key={key} removable={onRemove !== undefined} selected={selected}>
-              {(removeShown) => {
+              {(hoverShown) => {
+              // Au téléphone, aucun survol : × et « ■ Fin » restent visibles (story 20.18 lot A).
+              const removeShown = hoverShown || phone
               const stateEl = state.intendedEnd ? (
                   <span data-script-response-state style={{ display: 'flex', alignItems: 'center', height: phone ? touch : 23 }}>
                     <IntendedEndChip

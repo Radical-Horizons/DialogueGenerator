@@ -290,9 +290,13 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
     )
   }
 
+  // Au téléphone, le graphe se lit (story 20.18 lot A) : « écrire » n'est offert que pour une
+  // réplique que le Script atteint, le seul endroit où sa demande d'édition est servie.
+  const writableHere = (d: SceneDiagnostic) => !compact || (view === 'script' && Boolean(d.steps))
+
   const errorActions = (d: SceneDiagnostic) => (
     <>
-      {!readOnly && (d.kind === 'empty-linked-choice' || d.kind === 'empty-line') && (
+      {!readOnly && writableHere(d) && (d.kind === 'empty-linked-choice' || d.kind === 'empty-line') && (
         <button type="button" style={fixLinkStyle} aria-label={`écrire — ${d.label}, ${d.where}`} onClick={() => write(d)}>
           écrire
         </button>

@@ -121,6 +121,8 @@ function ThreadContent({ entries, counters, lotEntry, tabHint = 'TAB · SUITE VI
         ))}
       </dl>
       {lotEntry}
+      {/* Touches du clavier : rien à en dire au téléphone (story 20.18 lot A). */}
+      {!phone && (
       <span
         data-testid="script-thread-keys"
         style={{ ...monoText(10, '0.05em'), lineHeight: 1.5, color: redesignText.label }}
@@ -139,6 +141,7 @@ function ThreadContent({ entries, counters, lotEntry, tabHint = 'TAB · SUITE VI
           </>
         )}
       </span>
+      )}
     </>
   )
 }

@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { BudgetReachedNotice } from './BudgetReachedNotice'
 import { isBudgetReached, nextBudgetResetMonth } from '../../utils/budgetReached'
+import { mockViewportWidth } from '../../test/mockViewportWidth'
 
 const budget = (percentage: number, quota = 20) => ({
   quota,
@@ -26,6 +27,28 @@ function SettingsProbe() {
 afterEach(cleanup)
 
 describe('BudgetReachedNotice', () => {
+  it('téléphone (20.18 lot A) : le lien des réglages a 44 px de haut ; à la souris, lien en ligne', () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      render(
+        <MemoryRouter>
+          <BudgetReachedNotice quota={20} />
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('link', { name: 'réglages du budget' })).toHaveStyle({ minHeight: '44px' })
+      cleanup()
+      viewport.setWidth(1300)
+      render(
+        <MemoryRouter>
+          <BudgetReachedNotice quota={20} />
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('link', { name: 'réglages du budget' }).style.minHeight).toBe('')
+    } finally {
+      viewport.restore()
+    }
+  })
+
   it('ligne mono, plafond, date de reprise, lien vers les réglages du budget qui y mène', async () => {
     render(
       <MemoryRouter initialEntries={['/scene?scene=s1&vue=graphe']}>

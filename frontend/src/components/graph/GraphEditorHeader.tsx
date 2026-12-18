@@ -65,9 +65,10 @@ export function GraphEditorHeader({
 }: GraphEditorHeaderProps) {
   const inScene = scene !== undefined
   const phone = useScenePhone() && inScene
-  // Graphe d'une scène au téléphone : il se lit (story 20.18 lot A, README § 12). Créer, générer,
-  // disposer et les gestes de sélection multiple s'y coupent ; le Script (canvas masqué) les garde.
-  const graphWritable = canEditGraph && !(phone && !scene?.canvasHidden)
+  // Scène au téléphone : le graphe se lit (story 20.18 lot A, README § 12). Créer, générer, disposer
+  // et les gestes de sélection multiple s'y coupent, depuis toute vue : ils mèneraient au graphe en
+  // lecture. Le Script écrit par ses propres gestes (emplacements, « + Réponse »).
+  const graphWritable = canEditGraph && !phone
   const {
     nodes,
     edges,

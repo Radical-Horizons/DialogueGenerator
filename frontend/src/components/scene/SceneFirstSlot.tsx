@@ -13,6 +13,7 @@ import { isDialogueGraphNode } from '../../utils/sceneDramatis'
 import { redesignSpacing, redesignSurface, redesignText } from '../../theme/redesignTokens'
 import { writeOpening } from './script/scriptModel'
 import { WriteSlot } from './slot/WriteSlot'
+import { useScenePhone } from './shell/useSceneBinderLayout'
 
 /** « d’Uresaïr », « de Vethraak », « du PJ » quand il n'est pas précisé. */
 function ofPlayer(name: string | undefined): string {
@@ -30,7 +31,10 @@ export function SceneFirstSlot() {
 
 function SceneFirstSlotCard() {
   const { sheet } = useSceneSheet()
-  const readOnly = useSceneReadOnly()
+  const phone = useScenePhone()
+  // Au téléphone, le graphe se lit (story 20.18 lot A) : sa carte d'ouverture n'y servirait aucune
+  // demande d'édition ; l'ouverture s'écrit dans le Script.
+  const readOnly = useSceneReadOnly() || phone
   const npc = sheet.npcs[0]?.name ?? ''
 
   const write = () => {

@@ -1864,6 +1864,30 @@ describe('ScriptView au téléphone (story 20.18 lot A, board `Mobile`)', () => 
     expect(targets.length).toBeGreaterThan(12)
     for (const target of targets) expect([target.textContent, touchHeight(target)]).toEqual([target.textContent, 44])
     expect(within(slot).getByTestId('write-slot-generate')).toHaveStyle({ width: '100%' })
+    // Sans survol au doigt : × et « ■ Fin » visibles et touchables, sans attendre un survol.
+    const revealed = [
+      ...within(opening).getAllByTestId('script-remove-choice'),
+      ...within(opening).getAllByTestId('script-intended-end'),
+    ]
+    expect(within(opening).getAllByTestId('script-intended-end').length).toBeGreaterThan(0)
+    for (const button of revealed) {
+      expect(button.style.pointerEvents).not.toBe('none')
+      expect(button).toHaveStyle({ opacity: '1', height: '44px' })
+    }
+    // Locuteur et titre s'ouvrent au doigt : zone de 44 px.
+    expect(within(opening).getByTestId('dialogue-speaker-read')).toHaveStyle({ minHeight: '44px' })
+    expect(within(opening).getByTestId('dialogue-title-read')).toHaveStyle({ minHeight: '44px' })
+    // Aucune indication de touche au téléphone : ni bandeau TAB, ni pied du fil.
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    })
+    expect(screen.getByTestId('script-slot')).toHaveAttribute('data-tab-target', 'true')
+    expect(screen.queryByTestId('script-tab-banner')).toBeNull()
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    const thread = screen.getByRole('dialog', { name: 'Fil de la lecture' })
+    expect(within(thread).getByText('RÉPLIQUES')).toBeInTheDocument()
+    expect(within(thread).queryByTestId('script-thread-keys')).toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
     // L'état de la réponse passe sous son texte, avec les puces (board `Mobile`).
     const state = within(opening).getByRole('button', { name: 'Suivre la réponse 02 · → KORGA' })
     expect(state.closest('[data-testid="mechanic-chips"]')).not.toBeNull()
@@ -1875,6 +1899,8 @@ describe('ScriptView au téléphone (story 20.18 lot A, board `Mobile`)', () => 
     act(() => viewport.setWidth(1300))
     const opening = block('Réplique Ouverture de Grish')
     expect(within(opening).getAllByTestId('script-remove-choice')[0]).toHaveStyle({ width: '24px', height: '24px' })
+    // À la souris, × se montre au survol seulement (comportement d'avant).
+    expect(within(opening).getAllByTestId('script-remove-choice')[0]).toHaveStyle({ opacity: '0', pointerEvents: 'none' })
     expect(within(opening).getByTestId('script-add-choice')).toHaveStyle({ height: '30px' })
     const state = within(opening).getByRole('button', { name: 'Suivre la réponse 02 · → KORGA' })
     expect(state.closest('[data-testid="mechanic-chips"]')).toBeNull()

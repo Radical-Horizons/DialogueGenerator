@@ -18,6 +18,12 @@ export const SCENE_TABLET_QUERY = '(min-width: 768px)'
  * Téléphone (< 768 px, README § 12, story 20.18 lot A) : la même requête que `compact`, pour les
  * composants profonds (Script, emplacement, cartes) sans passage de prop.
  */
+/** Lecture ponctuelle du même seuil, hors rendu (gestes servis par une fonction). */
+export function isScenePhoneNow(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return !window.matchMedia(SCENE_TABLET_QUERY).matches
+}
+
 export function useScenePhone(): boolean {
   const tablet = useMediaQuery(SCENE_TABLET_QUERY)
   // Sans `matchMedia` (jsdom nu, vieux moteur), rien ne dit qu'on est au téléphone : rendu de bureau.

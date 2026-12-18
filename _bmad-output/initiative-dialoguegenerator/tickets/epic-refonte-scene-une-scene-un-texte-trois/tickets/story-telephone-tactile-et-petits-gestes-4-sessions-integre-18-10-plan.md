@@ -3,14 +3,14 @@ title: 'Téléphone, tactile et petits gestes (intègre 18.10)'
 type: feature
 ticket: '18'
 created: '2026-12-18'
-status: in-progress
+status: in-review
 baseline_revision: 'f107d004bb064bdf472518ec11b168ab7ae372ff'
 route: full
 route_source: auto
 risk: medium
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: pinned
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - docs/design/refonte-scene/Mobile.dc.html
@@ -121,3 +121,15 @@ context:
 
 **Manual checks (if no CLI):**
 - Captures Playwright headless cadrées à 375 px (emplacement « Générer la suite » + estimation) et 768 px (champ ouvert, « Terminé »). Appareil réel : Marc, en fin de tranche.
+
+## Review Triage Log
+
+| # | Finding | Verdict | Route | Evidence |
+|---|---|---|---|---|
+| 1 | Barre d'état, vue Graphe au téléphone : l'état d'enregistrement et le segment LOT disparaissent alors que ↶ ↷ écrivent encore | medium | patch | `SceneStatusBar.tsx`, branche `GRAPH_PHONE_STATUS_LABEL` : seuls l'avis et « ? » restent ; l'auteur perd « ENREGISTRÉ » / « HORS LIGNE » après un ↶. |
+| 2 | Gestes d'écriture qui mènent au graphe en lecture (Nouveau / Générer nœud depuis le Script, CTRL+G, `serveWriteSlotRequest`, « écrire » de Santé hors Script) | medium | patch | `graphWritable` exempte `canvasHidden` ; `sceneWriteSlots.ts:39-48` pose l'emplacement puis `requestRevealGraph` ; `SceneHealthPopover.tsx:195-225` pose `requestNodeEdit` que la carte en lecture ne sert jamais. |
+| 3 | `SceneFirstSlot` reste écrivable sur le graphe du téléphone | low | patch | `GraphEditor.tsx:713` ne lit que `useSceneReadOnly()` ; « taper » crée START puis une demande d'édition jamais servie. |
+| 4 | Cibles du Script sous 44 px : locuteur / titre de l'en-tête de bloc, lien « réglages du budget » ; aides clavier (`TabBanner`, `tabHint`) visibles au téléphone | medium | patch | R7-A1 exige ≥ 44 px pour tout élément interactif du Script et de l'emplacement ; ces champs n'ont pas de hauteur tactile. |
+| 5 | × et « ■ Fin » du Script au téléphone : visibles seulement au survol | medium | patch | `useRowReveal` garde `opacity: 0` / `pointerEvents: 'none'` sans survol : inutilisables au doigt, trou vide dans la rangée des puces. |
+| 6 | Écarts au board Mobile : recherche dans l'en-tête, seconde rangée de commandes, MODÈLE et « ? » dans la barre d'état ; bandeau « fiche de scène ▾ » de 44 px absent | low | patch (README) + defer (bandeau) | Écarts voulus pour garder les fonctions (plan approuvé) : notés au README § 12. Le bandeau de fiche compact est celui de 20.4/20.5, préexistant : différé. |
+| 7 | `useScenePhone` (faux sans `matchMedia`) diverge de `useRewriteAvailable` / `AskDrawerHost` | false | reject | Aucun navigateur réel n'est sans `matchMedia` ; seul jsdom nu, où le rendu bureau est voulu. |

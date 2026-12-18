@@ -300,7 +300,7 @@ export function useGraphToolbar(
   }, [reactFlowInstance, activeDialogueFilename, toast])
 
   const PAN_DELTA = 50
-  // Graphe d'une scène au téléphone : en lecture (story 20.18 lot A), Suppr n'y retire rien.
+  // Graphe d'une scène au téléphone : en lecture (story 20.18 lot A), ni Suppr ni CTRL+G.
   const phone = useScenePhone()
   const cardsReadOnly = useUiLayoutStore((s) => s.textCards) && phone
 
@@ -310,12 +310,13 @@ export function useGraphToolbar(
         key: GRAPH_SHORTCUT_KEYS.aiGeneration,
         handler: (e) => {
           e.preventDefault()
-          if (selectedNodeId && !isGraphLoading && !isLoadingDialogue && activeDialogueFilename) {
+          if (!cardsReadOnly && selectedNodeId && !isGraphLoading && !isLoadingDialogue && activeDialogueFilename) {
             useGraphViewStore.getState().requestWriteSlot(selectedNodeId)
           }
         },
         description: 'Ouvrir l’emplacement à écrire de la réplique',
-        enabled: !!selectedNodeId && !isGraphLoading && !isLoadingDialogue && !!activeDialogueFilename,
+        enabled:
+          !cardsReadOnly && !!selectedNodeId && !isGraphLoading && !isLoadingDialogue && !!activeDialogueFilename,
       },
       {
         key: GRAPH_SHORTCUT_KEYS.jumpToNode,

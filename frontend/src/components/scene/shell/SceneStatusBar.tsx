@@ -5,7 +5,8 @@
  * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25), tenu par `SceneShell` ; un
  * seul tiroir ou popover de la barre à la fois.
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?. Barre de 44 px et cibles
- * de 44 (story 20.18 lot A, board `Mobile`) ; vue Graphe : « GRAPHE · LECTURE AU TÉLÉPHONE ··· ? ».
+ * de 44 (story 20.18 lot A, board `Mobile`) ; vue Graphe : ENREGISTRÉ · LOT · « GRAPHE · LECTURE AU
+ * TÉLÉPHONE » ··· ?.
  * Vue Graphe (story 20.7, lot B ; board `Graphe`) : l'aide de gestes avant MOTS · LECTURE.
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : « PARTIE · n CHOIX » avant MOTS, invité compris.
  * Au téléphone (lot C, board `Mobile`) : « PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls.
@@ -153,6 +154,18 @@ export function SceneStatusBar({
         </>
       ) : shown && compact && view === 'graphe' ? (
         <>
+          {/* ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement et le lot restent. */}
+          {writer && (
+            <GraphSaveStatusIndicator
+              activeDialogueFilename={filename}
+              lastSaveError={lastSaveError}
+              isGraphSaving={isSaving}
+              hasUnsavedChanges={hasUnsavedChanges}
+              lastSavedAt={lastSavedAt}
+              syncStatus={syncStatus}
+            />
+          )}
+          {full && <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={beforeLotToggle} />}
           <span data-testid="scene-graph-phone-notice" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {GRAPH_PHONE_STATUS_LABEL}
           </span>

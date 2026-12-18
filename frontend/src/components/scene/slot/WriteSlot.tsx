@@ -352,7 +352,7 @@ export function WriteSlot({
       onKeyDown={onKeyDown}
       style={sectionStyle}
     >
-      {highlight && <TabBanner {...highlight} />}
+      {highlight && !phone && <TabBanner {...highlight} />}
       {/* Seul l'état s'annonce : le texte reçu et les compteurs changent à chaque image. */}
       <span aria-live="polite" data-testid="write-slot-live" style={VISUALLY_HIDDEN}>
         {spokenStatus(generation)}

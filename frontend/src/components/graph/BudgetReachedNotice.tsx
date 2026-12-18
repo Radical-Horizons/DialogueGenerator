@@ -8,6 +8,8 @@ import { formatCost } from '../../utils/formatCurrency'
 import { redesignAccent, redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import { nextBudgetResetMonth } from '../../utils/budgetReached'
 import { settingsHref } from '../settings/settingsModel'
+import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
+import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
 
 const mono = { fontFamily: redesignFont.mono, fontSize: '11px' } as const
 
@@ -18,6 +20,8 @@ export function BudgetReachedNotice({
   quota: number
   now?: Date
 }) {
+  // Au téléphone, le lien se touche : 44 px de haut (story 20.18 lot A).
+  const phone = useScenePhone()
   return (
     <div data-testid="budget-reached" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
       <div role="status" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -37,7 +41,14 @@ export function BudgetReachedNotice({
       <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
         Plafond de <span style={mono}>{formatCost(quota, 'USD')}</span> consommé : aucun appel avant le{' '}
         <span style={mono}>1</span>er {nextBudgetResetMonth(now)}. Le changer dans les{' '}
-        <Link to={settingsHref('modeles')} style={{ font: 'inherit', color: redesignAccent.text }}>
+        <Link
+          to={settingsHref('modeles')}
+          style={{
+            font: 'inherit',
+            color: redesignAccent.text,
+            ...(phone ? { display: 'inline-flex', alignItems: 'center', minHeight: SCENE_TOUCH_TARGET_PX } : {}),
+          }}
+        >
           réglages du budget
         </Link>
         .
