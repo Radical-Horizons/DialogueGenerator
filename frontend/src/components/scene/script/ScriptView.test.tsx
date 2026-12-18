@@ -1907,3 +1907,41 @@ describe('ScriptView au téléphone (story 20.18 lot A, board `Mobile`)', () => 
     expect(screen.getByTestId('write-slot-generate')).toHaveTextContent('CTRL+↵')
   })
 })
+
+describe('ScriptView au doigt sur tablette (story 20.18 lot B, densité tactile)', () => {
+  let viewport: ViewportMock
+  beforeEach(() => {
+    viewport = mockViewportWidth(900, { coarsePointer: true })
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    setWriter()
+  })
+
+  afterEach(() => {
+    viewport.restore()
+    vi.clearAllMocks()
+  })
+
+  it('× et « ■ Fin » visibles sans survol, puces et « + » de 44 px, 8 px entre elles', async () => {
+    await loadDoc()
+    renderScript('narrow')
+    const opening = block('Réplique Ouverture de Grish')
+    const revealed = [
+      ...within(opening).getAllByTestId('script-remove-choice'),
+      ...within(opening).getAllByTestId('script-intended-end'),
+    ]
+    expect(within(opening).getAllByTestId('script-intended-end').length).toBeGreaterThan(0)
+    for (const button of revealed) {
+      expect(button.style.pointerEvents).not.toBe('none')
+      expect(button).toHaveStyle({ opacity: '1', height: '44px' })
+    }
+    const targets = [
+      ...within(opening).getAllByTestId('mechanic-chip').filter((chip) => chip.tagName === 'BUTTON'),
+      ...within(opening).getAllByTestId('mechanic-add'),
+      within(opening).getByTestId('script-add-choice'),
+    ]
+    for (const target of targets) expect([target.textContent, touchHeight(target)]).toEqual([target.textContent, 44])
+    for (const row of within(opening).getAllByTestId('mechanic-chips')) expect(row.style.gap).toBe('8px')
+  })
+})

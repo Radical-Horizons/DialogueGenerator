@@ -13,6 +13,7 @@ import { useAuthStore } from '../store/authStore'
 import { documentToGraph, graphToDocument, type UnityDocument } from '../utils/documentToGraph'
 import { toPersistedLayout, toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { GRAPH_PARENT_TO_CHILD_CLEARANCE_Y } from '../utils/graphNodeLayout'
+import { mockViewportWidth } from '../test/mockViewportWidth'
 import {
   ADD_CHOICE_ROW_PX,
   calculateTextCardLayout,
@@ -782,5 +783,57 @@ describe('paliers « lire » et « situer » : texte sur la place réservée à 
     ['', ''],
   ])('première phrase de « %s »', (line, expected) => {
     expect(firstSentence(line)).toBe(expected)
+  })
+})
+
+describe('estimateTextCardHeight au doigt (story 20.18 lot B)', () => {
+  const card = (choices: Array<Record<string, unknown>>) => ({
+    data: { line: 'Ah. Une présence.', choices },
+  })
+
+  it('sans pointeur grossier : estimation de la souris, à l’identique', () => {
+    const node = card([{ choiceId: 'c', text: 'Répare ma lame.' }])
+    expect(estimateTextCardHeight(node)).toBe(estimateTextCardHeight(node, { touch: false }))
+  })
+
+  it('pointeur grossier : rangée de puces à 44 px avec « ■ Fin », « + Réponse » à 44 px', () => {
+    const viewport = mockViewportWidth(1300, { coarsePointer: true })
+    try {
+      const node = card([{ choiceId: 'c', text: 'Répare ma lame.' }])
+      const mouse = estimateTextCardHeight(node, { touch: false })
+      // Rangée : 9 + 44 au lieu de 29 ; pied : 44 au lieu de 30.
+      expect(estimateTextCardHeight(node)).toBe(mouse + (9 + 44 - 29) + (44 - ADD_CHOICE_ROW_PX))
+    } finally {
+      viewport.restore()
+    }
+  })
+
+  it('au doigt : une réponse reliée n’a pas « ■ Fin », le texte rétréci se replie plus tôt', () => {
+    const linked = card([{ choiceId: 'c', text: 'Répare ma lame.', targetNode: 'node-b' }])
+    expect(estimateTextCardHeight(linked, { touch: true })).toBe(
+      estimateTextCardHeight(linked, { touch: false }) + (9 + 44 - 29) + (44 - ADD_CHOICE_ROW_PX)
+    )
+    // 40 caractères : une ligne à la souris (44), deux au doigt (36).
+    const long = card([{ choiceId: 'c', text: 'x'.repeat(40), targetNode: 'node-b' }])
+    // Arrondi au pixel supérieur : écart à moins d'un pixel près.
+    const delta = estimateTextCardHeight(long, { touch: true }) - estimateTextCardHeight(long, { touch: false })
+    expect(Math.abs(delta - (20.25 + (9 + 44 - 29) + (44 - ADD_CHOICE_ROW_PX)))).toBeLessThan(1)
+  })
+
+  it('au doigt : puces sur deux rangées, 8 px entre elles', () => {
+    const node = card([
+      {
+        choiceId: 'c',
+        text: 'Je reviendrai.',
+        targetNode: 'node-b',
+        traitRequirements: [{ trait: 'Courage', minValue: 2 }],
+        respectDelta: 1,
+      },
+    ])
+    const mouse = estimateTextCardHeight(node, { touch: false })
+    // Souris : « Courage ≥ 2 », « Respect +1 », « + » sur une rangée de 29 ; doigt : deux rangées.
+    expect(estimateTextCardHeight(node, { touch: true })).toBe(
+      mouse - 29 + (9 + 2 * 44 + 8) + (44 - ADD_CHOICE_ROW_PX)
+    )
   })
 })

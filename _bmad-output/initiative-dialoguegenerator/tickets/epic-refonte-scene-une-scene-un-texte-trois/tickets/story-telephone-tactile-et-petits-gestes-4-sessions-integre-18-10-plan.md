@@ -4,7 +4,7 @@ type: feature
 ticket: '18'
 created: '2026-12-18'
 status: in-progress
-baseline_revision: 'f107d004bb064bdf472518ec11b168ab7ae372ff'
+baseline_revision: '2ac2c16bce5bb91e3c8bf4c41d8be902de1cb10c'
 route: full
 route_source: auto
 risk: medium
@@ -89,10 +89,12 @@ context:
 - [x] `e2e/scene-mobile.spec.ts` (375 px, client factice) -- écrire dans le Script, estimation € visible avant « Générer la suite », graphe en lecture.
 
 **Execution — lot B (tactile)**
-- [ ] `useGraphContextMenuLongPress.ts` -- exempter `[role="button"]`, `.dg-in-situ-read`, `.dg-in-situ-field` ; marquer la lecture d'`InSituTextField`/`InSituLineField` `dg-in-situ-read` et y stopper `contextmenu` ; test unitaire du hook.
-- [ ] `InSituTextField.tsx`, `InSituLineField.tsx` -- ouvert par un pointeur tactile : bouton « Terminé » 44 px (blur = sortie) ; hook `useKeepFieldAboveKeyboard` (inset `visualViewport`) : Script `scrollIntoView` minimal, Graphe décalage de la vue via un `panBy` posé par `GraphCanvas` dans `graphViewStore`.
-- [ ] `choiceRowGestures.ts`, `TextCardNode.tsx`, `mechanicChipsModel.ts` -- sous `(pointer: coarse)` : × visible sans survol, cibles 44 (×, ■ FIN, + Réponse, puces), 8 px entre elles.
-- [ ] Vitest : appui long sur texte rendu et champ, « Terminé », densité tactile ; `e2e/scene-mobile.spec.ts` (768 px, `hasTouch`) -- toucher ouvre le champ, « Terminé » le ferme, texte relu par GET.
+- [x] `useGraphContextMenuLongPress.ts` -- exempter `[role="button"]`, `.dg-in-situ-read`, `.dg-in-situ-field` ; marquer la lecture d'`InSituTextField`/`InSituLineField` `dg-in-situ-read` et y stopper `contextmenu` ; test unitaire du hook.
+- [x] `InSituTextField.tsx`, `InSituLineField.tsx` -- ouvert par un pointeur tactile : bouton « Terminé » 44 px (blur = sortie) ; hook `useKeepFieldAboveKeyboard` (inset `visualViewport`) : Script `scrollIntoView` minimal, Graphe décalage de la vue via un `panBy` posé par `GraphCanvas` dans `graphViewStore`.
+- [x] `choiceRowGestures.ts`, `TextCardNode.tsx`, `mechanicChipsModel.ts` -- sous `(pointer: coarse)` : × visible sans survol, cibles 44 (×, ■ FIN, + Réponse, puces), 8 px entre elles.
+- [x] Vitest : appui long sur texte rendu et champ, « Terminé », densité tactile ; `e2e/scene-mobile.spec.ts` (768 px, `hasTouch`) -- toucher ouvre le champ, « Terminé » le ferme, texte relu par GET.
+- [x] `shell/SceneViewBar.tsx` (seconde rangée de commandes du téléphone) -- à 375 px, un bouton s'y affichait tronqué en « S… » (capture du lot A). Vérifier d'abord si le masquage d'ÉDITER par défaut (20.15) suffit ; sinon chaque bouton tient en entier ou passe en icône avec son libellé accessible (`aria-label`). Test à 375 px (matchMedia) : aucun libellé coupé par `text-overflow`.
+  - *Constat (2026-12-18)* : « S… » n'était pas un bouton mais le fil d'Ariane du Script (« START › … »), réduit à 16 px quand ÉDITER (réglage « Ancien éditeur ») prend la place ; aucun bouton de la rangée ne rétrécit (emplacements en `flex: none`). Le masquage d'ÉDITER par défaut ne suffit pas réglage affiché : le fil garde 64 px au moins (`PHONE_CRUMB_MIN_WIDTH_PX`), la rangée défile au-delà.
 
 **Execution — lot C (gestes)**
 - [ ] `shared/Toast.tsx` -- `UNDO_TOAST_MS = 6000` ; `SceneToastRegion.tsx` -- barre de décompte 2 px accent (statique sous `data-motion="reduce"`) pour un toast d'annulation ; `useChoiceGestures` passe à 6 s.
@@ -107,7 +109,7 @@ context:
 
 ## Design Notes
 
-- **Arithmétique de la carte (18.10, refaite)** : 360 px − 2 × 14 de marge = 332 px ; une rangée de réponse tactile = texte + × 44 + ■ FIN 44 + 2 × 8 → ≥ 228 px de texte (65 % de la carte, contre 100 % à la souris). Hauteur : la carte n'a pas de maximum, chaque rangée passe à 44 px au moins, la réplique reste bornée à 12 lignes. Ça tient : pas de typographie tactile à part, seulement des cibles plus hautes. La hauteur mesurée au DOM nourrit déjà dagre ; une scène disposée à la souris peut se chevaucher au doigt, « Disposer » corrige.
+- **Arithmétique de la carte (18.10, refaite)** : 360 px − 2 × 14 de marge = 332 px ; une rangée de réponse tactile = texte + × 44 + ■ FIN 44 + 2 × 8 → ≥ 228 px de texte (65 % de la carte, contre 100 % à la souris). Hauteur : la carte n'a pas de maximum, chaque rangée passe à 44 px au moins, la réplique reste bornée à 12 lignes. Ça tient : pas de typographie tactile à part, seulement des cibles plus hautes. La disposition ne lit jamais la hauteur au DOM : l'estimation elle-même (`estimateTextCardHeight`, qui nourrit dagre et les placements) suit le pointeur, lu à l'appel (`textCardTouchDensity`, `(pointer: coarse)`) — au doigt, rangées de puces de 44 px avec « ■ Fin », texte de réponse rétréci, « + Réponse » de 44 px. Une scène disposée à la souris peut encore se chevaucher au doigt ; « Disposer » au doigt corrige.
 - **Graphe au téléphone** : lecture par `sceneReadOnly` des cartes (même chemin qu'un invité), pas un second drapeau dans chaque composant.
 - **Suppression** : la modale de nœud disparaît partout (section Graphe de `/` comprise), pas seulement en scène : un seul comportement, et le toast existe hors scène (`placement` par défaut).
 
@@ -123,6 +125,31 @@ context:
 - Captures Playwright headless cadrées à 375 px (emplacement « Générer la suite » + estimation) et 768 px (champ ouvert, « Terminé »). Appareil réel : Marc, en fin de tranche.
 
 ## Review Triage Log
+
+Lot B, lentille `quick` (2026-12-18).
+
+| # | Finding | Verdict | Route | Evidence |
+|---|---|---|---|---|
+| 1 | Au doigt, la carte grandit (puces 44 px, « ■ Fin » en puce, colonne du ×, « + Réponse » 44) mais `estimateTextCardHeight` ne le sait pas : cartes qui se chevauchent, « Disposer » reproduit | medium | patch (+ Design Note corrigée) | `textCardLayout.ts:214-235` à valeurs fixes ; `graph_editor.md` : toute disposition lit `textCardNodeSize`, jamais le DOM. La Design Note supposait le contraire. Correctif borné (estimation qui lit le pointeur), le reste du diff gardé tel quel plutôt que re-dérivé. |
+| 2 | Locuteur et titre de l'en-tête : appui long ni sélection ni menu | medium | patch | Lecture marquée `dg-in-situ-read` et `contextmenu` stoppé, mais sans `user-select: text` (React Flow pose `user-select: none` au nœud). |
+| 3 | Champ ouvert au doigt : « Échap pour sortir » à côté de « Terminé » | low | patch | Branche `touchEditing` d'`InSituTextField` garde `IN_SITU_FIELD_HINT`. |
+| 4 | `useKeepFieldAboveKeyboard` ne réutilise pas l'aide de 17.4 | low | patch | Le plan nomme `useVisualViewportBottomInsetPx` ; le hook recalcule `offsetTop + height`. |
+| 5 | Champ plus haut que la zone visible : le haut (et le curseur) sort de l'écran | low | patch | `keepAboveKeyboard` aligne le bas sur le clavier sans borne haute ; réplique non bornée dans le Script. |
+| 6 | Section Graphe de `/` : appui long sur une arête n'ouvre plus le menu | low | patch | React Flow 11 pose `role="button"` sur une arête focalisable (`edgesFocusable={!textCards}`) ; l'exemption `[role="button"]` ne retire que le nœud. |
+| 7 | Le contrôle e2e d'appui long n'a pas de témoin positif | false | reject | Exemption retirée exprès, la même spec échoue (`getByRole('menu')` : 1 au lieu de 0, `tmp/lotb/e2e-touch-neg.txt`) : le geste CDP atteint bien le hook. |
+| 8 | « Terminé » focalisable dans une carte, hors de la chaîne (règle 18.9) | low | patch | Bouton sans `tabIndex=-1` ni `chainStopProps`. |
+
+## Session courante
+
+**Cette session (2026-12-18) construit le seul lot B (tactile) et la tâche du bouton tronqué à 375 px.** Le lot A est fusionné (PR #206) ; le lot C (gestes) reste à faire dans une session suivante : n'en coder aucune tâche. La story 20.15 (PR #207) a depuis masqué le panneau de droite et ÉDITER par défaut, derrière le réglage « Ancien éditeur ».
+
+## Prior builds
+
+- **Lot B (tactile)** — baseline `2ac2c16bce5bb91e3c8bf4c41d8be902de1cb10c`, branche `claude/story-20-18b-9a1192`. Écarts assumés au plan : le Script prend aussi la rangée tactile sous `(pointer: coarse)` (même rangée que le téléphone, sinon × et « ■ Fin » restaient invisibles au doigt sur tablette) ; le texte rendu d'une réplique ou d'une réponse devient sélectionnable (`user-select: text`) sous pointeur grossier seulement, React Flow l'interdisant dans un nœud ; `panBy` est l'action `graphViewStore.panCanvasBy`, sur l'instance que `GraphCanvas` y inscrit déjà.
+
+- **Lot A (téléphone)** — baseline `f107d004bb064bdf472518ec11b168ab7ae372ff`, fusionné par la PR #206. Revue `quick` ; son triage suit.
+
+### Review Triage Log (lot A)
 
 | # | Finding | Verdict | Route | Evidence |
 |---|---|---|---|---|

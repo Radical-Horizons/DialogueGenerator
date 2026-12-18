@@ -7,7 +7,8 @@
  * retire la fin d'un clic (story 20.8, lot B). Scène à deux PNJ : « → NOM » à la place de « SUITE
  * ÉCRITE » quand la suite est dite par un autre locuteur (story 20.10, board `Etats` 07).
  * Au téléphone (story 20.18 lot A, board `Mobile`) : numéro et texte seuls sur la ligne, l'état et
- * « ■ Fin » passent sous le texte avec les puces ; toute cible y fait 44 px de haut.
+ * « ■ Fin » passent sous le texte avec les puces ; toute cible y fait 44 px de haut. Même rangée
+ * sous un pointeur grossier, à toute largeur (story 20.18 lot B).
  */
 import { useId, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { DialogueChoiceField } from '../DialogueChoiceField'
@@ -15,7 +16,14 @@ import { DiagnosticFixes, DiagnosticMeta } from '../DiagnosticMark'
 import { useChoiceDiagnostics } from '../../../store/sceneDiagnosticsStore'
 import { GeneratedTintContext } from '../../shared/generatedTint'
 import { useGeneratedProvenance } from '../../../store/writeSlotStore'
-import { intendedEndButtonStyle, removeChoiceButtonStyle, setIntendedEnd, useRowReveal } from '../choiceRowGestures'
+import {
+  intendedEndButtonStyle,
+  removeChoiceButtonStyle,
+  rowTargetSize,
+  setIntendedEnd,
+  useRowReveal,
+  useTouchDensity,
+} from '../choiceRowGestures'
 import { IntendedEndChip } from '../intendedEnd'
 import { chainStopProps } from '../fieldChain'
 import { isIntendedEnd, isOpenTarget } from '../../../utils/graphChoiceLabels'
@@ -41,10 +49,13 @@ import {
 import { ScriptOutcomeSelector } from './ScriptOutcomeSelector'
 import { MechanicChips } from '../mechanics/MechanicChips'
 import { useLotResponseMarks } from '../lot/useSceneLot'
-import { addMechanicChipStyle } from '../mechanics/mechanicChipsModel'
+import {
+  addMechanicChipStyle,
+  touchAddMechanicChipStyle,
+  touchMechanicChipStyle,
+} from '../mechanics/mechanicChipsModel'
 import { monoText, nextSpeakerLabel, scriptAddChoiceButtonStyle } from './scriptModel'
 import { useScenePhone } from '../shell/useSceneBinderLayout'
-import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 /** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
 export const SCRIPT_EMPTY_RESPONSE_DESCRIPTION = '▲ RÉPONSE VIDE'
@@ -91,13 +102,8 @@ const scriptChipStyle: CSSProperties = {
   whiteSpace: 'nowrap',
 }
 
-/** Téléphone : puces et « + » de 44 px (README § 11, cibles sous 768 px). */
-const phoneChipStyle: CSSProperties = { ...scriptChipStyle, height: SCENE_TOUCH_TARGET_PX, padding: '0 11px' }
-const phoneAddChipStyle: CSSProperties = {
-  ...addMechanicChipStyle,
-  width: SCENE_TOUCH_TARGET_PX,
-  height: SCENE_TOUCH_TARGET_PX,
-}
+/** Téléphone et doigt : puces et « + » de 44 px (README § 11, cibles sous 768 px). */
+const phoneChipStyle: CSSProperties = touchMechanicChipStyle(scriptChipStyle)
 
 const visuallyHidden: CSSProperties = {
   position: 'absolute',
@@ -144,8 +150,12 @@ export function ScriptResponses({
   const lotMarks = useLotResponseMarks(nodeId)
   // Diagnostics continus (story 20.14) : une réponse en erreur porte sa marque à sa place.
   const diagnosticOf = useChoiceDiagnostics(nodeId)
-  const phone = useScenePhone()
-  const touch = phone ? SCENE_TOUCH_TARGET_PX : 24
+  // Téléphone, ou pointeur grossier (tablette, story 20.18 lot B) : même rangée tactile de 44 px,
+  // sans survol. À la souris au-dessus de 768 px, rien ne change.
+  const phoneWidth = useScenePhone()
+  const coarse = useTouchDensity()
+  const phone = phoneWidth || coarse
+  const touch = rowTargetSize(phone)
   return (
     <div style={{ margin: 'var(--dg-reading-gap-md, 20px) 0 34px' }}>
       <span
@@ -355,7 +365,8 @@ export function ScriptResponses({
                     readOnly={readOnly || onRemove === undefined}
                     canAdd={!empty}
                     chipStyle={phone && chipsEditable ? phoneChipStyle : scriptChipStyle}
-                    addStyle={phone ? phoneAddChipStyle : addMechanicChipStyle}
+                    addStyle={phone ? touchAddMechanicChipStyle : addMechanicChipStyle}
+                    touch={phone}
                     style={{ marginTop: 7 }}
                     extra={
                       phone ? (

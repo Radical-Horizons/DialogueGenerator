@@ -25,7 +25,15 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { placeCaretAfterRestore } from '../../utils/restoredCaret'
-import { lastInteractionWasKeyboard } from '../../utils/inputModality'
+import { lastInteractionWasKeyboard, lastInteractionWasTouch } from '../../utils/inputModality'
+import {
+  IN_SITU_FIELD_CLASS,
+  IN_SITU_READ_CLASS,
+  IN_SITU_TOUCH_SELECTABLE_STYLE,
+  useCoarsePointerMatch,
+} from '../../hooks/useGraphContextMenuLongPress'
+import { InSituDoneButton } from './InSituDoneButton'
+import { useKeepFieldAboveKeyboard } from './useKeepFieldAboveKeyboard'
 import { chainStopProps, focusOpenedField, useChainLeave, useChainOpen, useFieldChainHost } from './fieldChain'
 import { InSituSuggestionList } from './InSituSuggestionList'
 import { useInSituEditing } from './useInSituEditing'
@@ -121,6 +129,10 @@ export function InSituLineField({
   const inChain = host.chain && !readOnly
   /** Ouvert au clavier : seul cas où le champ porte l'anneau de focus (story 18.9). */
   const [keyboardRing, setKeyboardRing] = useState(false)
+  /** Ouvert au doigt (story 20.18 lot B) : « Terminé » sous le champ, gardé au-dessus du clavier. */
+  const [touchOpened, setTouchOpened] = useState(false)
+  const doneRef = useRef<HTMLSpanElement>(null)
+  const lastReadPointerRef = useRef('')
   const readRef = useRef<HTMLSpanElement>(null)
   const activeRef = useRef<HTMLSpanElement>(null)
   const fieldRef = useRef<HTMLInputElement>(null)
@@ -155,8 +167,13 @@ export function InSituLineField({
     setDraft(shown)
     setHovered(false)
     setKeyboardRing(lastInteractionWasKeyboard())
+    setTouchOpened(lastInteractionWasTouch())
     open()
   }
+
+  const touchEditing = active && touchOpened
+  const coarsePointer = useCoarsePointerMatch()
+  useKeepFieldAboveKeyboard(doneRef, touchEditing)
 
   // Atteint par TAB dans la chaîne de l'hôte : curseur en fin (story 18.9).
   useChainOpen(readRef, inChain && !active, () => {
@@ -363,6 +380,7 @@ export function InSituLineField({
           ...boxStyle,
           ...style,
           display: 'inline-grid',
+          position: 'relative',
           maxWidth: 'calc(100% + 8px)',
           background: redesignSurface.panel,
           boxShadow: `inset 0 0 0 1px ${redesignAccent.base}`,
@@ -377,7 +395,7 @@ export function InSituLineField({
           type="text"
           data-store-undo
           data-focus-ring={keyboardRing ? '' : undefined}
-          className="nodrag nopan dg-in-situ-field"
+          className={`nodrag nopan ${IN_SITU_FIELD_CLASS}`}
           aria-label={label}
           aria-describedby={hintId}
           {...(suggest
@@ -391,6 +409,8 @@ export function InSituLineField({
               }
             : {})}
           autoComplete="off"
+          // Clavier logiciel : ENTRÉE sort du champ, la touche le dit.
+          enterKeyHint="done"
           spellCheck={false}
           placeholder={placeholder}
           defaultValue={shown}
@@ -414,6 +434,16 @@ export function InSituLineField({
         <span id={hintId} style={visuallyHidden}>
           {IN_SITU_LINE_FIELD_HINT}
         </span>
+        {touchEditing && (
+          // Sous le champ, par-dessus ce qui suit : l'en-tête garde sa hauteur.
+          <span ref={doneRef} style={{ position: 'absolute', top: 'calc(100% + 5px)', right: -4, zIndex: 3 }}>
+            <InSituDoneButton
+              fieldRef={fieldRef}
+              testId={`${testIdPrefix}-done`}
+              style={{ background: redesignSurface.panel }}
+            />
+          </span>
+        )}
         {expanded && (
           <InSituSuggestionList
             id={listId}
@@ -437,18 +467,20 @@ export function InSituLineField({
     <span
       ref={readRef}
       data-testid={`${testIdPrefix}-read`}
+      className={IN_SITU_READ_CLASS}
       {...(inChain ? chainStopProps : {})}
       role={readOnly ? undefined : 'button'}
       tabIndex={readOnly ? undefined : host.tabbable ? 0 : -1}
       aria-label={readOnly ? undefined : `${label} : ${shown || placeholder}, Entrée pour écrire`}
       title={shown || undefined}
-      onPointerDown={
-        readOnly
-          ? undefined
-          : () => {
-              pressedRef.current = true
-            }
-      }
+      onPointerDown={(event) => {
+        lastReadPointerRef.current = event.pointerType
+        if (!readOnly) pressedRef.current = true
+      }}
+      // Appui long au doigt : ni menu de la carte ni ouverture ; le clic droit garde le menu.
+      onContextMenu={(event) => {
+        if (lastReadPointerRef.current === 'touch' || lastReadPointerRef.current === 'pen') event.stopPropagation()
+      }}
       onPointerUp={readOnly ? undefined : onReadPointerUp}
       onPointerLeave={
         readOnly
@@ -471,6 +503,7 @@ export function InSituLineField({
         ...(shown ? {} : { color: redesignText.muted }),
         cursor: readOnly ? undefined : 'text',
         boxShadow: hovered && !readOnly ? `inset 0 0 0 1px ${redesignHairline.strong}` : undefined,
+        ...(coarsePointer ? IN_SITU_TOUCH_SELECTABLE_STYLE : null),
       }}
     >
       {shown || (readOnly ? emptyReadOnly : placeholder)}

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 
 export const CONTEXT_MENU_LONG_PRESS_MS = 500
 export const CONTEXT_MENU_LONG_PRESS_MOVE_CANCEL_PX = 12
@@ -22,6 +29,37 @@ export function useCoarsePointerMatch(): boolean {
   }, [])
 
   return coarse
+}
+
+/** Texte écrit sur place, rendu ou champ ouvert (story 20.18 lot B) : un appui long y sélectionne. */
+export const IN_SITU_READ_CLASS = 'dg-in-situ-read'
+export const IN_SITU_FIELD_CLASS = 'dg-in-situ-field'
+/** Pointeur grossier : le texte rendu se sélectionne à l'appui long (React Flow l'interdit au nœud). */
+export const IN_SITU_TOUCH_SELECTABLE_STYLE: CSSProperties = { userSelect: 'text', WebkitUserSelect: 'text' }
+
+const EXEMPT_SELECTOR = [
+  'button',
+  'a',
+  'input',
+  'textarea',
+  'select',
+  '[role="menu"]',
+  '[role="menuitem"]',
+  '.react-flow__handle',
+  `.${IN_SITU_READ_CLASS}`,
+  `.${IN_SITU_FIELD_CLASS}`,
+].join(', ')
+
+/**
+ * Un appui long ici ne doit pas ouvrir de menu : contrôles, ports, texte écrit sur place. Un
+ * `[role="button"]` compte aussi, sauf le nœud React Flow lui-même, qui porte ce rôle dès qu'il
+ * est focalisable.
+ */
+export function isLongPressExempt(target: Element): boolean {
+  if (target.closest(EXEMPT_SELECTOR)) return true
+  // React Flow pose lui-même `role="button"` sur un nœud ou un lien focalisable : eux gardent le menu.
+  const roleButton = target.closest('[role="button"]')
+  return roleButton !== null && !roleButton.matches('.react-flow__node, .react-flow__edge')
 }
 
 export interface GraphContextMenuLongPressHandlers {
@@ -69,10 +107,7 @@ export function useGraphContextMenuLongPress({
       if (e.pointerType !== 'touch') return
       const target = e.target as HTMLElement | null
       if (!target) return
-      if (target.closest('button, a, input, textarea, select, [role="menu"], [role="menuitem"]')) {
-        return
-      }
-      if (target.closest('.react-flow__handle')) return
+      if (isLongPressExempt(target)) return
 
       const nodeEl = target.closest('.react-flow__node')
       const nodeId = nodeEl?.getAttribute('data-id') ?? null

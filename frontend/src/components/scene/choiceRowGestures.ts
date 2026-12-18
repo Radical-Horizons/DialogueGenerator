@@ -3,15 +3,33 @@
  * le bouton de suppression montré au survol ou au focus, et le focus rendu à « + Réponse » après
  * une suppression (sinon la ligne démontée le laisse tomber sur `document.body`). Aussi « ■ Fin »,
  * la fin voulue d'une réponse (story 20.8 lot B), montré de la même façon.
+ *
+ * Densité tactile (story 20.18 lot B) : sous un pointeur grossier, il n'y a pas de survol ; × et
+ * « ■ Fin » restent visibles et toutes les cibles de la rangée passent à 44 px, 8 px entre elles.
+ * À la souris, rien ne change.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
 import { redesignControl, redesignFont, redesignRadius, redesignText } from '../../theme/redesignTokens'
 import { useGraphStore } from '../../store/graphStore'
+import { useCoarsePointerMatch } from '../../hooks/useGraphContextMenuLongPress'
+import { SCENE_TOUCH_TARGET_PX } from './shell/binderStyles'
 
-/** Survol ou focus dans la ligne : ce qui montre le bouton de suppression. `enabled` faux : rien. */
+/** Pointeur grossier (doigt, stylet) : la densité tactile de la carte et du bloc. */
+export function useTouchDensity(): boolean {
+  return useCoarsePointerMatch()
+}
+
+/** Côté d'une cible de la rangée : 24 px à la souris, 44 au doigt. */
+export const rowTargetSize = (touch: boolean): number => (touch ? SCENE_TOUCH_TARGET_PX : 24)
+
+/**
+ * Survol ou focus dans la ligne : ce qui montre le bouton de suppression ; sous un pointeur
+ * grossier, toujours. `enabled` faux : rien.
+ */
 export function useRowReveal(enabled = true) {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
+  const touch = useTouchDensity()
   const rowProps = enabled
     ? {
         onMouseEnter: () => setHovered(true),
@@ -22,7 +40,7 @@ export function useRowReveal(enabled = true) {
         },
       }
     : {}
-  return { shown: enabled && (hovered || focused), rowProps }
+  return { shown: enabled && (hovered || focused || touch), rowProps }
 }
 
 /**
@@ -41,7 +59,8 @@ export const removeChoiceButtonStyle = (shown: boolean, size = 24): CSSPropertie
   lineHeight: 1,
   cursor: 'pointer',
   opacity: shown ? 1 : 0,
-  // Caché, il ne capte rien : un toucher sans survol ne supprime pas à l'aveugle.
+  // Caché, il ne capte rien : un toucher sans survol ne supprime pas à l'aveugle (au doigt, il
+  // est toujours montré).
   pointerEvents: shown ? 'auto' : 'none',
 })
 

@@ -1023,6 +1023,34 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     await screen.findByTestId('scene-home')
   })
 
+  it('téléphone 375, rangée de commandes (story 20.18 lot B) : aucun bouton ne rétrécit, le fil garde de quoi se lire', async () => {
+    viewport = mockViewportWidth(375)
+    // ÉDITER affiché : le cas qui réduisait le fil à « S… » (capture du lot A).
+    useUiLayoutStore.setState({ legacyInspector: true })
+    try {
+      useGraphStore.setState({
+        document: { title: 'Forgeron', nodes: [{ id: 'START', line: 'Bonjour.' }] },
+        lastSavedAt: Date.now(),
+      })
+      renderShell('/scene?scene=forgeron&vue=script')
+      await screen.findByTestId('graph-editor-stub')
+      const row = screen.getByTestId('scene-view-bar-row')
+      expect(row).toHaveStyle({ overflowX: 'auto' })
+      expect(within(row).getByTestId('scene-view-bar-crumb')).toHaveStyle({ minWidth: '64px' })
+      const controls = [...within(row).queryAllByRole('button'), ...within(row).queryAllByRole('link')]
+      expect(controls.map((control) => control.textContent)).toEqual(expect.arrayContaining(['ÉDITER']))
+      for (const control of controls) {
+        expect([control.textContent, control.style.textOverflow]).not.toEqual([control.textContent, 'ellipsis'])
+        // Le contrôle, ou l'emplacement qui le porte dans la rangée, ne rétrécit jamais.
+        let item: HTMLElement = control
+        while (item.parentElement && item.parentElement !== row) item = item.parentElement
+        expect([control.textContent, item.style.flexShrink]).toEqual([control.textContent, '0'])
+      }
+    } finally {
+      useUiLayoutStore.setState({ legacyInspector: false })
+    }
+  })
+
   it('téléphone 375, vue Graphe : la barre d’état dit « GRAPHE · LECTURE AU TÉLÉPHONE » ; à 900 l’en-tête de tablette revient', async () => {
     viewport = mockViewportWidth(375)
     useGraphStore.setState({

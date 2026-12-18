@@ -1,7 +1,8 @@
 /**
  * `window.matchMedia` simulé pour une largeur de fenêtre donnée (jsdom n'en a pas) : répond
  * aux requêtes `(min-width: Npx)` / `(max-width: Npx)` et prévient les abonnés quand la
- * largeur change, comme un redimensionnement.
+ * largeur change, comme un redimensionnement. `coarsePointer` répond à `(pointer: coarse)`
+ * (story 20.18 lot B : doigt ou stylet, sans survol).
  */
 type Listener = (event: MediaQueryListEvent) => void
 
@@ -10,7 +11,8 @@ export interface ViewportMock {
   restore: () => void
 }
 
-function evaluate(query: string, width: number): boolean {
+function evaluate(query: string, width: number, coarsePointer = false): boolean {
+  if (query.includes('(pointer: coarse)')) return coarsePointer
   const clauses = query.match(/\((min|max)-width:\s*(\d+(?:\.\d+)?)px\)/g) ?? []
   if (clauses.length === 0) return false
   return clauses.every((clause) => {
@@ -20,7 +22,10 @@ function evaluate(query: string, width: number): boolean {
   })
 }
 
-export function mockViewportWidth(initialWidth: number): ViewportMock {
+export function mockViewportWidth(
+  initialWidth: number,
+  { coarsePointer = false }: { coarsePointer?: boolean } = {}
+): ViewportMock {
   const original = window.matchMedia
   const originalInnerWidth = window.innerWidth
   let width = initialWidth
@@ -32,10 +37,10 @@ export function mockViewportWidth(initialWidth: number): ViewportMock {
 
   window.matchMedia = ((query: string) => {
     const listeners = new Set<Listener>()
-    const entry = { query, listeners, mql: null as unknown as MediaQueryList, last: evaluate(query, width) }
+    const entry = { query, listeners, mql: null as unknown as MediaQueryList, last: evaluate(query, width, coarsePointer) }
     const mql = {
       get matches() {
-        return evaluate(query, width)
+        return evaluate(query, width, coarsePointer)
       },
       media: query,
       onchange: null,
@@ -55,7 +60,7 @@ export function mockViewportWidth(initialWidth: number): ViewportMock {
       width = next
       setInnerWidth(next)
       for (const entry of lists) {
-        const now = evaluate(entry.query, width)
+        const now = evaluate(entry.query, width, coarsePointer)
         if (now === entry.last) continue
         entry.last = now
         for (const listener of entry.listeners) {
