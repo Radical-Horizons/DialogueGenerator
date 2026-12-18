@@ -2,9 +2,11 @@
  * Refus d'une saisie hors catalogue (story 20.19, board `Graphe`, prop `inconnu`) : la raison en
  * alerte, la suggestion la plus proche en lien (« Au catalogue : Empathique »), et « annuler » qui
  * rend au champ la valeur du store. Pour une valeur déjà au document, le même bloc la signale sans
- * la dire refusée.
+ * la dire refusée, avec « Renommer… » (story 20.19 lot B) qui ouvre la fenêtre de renommage
+ * préremplie (trait, compétence ou flag ; jamais invité, lecture seule ni téléphone).
  */
 import type { CSSProperties } from 'react'
+import { useRenameMechanicStore } from '../../store/renameMechanicStore'
 import { tokenRef } from '../../theme/publishTokens'
 import { redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import {
@@ -75,6 +77,10 @@ export function CatalogRefusal({
   id?: string
   style?: CSSProperties
 }) {
+  const renameAllowed = useRenameMechanicStore((state) => state.allowed)
+  const openRename = useRenameMechanicStore((state) => state.openRename)
+  const renameKind = kind === 'attribute' ? null : kind
+  const canRename = present && !readOnly && renameAllowed && renameKind !== null && value.trim() !== ''
   return (
     <div id={id} data-testid="catalog-refusal" style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
       <span
@@ -102,6 +108,19 @@ export function CatalogRefusal({
           {onCancel && (
             <CatalogCancelButton onCancel={onCancel} style={{ marginLeft: suggestion && !readOnly ? 9 : 0 }} />
           )}
+        </span>
+      )}
+      {canRename && renameKind && (
+        <span style={{ ...lineStyle, color: redesignText.secondary }}>
+          <button
+            type="button"
+            data-testid="catalog-refusal-rename"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => openRename({ kind: renameKind, from: value.trim() })}
+            style={{ ...cancelStyle, color: tokenRef('ui', 'link') }}
+          >
+            Renommer…
+          </button>
         </span>
       )}
     </div>

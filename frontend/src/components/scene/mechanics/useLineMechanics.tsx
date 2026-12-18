@@ -19,7 +19,14 @@ const stopPropagation = (event: SyntheticEvent) => event.stopPropagation()
 
 export interface LineMechanicsControls {
   /** Bouton (ou texte, en lecture seule) qui ouvre le popover de la réplique sous lui. */
-  anchor: (anchor: LineMechanicsAnchor, content: ReactNode, label: string, style: CSSProperties) => ReactNode
+  anchor: (
+    anchor: LineMechanicsAnchor,
+    content: ReactNode,
+    label: string,
+    style: CSSProperties,
+    /** Valeur hors catalogue (story 20.19) : `data-out-of-catalog`, libellé inchangé. */
+    outOfCatalog?: boolean,
+  ) => ReactNode
   /** Le popover ouvert d'ici, ou rien. */
   popover: ReactNode
 }
@@ -58,10 +65,11 @@ export function useLineMechanics(
     []
   )
 
-  const anchor: LineMechanicsControls['anchor'] = (key, content, label, style) => {
+  const anchor: LineMechanicsControls['anchor'] = (key, content, label, style, outOfCatalog = false) => {
+    const outside = outOfCatalog ? 'true' : undefined
     if (!editable) {
       return (
-        <span data-testid={key} title={label} style={style}>
+        <span data-testid={key} data-out-of-catalog={outside} title={label} style={style}>
           {content}
         </span>
       )
@@ -75,6 +83,7 @@ export function useLineMechanics(
         type="button"
         className="nodrag nopan"
         data-testid={key}
+        data-out-of-catalog={outside}
         {...chainStopProps}
         tabIndex={-1}
         aria-label={label}

@@ -1,0 +1,231 @@
+/**
+ * Story 20.19 lot B : fenêtre « Renommer une mécanique… ». Occurrences listées avant Appliquer,
+ * cible hors catalogue refusée, scène ouverte renommée en une étape d'undo, autres scènes écrites
+ * par le serveur (lecture seule dite), lien « Renommer… » d'une valeur hors catalogue.
+ */
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { RenameMechanicHost } from './RenameMechanicWindow'
+import { CatalogRefusal } from '../../shared/CatalogRefusal'
+import { useGraphStore } from '../../../store/graphStore'
+import { useRenameMechanicStore } from '../../../store/renameMechanicStore'
+import { documentToGraph } from '../../../utils/documentToGraph'
+import { normalizeTestBars } from '../../../utils/graphNormalizers'
+import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
+import { buildSavePayload } from '../../../store/slices/persistenceSlice'
+import { traitCatalogResource } from '../../../hooks/useTraitCatalog'
+import { applyMechanicRename, previewMechanicRename } from '../../../api/mechanicsRename'
+
+vi.mock('../../../api/graph', () => ({
+  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
+}))
+vi.mock('../../../api/traitCatalog', () => ({
+  getTraitCatalog: vi.fn().mockResolvedValue({
+    traits: [
+      { label: 'Empathique', aliases: [], axis: 'Empathique_Froide', sphere: 'Caractère', pole: 'positive' },
+      { label: 'Loyale', aliases: ['Loyal'], axis: 'Loyale_Traîtresse', sphere: 'Caractère', pole: 'positive' },
+    ],
+  }),
+}))
+vi.mock('../../../api/mechanicsRename', () => ({
+  previewMechanicRename: vi.fn(),
+  applyMechanicRename: vi.fn(),
+}))
+
+const DOCUMENT = {
+  schemaVersion: '1.1.0',
+  title: 'La dette',
+  nodes: [
+    {
+      id: 'START',
+      speaker: 'Grish',
+      line: 'La dette ?',
+      choices: [
+        { choiceId: 'c0', text: 'Je paie.', traitRequirements: [{ trait: 'Empatique', minValue: 3 }], targetNode: 'END' },
+        { choiceId: 'c1', text: 'Plus tard.', traitRequirements: [{ trait: 'empatique', minValue: 1 }], targetNode: 'END' },
+      ],
+    },
+  ],
+}
+
+function load() {
+  const document = JSON.parse(JSON.stringify(DOCUMENT)) as Record<string, unknown>
+  const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
+  const projected = documentToGraph(document, layout as never)
+  const { nodes, edges } = normalizeTestBars(projected.nodes, projected.edges, layout as never)
+  useGraphStore.getState().resetGraph()
+  useGraphStore.setState({
+    nodes,
+    edges,
+    document,
+    layout,
+    documentId: 'la-dette',
+    dialogueFlagBindings: [],
+    undoStack: [],
+    redoStack: [],
+  } as never)
+}
+
+const traitsOf = () =>
+  (buildSavePayload(useGraphStore.getState()).document as typeof DOCUMENT).nodes[0].choices.map(
+    (choice) => choice.traitRequirements[0].trait,
+  )
+
+const windowEl = () => screen.getByTestId('rename-mechanic-window')
+const apply = () => screen.getByTestId('rename-mechanic-apply')
+
+function openWindow(prefill: { kind: 'trait'; from: string } | null = { kind: 'trait', from: 'Empatique' }) {
+  render(<RenameMechanicHost allowed />)
+  act(() => useRenameMechanicStore.getState().openRename(prefill))
+}
+
+describe('RenameMechanicWindow (story 20.19 lot B)', () => {
+  beforeAll(async () => {
+    await traitCatalogResource.ensureLoaded()
+  })
+  beforeEach(() => {
+    load()
+    vi.mocked(previewMechanicRename).mockReset()
+    vi.mocked(applyMechanicRename).mockReset()
+    useRenameMechanicStore.setState({ open: false, prefill: null, trigger: null, allowed: false })
+  })
+
+  it('cette scène : occurrences listées, Appliquer renomme en une étape d’undo, CTRL+Z rend tout', () => {
+    openWindow()
+    expect(screen.getByRole('dialog', { name: 'Renommer une mécanique' })).toBeInTheDocument()
+    expect(screen.getByTestId('rename-mechanic-from')).toHaveValue('Empatique')
+    expect(apply()).toBeDisabled()
+
+    fireEvent.change(screen.getByTestId('rename-mechanic-to'), { target: { value: 'empathique' } })
+    expect(screen.getByTestId('rename-mechanic-count')).toHaveTextContent('2 OCCURRENCES · 1 SCÈNE')
+    const group = within(windowEl()).getByTestId('rename-mechanic-group')
+    expect(group).toHaveTextContent('La dette')
+    expect(group).toHaveTextContent('Réplique « La dette ? » · réponse 1 · trait requis')
+    expect(group).toHaveTextContent('Réplique « La dette ? » · réponse 2 · trait requis')
+    expect(apply()).toBeEnabled()
+
+    fireEvent.click(apply())
+    expect(traitsOf()).toEqual(['Empathique', 'Empathique'])
+    expect(useGraphStore.getState().undoStack).toHaveLength(1)
+    expect(screen.getByTestId('rename-mechanic-summary')).toHaveTextContent(
+      '2 occurrences renommées en « Empathique » dans 1 scène.',
+    )
+    expect(previewMechanicRename).not.toHaveBeenCalled()
+
+    act(() => useGraphStore.getState().undo())
+    expect(traitsOf()).toEqual(['Empatique', 'empatique'])
+  })
+
+  it('cible hors catalogue : refusée avec la suggestion, Appliquer reste grisé', () => {
+    openWindow()
+    const to = screen.getByTestId('rename-mechanic-to')
+    fireEvent.change(to, { target: { value: 'Empatiqe' } })
+    fireEvent.blur(to)
+    expect(within(windowEl()).getByRole('alert')).toHaveTextContent('Empatiqe')
+    expect(within(windowEl()).getByRole('button', { name: 'Empathique' })).toBeInTheDocument()
+    expect(apply()).toBeDisabled()
+    fireEvent.click(within(windowEl()).getByRole('button', { name: 'Empathique' }))
+    expect(to).toHaveValue('Empathique')
+    expect(apply()).toBeEnabled()
+  })
+
+  it('toutes les scènes : autres scènes de l’aperçu, lecture seule dite, révisions envoyées', async () => {
+    vi.mocked(previewMechanicRename).mockResolvedValue({
+      kind: 'trait',
+      source: 'Empatique',
+      target: 'Empathique',
+      total: 2,
+      documents: [
+        {
+          document_id: 'autre',
+          title: 'Autre scène',
+          count: 1,
+          revision: 4,
+          writable: true,
+          occurrences: [
+            { node_id: 'START', excerpt: 'Salut', choice_index: 0, choice_key: 'c0', field: 'trait', path: 'nodes.0.choices.0.traitRequirements.0.trait', value: 'Empatique' },
+          ],
+        },
+        {
+          document_id: 'verrou',
+          title: 'Scène verrouillée',
+          count: 1,
+          revision: 2,
+          writable: false,
+          occurrences: [
+            { node_id: 'START', excerpt: 'Non', choice_index: 0, choice_key: 'c0', field: 'trait', path: 'nodes.0.choices.0.traitRequirements.0.trait', value: 'Empatique' },
+          ],
+        },
+      ],
+    })
+    vi.mocked(applyMechanicRename).mockResolvedValue({
+      kind: 'trait',
+      source: 'Empatique',
+      target: 'Empathique',
+      renamed_count: 1,
+      renamed_documents: 1,
+      results: [
+        { document_id: 'autre', title: 'Autre scène', status: 'renamed', count: 1, revision: 5 },
+        { document_id: 'verrou', title: 'Scène verrouillée', status: 'forbidden', count: 0, revision: null },
+      ],
+    })
+    openWindow()
+    fireEvent.change(screen.getByTestId('rename-mechanic-to'), { target: { value: 'Empathique' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Toutes les scènes' }))
+    expect(apply()).toBeDisabled()
+    await waitFor(() => expect(screen.getByTestId('rename-mechanic-count')).toHaveTextContent('4 OCCURRENCES · 3 SCÈNES'))
+    expect(previewMechanicRename).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'trait', from: 'Empatique', to: 'Empathique', exclude_document_id: 'la-dette' }),
+    )
+    const locked = screen.getAllByTestId('rename-mechanic-group')[2]
+    expect(locked).toHaveTextContent('Scène verrouillée')
+    expect(locked).toHaveTextContent('lecture seule — non modifiée')
+
+    await act(async () => {
+      fireEvent.click(apply())
+    })
+    expect(applyMechanicRename).toHaveBeenCalledWith(
+      expect.objectContaining({ revisions: { autre: 4, verrou: 2 }, exclude_document_id: 'la-dette' }),
+    )
+    expect(traitsOf()).toEqual(['Empathique', 'Empathique'])
+    const summary = screen.getByTestId('rename-mechanic-summary')
+    expect(summary).toHaveTextContent('3 occurrences renommées en « Empathique » dans 2 scènes.')
+    expect(summary).toHaveTextContent('Lecture seule, non modifiée : Scène verrouillée.')
+  })
+
+  it('ÉCHAP ferme la fenêtre', () => {
+    openWindow()
+    fireEvent.keyDown(screen.getByTestId('rename-mechanic-to'), { key: 'Escape' })
+    expect(screen.queryByTestId('rename-mechanic-window')).toBeNull()
+    expect(useRenameMechanicStore.getState().open).toBe(false)
+  })
+
+  it('non autorisée (invité, lecture seule, téléphone) : rien ne s’ouvre', () => {
+    render(<RenameMechanicHost allowed={false} />)
+    act(() => useRenameMechanicStore.getState().openRename(null))
+    expect(screen.queryByTestId('rename-mechanic-window')).toBeNull()
+  })
+
+  it('« Renommer… » d’une valeur hors catalogue présente : fenêtre préremplie', () => {
+    render(
+      <>
+        <RenameMechanicHost allowed />
+        <CatalogRefusal kind="trait" value="Empatique" suggestion="Empathique" present onAccept={() => {}} />
+      </>,
+    )
+    fireEvent.click(screen.getByTestId('catalog-refusal-rename'))
+    expect(screen.getByTestId('rename-mechanic-from')).toHaveValue('Empatique')
+    expect(screen.getByRole('button', { name: 'Trait' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('« Renommer… » absent pour une caractéristique ou une saisie refusée', () => {
+    render(
+      <>
+        <RenameMechanicHost allowed />
+        <CatalogRefusal kind="attribute" value="Forse" suggestion={null} present onAccept={() => {}} />
+        <CatalogRefusal kind="trait" value="Empatik" suggestion={null} onAccept={() => {}} />
+      </>,
+    )
+    expect(screen.queryByTestId('catalog-refusal-rename')).toBeNull()
+  })
+})

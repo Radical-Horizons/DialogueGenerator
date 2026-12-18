@@ -28,6 +28,11 @@ export interface GraphSnapshot {
   document: Record<string, unknown> | null
   /** Copie profonde au moment du snapshot ; null si pas de layout SoT. */
   layout: Record<string, unknown> | null
+  /**
+   * Déclarations de flags d'avant l'étape, posées seulement quand l'étape les a changées
+   * (renommage d'un flag, 20.19 lot B) : une étape ordinaire ne revient pas sur le panneau des flags.
+   */
+  dialogueFlagBindings?: DialogueFlagBinding[]
 }
 
 /** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / test / end). */

@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
-import { redesignFont, redesignHairline, redesignRadius, redesignText } from '../../../theme/redesignTokens'
+import { useGraphStore } from '../../../store/graphStore'
+import { redesignFont, redesignHairline, redesignRadius, redesignState, redesignText } from '../../../theme/redesignTokens'
+import { outOfCatalogTitle, resolveFlag } from '../../../utils/mechanicsCatalog'
 import { LINE_ENTRY_ALWAYS, LINE_MECHANICS_ANCHOR } from './lineMechanicsModel'
 import type { LineMechanicsControls } from './useLineMechanics'
 import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
@@ -22,6 +24,13 @@ const footerValueStyle: CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
+}
+
+/** POSE hors catalogue : même valeur, filet d'avertissement (hauteur inchangée). */
+const outOfCatalogValueStyle: CSSProperties = {
+  ...footerValueStyle,
+  border: `1px dashed ${redesignState.pending}`,
+  lineHeight: '22px',
 }
 
 const termStyle: CSSProperties = {
@@ -48,7 +57,19 @@ export function LineMechanicsFooter({
   const entry = condition || LINE_ENTRY_ALWAYS
   // Catalogue des flags chargé dès la vue technique (cache de module) : le popover qui s'ouvre
   // vérifie la première frappe au lieu de la tenir en attente (story 20.19).
-  useFlagCatalog()
+  const { flags, status } = useFlagCatalog()
+  const declared = useGraphStore((state) => state.dialogueFlagBindings)
+  // Comme les puces de trait et de test : signalé au rendu, jamais réécrit (story 20.19).
+  const flagOutside =
+    flag.trim() !== '' &&
+    status === 'ready' &&
+    flags.length > 0 &&
+    !resolveFlag(
+      flag,
+      flags.map((item) => item.id),
+      declared.map((item) => item.flagId),
+    ).known
+  const poseLabel = `POSE : ${flag || 'aucun flag'}${flagOutside ? ` — ${outOfCatalogTitle('flag')}` : ''}`
   return (
     <dl
       data-testid="text-card-tech-footer"
@@ -71,7 +92,13 @@ export function LineMechanicsFooter({
       </dd>
       <dt style={termStyle}>POSE</dt>
       <dd style={{ margin: 0, minWidth: 0 }}>
-        {controls.anchor(LINE_MECHANICS_ANCHOR.flag, flag || '—', `POSE : ${flag || 'aucun flag'}`, footerValueStyle)}
+        {controls.anchor(
+          LINE_MECHANICS_ANCHOR.flag,
+          flag || '—',
+          poseLabel,
+          flagOutside ? outOfCatalogValueStyle : footerValueStyle,
+          flagOutside,
+        )}
       </dd>
     </dl>
   )

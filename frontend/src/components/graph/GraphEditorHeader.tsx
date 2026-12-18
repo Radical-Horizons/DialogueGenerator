@@ -2,7 +2,7 @@
  * En-tête de l'éditeur de graphe : barre d'outils complète.
  * JSX presentation extrait en sous-composants (Story 17.9) ; layout narrow/confort via hook 17.10.
  */
-import type { ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useGraphStore } from '../../store/graphStore'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
@@ -18,6 +18,7 @@ import { SceneLensToggle } from './SceneLensToggle'
 import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
+import { useRenameMechanicStore } from '../../store/renameMechanicStore'
 
 interface GraphEditorHeaderProps {
   toolbar: UseGraphToolbarReturn
@@ -146,6 +147,10 @@ export function GraphEditorHeader({
   // La scène n'a qu'une rangée d'outils (lot A, bureau) : le repli étroit arrive avec le lot D.
   const isNarrowToolbar = inScene ? false : isNarrowLayout
 
+  const renameAllowed = useRenameMechanicStore((state) => state.allowed)
+  const openRenameMechanic = useRenameMechanicStore((state) => state.openRename)
+  const openRename = useCallback(() => openRenameMechanic(), [openRenameMechanic])
+
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     chrome,
     hasActiveDialogue,
@@ -153,6 +158,7 @@ export function GraphEditorHeader({
     publishToPalette: inScene,
     canvasHidden: scene?.canvasHidden,
     revealCanvas: scene?.revealCanvas,
+    onRenameMechanic: inScene && renameAllowed && graphWritable ? openRename : undefined,
     inspectorAvailable,
     onToggleDialoguePreview,
     nodes,

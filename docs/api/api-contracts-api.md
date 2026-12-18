@@ -780,6 +780,58 @@ Catalogue des traits (story 20.19) pour l'autocomplétion et le refus à la sais
 
 ---
 
+## Mechanics Rename (`/api/v1/mechanics/rename`)
+
+Renommer un trait, une compétence ou un flag (story 20.19 lot B, R21) dans la scène ouverte ou
+dans toutes les scènes. Aucun appel LLM. Invité : **403**. Occurrences définies par
+`services/mechanics_rename.py` (miroir front `frontend/src/utils/mechanicsOccurrences.ts`, attendus
+partagés `tests/fixtures/mechanics_occurrences.json`) :
+
+| `kind` | Champs lus et réécrits |
+|---|---|
+| `trait` | `choices[].traitRequirements[].trait` |
+| `skill` | compétence de `test` (`Caractéristique+Compétence:DD`), réponse et nœud ; caractéristique et DD inchangés |
+| `flag` | `flagId` des atomes de `visibilityConditions` (nœud, réponse), `choices[].choiceEffects[].flagId`, `consequences.flag`, `dialogueFlags[].flagId` (déclaration ; si la cible est déjà déclarée, la déclaration renommée disparaît) |
+
+Comparaison : casse, accents et espaces ignorés ; une valeur déjà égale à la cible n'est pas une
+occurrence. La cible est canonisée par le catalogue du type (`TraitCatalog.csv` libellé ou alias de
+genre ⇒ libellé, `SkillCatalog.csv` id ou libellé ⇒ id, `FlagCatalog.csv` ⇒ id).
+
+**Le document ouvert (`exclude_document_id`) n'est jamais lu ni écrit par le serveur** : le front le
+renomme dans son store, en une étape d'undo, frappes non enregistrées comprises.
+
+### POST `/mechanics/rename/preview`
+
+```json
+{ "kind": "trait", "from": "Empatique", "to": "empathique", "scope": "all",
+  "document_id": "la-dette", "exclude_document_id": "la-dette" }
+```
+
+`scope` : `document` (seul `document_id`) ou `all` (tous les dialogues que l'utilisateur peut lister,
+`DocumentPersistenceService.can_list`). Rien n'est écrit.
+
+**Response:** `MechanicRenamePreviewResponse` — `kind`, `source`, `target` (canonique), `total`,
+`documents[]` : `{document_id, title, count, revision, writable, occurrences[]}` ; occurrence =
+`{node_id, excerpt, choice_index, choice_key, field, path, value}` (`field` : `trait`, `test`,
+`condition`, `effect`, `pose`, `declaration` ; `choice_key` = `choiceId`, sinon `__idx_<i>`).
+Seuls les documents qui portent la mécanique sont listés. `writable: false` = lecture seule, jamais écrit.
+
+### POST `/mechanics/rename`
+
+Même corps, plus `revisions: {document_id: revision}` lues par l'aperçu : seuls ces documents sont
+écrits, chacun à sa révision (`write_document`, `must_exist`). **Response:**
+`MechanicRenameApplyResponse` — `results[]` : `{document_id, title, status, count, revision}` avec
+`status` ∈ `renamed` (nouvelle `revision`), `conflict` (révision changée depuis l'aperçu, non écrit),
+`forbidden` (lecture seule), `unchanged` (plus rien à renommer), `missing` (introuvable) ;
+`renamed_count`, `renamed_documents`.
+
+**Erreurs (422)** : `MECHANIC_TARGET_NOT_IN_CATALOG` (`details.to`, `details.suggestion`),
+`MECHANIC_RENAME_SOURCE_INVALID` (`from` vide ou déjà égal à la cible).
+
+**Client TS :** `frontend/src/api/mechanicsRename.ts` ; fenêtre `components/scene/mechanics/RenameMechanicWindow.tsx`.
+
+---
+
 ## Documents Endpoints (`/api/v1/documents`)
 
 Persistance des dialogues canoniques (blob JSON source de vérité + révision
