@@ -578,6 +578,8 @@ export function SceneShell() {
   const editHref = sceneFilename
     ? `/?${SECTION_URL_PARAM}=edition&dialogue=${encodeURIComponent(sceneFilename)}`
     : `/?${SECTION_URL_PARAM}=edition`
+  // ÉDITER (section Éditer de `/`) : seulement avec le réglage « Ancien éditeur » (story 20.15).
+  const legacyEditor = useUiLayoutStore((s) => s.legacyInspector)
   const openEdit = useCallback(() => {
     useUiLayoutStore.getState().setCenterPanelTab('edition')
     navigate(editHref)
@@ -764,8 +766,8 @@ export function SceneShell() {
                 actionsSlotRef={setViewBarSlot}
                 crumbSlotRef={view === 'script' || view === 'jouer' ? setCrumbSlot : undefined}
                 toolsSlotRef={view === 'script' || view === 'jouer' ? setToolsSlot : undefined}
-                editHref={editHref}
-                onOpenEdit={openEdit}
+                editHref={legacyEditor ? editHref : undefined}
+                onOpenEdit={legacyEditor ? openEdit : undefined}
                 compact={layout.compact}
                 readingTools={view === 'script' && !reviewShown && !layout.compact}
                 focusActive={focusActive}

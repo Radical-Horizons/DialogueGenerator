@@ -38,18 +38,13 @@ function sectionFromUrl(): CenterPanelTab {
 }
 
 /**
- * Drapeau du panneau de droite (inspecteur, `NodeEditorPanel`) dans la scène (story 20.5,
- * lot D) : faux par défaut depuis 20.9 lot C ; seul `ui.legacyInspector = '1'` le rallume, sans
- * bouton (l'ancienne valeur `'0'` le laisse éteint). Le compteur `ui.legacyInspectorOpens` ne
- * compte que les éditions dans un inspecteur affiché, toutes routes ; retrait en 20.15.
+ * Réglage « Ancien éditeur » de Réglages › Apparence (story 20.15) : masqué par défaut. Affiché,
+ * il rend l'inspecteur (`GraphInspector`, `NodeEditorPanel`) partout, scène comprise, et les
+ * sections Éditer et Graphe de `/` ; masqué, ces sections mènent à la scène (`DashboardRoute`).
+ * Seul `ui.legacyInspector = '1'` l'affiche (l'ancienne valeur `'0'` le laisse masqué). Réglage
+ * de ce poste, jamais du compte : un e2e qui l'allume ne touche pas le compte partagé.
  */
 export const LEGACY_INSPECTOR_STORAGE_KEY = 'ui.legacyInspector'
-export const LEGACY_INSPECTOR_OPENS_STORAGE_KEY = 'ui.legacyInspectorOpens'
-
-export interface LegacyInspectorOpens {
-  count: number
-  lastOpenedAt: string | null
-}
 
 function readLegacyInspectorFlag(): boolean {
   try {
@@ -57,25 +52,6 @@ function readLegacyInspectorFlag(): boolean {
   } catch {
     return false
   }
-}
-
-/** Compteur local d'ouvertures de l'édition de nœud ; `null` si le stockage est illisible. */
-export function readLegacyInspectorOpens(): LegacyInspectorOpens | null {
-  let raw: string | null
-  try {
-    raw = window.localStorage.getItem(LEGACY_INSPECTOR_OPENS_STORAGE_KEY)
-  } catch {
-    return null
-  }
-  let parsed: Partial<LegacyInspectorOpens> | null = null
-  try {
-    parsed = raw ? (JSON.parse(raw) as Partial<LegacyInspectorOpens> | null) : null
-  } catch {
-    // Valeur illisible : le compteur repart de zéro.
-  }
-  const count = typeof parsed?.count === 'number' && Number.isFinite(parsed.count) ? parsed.count : 0
-  const lastOpenedAt = typeof parsed?.lastOpenedAt === 'string' ? parsed.lastOpenedAt : null
-  return { count, lastOpenedAt }
 }
 
 interface UiLayoutState {
@@ -86,11 +62,9 @@ interface UiLayoutState {
    */
   textCards: boolean
   setTextCards: (on: boolean) => void
-  /** Inspecteur monté dans la scène (story 20.5, lot D ; faux par défaut depuis 20.9 lot C). */
+  /** Réglage « Ancien éditeur » (story 20.15) : inspecteur et sections de `/` affichés. */
   legacyInspector: boolean
   setLegacyInspector: (on: boolean) => void
-  /** Une ouverture de plus de l'édition de nœud dans l'inspecteur, toutes routes. */
-  recordLegacyInspectorOpen: () => void
   /**
    * Section active. Dans la maquette la navigation vit dans la barre supérieure,
    * à côté du logo — pas au-dessus de la colonne de lecture. L'état est donc
@@ -133,18 +107,6 @@ export const useUiLayoutStore = create<UiLayoutState>()((set) => ({
       // Stockage indisponible : le drapeau ne vaut que pour la session.
     }
     set({ legacyInspector: on })
-  },
-  recordLegacyInspectorOpen: () => {
-    const current = readLegacyInspectorOpens()
-    if (!current) return
-    try {
-      window.localStorage.setItem(
-        LEGACY_INSPECTOR_OPENS_STORAGE_KEY,
-        JSON.stringify({ count: current.count + 1, lastOpenedAt: new Date().toISOString() }),
-      )
-    } catch {
-      // Stockage plein ou refusé : la mesure perd cette ouverture, l'édition n'en dépend pas.
-    }
   },
 
   centerPanelTab: sectionFromUrl(),

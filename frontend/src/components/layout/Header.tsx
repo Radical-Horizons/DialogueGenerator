@@ -27,7 +27,8 @@ import { formatShortcut } from '../../utils/platformShortcut'
 
 /**
  * Sections de la barre supérieure. L'ancienne page Générer n'y est plus (story 20.11, lot D) :
- * on génère dans la scène.
+ * on génère dans la scène. Éditer et Graphe n'y sont qu'avec le réglage « Ancien éditeur »
+ * (story 20.15).
  */
 const SECTION_NAV_ITEMS: ReadonlyArray<{ id: CenterPanelTab; label: string }> = [
   { id: 'edition', label: 'Éditer' },
@@ -63,6 +64,8 @@ export function Header() {
   const writingMode = useUiLayoutStore((s) => s.writingMode)
   const centerPanelTab = useUiLayoutStore((s) => s.centerPanelTab)
   const setCenterPanelTab = useUiLayoutStore((s) => s.setCenterPanelTab)
+  // Sections Éditer · Graphe : seulement avec le réglage « Ancien éditeur » (story 20.15).
+  const legacyEditor = useUiLayoutStore((s) => s.legacyInspector)
   const { user, isAuthenticated } = useAuthStore()
   const commandPalette = useCommandPalette()
   const unityBatchExportMenu = useUnityBatchExportMenuStore((s) => s.menu)
@@ -195,7 +198,7 @@ export function Header() {
         {/* Écran 1c : la navigation applicative suit le logo dans la barre
             supérieure. La section active est soulignée à l'accent, pas encadrée.
             2c : elle s'efface avec le reste du chrome — on écrit, on ne navigue pas. */}
-        {isAuthenticated && !writingMode && (
+        {isAuthenticated && !writingMode && legacyEditor && (
           <nav
             data-testid="header-section-nav"
             aria-label="Sections"

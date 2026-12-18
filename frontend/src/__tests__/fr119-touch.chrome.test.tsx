@@ -1,7 +1,7 @@
 /**
  * Story 17.2 FR119 — cibles tactiles ≥ 44px (chrome shell + toolbar graphe).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -65,6 +65,8 @@ describe('FR119 touch targets — chrome', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
+    // Sections Éditer · Graphe de l'en-tête : réglage « Ancien éditeur » affiché (story 20.15).
+    useUiLayoutStore.setState({ legacyInspector: true })
     mockUseGenerationStore.mockReturnValue({
       rawPrompt: '',
       tokenCount: 0,
@@ -105,6 +107,10 @@ describe('FR119 touch targets — chrome', () => {
       toggleCommunity: vi.fn(),
       clearSelections: vi.fn(),
     } as ReturnType<typeof useContextStore>)
+  })
+
+  afterEach(() => {
+    useUiLayoutStore.setState({ legacyInspector: false })
   })
 
   it('Header : Réglages, navigation et menu utilisateur ≥ 44px (styles inline)', () => {

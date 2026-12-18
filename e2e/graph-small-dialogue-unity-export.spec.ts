@@ -1,15 +1,15 @@
 /**
  * E2E : dialogue minimal avec branche (choix) + export Unity JSON.
  *
- * Valide le flux Dashboard → Éditeur de graphe → Actions → Export Unity
- * (validate-schema bloquant puis écriture serveur — Story 5.1).
+ * Valide le flux scène (vue Graphe) → Actions ▾ → Export Unity (validate-schema bloquant puis
+ * écriture serveur — Story 5.1). Depuis la story 20.15, la section Graphe de `/` mène à la scène.
  *
  * Le document existe déjà sur disque : l'écriture passe par PUT /documents/{id}
  * avec sa révision. `save-and-write` ne crée que des documents neufs et répond
  * 409 `canonical_revision_required` sur un fichier existant (ADR-008).
  */
 import { test, expect, type Page } from '@playwright/test'
-import { uniqueE2EDocumentId, seedDocumentWithRetry, openDashboardGraphTabAndSelectDocument } from './helpers'
+import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoSceneGraphAndWaitForDocument } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -46,7 +46,7 @@ const FIXTURE_DOC = {
 }
 
 async function loginIfNeeded(page: Page): Promise<void> {
-  await page.goto('/?section=edition')
+  await page.goto('/scene')
   const onLogin = await page
     .getByRole('heading', { name: /connexion/i })
     .isVisible({ timeout: E2E_MS.control })
@@ -59,9 +59,9 @@ async function loginIfNeeded(page: Page): Promise<void> {
   }
 }
 
-async function openDashboardGraphAndSelectFixture(page: Page, fixtureId: string): Promise<void> {
+async function openSceneGraphOfFixture(page: Page, fixtureId: string): Promise<void> {
   await loginIfNeeded(page)
-  await openDashboardGraphTabAndSelectDocument(page, fixtureId)
+  await gotoSceneGraphAndWaitForDocument(page, fixtureId)
 }
 
 async function deleteFixture(
@@ -88,13 +88,14 @@ test.describe('Graph — petit dialogue + export Unity', () => {
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
-    await openDashboardGraphAndSelectFixture(page, fixtureId)
-
-    await expect(page.locator('.react-flow__node')).toHaveCount(2, { timeout: E2E_MS.graphCanvas })
-    await expect(page.locator('.react-flow__edge')).not.toHaveCount(0)
+    await openSceneGraphOfFixture(page, fixtureId)
 
     const graphEditor = page.getByTestId('graph-editor')
-    await graphEditor.getByTestId('btn-actions-dropdown').click()
+    await expect(graphEditor.locator('.react-flow__node')).toHaveCount(2, { timeout: E2E_MS.graphCanvas })
+    await expect(graphEditor.locator('.react-flow__edge')).not.toHaveCount(0)
+
+    // En scène, ↶ ↷ et Actions ▾ vivent dans la barre de vue, hors du conteneur du graphe.
+    await page.getByTestId('btn-actions-dropdown').click()
 
     const validatePromise = page.waitForResponse(
       (r) => r.url().includes('/validate-schema') && r.request().method() === 'POST',

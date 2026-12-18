@@ -700,14 +700,31 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(screen.queryByRole('link', { name: /Réglages/ })).toBeNull()
   })
 
-  it('ÉDITER renvoie à `/` sur ce dialogue, section Éditer', async () => {
+  it('réglage « Ancien éditeur » affiché : ÉDITER renvoie à `/` sur ce dialogue, section Éditer', async () => {
+    useUiLayoutStore.setState({ legacyInspector: true })
+    try {
+      renderShell('/scene?scene=forgeron&vue=graphe')
+      await screen.findByTestId('graph-editor-stub')
+
+      fireEvent.click(screen.getByRole('link', { name: 'ÉDITER' }))
+
+      expect(useUiLayoutStore.getState().centerPanelTab).toBe('edition')
+      await waitFor(() => expect(location()).toBe('/?section=edition&dialogue=forgeron.json'))
+    } finally {
+      useUiLayoutStore.setState({ legacyInspector: false })
+    }
+  })
+
+  it('R9-1 / R9-4 : réglage masqué, pas de lien ÉDITER ; il suit le réglage sans rechargement (20.15)', async () => {
+    useUiLayoutStore.setState({ legacyInspector: false })
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
+    expect(screen.queryByRole('link', { name: 'ÉDITER' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('link', { name: 'ÉDITER' }))
-
-    expect(useUiLayoutStore.getState().centerPanelTab).toBe('edition')
-    await waitFor(() => expect(location()).toBe('/?section=edition&dialogue=forgeron.json'))
+    act(() => useUiLayoutStore.setState({ legacyInspector: true }))
+    expect(screen.getByRole('link', { name: 'ÉDITER' })).toBeInTheDocument()
+    act(() => useUiLayoutStore.setState({ legacyInspector: false }))
+    expect(screen.queryByRole('link', { name: 'ÉDITER' })).toBeNull()
   })
 
   it('scène chargée : fil d’Ariane = titre du document, fiche une fois, barre d’état remplie', async () => {
@@ -768,7 +785,6 @@ describe('SceneShell (story 20.5, lot A)', () => {
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
 
-    expect(screen.getByRole('link', { name: 'ÉDITER' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'GÉNÉRER' })).toBeNull()
   })
 

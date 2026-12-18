@@ -12,6 +12,7 @@ import {
   useState,
   type MutableRefObject,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
@@ -52,6 +53,8 @@ import { SceneWriteSlotRedirect, useSceneWriteSlots } from './sceneWriteSlots'
 import { useInRouterContext } from 'react-router-dom'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
 import { GameSystemsIntegrationPanel } from './systems/GameSystemsIntegrationPanel'
+import { SceneDrawerModal } from '../scene/shell/SceneDrawerModal'
+import { ContextRulesEditor } from '../context/ContextRulesEditor'
 import { SchemaValidationPanel } from './SchemaValidationPanel'
 import { BatchValidationReportModal } from './BatchValidationReportModal'
 import { DialogueCostModal } from './DialogueCostModal'
@@ -188,19 +191,10 @@ export function GraphEditor({
    * elle va au champ d'écriture de la carte ou du bloc (story 18.5b) : jamais au panneau.
    */
   const [nodeInspectorEditing, setNodeInspectorEditing] = useState(false)
-  // Mesure du retrait de l'inspecteur (20.15) : un passage en édition compte une fois par nœud,
-  // même quand la sélection et la demande d'édition déclenchent toutes deux `openNodeEditor`.
-  // Seule une édition dans l'inspecteur affiché compte (posé à chaque rendu, plus bas).
-  const countedEditNodeRef = useRef<string | null | undefined>(undefined)
+  // Lu par l'effet de vérification de la scène, posé à chaque rendu (plus bas).
   const inspectorShownRef = useRef(false)
   const openNodeEditor = useCallback(() => {
-    const layout = useUiLayoutStore.getState()
-    const editedNodeId = useGraphStore.getState().selectedNodeId
-    if (inspectorShownRef.current && countedEditNodeRef.current !== editedNodeId) {
-      countedEditNodeRef.current = editedNodeId
-      layout.recordLegacyInspectorOpen()
-    }
-    layout.setInspectorTab('node')
+    useUiLayoutStore.getState().setInspectorTab('node')
     setNodeInspectorEditing(true)
   }, [])
   const nodeEditRequest = useGraphViewStore((s) => s.nodeEditRequest)
@@ -219,7 +213,6 @@ export function GraphEditor({
     if (toForm && nodeEditRequest === selectedNodeId) {
       openNodeEditor()
     } else {
-      countedEditNodeRef.current = undefined
       setNodeInspectorEditing(false)
     }
   }, [selectedNodeId, openNodeEditor, editRequestGoesToForm])
@@ -248,7 +241,8 @@ export function GraphEditor({
     ref: graphEditorContainerRef,
     isNarrow: isGraphEditorNarrow,
   } = useNarrowInlineSize(PANEL_COMFORT_MIN_WIDTH_PX)
-  const inspectorShown = !isGraphEditorNarrow && (!isScene || legacyInspector)
+  // Réglage « Ancien éditeur » (story 20.15) : sans lui, aucun inspecteur, scène ou section Graphe.
+  const inspectorShown = !isGraphEditorNarrow && legacyInspector
   inspectorShownRef.current = inspectorShown
 
 
@@ -260,6 +254,8 @@ export function GraphEditor({
     showFlowSimulationPanel,
     showGameSystemsIntegrationPanel,
     setShowGameSystemsIntegrationPanel,
+    showContextRulesModal,
+    setShowContextRulesModal,
     showSchemaValidationPanel,
     schemaValidationLoading,
     schemaValidationIsValid,
@@ -766,6 +762,20 @@ export function GraphEditor({
           </div>
         )}
       </div>
+
+      {/* Fenêtre ponctuelle d'Actions ▾ (story 20.15), hors du chargement du graphe ; dans
+          `body` parce que le volet du graphe est masqué hors de la vue Graphe d'une scène. */}
+      {showContextRulesModal &&
+        createPortal(
+          <SceneDrawerModal
+            title="RÈGLES DE CONTEXTE"
+            onClose={() => setShowContextRulesModal(false)}
+            testId="context-rules-modal"
+          >
+            <ContextRulesEditor />
+          </SceneDrawerModal>,
+          document.body,
+        )}
 
       {showExportFormatDialog && (
         <GraphExportFormatDialog

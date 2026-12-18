@@ -10,7 +10,20 @@ describe('anciennes pages → scène', () => {
     })
   })
 
-  it('legacySceneHref : la scène du dialogue dans la vue demandée, sinon l’Accueil', () => {
+  it('les sections Éditer et Graphe de `/` redirigent vers le Script et le Graphe (story 20.15)', () => {
+    expect(LEGACY_ROUTES.find((entry) => entry.route === '/?section=edition (onglet Éditer)')).toMatchObject({
+      target: { kind: 'view', view: 'script' },
+      redirectStory: '20.15',
+      redirectActive: true,
+    })
+    expect(LEGACY_ROUTES.find((entry) => entry.route === '/?section=graph (onglet Graphe)')).toMatchObject({
+      target: { kind: 'view', view: 'graphe' },
+      redirectStory: '20.15',
+      redirectActive: true,
+    })
+  })
+
+  it('legacySceneHref :la scène du dialogue dans la vue demandée, sinon l’Accueil', () => {
     expect(legacySceneHref('forgeron.json', 'script')).toBe('/scene?scene=forgeron&vue=script')
     expect(legacySceneHref('forgeron.json')).toBe('/scene?scene=forgeron&vue=graphe')
     expect(legacySceneHref(null, 'script')).toBe(SCENE_HOME_HREF)

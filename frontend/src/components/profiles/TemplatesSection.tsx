@@ -9,8 +9,11 @@ import { TemplatesNarrowProvider } from '../generation/TemplatesNarrowContext'
 import { redesignText } from '../../theme/redesignTokens'
 import { settingsHairline } from '../settings/settingsStyles'
 
-/** Un arbre de l'essai A/B s'ouvre dans la section Graphe de `/`. */
-export const AB_TREE_HREF = '/?section=graph'
+/**
+ * Un arbre de l'essai A/B s'ouvre dans la section Graphe de `/`, réglage « Ancien éditeur »
+ * masqué compris (`ab=1`, `DashboardRoute`) : ce n'est pas une scène.
+ */
+export const AB_TREE_HREF = '/?section=graph&ab=1'
 
 export function TemplatesSection({ narrow }: { narrow: boolean }) {
   const navigate = useNavigate()

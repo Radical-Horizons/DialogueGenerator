@@ -1,8 +1,10 @@
 /**
  * Sur bureau, les outils du menu Qualités vivent dans l'inspecteur : le canvas n'est jamais
- * masqué et aucune fenêtre flottante ne se superpose à lui.
+ * masqué et aucune fenêtre flottante ne se superpose à lui. Depuis la story 20.15, l'inspecteur
+ * n'existe qu'avec le réglage « Ancien éditeur » ; « Règles de contexte » d'Actions ▾ ouvre sa
+ * fenêtre dans tous les cas.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -45,6 +47,10 @@ vi.mock('../hooks/useNarrowInlineSize', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../hooks/useNarrowInlineSize')>()
   return { ...mod, useNarrowInlineSize: () => ({ ref: () => undefined, isNarrow: false }) }
 })
+
+vi.mock('../components/context/ContextRulesEditor', () => ({
+  ContextRulesEditor: () => React.createElement('div', { 'data-testid': 'context-rules-editor' }),
+}))
 
 vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
   UnityDialogueList: React.forwardRef(function UnityDialogueListMock(_props, ref) {
@@ -96,7 +102,10 @@ describe('GraphEditor — outils dans l’inspecteur', () => {
   beforeEach(() => {
     toolbarOverrides.current = {}
     useGraphStore.getState().resetGraph()
-    useUiLayoutStore.setState({ inspectorTab: 'node' })
+    useUiLayoutStore.setState({ inspectorTab: 'node', legacyInspector: true })
+  })
+  afterEach(() => {
+    useUiLayoutStore.setState({ legacyInspector: false })
   })
 
   it('l’onglet SLOP affiche l’anti-slop dans l’inspecteur, canvas toujours présent', () => {
@@ -141,5 +150,36 @@ describe('GraphEditor — outils dans l’inspecteur', () => {
     renderEditor()
 
     expect(screen.queryByTestId('schema-validation-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('GraphEditor — réglage « Ancien éditeur » masqué (20.15)', () => {
+  beforeEach(() => {
+    toolbarOverrides.current = {}
+    useGraphStore.getState().resetGraph()
+    useUiLayoutStore.setState({ inspectorTab: 'node', legacyInspector: false })
+  })
+
+  it('aucun inspecteur, même hors scène ; les outils s’ouvrent en panneaux flottants', () => {
+    toolbarOverrides.current = { showAiSlopPanel: true }
+    renderEditor()
+
+    expect(screen.queryByTestId('graph-inspector')).not.toBeInTheDocument()
+    expect(screen.getByTestId('graph-ai-slop-panel')).toBeInTheDocument()
+  })
+
+  it('« Règles de contexte » : la fenêtre partagée avec le tiroir Contexte, fermée par ÉCHAP ×', () => {
+    const setShowContextRulesModal = vi.fn()
+    toolbarOverrides.current = { showContextRulesModal: true, setShowContextRulesModal }
+    renderEditor()
+
+    const modal = screen.getByTestId('context-rules-modal')
+    expect(modal).toHaveAttribute('role', 'dialog')
+    expect(within(modal).getByText('RÈGLES DE CONTEXTE')).toBeInTheDocument()
+    expect(within(modal).getByTestId('context-rules-editor')).toBeInTheDocument()
+    // Dans `body`, hors du volet du graphe (masqué hors de la vue Graphe d'une scène).
+    expect(screen.getByTestId('graph-editor')).not.toContainElement(modal)
+    within(modal).getByRole('button', { name: 'Fermer' }).click()
+    expect(setShowContextRulesModal).toHaveBeenCalledWith(false)
   })
 })

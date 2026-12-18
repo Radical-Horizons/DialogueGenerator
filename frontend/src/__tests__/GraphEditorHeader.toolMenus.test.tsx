@@ -4,9 +4,12 @@
  *
  * Régression recette : les entrées du menu Qualités basculaient un état que seul le rendu
  * étroit lit, donc rien ne se passait sur bureau.
+ *
+ * Story 20.15 : dans une scène, « Actions ▾ » ouvre les trois fenêtres ponctuelles (Simulation
+ * flow, Systèmes de jeu, Règles de contexte).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactFlowInstance } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
@@ -120,5 +123,62 @@ describe('GraphEditorHeader — menus sur bureau', () => {
     expect(created.position).toEqual({ x: 4500 - 140, y: 2400 - 60 })
     expect(useGraphStore.getState().selectedNodeId).toBe(created.id)
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
+  })
+
+  it.each([false, true])(
+    'scène (canvas masqué : %s) : Actions ▾ ouvre Simulation flow, Systèmes de jeu et Règles de contexte',
+    async (canvasHidden) => {
+      const user = userEvent.setup()
+      const slot = document.createElement('div')
+      document.body.appendChild(slot)
+      const setShowFlowSimulationPanel = vi.fn()
+      const setShowGameSystemsIntegrationPanel = vi.fn()
+      const setShowContextRulesModal = vi.fn()
+      const revealCanvas = vi.fn()
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        cb(0)
+        return 0
+      })
+      renderGraphEditorHeader({
+        narrow: false,
+        inspectorAvailable: false,
+        canOpenGraphActions: true,
+        activeDialogueFilename: 'forgeron.json',
+        scene: { viewBarSlot: slot, canvasHidden, revealCanvas },
+        toolbar: makeMockToolbar({
+          showActionsDropdown: true,
+          setShowFlowSimulationPanel,
+          setShowGameSystemsIntegrationPanel,
+          setShowContextRulesModal,
+        }),
+      })
+      const menu = within(slot).getByRole('menu')
+      const labels = within(menu).getAllByRole('menuitem').map((item) => item.textContent)
+      expect(labels).toEqual(expect.arrayContaining(['Simulation flow', 'Systèmes de jeu', 'Règles de contexte']))
+      expect(labels.indexOf('Règles de contexte')).toBe(labels.indexOf('Systèmes de jeu') + 1)
+
+      await user.click(within(menu).getByRole('menuitem', { name: 'Simulation flow' }))
+      expect(setShowFlowSimulationPanel).toHaveBeenCalledTimes(1)
+      await user.click(within(menu).getByTestId('btn-game-systems-integration-panel'))
+      expect(setShowGameSystemsIntegrationPanel).toHaveBeenCalledTimes(1)
+      revealCanvas.mockClear()
+      await user.click(within(menu).getByTestId('btn-context-rules'))
+      expect(setShowContextRulesModal).toHaveBeenCalledWith(true)
+      // Une fenêtre au-dessus de la scène : le graphe n'a pas à se montrer.
+      expect(revealCanvas).not.toHaveBeenCalled()
+      slot.remove()
+    },
+  )
+
+  it('invité : « Règles de contexte » reste grisé (l’éditeur écrit les règles)', () => {
+    const setShowContextRulesModal = vi.fn()
+    renderGraphEditorHeader({
+      narrow: false,
+      inspectorAvailable: false,
+      canEditGraph: false,
+      canOpenGraphActions: true,
+      toolbar: makeMockToolbar({ showActionsDropdown: true, setShowContextRulesModal }),
+    })
+    expect(screen.getByTestId('btn-context-rules')).toBeDisabled()
   })
 })

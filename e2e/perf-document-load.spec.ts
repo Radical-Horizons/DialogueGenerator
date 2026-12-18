@@ -8,7 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import type { Browser, Locator, Page } from '@playwright/test'
-import { uniqueE2EDocumentId, seedDocumentWithRetry, matchDocumentJsonGetResponse } from './helpers'
+import { enableLegacyEditor, uniqueE2EDocumentId, seedDocumentWithRetry, matchDocumentJsonGetResponse } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const COMFORT_LOAD_MS = 3000 // p95 load < 3s pour cible confort (N < 500)
@@ -41,7 +41,7 @@ test.describe('ADR-008 Perf (Story 16.6)', () => {
   }, testInfo) => {
     const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
 
-    await page.goto('/?section=edition')
+    await page.goto('/scene')
     const onLogin = await page
       .getByRole('heading', { name: /connexion/i })
       .isVisible({ timeout: E2E_MS.control })
@@ -628,6 +628,8 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         // l'entrée du GET document sort du tampon des mesures de ressources.
         performance.setResourceTimingBufferSize(10_000)
       })
+      // Graphe historique : section Graphe de `/`, derrière le réglage « Ancien éditeur » (20.15).
+      if (!variant.scene) await enableLegacyEditor(page)
       // Identifiants de test du seed local : un invité ne pourrait ni écrire ni enregistrer.
       await page.goto('/login')
       await page.getByLabel(/nom d'utilisateur/i).fill('admin')

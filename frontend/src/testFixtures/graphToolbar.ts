@@ -36,6 +36,8 @@ export function makeMockGraphToolbar(
     setShowFlowSimulationPanel: () => {},
     showGameSystemsIntegrationPanel: false,
     setShowGameSystemsIntegrationPanel: () => {},
+    showContextRulesModal: false,
+    setShowContextRulesModal: () => {},
     showSchemaValidationPanel: false,
     schemaValidationLoading: false,
     schemaValidationIsValid: true,

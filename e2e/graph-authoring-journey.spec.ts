@@ -12,7 +12,7 @@ import { test, expect, type APIRequestContext, type Locator, type Page, type Tes
 import { readFile } from 'node:fs/promises'
 
 import { titleToDocumentId } from '../frontend/src/utils/formatDialogueTitle'
-import { centerOf, dragPortTo, openApp, openGraphSection, sceneCardOf } from './helpers'
+import { centerOf, disableLegacyEditor, dragPortTo, openGraphSection, sceneCardOf } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -62,15 +62,19 @@ async function readPersistedDocument(
   return { title: body.document?.title, nodes: body.document?.nodes ?? [] }
 }
 
-/** Section « Graphe » → bouton « nouveau » → `window.prompt` rempli avec le titre. */
+/**
+ * Section « Graphe » (réglage « Ancien éditeur », story 20.15 : seule création avec un titre
+ * choisi) → bouton « nouveau » → `window.prompt` rempli avec le titre. Le réglage est remis à
+ * masqué ensuite : la suite du parcours se fait dans la scène, sans inspecteur.
+ */
 async function createDialogueFromGraphSection(page: Page, title: string): Promise<Locator> {
-  await openApp(page)
   const graphEditor = await openGraphSection(page)
   const createButton = graphEditor.getByTestId('create-dialogue-button')
   await expect(createButton).toBeEnabled({ timeout: E2E_MS.dashboardList })
   page.once('dialog', (dialog) => void dialog.accept(title))
   await createButton.click()
   await expect(graphEditor.getByTestId('btn-actions-dropdown')).toBeEnabled({ timeout: E2E_MS.graphCanvas })
+  await disableLegacyEditor(page)
   return graphEditor
 }
 
