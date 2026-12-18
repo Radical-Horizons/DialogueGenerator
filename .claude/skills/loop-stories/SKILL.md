@@ -135,7 +135,10 @@ répond là-bas, l'application ne te réveillera pas et il devra écrire « cont
 boucle ».
 
 **La session attend un sous-agent ou une commande en arrière-plan** (son dernier message le
-dit) : une ligne à l'utilisateur, aucun outil, terminer le tour. Elle reprendra seule.
+dit : revue, tests, correctifs en cours) : **rien à l'utilisateur**, aucun outil, terminer le
+tour sans texte. Elle reprendra seule. Un message « elle attend / elle reprendra seule » ne lui
+apprend rien (demandé le 2026-12-18) : on ne lui parle qu'au réveil qui apporte du nouveau
+(question, livraison, blocage, CI, fusion).
 
 **Aucune des lignes `PRÊT` / `QUESTION` / `BLOQUÉ`** (session interrompue, limite d'usage,
 arrêt interne de `bmad-build`) : lire la fin de la session. Travail à finir : le lui
