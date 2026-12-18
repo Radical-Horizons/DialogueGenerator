@@ -3,7 +3,7 @@ title: 'Ambiance — teinte de lieu, portraits, couvertures (20.20)'
 type: feature
 ticket: '20'
 created: '2026-12-18'
-status: built
+status: in-progress
 baseline_revision: 'e6bc8fc0f8a853271584bed9ee2f9bb93d8dc2e5'
 route: full
 route_source: auto

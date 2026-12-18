@@ -204,7 +204,17 @@ test.describe('Ambiance de la scène', () => {
       expect(served.headers()['cache-control']).toContain('immutable')
 
       await page.getByTestId('scene-sheet').screenshot({ path: path.join(CAPTURES, '01-bandeau-portrait-filigrane.png') })
-      await opening.screenshot({ path: path.join(CAPTURES, '02-marge-portrait.png') })
+      // Cadre élargi : la marge de 44 px déborde à gauche du bloc.
+      const marginBox = await opening.getByTestId('script-margin-portrait').boundingBox()
+      const blockBox = await opening.boundingBox()
+      if (marginBox && blockBox) {
+        const x = Math.max(0, marginBox.x - 16)
+        const y = Math.max(0, Math.min(marginBox.y, blockBox.y) - 16)
+        await page.screenshot({
+          path: path.join(CAPTURES, '02-marge-portrait.png'),
+          clip: { x, y, width: Math.min(720, blockBox.x + blockBox.width - x + 16), height: Math.min(260, blockBox.height + 32) },
+        })
+      }
 
       // Réduite : rechargée, la scène n'émet aucune requête d'image.
       await request.put(SETTINGS_URL, { data: { appearance: { ...DEFAULT_APPEARANCE, ambiance: 'reduite' } } })
