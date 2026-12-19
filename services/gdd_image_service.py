@@ -118,13 +118,20 @@ def _looks_like_image_url(url: str) -> bool:
     return urlsplit(url).path.lower().endswith(_IMAGE_EXTENSIONS)
 
 
+# Une carte (« Map » des Lieux, « Plan »…) n'est pas une illustration : la prendre pour
+# couverture montrerait un plan à l'accueil des scènes.
+_MAP_PROPERTY_RE = re.compile(r"\b(maps?|cartes?|plans?)\b", re.IGNORECASE)
+
+
 def _files_property_image_url(page: Mapping[str, Any]) -> Optional[str]:
-    """Première URL d'image d'une propriété Notion de type ``files``."""
+    """Première URL d'image d'une propriété Notion de type ``files``, cartes exclues."""
     properties = page.get("properties")
     if not isinstance(properties, Mapping):
         return None
-    for prop in properties.values():
+    for name, prop in properties.items():
         if not isinstance(prop, Mapping) or prop.get("type") != "files":
+            continue
+        if _MAP_PROPERTY_RE.search(str(name)):
             continue
         for item in prop.get("files") or []:
             if not isinstance(item, Mapping):
@@ -154,7 +161,7 @@ def _sections_image_url(record: Mapping[str, Any]) -> Optional[str]:
 def first_notion_image_url(
     record: Mapping[str, Any], page: Optional[Mapping[str, Any]] = None
 ) -> Optional[str]:
-    """Image d'une fiche synchronisée : propriété ``files`` d'abord, sinon corps de page.
+    """Image d'une fiche synchronisée : propriété ``files`` d'abord (hors cartes), sinon corps.
 
     La synchro range les images du corps de page en markdown dans ``sections``
     (``personnages/Voknir_….json``) ; les propriétés ``files`` ne survivent qu'aplaties dans

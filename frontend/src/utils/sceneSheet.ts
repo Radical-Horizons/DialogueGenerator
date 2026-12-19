@@ -31,6 +31,11 @@ export interface SceneRef {
  */
 export interface ScenePlace extends SceneRef {
   tint?: string
+  /**
+   * Lieu déduit par le serveur pour une scène écrite sans lieu (`scripts/infer_scene_places.py`) :
+   * marqué « DÉDUIT » dans la fiche jusqu'à ce que l'auteur choisisse un lieu.
+   */
+  inferred?: boolean
 }
 
 export type SceneLinkedMode = 'full' | 'excerpt'
@@ -50,6 +55,11 @@ export interface SceneSheet {
   place: ScenePlace | null
   brief: string
   linkedEntries: SceneLinkedEntry[]
+  /**
+   * Fiche née d'un lieu retrouvé par le serveur, sans distribution : PNJ et PJ restent déduits
+   * du dialogue (`withDeducedCast`) jusqu'au premier enregistrement de la fiche par le front.
+   */
+  castDeduced?: boolean
   /** Tons cochés ; lus par `sceneTones`. */
   tones?: string[]
   /** Profil d'auteur (voix d'écriture) ; lu par `sceneAuthorProfileId`. */
@@ -200,6 +210,21 @@ const deductions = new WeakMap<
   DramatisGraphNode[],
   { characters: GddCatalogEntry[]; sheet: SceneSheet }
 >()
+
+/**
+ * Fiche enregistrée, complétée de la distribution déduite du dialogue quand elle la laisse au
+ * dialogue (`castDeduced`) ; sinon déduite en entier.
+ */
+export function effectiveSheetOf(
+  stored: SceneSheet | null,
+  nodes: DramatisGraphNode[],
+  characters: GddCatalogEntry[],
+): SceneSheet {
+  if (!stored) return deduceSceneSheet(nodes, characters)
+  if (!stored.castDeduced) return stored
+  const { npcs, pc } = deduceSceneSheet(nodes, characters)
+  return { ...stored, npcs, pc }
+}
 
 /** Fiche déduite du seul dialogue, sans lieu ni brief. */
 export function deduceSceneSheet(

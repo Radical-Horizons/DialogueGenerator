@@ -277,3 +277,18 @@ def test_verrou_partage_par_racine(root: Path, tmp_path: Path) -> None:
 
     assert GddImageService(root)._lock is GddImageService(root)._lock
     assert _root_lock(root) is not _root_lock(tmp_path / "ailleurs")
+
+
+@pytest.mark.parametrize("property_name", ["Map", "Maps", "Carte du secteur", "Plans"])
+def test_url_notion_ignore_une_carte(property_name: str) -> None:
+    """Une propriété ``files`` de carte n'est jamais une couverture : l'image du corps l'emporte."""
+    record: dict[str, Any] = {"sections": {"preamble": "![](https://s3.example/a/decor.png?X-Amz=1)"}}
+    page = {
+        "properties": {
+            property_name: {
+                "type": "files",
+                "files": [{"type": "file", "file": {"url": "https://s3.example/map.png"}}],
+            },
+        }
+    }
+    assert first_notion_image_url(record, page) == "https://s3.example/a/decor.png?X-Amz=1"

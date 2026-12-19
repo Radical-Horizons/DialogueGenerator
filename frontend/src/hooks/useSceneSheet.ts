@@ -9,7 +9,7 @@ import { useSceneProfileStore } from '../store/sceneProfileStore'
 import { sameNodeContentOr } from '../utils/reuseUnchanged'
 import {
   buildSceneGeneration,
-  deduceSceneSheet,
+  effectiveSheetOf,
   type SceneGeneration,
   type SceneSheet,
 } from '../utils/sceneSheet'
@@ -32,10 +32,10 @@ export function useSceneSheet(): { sheet: SceneSheet; isDeduced: boolean } {
   const nodes = useGraphStore(selectContentNodes)
   const characters = useSceneCatalogStore((state) => state.characters)
   const sheet = useMemo(
-    () => stored ?? deduceSceneSheet(nodes, characters),
+    () => effectiveSheetOf(stored, nodes, characters),
     [stored, nodes, characters],
   )
-  return { sheet, isDeduced: !stored }
+  return { sheet, isDeduced: !stored || stored.castDeduced === true }
 }
 
 /** Ce qu'enverrait une génération partant de ce nœud (estimations, résumés). */
