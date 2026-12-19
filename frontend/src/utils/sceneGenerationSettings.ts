@@ -1,6 +1,6 @@
 /**
  * Réglages de génération des scènes (story 20.27 lot C) : règles du jeu, prompt système, nombre
- * de réponses et longueur maximale, écrits dans Réglages › Modèles et budget et lus par toutes
+ * de réponses, longueur maximale et notes d'intention (story 20.23), écrits dans Réglages › Modèles et budget et lus par toutes
  * les générations de la scène (première réplique, suite, test, lot, régénération, estimation).
  *
  * Rangés dans la préférence du compte `generation.scene_generation`, avec une copie locale.
@@ -27,6 +27,8 @@ export interface SceneGenerationSettings {
   choices: SceneChoices
   /** `null` = AUTO (défaut du client LLM). */
   maxCompletionTokens: number | null
+  /** Le modèle déclare son intention avant chaque réplique (story 20.23) ; coupé par défaut. */
+  intentNotes: boolean
 }
 
 /** Forme rangée dans la préférence du compte et dans la copie locale. */
@@ -35,6 +37,7 @@ export interface StoredSceneGenerationSettings {
   system_prompt: string | null
   choices: { mode: 'free' } | { mode: 'capped'; max: number }
   max_completion_tokens: number | null
+  intent_notes: boolean
 }
 
 export function defaultSceneGenerationSettings(): SceneGenerationSettings {
@@ -43,6 +46,7 @@ export function defaultSceneGenerationSettings(): SceneGenerationSettings {
     systemPrompt: null,
     choices: { mode: 'free' },
     maxCompletionTokens: null,
+    intentNotes: false,
   }
 }
 
@@ -76,6 +80,7 @@ export function parseSceneGenerationSettings(raw: unknown): SceneGenerationSetti
       isInteger(tokens) && tokens >= MIN_COMPLETION_TOKENS && tokens <= MAX_COMPLETION_TOKENS
         ? tokens
         : null,
+    intentNotes: stored.intent_notes === true,
   }
 }
 
@@ -87,6 +92,7 @@ export function toStoredSceneGenerationSettings(
     system_prompt: settings.systemPrompt?.trim() ? settings.systemPrompt : null,
     choices: settings.choices,
     max_completion_tokens: settings.maxCompletionTokens,
+    intent_notes: settings.intentNotes,
   }
 }
 
@@ -115,7 +121,10 @@ export function initialMaxChoices(settings: SceneGenerationSettings): number | n
   return settings.choices.mode === 'capped' ? settings.choices.max : null
 }
 
-/** Champs d'une requête du graphe ; un champ vide ou AUTO n'est pas envoyé. */
+/**
+ * Champs d'une requête du graphe ; un champ vide ou AUTO n'est pas envoyé. `intent_notes` part
+ * toujours : coupé dans les Réglages, il l'emporte sur le défaut du serveur.
+ */
 export function sceneGenerationRequestFields(
   settings: SceneGenerationSettings,
 ): GraphGenerationSettings {
@@ -128,6 +137,7 @@ export function sceneGenerationRequestFields(
     ...(settings.maxCompletionTokens !== null
       ? { max_completion_tokens: settings.maxCompletionTokens }
       : {}),
+    intent_notes: settings.intentNotes,
   }
 }
 

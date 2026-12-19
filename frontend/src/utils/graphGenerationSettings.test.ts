@@ -25,10 +25,17 @@ describe('graphGenerationSettings — réglages des scènes', () => {
     useSceneGenerationSettingsStore.setState({ settings: defaultSceneGenerationSettings() })
   })
 
-  it('par défaut : les quatre règles, nombre libre, rien d’autre', () => {
+  it('par défaut : les quatre règles, nombre libre, notes d’intention coupées, rien d’autre', () => {
     expect(graphGenerationSettings(base)).toEqual({
       game_rules: defaultGameRules,
       choices_mode: 'free',
+      intent_notes: false,
+    })
+  })
+
+  it('notes d’intention cochées : envoyées à vrai', () => {
+    expect(graphGenerationSettings({ ...base, scene: scene({ intentNotes: true }) })).toMatchObject({
+      intent_notes: true,
     })
   })
 
@@ -95,7 +102,14 @@ describe('parseSceneGenerationSettings', () => {
         system_prompt: 'P',
         choices: { mode: 'capped', max: 0 },
         max_completion_tokens: 128000,
+        intent_notes: true,
       }),
-    ).toEqual({ gameRules: '', systemPrompt: 'P', choices: { mode: 'capped', max: 0 }, maxCompletionTokens: 128000 })
+    ).toEqual({
+      gameRules: '',
+      systemPrompt: 'P',
+      choices: { mode: 'capped', max: 0 },
+      maxCompletionTokens: 128000,
+      intentNotes: true,
+    })
   })
 })

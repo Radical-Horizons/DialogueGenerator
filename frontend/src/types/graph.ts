@@ -87,6 +87,8 @@ export interface GraphGenerationSettings {
   max_choices?: number | null
   choices_mode?: 'free' | 'capped'
   max_completion_tokens?: number
+  /** Note d'intention par nœud (story 20.23) ; absent = défaut du serveur. */
+  intent_notes?: boolean
 }
 
 /** Issue d'un test (miroir de `TestOutcome` dans `api/schemas/graph.py`). */

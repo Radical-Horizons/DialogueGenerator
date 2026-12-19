@@ -3,7 +3,7 @@
 Question : demander au modèle une intention (« ce que la réplique cherche à faire ») AVANT
 la réplique dégrade-t-il la réplique ? 20 suites de vraies scènes sont régénérées deux fois,
 avec et sans ``intent_notes``, la requête étant identique par ailleurs ; un juge
-(``gpt-6.2-sol`` par défaut) note les deux sorties à l'aveugle (étiquettes X/Y tirées au sort,
+(``gpt-6-luna`` par défaut, comme les générations) note les deux sorties à l'aveugle (étiquettes X/Y tirées au sort,
 intention retirée, prompt complet du candidat fourni), puis rejoue l'appel en ordre inversé.
 
 Règle de décision : activer ``intent_notes_default`` si et seulement si
@@ -57,7 +57,9 @@ DEFAULT_SEED = 2023
 TARGET_COUNT = 20
 PER_SCENE_MAX = 4
 REVIEW_PAIRS = 5
-JUDGE_MODEL = "gpt-6.2-sol"
+#: Tests en lot sur Luna, génération et juge (`.claude/rules/llm.md`).
+BATCH_TEST_MODEL = "gpt-6-luna"
+JUDGE_MODEL = BATCH_TEST_MODEL
 DECISION_MARGIN = 0.3
 DEFAULT_MAX_USD = 5.0
 #: Taux appliqué par ``estimate-cost`` (``api/routers/graph_cost.py``) pour passer de $ en €.
@@ -78,11 +80,6 @@ DEFAULT_EXCLUDED_PREFIXES = ("e2e-",)
 #: Documents hors modèle écartés d'office : import Notion hors modèle, exemple de format.
 DEFAULT_EXCLUDED_IDS = ("voknir_latelier_du_cartographe", "Dialogue_Unity")
 
-BIAS_NOTE = (
-    "Biais connu : le juge est le même modèle que celui qui génère (gpt-6.2-sol) ; il peut "
-    "préférer son propre style. L'aveugle (X/Y tirés au sort, ordre inversé) neutralise l'ordre, "
-    "pas cette préférence commune aux deux bras."
-)
 JUDGE_SYSTEM_PROMPT = (
     "Tu es éditeur narratif d'un RPG et tu notes à l'aveugle deux suites candidates, X et Y, "
     "écrites pour la même place d'un dialogue. Tu ne sais pas comment elles ont été produites et "
@@ -704,7 +701,7 @@ def _node_text(node: Dict[str, Any]) -> str:
 
 
 def render_report(outcome: ExperimentOutcome, seed: int, max_usd: float, judge_model: str) -> str:
-    """Rapport Markdown : décision, moyennes, écart, dispersion, 5 paires, coût, biais."""
+    """Rapport Markdown : décision, moyennes, écart, dispersion, 5 paires, coût, limites."""
     stats = aggregate(outcome.results)
     lines = [
         "# Notes d'intention — expérience appariée (story 20.23)",
@@ -769,7 +766,6 @@ def render_report(outcome: ExperimentOutcome, seed: int, max_usd: float, judge_m
     lines += [
         "## Limites",
         "",
-        f"- {BIAS_NOTE}",
         f"- {approximation_note(outcome.targets_with_sheet, outcome.planned)}",
         "",
     ]
@@ -935,7 +931,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--count", type=int, default=TARGET_COUNT)
     parser.add_argument("--per-scene", type=int, default=PER_SCENE_MAX)
-    parser.add_argument("--model", default=None, help="Modèle des générations (défaut : celui du serveur).")
+    parser.add_argument("--model", default=BATCH_TEST_MODEL, help="Modèle des générations (défaut : Luna).")
     parser.add_argument("--judge-model", default=JUDGE_MODEL)
     parser.add_argument("--exclude", action="append", default=[], help="Document à écarter (répétable).")
     parser.add_argument("--report", type=Path, default=None, help="Fichier du rapport (défaut : tmp/…).")

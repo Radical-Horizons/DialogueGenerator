@@ -5,6 +5,7 @@ paths:
   - "factories/**"
   - "constants.py"
   - "config/llm_config.json"
+  - "scripts/llm_probes/**"
 ---
 # LLM / OpenAI — invariants
 
@@ -12,6 +13,7 @@ paths:
 
 ## Contraintes persistantes
 
+- **Tests en lot = `gpt-6-luna`** (décision de l'auteur, 2026-12-19) : toute expérience, sonde, comparaison A/B ou e2e réel qui enchaîne des générations tourne sur Luna, génération **et** juge, sauf demande contraire. Environ 20 fois moins cher que Sol (0,10 $ / 0,50 $ par million contre 2 $ / 10 $) ; l'expérience 20.23 faite en Sol a coûté 1,98 $. Les scripts de `scripts/llm_probes/` prennent Luna par défaut. Luna n'est pas un « petit modèle » : ne pas le présenter comme un modèle moins capable. Le défaut de production (`gpt-6.2-sol`) ne change pas.
 - Sources : **uniquement** doc API fournisseur (`developers.openai.com/api/docs/models/…`, `latest-model`, `reasoning`). Pas blogs / agrégateurs.
 - Ne **jamais** extrapoler les paramètres d'une génération précédente (ex. temperature GPT-5.2 ≠ GPT-5.6).
 - **`None` ≠ `none`** : effort omis ⇒ défaut API **`medium`** (GPT-5.6, GPT-6 Luna). **GPT-6.2 Sol refuse `none`** : ramené à `low` (`MODELS_WITHOUT_REASONING_NONE`), et l'UI ne le propose pas.

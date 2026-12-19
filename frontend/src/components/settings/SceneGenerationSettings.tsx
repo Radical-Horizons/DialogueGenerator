@@ -1,6 +1,7 @@
 /**
  * Réglages › Modèles et budget › Génération des scènes (story 20.27 lot C) : règles du jeu,
- * prompt système, nombre de réponses et longueur maximale de toutes les générations du graphe.
+ * prompt système, nombre de réponses, longueur maximale et notes d'intention de toutes les
+ * générations du graphe.
  *
  * Tout s'enregistre seul : un texte 800 ms après la dernière frappe et au blur, un choix à son
  * changement ; une valeur invalide est dite sous son champ et rien n'est envoyé. L'état remonte
@@ -39,6 +40,7 @@ interface Draft {
   choicesMode: 'free' | 'capped'
   maxChoices: string
   maxCompletionTokens: string
+  intentNotes: boolean
 }
 
 function draftOf(settings: Settings): Draft {
@@ -48,6 +50,7 @@ function draftOf(settings: Settings): Draft {
     choicesMode: settings.choices.mode,
     maxChoices: settings.choices.mode === 'capped' ? String(settings.choices.max) : '3',
     maxCompletionTokens: settings.maxCompletionTokens === null ? '' : String(settings.maxCompletionTokens),
+    intentNotes: settings.intentNotes,
   }
 }
 
@@ -77,6 +80,7 @@ function settingsOf(
       systemPrompt: draft.systemPrompt.trim() ? draft.systemPrompt : null,
       choices,
       maxCompletionTokens: tokens.ok ? tokens.value : fallback.maxCompletionTokens,
+      intentNotes: draft.intentNotes,
     },
     errors,
   }
@@ -399,6 +403,25 @@ export function SceneGenerationSettings({
         ) : (
           <div style={hintStyle}>Vide : AUTO, la longueur par défaut du modèle. Sert aussi à l'estimation du coût.</div>
         )}
+      </div>
+
+      <div>
+        <label
+          style={{ display: 'flex', alignItems: 'center', gap: redesignSpacing.sm, fontSize: '13px', color: redesignText.row }}
+        >
+          <input
+            type="checkbox"
+            checked={draft.intentNotes}
+            onChange={(e) => apply({ intentNotes: e.target.checked }, { immediate: true })}
+            aria-describedby="scene-intent-notes-hint"
+          />
+          Notes d'intention
+        </label>
+        <div id="scene-intent-notes-hint" style={hintStyle}>
+          Avant chaque réplique, l'IA écrit ce qu'elle cherche à obtenir ; la note se lit dans « Pourquoi ? »,
+          jamais dans la scène. Utile pour un long dialogue ou un modèle moins capable ; inutile pour quelques
+          répliques.
+        </div>
       </div>
     </div>
   )

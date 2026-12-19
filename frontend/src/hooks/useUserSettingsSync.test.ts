@@ -159,6 +159,7 @@ describe('user settings synchronization', () => {
       systemPrompt: null,
       choices: { mode: 'capped', max: 2 },
       maxCompletionTokens: 3000,
+      intentNotes: false,
     })
     expect(localStorage.getItem(USER_SETTING_STORAGE_KEYS.sceneGeneration)).toContain('Règle du compte')
   })

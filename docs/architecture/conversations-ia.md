@@ -204,7 +204,10 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
 ## Notes d'intention (option C, story 20.23)
 
 - **Contrat** : interrupteur serveur `intent_notes_default` (`config/llm_config.json`, `false` : décision de l'auteur après l'expérience du 2026-12-19, voir plus bas),
-  surchargeable par requête (`GenerateNodeRequest.intent_notes`) ; le front n'envoie rien. Coupé,
+  surchargeable par requête (`intent_notes` de `GraphGenerationSettings`). Le front l'envoie toujours,
+  depuis la case « Notes d'intention » de Réglages › Modèles et budget (coupée par défaut, rangée avec
+  les autres réglages de génération du compte) ; seul `generate-node` (jobs et lots de scène compris)
+  le lit. Coupé,
   le schéma de sortie est **exactement** celui d'avant (`UnityDialogueGenerationResponse`). Ouvert,
   `UnityDialogueGenerationWithIntentResponse` demande `title`, puis `intention` (1 à 3 phrases,
   60 mots au plus, écrite **avant** la réplique), puis `node`.
@@ -234,7 +237,8 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   deux passes. Toute erreur en cours de route arrête le run et écrit le rapport partiel. `--dry-run` (défaut)
   : cibles et estimation, aucun appel ; `--run --max-usd N` : plafond vérifié avant chaque appel,
   estimation au-dessus du plafond ⇒ rien ne part. Rapport : moyennes, écart, écart-type de la
-  différence, 5 paires à relire, coût réel, biais du même modèle juge et générateur.
+  différence, 5 paires à relire, coût réel. Génération et juge sur `gpt-6-luna` par défaut (tests en lot,
+  `.claude/rules/llm.md`) ; l'expérience du 2026-12-19 a été faite en `gpt-6.2-sol`.
 - **Règle** : `intent_notes_default` passe à `true` si et seulement si
   moyenne avec ≥ moyenne sans − 0,3 (sur 10).
 - **Résultat (2026-12-19)** : rapport complet, 5 paires à relire comprises,
@@ -243,8 +247,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   intention 7,42 / 10, avec 7,21 / 10, écart −0,21 (écart-type de la différence 0,77 ; 7 cibles
   meilleures avec, 12 moins bonnes, 1 égale) ; coût réel 1,98 $ (plafond 5 $). La règle active
   `intent_notes_default`. À lire avec prudence : l'écart est dans le bruit (erreur type ≈ 0,17),
-  la règle passe de peu, et le juge est le même modèle que le générateur (`gpt-6.2-sol`), qui peut
-  préférer son propre style dans les deux bras. Le pire cas (−2,0, scellement de la carte de
+  et la règle passe de peu. Le pire cas (−2,0, scellement de la carte de
   Voknir) montre une intention qui pousse le modèle à accomplir l'action au lieu de laisser le choix
   au joueur ; à surveiller dans l'usage réel.
 - **Décision de l'auteur (2026-12-19)** : `intent_notes_default` reste à `false`, malgré la règle.

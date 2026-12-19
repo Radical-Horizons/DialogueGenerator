@@ -119,4 +119,49 @@ test.describe('Réglages (story 20.27)', () => {
       expect(restored.ok()).toBe(true)
     }
   })
+
+  test('notes d’intention : case coupée par défaut, cochée = enregistrée au compte, relue après rechargement', async ({
+    page,
+    request,
+  }) => {
+    const url = `${API_BASE}/api/v1/users/me/settings/generation`
+    const before = (await (await request.get(url)).json()) as Record<string, unknown>
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/reglages?section=modeles')
+      const box = page.getByRole('checkbox', { name: "Notes d'intention" })
+      await expect(box).toBeVisible({ timeout: E2E_MS.ui })
+      if (await box.isChecked()) {
+        await box.uncheck()
+        await expect(page.getByTestId('settings-save-state')).toHaveText(/ENREGISTRÉ · \d{2}:\d{2}/, {
+          timeout: E2E_MS.ui,
+        })
+      }
+      await box.check()
+      await expect(page.getByTestId('settings-save-state')).toHaveText(/ENREGISTRÉ · \d{2}:\d{2}/, {
+        timeout: E2E_MS.ui,
+      })
+      const saved = (await (await request.get(url)).json()) as {
+        scene_generation?: { intent_notes?: boolean }
+      }
+      expect(saved.scene_generation?.intent_notes).toBe(true)
+      if (process.env.E2E_CAPTURE_DIR) {
+        await box.locator('xpath=ancestor::div[1]').screenshot({
+          path: `${process.env.E2E_CAPTURE_DIR}/reglages-notes-intention.png`,
+        })
+      }
+      await page.reload()
+      await expect(page.getByRole('checkbox', { name: "Notes d'intention" })).toBeChecked({ timeout: E2E_MS.ui })
+    } finally {
+      const previous = before.scene_generation ?? {
+        game_rules: null,
+        system_prompt: null,
+        choices: { mode: 'free' },
+        max_completion_tokens: null,
+        intent_notes: false,
+      }
+      const restored = await request.put(url, { data: { scene_generation: previous } })
+      expect(restored.ok()).toBe(true)
+    }
+  })
 })
