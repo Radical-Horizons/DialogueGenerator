@@ -589,4 +589,30 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
     expand()
     expect(screen.queryByRole('button', { name: /^Image de / })).toBeNull()
   })
+
+  it('lieu déduit par le serveur : « DÉDUIT » et distribution tirée du dialogue ; choisir un lieu efface les deux', () => {
+    setAmbiance('reduite')
+    useGraphStore.setState({
+      scene: {
+        npcs: [],
+        pc: null,
+        place: { name: 'La Forge', entryId: 'page-forge', inferred: true },
+        brief: '',
+        linkedEntries: [],
+        castDeduced: true,
+      },
+    })
+    render(<SceneSheetBar />)
+    expect(screen.getByTestId('scene-sheet-place-chip')).toHaveTextContent('DÉDUIT')
+    expect(screen.getAllByTestId('scene-sheet-chip')[0]).toHaveTextContent("Grish T'vok")
+    expect(screen.getByText('Déduite — vérifier')).toBeInTheDocument()
+
+    expand()
+    fireEvent.change(screen.getByTestId('scene-sheet-place'), { target: { value: 'Sous un pont' } })
+    const scene = useGraphStore.getState().scene
+    expect(scene?.place).toEqual({ name: 'Sous un pont', entryId: null })
+    expect(scene?.castDeduced).toBeUndefined()
+    expect(scene?.npcs.map((npc) => npc.name)).toEqual(["Grish T'vok"])
+    expect(screen.queryByTestId('scene-sheet-place-inferred')).toBeNull()
+  })
 })

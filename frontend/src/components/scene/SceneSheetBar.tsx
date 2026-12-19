@@ -207,18 +207,20 @@ const chipMono = (spacing: string): CSSProperties => ({
 
 /**
  * Puce de lieu du bandeau : « LIEU », nom ; teintée, point et nom de la teinte (board `Ambiance`).
- * Sans lieu (R22-A3), point pointillé et « à préciser ».
+ * Sans lieu (R22-A3), point pointillé et « à préciser ». Lieu déduit par le serveur : « DÉDUIT ».
  */
 function PlaceChip({
   name,
   entryId,
   tint,
   large,
+  inferred,
 }: {
   name: string | null
   entryId: string | null
   tint: TintKey | null
   large: boolean
+  inferred: boolean
 }) {
   // Lot B : un lieu illustré montre son portrait de 28 px à la place du point (Pleine).
   const portrait = useGddImage(large ? entryId : null, 'portrait')
@@ -264,6 +266,20 @@ function PlaceChip({
         <span style={{ ...ellipsis, fontSize: '12.5px', color: redesignText.body }}>{name}</span>
       )}
       {tint ? <span style={chipMono('0.06em')}>{TINT_NAMES[tint]}</span> : null}
+      {inferred && name !== null ? <PlaceInferredMark /> : null}
+    </span>
+  )
+}
+
+/** Marque d'un lieu déduit : il s'efface dès que l'auteur choisit un lieu dans la fiche. */
+function PlaceInferredMark() {
+  return (
+    <span
+      data-testid="scene-sheet-place-inferred"
+      title="Lieu déduit du début de la scène ; choisir un lieu dans la fiche le remplace."
+      style={{ ...chipMono('0.08em'), color: redesignAccent.text }}
+    >
+      DÉDUIT
     </span>
   )
 }
@@ -633,7 +649,13 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
               )}
             </span>
             {placeName || large ? (
-              <PlaceChip name={placeName} entryId={sheet.place?.entryId ?? null} tint={ambiance.tint} large={large} />
+              <PlaceChip
+                name={placeName}
+                entryId={sheet.place?.entryId ?? null}
+                tint={ambiance.tint}
+                large={large}
+                inferred={sheet.place?.inferred === true}
+              />
             ) : (
               <span style={{ ...ellipsis, flex: '0 1 auto', color: redesignText.secondary }}>lieu à préciser</span>
             )}
@@ -843,6 +865,7 @@ function SceneSheetFields({
               placeholder="Où se passe la scène ?"
             />
           </div>
+          {sheet.place?.inferred && sheet.place.name.trim() ? <PlaceInferredMark /> : null}
         </label>
         {imageButtons && sheet.place?.entryId ? (
           <GddImageButton entryId={sheet.place.entryId} name={sheet.place.name} />

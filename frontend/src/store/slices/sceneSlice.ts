@@ -8,7 +8,7 @@ import { useAuthStore } from '../authStore'
 import { mentionNames, useSceneCatalogStore } from '../sceneCatalogStore'
 import {
   buildSceneGeneration,
-  deduceSceneSheet,
+  effectiveSheetOf,
   type SceneGeneration,
   type SceneSheet,
 } from '../../utils/sceneSheet'
@@ -21,7 +21,7 @@ export type SceneSlice = Pick<
 
 /** Fiche enregistrée, ou déduite du dialogue tant qu'il n'en a pas. */
 export function effectiveSceneSheet(state: Pick<GraphState, 'scene' | 'nodes'>): SceneSheet {
-  return state.scene ?? deduceSceneSheet(state.nodes, useSceneCatalogStore.getState().characters)
+  return effectiveSheetOf(state.scene, state.nodes, useSceneCatalogStore.getState().characters)
 }
 
 /**
@@ -62,13 +62,16 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
   updateScene: (change) => {
     const state = get()
     if (isReadOnly(state)) return
-    set({ scene: change(effectiveSceneSheet(state)), sceneDirty: true })
+    // Enregistrée par le front, la fiche fige la distribution qu'elle montrait.
+    const next = { ...change(effectiveSceneSheet(state)) }
+    delete next.castDeduced
+    set({ scene: next, sceneDirty: true })
     get().markDirty()
   },
 
   ensureSceneStored: () => {
     const state = get()
-    if (state.scene) return
+    if (state.scene && !state.scene.castDeduced) return
     // Sans PNJ ni PJ, la déduction n'apprend rien : enregistrée, elle ne serait plus refaite.
     const deduced = effectiveSceneSheet(state)
     if (deduced.npcs.length === 0 && !deduced.pc) return

@@ -243,9 +243,10 @@ def extract_scene_cast(sheet: dict[str, Any] | None) -> list[dict[str, str | Non
     Returns:
         ``[{"name", "role", "entry_id"}]`` (``role`` : ``npc`` ou ``pc`` ; ``entry_id`` : id de la
         fiche GDD, ``None`` pour un nom libre — portraits de l'accueil, story 20.20 lot B),
-        ``None`` sans fiche.
+        ``None`` sans fiche, ou quand la fiche laisse sa distribution déduite du dialogue
+        (``castDeduced`` : fiche née d'un lieu retrouvé, ``services/scene_place_inference.py``).
     """
-    if sheet is None:
+    if sheet is None or sheet.get("castDeduced") is True:
         return None
     cast: list[dict[str, str | None]] = []
     npcs = sheet.get("npcs")
