@@ -19,6 +19,8 @@ export interface DiscussionMockOptions {
   outputLine: string
   answer: string
   answerCostUsd: number
+  /** Intention déclarée à la génération (story 20.23) ; absente : génération sans note. */
+  intention?: string
 }
 
 const json = (route: Route, status: number, body: unknown) =>
@@ -29,6 +31,7 @@ export async function mockDiscussion(page: Page, options: DiscussionMockOptions)
   const generation = {
     output_text: JSON.stringify({ title: 'Ouverture', node: { line: options.outputLine } }),
     output_line: options.outputLine,
+    intention: options.intention ?? null,
     reasoning_summary: 'Keep the craft vocabulary and end on a question.',
     model_name: 'gpt-6.2-sol',
     generated_at: new Date().toISOString(),

@@ -181,6 +181,8 @@ interface JobMeta {
   durationMs: number
   costUsd: number
   callId: string | null
+  /** Intention déclarée à la génération (story 20.23), si le serveur en a demandé une. */
+  intention?: string
 }
 
 /** Titre, réplique et réponses d'une réplique : ce qu'une option remplace dans le nœud. */
@@ -200,6 +202,8 @@ export interface ReplyOption extends ReplyContent {
   callId: string | null
   /** Modèle qui l'a écrite (journal d'édition, 20.17). */
   model?: string
+  /** Intention déclarée par le modèle avant d'écrire cette option (story 20.23). */
+  intention?: string
   /** Texte reçu, pour la teinte « généré » ; `null` : texte qui n'a pas été généré ici. */
   received: Pick<GeneratedProvenance, 'line' | 'choices'> | null
   /** Texte de la réplique avant « Régénérer » (sa provenance n'a pas été posée par une variante). */
@@ -402,6 +406,21 @@ function receivedOf(content: ReplyContent): Pick<GeneratedProvenance, 'line' | '
   return { line: content.line, choices }
 }
 
+/** Intention d'une génération pour la version du journal ; rien si elle n'en a pas. */
+function intentionField(intention: string | undefined): { intention?: string } {
+  return intention ? { intention } : {}
+}
+
+/**
+ * Intention que le serveur a rendue pour la réplique `nodeId` (`intentions` de `generate-node`,
+ * story 20.23) ; jamais lue dans le nœud, où elle n'entre pas.
+ */
+export function intentionForNode(response: GenerateNodeResponse | null | undefined, nodeId: string | null | undefined): string | undefined {
+  if (!nodeId) return undefined
+  const text = response?.intentions?.[nodeId]
+  return typeof text === 'string' && text.trim() ? text.trim() : undefined
+}
+
 /** Consigne écrite par l'auteur, citée par la version ; rien pour la consigne par défaut. */
 function authorInstruction(instructions: string | undefined): { instruction?: string } {
   const text = instructions?.trim() ?? ''
@@ -466,6 +485,14 @@ function resultNodeOf(generation: Pick<WriteSlotGeneration, 'opening'>, result: 
   if (generation.opening) return openingNodeOf(result)
   const node = (result as GenerateNodeResponse | undefined)?.node
   return node && typeof node === 'object' ? (node as Record<string, unknown>) : null
+}
+
+/** Intention du nœud reçu d'un job du graphe (l'ouverture n'en a pas), en champ de `JobMeta`. */
+function resultIntention(generation: Pick<WriteSlotGeneration, 'opening'>, result: JobResult | undefined): { intention?: string } {
+  if (generation.opening) return {}
+  const node = resultNodeOf(generation, result)
+  const nodeId = typeof node?.id === 'string' ? node.id : null
+  return intentionField(intentionForNode(result as GenerateNodeResponse | undefined, nodeId))
 }
 
 /** La cible d'une réponse est-elle encore à écrire ? Une carte absente compte comme vide. */
@@ -791,6 +818,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         kind: 'generee',
         model,
         ...authorInstruction(generation.instructions),
+        ...intentionField(meta.intention),
         optionRank: 1,
         optionCount: 1,
         text: option.line,
@@ -890,6 +918,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         kind: 'regeneree',
         model,
         ...authorInstruction(generation.instructions),
+        ...intentionField(meta.intention),
         optionRank: shown + 1,
         optionCount: options.length,
         text: option.line,
@@ -1099,6 +1128,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
           durationMs: Date.now() - generation.startedAt,
           costUsd: typeof data.cost_usd === 'number' ? data.cost_usd : reportedCostUsd ?? generation.costEngagedUsd,
           callId: typeof data.call_id === 'string' ? data.call_id : null,
+          ...resultIntention(generation, result),
         }
         const resultDraft = readGenerationDraft(resultNodeOf(generation, result))
         void (async () => {
@@ -1312,6 +1342,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         kind: index === 0 ? 'generee' : 'regeneree',
         ...(option.model ? { model: option.model } : {}),
         ...authorInstruction(option.instructions),
+        ...intentionField(option.intention),
       })
     }
     set((state) => {
@@ -1574,7 +1605,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         const { response, durationMs, costUsd, callId } = generation.result
         let applied: { outcome: 'applied' | 'closed' | UnappliedOutcome; nodeId: string | null }
         try {
-          applied = await applyJobResult(key, generation, response, null, { durationMs, costUsd, callId })
+          applied = await applyJobResult(key, generation, response, null, {
+            durationMs,
+            costUsd,
+            callId,
+            ...resultIntention(generation, response),
+          })
         } catch (error) {
           console.error('Résultat de la génération non posé :', error)
           markError(key, generation.runId, RESULT_NOT_APPLIED_MESSAGE, 'request')
@@ -1848,7 +1884,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
           ...(arrival.model ? { model: arrival.model } : {}),
         },
         applied.nodeId ?? null,
-        { durationMs: 0, costUsd: arrival.costUsd, callId: arrival.callId },
+        {
+          durationMs: 0,
+          costUsd: arrival.costUsd,
+          callId: arrival.callId,
+          ...intentionField(intentionForNode(arrival.response, nodeId)),
+        },
       )
       return 'applied'
     },

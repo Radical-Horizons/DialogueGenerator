@@ -135,6 +135,13 @@ class AIConversationGenerationResponse(BaseModel):
         default=None,
         description="Réplique écrite par la génération (``node.line`` de la sortie), texte brut.",
     )
+    intention: Optional[str] = Field(
+        default=None,
+        description=(
+            "Intention déclarée par le modèle avant d'écrire la réplique (story 20.23), "
+            "lue dans la sortie ; absente sans note d'intention."
+        ),
+    )
     reasoning_summary: Optional[str] = None
     model_name: Optional[str] = None
     generated_at: Optional[str] = None

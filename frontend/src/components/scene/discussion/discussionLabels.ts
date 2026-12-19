@@ -27,6 +27,7 @@ export const DISCUSSION_LABELS = {
     'Vous pouvez lire cette scène, pas la modifier. Ouvrir une discussion rejoue le prompt de la génération (consignes et contexte de l’auteur) : il faut le droit de modifier la scène.',
   readerHint: 'Demandez ce droit à la personne qui vous a partagé la scène.',
   lockedFoot: 'Le texte de la réplique et ses versions restent lisibles dans la scène ; seul l’échange avec le modèle est fermé.',
+  intention: 'INTENTION DÉCLARÉE À LA GÉNÉRATION',
   generated: 'CE QUI A ÉTÉ GÉNÉRÉ',
   comparedToCurrent: 'COMPARÉE À L’ACTUELLE',
   noGeneratedLine: 'La sortie de cette génération ne porte pas de réplique lisible.',

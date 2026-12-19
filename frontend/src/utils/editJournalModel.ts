@@ -76,6 +76,8 @@ export interface ShownOption {
   text: string
   model?: string
   instruction?: string
+  /** Intention déclarée à la génération de l'option (story 20.23). */
+  intention?: string
   /** Genre d'une version ajoutée ; une version suivie garde le sien. */
   kind: 'generee' | 'regeneree'
 }
@@ -96,10 +98,12 @@ export function followShownOption(entry: EditJournalEntry | undefined, shown: Sh
     kind: shown.kind,
     ...(shown.model ? { model: shown.model } : {}),
     ...(shown.instruction ? { instruction: shown.instruction } : {}),
+    ...(shown.intention ? { intention: shown.intention } : {}),
   }
   if (last && isGeneratedKind(last.kind) && !last.legacy) {
     const next: JournalVersion = { ...last, ...fields, kind: last.kind }
     if (!shown.instruction) delete next.instruction
+    if (!shown.intention) delete next.intention
     if (JSON.stringify(next) === JSON.stringify(last)) return base
     return { ...base, versions: [...versions.slice(0, -1), next] }
   }

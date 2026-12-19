@@ -232,6 +232,11 @@ export interface GenerateNodeResponse {
   context_gdd_content_fingerprint?: string | null
   /** Avertissements non bloquants (ex. test hors catalogue caractéristiques/compétences). */
   warnings?: string[] | null
+  /**
+   * Intention déclarée à la génération, par id de nœud (story 20.23) ; absente quand le
+   * serveur ne demande pas de note d'intention. Jamais dans le nœud ni dans le document.
+   */
+  intentions?: Record<string, string> | null
 }
 
 export interface RegenerateNodeRequest extends GraphGenerationSettings {

@@ -1,6 +1,7 @@
 /**
  * Tiroir Discussion (story 20.21, board `Discussion`) : demander à l'IA pourquoi elle a écrit une
- * réplique. Ordre du board : ce qui a été généré (diff avec la réplique actuelle) → résumé de
+ * réplique. Ordre du board : intention déclarée à la génération (story 20.23, seulement si la
+ * sortie en porte une) → ce qui a été généré (diff avec la réplique actuelle) → résumé de
  * réflexion → ligne fixe de limite → échanges → champ. Aucun appel au modèle avant Envoyer ou
  * CTRL+↵ ; la conversation n'est créée qu'au premier envoi (`discussionStore`). Invité et lecteur :
  * verrou seul, aucun appel. Cadre et en-tête des tiroirs de la scène (`SceneContextDrawer`).
@@ -105,8 +106,25 @@ function TraceSections({
   const counts = useMemo(() => (before !== null ? lineDiffCounts(before, currentLine) : null), [before, currentLine])
   const meta = [modelLabel, optionLabel, L.comparedToCurrent].filter(Boolean).join(' · ')
   const reasoning = generation.reasoning_summary?.trim() || null
+  const intention = generation.intention?.trim() || null
   return (
     <>
+      {intention && (
+        <section aria-label="Intention déclarée à la génération" data-testid="discussion-intention" style={sectionStyle}>
+          <span style={monoCaps(10, '0.1em', redesignText.secondary)}>{L.intention}</span>
+          <p
+            style={{
+              margin: 0,
+              fontSize: '13.5px',
+              lineHeight: 1.55,
+              color: redesignText.body,
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {intention}
+          </p>
+        </section>
+      )}
       <section aria-label="Ce qui a été généré" data-testid="discussion-trace" style={sectionStyle}>
         <button type="button" aria-expanded={diffOpen} onClick={() => setDiffOpen((open) => !open)} style={toggleStyle}>
           <span aria-hidden="true" style={{ width: 9 }}>

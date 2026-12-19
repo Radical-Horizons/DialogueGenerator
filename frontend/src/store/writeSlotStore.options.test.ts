@@ -134,14 +134,20 @@ const acceptLocally = vi.fn(async (nodeId: string) => {
     nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, status: 'accepted' } } : n)),
   }))
 })
-async function complete(line: string, callId: string, cost = 0.02) {
+async function complete(line: string, callId: string, cost = 0.02, intention?: string) {
   await act(async () => {
-    source().emit({ type: 'complete', result: result(line), cost_usd: cost, call_id: callId })
+    const payload = result(line)
+    source().emit({
+      type: 'complete',
+      result: intention ? { ...payload, intentions: { [payload.node.id]: intention } } : payload,
+      cost_usd: cost,
+      call_id: callId,
+    })
   })
 }
 
 /** Première réplique reçue (option 1) : `gen-1`, reliée à la réponse 02. */
-async function firstReply() {
+async function firstReply(intention?: string) {
   vi.mocked(createGenerateNodeJob).mockResolvedValueOnce({ job_id: 'job-0', stream_url: '/jobs/job-0/stream', status: 'running' })
   vi.mocked(createGenerateNodeJob).mockImplementation(async () => {
     jobCount += 1
@@ -157,6 +163,7 @@ async function firstReply() {
         ...result('Je pars donc.'),
         node: { id: 'gen-1', speaker: 'Grish', line: 'Je pars donc.', choices: [{ choiceId: 'g0', text: 'Adieu.' }] },
         suggested_connections: [{ from: 'START', to: 'gen-1', via_choice_index: 1, connection_type: 'choice' }],
+        ...(intention ? { intentions: { 'gen-1': intention } } : {}),
       },
       cost_usd: 0.02,
       call_id: 'call-1',
@@ -165,11 +172,11 @@ async function firstReply() {
   await vi.waitFor(() => expect(reply()).toBeDefined())
 }
 
-async function variant(line: string, callId: string) {
+async function variant(line: string, callId: string, intention?: string) {
   await act(async () => {
     await useWriteSlotStore.getState().variant('gen-1')
   })
-  await complete(line, callId)
+  await complete(line, callId, 0.02, intention)
   await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined())
 }
 
@@ -836,5 +843,67 @@ describe('writeSlotStore — versions au journal d’édition (story 20.17)', ()
       ['originale', 'Je répare.'],
       ['regeneree', 'Je ne répare rien.'],
     ])
+  })
+
+  describe('intention déclarée (story 20.23)', () => {
+    const FIRST = 'Faire partir Grish sans rancune.'
+    const SECOND = 'Le retenir par la promesse du joueur.'
+
+    it('arrivée : l’option et la version « Générée » portent l’intention ; jamais le nœud', async () => {
+      await firstReply(FIRST)
+      expect(reply().options[0].intention).toBe(FIRST)
+      expect(journalVersions()[0]).toMatchObject({ kind: 'generee', intention: FIRST })
+      expect(node('gen-1')?.data).not.toHaveProperty('intention')
+      expect(JSON.stringify(useGraphStore.getState().document)).not.toContain(FIRST)
+    })
+
+    it('variante : la sienne ; ‹ › fait suivre l’intention de l’option affichée', async () => {
+      await firstReply(FIRST)
+      await variant('Je reste.', 'call-2', SECOND)
+      expect(reply().options.map((option) => option.intention)).toEqual([FIRST, SECOND])
+      expect(journalVersions()[1]).toMatchObject({ kind: 'regeneree', intention: SECOND })
+      act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
+      expect(journalVersions()).toHaveLength(2)
+      expect(journalVersions()[1]).toMatchObject({ optionRank: 1, text: 'Je pars donc.', intention: FIRST })
+    })
+
+    it('option sans intention : la version suivie la perd, aucune version n’en invente', async () => {
+      await firstReply(FIRST)
+      await variant('Je reste.', 'call-2')
+      expect(reply().options[1].intention).toBeUndefined()
+      expect(journalVersions()[1].intention).toBeUndefined()
+      act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
+      expect(journalVersions()[1].intention).toBe(FIRST)
+      act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+      expect(journalVersions()[1].intention).toBeUndefined()
+    })
+
+    it('sans intention du serveur : ni option ni version n’en portent', async () => {
+      await firstReply()
+      expect(reply().options[0]).not.toHaveProperty('intention')
+      expect(journalVersions()[0]).not.toHaveProperty('intention')
+    })
+
+    it('résultat de lot : la version « Générée » porte l’intention du résultat', async () => {
+      const outcome = await act(async () =>
+        useWriteSlotStore.getState().applyLotArrival({
+          dialogueId: SCENE,
+          parentNodeId: 'START',
+          choiceKey: 'c-b',
+          outcome: null,
+          response: {
+            ...result('Je pars, lot.'),
+            node: { id: 'lot-1', speaker: 'Grish', line: 'Je pars, lot.', choices: [] },
+            suggested_connections: [{ from: 'START', to: 'lot-1', via_choice_index: 1, connection_type: 'choice' }],
+            intentions: { 'lot-1': FIRST },
+          },
+          costUsd: 0.01,
+          callId: 'call-lot',
+        }),
+      )
+      expect(outcome).toBe('applied')
+      expect(journalVersions('lot-1')[0]).toMatchObject({ kind: 'generee', intention: FIRST })
+      expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-1')].options[0].intention).toBe(FIRST)
+    })
   })
 })

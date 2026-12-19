@@ -43,6 +43,7 @@ from services.dialogue_dramatic_progression import (
     DEFAULT_NODE_SCENE_INSTRUCTIONS,
 )
 from services.graph_generation_service import GraphGenerationService
+from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.graph_prompt_context import GraphPromptContextFactory, PromptRenderer
 from services.unity_dialogue_generation_service import (
@@ -813,6 +814,7 @@ class GraphNodeOrchestrator:
         )
         generated_node = enriched_nodes[0]
         link_nodes_to_calls([generated_node["id"]], llm_calls)
+        record_node_intention([generated_node["id"]], response)
         pre_truncate_free = choices_mode == "free" and max_choices not in (0, None)
         validate_enriched_node(
             generated_node,

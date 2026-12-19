@@ -109,18 +109,74 @@ class UnityDialogueNodeContent(BaseModel):
         return value
 
 
+_GENERATION_TITLE_DESCRIPTION = (
+    "Titre descriptif du dialogue (ex: 'Rencontre avec le tavernier', 'Discussion sur la quête')"
+)
+
+INTENTION_FIELD_DESCRIPTION = (
+    "Intention de la réplique, déclarée AVANT de l'écrire : en 1 à 3 phrases (60 mots au plus), "
+    "en français, ce que la réplique cherche à faire dans la scène et les éléments du contexte "
+    "(fiches, brief, répliques précédentes) qu'elle mobilise. Note de travail pour l'auteur, "
+    "jamais montrée au joueur."
+)
+
+
 class UnityDialogueGenerationResponse(BaseModel):
     """Réponse de génération : un seul nœud de dialogue (sans ID technique).
-    
+
     Le système génère un nœud à la fois contenant une réplique du PNJ et les choix du joueur.
     Les IDs seront ajoutés automatiquement par le système.
     """
     title: str = Field(
         ...,
-        description="Titre descriptif du dialogue (ex: 'Rencontre avec le tavernier', 'Discussion sur la quête')"
+        description=_GENERATION_TITLE_DESCRIPTION
     )
     node: UnityDialogueNodeContent = Field(
-        ..., 
+        ...,
         description="Un seul nœud de dialogue généré par l'IA (réplique PNJ + choix joueur)"
+    )
+
+
+#: Phrase ajoutée à la description du parent dans le schéma avec intention.
+INTENTION_FIRST_SENTENCE = "Déclare d'abord l'intention de la réplique, puis écris le nœud."
+
+
+class _IntentionBeforeNode(BaseModel):
+    """En-tête ``title`` + ``intention``, placé avant ``node`` par l'ordre de résolution.
+
+    Pydantic range les champs d'une sous-classe après ceux du parent ; hériter de cette
+    base **après** :class:`UnityDialogueGenerationResponse` fait passer ``intention`` avant
+    ``node`` dans le schéma (le modèle déclare son intention, puis écrit la réplique).
+    """
+
+    title: str = Field(..., description=_GENERATION_TITLE_DESCRIPTION)
+    intention: str = Field(..., description=INTENTION_FIELD_DESCRIPTION)
+
+
+# Story 20.23 (option C) : schéma ``title``, ``intention``, ``node``. L'intention n'entre jamais
+# dans le nœud, le document ni l'export (``enrich_with_ids`` ne lit que ``node``). La docstring
+# devient la ``description`` des paramètres envoyés au modèle : elle reprend celle du parent mot
+# pour mot, plus ``INTENTION_FIRST_SENTENCE`` (vérifié par test), sans note de développeur.
+class UnityDialogueGenerationWithIntentResponse(UnityDialogueGenerationResponse, _IntentionBeforeNode):
+    """Réponse de génération : un seul nœud de dialogue (sans ID technique).
+
+    Le système génère un nœud à la fois contenant une réplique du PNJ et les choix du joueur.
+    Les IDs seront ajoutés automatiquement par le système.
+
+    Déclare d'abord l'intention de la réplique, puis écris le nœud.
+    """
+
+
+def is_unity_generation_model(response_model: Any) -> bool:
+    """Vrai pour le schéma d'un nœud Unity généré, avec ou sans intention.
+
+    Args:
+        response_model: Classe passée comme ``response_model`` au client LLM.
+
+    Returns:
+        ``True`` si c'est :class:`UnityDialogueGenerationResponse` ou une sous-classe.
+    """
+    return isinstance(response_model, type) and issubclass(
+        response_model, UnityDialogueGenerationResponse
     )
 

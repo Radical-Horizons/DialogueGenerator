@@ -371,10 +371,38 @@ def generated_line(output_text: Optional[str]) -> Optional[str]:
     return line if isinstance(line, str) else None
 
 
+def generated_intention(output_text: Optional[str]) -> Optional[str]:
+    """Intention déclarée à la génération : ``intention`` des arguments (story 20.23).
+
+    Lue dans la sortie exacte de l'appel, à chaque lecture : une conversation ouverte avant
+    la route la montre aussi. Une génération sans intention (interrupteur coupé, ancienne
+    génération) n'en a pas.
+
+    Args:
+        output_text: Sortie exacte de la génération (JSON des arguments de l'appel de fonction).
+
+    Returns:
+        Le texte de l'intention, ou ``None`` si la sortie n'en porte pas (ou une vide).
+    """
+    if not output_text:
+        return None
+    try:
+        payload = json.loads(output_text)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    intention = payload.get("intention")
+    if not isinstance(intention, str) or not intention.strip():
+        return None
+    return intention.strip()
+
+
 def _with_output_line(generation: Mapping[str, Any]) -> Dict[str, Any]:
-    """Instantané de génération complété de la réplique générée (``output_line``)."""
+    """Instantané complété de la réplique (``output_line``) et de l'intention générées."""
     view = dict(generation)
     view["output_line"] = generated_line(view.get("output_text"))
+    view["intention"] = generated_intention(view.get("output_text"))
     return view
 
 

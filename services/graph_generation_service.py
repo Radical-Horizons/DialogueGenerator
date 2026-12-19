@@ -15,6 +15,7 @@ from services.graph_choice_slots import (
     open_test_outcomes,
 )
 from services.graph_prompt_context import PromptRenderer
+from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
@@ -261,6 +262,7 @@ class GraphGenerationService:
                     choices_mode="free" if choices_mode == "free" and max_choices not in (0, None) else choices_mode,
                 )
                 link_nodes_to_calls([generated_node["id"]], llm_calls)
+                record_node_intention([generated_node["id"]], response)
                 connection = {
                     "from": parent_id,
                     "to": generated_node["id"],

@@ -58,7 +58,7 @@ Autres constats :
 |---|---|---|
 | A. Rejeu natif (items chiffrés ou `previous_response_id`) | Rien de plus que B en conversation (mesuré) ; 30 jours max ; OpenAI seulement | Écartée |
 | **B. Rejeu textuel de l'instantané + résumé lisible** | Contexte exact, réponse exacte, résumé de réflexion si fourni ; tous fournisseurs | **Retenue, livrée** |
-| C. « Notes d'intention » capturées à la génération (champ dans la sortie structurée, non exporté vers Unity) | La seule justification produite **avec** le raisonnement en contexte, fiable à 100 % | **Décision produit à prendre** : ~100–200 tokens de sortie par nœud (≈ 0,001–0,002 $ en 6.2 Sol), change le contrat de génération et peut peser sur la qualité |
+| C. « Notes d'intention » capturées à la génération (champ dans la sortie structurée, non exporté vers Unity) | La seule justification produite **avec** le raisonnement en contexte, fiable à 100 % | **Livrée (20.23), activée par défaut** depuis l'expérience appariée du 2026-12-19 (−0,21 / 10, seuil −0,3) : ~100–200 tokens de sortie par nœud (≈ 0,001–0,002 $ en 6.2 Sol), peut peser sur la qualité. Voir « Notes d'intention » ci-dessous |
 | D. Explication demandée juste après la génération, même config | Impossible : la config identique force un nouvel appel `generate_interaction` (ligne 2 de la sonde) | Écartée |
 
 ## Architecture livrée (back-end)
@@ -201,4 +201,50 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   Discussion), `components/scene/discussion/AskDrawer*.tsx`, `openAsk.ts`, `components/help/`. E2E
   sur client factice : `e2e/scene-ask.spec.ts`, `e2e/helpers/ask.ts`.
 
-Reste à venir : 20.23 (option C, expérience mesurée).
+## Notes d'intention (option C, story 20.23)
+
+- **Contrat** : interrupteur serveur `intent_notes_default` (`config/llm_config.json`, `true` depuis l'expérience du 2026-12-19),
+  surchargeable par requête (`GenerateNodeRequest.intent_notes`) ; le front n'envoie rien. Coupé,
+  le schéma de sortie est **exactement** celui d'avant (`UnityDialogueGenerationResponse`). Ouvert,
+  `UnityDialogueGenerationWithIntentResponse` demande `title`, puis `intention` (1 à 3 phrases,
+  60 mots au plus, écrite **avant** la réplique), puis `node`.
+- **Où elle va** : jamais dans le nœud, le document, l'export ni le layout (goldens 20.1
+  inchangés). Le router ouvre `intent_notes(...)` (`services/generation_intention.py`, une
+  `ContextVar` comme la provenance) ; chaque site qui crée des nœuds par LLM y range
+  `node_id → intention` (`record_node_intention`) ; la réponse de `generate-node` (donc l'événement
+  `complete` du job diffusé et chaque résultat de lot de scène) porte `intentions` à côté des
+  nœuds. Le front la range dans le journal d'édition (version `generee` / `regeneree`, et l'option
+  affichée la fait suivre) et le tiroir Discussion la lit dans la trace
+  (`generation.intention`, tirée de `output_text`) : bloc « INTENTION DÉCLARÉE À LA GÉNÉRATION » en
+  tête, absent sans intention. Ni le tiroir Versions, ni l'emplacement, ni les cartes ne la montrent.
+- **Non couverts** (restent sans intention même interrupteur ouvert) : lot FR88 de la sélection
+  multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`), régénération d'un
+  nœud (`api/routers/graph_node_history.py`) et ouverture d'une scène vide (`/dialogues/generate/jobs`).
+- **Expérience** : `scripts/llm_probes/intent_notes_experiment.py`. 20 réponses déjà reliées de
+  vraies scènes (4 par scène au plus, graine fixe, scènes à fiche d'abord ; fixtures `e2e-*`,
+  `voknir_latelier_du_cartographe` et `Dialogue_Unity` écartées d'office), chacune seul lien vers
+  sa réplique (ni `START`, ni le parent, ni renvoi ou carrefour), régénérées comme si la réponse
+  était vide, sans `dialogue_id`, avec les seuls nœuds encore atteints depuis `START` ; même requête
+  pour les deux bras (seul `intent_notes` change), requête de scène approximée (PNJ du parent s'il
+  est dans la fiche, sinon le premier ; PJ, fiches liées, lieu, brief, tons ; consigne
+  `composeSceneInstructions(brief, GRAPH_DEFAULT_REPLY_INSTRUCTION)` ; sans fiche : PNJ = locuteur
+  du parent, sans PJ, compté dans le rapport). Juge `gpt-6.2-sol` en processus (sortie structurée), un appel
+  par cible qui note X et Y de 0 à 10 (étiquettes tirées au sort, intention retirée, prompt complet
+  du candidat fourni, prompt système de juge propre), rejoué en ordre inversé ; note = moyenne des
+  deux passes. Toute erreur en cours de route arrête le run et écrit le rapport partiel. `--dry-run` (défaut)
+  : cibles et estimation, aucun appel ; `--run --max-usd N` : plafond vérifié avant chaque appel,
+  estimation au-dessus du plafond ⇒ rien ne part. Rapport : moyennes, écart, écart-type de la
+  différence, 5 paires à relire, coût réel, biais du même modèle juge et générateur.
+- **Règle** : `intent_notes_default` passe à `true` si et seulement si
+  moyenne avec ≥ moyenne sans − 0,3 (sur 10).
+- **Résultat (2026-12-19)** : rapport complet, 5 paires à relire comprises,
+  `docs/Studies/notes-d-intention-2026-12-19.md`. 20 cibles sur 20 jugées (7 scènes de la
+  bibliothèque, aucune à fiche : toutes au repli PNJ = locuteur du parent, sans PJ) ; moyenne sans
+  intention 7,42 / 10, avec 7,21 / 10, écart −0,21 (écart-type de la différence 0,77 ; 7 cibles
+  meilleures avec, 12 moins bonnes, 1 égale) ; coût réel 1,98 $ (plafond 5 $). La règle active
+  `intent_notes_default`. À lire avec prudence : l'écart est dans le bruit (erreur type ≈ 0,17),
+  la règle passe de peu, et le juge est le même modèle que le générateur (`gpt-6.2-sol`), qui peut
+  préférer son propre style dans les deux bras. Le pire cas (−2,0, scellement de la carte de
+  Voknir) montre une intention qui pousse le modèle à accomplir l'action au lieu de laisser le choix
+  au joueur ; à surveiller dans l'usage réel. Pour revenir en arrière : `intent_notes_default: false`.
+

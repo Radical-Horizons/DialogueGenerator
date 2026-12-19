@@ -19,6 +19,8 @@ export interface JournalVersion {
   model?: string
   /** Consigne de la génération, si l'auteur en a écrit une. */
   instruction?: string
+  /** Intention déclarée par le modèle à la génération (story 20.23) ; jamais exportée. */
+  intention?: string
   /** Rang (à partir de 1) de l'option affichée, et leur nombre. */
   optionRank?: number
   optionCount?: number
