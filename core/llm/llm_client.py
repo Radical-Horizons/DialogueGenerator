@@ -205,6 +205,10 @@ class DummyLLMClient(ILLMClient):
             logger.info(f"DummyLLMClient: Variante {i+1} générée (mode test).")
             return f"Variante {i+1} générée par DummyLLMClient (mode test)"
         dummy_data: Dict[str, Any]
+        from models.dialogue_structure.unity_dialogue_node import (
+            is_unity_generation_model as _is_unity_generation_model,
+        )
+
         # Cas spécial pour UnityDialogueGenerationResponse
         if response_model.__name__ == "DialogueQualityJudgeStructuredResult":
             from models.dialogue_quality_judge import (
@@ -240,7 +244,7 @@ class DummyLLMClient(ILLMClient):
                 "improvement_suggestions": [],
                 "strengths": ["Structure de dialogue lisible (dummy)."],
             }
-        elif response_model.__name__ == "UnityDialogueGenerationResponse":
+        elif _is_unity_generation_model(response_model):
             dummy_data = {
                 "title": "Dialogue de test généré par DummyLLMClient",
                 "node": {
@@ -256,6 +260,11 @@ class DummyLLMClient(ILLMClient):
                     ]
                 }
             }
+            if "intention" in response_model.model_fields:
+                # Note d'intention (story 20.23) : seulement si le schéma la déclare.
+                dummy_data["intention"] = (
+                    "Intention factice (DummyLLMClient) : prolonger la scène sans appel facturé."
+                )
         elif response_model.__name__ == "RewriteSpanLLMResponse":
             # Réécrire une sélection (story 20.13) : trois remplacements factices de la plage.
             dummy_data = {

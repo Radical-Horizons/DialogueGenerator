@@ -13,6 +13,7 @@ from models.dialogue_structure.unity_dialogue_node import (
 )
 from core.llm.llm_client import ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
+from services.generation_intention import generation_response_model, record_node_intention
 from services.generation_stream import (
     GenerationStreamSink,
     current_generation_sink,
@@ -117,16 +118,18 @@ class UnityDialogueGenerationService:
         model_name = getattr(llm_client, 'model_name', 'unknown')
         sink = current_generation_sink()
         streaming = native_streaming_method(llm_client) if sink is not None else None
+        # Schéma d'aujourd'hui, sauf si la requête a ouvert les notes d'intention (20.23).
+        response_model = generation_response_model()
 
         if sink is not None and streaming is not None:
             result = await self._generate_streamed(
-                llm_client, streaming, sink, prompt, system_prompt_override
+                llm_client, streaming, sink, prompt, system_prompt_override, response_model
             )
         else:
             variants = await llm_client.generate_variants(
                 prompt=prompt,
                 k=1,
-                response_model=UnityDialogueGenerationResponse,
+                response_model=response_model,
                 user_system_prompt_override=system_prompt_override
             )
             if not variants or len(variants) == 0:
@@ -134,7 +137,10 @@ class UnityDialogueGenerationService:
             result = variants[0]
 
         result = self.normalize_generation_response(
-            result, max_choices=max_choices, model_name=str(model_name)
+            result,
+            max_choices=max_choices,
+            model_name=str(model_name),
+            response_model=response_model,
         )
         logger.info("Nœud généré avec succès")
         return result
@@ -146,6 +152,7 @@ class UnityDialogueGenerationService:
         sink: GenerationStreamSink,
         prompt: str,
         system_prompt_override: Optional[str],
+        response_model: type[UnityDialogueGenerationResponse] = UnityDialogueGenerationResponse,
     ) -> Any:
         """Appel diffusé : chaque ``StreamChunk`` va au puits, le dernier élément est le résultat.
 
@@ -166,7 +173,7 @@ class UnityDialogueGenerationService:
                 streaming(
                     prompt=prompt,
                     k=1,
-                    response_model=UnityDialogueGenerationResponse,
+                    response_model=response_model,
                     user_system_prompt_override=system_prompt_override,
                 )
             ) as items:
@@ -191,6 +198,7 @@ class UnityDialogueGenerationService:
         result: Any,
         max_choices: Optional[int] = None,
         model_name: Optional[str] = None,
+        response_model: type[UnityDialogueGenerationResponse] = UnityDialogueGenerationResponse,
     ) -> UnityDialogueGenerationResponse:
         """Valide et normalise une réponse de génération déjà produite.
 
@@ -201,6 +209,7 @@ class UnityDialogueGenerationService:
             result: Réponse brute retournée par le client LLM.
             max_choices: Nombre maximum de choix autorisé.
             model_name: Modèle utilisé, cité dans les erreurs.
+            response_model: Schéma demandé (avec ou sans intention) ; un dict y est validé.
 
         Returns:
             Réponse Pydantic validée et éventuellement tronquée.
@@ -228,7 +237,7 @@ class UnityDialogueGenerationService:
                 "Le client LLM a retourné un dict, conversion en UnityDialogueGenerationResponse"
             )
             try:
-                result = UnityDialogueGenerationResponse.model_validate(result)
+                result = response_model.model_validate(result)
             except Exception as exc:
                 logger.error(
                     "Erreur lors de la conversion du dict en UnityDialogueGenerationResponse: %s",
@@ -420,7 +429,9 @@ Instructions pour la suite:
                 start_id=node_id,
                 display_name_override=result_context["label"],
             )
-            link_nodes_to_calls([node["id"] for node in enriched or []], llm_calls)
+            produced_ids = [node["id"] for node in enriched or []]
+            link_nodes_to_calls(produced_ids, llm_calls)
+            record_node_intention(produced_ids, response)
             return node_id, enriched or []
 
         results = await asyncio.gather(

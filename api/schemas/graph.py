@@ -209,6 +209,14 @@ class GenerateNodeRequest(GraphGenerationSettings):
         None,
         description="Mode choix (aligné UI). Si absent : capped si max_choices défini, sinon free.",
     )
+    intent_notes: Optional[bool] = Field(
+        None,
+        description=(
+            "Demande au modèle une note d'intention par nœud (story 20.23), rendue dans "
+            "``intentions`` et jamais écrite dans le nœud. Absent = ``intent_notes_default`` "
+            "de ``config/llm_config.json`` ; le front n'envoie rien."
+        ),
+    )
 
 
 class SuggestedConnection(BaseModel):
@@ -251,6 +259,13 @@ class GenerateNodeResponse(BaseModel):
     warnings: Optional[List[str]] = Field(
         None,
         description="Avertissements non bloquants (ex. test hors catalogue caractéristiques/compétences)",
+    )
+    intentions: Optional[Dict[str, str]] = Field(
+        None,
+        description=(
+            "Intention déclarée à la génération, par id de nœud (story 20.23) ; absente quand "
+            "les notes d'intention sont coupées. Jamais dans le nœud ni dans l'export."
+        ),
     )
 
 

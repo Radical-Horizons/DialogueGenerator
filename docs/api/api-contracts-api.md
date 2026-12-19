@@ -467,6 +467,12 @@ Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), com
 | `POST` | `/unity-dialogues/graph/estimate-cost` | Estimation coût/tokens |
 | `POST` | `/unity-dialogues/graph/generate-node` | Génération de nœud |
 
+**Notes d'intention (story 20.23)** : `GenerateNodeRequest.intent_notes` (booléen facultatif ; absent = défaut
+serveur `intent_notes_default` de `config/llm_config.json`, `true` depuis le 2026-12-19) demande au modèle une intention par nœud.
+Elle ne vit jamais dans un nœud : `GenerateNodeResponse.intentions` = `{node_id: texte}` des nœuds rendus, `null`
+sans intention. Même champ sur le job diffusé
+(`generate-node/jobs`, `result` de `complete`) et les résultats de lot de scène (`scene-lots`, `response`).
+
 ### Historique nœud / prompts
 
 | Méthode | Chemin | Rôle |
@@ -542,7 +548,8 @@ La chaîne de repli (`fallback_chain`) s'applique comme pour la génération du 
 `generation` (`output_text` = arguments de l'appel de fonction ou texte produit,
 `reasoning_summary` = résumé lisible du raisonnement s'il a été fourni, `model_name` d'origine,
 `generated_at`, `request_id`, `call_id`, `output_line` = réplique écrite par la génération,
-lue dans `output_text` — `node.line` ou `line` — sinon `null`, `option_rank` / `option_count`
+lue dans `output_text` — `node.line` ou `line` — sinon `null`, `intention` = intention déclarée à la génération
+(champ `intention` de `output_text`, story 20.23) sinon `null`, `option_rank` / `option_count`
 = option gardée par l'auteur s'il l'a notée, sinon `null`), `messages[]` (`id`, `position`, `role`
 `user`\|`assistant`, `content`, `reasoning_summary`, `llm_call_id`, `model_name`, `cost_usd`,
 `created_at`), `created_at`, `updated_at`, `max_messages` (plafond, 40).

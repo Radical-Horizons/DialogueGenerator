@@ -60,6 +60,11 @@ export interface AIConversationGeneration {
   output_text: string | null
   /** Réplique écrite par la génération, texte brut. */
   output_line: string | null
+  /**
+   * Intention déclarée par le modèle avant d'écrire la réplique (story 20.23) ; absente ou nulle
+   * pour une génération sans note d'intention.
+   */
+  intention?: string | null
   reasoning_summary: string | null
   model_name: string | null
   generated_at: string | null

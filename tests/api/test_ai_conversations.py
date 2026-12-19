@@ -92,7 +92,9 @@ class Env:
         app.dependency_overrides[get_current_user] = lambda: _user(user_id, role)
 
 
-def _seed_generation(usage: LLMUsageService, dialogue_id: str, node_id: str) -> str:
+def _seed_generation(
+    usage: LLMUsageService, dialogue_id: str, node_id: str, output: str = NODE_OUTPUT
+) -> str:
     """Trace une génération OpenAI Responses (avec résumé) annotée sur (dialogue, nœud)."""
     prompt = (
         "Tu es le scénariste." + STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX + "\n\n--- Input ---\n"
@@ -102,7 +104,7 @@ def _seed_generation(usage: LLMUsageService, dialogue_id: str, node_id: str) -> 
         {
             "output": [
                 {"type": "reasoning", "summary": [{"type": "summary_text", "text": REASONING}]},
-                {"type": "function_call", "name": "generate_interaction", "arguments": NODE_OUTPUT},
+                {"type": "function_call", "name": "generate_interaction", "arguments": output},
             ]
         }
     )
@@ -656,3 +658,30 @@ def test_list_mixes_ask_and_node_subjects(env: Env) -> None:
     assert {c["id"] for c in listed.json()} == {on_node, on_gdd, on_ui}
     by_dialogue = env.client.get(BASE, params={"dialogue_id": "D"}).json()
     assert [c["id"] for c in by_dialogue] == [on_node]
+
+
+INTENTION = "Faire douter le garde pour ouvrir une négociation."
+
+
+def test_intention_of_the_generation_in_preview_and_conversation(env: Env) -> None:
+    """Story 20.23 : l'intention de la sortie revient dans l'aperçu et la conversation ; sinon nulle."""
+    _seed_generation(
+        env.usage,
+        "D",
+        "M",
+        json.dumps(
+            {"title": "Garde", "intention": f" {INTENTION} ", "node": {"line": "Halte !"}},
+            ensure_ascii=False,
+        ),
+    )
+    preview = _preview(env, node_id="M")
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["generation"]["intention"] == INTENTION
+    assert preview.json()["generation"]["output_line"] == "Halte !"
+
+    created = _create(env, node_id="M").json()
+    assert created["generation"]["intention"] == INTENTION
+    detail = env.client.get(f"{BASE}/{created['id']}").json()
+    assert detail["generation"]["intention"] == INTENTION
+
+    assert _preview(env).json()["generation"]["intention"] is None

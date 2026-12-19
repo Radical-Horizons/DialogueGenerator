@@ -68,6 +68,22 @@ describe('followShownOption', () => {
     const next = followShownOption(entry, { rank: 2, count: 2, text: 'option 2', kind: 'regeneree' })
     expect(next.versions?.map((v) => v.kind)).toEqual(['generee', 'retouchee', 'regeneree'])
   })
+
+  it('l’intention suit l’option affichée, et part avec une option qui n’en a pas (story 20.23)', () => {
+    const entry = appendVersion(
+      undefined,
+      version('g', 1, 'option 1', { by: 'llm', kind: 'generee', intention: 'Intention 1' }),
+    )
+    const second = followShownOption(entry, { rank: 2, count: 2, text: 'option 2', kind: 'regeneree', intention: 'Intention 2' })
+    expect(second.versions?.[0]).toMatchObject({ id: 'g', text: 'option 2', intention: 'Intention 2' })
+    const third = followShownOption(second, { rank: 3, count: 3, text: 'option 3', kind: 'regeneree' })
+    expect(third.versions?.[0]).not.toHaveProperty('intention')
+    const added = followShownOption(
+      appendVersion(entry, version('r', 2, 'retouchée')),
+      { rank: 2, count: 2, text: 'option 2', kind: 'regeneree', intention: 'Intention 2' },
+    )
+    expect(added.versions?.[2]).toMatchObject({ kind: 'regeneree', intention: 'Intention 2' })
+  })
 })
 
 describe('mergeEditJournals', () => {

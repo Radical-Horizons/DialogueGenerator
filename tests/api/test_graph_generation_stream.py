@@ -560,3 +560,25 @@ async def test_stream_route_over_http_with_resume_and_owner_check(
     )
     refused = await api["http"].get(stream_url.split("?")[0])
     assert refused.status_code == 403
+
+
+async def test_complete_carries_intentions_when_requested(api: Dict[str, Any]) -> None:
+    """Notes d'intention (story 20.23) : `complete` porte `intentions` par nœud, jamais le nœud."""
+    job_id = await _start(api["http"], _continuation_body(intent_notes=True))
+    events = await _drain(job_id)
+    complete = events[-1]
+
+    assert complete["type"] == "complete", complete
+    node = complete["result"]["node"]
+    assert "intention" not in node
+    assert set(complete["result"]["intentions"]) == {node["id"]}
+    assert complete["result"]["intentions"][node["id"]].startswith("Intention factice")
+
+
+async def test_complete_has_no_intentions_by_default(api: Dict[str, Any]) -> None:
+    """Sans `intent_notes` (défaut serveur coupé) : aucune intention dans `complete`."""
+    job_id = await _start(api["http"], _continuation_body())
+    events = await _drain(job_id)
+
+    assert events[-1]["type"] == "complete", events[-1]
+    assert events[-1]["result"].get("intentions") is None

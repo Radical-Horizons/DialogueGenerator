@@ -73,6 +73,7 @@ from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory
+from services.generation_intention import intent_notes, resolve_intent_notes
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
@@ -291,7 +292,9 @@ async def execute_generate_node(
         context_builder=context_builder,
     )
 
-    with collect_node_provenance() as provenance:
+    with collect_node_provenance() as provenance, intent_notes(
+        resolve_intent_notes(request_data.intent_notes, config_service)
+    ) as intentions:
         result = await orchestrator.generate(
             llm_client=llm_client,
             parent_node_id=request_data.parent_node_id,
@@ -359,7 +362,17 @@ async def execute_generate_node(
         total_choices_count=result.total_choices_count,
         context_gdd_content_fingerprint=gdd_fp,
         warnings=result.warnings or None,
+        intentions=_intentions_of(result.nodes, intentions),
     )
+
+
+def _intentions_of(
+    nodes: List[Dict[str, Any]], intentions: Mapping[str, str]
+) -> Optional[Dict[str, str]]:
+    """Intentions des nœuds rendus, ``None`` s'il n'y en a aucune (interrupteur coupé)."""
+    node_ids = {str(node.get("id")) for node in nodes if isinstance(node, dict)}
+    kept = {node_id: text for node_id, text in intentions.items() if node_id in node_ids}
+    return kept or None
 
 
 @router.post(

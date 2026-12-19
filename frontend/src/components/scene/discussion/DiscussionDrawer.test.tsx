@@ -196,4 +196,30 @@ describe('DiscussionDrawer (story 20.21)', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalled()
   })
+
+  describe('intention déclarée (story 20.23)', () => {
+    const INTENTION = 'Accepter la condition du joueur et la relier à la fiche de Grish.'
+
+    it('aperçu : bloc en tête, avant « Ce qui a été généré »', () => {
+      setup({ ...premier(), preview: { generation: { ...generation, intention: INTENTION }, maxMessages: 40 } })
+      const block = screen.getByTestId('discussion-intention')
+      expect(block).toHaveTextContent('INTENTION DÉCLARÉE À LA GÉNÉRATION')
+      expect(block).toHaveTextContent(INTENTION)
+      expect(block.compareDocumentPosition(screen.getByTestId('discussion-trace')) & globalThis.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('conversation : le bloc vient de la génération de la conversation', () => {
+      const withIntention = conversation()
+      withIntention.generation = { ...withIntention.generation, intention: INTENTION }
+      setup({ conversation: withIntention, conversationState: 'ready', estimate })
+      expect(screen.getByTestId('discussion-intention')).toHaveTextContent(INTENTION)
+    })
+
+    it('sans intention (nulle, vide ou absente) : rien n’apparaît', () => {
+      setup({ ...premier(), preview: { generation: { ...generation, intention: '   ' }, maxMessages: 40 } })
+      expect(screen.queryByTestId('discussion-intention')).toBeNull()
+      expect(screen.queryByText('INTENTION DÉCLARÉE À LA GÉNÉRATION')).toBeNull()
+      expect(screen.getByTestId('discussion-trace')).toBeInTheDocument()
+    })
+  })
 })

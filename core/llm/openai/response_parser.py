@@ -5,6 +5,8 @@ import logging
 from typing import List, Optional, Type, Union, Any, Tuple
 from pydantic import BaseModel
 
+from models.dialogue_structure.unity_dialogue_node import is_unity_generation_model
+
 logger = logging.getLogger(__name__)
 
 
@@ -71,7 +73,7 @@ class OpenAIResponseParser:
                         raw_obj = json.loads(function_args_raw)
                         # Cas observé: node.consequences renvoyé comme liste d'objets
                         # alors que le schéma attend un objet unique.
-                        if getattr(response_model, "__name__", "") == "UnityDialogueGenerationResponse":
+                        if is_unity_generation_model(response_model):
                             node = raw_obj.get("node")
                             if isinstance(node, dict):
                                 cons = node.get("consequences")

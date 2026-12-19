@@ -107,4 +107,31 @@ test.describe('Discussion avec l’IA', () => {
     await expect(why).toBeFocused()
     await expect(why.getByTestId('why-count')).toHaveText('◆ 1')
   })
+  test('l’intention déclarée à la génération ouvre le tiroir, avant la réplique générée', async ({ page }) => {
+    await mockDiscussion(page, {
+      dialogueId: fixtureId,
+      generatedNodes: ['START'],
+      outputLine: '*Il pose l’outil.* Je répare la caravane.',
+      answer: 'Réponse.',
+      answerCostUsd: 0.004,
+      intention: 'Grish se met au service de la Maîtresse : la réplique pose sa loyauté avant la question de la lame.',
+    })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await gotoSceneGraphAndWaitForDocument(page, fixtureId)
+    await page.keyboard.press('Alt+1')
+    const why = page.getByRole('article', { name: /Réplique Ouverture de Grish/ }).getByTestId('why-button')
+    await expect(why).toHaveAttribute('data-why', 'on', { timeout: E2E_MS.ui })
+    await why.click()
+    const drawer = page.getByTestId('scene-discussion-drawer')
+    const intention = drawer.getByTestId('discussion-intention')
+    await expect(intention).toContainText('INTENTION DÉCLARÉE À LA GÉNÉRATION')
+    await expect(intention).toContainText('pose sa loyauté')
+    const order = await drawer.evaluate((root) => {
+      const a = root.querySelector('[data-testid="discussion-intention"]')
+      const b = root.querySelector('[data-testid="line-diff"]')
+      return a && b ? a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING : 0
+    })
+    expect(order).toBeTruthy()
+    if (CAPTURES_DIR) await drawer.screenshot({ path: `${CAPTURES_DIR}/discussion-intention.png` })
+  })
 })

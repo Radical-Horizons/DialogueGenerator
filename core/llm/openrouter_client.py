@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from core.llm.llm_client import ILLMClient
 from core.llm.tracking_format import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
+from models.dialogue_structure.unity_dialogue_node import is_unity_generation_model
 
 logger = logging.getLogger(__name__)
 
@@ -320,7 +321,7 @@ class OpenRouterClient(ILLMClient):
         try:
             if not isinstance(function_args_raw, str):
                 return None
-            if getattr(response_model, "__name__", "") != "UnityDialogueGenerationResponse":
+            if not is_unity_generation_model(response_model):
                 return None
             raw_obj = json.loads(function_args_raw)
             node = raw_obj.get("node")
