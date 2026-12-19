@@ -729,6 +729,8 @@ function CastFaces({
 }
 
 const cardExcerptClamp: CSSProperties = {
+  // Étiré à la rangée de 44 px, l'extrait laissait dépasser le haut de sa troisième ligne.
+  alignSelf: 'start',
   display: '-webkit-box',
   WebkitLineClamp: 2,
   WebkitBoxOrient: 'vertical',

@@ -1135,6 +1135,8 @@ describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
     renderHome({ scenes: [FORGERON] })
     const card = screen.getByTestId('scene-home-row')
     expect(within(card).getByTestId('scene-home-excerpt')).toHaveTextContent('« Ah. Une présence')
+    // Étiré à la rangée de la grille, il montrait le haut d'une troisième ligne.
+    expect(within(card).getByTestId('scene-home-excerpt')).toHaveStyle({ alignSelf: 'start' })
     const cast = within(card).getByRole('group', { name: 'Distribution' })
     expect(within(cast).getByRole('img', { name: "Grish T'vok, PNJ" })).toHaveTextContent('GT')
     expect(within(cast).getByRole('img', { name: 'Uresaïr, PJ' })).toBeInTheDocument()
