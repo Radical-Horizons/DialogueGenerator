@@ -3,7 +3,7 @@
  * modèle pur, depuis le listing et l'index des images.
  *
  * Pleine : l'illustration de la fiche Scène liée, sinon celle du lieu, sinon le portrait du premier
- * PNJ qui en a un, sinon ses initiales. Réduite : les initiales du premier PNJ sur la teinte, jamais
+ * PNJ qui en a un, sinon celui d'un PJ, sinon les initiales. Réduite : les initiales du premier PNJ sur la teinte, jamais
  * d'image. Aucune : pas de couverture.
  */
 import { gddImageKey, type GddImageEntry } from '../../../api/gddImages'
@@ -64,7 +64,10 @@ export function sceneCover(scene: UnityDialogueMetadata, { level, index }: Scene
     if (illustrated(scene.place_entry_id, index)) {
       return { ...base, kind: 'illustration', entryId: scene.place_entry_id ?? null, alt: placeName ?? '' }
     }
-    const portrait = npcs.find((member) => illustrated(member.entryId, index))
+    // Faute de PNJ illustré, le PJ : une scène où seul le PJ parle montre son visage, pas ses initiales.
+    const portrait =
+      npcs.find((member) => illustrated(member.entryId, index)) ??
+      cast.find((member) => illustrated(member.entryId, index))
     if (portrait) {
       return {
         ...base,

@@ -119,6 +119,38 @@ describe('sceneCover (story 20.20 lot C)', () => {
     expect(cover).toMatchObject({ kind: 'portrait', entryId: GRISH_ID, alt: "Grish T'vok, le forgeron" })
   })
 
+  it('Seul le PJ a un portrait : la couverture le montre plutôt que des initiales', () => {
+    const PC_ID = 'e'.repeat(32)
+    const cover = sceneCover(
+      scene({
+        cast: null,
+        place_name: null,
+        place_entry_id: null,
+        scene_entry_id: null,
+        speakers: ['Uresaïr'],
+        speaker_entries: { 'Uresaïr': PC_ID },
+      }),
+      { level: 'pleine', index: indexOf(PC_ID) },
+    )
+    expect(cover).toMatchObject({ kind: 'portrait', entryId: PC_ID, alt: 'Uresaïr', initials: 'U' })
+  })
+
+  it('Un PNJ illustré passe avant le PJ', () => {
+    const PC_ID = 'e'.repeat(32)
+    const cover = sceneCover(
+      scene({
+        place_entry_id: null,
+        scene_entry_id: null,
+        cast: [
+          { name: "Grish T'vok", role: 'npc', entry_id: GRISH_ID },
+          { name: 'Uresaïr', role: 'pc', entry_id: PC_ID },
+        ],
+      }),
+      { level: 'pleine', index: indexOf(GRISH_ID, PC_ID) },
+    )
+    expect(cover).toMatchObject({ kind: 'portrait', entryId: GRISH_ID })
+  })
+
   it('Nom libre de la fiche reconnu par le serveur : son portrait', () => {
     const cover = sceneCover(
       scene({
