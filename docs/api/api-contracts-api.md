@@ -468,7 +468,7 @@ Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), com
 | `POST` | `/unity-dialogues/graph/generate-node` | Génération de nœud |
 
 **Notes d'intention (story 20.23)** : `GenerateNodeRequest.intent_notes` (booléen facultatif ; absent = défaut
-serveur `intent_notes_default` de `config/llm_config.json`, `true` depuis le 2026-12-19) demande au modèle une intention par nœud.
+serveur `intent_notes_default` de `config/llm_config.json`, `false`, décision de l'auteur du 2026-12-19) demande au modèle une intention par nœud.
 Elle ne vit jamais dans un nœud : `GenerateNodeResponse.intentions` = `{node_id: texte}` des nœuds rendus, `null`
 sans intention. Même champ sur le job diffusé
 (`generate-node/jobs`, `result` de `complete`) et les résultats de lot de scène (`scene-lots`, `response`).
