@@ -85,6 +85,7 @@ export function sceneCoverWantsIndex(scenes: readonly UnityDialogueMetadata[]): 
     (scene) =>
       gddImageKey(scene.scene_entry_id) !== null ||
       gddImageKey(scene.place_entry_id) !== null ||
-      (scene.cast ?? []).some((member) => gddImageKey(member.entry_id) !== null),
+      (scene.cast ?? []).some((member) => gddImageKey(member.entry_id) !== null) ||
+      Object.values(scene.speaker_entries ?? {}).some((entryId) => gddImageKey(entryId) !== null),
   )
 }

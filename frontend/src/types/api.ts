@@ -590,6 +590,8 @@ export interface UnityDialogueMetadata {
   empty_choice_count?: number | null
   /** Distribution lue dans la fiche de scène (PNJ puis PJ) ; `null` sans fiche. */
   cast?: SceneCastMember[] | null
+  /** Locuteurs (et noms libres de la fiche) reconnus dans les fiches Personnages : nom tel qu'écrit → id. */
+  speaker_entries?: Record<string, string> | null
   /** Lieu de la fiche de scène ; `null` sans fiche ni lieu (story 20.20). */
   place_name?: string | null
   /** Teinte choisie pour le lieu, telle qu'écrite : à valider par `placeTint` (inconnue ⇒ teinte du nom). */
