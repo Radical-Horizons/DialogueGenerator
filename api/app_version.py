@@ -3,4 +3,4 @@
 Ne pas modifier manuellement : exécuter `npm run version:sync`.
 """
 
-APP_VERSION: str = "1.13.1"
+APP_VERSION: str = "1.14.0"
