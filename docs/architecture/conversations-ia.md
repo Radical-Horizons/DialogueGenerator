@@ -203,7 +203,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
 
 ## Notes d'intention (option C, story 20.23)
 
-- **Contrat** : interrupteur serveur `intent_notes_default` (`config/llm_config.json`, `true` depuis l'expérience du 2026-12-19),
+- **Contrat** : interrupteur serveur `intent_notes_default` (`config/llm_config.json`, `false` : décision de l'auteur après l'expérience du 2026-12-19, voir plus bas),
   surchargeable par requête (`GenerateNodeRequest.intent_notes`) ; le front n'envoie rien. Coupé,
   le schéma de sortie est **exactement** celui d'avant (`UnityDialogueGenerationResponse`). Ouvert,
   `UnityDialogueGenerationWithIntentResponse` demande `title`, puis `intention` (1 à 3 phrases,
@@ -246,5 +246,10 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   la règle passe de peu, et le juge est le même modèle que le générateur (`gpt-6.2-sol`), qui peut
   préférer son propre style dans les deux bras. Le pire cas (−2,0, scellement de la carte de
   Voknir) montre une intention qui pousse le modèle à accomplir l'action au lieu de laisser le choix
-  au joueur ; à surveiller dans l'usage réel. Pour revenir en arrière : `intent_notes_default: false`.
+  au joueur ; à surveiller dans l'usage réel.
+- **Décision de l'auteur (2026-12-19)** : `intent_notes_default` reste à `false`, malgré la règle.
+  L'intention n'apporte rien quand on écrit une ou quelques répliques ; elle servirait plutôt pour un
+  long dialogue, ou avec un modèle moins capable qui peine à mener de front scénarisation et
+  écriture. Ni l'un ni l'autre n'a été mesuré : l'activer pour ces cas demanderait sa propre expérience
+  (même script, sur des lots ou avec `gpt-6-luna`). La surcharge par requête (`intent_notes`) reste.
 

@@ -310,7 +310,7 @@ rejouable (prompt ou réponse non conservés, record antérieur au suivi par app
 **Notes d'intention (option C de l'étude).** Seule source d'un « pourquoi » fiable, mais elle change le contrat de
 génération. Décision : expérience mesurée d'abord (story 20.23, juge à l'aveugle sur 20 suites) ; si la qualité tient,
 l'intention est rangée dans le journal d'édition (A12), jamais exportée, et montrée en tête du tiroir. Livré en 20.23 :
-interrupteur serveur `intent_notes_default` (ouvert par défaut depuis l'expérience du 2026-12-19, surchargeable par requête), `intentions` rendu à côté
+interrupteur serveur `intent_notes_default` (coupé par défaut sur décision de l'auteur après l'expérience du 2026-12-19, surchargeable par requête), `intentions` rendu à côté
 des nœuds de `generate-node`, version du journal qui la porte, bloc « INTENTION DÉCLARÉE À LA GÉNÉRATION » du tiroir ;
 expérience `scripts/llm_probes/intent_notes_experiment.py`, défaut posé selon la règle (avec ≥ sans − 0,3 / 10).
 Détail : `docs/architecture/conversations-ia.md` § Notes d'intention.

@@ -16,6 +16,10 @@
 
 **Décision (règle : avec ≥ sans − 0.3) : activer `intent_notes_default`.**
 
+> **Décision de l'auteur, le même jour : `intent_notes_default` reste à `false`.** L'écart penche du mauvais
+> côté (12 cibles sur 20 moins bonnes) et l'intention n'apporte rien pour une ou quelques répliques. Elle
+> servirait plutôt pour un long dialogue ou avec un modèle moins capable, ce que cette expérience ne mesure pas.
+
 ## Détail par cible
 
 | Cible | Sans | Avec | Différence |
