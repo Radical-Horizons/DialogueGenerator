@@ -53,6 +53,7 @@ import { SceneHomeFilterBar, type SceneHomeCollectionActions } from './SceneHome
 import { SceneHomeExportsMenu, SceneHomeSelectionBar } from './SceneHomeSelectionBar'
 import {
   filterScenes,
+  hasActiveSceneFilters,
   liftVanishedFilters,
   sceneAuthorOptions,
   sceneCharacterOptions,
@@ -729,6 +730,8 @@ function CastFaces({
 }
 
 const cardExcerptClamp: CSSProperties = {
+  // Étiré à la rangée de 44 px, l'extrait laissait dépasser le haut de sa troisième ligne.
+  alignSelf: 'start',
   display: '-webkit-box',
   WebkitLineClamp: 2,
   WebkitBoxOrient: 'vertical',
@@ -1245,10 +1248,12 @@ export function SceneHome({
 
   const resumeEntry = resume && scenes ? scenes.find((s) => isSameScene(s.filename, resume.sceneId)) : undefined
   const resumable = resume && resumeEntry && onResumeScene ? resume : null
+  // Sous les filtres : dès qu'un filtre agit, les résultats viennent en premier.
+  const resumeShown = resumable !== null && !hasActiveSceneFilters(filters)
 
   // ↵ hors champ et hors bouton : reprendre la dernière scène.
   const resumeRef = useRef<(() => void) | null>(null)
-  resumeRef.current = resumable && onResumeScene ? () => onResumeScene(resumable) : null
+  resumeRef.current = resumeShown && resumable && onResumeScene ? () => onResumeScene(resumable) : null
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || event.repeat || event.isComposing || event.defaultPrevented) return
@@ -1335,6 +1340,7 @@ export function SceneHome({
         minHeight: 0,
         display: 'flex',
         flexDirection: 'column',
+        ...(compact ? { overflowY: 'auto' } : {}),
         ...(homeWash ? { background: homeWash } : {}),
       }}
     >
@@ -1403,22 +1409,6 @@ export function SceneHome({
         </div>
         {createError && <ErrorLine message={createError} />}
         {noticeLine}
-        {resumable && resumeEntry && couvertures && !compact && (
-          <ResumeCard
-            resume={resumable}
-            scene={resumeEntry}
-            cover={coverContext}
-            onResume={() => onResumeScene?.(resumable)}
-          />
-        )}
-        {resumable && resumeEntry && !(couvertures && !compact) && (
-          <ResumeLine
-            resume={resumable}
-            title={getDialogueDisplayTitle(resumeEntry)}
-            onResume={() => onResumeScene?.(resumable)}
-            compact={compact}
-          />
-        )}
       </div>
 
       {hasList ? (
@@ -1434,20 +1424,22 @@ export function SceneHome({
         <div aria-hidden="true" style={{ flex: 'none', borderTop: `1px solid ${redesignHairline.standard}` }} />
       )}
       {canWrite && hasList && batchActions.checkedCount > 0 && (
-        <SceneHomeSelectionBar
-          count={batchActions.checkedCount}
-          allSelected={batchActions.allVisibleChecked}
-          collections={collections}
-          busy={batchActions.batchValidation.isValidating || batchActions.batch.isBatchExporting}
-          addingToCollection={batchActions.isAddingToCollection}
-          compact={compact}
-          onToggleSelectAll={batchActions.toggleSelectAll}
-          onValidate={batchActions.startValidate}
-          onPreview={() => void batchActions.startPreview()}
-          onExport={batchActions.startExport}
-          onAddToCollection={(collectionId) => void batchActions.addCheckedToCollection(collectionId)}
-          onClear={batchActions.clearSelection}
-        />
+        <div style={compact ? { flex: 'none', position: 'sticky', top: 0, zIndex: 2 } : { flex: 'none' }}>
+          <SceneHomeSelectionBar
+            count={batchActions.checkedCount}
+            allSelected={batchActions.allVisibleChecked}
+            collections={collections}
+            busy={batchActions.batchValidation.isValidating || batchActions.batch.isBatchExporting}
+            addingToCollection={batchActions.isAddingToCollection}
+            compact={compact}
+            onToggleSelectAll={batchActions.toggleSelectAll}
+            onValidate={batchActions.startValidate}
+            onPreview={() => void batchActions.startPreview()}
+            onExport={batchActions.startExport}
+            onAddToCollection={(collectionId) => void batchActions.addCheckedToCollection(collectionId)}
+            onClear={batchActions.clearSelection}
+          />
+        </div>
       )}
       {batchActions.batch.batchSummary && (
         <BatchExportSummaryBanner
@@ -1458,14 +1450,34 @@ export function SceneHome({
           onDownloadAll={() => void batchActions.downloadAllExported()}
         />
       )}
+      {/* Titre, filtres et sélection restent en place ; REPRENDRE défile avec la liste. Au téléphone,
+          ils prendraient la moitié de l'écran : toute la page défile, seule la sélection reste. */}
       <div
+        data-testid="scene-home-scroll"
         style={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: 'auto',
+          ...(compact ? { flex: 'none' } : { flex: 1, minHeight: 0, overflowY: 'auto' }),
           padding: `0 ${gutter}px`,
         }}
       >
+        {resumeShown && resumeEntry && resumable && (
+          <div style={{ paddingTop: 20 }}>
+            {couvertures && !compact ? (
+              <ResumeCard
+                resume={resumable}
+                scene={resumeEntry}
+                cover={coverContext}
+                onResume={() => onResumeScene?.(resumable)}
+              />
+            ) : (
+              <ResumeLine
+                resume={resumable}
+                title={getDialogueDisplayTitle(resumeEntry)}
+                onResume={() => onResumeScene?.(resumable)}
+                compact={compact}
+              />
+            )}
+          </div>
+        )}
         {isLoading && !scenes && <p style={{ ...secondaryText, padding: '20px 0' }}>Chargement des scènes…</p>}
         {loadError && !scenes && (
           <p role="alert" style={{ ...secondaryText, padding: '20px 0' }}>

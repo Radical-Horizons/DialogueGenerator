@@ -146,6 +146,14 @@ export function moreFiltersCount(filters: SceneHomeFilters): number {
   return (filters.datePeriod !== 'all' ? 1 : 0) + (filters.authorId ? 1 : 0)
 }
 
+/** Vrai dès qu'un filtre ou la recherche réduit la liste (le tri n'en est pas un). */
+export function hasActiveSceneFilters(filters: SceneHomeFilters): boolean {
+  return (Object.keys(EMPTY_SCENE_HOME_FILTERS) as Array<keyof SceneHomeFilters>).some((key) => {
+    const value = filters[key]
+    return (typeof value === 'string' ? value.trim() : value) !== EMPTY_SCENE_HOME_FILTERS[key]
+  })
+}
+
 /** Pied de l'Accueil : « TOUTES LES SCÈNES AFFICHÉES » ou « n SUR N AFFICHÉES ». */
 export function sceneHomeShownLabel(shown: number, total: number): string {
   return shown >= total ? 'TOUTES LES SCÈNES AFFICHÉES' : `${groupThousands(shown)} SUR ${groupThousands(total)} AFFICHÉES`
