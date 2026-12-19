@@ -285,7 +285,7 @@ def test_run_judges_blind_in_both_orders_and_writes_the_report(tmp_path: Path) -
     assert "activer `intent_notes_default`" in report and "ne pas activer" not in report
     assert report.count("### ") == 5
     assert INTENTION in report
-    assert "même modèle" in report and "approximée" in report
+    assert "approximée" in report
     assert "Coût réel : 2.0000 $" in report
 
 

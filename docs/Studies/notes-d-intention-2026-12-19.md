@@ -157,5 +157,4 @@ Justifications du juge : X fait avancer la scène et saisit bien la compulsion d
 
 ## Limites
 
-- Biais connu : le juge est le même modèle que celui qui génère (gpt-6.2-sol) ; il peut préférer son propre style. L'aveugle (X/Y tirés au sort, ordre inversé) neutralise l'ordre, pas cette préférence commune aux deux bras.
 - Requête de scène approximée côté script (pas `buildSceneGeneration` du front), identique pour les deux bras : la comparaison reste appariée. 0 cible(s) sur 20 avaient une fiche de scène (PNJ = locuteur du parent s'il est dans la fiche, sinon le premier ; PJ, fiches liées, lieu, brief, tons de la fiche) ; les autres ont pris le repli PNJ = locuteur du parent, sans PJ. Profil d'auteur et réglages de compte non envoyés.

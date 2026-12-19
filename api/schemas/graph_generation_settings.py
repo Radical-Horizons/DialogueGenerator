@@ -3,7 +3,8 @@
 Communs à ``generate-node``, à la régénération, au lot, à ``estimate-cost``, à
 ``prompt-preview`` et à ``expand-tree`` : ce que montre l'aperçu est ce que la génération
 envoie. Budget de contexte et raisonnement : story 20.25 ; règles du jeu, prompt système et
-longueur maximale (Réglages › Modèles et budget) : story 20.27 lot C.
+longueur maximale (Réglages › Modèles et budget) : story 20.27 lot C ; notes d'intention :
+story 20.23, interrupteur des mêmes Réglages.
 """
 
 from __future__ import annotations
@@ -46,6 +47,15 @@ class GraphGenerationSettings(BaseModel):
         ge=100,
         le=Defaults.MAX_COMPLETION_TOKENS,
         description="Longueur maximale de la réponse (tokens) ; absent = défaut du client LLM",
+    )
+    intent_notes: Optional[bool] = Field(
+        None,
+        description=(
+            "Demande au modèle une note d'intention par nœud (story 20.23), rendue dans "
+            "``intentions`` et jamais écrite dans le nœud. Absent = ``intent_notes_default`` "
+            "de ``config/llm_config.json``. Le front l'envoie toujours (Réglages › Modèles et "
+            "budget) ; seul ``generate-node`` (donc ses jobs et les lots de scène) le lit."
+        ),
     )
 
     def context_budget(self) -> int:

@@ -391,6 +391,7 @@ describe('SettingsPage — génération des scènes (story 20.27 lot C)', () => 
           system_prompt: null,
           choices: { mode: 'free' },
           max_completion_tokens: null,
+          intent_notes: false,
         },
       ],
     ])
@@ -433,6 +434,17 @@ describe('SettingsPage — génération des scènes (story 20.27 lot C)', () => 
     expect(saveState()).toHaveTextContent(/^NON ENREGISTRÉ · /)
     await new Promise((resolve) => setTimeout(resolve, 900))
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
+  })
+
+  it('notes d’intention : coupées par défaut, cochées = enregistrées aussitôt au compte', async () => {
+    renderPage()
+    const box = await screen.findByRole('checkbox', { name: "Notes d'intention" })
+    expect(box).not.toBeChecked()
+    fireEvent.click(box)
+    await waitFor(() => expect(putUserSettingsNamespace).toHaveBeenCalled())
+    expect(scenePut().at(-1)?.[1]).toMatchObject({ intent_notes: true })
+    expect(useSceneGenerationSettingsStore.getState().settings.intentNotes).toBe(true)
+    await waitFor(() => expect(saveState()).toHaveTextContent(/^ENREGISTRÉ · \d{2}:\d{2}$/))
   })
 
   it('longueur 2000, prompt système vidé : enregistrés, « Rétablir » rend les règles par défaut', async () => {
