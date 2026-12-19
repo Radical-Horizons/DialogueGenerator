@@ -251,5 +251,5 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   L'intention n'apporte rien quand on écrit une ou quelques répliques ; elle servirait plutôt pour un
   long dialogue, ou avec un modèle moins capable qui peine à mener de front scénarisation et
   écriture. Ni l'un ni l'autre n'a été mesuré : l'activer pour ces cas demanderait sa propre expérience
-  (même script, sur des lots ou avec `gpt-6-luna`). La surcharge par requête (`intent_notes`) reste.
+  (même script, sur des lots ou avec un modèle nettement plus petit que la famille GPT-6). La surcharge par requête (`intent_notes`) reste.
 
