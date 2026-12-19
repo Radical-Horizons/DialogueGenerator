@@ -30,10 +30,11 @@
 | `v1.12.0` | 1.12.0 | #102 | disposition et tracé des fils du graphe (Voknir) | `f9aa1515` | 2026-11-19 |
 | `v1.13.0` | 1.13.0 | #103–#162 | Epic 20 en cours (refonte « Scène » : fiche, enveloppe, Script, cartes de texte, écriture dans la carte) + correctifs lot/export | merge de `release/v1.13.0` | 2026-12-09 |
 | `v1.13.1` | 1.13.1 | #164–#165 | Correctifs : un flag invalide n'empêche plus l'autosave en brouillon ; texte lisible aux paliers « lire » et « situer » | merge de `release/v1.13.1` | 2026-12-09 |
+| `v1.14.0` | 1.14.0 | #167–#219 | Epic 20 terminée (refonte « Scène ») : emplacement à écrire et options sur place, lots et revue en série, réécriture CTRL+K, diagnostics, discussion avec l'IA, journal et Versions, thème Papier, Réglages et profils, accueil des scènes, ancien éditeur masqué, téléphone et tactile, mécaniques tirées des catalogues, ambiance (teintes, portraits, couvertures), notes d'intention (case des Réglages) | merge de `release/v1.14.0` | 2026-12-19 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
-Prochaine mineure → **1.14.0**. Patches entre deux mineures → **1.13.2**, **1.13.3**, …
+Prochaine mineure → **1.15.0**. Patches entre deux mineures → **1.14.1**, **1.14.2**, …
 
 ```powershell
 git log --oneline --merges --grep="Epic" -20
