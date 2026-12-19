@@ -1212,6 +1212,39 @@ describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
     expect(gddImageApi.getGddImageIndex).not.toHaveBeenCalled()
   })
 
+  it('titre et filtres restent en place au-dessus de la zone qui défile, REPRENDRE défile avec la liste', () => {
+    storeResume()
+    renderHome({ scenes: [ILLUSTRATED] })
+    const scroll = screen.getByTestId('scene-home-scroll')
+    const filters = screen.getByTestId('scene-home-filters')
+    expect(scroll).toHaveStyle({ overflowY: 'auto' })
+    expect(scroll).toContainElement(screen.getByTestId('scene-home-resume'))
+    expect(scroll).toContainElement(screen.getByRole('list', { name: 'Toutes les scènes' }))
+    expect(scroll).not.toContainElement(filters)
+    expect(scroll).not.toContainElement(screen.getByRole('heading', { name: 'Scènes' }))
+    expect(filters.compareDocumentPosition(scroll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('au téléphone, toute la page défile et la barre de sélection reste en haut', () => {
+    renderHome({ scenes: [ILLUSTRATED], compact: true, canWrite: true })
+    expect(screen.getByTestId('scene-home')).toHaveStyle({ overflowY: 'auto' })
+    expect(screen.getByTestId('scene-home-scroll').style.overflowY).toBe('')
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
+    expect(screen.getByTestId('scene-home-selection').parentElement).toHaveStyle({ position: 'sticky', top: '0px' })
+  })
+
+  it('un filtre actif laisse la place aux résultats : REPRENDRE masqué, ↵ ne reprend plus', () => {
+    storeResume()
+    const { onResumeScene } = renderHome({ scenes: [ILLUSTRATED] })
+    const search = screen.getByTestId('scene-home-search')
+    fireEvent.change(search, { target: { value: 'forgeron' } })
+    expect(screen.queryByTestId('scene-home-resume')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(onResumeScene).not.toHaveBeenCalled()
+    fireEvent.change(search, { target: { value: '' } })
+    expect(screen.getByTestId('scene-home-resume')).toBeInTheDocument()
+  })
+
   it('REPRENDRE : carte teintée du lieu, couverture, position ; clic et ↵ reprennent', () => {
     withAmbiance('reduite')
     storeResume({ at: new Date(2026, 11, 11, 11, 24).toISOString() })

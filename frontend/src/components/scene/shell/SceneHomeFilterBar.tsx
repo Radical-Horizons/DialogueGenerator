@@ -414,6 +414,8 @@ export function SceneHomeFilterBar({
           position: 'relative',
           display: 'flex',
           alignItems: 'center',
+          // La marge basse globale des `label` remontait le champ de 4 px par rapport aux filtres voisins.
+          margin: 0,
           width: compact ? '100%' : 210,
           flex: 'none',
         }}
