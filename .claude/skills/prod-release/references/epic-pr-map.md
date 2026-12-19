@@ -33,10 +33,11 @@
 | `v1.14.0` | 1.14.0 | #167–#219 | Epic 20 terminée (refonte « Scène ») : emplacement à écrire et options sur place, lots et revue en série, réécriture CTRL+K, diagnostics, discussion avec l'IA, journal et Versions, thème Papier, Réglages et profils, accueil des scènes, ancien éditeur masqué, téléphone et tactile, mécaniques tirées des catalogues, ambiance (teintes, portraits, couvertures), notes d'intention (case des Réglages) | merge de `release/v1.14.0` | 2026-12-19 |
 | `v1.14.1` | 1.14.1 | #221 | patch — portraits retrouvés par le nom du locuteur dans l'accueil des scènes (scènes sans fiche) | merge de `release/v1.14.1` | 2026-12-19 |
 | `v1.14.2` | 1.14.2 | #223, #224 | patch — lieu déduit des anciennes scènes (marque DÉDUIT), décors, cartes écartées des couvertures, portrait du PJ en couverture | merge de `release/v1.14.2` | 2026-12-19 |
+| `v1.14.3` | 1.14.3 | #226 | patch — accueil des scènes : filtres fixes sous le titre, REPRENDRE défile avec la liste, extrait coupé net | merge de la PR #226 (bump inclus) | 2026-12-19 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
-Prochaine mineure → **1.15.0**. Patches entre deux mineures → **1.14.3**, **1.14.4**, …
+Prochaine mineure → **1.15.0**. Patches entre deux mineures → **1.14.4**, **1.14.5**, …
 
 ```powershell
 git log --oneline --merges --grep="Epic" -20
