@@ -104,6 +104,34 @@ describe('sceneCover (story 20.20 lot C)', () => {
     expect(cover.initials).toBe('KE')
   })
 
+  it('Sans fiche : portrait du locuteur reconnu par le serveur (`speaker_entries`)', () => {
+    const cover = sceneCover(
+      scene({
+        cast: null,
+        place_name: null,
+        place_entry_id: null,
+        scene_entry_id: null,
+        speakers: ['Inconnu', "Grish T'vok, le forgeron"],
+        speaker_entries: { "Grish T'vok, le forgeron": GRISH_ID },
+      }),
+      { level: 'pleine', index: indexOf(GRISH_ID) },
+    )
+    expect(cover).toMatchObject({ kind: 'portrait', entryId: GRISH_ID, alt: "Grish T'vok, le forgeron" })
+  })
+
+  it('Nom libre de la fiche reconnu par le serveur : son portrait', () => {
+    const cover = sceneCover(
+      scene({
+        place_entry_id: null,
+        scene_entry_id: null,
+        cast: [{ name: 'Grish', role: 'npc', entry_id: null }],
+        speaker_entries: { Grish: GRISH_ID },
+      }),
+      { level: 'pleine', index: indexOf(GRISH_ID) },
+    )
+    expect(cover).toMatchObject({ kind: 'portrait', entryId: GRISH_ID })
+  })
+
   it("index demandé seulement si une fiche de l'accueil a un identifiant", () => {
     expect(sceneCoverWantsIndex([scene()])).toBe(true)
     expect(
@@ -111,5 +139,10 @@ describe('sceneCover (story 20.20 lot C)', () => {
         scene({ place_entry_id: null, scene_entry_id: null, cast: [{ name: 'Libre', role: 'npc', entry_id: null }] }),
       ]),
     ).toBe(false)
+    expect(
+      sceneCoverWantsIndex([
+        scene({ place_entry_id: null, scene_entry_id: null, cast: null, speaker_entries: { Libre: GRISH_ID } }),
+      ]),
+    ).toBe(true)
   })
 })

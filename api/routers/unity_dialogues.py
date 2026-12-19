@@ -32,6 +32,8 @@ from services.unity_dialogue_search_fields import (
     extract_explicit_title as _extract_explicit_title,
 )
 from services.configuration_service import ConfigurationService
+from services.gdd_paths import resolve_gdd_categories_path
+from services.gdd_speaker_entries import speaker_entry_ids
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DialogueNotFoundError,
@@ -286,6 +288,7 @@ async def list_unity_dialogues(
         )
         # Cache username pour éviter N lectures users sur le même owner_id.
         owner_username_cache: dict[str, Optional[str]] = {}
+        gdd_root = resolve_gdd_categories_path()
         metadata_list = []
         visible_document_ids: list[str] = []
         
@@ -391,6 +394,18 @@ async def list_unity_dialogues(
                 place_name, place_tint, place_entry_id = _extract_scene_place(
                     scene_sheet
                 )
+                cast = _extract_scene_cast(scene_sheet)
+                speaker_entries = (
+                    None
+                    if speakers is None
+                    else speaker_entry_ids(
+                        gdd_root,
+                        [
+                            *speakers,
+                            *(m["name"] for m in cast or [] if not m["entry_id"]),
+                        ],
+                    )
+                )
                 metadata = UnityDialogueMetadata(
                     filename=json_file.name,
                     file_path=str(json_file.absolute()),
@@ -409,7 +424,8 @@ async def list_unity_dialogues(
                     empty_choice_count=(
                         aggregates.empty_choice_count if aggregates else None
                     ),
-                    cast=_extract_scene_cast(scene_sheet),
+                    cast=cast,
+                    speaker_entries=speaker_entries,
                     place_name=place_name,
                     place_tint=place_tint,
                     place_entry_id=place_entry_id,

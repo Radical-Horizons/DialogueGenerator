@@ -826,6 +826,14 @@ class UnityDialogueMetadata(BaseModel):
             "(story 20.20 lot C). None sans telle fiche."
         ),
     )
+    speaker_entries: Optional[Dict[str, str]] = Field(
+        default=None,
+        description=(
+            "Locuteurs et noms libres de la distribution reconnus dans les fiches GDD Personnages : "
+            "`{nom tel qu'écrit: notion_page_id}` (portraits de l'accueil sans fiche de scène). "
+            "None si le JSON est illisible."
+        ),
+    )
     speakers: Optional[List[str]] = Field(
         default=None,
         description=(

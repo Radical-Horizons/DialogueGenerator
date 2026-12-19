@@ -114,7 +114,8 @@ export function castInitials(name: string): string {
 
 /**
  * Distribution de la ligne : celle de la fiche (PNJ puis PJ) ; sans fiche, les locuteurs du
- * dialogue, PJ si le nom est un personnage jouable, sinon PNJ.
+ * dialogue, PJ si le nom est un personnage jouable, sinon PNJ. Un nom sans fiche liée prend celle
+ * que le serveur a reconnue (`speaker_entries`), pour son portrait.
  */
 export function sceneCast(scene: UnityDialogueMetadata): SceneCastEntry[] {
   const members: SceneCastMember[] =
@@ -128,10 +129,11 @@ export function sceneCast(scene: UnityDialogueMetadata): SceneCastEntry[] {
   for (const member of members) {
     const key = speakerKey(member.name)
     const seen = unique.get(key)
-    if (!seen) unique.set(key, { name: member.name, role: member.role, entry_id: member.entry_id ?? null })
+    const entryId = member.entry_id ?? scene.speaker_entries?.[member.name] ?? null
+    if (!seen) unique.set(key, { name: member.name, role: member.role, entry_id: entryId })
     else {
       if (member.role === 'pc') seen.role = 'pc'
-      if (!seen.entry_id && member.entry_id) seen.entry_id = member.entry_id
+      if (!seen.entry_id && entryId) seen.entry_id = entryId
     }
   }
   const deduped = [...unique.values()]
