@@ -7,17 +7,17 @@
 /**
  * Noms des modèles LLM utilisés dans l'application.
  *
- * Miroir de `ModelNames` (constants.py). Le code vise des rôles (`STANDARD`, `MID`, `ECONOMY`) :
+ * Miroir de `ModelNames` (constants.py). Le code vise des rôles (`STANDARD`, `PREMIUM`, `ECONOMY`) :
  * changer de famille ne touche que ce bloc et la config backend.
- * Famille courante (doc OpenAI, 2026-11-19) : GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna.
- * GPT-6.2 Astra retiré du catalogue le 2026-11-19 : migré vers `STANDARD` par `LEGACY_MODEL_ID_MAP`.
+ * Famille courante : GPT-6.1 Terra (défaut), GPT-6.2 Sol (le plus capable), GPT-6 Luna (volume).
+ * GPT-6.2 Astra retiré du catalogue le 2026-11-19 : migré vers `PREMIUM` par `LEGACY_MODEL_ID_MAP`.
  */
 export const MODEL_NAMES = {
   GPT_6_2_SOL: 'gpt-6.2-sol',
   GPT_6_1_TERRA: 'gpt-6.1-terra',
   GPT_6_LUNA: 'gpt-6-luna',
-  STANDARD: 'gpt-6.2-sol',
-  MID: 'gpt-6.1-terra',
+  STANDARD: 'gpt-6.1-terra',
+  PREMIUM: 'gpt-6.2-sol',
   ECONOMY: 'gpt-6-luna',
   MISTRAL_LARGE_4: 'mistral-large-4',
   /** Famille précédente, migrée par `LEGACY_MODEL_ID_MAP` */
@@ -28,11 +28,11 @@ export const MODEL_NAMES = {
   /** @deprecated Alias → rôle courant */
   GPT_5_4: 'gpt-6.2-sol',
   /** @deprecated Alias → rôle courant */
-  GPT_5_2: 'gpt-6.2-sol',
+  GPT_5_2: 'gpt-6.1-terra',
   /** @deprecated Alias → rôle courant */
   GPT_5_2_PRO: 'gpt-6.2-sol',
   /** @deprecated Alias → rôle courant */
-  GPT_5_2_THINKING: 'gpt-6.2-sol',
+  GPT_5_2_THINKING: 'gpt-6.1-terra',
   /** @deprecated Alias → rôle courant */
   GPT_5_MINI: 'gpt-6-luna',
   /** @deprecated Alias → rôle courant */
@@ -44,14 +44,14 @@ export const MODEL_NAMES = {
  * Doit correspondre à ``ModelNames.LEGACY_MODEL_ID_MAP`` dans constants.py.
  */
 export const LEGACY_MODEL_ID_MAP: Readonly<Record<string, string>> = {
-  'gpt-6.2-astra': MODEL_NAMES.STANDARD,
-  'gpt-5.6-sol': MODEL_NAMES.STANDARD,
-  'gpt-5.6': MODEL_NAMES.STANDARD,
+  'gpt-6.2-astra': MODEL_NAMES.PREMIUM,
+  'gpt-5.6-sol': MODEL_NAMES.PREMIUM,
+  'gpt-5.6': MODEL_NAMES.PREMIUM,
   'gpt-5.6-terra': MODEL_NAMES.STANDARD,
   'gpt-5.6-luna': MODEL_NAMES.ECONOMY,
-  'gpt-5.4': MODEL_NAMES.STANDARD,
+  'gpt-5.4': MODEL_NAMES.PREMIUM,
   'gpt-5.2': MODEL_NAMES.STANDARD,
-  'gpt-5.2-pro': MODEL_NAMES.STANDARD,
+  'gpt-5.2-pro': MODEL_NAMES.PREMIUM,
   'gpt-5.2-thinking': MODEL_NAMES.STANDARD,
   'gpt-5-mini': MODEL_NAMES.ECONOMY,
   'gpt-5-nano': MODEL_NAMES.ECONOMY,
@@ -115,8 +115,8 @@ export const REASONING_EFFORT_SHORT_LABELS: Readonly<Record<string, string>> = {
  * ici : c'est le backend qui fait foi sur ce que vaut un modèle.
  */
 export const MODEL_TIER_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  [MODEL_NAMES.GPT_6_2_SOL]: 'Usage courant — équilibre qualité / coût',
-  [MODEL_NAMES.GPT_6_1_TERRA]: 'Moins cher',
+  [MODEL_NAMES.GPT_6_2_SOL]: 'Le plus capable proposé',
+  [MODEL_NAMES.GPT_6_1_TERRA]: 'Usage courant — moins cher que Sol',
   [MODEL_NAMES.GPT_6_LUNA]: 'Le plus rapide et le moins cher',
 }
 
@@ -124,8 +124,7 @@ export const MODEL_TIER_DESCRIPTIONS: Readonly<Record<string, string>> = {
  * Modèle par défaut des générations interactives (scène, graphe, nœud).
  * Doit correspondre à `default_model` de config/llm_config.json. Le modèle économique
  * (`Defaults.MODEL_ID`) reste celui des générations en volume (expansion d'arbre).
- * Choix du 2026-11-19 : GPT-6.2 Sol jugé à l'aveugle 7,3/10 sur Voknir, contre 6,8 pour
- * GPT-6 Luna, pour ≈ 0,04 $ le nœud.
+ * GPT-6.1 Terra depuis le 2026-12-23 (décision de l'auteur), à la place de GPT-6.2 Sol.
  */
 export const DEFAULT_MODEL = MODEL_NAMES.STANDARD
 

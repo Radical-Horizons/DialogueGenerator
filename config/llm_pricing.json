@@ -3,14 +3,14 @@
     "gpt-6.2-sol": {
       "input_price_per_1M": 2.0,
       "output_price_per_1M": 10.0,
-      "description": "GPT-6.2 Sol — usage courant (doc OpenAI 2026-11-17) : structured outputs, effort sans « none », 128k sortie, 1,05M contexte",
+      "description": "GPT-6.2 Sol — le plus capable proposé (doc OpenAI 2026-11-17) : structured outputs, effort sans « none », 128k sortie, 1,05M contexte",
       "cached_input_rate": 0.05,
       "cache_write_rate": 1.25
     },
     "gpt-6.1-terra": {
       "input_price_per_1M": 1.0,
       "output_price_per_1M": 5.0,
-      "description": "GPT-6.1 Terra — moins cher (doc OpenAI 2026-10-26)",
+      "description": "GPT-6.1 Terra — défaut, moins cher que Sol (doc OpenAI 2026-10-26)",
       "cached_input_rate": 0.05,
       "cache_write_rate": 1.25
     },

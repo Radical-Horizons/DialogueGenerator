@@ -3,7 +3,7 @@
  */
 import { create } from 'zustand'
 import { listLLMModels } from '../api/config'
-import { MODEL_NAMES, normalizeModelId } from '../constants'
+import { DEFAULT_MODEL, MODEL_NAMES, normalizeModelId } from '../constants'
 
 interface LLMModel {
   api_identifier: string;
@@ -43,11 +43,27 @@ function readStoredReasoning(): string {
   }
 }
 
-const rawStoredModel = localStorage.getItem('llm-model') || MODEL_NAMES.STANDARD
-const initialModel = normalizeModelId(rawStoredModel)
-if (initialModel !== rawStoredModel) {
-  localStorage.setItem('llm-model', initialModel)
+/** Révision du modèle par défaut déjà appliquée sur ce poste. */
+const DEFAULT_REVISION_KEY = 'llm-model-default-revision'
+const DEFAULT_REVISION = '2026-12-23-terra'
+
+/**
+ * Modèle enregistré, sinon le défaut. Le défaut précédent (Sol) a été écrit dans `llm-model` par
+ * la migration des anciens slugs, sans choix de l'auteur : il passe une seule fois à Terra.
+ */
+function readInitialModel(): string {
+  const stored = localStorage.getItem('llm-model')
+  const applied = localStorage.getItem(DEFAULT_REVISION_KEY) === DEFAULT_REVISION
+  const model =
+    stored === null || (!applied && stored === MODEL_NAMES.PREMIUM)
+      ? DEFAULT_MODEL
+      : normalizeModelId(stored)
+  if (!applied) localStorage.setItem(DEFAULT_REVISION_KEY, DEFAULT_REVISION)
+  if (stored !== null && model !== stored) localStorage.setItem('llm-model', model)
+  return model
 }
+
+const initialModel = readInitialModel()
 
 export const useLLMStore = create<LLMStore>((set) => ({
   // État initial

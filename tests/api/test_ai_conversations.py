@@ -135,7 +135,7 @@ def env(tmp_path: Path, isolated_app_database: DatabaseConnection) -> Iterator[E
     config = MagicMock(spec=ConfigurationService)
     config.get_unity_dialogues_path.return_value = dialogue_dir
     config.get_unity_layouts_path.return_value = layout_dir
-    config.get_available_llm_models.return_value = [{"api_identifier": "gpt-6.2-sol"}]
+    config.get_available_llm_models.return_value = [{"api_identifier": "gpt-6.1-terra"}]
     config.get_llm_config.return_value = {"default_model": "gpt-6-luna"}
     for user_id in ("writer-a", "writer-b"):
         isolated_app_database.execute(
@@ -225,7 +225,7 @@ def test_create_two_questions_then_detail(env: Env) -> None:
     body = created.json()
     assert body["generation"]["output_text"] == NODE_OUTPUT
     assert body["generation"]["reasoning_summary"] == REASONING
-    assert body["model_name"] == "gpt-6.2-sol"
+    assert body["model_name"] == "gpt-6.1-terra"
     assert body["messages"] == []
     assert body["subject"] == {"kind": "dialogue_node", "dialogue_id": "D", "node_id": "N"}
 
@@ -456,7 +456,7 @@ def test_preview_shows_trace_and_estimate_without_call_or_creation(env: Env) -> 
     assert (body["generation"]["option_rank"], body["generation"]["option_count"]) == (2, 3)
     assert body["max_messages"] == 40
     estimate = body["estimate"]
-    assert estimate["model_name"] == "gpt-6.2-sol"
+    assert estimate["model_name"] == "gpt-6.1-terra"
     assert estimate["completion_tokens"] == 1000
     assert estimate["prompt_tokens"] > 0
     assert estimate["estimated_cost_eur"] == pytest.approx(estimate["estimated_cost_usd"] * 0.92, rel=1e-3)

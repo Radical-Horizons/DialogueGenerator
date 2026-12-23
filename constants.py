@@ -62,19 +62,19 @@ class ModelNames:
     Source de vérité unique pour tous les identifiants de modèles.
     Utiliser ces constantes au lieu de strings codées en dur.
 
-    Le code applicatif vise des **rôles** (``STANDARD``, ``MID``, ``ECONOMY``) plutôt qu'une
+    Le code applicatif vise des **rôles** (``STANDARD``, ``PREMIUM``, ``ECONOMY``) plutôt qu'une
     génération : changer de famille ne touche que ce bloc, la config et les prix.
-    Famille courante (doc OpenAI, 2026-11-19) : GPT-6.2 Sol (usage courant, le plus capable
-    proposé), GPT-6.1 Terra (moins cher), GPT-6 Luna (volume / coût). GPT-6.2 Astra a été retiré
-    du catalogue le 2026-11-19 (décision produit) : plus de rôle ``FLAGSHIP``.
+    Famille courante : GPT-6.1 Terra (défaut depuis le 2026-12-23, décision de l'auteur),
+    GPT-6.2 Sol (le plus capable proposé), GPT-6 Luna (volume / coût). GPT-6.2 Astra a été
+    retiré du catalogue le 2026-11-19 (décision produit).
     """
     # GPT-6.x — developers.openai.com/api/docs/models/{slug}
     GPT_6_2_SOL = "gpt-6.2-sol"
     GPT_6_1_TERRA = "gpt-6.1-terra"
     GPT_6_LUNA = "gpt-6-luna"
 
-    STANDARD = GPT_6_2_SOL
-    MID = GPT_6_1_TERRA
+    STANDARD = GPT_6_1_TERRA
+    PREMIUM = GPT_6_2_SOL
     ECONOMY = GPT_6_LUNA
 
     # GPT-5.6 — famille précédente, migrée vers les rôles ci-dessus (LEGACY_MODEL_ID_MAP)
@@ -84,9 +84,9 @@ class ModelNames:
     GPT_5_6 = "gpt-5.6"
 
     # Alias de code historiques — préférer les rôles
-    GPT_5_4 = STANDARD
+    GPT_5_4 = PREMIUM
     GPT_5_2 = STANDARD
-    GPT_5_2_PRO = STANDARD
+    GPT_5_2_PRO = PREMIUM
     GPT_5_2_THINKING = STANDARD
     GPT_5_MINI = ECONOMY
     GPT_5_NANO = ECONOMY
@@ -106,17 +106,16 @@ class ModelNames:
     MISTRAL_LARGE_4 = "mistral-large-4"
 
     # Anciens slugs → rôle courant (presets, localStorage, réglages enregistrés, tests).
-    # Par rôle, pas par nom : 5.6 Terra était le défaut équilibré, son successeur est 6.2 Sol.
-    # Les anciens slugs « haut de gamme » retombent sur STANDARD depuis le retrait d'Astra.
+    # Par rôle : l'ancien défaut suit le défaut courant, un choix « haut de gamme » reste sur Sol.
     LEGACY_MODEL_ID_MAP: dict[str, str] = {
-        "gpt-6.2-astra": STANDARD,
-        "gpt-5.6-sol": STANDARD,
-        "gpt-5.6": STANDARD,
+        "gpt-6.2-astra": PREMIUM,
+        "gpt-5.6-sol": PREMIUM,
+        "gpt-5.6": PREMIUM,
         "gpt-5.6-terra": STANDARD,
         "gpt-5.6-luna": ECONOMY,
-        "gpt-5.4": STANDARD,
+        "gpt-5.4": PREMIUM,
         "gpt-5.2": STANDARD,
-        "gpt-5.2-pro": STANDARD,
+        "gpt-5.2-pro": PREMIUM,
         "gpt-5.2-thinking": STANDARD,
         "gpt-5-mini": ECONOMY,
         "gpt-5-nano": ECONOMY,
