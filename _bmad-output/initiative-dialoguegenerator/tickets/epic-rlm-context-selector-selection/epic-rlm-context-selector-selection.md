@@ -42,3 +42,6 @@ La sélection manuelle de sous-sections et sous-parties de fiches GDD est cognit
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
 - Decision: 2026-12-23 — tri du backlog : rien n'est construit ; 15.4 et 15.5 visent un écran retiré et sont à réécrire avant de démarrer.
+- Decision: 2026-12-23 — 15.1 à 15.3 livrées (serveur) ; 15.4 à 15.6 réécrites pour le tiroir Contexte de la scène, dans l'ordre 15.4, 15.5, 15.6, chacune ayant besoin de la précédente. 15.4 prouve d'abord que la recherche change vraiment ce que reçoit une génération.
+- Decision: 2026-12-23 — une seule recherche gardée par scène, relancée sur demande (auteur). Elle remplace l'attente avant chaque génération du PRD (NFR1.1, moins de 5 s) : une recherche dure 16,6 s en médiane.
+- Decision: 2026-12-23 — ces stories priment sur le PRD là où il décrit l'ancien écran : FR1 (interrupteur à gauche de « Générer »), FR2.5 (fiches imposées entières par défaut), FR6.3 (icônes par raison, remplacées par des libellés) et FR7 (verrou et ajout forcé).
