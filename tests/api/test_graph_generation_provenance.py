@@ -579,7 +579,7 @@ def _generate_all_choices_body(dialogue_id: str) -> Dict[str, Any]:
 def test_annotation_requires_edit_right_on_target_dialogue(
     graph_client: Dict[str, Any], usage: LLMUsageService
 ) -> None:
-    """writer-b génère avec le dialogue_id de writer-a : génération servie, rien n'est annoté sur D."""
+    """writer-b génère avec le dialogue_id de writer-a : refusé, aucun appel, rien sur D."""
     client: TestClient = graph_client["client"]
     app.dependency_overrides[get_current_user] = lambda: _user("writer-a")
     assert client.put(
@@ -589,9 +589,9 @@ def test_annotation_requires_edit_right_on_target_dialogue(
 
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
     intruder = client.post(f"{GRAPH}/generate-node", json=_generate_all_choices_body("D"))
-    assert intruder.status_code == 200, intruder.text
+    assert intruder.status_code == 403, intruder.text
     assert _generation_logs(client, "D") == []
-    assert all(record.dialogue_id is None for record in usage.repository.get_all())
+    assert usage.repository.get_all() == []
 
     app.dependency_overrides[get_current_user] = lambda: _user("writer-a")
     owner = client.post(f"{GRAPH}/generate-node", json=_generate_all_choices_body("D.json"))
