@@ -339,3 +339,17 @@ hitl = false
 risk = "low"
 v6_key = "20-23-notes-dintention-experience-mesuree-fr144"
 notes = ["Note du tableau v6 : après 20-17."]
+
+[[entry]]
+id = 29
+type = "story"
+title = "Aucun texte payé perdu"
+description = "Tout texte généré et facturé arrive sous la bonne réponse, une seule fois, et reste récupérable quand l'auteur change de scène, recharge, annule, interrompt ou reprend."
+verify = "interrompre un lot, supprimer une réponse, reprendre, changer de scène puis recharger : chaque texte payé est sous sa réponse ou signalé comme sans place, aucun n'est payé deux fois"
+covers = ["R12", "R13", "R19", "R20"]
+after = []
+hitl = false
+risk = "high"
+references = ["retrospective — _bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/epic-refonte-scene-une-scene-un-texte-trois-retrospective.md, Findings F2 à F9"]
+notes = ["Decision (2026-12-23) : ajoutée après la rétrospective de l'epic 20, à la demande de l'auteur."]
+refine = true

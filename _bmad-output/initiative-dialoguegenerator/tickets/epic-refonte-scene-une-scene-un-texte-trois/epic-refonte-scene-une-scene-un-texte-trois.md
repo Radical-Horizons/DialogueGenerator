@@ -102,3 +102,4 @@ Les auteurs ouvrent une **scène** plutôt qu'une section. La scène porte sa di
 ## Notes
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
+- Decision (2026-12-23) : story 20.29 « Aucun texte payé perdu » ajoutée après la rétrospective ; elle réunit les constats F2 à F9, qui touchent le même code et se vérifient ensemble. L'epic ne se clôt pas avant elle.
