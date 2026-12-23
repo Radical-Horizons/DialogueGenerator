@@ -35,6 +35,7 @@
 | `v1.14.2` | 1.14.2 | #223, #224 | patch — lieu déduit des anciennes scènes (marque DÉDUIT), décors, cartes écartées des couvertures, portrait du PJ en couverture | merge de `release/v1.14.2` | 2026-12-19 |
 | `v1.14.3` | 1.14.3 | #226 | patch — accueil des scènes : filtres fixes sous le titre, REPRENDRE défile avec la liste, extrait coupé net | merge de la PR #226 (bump inclus) | 2026-12-19 |
 | `v1.14.4` | 1.14.4 | PR `release/v1.14.4` | patch — lot de scène : les répliques générées se posent (le `choiceId` des réponses part au serveur) ; rétrospective de l'epic 20 | merge de la PR (bump inclus) | 2026-12-23 |
+| `v1.14.5` | 1.14.5 | PR `release/v1.14.5` | patch — aucun texte payé perdu (story 20.29, PR #232) : reprise de lot, rechargement, options, rejet annulé, versions | merge de la PR (bump inclus) | 2026-12-23 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
