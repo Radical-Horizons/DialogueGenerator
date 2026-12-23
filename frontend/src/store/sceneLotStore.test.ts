@@ -240,6 +240,9 @@ describe('sceneLotStore — réglage et lancement', () => {
     expect(body.dialogue_id).toBe(SCENE)
     expect(body.slot_keys).toEqual(['START|0|-', 'START|1|-'])
     expect(body.parents.map((p) => p.parent_node_id)).toEqual(['START'])
+    // Le serveur tire de ces ids la `choice_key` de chaque emplacement : sans eux, rien ne se pose.
+    const sent = body.dialogue_nodes as Array<{ choices: Array<{ choiceId?: string }> }>
+    expect(sent[0].choices.map((c) => c.choiceId)).toEqual(['c-a', 'c-b'])
     expect(node('lot-a')?.data?.status).toBe('pending')
     expect(node('lot-b')?.data?.status).toBe('pending')
     expect(startChoices().map((c) => c.targetNode)).toEqual(['lot-a', 'lot-b'])
