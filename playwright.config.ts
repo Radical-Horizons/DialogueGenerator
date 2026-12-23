@@ -11,6 +11,12 @@ const AUTH_FILE = 'e2e/.auth/user.json'
 // Une seule instance Uvicorn : 4 workers locaux provoquent ECONNREFUSED/proxy Vite sous charge E2E.
 const LOCAL_WORKERS = 1
 // Ports surchargeables (`E2E_API_PORT`, `E2E_WEB_PORT`) : un agent lance ses e2e sans réutiliser l'app de l'auteur.
+// `E2E_DUMMY_LLM=1` (story 20.29) : vrai serveur sur ses propres ports, client factice lent, clés vidées : rien n'est facturé.
+const DUMMY_LLM = process.env.E2E_DUMMY_LLM === '1'
+if (DUMMY_LLM) {
+  process.env.E2E_API_PORT ||= '4343'
+  process.env.E2E_WEB_PORT ||= '3300'
+}
 const API_PORT = process.env.E2E_API_PORT || '4243'
 const WEB_PORT = process.env.E2E_WEB_PORT || '3000'
 if (process.env.E2E_API_PORT && !process.env.API_BASE) process.env.API_BASE = `http://127.0.0.1:${API_PORT}`
@@ -69,6 +75,7 @@ export default defineConfig({
         JWT_SECRET_KEY: process.env.JWT_SECRET_KEY || 'playwright-e2e-jwt-secret',
         // Évite les timeouts sur auth.spec / setup quand la suite déclenche plusieurs POST /login.
         AUTH_RATE_LIMIT_ENABLED: 'false',
+        ...(DUMMY_LLM ? { OPENAI_API_KEY: '', MISTRAL_API_KEY: '', DUMMY_LLM_DELAY_SECONDS: '3' } : {}),
       },
     },
     {

@@ -10,7 +10,6 @@ import {
   generatedKey,
   MAX_REPLY_OPTIONS,
   openingSlotKey,
-  TARGET_CHANGED_MESSAGE,
   useWriteSlotStore,
   variantKey,
   type WriteSlotTarget,
@@ -21,6 +20,7 @@ import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
 import { commitNodeText } from '../components/scene/nodeTextField'
 import { useEditJournalStore } from './editJournalStore'
+import { useReceivedTextsStore } from './receivedTexts'
 import { useLLMStore } from './llmStore'
 import { writeSlotKey } from './writeSlotStore'
 
@@ -182,6 +182,8 @@ async function variant(line: string, callId: string, intention?: string) {
 
 describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
   beforeEach(async () => {
+    localStorage.clear()
+    useReceivedTextsStore.getState().reload()
     FakeEventSource.instances = []
     jobCount = 0
     vi.stubGlobal('EventSource', FakeEventSource)
@@ -349,17 +351,15 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     expect(lineOf('gen-1')).toBe('Remplacée.')
   })
 
-  it('Cible changée pendant la variante : rien n’est posé, l’emplacement le dit, le texte reçu reste', async () => {
+  it('Cible changée pendant la variante : rien n’est posé, le texte est gardé sans place', async () => {
     await firstReply()
     await act(async () => {
       await useWriteSlotStore.getState().variant('gen-1')
     })
     act(() => useGraphStore.getState().removeChoice('START', 'c-b'))
     await complete('Trop tard.', 'call-2')
-    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[VK]?.status).toBe('error'))
-    const generation = useWriteSlotStore.getState().generations[VK]
-    expect(generation.error).toMatchObject({ code: 'target', message: TARGET_CHANGED_MESSAGE })
-    expect(generation.draft?.line).toBe('Trop tard.')
+    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined())
+    expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'target', line: 'Trop tard.' }])
     expect(reply().options).toHaveLength(1)
     expect(lineOf('gen-1')).toBe('Je pars donc.')
   })
@@ -424,20 +424,24 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     error.mockRestore()
   })
 
-  it('Réessayer dialogue fermé : l’option visée est remplacée, aucune option payée perdue', async () => {
+  it('Réessayer dialogue fermé, options au plafond : aucune option remplacée, le texte est gardé sans place', async () => {
     await firstReply()
     for (let index = 2; index <= MAX_REPLY_OPTIONS; index += 1) await variant(`Option ${index}.`, `call-${index}`)
     act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
     await act(async () => {
       await useWriteSlotStore.getState().retryOption('gen-1')
     })
+    const saved = useGraphStore.getState().document as typeof DOC
     await load(DOC, 'autre')
     await complete('Remplacée.', 'call-9')
-    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined())
-    expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Remplacée.', 'Option 3.', 'Option 4.'])
+    await load(saved)
+    act(() => useWriteSlotStore.getState().settleWaiting())
+    expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined()
+    expect(reply().options.map((o) => o.line)).toEqual(['Je pars donc.', 'Option 2.', 'Option 3.', 'Option 4.'])
+    expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'full', line: 'Remplacée.' }])
   })
 
-  it('Variante dialogue fermé, options déjà au plafond : rien n’est jeté, le texte reçu reste', async () => {
+  it('Variante dialogue fermé, options déjà au plafond : le texte est gardé sans place', async () => {
     await firstReply()
     await variant('Deux.', 'call-2')
     await variant('Trois.', 'call-3')
@@ -450,12 +454,13 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
         replies: { ...state.replies, [GK]: { ...current, options: [...current.options, { ...current.options[0], line: 'Quatre.' }] } },
       }))
     })
+    const saved = useGraphStore.getState().document as typeof DOC
     await load(DOC, 'autre')
     await complete('Cinq.', 'call-5')
-    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[VK]?.status).toBe('error'))
-    const generation = useWriteSlotStore.getState().generations[VK]
-    expect(generation.error?.code).toBe('full')
-    expect(generation.draft.line).toBe('Cinq.')
+    await load(saved)
+    act(() => useWriteSlotStore.getState().settleWaiting())
+    expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined()
+    expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'full', line: 'Cinq.' }])
     expect(reply().options).toHaveLength(MAX_REPLY_OPTIONS)
   })
 
@@ -590,6 +595,8 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
   const OPENING_KEY = openingSlotKey(SCENE)
 
   beforeEach(async () => {
+    localStorage.clear()
+    useReceivedTextsStore.getState().reload()
     FakeEventSource.instances = []
     vi.stubGlobal('EventSource', FakeEventSource)
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
@@ -661,7 +668,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     expect(createGenerationJob).toHaveBeenCalledTimes(1)
   })
 
-  it('une réplique écrite entre-temps : rien n’est posé, le texte reçu reste dans l’emplacement', async () => {
+  it('une réplique écrite entre-temps : rien n’est posé, le texte est gardé sans place', async () => {
     await act(async () => {
       await useWriteSlotStore.getState().generateOpening('Grish')
     })
@@ -680,9 +687,9 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
         call_id: 'call-open',
       })
     })
-    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[OPENING_KEY]?.status).toBe('error'))
+    await vi.waitFor(() => expect(useWriteSlotStore.getState().generations[OPENING_KEY]).toBeUndefined())
     expect(lineOf('START')).toBe('Tapée.')
-    expect(useWriteSlotStore.getState().generations[OPENING_KEY].draft?.line).toBe('Reçue.')
+    expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'target', line: 'Reçue.' }])
   })
 
   const emitDraft = (line: string) =>
@@ -765,6 +772,8 @@ describe('writeSlotStore — versions au journal d’édition (story 20.17)', ()
   const journalVersions = (nodeId = 'gen-1') => useEditJournalStore.getState().entries[nodeId]?.versions ?? []
 
   beforeEach(async () => {
+    localStorage.clear()
+    useReceivedTextsStore.getState().reload()
     FakeEventSource.instances = []
     jobCount = 0
     vi.stubGlobal('EventSource', FakeEventSource)

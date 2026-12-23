@@ -112,6 +112,7 @@ vi.mock('../../store/graphStore', () => ({
     {
       getState: vi.fn(() => graphStoreState),
       setState: vi.fn(),
+      subscribe: vi.fn(() => vi.fn()),
     },
   ),
 }))

@@ -32,6 +32,7 @@ import {
   lotPhase,
   okCount,
   remainingCount,
+  skippedReasons,
   scopeAvailable,
   scopeCounts,
   slotPath,
@@ -363,6 +364,14 @@ function SetupBody({ titleOf }: { titleOf: (id: string) => string }) {
             {ready ? groupThousands(n) : previewLoading ? LOT_LABELS.previewLoading : '—'}
             {ready && n > 0 && <span style={{ color: redesignText.muted }}>{LOT_LABELS.parentsSuffix(parentCount)}</span>}
           </dd>
+          {ready && (counts?.removed_busy ?? 0) > 0 && (
+            <>
+              <dt style={dtStyle}>{LOT_LABELS.excluded}</dt>
+              <dd style={ddStyle()} data-testid="lot-estimate-excluded">
+                {LOT_LABELS.excludedBusy(counts?.removed_busy ?? 0)}
+              </dd>
+            </>
+          )}
           <dt style={dtStyle}>{LOT_LABELS.tokens}</dt>
           <dd style={ddStyle()} data-testid="lot-estimate-tokens">
             {ready ? `≈ ${groupThousands(totalTokens)}` : '—'}
@@ -467,6 +476,7 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
   const rows = lotParentRows(job, phase)
   const done = okCount(job)
   const rest = remainingCount(job)
+  const skipped = skippedReasons(job)
   const total = job.total
   const pct = total ? (done / total) * 100 : 0
   const bar = phase === 'interrupted' ? redesignState.pending : phase === 'done' ? redesignState.ok : redesignAccent.base
@@ -546,6 +556,16 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
           </dd>
           <dt style={dtStyle}>{LOT_LABELS.rest}</dt>
           <dd style={ddStyle()} data-testid="lot-rest">{phase === 'done' ? '—' : LOT_LABELS.restValue(rest)}</dd>
+          {skipped.length > 0 && (
+            <>
+              <dt style={dtStyle}>{LOT_LABELS.skipped}</dt>
+              <dd style={ddStyle()} data-testid="lot-skipped">
+                {skipped.map(({ reason, count }) => (
+                  <span key={reason} style={{ display: 'block' }}>{`${count} · ${reason}`}</span>
+                ))}
+              </dd>
+            </>
+          )}
         </dl>
         {(launchError || pollError) &&
           (launchError?.budgetQuota !== undefined ? (

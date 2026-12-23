@@ -29,10 +29,19 @@ export interface SceneLotFilters {
   max_depth: number | null
 }
 
+/** Suite désignée par sa réponse, pas par sa position. */
+export interface SceneLotSlotRef {
+  parent_node_id: string
+  choice_key: string
+  outcome_rank: number | null
+}
+
 /** Ce que le front fournit pour générer : la scène et une requête par parent. */
 export type SceneLotGeneration = GraphGenerationSettings & {
   dialogue_nodes: GenerateNodeRequest['dialogue_nodes']
   parents: BatchGenerateParentSpec[]
+  /** Suites en génération hors du lot, ou reçues et pas encore posées : exclues. */
+  busy_slots?: SceneLotSlotRef[]
   llm_model_identifier?: string
   narrative_tags?: string[]
   author_profile?: string
@@ -68,6 +77,8 @@ export interface SceneLotScopeCounts {
   removed_unreached: number
   removed_both: number
   removed_depth: number
+  /** Retirées parce qu'une génération isolée les écrit déjà. */
+  removed_busy?: number
 }
 
 export interface SceneLotParentEstimate {

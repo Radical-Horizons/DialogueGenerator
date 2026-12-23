@@ -52,6 +52,9 @@ export const LOT_LABELS = {
 
   estimateSection: 'ESTIMATION',
   suites: 'SUITES',
+  excluded: 'EXCLUES',
+  skipped: 'IGNORÉES',
+  excludedBusy: (n: number) => `${n} · déjà en génération ou ${n > 1 ? 'reçues' : 'reçue'}`,
   tokens: 'TOKENS',
   cost: 'COÛT',
   model: 'MODÈLE',
@@ -191,6 +194,16 @@ export function errorCount(job: SceneLotJob): number {
 }
 
 /** Restent à générer à la reprise : tout ce qui n'a pas de résultat `ok`. */
+/** Suites que le lot n'a pas écrites, par raison du serveur (« Réponse supprimée… »), dans l'ordre du lot. */
+export function skippedReasons(job: SceneLotJob): { reason: string; count: number }[] {
+  const counts = new Map<string, number>()
+  for (const slot of job.slots) {
+    const result = job.results[slot.key]
+    if (result?.status === 'skipped' && result.error) counts.set(result.error, (counts.get(result.error) ?? 0) + 1)
+  }
+  return [...counts].map(([reason, count]) => ({ reason, count }))
+}
+
 export function remainingCount(job: SceneLotJob): number {
   return Math.max(0, job.total - okCount(job))
 }

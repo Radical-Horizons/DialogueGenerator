@@ -109,6 +109,9 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | `4 ISSUES · 2 ÉCRITES` | Réponse à test dont 2 issues sur 4 ont leur suite. |
 | `▲ RÉPONSE VIDE` | Réponse sans texte (avertissement calculé). |
 | `JAMAIS ATTEINTE` | Réplique sans chemin depuis l'ouverture (avertissement calculé). |
+| `TEXTE REÇU SANS PLACE · n` | Texte généré dont la réponse a disparu ou mène ailleurs : lisible, copiable, gardé sur le poste jusqu'à « Écarter ». |
+| `IGNORÉES n · raison` (tiroir Lot) | Suites du lot que la reprise n'écrit pas : réponse supprimée, suite déjà écrite ou en génération. |
+| `EXCLUES n` (tiroir Lot) | Suites déjà en génération, ou reçues et pas encore posées : le lot ne les paie pas une seconde fois. |
 | `À VALIDER` · `VALIDÉ` · `EN ÉCRITURE` | État éditeur de la réplique (`status`), ou carte où l'on tape. |
 
 - **Emplacements de suite (209)** : une issue de test sans suite compte 1, une réponse sans suite compte 1 ; 25 des 209

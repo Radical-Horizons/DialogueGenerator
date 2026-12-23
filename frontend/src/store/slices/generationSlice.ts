@@ -1080,49 +1080,7 @@ export const createGenerationSlice: StateCreator<
     }
 
     try {
-      set((currentState) => {
-        let updatedNodes = [...currentState.nodes]
-        let updatedEdges = [...currentState.edges]
-
-        updatedNodes = updatedNodes.map((n) => {
-          if (n.type === 'dialogueNode' && n.data.choices) {
-            const choices = n.data.choices as Choice[]
-            const hasReference = choices.some((choice) => choice.targetNode === nodeId)
-            if (hasReference) {
-              const cleanedChoices = choices.map((choice) => {
-                if (choice.targetNode === nodeId) {
-                  const { targetNode: removedTargetNode, ...rest } = choice
-                  void removedTargetNode
-                  return rest
-                }
-                return choice
-              })
-              return { ...n, data: { ...n.data, choices: cleanedChoices } }
-            }
-          }
-          if (n.data.nextNode === nodeId) {
-            const { nextNode: removedNextNode, ...restData } = n.data
-            void removedNextNode
-            return { ...n, data: restData }
-          }
-          return n
-        })
-        updatedEdges = updatedEdges.filter(
-          (e) => e.source !== nodeId && e.target !== nodeId
-        )
-        const nextState = { ...currentState, nodes: updatedNodes, edges: updatedEdges }
-        if (nextState.document != null && nextState.layout != null) {
-          const { document, layout } = syncDocAndLayout(
-            updatedNodes,
-            updatedEdges,
-            nextState.layout as Record<string, unknown>,
-            nextState.document as Record<string, unknown>
-          )
-          return { ...nextState, document, layout }
-        }
-        return nextState
-      })
-
+      // `deleteNode` défait aussi les liens, dans la même étape : CTRL+Z rend la réplique reliée.
       get().deleteNode(nodeId)
       await get().saveDialogue()
 
