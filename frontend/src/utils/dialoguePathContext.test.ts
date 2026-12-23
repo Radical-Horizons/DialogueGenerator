@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { Node } from 'reactflow'
 import { describe, expect, it } from 'vitest'
 import {
@@ -125,5 +127,32 @@ describe('dialoguePathContext', () => {
     })
     expect(prompt).toContain('Historique du dialogue')
     expect(prompt).toContain('Bonjour.')
+  })
+})
+
+describe('chemin ancêtre — attendus partagés avec le serveur', () => {
+  const shared = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../tests/fixtures/dialogue_ancestor_paths.json'), 'utf-8'),
+  ) as {
+    nodes: Parameters<typeof buildAncestorPathSteps>[0]
+    paths: Record<string, [string, string | null, string | null][]>
+  }
+
+  it.each(Object.keys(shared.paths))('%s', (nodeId) => {
+    const steps = buildAncestorPathSteps(shared.nodes, nodeId)
+    expect(steps.map((s) => [s.line, s.playerChoiceAfter ?? null, s.testOutcomeAfter ?? null])).toEqual(
+      shared.paths[nodeId],
+    )
+  })
+
+  it('la suite directe part au serveur avec les nœuds', () => {
+    const node = (id: string, data: Record<string, unknown>) =>
+      ({ id, type: 'dialogueNode', position: { x: 0, y: 0 }, data }) as Node
+    const [start, suite] = serializeDialogueNodesForApi([
+      node('START', { line: 'Bienvenue.', nextNode: 'SUITE' }),
+      node('SUITE', { line: 'Entrez.' }),
+    ])
+    expect(start.nextNode).toBe('SUITE')
+    expect(suite).not.toHaveProperty('nextNode')
   })
 })

@@ -59,6 +59,7 @@ from api.routers.streaming import (
     _sse,
     authenticate_sse_stream,
 )
+from api.routers.graph_router_helpers import require_generation_rights
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.schemas.graph import (
     EstimateCostRequest,
@@ -381,6 +382,9 @@ async def create_generate_node_job(
     de job ou tout appel ; le job part aussitôt, son flux ne fait que suivre le journal.
     """
     _reject_unless_single_call(request_data, request_id)
+    await require_generation_rights(
+        persistence_service, current_user, request_data.dialogue_id, request_id
+    )
     await _check_budget_or_raise(
         [
             EstimateCostRequest.model_validate(

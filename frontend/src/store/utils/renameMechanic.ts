@@ -6,10 +6,12 @@
  * Occurrences et valeurs renommées viennent du miroir `utils/mechanicsOccurrences.ts`, sur le
  * document que l'enregistrement enverrait (`buildSavePayload`) ; chaque champ s'écrit par l'action
  * du store qui écrit les mécaniques (`updateChoiceMechanics`, `updateNodeMechanics`, test de la
- * réplique compris), aucune nouvelle voie d'écriture du graphe.
+ * réplique compris), aucune nouvelle voie d'écriture du graphe. Les options masquées des répliques
+ * générées suivent (`renameMechanicInOptions`), annulation comprise.
  */
 import type { GraphState } from '../types/graphState'
 import { buildSavePayload } from '../slices/persistenceSlice'
+import { renameMechanicInOptions } from '../writeSlotStore'
 import {
   findMechanicOccurrences,
   renameMechanicInDocument,
@@ -64,7 +66,10 @@ export function renameMechanicInStore(
 ): number {
   const document = buildSavePayload(get()).document
   const occurrences = findMechanicOccurrences(document, kind, source, target)
-  if (occurrences.length === 0) return 0
+  if (occurrences.length === 0) {
+    renameMechanicInOptions(kind, source, target, null)
+    return 0
+  }
   const renamed = renameMechanicInDocument(document, kind, source, target).document
 
   const written = new Map<string, boolean>()
@@ -101,6 +106,7 @@ export function renameMechanicInStore(
   }
 
   get().endFieldEditBurst()
+  const stepBefore = get().undoStack.at(-1)
   get().runAsSingleUndoStep(() => {
     for (const occurrence of occurrences) {
       const key = keyOf(occurrence)
@@ -108,5 +114,7 @@ export function renameMechanicInStore(
     }
   })
   get().endFieldEditBurst()
+  const step = get().undoStack.at(-1)
+  renameMechanicInOptions(kind, source, target, step && step !== stepBefore ? step : null)
   return occurrences.filter((occurrence) => written.get(keyOf(occurrence)) === true).length
 }

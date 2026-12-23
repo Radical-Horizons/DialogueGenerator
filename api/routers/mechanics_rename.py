@@ -108,7 +108,12 @@ def _service(
             details={"field": "unity_dialogues_path"},
             request_id=request_id,
         )
-    return MechanicsRenameService(persistence_service, Path(unity_path))
+    journal_path = config_service.get_unity_journal_path()
+    return MechanicsRenameService(
+        persistence_service,
+        Path(unity_path),
+        Path(journal_path) if isinstance(journal_path, (str, Path)) else None,
+    )
 
 
 def _target(

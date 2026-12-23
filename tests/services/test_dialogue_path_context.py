@@ -1,7 +1,13 @@
 """Tests pour la reconstruction du chemin ancêtre dans les prompts."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
+
 from services.dialogue_path_context import (
+    ancestor_path_node_ids,
     build_ancestor_path_steps,
     build_enriched_generation_prompt,
     format_generation_prompt,
@@ -173,3 +179,18 @@ class TestPathThroughTestOutcomes:
             "Voknir: Les cartes se dérobent."
         )
         assert expected in prompt
+
+
+_SHARED_PATHS = json.loads(
+    (Path(__file__).parents[1] / "fixtures" / "dialogue_ancestor_paths.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("node_id", sorted(_SHARED_PATHS["paths"]))
+def test_shared_ancestor_paths(node_id: str) -> None:
+    """Attendus partagés avec le miroir front : « SUITE » (nextNode), tests, END, cible absente, retour."""
+    nodes = _SHARED_PATHS["nodes"]
+    steps = build_ancestor_path_steps(nodes, node_id)
+    assert [[s.line, s.player_choice_after, s.test_outcome_after] for s in steps] == _SHARED_PATHS["paths"][node_id]
+    lines = {node["line"]: node["id"] for node in nodes}
+    assert ancestor_path_node_ids(nodes, node_id) == {lines[step[0]] for step in _SHARED_PATHS["paths"][node_id]}

@@ -8,6 +8,8 @@ from services.dialogue_dramatic_progression import DIALOGUE_GENERATION_GLOBAL_CO
 
 DIALOGUE_GENERATION_CONSTRAINTS_SUFFIX = DIALOGUE_GENERATION_GLOBAL_CONSTRAINTS
 
+ENTRY_NODE_ID = "START"
+
 # Ordre de lecture d'un choix testé : l'issue « normale » avant l'issue critique,
 # pour que « réussite ou réussite critique » se lise dans le bon sens quand un même
 # nœud sert aux deux.
@@ -76,7 +78,10 @@ def _links_from_choice(
 def _build_parent_map(
     nodes: List[Dict[str, Any]],
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, _ParentLink]]:
-    """Indexe les nœuds et la relation enfant → parent (choix direct ou issue de test)."""
+    """Indexe les nœuds et la relation enfant → parent (choix, issue de test, suite directe).
+
+    ``START`` n'a jamais de parent : une suite qui y revient ne précède pas l'ouverture.
+    """
     nodes_by_id: Dict[str, Dict[str, Any]] = {}
     for node in nodes:
         node_id = node.get("id")
@@ -91,8 +96,11 @@ def _build_parent_map(
         for choice in node.get("choices") or []:
             choice_text = str(choice.get("text") or "")
             for target, outcome in _links_from_choice(choice, known_ids):
-                if target not in parent_map:
+                if target != ENTRY_NODE_ID and target not in parent_map:
                     parent_map[target] = _ParentLink(node, choice_text, outcome)
+        direct = str(node.get("nextNode") or "")
+        if direct in known_ids and direct != ENTRY_NODE_ID and direct not in parent_map:
+            parent_map[direct] = _ParentLink(node, "")
     return nodes_by_id, parent_map
 
 

@@ -1,0 +1,35 @@
+{
+  "description": "Chemin START -> réplique d'un prompt de génération. Relu par tests/services/test_dialogue_path_context.py et frontend/src/utils/dialoguePathContext.test.ts. step = [réplique, réponse du PJ, issue du test].",
+  "nodes": [
+    { "id": "START", "speaker": "Voknir", "line": "Bienvenue.", "nextNode": "SUITE", "choices": [] },
+    { "id": "SUITE", "speaker": "Voknir", "line": "Entrez donc.", "choices": [{ "text": "Merci.", "targetNode": "ATELIER" }] },
+    {
+      "id": "ATELIER", "speaker": "Voknir", "line": "Voici l'atelier.",
+      "choices": [
+        { "text": "Lire les cicatrices.", "test": "Intelligence+Orientation:15", "testSuccessNode": "OK", "testFailureNode": "KO", "testCriticalFailureNode": "KO" },
+        { "text": "Partir.", "targetNode": "END" },
+        { "text": "Vers une réplique disparue.", "targetNode": "ABSENTE" }
+      ]
+    },
+    { "id": "OK", "speaker": "Voknir", "line": "Le pont apparaît.", "nextNode": "RETOUR", "choices": [] },
+    { "id": "KO", "speaker": "Voknir", "line": "Les cartes se dérobent.", "nextNode": "ABSENTE", "choices": [] },
+    { "id": "RETOUR", "speaker": "Voknir", "line": "Reprenons.", "nextNode": "START", "choices": [] },
+    { "id": "FIN", "speaker": "Voknir", "line": "Adieu.", "nextNode": "END", "choices": [] }
+  ],
+  "paths": {
+    "START": [["Bienvenue.", null, null]],
+    "SUITE": [["Bienvenue.", null, null], ["Entrez donc.", null, null]],
+    "ATELIER": [["Bienvenue.", null, null], ["Entrez donc.", "Merci.", null], ["Voici l'atelier.", null, null]],
+    "KO": [
+      ["Bienvenue.", null, null], ["Entrez donc.", "Merci.", null],
+      ["Voici l'atelier.", "Lire les cicatrices.", "Échec ou échec critique du test Intelligence+Orientation:15"],
+      ["Les cartes se dérobent.", null, null]
+    ],
+    "RETOUR": [
+      ["Bienvenue.", null, null], ["Entrez donc.", "Merci.", null],
+      ["Voici l'atelier.", "Lire les cicatrices.", "Réussite du test Intelligence+Orientation:15"],
+      ["Le pont apparaît.", null, null], ["Reprenons.", null, null]
+    ],
+    "FIN": [["Adieu.", null, null]]
+  }
+}

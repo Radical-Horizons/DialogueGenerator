@@ -101,4 +101,9 @@ describe('emplacements du lot : miroir serveur ↔ front', () => {
     expect(expected.reachable + expected.unreached).toBe(expected.raw)
     expect(expected.raw).toBe((AGGREGATES[file] as { open_slot_count: number }).open_slot_count)
   })
+
+  it('suite directe, fin voulue et cible absente', () => {
+    const { nodes, expected, script_counter: counter } = JSON.parse(readFileSync(join(FIXTURES_DIR, 'scene_slot_cases.json'), 'utf-8'))
+    expect(frontScopes(nodes)).toEqual({ ...expected, raw: counter })
+  })
 })

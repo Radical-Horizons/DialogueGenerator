@@ -60,6 +60,7 @@ from api.routers.graph_cost import (
     estimate_tokens_per_node,
 )
 from api.routers.graph_generation import execute_generate_node
+from api.routers.graph_router_helpers import require_generation_rights
 from api.schemas.batch_node_generation import BatchGenerateParentSpec
 from api.schemas.graph import EstimateCostRequest, GenerateNodeRequest
 from api.schemas.scene_lot import (
@@ -195,6 +196,7 @@ def _settings_fields(request_data: SceneLotGeneration) -> Dict[str, Any]:
         "system_prompt_override": request_data.system_prompt_override,
         "game_rules": request_data.game_rules,
         "max_completion_tokens": request_data.max_completion_tokens,
+        "intent_notes": request_data.intent_notes,
     }
 
 
@@ -632,9 +634,12 @@ async def start_scene_lot(
 ) -> SceneLotJobResponse:
     """Lance un lot (ou reprend ``resume_job_id``) : budget sur l'estimation, puis tâche en série.
 
-    Refus avant tout appel : 422 (emplacement fermé ou inconnu, parent sans requête, plafond),
+    Refus avant tout appel : 403 (dialogue d'un autre auteur), 422 (emplacement fermé ou inconnu, parent sans requête, plafond),
     409 (lot déjà ouvert sur le dialogue, lot abandonné ou en cours), 429 (budget).
     """
+    await require_generation_rights(
+        persistence_service, _current_user, request_data.dialogue_id, request_id
+    )
     owner = job_owner_key(_current_user)
     busy = _busy_identities(request_data)
     skipped: Dict[str, str] = {}

@@ -49,6 +49,7 @@ from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
+    require_generation_rights,
     resolve_and_enrich_graph_context,
 )
 
@@ -288,6 +289,9 @@ async def regenerate_node(
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> RegenerateNodeResponse:
     """Régénère un nœud avec de nouvelles instructions (Story 1.10)."""
+    await require_generation_rights(
+        persistence_service, current_user, request_data.dialogue_id, request_id
+    )
     try:
         _validate_dialogue_exists(
             request_data.dialogue_id, config_service, request_id

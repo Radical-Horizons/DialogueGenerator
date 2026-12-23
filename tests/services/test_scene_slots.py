@@ -20,6 +20,7 @@ from services.scene_slots import (
     select_scene_slots,
     slot_key,
 )
+from services.unity_dialogue_search_fields import count_scene_aggregates
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 INPUTS = FIXTURES / "unity_dialogues" / "inputs"
@@ -59,6 +60,13 @@ def test_brut_egal_au_compte_du_listing(name: str) -> None:
     """Le brut de la scène est ``open_slot_count`` du listing (209 pour le forgeron)."""
     slots = enumerate_scene_slots(_nodes(name))
     assert len(slots) == AGGREGATES[name]["open_slot_count"]
+
+
+def test_suite_directe_fin_voulue_et_cible_absente() -> None:
+    """Attendus écrits à la main, partagés avec le miroir front."""
+    case = json.loads((FIXTURES / "scene_slot_cases.json").read_text(encoding="utf-8"))
+    assert scope_counts(enumerate_scene_slots(case["nodes"])) == case["expected"]
+    assert count_scene_aggregates(case["nodes"]).open_slot_count == case["script_counter"]
 
 
 def test_forgeron_defaut_du_board() -> None:

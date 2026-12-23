@@ -1,0 +1,74 @@
+{
+  "_comment": "Cas que le corpus unity_dialogues/inputs ne porte pas : suite directe (nextNode), fin voulue, cible absente, END. Écrits à la main ; relus par tests/services/test_scene_slots.py et frontend/src/__tests__/sceneSlots.mirror.test.ts. script_counter : compteur du Script et du listing, qui compte écrite une réponse vers une réplique absente (erreur de la Santé) là où les emplacements la comptent ouverte. Une cible END est à écrire ; seule intendedEnd est une fin. Une suite directe n'ajoute pas de niveau.",
+  "nodes": [
+    {
+      "id": "START",
+      "speaker": "A",
+      "line": "Un.",
+      "nextNode": "N1",
+      "choices": []
+    },
+    {
+      "id": "N1",
+      "speaker": "A",
+      "line": "Deux.",
+      "choices": [
+        {
+          "choiceId": "c0",
+          "text": "Fin voulue.",
+          "intendedEnd": true
+        },
+        {
+          "choiceId": "c1",
+          "text": "Vers une absente.",
+          "targetNode": "ABSENTE"
+        },
+        {
+          "choiceId": "c2",
+          "text": "Fin.",
+          "targetNode": "END"
+        },
+        {
+          "choiceId": "c3",
+          "text": "À écrire."
+        }
+      ]
+    },
+    {
+      "id": "ISOLEE",
+      "speaker": "A",
+      "line": "Jamais atteinte.",
+      "choices": [
+        {
+          "choiceId": "c0",
+          "text": "Perdue."
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "raw": 4,
+    "reachable": 3,
+    "empty": 0,
+    "unreached": 1,
+    "overlap": 0,
+    "by_level": {
+      "0": 3
+    },
+    "reachable_slots": [
+      [
+        "N1|1|-",
+        0
+      ],
+      [
+        "N1|2|-",
+        0
+      ],
+      [
+        "N1|3|-",
+        0
+      ]
+    ]
+  },
+  "script_counter": 3
+}

@@ -39,6 +39,7 @@ from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
+    require_generation_rights,
     resolve_and_enrich_graph_context,
 )
 from api.schemas.batch_node_generation import (
@@ -406,6 +407,9 @@ async def generate_node(
     3. Mapper le résultat vers le schéma HTTP
     """
     try:
+        await require_generation_rights(
+            persistence_service, _current_user, request_data.dialogue_id, request_id
+        )
         await _check_budget_or_raise(
             [
                 EstimateCostRequest.model_validate(
@@ -481,6 +485,9 @@ async def start_batch_generate_from_nodes_job(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> BatchGenerateJobCreateResponse:
     """Lance un job async de génération multi-parents (N ≥ 10) — Story 8.9 / FR88."""
+    await require_generation_rights(
+        persistence_service, current_user, request_data.document_id, request_id
+    )
     parent_count = len(request_data.parents)
     if parent_count < BATCH_GENERATE_JOB_MIN:
         raise ValidationException(

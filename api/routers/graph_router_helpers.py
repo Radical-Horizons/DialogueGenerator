@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
 import random
 from typing import Any, Iterable, Mapping, Optional
 
+from fastapi import status
+
+from api.exceptions import APIException
 from factories.llm_factory import create_llm_client_with_configured_fallback
 from services.configuration_service import ConfigurationService
 from services.document_id_validation import validate_document_id
@@ -24,6 +28,39 @@ from services.scene_dramatis import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+async def require_generation_rights(
+    persistence_service: DocumentPersistenceService,
+    current_user: Mapping[str, object],
+    dialogue_id: Optional[str],
+    request_id: Optional[str],
+) -> None:
+    """Refuse, avant tout appel facturé, de générer dans le dialogue d'un autre.
+
+    Un graphe jamais enregistré n'a pas de propriétaire : sans identifiant, ou sous un nom
+    encore inconnu, la génération reste permise.
+
+    Raises:
+        APIException: 403 ``dialogue_access_denied``.
+    """
+    if not dialogue_id:
+        return
+
+    def _check() -> None:
+        document_id = validate_document_id(dialogue_id)
+        if persistence_service.is_registered(document_id):
+            persistence_service.require_edit(document_id, current_user)
+
+    try:
+        await asyncio.to_thread(_check)
+    except (ValueError, DialogueAccessDeniedError) as exc:
+        raise APIException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="dialogue_access_denied",
+            message="Génération refusée : ce dialogue ne vous est pas ouvert en écriture.",
+            request_id=request_id,
+        ) from exc
 
 
 def resolve_and_enrich_graph_context(

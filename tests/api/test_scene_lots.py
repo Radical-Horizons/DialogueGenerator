@@ -29,6 +29,7 @@ from api.dependencies import (
 from api.main import app
 from api.routers.auth import get_current_user
 from api.services.scene_lot_job_manager import SceneLotJobManager
+from services.generation_intention import intent_notes_enabled
 from services.graph_node_orchestrator import GenerationResult
 from services.scene_slots import enumerate_scene_slots
 
@@ -73,7 +74,7 @@ def _body(**extra: Any) -> Dict[str, Any]:
 
 
 def _launch_body(keys: Optional[List[str]] = None, **extra: Any) -> Dict[str, Any]:
-    return _body(dialogue_id=DIALOGUE_ID, slot_keys=ALL_KEYS if keys is None else keys, **extra)
+    return _body(**{"dialogue_id": DIALOGUE_ID, "slot_keys": ALL_KEYS if keys is None else keys, **extra})
 
 
 class FakeOrchestrator:
@@ -81,6 +82,7 @@ class FakeOrchestrator:
 
     def __init__(self) -> None:
         self.calls: List[Dict[str, Any]] = []
+        self.intent_notes: List[bool] = []
         self.fail_on: set[str] = set()
         self.gate: Optional[asyncio.Event] = None
         self.started = asyncio.Event()
@@ -88,6 +90,7 @@ class FakeOrchestrator:
     async def generate(self, **kwargs: Any) -> GenerationResult:
         """Rend un nœud fils du parent, relié par la réponse visée."""
         self.calls.append(kwargs)
+        self.intent_notes.append(intent_notes_enabled())
         self.started.set()
         if self.gate is not None:
             await self.gate.wait()
@@ -771,3 +774,12 @@ async def test_reprise_ignore_une_suite_en_generation_hors_du_lot(api: Dict[str,
     assert [c["target_choice_index"] for c in api["orchestrator"].calls] == [2]
     job = (await api["http"].get(f"{BASE}/{job_id}")).json()
     assert job["results"]["START|1|-"]["status"] == "skipped"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_lot_suit_la_case_notes_d_intention(api: Dict[str, Any], enabled: bool) -> None:
+    """La case des Réglages vaut pour chaque appel du lot, comme pour une génération seule."""
+    launched = await _launch(api, intent_notes=enabled, slot_keys=ALL_KEYS[:2])
+    await _finish(api["jobs"], launched["job_id"])
+    assert api["orchestrator"].intent_notes == [enabled, enabled]

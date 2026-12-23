@@ -575,7 +575,12 @@ async def create_generation_job(
     Returns:
         Job créé avec job_id et stream_url.
     """
+    from api.routers.graph_router_helpers import require_generation_rights
+
     require_non_guest(current_user)
+    await require_generation_rights(
+        persistence_service, current_user, job_data.dialogue_id, None
+    )
     job_manager = get_job_manager()
 
     owner_username = _job_owner_label(current_user)
