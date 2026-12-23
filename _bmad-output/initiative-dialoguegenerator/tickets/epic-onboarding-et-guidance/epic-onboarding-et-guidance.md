@@ -59,3 +59,4 @@ Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur p
 ## Notes
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
+- Decision: 2026-12-23 — l'auteur écarte le wizard, les modes guidé et avancé et le parcours débutant (11.1, 11.5 à 11.11) : R1, R5, R6 et R7 sortent du périmètre et du « Done when ». Restent 11.2, 11.3, 11.4 (R2, R3, R4).

@@ -213,3 +213,4 @@ R1 à R146 reprennent FR1 à FR146 (FR1–FR117 : prd/functional-requirements.md
 - Action item: Refresh badges share_count après share/revoke (quand listing Epic 8) — owner Charlie, epic 7
 - Action item: Durcir POST métier encore joignables en guest (priorité basse) — owner Charlie, epic 7
 - Action item: Prioriser bugs stabilité éditeur de graphe (test users) avant évolutions Epic 8 — owner Véronique / équipe, epic 7
+- Decision: 2026-12-23 — R102, R106, R107 et R108 (wizard, détection du niveau, modes avancé et guidé) hors périmètre, décision de l'auteur ; voir l'epic 11.
