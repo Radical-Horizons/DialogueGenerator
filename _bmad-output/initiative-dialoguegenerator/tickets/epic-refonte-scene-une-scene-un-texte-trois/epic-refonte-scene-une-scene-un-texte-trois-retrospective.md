@@ -1,7 +1,7 @@
 ---
 epic: epic-refonte-scene-une-scene-un-texte-trois
 date: 2026-12-23
-verdict: rejected
+verdict: accepted-with-open-items
 criteria: declared
 headless: false
 ---
@@ -98,7 +98,7 @@ Proposés, à exécuter par la boucle de développement normale.
 | A4 | Droits d'édition, notes d'intention du lot, renommage des options (F10, F12, F14) — **corrigé le 2026-12-23** | Amelia |
 | A5 | Parcours de la scène en CI, trois tests remis à jour, port configurable (F21, F22, F24) — **fait le 2026-12-23** | Amelia |
 | A6 | Un parcours de lot sur le vrai serveur avec le modèle factice (F23) — **fait** (`e2e/scene-paid-text.spec.ts`, joué par la CI) | Amelia |
-| A7 | Mettre R2 à jour, trancher R16, trier `deferred-work.md` (F20, F25, F26) — **R2 et tri faits le 2026-12-23** ; R16 reste à trancher | Sofia, avec Marc |
+| A7 | Mettre R2 à jour, trancher R16, trier `deferred-work.md` (F20, F25, F26) — **R2 et tri faits le 2026-12-23**  ; R16 alignée sur la maquette | Sofia, avec Marc |
 
 **Leçon de processus :** quand une donnée traverse front et serveur, au moins un test doit parcourir les deux sans client factice. F1 est né dans un correctif de revue et tous les tests sont restés verts.
 
@@ -108,11 +108,13 @@ Proposé, non écrit, en attente de l'accord de Marc : « Le serveur n'écrit ja
 
 ## Acceptance verdict
 
-**Rejected**, critères déclarés (« Done when », dérivé à la migration et jamais confirmé). Toutes les stories sont finies, mais R20 (remplir en lot puis revoir en série) ne fonctionne pas dans la version en production (F1). Les autres exigences ont une story terminée ; R2 et R16 s'écartent de leur texte.
+**Accepted-with-open-items** le 2026-12-23, sur confirmation de Marc : A1 à A7 livrées (v1.14.4 à v1.14.6, PR #230, #232, #234, #236). Points ouverts : vrai téléphone, génération réelle sur le serveur de production, F11, F15 à F18, reports de `deferred-work.md`.
+
+Verdict initial, le même jour : **rejected**, critères déclarés (« Done when », dérivé à la migration et jamais confirmé). Toutes les stories sont finies, mais R20 (remplir en lot puis revoir en série) ne fonctionne pas dans la version en production (F1). Les autres exigences ont une story terminée ; R2 et R16 s'écartent de leur texte.
 
 Une fois A1 livré et vérifié, le verdict proposé est **accepted-with-open-items**, avec A2 à A7 suivis. Marc peut passer outre ce verdict.
 
 ## Open questions
 
-- R16 : faut-il un détail pour les tokens, les mots et le temps de lecture, ou corriger l'exigence ?
+- (tranché le 2026-12-23 : exigence corrigée) R16 : faut-il un détail pour les tokens, les mots et le temps de lecture, ou corriger l'exigence ?
 - Des lots payés ont-ils été perdus en production depuis la v1.14.0 ? Les résultats restent sept jours dans le fichier des lots du serveur.

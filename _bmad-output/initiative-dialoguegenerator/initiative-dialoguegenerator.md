@@ -163,7 +163,7 @@ R1 à R146 reprennent FR1 à FR146 (FR1–FR117 : prd/functional-requirements.md
 - R134 (FR134): Generated options are browsed in place (‹ 1/N ›): keep, retry, variant, reject; generated text stays marked until the first edit *(NEW - Refonte Scène, Epic 20)*
 - R135 (FR135): Rewriting a selected passage (Ctrl+K) is shown as an inline diff: accept (Tab), word by word (Ctrl+→), reject (Escape) *(NEW - Refonte Scène, Epic 20)*
 - R136 (FR136): Graph with text cards, left-to-right flow, one port per response, 4 outputs per test, off-screen links through the gutter; three contiguous zoom tiers (write ≥ 75 %, read 40–75 %, locate < 40 %) *(NEW - Refonte Scène, Epic 20)*
-- R137 (FR137): Status bar: save state, problems, context, tokens per line, model, words, reading time, "? shortcuts" help, and the running batch while one runs; each item opens its detail in place *(NEW - Refonte Scène, Epic 20)*
+- R137 (FR137): Status bar: save state, problems, context, tokens per line, model, words, reading time, "? shortcuts" help, and the running batch while one runs; problems, context, model, the batch and the help open their detail in place, the other items are plain text *(NEW - Refonte Scène, Epic 20)*
 - R138 (FR138): Computable diagnostics recomputed continuously and marked in place; on-demand LLM review (quality, slop, language) as margin notes *(NEW - Refonte Scène, Epic 20)*
 - R139 (FR139): Paper theme, line size, reading measure and Focus mode adjustable without a save action *(NEW - Refonte Scène, Epic 20)*
 - R140 (FR140): Versions of a line can be viewed as diffs and restored; variants and provenance persist across sessions *(NEW - Refonte Scène, Epic 20)*

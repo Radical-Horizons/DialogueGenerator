@@ -1,5 +1,5 @@
 ---
-description: "Refonte Scène (validée le 2026-11-20, Epic 20 prioritaire) — où sont la maquette, l'architecture et l'epic, et comment s'en servir"
+description: "Refonte Scène (validée le 2026-11-20, Epic 20 close le 2026-12-23) — où sont la maquette, l'architecture et l'epic, et comment s'en servir"
 paths:
   - "docs/design/refonte-scene/**"
   - "docs/architecture/refonte-scene-architecture.md"
