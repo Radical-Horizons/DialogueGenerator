@@ -1,4 +1,6 @@
-# Epic 20 — critères de fin à confirmer
+# Epic 20 — critères de fin
+
+**Confirmés par l'auteur le 2026-12-23.**
 
 Préparé le 2026-12-23 sur la v1.14.6. « Parcours » : test dans un vrai navigateur, sur le vrai serveur avec un modèle factice (`npm run test:e2e:scene`, joué par la CI). Certains parcours simulent les réponses de l'IA (Lot, Réécrire, Discussion, Demander, Relecture, emplacement) ; la génération, le lot et les notes d'intention ont aussi été essayés avec GPT-6 Luna le 2026-12-23, en local.
 
@@ -18,7 +20,7 @@ Préparé le 2026-12-23 sur la v1.14.6. « Parcours » : test dans un vrai navig
 | R13 | Options sur place : garder, réessayer, variante, rejeter | 20.11, 20.17, 20.29 | `scene-paid-text`, `scene-versions` ; reste en tests d'interface |
 | R14 | Réécrire une sélection avec CTRL+K | 20.13 | `scene-rewrite` |
 | R15 | Graphe à cartes de texte, trois paliers de zoom | 20.7 à 20.9 | `scene-graph` |
-| R16 | Barre d'état dont chaque élément ouvre son détail | 20.5, 20.25 | `scene-health`, `scene-context-drawer`, `settings` ; **écart ci-dessous** |
+| R16 | Barre d'état dont problèmes, contexte, modèle, lot et aide ouvrent leur détail | 20.5, 20.25 | `scene-health`, `scene-context-drawer`, `settings` |
 | R17 | Diagnostics continus et relecture à la demande | 20.14 | `scene-health`, `scene-review` |
 | R18 | Thème Papier, taille, mesure, Focus | 20.16 | `scene-appearance` |
 | R19 | Versions d'une réplique, comparées et restaurées | 20.17, 20.29 | `scene-versions` |
@@ -29,11 +31,11 @@ Préparé le 2026-12-23 sur la v1.14.6. « Parcours » : test dans un vrai navig
 | R24 | Demander depuis la palette, réponse sourcée | 20.22 | `scene-ask` |
 | R25 | Jouer la scène, forcer une issue, revenir | 20.24 | `scene-play` |
 
-## À trancher par l'auteur
+## Tranché par l'auteur
 
-**R16.** Les tokens par réplique, les mots et le temps de lecture s'affichent sans ouvrir de détail. La maquette (`Main.dc.html`) les dessine aussi comme du simple texte. Proposition : aligner le texte de R16 sur la maquette. L'autre option est d'ajouter un détail pour chacun, dans une nouvelle story.
+**R16.** Les tokens par réplique, les mots et le temps de lecture s'affichent sans ouvrir de détail. La maquette (`Main.dc.html`) les dessine aussi comme du simple texte. Le texte de R16 a été aligné sur la maquette.
 
-## Réserves connues
+## Points ouverts
 
 - Aucun essai sur un vrai téléphone (R7).
 - Aucune génération réelle faite sur le serveur de production.

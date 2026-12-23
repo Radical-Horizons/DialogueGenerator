@@ -35,7 +35,7 @@ companions:
 - docs/architecture/refonte-scene-architecture.md
 - .claude/rules/ui_refonte_scene.md
 after: []
-status: in-progress
+status: done
 risk: medium
 ---
 
@@ -66,7 +66,7 @@ Les auteurs ouvrent une **scène** plutôt qu'une section. La scène porte sa di
 - R13 (parent R134): Generated options are browsed in place (‹ 1/N ›): keep, retry, variant, reject; generated text stays marked until the first edit *(NEW - Refonte Scène, Epic 20)*
 - R14 (parent R135): Rewriting a selected passage (Ctrl+K) is shown as an inline diff: accept (Tab), word by word (Ctrl+→), reject (Escape) *(NEW - Refonte Scène, Epic 20)*
 - R15 (parent R136): Graph with text cards, left-to-right flow, one port per response, 4 outputs per test, off-screen links through the gutter; three contiguous zoom tiers (write ≥ 75 %, read 40–75 %, locate < 40 %) *(NEW - Refonte Scène, Epic 20)*
-- R16 (parent R137): Status bar: save state, problems, context, tokens per line, model, words, reading time, "? shortcuts" help, and the running batch while one runs; each item opens its detail in place *(NEW - Refonte Scène, Epic 20)*
+- R16 (parent R137): Status bar: save state, problems, context, tokens per line, model, words, reading time, "? shortcuts" help, and the running batch while one runs; problems, context, model, the batch and the help open their detail in place, the other items are plain text *(NEW - Refonte Scène, Epic 20)*
 - R17 (parent R138): Computable diagnostics recomputed continuously and marked in place; on-demand LLM review (quality, slop, language) as margin notes *(NEW - Refonte Scène, Epic 20)*
 - R18 (parent R139): Paper theme, line size, reading measure and Focus mode adjustable without a save action *(NEW - Refonte Scène, Epic 20)*
 - R19 (parent R140): Versions of a line can be viewed as diffs and restored; variants and provenance persist across sessions *(NEW - Refonte Scène, Epic 20)*
@@ -101,6 +101,8 @@ Les auteurs ouvrent une **scène** plutôt qu'une section. La scène porte sa di
 
 ## Notes
 
-- Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
+- Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), confirmé par l'auteur le 2026-12-23.
 - Decision (2026-12-23) : story 20.29 « Aucun texte payé perdu » ajoutée après la rétrospective ; elle réunit les constats F2 à F9, qui touchent le même code et se vérifient ensemble. L'epic ne se clôt pas avant elle.
 - Decision (2026-12-23) : R2 mise au texte de la décision du 2026-12-09 (README du design, § 15) — plus de texte aux paliers « lire » et « situer ».
+- Decision (2026-12-23) : R16 alignée sur la maquette (`Main.dc.html`) — tokens, mots et temps de lecture restent du simple texte.
+- Decision (2026-12-23) : epic clos par l'auteur, critères confirmés (`epic-refonte-scene-criteres-de-fin.md`). Points ouverts : aucun essai sur un vrai téléphone ; aucune génération réelle sur le serveur de production ; constats F11 et F15 à F18 de la rétrospective ; reports encore ouverts de `deferred-work.md`.
