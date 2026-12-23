@@ -5,6 +5,19 @@
 **Deciders:** Architecture Team  
 **Tags:** #context-selection #llm #rlm #gdd #optimization
 
+> **Mise à jour du 2026-12-23 (story 15.1).** Là où le texte de janvier et cet encart diffèrent, l'encart fait foi.
+>
+> - **Modèle** : `ModelNames.ECONOMY` (`gpt-6-luna`) au lieu de GPT-5-mini, sans `temperature` ni `top_p`, sans chaîne de repli : le raisonnement rejoué d'un tour à l'autre n'appartient qu'au modèle qui l'a produit.
+> - **`seed`** : l'API Responses n'en a pas. Il est noté dans la trace ; les outils et leur ordre sont déterministes, la sélection ne l'est pas.
+> - **Coûts** : usage enregistré par tour sous l'étiquette `context/select-context`, compté dans le budget de l'utilisateur et jamais comme l'écriture d'un nœud. Le plafond propre reste 100 000 tokens par sélection, entrée et sortie cumulées, vérifié avant l'envoi de chaque tour.
+> - **Client LLM** : `ILLMClient.run_tool_turn` (un tour d'appels d'outils) s'ajoute à `generate_variants`, inchangé. L'exploration finit par un outil de contrôle, `submit_selection`.
+> - **Données** : aucun nombre en dur. `Flags`, `Game_Design`, `Rappel_du_Core_System` et `systemes_de_jeu/` sont lus par `services/gdd_system_pages.py`, hors `GDDData` et de son cache. Clés de sélection : `flags`, `game_design`, `core_system`, `game_systems`.
+> - **Identité** : une fiche se désigne par son `notion_page_id`. Dans `selected_elements`, la clé est le nom, ou l'id si deux fiches du même type portent ce nom ; chaque élément porte aussi son `id`.
+> - **Sections** : chemins réels de la fiche (`sections.<slug>`, `values.<champ>`), comme dans `context_config.json`, et non « Relations.Akthar ». Un chemin inconnu est écarté et tracé.
+> - **Taille visée** : un dépassement de `max_tokens_target` est tracé, jamais coupé par le sélecteur.
+> - **Suggestions de l'epic 3** : service distinct (règles à un saut depuis une fiche choisie) ; seule la résolution des relations est partagée.
+> - **Latence** : plusieurs tours de modèle, donc l'objectif de 5 s n'est pas acquis ; la durée est dans la trace.
+
 ---
 
 ## Context

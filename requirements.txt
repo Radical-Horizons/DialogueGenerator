@@ -3,6 +3,7 @@ mistralai>=1.10.0  # SDK Mistral AI pour multi-provider LLM support
 PyYAML>=6.0 # Potentiellement utile pour configuration YAML (non utilisé actuellement) 
 jinja2>=3.0
 tiktoken>=0.4 
+regex>=2022.1.18  # délai maximal des motifs (services/gdd_tools_provider.py)
 pytest>=7.0
 pytest-asyncio>=0.24.0  # requis pour asyncio_default_fixture_loop_scope (pytest.ini) ; versions <0.24 → erreur CLI pytest
 pydantic>=2.0 # Ajout pour les modèles de données et la validation de schéma 

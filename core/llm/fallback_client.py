@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from api.utils.retry import retry_with_backoff
 from core.llm.llm_client import ILLMClient
+from core.llm.tool_calling import ToolTurn
 from api.exceptions import AllLLMProvidersUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -266,6 +267,33 @@ class FallbackLLMClient(ILLMClient):
             return self._max_tokens
         client = self._get_client(0)
         return client.get_max_tokens()
+
+    async def run_tool_turn(
+        self,
+        *,
+        instructions: str,
+        input_items: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: str = "auto",
+        max_output_tokens: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
+    ) -> ToolTurn:
+        """Délègue au premier client seul, sans repli.
+
+        Les items de raisonnement rejoués à chaque tour n'ont de sens que pour le modèle qui
+        les a produits : changer de modèle en cours de boucle casserait la conversation.
+        """
+        client = self._get_client(0)
+        turn = await client.run_tool_turn(
+            instructions=instructions,
+            input_items=input_items,
+            tools=tools,
+            tool_choice=tool_choice,
+            max_output_tokens=max_output_tokens,
+            reasoning_effort=reasoning_effort,
+        )
+        self._sync_last_usage_from(client)
+        return turn
 
     async def generate_variants_streaming(
         self,
