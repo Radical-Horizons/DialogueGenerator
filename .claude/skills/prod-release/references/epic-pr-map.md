@@ -34,10 +34,11 @@
 | `v1.14.1` | 1.14.1 | #221 | patch — portraits retrouvés par le nom du locuteur dans l'accueil des scènes (scènes sans fiche) | merge de `release/v1.14.1` | 2026-12-19 |
 | `v1.14.2` | 1.14.2 | #223, #224 | patch — lieu déduit des anciennes scènes (marque DÉDUIT), décors, cartes écartées des couvertures, portrait du PJ en couverture | merge de `release/v1.14.2` | 2026-12-19 |
 | `v1.14.3` | 1.14.3 | #226 | patch — accueil des scènes : filtres fixes sous le titre, REPRENDRE défile avec la liste, extrait coupé net | merge de la PR #226 (bump inclus) | 2026-12-19 |
+| `v1.14.4` | 1.14.4 | PR `release/v1.14.4` | patch — lot de scène : les répliques générées se posent (le `choiceId` des réponses part au serveur) ; rétrospective de l'epic 20 | merge de la PR (bump inclus) | 2026-12-23 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 
-Prochaine mineure → **1.15.0**. Patches entre deux mineures → **1.14.4**, **1.14.5**, …
+Prochaine mineure → **1.15.0**. Patches entre deux mineures → **1.14.5**, **1.14.6**, …
 
 ```powershell
 git log --oneline --merges --grep="Epic" -20
