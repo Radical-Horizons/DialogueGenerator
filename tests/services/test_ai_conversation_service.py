@@ -141,7 +141,7 @@ class FakeConversationClient:
             )
             self.usage.track_usage(
                 request_id=self.request_id,
-                model_name="gpt-6.2-sol",
+                model_name="gpt-6.1-terra",
                 prompt_tokens=100,
                 completion_tokens=20,
                 total_tokens=120,
@@ -197,7 +197,7 @@ def _build(
     budget = FakeBudget()
     config = MagicMock(spec=ConfigurationService)
     config.get_available_llm_models.return_value = [
-        {"api_identifier": "gpt-6.2-sol"},
+        {"api_identifier": "gpt-6.1-terra"},
         {"api_identifier": "gpt-6-luna"},
     ]
     config.get_llm_config.return_value = {"default_model": "gpt-6-luna"}
@@ -296,7 +296,7 @@ def test_create_copies_generation_snapshot(harness: Harness) -> None:
     assert view.generation["output_text"] == NODE_OUTPUT
     assert view.generation["reasoning_summary"] == "Le garde doute : je l'ai fait hésiter."
     assert view.generation["model_name"] == "gpt-5.6-terra"
-    assert view.model_name == "gpt-6.2-sol"
+    assert view.model_name == "gpt-6.1-terra"
     assert view.title == "Le garde hésite"
     assert view.messages == []
 
@@ -408,7 +408,7 @@ async def test_two_questions_replay_generation_then_history(harness: Harness) ->
         {"role": "user", "content": "Pourquoi ce ton ?"},
         {"role": "assistant", "content": first.assistant_message.content},
     ]
-    assert harness.clients[1].model_id == "gpt-6.2-sol"  # type: ignore[attr-defined]
+    assert harness.clients[1].model_id == "gpt-6.1-terra"  # type: ignore[attr-defined]
 
     detail = harness.service.get(conversation.id, WRITER_A)
     assert [(m.position, m.role, m.content) for m in detail.messages] == [
@@ -560,7 +560,7 @@ def test_model_choice_requested_then_origin_then_default(
     built.access.readers.add(("writer-a", "D"))
     _seed_generation(built.usage, "D", "N", model_name="mistral-retired")
 
-    assert built.service.create(WRITER_A, _subject(), model_name="gpt-6.2-sol").model_name == "gpt-6.2-sol"
+    assert built.service.create(WRITER_A, _subject(), model_name="gpt-6.1-terra").model_name == "gpt-6.1-terra"
     assert built.service.create(WRITER_A, _subject()).model_name == "gpt-6-luna"
 
 
@@ -683,7 +683,7 @@ def test_unknown_requested_model_is_rejected(harness: Harness) -> None:
 
 def test_requested_legacy_model_id_is_normalized(harness: Harness) -> None:
     """Un ancien identifiant demandé est ramené au modèle courant de son rôle."""
-    assert harness.service.create(WRITER_A, _subject(), model_name="gpt-5.6-terra").model_name == "gpt-6.2-sol"
+    assert harness.service.create(WRITER_A, _subject(), model_name="gpt-5.6-terra").model_name == "gpt-6.1-terra"
 
 
 @pytest.mark.asyncio
@@ -691,7 +691,7 @@ async def test_retired_pinned_model_falls_back_to_default(harness: Harness) -> N
     """Modèle épinglé retiré de la configuration : le tour utilise le défaut, le message le dit."""
     harness.client_template["track"] = False
     conversation = harness.service.create(WRITER_A, _subject())
-    assert conversation.model_name == "gpt-6.2-sol"
+    assert conversation.model_name == "gpt-6.1-terra"
     harness.service._config.get_available_llm_models.return_value = [{"api_identifier": "gpt-6-luna"}]  # type: ignore[attr-defined]
 
     exchange = await harness.service.post_message(
@@ -710,7 +710,7 @@ def _legacy_record(node_id: str, *, output: str) -> LLMUsageRecord:
     return LLMUsageRecord(
         request_id="req-legacy",
         timestamp=datetime(2026, 10, 1, 12, 0, tzinfo=UTC),
-        model_name="gpt-6.2-sol",
+        model_name="gpt-6.1-terra",
         prompt_tokens=1,
         completion_tokens=1,
         total_tokens=2,
