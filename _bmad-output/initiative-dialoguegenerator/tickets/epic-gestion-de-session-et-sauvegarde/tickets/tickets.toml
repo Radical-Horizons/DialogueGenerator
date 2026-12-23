@@ -11,6 +11,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "10-1-restaurer-session-après-crash-navigateur-fr96"
+notes = ["Dropped: couverte par 20.28 (reprise du journal après plantage : JournalRecoveryBanner, Reprendre / Écarter, conflit signalé). Écart assumé : la reprise se propose à l'ouverture de chaque scène, pas dans une liste de tous les dialogues. Tri du 2026-12-23."]
 
 [[entry]]
 id = 2
@@ -23,6 +24,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "10-2-sauvegarder-manuellement-le-progrès-dialogue-fr97"
+notes = ["Dropped: contredit C2 (jamais de Ctrl+S, décision de l'auteur du 2026-11-11) ; l'enregistrement automatique et le journal local la rendent sans objet. Tri du 2026-12-23."]
 
 [[entry]]
 id = 3
@@ -47,6 +49,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "10-4-détecter-changements-non-sauvegardés-et-avertir-avant-navigation-fr99"
+notes = ["Dropped: état de sauvegarde permanent et journal local livrés par 18.8, 20.10 et 20.28 ; l'avertissement au départ contredit la règle « sans dialogue d'avertissement » (2026-11-11). Tri du 2026-12-23."]
 
 [[entry]]
 id = 5
@@ -59,6 +62,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "10-5-voir-versions-précédentes-dialogue-historique-basique-mvp-fr100"
+notes = ["Constat du tri (2026-12-23) : reste entière au niveau du dialogue : 20.17 ne garde que les versions d'une réplique (texte), pas d'un dialogue complet."]
 
 [[entry]]
 id = 6

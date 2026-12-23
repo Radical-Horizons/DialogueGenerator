@@ -11,6 +11,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "12-1-prévisualiser-structure-estimée-nœuds-avant-génération-llm-dry-run-mode-fr109"
+notes = ["Dropped: couverte par 20.11 et 20.12 (estimation avant chaque génération ; aperçu du tiroir Lot : suites, tokens, coût, sans appel LLM). Écart assumé : pas de graphe schématique, une suite donne toujours une réplique. Tri du 2026-12-23."]
 
 [[entry]]
 id = 2
@@ -23,6 +24,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "12-2-comparer-deux-nœuds-dialogue-côte-à-côte-fr110"
+notes = ["Constat du tri (2026-12-23) : en partie livrée : options d'une même réplique côte à côte (20.11) et diff des versions d'une réplique (20.17). Reste : comparer deux répliques quelconques."]
 
 [[entry]]
 id = 3
@@ -35,3 +37,4 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "12-3-accéder-raccourcis-clavier-pour-actions-courantes-fr111"
+notes = ["Dropped: couverte par 20.14 (table unique generalShortcuts, aide « ? », Réglages › Raccourcis, palette). Les touches diffèrent de la liste d'origine ; Ctrl+S est exclu par C2. Tri du 2026-12-23."]

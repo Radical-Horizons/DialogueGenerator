@@ -3,7 +3,7 @@ title: Colonne de génération — trois onglets d'entrée et un tiroir de régl
 type: refactor
 ticket: story-ui-colonne-generation-onglets-tiroir
 created: '2026-08-19'
-status: in-review
+status: dropped
 baseline_revision: ba006b6444501d047f43affb8caa6ca75d837bb0
 review_loop_iteration: 0
 context:

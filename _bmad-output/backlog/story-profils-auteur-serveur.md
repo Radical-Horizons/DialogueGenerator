@@ -27,3 +27,4 @@ migrent, et le catalogue des quatre voix devient un jeu de pré-built comme pour
 ## Notes
 
 - Spec isolée v6 (spec-profils-auteur-serveur.md), migrée en story de backlog le 2026-12-16.
+- Decision: close, livrée (commit 9f16dbbf8 ; service, routes, migration locale, tests et e2e/author-profiles.spec.ts présents), puis reprise par 20.27 lot B. Tri du 2026-12-23.

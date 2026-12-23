@@ -28,3 +28,4 @@ l'onglet Brief, dont ils sont une sous-fonction.
 ## Notes
 
 - Spec isolée v6 (spec-ui-colonne-generation-onglets-tiroir.md), migrée en story de backlog le 2026-12-16.
+- Dropped: la colonne de génération a été retirée par 20.11 lot D ; ses réglages vivent dans Réglages (20.27). Tri du 2026-12-23.

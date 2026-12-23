@@ -3,7 +3,7 @@ title: Refonte UI DialogueGenerator — streaming inline + résultat restylé (2
 type: refactor
 ticket: story-refonte-ui-phases-4-8
 created: '2026-08-03'
-status: in-progress
+status: dropped
 baseline_revision: 234ce3629fb288aa6e1d8acc4cf04eb705780c4d
 review_loop_iteration: 0
 context: []

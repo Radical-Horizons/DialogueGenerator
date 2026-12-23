@@ -11,6 +11,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "13-1-monitorer-métriques-performance-système-temps-génération-latence-api-fr112"
+notes = ["Constat du tri (2026-12-23) : en partie livrée par Usage et coûts (durée moyenne, taux de succès, durée par appel, filtres période et modèle). Reste : latence API, distribution, alertes."]
 
 [[entry]]
 id = 2
@@ -23,3 +24,4 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "13-2-voir-tendances-performance-dans-le-temps-dashboard-analytics-fr113"
+notes = ["Constat du tri (2026-12-23) : seule l'évolution des coûts du mois existe. Reste : durée, latence, succès, comparaison de périodes, export."]

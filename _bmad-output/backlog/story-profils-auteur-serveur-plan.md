@@ -3,7 +3,7 @@ title: Profils d'auteur — objet serveur avec statut de visibilité
 type: refactor
 ticket: story-profils-auteur-serveur
 created: '2026-08-19'
-status: in-review
+status: done
 baseline_revision: 0bece45f44f242001d08102c203726ee910eb7f5
 review_loop_iteration: 0
 context:
