@@ -321,7 +321,8 @@ class SelectContextRequest(BaseModel):
     Attributes:
         user_instructions: Consigne de l'auteur, point de départ de l'exploration.
         hints: Fiches imposées, par type (``{"characters": ["Uresaïr"]}``) : noms, alias ou ids.
-        hints_mode: Mode d'une fiche imposée, par nom tel qu'écrit dans ``hints`` (défaut ``full``).
+        hints_mode: Mode d'une fiche imposée, par nom tel qu'écrit dans ``hints``. Défaut ``excerpt`` :
+            les champs habituels de l'extrait, plus les sections que le modèle juge utiles.
         exclude: Fiches refusées (noms, alias ou ids), jamais montrées au modèle.
         expansion_radius: Sauts de relation permis depuis une fiche.
         max_tokens_target: Taille visée du contexte ; un dépassement est tracé, jamais coupé.
@@ -331,7 +332,7 @@ class SelectContextRequest(BaseModel):
     user_instructions: str = Field(..., min_length=1, description="Consigne de l'auteur")
     hints: Dict[str, List[str]] = Field(default_factory=dict, description="Fiches imposées, par type")
     hints_mode: Dict[str, SelectionMode] = Field(
-        default_factory=dict, description="Mode d'une fiche imposée, par nom (défaut : full)"
+        default_factory=dict, description="Mode d'une fiche imposée, par nom (défaut : excerpt, complété par le modèle)"
     )
     exclude: List[str] = Field(default_factory=list, description="Fiches refusées")
     expansion_radius: int = Field(1, ge=0, le=2, description="Sauts de relation permis (0 à 2)")
@@ -469,12 +470,8 @@ class SelectionTrace(BaseModel):
         exploration_tokens: Entrée + sortie.
         duration_ms: Durée totale.
         max_tokens_target: Taille visée.
-        estimated_tokens: Taille estimée des fiches sélectionnées. Borne haute : un ``excerpt``
-            sans ``section_filters`` est compté comme une fiche entière. Exception : un ``include``
-            qui n'a que des champs sans texte à rendre compte presque rien, alors que la fiche
-            revient aux champs de son mode.
-        over_target_tokens: Dépassement de la taille visée par cette estimation (0 = aucun), avec
-            la même exception.
+        context_tokens: Taille du contexte rendu avec la sélection ; 0 tant qu'il ne l'est pas.
+        over_target_tokens: Dépassement de la taille visée par ce contexte (0 = aucun).
         fallback_reason: Cause du repli sur les seules fiches imposées ; ``None`` = pas de repli.
         fallback_detail: Précision sur le repli.
     """
@@ -488,15 +485,10 @@ class SelectionTrace(BaseModel):
     exploration_tokens: int = Field(0, description="Entrée + sortie")
     duration_ms: int = Field(0, description="Durée totale")
     max_tokens_target: int = Field(..., description="Taille visée")
-    estimated_tokens: int = Field(
-        0, description="Taille estimée des fiches sélectionnées (borne haute : un excerpt sans filtres compte entier ; "
-        "sauf un include sans texte à rendre, compté presque rien)"
-    )
-    over_target_tokens: int = Field(
-        0, description="Dépassement de la taille visée, d'après estimated_tokens, avec la même exception (0 = aucun)"
-    )
+    context_tokens: int = Field(0, description="Tokens du contexte rendu avec la sélection")
+    over_target_tokens: int = Field(0, description="Dépassement de la taille visée par ce contexte (0 = aucun)")
     fallback_reason: Optional[
-        Literal["tool_call_limit", "token_limit", "tools_unsupported", "llm_error", "no_submission"]
+        Literal["tool_call_limit", "token_limit", "time_limit", "tools_unsupported", "llm_error", "no_submission"]
     ] = Field(None, description="Cause du repli sur les fiches imposées")
     fallback_detail: Optional[str] = Field(None, description="Précision sur le repli")
 
@@ -521,7 +513,7 @@ class SelectContextResponse(ContextSelectionResult):
     """Réponse de l'API : la sélection et le contexte construit avec elle.
 
     Attributes:
-        context: Contexte structuré rendu par ``build_context_json``.
+        context: Contexte structuré (``PromptStructure``) : fiches de ``build_context_json``, puis pages système.
     """
 
     context: Dict[str, Any] = Field(..., description="Contexte structuré construit avec la sélection")

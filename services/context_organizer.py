@@ -509,6 +509,7 @@ class ContextOrganizer:
         cache_key = (
             element_type,
             str(element_data.get("Nom", "")),
+            str(element_data.get("notion_page_id") or ""),
             organization_mode,
             element_mode or "full",
             tuple(validated_fields),

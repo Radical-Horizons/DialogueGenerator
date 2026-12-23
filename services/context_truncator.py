@@ -328,6 +328,18 @@ def cap_context_text_to_budget(
     return truncator.truncate_context(text, max_tokens)
 
 
+def count_literal_tokens(text: str) -> int:
+    """Tokens d'un texte, comptés comme le reste du contexte.
+
+    Un jeton spécial écrit dans une consigne ou une fiche (``<|endoftext|>``) est du texte
+    ordinaire ; par défaut, tiktoken le refuse par une ``ValueError``.
+    """
+    truncator = get_shared_truncator()
+    if truncator.tokenizer is None:
+        return truncator.count_tokens(text)
+    return len(truncator.tokenizer.encode(text, disallowed_special=()))
+
+
 def count_tokens_in_prompt_context_element(raw_xml: str) -> int:
     """Compte les tokens du contenu interne de la première balise ``<context>`` du prompt.
 

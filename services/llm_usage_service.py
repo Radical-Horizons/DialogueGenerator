@@ -75,6 +75,7 @@ class LLMUsageService:
         fallback_reason: Optional[str] = None,
         cached_tokens: int = 0,
         cache_write_tokens: int = 0,
+        service_tier: Optional[str] = None,
     ) -> Optional[str]:
         """Enregistre un appel LLM sous un ``call_id`` unique.
 
@@ -101,6 +102,7 @@ class LLMUsageService:
             fallback_reason: Raison de l'échec du provider initial (optionnel, Story 1.16).
             cached_tokens: Part de ``prompt_tokens`` relue depuis le cache du fournisseur.
             cache_write_tokens: Part de ``prompt_tokens`` écrite dans ce cache.
+            service_tier: Palier servi par le fournisseur (``fast`` : prix majoré).
 
         Returns:
             Le ``call_id`` du record persisté, ou None si l'enregistrement a échoué.
@@ -120,6 +122,7 @@ class LLMUsageService:
                     completion_tokens=completion_tokens,
                     cached_tokens=cached_tokens,
                     cache_write_tokens=cache_write_tokens,
+                    service_tier=service_tier,
                 )
             else:
                 estimated_cost = 0.0
@@ -135,6 +138,7 @@ class LLMUsageService:
                 total_tokens=total_tokens,
                 cached_tokens=cached_tokens,
                 cache_write_tokens=cache_write_tokens,
+                service_tier=service_tier,
                 estimated_cost=estimated_cost,
                 duration_ms=duration_ms,
                 success=success,

@@ -11,7 +11,7 @@ from typing import List, Set, Tuple
 
 from api.main import app
 
-#: Contrat figé : les 29 endpoints exposés sous ``/api/v1/context``.
+#: Contrat figé : les 30 endpoints exposés sous ``/api/v1/context``.
 EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("DELETE", "/api/v1/context/rules/{rule_id}"),
     ("GET", "/api/v1/context/characters"),
@@ -39,6 +39,7 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("POST", "/api/v1/context/optimize"),
     ("POST", "/api/v1/context/precomputed-entity-tokens"),
     ("POST", "/api/v1/context/rules"),
+    ("POST", "/api/v1/context/select-context"),
     ("POST", "/api/v1/context/suggestions"),
     ("PUT", "/api/v1/context/rules/by-dialogue-type/{dialogue_type}"),
     ("PUT", "/api/v1/context/rules/{rule_id}"),

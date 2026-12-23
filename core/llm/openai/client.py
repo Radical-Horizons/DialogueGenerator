@@ -1,5 +1,6 @@
 """Client OpenAI refactorisé utilisant Responses API uniquement."""
 
+import asyncio
 import inspect
 import json
 import logging
@@ -23,6 +24,7 @@ from core.llm.openai.usage_tracker import OpenAIUsageTracker
 from core.llm.openai.stream_parser import OpenAIStreamParser, StreamChunk, StreamEventType
 from core.llm.tool_calling import ToolCall, ToolTurn, ToolTurnError, ToolTurnUsage
 from constants import ModelNames
+from services.context_truncator import count_literal_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -540,8 +542,11 @@ class OpenAIClient(ILLMClient):
         tool_choice: str = "auto",
         max_output_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        service_tier: Optional[str] = None,
     ) -> ToolTurn:
         """Un tour d'appels d'outils par la Responses API (contrat : ``ILLMClient.run_tool_turn``).
+
+        Un tour annulé en vol est inscrit à l'usage avec son entrée estimée : elle est facturée.
 
         Raises:
             APIError: Erreur de l'API, après les tentatives habituelles.
@@ -562,6 +567,8 @@ class OpenAIClient(ILLMClient):
         )
         if reasoning:
             params["reasoning"] = reasoning
+        if service_tier:
+            params["service_tier"] = service_tier
 
         start_time = time.time()
         usage = {
@@ -574,6 +581,9 @@ class OpenAIClient(ILLMClient):
         try:
             response = await self._make_api_call_with_protection(params)
             usage = OpenAIUsageTracker.extract_usage_metrics(response)
+            if service_tier:
+                # Un appel rétrogradé par le fournisseur est servi, et facturé, en ``default``.
+                service_tier = response.service_tier or service_tier
             turn_usage = ToolTurnUsage(
                 prompt_tokens=usage["prompt_tokens"],
                 completion_tokens=usage["completion_tokens"],
@@ -602,6 +612,11 @@ class OpenAIClient(ILLMClient):
                 text=response.output_text,
                 usage=turn_usage,
             )
+        except asyncio.CancelledError:
+            sent = json.dumps([tools, _without_encrypted(input_items)], ensure_ascii=False)
+            usage["prompt_tokens"] = usage["total_tokens"] = count_literal_tokens(instructions + sent)
+            error_message = "Tour interrompu avant la réponse : entrée estimée, sortie inconnue."
+            raise
         except Exception as exc:
             error_message = str(exc)
             logger.error("Tour d'outils en échec (%s) : %s", self.model_name, exc)
@@ -615,6 +630,7 @@ class OpenAIClient(ILLMClient):
                 duration_ms=int((time.time() - start_time) * 1000),
                 success=success,
                 error_message=error_message,
+                service_tier=service_tier,
             )
 
     def _track_tool_turn(
@@ -627,6 +643,7 @@ class OpenAIClient(ILLMClient):
         duration_ms: int,
         success: bool,
         error_message: Optional[str],
+        service_tier: Optional[str],
     ) -> None:
         """Enregistre un tour d'outils dans l'usage, raisonnement chiffré retiré (illisible, lourd)."""
         if not self.usage_service:
@@ -644,6 +661,7 @@ class OpenAIClient(ILLMClient):
                     instructions, json.dumps(_without_encrypted(input_items), ensure_ascii=False)
                 ),
                 response=json.dumps(_without_encrypted(output_items), ensure_ascii=False),
+                service_tier=service_tier,
                 **usage,
             )
             self.last_usage_prompt_tokens = usage["prompt_tokens"] if success else 0
@@ -655,6 +673,7 @@ class OpenAIClient(ILLMClient):
                     completion_tokens=usage["completion_tokens"],
                     cached_tokens=usage["cached_tokens"],
                     cache_write_tokens=usage["cache_write_tokens"],
+                    service_tier=service_tier,
                 )
                 if success
                 else 0.0

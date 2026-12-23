@@ -99,6 +99,7 @@ class LLMPricingService:
         completion_tokens: int,
         cached_tokens: int = 0,
         cache_write_tokens: int = 0,
+        service_tier: Optional[str] = None,
     ) -> float:
         """Calcule le coût estimé d'un appel LLM.
 
@@ -108,6 +109,7 @@ class LLMPricingService:
             completion_tokens: Nombre de tokens dans la réponse (output).
             cached_tokens: Part de ``prompt_tokens`` relue depuis le cache.
             cache_write_tokens: Part de ``prompt_tokens`` écrite en cache.
+            service_tier: Palier servi ; ``fast`` applique ``fast_rate`` à tous les prix du modèle.
 
         Returns:
             Coût estimé en USD. Retourne 0.0 si le modèle n'est pas trouvé.
@@ -146,6 +148,8 @@ class LLMPricingService:
         output_cost = (completion_tokens / 1_000_000) * output_price_per_1M
         
         total_cost = input_cost + output_cost
+        if service_tier == "fast":
+            total_cost *= pricing.get("fast_rate", 1.0)
         
         logger.debug(
             f"Calcul coût pour {model_name}: "

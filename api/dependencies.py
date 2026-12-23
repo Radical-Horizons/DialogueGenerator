@@ -3,12 +3,13 @@
 Toutes les dépendances utilisent maintenant ServiceContainer depuis app.state.
 Les singletons globaux ont été supprimés pour unifier le système d'injection.
 """
+import asyncio
 import logging
 import os
 import sys
 import json
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, AsyncIterator, Optional
 
 from fastapi import Depends, HTTPException, status
 from starlette.requests import Request
@@ -66,6 +67,8 @@ from services.ai_conversation_service import AIConversationService
 from services.dialogue_index_service import DialogueIndexService
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
+from services.gdd_system_pages import GddSystemPagesReader
+from services.rlm_context_selector import RLMContextSelector, create_selection_client
 from constants import FilePaths, Defaults
 
 logger = logging.getLogger(__name__)
@@ -418,6 +421,35 @@ def create_llm_usage_service() -> LLMUsageService:
 def get_llm_usage_service(request: Request) -> LLMUsageService:
     """Retourne le service de tracking d'utilisation LLM (singleton du ``ServiceContainer``)."""
     return get_service_container(request).get_llm_usage_service()
+
+
+def get_gdd_system_pages(request: Request) -> GddSystemPagesReader:
+    """Retourne le lecteur unique des pages système du GDD."""
+    return get_service_container(request).get_gdd_system_pages()
+
+
+async def get_rlm_context_selector(
+    request: Request,
+    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
+    system_pages: Annotated[GddSystemPagesReader, Depends(get_gdd_system_pages)],
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+) -> AsyncIterator[RLMContextSelector]:
+    """Sélecteur de contexte d'une requête, sur le modèle économique ; son client est fermé à la fin.
+
+    Le dépôt de fiches est lu à chaque requête : le ``ContextBuilder`` le remplace quand le GDD est
+    rechargé.
+    """
+    repository = context_builder._element_repository
+    if repository is None:
+        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+    client = await asyncio.to_thread(
+        create_selection_client, config_service, usage_service, getattr(request.state, "request_id", None)
+    )
+    try:
+        yield RLMContextSelector(repository, client, system_pages)
+    finally:
+        await client.close()
 
 
 def get_export_log_service(request: Request) -> ExportLogService:

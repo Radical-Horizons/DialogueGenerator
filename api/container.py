@@ -61,6 +61,7 @@ from services.ai_conversation_subjects import (
     UiHelpSubjectResolver,
     gdd_fiches_reader,
 )
+from services.gdd_system_pages import GddSystemPagesReader
 from services.help_guides import default_guides_dir
 from services.cost_governance_service import CostGovernanceService
 from services.dialogue_index_service import DialogueIndexService
@@ -130,6 +131,8 @@ class ServiceContainer:
         self._gdd_notion_sync_service: Optional["GddNotionSyncService"] = None
         self._dialogue_preview_service: Optional["DialoguePreviewService"] = None
         self._global_relation_index: Optional[Dict[str, str]] = None
+        self._gdd_system_pages: Optional[GddSystemPagesReader] = None
+        self._gdd_system_pages_lock = threading.Lock()
         self._database_connection: Optional[DatabaseConnection] = database_connection
         self._user_repository: Optional[UserRepository] = None
         self._user_settings_repository: Optional[UserSettingsRepository] = None
@@ -566,6 +569,17 @@ class ServiceContainer:
         if ccs is not None:
             ccs._relation_index = self.get_global_relation_index()
 
+    def get_gdd_system_pages(self) -> GddSystemPagesReader:
+        """Retourne le lecteur des pages système du GDD (flags, règles, systèmes de jeu).
+
+        Un seul pour tout le processus : un second relirait les pages, et l'index de la sélection
+        de contexte (4 à 8 s) serait reconstruit à chaque changement de lecteur.
+        """
+        with self._gdd_system_pages_lock:
+            if self._gdd_system_pages is None:
+                self._gdd_system_pages = GddSystemPagesReader(self._resolve_gdd_categories_path())
+            return self._gdd_system_pages
+
     def get_vocabulary_service(self) -> VocabularyService:
         """Retourne le service de vocabulaire.
         
@@ -960,6 +974,7 @@ class ServiceContainer:
         self._cd_rules_service = None
         self._gdd_notion_sync_service = None
         self._dialogue_preview_service = None
+        self._gdd_system_pages = None
         self.close()
         self._database_initialization_failed = False
         logger.info("ServiceContainer réinitialisé (reload détecté).")
