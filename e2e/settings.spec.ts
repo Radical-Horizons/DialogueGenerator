@@ -81,7 +81,8 @@ test.describe('Réglages (story 20.27)', () => {
     await expect(page.getByTestId('settings-nav-modeles-sub')).toHaveText(next.label.toUpperCase())
 
     await page.getByRole('link', { name: '‹ Toutes les scènes' }).click()
-    await expect(page).toHaveURL(/\/scene$/)
+    // L'enveloppe complète l'adresse de l'Accueil avec la vue par défaut (`SceneShell`).
+    await expect(page).toHaveURL(/\/scene(\?vue=graphe)?$/)
     await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
     await expect(page.getByTestId('scene-model-button')).toContainText(next.label.toUpperCase(), {
       timeout: E2E_MS.graphLoad,
