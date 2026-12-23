@@ -395,7 +395,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`
   summary: Le journal IndexedDB du graphe (ADR-006) n'est relu par aucun code de production ; chaque modification y lit puis réécrit tout le graphe.
   evidence: `readDocument` de `frontend/src/utils/graphJournal.ts` n'est appelé que par son test ; au profil de 20.2, ces écritures pesaient 28 à 50 ms de fil principal par modification à 500 répliques (hors prototype, inchangé).
-  status: planifié — story 20.28 (reprise du journal après plantage), ajoutée le 2026-12-03
+  status: done (tri du 2026-12-23) — story 20.28 : `readJournalEntry` est relu à l'ouverture (`JournalRecoveryBanner`).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-preuve-de-performance-cartes-360-px-flux-lr-plan.md`
   summary: (non vérifié) Le harnais de perf échoue par intermittence à l'ouverture du premier passage (« Graphe non affiché en 90 s »).
@@ -453,6 +453,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-fiche-de-scene-dans-le-document-plan.md`
   summary: Un dialogue supprimé depuis le graphe (bibliothèque ou fiche) reste sélectionné dans la section Éditer, qui affiche alors une erreur de lecture.
   evidence: Seul `useDialogueLoader` écoute `dialogueDeleted` ; `selectedDialogue` de `Dashboard.tsx` n'est pas vidé. Antérieur au lot C pour la suppression par la bibliothèque.
+  status: sans objet par défaut (tri du 2026-12-23) — la section Éditer n'existe plus que derrière le réglage « Ancien éditeur » (20.15).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-fiche-de-scene-dans-le-document-plan.md`
   summary: Sur un 409, le graphe remplace les flags du serveur par les siens même quand l'auteur ne les a pas touchés ici.
@@ -509,7 +510,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-indicateur-de-synchronisation-et-annonce-plan.md`
   summary: Le journal IndexedDB du graphe n'est jamais relu : une saisie non acquittée ne survit pas à un plantage ou à une fermeture du navigateur hors ligne.
   evidence: `uiSlice` écrit `setPending` à chaque modification, mais `readDocument` (`utils/graphJournal.ts`) n'a aucun appelant. « HORS LIGNE — MODIFICATIONS GARDÉES » (18.8) n'est vrai que tant que l'onglet reste ouvert. À faire : au chargement, comparer `pending.seq` à la révision serveur et proposer la reprise, jamais en silence.
-  status: planifié — story 20.28 (reprise du journal après plantage), ajoutée le 2026-12-03
+  status: done (tri du 2026-12-23) — story 20.28, puis 20.27 lot B (`store/graphJournalWriter.ts`).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-indicateur-de-synchronisation-et-annonce-plan.md`
   summary: `SceneFlagsWindow` garde son propre affichage d'état d'enregistrement (« Non enregistré », « En attente », `role="status"` relu à chaque rafale), différent de l'indicateur unique de 18.8.
@@ -535,6 +536,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-enveloppe-en-tete-classeur-barre-de-vue-barre-d-plan.md`
   summary: Le tiroir du classeur (< 1024 px) est `aria-modal` mais le reste de l'enveloppe n'est pas `inert` : le curseur virtuel d'un lecteur d'écran peut en sortir (seul TAB est piégé).
   evidence: relevé en revue du lot D de 20.5 ; à traiter avec les tiroirs de 380 px (20.25), qui ont le même besoin.
+  status: done (tri du 2026-12-23) — `SceneBinderDrawer` rend le reste de l'enveloppe `inert` par `useModalDrawer`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reprise-du-journal-apres-plantage-plan.md`
   summary: Le journal local de reprise n'est pas lié à l'utilisateur ; sur un poste partagé, un autre compte peut se voir proposer la saisie non enregistrée du précédent.
@@ -543,6 +545,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reprise-du-journal-apres-plantage-plan.md`
   summary: ADR-006 décrit encore l'ancien journal snapshot/pending écrit à chaque frappe.
   evidence: Revue 20.28 — le journal est désormais une entrée par enregistrement, relue à l'ouverture ; les saisies entre deux tentatives d'autosave hors ligne (jusqu'à 3 s) ne sont pas journalisées.
+  status: done (tri du 2026-12-23) — note d'état ajoutée à l'ADR-006.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: Le tiroir Contexte dit « AUTO : tout passe tel quel » alors qu'AUTO plafonne le contexte à 40 000 tokens et que 80 000 et 150 000 en laissent passer davantage.
@@ -583,6 +586,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: `.claude/agents/playwright-e2e-specialist.md` nomme encore `gotoGraphEditorAndWaitForDocument` et la page autonome `/graph-editor`, retirés par 20.7 lot B.
   evidence: lignes 48 et 55 ; le helper est devenu `gotoSceneGraphAndWaitForDocument` et `/graph-editor(/:id)` redirige vers la scène.
+  status: done (tri du 2026-12-23) — fiche de l'agent corrigée.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: L'aide de gestes de la barre d'état (« CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE », texte de la maquette choisi par l'auteur) annonce l'écriture dans la carte et la touche L avant 18.5b et 20.9 : ces deux stories doivent la vérifier.
@@ -605,6 +609,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: Dans la section Graphe de `/` (`DialogueNode`, haut → bas), la réplique — et depuis 18.6 le texte des réponses — ne s'écrit plus nulle part sur place : le panneau les montre en lecture seule et renvoie par « Écrire dans la scène ».
   evidence: voulu par A14 (un seul écrivain du texte) et par le périmètre « Never : `DialogueNode` » de 18.5b ; `e2e/graph-authoring-journey.spec.ts` écrit désormais les répliques et les réponses dans les cartes de la scène. À trancher avec le retrait de la section Graphe de `/` (20.15).
+  status: sans objet par défaut (tri du 2026-12-23) — section Graphe de `/` derrière « Ancien éditeur » (20.15).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: En scène, une demande d'édition (« Éditer » du menu de la carte, « Nouveau nœud ») sur un nœud sans champ in-situ (nœud de test, carte hors palier « écrire » ou hors du rendu) reste en attente jusqu'à ce que la carte soit affichée au palier « écrire », sans retour visible.
@@ -621,10 +626,12 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: Le lien « Écrire dans la scène » ouvre le Script sur le chemin enregistré, pas sur la réplique du nœud sélectionné : l'auteur doit la retrouver, et aucune demande d'édition n'est posée.
   evidence: `WriteInSceneLink` construit `/scene?scene=<id>&vue=script` sans nœud (contrat de la spec 18.5b ; reste vrai pour le lien de chaque réponse, 18.6). Il faudrait un paramètre de nœud dans `sceneRoute.ts`, qui ferait défiler le Script jusqu'au bloc (chemin le plus court, `shortestScriptPaths`) et poserait `requestNodeEdit`.
+  status: sans objet par défaut (tri du 2026-12-23) — `WriteInSceneLink` ne s'affiche que dans l'ancien éditeur (20.15).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: La mesure `legacyInspectorOpens` (critère de retrait de l'inspecteur, 20.15) change de sens à partir de 18.5b : en scène, « Éditer » et « Nouveau nœud » sur une réplique n'ouvrent plus l'inspecteur et ne comptent donc plus.
   evidence: `GraphEditor.openNodeEditor` n'est plus appelé pour un nœud de dialogue en scène. Les comptes d'avant et d'après 18.5b ne sont pas comparables : 20.15 doit dater sa fenêtre de mesure après cette story.
+  status: sans objet (tri du 2026-12-23) — `legacyInspectorOpens` retiré par 20.15.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-18-6a-texte-des-reponses-dans-la-carte-et-le-bloc.md`
   summary: `edgeSlice.updateChoiceEdgeLabel` (étiquette d'arête, section Graphe de `/`) écrit `choices[].text` sans mettre à jour la `line` de la barre de test ni `data.choiceText` des arêtes, contrairement à `updateChoiceText`.
@@ -650,6 +657,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-plan.md`
   summary: (préexistant) Le formulaire de `NodeEditorPanel` ne se recale pas quand un undo ou une régénération change un champ de réponse qu'il écrit encore (`influenceDelta` et voisins) ; changer de nœud peut réécrire l'ancienne valeur.
   evidence: relevé en revue de 18.7, à la lecture, non reproduit. `textFingerprintFromNodeData` et `connectionFingerprintFromNodeData` n'ont jamais couvert ces champs. À prouver par un test « influence tapée, flush, undo, changement de nœud ».
+  status: sans objet par défaut (tri du 2026-12-23) — `NodeEditorPanel` ne se monte que derrière « Ancien éditeur » (20.15).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-editer-le-speaker-et-le-titre-dans-le-noeud-fr125-plan.md`
   summary: ESPACE n'ouvre aucun champ d'écriture de la scène (réplique, réponse, locuteur, titre), dont la lecture a pourtant `role="button"` ; seuls ENTRÉE et F2 l'ouvrent.
@@ -713,6 +721,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-clavier-pattern-composite-focus-visible-curseur-a-plan.md`
   summary: `e2e/scene-keyboard.spec.ts` ne tourne dans aucune CI : c’est la seule preuve en vrai navigateur du focus d’une carte hors champ et de l’entrée au TAB natif.
   evidence: `ci.yml` ne lance que `test:e2e:auth` et `test:e2e:pwa` ; la spec n’a pas de tag `@smoke`. L’étiqueter `@smoke` ou l’ajouter à un job e2e scène suffirait.
+  status: done (tri du 2026-12-23) — job `e2e-scene` de `ci.yml`, `npm run test:e2e:scene`.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-clavier-pattern-composite-focus-visible-curseur-a-plan.md`
   summary: Le paragraphe « Clavier de la scène » de `CLAUDE.md` a encore grossi avec le lot B ; à déplacer dans `.claude/rules/graph_editor.md` avec une ligne de renvoi.
   evidence: `CLAUDE.md` est chargé à chaque session ; entrée déjà ouverte plus haut dans ce fichier pour le lot A.
@@ -736,7 +745,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-etats-transverses-plan.md`
   summary: Le budget atteint n'est dit en place que dans le panneau de génération du graphe ; la page « Générer » (`useGenerationHandlers.ts:155`), les lots, la régénération et l'expand-tree gardent le toast générique sur un 429 `QUOTA_EXCEEDED`.
   evidence: revue de 20.10 (blind hunter) — `toast(budgetCheck.message || 'Budget dépassé', 'error')` dans `useGenerationHandlers.ts`, aucune voie hors `AIGenerationPanel` ne lit `isQuotaExceededError`.
-  status: en partie sans objet (20.11 lot D) — page Générer et panneau retirés ; l'emplacement à écrire dit le budget atteint en place (`BudgetReachedNotice`, `write-slot-blocked`, groupe des 4 issues compris). Restent les lots (20.12) et l'expand-tree, sans appelant front.
+  status: done (tri du 2026-12-23) — le tiroir Lot dit le budget atteint en place (`BudgetReachedNotice`) ; l'expand-tree n'a pas d'appelant front.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-etats-transverses-plan.md`
   summary: Les toasts de repli du panneau de génération (budget illisible, relecture du budget en échec après un 429) n'ont pas de test ; retirer le `toast` laisserait « Générer » muet.
   evidence: revue de 20.10 (verification gap) — aucun test de `AIGenerationPanel*.test.tsx` ne fait rejeter `getBudget` ; un `it` dans `AIGenerationPanel.budget.test.tsx` suffit.
@@ -823,6 +832,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "`NodeEditorPanel` et `ChoiceEditor` (section Graphe de `/`, inspecteur) appellent encore `generateFromNode` sur l'ancienne route non diffusée `POST /graph/generate-node`, sans emplacement ni brouillon en direct."
   evidence: "gardé exprès jusqu'à 20.15 (spec, « Never ») ; `e2e/graph-node-generation.spec.ts` mocke cette route pour l'AC#2."
+  status: sans objet par défaut (tri du 2026-12-23) — `NodeEditorPanel` et `ChoiceEditor` derrière « Ancien éditeur » (20.15).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "Restes du retrait : `utils/chunkCoalescer.ts` n'a plus d'importeur (la règle `ui_redesign_2026.md` le cite encore comme motif pour les flux SSE) ; `generationStore` garde des champs de la page (`gameRules`, `systemPromptOverride`, `maxChoices`, `maxCompletionTokens`…) que seul l'inventaire des réglages surveille ; dans Profils, `PrebuiltTemplateModal` n'est plus atteignable (`setViewingPrebuilt` jamais posé, `onPrebuiltLoaded` jamais passé)."
@@ -831,14 +841,17 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "La reprise des jobs au rechargement (sessionStorage `dialogueGenerator.writeSlotJobs.v1`) suppose que le `sse_token` du `stream_url` gardé n'a pas expiré (`SSE_TOKEN_EXPIRE_MINUTES`) ; un jeton périmé ferme le flux avant tout message, et le job est alors oublié sans bruit alors qu'il tourne peut-être encore côté serveur (son résultat ne sera pas posé)."
   evidence: "low (un job dure moins d'une minute) ; piste : redemander un jeton (`GET …/jobs/{id}` côté graphe) avant de rouvrir un flux repris."
+  status: done (tri du 2026-12-23) — story 20.29 : un flux coupé garde le job ; « Réessayer » rouvre le flux et ne relance que si le serveur répond `not_found`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "Le harnais pointe encore vers des fichiers retirés en 20.11 lot D : `.claude/skills/llm-model-update/SKILL.md:102` et `references/touchpoints.md:34,36` (`GenerationPanel.tsx`, `AIGenerationPanel.tsx`), `.claude/rules/ui_redesign_2026.md` (« cf. `GenerationPanel` », et 2c barré comme retiré alors que le mode écriture CTRL+\\ vit toujours dans les sections Éditer et Graphe)."
   evidence: "fichiers de contexte agent : reportés par la règle de revue ; vérifié par recherche le 2026-12-16."
+  status: done (tri du 2026-12-23) — skill `llm-model-update` et règle `ui_redesign_2026.md` corrigés.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "`CLAUDE.md` (« Retrait de la page Générer ») dit d'un job repris « introuvable ou fermé avant tout message : oublié sans bruit » ; le code et la spec oublient aussi un job repris qui finit en `error` ou `cancelled` après un brouillon (« fini sans résultat »)."
   evidence: "`writeSlotStore.ts`, `follow` : `forgetResumed` sans condition sur `received` dans les branches `cancelled` / `error` ; spec ligne 35. Aligner le texte de `CLAUDE.md`."
+  status: sans objet (tri du 2026-12-23) — story 20.29 : un texte partiel payé est gardé, et `CLAUDE.md` décrit ce comportement.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "(non vérifié, medium si vrai) Le garde « copie périmée » de l'ancien `continuationRequest` (`resetGraph()` quand Éditer venait d'écrire le dialogue chargé) n'a pas de remplaçant : `openContinuationInScene` ne fait que `requestPendingSlot` puis naviguer, et `useDialogueLoader` saute le rechargement d'un dialogue déjà chargé."

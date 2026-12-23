@@ -206,7 +206,7 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     await expect(reloaded.getByTestId('dialogue-choice-read')).toHaveText(['Belle. Très belle.', 'Et la garde ?'])
   })
 
-  test('pas de piège : TAB sur « + Réponse » va à la carte suivante ; MAJ+TAB avant le locuteur revient à la carte', async ({ page, request }, testInfo) => {
+  test('pas de piège : TAB après « + Réponse » et « Pourquoi ? » va à la carte suivante ; MAJ+TAB avant le locuteur revient à la carte', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id)
     await viewCardAt(page, 'START', 0.8)
@@ -223,6 +223,9 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     await expect(card(page, 'START').getByRole('textbox', { name: 'Réplique de Forgeron' })).toBeFocused()
     await card(page, 'START').getByTestId('text-card-add-choice').focus()
     await expect(card(page, 'START').getByTestId('text-card-add-choice')).toBeFocused()
+    // Dernier arrêt de la carte : « Pourquoi ? » (story 20.21).
+    await page.keyboard.press('Tab')
+    await expect(card(page, 'START').getByRole('button', { name: /^Pourquoi/ })).toBeFocused()
     await page.keyboard.press('Tab')
     // Lot B : la carte qui suit dans l'ordre du flux (rang 1, la plus haute), pas celle du DOM.
     await expect.poll(() => focusedNodeId(page)).toBe('node-a')

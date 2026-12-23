@@ -45,14 +45,14 @@ Ne **jamais** affirmer vert sans **sortie de commande** réelle.
 
 - `playwright.config.ts` — `webServer`, `VITE_API_BASE_URL`, `DISABLE_AUTH`, workers.
 - `e2e/timeouts.ts` — `E2E_MS` / `E2E_TEST_TIMEOUT_MS` : durées d’attente centralisées (éviter les littéraux éparpillés).
-- `e2e/helpers.ts` — `uniqueE2EDocumentId`, `matchDocumentJsonGetResponse`, `openDashboardGraphTabAndSelectDocument`, `gotoGraphEditorAndWaitForDocument`.
+- `e2e/helpers.ts` — `uniqueE2EDocumentId`, `matchDocumentJsonGetResponse`, `openDashboardGraphTabAndSelectDocument`, `gotoSceneGraphAndWaitForDocument`.
 - `e2e/trigger-graph-save.ts` — `window.__graphViewStoreE2E` (dev uniquement).
 - `docs/troubleshooting/e2e-llm.md` — `@e2e-llm`, clé, budget.
 
 ## Règles métier courantes
 
 - **Proxy Vite** : en E2E, le front doit rester aligné API (voir commentaires dans `playwright.config.ts`).
-- **Standalone `/graph-editor`** vs **Dashboard** : le panneau `NodeEditorPanel` vit sous le Dashboard ; les specs qui éditent des champs détail passent par `openDashboardGraphTabAndSelectDocument` quand c’est requis.
+- **Scène** vs **ancien éditeur** : `/graph-editor(/:id)` n'est qu'une redirection vers `/scene` ; `NodeEditorPanel` et la section Graphe de `/` demandent `enableLegacyEditor(page)` avant la navigation, et les specs qui éditent des champs détail passent par `openDashboardGraphTabAndSelectDocument` quand c’est requis.
 - **Sauvegarde** : si `triggerSave` timeoute, vérifier flush `NodeEditorPanel` / onglet « Édition de nœud » monté, et les filtres `waitForResponse` (PUT document vs graph/save).
 - **Mocks `page.route`** : pattern doit matcher les URLs réelles (proxy `/api/...` vs direct).
 - **`@e2e-llm`** : skip explicite sans clé / budget ; pas d’attente 6 min sur un toast si l’environnement ne peut pas générer.

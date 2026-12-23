@@ -96,9 +96,9 @@ Proposés, à exécuter par la boucle de développement normale.
 | A2 | Story « aucun texte payé perdu » : F2 à F9, un test par scénario | Amelia |
 | A3 | Corriger l'historique après « SUITE » et compléter les attendus partagés (F13, F19) — **corrigé le 2026-12-23** | Amelia |
 | A4 | Droits d'édition, notes d'intention du lot, renommage des options (F10, F12, F14) — **corrigé le 2026-12-23** | Amelia |
-| A5 | Parcours de la scène en CI, trois tests remis à jour, port configurable (F21, F22, F24) | Amelia |
-| A6 | Un parcours de lot sur le vrai serveur avec le modèle factice (F23) | Amelia |
-| A7 | Mettre R2 à jour, trancher R16, trier `deferred-work.md` (F20, F25, F26) | Sofia, avec Marc |
+| A5 | Parcours de la scène en CI, trois tests remis à jour, port configurable (F21, F22, F24) — **fait le 2026-12-23** | Amelia |
+| A6 | Un parcours de lot sur le vrai serveur avec le modèle factice (F23) — **fait** (`e2e/scene-paid-text.spec.ts`, joué par la CI) | Amelia |
+| A7 | Mettre R2 à jour, trancher R16, trier `deferred-work.md` (F20, F25, F26) — **R2 et tri faits le 2026-12-23** ; R16 reste à trancher | Sofia, avec Marc |
 
 **Leçon de processus :** quand une donnée traverse front et serveur, au moins un test doit parcourir les deux sans client factice. F1 est né dans un correctif de revue et tous les tests sont restés verts.
 

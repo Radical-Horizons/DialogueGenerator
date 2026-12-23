@@ -99,7 +99,7 @@ Si `temperature_supported` est inconnu ou douteux → **ne pas envoyer** tant qu
 | `core/llm/openai/parameter_builder.py` | gates temperature / top_p / effort |
 | `api/schemas/dialogue.py` | whitelist Unity + Literal effort |
 | `api/schemas/graph.py` | expand-tree (slug cheap imposé) |
-| `frontend/.../GenerationPanel.tsx` | options effort ; pas d'hypothèses mini/nano périmées |
+| `frontend/src/components/scene/shell/SceneContextDrawer.tsx` | options effort ; pas d'hypothèses mini/nano périmées |
 | Presets `data/presets/*.json`, E2E | nouveaux slugs |
 | `.claude/rules/llm.md` | faits courants (pas toute la procédure) |
 

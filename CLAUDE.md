@@ -76,7 +76,7 @@ Grille complète : **`/test-tiers`**. Obligations agents et protocole Vitest : `
 
 - **Backend** : `npm run test:backend:smoke` (T0) · `test:backend:fast` (T2) · `test:backend:full` (T3)
 - **Agrégat T0** : `npm run test:smoke` · **T2** : `npm run test:premerge`
-- **E2E** : `npm run test:e2e:smoke` (fumée) · `npm run test:e2e:verify` (complet) · `npm run test:e2e:pwa` (PWA, non inclus dans verify)
+- **E2E** : `npm run test:e2e:smoke` (fumée) · `npm run test:e2e:verify` (complet) · `npm run test:e2e:pwa` (PWA, non inclus dans verify) · `npm run test:e2e:scene` (scène, vrai serveur au modèle factice, ports 4343/3300 ; joué par la CI en trois parts)
 - **Lint frontend** : `npm --prefix frontend run lint` — baseline **zéro erreur**
 - **Typecheck frontend** : `npm --prefix frontend run typecheck` (`tsc --noEmit`) — baseline **zéro erreur**, tests inclus. Ni `vite build` (esbuild, transpile seul) ni Vitest ne vérifient les types : c'est le seul garde-fou. Même job CI que l'ESLint.
 

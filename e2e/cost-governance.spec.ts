@@ -24,7 +24,7 @@ import {
 import { mockWriteSlotJobs } from './helpers/writeSlotJob'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
-const API_BASE = 'http://127.0.0.1:4243'
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 
 /** Tests API purs : pas de beforeEach UI (évite de saturer le timeout et de disposer le request context). */
 test.describe('Cost Governance — API', () => {
