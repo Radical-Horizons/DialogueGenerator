@@ -11,7 +11,7 @@ context:
   - docs/design/refonte-scene/Etats.dc.html
   - docs/architecture/refonte-scene-architecture.md
 after: []
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -95,7 +95,7 @@ Verify: dans une scène, interrompre un lot, supprimer une réponse, reprendre, 
 ## Notes
 
 - Decision (2026-12-23) : story ajoutée après la rétrospective de l'epic 20, à la demande de l'auteur.
-- Assumption: une suite déjà en génération est exclue du lot, plutôt que de bloquer le lancement du lot.
-- Assumption: pendant un lot, une suite qu'il doit encore écrire refuse une génération isolée ; l'auteur peut toujours y taper sa réplique.
-- Assumption: un texte sans place reste visible jusqu'à ce que l'auteur l'écarte, au lieu d'être supprimé.
+- Decision (2026-12-23, l'auteur) : une suite déjà en génération est exclue du lot, plutôt que de bloquer le lancement du lot.
+- Decision (2026-12-23, l'auteur) : pendant un lot, une suite qu'il doit encore écrire refuse une génération isolée ; l'auteur peut toujours y taper sa réplique.
+- Decision (2026-12-23, l'auteur) : un texte sans place reste visible jusqu'à ce que l'auteur l'écarte, au lieu d'être supprimé.
 - Le fichier du front qui porte ces générations approche 2 000 lignes et concentre la plupart de ces pertes (F17). Le plan dit s'il le découpe d'abord.
