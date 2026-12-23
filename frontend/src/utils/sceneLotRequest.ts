@@ -75,6 +75,8 @@ export async function buildSceneBatchCommonBody(firstParentId: string | null): P
 /**
  * Nœuds envoyés au lot par emplacement : ceux du lot de la sélection, plus ce qui décide qu'un
  * emplacement est ouvert ou atteint (`nextNode`, fin voulue), que `services/scene_slots.py` lit.
+ * `choiceId` aussi : le serveur en tire la `choice_key` qui retrouve la réponse à l'arrivée ; sans lui,
+ * aucun résultat payé ne se pose.
  */
 export function serializeSceneLotNodes(nodes: Node[]): GenerateNodeRequest['dialogue_nodes'] {
   const byId = new Map(nodes.map((node) => [node.id, node]))
@@ -84,9 +86,14 @@ export function serializeSceneLotNodes(nodes: Node[]): GenerateNodeRequest['dial
     return {
       ...snapshot,
       ...(typeof data.nextNode === 'string' && data.nextNode ? { nextNode: data.nextNode } : {}),
-      choices: snapshot.choices.map((choice, index) =>
-        rawChoices[index]?.intendedEnd === true ? { ...choice, intendedEnd: true } : choice,
-      ),
+      choices: snapshot.choices.map((choice, index) => {
+        const raw = rawChoices[index]
+        return {
+          ...choice,
+          ...(typeof raw?.choiceId === 'string' ? { choiceId: raw.choiceId } : {}),
+          ...(raw?.intendedEnd === true ? { intendedEnd: true } : {}),
+        }
+      }),
     }
   })
 }
