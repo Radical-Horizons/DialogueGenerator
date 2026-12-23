@@ -47,6 +47,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "15-4-toggle-auto-selection-ui-affichage-justifications"
+notes = ["Constat du tri (2026-12-23) : critères périmés : l'écran de génération et son panneau de droite ont été retirés (20.11 lot D). À réécrire pour le tiroir Contexte de la scène avant de construire."]
 
 [[entry]]
 id = 5
@@ -59,6 +60,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "15-5-mode-override-lock"
+notes = ["Constat du tri (2026-12-23) : dépend de 15.4 : à réécrire avec elle pour le tiroir Contexte."]
 
 [[entry]]
 id = 6

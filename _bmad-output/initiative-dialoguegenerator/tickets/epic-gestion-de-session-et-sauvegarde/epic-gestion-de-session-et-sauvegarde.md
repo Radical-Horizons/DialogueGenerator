@@ -59,3 +59,4 @@ Les utilisateurs peuvent compter sur un travail persisté en continu et récupé
 ## Notes
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
+- Decision: 2026-12-23 — tri du backlog : 10.1 et 10.4 couvertes par l'epic 20, 10.2 écartée ; R3 (Ctrl+S) sort du périmètre car contraire à C2, et R5 se lit sans avertissement au départ. Restent 10.3, 10.5, 10.6.

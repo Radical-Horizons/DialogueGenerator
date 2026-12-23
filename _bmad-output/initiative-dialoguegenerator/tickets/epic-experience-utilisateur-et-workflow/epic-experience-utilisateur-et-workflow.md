@@ -47,3 +47,4 @@ Les utilisateurs peuvent optimiser leur workflow avec preview avant génération
 ## Notes
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
+- Decision: 2026-12-23 — tri du backlog : 12.1 et 12.3 couvertes par l'epic 20 (R3 sans Ctrl+S, C2). Reste 12.2.

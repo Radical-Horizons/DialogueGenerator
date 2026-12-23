@@ -27,3 +27,4 @@ scène disparaît, et le catalogue de départ redevient unique.
 ## Notes
 
 - Spec isolée v6 (spec-templates-objet-unique-statut-visibilite.md), migrée en story de backlog le 2026-12-16.
+- Decision: close, livrée (commits 96ed59ad8, b564dbe02, 41755c2a9 ; visibilité serveur, migration des briefs et convergence présentes). Tri du 2026-12-23.

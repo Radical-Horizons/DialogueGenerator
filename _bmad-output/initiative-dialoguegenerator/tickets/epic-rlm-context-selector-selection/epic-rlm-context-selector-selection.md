@@ -41,3 +41,4 @@ La sélection manuelle de sous-sections et sous-parties de fiches GDD est cognit
 ## Notes
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
+- Decision: 2026-12-23 — tri du backlog : rien n'est construit ; 15.4 et 15.5 visent un écran retiré et sont à réécrire avant de démarrer.

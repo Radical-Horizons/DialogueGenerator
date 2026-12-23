@@ -11,6 +11,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "14-1-naviguer-éditeur-graphe-avec-clavier-tab-arrow-keys-enter-escape-fr114"
+notes = ["Dropped: couverte par 18.9 (TAB / MAJ+TAB dans l'ordre du flux avec carte amenée en vue, ENTRÉE écrit, ÉCHAP sort) et 20.14. Écarts : TAB sort du graphe au lieu de boucler ; déplacer une carte aux flèches n'a pas été vérifié. Tri du 2026-12-23."]
 
 [[entry]]
 id = 2
@@ -23,6 +24,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "14-2-afficher-indicateurs-focus-visibles-pour-navigation-clavier-fr115"
+notes = ["Dropped: couverte par 18.9 et index.css (anneau sur boutons, liens, onglets, options, champs, cartes). Écart assumé : pas d'option « indicateurs renforcés ». Tri du 2026-12-23."]
 
 [[entry]]
 id = 3
@@ -35,6 +37,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "14-3-personnaliser-contraste-couleurs-wcag-aa-minimum-fr116"
+notes = ["Constat du tri (2026-12-23) : thème Papier et contraste AA testé livrés par 20.16. Reste : contraste élevé (AAA) et couleurs personnalisées."]
 
 [[entry]]
 id = 4
@@ -47,3 +50,4 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "14-4-supporter-lecteurs-décran-avec-aria-labels-v20-fr117"
+notes = ["Constat du tri (2026-12-23) : rôles alert / status et zones nommées présents sur une partie des écrans ; aucun audit axe ni test au lecteur d'écran."]

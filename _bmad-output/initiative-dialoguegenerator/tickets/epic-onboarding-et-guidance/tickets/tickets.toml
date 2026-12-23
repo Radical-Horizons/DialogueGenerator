@@ -23,6 +23,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "11-2-accéder-documentation-et-tutoriels-in-app-fr103"
+notes = ["Constat du tri (2026-12-23) : en partie livrée par 20.22 (page /aide, huit guides, question sourcée depuis la palette). Reste : entrée visible vers l'aide, recherche, tutoriels, FAQ."]
 
 [[entry]]
 id = 3
@@ -71,6 +72,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "11-6-activer-mode-avancé-pour-contrôle-complet-power-users-fr107"
+notes = ["Constat du tri (2026-12-23) : les réglages temperature / top_p des critères sont interdits par la règle LLM du projet ; prompt système et longueur sont déjà dans Réglages (20.27). À recadrer avant de construire."]
 
 [[entry]]
 id = 7
@@ -95,6 +97,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "11-8-détecter-automatiquement-persona-mathieu-et-activer-mode-guidé-optimisé-v10"
+notes = ["Constat du tri (2026-12-23) : recoupe 11.5 et 11.7 ; à fusionner si le mode guidé est retenu."]
 
 [[entry]]
 id = 9
@@ -107,6 +110,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "11-9-wizard-optimisé-pour-création-premier-dialogue-persona-mathieu-v10"
+notes = ["Constat du tri (2026-12-23) : recoupe 11.1 ; à fusionner si le wizard est retenu."]
 
 [[entry]]
 id = 10
@@ -119,6 +123,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "11-10-assistance-contextuelle-renforcée-pour-persona-mathieu-v10"
+notes = ["Constat du tri (2026-12-23) : recoupe 11.3 ; à fusionner si le mode guidé est retenu."]
 
 [[entry]]
 id = 11

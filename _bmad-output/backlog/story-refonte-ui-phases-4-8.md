@@ -21,3 +21,4 @@ risk: low
 ## Notes
 
 - Spec isolée v6 (spec-refonte-ui-phases-4-8.md), migrée en story de backlog le 2026-12-16.
+- Dropped: l'écran visé (page Générer, streaming inline) a été retiré par 20.11 lot D ; remplacé par l'emplacement à écrire. Tri du 2026-12-23.
