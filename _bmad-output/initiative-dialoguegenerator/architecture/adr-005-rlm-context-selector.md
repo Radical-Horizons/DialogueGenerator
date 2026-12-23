@@ -196,6 +196,17 @@ def filter_fields_by_section_filters(
     # Sans bypasser le DSL de champs existant
 ```
 
+**Sémantique livrée (story 15.2, 2026-12-23)** — l'emporte sur l'esquisse ci-dessus ; `field_filters` reste en phase 2 :
+
+- `section_filters` est un `SectionFilters` (`include`, `exclude`, `reason`) par fiche, passé à `build_context_json` sous la forme d'`element_modes` (type → nom → filtres). Chemins réels de la fiche : `sections.<slug>`, `values.<champ>` ; un groupe (`sections`) vaut pour tout son contenu.
+- Rien dans `include` ni `exclude` = pas de filtre : champs habituels du mode, rendu inchangé.
+- `include` remplace les champs du mode, même hors de `context_config.json`. `exclude` seul retire des champs du mode : toute la fiche en `full`, l'extrait standard en `excerpt`. `exclude` l'emporte sur `include`.
+- Restent actifs sur chaque champ : `Nom` toujours présent, `condition_flag`, libellés, propriétés de production écartées. Une section incluse n'est jamais coupée.
+- Filtre périmé (aucun champ d'`include` n'a de texte) : champs du mode moins `exclude`, avec un avertissement au journal. Un `include` entièrement annulé par `exclude` n'est pas périmé : `Nom` seul. Une fiche ne disparaît jamais à cause d'un filtre.
+- Types sans règles statiques (chapitres, scènes, dialogues, structures) en `excerpt` : `Nom` et résumé, sinon la fiche entière.
+- Une fiche filtrée ne lit ni n'écrit le cache précompilé.
+- `context_build_selection` (`services/rlm_context_selector.py`) convertit un `ContextSelectionResult` en arguments de `build_context_json`, pages système exclues.
+
 **Backend API:**
 ```python
 # api/routers/context.py

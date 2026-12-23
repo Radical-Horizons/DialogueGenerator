@@ -1,10 +1,13 @@
 """Service pour gérer la configuration et le filtrage des champs de contexte."""
 import logging
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Dict, List, Mapping, Optional, Sequence, TYPE_CHECKING
 
+from services.context_serializer.deduplicator import FieldDeduplicator
+from services.context_value_cleaner import clean_context_value
 from services.gdd_sections_split import extract_gdd_field_value
 
 if TYPE_CHECKING:
+    from api.schemas.context import SectionFilters
     from core.context.context_builder import ContextBuilder
 
 logger = logging.getLogger(__name__)
@@ -24,6 +27,48 @@ _EXCERPT_FALLBACK_PATHS: Dict[str, tuple[str, ...]] = {
     "species": ("Introduction.Résumé de la fiche", "Nom"),
     "community": ("Introduction.Résumé de la fiche", "Nom"),
 }
+
+_NAME_FIELD = "Nom"
+_VIRTUAL_SECTION_PREFIX = "sections._general."
+
+
+def list_field_paths(data: Mapping[str, Any], prefix: str = "") -> List[str]:
+    """Chemins de tous les champs d'une fiche, dans son ordre.
+
+    Seules les valeurs terminales ont un chemin, pas les dictionnaires intermédiaires : sinon
+    « Background » et « Background.Contexte » rendraient deux fois le même texte. Champs
+    techniques, métadonnées de l'interface et valeurs absentes sont omis.
+
+    Args:
+        data: Fiche, ou partie de fiche.
+        prefix: Chemin de ``data`` dans la fiche.
+    """
+    paths: List[str] = []
+    for key, value in data.items():
+        if key.startswith("_") or value is None:
+            continue
+        if not prefix and key in ("section_titles", "notion_page_id"):
+            continue
+        path = f"{prefix}.{key}" if prefix else key
+        if isinstance(value, dict):
+            paths.extend(list_field_paths(value, path))
+        elif isinstance(value, list) and any(isinstance(item, dict) for item in value):
+            for item in value:
+                if isinstance(item, dict):
+                    paths.extend(list_field_paths(item, path))
+        else:
+            paths.append(path)
+    return paths
+
+
+def has_section_filters(section_filters: Optional["SectionFilters"]) -> bool:
+    """Vrai si les filtres demandent quelque chose ; deux listes vides valent ``None``."""
+    return section_filters is not None and bool(section_filters.include or section_filters.exclude)
+
+
+def _is_covered(path: str, targets: Sequence[str]) -> bool:
+    """Vrai si ``path`` est l'un des chemins visés, ou un champ sous l'un d'eux."""
+    return any(path == target or path.startswith(f"{target}.") for target in targets)
 
 
 class ContextFieldManager:
@@ -127,6 +172,36 @@ class ContextFieldManager:
         """Conserve uniquement les chemins qui ont une valeur sur ``element_data``."""
         return [path for path in field_paths if self._field_has_content(element_data, path)]
 
+    def has_static_rules(self, element_type: str) -> bool:
+        """Vrai si ce type a des champs d'extrait (configuration ou repli) ; faux pour un chapitre, une scène…"""
+        key = element_type.lower()
+        return bool(self.context_config.get(key)) or key in _EXCERPT_FALLBACK_PATHS
+
+    def _fields_for_mode(
+        self,
+        element_type: str,
+        element_data: Dict[str, Any],
+        mode: str,
+        custom_fields: Optional[List[str]],
+        relation_index: Optional[Mapping[str, str]],
+    ) -> Optional[List[str]]:
+        """Champs que le mode donne à cette fiche, avant tout filtre ; ``None`` = la fiche entière."""
+        if mode == "full":
+            return self._fields_with_content(element_data, custom_fields) if custom_fields else None
+
+        if not self.has_static_rules(element_type):
+            summary = self._rendered_fields(
+                element_data, self._discover_summary_section_paths(element_data), relation_index
+            )
+            return [_NAME_FIELD, *summary] if summary else None
+
+        candidate_paths: List[str] = []
+        configured = self.get_field_config_for_mode(element_type, "excerpt", custom_fields) or []
+        candidate_paths.extend(configured)
+        candidate_paths.extend(_EXCERPT_FALLBACK_PATHS.get(element_type.lower(), ()))
+        candidate_paths.extend(self._discover_summary_section_paths(element_data))
+        return self._fields_with_content(element_data, list(dict.fromkeys(candidate_paths)))
+
     def resolve_fields_for_element(
         self,
         element_type: str,
@@ -134,6 +209,8 @@ class ContextFieldManager:
         mode: str,
         custom_fields: Optional[List[str]] = None,
         include_dialogue_type: bool = True,
+        section_filters: Optional["SectionFilters"] = None,
+        relation_index: Optional[Mapping[str, str]] = None,
     ) -> Optional[List[str]]:
         """Résout les champs à inclure pour une fiche, avec repli excerpt si config vide.
 
@@ -143,39 +220,143 @@ class ContextFieldManager:
             mode: ``full`` ou ``excerpt``.
             custom_fields: Surcharge champs (mode full).
             include_dialogue_type: Inclure les champs conditionnés au type de dialogue.
+            section_filters: Champs gardés ou retirés sur cette fiche. Un champ filtré se vérifie
+                sur la fiche elle-même : la validation par type ne connaît que cinq types.
+            relation_index: Index ``{uuid: Nom}`` du rendu ; une relation sans nom connu n'a pas de contenu.
 
         Returns:
-            Liste de chemins prêts pour l'organizer, ou ``None`` en mode full sans filtre explicite.
+            Liste de chemins prêts pour l'organizer, ou ``None`` pour la fiche entière : mode full
+            sans choix de champs, ou extrait d'un type sans règles dont la fiche n'a pas de résumé.
         """
-        if mode == "full":
-            if custom_fields is None:
-                return None
-            populated = self._fields_with_content(element_data, custom_fields)
-            if not populated:
-                return None
-            return self.filter_fields_by_condition_flags(
-                element_type, populated, include_dialogue_type=include_dialogue_type
+        mode_fields = self._fields_for_mode(element_type, element_data, mode, custom_fields, relation_index)
+        if section_filters is not None and has_section_filters(section_filters):
+            return self._resolve_filtered_fields(
+                element_type,
+                element_data,
+                mode,
+                mode_fields,
+                section_filters,
+                include_dialogue_type,
+                relation_index,
             )
-
-        candidate_paths: List[str] = []
-        configured = self.get_field_config_for_mode(element_type, "excerpt", custom_fields) or []
-        candidate_paths.extend(configured)
-        candidate_paths.extend(_EXCERPT_FALLBACK_PATHS.get(element_type.lower(), ()))
-        candidate_paths.extend(self._discover_summary_section_paths(element_data))
-
-        deduped_candidates = list(dict.fromkeys(candidate_paths))
-        populated = self._fields_with_content(element_data, deduped_candidates)
-        if not populated:
+        if mode_fields is None or (mode == "full" and not mode_fields):
+            return None
+        if mode != "full" and not self.has_static_rules(element_type):
+            return mode_fields
+        if not mode_fields:
             logger.warning(
                 "Mode excerpt sans contenu pour %s '%s' — aucun champ exploitable.",
                 element_type,
                 element_data.get("Nom", "?"),
             )
             return []
-
         return self.filter_fields_by_condition_flags(
-            element_type, populated, include_dialogue_type=include_dialogue_type
+            element_type, mode_fields, include_dialogue_type=include_dialogue_type
         )
+
+    def _resolve_filtered_fields(
+        self,
+        element_type: str,
+        element_data: Dict[str, Any],
+        mode: str,
+        mode_fields: Optional[List[str]],
+        section_filters: "SectionFilters",
+        include_dialogue_type: bool,
+        relation_index: Optional[Mapping[str, str]],
+    ) -> Optional[List[str]]:
+        """Applique les filtres d'une fiche à ses champs ; ``None`` si la fiche reste entière en ``full``."""
+        whole = list_field_paths(element_data)
+        exclude = [self._real_path(element_data, path) for path in section_filters.exclude]
+        include = self._expand_paths(element_data, section_filters.include)
+        # Avant ``exclude`` : un filtre qui s'annule lui-même n'est pas périmé, il ne laisse que ``Nom``.
+        asks_for_fields = any(path != _NAME_FIELD for path in section_filters.include)
+        if asks_for_fields and not self._rendered_fields(
+            element_data, [path for path in include if path != _NAME_FIELD], relation_index
+        ):
+            logger.warning(
+                "Filtre de sections périmé pour %s '%s' : aucun contenu dans %s, champs du mode %s gardés.",
+                element_type,
+                element_data.get("Nom", "?"),
+                section_filters.include,
+                mode,
+            )
+            include = []
+        fields = self.filter_fields_by_section_filters(
+            element_type,
+            whole if mode_fields is None else self._expand_paths(element_data, mode_fields),
+            section_filters.model_copy(update={"include": include, "exclude": exclude}),
+        )
+        fields = self._apply_condition_flags(
+            element_type, self._rendered_fields(element_data, fields, relation_index), include_dialogue_type
+        )
+        # Une fiche entière se rend sans libellés de configuration, et l'organizer garde ses rendus par
+        # liste de champs : la même liste avec d'autres libellés ressortirait pour la fiche non filtrée.
+        if mode == "full" and fields == self._rendered_fields(element_data, whole, relation_index):
+            return None
+        return fields
+
+    def filter_fields_by_section_filters(
+        self,
+        element_type: str,
+        fields_to_include: List[str],
+        section_filters: Optional["SectionFilters"] = None,
+    ) -> List[str]:
+        """Combine les champs du mode et les filtres d'une fiche.
+
+        ``include`` remplace les champs du mode, même hors de ``context_config.json`` ; ``exclude``
+        l'emporte sur les deux ; ``Nom`` reste toujours. Sans filtre, les champs du mode sont rendus
+        tels quels. Un chemin de groupe (``sections``) vaut pour tout ce qu'il contient.
+
+        Args:
+            element_type: Type d'élément (character, location, …).
+            fields_to_include: Champs du mode.
+            section_filters: Champs gardés ou retirés.
+        """
+        if section_filters is None or not has_section_filters(section_filters):
+            return list(fields_to_include)
+        kept = [
+            path
+            for path in dict.fromkeys(section_filters.include or fields_to_include)
+            if path == _NAME_FIELD or not _is_covered(path, section_filters.exclude)
+        ]
+        logger.debug("[%s] Filtre de sections : %s champ(s) gardé(s)", element_type, len(kept))
+        return kept if _NAME_FIELD in kept else [_NAME_FIELD, *kept]
+
+    @staticmethod
+    def _real_path(element_data: Dict[str, Any], path: str) -> str:
+        """Chemin réel d'une section que le sélecteur de champs nomme ``sections._general.<slug>``."""
+        slug = path.removeprefix(_VIRTUAL_SECTION_PREFIX)
+        sections = element_data.get("sections")
+        if slug != path and isinstance(sections, dict) and slug in sections and not sections.get("_general"):
+            return f"sections.{slug}"
+        return path
+
+    def _expand_paths(self, element_data: Dict[str, Any], paths: Sequence[str]) -> List[str]:
+        """Chemins réels, un groupe étant remplacé par les champs qu'il contient."""
+        expanded: List[str] = []
+        for raw in paths:
+            path = self._real_path(element_data, raw)
+            value = extract_gdd_field_value(element_data, path)
+            expanded.extend(list_field_paths(value, path) if isinstance(value, dict) else [path])
+        return list(dict.fromkeys(expanded))
+
+    def _rendered_fields(
+        self,
+        element_data: Dict[str, Any],
+        field_paths: List[str],
+        relation_index: Optional[Mapping[str, str]],
+    ) -> List[str]:
+        """Champs qui laisseront un texte dans le contexte, selon les règles de l'organizer.
+
+        Une propriété de production, une section réduite à une image ou une relation inconnue ont une
+        valeur sur la fiche, mais rien à montrer.
+        """
+        return [
+            path
+            for path in FieldDeduplicator().deduplicate_fields(field_paths, element_data)
+            if self._field_has_content(element_data, path)
+            and clean_context_value(extract_gdd_field_value(element_data, path), relation_index) is not None
+        ]
     
     def filter_fields_by_condition_flags(
         self,
@@ -205,6 +386,21 @@ class ContextFieldManager:
             logger.warning(f"Impossible de valider les champs pour '{element_type}': {e}")
             # Continuer avec les champs fournis si la validation échoue
         
+        return self._apply_condition_flags(element_type, fields_to_include, include_dialogue_type)
+
+    def _apply_condition_flags(
+        self,
+        element_type: str,
+        fields_to_include: List[str],
+        include_dialogue_type: bool,
+    ) -> List[str]:
+        """Retire les champs dont le ``condition_flag`` n'est pas rempli.
+
+        Args:
+            element_type: Type d'élément (character, location, …).
+            fields_to_include: Chemins de champs, déjà vérifiés.
+            include_dialogue_type: Si False, exclut les champs conditionnés à ``include_dialogue_type``.
+        """
         filtered_fields = []
         config_for_type = self.context_config.get(element_type.lower(), {})
         

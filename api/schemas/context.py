@@ -374,13 +374,18 @@ def _comparable_name(name: str) -> str:
 class SectionFilters(BaseModel):
     """Champs gardés ou retirés d'une fiche, vérifiés sur elle.
 
+    Les deux listes vides valent l'absence de filtre. ``Nom`` est toujours gardé ; si aucun champ
+    d'``include`` n'a de contenu, les champs du mode reprennent leur place.
+
     Attributes:
-        include: Chemins à garder (``sections.<slug>``, ``values.<champ>``) ; vide = tous.
-        exclude: Chemins à retirer.
+        include: Chemins à garder (``sections.<slug>``, ``values.<champ>``), à la place des champs
+            du mode ; vide = champs habituels du mode (toute la fiche en ``full``, l'extrait
+            standard en ``excerpt``).
+        exclude: Chemins à retirer, même s'ils sont dans ``include``.
         reason: Pourquoi ces champs.
     """
 
-    include: List[str] = Field(default_factory=list, description="Chemins à garder ; vide = tous")
+    include: List[str] = Field(default_factory=list, description="Chemins à garder ; vide = champs habituels du mode")
     exclude: List[str] = Field(default_factory=list, description="Chemins à retirer")
     reason: Optional[str] = Field(None, description="Pourquoi ces champs")
 
@@ -465,8 +470,11 @@ class SelectionTrace(BaseModel):
         duration_ms: Durée totale.
         max_tokens_target: Taille visée.
         estimated_tokens: Taille estimée des fiches sélectionnées. Borne haute : un ``excerpt``
-            sans ``section_filters`` est compté comme une fiche entière.
-        over_target_tokens: Dépassement de la taille visée par cette borne haute (0 = aucun).
+            sans ``section_filters`` est compté comme une fiche entière. Exception : un ``include``
+            qui n'a que des champs sans texte à rendre compte presque rien, alors que la fiche
+            revient aux champs de son mode.
+        over_target_tokens: Dépassement de la taille visée par cette estimation (0 = aucun), avec
+            la même exception.
         fallback_reason: Cause du repli sur les seules fiches imposées ; ``None`` = pas de repli.
         fallback_detail: Précision sur le repli.
     """
@@ -481,10 +489,11 @@ class SelectionTrace(BaseModel):
     duration_ms: int = Field(0, description="Durée totale")
     max_tokens_target: int = Field(..., description="Taille visée")
     estimated_tokens: int = Field(
-        0, description="Taille estimée des fiches sélectionnées (borne haute : un excerpt sans filtres compte entier)"
+        0, description="Taille estimée des fiches sélectionnées (borne haute : un excerpt sans filtres compte entier ; "
+        "sauf un include sans texte à rendre, compté presque rien)"
     )
     over_target_tokens: int = Field(
-        0, description="Dépassement de la taille visée, d'après la borne haute estimated_tokens (0 = aucun)"
+        0, description="Dépassement de la taille visée, d'après estimated_tokens, avec la même exception (0 = aucun)"
     )
     fallback_reason: Optional[
         Literal["tool_call_limit", "token_limit", "tools_unsupported", "llm_error", "no_submission"]

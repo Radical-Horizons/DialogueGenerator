@@ -1,10 +1,13 @@
 """Service de construction du contexte GDD pour les prompts."""
 import logging
-from typing import Dict, List, Optional, Any, TYPE_CHECKING
+from typing import Dict, List, Mapping, Optional, Any, TypeVar, TYPE_CHECKING
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from services.context_field_manager import has_section_filters, list_field_paths
+
 if TYPE_CHECKING:
+    from api.schemas.context import SectionFilters
     from services.element_resolver import ElementResolver
     from services.context_field_manager import ContextFieldManager
     from services.context_organizer import ContextOrganizer
@@ -14,6 +17,22 @@ if TYPE_CHECKING:
     from models.prompt_structure import PromptStructure, PromptSection, ContextCategory, PromptMetadata, ContextItem, ItemSection
 
 logger = logging.getLogger(__name__)
+
+_Setting = TypeVar("_Setting")
+
+SectionFiltersByElement = Mapping[str, Mapping[str, Optional["SectionFilters"]]]
+"""Catégorie → nom de fiche → champs gardés ou retirés, comme ``element_modes``."""
+
+
+def _setting_for_element(
+    settings: Optional[Mapping[str, Mapping[str, _Setting]]],
+    category_key: str,
+    name: str,
+    canonical_name: str,
+) -> Optional[_Setting]:
+    """Réglage d'une fiche, cherché par le nom demandé puis par son nom canonique."""
+    by_name = (settings or {}).get(category_key) or {}
+    return by_name[name] if name in by_name else by_name.get(canonical_name)
 
 
 @dataclass
@@ -234,45 +253,7 @@ class ContextConstructionService:
         # Si filtered_fields est None, extraire tous les champs disponibles depuis element_data
         fields_to_use = filtered_fields
         if not fields_to_use and element_data:
-            # Extraire récursivement tous les champs disponibles
-            def extract_all_fields(data: Dict, prefix: str = "") -> List[str]:
-                """Extrait récursivement tous les chemins de champs d'un dictionnaire.
-                
-                Ne retourne QUE les chemins vers des valeurs terminales (pas les dicts/lists intermédiaires)
-                pour éviter les doublons entre "Background" et "Background.Context".
-                """
-                fields = []
-                for key, value in data.items():
-                    # Ignorer les champs techniques, métadonnées UI ou vides
-                    if key.startswith("_") or value is None:
-                        continue
-                    if not prefix and key in ("section_titles", "notion_page_id"):
-                        continue
-                    
-                    field_path = f"{prefix}.{key}" if prefix else key
-                    
-                    # Si la valeur est un dict, extraire récursivement (sans ajouter field_path lui-même)
-                    if isinstance(value, dict):
-                        # Ne PAS ajouter le chemin du dict parent, seulement ses enfants
-                        fields.extend(extract_all_fields(value, field_path))
-                    # Si la valeur est une liste de dicts, extraire depuis chaque élément
-                    elif isinstance(value, list):
-                        # Vérifier si la liste contient des dicts
-                        has_dicts = any(isinstance(item, dict) for item in value)
-                        if has_dicts:
-                            # Ne PAS ajouter le chemin de la liste, seulement ses enfants
-                            for item in value:
-                                if isinstance(item, dict):
-                                    fields.extend(extract_all_fields(item, field_path))
-                        else:
-                            # Liste de valeurs simples : ajouter le chemin
-                            fields.append(field_path)
-                    else:
-                        # Valeur terminale (string, int, etc.) : ajouter le chemin
-                        fields.append(field_path)
-                return fields
-            
-            fields_to_use = extract_all_fields(element_data)
+            fields_to_use = list_field_paths(element_data)
             if logger.isEnabledFor(logging.DEBUG):
                 logger.debug(f"Champs extraits automatiquement pour {element_type} '{name}': {len(fields_to_use)} champs")
         
@@ -332,7 +313,8 @@ class ContextConstructionService:
         max_tokens: int = 70000,
         include_dialogue_type: bool = True,
         element_modes: Optional[Dict[str, Dict[str, str]]] = None,
-        build_json_items: bool = False
+        build_json_items: bool = False,
+        section_filters: Optional[SectionFiltersByElement] = None,
     ) -> ContextBuildResult:
         """Construit la structure de données commune pour les deux formats de sortie.
         
@@ -345,6 +327,8 @@ class ContextConstructionService:
             include_dialogue_type: Inclure le type de dialogue.
             element_modes: Modes par élément (ex: {"characters": {"PNJ 1": "full"}}).
             build_json_items: Si True, construit aussi les ContextItem JSON.
+            section_filters: Champs gardés ou retirés par élément
+                (ex: {"characters": {"PNJ 1": SectionFilters(include=["sections.histoire"])}}).
             
         Returns:
             ContextBuildResult avec toutes les données nécessaires pour les deux formats.
@@ -421,15 +405,9 @@ class ContextConstructionService:
                 seen_for_category.add(canonical_name)
                 
                 # Déterminer le mode de cet élément
-                element_mode = "full"  # Par défaut
-                if element_modes and category_key in element_modes and name in element_modes[category_key]:
-                    element_mode = element_modes[category_key][name]
-                elif (
-                    element_modes
-                    and category_key in element_modes
-                    and canonical_name in element_modes[category_key]
-                ):
-                    element_mode = element_modes[category_key][canonical_name]
+                element_mode = _setting_for_element(element_modes, category_key, name, canonical_name) or "full"
+                element_filters = _setting_for_element(section_filters, category_key, name, canonical_name)
+                is_filtered = has_section_filters(element_filters)
                 
                 # Gestion des champs via ContextFieldManager
                 field_manager = self._get_field_manager()
@@ -439,20 +417,22 @@ class ContextConstructionService:
                 filtered_fields = None
                 field_labels_map: Dict[str, str] = {}
 
-                if element_mode == "excerpt":
-                    resolved_fields = field_manager.resolve_fields_for_element(
+                if element_mode == "excerpt" or is_filtered:
+                    filtered_fields = field_manager.resolve_fields_for_element(
                         element_type,
                         element_data,
                         element_mode,
                         fields_to_include,
                         include_dialogue_type=include_dialogue_type,
+                        section_filters=element_filters,
+                        relation_index=self._relation_index,
                     )
-                    if not resolved_fields:
-                        continue
-                    filtered_fields = resolved_fields
-                    field_labels_map = field_manager.get_field_labels_map(
-                        element_type, filtered_fields
-                    )
+                    if filtered_fields is not None:
+                        if not filtered_fields:
+                            continue
+                        field_labels_map = field_manager.get_field_labels_map(
+                            element_type, filtered_fields
+                        )
                 else:
                     fields_for_element = field_manager.get_field_config_for_mode(
                         element_type,
@@ -474,7 +454,14 @@ class ContextConstructionService:
                 if build_json_items:
                     context_item = None
                     idx = len(items) + 1
-                    if getattr(self, "_context_builder", None) is not None:
+                    # Le cache précompilé ignore les filtres, et son extrait d'un type sans règles est
+                    # la fiche entière.
+                    use_precompiled = (
+                        getattr(self, "_context_builder", None) is not None
+                        and not is_filtered
+                        and (element_mode != "excerpt" or field_manager.has_static_rules(element_type))
+                    )
+                    if use_precompiled:
                         try:
                             from services.gdd_context_precompile import try_load_cached_context_item
 
@@ -496,6 +483,15 @@ class ContextConstructionService:
                                 cache_exc,
                             )
                     if context_item is None:
+                        # « minimal » ne garde que les champs essentiels du type : il retirerait des
+                        # sections choisies une à une.
+                        item_organization_mode = (
+                            "default"
+                            if organization_mode == "minimal"
+                            and element_filters is not None
+                            and element_filters.include
+                            else organization_mode
+                        )
                         context_item = self._build_context_item(
                             element_data=element_data,
                             element_type=element_type,
@@ -504,11 +500,11 @@ class ContextConstructionService:
                             name=canonical_name,
                             filtered_fields=filtered_fields,
                             field_labels_map=field_labels_map,
-                            organization_mode=organization_mode,
+                            organization_mode=item_organization_mode,
                             element_mode=element_mode,
                             organizer=organizer,
                         )
-                        if context_item and getattr(self, "_context_builder", None) is not None:
+                        if context_item and use_precompiled:
                             from services.gdd_context_precompile import persist_context_item_variant
 
                             persist_context_item_variant(
@@ -639,7 +635,8 @@ class ContextConstructionService:
         organization_mode: str = "default",
         max_tokens: int = 70000,
         include_dialogue_type: bool = True,
-        element_modes: Optional[Dict[str, Dict[str, str]]] = None
+        element_modes: Optional[Dict[str, Dict[str, str]]] = None,
+        section_filters: Optional[SectionFiltersByElement] = None,
     ) -> 'PromptStructure':
         """Construit un contexte structuré en JSON avec champs personnalisés.
         
@@ -651,6 +648,8 @@ class ContextConstructionService:
             max_tokens: Nombre maximum de tokens.
             include_dialogue_type: Inclure le type de dialogue.
             element_modes: Modes par élément (ex: {"characters": {"PNJ 1": "full"}}).
+            section_filters: Champs gardés ou retirés par élément, dans la même forme ; une fiche
+                absente suit les champs habituels de son mode.
             
         Returns:
             PromptStructure avec sections et catégories organisées.
@@ -668,7 +667,8 @@ class ContextConstructionService:
             max_tokens=max_tokens,
             include_dialogue_type=include_dialogue_type,
             element_modes=element_modes,
-            build_json_items=True
+            build_json_items=True,
+            section_filters=section_filters,
         )
         
         sections = []

@@ -12,7 +12,7 @@ import json
 import logging
 import re
 import time
-from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -47,6 +47,7 @@ from services.element_repository import ElementRepository
 from services.gdd_fiches_service import fold_search_text
 from services.gdd_system_pages import GddSystemPagesReader
 from services.gdd_tools_provider import (
+    SYSTEM_TYPES,
     GDDToolsProvider,
     GddEntry,
     ToolInputError,
@@ -97,7 +98,9 @@ Soumettre
 et faits en jeu. Une fiche seulement voisine du sujet dilue le contexte.
 - `excerpt` avec `include_sections` pour une fiche dont quelques champs suffisent ; `full` pour les fiches \
 au centre de la scène.
-- `include_sections` et `exclude_sections` : chemins exacts vus dans les outils (`sections.…`, `values.…`).
+- `include_sections` et `exclude_sections` : chemins exacts vus dans les outils (`sections.…`, `values.…`). \
+Les deux vides : les champs habituels du mode (toute la fiche en `full`, un résumé et quelques champs clés \
+en `excerpt`). `include_sections` les remplace ; `exclude_sections` en retire.
 - `proof` : le passage de la consigne ou de la fiche qui justifie le choix.
 - Une fiche ou un champ qui n'existe pas dans le GDD est écarté : ne devine ni id ni chemin."""
 
@@ -109,8 +112,8 @@ class _SubmittedElement(BaseModel):
 
     id: str = Field(description="Id de la fiche.")
     mode: Literal["full", "excerpt"]
-    include_sections: List[str] = Field(description="Champs à garder ; vide = tous.")
-    exclude_sections: List[str]
+    include_sections: List[str] = Field(description="Champs à garder ; vide = champs habituels du mode.")
+    exclude_sections: List[str] = Field(description="Champs à retirer.")
     sections_reason: Optional[str] = Field(description="Pourquoi ces champs.")
     reason: Literal["mentioned_explicitly", "related_to_selection", "deduction", "system_rule"]
     proof: str
@@ -154,6 +157,41 @@ def create_selection_client(
         request_id=request_id,
         endpoint=SELECT_CONTEXT_ENDPOINT,
     )
+
+
+class ContextBuildSelection(TypedDict):
+    """Une sélection dans la forme des arguments de ``build_context_json``, par type puis par clé de fiche."""
+
+    selected_elements: Dict[str, List[str]]
+    element_modes: Dict[str, Dict[str, str]]
+    section_filters: Dict[str, Dict[str, SectionFilters]]
+
+
+def context_build_selection(selection: ContextSelectionResult) -> ContextBuildSelection:
+    """Tire d'une sélection les fiches, modes et filtres attendus par ``build_context_json``.
+
+    Les pages système (flags, game design, core system, systèmes de jeu) sont laissées de côté :
+    ``build_context_json`` ne sait pas les rendre. Une fiche garde sa clé de sélection, donc son id
+    si elle a un homonyme du même type ; ``build_context_json`` ne cherche que par nom.
+
+    Args:
+        selection: Résultat de ``RLMContextSelector.select_context``.
+    """
+    narrative = {
+        entry_type: group
+        for entry_type, group in selection.selected_elements.items()
+        if entry_type not in SYSTEM_TYPES
+    }
+    return {
+        "selected_elements": {entry_type: list(group) for entry_type, group in narrative.items()},
+        "element_modes": {
+            entry_type: {key: element.mode for key, element in group.items()} for entry_type, group in narrative.items()
+        },
+        "section_filters": {
+            entry_type: {key: e.section_filters for key, e in group.items() if e.section_filters is not None}
+            for entry_type, group in narrative.items()
+        },
+    }
 
 
 class RLMContextSelector:
@@ -510,7 +548,7 @@ class _Exploration:
     def _filters(self, entry: GddEntry, item: _SubmittedElement) -> Optional[SectionFilters]:
         """Champs demandés qui existent sur la fiche ; ``None`` s'il n'en reste aucun."""
         include = self._existing(entry, item.include_sections)
-        exclude = [path for path in self._existing(entry, item.exclude_sections) if path not in include]
+        exclude = self._existing(entry, item.exclude_sections)
         if not include and not exclude:
             return None
         return SectionFilters(include=include, exclude=exclude, reason=item.sections_reason or None)

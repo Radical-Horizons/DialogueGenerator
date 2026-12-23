@@ -1,0 +1,2980 @@
+{
+ "full/narrative/first": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 575,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "La Veilleuse",
+           "Alias": "Celle qui veille",
+           "Occupation": "Gardienne du phare"
+          },
+          "tokenCount": 28
+         },
+         {
+          "title": "VOIX ET STYLE",
+          "content": "",
+          "raw_content": {
+           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 27
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Contexte": "Le phare guide les navires du détroit.",
+           "Histoire": "Née sur un récif. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée."
+          },
+          "tokenCount": 76
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Espèce": "Volutes",
+           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Secrets": "Elle a éteint la flamme une nuit, exprès."
+          },
+          "tokenCount": 56
+         }
+        ],
+        "tokenCount": 193,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "full"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Le Passeur",
+           "Occupation": "Batelier"
+          },
+          "tokenCount": 17
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire": "Il a fui une dette."
+          },
+          "tokenCount": 21
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Il traverse le détroit sans boussole.",
+           "Secrets": "Il est aveugle."
+          },
+          "tokenCount": 35
+         }
+        ],
+        "tokenCount": 79,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 294
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Volutes",
+           "Type": "Civilisée"
+          },
+          "tokenCount": 15
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Physiologie": "Des corps de brume.",
+           "Rites": "Ils chantent."
+          },
+          "tokenCount": 25
+         }
+        ],
+        "tokenCount": 44,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 48
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Les Veilleurs"
+          },
+          "tokenCount": 11
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire": "Un serment de marins."
+          },
+          "tokenCount": 21
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Culture": "Silence",
+           "Dogmes": "Ne jamais dormir."
+          },
+          "tokenCount": 19
+         }
+        ],
+        "tokenCount": 57,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 62
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Phare du Détroit",
+           "Rôle": "Refuge"
+          },
+          "tokenCount": 18
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire Du Lieu": "Bâti sur une épave."
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Ambiance": "Une odeur d'huile froide."
+          },
+          "tokenCount": 39
+         }
+        ],
+        "tokenCount": 90,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 94
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Lanterne de sel",
+           "Type": "Relique"
+          },
+          "tokenCount": 17
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Créé Par (personne)": "La Veilleuse",
+           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Fonctionnement": "On la nourrit de sel."
+          },
+          "tokenCount": 50
+         }
+        ],
+        "tokenCount": 74,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 77
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 575,
+   "organizationMode": "narrative"
+  }
+ },
+ "full/narrative/again": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 575,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "La Veilleuse",
+           "Alias": "Celle qui veille",
+           "Occupation": "Gardienne du phare"
+          },
+          "tokenCount": 28
+         },
+         {
+          "title": "VOIX ET STYLE",
+          "content": "",
+          "raw_content": {
+           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 27
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Contexte": "Le phare guide les navires du détroit.",
+           "Histoire": "Née sur un récif. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée."
+          },
+          "tokenCount": 76
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Espèce": "Volutes",
+           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Secrets": "Elle a éteint la flamme une nuit, exprès."
+          },
+          "tokenCount": 56
+         }
+        ],
+        "tokenCount": 193,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "full"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Le Passeur",
+           "Occupation": "Batelier"
+          },
+          "tokenCount": 17
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire": "Il a fui une dette."
+          },
+          "tokenCount": 21
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Il traverse le détroit sans boussole.",
+           "Secrets": "Il est aveugle."
+          },
+          "tokenCount": 35
+         }
+        ],
+        "tokenCount": 79,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 294
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Volutes",
+           "Type": "Civilisée"
+          },
+          "tokenCount": 15
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Physiologie": "Des corps de brume.",
+           "Rites": "Ils chantent."
+          },
+          "tokenCount": 25
+         }
+        ],
+        "tokenCount": 44,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 48
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Les Veilleurs"
+          },
+          "tokenCount": 11
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire": "Un serment de marins."
+          },
+          "tokenCount": 21
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Culture": "Silence",
+           "Dogmes": "Ne jamais dormir."
+          },
+          "tokenCount": 19
+         }
+        ],
+        "tokenCount": 57,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 62
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Phare du Détroit",
+           "Rôle": "Refuge"
+          },
+          "tokenCount": 18
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire Du Lieu": "Bâti sur une épave."
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Ambiance": "Une odeur d'huile froide."
+          },
+          "tokenCount": 39
+         }
+        ],
+        "tokenCount": 90,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 94
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Lanterne de sel",
+           "Type": "Relique"
+          },
+          "tokenCount": 17
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Créé Par (personne)": "La Veilleuse",
+           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Fonctionnement": "On la nourrit de sel."
+          },
+          "tokenCount": 50
+         }
+        ],
+        "tokenCount": 74,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 77
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 575,
+   "organizationMode": "narrative"
+  }
+ },
+ "full/default/first": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 479,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "La Veilleuse",
+           "Alias": "Celle qui veille",
+           "Occupation": "Gardienne du phare",
+           "Espèce": "Volutes",
+           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Contexte": "Le phare guide les navires du détroit.",
+           "Histoire": "Née sur un récif. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée.",
+           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question.",
+           "Secrets": "Elle a éteint la flamme une nuit, exprès."
+          },
+          "tokenCount": 163
+         }
+        ],
+        "tokenCount": 169,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "full"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Le Passeur",
+           "Occupation": "Batelier",
+           "Re Sume De La Fiche": "Il traverse le détroit sans boussole.",
+           "Histoire": "Il a fui une dette.",
+           "Secrets": "Il est aveugle."
+          },
+          "tokenCount": 55
+         }
+        ],
+        "tokenCount": 61,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 252
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Volutes",
+           "Type": "Civilisée",
+           "Physiologie": "Des corps de brume.",
+           "Rites": "Ils chantent."
+          },
+          "tokenCount": 31
+         }
+        ],
+        "tokenCount": 35,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 39
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Les Veilleurs",
+           "Culture": "Silence",
+           "Histoire": "Un serment de marins.",
+           "Dogmes": "Ne jamais dormir."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Phare du Détroit",
+           "Rôle": "Refuge",
+           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Histoire Du Lieu": "Bâti sur une épave.",
+           "Ambiance": "Une odeur d'huile froide."
+          },
+          "tokenCount": 64
+         }
+        ],
+        "tokenCount": 72,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 76
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Lanterne de sel",
+           "Type": "Relique",
+           "Créé Par (personne)": "La Veilleuse",
+           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Fonctionnement": "On la nourrit de sel."
+          },
+          "tokenCount": 58
+         }
+        ],
+        "tokenCount": 65,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 68
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 479,
+   "organizationMode": "default"
+  }
+ },
+ "full/default/again": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 479,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "La Veilleuse",
+           "Alias": "Celle qui veille",
+           "Occupation": "Gardienne du phare",
+           "Espèce": "Volutes",
+           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Contexte": "Le phare guide les navires du détroit.",
+           "Histoire": "Née sur un récif. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée.",
+           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question.",
+           "Secrets": "Elle a éteint la flamme une nuit, exprès."
+          },
+          "tokenCount": 163
+         }
+        ],
+        "tokenCount": 169,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "full"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Le Passeur",
+           "Occupation": "Batelier",
+           "Re Sume De La Fiche": "Il traverse le détroit sans boussole.",
+           "Histoire": "Il a fui une dette.",
+           "Secrets": "Il est aveugle."
+          },
+          "tokenCount": 55
+         }
+        ],
+        "tokenCount": 61,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 252
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Volutes",
+           "Type": "Civilisée",
+           "Physiologie": "Des corps de brume.",
+           "Rites": "Ils chantent."
+          },
+          "tokenCount": 31
+         }
+        ],
+        "tokenCount": 35,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 39
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Les Veilleurs",
+           "Culture": "Silence",
+           "Histoire": "Un serment de marins.",
+           "Dogmes": "Ne jamais dormir."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Phare du Détroit",
+           "Rôle": "Refuge",
+           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Histoire Du Lieu": "Bâti sur une épave.",
+           "Ambiance": "Une odeur d'huile froide."
+          },
+          "tokenCount": 64
+         }
+        ],
+        "tokenCount": 72,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 76
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Lanterne de sel",
+           "Type": "Relique",
+           "Créé Par (personne)": "La Veilleuse",
+           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Fonctionnement": "On la nourrit de sel."
+          },
+          "tokenCount": 58
+         }
+        ],
+        "tokenCount": 65,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 68
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 479,
+   "organizationMode": "default"
+  }
+ },
+ "full/minimal/first": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 331,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 48
+         }
+        ],
+        "tokenCount": 54,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "full"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 22
+         }
+        ],
+        "tokenCount": 28,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 104
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Volutes",
+           "Type": "Civilisée",
+           "Physiologie": "Des corps de brume.",
+           "Rites": "Ils chantent."
+          },
+          "tokenCount": 31
+         }
+        ],
+        "tokenCount": 35,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 39
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Les Veilleurs",
+           "Culture": "Silence",
+           "Histoire": "Un serment de marins.",
+           "Dogmes": "Ne jamais dormir."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Phare du Détroit",
+           "Rôle": "Refuge",
+           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Histoire Du Lieu": "Bâti sur une épave.",
+           "Ambiance": "Une odeur d'huile froide."
+          },
+          "tokenCount": 64
+         }
+        ],
+        "tokenCount": 72,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 76
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Lanterne de sel",
+           "Type": "Relique",
+           "Créé Par (personne)": "La Veilleuse",
+           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Fonctionnement": "On la nourrit de sel."
+          },
+          "tokenCount": 58
+         }
+        ],
+        "tokenCount": 65,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 68
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 331,
+   "organizationMode": "minimal"
+  }
+ },
+ "full/minimal/again": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 331,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Registre De Langage Du Personnage": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 48
+         }
+        ],
+        "tokenCount": 54,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "full"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 22
+         }
+        ],
+        "tokenCount": 28,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 104
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Volutes",
+           "Type": "Civilisée",
+           "Physiologie": "Des corps de brume.",
+           "Rites": "Ils chantent."
+          },
+          "tokenCount": 31
+         }
+        ],
+        "tokenCount": 35,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 39
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Les Veilleurs",
+           "Culture": "Silence",
+           "Histoire": "Un serment de marins.",
+           "Dogmes": "Ne jamais dormir."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Phare du Détroit",
+           "Rôle": "Refuge",
+           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Histoire Du Lieu": "Bâti sur une épave.",
+           "Ambiance": "Une odeur d'huile froide."
+          },
+          "tokenCount": 64
+         }
+        ],
+        "tokenCount": 72,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 76
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom": "Lanterne de sel",
+           "Type": "Relique",
+           "Créé Par (personne)": "La Veilleuse",
+           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Fonctionnement": "On la nourrit de sel."
+          },
+          "tokenCount": 58
+         }
+        ],
+        "tokenCount": 65,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 68
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 331,
+   "organizationMode": "minimal"
+  }
+ },
+ "excerpt/narrative/first": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 421,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "La Veilleuse",
+           "Occupation/Rôle (extrait)": "Gardienne du phare"
+          },
+          "tokenCount": 28
+         },
+         {
+          "title": "VOIX ET STYLE",
+          "content": "",
+          "raw_content": {
+           "Style de dialogue (extrait)": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 24
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Espèce (extrait)": "Volutes"
+          },
+          "tokenCount": 40
+         }
+        ],
+        "tokenCount": 98,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "excerpt"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Le Passeur",
+           "Occupation/Rôle (extrait)": "Batelier"
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 26
+         }
+        ],
+        "tokenCount": 58,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 178
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Espèce (extrait)": "Volutes"
+          },
+          "tokenCount": 15
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Physiologie (extrait)": "Des corps de brume."
+          },
+          "tokenCount": 21
+         }
+        ],
+        "tokenCount": 40,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Communauté (extrait)": "Les Veilleurs"
+          },
+          "tokenCount": 16
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Rôle dans l'intrigue (extrait)": "Un serment de marins."
+          },
+          "tokenCount": 28
+         }
+        ],
+        "tokenCount": 50,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 55
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Phare du Détroit"
+          },
+          "tokenCount": 16
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire (extrait)": "Bâti sur une épave."
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Une tour noire battue par les vagues."
+          },
+          "tokenCount": 25
+         }
+        ],
+        "tokenCount": 74,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 78
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Objet (extrait)": "Lanterne de sel",
+           "Type/Rareté (extrait)": "Relique"
+          },
+          "tokenCount": 28
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+          },
+          "tokenCount": 28
+         }
+        ],
+        "tokenCount": 63,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 66
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 421,
+   "organizationMode": "narrative"
+  }
+ },
+ "excerpt/narrative/again": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 393,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "La Veilleuse",
+           "Occupation/Rôle (extrait)": "Gardienne du phare"
+          },
+          "tokenCount": 28
+         },
+         {
+          "title": "VOIX ET STYLE",
+          "content": "",
+          "raw_content": {
+           "Style de dialogue (extrait)": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 24
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Espèce (extrait)": "Volutes"
+          },
+          "tokenCount": 40
+         }
+        ],
+        "tokenCount": 98,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "excerpt"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Le Passeur",
+           "Occupation/Rôle (extrait)": "Batelier"
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 26
+         }
+        ],
+        "tokenCount": 58,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 178
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Espèce (extrait)": "Volutes"
+          },
+          "tokenCount": 15
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Physiologie (extrait)": "Des corps de brume."
+          },
+          "tokenCount": 21
+         }
+        ],
+        "tokenCount": 40,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Communauté (extrait)": "Les Veilleurs"
+          },
+          "tokenCount": 16
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Rôle dans l'intrigue (extrait)": "Un serment de marins."
+          },
+          "tokenCount": 28
+         }
+        ],
+        "tokenCount": 50,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 55
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Phare du Détroit"
+          },
+          "tokenCount": 16
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire (extrait)": "Bâti sur une épave."
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Une tour noire battue par les vagues."
+          },
+          "tokenCount": 25
+         }
+        ],
+        "tokenCount": 74,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 78
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Objet (extrait)": "Lanterne de sel",
+           "Type/Rareté (extrait)": "Relique"
+          },
+          "tokenCount": 28
+         }
+        ],
+        "tokenCount": 35,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 38
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 393,
+   "organizationMode": "narrative"
+  }
+ },
+ "excerpt/default/first": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 350,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "La Veilleuse",
+           "Occupation/Rôle (extrait)": "Gardienne du phare",
+           "Résumé (extrait)": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Espèce (extrait)": "Volutes",
+           "Style de dialogue (extrait)": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 78
+         }
+        ],
+        "tokenCount": 84,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "excerpt"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Le Passeur",
+           "Occupation/Rôle (extrait)": "Batelier",
+           "Résumé (extrait)": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 42
+         }
+        ],
+        "tokenCount": 48,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 154
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Espèce (extrait)": "Volutes",
+           "Physiologie (extrait)": "Des corps de brume."
+          },
+          "tokenCount": 27
+         }
+        ],
+        "tokenCount": 31,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 35
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Communauté (extrait)": "Les Veilleurs",
+           "Rôle dans l'intrigue (extrait)": "Un serment de marins."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Phare du Détroit",
+           "Résumé (extrait)": "Une tour noire battue par les vagues.",
+           "Histoire (extrait)": "Bâti sur une épave."
+          },
+          "tokenCount": 48
+         }
+        ],
+        "tokenCount": 56,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 60
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Objet (extrait)": "Lanterne de sel",
+           "Type/Rareté (extrait)": "Relique",
+           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+          },
+          "tokenCount": 47
+         }
+        ],
+        "tokenCount": 54,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 57
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 350,
+   "organizationMode": "default"
+  }
+ },
+ "excerpt/default/again": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 329,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "La Veilleuse",
+           "Occupation/Rôle (extrait)": "Gardienne du phare",
+           "Résumé (extrait)": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Espèce (extrait)": "Volutes",
+           "Style de dialogue (extrait)": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 78
+         }
+        ],
+        "tokenCount": 84,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "excerpt"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Le Passeur",
+           "Occupation/Rôle (extrait)": "Batelier",
+           "Résumé (extrait)": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 42
+         }
+        ],
+        "tokenCount": 48,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 154
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Espèce (extrait)": "Volutes",
+           "Physiologie (extrait)": "Des corps de brume."
+          },
+          "tokenCount": 27
+         }
+        ],
+        "tokenCount": 31,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 35
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Communauté (extrait)": "Les Veilleurs",
+           "Rôle dans l'intrigue (extrait)": "Un serment de marins."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Phare du Détroit",
+           "Résumé (extrait)": "Une tour noire battue par les vagues.",
+           "Histoire (extrait)": "Bâti sur une épave."
+          },
+          "tokenCount": 48
+         }
+        ],
+        "tokenCount": 56,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 60
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Objet (extrait)": "Lanterne de sel",
+           "Type/Rareté (extrait)": "Relique"
+          },
+          "tokenCount": 26
+         }
+        ],
+        "tokenCount": 33,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 36
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 329,
+   "organizationMode": "default"
+  }
+ },
+ "excerpt/minimal/first": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 295,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Style de dialogue (extrait)": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 44
+         }
+        ],
+        "tokenCount": 50,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "excerpt"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 21
+         }
+        ],
+        "tokenCount": 27,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 99
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Espèce (extrait)": "Volutes",
+           "Physiologie (extrait)": "Des corps de brume."
+          },
+          "tokenCount": 27
+         }
+        ],
+        "tokenCount": 31,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 35
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Communauté (extrait)": "Les Veilleurs",
+           "Rôle dans l'intrigue (extrait)": "Un serment de marins."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Phare du Détroit",
+           "Résumé (extrait)": "Une tour noire battue par les vagues.",
+           "Histoire (extrait)": "Bâti sur une épave."
+          },
+          "tokenCount": 48
+         }
+        ],
+        "tokenCount": 56,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 60
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Objet (extrait)": "Lanterne de sel",
+           "Type/Rareté (extrait)": "Relique",
+           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+          },
+          "tokenCount": 47
+         }
+        ],
+        "tokenCount": 54,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 57
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 295,
+   "organizationMode": "minimal"
+  }
+ },
+ "excerpt/minimal/again": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 274,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Style de dialogue (extrait)": "Phrases brèves, jamais de question."
+          },
+          "tokenCount": 44
+         }
+        ],
+        "tokenCount": 50,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "excerpt"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 21
+         }
+        ],
+        "tokenCount": 27,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 99
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Espèce (extrait)": "Volutes",
+           "Physiologie (extrait)": "Des corps de brume."
+          },
+          "tokenCount": 27
+         }
+        ],
+        "tokenCount": 31,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 35
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Communauté (extrait)": "Les Veilleurs",
+           "Rôle dans l'intrigue (extrait)": "Un serment de marins."
+          },
+          "tokenCount": 33
+         }
+        ],
+        "tokenCount": 39,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Phare du Détroit",
+           "Résumé (extrait)": "Une tour noire battue par les vagues.",
+           "Histoire (extrait)": "Bâti sur une épave."
+          },
+          "tokenCount": 48
+         }
+        ],
+        "tokenCount": 56,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 60
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "",
+          "content": "",
+          "raw_content": {
+           "Nom Objet (extrait)": "Lanterne de sel",
+           "Type/Rareté (extrait)": "Relique"
+          },
+          "tokenCount": 26
+         }
+        ],
+        "tokenCount": 33,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 36
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 274,
+   "organizationMode": "minimal"
+  }
+ },
+ "full/custom/no_dialogue_type": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 420,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "La Veilleuse"
+          },
+          "tokenCount": 11
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire": "Née sur un récif. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée. Elle a compté chaque marée."
+          },
+          "tokenCount": 62
+         }
+        ],
+        "tokenCount": 79,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "full"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Le Passeur"
+          },
+          "tokenCount": 11
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire": "Il a fui une dette."
+          },
+          "tokenCount": 21
+         }
+        ],
+        "tokenCount": 38,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 139
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Volutes",
+           "Type": "Civilisée"
+          },
+          "tokenCount": 15
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Physiologie": "Des corps de brume.",
+           "Rites": "Ils chantent."
+          },
+          "tokenCount": 25
+         }
+        ],
+        "tokenCount": 44,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 48
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Les Veilleurs"
+          },
+          "tokenCount": 11
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire": "Un serment de marins."
+          },
+          "tokenCount": 21
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Culture": "Silence",
+           "Dogmes": "Ne jamais dormir."
+          },
+          "tokenCount": 19
+         }
+        ],
+        "tokenCount": 57,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 62
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Phare du Détroit",
+           "Rôle": "Refuge"
+          },
+          "tokenCount": 18
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire Du Lieu": "Bâti sur une épave."
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche": "Une tour noire battue par les vagues.",
+           "Ambiance": "Une odeur d'huile froide."
+          },
+          "tokenCount": 39
+         }
+        ],
+        "tokenCount": 90,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 94
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom": "Lanterne de sel",
+           "Type": "Relique"
+          },
+          "tokenCount": 17
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Créé Par (personne)": "La Veilleuse",
+           "Re Sume De La Fiche": "Elle brûle sans mèche.",
+           "Fonctionnement": "On la nourrit de sel."
+          },
+          "tokenCount": 50
+         }
+        ],
+        "tokenCount": 74,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "full"
+        }
+       }
+      ],
+      "tokenCount": 77
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 420,
+   "organizationMode": "narrative"
+  }
+ },
+ "excerpt/custom/no_dialogue_type": {
+  "sections": [
+   {
+    "type": "context",
+    "title": "CONTEXTE GÉNÉRAL DE LA SCÈNE",
+    "content": "",
+    "tokenCount": 398,
+    "categories": [
+     {
+      "type": "characters",
+      "title": "CHARACTERS",
+      "items": [
+       {
+        "id": "PNJ_1",
+        "name": "La Veilleuse",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "La Veilleuse",
+           "Occupation/Rôle (extrait)": "Gardienne du phare"
+          },
+          "tokenCount": 28
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Elle entretient la flamme depuis la noyade de sa sœur.",
+           "Espèce (extrait)": "Volutes"
+          },
+          "tokenCount": 41
+         }
+        ],
+        "tokenCount": 75,
+        "metadata": {
+         "element_name": "La Veilleuse",
+         "real_name": "La Veilleuse",
+         "mode": "excerpt"
+        }
+       },
+       {
+        "id": "PNJ_2",
+        "name": "Le Passeur",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Le Passeur",
+           "Occupation/Rôle (extrait)": "Batelier"
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Il traverse le détroit sans boussole."
+          },
+          "tokenCount": 26
+         }
+        ],
+        "tokenCount": 58,
+        "metadata": {
+         "element_name": "Le Passeur",
+         "real_name": "Le Passeur",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 155
+     },
+     {
+      "type": "species",
+      "title": "SPECIES",
+      "items": [
+       {
+        "id": "ESPÈCE_1",
+        "name": "Volutes",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Espèce (extrait)": "Volutes"
+          },
+          "tokenCount": 15
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Physiologie (extrait)": "Des corps de brume."
+          },
+          "tokenCount": 21
+         }
+        ],
+        "tokenCount": 40,
+        "metadata": {
+         "element_name": "Volutes",
+         "real_name": "Volutes",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 44
+     },
+     {
+      "type": "communities",
+      "title": "COMMUNITIES",
+      "items": [
+       {
+        "id": "COMMUNAUTÉ_1",
+        "name": "Les Veilleurs",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Communauté (extrait)": "Les Veilleurs"
+          },
+          "tokenCount": 16
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Rôle dans l'intrigue (extrait)": "Un serment de marins."
+          },
+          "tokenCount": 28
+         }
+        ],
+        "tokenCount": 50,
+        "metadata": {
+         "element_name": "Les Veilleurs",
+         "real_name": "Les Veilleurs",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 55
+     },
+     {
+      "type": "locations",
+      "title": "LOCATIONS",
+      "items": [
+       {
+        "id": "LIEU_1",
+        "name": "Phare du Détroit",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom (extrait)": "Phare du Détroit"
+          },
+          "tokenCount": 16
+         },
+         {
+          "title": "HISTOIRE ET RELATIONS",
+          "content": "",
+          "raw_content": {
+           "Histoire (extrait)": "Bâti sur une épave."
+          },
+          "tokenCount": 25
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Résumé (extrait)": "Une tour noire battue par les vagues."
+          },
+          "tokenCount": 25
+         }
+        ],
+        "tokenCount": 74,
+        "metadata": {
+         "element_name": "Phare du Détroit",
+         "real_name": "Phare du Détroit",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 78
+     },
+     {
+      "type": "items",
+      "title": "ITEMS",
+      "items": [
+       {
+        "id": "OBJET_1",
+        "name": "Lanterne de sel",
+        "sections": [
+         {
+          "title": "IDENTITÉ",
+          "content": "",
+          "raw_content": {
+           "Nom Objet (extrait)": "Lanterne de sel",
+           "Type/Rareté (extrait)": "Relique"
+          },
+          "tokenCount": 28
+         },
+         {
+          "title": "AUTRES INFORMATIONS",
+          "content": "",
+          "raw_content": {
+           "Re Sume De La Fiche (extrait)": "Elle brûle sans mèche."
+          },
+          "tokenCount": 28
+         }
+        ],
+        "tokenCount": 63,
+        "metadata": {
+         "element_name": "Lanterne de sel",
+         "real_name": "Lanterne de sel",
+         "mode": "excerpt"
+        }
+       }
+      ],
+      "tokenCount": 66
+     }
+    ]
+   }
+  ],
+  "metadata": {
+   "totalTokens": 398,
+   "organizationMode": "narrative"
+  }
+ }
+}

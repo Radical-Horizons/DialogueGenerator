@@ -113,6 +113,17 @@ async def test_explores_then_returns_a_verified_selection(selector: Any) -> None
     assert trace.fallback_reason is None and trace.estimated_tokens > 0
 
 
+async def test_field_submitted_in_both_lists_stays_excluded(selector: Any) -> None:
+    """Champ gardé et retiré à la fois : il reste dans ``exclude``, qui l'emporte au rendu."""
+    both = ["sections.biographie", "sections.secrets"]
+    client = ScriptedClient([submit(element(AMBRE, include_sections=both, exclude_sections=["sections.secrets"]))])
+
+    result = await selector(client).select_context("Ambre au port")
+
+    filters = result.selected_elements["characters"]["Ambre du Quai"].section_filters
+    assert (filters.include, filters.exclude) == (both, ["sections.secrets"])
+
+
 async def test_conversation_replays_every_item_with_constant_settings(selector: Any) -> None:
     """Raisonnement et appels rejoués, un résultat par appel, consigne et outils inchangés."""
     client = ScriptedClient([[("count", {}), ("schema_overview", {})], submit()])
