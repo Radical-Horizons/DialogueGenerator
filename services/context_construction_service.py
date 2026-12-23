@@ -1,6 +1,6 @@
 """Service de construction du contexte GDD pour les prompts."""
 import logging
-from typing import Dict, List, Mapping, Optional, Any, TypeVar, TYPE_CHECKING
+from typing import Dict, List, Mapping, Optional, Any, Tuple, TypeVar, TYPE_CHECKING
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -424,57 +424,29 @@ class ContextConstructionService:
                 element_filters = _setting_for_element(section_filters, category_key, name, canonical_name)
                 is_filtered = has_section_filters(element_filters)
                 
-                # Gestion des champs via ContextFieldManager
-                field_manager = self._get_field_manager()
+                # Champs partagés avec le cache précompilé
                 formatted_content = ""
                 context_item = None
                 token_count = 0
-                filtered_fields = None
-                field_labels_map: Dict[str, str] = {}
-
-                if element_mode == "excerpt" or is_filtered:
-                    filtered_fields = field_manager.resolve_fields_for_element(
-                        element_type,
-                        element_data,
-                        element_mode,
-                        fields_to_include,
-                        include_dialogue_type=include_dialogue_type,
-                        section_filters=element_filters,
-                        relation_index=self._relation_index,
-                    )
-                    if filtered_fields is not None:
-                        if not filtered_fields:
-                            continue
-                        field_labels_map = field_manager.get_field_labels_map(
-                            element_type, filtered_fields
-                        )
-                else:
-                    fields_for_element = field_manager.get_field_config_for_mode(
-                        element_type,
-                        element_mode,
-                        fields_to_include
-                    )
-                    if fields_for_element:
-                        filtered_fields = field_manager.filter_fields_by_condition_flags(
-                            element_type,
-                            fields_for_element,
-                            include_dialogue_type=include_dialogue_type,
-                        )
-                        if not filtered_fields:
-                            continue
-                        field_labels_map = field_manager.get_field_labels_map(
-                            element_type, filtered_fields
-                        )
+                filtered_fields, field_labels_map = self.resolve_render_fields(
+                    element_type,
+                    element_data,
+                    element_mode,
+                    fields_to_include,
+                    include_dialogue_type=include_dialogue_type,
+                    section_filters=element_filters,
+                )
+                if filtered_fields is not None and not filtered_fields:
+                    continue
                 
                 if build_json_items:
                     context_item = None
                     idx = len(items) + 1
-                    # Le cache précompilé ignore les filtres, et son extrait d'un type sans règles est
-                    # la fiche entière.
+                    # Les variantes précompilées sont sans filtre, et compilées avec le type de dialogue.
                     use_precompiled = (
                         getattr(self, "_context_builder", None) is not None
                         and not is_filtered
-                        and (element_mode != "excerpt" or field_manager.has_static_rules(element_type))
+                        and include_dialogue_type
                     )
                     if use_precompiled:
                         try:
@@ -574,6 +546,48 @@ class ContextConstructionService:
             total_tokens=total_tokens
         )
     
+    def resolve_render_fields(
+        self,
+        element_type: str,
+        element_data: Dict[str, Any],
+        element_mode: str,
+        fields_to_include: Optional[List[str]],
+        *,
+        include_dialogue_type: bool = True,
+        section_filters: Optional["SectionFilters"] = None,
+    ) -> Tuple[Optional[List[str]], Dict[str, str]]:
+        """Champs d'une fiche et leurs libellés, pour le rendu direct comme pour le cache précompilé.
+
+        Un seul choix des champs : le cache qui refaisait le sien perdait le résumé d'un extrait.
+
+        Returns:
+            Champs à rendre (``None`` = fiche entière, liste vide = rien à rendre) et libellés.
+        """
+        field_manager = self._get_field_manager()
+        fields: Optional[List[str]]
+        if element_mode == "excerpt" or has_section_filters(section_filters):
+            fields = field_manager.resolve_fields_for_element(
+                element_type,
+                element_data,
+                element_mode,
+                fields_to_include,
+                include_dialogue_type=include_dialogue_type,
+                section_filters=section_filters,
+                relation_index=self._relation_index,
+            )
+        else:
+            configured = field_manager.get_field_config_for_mode(element_type, element_mode, fields_to_include)
+            fields = (
+                field_manager.filter_fields_by_condition_flags(
+                    element_type, configured, include_dialogue_type=include_dialogue_type
+                )
+                if configured
+                else None
+            )
+        if not fields:
+            return fields, {}
+        return fields, field_manager.get_field_labels_map(element_type, fields)
+
     def build_context_with_custom_fields(
         self,
         selected_elements: dict[str, list[str]],

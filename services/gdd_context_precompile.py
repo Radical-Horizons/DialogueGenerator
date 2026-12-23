@@ -27,7 +27,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # 3 : valeurs nettoyées du balisage Notion et propriétés de production retirées (2026-11-18).
-SCHEMA_VERSION = 3
+# 4 : un extrait a les mêmes champs que son rendu direct, résumé compris (2026-12-23).
+SCHEMA_VERSION = 4
 _PRECOMPILE_ROOT = Path("data") / ".gdd_context_precompile"
 _ORGANIZATION_MODES = ("narrative", "default", "minimal")
 _ELEMENT_MODES = ("full", "excerpt")
@@ -315,26 +316,14 @@ def _compile_single_variant(
         if construction._element_resolver
         else category_key.upper()
     )
-    field_manager = construction._get_field_manager()
     fields_to_include = None
     if field_configs and element_type in field_configs:
         fields_to_include = field_configs[element_type]
-    fields_for_element = field_manager.get_field_config_for_mode(
-        element_type,
-        element_mode,
-        fields_to_include,
+    filtered_fields, field_labels_map = construction.resolve_render_fields(
+        element_type, element_data, element_mode, fields_to_include
     )
-    filtered_fields = None
-    field_labels_map: Dict[str, str] = {}
-    if fields_for_element:
-        filtered_fields = field_manager.filter_fields_by_condition_flags(
-            element_type,
-            fields_for_element,
-            include_dialogue_type=True,
-        )
-        if not filtered_fields:
-            raise ValueError(f"Aucun champ après filtrage pour {canonical_name}")
-        field_labels_map = field_manager.get_field_labels_map(element_type, filtered_fields)
+    if filtered_fields is not None and not filtered_fields:
+        raise ValueError(f"Aucun champ après filtrage pour {canonical_name}")
 
     from services.context_organizer import ContextOrganizer
 

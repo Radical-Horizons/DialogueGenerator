@@ -39,14 +39,13 @@ def render(builder: ContextBuilder, selected: Dict[str, List[str]], mode: str, *
 
 
 def reference_renderings(builder: ContextBuilder) -> Dict[str, Any]:
-    """Tous les rendus comparés à la référence ; ``again`` relit les fiches précompilées par le premier."""
+    """Tous les rendus comparés à la référence."""
     rendered: Dict[str, Any] = {}
     for mode in ("full", "excerpt"):
         for organization in ("narrative", "default", "minimal"):
-            for turn in ("first", "again"):
-                rendered[f"{mode}/{organization}/{turn}"] = render(
-                    builder, CONFIGURED, mode, organization_mode=organization
-                )
+            rendered[f"{mode}/{organization}/first"] = render(
+                builder, CONFIGURED, mode, organization_mode=organization
+            )
     custom = {"character": ["Nom", "sections.histoire", "sections.registre_de_langage_du_personnage"]}
     for mode in ("full", "excerpt"):
         # Champs choisis à la main : leur variante précompilée est à part, l'option de dialogue s'y lit.
@@ -66,6 +65,29 @@ def builder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ContextBuilder:
 def test_without_filters_the_reference_output_is_unchanged(builder: ContextBuilder) -> None:
     """Cinq types, deux modes, trois organisations : le rendu d'avant, au champ près."""
     assert reference_renderings(builder) == json.loads(REFERENCE_PATH.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("organization", ["narrative", "default", "minimal"])
+@pytest.mark.parametrize("mode", ["full", "excerpt"])
+def test_cached_render_is_the_direct_one(
+    builder: ContextBuilder, monkeypatch: pytest.MonkeyPatch, mode: str, organization: str
+) -> None:
+    """Relue du cache précompilé, une fiche garde tous ses champs, résumé compris (vécu le 2026-12-23)."""
+    selected = {**CONFIGURED, "chapters": ["La nuit sans phare", "Retour au quai", "Marée basse"]}
+    direct = render(builder, selected, mode, organization_mode=organization)
+    rebuilt = MagicMock(side_effect=AssertionError("fiche rendue de nouveau au lieu d'être relue"))
+    monkeypatch.setattr(builder._context_construction_service, "_build_context_item", rebuilt)
+
+    assert render(builder, selected, mode, organization_mode=organization) == direct
+
+
+def test_cached_render_does_not_bring_back_the_dialogue_type(builder: ContextBuilder) -> None:
+    """Une fiche en cache a été compilée avec le type de dialogue : elle ne sert pas quand il est coupé."""
+    without = render(builder, CONFIGURED, "excerpt", include_dialogue_type=False)
+    render(builder, CONFIGURED, "excerpt")
+
+    assert render(builder, CONFIGURED, "excerpt", include_dialogue_type=False) == without
+    assert STYLE not in shown(builder, without, "characters", HEROINE)
 
 
 HEROINE, SECOND = CONFIGURED["characters"]
