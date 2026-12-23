@@ -246,6 +246,20 @@ Build context summary from selected elements.
 
 **Response:** `BuildContextResponse`
 
+### POST `/context/select-context`
+Choisit les fiches du GDD utiles à une consigne (modèle économique, recherche outillée), puis construit le contexte avec elles. Rien n'est enregistré. Refusé à l'invité. Hors pré-filtre du middleware de coût : le budget est contrôlé dans la route, au prix du modèle économique sur le plafond d'une exploration (150 000 tokens).
+
+**Request Body:** `SelectContextRequest` — `user_instructions` (requis), `hints` (type → noms ou ids imposés), `hints_mode` (nom → `full` ou `excerpt` ; défaut `excerpt`, complété par les sections que le modèle juge utiles), `exclude`, `expansion_radius` (défaut 1), `max_tokens_target` (défaut 15 000), `seed` (noté dans la trace).
+
+**Response:** `SelectContextResponse`
+- `selected_elements` : type → fiche → `id`, `mode`, `section_filters`, `justification`. Suffit à refaire le même contexte sans modèle (`render_selected_elements`).
+- `context` : `PromptStructure`, pages système comprises (`flags`, `game_design`, `core_system`, `game_systems`).
+- `trace` : tours, appels d'outils, décisions, `context_tokens` (total de `context`), `over_target_tokens` (dépassement tracé, jamais coupé), `fallback_reason`.
+
+Un échec du modèle reste un `200` : contexte des seules fiches imposées (vide sans elles) et `trace.fallback_reason` (`llm_error`, `tool_call_limit`, `token_limit`, `time_limit` après 120 s, `tools_unsupported` sans clé…).
+
+**Errors:** `401` sans session ; `403` invité ; `422` consigne absente ou vide, ou fiche à la fois imposée et exclue ; `429 QUOTA_EXCEEDED` ; `500` générique si le rendu échoue.
+
 ---
 
 ## Dialogue Generation Endpoints (`/api/v1/dialogues`)

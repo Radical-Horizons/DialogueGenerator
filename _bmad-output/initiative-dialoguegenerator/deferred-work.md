@@ -884,3 +884,7 @@
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-notes-d-intention-experience-mesuree-1-session-plan.md`
   summary: "Les estimations (`estimate-cost`, `prompt-preview`, aperçu des lots) ignorent les notes d'intention : avec `intent_notes_default: true`, chaque génération écrit ≈ 100–200 tokens de plus que l'estimation, sur laquelle portent les refus de budget."
   evidence: "Relevé à la revue de 20.23 : aucune de ces routes ne lit `intent_notes` ni `resolve_intent_notes` ; écart ≈ 0,002 $ par nœud, à ajouter à la complétion estimée quand l'interrupteur est ouvert."
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-endpoint-api-select-context-plan.md`
+  summary: "(préexistant) Un extrait relu du cache précompilé n'a pas le « Résumé IA » que son premier rendu contient : la même génération reçoit un contexte différent selon que le cache est vide ou plein."
+  evidence: "Mesuré le 2026-12-23 sur `059ae7d2d`, avant 15.3 : 193 empreintes de `build_context_json` sur 1 452 changent entre cache vide et cache plein (Uresaïr en extrait : 1 966 puis 1 804 tokens). `services/gdd_context_precompile.py` ; le corriger change le contexte des générations actuelles, donc hors de 15.3. `/context/select-context` n'est pas touché : il écrit les sections de chaque extrait."

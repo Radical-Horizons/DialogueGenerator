@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from services.context_field_manager import has_section_filters, list_field_paths
+from services.gdd_relation_resolver import looks_like_notion_uuid
 
 if TYPE_CHECKING:
     from api.schemas.context import SectionFilters
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 _Setting = TypeVar("_Setting")
 
 SectionFiltersByElement = Mapping[str, Mapping[str, Optional["SectionFilters"]]]
-"""Catégorie → nom de fiche → champs gardés ou retirés, comme ``element_modes``."""
+"""Catégorie → nom de fiche (ou id de page) → champs gardés ou retirés, comme ``element_modes``."""
 
 
 def _setting_for_element(
@@ -33,6 +34,15 @@ def _setting_for_element(
     """Réglage d'une fiche, cherché par le nom demandé puis par son nom canonique."""
     by_name = (settings or {}).get(category_key) or {}
     return by_name[name] if name in by_name else by_name.get(canonical_name)
+
+
+def _canonical_name(element_data: Mapping[str, Any], requested: str) -> str:
+    """Nom affiché d'une fiche ; une fiche demandée par id ne s'affiche jamais sous cet id."""
+    if element_data.get("Nom"):
+        return str(element_data["Nom"])
+    if looks_like_notion_uuid(requested):
+        return str(element_data.get("Titre") or element_data.get("ID") or requested)
+    return requested
 
 
 @dataclass
@@ -358,7 +368,6 @@ class ContextConstructionService:
         categories = []
         total_tokens = previous_dialogue_tokens
         
-        seen_canonical_by_category: Dict[str, set[str]] = {}
         for category_key, names_list in prioritized_elements_for_context.items():
             if not isinstance(names_list, list) or not names_list:
                 continue
@@ -382,6 +391,8 @@ class ContextConstructionService:
                 fields_to_include = field_configs[element_type]
             
             items = []
+            seen_names: set[str] = set()
+            seen_page_ids: set[str] = set()
             for name in names_list:
                 # Résoudre les données de l'élément via ElementResolver
                 element_data = (
@@ -398,11 +409,15 @@ class ContextConstructionService:
                             f"Aucune donnée trouvée pour l'élément '{name}' dans la catégorie '{category_key}'."
                         )
                     continue
-                canonical_name = str(element_data.get("Nom") or name)
-                seen_for_category = seen_canonical_by_category.setdefault(category_key, set())
-                if canonical_name in seen_for_category:
+                canonical_name = _canonical_name(element_data, name)
+                page_id = str(element_data.get("notion_page_id") or "")
+                # Un homonyme demandé par son id est une autre fiche ; par nom, un nom ne sort qu'une fois.
+                asked_by_id = bool(page_id) and looks_like_notion_uuid(name)
+                if (page_id and page_id in seen_page_ids) or (not asked_by_id and canonical_name in seen_names):
                     continue
-                seen_for_category.add(canonical_name)
+                seen_page_ids.add(page_id)
+                if not asked_by_id:
+                    seen_names.add(canonical_name)
                 
                 # Déterminer le mode de cet élément
                 element_mode = _setting_for_element(element_modes, category_key, name, canonical_name) or "full"

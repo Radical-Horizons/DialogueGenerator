@@ -186,6 +186,10 @@ class ContextSerializer:
                 "species": "species",
                 "communities": "communities",
                 "quests": "quests",
+                "flags": "flags",
+                "game_design": "game_design",
+                "core_system": "core_system",
+                "game_systems": "game_systems",
             }
             
             # Mapper les types d'items vers les tags XML
@@ -196,6 +200,10 @@ class ContextSerializer:
                 "species": "species",
                 "communities": "community",
                 "quests": "quest",
+                "flags": "flag",
+                "game_design": "page",
+                "core_system": "page",
+                "game_systems": "game_system",
             }
             
             # Parcourir les sections du prompt

@@ -726,6 +726,7 @@ from api.routers import (
     context_entities,
     context_locations,
     context_rules,
+    context_select,
     context_staleness,
     context_suggestions,
     costs,
@@ -835,6 +836,7 @@ _CONTEXT_ROUTER_MODULES = (
     context_suggestions,
     context_rules,
     context_staleness,
+    context_select,
 )
 for _context_mod in _CONTEXT_ROUTER_MODULES:
     app.include_router(

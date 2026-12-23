@@ -3,6 +3,8 @@ import logging
 from typing import Dict, List, Optional, Any, Callable
 
 from services.element_repository import ElementRepository, ElementCategory
+from services.gdd_notion_sync_utils import normalize_notion_id
+from services.gdd_relation_resolver import looks_like_notion_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -165,18 +167,34 @@ class ElementResolver:
         return self._element_repository.get_by_name(element_category, name)
     
     def resolve_element_data(self, category_key: str, name: str) -> Optional[Dict[str, Any]]:
-        """Résout les données d'un élément par catégorie et nom.
+        """Résout les données d'un élément par catégorie et nom, ou id de page Notion.
         
-        Alias pour get_by_name() pour compatibilité avec le code existant.
+        Un nom porté par plusieurs fiches rend la première ; l'id de page désigne la bonne.
         
         Args:
             category_key: Clé de catégorie (ex: "characters", "locations").
-            name: Nom de l'élément à résoudre.
+            name: Nom de l'élément à résoudre, ou son ``notion_page_id``.
             
         Returns:
             Données de l'élément ou None si non trouvé.
         """
+        if looks_like_notion_uuid(name):
+            found = self._get_by_page_id(category_key, name)
+            if found is not None:
+                return found
         return self.get_by_name(category_key, name)
+
+    def _get_by_page_id(self, category_key: str, page_id: str) -> Optional[Dict[str, Any]]:
+        """Fiche d'une catégorie qui porte cet id de page Notion."""
+        element_category = self.get_category_element_category(category_key)
+        if self._element_repository is None or element_category is None:
+            return None
+        wanted = normalize_notion_id(page_id)
+        for record in self._element_repository.get_all(element_category):
+            raw_id = str(record.get("notion_page_id") or "") if isinstance(record, dict) else ""
+            if looks_like_notion_uuid(raw_id) and normalize_notion_id(raw_id) == wanted:
+                return record
+        return None
     
     def get_dialogue_examples_titles(self) -> List[str]:
         """Récupère les titres des exemples de dialogues.

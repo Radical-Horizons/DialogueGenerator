@@ -53,6 +53,7 @@ def test_track_usage(usage_service, mock_repository, mock_pricing_service):
         completion_tokens=500,
         cached_tokens=0,
         cache_write_tokens=0,
+        service_tier=None,
     )
     
     # Vérifier que le repository a été appelé

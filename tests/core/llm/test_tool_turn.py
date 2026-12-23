@@ -1,6 +1,7 @@
 """Tour d'appels d'outils des clients LLM, avec de vrais objets du SDK OpenAI."""
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -104,6 +105,25 @@ async def test_turn_is_recorded_out_of_node_generation(client: OpenAIClient, usa
     assert "chiffré" not in (record.response or "")
 
 
+@pytest.mark.parametrize(("served", "factor"), [("fast", 2.0), ("default", 1.0)])
+async def test_fast_turn_is_priced_at_the_tier_actually_served(
+    client: OpenAIClient, usage: LLMUsageService, served: str, factor: float
+) -> None:
+    """Fast mode : prix double, sauf si le fournisseur a servi l'appel en standard."""
+    answer = response()
+    with patch.object(client.client.responses, "create", AsyncMock(return_value=answer)) as create:
+        await run(client)
+        assert "service_tier" not in create.call_args.kwargs
+        answer.service_tier = served  # type: ignore[assignment]
+        await run(client, service_tier="fast")
+        assert create.call_args.kwargs["service_tier"] == "fast"
+
+    standard, fast = sorted(usage.repository.get_all(), key=lambda record: record.timestamp)
+    assert (standard.service_tier, fast.service_tier) == (None, served)
+    assert fast.estimated_cost == pytest.approx(factor * standard.estimated_cost)
+    assert client.last_call_cost == pytest.approx(fast.estimated_cost)
+
+
 async def test_api_error_is_raised_and_recorded(client: OpenAIClient, usage: LLMUsageService) -> None:
     """Contrairement à ``generate_variants``, l'erreur remonte ; l'échec est enregistré."""
     with patch.object(client, "_make_api_call_with_protection", AsyncMock(side_effect=RuntimeError("panne"))):
@@ -112,6 +132,20 @@ async def test_api_error_is_raised_and_recorded(client: OpenAIClient, usage: LLM
 
     records = usage.repository.get_all()
     assert [(r.success, r.error_message) for r in records] == [(False, "panne")]
+
+
+async def test_cancelled_turn_is_recorded_with_its_estimated_input(
+    client: OpenAIClient, usage: LLMUsageService
+) -> None:
+    """Tour annulé en vol : entrée estimée, comptée au budget, et l'annulation remonte."""
+    with patch.object(client, "_make_api_call_with_protection", AsyncMock(side_effect=asyncio.CancelledError())):
+        with pytest.raises(asyncio.CancelledError):
+            await run(client, input_items=[{"role": "user", "content": "Une scène <|endoftext|> " * 100}])
+
+    [record] = usage.repository.get_all()
+    assert record.success is False and "interrompu" in (record.error_message or "")
+    assert record.prompt_tokens == record.total_tokens > 300 and record.completion_tokens == 0
+    assert record.estimated_cost > 0
 
 
 async def test_truncated_response_is_an_error_that_keeps_its_usage(

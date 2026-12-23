@@ -44,7 +44,10 @@ Détection : `_is_metadata_field()` utilise d’abord `Introduction` si présent
 - Un champ filtré se vérifie sur la fiche, **pas** par `ContextFieldValidator` : il ne connaît que les cinq types de `context_config.json`.
 - Aucun champ d'`include` avec un texte à rendre, avant `exclude` : champs du mode moins `exclude`, avec un avertissement. Un `include` entièrement annulé par `exclude` ne laisse que `Nom`, sans avertissement.
 - Une fiche filtrée ne passe pas par le cache précompilé, ni l'extrait d'un type sans règles (`Nom` et résumé, sinon la fiche entière).
-- `_ORGANIZE_JSON_CACHE` (`context_organizer.py`) a pour clé la liste de champs, **sans** les libellés : la même liste avec d'autres libellés ressort le premier rendu. D'où le `None` (fiche entière) rendu quand un filtre `full` ne retire rien.
+- Une fiche se désigne par son nom ou par son id de page : par id, deux homonymes sortent tous les deux ; par nom, le premier seul.
+- Le cache précompilé range les fiches par nom : `save_variant` jette les variantes d'une autre empreinte (homonyme, fiche modifiée).
+- Contexte choisi par le modèle : `services/selected_context_service.py` écrit les sections de chaque extrait et ajoute les pages système après `build_context_json`, qui les ignore.
+- `_ORGANIZE_JSON_CACHE` (`context_organizer.py`) a pour clé l'id de page et la liste de champs, **sans** les libellés : la même liste avec d'autres libellés ressort le premier rendu. D'où le `None` (fiche entière) rendu quand un filtre `full` ne retire rien.
 - En organisation « minimal », une fiche à `include` se rend en « default », sinon ses sections choisies seraient retirées comme non essentielles.
 
 ## Budget du contexte

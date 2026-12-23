@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any, Dict
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -170,3 +171,23 @@ def test_append_entity_history_triggers_precompile(tmp_path: Path) -> None:
         mock_pre.assert_called_once()
         assert mock_pre.call_args.kwargs["category_stem"] == "personnages"
         assert mock_pre.call_args.kwargs["record"]["Nom"] == "Bob"
+
+
+def test_save_variant_drops_the_variants_of_another_record_of_the_same_name(tmp_path: Path) -> None:
+    """Homonyme, ou fiche modifiée : ses anciennes variantes ne passent pas sous la nouvelle empreinte."""
+    variant = PrecompiledFicheVariant(
+        context_item={"id": "PNJ_1", "name": "Double"}, serialized_item_text="premier", token_count=1,
+        fields_used=[], compiled_at="",
+    )
+    first, second = {"Nom": "Double", "v": 1}, {"Nom": "Double", "v": 2}
+    save_variant(tmp_path, "personnages", "Double", first, "narrative", "full", "standard", variant)
+    save_variant(tmp_path, "personnages", "Double", second, "narrative", "excerpt", "standard", variant)
+
+    def cached(record: Dict[str, Any], mode: str) -> bool:
+        """Vrai si la variante de cette fiche est servie."""
+        return load_variant(
+            tmp_path, "personnages", "Double", "narrative", mode, "standard",
+            expected_content_hash=compute_content_hash(record),
+        ) is not None
+
+    assert cached(second, "excerpt") and not cached(second, "full")

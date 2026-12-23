@@ -19,7 +19,8 @@
       "output_price_per_1M": 0.5,
       "description": "GPT-6 Luna — volume / coût (doc OpenAI 2026-09-22) : effort none–max, défaut medium",
       "cached_input_rate": 0.1,
-      "cache_write_rate": 1.25
+      "cache_write_rate": 1.25,
+      "fast_rate": 2.0
     },
     "mistral-large-4": {
       "input_price_per_1M": 0.7,

@@ -46,6 +46,7 @@ class ILLMClient(ABC):
         tool_choice: str = "auto",
         max_output_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        service_tier: Optional[str] = None,
     ) -> ToolTurn:
         """Fait un tour d'une conversation où le modèle peut appeler des outils.
 
@@ -59,6 +60,7 @@ class ILLMClient(ABC):
             tool_choice: ``auto`` ou ``required`` (au moins un appel d'outil par tour).
             max_output_tokens: Plafond de la réponse, raisonnement compris ; ``None`` = client.
             reasoning_effort: Effort de ce tour ; ``None`` = celui du client.
+            service_tier: Palier demandé (``fast`` : plus rapide, plus cher) ; ``None`` = standard.
 
         Returns:
             Items de sortie, appels demandés, texte et usage du tour.

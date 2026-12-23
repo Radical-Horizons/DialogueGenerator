@@ -49,7 +49,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "15-4-toggle-auto-selection-ui-affichage-justifications"
-notes = ["Constat du tri (2026-12-23) : critères périmés : l'écran de génération et son panneau de droite ont été retirés (20.11 lot D). À réécrire pour le tiroir Contexte de la scène avant de construire."]
+notes = ["Constat du tri (2026-12-23) : critères périmés : l'écran de génération et son panneau de droite ont été retirés (20.11 lot D). À réécrire pour le tiroir Contexte de la scène avant de construire.", "Depuis 15.3 (2026-12-23) : POST /api/v1/context/select-context rend selected_elements, context et trace. selected_elements suffit à refaire le contexte sans modèle (render_selected_elements, services/selected_context_service.py) : ranger la sélection avec la fiche de scène et ne relancer la recherche payante que sur demande.", "Mesuré en 15.3 (2026-12-23, réglage retenu low + Fast mode) : 7,9 à 28,3 s par recherche, médiane 16,6 s, 0,007 $ en moyenne ; au plus 120 s avant repli. Le client front coupe à 30 s par défaut (api/client.ts) : poser un délai propre à cet appel (≥ 150 s) et montrer l'attente. Prévoir quand la sélection rangée se périme : brief, distribution ou lieu changés, GDD resynchronisé."]
 
 [[entry]]
 id = 5
@@ -75,3 +75,4 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "15-6-fallback-gracieux-tests-e2e"
+notes = ["Depuis 15.3 (2026-12-23) : repli déjà livré côté serveur, en 200 avec le contexte des seules fiches imposées et trace.fallback_reason (llm_error, tool_call_limit, token_limit, time_limit après 120 s, tools_unsupported). Tests de la route : tests/api/test_select_context.py, modèle joué tests/fixtures/scripted_selection.py. Restent l'affichage du repli et l'e2e."]

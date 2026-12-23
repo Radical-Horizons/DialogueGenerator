@@ -9,13 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.context import (
-    ContextSelectionResult,
-    SelectionJustification,
-    SectionFilters,
-    SelectedElement,
-    SelectionTrace,
-)
+from api.schemas.context import SelectionJustification, SectionFilters, SelectedElement, SelectedElements
 from core.context.context_builder import ContextBuilder
 from services.context_field_manager import list_field_paths
 from services.context_value_cleaner import clean_context_value
@@ -288,17 +282,14 @@ def test_converted_selection_renders_each_element_with_its_mode_and_filters(buil
             id="fiche", mode=mode, section_filters=filters, justification=SelectionJustification(reason="deduction")
         )
 
-    selection = ContextSelectionResult(
-        selected_elements={
-            "characters": {
-                HEROINE: chosen("full", SectionFilters(include=[STORY])),
-                SECOND: chosen("excerpt", SectionFilters(exclude=[SUMMARY])),
-            },
-            "chapters": {"La nuit sans phare": chosen("excerpt")},
-            "flags": {"PHARE_ETEINT": chosen("full")},
+    selection: SelectedElements = {
+        "characters": {
+            HEROINE: chosen("full", SectionFilters(include=[STORY])),
+            SECOND: chosen("excerpt", SectionFilters(exclude=[SUMMARY])),
         },
-        trace=SelectionTrace(max_tokens_target=15000),
-    )
+        "chapters": {"La nuit sans phare": chosen("excerpt")},
+        "flags": {"PHARE_ETEINT": chosen("full")},
+    }
 
     arguments = context_build_selection(selection)
     structure = builder.build_context_json(

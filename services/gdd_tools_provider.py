@@ -136,6 +136,7 @@ class GddEntry:
         relations: Chemin d'une relation → ids Notion cités (texte construit à la lecture).
         lookup: Écritures repliées d'un champ (chemin, slug, titre) → chemin.
         aliases: Autres noms repliés (mêmes formes que ``ElementRepository``).
+        titles: Chemin d'une section → titre écrit dans Notion.
     """
 
     id: str
@@ -145,6 +146,7 @@ class GddEntry:
     relations: Mapping[str, Tuple[str, ...]]
     lookup: Mapping[str, str]
     aliases: frozenset[str] = frozenset()
+    titles: Mapping[str, str] = field(default_factory=dict)
 
 
 def _scalar(value: Any) -> str:
@@ -190,6 +192,7 @@ def _build_entry(entry_type: str, name: str, record: Mapping[str, Any], names: M
             fields[path] = clean_notion_markup(text, names) if "<" in text else text
         lookup.setdefault(fold_key(str(key)), path)
     sections, titles = record.get("sections"), record.get("section_titles")
+    shown_titles: Dict[str, str] = {}
     for slug, raw in (sections if isinstance(sections, dict) else {}).items():
         text = clean_notion_markup(raw, names) if isinstance(raw, str) else ""
         if not text:
@@ -199,6 +202,7 @@ def _build_entry(entry_type: str, name: str, record: Mapping[str, Any], names: M
         lookup.setdefault(fold_key(str(slug)), path)
         if isinstance(titles, dict) and titles.get(slug):
             lookup.setdefault(fold_key(str(titles[slug])), path)
+            shown_titles[path] = str(titles[slug]).strip()
     lookup.update({fold_key(path): path for path in fields})
 
     folded_name = fold_key(name)
@@ -215,6 +219,7 @@ def _build_entry(entry_type: str, name: str, record: Mapping[str, Any], names: M
         relations=relations,
         lookup=lookup,
         aliases=frozenset(aliases),
+        titles=shown_titles,
     )
 
 

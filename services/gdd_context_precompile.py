@@ -232,14 +232,18 @@ def save_variant(
     path = _entity_cache_path(repo_root, category_stem, nom)
     path.parent.mkdir(parents=True, exist_ok=True)
     entity_doc = _load_entity_file(path) or {}
+    content_hash = compute_content_hash(record)
+    # Le fichier porte le nom de la fiche : les variantes d'un homonyme, ou d'avant une modification de
+    # la fiche, passeraient pour les siennes sous la nouvelle empreinte.
+    known = entity_doc.get("variants") if entity_doc.get("content_hash") == content_hash else None
     entity_doc.update(
         {
             "schema_version": SCHEMA_VERSION,
             "category_stem": category_stem,
             "nom": nom,
-            "content_hash": compute_content_hash(record),
+            "content_hash": content_hash,
             "source_mtime_ns": source_mtime_ns,
-            "variants": entity_doc.get("variants") if isinstance(entity_doc.get("variants"), dict) else {},
+            "variants": known if isinstance(known, dict) else {},
         }
     )
     key = variant_cache_key(organization_mode, element_mode, fields_profile_id)
