@@ -8,7 +8,6 @@ import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
 import {
   CONNECTION_LOST_MESSAGE,
-  RESULT_NOT_APPLIED_MESSAGE,
   WRITE_SLOT_RECONNECT_GRACE_MS,
   useWriteSlotStore,
   writeSlotKey,
@@ -16,6 +15,7 @@ import {
   type WriteSlotTarget,
 } from './writeSlotStore'
 import { useGraphViewStore } from './graphViewStore'
+import { useReceivedTextsStore } from './receivedTexts'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
@@ -141,6 +141,8 @@ const TESTED_DOC = {
 
 describe('writeSlotStore (story 20.11 lot B)', () => {
   beforeEach(async () => {
+    localStorage.clear()
+    useReceivedTextsStore.getState().reload()
     FakeEventSource.instances = []
     frames = []
     vi.stubGlobal('EventSource', FakeEventSource)
@@ -495,17 +497,17 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
       expect((created?.data?.choices as Array<{ text: string }>).map((c) => c.text)).toEqual(['Adieu.'])
     })
 
-    it('complete qu’on ne peut pas poser (réplique de départ supprimée) : échec lisible, pas « reçu »', async () => {
+    it('complete qu’on ne peut pas poser (réplique de départ supprimée) : texte gardé sans place', async () => {
       await generate()
       useGraphStore.setState({ applyGenerateNodeResponse: vi.fn().mockRejectedValue(new Error('Nœud parent introuvable')) })
       await act(async () => {
         source().emit({ type: 'complete', result: RESULT, cost_usd: 0.02 })
       })
-      await vi.waitFor(() => expect(slot()?.status).toBe('error'))
-      expect(slot().error).toMatchObject({ code: 'request', message: RESULT_NOT_APPLIED_MESSAGE })
+      await vi.waitFor(() => expect(slot()).toBeUndefined())
+      expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'request', line: 'Je pars donc.' }])
     })
 
-    it('Garder un résultat en attente qu’on ne peut plus poser : échec lisible, promesse tenue', async () => {
+    it('Garder un résultat en attente qu’on ne peut plus poser : texte gardé sans place', async () => {
       await generate()
       await load({ schemaVersion: '1.1.0', nodes: [{ id: 'START', speaker: 'Autre', line: 'Ailleurs.' }] }, 'autre')
       await act(async () => {
@@ -519,7 +521,8 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
         id = await useWriteSlotStore.getState().keepWritten(KEY)
       })
       expect(id).toBeNull()
-      expect(slot()).toMatchObject({ status: 'error', error: { code: 'request', message: RESULT_NOT_APPLIED_MESSAGE } })
+      expect(slot()).toBeUndefined()
+      expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'request', line: 'Je pars donc.' }])
     })
 
     it('POST d’annulation en échec mais serveur arrêté : le « cancelled » qui suit est pris', async () => {
@@ -553,7 +556,7 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
       expect(choices[0].targetNode).toBe('gen-1')
     })
 
-    it('réponse visée reliée ailleurs : échec « cible », rien n’est posé, le texte reçu reste', async () => {
+    it('réponse visée reliée ailleurs : rien n’est posé, le texte est gardé sans place', async () => {
       await generate()
       act(() => {
         useGraphStore.getState().addNode({
@@ -566,20 +569,18 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
       })
       expect(choiceTarget(1)).toBe('other')
       await complete()
-      await vi.waitFor(() => expect(slot()?.status).toBe('error'))
-      expect(slot().error?.code).toBe('target')
-      expect(slot().draft.line).toBe('Je pars donc.')
+      await vi.waitFor(() => expect(slot()).toBeUndefined())
+      expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'target', line: 'Je pars donc.' }])
       expect(choiceTarget(1)).toBe('other')
       expect(useGraphStore.getState().nodes.some((n) => n.id === 'gen-1')).toBe(false)
     })
 
-    it('réponse visée retirée : échec « cible », rien n’est posé, le texte reçu reste', async () => {
+    it('réponse visée retirée : rien n’est posé, le texte est gardé sans place', async () => {
       await generate()
       act(() => useGraphStore.getState().removeChoice('START', 'c-b'))
       await complete()
-      await vi.waitFor(() => expect(slot()?.status).toBe('error'))
-      expect(slot().error?.code).toBe('target')
-      expect(slot().draft.line).toBe('Je pars donc.')
+      await vi.waitFor(() => expect(slot()).toBeUndefined())
+      expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'target', line: 'Je pars donc.' }])
       expect(useGraphStore.getState().nodes.some((n) => n.id === 'gen-1')).toBe(false)
     })
   })

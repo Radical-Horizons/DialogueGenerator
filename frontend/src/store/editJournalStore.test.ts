@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
 import {
+  EDIT_JOURNAL_RETRY_DELAYS_MS,
   EDIT_JOURNAL_SAVE_DELAY_MS,
   beginLineEdit,
   editJournalReplyKey,
@@ -257,5 +258,78 @@ describe('page quittée', () => {
     window.dispatchEvent(new Event('pagehide'))
     expect(keepaliveMock).toHaveBeenCalledTimes(1)
     expect(keepaliveMock.mock.calls[0][0]).toBe(SCENE)
+  })
+})
+
+describe('journal en échec (story 20.29)', () => {
+  const retouche = { by: 'auteur' as const, kind: 'retouchee' as const, text: 'Tapé pendant la panne.' }
+  const failLoad = async () => {
+    getMock.mockRejectedValueOnce(new Error('500'))
+    await act(async () => {
+      await useEditJournalStore.getState().load(SCENE, { canWrite: true })
+    })
+  }
+
+  it('relu seul, avec un délai qui grandit', async () => {
+    await failLoad()
+    getMock.mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce({ journal: { entries: {} }, revision: 4 })
+    await act(async () => vi.advanceTimersByTimeAsync(EDIT_JOURNAL_RETRY_DELAYS_MS[0] + 10))
+    expect(getMock).toHaveBeenCalledTimes(2)
+    await act(async () => vi.advanceTimersByTimeAsync(EDIT_JOURNAL_RETRY_DELAYS_MS[0] + 10))
+    expect(getMock).toHaveBeenCalledTimes(2)
+    await act(async () => vi.advanceTimersByTimeAsync(EDIT_JOURNAL_RETRY_DELAYS_MS[1]))
+    expect(useEditJournalStore.getState()).toMatchObject({ status: 'ready', revision: 4 })
+  })
+
+  it('scène quittée journal non lu, puis rouverte : versions gardées et fusionnées', async () => {
+    await failLoad()
+    useEditJournalStore.getState().recordVersion(SCENE, 'START', retouche)
+    getMock.mockRejectedValue(new Error('500'))
+    await act(async () => {
+      await useEditJournalStore.getState().load('autre', { canWrite: true })
+    })
+    getMock.mockReset()
+    getMock.mockResolvedValue({
+      journal: { entries: { START: { versions: [{ id: 'v0', at: '2020-01-01T00:00:00Z', by: 'auteur', kind: 'retouchee', text: 'Du serveur.' }] } } },
+      revision: 7,
+    })
+    putMock.mockResolvedValue({ revision: 8 })
+    await act(async () => {
+      await useEditJournalStore.getState().load(SCENE, { canWrite: true })
+    })
+    expect(versions().map((v) => v.text)).toEqual(['Du serveur.', 'Tapé pendant la panne.'])
+    await flushTimers()
+    expect(putMock.mock.calls.at(-1)?.[1].journal.entries.START.versions).toHaveLength(2)
+  })
+
+  it('scène quittée journal non lu, serveur revenu : enregistré sans rouvrir la scène', async () => {
+    await failLoad()
+    useEditJournalStore.getState().recordVersion(SCENE, 'START', retouche)
+    getMock.mockResolvedValue({ journal: { entries: {} }, revision: 7 })
+    putMock.mockResolvedValue({ revision: 8 })
+    await act(async () => {
+      await useEditJournalStore.getState().load('autre', { canWrite: true })
+    })
+    await flushTimers()
+    const call = putMock.mock.calls.find(([id]) => id === SCENE)
+    expect(call?.[1].revision).toBe(7)
+    expect(call?.[1].journal.entries.START.versions?.at(-1)?.text).toBe('Tapé pendant la panne.')
+  })
+
+  it('scène quittée, 409 puis panne : la séance est gardée et finit par s’enregistrer', async () => {
+    await loadJournal()
+    useEditJournalStore.getState().recordVersion(SCENE, 'START', retouche)
+    putMock
+      .mockRejectedValueOnce({ response: { status: 409, data: { journal: { entries: {} }, revision: 5 } } })
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockResolvedValue({ revision: 7 })
+    getMock.mockResolvedValue({ journal: { entries: {} }, revision: 6 })
+    await act(async () => {
+      await useEditJournalStore.getState().load('autre', { canWrite: true })
+    })
+    await flushTimers()
+    const call = putMock.mock.calls.filter(([id]) => id === SCENE).at(-1)
+    expect(call?.[1].revision).toBe(6)
+    expect(call?.[1].journal.entries.START.versions?.at(-1)?.text).toBe('Tapé pendant la panne.')
   })
 })

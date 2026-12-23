@@ -201,6 +201,7 @@ async def test_apercu_scene_comptes_et_cout_sans_appel_llm(api: Dict[str, Any]) 
         "removed_unreached": 0,
         "removed_both": 0,
         "removed_depth": 0,
+        "removed_busy": 0,
     }
     assert [s["key"] for s in data["slots"]] == ALL_KEYS
     assert [s["outcome"] for s in data["slots"]][1:4] == ["critical-failure", "failure", "critical-success"]
@@ -651,3 +652,122 @@ async def test_busy_tant_que_l_appel_interrompu_tourne(api: Dict[str, Any]) -> N
     job = (await api["http"].get(f"{BASE}/{job_id}")).json()
     assert job["busy"] is False
     assert job["results"]["START|0|-"]["status"] == "ok"
+
+
+# --- story 20.29 : aucun texte payé perdu -------------------------------------------------
+
+THREE_ANSWERS: List[Dict[str, Any]] = [
+    {
+        "id": "START",
+        "speaker": "PNJ",
+        "line": "Alors ?",
+        "choices": [
+            {"choiceId": "c-a", "text": "Réponse A"},
+            {"choiceId": "c-b", "text": "Réponse B"},
+            {"choiceId": "c-c", "text": "Réponse C"},
+        ],
+    }
+]
+THREE_KEYS = ["START|0|-", "START|1|-", "START|2|-"]
+
+
+def _without(*removed: str) -> List[Dict[str, Any]]:
+    """La scène à trois réponses, sans celles dont la clé est donnée."""
+    start = THREE_ANSWERS[0]
+    kept = [c for c in start["choices"] if c["choiceId"] not in removed]
+    return [{**start, "choices": kept}]
+
+
+async def _interrupted_after_first(api: Dict[str, Any]) -> str:
+    """Lot de trois interrompu alors que seule la suite de la réponse A est écrite."""
+    orchestrator = api["orchestrator"]
+    orchestrator.gate = asyncio.Event()
+    created = await _launch(api, dialogue_nodes=THREE_ANSWERS, keys=THREE_KEYS)
+    await orchestrator.started.wait()
+    await api["http"].post(f"{BASE}/{created['job_id']}/cancel")
+    orchestrator.gate.set()
+    await _finish(api["jobs"], created["job_id"])
+    orchestrator.gate = None
+    orchestrator.calls.clear()
+    return str(created["job_id"])
+
+
+async def test_reprise_suit_la_reponse_deplacee(api: Dict[str, Any]) -> None:
+    """Première réponse supprimée avant la reprise : B et C sont écrites, chacune la sienne."""
+    job_id = await _interrupted_after_first(api)
+    nodes = _without("c-a")
+    await _launch(api, dialogue_nodes=nodes, keys=[], resume_job_id=job_id)
+    await _finish(api["jobs"], job_id)
+
+    texts = [
+        nodes[0]["choices"][call["target_choice_index"]]["text"]
+        for call in api["orchestrator"].calls
+    ]
+    assert texts == ["Réponse B", "Réponse C"]
+    job = (await api["http"].get(f"{BASE}/{job_id}")).json()
+    assert {key: item["status"] for key, item in job["results"].items()} == {
+        "START|0|-": "ok",
+        "START|1|-": "ok",
+        "START|2|-": "ok",
+    }
+    choice_of = {slot["key"]: slot["choice_key"] for slot in job["slots"]}
+    written = {
+        choice_of[key]: item["response"]["suggested_connections"][0]["via_choice_index"]
+        for key, item in job["results"].items()
+        if key != "START|0|-"
+    }
+    assert written == {"c-b": 0, "c-c": 1}
+
+
+async def test_reprise_ignore_la_reponse_supprimee(api: Dict[str, Any]) -> None:
+    """Réponse B supprimée avant la reprise : ignorée, un seul appel, pour C."""
+    job_id = await _interrupted_after_first(api)
+    nodes = _without("c-b")
+    await _launch(api, dialogue_nodes=nodes, keys=[], resume_job_id=job_id)
+    await _finish(api["jobs"], job_id)
+
+    calls = [call["target_choice_index"] for call in api["orchestrator"].calls]
+    assert calls == [1]
+    job = (await api["http"].get(f"{BASE}/{job_id}")).json()
+    assert job["results"]["START|1|-"]["status"] == "skipped"
+    assert job["results"]["START|1|-"]["error"] == "Réponse supprimée depuis le lancement."
+    assert job["results"]["START|2|-"]["status"] == "ok"
+    assert (job["current"], job["total"]) == (3, 3)
+
+
+async def test_apercu_exclut_les_suites_deja_en_generation(api: Dict[str, Any]) -> None:
+    """Suite occupée : hors des emplacements, du coût et de chaque portée, et comptée à part."""
+    busy = [{"parent_node_id": "START", "choice_key": "c-a", "outcome_rank": None}]
+    body = _body(dialogue_nodes=THREE_ANSWERS, scope="scene", busy_slots=busy)
+    preview = (await api["http"].post(f"{BASE}/preview", json=body)).json()
+    assert [slot["choice_key"] for slot in preview["slots"]] == ["c-b", "c-c"]
+    assert (preview["counts"]["slot_count"], preview["counts"]["removed_busy"]) == (2, 1)
+    assert preview["prompt_tokens"] == 2 * PROMPT_TOKENS
+
+
+async def test_lancement_refuse_de_payer_une_suite_deja_en_generation(api: Dict[str, Any]) -> None:
+    """Clé occupée envoyée quand même : elle ne part pas ; seule, elle refuse le lot."""
+    busy = [{"parent_node_id": "START", "choice_key": "c-a", "outcome_rank": None}]
+    created = await _launch(api, dialogue_nodes=THREE_ANSWERS, keys=THREE_KEYS, busy_slots=busy)
+    await _finish(api["jobs"], created["job_id"])
+    assert created["total"] == 2
+    assert [c["target_choice_index"] for c in api["orchestrator"].calls] == [1, 2]
+
+    refused = await api["http"].post(
+        BASE,
+        json=_body(
+            dialogue_id="autre", slot_keys=["START|0|-"], dialogue_nodes=THREE_ANSWERS, busy_slots=busy
+        ),
+    )
+    assert refused.status_code == 422
+
+
+async def test_reprise_ignore_une_suite_en_generation_hors_du_lot(api: Dict[str, Any]) -> None:
+    """Suite générée hors du lot pendant la reprise : ignorée, sans appel."""
+    job_id = await _interrupted_after_first(api)
+    busy = [{"parent_node_id": "START", "choice_key": "c-b", "outcome_rank": None}]
+    await _launch(api, dialogue_nodes=THREE_ANSWERS, keys=[], resume_job_id=job_id, busy_slots=busy)
+    await _finish(api["jobs"], job_id)
+    assert [c["target_choice_index"] for c in api["orchestrator"].calls] == [2]
+    job = (await api["http"].get(f"{BASE}/{job_id}")).json()
+    assert job["results"]["START|1|-"]["status"] == "skipped"

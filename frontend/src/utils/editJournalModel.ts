@@ -166,6 +166,9 @@ function withoutEmpty(entry: EditJournalEntry): EditJournalEntry {
   return next
 }
 
+/** Options d'une réplique au plus : la comparaison côte à côte n'a de place que pour quatre colonnes. */
+export const MAX_REPLY_OPTIONS = 4
+
 /**
  * Fusion au 409 : versions et notes écartées par union (versions par `id`, triées par heure,
  * plafonnées) ; options et provenance de la copie locale pour les répliques touchées ici

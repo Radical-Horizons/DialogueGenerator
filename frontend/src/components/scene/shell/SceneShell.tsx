@@ -53,6 +53,7 @@ import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
 import { SceneLoading } from './SceneLoading'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
+import { UnplacedTexts } from '../slot/UnplacedTexts'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
 import { ScriptView } from '../script/ScriptView'
@@ -789,6 +790,7 @@ export function SceneShell() {
                 onToggleFocus={toggleFocus}
               />
               <SceneReadOnlyNote />
+              {storeHoldsScene && <UnplacedTexts />}
               <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
                 {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène. */}
                 <div

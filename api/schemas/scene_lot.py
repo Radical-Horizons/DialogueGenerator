@@ -43,6 +43,14 @@ class SceneLotParentDefaults(BaseModel):
     player_character_id: Optional[str] = None
 
 
+class SceneLotSlotRef(BaseModel):
+    """Suite désignée par sa réponse, pas par sa position."""
+
+    parent_node_id: str
+    choice_key: str = Field(..., description="Clé stable de la réponse (choiceKeyOf du front)")
+    outcome_rank: Optional[int] = Field(None, ge=0, le=3)
+
+
 class SceneLotGeneration(GraphGenerationSettings):
     """Ce que le front fournit pour générer : la scène et une requête par parent."""
 
@@ -56,6 +64,10 @@ class SceneLotGeneration(GraphGenerationSettings):
     parent_defaults: Optional[SceneLotParentDefaults] = Field(
         None,
         description="Requête des parents absents de ``parents`` (contenu tiré de dialogue_nodes)",
+    )
+    busy_slots: List[SceneLotSlotRef] = Field(
+        default_factory=list,
+        description="Suites en génération hors du lot, ou reçues et pas encore posées : exclues",
     )
     llm_model_identifier: Optional[str] = Field(None, description="Modèle LLM")
     narrative_tags: Optional[List[str]] = Field(None, description="Tags narratifs")
@@ -99,6 +111,7 @@ class SceneLotScopeCounts(BaseModel):
     removed_unreached: int = Field(..., description="Retirés par « jamais atteintes » seul")
     removed_both: int = Field(..., description="Retirés par les deux exclusions ensemble")
     removed_depth: int = Field(..., description="Retirés par la profondeur, après les exclusions")
+    removed_busy: int = Field(0, description="Retirés parce qu'une génération isolée les écrit déjà")
 
 
 class SceneLotParentEstimate(BaseModel):

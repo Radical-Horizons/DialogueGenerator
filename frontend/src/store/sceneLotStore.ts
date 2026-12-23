@@ -39,7 +39,9 @@ import {
   TRANSIENT_POLL_DELAY_MS,
 } from './batchJobPolling'
 import { useGraphStore } from './graphStore'
-import { useWriteSlotStore } from './writeSlotStore'
+import { useReceivedTextsStore, type UnplacedReason } from './receivedTexts'
+import { busySlotRefs, registerLotSlotGuard, useWriteSlotStore, type SlotIdentity } from './writeSlotStore'
+import { openDialogueId } from './utils/dialogueOrigin'
 import {
   DEFAULT_LOT_SETTINGS,
   depthApplies,
@@ -54,6 +56,11 @@ import {
 } from '../components/scene/lot/sceneLotModel'
 
 const POLL_INTERVAL_MS = 800
+
+export const LOT_WILL_WRITE_MESSAGE =
+  'Le lot en cours doit encore écrire cette suite : la générer ici la paierait deux fois. Vous pouvez toujours la taper.'
+
+export const LOT_READING_MESSAGE = 'Le lot de cette scène est en cours de lecture : réessayez dans un instant.'
 
 export interface LotLaunchError {
   message: string
@@ -110,6 +117,12 @@ const EMPTY_REVIEW = { reviewOpen: false, reviewCurrent: null, reviewRejected: n
 
 let previewSeq = 0
 let pollGeneration = 0
+/** Lancement ou reprise en cours : une réponse arrivée après un changement de scène ne touche plus `launching`. */
+let launchSeq = 0
+/** Suites d'un lancement ou d'une reprise sans réponse du serveur : le lot va les écrire. */
+const claims = new Set<{ dialogueId: string; slots: SceneLotJob['slots'] }>()
+/** Scène dont le lot n'est pas encore lu : on ne sait pas quelles suites il va écrire. */
+let readingLotOf: string | null = null
 /** Résultats déjà traités (`job|emplacement`) : posés, ou refusés pour une raison durable. */
 const handled = new Set<string>()
 let applyChain: Promise<void> = Promise.resolve()
@@ -139,13 +152,17 @@ function parentsWithOpenSlots(nodes: SceneLotGeneration['dialogue_nodes']): stri
 
 /** Corps commun du lot : nœuds de la scène, réglages et une requête par parent demandé. */
 async function generationBody(parentIds: string[]): Promise<SceneLotGeneration> {
-  const nodes = useGraphStore.getState().nodes
-  const common = await buildSceneBatchCommonBody(parentIds[0] ?? null)
+  // Tout se lit avant l'attente : l'auteur peut ouvrir une autre scène pendant ce temps.
+  const state = useGraphStore.getState()
+  const dialogueId = openDialogueId(state)
+  const dialogue_nodes = serializeSceneLotNodes(state.nodes)
+  const busy_slots = dialogueId ? busySlotRefs(dialogueId) : []
   const parents = parentIds.flatMap((id) => {
     const spec = buildParentSpec(id)
     return spec ? [spec] : []
   })
-  return { ...common, dialogue_nodes: serializeSceneLotNodes(nodes), parents }
+  const common = await buildSceneBatchCommonBody(parentIds[0] ?? null)
+  return { ...common, dialogue_nodes, parents, busy_slots }
 }
 
 function errorCode(error: unknown): { status?: number; code?: string; jobId?: string; message?: string } {
@@ -174,6 +191,53 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+const slotOutcome = (slot: SceneLotJob['slots'][number]) =>
+  slot.outcome_rank === null || slot.outcome_rank === undefined
+    ? null
+    : TEST_RESULT_EDGE_CONFIG[slot.outcome_rank]?.handleId ?? null
+
+const isSameSlot = (candidate: SceneLotJob['slots'][number], slot: SlotIdentity) =>
+  candidate.parent_node_id === slot.parentNodeId &&
+  lotSlotChoiceKey(candidate) === slot.choiceKey &&
+  slotOutcome(candidate) === slot.outcome
+
+/** Le lot suivi, ou celui qui se lance, va-t-il encore écrire ou poser cette suite ? */
+function lotWillWrite(job: SceneLotJob | null, slot: SlotIdentity): boolean {
+  for (const claim of claims) {
+    if (claim.dialogueId === slot.dialogueId && claim.slots.some((candidate) => isSameSlot(candidate, slot))) return true
+  }
+  if (!job || job.dialogue_id !== slot.dialogueId) return false
+  return job.slots.some((candidate) => {
+    if (!isSameSlot(candidate, slot)) return false
+    const result = job.results[candidate.key]
+    // Payé, pas encore posé.
+    if (result?.status === 'ok') return !result.applied && !handled.has(`${job.job_id}|${candidate.key}`)
+    // Lot interrompu : seul l'appel déjà parti arrive encore.
+    return isActive(job) ? !result : job.busy === true && job.detail === candidate.key
+  })
+}
+
+/** Texte payé du lot qui n'a plus de place : gardé avant d'être noté au serveur. */
+function keepUnplaced(job: SceneLotJob, slotKey: string, reason: UnplacedReason): void {
+  const result = job.results[slotKey]
+  const node = result?.response?.node as { speaker?: unknown; title?: unknown; line?: unknown; choices?: unknown } | undefined
+  const text = (value: unknown) => (typeof value === 'string' ? value : '')
+  const choices = (Array.isArray(node?.choices) ? node.choices : [])
+    .map((choice) => text((choice as { text?: unknown } | null)?.text))
+    .filter((choice) => choice.trim())
+  if (!text(node?.line).trim() && choices.length === 0) return
+  useReceivedTextsStore.getState().keep({
+    id: result?.call_id ?? `${job.job_id}|${slotKey}`,
+    dialogueId: job.dialogue_id,
+    reason,
+    speaker: text(node?.speaker),
+    title: text(node?.title),
+    line: text(node?.line),
+    choices,
+    costUsd: result?.cost_usd ?? 0,
+  })
+}
+
 /**
  * Pose, dans l'ordre du lot, les résultats `ok` pas encore traités (dialogue du lot ouvert), puis
  * les note au serveur (`applied`) : un résultat posé, déjà là ou sans cible ne revient jamais,
@@ -192,29 +256,30 @@ function applyResults(job: SceneLotJob): Promise<void> {
       const result = job.results[slot.key]
       const id = `${job.job_id}|${slot.key}`
       if (result?.status !== 'ok' || !result.response || result.applied || handled.has(id)) continue
-      const outcome =
-        slot.outcome_rank === null || slot.outcome_rank === undefined
-          ? null
-          : TEST_RESULT_EDGE_CONFIG[slot.outcome_rank]?.handleId ?? null
       let applied: Awaited<ReturnType<ReturnType<typeof useWriteSlotStore.getState>['applyLotArrival']>>
       try {
         applied = await useWriteSlotStore.getState().applyLotArrival({
           dialogueId: job.dialogue_id,
           parentNodeId: slot.parent_node_id,
           choiceKey: lotSlotChoiceKey(slot),
-          outcome,
+          outcome: slotOutcome(slot),
           response: result.response,
           costUsd: result.cost_usd ?? 0,
           callId: result.call_id ?? null,
           model: job.model_id ?? null,
         })
       } catch (error) {
+        // Scène changée pendant la pose : le résultat attend la réouverture.
+        if (openDialogueId(useGraphStore.getState()) !== job.dialogue_id) break
         console.error('Lot : résultat non posé', slot.key, error)
+        keepUnplaced(job, slot.key, 'request')
         handled.add(id)
+        acked.push(slot.key)
         continue
       }
       // Autre dialogue ouvert : le résultat attend la réouverture.
       if (applied === 'closed') break
+      if (applied === 'target') keepUnplaced(job, slot.key, 'target')
       handled.add(id)
       acked.push(slot.key)
     }
@@ -223,7 +288,39 @@ function applyResults(job: SceneLotJob): Promise<void> {
   return applyChain
 }
 
+/** Lot de la scène, relu après une coupure passagère ; jusque-là, aucune suite ne part seule. */
+async function readLotOf(dialogueId: string): Promise<SceneLotJob | null> {
+  readingLotOf = dialogueId
+  try {
+    for (let failures = 0; ; failures += 1) {
+      try {
+        return await getSceneLotForDialogue(dialogueId)
+      } catch (error) {
+        const stillOpen = readingLotOf === dialogueId
+        if (!stillOpen || !isTransientPollError(error) || failures >= MAX_TRANSIENT_POLL_FAILURES) throw error
+        await sleep(TRANSIENT_POLL_DELAY_MS)
+      }
+    }
+  } finally {
+    if (readingLotOf === dialogueId) readingLotOf = null
+    clearRefusals(LOT_READING_MESSAGE)
+  }
+}
+
+/** Refus d'emplacement qui ne valent plus. */
+function clearRefusals(message: string): void {
+  const { blocked } = useWriteSlotStore.getState()
+  const kept = Object.entries(blocked).filter(([, reason]) => reason !== message)
+  if (kept.length < Object.keys(blocked).length) useWriteSlotStore.setState({ blocked: Object.fromEntries(kept) })
+}
+
 export const useSceneLotStore = create<SceneLotState>((set, get) => {
+  /** Le serveur a répondu : le lot adopté prend le relais, ou ses suites redeviennent libres. */
+  const releaseClaim = (claim: { dialogueId: string; slots: SceneLotJob['slots'] }) => {
+    claims.delete(claim)
+    if (!isLive(get().job)) clearRefusals(LOT_WILL_WRITE_MESSAGE)
+  }
+
   const follow = async (jobId: string) => {
     const generation = ++pollGeneration
     let failures = 0
@@ -249,30 +346,36 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
     }
   }
 
-  const adopt = async (job: SceneLotJob) => {
+  /** `dialogueId` : scène d'où vient la demande. Une réponse arrivée sur une autre scène est ignorée. */
+  const adopt = async (job: SceneLotJob, dialogueId: string | null) => {
+    if (get().dialogueId !== dialogueId) return
     set({ job, launchError: null, pollError: null })
     if (!get().readOnly) await applyResults(job)
-    if (isLive(job)) void follow(job.job_id)
+    if (isLive(job) && get().dialogueId === dialogueId) void follow(job.job_id)
   }
 
-  const reportLaunchError = async (error: unknown) => {
+  const reportLaunchError = async (error: unknown, dialogueId: string | null) => {
+    const setHere = (patch: Partial<SceneLotState>) => {
+      if (get().dialogueId === dialogueId) set(patch)
+    }
+    if (get().dialogueId !== dialogueId) return
     const info = errorCode(error)
     // Appel interrompu pas encore arrivé : on continue de suivre le lot, sans erreur.
     const following = info.status === 409 && info.code === 'JOB_ALREADY_RUNNING' ? info.jobId ?? get().job?.job_id : undefined
     if (following) {
       try {
-        await adopt(await getSceneLot(following))
+        await adopt(await getSceneLot(following), dialogueId)
       } catch (adoptError) {
-        set({ launchError: { message: getErrorMessage(adoptError) } })
+        setHere({ launchError: { message: getErrorMessage(adoptError) } })
       }
       return
     }
     if (info.status === 409 && info.code === 'SCENE_LOT_EXISTS' && info.jobId) {
       try {
-        await adopt(await getSceneLot(info.jobId))
+        await adopt(await getSceneLot(info.jobId), dialogueId)
         return
       } catch (adoptError) {
-        set({ launchError: { message: getErrorMessage(adoptError) } })
+        setHere({ launchError: { message: getErrorMessage(adoptError) } })
         return
       }
     }
@@ -284,10 +387,10 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       } catch {
         // La raison du serveur suffit.
       }
-      set({ launchError: { message: info.message ?? getErrorMessage(error), budgetQuota } })
+      setHere({ launchError: { message: info.message ?? getErrorMessage(error), budgetQuota } })
       return
     }
-    set({ launchError: { message: info.message ?? getErrorMessage(error) } })
+    setHere({ launchError: { message: info.message ?? getErrorMessage(error) } })
     if (info.status === 422) void get().refreshPreview()
   }
 
@@ -374,6 +477,9 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       if (launching || previewLoading || previewError || readOnly) return
       if (!preview || preview.slots.length === 0 || !dialogueId) return
       if (lotPhase(job) !== 'setup') return
+      const seq = ++launchSeq
+      const claim = { dialogueId, slots: preview.slots }
+      claims.add(claim)
       set({ launching: true, launchError: null })
       try {
         const parentIds = [...new Set(preview.slots.map((slot) => slot.parent_node_id))]
@@ -382,27 +488,32 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
           dialogue_id: dialogueId,
           slot_keys: preview.slots.map((slot) => slot.key),
         })
-        await adopt(created)
+        await adopt(created, dialogueId)
       } catch (error) {
-        await reportLaunchError(error)
+        await reportLaunchError(error, dialogueId)
       } finally {
-        set({ launching: false })
+        releaseClaim(claim)
+        if (seq === launchSeq) set({ launching: false })
       }
     },
 
     cancel: async () => {
-      const job = get().job
+      const { job, dialogueId } = get()
       if (!job || !isActive(job)) return
       try {
-        set({ job: await cancelSceneLot(job.job_id) })
+        const cancelled = await cancelSceneLot(job.job_id)
+        if (get().dialogueId === dialogueId) set({ job: cancelled })
       } catch (error) {
-        set({ pollError: getErrorMessage(error) })
+        if (get().dialogueId === dialogueId) set({ pollError: getErrorMessage(error) })
       }
     },
 
     resume: async () => {
       const { job, launching, dialogueId, readOnly } = get()
       if (!job || launching || readOnly || job.busy || lotPhase(job) !== 'interrupted' || !dialogueId) return
+      const seq = ++launchSeq
+      const claim = { dialogueId, slots: job.slots.filter((slot) => job.results[slot.key]?.status !== 'ok') }
+      claims.add(claim)
       set({ launching: true, launchError: null })
       try {
         const parentIds = [...new Set(job.slots.map((slot) => slot.parent_node_id))]
@@ -412,25 +523,27 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
           slot_keys: [],
           resume_job_id: job.job_id,
         })
-        await adopt(resumed)
+        await adopt(resumed, dialogueId)
       } catch (error) {
-        await reportLaunchError(error)
+        await reportLaunchError(error, dialogueId)
       } finally {
-        set({ launching: false })
+        releaseClaim(claim)
+        if (seq === launchSeq) set({ launching: false })
       }
     },
 
     abandon: async () => {
-      const job = get().job
+      const { job, dialogueId } = get()
       // Appel en cours : son résultat, payé, doit encore arriver.
       if (!job || job.busy || get().readOnly) return
       try {
         await abandonSceneLot(job.job_id)
+        if (get().dialogueId !== dialogueId) return
         pollGeneration += 1
         set({ job: null, pollError: null, launchError: null, ...EMPTY_REVIEW, reviewRejected: new Set() })
         void get().refreshPreview()
       } catch (error) {
-        set({ pollError: getErrorMessage(error) })
+        if (get().dialogueId === dialogueId) set({ pollError: getErrorMessage(error) })
       }
     },
 
@@ -438,7 +551,11 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       set({ readOnly: options?.readOnly === true })
       if (get().dialogueId !== dialogueId) {
         pollGeneration += 1
+        previewSeq += 1
+        launchSeq += 1
         set({
+          previewLoading: false,
+          launching: false,
           dialogueId,
           drawerOpen: false,
           job: null,
@@ -452,13 +569,13 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
         })
       }
       try {
-        const job = await getSceneLotForDialogue(dialogueId)
+        const job = await readLotOf(dialogueId)
         if (get().dialogueId !== dialogueId) return
         if (!job) {
           set({ job: null })
           return
         }
-        await adopt(job)
+        await adopt(job, dialogueId)
       } catch {
         // Lot inconnu ou serveur absent : rien à reprendre.
       }
@@ -481,7 +598,10 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
     reset: () => {
       pollGeneration += 1
       previewSeq += 1
+      launchSeq += 1
       handled.clear()
+      claims.clear()
+      readingLotOf = null
       applyChain = Promise.resolve()
       set({
         dialogueId: null,
@@ -502,4 +622,26 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       })
     },
   }
+})
+
+registerLotSlotGuard((slot) => {
+  if (readingLotOf === slot.dialogueId) return LOT_READING_MESSAGE
+  return lotWillWrite(useSceneLotStore.getState().job, slot) ? LOT_WILL_WRITE_MESSAGE : null
+})
+
+// Lot fini ou interrompu : ses refus d'emplacement ne valent plus.
+useSceneLotStore.subscribe((state, previous) => {
+  if (state.job === previous.job || isLive(state.job)) return
+  clearRefusals(LOT_WILL_WRITE_MESSAGE)
+})
+
+// Tiroir en réglage : une génération isolée qui part ou finit change ce que le lot peut écrire.
+let busySignature = '[]'
+useWriteSlotStore.subscribe((state, previous) => {
+  if (state.generations === previous.generations) return
+  const { dialogueId, drawerOpen, job, refreshPreview } = useSceneLotStore.getState()
+  const signature = JSON.stringify(dialogueId ? busySlotRefs(dialogueId) : [])
+  if (signature === busySignature) return
+  busySignature = signature
+  if (drawerOpen && lotPhase(job) === 'setup') void refreshPreview()
 })

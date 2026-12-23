@@ -359,7 +359,7 @@ describe('writeSlotStore — 20.11 lot D', () => {
       expect(persisted()[KEY]).toBeUndefined()
     })
 
-    it('flux fermé avant tout message : oublié sans bruit ; autre dialogue ouvert : rien ne reprend', async () => {
+    it('flux fermé avant tout message : job gardé, coupure dite (20.29) ; autre dialogue ouvert : rien ne reprend', async () => {
       await generate({ ...GROUP, outcome: 'failure' })
       await reload()
       const source = FakeEventSource.instances[0]
@@ -367,7 +367,8 @@ describe('writeSlotStore — 20.11 lot D', () => {
         source.readyState = FakeEventSource.CLOSED
         source.onerror?.()
       })
-      expect(useWriteSlotStore.getState().generations[KEY]).toBeUndefined()
+      expect(useWriteSlotStore.getState().generations[KEY]).toMatchObject({ status: 'error', error: { code: 'network' } })
+      expect(persisted()[KEY]).toMatchObject({ jobId: 'job-1' })
 
       await generate({ ...GROUP, outcome: 'success' })
       const kept = sessionStorage.getItem(JOBS_STORAGE_KEY)

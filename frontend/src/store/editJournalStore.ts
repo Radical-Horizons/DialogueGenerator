@@ -6,7 +6,8 @@
  * la dernière modification, à `pagehide` (keepalive) et quand un autre dialogue s'ouvre. Sa
  * révision est la sienne : un 409 adopte l'état du serveur, fusionne (`mergeEditJournals`) et
  * relance une fois. Invité ou lecture seule : jamais de `PUT`. Journal illisible : la scène reste
- * ouverte sans lui, le tiroir Versions le dit.
+ * ouverte sans lui, le tiroir Versions le dit et il se relit seul, de plus en plus lentement. Quitter
+ * la scène avant garde ce qui s'y est ajouté : fusionné au retour, ou dès que le serveur répond (20.29).
  *
  * Options et provenance restent tenues par `writeSlotStore` ; ce store en garde une copie (abonnement
  * posé par `installEditJournalReplies`, appelé par `writeSlotStore.ts`) et les y remet au chargement.
@@ -26,18 +27,22 @@ import {
   appendVersion,
   followShownOption as followShown,
   hasVersions,
+  MAX_REPLY_OPTIONS,
   mergeEditJournals,
   readEditJournal,
   type NewJournalVersion,
   type ShownOption,
 } from '../utils/editJournalModel'
 import { useGraphStore } from './graphStore'
+import { useReceivedTextsStore } from './receivedTexts'
 import { openDialogueId } from './utils/dialogueOrigin'
 import { commitNodeText } from '../components/scene/nodeTextField'
-import type { GeneratedProvenance, ReplyOptions } from './writeSlotStore'
+import type { GeneratedProvenance, ReplyOption, ReplyOptions } from './writeSlotStore'
 
 /** Délai d'enregistrement après la dernière modification. */
 export const EDIT_JOURNAL_SAVE_DELAY_MS = 800
+/** Relectures automatiques après un échec : chacune attend plus longtemps, la dernière se répète. */
+export const EDIT_JOURNAL_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 60_000]
 
 export type EditJournalStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -102,6 +107,54 @@ interface ReplyStoreLike {
   ) => () => void
 }
 
+/** Journal quitté sans avoir pu être lu ou enregistré : ce que l'auteur y a ajouté. */
+interface LeftJournal {
+  entries: Record<string, EditJournalEntry>
+  touched: Set<string>
+  timer: ReturnType<typeof setTimeout> | null
+}
+const leftJournals = new Map<string, LeftJournal>()
+
+const retryDelay = (attempt: number) =>
+  EDIT_JOURNAL_RETRY_DELAYS_MS[Math.min(attempt, EDIT_JOURNAL_RETRY_DELAYS_MS.length - 1)]
+
+/** Refus durable (droits, document absent) : relire ne changerait rien. */
+function isWorthRetrying(error: unknown): boolean {
+  const status = errorStatus(error)
+  return status === undefined || status >= 500 || status === 408 || status === 429
+}
+
+function takeLeftJournal(dialogueId: string): LeftJournal | null {
+  const left = leftJournals.get(dialogueId) ?? null
+  if (left?.timer) clearTimeout(left.timer)
+  leftJournals.delete(dialogueId)
+  return left
+}
+
+function leaveJournal(dialogueId: string, entries: Record<string, EditJournalEntry>, touched: ReadonlySet<string>): void {
+  const left: LeftJournal = { entries, touched: new Set(touched), timer: null }
+  takeLeftJournal(dialogueId)
+  leftJournals.set(dialogueId, left)
+  void saveLeftJournal(dialogueId, left, 0)
+}
+
+/** Fusionne et enregistre un journal quitté ; réessaie tant que la scène n'est pas rouverte. */
+async function saveLeftJournal(dialogueId: string, left: LeftJournal, attempt: number): Promise<void> {
+  try {
+    const response = await getEditJournal(dialogueId)
+    if (leftJournals.get(dialogueId) !== left) return
+    const merged = mergeEditJournals({ entries: left.entries }, readEditJournal(response.journal), left.touched)
+    await putEditJournal(dialogueId, { journal: merged, revision: response.revision })
+    if (leftJournals.get(dialogueId) === left) leftJournals.delete(dialogueId)
+  } catch (error) {
+    if (leftJournals.get(dialogueId) !== left) return
+    console.warn('Journal d’édition quitté, non enregistré :', error)
+    // Un 409 se rejoue comme une panne : la relecture prendra la nouvelle révision.
+    if (!isWorthRetrying(error) && !conflictOf(error)) return
+    left.timer = setTimeout(() => void saveLeftJournal(dialogueId, left, attempt + 1), retryDelay(attempt))
+  }
+}
+
 let replyStore: ReplyStoreLike | null = null
 let hydrating = false
 
@@ -139,16 +192,53 @@ async function saveDetached(
     const conflict = conflictOf(error)
     if (!conflict) {
       console.warn('Journal d’édition non enregistré :', error)
+      if (isWorthRetrying(error)) leaveJournal(dialogueId, entries, touched)
       return
     }
     const merged = mergeEditJournals({ entries }, conflict.journal, touched)
-    await putEditJournal(dialogueId, { journal: merged, revision: conflict.revision }).catch((retryError: unknown) =>
-      console.warn('Journal d’édition non enregistré :', retryError),
-    )
+    try {
+      await putEditJournal(dialogueId, { journal: merged, revision: conflict.revision })
+    } catch (retryError) {
+      console.warn('Journal d’édition non enregistré :', retryError)
+      if (isWorthRetrying(retryError) || conflictOf(retryError)) leaveJournal(dialogueId, entries, touched)
+    }
   }
 }
 
+const sameOption = (a: ReplyOption, b: ReplyOption) =>
+  a.callId !== null && b.callId !== null ? a.callId === b.callId : a.line === b.line
+
+/**
+ * Options de la session et du journal réunies : une réplique rouverte avant la lecture du journal n'a
+ * que son texte (`seed`) et ce qui est arrivé depuis. `null` : la session a déjà tout.
+ */
+function mergeReplyOptions(
+  session: ReplyOptions,
+  variants: JournalVariants,
+): { options: ReplyOption[]; shown: number; overflow: ReplyOption[] } | null {
+  // Un `seed` de même texte ne vaut pas l'option du journal : il n'a ni appel, ni coût, ni consigne.
+  const missing = variants.options.some((option) => !session.options.some((known) => !known.seed && sameOption(known, option)))
+  if (!missing || !session.options.some((option) => option.seed)) return null
+  const extras = session.options.filter(
+    (option) => !option.seed && !variants.options.some((known) => sameOption(known, option)),
+  )
+  const current = session.options[session.shown]
+  const shownExtra = extras.indexOf(current)
+  const room = Math.max(0, MAX_REPLY_OPTIONS - variants.options.length)
+  // Celle qui est dans la réplique reste toujours une option.
+  const kept = shownExtra >= room ? [...extras.slice(0, Math.max(0, room - 1)), current] : extras.slice(0, room)
+  const options = [...variants.options, ...kept]
+  const shown = shownExtra >= 0 ? options.indexOf(current) : Math.min(Math.max(0, Number(variants.shown) || 0), variants.options.length - 1)
+  return { options, shown, overflow: extras.filter((option) => !kept.includes(option)) }
+}
+
 export const useEditJournalStore = create<EditJournalState>((set, get) => {
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+  let retryAttempt = 0
+  const stopRetry = () => {
+    if (retryTimer !== null) clearTimeout(retryTimer)
+    retryTimer = null
+  }
   const schedule = () => {
     const { canWrite, status } = get()
     if (!canWrite || status !== 'ready' || editSeq === savedSeq) return
@@ -236,6 +326,23 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
       const session = replies[key]
       // Une réplique rouverte pour une variante en cours n'a que son texte (`seed`) : le journal l'emporte.
       const sessionSeedOnly = Boolean(session) && session.options.every((option) => option.seed)
+      const merged = session && !sessionSeedOnly && variants && Array.isArray(variants.options) ? mergeReplyOptions(session, variants) : null
+      if (merged) {
+        replies[key] = { ...session, source: variants?.source ?? session.source, options: merged.options, shown: merged.shown }
+        for (const option of merged.overflow) {
+          useReceivedTextsStore.getState().keep({
+            id: option.callId ?? `${key}|${option.line}`,
+            dialogueId,
+            reason: 'full',
+            speaker: session.source.speaker,
+            title: option.title,
+            line: option.line,
+            choices: option.choices.map((choice) => (typeof choice.text === 'string' ? choice.text : '')),
+            costUsd: option.costUsd,
+          })
+        }
+        changed = true
+      }
       if (variants && (!session || sessionSeedOnly) && Array.isArray(variants.options) && variants.options.length > 0) {
         const shown = Math.min(Math.max(0, Number(variants.shown) || 0), variants.options.length - 1)
         replies[key] = { dialogueId, nodeId, source: variants.source, options: variants.options, shown, folded: false }
@@ -275,22 +382,29 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
         if (canWrite) schedule()
         return
       }
+      stopRetry()
+      let left: LeftJournal | null = null
       if (previous.dialogueId !== dialogueId) {
         if (saveTimer !== null) clearTimeout(saveTimer)
         saveTimer = null
-        if (previous.dialogueId && previous.canWrite && previous.status === 'ready' && editSeq !== savedSeq) {
-          void saveDetached(previous.dialogueId, previous.entries, previous.revision, new Set(touchedState))
+        if (previous.dialogueId && previous.canWrite && editSeq !== savedSeq) {
+          const touched = new Set(touchedState)
+          if (previous.status === 'ready') void saveDetached(previous.dialogueId, previous.entries, previous.revision, touched)
+          else leaveJournal(previous.dialogueId, previous.entries, touched)
         }
-        editSeq = 0
+        retryAttempt = 0
+        left = takeLeftJournal(dialogueId)
+        editSeq = left ? 1 : 0
         savedSeq = 0
         touchedState.clear()
+        for (const nodeId of left?.touched ?? []) touchedState.add(nodeId)
       }
       const seq = ++loadSeq
       set({
         dialogueId,
         status: 'loading',
         canWrite,
-        entries: previous.dialogueId === dialogueId ? previous.entries : {},
+        entries: previous.dialogueId === dialogueId ? previous.entries : (left?.entries ?? {}),
         revision: previous.dialogueId === dialogueId ? previous.revision : 1,
       })
       try {
@@ -300,6 +414,7 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
         // Écrit pendant le chargement (génération arrivée, retouche) : fusionné, jamais écrasé.
         const entries =
           editSeq !== savedSeq ? mergeEditJournals({ entries: get().entries }, server, touchedState).entries : server.entries
+        retryAttempt = 0
         set({ status: 'ready', entries, revision: response.revision })
         hydrateReplies(dialogueId)
         schedule()
@@ -307,6 +422,12 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
         if (seq !== loadSeq) return
         console.warn('Journal d’édition illisible :', error)
         set({ status: 'error' })
+        if (!isWorthRetrying(error)) return
+        retryTimer = setTimeout(() => {
+          retryTimer = null
+          void get().retry()
+        }, retryDelay(retryAttempt))
+        retryAttempt += 1
       }
     },
 
@@ -367,6 +488,9 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
 
     reset: () => {
       loadSeq += 1
+      stopRetry()
+      retryAttempt = 0
+      for (const dialogueId of [...leftJournals.keys()]) takeLeftJournal(dialogueId)
       if (saveTimer !== null) clearTimeout(saveTimer)
       saveTimer = null
       editSeq = 0

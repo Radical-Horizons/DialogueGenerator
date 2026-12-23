@@ -2,7 +2,7 @@
  * Gestion du chargement, de l'autosave et des events liés au cycle de vie d'un dialogue.
  * Extrait de GraphEditor pour isoler la logique de persistance du rendu.
  */
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import type { RefObject } from 'react'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
@@ -19,6 +19,7 @@ import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
 import { saveGraphBeforeLeaving, saveGraphOnUnmount } from '../store/utils/saveGraphBeforeLeaving'
+import { noteGraphEditorMounted, noteGraphEditorUnmounted } from '../store/utils/dialogueOrigin'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../store/slices/persistenceSlice'
 import { useJournalAvailability } from '../utils/graphJournal'
 import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
@@ -88,6 +89,18 @@ function isTransientSaveError(error: unknown): boolean {
 
 function shouldFallbackToUnityRaw(error: unknown): boolean {
   return isNotFoundError(error) || isMissingChoiceIdError(error)
+}
+
+/** Lecture du fichier brut : le graphe quitté reste « en chargement », aucune arrivée ne s'y pose. */
+async function readRawDialogue(filename: string) {
+  const loadSeq = useGraphStore.getState().activeLoadSeq
+  useGraphStore.setState({ isLoading: true })
+  try {
+    return await unityDialoguesAPI.getUnityDialogue(filename)
+  } catch (error) {
+    if (useGraphStore.getState().activeLoadSeq === loadSeq) useGraphStore.setState({ isLoading: false })
+    throw error
+  }
 }
 
 async function tryLoadCanonicalDocuments(
@@ -260,6 +273,10 @@ export function useDialogueLoader(
   // Quitter la scène (palette, liens, retour arrière) démonte le graphe et son minuteur d'autosave :
   // c'est le seul point par lequel passent toutes les sorties. Ce qui reste part ici, après le PUT
   // en vol s'il y en a un ; un échec est dit par l'indicateur, la navigation est déjà faite.
+  useLayoutEffect(() => {
+    noteGraphEditorMounted()
+    return () => noteGraphEditorUnmounted(useGraphStore.getState())
+  }, [])
   useEffect(
     () => () => {
       void saveGraphOnUnmount((response) => notifySaveOutcomeRef.current(response)).catch((err) => {
@@ -402,7 +419,7 @@ export function useDialogueLoader(
         }
 
         if (!loaded) {
-          const response = await unityDialoguesAPI.getUnityDialogue(targetFilename)
+          const response = await readRawDialogue(targetFilename)
           if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
             loadInFlightRef.current = false
             setIsLoadingDialogue(false)
@@ -571,7 +588,7 @@ export function useDialogueLoader(
           const filename = /\.json$/i.test(routeTarget.decodedDialogueId)
             ? routeTarget.decodedDialogueId
             : `${routeTarget.normalizedDialogueId}.json`
-          const response = await unityDialoguesAPI.getUnityDialogue(filename)
+          const response = await readRawDialogue(filename)
 
           if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
             loadInFlightRef.current = false

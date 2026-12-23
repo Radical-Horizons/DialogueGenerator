@@ -130,6 +130,21 @@ describe('SceneLotDrawer — réglage', () => {
     expect(screen.getByTestId('lot-generate-empty')).toHaveTextContent(LOT_LABELS.emptyScope)
   })
 
+  it('suites déjà en génération : le tiroir dit combien sont exclues', () => {
+    useSceneLotStore.setState({ preview: { ...PREVIEW, counts: { ...counts('scene', 2, 3), removed_busy: 1 } } })
+    renderDrawer()
+    expect(screen.getByTestId('lot-estimate-excluded')).toHaveTextContent(LOT_LABELS.excludedBusy(1))
+  })
+
+  it('suites ignorées par la reprise : le tiroir en dit le nombre et la raison', () => {
+    const gone = 'Réponse supprimée depuis le lancement.'
+    const base = lot({ status: 'completed' })
+    const [first] = base.slots
+    useSceneLotStore.setState({ job: { ...base, results: { ...base.results, [first.key]: { key: first.key, status: 'skipped', error: gone } } } })
+    renderDrawer()
+    expect(screen.getByTestId('lot-skipped')).toHaveTextContent(`1 · ${gone}`)
+  })
+
   it('changer un filtre relit l’aperçu ; CTRL+↵ lance', () => {
     const launch = vi.fn().mockResolvedValue(undefined)
     const setSettings = vi.fn()

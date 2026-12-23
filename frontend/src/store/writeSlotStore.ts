@@ -25,18 +25,25 @@
  * Reprise (lot D) : un job en cours est gardé pour la session (`sessionStorage`, par clé) ; au
  * retour dans la scène, son flux est rouvert et rejoue ce qui est arrivé. Job introuvable ou fini
  * sans résultat : la clé est oubliée sans bruit.
+ *
+ * Aucun texte payé perdu (story 20.29) : un résultat fini scène fermée est gardé sur le poste
+ * (`localStorage`) et rendu à la réouverture ; un texte dont la réponse a disparu ou a été reliée
+ * ailleurs va aux textes sans place (`receivedTexts.ts`). Une suite n'est jamais payée deux fois :
+ * `busySlotRefs` les sort des lots, et `registerLotSlotGuard` refuse celles qu'un lot doit écrire.
  */
 import { create } from 'zustand'
 import { useGraphStore } from './graphStore'
 import { useGraphViewStore } from './graphViewStore'
 import { useLLMStore } from './llmStore'
 import { installEditJournalReplies, useEditJournalStore } from './editJournalStore'
+import { useReceivedTextsStore, type UnplacedReason } from './receivedTexts'
 import { buildGenerateNodeRequest } from './slices/generationSlice'
 import { openSceneGeneration } from './slices/sceneSlice'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import {
   captureDialogueOrigin,
   isDialogueOpen,
+  isGraphLeft,
   isOriginStillOpen,
   openDialogueId,
   type DialogueOrigin,
@@ -56,6 +63,8 @@ import { postOptionKept } from '../api/llmUsage'
 import type { GenerateUnityDialogueRequest, GenerateUnityDialogueResponse } from '../types/api'
 import type { BudgetResponse } from '../types/costs'
 import type { GenerateNodeResponse } from '../types/graph'
+import type { GraphState } from './types/graphState'
+import type { SceneLotSlotRef } from '../api/sceneLots'
 import { getErrorMessage } from '../types/errors'
 import { formatCost, formatPercent } from '../utils/formatCurrency'
 import { toastManager } from '../components/shared/Toast'
@@ -65,6 +74,7 @@ import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../ut
 import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from '../utils/graphChoiceLabels'
 import { firstUnityNode } from '../utils/generationOptionDiagnostics'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../utils/graphEdgeBuilders'
+import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
 import { choiceKeyOf, stableChoiceId } from '../utils/stableChoiceId'
 import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
@@ -233,17 +243,12 @@ export interface ReplyOptions {
   folded: boolean
 }
 
-/** Variante éteinte au-delà : la comparaison côte à côte n'a de place que pour quatre colonnes. */
-export const MAX_REPLY_OPTIONS = 4
+export { MAX_REPLY_OPTIONS }
 
 export const TARGET_CHANGED_MESSAGE =
-  'La réponse visée a changé pendant l’écriture : rien n’a été posé, le texte reçu reste ici.'
-export const OPENING_TAKEN_MESSAGE =
-  'La scène a déjà une première réplique : rien n’a été posé, le texte reçu reste ici.'
-export const REPLY_GONE_MESSAGE =
-  'La réplique a été retirée pendant l’écriture : la variante n’a pas été ajoutée, le texte reçu reste ici.'
-export const OPTIONS_FULL_MESSAGE =
-  'La réplique a déjà quatre options : la variante n’a pas été ajoutée, le texte reçu reste ici.'
+  'La réponse visée a changé : rien n’a été généré.'
+/** Suite déjà demandée sous un autre rang (réponse déplacée pendant l'écriture) : pas de second appel. */
+export const SLOT_BUSY_MESSAGE = 'Cette suite est déjà en cours de génération : rien n’est relancé.'
 /** Consigne d'une première réplique quand l'auteur n'en écrit pas. */
 export const OPENING_DEFAULT_INSTRUCTION = 'Écris la première réplique de la scène, celle qui l’ouvre.'
 
@@ -318,6 +323,8 @@ interface WriteSlotState {
   forgetReply: (nodeId: string) => void
   /** Rouvre le flux des jobs gardés pour ce dialogue (rechargement, retour dans la scène). */
   resumeJobs: (dialogueId: string) => void
+  /** Textes en attente du dialogue ouvert, replacés ou mis sans place après un changement de la scène. */
+  settleWaiting: () => void
   requestPendingSlot: (request: PendingSlotRequest) => void
   /**
    * Résultat d'un lot (story 20.12) posé comme une arrivée d'emplacement : À VALIDER, une étape
@@ -599,8 +606,13 @@ function writePersistedJobs(jobs: Record<string, PersistedJob>): void {
   }
 }
 
+/** Flux perdu, job peut-être fini et payé : il se rouvre au lieu de se relancer. */
+const lostStream = (generation: WriteSlotGeneration) =>
+  generation.status === 'error' && generation.error?.code === 'network' && Boolean(generation.jobId && generation.streamUrl)
+
 function persistedJobOf(generation: WriteSlotGeneration): PersistedJob | null {
-  if (!ACTIVE_STATUSES.has(generation.status) || !generation.jobId || !generation.streamUrl) return null
+  if (!generation.jobId || !generation.streamUrl) return null
+  if (!ACTIVE_STATUSES.has(generation.status) && !lostStream(generation)) return null
   return {
     kind: generation.kind,
     opening: generation.opening,
@@ -616,6 +628,115 @@ function persistedJobOf(generation: WriteSlotGeneration): PersistedJob | null {
     startedAt: generation.startedAt,
     streamUrl: generation.streamUrl,
   }
+}
+
+const RESULTS_STORAGE_KEY = 'dialogueGenerator.writeSlotResults.v1'
+
+/** Texte payé (résultat, ou texte partiel d'un arrêt), gardé jusqu'à ce qu'il soit posé, retiré ou sans place. */
+type PersistedResult = Omit<PersistedJob, 'streamUrl'> & {
+  draft: GenerationDraft
+  result: WriteSlotGeneration['result']
+  /** Absent d'un résultat gardé avant ces champs : `ready`. */
+  status?: WriteSlotGeneration['status']
+  error?: WriteSlotGeneration['error']
+  costEngagedUsd?: number
+}
+
+function readPersistedResults(): Record<string, PersistedResult> {
+  try {
+    const raw = localStorage.getItem(RESULTS_STORAGE_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, PersistedResult>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writePersistedResults(results: Record<string, PersistedResult>): void {
+  try {
+    if (Object.keys(results).length === 0) localStorage.removeItem(RESULTS_STORAGE_KEY)
+    else localStorage.setItem(RESULTS_STORAGE_KEY, JSON.stringify(results))
+  } catch (error) {
+    console.warn('Résultat reçu non gardé sur ce poste :', error)
+  }
+}
+
+function persistedResultOf(generation: WriteSlotGeneration): PersistedResult | null {
+  if (!(generation.status === 'ready' && generation.result) && !holdsText(generation)) return null
+  return {
+    kind: generation.kind,
+    opening: generation.opening,
+    choiceKey: generation.choiceKey,
+    nodeId: generation.nodeId,
+    replaceIndex: generation.replaceIndex,
+    dialogueId: generation.dialogueId,
+    target: generation.target,
+    instructions: generation.instructions,
+    ...(generation.model ? { model: generation.model } : {}),
+    jobId: generation.jobId,
+    expectedTokens: generation.expectedTokens,
+    startedAt: generation.startedAt,
+    draft: generation.draft,
+    result: generation.result,
+    status: generation.status,
+    error: generation.error,
+    costEngagedUsd: generation.costEngagedUsd,
+  }
+}
+
+const hasDraftText = (draft: GenerationDraft) =>
+  Boolean(draft.line.trim()) || draft.choices.some((text) => text.trim())
+
+/** Texte arrivé (entier ou interrompu) qui attend la décision de l'auteur dans son emplacement. */
+const holdsText = (generation: WriteSlotGeneration) =>
+  !ACTIVE_STATUSES.has(generation.status) && hasDraftText(generation.draft)
+
+/** Une suite désignée par sa réponse, pas par sa position. */
+export interface SlotIdentity {
+  dialogueId: string
+  parentNodeId: string
+  choiceKey: string | null
+  outcome: TestOutcomeHandle | null
+}
+
+/** Raison de refuser une génération isolée, si le lot en cours doit encore écrire cette suite. */
+type LotSlotGuard = (slot: SlotIdentity) => string | null
+let lotSlotGuard: LotSlotGuard = () => null
+
+/** Posé par `sceneLotStore`, qui importe ce module : pas d'import circulaire. */
+export function registerLotSlotGuard(guard: LotSlotGuard): void {
+  lotSlotGuard = guard
+}
+
+function slotRef(parentNodeId: string, choiceKey: string, outcome: TestOutcomeHandle | null): SceneLotSlotRef {
+  return {
+    parent_node_id: parentNodeId,
+    choice_key: choiceKey,
+    outcome_rank: outcome === null ? null : TEST_RESULT_EDGE_CONFIG.findIndex(({ handleId }) => handleId === outcome),
+  }
+}
+
+/** Suites du dialogue en génération, ou dont le texte reçu attend : un lot ne les refait pas. */
+export function busySlotRefs(dialogueId: string): SceneLotSlotRef[] {
+  const refs = Object.values(useWriteSlotStore.getState().generations)
+    .filter(
+      (generation) =>
+        generation.kind === 'continuation' &&
+        generation.dialogueId === dialogueId &&
+        generation.choiceKey !== null &&
+        (ACTIVE_STATUSES.has(generation.status) || holdsText(generation)),
+    )
+    .map(({ target, choiceKey }) => slotRef(target.parentNodeId, choiceKey as string, target.outcome))
+  const known = new Set(refs.map((ref) => JSON.stringify(ref)))
+  // « 4 ISSUES » dont le premier job se crée : les suivantes vont partir.
+  for (const group of groupsInFlight.values()) {
+    if (group.dialogueId !== dialogueId) continue
+    for (const outcome of group.outcomes) {
+      const ref = slotRef(group.parentNodeId, group.choiceKey, outcome)
+      if (!known.has(JSON.stringify(ref))) refs.push(ref)
+    }
+  }
+  return refs
 }
 
 /** D'où vient une réplique existante : la réponse, l'issue ou la suite qui y mène. */
@@ -680,13 +801,9 @@ export async function buildOpeningRequest(instructions: string): Promise<Generat
 /** Délai laissé à `EventSource` pour se reconnecter avant de déclarer le flux perdu. */
 export const WRITE_SLOT_RECONNECT_GRACE_MS = 10_000
 export const CONNECTION_LOST_MESSAGE = 'Connexion au serveur perdue.'
-export const RESULT_NOT_APPLIED_MESSAGE =
-  'La réplique reçue n’a pas pu être posée : sa réplique de départ a peut-être été supprimée.'
 
 /** Résultat reçu mais non posé : cible changée, réplique retirée, options déjà au plafond. */
-type UnappliedOutcome = 'target' | 'gone' | 'full'
-
-const unappliedCode = (outcome: UnappliedOutcome): string => (outcome === 'full' ? 'full' : 'target')
+type UnappliedOutcome = Exclude<UnplacedReason, 'request'>
 
 interface Runner {
   runId: number
@@ -696,7 +813,14 @@ interface Runner {
 const runners = new Map<string, Runner>()
 let nextRunId = 1
 /** Emplacements de groupe dont le premier job est en cours de création. */
-const groupsInFlight = new Set<string>()
+const groupsInFlight = new Map<
+  string,
+  { dialogueId: string; parentNodeId: string; choiceKey: string; outcomes: TestOutcomeHandle[] }
+>()
+/** « Réessayer » sur un flux perdu : si le serveur ne connaît plus le job, une nouvelle génération part. */
+const relaunchIfUnknown = new Set<number>()
+/** Emplacements dont le texte est en train d'être posé : leur cible change parce qu'on la remplit. */
+const placing = new Set<string>()
 
 /** Fenêtre où un second lancement (les 4 issues d'un groupe) ne répète pas l'avertissement. */
 const BUDGET_WARNING_WINDOW_MS = 10_000
@@ -858,9 +982,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   }
 
   /**
-   * Option reçue d'une variante : ajoutée (ou à la place de celle que Réessayer vise) puis
-   * affichée, l'option quittée gardant le nœud tel qu'il est. Dialogue fermé : ajoutée sans être
-   * affichée (le nœud n'est pas là pour la porter).
+   * Option reçue d'une variante, dialogue ouvert : ajoutée (ou à la place de celle que Réessayer
+   * vise) puis affichée, l'option quittée gardant le nœud tel qu'il est.
    */
   const applyVariant = (
     key: string,
@@ -875,20 +998,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     const model = generation.model ?? useLLMStore.getState().model
     const option: ReplyOption = { ...content, instructions: generation.instructions, ...meta, model, received: receivedOf(content) }
     const graph = useGraphStore.getState()
-    if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) {
-      const options = [...reply.options]
-      if (generation.replaceIndex !== null && generation.replaceIndex < options.length) {
-        options[generation.replaceIndex] = option
-      } else if (options.length < MAX_REPLY_OPTIONS) {
-        options.push(option)
-      } else {
-        return 'full'
-      }
-      patchReply(gk, { options })
-      dropGeneration(key)
-      set((state) => ({ arrivals: state.arrivals + 1 }))
-      return 'applied'
-    }
     const current = nodeContentOf(nodeId)
     if (!current) return 'gone'
     const { source } = reply
@@ -939,6 +1048,117 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   }
 
   /**
+   * Variante ou Réessayer finis scène fermée, au retour : une option de plus. La réplique affichée
+   * ne change pas et aucune option n'est remplacée, l'auteur n'a pas vu ce texte arriver.
+   */
+  const proposeWaitingOption = (generation: WriteSlotGeneration): 'applied' | UnappliedOutcome => {
+    const nodeId = generation.nodeId as string
+    const result = generation.result
+    if (!result || !nodeContentOf(nodeId) || !seedReply(generation.dialogueId, nodeId)) return 'gone'
+    const gk = generatedKey(generation.dialogueId, nodeId)
+    const reply = get().replies[gk]
+    if (reply.options.length >= MAX_REPLY_OPTIONS) return 'full'
+    const content = receivedContent(nodeId, resultNodeOf(generation, result.response))
+    const option: ReplyOption = {
+      ...content,
+      instructions: generation.instructions,
+      costUsd: result.costUsd,
+      durationMs: result.durationMs,
+      callId: result.callId,
+      ...resultIntention(generation, result.response),
+      model: generation.model ?? useLLMStore.getState().model,
+      received: receivedOf(content),
+    }
+    patchReply(gk, { options: [...reply.options, option], folded: false })
+    return 'applied'
+  }
+
+  /** Texte payé qu'on ne peut pas poser : gardé hors de la scène, l'emplacement redevient libre. */
+  const unplace = (
+    key: string,
+    generation: WriteSlotGeneration,
+    reason: UnplacedReason,
+    draft: GenerationDraft,
+    meta: { costUsd: number; callId: string | null },
+  ): void => {
+    if (hasDraftText(draft)) {
+      useReceivedTextsStore.getState().keep({
+        id: meta.callId ?? `${generation.dialogueId}|${generation.jobId ?? generation.startedAt}`,
+        dialogueId: generation.dialogueId,
+        reason,
+        speaker: generation.target.speaker,
+        title: draft.title,
+        line: draft.line,
+        choices: draft.choices.filter((text) => text.trim()),
+        costUsd: meta.costUsd,
+      })
+    }
+    set((state) => {
+      const { graphSlot } = state
+      const open = graphSlot && writeSlotKey(graphSlot.dialogueId, graphSlot.target) === key
+      return {
+        generations: omitKey(state.generations, key),
+        arrivals: state.arrivals + 1,
+        graphSlot: open ? null : graphSlot,
+      }
+    })
+  }
+
+  /**
+   * Textes en attente du dialogue ouvert, face à la scène actuelle : une variante devient une
+   * option, une suite suit sa réponse déplacée, un texte dont la cible a disparu va aux sans place.
+   */
+  const settleWaiting = (): void => {
+    const dialogueId = currentDialogueId()
+    if (!dialogueId || isGraphLeft(useGraphStore.getState())) return
+    const waiting = Object.entries(get().generations)
+      .filter(([key, generation]) => generation.dialogueId === dialogueId && holdsText(generation) && !lostStream(generation) && !placing.has(key))
+    const moves: { key: string; movedKey: string; moved: WriteSlotGeneration }[] = []
+    for (const [key, generation] of waiting) {
+      const meta = { costUsd: generation.result?.costUsd ?? generation.costEngagedUsd, callId: generation.result?.callId ?? null }
+      if (generation.kind === 'variant') {
+        // Texte partiel : il reste à « Garder ce qui est écrit », tant que la réplique est là.
+        if (generation.status !== 'ready') {
+          if (!nodeContentOf(generation.nodeId as string)) unplace(key, generation, 'gone', generation.draft, meta)
+          continue
+        }
+        const outcome = proposeWaitingOption(generation)
+        if (outcome === 'applied') {
+          dropGeneration(key)
+          set((state) => ({ arrivals: state.arrivals + 1 }))
+        } else unplace(key, generation, outcome, generation.draft, meta)
+        continue
+      }
+      if (generation.kind === 'opening') {
+        if (useGraphStore.getState().nodes.some((node) => node.id === OPENING_NODE_ID)) {
+          unplace(key, generation, 'target', generation.draft, meta)
+        }
+        continue
+      }
+      const { target } = generation
+      const index = resolveTargetIndex(target.parentNodeId, generation.choiceKey, target.outcome)
+      if (index === undefined) {
+        unplace(key, generation, 'target', generation.draft, meta)
+        continue
+      }
+      if (index === target.choiceIndex) continue
+      const moved = { ...target, choiceIndex: index }
+      moves.push({ key, movedKey: writeSlotKey(dialogueId, moved), moved: { ...generation, target: moved } })
+    }
+    if (moves.length === 0) return
+    // D'un bloc : deux textes qui échangent ou décalent leurs rangs ne se bloquent pas l'un l'autre.
+    set((state) => {
+      const generations = { ...state.generations }
+      for (const { key } of moves) delete generations[key]
+      for (const { key, movedKey, moved } of moves) {
+        if (generations[movedKey]) generations[key] = state.generations[key]
+        else generations[movedKey] = moved
+      }
+      return { generations }
+    })
+  }
+
+  /**
    * Pose le résultat d'un job selon son genre. `closed` : dialogue fermé ou rechargé, le résultat
    * attend ; `target` / `gone` : cible changée, rien n'est posé.
    */
@@ -950,11 +1170,13 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     meta: JobMeta,
   ): Promise<{ outcome: 'applied' | 'closed' | UnappliedOutcome; nodeId: string | null }> => {
     const graph = useGraphStore.getState()
+    if (isGraphLeft(graph)) return { outcome: 'closed', nodeId: null }
     const open = origin
       ? isOriginStillOpen(origin, graph)
       : isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)
     if (generation.kind === 'variant') {
       const nodeId = generation.nodeId as string
+      if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) return { outcome: 'closed', nodeId: null }
       return { outcome: applyVariant(key, generation, receivedContent(nodeId, resultNodeOf(generation, response)), meta), nodeId }
     }
     if (!open) return { outcome: 'closed', nodeId: null }
@@ -985,13 +1207,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     return { outcome: 'applied', nodeId: applied.nodeId ?? null }
   }
 
-  /** Message de l'emplacement quand rien n'a été posé. */
-  const unappliedMessage = (generation: WriteSlotGeneration, outcome: UnappliedOutcome): string => {
-    if (outcome === 'gone') return REPLY_GONE_MESSAGE
-    if (outcome === 'full') return OPTIONS_FULL_MESSAGE
-    return generation.kind === 'opening' ? OPENING_TAKEN_MESSAGE : TARGET_CHANGED_MESSAGE
-  }
-
   const markError = (key: string, runId: number, message: string, code: string, draft?: GenerationDraft | null) => {
     const generation = generationOf(key, runId)
     if (!generation) return
@@ -1013,6 +1228,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       costEngagedUsd: costEngagedUsd ?? generation.costEngagedUsd,
     })
     if (generation.keepOnStop) void get().keepWritten(key)
+    else settleWaiting()
   }
 
   const fail = (key: string, runId: number, message: string, code: string, draft?: GenerationDraft | null) => {
@@ -1020,13 +1236,16 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     if (!generation || !ACTIVE_STATUSES.has(generation.status)) return
     closeRunner(key)
     markError(key, runId, message, code, draft)
+    // La réponse a pu disparaître pendant l'écriture.
+    settleWaiting()
   }
 
-  /** Job rouvert après un rechargement, introuvable ou fini sans résultat : oublié sans bruit. */
-  const forgetResumed = (key: string, runId: number): boolean => {
+  /** Job rouvert après un rechargement, inconnu du serveur ou fini sans aucun texte : oublié sans bruit. */
+  const forgetResumed = (key: string, runId: number, draft: GenerationDraft | null): boolean => {
     const generation = generationOf(key, runId)
     // Interrompu par l'auteur depuis : l'arrêt se montre comme tout autre.
     if (!generation?.resumed || generation.status === 'interrupting') return false
+    if (hasDraftText(draft ?? generation.draft)) return false
     closeRunner(key)
     dropGeneration(key)
     return true
@@ -1046,8 +1265,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     let reportedCostUsd: number | null = null
     let cancelFrame: (() => void) | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
-    /** Au moins un événement reçu : un job rouvert qui en a envoyé existe bien. */
-    let received = false
     const clearReconnect = () => {
       if (reconnectTimer !== null) clearTimeout(reconnectTimer)
       reconnectTimer = null
@@ -1095,7 +1312,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     source.onmessage = (event: MessageEvent) => {
       clearReconnect()
       stall.kick()
-      received = true
       let data: GraphGenerationEvent | { type: 'metadata'; cost_usd?: number }
       try {
         data = JSON.parse(event.data) as GraphGenerationEvent | { type: 'metadata'; cost_usd?: number }
@@ -1131,39 +1347,47 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
           ...resultIntention(generation, result),
         }
         const resultDraft = readGenerationDraft(resultNodeOf(generation, result))
+        const received = resultDraft ?? generation.draft
+        const finalDraft = { ...received, choices: draftChoicesOf(resultNodeOf(generation, result)) ?? received.choices }
         void (async () => {
-          let outcome: 'applied' | 'closed' | UnappliedOutcome
+          let outcome: 'applied' | 'closed' | UnplacedReason
           try {
             const applied = await applyJobResult(key, generation, result, origin, meta)
             outcome = applied.outcome
           } catch (error) {
             console.error('Résultat de la génération non posé :', error)
-            markError(key, runId, RESULT_NOT_APPLIED_MESSAGE, 'request', resultDraft)
-            return
+            outcome = 'request'
           }
           if (outcome === 'applied') return
           if (outcome !== 'closed') {
-            markError(key, runId, unappliedMessage(generation, outcome), unappliedCode(outcome), resultDraft)
+            if (generationOf(key, runId)) unplace(key, generation, outcome, finalDraft, meta)
             return
           }
           // Dialogue fermé ou rechargé : le résultat attend dans l'emplacement.
-          const finalDraft = resultDraft ?? generation.draft
           patchGeneration(key, runId, {
             status: 'ready',
-            draft: { ...finalDraft, choices: draftChoicesOf(resultNodeOf(generation, result)) ?? finalDraft.choices },
+            draft: finalDraft,
             result: { response: result, ...meta },
             costEngagedUsd: meta.costUsd,
           })
+          // Même dialogue rouvert entre-temps : sa cible a pu disparaître.
+          settleWaiting()
         })()
         return
       }
       if (data.type === 'cancelled') {
-        if (forgetResumed(key, runId)) return
+        if (forgetResumed(key, runId, readGenerationDraft(data.draft))) return
         onStopped(key, runId, readGenerationDraft(data.draft), data.cost_engaged_usd)
         return
       }
       if (data.type === 'error') {
-        if (forgetResumed(key, runId)) return
+        if (data.code === 'not_found' && relaunchIfUnknown.delete(runId)) {
+          closeRunner(key)
+          markError(key, runId, data.message ?? '', 'not_found')
+          void get().retry(key)
+          return
+        }
+        if (forgetResumed(key, runId, readGenerationDraft(data.draft))) return
         // Job d'ouverture : l'interruption arrive en erreur de code `cancelled`.
         if (data.code === 'cancelled') {
           onStopped(key, runId, readGenerationDraft(data.draft), data.cost_engaged_usd)
@@ -1175,7 +1399,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     source.onerror = () => {
       if (isPageUnloading() || runners.get(key)?.runId !== runId) return
       if (source.readyState === EventSource.CLOSED) {
-        if (!received && forgetResumed(key, runId)) return
         fail(key, runId, CONNECTION_LOST_MESSAGE, 'network')
         return
       }
@@ -1184,15 +1407,49 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         reconnectTimer = setTimeout(() => {
           reconnectTimer = null
           if (runners.get(key)?.runId !== runId) return
-          if (!received && forgetResumed(key, runId)) return
           fail(key, runId, CONNECTION_LOST_MESSAGE, 'network')
         }, WRITE_SLOT_RECONNECT_GRACE_MS)
       }
     }
   }
 
+  /** Rouvre le flux d'un job déjà payé (rechargement, ou « Réessayer » après une coupure). */
+  const reopen = (key: string, job: Omit<PersistedJob, 'target'> & { target: WriteSlotTarget }, draft: GenerationDraft): number => {
+    const generation: WriteSlotGeneration = {
+      kind: job.kind,
+      opening: job.opening,
+      choiceKey: job.choiceKey,
+      nodeId: job.nodeId,
+      replaceIndex: job.replaceIndex,
+      dialogueId: job.dialogueId,
+      target: job.target,
+      instructions: job.instructions,
+      ...(job.model ? { model: job.model } : {}),
+      jobId: job.jobId,
+      expectedTokens: job.expectedTokens,
+      startedAt: job.startedAt,
+      streamUrl: job.streamUrl,
+      runId: nextRunId++,
+      status: 'streaming',
+      draft,
+      trace: '',
+      costEngagedUsd: 0,
+      receivedTokens: 0,
+      error: null,
+      result: null,
+      keepOnStop: false,
+      resumed: true,
+    }
+    set((state) => ({ generations: { ...state.generations, [key]: generation } }))
+    follow(key, generation.runId, job.streamUrl, captureDialogueOrigin(useGraphStore.getState()))
+    return generation.runId
+  }
+
   /** Crée le job de la génération : job d'ouverture pour une ouverture, graphe sinon. */
-  const createJob = async (generation: WriteSlotGeneration): Promise<{ job_id: string; stream_url: string } | null> => {
+  const createJob = async (
+    generation: WriteSlotGeneration,
+    getGraph: () => GraphState,
+  ): Promise<{ job_id: string; stream_url: string } | null> => {
     if (generation.opening) {
       const request = await buildOpeningRequest(generation.instructions)
       return createGenerationJob(request)
@@ -1203,7 +1460,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         ? resolveTargetIndex(target.parentNodeId, generation.choiceKey, target.outcome, generation.nodeId)
         : target.choiceIndex
     if (choiceIndex === undefined) return null
-    const built = await buildGenerateNodeRequest(useGraphStore.getState, target.parentNodeId, generation.instructions, {
+    const built = await buildGenerateNodeRequest(getGraph, target.parentNodeId, generation.instructions, {
       llm_model_identifier: useLLMStore.getState().model,
       target_choice_index: choiceIndex,
       ...(target.outcome ? { target_outcome: target.outcome } : {}),
@@ -1217,10 +1474,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const cancelJob = (generation: Pick<WriteSlotGeneration, 'opening'>, jobId: string) =>
     generation.opening ? cancelGenerationJob(jobId) : cancelGenerateNodeJob(jobId)
 
-  const start = async (key: string, generation: WriteSlotGeneration, origin: DialogueOrigin): Promise<void> => {
+  const start = async (key: string, generation: WriteSlotGeneration, from: LaunchScene): Promise<void> => {
+    const { origin, getGraph } = from
     const { runId } = generation
     try {
-      const job = await createJob(generation)
+      const job = await createJob(generation, getGraph)
       if (!job) {
         if (generationOf(key, runId)?.status === 'starting') fail(key, runId, TARGET_CHANGED_MESSAGE, 'target')
         return
@@ -1246,13 +1504,25 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     }
   }
 
+  /** Scène d'où part une génération : celle qui est ouverte au geste de l'auteur, même s'il la quitte. */
+  interface LaunchScene {
+    origin: DialogueOrigin
+    getGraph: () => GraphState
+  }
+
+  const openLaunchScene = (): LaunchScene => ({
+    origin: captureDialogueOrigin(useGraphStore.getState()),
+    getGraph: useGraphStore.getState,
+  })
+
   /** Pose une génération à la clé et la lance ; faux si la clé est occupée ou le budget atteint. */
   const launch = async (
     key: string,
     fields: Pick<WriteSlotGeneration, 'kind' | 'opening' | 'choiceKey' | 'nodeId' | 'replaceIndex' | 'dialogueId' | 'target' | 'instructions'>,
     expectedTokens: number | null,
+    from: LaunchScene = openLaunchScene(),
   ): Promise<boolean> => {
-    const launched = await launchOne(key, fields, expectedTokens)
+    const launched = await launchOne(key, fields, expectedTokens, from)
     if (launched) warnIfBudgetNear()
     return launched
   }
@@ -1261,6 +1531,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     key: string,
     fields: Pick<WriteSlotGeneration, 'kind' | 'opening' | 'choiceKey' | 'nodeId' | 'replaceIndex' | 'dialogueId' | 'target' | 'instructions'>,
     expectedTokens: number | null,
+    from: LaunchScene,
   ): Promise<boolean> => {
     if (get().reachedBudget) return false
     const existing = get().generations[key]
@@ -1290,7 +1561,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       delete blocked[key]
       return { generations: { ...state.generations, [key]: generation }, blocked }
     })
-    await start(key, generation, captureDialogueOrigin(useGraphStore.getState()))
+    await start(key, generation, from)
     return true
   }
 
@@ -1366,6 +1637,29 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     return { gk, reply, options }
   }
 
+  const blockSlot = (key: string, reason: string) =>
+    set((state) => ({ blocked: { ...state.blocked, [key]: reason } }))
+
+  /**
+   * Pourquoi cette suite ne peut pas partir seule : le lot va l'écrire, ou elle est déjà en
+   * génération (ou reçue) sous un autre rang. `key` : l'emplacement demandé, que `launch` juge.
+   */
+  const refusalOf = (key: string | null, slot: SlotIdentity): string | null => {
+    const lot = lotSlotGuard(slot)
+    if (lot) return lot
+    const busy = Object.entries(get().generations).some(
+      ([other, generation]) =>
+        other !== key &&
+        generation.kind === 'continuation' &&
+        generation.dialogueId === slot.dialogueId &&
+        generation.target.parentNodeId === slot.parentNodeId &&
+        generation.choiceKey === slot.choiceKey &&
+        generation.target.outcome === slot.outcome &&
+        (ACTIVE_STATUSES.has(generation.status) || generation.status === 'ready' || holdsText(generation)),
+    )
+    return busy ? SLOT_BUSY_MESSAGE : null
+  }
+
   /**
    * « 4 ISSUES » : un job par issue vide, consigne commune. Le premier part seul : un refus du
    * budget (429) arrête tout avant qu'un second ne parte ; les autres suivent en parallèle.
@@ -1379,11 +1673,20 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     const choice = choicesOf(target.parentNodeId)?.[target.choiceIndex]
     if (!choice) return false
     const choiceKey = choiceKeyOf(choice, target.choiceIndex)
+    let refusal: string | null = null
     const outcomes = freeOutcomesOf(target.parentNodeId, target.choiceIndex).filter((outcome) => {
-      const existing = get().generations[writeSlotKey(dialogueId, { ...target, outcome })]
-      return !existing || !ACTIVE_STATUSES.has(existing.status)
+      const reason = refusalOf(null, { dialogueId, parentNodeId: target.parentNodeId, choiceKey, outcome })
+      refusal ??= reason
+      return reason === null
     })
-    if (outcomes.length === 0) return false
+    if (outcomes.length === 0) {
+      if (refusal) blockSlot(groupKey, refusal)
+      return false
+    }
+    // Une copie : les issues suivantes partent de cette scène, même si l'auteur en ouvre une autre.
+    graph.ensureSceneStored()
+    const scene = { ...useGraphStore.getState(), ensureSceneStored: () => {} }
+    const from: LaunchScene = { origin: captureDialogueOrigin(scene), getGraph: () => scene }
     const written = (get().instructions[groupKey] ?? '').trim()
     const perJob = expectedTokens === null ? null : Math.round(expectedTokens / outcomes.length)
     const fieldsFor = (outcome: TestOutcomeHandle) => ({
@@ -1396,7 +1699,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       target: { ...target, outcome },
       instructions: written || GRAPH_DEFAULT_REPLY_INSTRUCTION,
     })
-    groupsInFlight.add(groupKey)
+    groupsInFlight.set(groupKey, { dialogueId, parentNodeId: target.parentNodeId, choiceKey, outcomes })
     set((state) => {
       const blocked = { ...state.blocked }
       delete blocked[groupKey]
@@ -1405,7 +1708,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     try {
       const [first, ...rest] = outcomes
       const firstKey = writeSlotKey(dialogueId, { ...target, outcome: first })
-      await launch(firstKey, fieldsFor(first), perJob)
+      await launch(firstKey, fieldsFor(first), perJob, from)
       const firstGeneration = get().generations[firstKey]
       if (firstGeneration?.status === 'error') {
         // Création du job refusée (réseau, 4xx) : les autres échoueraient de même.
@@ -1432,7 +1735,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         const open = state.graphSlot && writeSlotKey(state.graphSlot.dialogueId, state.graphSlot.target) === groupKey
         return { instructions, graphSlot: open ? null : state.graphSlot }
       })
-      await Promise.all(rest.map((outcome) => launch(writeSlotKey(dialogueId, { ...target, outcome }), fieldsFor(outcome), perJob)))
+      await Promise.all(rest.map((outcome) => launch(writeSlotKey(dialogueId, { ...target, outcome }), fieldsFor(outcome), perJob, from)))
       return true
     } finally {
       groupsInFlight.delete(groupKey)
@@ -1526,12 +1829,18 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const parent = graph.nodes.find((node) => node.id === target.parentNodeId)
       const choices = (parent?.data?.choices ?? []) as unknown[]
       const written = (get().instructions[key] ?? '').trim()
+      const choiceKey = target.choiceIndex === null ? null : choiceKeyOf(choices[target.choiceIndex], target.choiceIndex)
+      const refusal = refusalOf(key, { dialogueId, parentNodeId: target.parentNodeId, choiceKey, outcome: target.outcome })
+      if (refusal) {
+        blockSlot(key, refusal)
+        return false
+      }
       return launch(
         key,
         {
           kind: 'continuation',
           opening: false,
-          choiceKey: target.choiceIndex === null ? null : choiceKeyOf(choices[target.choiceIndex], target.choiceIndex),
+          choiceKey,
           nodeId: null,
           replaceIndex: null,
           dialogueId,
@@ -1599,11 +1908,15 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         return null
       }
       const graph = useGraphStore.getState()
-      const open = isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)
-      if (!open && generation.kind !== 'variant') return null
+      if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) return null
+      const waitingMeta = {
+        costUsd: generation.result?.costUsd ?? generation.costEngagedUsd,
+        callId: generation.result?.callId ?? null,
+      }
       if (generation.status === 'ready' && generation.result) {
         const { response, durationMs, costUsd, callId } = generation.result
-        let applied: { outcome: 'applied' | 'closed' | UnappliedOutcome; nodeId: string | null }
+        let applied: { outcome: 'applied' | 'closed' | UnplacedReason; nodeId: string | null }
+        placing.add(key)
         try {
           applied = await applyJobResult(key, generation, response, null, {
             durationMs,
@@ -1613,11 +1926,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
           })
         } catch (error) {
           console.error('Résultat de la génération non posé :', error)
-          markError(key, generation.runId, RESULT_NOT_APPLIED_MESSAGE, 'request')
-          return null
+          applied = { outcome: 'request', nodeId: null }
+        } finally {
+          placing.delete(key)
         }
         if (applied.outcome !== 'applied' && applied.outcome !== 'closed') {
-          markError(key, generation.runId, unappliedMessage(generation, applied.outcome), unappliedCode(applied.outcome))
+          unplace(key, generation, applied.outcome, generation.draft, waitingMeta)
           return null
         }
         return applied.outcome === 'applied' ? applied.nodeId : null
@@ -1634,30 +1948,41 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       if (generation.kind === 'variant') {
         const outcome = applyVariant(key, generation, receivedContent(generation.nodeId as string, draftNode), meta)
         if (outcome !== 'applied') {
-          markError(key, generation.runId, unappliedMessage(generation, outcome), unappliedCode(outcome))
+          unplace(key, generation, outcome, draft, waitingMeta)
           return null
         }
         return generation.nodeId
       }
       if (generation.kind === 'opening') {
         if (graph.nodes.some((node) => node.id === OPENING_NODE_ID)) {
-          markError(key, generation.runId, OPENING_TAKEN_MESSAGE, 'target')
+          unplace(key, generation, 'target', draft, waitingMeta)
           return null
         }
-        writeOpening(generation.target.speaker, { ...receivedContent(OPENING_NODE_ID, draftNode), status: 'pending' })
+        placing.add(key)
+        try {
+          writeOpening(generation.target.speaker, { ...receivedContent(OPENING_NODE_ID, draftNode), status: 'pending' })
+        } finally {
+          placing.delete(key)
+        }
         settleCreated(key, generation, OPENING_NODE_ID, meta)
         return OPENING_NODE_ID
       }
       const index = resolveTargetIndex(generation.target.parentNodeId, generation.choiceKey, generation.target.outcome)
       if (index === undefined) {
-        markError(key, generation.runId, TARGET_CHANGED_MESSAGE, 'target')
+        unplace(key, generation, 'target', draft, waitingMeta)
         return null
       }
       const target = { ...generation.target, choiceIndex: index }
-      const id = writeContinuation(toWriteTarget(target), {
-        position: slotChildPosition(target),
-        data: (nodeId) => ({ ...receivedContent(nodeId, draftNode), status: 'pending' }),
-      })
+      let id: string | null
+      placing.add(key)
+      try {
+        id = writeContinuation(toWriteTarget(target), {
+          position: slotChildPosition(target),
+          data: (nodeId) => ({ ...receivedContent(nodeId, draftNode), status: 'pending' }),
+        })
+      } finally {
+        placing.delete(key)
+      }
       if (!id) return null
       settleCreated(key, generation, id, meta)
       return id
@@ -1676,6 +2001,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     retry: async (key) => {
       const generation = get().generations[key]
       if (!generation || ACTIVE_STATUSES.has(generation.status)) return false
+      const lost = lostStream(generation) ? persistedJobOf(generation) : null
+      if (lost && openDialogueId(useGraphStore.getState()) === generation.dialogueId) {
+        relaunchIfUnknown.add(reopen(key, lost, generation.draft))
+        return true
+      }
       const options = { expectedTokens: generation.expectedTokens }
       if (generation.kind === 'variant') {
         return startVariant(generation.nodeId as string, generation.replaceIndex, options)
@@ -1824,34 +2154,53 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
     resumeJobs: (dialogueId) => {
       if (openDialogueId(useGraphStore.getState()) !== dialogueId) return
-      const origin = captureDialogueOrigin(useGraphStore.getState())
-      for (const [key, job] of Object.entries(readPersistedJobs())) {
-        if (job.dialogueId !== dialogueId || get().generations[key]) continue
-        if (job.kind === 'variant' && (!job.nodeId || !seedReply(dialogueId, job.nodeId))) {
-          writePersistedJobs(omitKey(readPersistedJobs(), key))
-          continue
-        }
-        const generation: WriteSlotGeneration = {
-          ...job,
+      const streams = new Map(Object.values(readPersistedJobs()).map((job) => [job.jobId, job.streamUrl]))
+      const restored: Record<string, WriteSlotGeneration> = {}
+      for (const [key, stored] of Object.entries(readPersistedResults())) {
+        if (stored.dialogueId !== dialogueId || get().generations[key]) continue
+        restored[key] = {
+          ...stored,
           runId: nextRunId++,
-          status: 'streaming',
-          draft: EMPTY_GENERATION_DRAFT,
+          status: stored.status ?? 'ready',
           trace: '',
-          costEngagedUsd: 0,
+          costEngagedUsd: stored.costEngagedUsd ?? stored.result?.costUsd ?? 0,
           receivedTokens: 0,
-          error: null,
-          result: null,
+          error: stored.error ?? null,
           keepOnStop: false,
-          resumed: true,
+          streamUrl: streams.get(stored.jobId) ?? null,
+          resumed: false,
         }
-        set((state) => ({ generations: { ...state.generations, [key]: generation } }))
-        follow(key, generation.runId, job.streamUrl, origin)
+      }
+      if (Object.keys(restored).length > 0) set((state) => ({ generations: { ...state.generations, ...restored } }))
+      settleWaiting()
+      const heldBy = (jobId: string | null) => Object.entries(get().generations).find(([, held]) => held.jobId === jobId)
+      const jobs = Object.entries(readPersistedJobs()).flatMap(([storedKey, job]) => {
+        if (job.dialogueId !== dialogueId) return []
+        const held = heldBy(job.jobId)
+        return held && !lostStream(held[1]) ? [] : [{ storedKey, job, held }]
+      })
+      // Retirés avant toute reprise : un job déplacé sur la clé d'un autre ne doit pas l'effacer.
+      writePersistedJobs(jobs.reduce((kept, { storedKey }) => omitKey(kept, storedKey), readPersistedJobs()))
+      for (const { held } of jobs) if (held) dropGeneration(held[0])
+      for (const { storedKey, job, held } of jobs) {
+        let key = storedKey
+        let target = job.target
+        if (job.kind === 'continuation') {
+          // Réponse déplacée depuis : l'emplacement s'affiche à son rang actuel.
+          const index = resolveTargetIndex(target.parentNodeId, job.choiceKey, target.outcome)
+          if (index !== undefined) target = { ...target, choiceIndex: index }
+          key = writeSlotKey(dialogueId, target)
+        }
+        // Réponse disparue et rang repris par une autre : suivi à part, son texte ira aux sans place.
+        if (get().generations[key]) key = `${key}|${job.jobId}`
+        if (job.kind === 'variant' && job.nodeId) seedReply(dialogueId, job.nodeId)
+        reopen(key, { ...job, target }, held?.[1].draft ?? EMPTY_GENERATION_DRAFT)
       }
     },
 
     applyLotArrival: async (arrival) => {
       const graph = useGraphStore.getState()
-      if (!isDialogueOpen({ documentId: arrival.dialogueId, label: '' }, graph)) return 'closed'
+      if (isGraphLeft(graph) || !isDialogueOpen({ documentId: arrival.dialogueId, label: '' }, graph)) return 'closed'
       const node = arrival.response.node as { id?: unknown; speaker?: unknown } | undefined
       const nodeId = typeof node?.id === 'string' ? node.id : null
       if (!nodeId) return 'target'
@@ -1894,6 +2243,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       return 'applied'
     },
 
+    settleWaiting,
+
     requestPendingSlot: (request) => set({ pendingSlot: request }),
 
     takePendingSlot: (filename) => {
@@ -1935,6 +2286,79 @@ useWriteSlotStore.subscribe((state, previous) => {
     jobs = after ? { ...jobs, [key]: after } : omitKey(jobs, key)
   }
   if (jobs) writePersistedJobs(jobs)
+
+  let results: Record<string, PersistedResult> | null = null
+  for (const key of keys) {
+    const generation = state.generations[key]
+    const before = previous.generations[key] ? persistedResultOf(previous.generations[key]) : null
+    const after = generation ? persistedResultOf(generation) : null
+    if ((!before && !after) || (generation && generation === previous.generations[key])) continue
+    results ??= readPersistedResults()
+    results = after ? { ...results, [key]: after } : omitKey(results, key)
+  }
+  if (results) writePersistedResults(results)
+})
+
+/**
+ * Option affichée au moment de chaque étape d'undo, reconnue par son texte reçu. Changer d'option
+ * n'est pas une étape : CTRL+Z peut rendre le texte d'une autre option que celle affichée.
+ */
+const shownAtSnapshot = new WeakMap<object, Map<string, ReplyOption['received']>>()
+
+function rememberShownOptions(snapshot: object | undefined): void {
+  const { replies } = useWriteSlotStore.getState()
+  const entries = Object.entries(replies)
+  if (!snapshot || entries.length === 0) return
+  shownAtSnapshot.set(snapshot, new Map(entries.map(([gk, reply]) => [gk, reply.options[reply.shown]?.received ?? null])))
+}
+
+/** Après CTRL+Z ou CTRL+Y : l'option affichée redevient celle dont le nœud porte le texte. */
+function followRestoredOptions(snapshot: object | undefined): void {
+  const dialogueId = currentDialogueId()
+  const recorded = snapshot ? shownAtSnapshot.get(snapshot) : undefined
+  const { replies, generated } = useWriteSlotStore.getState()
+  const nextReplies = { ...replies }
+  const nextGenerated = { ...generated }
+  let changed = false
+  for (const [gk, reply] of Object.entries(replies)) {
+    if (reply.dialogueId !== dialogueId) continue
+    const content = nodeContentOf(reply.nodeId)
+    if (!content) continue
+    let index = recorded?.has(gk) ? reply.options.findIndex((option) => (option.received ?? null) === recorded.get(gk)) : -1
+    if (index < 0 && reply.options[reply.shown]?.line !== content.line) {
+      index = reply.options.findIndex((option) => option.line === content.line)
+    }
+    if (index < 0 || index === reply.shown) continue
+    nextReplies[gk] = { ...reply, shown: index }
+    const provenance = provenanceForOption(reply.options[index])
+    if (provenance) nextGenerated[gk] = provenance
+    else delete nextGenerated[gk]
+    changed = true
+  }
+  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated })
+}
+
+useGraphStore.subscribe((state, previous) => {
+  const undoTop = state.undoStack[state.undoStack.length - 1]
+  const redoTop = state.redoStack[state.redoStack.length - 1]
+  if (state.historyAnnouncement && state.historyAnnouncement !== previous.historyAnnouncement) {
+    // L'étape opposée porte l'état quitté, l'étape consommée celui qui revient.
+    const undone = state.undoStack.length < previous.undoStack.length
+    rememberShownOptions(undone ? redoTop : undoTop)
+    const consumed = undone ? previous.undoStack : previous.redoStack
+    followRestoredOptions(consumed[consumed.length - 1])
+  } else if (undoTop && undoTop !== previous.undoStack[previous.undoStack.length - 1] && state.undoStack.length >= previous.undoStack.length) {
+    rememberShownOptions(undoTop)
+  }
+  if (
+    state.nodes !== previous.nodes &&
+    state.nodes.length > 0 &&
+    state.activeLoadSeq === previous.activeLoadSeq &&
+    openDialogueId(state) === openDialogueId(previous) &&
+    Object.values(useWriteSlotStore.getState().generations).some(holdsText)
+  ) {
+    useWriteSlotStore.getState().settleWaiting()
+  }
 })
 
 /** Clé de la génération dans l'état : emplacement, ouverture ou variante. */

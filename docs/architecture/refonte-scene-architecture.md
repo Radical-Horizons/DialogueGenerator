@@ -253,6 +253,12 @@ retrouve au rechargement ; portée par niveau ou par
 scène, exclusions (réponses vides, répliques jamais atteintes), coût total estimé avant (`estimate-cost` × N),
 progression dans la barre d'état, revue en série des « à valider ».
 
+**Textes payés (20.29).** Un emplacement s'identifie par parent, clé de réponse et issue ; le rang ne sert qu'à
+l'affichage. L'aperçu et le lancement reçoivent les emplacements que le front occupe déjà (`busy_slots`) et les
+excluent. Tout résultat est soit posé, soit gardé en attente sur le poste, soit montré « sans place » jusqu'à ce que
+l'auteur l'écarte : le nombre d'appels égale toujours textes posés + en attente + sans place + rejetés. Ces textes
+vivent dans `localStorage`, jamais dans le document, le journal ni l'export.
+
 ### A14 — Réversibilité du retrait du panneau
 
 Pendant la tranche 2, `GraphInspector` et `NodeEditorPanel` restent montables derrière un drapeau

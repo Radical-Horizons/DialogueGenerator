@@ -16,8 +16,20 @@ import asyncio
 import copy
 import logging
 import numbers
+from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Annotated, Any, Dict, List, Mapping, Optional, Sequence
+from typing import (
+    AbstractSet,
+    Annotated,
+    Any,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 from fastapi import APIRouter, Depends, Query, status
 
@@ -79,7 +91,9 @@ from services.scene_slots import (
     SCENE_LOT_HARD_MAX,
     SceneSlot,
     SlotFilters,
+    SlotIdentity,
     SlotScope,
+    choice_key_of,
     enumerate_scene_slots,
     select_scene_slots,
 )
@@ -90,6 +104,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/scene-lots", dependencies=[Depends(get_current_user)])
 
 _RESOURCE = "SceneLot"
+
+# Raisons d'un emplacement ignoré à la reprise : aucun appel, donc rien de facturé.
+_SKIPPED_ALREADY_WRITTEN = "Emplacement déjà écrit depuis le lancement."
+_SKIPPED_CHOICE_GONE = "Réponse supprimée depuis le lancement."
+_SKIPPED_BUSY = "Suite déjà en cours de génération hors du lot."
 
 # Champ de la cible d'un emplacement : ``targetNode`` sans test, sinon le champ de l'issue.
 _OUTCOME_FIELDS: tuple[str, ...] = tuple(field for field, _name in TEST_OUTCOMES)
@@ -127,6 +146,7 @@ def _counts(scope: SlotScope, selection: Any) -> SceneLotScopeCounts:
         removed_unreached=selection.removed_unreached,
         removed_both=selection.removed_both,
         removed_depth=selection.removed_depth,
+        removed_busy=selection.removed_busy,
     )
 
 
@@ -188,6 +208,73 @@ def _spec_fields(spec: BatchGenerateParentSpec) -> Dict[str, Any]:
         "npc_speaker_id": spec.npc_speaker_id,
         "player_character_id": spec.player_character_id,
     }
+
+
+def _busy_identities(request_data: SceneLotGeneration) -> Set[SlotIdentity]:
+    """Suites qu'une génération isolée écrit déjà : les refaire les paierait deux fois."""
+    return {
+        (ref.parent_node_id, ref.choice_key, ref.outcome_rank) for ref in request_data.busy_slots
+    }
+
+
+def _choice_exists(nodes: Sequence[Any], parent_node_id: str, choice_key: str) -> bool:
+    """La réponse visée est-elle encore dans la scène ?"""
+    for node in nodes:
+        if not isinstance(node, dict) or node.get("id") != parent_node_id:
+            continue
+        choices = node.get("choices")
+        return isinstance(choices, list) and any(
+            isinstance(choice, dict) and choice_key_of(choice, index) == choice_key
+            for index, choice in enumerate(choices)
+        )
+    return False
+
+
+def _match_remaining_slots(
+    job: Mapping[str, Any],
+    ok_keys: AbstractSet[str],
+    dialogue_nodes: Sequence[Any],
+    busy: AbstractSet[SlotIdentity],
+) -> Tuple[List[SceneSlot], Dict[str, str]]:
+    """Suites restantes d'un lot, retrouvées par leur réponse dans la scène actuelle.
+
+    La clé d'un emplacement est positionnelle : après la suppression d'une réponse, elle en
+    désigne une autre. L'emplacement rendu porte donc l'index actuel et garde la clé du job,
+    sous laquelle ses résultats sont rangés. Un job antérieur à ``choice_key`` n'a que sa clé.
+
+    Args:
+        job: Lot à reprendre.
+        ok_keys: Emplacements déjà écrits.
+        dialogue_nodes: Scène actuelle.
+        busy: Suites en génération hors du lot.
+
+    Returns:
+        Emplacements à écrire, puis raison de chaque emplacement ignoré (par clé du job).
+    """
+    slots = enumerate_scene_slots(dialogue_nodes)
+    by_identity = {slot.identity: slot for slot in slots}
+    by_key = {slot.key: slot for slot in slots}
+    to_run: List[SceneSlot] = []
+    skipped: Dict[str, str] = {}
+    for raw in job.get("slots") or []:
+        key = str(raw["key"])
+        if key in ok_keys:
+            continue
+        parent_id = str(raw.get("parent_node_id") or "")
+        choice_key = str(raw.get("choice_key") or "")
+        current = (
+            by_identity.get((parent_id, choice_key, raw.get("outcome_rank")))
+            if choice_key
+            else by_key.get(key)
+        )
+        if current is None:
+            gone = bool(choice_key) and not _choice_exists(dialogue_nodes, parent_id, choice_key)
+            skipped[key] = _SKIPPED_CHOICE_GONE if gone else _SKIPPED_ALREADY_WRITTEN
+        elif current.identity in busy:
+            skipped[key] = _SKIPPED_BUSY
+        else:
+            to_run.append(replace(current, key=key))
+    return to_run, skipped
 
 
 def _group_by_parent(slots: Sequence[SceneSlot]) -> Dict[str, List[SceneSlot]]:
@@ -474,6 +561,7 @@ async def preview_scene_lot(
         max_depth=f.max_depth,
     )
     slots = enumerate_scene_slots(request_data.dialogue_nodes)
+    busy = _busy_identities(request_data)
     scopes: List[SceneLotScopeCounts] = []
     selected = None
     for scope in ("choice", "node", "level", "scene"):
@@ -487,6 +575,7 @@ async def preview_scene_lot(
             filters,
             parent_node_id=request_data.parent_node_id,
             choice_index=request_data.choice_index,
+            busy=busy,
         )
         scopes.append(_counts(scope, selection))  # type: ignore[arg-type]
         if scope == request_data.scope:
@@ -547,8 +636,8 @@ async def start_scene_lot(
     409 (lot déjà ouvert sur le dialogue, lot abandonné ou en cours), 429 (budget).
     """
     owner = job_owner_key(_current_user)
-    current = {slot.key: slot for slot in enumerate_scene_slots(request_data.dialogue_nodes)}
-    skipped: List[str] = []
+    busy = _busy_identities(request_data)
+    skipped: Dict[str, str] = {}
 
     if request_data.resume_job_id:
         job = _owned_job(job_manager, request_data.resume_job_id, _current_user, request_id)
@@ -572,10 +661,8 @@ async def start_scene_lot(
             for key, item in (job.get("items") or {}).items()
             if isinstance(item, dict) and item.get("status") == "ok"
         }
-        remaining_keys = [str(s["key"]) for s in job.get("slots") or [] if s.get("key") not in ok]
-        # Fermé depuis (écrit à la main, posé par le front) : marqué, pas rappelé.
-        skipped = [key for key in remaining_keys if key not in current]
-        to_run = [current[key] for key in remaining_keys if key in current]
+        # Fermé depuis (écrit à la main, posé par le front, réponse supprimée) : marqué, pas rappelé.
+        to_run, skipped = _match_remaining_slots(job, ok, request_data.dialogue_nodes, busy)
         done_count = len(ok)
     else:
         _refuse_if_dialogue_has_lot(job_manager, request_data.dialogue_id, request_id)
@@ -588,6 +675,7 @@ async def start_scene_lot(
                 details={"count": len(keys)},
                 request_id=request_id,
             )
+        current = {slot.key: slot for slot in enumerate_scene_slots(request_data.dialogue_nodes)}
         closed = [key for key in keys if key not in current]
         if closed:
             raise ValidationException(
@@ -595,7 +683,12 @@ async def start_scene_lot(
                 details={"closed_keys": closed},
                 request_id=request_id,
             )
-        to_run = [current[key] for key in keys]
+        to_run = [current[key] for key in keys if current[key].identity not in busy]
+        if not to_run:
+            raise ValidationException(
+                message="Ces suites sont déjà en cours de génération : relancez l'aperçu.",
+                request_id=request_id,
+            )
         done_count = 0
 
     specs: Dict[str, BatchGenerateParentSpec] = {}
@@ -667,14 +760,14 @@ async def start_scene_lot(
             job_manager, _owned_job(job_manager, job_id, _current_user, request_id), request_id
         )
         job_manager.prepare_resume(job_id, [])
-        for key in skipped:
+        for key, reason in skipped.items():
             job_manager.record_item(
                 job_id,
                 key,
                 {
                     "key": key,
                     "status": "skipped",
-                    "error": "Emplacement déjà écrit depuis le lancement.",
+                    "error": reason,
                     "finished_at": _now(),
                 },
             )

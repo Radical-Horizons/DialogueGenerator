@@ -20,7 +20,10 @@ vi.mock('../../store/graphStore', () => {
     documentId: null,
   }
   return {
-    useGraphStore: vi.fn((selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state)),
+    useGraphStore: Object.assign(
+      vi.fn((selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state)),
+      { subscribe: vi.fn(() => vi.fn()) },
+    ),
   }
 })
 vi.mock('../graph/GraphEditor', () => ({

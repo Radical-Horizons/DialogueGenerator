@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from typing import Any, Deque, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Set
+from typing import AbstractSet, Any, Deque, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Set, Tuple
 
 from services.graph_choice_slots import TEST_OUTCOMES, choice_has_test, is_intended_end
 
@@ -37,6 +37,11 @@ SLOT_SCOPES: tuple[SlotScope, ...] = ("choice", "node", "level", "scene")
 # Nom d'issue (``target_outcome`` de ``generate-node``) par rang, É. CRIT → R. CRIT.
 OUTCOME_NAMES: tuple[str, ...] = tuple(name for _field, name in TEST_OUTCOMES)
 _OUTCOME_FIELDS: tuple[str, ...] = tuple(field for field, _name in TEST_OUTCOMES)
+
+
+# Parent, clé stable de la réponse, rang de l'issue : contrairement à ``key``, survit à la
+# suppression ou au déplacement d'une réponse voisine.
+SlotIdentity = Tuple[str, str, Optional[int]]
 
 
 @dataclass(frozen=True)
@@ -61,6 +66,11 @@ class SceneSlot:
     level: Optional[int]
     empty_response: bool
     choice_key: str = ""
+
+    @property
+    def identity(self) -> SlotIdentity:
+        """Ce qui désigne la suite quand ses voisines bougent : parent, réponse, issue."""
+        return (self.parent_node_id, self.choice_key, self.outcome_rank)
 
     @property
     def outcome(self) -> Optional[str]:
@@ -102,6 +112,7 @@ class SlotSelection:
         removed_both: Retirés par l'une ou l'autre des deux exclusions (union).
         removed_depth: Retirés par la profondeur, après les exclusions actives (0 hors
             portées ``level`` et ``scene`` ou sans profondeur).
+        removed_busy: Retirés, après tout le reste, parce qu'une génération isolée les écrit.
     """
 
     slots: List[SceneSlot]
@@ -110,6 +121,7 @@ class SlotSelection:
     removed_unreached: int
     removed_both: int
     removed_depth: int
+    removed_busy: int = 0
 
 
 def slot_key(parent_node_id: str, choice_index: int, outcome_rank: Optional[int]) -> str:
@@ -272,6 +284,7 @@ def select_scene_slots(
     *,
     parent_node_id: Optional[str] = None,
     choice_index: Optional[int] = None,
+    busy: AbstractSet[SlotIdentity] = frozenset(),
 ) -> SlotSelection:
     """Emplacements retenus d'une portée et retrait de chaque exclusion.
 
@@ -283,6 +296,7 @@ def select_scene_slots(
             aussi les répliques jamais atteintes (elles n'ont pas de niveau).
         parent_node_id: Parent des portées ``choice`` et ``node``.
         choice_index: Réponse de la portée ``choice``.
+        busy: Suites déjà en génération hors du lot (ou texte reçu qui attend) : exclues.
 
     Returns:
         La sélection (retenus, brut, retraits).
@@ -302,13 +316,15 @@ def select_scene_slots(
         deep = [s for s in kept if s.level is None or s.level > filters.max_depth]
         removed_depth = len(deep)
         kept = [s for s in kept if s.level is not None and s.level <= filters.max_depth]
+    free = [s for s in kept if s.identity not in busy]
     return SlotSelection(
-        slots=kept,
+        slots=free,
         raw_count=len(in_scope),
         removed_empty=removed_empty,
         removed_unreached=removed_unreached,
         removed_both=removed_both,
         removed_depth=removed_depth,
+        removed_busy=len(kept) - len(free),
     )
 
 
