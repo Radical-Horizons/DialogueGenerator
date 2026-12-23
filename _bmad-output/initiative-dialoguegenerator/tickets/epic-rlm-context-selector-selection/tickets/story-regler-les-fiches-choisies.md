@@ -10,7 +10,7 @@ context:
   - docs/architecture/refonte-scene-architecture.md
   - _bmad-output/initiative-dialoguegenerator/architecture/adr-005-rlm-context-selector.md
 after: [4]
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -83,9 +83,9 @@ Verify: garder une fiche, en écarter une autre, relancer la recherche. La premi
 ## Notes
 
 - Decision (2026-12-23) : réécrite avec 15.4 ; critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-15.md.
-- Assumption: « Garder » et « Écarter » remplacent « Lock » et « Override » du PRD (FR7).
-- Assumption: une fiche gardée survit à l'effacement de la recherche.
-- Assumption: une fiche écartée puis remise devient gardée, puisque l'auteur la réclame.
+- Decision (2026-12-24, auteur) : « Garder » et « Écarter » remplacent « Lock » et « Override » du PRD (FR7).
+- Decision (2026-12-24, auteur) : une fiche gardée survit à l'effacement de la recherche.
+- Decision (2026-12-24, auteur) : une fiche écartée puis remise devient gardée, puisque l'auteur la réclame.
 - Constat : aujourd'hui PNJ, PJ et lieu n'ont aucune commande de mode dans le tiroir.
 - Constat : une fiche gardée repart comme imposée, et la route change alors sa raison ; conserver celle d'origine côté fiche de scène.
 - Constat : la route accepte déjà des fiches imposées, leur mode et des fiches exclues ; elle refuse une fiche à la fois imposée et exclue.

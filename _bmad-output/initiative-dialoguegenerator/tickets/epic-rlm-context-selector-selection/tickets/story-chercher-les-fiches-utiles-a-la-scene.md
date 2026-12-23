@@ -10,7 +10,7 @@ context:
   - docs/architecture/refonte-scene-architecture.md
   - _bmad-output/initiative-dialoguegenerator/architecture/adr-005-rlm-context-selector.md
 after: [3]
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
@@ -129,10 +129,10 @@ Verify: sur une scène avec un brief, lancer la recherche, lire les fiches chois
 
 - Decision (2026-12-23) : réécrite pour le tiroir Contexte de la scène ; critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-15.md.
 - Decision (2026-12-23) : une seule recherche gardée par scène, relancée sur demande (auteur).
-- Assumption: un bouton remplace l'interrupteur « Auto Selection », car une recherche gardée n'a plus rien à activer à chaque génération.
-- Assumption: une recherche réduit aussi les fiches de l'auteur à leurs sections utiles, y compris celles affichées en COMPLET. Suite de la décision de 15.3 sur les fiches imposées.
-- Assumption: avec une recherche, le personnage tiré au hasard à chaque génération disparaît ; sans recherche, il reste.
-- Assumption: « Optimiser » est inactif, raison affichée, tant que la scène porte une recherche ; les suggestions restent.
+- Decision (2026-12-24, auteur) : un bouton remplace l'interrupteur « Auto Selection », car une recherche gardée n'a plus rien à activer à chaque génération.
+- Decision (2026-12-24, auteur) : une recherche réduit aussi les fiches de l'auteur à leurs sections utiles, y compris celles affichées en COMPLET. Suite de la décision de 15.3 sur les fiches imposées.
+- Decision (2026-12-24, auteur) : avec une recherche, le personnage tiré au hasard à chaque génération disparaît ; sans recherche, il reste.
+- Decision (2026-12-24, auteur) : « Optimiser » est inactif, raison affichée, tant que la scène porte une recherche ; les suggestions restent.
 - Maquette : aucun board ne montre ces états. Compléter d'abord docs/design/refonte-scene/Contexte.dc.html (au repos, en cours, résultat, raison ouverte, échec), et montrer ce rendu avec le plan, avant tout code.
 - Constat (2026-12-23) : aujourd'hui une génération de scène n'accepte que des noms de fiches en complet ou en extrait. Ni les sections choisies, ni les flags, ni les règles du jeu ne passent. C'est le plus gros du travail et le premier à prouver.
 - Constat : le rendu gratuit existe (`render_selected_elements`, 15.3). Le lieu de la fiche est rangé en région et sous-lieu avant une génération : à préserver.

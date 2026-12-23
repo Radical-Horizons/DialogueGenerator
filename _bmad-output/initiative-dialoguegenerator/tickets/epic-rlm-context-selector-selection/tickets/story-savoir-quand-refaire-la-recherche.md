@@ -10,7 +10,7 @@ context:
   - docs/architecture/refonte-scene-architecture.md
   - _bmad-output/initiative-dialoguegenerator/architecture/adr-005-rlm-context-selector.md
 after: [5]
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -69,8 +69,8 @@ Verify: après une recherche, changer le brief. Le tiroir dit « RECHERCHE À RE
 ## Notes
 
 - Decision (2026-12-23) : réécrite ; l'affichage des échecs passe dans 15.4. Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-15.md.
-- Assumption: les tons comptent dans la péremption, car ils font partie de ce que lit la recherche.
-- Assumption: le titre ne compte pas, car le retoucher ne change pas la scène.
+- Decision (2026-12-24, auteur) : les tons comptent dans la péremption, car ils font partie de ce que lit la recherche.
+- Decision (2026-12-24, auteur) : le titre ne compte pas, car le retoucher ne change pas la scène.
 - Constat : 15.4 enregistre avec la recherche les valeurs du lancement ; c'est à elles que l'on compare.
 - Constat : quand les sections choisies d'une fiche `full` ont toutes disparu, le rendu actuel envoie la fiche entière, pas l'extrait : à changer pour les scènes avec recherche.
 - Constat : le repli serveur est livré et testé (15.3, tests/api/test_select_context.py, modèle joué tests/fixtures/scripted_selection.py). Le modèle factice de l'application rend toujours un repli : l'e2e a besoin du modèle joué côté serveur.
