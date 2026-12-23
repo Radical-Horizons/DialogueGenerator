@@ -9,6 +9,7 @@ import { documentToGraph } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { buildSavePayload } from '../store/slices/persistenceSlice'
+import { generatedKey, useWriteSlotStore } from '../store/writeSlotStore'
 import { renameMechanicInStore, storeMechanicOccurrences } from '../store/utils/renameMechanic'
 import { parseBindingsFromDocument } from '../utils/dialogueFlagBindings'
 
@@ -162,5 +163,66 @@ describe('graphStore — renommer une mécanique (story 20.19 lot B)', () => {
   it('rien à renommer : aucune étape', () => {
     expect(renameMechanicInStore(state, 'trait', 'Absent', 'Empathique')).toBe(0)
     expect(state().undoStack).toHaveLength(0)
+  })
+
+  describe('options masquées d’une réplique générée', () => {
+    const choices = (trait: string) => [
+      { choiceId: 'c0', text: 'Oui.', traitRequirements: [{ trait, minValue: 1 }], targetNode: 'END' },
+    ]
+    const option = (line: string, trait: string) => ({
+      title: '',
+      line,
+      choices: choices(trait),
+      instructions: '',
+      costUsd: 0,
+      durationMs: 0,
+      callId: null,
+      received: null,
+    })
+    const reply = (dialogueId: string) => ({
+      dialogueId,
+      nodeId: 'START',
+      source: { kind: 'opening' as const, speaker: 'Grish' },
+      options: [option(DOCUMENT.nodes[0].line, 'Empatique'), option('Autre version.', 'empatique')],
+      shown: 0,
+      folded: false,
+    })
+    const hiddenTrait = (key: string) =>
+      (useWriteSlotStore.getState().replies[key].options[1].choices[0] as ReturnType<typeof choices>[0])
+        .traitRequirements[0].trait
+
+    beforeEach(() => {
+      useGraphStore.setState({ documentId: 'd' } as never)
+      useWriteSlotStore.setState({
+        replies: { [generatedKey('d', 'START')]: reply('d'), [generatedKey('autre', 'START')]: reply('autre') },
+      })
+    })
+
+    it('elles suivent le renommage : revenir à une option ne remet pas l’ancien nom', () => {
+      renameMechanicInStore(state, 'trait', 'Empatique', 'Empathique')
+      expect(hiddenTrait(generatedKey('d', 'START'))).toBe('Empathique')
+      expect(hiddenTrait(generatedKey('autre', 'START'))).toBe('empatique')
+
+      useWriteSlotStore.getState().showOption('START', 1)
+      expect(saved().nodes[0].choices![0].traitRequirements![0].trait).toBe('Empathique')
+    })
+
+    it('CTRL+Z puis CTRL+Y : elles suivent la scène', () => {
+      const key = generatedKey('d', 'START')
+      renameMechanicInStore(state, 'trait', 'Empatique', 'Empathique')
+      state().undo()
+      expect(hiddenTrait(key)).toBe('empatique')
+      state().redo()
+      expect(hiddenTrait(key)).toBe('Empathique')
+    })
+
+    it('renommées même si la scène ne porte plus l’ancien nom', () => {
+      load((document) => {
+        document.nodes[0].choices = []
+      })
+      useGraphStore.setState({ documentId: 'd' } as never)
+      expect(renameMechanicInStore(state, 'trait', 'Empatique', 'Empathique')).toBe(0)
+      expect(hiddenTrait(generatedKey('d', 'START'))).toBe('Empathique')
+    })
   })
 })

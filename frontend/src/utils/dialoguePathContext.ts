@@ -27,6 +27,8 @@ export interface UnityDialogueNodeSnapshot {
   id: string
   speaker: string
   line: string
+  /** Suite directe (« SUITE »), sans réponse du joueur. */
+  nextNode?: string
   choices: UnityDialogueChoiceSnapshot[]
 }
 
@@ -61,6 +63,7 @@ export function serializeDialogueNodesForApi(nodes: Node[]): UnityDialogueNodeSn
       id: node.id,
       speaker: textValue(node.data?.speaker) || 'PNJ',
       line: textValue(node.data?.line),
+      ...(textValue(node.data?.nextNode) ? { nextNode: textValue(node.data?.nextNode) } : {}),
       choices: ((node.data?.choices as Choice[] | undefined) ?? []).map((choice) => ({
         text: choice.text ?? '',
         targetNode: choice.targetNode,
@@ -103,16 +106,23 @@ function linksFromChoice(
   return links
 }
 
+const ENTRY_NODE_ID = 'START'
+
+/** `START` n'a jamais de parent : une suite qui y revient ne précède pas l'ouverture. */
 function buildParentMap(nodes: UnityDialogueNodeSnapshot[]): Map<string, ParentLink> {
   const knownIds = new Set(nodes.map((node) => node.id))
   const parentMap = new Map<string, ParentLink>()
   for (const node of nodes) {
     for (const choice of node.choices) {
       for (const { target, testOutcome } of linksFromChoice(choice, knownIds)) {
-        if (!parentMap.has(target)) {
+        if (target !== ENTRY_NODE_ID && !parentMap.has(target)) {
           parentMap.set(target, { parent: node, choiceText: choice.text ?? '', testOutcome })
         }
       }
+    }
+    const direct = node.nextNode
+    if (direct && direct !== ENTRY_NODE_ID && knownIds.has(direct) && !parentMap.has(direct)) {
+      parentMap.set(direct, { parent: node, choiceText: '' })
     }
   }
   return parentMap

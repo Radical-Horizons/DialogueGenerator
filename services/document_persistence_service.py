@@ -277,6 +277,10 @@ class DocumentPersistenceService:
             )
         return capabilities
 
+    def is_registered(self, document_id: str) -> bool:
+        """Vrai si le dialogue a déjà été enregistré (il a donc un propriétaire)."""
+        return self._repository.find_by_document_id(document_id) is not None
+
     def require_edit(
         self,
         document_id: str,

@@ -66,6 +66,7 @@ import type { GenerateNodeResponse } from '../types/graph'
 import type { GraphState } from './types/graphState'
 import type { SceneLotSlotRef } from '../api/sceneLots'
 import { getErrorMessage } from '../types/errors'
+import { renameMechanicInDocument, type MechanicKind } from '../utils/mechanicsOccurrences'
 import { formatCost, formatPercent } from '../utils/formatCurrency'
 import { toastManager } from '../components/shared/Toast'
 import { isBudgetReached, isQuotaExceededError } from '../utils/budgetReached'
@@ -2338,6 +2339,79 @@ function followRestoredOptions(snapshot: object | undefined): void {
   if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated })
 }
 
+type OptionChoices = ReplyContent['choices']
+/** Réponses d'une option masquée changées avec une étape d'undo : ce que CTRL+Z remet. */
+interface OptionChoicesChange {
+  gk: string
+  index: number
+  before: OptionChoices
+  after: OptionChoices
+}
+const optionChoicesAtSnapshot = new WeakMap<object, OptionChoicesChange[]>()
+
+const sameChoices = (a: OptionChoices, b: OptionChoices) => JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * Renomme une mécanique dans les options du dialogue ouvert. Sans cela, revenir à une option
+ * remettrait l'ancien nom dans la réplique. `snapshot` : étape d'undo du renommage, s'il y en a une.
+ */
+export function renameMechanicInOptions(
+  kind: MechanicKind,
+  source: string,
+  target: string,
+  snapshot: object | null,
+): void {
+  const dialogueId = currentDialogueId()
+  const { replies } = useWriteSlotStore.getState()
+  const next = { ...replies }
+  const changes: OptionChoicesChange[] = []
+  for (const [gk, reply] of Object.entries(replies)) {
+    if (reply.dialogueId !== dialogueId) continue
+    const { document, count } = renameMechanicInDocument(
+      { nodes: reply.options.map((option) => ({ choices: option.choices })) },
+      kind,
+      source,
+      target,
+    )
+    if (count === 0) continue
+    const renamed = document.nodes as { choices: OptionChoices }[]
+    next[gk] = {
+      ...reply,
+      options: reply.options.map((option, index) => {
+        const choices = renamed[index].choices
+        if (sameChoices(option.choices, choices)) return option
+        changes.push({ gk, index, before: option.choices, after: choices })
+        return { ...option, choices }
+      }),
+    }
+  }
+  if (changes.length === 0) return
+  useWriteSlotStore.setState({ replies: next })
+  if (snapshot) optionChoicesAtSnapshot.set(snapshot, changes)
+}
+
+/** CTRL+Z ou CTRL+Y sur un renommage : les options masquées suivent la scène, sauf retouche depuis. */
+function restoreOptionChoices(consumed: object | undefined, opposite: object | undefined): void {
+  const changes = consumed ? optionChoicesAtSnapshot.get(consumed) : undefined
+  if (!changes) return
+  const next = { ...useWriteSlotStore.getState().replies }
+  for (const { gk, index, before, after } of changes) {
+    const reply = next[gk]
+    if (!reply || !reply.options[index] || !sameChoices(reply.options[index].choices, after)) continue
+    next[gk] = {
+      ...reply,
+      options: reply.options.map((option, rank) => (rank === index ? { ...option, choices: before } : option)),
+    }
+  }
+  useWriteSlotStore.setState({ replies: next })
+  if (opposite) {
+    optionChoicesAtSnapshot.set(
+      opposite,
+      changes.map((change) => ({ ...change, before: change.after, after: change.before })),
+    )
+  }
+}
+
 useGraphStore.subscribe((state, previous) => {
   const undoTop = state.undoStack[state.undoStack.length - 1]
   const redoTop = state.redoStack[state.redoStack.length - 1]
@@ -2347,6 +2421,7 @@ useGraphStore.subscribe((state, previous) => {
     rememberShownOptions(undone ? redoTop : undoTop)
     const consumed = undone ? previous.undoStack : previous.redoStack
     followRestoredOptions(consumed[consumed.length - 1])
+    restoreOptionChoices(consumed[consumed.length - 1], undone ? redoTop : undoTop)
   } else if (undoTop && undoTop !== previous.undoStack[previous.undoStack.length - 1] && state.undoStack.length >= previous.undoStack.length) {
     rememberShownOptions(undoTop)
   }

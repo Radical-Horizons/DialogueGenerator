@@ -94,8 +94,8 @@ Proposés, à exécuter par la boucle de développement normale.
 |---|---|---|
 | A1 | Livrer le correctif du lot (F1), puis relancer un lot en production | Amelia (dev), Marc pour la mise en production |
 | A2 | Story « aucun texte payé perdu » : F2 à F9, un test par scénario | Amelia |
-| A3 | Corriger l'historique après « SUITE » et compléter les attendus partagés (F13, F19) | Amelia |
-| A4 | Droits d'édition, notes d'intention du lot, renommage des options (F10, F12, F14) | Amelia |
+| A3 | Corriger l'historique après « SUITE » et compléter les attendus partagés (F13, F19) — **corrigé le 2026-12-23** | Amelia |
+| A4 | Droits d'édition, notes d'intention du lot, renommage des options (F10, F12, F14) — **corrigé le 2026-12-23** | Amelia |
 | A5 | Parcours de la scène en CI, trois tests remis à jour, port configurable (F21, F22, F24) | Amelia |
 | A6 | Un parcours de lot sur le vrai serveur avec le modèle factice (F23) | Amelia |
 | A7 | Mettre R2 à jour, trancher R16, trier `deferred-work.md` (F20, F25, F26) | Sofia, avec Marc |

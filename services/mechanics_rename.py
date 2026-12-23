@@ -343,6 +343,35 @@ def rename_in_document(
     return renamed, len(occurrences)
 
 
+def rename_in_journal(
+    journal: Mapping[str, Any],
+    kind: MechanicKind,
+    source: str,
+    target: str,
+) -> Tuple[Dict[str, Any], int]:
+    """Copie du journal d'édition où les réponses des options de chaque réplique sont renommées.
+
+    Returns:
+        ``(journal renommé, nombre d'occurrences renommées)``.
+    """
+    renamed: Dict[str, Any] = deepcopy(dict(journal))
+    total = 0
+    entries = renamed.get("entries")
+    for entry in entries.values() if isinstance(entries, dict) else []:
+        variants = entry.get("variants") if isinstance(entry, dict) else None
+        options = variants.get("options") if isinstance(variants, dict) else None
+        for option in options if isinstance(options, list) else []:
+            if not isinstance(option, dict):
+                continue
+            document, count = rename_in_document(
+                {"nodes": [{"choices": option.get("choices")}]}, kind, source, target
+            )
+            if count:
+                option["choices"] = document["nodes"][0]["choices"]
+                total += count
+    return renamed, total
+
+
 # ---------------------------------------------------------------------------
 # Cible : canonisée par le catalogue
 # ---------------------------------------------------------------------------
@@ -499,18 +528,63 @@ class MechanicsRenameService:
     Les droits viennent de ``DocumentPersistenceService`` : un document non listable n'est pas
     lu ; un document listable mais non modifiable est listé et jamais écrit. Le document ouvert
     dans l'éditeur (``exclude_document_id``) n'est jamais écrit ici : le front le renomme dans son
-    store, frappes non enregistrées comprises.
+    store, frappes non enregistrées comprises. Les options masquées gardées au journal d'édition de
+    chaque document écrit suivent le renommage.
     """
 
-    def __init__(self, persistence_service: Any, base_dir: Path) -> None:
+    def __init__(
+        self,
+        persistence_service: Any,
+        base_dir: Path,
+        journal_base_dir: Optional[Path] = None,
+    ) -> None:
         """Garde l'autorité de persistance et le dossier des dialogues.
 
         Args:
             persistence_service: ``DocumentPersistenceService``.
             base_dir: Dossier des dialogues (``Assets/Dialogue``).
+            journal_base_dir: Dossier des journaux d'édition ; ``None`` : options non renommées.
         """
         self._persistence = persistence_service
         self._base_dir = base_dir
+        self._journal_base_dir = journal_base_dir
+
+    def _rename_journal_options(
+        self,
+        document_id: str,
+        kind: MechanicKind,
+        source: str,
+        target: str,
+        current_user: Mapping[str, object],
+    ) -> None:
+        """Renomme dans les options masquées du journal ; le document, déjà écrit, fait foi.
+
+        Une révision changée entre-temps (journal enregistré par un éditeur ouvert) vaut une relance.
+        """
+        if self._journal_base_dir is None:
+            return
+        for attempt in range(2):
+            try:
+                persisted = self._persistence.read_edit_journal(
+                    self._base_dir, self._journal_base_dir, document_id, current_user
+                )
+                journal, count = rename_in_journal(persisted.journal, kind, source, target)
+                if count:
+                    self._persistence.write_edit_journal(
+                        self._base_dir,
+                        self._journal_base_dir,
+                        document_id,
+                        journal,
+                        persisted.revision,
+                        current_user,
+                    )
+                return
+            except DialogueRevisionConflictError:
+                if attempt:
+                    logger.warning("Renommage : options de %s non renommées (journal modifié)", document_id)
+            except (ValueError, OSError, DialogueAccessDeniedError, DialogueNotFoundError):
+                logger.warning("Renommage : options de %s non renommées", document_id, exc_info=True)
+                return
 
     @staticmethod
     def validate(source: str, raw_target: str, catalog: Sequence[CatalogName]) -> str:
@@ -662,5 +736,6 @@ class MechanicsRenameService:
                 results.append((doc_id, title, "missing", 0, None))
                 continue
             logger.info("Renommage %s « %s » → « %s » : %s (%d)", kind, source, target, doc_id, count)
+            self._rename_journal_options(doc_id, kind, source, target, current_user)
             results.append((doc_id, title, "renamed", count, new_revision))
         return results

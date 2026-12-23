@@ -16,6 +16,7 @@ from services.document_persistence_service import (
     DialogueCapabilities,
     DialogueRevisionConflictError,
     PersistedDocument,
+    PersistedEditJournal,
 )
 from services.mechanics_rename import (
     CatalogName,
@@ -259,3 +260,37 @@ def test_apply_reports_a_conflict_raised_at_write_time(library: FakePersistence,
     rows = service.apply("trait", "Empatique", "Empathique", {"scene-a": 3}, None, USER)
     assert [(document_id, status) for document_id, _t, status, _c, _r in rows] == [("scene-a", "conflict")]
     assert library.writes == []
+
+
+def test_apply_renames_hidden_reply_options_of_the_journal(library: FakePersistence, tmp_path: Path) -> None:
+    """Options masquées du journal renommées, même si le journal change pendant l'écriture."""
+    option = lambda trait: {  # noqa: E731
+        "line": "Autre version.",
+        "choices": [{"text": "Oui", "traitRequirements": [{"trait": trait, "minValue": 1}]}],
+    }
+    journal = {"entries": {"START": {"variants": {"shown": 0, "options": [option("Empatique"), option("Loyale")]}}}}
+    state = {"journal": journal, "revision": 5, "conflicts": 1}
+
+    def read(base: Path, journal_base: Path, document_id: str, user: Mapping[str, object]) -> PersistedEditJournal:
+        assert journal_base == tmp_path / "Journal"
+        return PersistedEditJournal(journal=state["journal"], revision=state["revision"])
+
+    def write(
+        base: Path, journal_base: Path, document_id: str, renamed: Dict[str, Any], revision: int, user: Mapping[str, object]
+    ) -> int:
+        if state["conflicts"]:
+            state["conflicts"] -= 1
+            state["revision"] += 1
+            raise DialogueRevisionConflictError(payload=state["journal"], revision=state["revision"])
+        assert revision == state["revision"]
+        state["journal"] = renamed
+        return revision + 1
+
+    library.read_edit_journal = read
+    library.write_edit_journal = write
+    service = MechanicsRenameService(library, tmp_path, tmp_path / "Journal")
+    rows = service.apply("trait", "Empatique", "Empathique", {"scene-a": 3}, None, USER)
+
+    assert [row[2] for row in rows] == ["renamed"]
+    options = state["journal"]["entries"]["START"]["variants"]["options"]
+    assert [o["choices"][0]["traitRequirements"][0]["trait"] for o in options] == ["Empathique", "Loyale"]
