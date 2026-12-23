@@ -31,9 +31,9 @@ Inventaire pour `/llm-model-update`. Mettre à jour cette liste si un nouveau po
 
 | Chemin | Rôle |
 |--------|------|
-| `frontend/src/components/generation/GenerationPanel.tsx` | Sélecteur effort / top_p |
+| `frontend/src/components/scene/shell/SceneContextDrawer.tsx` | Sélecteur effort / top_p |
 | `frontend/src/store/llmStore.ts` | Fallback localStorage |
-| `frontend/src/components/graph/AIGenerationPanel.tsx` | Modèle graphe |
+| `frontend/src/components/scene/shell/SceneModelPopover.tsx` | Modèle de la scène |
 
 ## Scripts / E2E / presets
 

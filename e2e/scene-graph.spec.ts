@@ -370,7 +370,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
 
     // Suppr sur la carte sélectionnée : même geste, sans modale ; le document relu ne l'a plus.
     await focusAtFullZoom(page, 'node-b')
-    await card.getByTestId('text-card-header').click()
+    await card.getByTestId('text-card-header').click({ position: { x: 4, y: 4 } })
     await page.keyboard.press('Delete')
     await expect(card).toHaveCount(0)
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -951,9 +951,9 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(page).toHaveURL(/vue=graphe/)
     await expect.poll(selected).toBe('node-a')
 
-    // Choisir « Le marteau » à la souris, par l'en-tête de sa carte.
+    // Choisir « Le marteau » à la souris, par l'en-tête de sa carte (son bord : au milieu, le clic ouvre le titre).
     await focusAtFullZoom(page, 'node-b')
-    await page.locator('.react-flow__node[data-id="node-b"]').getByTestId('text-card-header').click()
+    await page.locator('.react-flow__node[data-id="node-b"]').getByTestId('text-card-header').click({ position: { x: 4, y: 4 } })
     await expect.poll(selected).toBe('node-b')
     await page.keyboard.press('Alt+1')
     await expect(page).toHaveURL(/vue=script/)

@@ -124,7 +124,7 @@ test.describe('Graph Cycle Validation (Story 0.6)', () => {
     }
   }
 
-  const API_BASE = 'http://127.0.0.1:4243'
+  const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
   const validateGraphAPI = async (request: APIRequestContext, graph: any) => {
     const res = await request.post(`${API_BASE}/api/v1/unity-dialogues/graph/validate`, {
       data: { nodes: graph.nodes, edges: graph.edges },

@@ -477,6 +477,8 @@ async def select_context_auto(
 
 ### ADR-006: Autosave immédiat, zéro perte, seq + atomique (Graph Editor)
 
+> **État (2026-12-23)** : le journal local décrit ci-dessous (snapshot + file de mutations, écrit à chaque frappe) a été remplacé par la story 20.28 puis 20.27 lot B : une entrée par document, écrite par `buildSavePayload` au départ de chaque enregistrement et au plus 150 ms après une frappe non acquittée (`store/graphJournalWriter.ts`), relue à l'ouverture (`JournalRecoveryBanner`), effacée à l'acquittement.
+
 **Context:**  
 Auto-save actuel : debounce 1,2 s, pas de journal local, écriture fichier directe. Risques : perte à la fermeture d’onglet/crash, fichier JSON tronqué si crash pendant write, requêtes réordonnées peuvent écraser un état plus récent. Contrainte UX : délai max 0,1 s acceptable, 1,2 s non.
 

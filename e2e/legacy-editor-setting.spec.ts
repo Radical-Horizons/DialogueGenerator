@@ -76,7 +76,7 @@ test.describe('Réglage « Ancien éditeur » (story 20.15)', () => {
 
     // R9-2 : sans dialogue nommé, l'Accueil des scènes.
     await page.goto('/?section=graph')
-    await expect(page).toHaveURL(/\/scene$/, { timeout: E2E_MS.ui })
+    await expect(page).toHaveURL(/\/scene(\?vue=graphe)?$/, { timeout: E2E_MS.ui })
 
     // R9-3 : « Affiché » s'écrit sur ce poste ; la section Graphe reste et garde son inspecteur.
     await pickLegacyEditor(page, 'Affiché')

@@ -131,7 +131,7 @@ voir `docs/design/refonte-scene/README.md` § 13. Reste :
 - **Mocks de store et sélecteurs.** Plusieurs suites remplacent `useGenerationStore`
   par un `mockReturnValue` qui ignore le sélecteur et renvoie l'objet entier. Un
   composant qui lit déjà le store sans sélecteur doit se servir de ses propres
-  valeurs (cf. `GenerationPanel`), et les hooks partagés coercent avec `=== true`.
+  valeurs, et les hooks partagés coercent avec `=== true`.
 - **« NŒUDS » de la toolbar ≠ « RÉPLIQUES » de la liste.** Le canvas compte aussi les
   nœuds de test et de fin dérivés ; le fichier compte les nœuds écrits. Deux mesures,
   deux mots — ne pas les uniformiser sans changer la logique.

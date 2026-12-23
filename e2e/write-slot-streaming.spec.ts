@@ -74,6 +74,8 @@ test.describe('Génération — streaming dans l’emplacement à écrire', () =
   let jobs: WriteSlotJobMock
 
   test.beforeEach(async ({ page, request }, testInfo) => {
+    // À 720 px de haut, la barre de zoom recouvre le pied de l'emplacement (polices de la CI).
+    await page.setViewportSize({ width: 1440, height: 900 })
     fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
     // Flux tenu après le brouillon et la trace : l'état intermédiaire se lit à loisir, puis

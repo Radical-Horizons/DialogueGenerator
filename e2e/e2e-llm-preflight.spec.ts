@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test'
 
 import { E2E_TEST_TIMEOUT_MS } from './timeouts'
 
-const API_BASE = 'http://localhost:4243'
+const API_BASE = (process.env.API_BASE ?? 'http://localhost:4243')
 const PREFLIGHT_DOC = 'docs/troubleshooting/e2e-llm.md'
 
 test.describe('E2E LLM Preflight @e2e-llm', () => {
