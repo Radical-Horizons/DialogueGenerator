@@ -43,7 +43,7 @@ Détection : `_is_metadata_field()` utilise d’abord `Introduction` si présent
 - Deux listes vides = pas de filtre. `include` remplace les champs du mode, même hors de `context_config.json` ; `exclude` seul en retire ; `exclude` l'emporte ; `Nom` reste toujours ; les `condition_flag` s'appliquent encore.
 - Un champ filtré se vérifie sur la fiche, **pas** par `ContextFieldValidator` : il ne connaît que les cinq types de `context_config.json`.
 - Aucun champ d'`include` avec un texte à rendre, avant `exclude` : champs du mode moins `exclude`, avec un avertissement. Un `include` entièrement annulé par `exclude` ne laisse que `Nom`, sans avertissement.
-- Une fiche filtrée ne passe pas par le cache précompilé, ni l'extrait d'un type sans règles (`Nom` et résumé, sinon la fiche entière).
+- Le cache précompilé et le rendu direct prennent leurs champs au même endroit, `ContextConstructionService.resolve_render_fields` : le cache qui refaisait son propre choix perdait le résumé d'un extrait (vécu le 2026-12-23). Une fiche filtrée, ou demandée sans type de dialogue, n'y passe pas. L'extrait d'un type sans règles est `Nom` et résumé, sinon la fiche entière.
 - Une fiche se désigne par son nom ou par son id de page : par id, deux homonymes sortent tous les deux ; par nom, le premier seul.
 - Le cache précompilé range les fiches par nom : `save_variant` jette les variantes d'une autre empreinte (homonyme, fiche modifiée).
 - Contexte choisi par le modèle : `services/selected_context_service.py` écrit les sections de chaque extrait et ajoute les pages système après `build_context_json`, qui les ignore.
