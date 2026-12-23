@@ -16,6 +16,7 @@ paths:
 - **Vision.json** : `data/Vision.json` (dans le même dossier que GDD_categories)
 - **Variable d'environnement** : `GDD_IMPORT_PATH` peut pointer vers le dossier contenant Vision.json ou directement vers le fichier
 - **Cache disque** : `data/.gdd_snapshot/` (gitignored) — pickle du `GDDData` si l’empreinte source est inchangée ; l’empreinte inclut **shards** (`especes/*.json`, etc.) et monolithes (`services/gdd_disk_cache.compute_gdd_fingerprint`) ; `GDD_DISK_CACHE=false` pour désactiver
+- **Pages système** (`Flags.json`, `Game_Design.json`, `Rappel_du_Core_System.json`, `systemes_de_jeu/`) : hors `GDDData`, donc hors du cache disque et de son empreinte. La sélection de contexte les lit par `services/gdd_system_pages.GddSystemPagesReader` (dossier de fiches sinon monolithe, relu quand une date ou une taille de fichier change, source absente = catégorie vide).
 
 ⚠️ **Note** : `data/GDD_categories/` peut être versionné (fiches) ; `.archive/` et `.staging/` restent ignorés. Les tests « vraies données » exigent des fiches présentes (shards ou monolithe temporaire).
 

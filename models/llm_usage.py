@@ -9,7 +9,11 @@ from pydantic import BaseModel, Field, ConfigDict, field_serializer
 REWRITE_SPAN_ENDPOINT = "graph/rewrite-span"
 # Relire la scène (story 20.14 lot B) : rattaché au dialogue seul, jamais une génération de nœud.
 SCENE_REVIEW_ENDPOINT = "graph/scene-review"
-NOT_NODE_GENERATION_ENDPOINTS = frozenset({REWRITE_SPAN_ENDPOINT, SCENE_REVIEW_ENDPOINT})
+# Sélection automatique du contexte (story 15.1) : exploration du GDD, un record par tour.
+SELECT_CONTEXT_ENDPOINT = "context/select-context"
+NOT_NODE_GENERATION_ENDPOINTS = frozenset(
+    {REWRITE_SPAN_ENDPOINT, SCENE_REVIEW_ENDPOINT, SELECT_CONTEXT_ENDPOINT}
+)
 
 
 class LLMUsageRecord(BaseModel):

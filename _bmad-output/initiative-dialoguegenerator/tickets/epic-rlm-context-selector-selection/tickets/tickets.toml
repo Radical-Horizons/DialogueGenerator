@@ -23,6 +23,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "15-2-extension-contextfieldmanager-avec-section-filters"
+notes = ["Depuis 15.1 (2026-12-23) : section_filters (include, exclude, reason) porte des chemins réels de la fiche (sections.<slug>, values.<champ>, Nom), déjà vérifiés ; « Relations.Akthar » n'existe pas. section_filters None = règles statiques du mode ; include vide = tous les champs sauf exclude. Une fiche full peut aussi porter des filtres.", "Suite 15.1 : trace.estimated_tokens est une borne haute pour un excerpt sans filtres (compté comme une fiche entière) ; à affiner une fois les règles statiques appliquées."]
 
 [[entry]]
 id = 3
@@ -35,6 +36,7 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "15-3-endpoint-api-select-context"
+notes = ["Depuis 15.1 (2026-12-23) : construire le sélecteur avec create_selection_client (services/rlm_context_selector.py), jamais la chaîne de repli. build_context_json attend l'ancienne forme _full/_excerpt et ne sait pas rendre game_design, flags, core_system, game_systems : à traiter ici. Une clé de selected_elements est l'id quand deux fiches du même type portent le même nom (flags) : résoudre par SelectedElement.id. Budget : /select-context doit passer le contrôle de quota avant l'appel, le sélecteur ne le fait pas.", "Suite 15.1 : un seul GddSystemPagesReader partagé par le container, sinon l'index du GDD (4 à 8 s) est reconstruit à chaque requête. select_context lève ValueError (ValidationError de pydantic comprise) pour une fiche à la fois imposée et exclue : à rendre en 422."]
 
 [[entry]]
 id = 4

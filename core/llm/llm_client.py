@@ -9,6 +9,8 @@ from pydantic import BaseModel, ValidationError
 import inspect
 import re
 
+from core.llm.tool_calling import ToolCallingUnsupportedError, ToolTurn
+
 logger = logging.getLogger(__name__)
 
 class ILLMClient(ABC):
@@ -34,6 +36,37 @@ class ILLMClient(ABC):
     def get_max_tokens(self) -> int:
         """Retourne le nombre maximum de tokens que le modèle peut gérer pour un prompt."""
         pass
+
+    async def run_tool_turn(
+        self,
+        *,
+        instructions: str,
+        input_items: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: str = "auto",
+        max_output_tokens: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
+    ) -> ToolTurn:
+        """Fait un tour d'une conversation où le modèle peut appeler des outils.
+
+        Contrairement à ``generate_variants``, une erreur est levée, jamais rendue en texte.
+
+        Args:
+            instructions: Consigne système, identique à chaque tour de la conversation.
+            input_items: Conversation complète : messages, items rendus par les tours
+                précédents, résultats d'outils (``tool_output_item``).
+            tools: Définitions de fonctions, identiques à chaque tour.
+            tool_choice: ``auto`` ou ``required`` (au moins un appel d'outil par tour).
+            max_output_tokens: Plafond de la réponse, raisonnement compris ; ``None`` = client.
+            reasoning_effort: Effort de ce tour ; ``None`` = celui du client.
+
+        Returns:
+            Items de sortie, appels demandés, texte et usage du tour.
+
+        Raises:
+            ToolCallingUnsupportedError: Le client ne gère pas les outils (défaut).
+        """
+        raise ToolCallingUnsupportedError(f"{type(self).__name__} ne gère pas les appels d'outils.")
 
     async def close(self):
         if hasattr(self, 'client') and hasattr(self.client, 'close'): # Vérifier si le client existe et a une méthode close

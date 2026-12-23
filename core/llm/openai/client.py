@@ -21,6 +21,7 @@ from core.llm.openai.response_parser import OpenAIResponseParser
 from core.llm.openai.reasoning_extractor import OpenAIReasoningExtractor
 from core.llm.openai.usage_tracker import OpenAIUsageTracker
 from core.llm.openai.stream_parser import OpenAIStreamParser, StreamChunk, StreamEventType
+from core.llm.tool_calling import ToolCall, ToolTurn, ToolTurnError, ToolTurnUsage
 from constants import ModelNames
 
 logger = logging.getLogger(__name__)
@@ -530,6 +531,140 @@ class OpenAIClient(ILLMClient):
                             exc_info=True
                         )
 
+    async def run_tool_turn(
+        self,
+        *,
+        instructions: str,
+        input_items: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: str = "auto",
+        max_output_tokens: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
+    ) -> ToolTurn:
+        """Un tour d'appels d'outils par la Responses API (contrat : ``ILLMClient.run_tool_turn``).
+
+        Raises:
+            APIError: Erreur de l'API, après les tentatives habituelles.
+            ToolTurnError: Réponse facturée mais en échec ou tronquée (un appel d'outil coupé
+                ne se rejoue pas).
+        """
+        params: Dict[str, Any] = {
+            "model": self.model_name,
+            "instructions": instructions,
+            "input": input_items,
+            "tools": tools,
+            "tool_choice": tool_choice,
+            "parallel_tool_calls": True,
+            "max_output_tokens": max_output_tokens or self.max_tokens,
+        }
+        reasoning = OpenAIParameterBuilder.build_reasoning_config(
+            self.model_name, reasoning_effort or self.reasoning_effort, self.reasoning_summary
+        )
+        if reasoning:
+            params["reasoning"] = reasoning
+
+        start_time = time.time()
+        usage = {
+            "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+            "cached_tokens": 0, "cache_write_tokens": 0,
+        }
+        output_items: List[Dict[str, Any]] = []
+        success = False
+        error_message: Optional[str] = None
+        try:
+            response = await self._make_api_call_with_protection(params)
+            usage = OpenAIUsageTracker.extract_usage_metrics(response)
+            turn_usage = ToolTurnUsage(
+                prompt_tokens=usage["prompt_tokens"],
+                completion_tokens=usage["completion_tokens"],
+                total_tokens=usage["total_tokens"],
+            )
+            output_items = [
+                item.model_dump(mode="json", by_alias=True, exclude_none=True)
+                for item in response.output
+            ]
+            if response.status in ("failed", "incomplete", "cancelled"):
+                cause = response.error or response.incomplete_details
+                incomplete = response.incomplete_details
+                raise ToolTurnError(
+                    f"Réponse {response.status} : {cause}",
+                    turn_usage,
+                    output_limit_reached=incomplete is not None and incomplete.reason == "max_output_tokens",
+                )
+            success = True
+            return ToolTurn(
+                output_items=output_items,
+                tool_calls=[
+                    ToolCall(call_id=item.call_id, name=item.name, arguments=item.arguments)
+                    for item in response.output
+                    if item.type == "function_call"
+                ],
+                text=response.output_text,
+                usage=turn_usage,
+            )
+        except Exception as exc:
+            error_message = str(exc)
+            logger.error("Tour d'outils en échec (%s) : %s", self.model_name, exc)
+            raise
+        finally:
+            self._track_tool_turn(
+                instructions=instructions,
+                input_items=input_items,
+                output_items=output_items,
+                usage=usage,
+                duration_ms=int((time.time() - start_time) * 1000),
+                success=success,
+                error_message=error_message,
+            )
+
+    def _track_tool_turn(
+        self,
+        *,
+        instructions: str,
+        input_items: List[Dict[str, Any]],
+        output_items: List[Dict[str, Any]],
+        usage: Dict[str, int],
+        duration_ms: int,
+        success: bool,
+        error_message: Optional[str],
+    ) -> None:
+        """Enregistre un tour d'outils dans l'usage, raisonnement chiffré retiré (illisible, lourd)."""
+        if not self.usage_service:
+            return
+        try:
+            self.usage_service.track_usage(
+                request_id=self.request_id,
+                model_name=self.model_name,
+                duration_ms=duration_ms,
+                success=success,
+                endpoint=self.endpoint,
+                k_variants=1,
+                error_message=error_message,
+                prompt=format_tracked_prompt(
+                    instructions, json.dumps(_without_encrypted(input_items), ensure_ascii=False)
+                ),
+                response=json.dumps(_without_encrypted(output_items), ensure_ascii=False),
+                **usage,
+            )
+            self.last_usage_prompt_tokens = usage["prompt_tokens"] if success else 0
+            self.last_usage_completion_tokens = usage["completion_tokens"] if success else 0
+            self.last_call_cost = (
+                self.usage_service.pricing_service.calculate_cost(
+                    model_name=self.model_name,
+                    prompt_tokens=usage["prompt_tokens"],
+                    completion_tokens=usage["completion_tokens"],
+                    cached_tokens=usage["cached_tokens"],
+                    cache_write_tokens=usage["cache_write_tokens"],
+                )
+                if success
+                else 0.0
+            )
+        except Exception as tracking_error:
+            logger.error(
+                f"Erreur lors du tracking de l'usage LLM: {tracking_error}",
+                exc_info=True
+            )
+
     async def _make_api_call_with_protection(self, responses_params: Dict[str, Any]) -> Any:
         """Effectue l'appel API avec retry et circuit breaker si disponibles.
         
@@ -595,6 +730,11 @@ class OpenAIClient(ILLMClient):
         """Ferme le client OpenAI."""
         if self.client:
             await self.client.close()
+
+
+def _without_encrypted(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Items d'une conversation sans leur raisonnement chiffré."""
+    return [{k: v for k, v in item.items() if k != "encrypted_content"} for item in items]
 
 
 async def _close_stream(

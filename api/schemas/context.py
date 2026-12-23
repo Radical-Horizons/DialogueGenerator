@@ -1,6 +1,7 @@
 """Schémas Pydantic pour le contexte GDD."""
+import unicodedata
 from typing import List, Literal, Optional, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from api.schemas.dialogue import ContextSelection
 import sys
 from pathlib import Path
@@ -307,3 +308,211 @@ class SuggestionsResponse(BaseModel):
 
     suggestions: List[SuggestionItem] = Field(..., description="Liste des suggestions")
 
+
+SelectionMode = Literal["full", "excerpt"]
+SelectionReason = Literal[
+    "hint_explicit", "mentioned_explicitly", "related_to_selection", "deduction", "system_rule"
+]
+
+
+class SelectContextRequest(BaseModel):
+    """Requête de sélection automatique du contexte GDD.
+
+    Attributes:
+        user_instructions: Consigne de l'auteur, point de départ de l'exploration.
+        hints: Fiches imposées, par type (``{"characters": ["Uresaïr"]}``) : noms, alias ou ids.
+        hints_mode: Mode d'une fiche imposée, par nom tel qu'écrit dans ``hints`` (défaut ``full``).
+        exclude: Fiches refusées (noms, alias ou ids), jamais montrées au modèle.
+        expansion_radius: Sauts de relation permis depuis une fiche.
+        max_tokens_target: Taille visée du contexte ; un dépassement est tracé, jamais coupé.
+        seed: Noté dans la trace ; l'API n'en a pas, la même sélection n'est pas promise.
+    """
+
+    user_instructions: str = Field(..., min_length=1, description="Consigne de l'auteur")
+    hints: Dict[str, List[str]] = Field(default_factory=dict, description="Fiches imposées, par type")
+    hints_mode: Dict[str, SelectionMode] = Field(
+        default_factory=dict, description="Mode d'une fiche imposée, par nom (défaut : full)"
+    )
+    exclude: List[str] = Field(default_factory=list, description="Fiches refusées")
+    expansion_radius: int = Field(1, ge=0, le=2, description="Sauts de relation permis (0 à 2)")
+    max_tokens_target: int = Field(
+        15000, ge=1, le=Defaults.MAX_CONTEXT_TOKENS, description="Taille visée du contexte, en tokens"
+    )
+    seed: Optional[int] = Field(None, description="Noté dans la trace, sans effet sur le modèle")
+
+    @field_validator("user_instructions")
+    @classmethod
+    def _instructions_not_blank(cls, value: str) -> str:
+        """Refuse une consigne faite d'espaces."""
+        if not value.strip():
+            raise ValueError("La consigne est vide.")
+        return value
+
+    @model_validator(mode="after")
+    def _hints_not_excluded(self) -> "SelectContextRequest":
+        """Refuse une fiche à la fois imposée et exclue (casse et accents ignorés)."""
+        excluded = {_comparable_name(name) for name in self.exclude}
+        both = sorted(
+            {name for names in self.hints.values() for name in names if _comparable_name(name) in excluded}
+        )
+        if both:
+            raise ValueError(imposed_and_excluded_message(both))
+        return self
+
+
+def imposed_and_excluded_message(names: List[str]) -> str:
+    """Message de refus de fiches à la fois imposées et exclues."""
+    return f"Fiches à la fois imposées et exclues : {', '.join(names)}"
+
+
+def _comparable_name(name: str) -> str:
+    """Nom sans accents, casse ni espaces superflus."""
+    folded = unicodedata.normalize("NFKD", " ".join(name.replace("’", "'").split()))
+    return "".join(c for c in folded if not unicodedata.combining(c)).casefold()
+
+
+class SectionFilters(BaseModel):
+    """Champs gardés ou retirés d'une fiche, vérifiés sur elle.
+
+    Attributes:
+        include: Chemins à garder (``sections.<slug>``, ``values.<champ>``) ; vide = tous.
+        exclude: Chemins à retirer.
+        reason: Pourquoi ces champs.
+    """
+
+    include: List[str] = Field(default_factory=list, description="Chemins à garder ; vide = tous")
+    exclude: List[str] = Field(default_factory=list, description="Chemins à retirer")
+    reason: Optional[str] = Field(None, description="Pourquoi ces champs")
+
+
+class SelectionJustification(BaseModel):
+    """Pourquoi une fiche est sélectionnée.
+
+    Attributes:
+        reason: Raison, en code.
+        proof: Passage de la consigne ou du GDD qui l'appuie.
+        search_trace: Outils qui ont cité la fiche, dans l'ordre.
+    """
+
+    reason: SelectionReason = Field(..., description="Raison, en code")
+    proof: Optional[str] = Field(None, description="Passage de la consigne ou du GDD qui l'appuie")
+    search_trace: List[str] = Field(default_factory=list, description="Outils qui ont cité la fiche")
+
+
+class SelectedElement(BaseModel):
+    """Une fiche sélectionnée.
+
+    Attributes:
+        id: Id Notion de la fiche.
+        mode: Fiche entière ou extrait.
+        section_filters: Champs retenus ; ``None`` = règles habituelles du mode.
+        justification: Raison et preuve.
+    """
+
+    id: str = Field(..., description="Id Notion de la fiche")
+    mode: SelectionMode = Field(..., description="Fiche entière (full) ou extrait (excerpt)")
+    section_filters: Optional[SectionFilters] = Field(None, description="Champs retenus")
+    justification: SelectionJustification = Field(..., description="Raison et preuve")
+
+
+class SelectionToolCall(BaseModel):
+    """Un appel d'outil de l'exploration.
+
+    Attributes:
+        turn: Tour du modèle (à partir de 1).
+        tool: Nom de l'outil.
+        arguments: Arguments JSON demandés, coupés s'ils sont longs.
+        ok: Faux si une erreur a été rendue au modèle.
+        error: Message de l'erreur.
+        result_chars: Taille du résultat.
+        duration_ms: Durée de l'outil.
+    """
+
+    turn: int = Field(..., description="Tour du modèle (à partir de 1)")
+    tool: str = Field(..., description="Nom de l'outil")
+    arguments: str = Field(..., description="Arguments JSON demandés")
+    ok: bool = Field(..., description="Faux si une erreur a été rendue au modèle")
+    error: Optional[str] = Field(None, description="Message de l'erreur")
+    result_chars: int = Field(..., description="Taille du résultat")
+    duration_ms: int = Field(..., description="Durée de l'outil")
+
+
+class SelectionDecision(BaseModel):
+    """Une décision du serveur sur la sélection.
+
+    Attributes:
+        action: ``kept`` (fiche gardée), ``discarded`` (fiche, champ ou nom écarté), ``note``.
+        element: Fiche ou nom concerné.
+        detail: Explication.
+    """
+
+    action: Literal["kept", "discarded", "note"] = Field(..., description="Décision")
+    element: str = Field(..., description="Fiche ou nom concerné")
+    detail: str = Field(..., description="Explication")
+
+
+class SelectionTrace(BaseModel):
+    """Trajectoire d'une sélection.
+
+    Attributes:
+        seed: Valeur demandée, sans effet sur le modèle.
+        tool_calls: Appels d'outils, dans l'ordre.
+        decisions: Fiches gardées et éléments écartés.
+        turns: Tours envoyés au modèle.
+        prompt_tokens: Tokens d'entrée, tous tours cumulés.
+        completion_tokens: Tokens de sortie, tous tours cumulés.
+        exploration_tokens: Entrée + sortie.
+        duration_ms: Durée totale.
+        max_tokens_target: Taille visée.
+        estimated_tokens: Taille estimée des fiches sélectionnées. Borne haute : un ``excerpt``
+            sans ``section_filters`` est compté comme une fiche entière.
+        over_target_tokens: Dépassement de la taille visée par cette borne haute (0 = aucun).
+        fallback_reason: Cause du repli sur les seules fiches imposées ; ``None`` = pas de repli.
+        fallback_detail: Précision sur le repli.
+    """
+
+    seed: Optional[int] = Field(None, description="Valeur demandée, sans effet sur le modèle")
+    tool_calls: List[SelectionToolCall] = Field(default_factory=list, description="Appels d'outils")
+    decisions: List[SelectionDecision] = Field(default_factory=list, description="Décisions du serveur")
+    turns: int = Field(0, description="Tours envoyés au modèle")
+    prompt_tokens: int = Field(0, description="Tokens d'entrée cumulés")
+    completion_tokens: int = Field(0, description="Tokens de sortie cumulés")
+    exploration_tokens: int = Field(0, description="Entrée + sortie")
+    duration_ms: int = Field(0, description="Durée totale")
+    max_tokens_target: int = Field(..., description="Taille visée")
+    estimated_tokens: int = Field(
+        0, description="Taille estimée des fiches sélectionnées (borne haute : un excerpt sans filtres compte entier)"
+    )
+    over_target_tokens: int = Field(
+        0, description="Dépassement de la taille visée, d'après la borne haute estimated_tokens (0 = aucun)"
+    )
+    fallback_reason: Optional[
+        Literal["tool_call_limit", "token_limit", "tools_unsupported", "llm_error", "no_submission"]
+    ] = Field(None, description="Cause du repli sur les fiches imposées")
+    fallback_detail: Optional[str] = Field(None, description="Précision sur le repli")
+
+
+SelectedElements = Dict[str, Dict[str, SelectedElement]]
+"""Type de fiche → nom (ou id si homonyme du même type) → fiche sélectionnée."""
+
+
+class ContextSelectionResult(BaseModel):
+    """Résultat du sélecteur.
+
+    Attributes:
+        selected_elements: Fiches par type, puis par nom (id si homonyme du même type).
+        trace: Trajectoire de l'exploration.
+    """
+
+    selected_elements: SelectedElements = Field(default_factory=dict, description="Fiches par type puis nom")
+    trace: SelectionTrace = Field(..., description="Trajectoire de l'exploration")
+
+
+class SelectContextResponse(ContextSelectionResult):
+    """Réponse de l'API : la sélection et le contexte construit avec elle.
+
+    Attributes:
+        context: Contexte structuré rendu par ``build_context_json``.
+    """
+
+    context: Dict[str, Any] = Field(..., description="Contexte structuré construit avec la sélection")
