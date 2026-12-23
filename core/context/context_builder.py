@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from services.context_formatter import ContextFormatter
     from services.context_serializer import ContextSerializer
     from services.context_truncator import ContextTruncator
+    from services.context_construction_service import SectionFiltersByElement
     from services.context_field_manager import ContextFieldManager
     from services.element_linker import ElementLinker
     from services.gdd_data_accessor import GDDDataAccessor
@@ -945,9 +946,13 @@ class ContextBuilder:
         organization_mode: str = "default",
         max_tokens: int = 70000,
         include_dialogue_type: bool = True,
-        element_modes: Optional[Dict[str, Dict[str, str]]] = None
+        element_modes: Optional[Dict[str, Dict[str, str]]] = None,
+        section_filters: Optional['SectionFiltersByElement'] = None,
     ) -> 'PromptStructure':  # type: ignore
         """Construit un contexte structuré en JSON (délègue à ContextConstructionService).
+
+        ``section_filters`` reprend la forme d'``element_modes`` : catégorie → nom de fiche → champs
+        gardés ou retirés. Sans lui, chaque fiche suit les champs habituels de son mode.
 
         Verrou en lecture asymétrique : tente d'acquérir ``_reload_lock`` avec un
         timeout court (``_GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS``). Si le verrou est
@@ -978,7 +983,8 @@ class ContextBuilder:
                 organization_mode=organization_mode,
                 max_tokens=max_tokens,
                 include_dialogue_type=include_dialogue_type,
-                element_modes=element_modes
+                element_modes=element_modes,
+                section_filters=section_filters,
             )
         finally:
             if acquired:
