@@ -6,9 +6,8 @@ La CI est déclenchée sur **pull request** vers `main` ou `dev`, sur **push** v
 
 - **Fichier** : `.github/workflows/ci.yml`
 - **Jobs** :
-  - **Backend (pytest)** commence par `ruff check` (bloquant) et `pip-audit` (informatif)
   - **Frontend lint (ESLint)** : Node 24, `npm ci` puis `npm run lint` — baseline **zéro erreur**
-  - **Backend** : Python 3.11, `pip install -r requirements-dev.lock`, pytest
+  - **Backend** : Python 3.11, `pip install -r requirements-dev.lock`, `ruff check` (bloquant), `pip-audit` (informatif), pytest
   - **Frontend** : Node 24, `npm ci` puis Vitest
   - **PWA** : build Vite + smoke Playwright (`npm run test:e2e:pwa`)
 
