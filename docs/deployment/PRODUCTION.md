@@ -47,7 +47,7 @@ cp -a "$SAUVEGARDE/fichiers/data/presets/<fichier>.json" data/presets/
 
 # Revenir au code d'avant
 git reset --hard "$(cat "$SAUVEGARDE/commit.txt")"
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.lock
 sudo systemctl restart dialogue-generator
 
 # Revenir à la base d'avant (perd ce qui a été écrit depuis)
@@ -295,7 +295,7 @@ git pull origin main
 
 # Mettre à jour les dépendances Python (si nécessaire)
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.lock
 
 # Rebuild le frontend (si nécessaire)
 cd frontend
@@ -358,7 +358,7 @@ cat /opt/DialogueGeneratorV2/gunicorn.conf.py
 ├── .venv/                 # Environnement virtuel Python
 ├── .env                   # Variables d'environnement (NE PAS COMMITER)
 ├── gunicorn.conf.py       # Configuration Gunicorn
-└── requirements.txt       # Dépendances Python
+└── requirements.lock      # Versions exactes des paquets Python (générées : npm run deps:lock)
 ```
 
 ## 🔧 Configuration
@@ -434,7 +434,7 @@ git pull origin main
 
 # Si dépendances Python changées
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.lock
 
 # Si frontend changé
 cd frontend

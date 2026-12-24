@@ -197,7 +197,7 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
     shutil.copy(SCRIPT, local / "scripts")
     shutil.copy(ROOT / "scripts/verify-app-version.js", local / "scripts")
     _write(local / ".gitignore", "dist/\ndist.next/\n/data/app.db\n.env\n.venv/\n__pycache__/\n")
-    _write(local / "requirements.txt", "")
+    _write(local / "requirements.lock", "")
     _write(local / "data/presets/réglage un.json", "origine")
     _write(local / "data/a_supprimer.json", "origine")
     box.set_version("1.0.0")

@@ -397,7 +397,7 @@ if ($SkipGitPull -or $SkipPipInstall) {
     Write-Step "Dependances Python (venv du serveur)"
     Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "pip install a echoue. Le service n'a pas ete redemarre. $rollbackHint" -Script @'
 cd "$REPO"
-.venv/bin/pip install -r requirements.txt -q
+.venv/bin/pip install -r requirements.lock -q
 echo "Dependances Python a jour"
 '@
 }

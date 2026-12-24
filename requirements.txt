@@ -1,31 +1,23 @@
-openai>=1.15
-mistralai>=1.10.0,<2.0.0  # SDK Mistral AI pour multi-provider LLM support
-PyYAML>=6.0 # Potentiellement utile pour configuration YAML (non utilisé actuellement) 
-jinja2>=3.0
-tiktoken>=0.4 
-pytest>=7.0
-pytest-asyncio>=0.24.0  # requis pour asyncio_default_fixture_loop_scope (pytest.ini) ; versions <0.24 → erreur CLI pytest
-pydantic>=2.12 # Ajout pour les modèles de données et la validation de schéma 
-pytest-cov>=2.12 # Ajout pour la couverture de tests 
-pytest-mock>=3.6 # Ajout pour la fixture 'mocker'
-# API REST FastAPI — pin aligné CI/dev (FastAPI 0.138 casse prometheus + TestClient sur _IncludedRouter)
-fastapi>=0.104.0,<0.129.0
-starlette>=0.40.0,<0.51.0
-uvicorn[standard]>=0.24.0
-python-jose[cryptography]>=3.3.0
-passlib[bcrypt]>=1.7.4
-bcrypt>=4.0.0
-python-multipart>=0.0.6
-pydantic-settings>=2.0.0
-email-validator>=2.0.0
-python-dotenv>=1.0.0
+# Dépendances directes, telles que l'app les importe. Les versions installées en CI et en
+# production sont celles de requirements.lock : après un changement ici, `npm run deps:lock`.
+openai>=2.15,<3  # 3.x : changement majeur, à valider à part sur de vrais appels
+mistralai>=1.10.1,<2.0.0
+tiktoken>=0.12
+pydantic>=2.12
+pydantic-settings>=2.14.2
+email-validator>=2.0.0  # EmailStr de Pydantic
+fastapi>=0.128.8
+starlette>=1.3.1
+uvicorn[standard]>=0.40.0
+gunicorn>=23.0; sys_platform != "win32"
+python-multipart>=0.0.31  # Dépôt des images de fiches
+PyJWT>=2.10
+bcrypt>=5.0.0
 slowapi>=0.1.9
-httpx>=0.25.0  # Client HTTP async pour l'API Notion
-Pillow>=10.0  # Retouche et WebP des images des fiches GDD (story 20.20 lot B)
-# Observabilité et monitoring
-prometheus-fastapi-instrumentator>=6.0.0
-tenacity>=8.2.0
-pybreaker>=1.0.0
-sentry-sdk[fastapi]>=1.32.0
-cachetools>=5.3.0
-jsonschema>=4.0.0  # Validation JSON Schema pour Unity dialogue format
+python-dotenv>=1.2.2
+httpx>=0.28.1,<0.29
+Pillow>=13.0
+jsonschema>=4.26.0
+cachetools>=6.2.4,<7
+prometheus-fastapi-instrumentator>=7.1.0
+sentry-sdk[fastapi]>=2.49.0,<3

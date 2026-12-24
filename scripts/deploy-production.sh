@@ -103,8 +103,7 @@ log_info "Upgrading pip..."
 pip install --upgrade pip --quiet
 
 log_info "Installing Python dependencies..."
-pip install -r requirements.txt --quiet
-pip install gunicorn --quiet
+pip install -r requirements.lock --quiet
 
 log_success "Python environment configured"
 

@@ -16,7 +16,7 @@ $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $venvDir = Join-Path $projectRoot ".venv"
 $venvPython = Join-Path $venvDir "Scripts\python.exe"
-$requirementsFile = Join-Path $projectRoot "requirements.txt"
+$requirementsFile = Join-Path $projectRoot "requirements-dev.lock"
 
 function Get-PythonCandidate {
     <#
@@ -128,13 +128,13 @@ Write-Host "[4/4] Installing dependencies..." -ForegroundColor Cyan
 if ($SkipInstall) {
     Write-Host "  Skipped (SkipInstall)." -ForegroundColor Yellow
 } elseif (-not (Test-Path -LiteralPath $requirementsFile)) {
-    Write-Host ("  WARN: requirements.txt not found: {0}" -f $requirementsFile) -ForegroundColor Yellow
+    Write-Host ("  WARN: requirements-dev.lock not found: {0}" -f $requirementsFile) -ForegroundColor Yellow
 } else {
     & $venvPython -m pip install -r $requirementsFile
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "  ERROR: pip install -r requirements.txt failed." -ForegroundColor Red
+        Write-Host "  ERROR: pip install -r requirements-dev.lock failed." -ForegroundColor Red
         Write-Host "  Try:" -ForegroundColor Yellow
-        Write-Host ("    {0} -m pip install -r requirements.txt" -f $venvPython) -ForegroundColor Cyan
+        Write-Host ("    {0} -m pip install -r requirements-dev.lock" -f $venvPython) -ForegroundColor Cyan
         exit 1
     }
     Write-Host "  OK: requirements installed." -ForegroundColor Green

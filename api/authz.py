@@ -16,6 +16,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from api.dependencies import get_auth_service, require_admin, require_non_guest
 from api.routers.auth import get_current_user_or_none
 from api.services.auth_service import GUEST_ROLE, GUEST_SUBJECT
+from api.utils.route_table import declared_paths
 
 SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -114,8 +115,10 @@ async def deny_guest_by_default(
     Raises:
         HTTPException: 403 si la session est invitée et la route fermée aux invités.
     """
-    route_path = getattr(request.scope.get("route"), "path", request.url.path)
-    if is_open_to_guests(request.method, route_path) or credentials is None:
+    if credentials is None:
+        return
+    paths = declared_paths(request.app, request.scope["endpoint"])
+    if paths and all(is_open_to_guests(request.method, path) for path in paths):
         return
     payload = get_auth_service(request).verify_token(credentials.credentials, token_type="access")
     if payload and payload.get("role") == GUEST_ROLE and payload.get("sub") == GUEST_SUBJECT:

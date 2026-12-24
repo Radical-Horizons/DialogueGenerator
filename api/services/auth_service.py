@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Optional
 from uuid import uuid4
 
 import bcrypt
-from jose import JWTError, jwt
+import jwt
 
 from api.config.security_config import get_security_config
 from api.utils.password_policy import PasswordPolicyError, validate_password
@@ -482,7 +482,7 @@ class AuthService:
                 return None
             
             return payload
-        except JWTError:
+        except jwt.InvalidTokenError:
             return None
     
     def get_user_by_username(self, username: str) -> dict[str, object] | None:
