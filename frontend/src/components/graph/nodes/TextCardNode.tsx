@@ -82,6 +82,7 @@ import { useEditingFields } from '../../scene/useEditingFields'
 import { useChoiceGestures } from '../../scene/useChoiceGestures'
 import { IntendedEndChip } from '../../scene/intendedEnd'
 import { MechanicChips } from '../../scene/mechanics/MechanicChips'
+import { NextLinkButton } from '../../scene/links/NextLinkButton'
 import {
   addMechanicChipStyle,
   touchAddMechanicChipStyle,
@@ -175,6 +176,16 @@ const monoStyle: CSSProperties = {
   letterSpacing: '0.06em',
   color: redesignText.secondary,
 }
+
+/** « SUITE → » cliquable jusqu'au bas de sa rangée, sans changer la hauteur de la carte. */
+const nextButtonStyle: CSSProperties = {
+  ...monoStyle,
+  display: 'block',
+  lineHeight: 'inherit',
+  padding: '0 0 12px',
+  margin: '0 0 -12px',
+}
+const touchNextButtonStyle: CSSProperties = { ...monoStyle, display: 'block', height: SCENE_TOUCH_TARGET_PX }
 
 const warningMonoStyle: CSSProperties = {
   ...monoStyle,
@@ -1044,8 +1055,9 @@ function WriteBody({
   const canAdd = gestures && choices.length < maxChoicesOf(data)
   const canvasHidden = useContext(TextCardCanvasHiddenContext)
   const whyShown = useWhyState(nodeId).shown && !canvasHidden
-  // Au doigt (story 20.18 lot B), « + Réponse » a 44 px de haut.
-  const footHeight = useTouchDensity() && canAdd ? SCENE_TOUCH_TARGET_PX : 30
+  // Au doigt (story 20.18 lot B), « SUITE → » et « + Réponse » ont 44 px de haut.
+  const touch = useTouchDensity()
+  const footHeight = touch && canAdd ? SCENE_TOUCH_TARGET_PX : 30
   return (
     <>
       {technical && <TechnicalIdRow nodeId={nodeId} data={data} condition={condition} controls={lineMechanics} />}
@@ -1087,8 +1099,20 @@ function WriteBody({
       )}
 
       {choices.length === 0 && (
-        <div style={{ ...monoStyle, position: 'relative', padding: '0 14px 12px' }}>
-          SUITE →
+        <div
+          data-testid="text-card-next"
+          style={{ ...monoStyle, position: 'relative', padding: touch && gestures ? '0 14px' : '0 14px 12px' }}
+        >
+          {gestures ? (
+            <NextLinkButton
+              nodeId={nodeId}
+              active={!canvasHidden}
+              buttonProps={{ tabIndex: -1, className: 'nodrag nopan' }}
+              style={touch ? touchNextButtonStyle : nextButtonStyle}
+            />
+          ) : (
+            'SUITE →'
+          )}
           <Handle
             type="source"
             position={Position.Right}

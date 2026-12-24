@@ -1,9 +1,10 @@
 /**
  * Popover « Mécaniques de la réponse » (story 20.9 lot A, board `Graphe`, prop `popover`) : un seul
  * pour toutes les mécaniques d'une réponse, ancré sous la puce qui l'a ouvert (au-dessus si la
- * place manque), hors du zoom du canvas. Test en tête s'il existe, puis Trait requis, Respect,
- * Influence, Condition, Effets : un résumé et « modifier » ou « + ajouter », qui déplie l'éditeur du
- * panneau. Chaque saisie s'écrit dans le store (`updateChoiceMechanics`).
+ * place manque), hors du zoom du canvas. Test en tête s'il existe, puis la suite de la réponse ou de
+ * chaque issue (« Relier à… », « Délier » : `ChoiceLinkRows`), Trait requis, Respect, Influence,
+ * Condition, Effets : un résumé et « modifier » ou « + ajouter », qui déplie l'éditeur du panneau.
+ * Chaque saisie s'écrit dans le store (`updateChoiceMechanics`).
  *
  * ÉCHAP (même dans un champ, sauf pour fermer une liste de suggestions) ou « ÉCHAP » ferment et
  * rendent le focus à la puce ; un clic dehors ferme en laissant le focus où l'auteur a cliqué. TAB
@@ -22,7 +23,7 @@ import { AttributeSkillTestEditor } from '../../graph/AttributeSkillTestEditor'
 import { ConditionEditor } from '../../graph/conditions/ConditionEditor'
 import { EffectEditor } from '../../graph/effects/EffectEditor'
 import { TraitRequirementsEditor, type TraitRequirementValue } from '../../shared/TraitRequirementsEditor'
-import { choiceHasNonemptyTest } from '../../../utils/graphChoiceLabels'
+import { choiceHasNonemptyTest, type SlotChoice } from '../../../utils/graphChoiceLabels'
 import { catalogTestValue } from '../../../utils/attributeSkillTest'
 import { useSkillCheckCatalog } from '../../../hooks/useSkillCheckCatalog'
 import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
@@ -36,6 +37,7 @@ import type { VisibilityConditionsBlock } from '../../../types/visibilityConditi
 import type { ChoiceEffect } from '../../../types/choiceEffects'
 import { AnchoredMechanicsPopover, MechanicsRow as Row } from './AnchoredMechanicsPopover'
 import { ChoiceMechanicsForm } from './choiceMechanicsForm'
+import { ChoiceLinkRows } from '../links/ResponseLinkRow'
 import {
   mechanicsLinkButtonStyle as linkButtonStyle,
   mechanicsRowsStyle,
@@ -176,6 +178,7 @@ export function ChoiceMechanicsPopover({
 
   const rows = (
     <div style={mechanicsRowsStyle}>
+      <ChoiceLinkRows nodeId={nodeId} choiceKey={choiceKey} num={num} choice={choice as SlotChoice} />
       {!showTest && (
         <>
           <span style={{ color: redesignText.secondary }}>Test</span>

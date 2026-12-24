@@ -26,6 +26,7 @@ import { ChoiceMechanicsPopover } from './ChoiceMechanicsPopover'
 import {
   ADD_MECHANIC_ANCHOR,
   ADD_MECHANIC_LABEL,
+  ADD_MECHANIC_TITLE,
   MECHANIC_CHIPS_TOUCH_GAP_PX,
   summaryChipStyle,
 } from './mechanicChipsModel'
@@ -219,7 +220,7 @@ export function MechanicChips({
         )
       })}
       {extra}
-      {editable && canAdd && chipButton(ADD_MECHANIC_ANCHOR, '+', addStyle, ADD_MECHANIC_LABEL)}
+      {editable && canAdd && chipButton(ADD_MECHANIC_ANCHOR, '+', addStyle, ADD_MECHANIC_LABEL, ADD_MECHANIC_TITLE)}
       {open && shown && (
         <ChoiceMechanicsPopover
           // Une autre puce de la rangée : le popover repart, rangée de cette puce dépliée.

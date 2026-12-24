@@ -1,12 +1,15 @@
 /**
  * Modal affichée quand on lâche un lien de choix dans le vide (sans le relier à un nœud).
- * Propose de créer un nœud vide ou de générer un nœud (IA) relié au parent.
+ * Propose de créer un nœud vide, de relier une réplique déjà écrite (cartes de la scène) ou de
+ * générer un nœud (IA) relié au parent.
  */
-import { memo } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { GenerationLoaderContent } from './GenerationLoaderContent'
+import { LinkTargetPicker } from '../scene/links/LinkTargetPicker'
+import { linkResponse, type ResponseLink } from '../scene/links/responseLink'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface DropChoiceModalProps {
@@ -17,6 +20,8 @@ export interface DropChoiceModalProps {
   isGenerating?: boolean
   /** Libellé du bouton de génération ; `null` : rien à générer, le bouton n'est pas proposé. */
   generateLabel?: string | null
+  /** Cartes de la scène : lien tiré, que « Relier à… » mène à une réplique cherchée par son nom. */
+  link?: ResponseLink | null
 }
 
 export const DropChoiceModal = memo(function DropChoiceModal({
@@ -26,9 +31,15 @@ export const DropChoiceModal = memo(function DropChoiceModal({
   onGenerate,
   isGenerating = false,
   generateLabel = 'Générer un nœud (IA)',
+  link = null,
 }: DropChoiceModalProps) {
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
+  const [picking, setPicking] = useState(false)
+  const linkButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!isOpen) setPicking(false)
+  }, [isOpen])
   if (!isOpen) return null
 
   return (
@@ -139,6 +150,41 @@ export const DropChoiceModal = memo(function DropChoiceModal({
             >
               Créer un nœud vide
             </button>
+            {link !== null && (
+              <button
+                ref={linkButton}
+                type="button"
+                aria-expanded={picking}
+                onClick={() => setPicking(true)}
+                style={{
+                  padding: '0.5rem 1rem',
+                  border: `1px solid ${theme.border.primary}`,
+                  borderRadius: 6,
+                  backgroundColor: theme.button.default.background,
+                  color: theme.button.default.color,
+                  cursor: 'pointer',
+                  fontSize: `${typo.bodyFontRem}rem`,
+                  textAlign: 'left',
+                }}
+              >
+                Relier à…
+              </button>
+            )}
+            {link !== null && picking && (
+              <LinkTargetPicker
+                sourceId={link.nodeId}
+                value={null}
+                label="Relier à"
+                onPick={(targetId) => {
+                  linkResponse(link, targetId)
+                  onClose()
+                }}
+                onClose={(restoreFocus) => {
+                  if (restoreFocus) linkButton.current?.focus()
+                  setPicking(false)
+                }}
+              />
+            )}
             {generateLabel !== null && (
               <button
                 type="button"

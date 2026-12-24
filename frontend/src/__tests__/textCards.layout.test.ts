@@ -820,6 +820,13 @@ describe('estimateTextCardHeight au doigt (story 20.18 lot B)', () => {
     expect(Math.abs(delta - (20.25 + (9 + 44 - 29) + (44 - ADD_CHOICE_ROW_PX)))).toBeLessThan(1)
   })
 
+  it('au doigt : « SUITE → » d’une réplique sans réponse à 44 px, inchangée à la souris', () => {
+    const node = card([])
+    expect(estimateTextCardHeight(node, { touch: true })).toBe(
+      estimateTextCardHeight(node, { touch: false }) + (44 - 28) + (44 - ADD_CHOICE_ROW_PX)
+    )
+  })
+
   it('au doigt : puces sur deux rangées, 8 px entre elles', () => {
     const node = card([
       {

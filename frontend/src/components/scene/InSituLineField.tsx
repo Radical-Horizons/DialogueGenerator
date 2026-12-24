@@ -7,7 +7,6 @@
  * La lecture ne porte pas `nodrag` : dans l'en-tête d'une carte, elle reste la zone qui se glisse.
  */
 import {
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -36,7 +35,7 @@ import { InSituDoneButton } from './InSituDoneButton'
 import { useKeepFieldAboveKeyboard } from './useKeepFieldAboveKeyboard'
 import { chainStopProps, focusOpenedField, useChainLeave, useChainOpen, useFieldChainHost } from './fieldChain'
 import { InSituSuggestionList } from './InSituSuggestionList'
-import { useInSituEditing } from './useInSituEditing'
+import { useCloseOnBlur, useInSituEditing } from './useInSituEditing'
 
 export const IN_SITU_LINE_FIELD_HINT = 'Entrée ou Échap pour sortir'
 
@@ -140,8 +139,6 @@ export function InSituLineField({
   const focusReadRef = useRef(false)
   const pressedRef = useRef(false)
   const replayRef = useRef<number | undefined>(undefined)
-  const pointerHeldRef = useRef(false)
-  const closeOnReleaseRef = useRef(false)
   /** Dernière écriture du champ : son retour par `value` n'est pas un changement venu du store. */
   const committedRef = useRef<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -237,43 +234,7 @@ export function InSituLineField({
     focusOpenedField(field)
   }, [active])
 
-  // Un appui ailleurs retire le focus dès le `mousedown`. Fermer là replierait l'en-tête de la carte,
-  // et la cible quitterait le pointeur avant le `click` : le champ attend le relâchement.
-  useEffect(() => {
-    if (!active) return
-    let timer: number | undefined
-    const onPress = () => {
-      pointerHeldRef.current = true
-    }
-    const onRelease = () => {
-      pointerHeldRef.current = false
-      if (!closeOnReleaseRef.current) return
-      closeOnReleaseRef.current = false
-      // Mêmes deux tours que le `click` rejoué (`onReadPointerUp`), posés après lui : il est déjà traité.
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        timer = window.setTimeout(() => {
-          if (document.activeElement !== fieldRef.current) close()
-        }, 0)
-      }, 0)
-    }
-    window.addEventListener('pointerdown', onPress, true)
-    window.addEventListener('pointerup', onRelease)
-    window.addEventListener('pointercancel', onRelease)
-    return () => {
-      window.clearTimeout(timer)
-      pointerHeldRef.current = false
-      closeOnReleaseRef.current = false
-      window.removeEventListener('pointerdown', onPress, true)
-      window.removeEventListener('pointerup', onRelease)
-      window.removeEventListener('pointercancel', onRelease)
-    }
-  }, [active, close])
-
-  const onBlur = () => {
-    if (pointerHeldRef.current) closeOnReleaseRef.current = true
-    else close()
-  }
+  const onBlur = useCloseOnBlur(active, fieldRef, close)
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return

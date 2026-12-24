@@ -57,21 +57,29 @@ export const DialogueLineField = memo(function DialogueLineField({
   const editRequested = useGraphViewStore((state) => state.nodeEditRequest === nodeId)
   const rewritable = useRewriteAvailable(readOnly)
   const highlights = useReviewHighlights(nodeId, 'line', null)
-  // À la sortie du champ (démontage compris), une retouche devient une version (20.17).
+  // Une retouche devient une version (20.17) à la sortie du champ, démontage compris, et dès la perte
+  // du focus : le clic qui l'a retiré peut remplacer la réplique (option suivante) avant le repli.
   const editedNode = useRef<string | null>(null)
-  const handleEditingChange = useCallback(
-    (editing: boolean) => {
-      if (editing) {
+  const trackRetouche = useCallback(
+    (writing: boolean) => {
+      const edited = editedNode.current
+      if (writing) {
+        if (edited === nodeId) return
         editedNode.current = nodeId
         beginLineEdit(nodeId)
-      } else if (editedNode.current) {
-        const edited = editedNode.current
+      } else if (edited) {
         editedNode.current = null
         endLineEdit(edited)
       }
+    },
+    [nodeId],
+  )
+  const handleEditingChange = useCallback(
+    (editing: boolean) => {
+      trackRetouche(editing)
       onEditingChange?.(editing)
     },
-    [nodeId, onEditingChange],
+    [trackRetouche, onEditingChange],
   )
   return (
     <InSituTextField
@@ -87,6 +95,7 @@ export const DialogueLineField = memo(function DialogueLineField({
       emptyReadOnly={DIALOGUE_LINE_EMPTY_READONLY}
       maxHeight={maxHeight}
       onEditingChange={handleEditingChange}
+      onFocusChange={trackRetouche}
       canStartEditing={canStartEditing}
       readScrollable={readScrollable}
       editRequested={editRequested && acceptEditRequest}

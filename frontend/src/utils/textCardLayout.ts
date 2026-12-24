@@ -273,7 +273,7 @@ export function estimateTextCardHeight(
     HEADER_PX +
       LINE_BLOCK_PADDING_PX +
       lineHeight +
-      (choices.length > 0 ? choicesHeight : NEXT_FOOTER_PX) +
+      (choices.length > 0 ? choicesHeight : touch ? SCENE_TOUCH_TARGET_PX : NEXT_FOOTER_PX) +
       (touch ? SCENE_TOUCH_TARGET_PX : ADD_CHOICE_ROW_PX) +
       (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX : 0)
   )

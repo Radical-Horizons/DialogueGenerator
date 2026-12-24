@@ -999,6 +999,44 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(screen.queryByText('SUITE →')).not.toBeInTheDocument()
     })
 
+    it('« SUITE → » : bouton de la chaîne qui relie la suite par son nom', () => {
+      useGraphStore.setState({
+        nodes: [
+          { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [] } },
+          { id: 'n2', type: 'dialogueNode', position: { x: 500, y: 0 }, data: { id: 'n2', title: 'Le marché', line: 'Combien ?' } },
+        ],
+      })
+      const { unmount } = renderStoreCard()
+      const next = screen.getByRole('button', { name: 'Suite de la réplique : à écrire' })
+      expect(next).toHaveTextContent('SUITE →')
+      expect(next).toHaveAttribute('data-chain-stop')
+      expect(next.tabIndex).toBe(-1)
+      fireEvent.click(next)
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'marché' } })
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
+      expect(useGraphStore.getState().nodes[0].data.nextNode).toBe('n2')
+      expect(useGraphStore.getState().undoStack).toHaveLength(1)
+      unmount()
+      // Canvas masqué (vue Script) : le popover ne reste pas ouvert derrière.
+      expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
+    })
+
+    it('invité ou sélection multiple : « SUITE → » se lit, sans bouton', () => {
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [] } }],
+        selectedNodeIds: ['START', 'n2'],
+      })
+      const { unmount } = renderStoreCard()
+      expect(screen.getByText('SUITE →')).toBeInTheDocument()
+      expect(screen.queryByTestId('next-link')).toBeNull()
+      unmount()
+      useGraphStore.setState({ selectedNodeIds: ['START'], canEditDocument: false })
+      renderStoreCard()
+      expect(screen.getByText('SUITE →')).toBeInTheDocument()
+      expect(screen.queryByTestId('next-link')).toBeNull()
+      useGraphStore.setState({ canEditDocument: true })
+    })
+
     it('suppression au survol : bouton de 24 px, toast « Réponse supprimée · Annuler CTRL+Z »', () => {
       renderStoreCard()
       const button = removeButton('01')

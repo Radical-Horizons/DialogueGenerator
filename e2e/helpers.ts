@@ -322,7 +322,7 @@ export async function dragPortTo(page: Page, port: Locator, target: CardPoint): 
 
 /** Port de suite d'une carte sans réponse (« SUITE → », sans id de poignée). */
 export function nextPortOf(card: Locator): Locator {
-  return card.getByText('SUITE →', { exact: true }).locator('.react-flow__handle.source')
+  return card.getByTestId('text-card-next').locator('.react-flow__handle.source')
 }
 
 /** Port d'entrée d'une carte : on y lâche un lien de suite (pas de repli « lâché sur la carte »). */
