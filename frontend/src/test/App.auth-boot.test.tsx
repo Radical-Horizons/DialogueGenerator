@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
 import { render } from '@testing-library/react'
 
 const initialize = vi.fn().mockResolvedValue(undefined)
@@ -62,7 +63,6 @@ describe('App auth boot', () => {
   })
 
   it('appelle initialize au montage (y compris hors ProtectedRoute /login)', async () => {
-    const { default: App } = await import('../App')
     render(<App />)
     expect(initialize).toHaveBeenCalled()
   })

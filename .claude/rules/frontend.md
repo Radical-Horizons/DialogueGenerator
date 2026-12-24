@@ -19,3 +19,6 @@ paths:
 - **Positions graphe**: Source de vérité unique = backend layout (`GET/PUT layout`, API documents). Ne pas persister ni lire les positions depuis localStorage.
 - **Responsive (obligatoire)** : skill `.claude/skills/dialogue-frontend/SKILL.md` + règle `.claude/rules/responsive_frontend.md` (Epic 17, tokens, tests, preuve UI).
 - **Références**: Voir `README_API.md` pour contrats API.
+- **Erreurs d'affichage** : `components/shared/AppErrorBoundary.tsx` — racine (`AppErrorBoundary`), vue de scène (`ViewErrorBoundary`), tiroir (`DrawerErrorBoundary`, qui le ferme). Toute nouvelle vue ou tiroir de `SceneShell` y passe ; jamais autour de `GraphEditor`, qui enregistre la scène même masqué. L'erreur part au journal par `logger.error`, jamais à l'écran.
+- **Message d'une erreur d'API** : `getErrorMessage(err, 'Ce qui a échoué')` (`types/errors.ts`), jamais `err.message` : axios y met « Request failed with status code 502 ».
+- **Nouvelle version** : `utils/newVersionNotice.ts` l'annonce au changement de service worker, sans recharger. Ne pas utiliser `virtual:pwa-register`, qui recharge seul en `autoUpdate`.
