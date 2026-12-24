@@ -10,6 +10,7 @@ if str(_root_dir) not in sys.path:
     sys.path.insert(0, str(_root_dir))
 
 from constants import Defaults, ModelNames
+from api.schemas.context_selection import GddSearch
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from core.llm.unity_allowed_models import get_unity_structured_output_allowed_models
@@ -36,6 +37,8 @@ class ContextSelection(BaseModel):
         narrative_structures: Structures narratives à inclure.
         chapters: Chapitres à inclure.
         scenes: Scènes à inclure.
+        gdd_search: Recherche dans le GDD gardée par la scène. Absente, elle ne sort d'aucun
+            ``model_dump`` : tirage du figurant, caches et empreintes restent ceux d'avant.
     """
     characters_full: List[str] = Field(default_factory=list, description="Liste des personnages (mode complet)")
     characters_excerpt: List[str] = Field(default_factory=list, description="Liste des personnages (mode extrait)")
@@ -54,6 +57,9 @@ class ContextSelection(BaseModel):
     scene_protagonists: Optional[Dict[str, Any]] = Field(None, description="Protagonistes de la scène")
     scene_location: Optional[Dict[str, Any]] = Field(None, description="Lieu de la scène")
     generation_settings: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Paramètres de génération")
+    gdd_search: Optional[GddSearch] = Field(
+        None, description="Recherche dans le GDD gardée par la scène", exclude_if=lambda value: value is None
+    )
     
     @field_validator('scene_protagonists', mode='before')
     @classmethod
@@ -78,7 +84,8 @@ class ContextSelection(BaseModel):
             Dictionnaire avec _scene_protagonists, _scene_location, et _element_modes pour compatibilité service.
             Les listes sont fusionnées et un dictionnaire _element_modes indique le mode de chaque élément.
         """
-        data = self.model_dump(exclude_none=True)
+        # La recherche ne se lit que par ``services.scene_search_context``, qui la fusionne.
+        data = self.model_dump(exclude_none=True, exclude={"gdd_search"})
         
         # Convertir scene_protagonists -> _scene_protagonists
         if "scene_protagonists" in data:

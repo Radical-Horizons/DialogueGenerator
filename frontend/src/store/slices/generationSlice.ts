@@ -15,6 +15,7 @@ import {
 } from '../utils/dialogueOrigin'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { composeSceneInstructions } from '../../utils/sceneSheet'
+import { withoutGddSearch } from '../../utils/sceneSearch'
 import { openSceneGeneration } from './sceneSlice'
 import {
   currentGraphGenerationSettings,
@@ -576,13 +577,14 @@ export const createGenerationSlice: StateCreator<
           spacingMode: state.layoutSpacingMode,
           direction: 'TB',
         })
+        const nodeSelections = withoutGddSearch(contextSelections)
         const contextGddHash =
-          Object.keys(contextSelections).length > 0
-            ? simpleHash(JSON.stringify(contextSelections))
+          Object.keys(nodeSelections).length > 0
+            ? simpleHash(JSON.stringify(nodeSelections))
             : undefined
         const gddSnapshot =
-          Object.keys(contextSelections).length > 0
-            ? (JSON.parse(JSON.stringify(contextSelections)) as Record<string, unknown>)
+          Object.keys(nodeSelections).length > 0
+            ? (JSON.parse(JSON.stringify(nodeSelections)) as Record<string, unknown>)
             : undefined
         const apiFp =
           typeof response.context_gdd_content_fingerprint === 'string' &&
@@ -1011,9 +1013,9 @@ export const createGenerationSlice: StateCreator<
         status: 'pending' as const,
         lastGenerationInstructions: newInstructions,
         regenerationHistory,
-        contextGddHash: simpleHash(JSON.stringify(regenSelections)),
+        contextGddHash: simpleHash(JSON.stringify(withoutGddSearch(regenSelections))),
         ...(regenFp !== undefined && { contextGddContentFingerprint: regenFp }),
-        gddContextSelectionsSnapshot: regenSelections,
+        gddContextSelectionsSnapshot: withoutGddSearch(regenSelections),
       }
 
       runGraphTransaction(get, set, (s) => ({

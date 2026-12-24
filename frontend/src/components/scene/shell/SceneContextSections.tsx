@@ -2,9 +2,10 @@
  * Sections du tiroir Contexte (board `Contexte`) : une par partie du prompt, dans l'ordre du
  * board, avec ses tokens comptés par le serveur. Les fiches liées se retirent, passent en
  * extrait ou en complet, et s'ajoutent (« + Ajouter une fiche @ ») ; PNJ, PJ et lieu restent
- * en verrou, un figurant n'a pas d'action.
+ * en verrou, un figurant n'a pas d'action. Sous une recherche (story 15.4), les fiches choisies
+ * suivent celles de l'auteur avec leur raison, et le mode d'une fiche cherchée est une étiquette.
  */
-import { useId, useMemo, useState } from 'react'
+import { Fragment, useId, useMemo, useState } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../../../store/sceneProfileStore'
@@ -16,7 +17,9 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import type { PromptPreviewItem, PromptPreviewSection } from '../../../types/graph'
+import type { SceneGddSearch, SelectedElement } from '../../../types/sceneSearch'
 import { entityInitials } from '../../../utils/entityInitials'
+import { chosenReason, findSearchElement, isImposed, searchModeLabel, type SearchModeLabel } from '../../../utils/sceneSearch'
 import {
   addMentionedEntry,
   CATEGORIES_WITH_MODE,
@@ -27,6 +30,7 @@ import {
   type MentionCategory,
   type SceneSheet,
 } from '../../../utils/sceneSheet'
+import { ChosenFicheReason } from './ChosenFicheReason'
 import {
   SECTION_RAMP,
   descStyle,
@@ -121,20 +125,63 @@ function linkedAction(item: PromptPreviewItem, sheet: SceneSheet): LinkedAction 
   return { removable: false }
 }
 
+/** Ce que la recherche dit d'une ligne : étiquette de mode et raison. */
+interface SearchedRow {
+  element: SelectedElement
+  mode: SearchModeLabel
+  reason: string | null
+  /** Région du lieu : l'extrait habituel part aussi, le modèle n'a pu qu'y ajouter. */
+  onExcerpt: boolean
+}
+
+/**
+ * Une fiche choisie, ou une fiche de l'auteur imposée au lancement. Une fiche que l'auteur a
+ * ajoutée depuis suit sa propre règle : elle garde son bouton de mode. La région du lieu, jamais
+ * dans la fiche de scène, reçoit les sections que le modèle y a prises.
+ */
+function searchedRow(
+  item: PromptPreviewItem,
+  search: SceneGddSearch | null,
+  sheet: SceneSheet,
+): SearchedRow | null {
+  const element = findSearchElement(search, item.category, item.name, item.fiche_id)
+  if (!search || !element) return null
+  const isRegion = item.role === 'LIEU' && speakerKey(item.name) !== speakerKey(sheet.place?.name ?? '')
+  if (!item.chosen && !isImposed(element) && !isRegion) return null
+  const onExcerpt = isRegion && !item.chosen && !isImposed(element)
+  const added = element.sections.filter((section) => section.added).map((section) => section.title)
+  return {
+    element,
+    mode: onExcerpt ? (added.length > 0 ? 'SECTIONS' : 'EXTRAIT') : searchModeLabel(element),
+    onExcerpt,
+    reason: item.chosen
+      ? chosenReason(search, item.category ?? '', element)
+      : added.length > 0
+        ? `+ ${added.join(', ')}`
+        : null,
+  }
+}
+
 function ItemRow({
   item,
   avatar,
+  underSearch,
+  searched,
   action,
   onRemove,
   onToggleMode,
 }: {
   item: PromptPreviewItem
   avatar: boolean
+  /** La scène porte une recherche : la catégorie s'efface, la raison la donne. */
+  underSearch: boolean
+  searched: SearchedRow | null
   action?: LinkedAction
   onRemove?: () => void
   onToggleMode?: () => void
 }) {
-  const tag = item.role === 'FIGURANT' ? 'FIGURANT' : (item.tag ?? CATEGORY_TAGS[item.category ?? ''] ?? '')
+  const category = underSearch ? '' : (CATEGORY_TAGS[item.category ?? ''] ?? '')
+  const tag = item.role === 'FIGURANT' ? 'FIGURANT' : (item.tag ?? category)
   const muted = item.tag === 'RÉFÉRENCE'
   return (
     <li
@@ -188,7 +235,8 @@ function ItemRow({
             {action.lock}
           </span>
         )}
-        {action?.mode && (
+        {searched && <span style={monoCaps(10, '0.08em', redesignText.secondary)}>{searched.mode}</span>}
+        {action?.mode && !searched && (
           <button
             type="button"
             style={{ ...drawerLinkStyle, ...monoCaps(10, '0.08em', redesignText.secondary) }}
@@ -205,6 +253,9 @@ function ItemRow({
         )}
       </span>
       <span style={{ ...monoCaps(10.5, '0'), textAlign: 'right' }}>{formatTokens(item.tokens)}</span>
+      {searched?.reason && (
+        <ChosenFicheReason element={searched.element} label={searched.reason} onExcerpt={searched.onExcerpt} />
+      )}
     </li>
   )
 }
@@ -349,9 +400,12 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
 export function SceneContextSections({
   sections,
   sheet,
+  search,
 }: {
   sections: PromptPreviewSection[]
   sheet: SceneSheet
+  /** Recherche gardée par la scène (story 15.4) ; `null` : écran d'avant. */
+  search: SceneGddSearch | null
 }) {
   const updateScene = useGraphStore((s) => s.updateScene)
   const profileId = sceneAuthorProfileId(sheet)
@@ -362,6 +416,8 @@ export function SceneContextSections({
   return (
     <>
       {sections.map((section, index) => {
+        const linked = section.key === 'linked'
+        const chosen = linked ? section.items.filter((item) => item.chosen) : []
         const description =
           section.key === 'linked' && section.items.length === 0
             ? "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène."
@@ -396,27 +452,35 @@ export function SceneContextSections({
             {section.items.length > 0 && (
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {section.items.map((item, itemIndex) => {
-                  const action = section.key === 'linked' ? linkedAction(item, sheet) : undefined
+                  const action = linked && !item.chosen ? linkedAction(item, sheet) : undefined
                   return (
-                    <ItemRow
-                      key={`${item.category ?? ''}:${item.name}:${itemIndex}`}
-                      item={item}
-                      avatar={section.key === 'linked' && item.category === 'characters'}
-                      action={action}
-                      onRemove={() =>
-                        updateScene((current) => removeLinkedEntry(current, item.category ?? '', item.name))
-                      }
-                      onToggleMode={() =>
-                        updateScene((current) =>
-                          setLinkedEntryMode(
-                            current,
-                            item.category ?? '',
-                            item.name,
-                            action?.mode === 'full' ? 'excerpt' : 'full',
-                          ),
-                        )
-                      }
-                    />
+                    <Fragment key={`${item.category ?? ''}:${item.name}:${itemIndex}`}>
+                      {item === chosen[0] && (
+                        <li style={{ ...monoCaps(10, '0.08em'), padding: '7px 0 2px 17px' }}>
+                          CHOISIES PAR LA RECHERCHE · {chosen.length}
+                        </li>
+                      )}
+                      <ItemRow
+                        item={item}
+                        avatar={linked && (search !== null || item.category === 'characters')}
+                        underSearch={linked && search !== null}
+                        searched={linked ? searchedRow(item, search, sheet) : null}
+                        action={action}
+                        onRemove={() =>
+                          updateScene((current) => removeLinkedEntry(current, item.category ?? '', item.name))
+                        }
+                        onToggleMode={() =>
+                          updateScene((current) =>
+                            setLinkedEntryMode(
+                              current,
+                              item.category ?? '',
+                              item.name,
+                              action?.mode === 'full' ? 'excerpt' : 'full',
+                            ),
+                          )
+                        }
+                      />
+                    </Fragment>
                   )
                 })}
               </ul>

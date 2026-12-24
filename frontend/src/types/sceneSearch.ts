@@ -1,0 +1,91 @@
+/**
+ * Recherche dans le GDD d'une scène (story 15.4) : contrat de `POST /context/select-context` et
+ * ce que la fiche de scène en garde.
+ */
+import type { SceneRef } from '../utils/sceneSheet'
+
+export type SelectionReason =
+  | 'hint_explicit'
+  | 'mentioned_explicitly'
+  | 'related_to_selection'
+  | 'deduction'
+  | 'system_rule'
+
+export interface SectionFilters {
+  include?: string[]
+  exclude?: string[]
+  reason?: string | null
+}
+
+/** Section envoyée d'une fiche ; `added` : hors de l'extrait habituel. */
+export interface SelectedSection {
+  path: string
+  title: string
+  added: boolean
+}
+
+/** Fiche jointe à une génération (`context_selections.gdd_search`). */
+export interface SentSelectedElement {
+  id: string
+  mode: 'full' | 'excerpt'
+  section_filters: SectionFilters | null
+  justification: { reason: SelectionReason; proof?: string | null }
+}
+
+export interface SelectedElement extends SentSelectedElement {
+  /** Pour l'affichage ; vide = toute la fiche. */
+  sections: SelectedSection[]
+  /** Le modèle a choisi des sections (SECTIONS), sinon champs habituels du mode. */
+  sections_chosen: boolean
+}
+
+/** Type de fiche → nom (ou id pour un homonyme) → fiche. */
+export type ElementsByType<T> = Record<string, Record<string, T>>
+
+export interface GddSearchSelection {
+  selected_elements: ElementsByType<SentSelectedElement>
+}
+
+export type SearchFallbackReason =
+  | 'tool_call_limit'
+  | 'token_limit'
+  | 'time_limit'
+  | 'tools_unsupported'
+  | 'llm_error'
+  | 'no_submission'
+  | 'cancelled'
+
+export interface SelectContextRequest {
+  user_instructions: string
+  hints: Record<string, string[]>
+  max_tokens_target: number
+  search_id: string
+  /** Le serveur refuse une scène en lecture seule. */
+  dialogue_id: string
+}
+
+export interface SelectContextResponse {
+  selected_elements: ElementsByType<
+    SelectedElement & { justification: { search_trace?: string[] } }
+  >
+  trace: { fallback_reason: SearchFallbackReason | null }
+  cost_eur: number
+}
+
+/** Ce que la scène disait au lancement ; la péremption (15.6) s'y comparera. */
+export interface SceneSearchStart {
+  npcs: SceneRef[]
+  pc: SceneRef | null
+  place: SceneRef | null
+  tones: string[]
+  brief: string
+}
+
+/** Recherche gardée dans la fiche de scène (`gddSearch`), jamais dans l'export. */
+export interface SceneGddSearch {
+  elements: ElementsByType<SelectedElement>
+  /** Heure d'arrivée, ISO. */
+  searchedAt: string
+  costEur: number
+  start: SceneSearchStart
+}

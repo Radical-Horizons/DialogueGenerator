@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from api.schemas.context import (
     ContextSelectionResult,
@@ -16,6 +16,7 @@ from api.schemas.context import (
     SelectContextResponse,
     SelectedElement,
     SelectedElements,
+    SelectedSection,
 )
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import (
@@ -36,7 +37,7 @@ from services.rlm_context_selector import RLMContextSelector, context_build_sele
 _ORGANIZATION_MODE = "narrative"
 """Organisation des générations du graphe (``GraphPromptContextFactory``)."""
 
-_CONTEXT_TITLE = "CONTEXTE GÉNÉRAL DE LA SCÈNE"
+CONTEXT_TITLE = "CONTEXTE GÉNÉRAL DE LA SCÈNE"
 _SUMMARY_MARKS = ("resume", "re_sume", "summary")
 
 
@@ -45,6 +46,7 @@ async def select_and_render_context(
     selector: RLMContextSelector,
     context_builder: ContextBuilder,
     system_pages: GddSystemPagesReader,
+    should_stop: Optional[Callable[[], bool]] = None,
 ) -> SelectContextResponse:
     """Choisit les fiches d'une consigne, puis construit le contexte avec elles.
 
@@ -53,11 +55,12 @@ async def select_and_render_context(
         selector: Sélecteur du modèle économique.
         context_builder: Constructeur de contexte, GDD chargé.
         system_pages: Lecteur des pages système, le même que celui du sélecteur.
+        should_stop: Lu avant chaque tour du modèle ; vrai = plus aucun tour.
 
     Raises:
         ImposedAndExcludedError: Fiche à la fois imposée et exclue ; aucun appel LLM.
     """
-    selection = await select_elements(request, selector, context_builder, system_pages)
+    selection = await select_elements(request, selector, context_builder, system_pages, should_stop)
     structure = await asyncio.to_thread(
         render_selected_elements, selection.selected_elements, context_builder, system_pages
     )
@@ -74,6 +77,7 @@ async def select_elements(
     selector: RLMContextSelector,
     context_builder: ContextBuilder,
     system_pages: GddSystemPagesReader,
+    should_stop: Optional[Callable[[], bool]] = None,
 ) -> ContextSelectionResult:
     """Fait la recherche facturée et fixe les sections définitives des extraits.
 
@@ -82,8 +86,12 @@ async def select_elements(
         selector: Sélecteur du modèle économique.
         context_builder: Constructeur de contexte, dont les règles donnent les champs d'un extrait.
         system_pages: Lecteur des pages système.
+        should_stop: Lu avant chaque tour du modèle ; vrai = plus aucun tour.
     """
-    selection = await selector.select_context(**dict(request))
+    arguments = {key: value for key, value in dict(request).items() if key not in ("search_id", "dialogue_id")}
+    if should_stop is not None:
+        arguments["should_stop"] = should_stop
+    selection = await selector.select_context(**arguments)
     await asyncio.to_thread(_settle_excerpts, selection.selected_elements, context_builder, system_pages)
     return selection
 
@@ -108,9 +116,9 @@ def render_selected_elements(
         scene_instruction="", organization_mode=_ORGANIZATION_MODE, **context_build_selection(selected_elements)
     )
     categories = [category for section in structure.sections for category in section.categories or []]
-    categories += _system_categories(selected_elements, context_builder, system_pages)
+    categories += system_categories(selected_elements, context_builder, system_pages)
     sections = (
-        [PromptSection(type="context", title=_CONTEXT_TITLE, content="", categories=categories)] if categories else []
+        [PromptSection(type="context", title=CONTEXT_TITLE, content="", categories=categories)] if categories else []
     )
     return reconcile_prompt_structure_token_counts(
         PromptStructure(
@@ -132,33 +140,81 @@ def _settle_excerpts(
 
     Un extrait laissé sans sections passerait par le cache précompilé, dont la version relue n'a pas
     toujours les mêmes champs que la première : le même contexte ne se referait pas à l'identique.
-    Les sections d'une fiche que le modèle a choisie lui-même restent telles quelles.
+    Les sections d'une fiche que le modèle a choisie lui-même restent telles quelles. Chaque fiche
+    reçoit aussi ses sections nommées, celles hors de l'extrait habituel à part : une fois écrites dans
+    ``include``, plus rien ne les distinguerait.
     """
     for entry_type, group in selected_elements.items():
         for key, element in group.items():
-            filters = element.section_filters
-            imposed = element.justification.reason == "hint_explicit"
-            if element.mode != "excerpt" or (filters is not None and not imposed):
-                continue
-            if entry_type in SYSTEM_TYPES:
-                try:
-                    page = _system_provider(context_builder, system_pages).resolve(element.id)
-                except ToolInputError:
-                    # Page retirée du GDD pendant la recherche : le rendu l'omettra.
-                    continue
-                usual: Optional[List[str]] = _usual_page_fields(page)
-            else:
-                usual = _usual_excerpt_fields(entry_type, key, element, context_builder)
-            if not usual:
-                # ``None`` : l'extrait de cette fiche est déjà la fiche entière.
-                element.section_filters = None
-                continue
-            asked = filters or SectionFilters()
-            added = [path for path in asked.include if path not in asked.exclude and path not in usual]
-            element.section_filters = SectionFilters(include=[*usual, *added], reason=asked.reason)
+            added = _settle_excerpt(entry_type, key, element, context_builder, system_pages)
+            element.sections = _named_sections(element, added, context_builder, system_pages)
 
 
-def _usual_excerpt_fields(
+def _settle_excerpt(
+    entry_type: str,
+    key: str,
+    element: SelectedElement,
+    context_builder: ContextBuilder,
+    system_pages: GddSystemPagesReader,
+) -> List[str]:
+    """Fixe les sections d'une fiche ; rend celles que le modèle a prises hors de l'extrait habituel."""
+    filters = element.section_filters
+    imposed = element.justification.reason == "hint_explicit"
+    element.sections_chosen = filters is not None and not imposed
+    if element.mode != "excerpt":
+        return []
+    if entry_type in SYSTEM_TYPES:
+        try:
+            page = _gdd_provider(context_builder, system_pages).resolve(element.id)
+        except ToolInputError:
+            # Page retirée du GDD pendant la recherche : le rendu l'omettra.
+            return []
+        usual: Optional[List[str]] = _usual_page_fields(page)
+    else:
+        usual = usual_excerpt_fields(entry_type, key, element, context_builder)
+    if filters is not None and not imposed:
+        return [path for path in filters.include if usual is not None and path not in usual]
+    if not usual:
+        # ``None`` : l'extrait de cette fiche est déjà la fiche entière.
+        element.section_filters = None
+        return []
+    asked = filters or SectionFilters()
+    added = [path for path in asked.include if path not in asked.exclude and path not in usual]
+    element.section_filters = SectionFilters(include=[*usual, *added], reason=asked.reason)
+    element.sections_chosen = bool(added)
+    return added
+
+
+def _named_sections(
+    element: SelectedElement,
+    added: List[str],
+    context_builder: ContextBuilder,
+    system_pages: GddSystemPagesReader,
+) -> List[SelectedSection]:
+    """Sections envoyées d'une fiche, titrées ; vide si elle part entière."""
+    filters = element.section_filters
+    if filters is None or not (filters.include or filters.exclude):
+        return []
+    try:
+        entry = _gdd_provider(context_builder, system_pages).resolve(element.id)
+    except ToolInputError:
+        return []
+    paths = filters.include or [path for path in entry.fields if not _is_admin_value_path(path)]
+    return [
+        SelectedSection(path=path, title=_section_title(entry, path), added=path in added)
+        for path in dict.fromkeys(paths)
+        if path != "Nom" and path in entry.fields and path not in filters.exclude
+    ]
+
+
+def _section_title(entry: GddEntry, path: str) -> str:
+    """Titre d'une section tel que Notion le donne, ou nom de la propriété."""
+    if path.startswith("values."):
+        return path.removeprefix("values.")
+    return entry.titles.get(path) or _title_from_path(path)
+
+
+def usual_excerpt_fields(
     entry_type: str, key: str, element: SelectedElement, context_builder: ContextBuilder
 ) -> Optional[List[str]]:
     """Champs de l'extrait habituel d'une fiche narrative ; ``None`` si cet extrait est la fiche entière."""
@@ -178,21 +234,31 @@ def _usual_excerpt_fields(
 # --- Pages système ---
 
 
-def _system_provider(context_builder: ContextBuilder, system_pages: GddSystemPagesReader) -> GDDToolsProvider:
-    """Accès aux pages système par le corpus déjà indexé pour la sélection."""
+def _gdd_provider(context_builder: ContextBuilder, system_pages: GddSystemPagesReader) -> GDDToolsProvider:
+    """Accès aux fiches par le corpus déjà indexé pour la sélection."""
     if context_builder._element_repository is None:
         raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
     return GDDToolsProvider(context_builder._element_repository, system_pages)
 
 
-def _system_categories(
+def system_page_name(
+    element: SelectedElement, context_builder: ContextBuilder, system_pages: GddSystemPagesReader
+) -> Optional[str]:
+    """Nom d'un flag ou d'une page système choisis ; ``None`` si la page a quitté le GDD."""
+    try:
+        return _gdd_provider(context_builder, system_pages).resolve(element.id).name
+    except ToolInputError:
+        return None
+
+
+def system_categories(
     selected_elements: SelectedElements, context_builder: ContextBuilder, system_pages: GddSystemPagesReader
 ) -> List[ContextCategory]:
     """Catégories des flags et pages système choisis, dans l'ordre de ``SYSTEM_PAGE_SPECS``."""
     chosen = [(spec.key, selected_elements[spec.key]) for spec in SYSTEM_PAGE_SPECS if selected_elements.get(spec.key)]
     if not chosen:
         return []
-    provider = _system_provider(context_builder, system_pages)
+    provider = _gdd_provider(context_builder, system_pages)
     construction = context_builder._context_construction_service
     relation_index = (construction._relation_index if construction else None) or {}
     categories: List[ContextCategory] = []
@@ -227,7 +293,7 @@ def _system_item(
     }
     sections = [ItemSection(title="Propriétés", content="", raw_content=properties)]
     sections += [
-        ItemSection(title=entry.titles.get(path) or _title_from_path(path), content=text)
+        ItemSection(title=_section_title(entry, path), content=text)
         for path, text in texts.items()
         if text and path.startswith("sections.")
     ]

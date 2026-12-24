@@ -1,0 +1,271 @@
+"""Inventaire : toute route qui reçoit les fiches d'une scène suit aussi sa recherche (story 15.4).
+
+Une route nouvelle qui porte ``context_selections`` fait échouer le garde tant qu'elle n'est pas
+rangée ici : soit elle construit un prompt (et doit montrer les mêmes fiches), soit la raison pour
+laquelle la recherche ne la concerne pas est écrite.
+"""
+from __future__ import annotations
+
+import json
+import re
+import typing
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterator, List, Set, Tuple
+
+import pytest
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+
+import api.routers.context_select as context_select
+from api.dependencies import get_config_service
+from api.main import app
+from api.routers.auth import get_current_user
+from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
+from services.rlm_context_selector import RLMContextSelector
+from tests.fixtures.mini_gdd import GUILDE
+from tests.fixtures.scene_search import ARCHIVES, build_scene_gdd, chosen, scene_search, scene_selections
+
+GRAPH = "/api/v1/unity-dialogues/graph"
+DIALOGUES = "/api/v1/dialogues"
+
+NPC, PC = "Ambre du Quai", "Uresaïr"
+NODES: List[Dict[str, Any]] = [
+    {"id": "START", "speaker": NPC, "line": "Qui va là, sur mon quai ?", "choices": [
+        {"text": "Un ami."}, {"text": "Personne."},
+    ]},
+]
+COMMON = {
+    "context_selections": scene_selections(scene_search()), "npc_speaker_id": NPC, "player_character_id": PC,
+    "llm_model_identifier": "gpt-6-luna",
+}
+NODE = {
+    **COMMON, "parent_node_id": "START", "parent_node_content": NODES[0], "user_instructions": "Poursuis.",
+    "target_choice_index": 0, "dialogue_nodes": NODES,
+}
+LOT = {
+    "llm_model_identifier": "gpt-6-luna", "dialogue_nodes": NODES, "scope": "scene", "parent_node_id": "START",
+    "parents": [{key: NODE[key] for key in (
+        "context_selections", "npc_speaker_id", "player_character_id", "parent_node_id", "parent_node_content",
+        "user_instructions",
+    )}],
+}
+REWRITE = {
+    **COMMON, "dialogue_id": "inventaire", "node_id": "START", "field": "line", "text": NODES[0]["line"],
+    "start": 0, "end": 6, "dialogue_nodes": NODES,
+}
+REVIEW = {**COMMON, "dialogue_id": "inventaire", "dialogue_nodes": NODES}
+OPENING = {**COMMON, "user_instructions": "Ouvre la scène.", "max_context_tokens": 50000}
+TREE = {
+    "context_selections": COMMON["context_selections"], "npc_speaker_id": NPC, "player_character_id": PC,
+    "user_instructions": "Ouvre la scène.", "max_depth": 1, "max_choices": 2, "persist": False,
+}
+
+PROMPT_ROUTES: Dict[str, Dict[str, Any]] = {
+    f"{GRAPH}/generate-node": NODE,
+    f"{GRAPH}/estimate-cost": NODE,
+    f"{GRAPH}/prompt-preview": NODE,
+    f"{GRAPH}/nodes/{{node_id}}/regenerate": {
+        **COMMON, "dialogue_id": "current", "new_instructions": "Plus court", "parent_node_id": "START",
+        "parent_node_content": NODES[0], "dialogue_nodes": NODES,
+    },
+    f"{GRAPH}/rewrite-span/estimate": REWRITE,
+    f"{GRAPH}/rewrite-span": REWRITE,
+    f"{GRAPH}/scene-review/estimate": REVIEW,
+    f"{GRAPH}/scene-review": REVIEW,
+    f"{GRAPH}/scene-lots/preview": LOT,
+    f"{GRAPH}/expand-tree": TREE,
+    f"{DIALOGUES}/generate/unity-dialogue": OPENING,
+    f"{DIALOGUES}/preview-prompt": OPENING,
+    f"{DIALOGUES}/estimate-tokens": OPENING,
+}
+"""Routes qui construisent un prompt sur-le-champ."""
+
+JOB_ROUTES = {
+    f"{GRAPH}/generate-node/jobs": "même exécution que generate-node, en tâche",
+    f"{GRAPH}/scene-lots": "même exécution que generate-node par emplacement, en tâche",
+    f"{GRAPH}/batch-generate-from-nodes/jobs": "même exécution que generate-node par parent, en tâche",
+    f"{DIALOGUES}/generate/jobs": "même orchestrateur que generate/unity-dialogue, en tâche",
+}
+"""Routes à tâche : le corps est gardé tel quel, le prompt vient des mêmes constructions."""
+
+OTHER_ROUTES = {
+    f"{GRAPH}/validate-lore-explicit": "structure lue sans prompt : tests/services/test_scene_search_context.py",
+    f"{GRAPH}/detect-context-dropping": "noms lus sans contexte : tests/services/test_scene_search_context.py",
+    f"{DIALOGUES}/debug/raw-json": "débogage : fiches brutes de la requête, sans rangement de scène",
+    "/api/v1/context/estimate-tokens": "compteur du panneau de contexte historique, hors scène",
+    "/api/v1/context/build": "panneau de contexte historique, hors scène",
+    "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche",
+    "/api/v1/context/suggestions": "le front exclut les fiches choisies par leur nom",
+    "/api/v1/context/gdd-content-fingerprint": "« fiche modifiée depuis » : story 15.6",
+}
+
+
+def _models(annotation: Any, seen: Set[type]) -> None:
+    """Modèles Pydantic atteints depuis une annotation."""
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        if annotation in seen:
+            return
+        seen.add(annotation)
+        for field in annotation.model_fields.values():
+            _models(field.annotation, seen)
+    for argument in typing.get_args(annotation):
+        _models(argument, seen)
+
+
+def _routes_with_selections() -> Set[str]:
+    """Chemins dont le corps porte des fiches de scène."""
+    paths = set()
+    for route in app.routes:
+        if not isinstance(route, APIRoute) or route.body_field is None:
+            continue
+        seen: Set[type] = set()
+        _models(route.body_field.field_info.annotation, seen)
+        if any(
+            "context_selections" in model.model_fields
+            or any("ContextSelection" in str(field.annotation) for field in model.model_fields.values())
+            for model in seen
+        ):
+            paths.add(route.path)
+    return paths
+
+
+def test_every_route_that_carries_scene_fiches_is_listed() -> None:
+    """Garde : une route nouvelle se range ci-dessus, une route retirée en sort."""
+    assert _routes_with_selections() == {*PROMPT_ROUTES, *JOB_ROUTES, *OTHER_ROUTES}
+
+
+@pytest.fixture
+def prompts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Tuple[PromptInput, BuiltPrompt]]]:
+    """Container branché sur le mini-GDD ; relève chaque prompt construit. Aucune recherche permise."""
+    monkeypatch.setenv("GDD_DISK_CACHE", "false")
+    monkeypatch.setenv("DUMMY_LLM_DELAY_SECONDS", "0")
+    app.state.container._context_builder = build_scene_gdd(tmp_path / "gdd")
+    built: List[Tuple[PromptInput, BuiltPrompt]] = []
+    real: Callable[..., BuiltPrompt] = PromptEngine.build_prompt
+
+    def spy(self: PromptEngine, prompt_input: PromptInput) -> BuiltPrompt:
+        built.append((prompt_input, real(self, prompt_input)))
+        return built[-1][1]
+
+    async def refused(*_: Any, **__: Any) -> None:
+        raise AssertionError("aucune route ne relance la recherche")
+
+    monkeypatch.setattr(PromptEngine, "build_prompt", spy)
+    monkeypatch.setattr(RLMContextSelector, "select_context", refused)
+    # Sans dépendre de DISABLE_AUTH, qu'un autre test de la suite peut avoir changé.
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": "1", "username": "admin", "role": "admin", "is_active": True,
+    }
+    yield built
+    app.dependency_overrides.pop(get_config_service, None)
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+def _context(prompt: str) -> str:
+    """Bloc contexte d'un prompt, tel que le modèle le reçoit."""
+    found = re.search(r"<context>.*</context>", prompt, re.S)
+    assert found, prompt[:400]
+    return found.group(0)
+
+
+def _fiches(prompt_input: PromptInput) -> Dict[str, List[str]]:
+    """Fiches du contexte structuré, par catégorie."""
+    return {
+        category.type: [item.name for item in category.items]
+        for section in prompt_input.structured_context.sections
+        for category in section.categories or []
+    }
+
+
+EXPECTED = {
+    "characters": [NPC, PC],
+    "species": ["Corail"],
+    "communities": ["Guilde des Prêteurs"],
+    "locations": ["Port-Gris", "Côte des Brisants"],
+    "flags": ["Flag_003"],
+    "game_systems": ["Réputation"],
+}
+
+
+@pytest.mark.parametrize("path", PROMPT_ROUTES)
+def test_route_sends_the_fiches_of_the_search(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], path: str
+) -> None:
+    """Mêmes fiches, mêmes sections, sans figurant ni nouvelle recherche, dans chaque prompt."""
+    response = client.post(path.replace("{node_id}", "START"), json=PROMPT_ROUTES[path])
+
+    assert response.status_code == 200, response.text[:600]
+    assert prompts, "la route n'a construit aucun prompt"
+    for prompt_input, built in prompts:
+        assert _fiches(prompt_input) == EXPECTED
+        context = _context(built.raw_prompt)
+        assert "quais du Port-Gris" in context and "sel noir" not in context
+        assert "Tenir les dettes" in context and "La réputation change" in context
+
+
+def test_every_construction_renders_the_same_context(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """Graphe, ouverture, son estimation et expansion : le même bloc contexte, au caractère près."""
+    for path in (f"{GRAPH}/generate-node", f"{GRAPH}/expand-tree", f"{DIALOGUES}/estimate-tokens"):
+        assert client.post(path, json=PROMPT_ROUTES[path]).status_code == 200
+
+    assert len({_context(built.raw_prompt) for _, built in prompts}) == 1
+
+
+def test_full_prompt_preview_is_the_next_generation(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """« Voir le prompt complet » montre mot pour mot le contexte de la génération suivante."""
+    preview = client.post(f"{GRAPH}/prompt-preview", json=NODE).json()
+    client.post(f"{GRAPH}/generate-node", json=NODE)
+
+    assert _context(preview["raw_prompt"]) == _context(prompts[-1][1].raw_prompt)
+
+
+def test_preview_names_the_chosen_fiches_and_the_cuts(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """Fiches choisies marquées, nommées et comptées ; fiches coupées par le budget nommées."""
+    body = client.post(f"{GRAPH}/prompt-preview", json=NODE).json()
+    linked = next(section for section in body["sections"] if section["key"] == "linked")
+    rows = {row["name"]: row for row in linked["items"]}
+
+    assert [row["name"] for row in linked["items"] if row.get("chosen")] == [
+        "Guilde des Prêteurs", "Corail", "Flag_003", "Réputation",
+    ]
+    assert rows["Guilde des Prêteurs"]["fiche_id"] == GUILDE and "fiche_id" not in rows[NPC]
+    assert rows["Flag_003"]["category"] == "flags" and rows["Flag_003"]["tokens"] > 0
+    assert rows[NPC]["mode"] == "excerpt", "une fiche imposée part en extrait complété"
+    assert body["abridged_fiches"] == [] and body["removed_fiches"] == []
+
+    big = json.loads(json.dumps(NODE))
+    big["context_selections"]["gdd_search"]["selected_elements"]["communities"].update(
+        {name: chosen(page_id, "full") for name, page_id in ARCHIVES.items()}
+    )
+    tight = client.post(f"{GRAPH}/prompt-preview", json={**big, "max_context_tokens": 10000}).json()
+
+    assert tight["abridged_fiches"] == list(ARCHIVES)
+    linked = next(section for section in tight["sections"] if section["key"] == "linked")
+    assert linked["tokens"] <= 10000
+    assert {NPC, PC, "Port-Gris"} <= {row["name"] for row in linked["items"] if row["tokens"] > 0}
+
+
+def test_preview_without_search_has_no_new_field(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """Une scène sans recherche garde la réponse d'avant."""
+    body = client.post(f"{GRAPH}/prompt-preview", json={**NODE, "context_selections": scene_selections()}).json()
+
+    assert not {"abridged_fiches", "removed_fiches"} & set(body)
+    assert all(not {"chosen", "fiche_id"} & set(row) for section in body["sections"] for row in section["items"])
+
+
+def test_search_router_is_the_only_one_that_searches() -> None:
+    """La recherche facturée n'a qu'une porte."""
+    users = {
+        path.name for path in Path(context_select.__file__).parent.glob("*.py")
+        if "RLMContextSelector" in path.read_text(encoding="utf-8")
+    }
+    assert users == {"context_select.py"}

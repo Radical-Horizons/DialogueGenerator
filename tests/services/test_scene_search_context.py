@@ -1,0 +1,290 @@
+"""Fusion de la recherche d'une scène avec ses fiches (story 15.4), sur un mini-GDD."""
+from __future__ import annotations
+
+import random
+from pathlib import Path
+from typing import Any, Dict, List
+from unittest.mock import MagicMock
+
+import pytest
+
+from api.schemas.dialogue import ContextSelection
+from core.context.context_builder import ContextBuilder
+from models.prompt_structure import PromptStructure
+from services.context_dropping_facts import extract_key_phrases_from_context
+from services.gdd_context_fingerprint import compute_gdd_content_fingerprint
+from services.lore_contradiction_validator import merge_lore_facts_with_context_builder
+from services.prompt_builder import fit_context_to_budget
+from services.context_truncator import get_shared_truncator
+from services.scene_dramatis import SceneDramatis, enrich_context_selections_for_scene, place_scene_selections
+from services.scene_search_context import build_scene_context, merge_scene_search
+from tests.fixtures.mini_gdd import flag_id
+from tests.fixtures.scene_search import (
+    BRUME,
+    COTE,
+    USUAL,
+    build_scene_gdd,
+    chosen,
+    scene_search,
+    scene_selections,
+)
+from tests.fixtures.scripted_selection import HOMONYMS
+
+DRAMATIS = SceneDramatis(player_character_id="Uresaïr", npc_speaker_id="Ambre du Quai")
+
+
+@pytest.fixture
+def builder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ContextBuilder:
+    """Mini-GDD chargé."""
+    monkeypatch.setenv("GDD_DISK_CACHE", "false")
+    return build_scene_gdd(tmp_path / "gdd")
+
+
+def enriched(builder: ContextBuilder, selections: Dict[str, Any]) -> ContextSelection:
+    """Sélection telle que les générations la reçoivent."""
+    return enrich_context_selections_for_scene(
+        place_scene_selections(selections, builder), DRAMATIS,
+        character_catalog=builder.get_characters_names(), rng=random.Random(1), context_builder=builder,
+    )
+
+
+def build(builder: ContextBuilder, selections: Dict[str, Any], **options: Any) -> PromptStructure:
+    """Contexte d'une génération."""
+    return build_scene_context(
+        builder, enriched(builder, selections),
+        **{"scene_instruction": "", "organization_mode": "narrative", "max_tokens": 50000, **options},
+    )
+
+
+def names(structure: PromptStructure) -> Dict[str, List[str]]:
+    """Fiches rendues, par catégorie."""
+    return {
+        category.type: [item.name for item in category.items]
+        for section in structure.sections for category in section.categories or []
+    }
+
+
+def text(structure: PromptStructure) -> str:
+    """Tout le contexte, à plat."""
+    return structure.model_dump_json()
+
+
+def test_search_joins_the_scene_fiches_then_flags_and_rules(builder: ContextBuilder) -> None:
+    """Fiches de l'auteur, puis choisies, puis pages système ; région en extrait, aucun figurant."""
+    structure = build(builder, scene_selections(scene_search()))
+
+    assert names(structure) == {
+        "characters": ["Ambre du Quai", "Uresaïr"],
+        "species": ["Corail"],
+        "communities": ["Guilde des Prêteurs"],
+        "locations": ["Port-Gris", "Côte des Brisants"],
+        "flags": ["Flag_003"],
+        "game_systems": ["Réputation"],
+    }
+    body = text(structure)
+    assert "quais du Port-Gris" in body, "section ajoutée à la fiche imposée"
+    assert "sel noir" not in body, "le reste de la fiche imposée ne part pas"
+
+
+def test_without_search_the_builder_gets_the_same_call_as_before() -> None:
+    """Sans recherche : aucun argument nouveau, aucune lecture de plus."""
+    context_builder = MagicMock()
+    selection = ContextSelection.model_validate(scene_selections())
+
+    result = build_scene_context(
+        context_builder, selection, scene_instruction="s", organization_mode="narrative", max_tokens=9
+    )
+
+    assert result is context_builder.build_context_json_with_previous_dialogue.return_value
+    service_dict = selection.to_service_dict()
+    context_builder.build_context_json_with_previous_dialogue.assert_called_once_with(
+        previous_dialogue_preview=None, selected_elements=service_dict, scene_instruction="s", field_configs=None,
+        organization_mode="narrative", max_tokens=9, include_dialogue_type=True,
+        element_modes=service_dict["_element_modes"],
+    )
+    assert "gdd_search" not in selection.model_dump()
+    assert "gdd_search" not in service_dict
+
+
+def test_extra_character_is_drawn_only_without_search(builder: ContextBuilder) -> None:
+    """Le figurant au hasard disparaît avec une recherche."""
+    assert len(enriched(builder, scene_selections()).characters_excerpt) == 2
+    assert enriched(builder, scene_selections(scene_search())).characters_excerpt == ["Uresaïr"]
+
+
+def test_opening_gets_the_region_only_with_a_search(builder: ContextBuilder) -> None:
+    """L'ouverture n'est pas rangée par son appelant : la recherche suffit à lui donner la région."""
+    def opening(selections: Dict[str, Any]) -> ContextSelection:
+        return enrich_context_selections_for_scene(selections, DRAMATIS, context_builder=builder)
+
+    assert opening(scene_selections()).locations_excerpt == []
+    assert opening(scene_selections(scene_search())).locations_excerpt == ["Côte des Brisants"]
+
+
+def test_imposed_fiche_removed_from_the_scene_is_not_sent(builder: ContextBuilder) -> None:
+    """Brume, imposée au lancement, n'est plus dans la fiche de scène."""
+    search = scene_search()
+    search["selected_elements"]["characters"]["Brume"] = chosen(BRUME, include=USUAL, reason="hint_explicit")
+
+    assert "Brume" not in names(build(builder, scene_selections(search)))["characters"]
+
+
+def test_replaced_place_drops_the_old_one(builder: ContextBuilder) -> None:
+    """L'ancien lieu, imposé, ne part plus ; le nouveau suit les règles d'aujourd'hui."""
+    search = {"selected_elements": {"locations": {
+        "Port-Gris": chosen("10000000-0000-4000-8000-000000000001", include=["Nom"], reason="hint_explicit"),
+    }}}
+    moved = scene_selections(search, locations_full=["Côte des Brisants"])
+    moved["scene_location"] = {"lieu": "Côte des Brisants"}
+
+    structure = build(builder, moved)
+
+    assert names(structure)["locations"] == ["Côte des Brisants"]
+    assert "Trois naufrages" in text(structure)
+
+
+def test_author_rule_wins_over_a_fiche_the_model_chose(builder: ContextBuilder) -> None:
+    """Ajoutée ensuite par l'auteur en COMPLET : une seule fois, entière, malgré le filtre par id."""
+    search = {"selected_elements": {"characters": {"Brume": chosen(BRUME, include=["Nom"])}}}
+    alone = build(builder, scene_selections(search))
+    added = build(builder, scene_selections(search, characters_full=["Ambre du Quai", "Brume"]))
+
+    assert "aucun retard" not in text(alone)
+    assert names(added)["characters"].count("Brume") == 1
+    assert "aucun retard" in text(added)
+
+
+def test_fiche_added_after_the_search_follows_the_usual_rules(builder: ContextBuilder) -> None:
+    """La recherche n'en sait rien : fiche complète."""
+    structure = build(builder, scene_selections(scene_search(), characters_full=["Ambre du Quai", "Brume"]))
+
+    assert "aucun retard" in text(structure)
+
+
+@pytest.mark.parametrize("linked", [False, True], ids=["ajoutee-par-le-serveur", "liee-par-l-auteur"])
+def test_sections_chosen_on_the_region_add_to_its_excerpt(
+    builder: ContextBuilder, monkeypatch: pytest.MonkeyPatch, linked: bool
+) -> None:
+    """Région du lieu : extrait et sections choisies, sauf si l'auteur l'a liée lui-même."""
+    monkeypatch.setattr(
+        "services.scene_search_context.usual_excerpt_fields", lambda *_: ["Nom", "sections.ambiance"]
+    )
+    search = {"selected_elements": {"locations": {"Côte des Brisants": chosen(COTE, include=["sections.histoire"])}}}
+    lists = {"locations_excerpt": ["Côte des Brisants"]} if linked else {}
+
+    merged = merge_scene_search(enriched(builder, scene_selections(search, **lists)), builder)
+
+    filters = merged.section_filters.get("locations", {}).get("Côte des Brisants")
+    assert merged.element_modes["locations"]["Côte des Brisants"] == "excerpt"
+    assert (filters.include if filters else None) == (None if linked else ["Nom", "sections.ambiance", "sections.histoire"])
+    assert merged.chosen == []
+
+
+def test_homonyms_are_told_apart_by_page_id(builder: ContextBuilder) -> None:
+    """Deux « Le Veilleur » choisis : chacun ses sections, chacun son nom."""
+    search = {"selected_elements": {"characters": {
+        HOMONYMS[0]: chosen(HOMONYMS[0], include=["Nom", "sections.secrets"]),
+        HOMONYMS[1]: chosen(HOMONYMS[1], include=["Nom", "sections.biographie"]),
+    }}}
+
+    structure = build(builder, scene_selections(search))
+
+    assert names(structure)["characters"].count("Le Veilleur") == 2
+    assert "Il dort la nuit" in text(structure) and "Il compte les seaux" in text(structure)
+    assert "Il compte les navires" not in text(structure)
+
+
+def test_fiche_gone_from_the_gdd_is_skipped(builder: ContextBuilder) -> None:
+    """Fiche et flag retirés du GDD depuis la recherche : omis, sans erreur."""
+    gone = "90000000-0000-4000-8000-000000000009"
+    search = {"selected_elements": {"items": {"Lame": chosen(gone)}, "flags": {"Perdu": chosen(gone, "full")}}}
+
+    assert set(names(build(builder, scene_selections(search)))) == {"characters", "locations"}
+
+
+def test_dialogue_of_another_generation_is_left_out(builder: ContextBuilder) -> None:
+    """Le ``ContextBuilder`` partagé garde un dialogue : absent, sauf si la requête apporte le sien."""
+    builder.set_previous_dialogue_context("Dialogue d'une autre scène.")
+
+    assert "autre scène" in text(build(builder, scene_selections()))
+    assert "autre scène" not in text(build(builder, scene_selections(scene_search())))
+    own = build(builder, scene_selections(scene_search()), previous_dialogue_preview="Mon dialogue.")
+    assert "Mon dialogue." in text(own)
+
+
+def test_tight_budget_serves_the_cast_first_and_names_the_cuts(builder: ContextBuilder) -> None:
+    """Plafond tenu ; PNJ, PJ et lieux d'abord ; toute fiche coupée est nommée."""
+    search = scene_search()
+    search["selected_elements"]["characters"]["Ambre du Quai"]["section_filters"] = None
+    search["selected_elements"]["characters"]["Ambre du Quai"]["mode"] = "full"
+    structure = build(builder, scene_selections(search))
+
+    cuts = fit_context_to_budget(
+        structure, 400, npc_speaker_id="Ambre du Quai", player_character_id="Uresaïr"
+    )
+
+    serialized = builder.serialize_context_to_text(cuts.context)
+    assert get_shared_truncator().count_tokens(serialized) <= 400
+    kept = names(cuts.context)
+    assert {"Ambre du Quai", "Uresaïr"} <= set(kept["characters"]) and "Port-Gris" in kept["locations"]
+    sent = {name for group in kept.values() for name in group}
+    everything = {name for group in names(structure).values() for name in group}
+    assert "Ambre du Quai" in cuts.abridged
+    assert everything - sent <= set(cuts.removed)
+    assert cuts.removed, "le flag et les fiches choisies cèdent la place"
+
+
+def test_lore_check_reads_the_fiches_of_the_generation(
+    builder: ContextBuilder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Avec une recherche, mêmes fiches que la génération ; sans, l'ancien appel."""
+    built: List[PromptStructure] = []
+    real = builder.build_context_json
+
+    def spy(**kwargs: Any) -> PromptStructure:
+        built.append(real(**kwargs))
+        return built[-1]
+
+    monkeypatch.setattr(builder, "build_context_json", spy)
+    merge_lore_facts_with_context_builder([], scene_selections(scene_search()), "", builder)
+    merge_lore_facts_with_context_builder([], scene_selections(), "", builder)
+
+    assert names(built[0])["communities"] == ["Guilde des Prêteurs"]
+    assert set(names(built[1])) == {"characters_full", "characters_excerpt", "locations_full"}
+
+
+def test_dropped_context_check_counts_the_chosen_fiches() -> None:
+    """« Contexte non repris » : fiches choisies comptées, ni imposées ni pages système."""
+    phrases = extract_key_phrases_from_context({"gdd_search": scene_search()})
+
+    assert {phrase.label for phrase in phrases} == {"Guilde des Prêteurs", "Corail"}
+
+
+def test_content_fingerprint_ignores_the_search(builder: ContextBuilder) -> None:
+    """L'alerte « fiche modifiée depuis » reste à la story 15.6."""
+    assert compute_gdd_content_fingerprint(builder, scene_selections(scene_search())) == (
+        compute_gdd_content_fingerprint(builder, scene_selections())
+    )
+
+
+def test_region_chosen_whole_still_goes_as_an_excerpt(builder: ContextBuilder) -> None:
+    """Région choisie en entier par le modèle : la scène n'en reçoit que l'extrait."""
+    search = {"selected_elements": {"locations": {"Côte des Brisants": chosen(COTE, "full")}}}
+
+    merged = merge_scene_search(enriched(builder, scene_selections(search)), builder)
+
+    assert merged.element_modes["locations"]["Côte des Brisants"] == "excerpt"
+    assert "Côte des Brisants" not in merged.section_filters.get("locations", {})
+
+
+def test_chosen_system_pages_carry_their_name_and_vanish_with_their_page(builder: ContextBuilder) -> None:
+    """Flag homonyme, rangé sous son id : l'aperçu a son nom ; page retirée du GDD : plus comptée."""
+    gone = "90000000-0000-4000-8000-000000000009"
+    search = {"selected_elements": {"flags": {
+        flag_id(3): chosen(flag_id(3), "full"), "Perdu": chosen(gone, "full"),
+    }}}
+
+    merged = merge_scene_search(enriched(builder, scene_selections(search)), builder)
+
+    assert [(fiche.name, fiche.id) for fiche in merged.chosen] == [("Flag_003", flag_id(3))]
+    assert list(merged.system_elements["flags"]) == [flag_id(3)]

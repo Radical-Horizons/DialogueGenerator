@@ -1,0 +1,196 @@
+/**
+ * Story 15.4 : chercher les fiches utiles à la scène depuis le tiroir Contexte. La réponse de la
+ * recherche est donnée par le test (aucun appel LLM) ; fiche de scène, aperçu du prompt, export et
+ * GDD sont ceux du vrai serveur.
+ */
+import { test, expect, type APIRequestContext, type Page, type Route } from '@playwright/test'
+import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { E2E_MS } from './timeouts'
+
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
+const CAPTURES_DIR = process.env.E2E_CAPTURES_DIR
+const PROOF = 'Le passage cité par la recherche e2e'
+
+const sceneDoc = (title: string) => ({
+  schemaVersion: '1.2.0',
+  title,
+  scene: {
+    npcs: [{ name: 'Forgeron e2e', entryId: null }],
+    pc: { name: 'Uresaïr', entryId: null },
+    place: null,
+    brief: 'Une rencontre au bord de la route.',
+    linkedEntries: [],
+  },
+  nodes: [
+    {
+      id: 'START',
+      speaker: 'Forgeron e2e',
+      line: 'Bonjour, voyageuse.',
+      choices: [{ text: 'Bonjour.', targetNode: 'END' }],
+    },
+  ],
+})
+
+interface Species {
+  name: string
+  id: string
+}
+
+/** Première espèce du GDD qui a une page Notion. */
+async function anySpecies(request: APIRequestContext): Promise<Species> {
+  const res = await request.get(`${API_BASE}/api/v1/context/species`)
+  const { species } = (await res.json()) as { species: Array<{ name: string; data?: Record<string, unknown> }> }
+  const found = species.find((entry) => typeof entry.data?.notion_page_id === 'string')
+  if (!found) throw new Error('Aucune espèce au GDD du serveur e2e')
+  return { name: found.name, id: found.data?.notion_page_id as string }
+}
+
+const answer = ({ name, id }: Species) => ({
+  selected_elements: {
+    species: {
+      [name]: {
+        id,
+        mode: 'full',
+        section_filters: null,
+        justification: { reason: 'mentioned_explicitly', proof: PROOF, search_trace: [] },
+        sections: [],
+        sections_chosen: false,
+      },
+    },
+  },
+  trace: { fallback_reason: null },
+  cost_eur: 0.012,
+})
+
+/** Navigation interne : la page n'est pas rechargée, la recherche continue. */
+async function navigate(page: Page, href: string) {
+  await page.evaluate((url) => {
+    window.history.pushState({}, '', url)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, href)
+}
+
+async function openDrawer(page: Page) {
+  const context = page.getByTestId('scene-context-count')
+  await expect(context).toBeVisible({ timeout: E2E_MS.graphLoad })
+  await context.click()
+  const drawer = page.getByRole('dialog', { name: 'Contexte de génération' })
+  await expect(drawer).toBeVisible()
+  return drawer
+}
+
+test.describe('Recherche de fiches (story 15.4)', () => {
+  let id = ''
+  let otherId = ''
+
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    id = uniqueE2EDocumentId('e2e-context-search', testInfo)
+    otherId = `${id}-autre`
+    await seedDocumentWithRetry(request, API_BASE, id, sceneDoc('Recherche e2e'))
+    await seedDocumentWithRetry(request, API_BASE, otherId, sceneDoc('Autre scène e2e'))
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  test.afterEach(async ({ request }) => {
+    for (const documentId of [id, otherId]) {
+      await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(documentId)}`)
+    }
+  })
+
+  const savedScene = async (request: APIRequestContext, documentId: string) => {
+    const res = await request.get(`${API_BASE}/api/v1/documents/${encodeURIComponent(documentId)}`)
+    return ((await res.json()) as { document: { scene?: Record<string, unknown> } }).document.scene
+  }
+
+  test('chercher, lire la raison, voir le prompt, recharger, effacer', async ({ page, request }) => {
+    const species = await anySpecies(request)
+    await page.route('**/api/v1/context/select-context', (route) => route.fulfill({ json: answer(species) }))
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}`)
+    const count = page.getByTestId('scene-context-count')
+    const drawer = await openDrawer(page)
+    const before = await count.textContent()
+    const search = drawer.getByRole('region', { name: 'Recherche dans le GDD' })
+    await expect(search.getByTestId('context-search-cost')).toHaveText(/^AU PLUS 0,\d\d €$/)
+
+    const sent = page.waitForRequest('**/api/v1/context/select-context')
+    const preview = page.waitForResponse(
+      (response) =>
+        response.url().includes('/graph/prompt-preview') && Boolean(response.request().postData()?.includes('gdd_search')),
+      { timeout: E2E_MS.graphLoad },
+    )
+    await search.getByRole('button', { name: 'Chercher les fiches utiles' }).click()
+    const body = (await sent).postDataJSON() as { user_instructions: string; hints: unknown; max_tokens_target: number }
+    expect(body.user_instructions).toContain('Une rencontre au bord de la route.')
+    expect(body.hints).toEqual({ characters: ['Forgeron e2e', 'Uresaïr'] })
+    expect(body.max_tokens_target).toBe(15000)
+
+    await expect(search).toContainText('1 fiche choisie.')
+    await expect(drawer.getByText('CHOISIES PAR LA RECHERCHE · 1')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(count).not.toHaveText(before ?? '')
+    await drawer.getByRole('button', { name: 'Espèce · Citée dans le brief' }).click()
+    await expect(drawer.getByTestId('context-search-reason-panel')).toContainText(PROOF)
+    await expect(drawer.getByRole('button', { name: 'OPTIMISER' })).toBeDisabled()
+    if (CAPTURES_DIR) await drawer.screenshot({ path: `${CAPTURES_DIR}/recherche.png` })
+
+    await drawer.getByRole('button', { name: 'Voir le prompt complet' }).click()
+    await expect(page.getByTestId('context-prompt-modal')).toContainText('SPECIES')
+    expect(((await (await preview).json()) as { raw_prompt: string }).raw_prompt).toContain(species.name)
+    await page.keyboard.press('Escape')
+
+    await expect.poll(() => savedScene(request, id), { timeout: E2E_MS.graphLoad }).toHaveProperty('gddSearch')
+    const exported = await request.get(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/preview-export`)
+    expect(exported.ok()).toBe(true)
+    expect(await exported.text()).not.toMatch(/gddSearch|gdd_search|select/i)
+
+    await page.reload()
+    const reopened = await openDrawer(page)
+    await expect(reopened.getByTestId('context-search-status')).toHaveText(/^\d\d:\d\d · 0,01 €$/)
+    await expect(reopened.getByText('CHOISIES PAR LA RECHERCHE · 1')).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+    await reopened.getByRole('button', { name: 'Effacer la recherche' }).click()
+    await expect(reopened.getByText('CHOISIES PAR LA RECHERCHE · 1')).toHaveCount(0, { timeout: E2E_MS.graphLoad })
+    await expect(count).toHaveText(before ?? '')
+    await expect.poll(() => savedScene(request, id), { timeout: E2E_MS.graphLoad }).not.toHaveProperty('gddSearch')
+  })
+
+  test('autre scène ouverte pendant la recherche : intacte, le résultat est posé au retour', async ({ page, request }) => {
+    const species = await anySpecies(request)
+    let held: Route | null = null
+    await page.route('**/api/v1/context/select-context', (route) => {
+      held = route
+    })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}`)
+    const drawer = await openDrawer(page)
+    await drawer.getByRole('button', { name: 'Chercher les fiches utiles' }).click()
+    await expect(drawer.getByText('Recherche en cours…')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await navigate(page, `/scene?scene=${encodeURIComponent(otherId)}`)
+    await expect(page.getByText('Autre scène e2e').first()).toBeVisible({ timeout: E2E_MS.documentLoad })
+    await expect.poll(() => held).not.toBeNull()
+    await (held as unknown as Route).fulfill({ json: answer(species) })
+    const other = await openDrawer(page)
+    await expect(other.getByRole('button', { name: 'Chercher les fiches utiles' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await navigate(page, `/scene?scene=${encodeURIComponent(id)}`)
+    await expect.poll(() => savedScene(request, id), { timeout: E2E_MS.documentLoad }).toHaveProperty('gddSearch')
+    expect(await savedScene(request, otherId)).not.toHaveProperty('gddSearch')
+    await expect((await openDrawer(page)).getByText('1 fiche choisie.', { exact: false })).toBeVisible()
+  })
+
+  test('interrompre : le serveur est prévenu, la scène ne change pas', async ({ page, request }) => {
+    await page.route('**/api/v1/context/select-context', () => undefined)
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}`)
+    const drawer = await openDrawer(page)
+    const sent = page.waitForRequest('**/api/v1/context/select-context')
+    await drawer.getByRole('button', { name: 'Chercher les fiches utiles' }).click()
+    const { search_id: searchId } = (await sent).postDataJSON() as { search_id: string }
+
+    const cancelled = page.waitForResponse(`**/api/v1/context/select-context/${searchId}/cancel`)
+    await drawer.getByRole('button', { name: 'Interrompre' }).click()
+    expect((await cancelled).status()).toBe(204)
+    await expect(drawer.getByRole('button', { name: 'Chercher les fiches utiles' })).toBeVisible()
+    expect(await savedScene(request, id)).not.toHaveProperty('gddSearch')
+  })
+})

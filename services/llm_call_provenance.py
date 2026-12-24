@@ -22,6 +22,7 @@ from typing import Dict, Iterable, Iterator, List, Optional, Sequence
 logger = logging.getLogger(__name__)
 
 _call_sink: ContextVar[Optional[List[str]]] = ContextVar("llm_call_sink", default=None)
+_cost_sink: ContextVar[Optional[List[float]]] = ContextVar("llm_cost_sink", default=None)
 _node_provenance: ContextVar[Optional[Dict[str, str]]] = ContextVar(
     "llm_node_provenance", default=None
 )
@@ -51,6 +52,28 @@ def report_llm_call(call_id: str) -> None:
     sink = _call_sink.get()
     if sink is not None and call_id:
         sink.append(call_id)
+
+
+@contextmanager
+def capture_llm_cost() -> Iterator[List[float]]:
+    """Capture le coût, en dollars, de chaque appel facturé de la tâche courante, échecs compris.
+
+    Yields:
+        Liste remplie, dans l'ordre, par :func:`report_llm_cost`.
+    """
+    costs: List[float] = []
+    token = _cost_sink.set(costs)
+    try:
+        yield costs
+    finally:
+        _cost_sink.reset(token)
+
+
+def report_llm_cost(cost_usd: float) -> None:
+    """Signale le coût d'un appel, réussi ou non, à la capture en cours (no-op hors capture)."""
+    sink = _cost_sink.get()
+    if sink is not None:
+        sink.append(cost_usd)
 
 
 @contextmanager

@@ -6,7 +6,7 @@ tiktoken>=0.4
 regex>=2022.1.18  # délai maximal des motifs (services/gdd_tools_provider.py)
 pytest>=7.0
 pytest-asyncio>=0.24.0  # requis pour asyncio_default_fixture_loop_scope (pytest.ini) ; versions <0.24 → erreur CLI pytest
-pydantic>=2.0 # Ajout pour les modèles de données et la validation de schéma 
+pydantic>=2.12 # Ajout pour les modèles de données et la validation de schéma 
 pytest-cov>=2.12 # Ajout pour la couverture de tests 
 pytest-mock>=3.6 # Ajout pour la fixture 'mocker'
 # API REST FastAPI — pin aligné CI/dev (FastAPI 0.138 casse prometheus + TestClient sur _IncludedRouter)

@@ -1,0 +1,99 @@
+"""Fiches choisies par la recherche dans le GDD (epic 15).
+
+À part de ``context.py``, qui importe ``ContextSelection`` : la sélection d'une génération porte ces
+fiches et ne peut donc pas les y prendre.
+"""
+from typing import Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+SelectionMode = Literal["full", "excerpt"]
+SelectionReason = Literal[
+    "hint_explicit", "mentioned_explicitly", "related_to_selection", "deduction", "system_rule"
+]
+
+
+class SectionFilters(BaseModel):
+    """Champs gardés ou retirés d'une fiche, vérifiés sur elle.
+
+    Les deux listes vides valent l'absence de filtre. ``Nom`` est toujours gardé ; si aucun champ
+    d'``include`` n'a de contenu, les champs du mode reprennent leur place.
+
+    Attributes:
+        include: Chemins à garder (``sections.<slug>``, ``values.<champ>``), à la place des champs
+            du mode ; vide = champs habituels du mode (toute la fiche en ``full``, l'extrait
+            standard en ``excerpt``).
+        exclude: Chemins à retirer, même s'ils sont dans ``include``.
+        reason: Pourquoi ces champs.
+    """
+
+    include: List[str] = Field(default_factory=list, description="Chemins à garder ; vide = champs habituels du mode")
+    exclude: List[str] = Field(default_factory=list, description="Chemins à retirer")
+    reason: Optional[str] = Field(None, description="Pourquoi ces champs")
+
+
+class SelectionJustification(BaseModel):
+    """Pourquoi une fiche est sélectionnée.
+
+    Attributes:
+        reason: Raison, en code.
+        proof: Passage de la consigne ou du GDD qui l'appuie.
+        search_trace: Outils qui ont cité la fiche, dans l'ordre.
+    """
+
+    reason: SelectionReason = Field(..., description="Raison, en code")
+    proof: Optional[str] = Field(None, description="Passage de la consigne ou du GDD qui l'appuie")
+    search_trace: List[str] = Field(default_factory=list, description="Outils qui ont cité la fiche")
+
+
+class SelectedSection(BaseModel):
+    """Section envoyée d'une fiche, telle que l'écran la nomme.
+
+    Attributes:
+        path: Chemin du champ (``sections.<slug>``, ``values.<champ>``).
+        title: Titre lisible.
+        added: Vrai si elle est hors des champs habituels de l'extrait : le modèle l'a ajoutée.
+    """
+
+    path: str = Field(..., description="Chemin du champ")
+    title: str = Field(..., description="Titre lisible")
+    added: bool = Field(False, description="Ajoutée par le modèle aux champs habituels")
+
+
+class SelectedElement(BaseModel):
+    """Une fiche sélectionnée.
+
+    Attributes:
+        id: Id Notion de la fiche.
+        mode: Fiche entière ou extrait.
+        section_filters: Champs retenus ; ``None`` = règles habituelles du mode.
+        justification: Raison et preuve.
+        sections: Sections envoyées, pour l'affichage seulement ; vide = toute la fiche.
+        sections_chosen: Vrai si le modèle a choisi des sections ; faux = champs habituels du mode.
+    """
+
+    id: str = Field(..., description="Id Notion de la fiche")
+    mode: SelectionMode = Field(..., description="Fiche entière (full) ou extrait (excerpt)")
+    section_filters: Optional[SectionFilters] = Field(None, description="Champs retenus")
+    justification: SelectionJustification = Field(..., description="Raison et preuve")
+    sections: List[SelectedSection] = Field(
+        default_factory=list, description="Sections envoyées, pour l'affichage ; vide = toute la fiche"
+    )
+    sections_chosen: bool = Field(False, description="Le modèle a choisi des sections, pour l'affichage")
+
+
+SelectedElements = Dict[str, Dict[str, SelectedElement]]
+"""Type de fiche → nom (ou id si homonyme du même type) → fiche sélectionnée."""
+
+
+class GddSearch(BaseModel):
+    """Recherche gardée par une scène, jointe à chaque génération.
+
+    Attributes:
+        selected_elements: Fiches choisies ; ``hint_explicit`` désigne une fiche imposée au lancement.
+        added_region: Région que le serveur a ajoutée pour situer le lieu. Elle n'est pas un choix de
+            l'auteur : les sections que le modèle y a choisies s'ajoutent à son extrait.
+    """
+
+    selected_elements: SelectedElements = Field(default_factory=dict, description="Fiches par type puis nom")
+    added_region: Optional[str] = Field(None, description="Région ajoutée par le serveur (interne)")

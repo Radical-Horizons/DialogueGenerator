@@ -19,9 +19,12 @@ from constants import ModelNames
 from core.llm.llm_client import DummyLLMClient
 from core.llm.tool_calling import ToolTurnUsage
 from services import gdd_tools_provider
+from services.context_search_stops import ContextSearchStops
+from services.document_persistence_service import DialogueAccessDeniedError
+from services.llm_call_provenance import report_llm_cost
 from services.llm_pricing_service import LLMPricingService
 from services.rlm_context_selector import RLMContextSelector
-from tests.fixtures.mini_gdd import AMBRE, REPUTATION, flag_id
+from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION, flag_id
 from tests.fixtures.scripted_selection import (
     HOMONYMS,
     ScriptedClient,
@@ -94,7 +97,7 @@ def test_success_returns_selection_context_and_trace(client: TestClient, api: Si
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert set(body) == {"selected_elements", "context", "trace"}
+    assert set(body) == {"selected_elements", "context", "trace", "cost_eur"}
     assert body["selected_elements"]["characters"]["Ambre du Quai"]["id"] == AMBRE
     assert sorted(rendered(body, "characters")) == ["Ambre du Quai", "Le Veilleur", "Le Veilleur"]
     assert rendered(body, "flags") == ["Flag_double"] and rendered(body, "game_systems") == ["Réputation"]
@@ -154,6 +157,130 @@ def test_budget_is_checked_at_the_selection_model_price(client: TestClient, api:
     assert URL not in GENERATION_ENDPOINTS
 
 
+def test_estimate_gives_the_ceiling_in_euros(client: TestClient, api: SimpleNamespace) -> None:
+    """Coût au plus, converti par le serveur, sans tour."""
+    model = api.play([submit()])
+
+    response = client.get(f"{URL}/estimate")
+
+    assert response.json() == {"max_cost_eur": pytest.approx(0.042 * 0.92, abs=1e-6)}
+    assert model.requests == []
+
+
+def _spending(steps: Sequence[Step], cost_usd: float) -> ClosingClient:
+    """Modèle joué dont chaque tour inscrit une dépense."""
+    model = ClosingClient(steps)
+    turn = model.run_tool_turn
+
+    async def billed(**options: Any) -> Any:
+        """Tour facturé, réussi ou non."""
+        try:
+            return await turn(**options)
+        finally:
+            report_llm_cost(cost_usd)
+
+    model.run_tool_turn = billed  # type: ignore[method-assign]
+    return model
+
+
+@pytest.mark.parametrize(
+    ("steps", "turns"),
+    [([[("count", {})], submit()], 2), ([[("count", {})], RuntimeError("panne")], 2)],
+    ids=["reussie", "en-echec"],
+)
+def test_real_cost_covers_every_turn(
+    client: TestClient, api: SimpleNamespace, steps: Sequence[Step], turns: int
+) -> None:
+    """Dépense réelle en euros, tours en échec compris."""
+    api.client = _spending(steps, 0.01)
+
+    body = client.post(URL, json={"user_instructions": "Une scène"}).json()
+
+    assert body["cost_eur"] == pytest.approx(turns * 0.01 * 0.92)
+
+
+def test_stop_during_a_turn_lets_it_finish_and_starts_no_other(
+    client: TestClient, api: SimpleNamespace
+) -> None:
+    """Interrompre : le tour en vol est compté, aucun ne le suit ; un arrêt ne sert qu'une fois."""
+    model = _spending([[("count", {})], submit(element(AMBRE))], 0.01)
+    billed = model.run_tool_turn
+
+    async def stopped_meanwhile(**options: Any) -> Any:
+        """L'auteur clique Interrompre pendant ce tour."""
+        assert client.post(f"{URL}/recherche-1/cancel").status_code == 204
+        return await billed(**options)
+
+    model.run_tool_turn = stopped_meanwhile  # type: ignore[method-assign]
+    api.client = model
+
+    body = client.post(URL, json={"user_instructions": "Une scène", "search_id": "recherche-1"}).json()
+
+    assert body["trace"]["fallback_reason"] == "cancelled" and body["trace"]["turns"] == 1
+    assert body["selected_elements"] == {} and body["cost_eur"] == pytest.approx(0.0092)
+
+    api.play([submit(element(AMBRE))])
+    again = client.post(URL, json={"user_instructions": "Une scène", "search_id": "recherche-1"}).json()
+    assert again["trace"]["fallback_reason"] is None
+
+
+def test_stop_received_before_the_search_prevents_any_turn(client: TestClient, api: SimpleNamespace) -> None:
+    """Les deux requêtes partent de deux connexions : l'arrêt peut arriver le premier."""
+    model = api.play([submit(element(AMBRE))])
+    client.post(f"{URL}/recherche-2/cancel")
+
+    body = client.post(URL, json={"user_instructions": "Une scène", "search_id": "recherche-2"}).json()
+
+    assert body["trace"]["fallback_reason"] == "cancelled"
+    assert model.requests == [] and body["cost_eur"] == 0
+
+
+def test_stop_belongs_to_its_author() -> None:
+    """Un auteur n'arrête pas la recherche d'un autre."""
+    stops = ContextSearchStops()
+    stops.stop("alice", "s")
+
+    assert stops.is_stopped("alice", "s") and not stops.is_stopped("bob", "s")
+    stops.forget("alice", "s")
+    assert not stops.is_stopped("alice", "s")
+
+
+def test_sections_are_named_and_additions_told_apart(client: TestClient, api: SimpleNamespace) -> None:
+    """Fiche imposée : sections habituelles puis ajoutées ; choisie : les siennes ; entière : aucune."""
+    api.play([submit(
+        element(AMBRE, include_sections=["sections.biographie"]),
+        element(GUILDE, mode="excerpt", include_sections=["sections.but"]),
+        element(flag_id(1)),
+    )])
+
+    body = client.post(URL, json={"user_instructions": "Une scène", "hints": AMBRE_HINT}).json()
+
+    chosen = body["selected_elements"]
+    ambre = chosen["characters"]["Ambre du Quai"]["sections"]
+    assert [section for section in ambre if section["added"]] == [
+        {"path": "sections.biographie", "title": "Biographie", "added": True}
+    ]
+    assert ambre[-1]["added"] and "Occupation" in [section["title"] for section in ambre]
+    assert chosen["communities"]["Guilde des Prêteurs"]["sections"] == [
+        {"path": "sections.but", "title": "But", "added": True}
+    ]
+    assert [chosen["characters"]["Ambre du Quai"]["sections_chosen"],
+            chosen["communities"]["Guilde des Prêteurs"]["sections_chosen"]] == [True, True]
+    assert [flag["sections"] for flag in chosen["flags"].values()] == [[]]
+
+
+def test_plain_excerpts_are_not_marked_as_chosen_sections(client: TestClient, api: SimpleNamespace) -> None:
+    """Extrait habituel, imposé ou choisi : le modèle n'a pris aucune section, la ligne dira EXTRAIT."""
+    api.play([submit(element(GUILDE, mode="excerpt"))])
+
+    chosen = client.post(
+        URL, json={"user_instructions": "Une scène", "hints": AMBRE_HINT}
+    ).json()["selected_elements"]
+
+    for fiche in (chosen["characters"]["Ambre du Quai"], chosen["communities"]["Guilde des Prêteurs"]):
+        assert not fiche["sections_chosen"] and not any(section["added"] for section in fiche["sections"])
+
+
 def test_guest_and_anonymous_are_refused(
     client: TestClient, api: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -164,7 +291,27 @@ def test_guest_and_anonymous_are_refused(
 
     app.dependency_overrides[get_current_user] = lambda: {"id": "guest-1", "username": "invite", "role": "guest"}
     assert client.post(URL, json={"user_instructions": "Une scène"}).status_code == 403
+    assert client.get(f"{URL}/estimate").status_code == 403
+    assert client.post(f"{URL}/x/cancel").status_code == 403
     assert model.requests == []
+
+
+def test_reader_of_the_scene_is_refused_before_any_turn(client: TestClient, api: SimpleNamespace) -> None:
+    """Scène ouverte en lecture seule : 403, ni contrôle du budget ni tour."""
+    model = api.play([submit()])
+    persistence = MagicMock()
+    persistence.is_registered.return_value = True
+    persistence.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
+    app.dependency_overrides[dependencies.get_document_persistence_service] = lambda: persistence
+    try:
+        response = client.post(URL, json={"user_instructions": "Une scène", "dialogue_id": "scene-lue"})
+    finally:
+        app.dependency_overrides.pop(dependencies.get_document_persistence_service)
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "dialogue_access_denied"
+    assert model.requests == []
+    api.budget.check_budget.assert_not_called()
 
 
 @pytest.mark.parametrize("payload", [{}, {"user_instructions": ""}, {"user_instructions": "  \n"}])

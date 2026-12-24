@@ -50,6 +50,12 @@ La touche L bascule la lentille TEXTE · TECHNIQUE : la vue technique montre les
 
 En bas de la scène, la barre d'état dit si tout est enregistré (« ENREGISTRÉ · 11:24 »), compte les problèmes, ouvre le tiroir Contexte, indique le modèle, les suites à écrire, le lot en cours, le nombre de mots et le temps de lecture. « ? RACCOURCIS » ouvre l'aide clavier ; la touche ? aussi, hors d'un champ.
 
+## Chercher les fiches utiles
+
+Dans le tiroir Contexte, « Chercher les fiches utiles » fait lire la fiche de scène à un modèle économique : il choisit dans le GDD les fiches, sections, flags et règles du jeu utiles à la scène. Le coût au plus est écrit à côté du bouton, et rien ne part sans ce clic. La recherche dure environ 20 secondes ; vous pouvez fermer le tiroir et continuer à écrire, ou l'interrompre.
+
+Les fiches choisies s'ajoutent à la suite des vôtres, chacune avec sa raison ; un clic sur la raison montre le passage cité et les sections envoyées. Toutes les générations de la scène s'en servent ensuite. « Refaire la recherche » remplace le résultat, « Effacer » rend le contexte d'avant.
+
 ## Annuler et rétablir
 
 CTRL+Z annule, même dans un champ de la scène ; CTRL+Y ou CTRL+MAJ+Z rétablit. Les frappes d'une même rafale forment une seule étape. Supprimer une réponse affiche un message « Annuler » quelques secondes.

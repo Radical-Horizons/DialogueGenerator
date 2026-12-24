@@ -16,9 +16,11 @@ import {
   composeSceneInstructions,
   GRAPH_DEFAULT_REPLY_INSTRUCTION,
   sceneRefFor,
+  speakerKey,
   type MentionCategory,
   type SceneGeneration,
 } from '../../../utils/sceneSheet'
+import { chosenInSelection } from '../../../utils/sceneSearch'
 import type { SuggestionEntityType, SuggestionItem } from '../../../types/api'
 import type { ContextSuggestionsSource } from '../../context/ContextSuggestionsPanel'
 import type { ContextOptimizeSource } from '../../context/ContextOptimizeModal'
@@ -98,9 +100,18 @@ export function useSceneSuggestionsSource(generation: Generation, enabled: boole
     }
   }, [key])
 
+  const chosen = useMemo(
+    () => new Set(chosenInSelection(generation.contextSelections).map((fiche) => `${fiche.type}:${speakerKey(fiche.name)}`)),
+    [generation.contextSelections],
+  )
   const suggestions = useMemo(
-    () => fetched.filter((item) => !ignored.includes(`${item.type}:${item.name}`)),
-    [fetched, ignored],
+    () =>
+      fetched.filter(
+        (item) =>
+          !ignored.includes(`${item.type}:${item.name}`) &&
+          !chosen.has(`${CATEGORY_OF[item.type]}:${speakerKey(item.name)}`),
+      ),
+    [fetched, ignored, chosen],
   )
   const ignoreAll = useCallback((type: SuggestionEntityType, names: string[]) => {
     setIgnored((list) => [...list, ...names.map((name) => `${type}:${name}`)])

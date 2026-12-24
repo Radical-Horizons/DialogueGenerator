@@ -23,6 +23,9 @@ vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue
 vi.mock('../../../api/context', () => ({
   getSuggestions: vi.fn(),
   optimizeContextSelection: vi.fn(),
+  selectContext: vi.fn(),
+  estimateSelectContext: vi.fn().mockResolvedValue({ max_cost_eur: 0.039 }),
+  cancelSelectContext: vi.fn().mockResolvedValue(undefined),
   listRules: vi.fn().mockResolvedValue({ rules: [] }),
 }))
 vi.mock('../../../api/llmUsage', () => ({
@@ -209,7 +212,8 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     const labels = within(drawer)
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label'))
-    expect(labels.slice(0, 5)).toEqual([
+    expect(labels.slice(0, 6)).toEqual([
+      'Recherche dans le GDD',
       'Fiche de scène',
       'Fiches liées',
       'Chemin parcouru',

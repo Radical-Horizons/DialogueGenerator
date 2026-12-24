@@ -254,7 +254,11 @@ def enrich_context_selections_for_scene(
     rng: Optional[random.Random] = None,
     context_builder: Any = None,
 ) -> Any:
-    """Injecte PJ/PNJ/lieu dans le contexte et ajoute des fiches excerpt aléatoires."""
+    """Injecte PJ/PNJ/lieu dans le contexte et ajoute des fiches excerpt aléatoires.
+
+    Une scène qui porte une recherche (``gdd_search``) reçoit la région de son lieu dans toutes les
+    générations, ouverture comprise, et jamais de fiche tirée au hasard.
+    """
     from api.schemas.dialogue import ContextSelection
 
     rng = rng or random.Random()
@@ -264,6 +268,9 @@ def enrich_context_selections_for_scene(
         data = ContextSelection.model_validate(context)
     else:
         raise TypeError("context doit être ContextSelection ou dict")
+    if data.gdd_search is not None:
+        random_excerpt_count = 0
+        data = ContextSelection.model_validate(place_scene_selections(data.model_dump(), context_builder))
 
     protagonists = {
         "personnage_a": dramatis.player_character_id,
@@ -364,7 +371,10 @@ def _with_region_excerpt(context_selections: Dict[str, Any], region: str) -> Dic
     excerpt = context_selections.get("locations_excerpt") or []
     if region in full or region in excerpt:
         return context_selections
-    return {**context_selections, "locations_excerpt": [*excerpt, region]}
+    placed = {**context_selections, "locations_excerpt": [*excerpt, region]}
+    if isinstance(placed.get("gdd_search"), dict):
+        placed["gdd_search"] = {**placed["gdd_search"], "added_region": region}
+    return placed
 
 
 def place_scene_selections(context_selections: Dict[str, Any], context_builder: Any) -> Dict[str, Any]:

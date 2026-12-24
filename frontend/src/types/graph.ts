@@ -156,6 +156,10 @@ export interface PromptPreviewItem {
   category?: string | null
   mode?: 'full' | 'excerpt' | null
   tag?: string | null
+  /** Fiche ajoutée par la recherche de la scène ; absent sans recherche. */
+  chosen?: boolean
+  /** Id Notion d'une fiche choisie (homonymes). */
+  fiche_id?: string
 }
 
 export type PromptPreviewSectionKey = 'scene' | 'linked' | 'path' | 'author_profile' | 'technical'
@@ -179,6 +183,9 @@ export interface PromptPreviewResponse {
   reasoning_effort?: string | null
   raw_prompt: string
   structured_prompt?: Record<string, unknown> | null
+  /** Fiches coupées par le budget, nommées ; absents sans recherche. */
+  abridged_fiches?: string[]
+  removed_fiches?: string[]
 }
 
 export interface EstimateCostPerNodeBreakdown {

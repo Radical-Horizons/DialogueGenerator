@@ -67,6 +67,14 @@ describe('inventaire des appels de génération', () => {
     expect(readers).toEqual([])
   })
 
+  it('la recherche de la scène se joint à un seul endroit (story 15.4)', () => {
+    const writers = sourceFiles(SRC).filter(
+      (file) => !file.startsWith('types/') && /\bgdd_search\s*(=(?!=)|:)/.test(read(file)),
+    )
+
+    expect(writers).toEqual(['utils/sceneSheet.ts'])
+  })
+
   it('le balayage voit bien les appels connus et les exceptions restent justifiées', () => {
     expect(callers).toEqual(
       expect.arrayContaining([

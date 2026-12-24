@@ -23,8 +23,11 @@ import {
   withSceneContextBudget,
   type SceneContextBudget,
 } from '../../../utils/sceneSheet'
+import { sceneGddSearch } from '../../../utils/sceneSearch'
+import type { PromptPreviewResponse } from '../../../types/graph'
 import type { PromptStructure } from '../../../types/prompt'
 import { StructuredPromptView } from '../../generation/StructuredPromptView'
+import { SceneContextSearch } from './SceneContextSearch'
 import { SceneContextSections, SectionBar } from './SceneContextSections'
 import { SceneContextTools, type ContextToolModal } from './SceneContextTools'
 import { SceneDrawerModal } from './SceneDrawerModal'
@@ -49,7 +52,36 @@ export interface SceneContextDrawerProps {
   inertRootRef?: RefObject<HTMLElement>
 }
 
-function budgetSentence(budget: SceneContextBudget): JSX.Element {
+function namedFiches(names: string[], verb: string): string {
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]
+  return `${names.length} fiche${names.length > 1 ? 's' : ''} ${verb}${names.length > 1 ? 's' : ''}, ${list}`
+}
+
+/** Le serveur seul sait quelle région il ajoute et quelles fiches ont quitté le GDD. */
+function sentChosenCount(data: PromptPreviewResponse): number {
+  return data.sections.flatMap((section) => section.items).filter((item) => item.chosen).length
+}
+
+/** Sous une recherche, le serveur nomme ce que le budget a coupé ; `null` sans recherche. */
+function cutSentence(data: PromptPreviewResponse | null): string | null {
+  if (!data?.abridged_fiches && !data?.removed_fiches) return null
+  const parts: string[] = []
+  if (data.abridged_fiches?.length) parts.push(namedFiches(data.abridged_fiches, 'abrégée'))
+  if (data.removed_fiches?.length) parts.push(namedFiches(data.removed_fiches, 'retirée'))
+  return parts.length > 0 ? `${parts.join(' ; ')}.` : 'tout passe tel quel.'
+}
+
+function budgetSentence(budget: SceneContextBudget, cuts: string | null): JSX.Element {
+  if (cuts !== null) {
+    return (
+      <>
+        <span style={{ fontFamily: redesignFont.mono, fontSize: '10.5px', letterSpacing: '0.06em' }}>
+          {budget === 'auto' ? 'AUTO' : formatTokens(budget)}
+        </span>{' '}
+        : {cuts}
+      </>
+    )
+  }
   if (budget === 'auto') {
     return (
       <>
@@ -102,6 +134,7 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
   })
   const targetLabel = useTargetLabel(preview.targetId, preview.targetIsOpening)
   const budget = sceneContextBudget(sheet)
+  const search = sceneGddSearch(sheet)
 
   const model = useLLMStore((s) => s.model)
   const availableModels = useLLMStore((s) => s.availableModels)
@@ -245,9 +278,15 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
           </div>
           {data && !unavailable && <SectionBar sections={data.sections} />}
           <p data-testid="context-drawer-budget-sentence" style={{ margin: data && !unavailable ? 0 : '9px 0 0', fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>
-            {budgetSentence(budget)}
+            {budgetSentence(budget, search && !unavailable ? cutSentence(data) : null)}
           </p>
-          {data && !unavailable && <SceneContextSections sections={data.sections} sheet={sheet} />}
+          <SceneContextSearch
+            sheet={sheet}
+            search={search}
+            selections={generation.contextSelections}
+            sentCount={data && !unavailable && !preview.loading ? sentChosenCount(data) : null}
+          />
+          {data && !unavailable && <SceneContextSections sections={data.sections} sheet={sheet} search={search} />}
           <SceneContextTools
             generation={generation}
             diagnosticsNodeId={selectedDialogueId}

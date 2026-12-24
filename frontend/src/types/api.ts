@@ -3,6 +3,7 @@
  */
 
 import type { ChoiceEffect } from './choiceEffects'
+import type { GddSearchSelection } from './sceneSearch'
 import type { VisibilityConditionsBlock } from './visibilityConditions'
 
 // WARNING: Types distincts pour éviter les faux amis
@@ -107,6 +108,8 @@ export interface ContextSelection {
   scene_protagonists?: Record<string, unknown>
   scene_location?: Record<string, unknown>
   generation_settings?: Record<string, unknown>
+  /** Recherche gardée par la scène (story 15.4) ; clé absente sans recherche, jamais `null`. */
+  gdd_search?: GddSearchSelection
 }
 
 /**

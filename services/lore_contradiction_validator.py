@@ -24,6 +24,8 @@ if TYPE_CHECKING:
     from core.context.context_builder import ContextBuilder
 
 from services.graph_dialogue_text import build_node_id_to_lore_text, iter_dialogue_like_nodes
+from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
+from services.scene_search_context import build_scene_context
 from services.lore_vague_reference import (
     LoreGddEntityCandidate,
     extract_ambiguity_scope_entities_from_prompt_structure,
@@ -444,20 +446,24 @@ def merge_lore_facts_with_context_builder(
     if context_builder is None or not context_selections:
         return _dedupe_lore_facts(merged), contexts, ambiguity_entities
 
+    with_search = bool(context_selections.get("gdd_search"))
     selected = selections_dict_to_selected_elements(context_selections)
-    if not any(selected.values()):
+    if not with_search and not any(selected.values()):
         return _dedupe_lore_facts(merged), contexts, ambiguity_entities
 
     try:
-        structure = context_builder.build_context_json(
-            selected_elements=selected,
-            scene_instruction=scene_instruction or "",
-            field_configs=None,
-            organization_mode="default",
-            max_tokens=70000,
-            include_dialogue_type=True,
-            element_modes=None,
-        )
+        if with_search:
+            structure = _structure_of_scene_with_search(context_selections, scene_instruction, context_builder)
+        else:
+            structure = context_builder.build_context_json(
+                selected_elements=selected,
+                scene_instruction=scene_instruction or "",
+                field_configs=None,
+                organization_mode="default",
+                max_tokens=70000,
+                include_dialogue_type=True,
+                element_modes=None,
+            )
         extracted = extract_vitality_facts_from_prompt_structure(structure)
         merged.extend(extracted)
         contexts = extract_vitality_contexts_from_prompt_structure(structure)
@@ -470,6 +476,26 @@ def merge_lore_facts_with_context_builder(
         )
 
     return _dedupe_lore_facts(merged), contexts, ambiguity_entities
+
+
+def _structure_of_scene_with_search(
+    context_selections: Dict[str, Any], scene_instruction: str, context_builder: "ContextBuilder"
+) -> PromptStructure:
+    """Contexte d'une scène qui porte une recherche : les mêmes fiches que ses générations."""
+    catalog = context_builder.get_characters_names()
+    selection = enrich_context_selections_for_scene(
+        context_selections,
+        resolve_scene_dramatis(context_selections=context_selections, character_catalog=catalog),
+        character_catalog=catalog,
+        context_builder=context_builder,
+    )
+    return build_scene_context(
+        context_builder,
+        selection,
+        scene_instruction=scene_instruction or "",
+        organization_mode="default",
+        max_tokens=70000,
+    )
 
 
 def _dedupe_lore_facts(facts: Sequence[LoreGddFact]) -> List[LoreGddFact]:

@@ -5,6 +5,7 @@
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { sceneProfileProblem, useSceneProfileStore } from '../../store/sceneProfileStore'
+import { chosenInSelection } from '../../utils/sceneSearch'
 import { speakerKey, type MentionCategory, type SceneGeneration } from '../../utils/sceneSheet'
 import { redesignHairline, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import { monoLabel, rowStyle } from './sceneStyles'
@@ -27,7 +28,17 @@ function sentEntryNames(
       if ((!known || known.has(key)) && !names.has(key)) names.set(key, name)
     }
   }
-  return [...names.values()]
+  return [...names.values(), ...chosenInSelection(selections).map((fiche) => chosenName(fiche, catalogs))]
+}
+
+/** Un homonyme est désigné par son id Notion : son nom se lit au catalogue. */
+function chosenName(
+  { type, name, id }: { type: string; name: string; id: string },
+  catalogs: ReturnType<typeof mentionCatalogs>,
+): string {
+  if (name !== id) return name
+  const entry = catalogs[type as MentionCategory]?.find((item) => item.data?.notion_page_id === id)
+  return entry?.name ?? 'fiche homonyme'
 }
 
 export function SceneContextLine() {

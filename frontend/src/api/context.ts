@@ -35,6 +35,7 @@ import type {
   RulesListResponse,
   DialogueTypeRulesResponse,
 } from '../types/api'
+import type { SelectContextRequest, SelectContextResponse } from '../types/sceneSearch'
 
 export interface ListContextParams {
   page?: number
@@ -300,3 +301,26 @@ export async function optimizeContextSelection(
   return response.data
 }
 
+/**
+ * Fait choisir par le modèle économique les fiches du GDD utiles à une scène (story 15.4).
+ * Appel facturé : seulement sur un geste de l'auteur.
+ */
+export async function selectContext(request: SelectContextRequest): Promise<SelectContextResponse> {
+  const response = await apiClient.post<SelectContextResponse>('/api/v1/context/select-context', request, {
+    timeout: API_TIMEOUTS.CONTEXT_SEARCH,
+  })
+  return response.data
+}
+
+/** Coût au plus d'une recherche, en euros ; aucun appel au modèle. */
+export async function estimateSelectContext(): Promise<{ max_cost_eur: number }> {
+  const response = await apiClient.get<{ max_cost_eur: number }>('/api/v1/context/select-context/estimate')
+  return response.data
+}
+
+/** Arrête une recherche nommée au lancement : plus aucun tour ne part. */
+export async function cancelSelectContext(searchId: string): Promise<void> {
+  await apiClient.post(`/api/v1/context/select-context/${encodeURIComponent(searchId)}/cancel`, null, {
+    timeout: API_TIMEOUTS.CANCEL_JOB,
+  })
+}
