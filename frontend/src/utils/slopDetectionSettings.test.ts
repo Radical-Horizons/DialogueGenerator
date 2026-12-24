@@ -33,6 +33,18 @@ describe('slopDetectionSettings', () => {
     expect(loaded.custom_keywords).toEqual(['foo'])
   })
 
+  it('un ancien réglage avec regex se charge sans elles', () => {
+    localStorage.setItem(
+      SLOP_DETECTION_STORAGE_KEY,
+      JSON.stringify({ include_gpt_isms: false, custom_keywords: ['foo'], custom_regex_patterns: ['(a|a)+$'] })
+    )
+    expect(loadSlopDetectionOptions()).toEqual({
+      ...defaultSlopDetectionOptions(),
+      include_gpt_isms: false,
+      custom_keywords: ['foo'],
+    })
+  })
+
   it('parseKeywordLine découpe virgules et retours ligne', () => {
     expect(parseKeywordLine('a, b\nc')).toEqual(['a', 'b', 'c'])
   })

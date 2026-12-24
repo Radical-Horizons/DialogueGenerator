@@ -8,36 +8,6 @@ from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 from services.ai_slop_default_catalog import DEFAULT_GENERIC_PHRASES, DEFAULT_GPT_ISMS
 
-# Limites anti-abus / mitigation ReDoS (regex utilisateur sur tout le graphe).
-MAX_CUSTOM_REGEX_PATTERN_COUNT: int = 32
-MAX_CUSTOM_REGEX_PATTERN_CHARS: int = 512
-# Plafond d’occurrences par regex et par segment (évite explosion mémoire / CPU côté résultats).
-_MAX_FINDITER_MATCHES_PER_SEGMENT: int = 500
-
-
-def custom_regex_pattern_policy_violation(pattern: str) -> Optional[str]:
-    """Retourne un message d’erreur si le motif dépasse les limites ou semble à risque ReDoS.
-
-    Args:
-        pattern: Motif déjà normalisé (strip), non vide.
-
-    Returns:
-        Message d’erreur lisible, ou ``None`` si accepté.
-    """
-    if len(pattern) > MAX_CUSTOM_REGEX_PATTERN_CHARS:
-        return (
-            f"Regex trop longue (max {MAX_CUSTOM_REGEX_PATTERN_CHARS} caractères) : "
-            f"{pattern[:80]!r}…"
-        )
-    if re.search(r"\([^()]*[*+][^)]*\)[*+?]", pattern):
-        return (
-            "Regex refusée (quantificateurs imbriqués typiques ReDoS, ex. (a+)+, (.*)*) : "
-            f"{pattern[:120]!r}"
-        )
-    if re.search(r"\{\s*\d{4,}", pattern):
-        return f"Regex refusée (limite de répétition {{n}} trop élevée) : {pattern[:120]!r}"
-    return None
-
 
 def _normalize_phrase(text: str) -> str:
     """Normalise pour comparaison de répétitions (casse, espaces)."""
@@ -212,7 +182,6 @@ class AiSlopDetectionOptionsData:
     include_repetitions: bool = True
     include_generic_phrases: bool = True
     custom_keywords: List[str] = field(default_factory=list)
-    custom_regex_patterns: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -284,31 +253,6 @@ class AISlopDetector:
                         if isinstance(tx, str) and tx.strip():
                             out.append(TextSegment(nid, disp, f"choice_{i}", tx.strip()))
         return out
-
-    @classmethod
-    def _compile_custom_regexes(
-        cls, patterns: Sequence[str]
-    ) -> Tuple[List[re.Pattern[str]], Optional[str]]:
-        compiled: List[re.Pattern[str]] = []
-        non_empty = 0
-        for p in patterns:
-            p = str(p).strip()
-            if not p:
-                continue
-            non_empty += 1
-            if non_empty > MAX_CUSTOM_REGEX_PATTERN_COUNT:
-                return (
-                    [],
-                    f"Trop de regex personnalisées (max {MAX_CUSTOM_REGEX_PATTERN_COUNT}).",
-                )
-            policy_err = custom_regex_pattern_policy_violation(p)
-            if policy_err:
-                return [], policy_err
-            try:
-                compiled.append(re.compile(p, re.IGNORECASE))
-            except re.error as exc:
-                return [], f"Regex invalide : {p!r} ({exc})"
-        return compiled, None
 
     @classmethod
     def detect(
@@ -389,13 +333,6 @@ class AISlopDetector:
                         )
                     )
 
-        regexes, regex_err = cls._compile_custom_regexes(opts.custom_regex_patterns)
-        if regex_err:
-            result.message = regex_err
-            result.occurrences.clear()
-            result.repetition_groups.clear()
-            return result
-
         scan_pairs: List[Tuple[str, str, str]] = []
         if opts.include_gpt_isms:
             for sub, sug in DEFAULT_GPT_ISMS:
@@ -437,33 +374,12 @@ class AISlopDetector:
                         )
                         pos = idx + max(1, len(sub))
 
-        if regexes:
-            for seg in segments:
-                for rx in regexes:
-                    match_count = 0
-                    for m in rx.finditer(seg.text):
-                        match_count += 1
-                        if match_count > _MAX_FINDITER_MATCHES_PER_SEGMENT:
-                            break
-                        result.occurrences.append(
-                            SlopOccurrenceInternal(
-                                kind="gpt_ism",
-                                node_id=seg.node_id,
-                                node_display_id=seg.node_display_id,
-                                field=seg.field,
-                                excerpt=seg.text[:400],
-                                matched_span=m.group(0),
-                                suggestion="Réviser le passage correspondant à la regex personnalisée.",
-                            )
-                        )
-
         # Si tout désactivé, message explicite
         if (
             not opts.include_gpt_isms
             and not opts.include_repetitions
             and not opts.include_generic_phrases
             and not opts.custom_keywords
-            and not opts.custom_regex_patterns
         ):
             result.message = "Toutes les familles de détection sont désactivées."
             result.occurrences.clear()

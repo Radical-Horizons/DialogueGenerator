@@ -4,13 +4,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ContextRulesEditor } from './ContextRulesEditor'
+import { CONTEXT_RULES_GUEST_TEXT, ContextRulesEditor } from './ContextRulesEditor'
+import { useAuthStore } from '../../store/authStore'
 import { useContextRulesStore } from '../../store/contextRulesStore'
 import type { ContextRule } from '../../types/api'
 
 vi.mock('../../store/contextRulesStore')
 
 const mockStore = vi.mocked(useContextRulesStore)
+
+function setRole(role: 'writer' | 'guest') {
+  useAuthStore.setState({
+    isAuthenticated: true,
+    user: { id: '1', username: role === 'guest' ? 'invité' : 'marc', role, is_active: true } as never,
+  })
+}
 
 const makeRule = (overrides: Partial<ContextRule> = {}): ContextRule => ({
   id: 'rule-1',
@@ -44,6 +52,45 @@ const makeStoreMock = (rules: ContextRule[]) => ({
 describe('ContextRulesEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setRole('writer')
+  })
+
+  it('invité : les règles se lisent, aucune action ne s’ouvre', async () => {
+    setRole('guest')
+    const user = userEvent.setup()
+    const store = makeStoreMock([
+      makeRule({ id: 'rule-1', name: 'Lieu → Région', priority: 1 }),
+      makeRule({ id: 'rule-2', name: 'Personnage → Objet', enabled: false, priority: 2 }),
+    ])
+    mockStore.mockReturnValue(store as ReturnType<typeof useContextRulesStore>)
+
+    render(<ContextRulesEditor />)
+
+    expect(screen.getByText('Lieu → Région')).toBeInTheDocument()
+    expect(screen.getByText('Personnage → Objet')).toBeInTheDocument()
+    expect(screen.getByText(CONTEXT_RULES_GUEST_TEXT)).toBeVisible()
+
+    const buttons = screen.getAllByRole('button')
+    expect(buttons).toHaveLength(9) // « + Ajouter règle », puis activer, monter, descendre, supprimer × 2
+    for (const button of buttons) {
+      expect(button).toBeDisabled()
+      await user.click(button)
+    }
+    expect(screen.queryByTestId('rule-form')).not.toBeInTheDocument()
+    for (const write of [store.createRule, store.updateRule, store.toggleRule, store.reorderRules, store.deleteRule]) {
+      expect(write).not.toHaveBeenCalled()
+    }
+
+    // La lecture reste ouverte : changer de type de dialogue relit ses règles.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de dialogue' }), 'confrontation')
+    expect(store.loadRulesByDialogueType).toHaveBeenCalledWith('confrontation')
+  })
+
+  it('invité sans règle : pas d’invitation à en créer une', () => {
+    setRole('guest')
+    mockStore.mockReturnValue(makeStoreMock([]) as ReturnType<typeof useContextRulesStore>)
+    render(<ContextRulesEditor />)
+    expect(screen.getByText('Aucune règle définie.')).toBeInTheDocument()
   })
 
   it('affiche 2 regles avec nom et badge actif/inactif', () => {

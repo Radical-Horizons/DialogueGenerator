@@ -1,9 +1,12 @@
 """Tests POST /api/v1/unity-dialogues/graph/detect-ai-slop (FR43)."""
 
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
+from api.schemas.graph import AiSlopDetectionOptions
 
 
 @pytest.fixture
@@ -91,8 +94,16 @@ def test_detect_ai_slop_no_nodes_message(client: TestClient):
     assert data.get("message")
 
 
-def test_detect_ai_slop_invalid_regex_422(client: TestClient):
-    """Regex invalide → 422."""
+def test_detect_ai_slop_ignores_custom_regex_from_old_client(client: TestClient):
+    """Un motif envoyé par un ancien client est ignoré : ni 422, ni évaluation.
+
+    `(a|a)+$` sur 40 « a » suivis de « ! » coûte 2^40 essais : il figeait le seul worker.
+    """
+    # Vérifié d'abord : si l'option revenait, la requête ci-dessous figerait la suite de tests.
+    assert "custom_regex_patterns" not in AiSlopDetectionOptions.model_fields
+
+    line = "a" * 40 + "!"
+    started = time.perf_counter()
     r = client.post(
         "/api/v1/unity-dialogues/graph/detect-ai-slop",
         json={
@@ -100,30 +111,15 @@ def test_detect_ai_slop_invalid_regex_422(client: TestClient):
                 {
                     "id": "A",
                     "type": "dialogueNode",
-                    "data": {"id": "A", "speaker": "P", "line": "x", "choices": []},
+                    "data": {"id": "A", "speaker": "P", "line": line, "choices": []},
                 },
             ],
             "edges": [],
-            "options": {"custom_regex_patterns": ["("]},
+            "options": {"custom_regex_patterns": ["(a|a)+$", "("]},
         },
     )
-    assert r.status_code == 422
+    elapsed = time.perf_counter() - started
 
-
-def test_detect_ai_slop_nested_quantifier_regex_422(client: TestClient):
-    """Motif à quantificateurs imbriqués → 422 (politique anti-ReDoS)."""
-    r = client.post(
-        "/api/v1/unity-dialogues/graph/detect-ai-slop",
-        json={
-            "nodes": [
-                {
-                    "id": "A",
-                    "type": "dialogueNode",
-                    "data": {"id": "A", "speaker": "P", "line": "abc", "choices": []},
-                },
-            ],
-            "edges": [],
-            "options": {"custom_regex_patterns": [r"(a+)+"]},
-        },
-    )
-    assert r.status_code == 422
+    assert r.status_code == 200, r.text
+    assert r.json()["occurrences"] == []
+    assert elapsed < 5

@@ -3,13 +3,20 @@
  *
  * Permet de configurer : profil de tolérance, informations obligatoires,
  * surcharges par type de dialogue.
+ * Invité : les règles enregistrées se lisent, rien ne s'y change ni ne s'enregistre.
  */
 import { useCallback, useEffect, useState } from 'react'
 import * as graphAPI from '../../api/graph'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import type { ContextDroppingRules, DialogueTypeRuleOverride } from '../../types/graph'
 import { theme } from '../../theme'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
+import { AccountRequiredNote } from '../shared/AccountRequiredNote'
+
+export const CONTEXT_DROPPING_RULES_GUEST_TEXT = 'Lecture seule : modifier les règles demande un compte.'
+const GUEST_NOTE_ID = 'context-dropping-rules-guest'
 
 export interface ContextDroppingRulesEditorProps {
   onClose?: () => void
@@ -26,6 +33,9 @@ export function ContextDroppingRulesEditor({
   onChange,
 }: ContextDroppingRulesEditorProps) {
   const isControlled = persist === false
+  const isGuest = useAuthStore(selectIsGuest)
+  // Mode contrôlé : une copie locale au formulaire appelant, qui décide lui-même de sa lecture seule.
+  const readOnly = isGuest && !isControlled
   const [internalRules, setInternalRules] = useState<ContextDroppingRules>(
     value ?? DEFAULT_CONTEXT_DROPPING_RULES,
   )
@@ -58,6 +68,7 @@ export function ContextDroppingRulesEditor({
   }, [isControlled])
 
   const handleSave = useCallback(async () => {
+    if (readOnly) return
     setSaving(true)
     setError(null)
     setSaved(false)
@@ -70,7 +81,9 @@ export function ContextDroppingRulesEditor({
     } finally {
       setSaving(false)
     }
-  }, [internalRules])
+  }, [internalRules, readOnly])
+
+  const fieldsDisabled = loading || readOnly
 
   // ── Helpers édition ───────────────────────────────────────────────────────
 
@@ -126,6 +139,12 @@ export function ContextDroppingRulesEditor({
         Règles anti-context-dropping
       </h3>
 
+      {readOnly && (
+        <div style={{ marginBottom: 12 }}>
+          <AccountRequiredNote id={GUEST_NOTE_ID}>{CONTEXT_DROPPING_RULES_GUEST_TEXT}</AccountRequiredNote>
+        </div>
+      )}
+
       {loading && (
         <p style={{ color: theme.text.secondary, fontSize: 12 }}>Chargement…</p>
       )}
@@ -174,7 +193,7 @@ export function ContextDroppingRulesEditor({
           value={rules.rules_profile}
           onChange={(e) => setProfile(e.target.value as 'strict' | 'light')}
           aria-label="Profil"
-          disabled={loading}
+          disabled={fieldsDisabled}
           style={{
             width: '100%',
             padding: '4px 8px',
@@ -208,7 +227,7 @@ export function ContextDroppingRulesEditor({
           onChange={(e) => setTolerance(e.target.value)}
           aria-label="Tolérance"
           placeholder="Par défaut du profil"
-          disabled={loading}
+          disabled={fieldsDisabled}
           style={{
             width: '100%',
             padding: '4px 8px',
@@ -231,7 +250,7 @@ export function ContextDroppingRulesEditor({
         items={rules.mandatory_info}
         onAdd={addMandatoryInfo}
         onRemove={removeMandatoryInfo}
-        disabled={loading}
+        disabled={fieldsDisabled}
       />
 
       {/* ── Règles par type de dialogue ────────────────────────────────────── */}
@@ -239,7 +258,7 @@ export function ContextDroppingRulesEditor({
         overrides={rules.dialogue_type_overrides}
         onAdd={addTypeOverride}
         onRemove={removeTypeOverride}
-        disabled={loading}
+        disabled={fieldsDisabled}
       />
 
       {!isControlled && (
@@ -253,11 +272,13 @@ export function ContextDroppingRulesEditor({
         </button>
         <button
           onClick={handleSave}
-          disabled={loading || saving}
+          disabled={fieldsDisabled || saving}
+          aria-describedby={readOnly ? GUEST_NOTE_ID : undefined}
           style={{
             fontSize: 12,
             padding: '4px 12px',
-            cursor: 'pointer',
+            cursor: readOnly ? 'not-allowed' : 'pointer',
+            opacity: readOnly ? 0.5 : 1,
             background: theme.button.primary.background,
             color: theme.button.primary.color,
             border: 'none',

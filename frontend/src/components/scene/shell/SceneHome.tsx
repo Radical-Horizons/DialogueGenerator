@@ -1395,7 +1395,7 @@ export function SceneHome({
             {hasList && (
               <SceneHomeExportsMenu
                 compact={compact}
-                onOpenLogs={() => batchActions.setShowExportLogsPanel(true)}
+                onOpenLogs={canWrite ? () => batchActions.setShowExportLogsPanel(true) : undefined}
                 onOpenExportOptions={() => batchActions.batch.setShowOptionsPanel(true)}
                 onOpenDownloadOptions={() => batchActions.setShowDownloadOptionsPanel(true)}
               />

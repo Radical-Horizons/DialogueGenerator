@@ -37,6 +37,7 @@
 | `v1.14.4` | 1.14.4 | PR `release/v1.14.4` | patch — lot de scène : les répliques générées se posent (le `choiceId` des réponses part au serveur) ; rétrospective de l'epic 20 | merge de la PR (bump inclus) | 2026-12-23 |
 | `v1.14.5` | 1.14.5 | PR `release/v1.14.5` | patch — aucun texte payé perdu (story 20.29, PR #232) : reprise de lot, rechargement, options, rejet annulé, versions | merge de la PR (bump inclus) | 2026-12-23 |
 | `v1.14.6` | 1.14.6 | PR `release/v1.14.6` | patch — historique après « SUITE », droits d'édition avant génération, notes d'intention des lots, renommage des options masquées (PR #234) | merge de la PR (bump inclus) | 2026-12-23 |
+| `v1.14.7` | 1.14.7 | branche `hotfix/1.14.7`, puis PR vers `main` | patch de sécurité — invité refusé par défaut (`api/authz.py`), budget et plafond des routes payantes, journaux réservés à l'admin, regex du slop retirées, worker gunicorn jamais recyclé, déploiement avec sauvegarde | déployée depuis le tag `v1.14.6` par `-GitRemoteBranch hotfix/1.14.7` | 2026-12-24 |
 
 Baseline : `v1.0.0` → `fe9c3374`. Doc complète : `docs/releases/semver-and-tags.md`.
 

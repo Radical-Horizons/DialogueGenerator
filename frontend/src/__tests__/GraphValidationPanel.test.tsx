@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { GraphValidationPanel } from '../components/graph/GraphValidationPanel'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { theme } from '../theme'
 
@@ -103,6 +104,28 @@ describe('GraphValidationPanel (FR36)', () => {
     expect(screen.queryByText(/Nœud \[n1\]/)).toBeNull()
     expect(screen.queryByText(/Nœud \[n2\]/)).toBeNull()
     expect(screen.getByRole('button', { name: /Corriger tous les displayName/i })).toBeTruthy()
+  })
+
+  it('invité : les erreurs se lisent, aucune réparation n’est proposée', () => {
+    const before = useAuthStore.getState().user
+    useAuthStore.setState({ user: { id: 'guest', username: 'invité', role: 'guest', is_active: true } as never })
+    try {
+      render(
+        <GraphValidationPanel
+          validationErrors={[
+            { type: 'missing_display_name', node_id: 'n1', message: 'DisplayName manquant', severity: 'error' },
+            { type: 'missing_stable_id', node_id: 'n2', message: 'data.id manquant', severity: 'error', target: 'data.id' },
+          ]}
+          onClose={noopClose}
+        />
+      )
+      expect(screen.getByText(/DisplayName manquant \(1\)/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Corriger tous/i })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Générer stableID/i })).toBeNull()
+      expect(screen.getByRole('button', { name: /Éditer le nœud/i })).toBeTruthy()
+    } finally {
+      useAuthStore.setState({ user: before })
+    }
   })
 
   it('affiche le libellé FR37 pour missing_dialogue_text et bouton Éditer le nœud', () => {

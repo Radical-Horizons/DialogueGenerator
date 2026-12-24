@@ -154,7 +154,7 @@ if [ ! -f ".env" ]; then
     log_info "Configuring .env file..."
     log_warning "You need to manually edit .env and set:"
     log_warning "  - ENVIRONMENT=production"
-    log_warning "  - JWT_SECRET_KEY=$JWT_SECRET"
+    log_warning "  - JWT_SECRET_KEY (already generated in .env)"
     log_warning "  - OPENAI_API_KEY=<your-openai-key>"
     log_warning "  - CORS_ORIGINS=http://$(hostname -I | awk '{print $1}')"
     
@@ -179,46 +179,17 @@ mkdir -p data/GDD_categories
 log_success "GDD directories created"
 
 ###############################################################################
-# Step 7: Configure Gunicorn
+# Step 7: Check Gunicorn configuration
 ###############################################################################
-log_info "Step 7: Configuring Gunicorn..."
+log_info "Step 7: Checking Gunicorn configuration..."
 
-cat > gunicorn.conf.py << 'EOF'
-import multiprocessing
+# The versioned gunicorn.conf.py is the only source: never rewrite it here.
+if [ ! -f "gunicorn.conf.py" ]; then
+    log_error "gunicorn.conf.py is missing: the checkout in $PROJECT_DIR is incomplete"
+    exit 1
+fi
 
-# Single worker: generation jobs + SSE live in process memory; multiple workers
-# cause POST /generate/jobs on worker A and EventSource on worker B → 404 stream.
-workers = 1
-
-# Worker class
-worker_class = "uvicorn.workers.UvicornWorker"
-
-# Bind address (localhost only, Nginx will proxy)
-bind = "127.0.0.1:4242"
-
-# Timeout for long requests (LLM generation)
-timeout = 300
-
-# Max requests before worker restart (prevents memory leaks)
-max_requests = 1000
-max_requests_jitter = 50
-
-# Logging
-accesslog = "-"  # stdout
-errorlog = "-"   # stderr
-loglevel = "info"
-
-# Process name
-proc_name = "dialogue-generator-api"
-
-# Working directory
-chdir = "/opt/DialogueGeneratorV2"
-
-# Preload app (improves performance)
-preload_app = True
-EOF
-
-log_success "Gunicorn configuration created"
+log_success "Gunicorn configuration found (versioned file)"
 
 ###############################################################################
 # Step 8: Configure systemd service
@@ -359,7 +330,7 @@ log_info "Step 12: Verifying deployment..."
 sleep 2
 
 # Check API health
-if curl -s http://localhost:${API_PORT}/api/v1/health > /dev/null; then
+if curl -sf http://127.0.0.1:${API_PORT}/health > /dev/null; then
     log_success "API health check passed"
 else
     log_warning "API health check failed (may need a moment to start)"

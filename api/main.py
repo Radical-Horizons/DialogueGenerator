@@ -22,6 +22,7 @@ from api.middleware import (
 )
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware
+from api.authz import deny_guest_by_default
 from api.exceptions import APIException, ValidationException
 from api.dependencies import get_request_id, require_admin
 from api.config.security_config import get_security_config
@@ -396,7 +397,8 @@ app = FastAPI(
     docs_url=None if _IS_PRODUCTION_ENV else "/api/docs",
     redoc_url=None if _IS_PRODUCTION_ENV else "/api/redoc",
     openapi_url=None if _IS_PRODUCTION_ENV else "/api/openapi.json",
-    lifespan=lifespan
+    dependencies=[Depends(deny_guest_by_default)],
+    lifespan=lifespan,
 )
 
 # Attacher le limiter à l'app si activé (requis pour que slowapi fonctionne)

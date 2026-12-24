@@ -104,25 +104,14 @@ def test_all_disabled_options_clears_and_message():
     assert not r.repetition_groups
 
 
-def test_invalid_regex_returns_error():
-    """Regex invalide dans options → message d’erreur et pas de résultat partiel."""
-    nodes = [_dialogue_node("A", "Cette phrase est assez longue pour dépasser le seuil.")]
+def test_custom_keyword_is_matched_literally():
+    """Un mot-clé personnalisé est une sous-chaîne, jamais une expression régulière."""
+    nodes = [_dialogue_node("A", "a" * 40 + "!"), _dialogue_node("B", "Il murmure (a|a)+$ au vent.")]
     opts = AiSlopDetectionOptionsData(
-        custom_regex_patterns=["("],
+        include_gpt_isms=False,
+        include_repetitions=False,
+        include_generic_phrases=False,
+        custom_keywords=["(a|a)+$"],
     )
     r = AISlopDetector.detect(nodes, [], opts)
-    assert r.message
-    assert "Regex invalide" in r.message
-    assert not r.occurrences
-
-
-def test_nested_quantifier_regex_rejected():
-    """Motifs à quantificateurs imbriqués refusés (mitigation ReDoS)."""
-    nodes = [_dialogue_node("A", "aaaaaaaaaaaaaaaaaaaa")]
-    opts = AiSlopDetectionOptionsData(
-        custom_regex_patterns=[r"(a+)+"],
-    )
-    r = AISlopDetector.detect(nodes, [], opts)
-    assert r.message
-    assert "quantificateurs imbriqués" in r.message.lower()
-    assert not r.occurrences
+    assert [(o.node_id, o.matched_span) for o in r.occurrences] == [("B", "(a|a)+$")]

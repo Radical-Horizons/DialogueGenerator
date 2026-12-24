@@ -31,7 +31,6 @@ from api.exceptions import (
     NotFoundException,
     ValidationException,
 )
-from api.middleware.billable_user_context import get_billable_user_id
 from api.routers.auth import get_current_user
 from api.routers.graph_cost import estimate_requests_tokens, fingerprint_for_selections_safe
 from api.routers.graph_router_helpers import (
@@ -39,6 +38,7 @@ from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
+    raise_if_over_budget,
     require_generation_rights,
     resolve_and_enrich_graph_context,
 )
@@ -129,23 +129,13 @@ async def _check_budget_or_raise(
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
     )
-    budget_check = cost_service.check_budget(
-        user_id=get_billable_user_id(),
-        estimated_cost=estimated_cost,
+    raise_if_over_budget(
+        cost_service,
+        estimated_cost,
+        request_id,
+        parent_count=len(requests),
+        slot_count=call_count,
     )
-    if not budget_check["allowed"]:
-        raise APIException(
-            status_code=429,
-            code="QUOTA_EXCEEDED",
-            message=budget_check.get("warning", "Monthly quota reached"),
-            details={
-                "percentage": budget_check["percentage"],
-                "estimated_cost": estimated_cost,
-                "parent_count": len(requests),
-                "slot_count": call_count,
-            },
-            request_id=request_id,
-        )
 
 
 def _report_to_response(report: BatchNodeGenerationReport) -> BatchGenerateFromNodesReport:

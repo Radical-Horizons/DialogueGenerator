@@ -2,14 +2,21 @@
  * Éditeur de règles de sélection de contexte (Story 3.4).
  * Affiche la liste des règles avec contrôles toggle/↑↓/supprimer,
  * et un formulaire de création de nouvelle règle.
+ * Invité : les règles se lisent, aucune ne s'écrit.
  */
 import { memo, useEffect, useState } from 'react'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { useContextRulesStore } from '../../store/contextRulesStore'
 import type { ContextRule, EntityTypeStr } from '../../types/api'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
+import { AccountRequiredNote } from '../shared/AccountRequiredNote'
 import { StyledSelect } from '../shared/StyledSelect'
+
+export const CONTEXT_RULES_GUEST_TEXT = 'Lecture seule : modifier les règles demande un compte.'
+const GUEST_NOTE_ID = 'context-rules-guest'
 
 const ENTITY_TYPE_OPTIONS: { value: EntityTypeStr; label: string }[] = [
   { value: 'character', label: 'Personnage' },
@@ -33,6 +40,7 @@ interface RuleItemProps {
   rule: ContextRule
   isFirst: boolean
   isLast: boolean
+  readOnly: boolean
   onToggle: () => void
   onMoveUp: () => void
   onMoveDown: () => void
@@ -43,6 +51,7 @@ const RuleItem = memo(function RuleItem({
   rule,
   isFirst,
   isLast,
+  readOnly,
   onToggle,
   onMoveUp,
   onMoveDown,
@@ -87,7 +96,8 @@ const RuleItem = memo(function RuleItem({
         aria-label={`Activer/Désactiver ${rule.name}`}
         title={rule.enabled ? 'Désactiver' : 'Activer'}
         onClick={onToggle}
-        style={iconBtnStyle}
+        disabled={readOnly}
+        style={ruleActionStyle(readOnly)}
       >
         {rule.enabled ? '●' : '○'}
       </button>
@@ -95,8 +105,8 @@ const RuleItem = memo(function RuleItem({
         aria-label={`Monter ${rule.name}`}
         title="Monter"
         onClick={onMoveUp}
-        disabled={isFirst}
-        style={{ ...iconBtnStyle, opacity: isFirst ? 0.3 : 1 }}
+        disabled={readOnly || isFirst}
+        style={ruleActionStyle(readOnly || isFirst)}
       >
         ↑
       </button>
@@ -104,8 +114,8 @@ const RuleItem = memo(function RuleItem({
         aria-label={`Descendre ${rule.name}`}
         title="Descendre"
         onClick={onMoveDown}
-        disabled={isLast}
-        style={{ ...iconBtnStyle, opacity: isLast ? 0.3 : 1 }}
+        disabled={readOnly || isLast}
+        style={ruleActionStyle(readOnly || isLast)}
       >
         ↓
       </button>
@@ -113,7 +123,8 @@ const RuleItem = memo(function RuleItem({
         aria-label={`Supprimer ${rule.name}`}
         title="Supprimer"
         onClick={onDelete}
-        style={{ ...iconBtnStyle, color: theme.state.error.color }}
+        disabled={readOnly}
+        style={{ ...ruleActionStyle(readOnly), color: theme.state.error.color }}
       >
         ✕
       </button>
@@ -216,6 +227,7 @@ export function ContextRulesEditor() {
     deleteRule,
   } =
     useContextRulesStore()
+  const readOnly = useAuthStore(selectIsGuest)
 
   const [showForm, setShowForm] = useState(false)
   const { form, setForm, isValid, reset, toggleSuggestedType, addCondition, removeCondition, updateCondition } = useRuleForm()
@@ -235,7 +247,7 @@ export function ContextRulesEditor() {
   }
 
   const handleSubmit = async () => {
-    if (!isValid) return
+    if (!isValid || readOnly) return
     await createRule({
       name: form.name.trim(),
       dialogueType: selectedDialogueType,
@@ -284,11 +296,24 @@ export function ContextRulesEditor() {
         <button
           aria-label="Ajouter règle"
           onClick={() => setShowForm(v => !v)}
-          style={{ ...actionBtnStyle, padding: '2px 8px', fontSize: remSize('small') }}
+          disabled={readOnly}
+          aria-describedby={readOnly ? GUEST_NOTE_ID : undefined}
+          style={{
+            ...actionBtnStyle,
+            padding: '2px 8px',
+            fontSize: remSize('small'),
+            ...(readOnly ? { opacity: 0.5, cursor: 'not-allowed' } : {}),
+          }}
         >
           + Ajouter règle
         </button>
       </div>
+
+      {readOnly && (
+        <div style={{ padding: '0.35rem 0.5rem', borderBottom: `1px solid ${theme.border.primary}` }}>
+          <AccountRequiredNote id={GUEST_NOTE_ID}>{CONTEXT_RULES_GUEST_TEXT}</AccountRequiredNote>
+        </div>
+      )}
 
       {source === 'fallback_global' && (
         <div
@@ -299,7 +324,7 @@ export function ContextRulesEditor() {
             borderBottom: `1px solid ${theme.border.primary}`,
           }}
         >
-          Règles globales utilisées - configurer des règles spécifiques ?
+          {readOnly ? 'Règles globales utilisées.' : 'Règles globales utilisées - configurer des règles spécifiques ?'}
         </div>
       )}
 
@@ -334,7 +359,7 @@ export function ContextRulesEditor() {
         </div>
       ) : rules.length === 0 && !showForm ? (
         <div style={{ padding: '0.4rem 0.5rem', color: theme.text.secondary, fontStyle: 'italic', fontSize: remSize('small') }}>
-          Aucune règle définie. Cliquez "+ Ajouter règle" pour en créer une.
+          {readOnly ? 'Aucune règle définie.' : 'Aucune règle définie. Cliquez "+ Ajouter règle" pour en créer une.'}
         </div>
       ) : (
         rules.map((rule, idx) => (
@@ -343,6 +368,7 @@ export function ContextRulesEditor() {
             rule={rule}
             isFirst={idx === 0}
             isLast={idx === rules.length - 1}
+            readOnly={readOnly}
             onToggle={() => void toggleRule(rule.id)}
             onMoveUp={() => handleMoveUp(idx)}
             onMoveDown={() => handleMoveDown(idx)}
@@ -352,7 +378,7 @@ export function ContextRulesEditor() {
       )}
 
       {/* Formulaire de création */}
-      {showForm && (
+      {showForm && !readOnly && (
         <div
           data-testid="rule-form"
           style={{ padding: '0.5rem', borderTop: `1px solid ${theme.border.primary}` }}
@@ -480,6 +506,10 @@ const iconBtnStyle: React.CSSProperties = {
   padding: '0 3px',
   fontSize: remSize('body'),
   color: theme.text.secondary,
+}
+
+function ruleActionStyle(disabled: boolean): React.CSSProperties {
+  return disabled ? { ...iconBtnStyle, opacity: 0.3, cursor: 'not-allowed' } : iconBtnStyle
 }
 
 const inputStyle: React.CSSProperties = {
