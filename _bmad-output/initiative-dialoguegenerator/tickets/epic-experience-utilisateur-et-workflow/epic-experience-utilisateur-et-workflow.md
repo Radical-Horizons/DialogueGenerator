@@ -48,4 +48,5 @@ Les utilisateurs peuvent optimiser leur workflow avec preview avant génération
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
 - Decision: 2026-12-23 — tri du backlog : 12.1 et 12.3 couvertes par l'epic 20 (R3 sans Ctrl+S, C2). Reste 12.2.
-- Source conflict: R2 — la comparaison entre deux scènes et avec la « dernière sauvegarde » sort de 12.2. En attente de l'accord de l'auteur.
+- Source conflict: R2 — la comparaison entre deux scènes et avec la « dernière sauvegarde » sort de 12.2.
+- Decision: 2026-12-24 — l'auteur approuve les stories réécrites et les écarts ci-dessus.

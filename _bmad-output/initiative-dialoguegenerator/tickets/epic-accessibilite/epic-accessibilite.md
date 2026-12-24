@@ -51,5 +51,6 @@ Les utilisateurs peuvent naviguer l'éditeur de graphe entièrement au clavier a
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
 - Decision: 2026-12-23 — tri du backlog : 14.1 et 14.2 couvertes par 18.9 et 20.14. Restent 14.3 et 14.4, en partie livrées.
-- Source conflict: R3 demande un contraste personnalisable ; 14.3 offre deux niveaux contrôlés, sans choix libre des couleurs. En attente de l'accord de l'auteur.
-- Ordre proposé le 2026-12-24 : 14.4 après 14.3, sans quoi l'audit automatique échouerait sur les contrastes de Nuit.
+- Source conflict: R3 demande un contraste personnalisable ; 14.3 offre deux niveaux contrôlés, sans choix libre des couleurs.
+- Decision: 2026-12-24 — ordre : 14.4 après 14.3, sans quoi l'audit automatique échouerait sur les contrastes de Nuit.
+- Decision: 2026-12-24 — l'auteur approuve les stories réécrites et les écarts ci-dessus.

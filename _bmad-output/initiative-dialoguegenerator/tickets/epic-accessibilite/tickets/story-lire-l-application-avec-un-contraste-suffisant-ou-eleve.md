@@ -9,7 +9,7 @@ context:
   - docs/design/refonte-scene/Papier.dc.html
   - docs/design/refonte-scene/Reglages.dc.html
 after: []
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -68,8 +68,8 @@ Verify: Réglages › Apparence, choisir le contraste élevé : les textes s'éc
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-14.md.
-- Assumption : le choix libre des couleurs sort de la story : deux niveaux contrôlés garantissent la lisibilité, un choix libre non.
-- Assumption : la correction de Nuit déroge à la règle « Nuit identique au pixel » de la story 20.16, pour les seules couleurs sous le seuil.
+- Decision (2026-12-24, auteur) : le choix libre des couleurs sort de la story : deux niveaux contrôlés garantissent la lisibilité, un choix libre non.
+- Decision (2026-12-24, auteur) : la correction de Nuit déroge à la règle « Nuit identique au pixel » de la story 20.16, pour les seules couleurs sous le seuil.
 - Mesures du 2026-12-24 en Nuit : libellés à 4,4:1 sur une carte et 3,8:1 sur son en-tête ; sur l'en-tête d'une carte sélectionnée, de 3,2 à 4,2:1 selon le texte.
 - Constat : cet en-tête sélectionné demande ses propres couleurs de texte ou un fond plus sombre ; y monter les trois gris communs les rendrait identiques.
 - Constat : 7:1 est atteignable dans les deux thèmes, couleurs d'erreur, d'alerte et de lien comprises.

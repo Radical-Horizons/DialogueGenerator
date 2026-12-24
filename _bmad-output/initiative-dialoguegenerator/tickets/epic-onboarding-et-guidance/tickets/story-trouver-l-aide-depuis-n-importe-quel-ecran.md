@@ -8,7 +8,7 @@ context:
   - docs/design/refonte-scene/README.md
   - docs/design/refonte-scene/Palette.dc.html
 after: []
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -71,7 +71,7 @@ Verify: en invité, ouvrir « Aide » depuis l'Accueil, chercher « issue » : l
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-11.md.
-- Assumption : un guide écrit et illustré remplace les tutoriels vidéo et interactifs de la story v6, qui se périmeraient à chaque changement d'écran.
+- Decision (2026-12-24, auteur) : un guide écrit et illustré remplace les tutoriels vidéo et interactifs de la story v6, qui se périmeraient à chaque changement d'écran.
 - Points faux relevés le 2026-12-24 : Réglages sans la section Apparence ; invité privé de tout sauf les raccourcis ; export annoncé comme téléchargement automatique ; partage annoncé en lecture ; tiroir « Demander » annoncé à l'invité ; usage annoncé par scène.
 - Constat : la page d'aide n'accueille pas aujourd'hui le tiroir « Demander ».
 - Constat : les guides ont un budget de longueur quand l'IA les lit ; le vérifier après ajout.

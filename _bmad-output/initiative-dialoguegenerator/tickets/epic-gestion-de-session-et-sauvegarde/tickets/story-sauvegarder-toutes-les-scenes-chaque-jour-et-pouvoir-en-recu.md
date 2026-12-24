@@ -9,7 +9,7 @@ context:
   - docs/deployment/PRODUCTION.md
   - docs/deployment/DATA_MAINTENANCE.md
 after: [5]
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -77,11 +77,11 @@ Verify: lancer une sauvegarde depuis Réglages, supprimer une scène, la récup�
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-10.md.
-- Assumption : 14 archives quotidiennes et 6 mensuelles.
+- Decision (2026-12-24, auteur) : 14 archives quotidiennes et 6 mensuelles.
 - Decision (2026-12-24, auteur) : pas de cloisonnement entre comptes, « on est une seule équipe, sur un seul projet ». Tout compte peut donc télécharger une archive et récupérer une scène ; rien n'est jamais écrasé.
 - Constat : le dépôt ne dit rien d'une sauvegarde chez l'hébergeur. S'il y en a une, elle rend le serveur entier, pas une seule scène : la story garde son intérêt.
 - Constat : `.gitignore` exclut les dialogues, les fiches et les positions, mais pas les journaux d'édition : à ajouter.
-- Assumption : un dépôt Git privé comme copie extérieure. La session de la story le crée et y autorise le serveur, avec l'accord de l'auteur au moment de le faire. Séparé du dépôt de l'application, qui est public.
+- Decision (2026-12-24, auteur) : un dépôt Git privé comme copie extérieure. La session de la story le crée et y autorise le serveur, avec l'accord de l'auteur au moment de le faire. Séparé du dépôt de l'application, qui est public.
 - Constat : le propriétaire d'une scène n'est noté que dans la base de l'application, et effacé avec la scène.
 - Constat : docs/deployment/DATA_MAINTENANCE.md demande d'inclure les scènes dans « les sauvegardes du serveur », sans en décrire aucune.
 - Constat : 10.5 fournit les versions, dont se sert la récupération d'une scène existante.

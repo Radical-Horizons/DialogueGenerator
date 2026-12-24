@@ -9,7 +9,7 @@ context:
   - docs/design/refonte-scene/Contexte.dc.html
   - docs/design/refonte-scene/Technique.dc.html
 after: [2]
-refined: false
+refined: true
 hitl: false
 risk: low
 ---

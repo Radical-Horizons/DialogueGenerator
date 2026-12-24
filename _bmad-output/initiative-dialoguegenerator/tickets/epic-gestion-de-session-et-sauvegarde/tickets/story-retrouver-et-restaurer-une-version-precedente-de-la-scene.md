@@ -8,7 +8,7 @@ context:
   - docs/design/refonte-scene/README.md
   - docs/design/refonte-scene/Versions.dc.html
 after: []
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
@@ -80,8 +80,8 @@ Verify: supprimer trois répliques, recharger la page, ouvrir « Versions de la 
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-10.md.
-- Assumption : une version au plus toutes les 10 minutes, comme pour les templates. Une version par enregistrement ne couvrirait que quelques minutes de frappe.
-- Assumption : 50 versions sans nom, chiffre d'origine de la story v6.
+- Decision (2026-12-24, auteur) : une version au plus toutes les 10 minutes, comme pour les templates. Une version par enregistrement ne couvrirait que quelques minutes de frappe.
+- Decision (2026-12-24, auteur) : 50 versions sans nom, chiffre d'origine de la story v6.
 - Constat : l'annulation actuelle ne porte ni la fiche de scène ni, en partie, le titre ; la restauration doit s'annuler en entier.
 - Constat : une scène ouverte dans un autre onglet réécrit sa copie par-dessus celle du serveur. La restauration doit donc passer par la scène ouverte, pas seulement par le serveur.
 - Contrôle de plus (risque moyen) : restaurer une vraie scène de l'auteur, comparer le fichier exporté à celui d'origine.

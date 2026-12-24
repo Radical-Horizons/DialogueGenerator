@@ -8,7 +8,7 @@ context:
   - docs/design/refonte-scene/README.md
   - docs/design/refonte-scene/Reglages.dc.html
 after: [1]
-refined: false
+refined: true
 hitl: false
 risk: low
 ---

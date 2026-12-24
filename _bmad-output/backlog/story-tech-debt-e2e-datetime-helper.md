@@ -19,4 +19,4 @@ Dette technique relevée pendant l'epic 10 (clé v6 `tech-debt-e2e-datetime-help
 ## Notes
 
 - Open question: périmètre exact à préciser à la reprise ; seule la clé existait en v6.
-- Assumption (2026-12-24) : à abandonner. Aucun besoin retrouvé : trois helpers e2e seulement manipulent une date, chacun pour son faux serveur. Abandon en attente de l'accord de l'auteur.
+- Dropped: aucun besoin retrouvé : trois helpers e2e seulement manipulent une date, chacun pour son faux serveur. Décision de l'auteur du 2026-12-24.

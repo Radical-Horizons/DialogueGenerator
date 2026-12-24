@@ -8,7 +8,7 @@ context:
   - docs/design/refonte-scene/README.md
   - docs/design/refonte-scene/Reglages.dc.html
 after: []
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -70,7 +70,7 @@ Verify: ouvrir Usage et coûts sur les 30 derniers jours : chaque modèle et cha
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-13.md.
-- Assumption : le temps de réponse de l'API sort de l'écran de l'auteur, qui n'en ferait rien. Il reste lisible dans les journaux du serveur.
+- Decision (2026-12-24, auteur) : le temps de réponse de l'API sort de l'écran de l'auteur, qui n'en ferait rien. Il reste lisible dans les journaux du serveur.
 - Constat : au 2026-12-24, l'historique et les statistiques d'usage ne sont pas filtrés par compte et sont ouverts à l'invité. Le budget et le coût par jour, eux, le sont.
 - Constat : les appels gardent modèle, durée, compte, scène et réplique, mais suite, variante, lot et régénération sont inscrits sans type d'action, et une interruption ne se reconnaît qu'au texte de son message.
 - Constat : les prompts et réponses d'une scène, un extrait de réponse et une écriture (marquer un appel supprimé) sont eux aussi ouverts à l'invité.

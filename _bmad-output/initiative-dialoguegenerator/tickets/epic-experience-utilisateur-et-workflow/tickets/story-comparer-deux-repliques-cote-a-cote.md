@@ -9,7 +9,7 @@ context:
   - docs/design/refonte-scene/Generer.dc.html
   - docs/design/refonte-scene/Versions.dc.html
 after: []
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -73,5 +73,5 @@ Verify: sélectionner deux cartes du Graphe, choisir « Comparer » : les deux t
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-12.md.
 - Constat : le Script n'a pas de sélection multiple, d'où « Comparer avec… ».
 - Constat : la fenêtre actuelle des options ne garde pas le focus clavier ; ne pas reprendre ce défaut, et le corriger là aussi si le code est partagé.
-- Assumption : la comparaison avec « la dernière version sauvegardée » sort de la story : le tiroir Versions la couvre pour le texte.
+- Decision (2026-12-24, auteur) : la comparaison avec « la dernière version sauvegardée » sort de la story : le tiroir Versions la couvre pour le texte.
 - Maquette : montrer avec le plan la comparaison en deux colonnes.

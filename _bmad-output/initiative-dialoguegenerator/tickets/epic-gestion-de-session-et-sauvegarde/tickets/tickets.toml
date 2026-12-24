@@ -78,4 +78,4 @@ after = []
 hitl = false
 risk = "low"
 v6_key = "10-6-voir-historique-détaillé-modifications-dialogue-v20-fr101"
-notes = ["Assumption (2026-12-24) : à abandonner. 10.5 donne l'auteur, l'heure et les différences de chaque version de la scène ; le journal d'administration garde déjà qui a enregistré, supprimé ou partagé. Abandon en attente de l'accord de l'auteur."]
+notes = ["Dropped: 10.5 donne l'auteur, l'heure et les différences de chaque version de la scène ; le journal d'administration garde qui a enregistré, supprimé ou partagé. Décision de l'auteur du 2026-12-24."]

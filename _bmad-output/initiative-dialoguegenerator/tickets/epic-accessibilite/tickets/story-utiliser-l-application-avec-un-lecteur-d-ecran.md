@@ -7,7 +7,7 @@ covers: [R4]
 context:
   - docs/design/refonte-scene/README.md
 after: [3]
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
@@ -67,7 +67,7 @@ Verify: avec un lecteur d'écran et sans regarder : ouvrir une scène, lire une 
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-14.md.
-- Assumption : la mention « V2.0+ » tombe : le clavier et une partie des annonces sont livrés.
+- Decision (2026-12-24, auteur) : la mention « V2.0+ » tombe : le clavier et une partie des annonces sont livrés.
 - Constat : une carte est un bouton qui contient d'autres boutons ; l'audit le signalera sans doute. C'est l'exception attendue, voulue par la story 18.9.
 - Constat : 14.3 corrige d'abord les contrastes de Nuit, sinon l'audit échouerait dessus.
 - Constat : dans le Script, le lien « Aller au contenu » reste le premier élément de la page, atteignable au lecteur d'écran.

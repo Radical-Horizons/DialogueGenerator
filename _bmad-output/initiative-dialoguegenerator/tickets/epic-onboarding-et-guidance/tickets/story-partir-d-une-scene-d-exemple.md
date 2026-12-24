@@ -8,7 +8,7 @@ context:
   - docs/design/refonte-scene/README.md
   - docs/design/refonte-scene/Ambiance.dc.html
 after: []
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -64,7 +64,7 @@ Verify: avec un compte neuf, ouvrir la scène d'exemple, la jouer, la copier : l
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-11.md.
-- Assumption : un seul exemple, bien fait, plutôt qu'une galerie.
-- Assumption : partir du « Passeur du gué », écrit pour les tests, à compléter d'une fiche ; le texte final est relu par l'auteur dans la PR.
+- Decision (2026-12-24, auteur) : un seul exemple, bien fait, plutôt qu'une galerie.
+- Decision (2026-12-24, auteur) : partir du « Passeur du gué », écrit pour les tests, à compléter d'une fiche ; le texte final est relu par l'auteur dans la PR.
 - Constat : le fichier de test d'origine sert de référence à l'export : en faire une copie, ne pas le modifier.
 - Constat : pour un écrivain ou un administrateur, le serveur ne sait pas aujourd'hui rendre une scène lisible sans être modifiable : règle à ajouter pour l'exemple.
