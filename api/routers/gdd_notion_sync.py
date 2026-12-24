@@ -289,7 +289,7 @@ async def pause_gdd_full_sync(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
 ) -> GddFullSyncPauseResponse:
     """Met en pause une synchronisation en cours (coopératif)."""
-    ok = svc.request_sync_pause()
+    ok = svc.progress.request_pause()
     msg = "Pause demandée." if ok else "Aucune synchronisation active."
     return GddFullSyncPauseResponse(ok=ok, message=msg)
 
@@ -302,7 +302,7 @@ async def unpause_gdd_full_sync(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
 ) -> GddFullSyncPauseResponse:
     """Reprend après une pause."""
-    ok = svc.request_sync_unpause()
+    ok = svc.progress.request_unpause()
     msg = "Reprise de la synchronisation." if ok else "Aucune synchronisation active."
     return GddFullSyncPauseResponse(ok=ok, message=msg)
 
@@ -315,7 +315,7 @@ async def cancel_gdd_full_sync(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
 ) -> GddFullSyncPauseResponse:
     """Annule la synchronisation en cours (débloque aussi une pause)."""
-    ok = svc.request_sync_cancel()
+    ok = svc.progress.request_cancel()
     msg = "Annulation demandée." if ok else "Aucune synchronisation active."
     return GddFullSyncPauseResponse(ok=ok, message=msg)
 
@@ -334,7 +334,7 @@ async def get_gdd_notion_sync_progress(
     svc: Annotated[GddNotionSyncService, Depends(get_gdd_notion_sync_service)],
 ) -> GddNotionSyncProgressResponse:
     """Lit la progression d'une synchronisation en cours (polling)."""
-    raw = svc.read_sync_progress()
+    raw = svc.progress.read()
     return GddNotionSyncProgressResponse.model_validate(raw)
 
 

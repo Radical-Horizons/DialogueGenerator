@@ -299,6 +299,7 @@ test.describe('Vue Script (story 20.6)', () => {
 
   test('locuteur et titre dans l’en-tête du bloc : suggestion cliquée, rechargement, CTRL+CLIC (18.7)', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId('e2e-scene-script', testInfo)
+    // Nom hors GDD : le catalogue, une fois chargé, remplacerait la graphie du dialogue par la sienne.
     const opening = {
       id: 'START',
       speaker: 'Forgeron',
@@ -310,7 +311,7 @@ test.describe('Vue Script (story 20.6)', () => {
       title: `Script e2e ${id}`,
       nodes: [
         opening,
-        { id: 'node-lame', title: 'La lame', speaker: "Grish T'vok", line: 'Elle chante encore.', choices: [{ choiceId: 'c-2', text: 'Belle.' }] },
+        { id: 'node-lame', title: 'La lame', speaker: "Brann T'sol", line: 'Elle chante encore.', choices: [{ choiceId: 'c-2', text: 'Belle.' }] },
       ],
     })
 
@@ -323,16 +324,16 @@ test.describe('Vue Script (story 20.6)', () => {
     await expect(block.getByRole('combobox', { name: 'Locuteur' })).toBeFocused()
     await expect(block.getByText('EN ÉCRITURE')).toBeVisible()
     await page.keyboard.press('Control+a')
-    await page.keyboard.type('grish tvok')
-    await page.getByRole('option', { name: "Grish T'vok" }).click()
-    await expect(block.getByTestId('dialogue-speaker-read')).toHaveText("Grish T'vok")
+    await page.keyboard.type('brann tsol')
+    await page.getByRole('option', { name: "Brann T'sol" }).click()
+    await expect(block.getByTestId('dialogue-speaker-read')).toHaveText("Brann T'sol")
 
     await expect(block.getByTestId('dialogue-title-read')).toHaveText('Ouverture')
     await block.getByTestId('dialogue-title-read').click()
     await expect(block.getByRole('textbox', { name: 'Titre' })).toHaveValue('')
     await page.keyboard.type('Seuil de la forge')
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('article', { name: "Réplique Seuil de la forge de Grish T'vok" })).toBeVisible()
+    await expect(page.getByRole('article', { name: "Réplique Seuil de la forge de Brann T'sol" })).toBeVisible()
 
     await expect
       .poll(
@@ -343,12 +344,12 @@ test.describe('Vue Script (story 20.6)', () => {
         },
         { timeout: E2E_MS.graphLoad },
       )
-      .toEqual({ ...opening, speaker: "Grish T'vok", title: 'Seuil de la forge' })
+      .toEqual({ ...opening, speaker: "Brann T'sol", title: 'Seuil de la forge' })
     const validation = await request.post(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/validate-schema`)
     expect(((await validation.json()) as { is_valid?: boolean }).is_valid).toBe(true)
 
     await page.reload()
-    await expect(page.getByRole('article', { name: "Réplique Seuil de la forge de Grish T'vok" })).toBeVisible({
+    await expect(page.getByRole('article', { name: "Réplique Seuil de la forge de Brann T'sol" })).toBeVisible({
       timeout: E2E_MS.graphLoad,
     })
 

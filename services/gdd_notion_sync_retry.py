@@ -77,3 +77,18 @@ async def run_with_retries(
             await policy.sleep_before_retry(attempt)
     assert last_exc is not None
     raise last_exc
+
+
+async def read_notion_with_retries(
+    op: Callable[[], Awaitable[T]],
+    *,
+    retry_policy: SyncBackoffPolicy,
+    max_attempts: int = 5,
+) -> T:
+    """Lecture Notion (page / liste pages / corps) avec backoff sur erreurs transitoires."""
+    return await run_with_retries(
+        op,
+        policy=retry_policy,
+        max_attempts=max_attempts,
+        is_transient=is_transient_notion_http_error,
+    )

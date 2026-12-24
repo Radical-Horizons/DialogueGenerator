@@ -478,7 +478,7 @@ export function parsePromptFromJson(promptJson: PromptStructure | null | undefin
           // Sérialiser raw_content en JSON string pour affichage
           try {
             return JSON.stringify(itemSection.raw_content, null, 2)
-          } catch (e) {
+          } catch {
             return String(itemSection.raw_content)
           }
         }

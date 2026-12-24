@@ -1,6 +1,5 @@
 """Tests pour le service ContextFormatter."""
 import pytest
-from pathlib import Path
 from services.context_formatter import ContextFormatter
 
 

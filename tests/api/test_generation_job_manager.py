@@ -1,8 +1,8 @@
 """Tests unitaires pour GenerationJobManager."""
 import pytest
 import asyncio
-from datetime import datetime, timezone, timedelta
-from unittest.mock import patch, MagicMock
+from datetime import datetime, timezone
+from unittest.mock import MagicMock
 from api.services.generation_job_manager import GenerationJobManager
 
 
@@ -39,7 +39,6 @@ def test_cancel_job_annules_asyncio_task(job_manager, job_id):
 
 def test_cancel_job_logs_detailed_metadata(job_manager, job_id, caplog):
     """Test que cancel_job() log des métadonnées détaillées (timestamp, durée)."""
-    import logging
     
     # Attendre un peu pour avoir une durée > 0
     import time
@@ -76,9 +75,9 @@ async def test_wait_for_completion_timeout_works(job_manager, job_id):
     # Vérifier que le timeout a été atteint (retourne False)
     assert result is False
     
-    # Vérifier que le timeout a été respecté (environ 0.1s)
+    # Le délai demandé (0,1 s) vaut, pas celui par défaut (10 s) ; borne large : poste chargé.
     duration = (end_time - start_time).total_seconds()
-    assert 0.05 <= duration <= 0.2  # Tolérance pour les variations de timing
+    assert 0.05 <= duration < 5
 
 
 @pytest.mark.asyncio

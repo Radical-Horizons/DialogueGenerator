@@ -14,11 +14,17 @@ import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import * as authorProfilesAPI from '../../api/authorProfiles'
+import * as contextAPI from '../../api/context'
 import { mockViewportWidth } from '../../test/mockViewportWidth'
 
 vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn(),
   listPrebuiltAuthorProfilesApi: vi.fn(),
+}))
+vi.mock('../../api/context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/context')>()),
+  getCharacter: vi.fn(),
+  getItem: vi.fn(),
 }))
 vi.mock('../../utils/graphJournal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/graphJournal')>()),
@@ -80,14 +86,7 @@ beforeEach(() => {
   useSceneProfileStore.setState({ voices: [], status: 'idle' })
   useSceneCatalogStore.setState({
     characters: [
-      {
-        name: GRISH,
-        data: {
-          notion_page_id: 'page-grish',
-          values: { Épithète: 'La Forge ambulante', Occupation: 'Forge itinérante' },
-          sections: { re_sume__de_la_fiche: 'Un Moribandon qui répare les objets brisés.' },
-        },
-      },
+      { name: GRISH, data: { notion_page_id: 'page-grish' } },
       { name: 'Korga', data: { notion_page_id: 'page-korga' } },
       { name: 'Uresaïr', data: {} },
     ],
@@ -97,6 +96,15 @@ beforeEach(() => {
     communities: [],
     loadedRevision: useGddRevisionStore.getState().revision,
   })
+  vi.mocked(contextAPI.getCharacter).mockResolvedValue({
+    name: GRISH,
+    data: {
+      notion_page_id: 'page-grish',
+      values: { Épithète: 'La Forge ambulante', Occupation: 'Forge itinérante' },
+      sections: { re_sume__de_la_fiche: 'Un Moribandon qui répare les objets brisés.' },
+    },
+  })
+  vi.mocked(contextAPI.getItem).mockResolvedValue({ name: 'Anneau de Vœu', data: {} })
   vi.mocked(authorProfilesAPI.listAuthorProfilesApi).mockResolvedValue([
     {
       id: 'equipe',
@@ -362,14 +370,14 @@ describe('brief et mentions', () => {
     expect(screen.getByRole('button', { name: `@${GRISH}` })).toBeInTheDocument()
   })
 
-  it('une mention ouvre l’aperçu, puis la fiche complète ; ÉCHAP rend le focus', () => {
+  it('une mention ouvre l’aperçu, puis la fiche complète ; ÉCHAP rend le focus', async () => {
     openScene({ brief: `La caravane de @${GRISH} arrive.` })
     renderExpanded()
     const mention = screen.getByRole('button', { name: `@${GRISH}` })
 
     fireEvent.click(mention)
     const preview = screen.getByRole('dialog', { name: `Aperçu de la fiche ${GRISH}` })
-    expect(preview).toHaveTextContent('La Forge ambulante')
+    await waitFor(() => expect(preview).toHaveTextContent('La Forge ambulante'))
     expect(preview).toHaveTextContent('Personnages · Forge itinérante')
     expect(preview).toHaveTextContent('Un Moribandon qui répare les objets brisés.')
     fireEvent.keyDown(preview, { key: 'Escape' })
@@ -379,7 +387,7 @@ describe('brief et mentions', () => {
     fireEvent.click(mention)
     fireEvent.click(screen.getByRole('button', { name: /Ouvrir la fiche/ }))
     const full = screen.getByRole('dialog', { name: `Fiche ${GRISH}` })
-    expect(within(full).getByText('Sections GDD')).toBeInTheDocument()
+    expect(await within(full).findByText('Sections GDD')).toBeInTheDocument()
     fireEvent.keyDown(full, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(mention).toHaveFocus()

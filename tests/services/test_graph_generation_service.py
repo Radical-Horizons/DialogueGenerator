@@ -1,7 +1,7 @@
 """Tests unitaires pour GraphGenerationService."""
 import pytest
-from unittest.mock import Mock, AsyncMock, MagicMock
-from typing import Dict, Any, List
+from unittest.mock import AsyncMock, MagicMock
+from typing import Dict, Any
 
 from core.llm.errors import LLMProviderError
 from services.graph_generation_service import GraphGenerationService

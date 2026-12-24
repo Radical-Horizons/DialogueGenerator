@@ -11,7 +11,6 @@ from fastapi.responses import Response
 from api.routers.auth import get_current_user
 from api.utils.batch_job_resume import resolve_resume_job_id
 from api.utils.job_ownership import job_owner_key
-from starlette.requests import Request
 from api.schemas.dialogue import (
     EstimateTokensRequest,
     EstimateTokensResponse,
@@ -82,6 +81,7 @@ from services.prompt_catalog_loader import load_prompt_catalogs
 from services.trait_catalog_service import TraitCatalogService
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
+    DialogueRevisionConflictError,
     DocumentPersistenceService,
 )
 from services.document_id_validation import validate_document_id
@@ -118,17 +118,15 @@ from services.unity_export_preview_service import (
 )
 from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from constants import Defaults, is_production_environment
 from services.context_token_budget import compute_context_selection_token_metrics
 from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
-from core.llm.llm_client import ILLMClient
 
 logger = logging.getLogger(__name__)
-
-_USD_TO_EUR_RATE: float = 0.92
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -556,7 +554,7 @@ async def estimate_tokens(
             built.token_count,
             completion_tokens,
         )
-        estimated_cost_eur = round(cost_usd * _USD_TO_EUR_RATE, 6)
+        estimated_cost_eur = round(cost_usd * USD_TO_EUR_RATE, 6)
 
         return EstimateTokensResponse(
             context_tokens=context_tokens,
@@ -645,7 +643,7 @@ async def generate_unity_dialogue(
     response_model=ExportUnityDialogueResponse,
     status_code=status.HTTP_200_OK
 )
-async def export_unity_dialogue(
+def export_unity_dialogue(
     request_data: ExportUnityDialogueRequest,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -724,6 +722,16 @@ async def export_unity_dialogue(
                 request_id=request_id,
             )
         unity_dir = Path(unity_path)
+        name_taken = HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "canonical_revision_required",
+                "message": (
+                    "Un dialogue avec ce nom existe déjà. "
+                    "Choisissez un autre nom (ex. suffixe _2)."
+                ),
+            },
+        )
         if (unity_dir / f"{document_id}.json").exists():
             try:
                 persistence_service.require_edit(
@@ -736,24 +744,20 @@ async def export_unity_dialogue(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail={"code": "dialogue_access_denied"},
                 ) from exc
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "canonical_revision_required",
-                    "message": (
-                        "Un dialogue avec ce nom existe déjà. "
-                        "Choisissez un autre nom (ex. suffixe _2)."
-                    ),
-                },
+            raise name_taken
+        try:
+            persistence_service.write_document(
+                unity_dir,
+                document_id,
+                parsed_document,
+                1,
+                current_user,
+                create_only=True,
             )
-        persistence_service.write_document(
-            unity_dir,
-            document_id,
-            parsed_document,
-            1,
-            current_user,
-            create_only=True,
-        )
+        except (DialogueRevisionConflictError, DialogueAccessDeniedError) as exc:
+            # Créé par une autre requête depuis le contrôle ci-dessus, d'un autre compte si l'accès
+            # est refusé.
+            raise name_taken from exc
         filename = f"{document_id}.json"
         record_unity_export_success(
             export_log_service,
@@ -851,7 +855,7 @@ async def batch_export_unity_dialogues(
         raise
     except ValidationException:
         raise
-    except Exception as e:
+    except Exception:
         logger.exception("Erreur batch export Unity (request_id: %s)", request_id)
         raise InternalServerException(
             message="Erreur lors de l'export batch Unity JSON",
@@ -1212,7 +1216,7 @@ async def preview_unity_dialogue_export(
             details={"document_id": document_id},
             request_id=request_id,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception(
             "Erreur preview-export document %s (request_id: %s)", document_id, request_id
         )

@@ -3,21 +3,26 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from openai.types.responses import ResponseFunctionToolCall
 from pydantic import ValidationError
 
 from api.schemas.context import ContextSelectionResult, SelectContextRequest, SelectedElement
 from constants import ModelNames
 from core.llm.llm_client import DummyLLMClient
+from core.llm.openai.client import OpenAIClient
 from core.llm.tool_calling import ToolTurnError, ToolTurnUsage
 from services.element_repository import ElementRepository
 from services.gdd_passage_selector import (
     CHOOSE_TOOL, GddPassageSelector, ImposedAndExcludedError, create_selection_client,
 )
 from services.gdd_system_pages import GddSystemPagesReader
-from tests.fixtures.mini_gdd import AMBRE, BRUME, CORAIL_ESPECE, GUILDE, PORT, REPUTATION, flag_id
+from tests.core.llm.test_tool_turn import response
+from tests.fixtures.mini_gdd import AMBRE, flag_id
 from tests.fixtures.scripted_selection import ScriptedClient, choose
 
 Select = Callable[..., Any]
@@ -202,6 +207,28 @@ async def test_answer_too_late_falls_back_to_hints(select: Select, monkeypatch: 
 
     assert result.trace.fallback_reason == "time_limit" and result.trace.prompt_tokens > 0
     assert fiches(result) == {"characters": ["Ambre du Quai"]}
+
+
+async def test_answer_received_in_time_survives_a_slow_recording(
+    select: Select, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Réponse arrivée à temps, inscrite après le délai : payée, elle sert."""
+    monkeypatch.setattr(GddPassageSelector, "MAX_SECONDS", 0.05)
+    usage = MagicMock()
+    usage.track_usage.side_effect = lambda **_: time.sleep(0.2)
+    client = OpenAIClient(
+        api_key="sk-test-not-used", config={"default_model": ModelNames.ECONOMY}, usage_service=usage
+    )
+    call = ResponseFunctionToolCall(
+        type="function_call", id="fc_1", call_id="c1", name=CHOOSE_TOOL, arguments='{"passages": [1]}'
+    )
+    monkeypatch.setattr(client.client.responses, "create", AsyncMock(return_value=response([call])))
+
+    result = await select(client, hints=HINT)
+
+    assert result.trace.fallback_reason is None and result.trace.passages == 1
+    assert result.trace.prompt_tokens == 1000
+    assert [call.kwargs["success"] for call in usage.track_usage.call_args_list] == [True]
 
 
 async def test_instructions_too_long_never_reach_the_model(select: Select) -> None:

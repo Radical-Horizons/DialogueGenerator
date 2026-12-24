@@ -331,10 +331,8 @@ export const nightTokens = {
   },
 
   /**
-   * Piles de police du prototype. Décision retenue : fallback système (pas de self-host) —
-   * mêmes rôles (serif titres/répliques, sans interface, mono chiffres/étiquettes) sans fichier
-   * de police ajouté au repo. À remplacer par Instrument Serif / Instrument Sans / IBM Plex Mono
-   * si le self-hosting est validé plus tard.
+   * Piles de police du prototype : serif pour les titres et les répliques, sans pour l'interface,
+   * mono pour les chiffres et les étiquettes. Fichiers servis par l'application (`fonts.css`).
    */
   font: {
     serif: '"Instrument Serif", Georgia, "Times New Roman", serif',

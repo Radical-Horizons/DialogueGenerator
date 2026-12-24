@@ -4,8 +4,6 @@ import pytest
 from unittest.mock import patch, MagicMock
 from factories.llm_factory import LLMClientFactory
 from core.llm.llm_client import DummyLLMClient
-from core.llm.openai.client import OpenAIClient
-from core.llm.mistral_client import MistralClient
 
 
 class TestLLMClientFactory:
@@ -127,7 +125,7 @@ class TestLLMClientFactory:
         ]
         
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key-456"}):
-            client = LLMClientFactory.create_client(
+            LLMClientFactory.create_client(
                 model_id="gpt-6.2-sol",
                 config=config,
                 available_models=available_models
@@ -152,7 +150,7 @@ class TestLLMClientFactory:
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
             with patch('factories.llm_factory.OpenAIClient') as mock_openai:
                 mock_openai.return_value = MagicMock()
-                client = LLMClientFactory.create_client(
+                LLMClientFactory.create_client(
                     model_id="gpt-6-luna",
                     config=config,
                     available_models=available_models
@@ -175,7 +173,7 @@ class TestLLMClientFactory:
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
             with patch('factories.llm_factory.OpenAIClient') as mock_openai:
                 mock_openai.return_value = MagicMock()
-                client = LLMClientFactory.create_client(
+                LLMClientFactory.create_client(
                     model_id="gpt-6-luna",
                     config=config,
                     available_models=available_models
@@ -283,7 +281,7 @@ class TestLLMClientFactory:
         ]
         
         with patch.dict(os.environ, {"MISTRAL_API_KEY": "test-mistral-key-456"}):
-            client = LLMClientFactory.create_client(
+            LLMClientFactory.create_client(
                 model_id="mistral-large-4",
                 config=config,
                 available_models=available_models

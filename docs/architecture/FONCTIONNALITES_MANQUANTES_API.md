@@ -123,16 +123,9 @@ GET /api/v1/context/locations/regions/{name}/sub-locations  # Sous-lieux d'une r
   - Récupération du chemin complet d'une interaction (parents jusqu'à la racine)
 - **API REST** : ❌ Retiré le 2026-12-24
   - `previous_dialogue_preview` (`BasePromptRequest`) reste accepté des vieux onglets mais il est ignoré : le texte n'atteignait jamais le modèle (section sans fiches, sautée par la sérialisation XML) et restait sur le `ContextBuilder` partagé d'une requête à l'autre. La continuité d'une scène passe par le chemin du graphe (`services/dialogue_path_context.py`)
-  - Endpoint `POST /api/v1/unity-dialogues/preview` pour générer un preview texte depuis un dialogue Unity JSON
+  - `POST /api/v1/unity-dialogues/preview` (résumé texte d'un dialogue) est retiré : son seul appelant, l'onglet « Continuité », n'était plus affiché nulle part
   - ⚠️ Pas d'endpoint pour récupérer le chemin complet d'une interaction (parents/enfants)
 - **Impact** : pas de reprise d'un autre dialogue comme contexte d'une génération
-
-**Endpoints disponibles** :
-```
-POST /api/v1/unity-dialogues/preview  # Génère un preview texte depuis un dialogue Unity JSON
-Body: { "json_content": "..." }
-Response: { "preview_text": "...", "node_count": 5 }
-```
 
 ---
 

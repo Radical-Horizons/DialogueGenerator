@@ -143,7 +143,7 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
         error: message,
         isLoading: false,
       })
-      throw new Error(message)
+      throw new Error(message, { cause: error })
     }
   },
 
@@ -163,7 +163,7 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
         error: message,
         isLoading: false,
       })
-      throw new Error(message)
+      throw new Error(message, { cause: error })
     }
   },
 
@@ -182,7 +182,7 @@ export const useTemplateStore = create<TemplateStore>((set) => ({
         error: message,
         isLoading: false,
       })
-      throw new Error(message)
+      throw new Error(message, { cause: error })
     }
   },
 

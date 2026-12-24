@@ -41,7 +41,7 @@ export interface DialogueLineHighlight {
   noteId: string
 }
 
-export const DIALOGUE_NARRATION_COLOR = redesignText.secondary
+const DIALOGUE_NARRATION_COLOR = redesignText.secondary
 
 const highlightStyle: CSSProperties = {
   textDecorationLine: 'underline',

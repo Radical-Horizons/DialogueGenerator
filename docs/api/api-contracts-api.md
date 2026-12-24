@@ -193,6 +193,7 @@ List all available characters with optional pagination.
 **Query Parameters:**
 - `page` (optional): Page number (1-indexed)
 - `page_size` (optional): Page size (default: 50)
+- `fields=index` (optional): each record reduced to `{name, data: {Nom, notion_page_id, values: {Alias}}}`; also accepted by the `locations`, `items`, `species` and `communities` lists. Default: whole records.
 
 **Response:** `CharacterListResponse`
 

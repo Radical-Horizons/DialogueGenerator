@@ -2,6 +2,7 @@
  * Images des fiches du GDD (story 20.20 lot B) : aucune requête hors Ambiance Pleine ; en Pleine,
  * l'index puis l'image en blob, gardée par version.
  */
+import type { AxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import apiClient from '../api/client'
@@ -23,9 +24,9 @@ let urlCount = 0
 beforeEach(() => {
   urlCount = 0
   useGddImageStore.getState().reset()
-  getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (url: string, config?: { params?: { v?: string } }) => {
+  getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (url: string, config?: AxiosRequestConfig) => {
     if (url === '/api/v1/gdd-images') return { data: { images: { [KEY]: { version: 'v1', source: 'manual' } } } }
-    return { data: new Blob([`webp-${config?.params?.v ?? ''}`], { type: 'image/webp' }) }
+    return { data: new Blob([`webp-${(config?.params as { v?: string } | undefined)?.v ?? ''}`], { type: 'image/webp' }) }
   })
   putSpy = vi.spyOn(apiClient, 'put').mockResolvedValue({ data: { entry_id: KEY, version: 'v2', source: 'manual' } })
   vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:image-${++urlCount}`)
@@ -72,9 +73,9 @@ describe('useGddImage', () => {
     setAmbiance('pleine')
     const { result } = renderHook(() => useGddImage(ENTRY, 'portrait'))
     await waitFor(() => expect(result.current).toBe('blob:image-1'))
-    getSpy.mockImplementation(async (url: string, config?: { params?: { v?: string } }) => {
+    getSpy.mockImplementation(async (url: string, config?: AxiosRequestConfig) => {
       if (url === '/api/v1/gdd-images') return { data: { images: { [KEY]: { version: 'v2', source: 'manual' } } } }
-      return { data: new Blob([`webp-${config?.params?.v ?? ''}`]) }
+      return { data: new Blob([`webp-${(config?.params as { v?: string } | undefined)?.v ?? ''}`]) }
     })
     await act(async () => {
       await useGddImageStore.getState().upload(ENTRY, new Blob(['png']), 'portrait.png')
@@ -108,7 +109,7 @@ describe('réponses dans le désordre', () => {
     setAmbiance('pleine')
     let indexVersion = 'v1'
     const blobs = new Map<string, ReturnType<typeof deferred<{ data: Blob }>>>()
-    getSpy.mockImplementation(async (url: string, config?: { params?: { v?: string } }) => {
+    getSpy.mockImplementation(async (url: string, config?: AxiosRequestConfig) => {
       if (url === '/api/v1/gdd-images') return { data: { images: { [KEY]: { version: indexVersion, source: 'manual' } } } }
       const pending = deferred<{ data: Blob }>()
       blobs.set(config?.params?.v ?? '', pending)

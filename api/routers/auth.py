@@ -4,8 +4,6 @@ from collections.abc import Mapping
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from api.schemas.auth import (
     LoginRequest,
     TokenResponse,
@@ -15,7 +13,7 @@ from api.schemas.auth import (
 )
 from api.services.auth_service import AuthService
 from api.exceptions import AuthenticationException, AuthorizationException, ValidationException
-from api.dependencies import get_auth_service, get_request_id, require_non_guest
+from api.dependencies import get_auth_service, require_non_guest
 from api.config.security_config import get_security_config
 from api.middleware.rate_limiter import get_limiter, get_rate_limit_string
 from api.utils.password_policy import PasswordPolicyError
@@ -240,7 +238,7 @@ async def get_current_user_or_none(
 
 @router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def login(
+def login(
     login_data: LoginRequest,
     request: Request,
     response: Response,
@@ -410,7 +408,7 @@ async def get_current_user_info(
 
 @router.post("/me/password", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def change_own_password(
+def change_own_password(
     payload: ChangePasswordRequest,
     request: Request,
     response: Response,

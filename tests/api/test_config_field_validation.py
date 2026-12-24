@@ -45,7 +45,6 @@ class TestFieldValidationEndpoint:
     
     def test_validate_context_fields_endpoint(self, client, mock_context_builder, monkeypatch):
         """Test de l'endpoint /context-fields/validate."""
-        from api.dependencies import get_context_builder, get_config_service
         from services.configuration_service import ConfigurationService
         
         def mock_get_context_builder():
@@ -82,7 +81,6 @@ class TestFieldValidationEndpoint:
     
     def test_context_fields_with_validation_flags(self, client, mock_context_builder, monkeypatch):
         """Test que les flags is_in_config et is_valid sont présents."""
-        from api.dependencies import get_context_builder, get_config_service
         from services.configuration_service import ConfigurationService
         
         def mock_get_context_builder():

@@ -1,7 +1,7 @@
 """Service de gouvernance des coûts LLM."""
 import logging
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from constants import Defaults
 from services.repositories.cost_budget_repository import ICostBudgetRepository, budget_for_month
@@ -167,6 +167,5 @@ class CostGovernanceService:
             new_quota: Nouveau quota mensuel.
         """
         current_month = datetime.now().strftime("%Y-%m")
-        amount = self._budget_for_month(user_id, current_month)["amount"]
-        self.repository.update_budget(user_id, current_month, amount, new_quota)
+        self.repository.set_quota(user_id, current_month, new_quota)
         logger.debug(f"Quota mis à jour pour {user_id}: {new_quota:.2f} USD")

@@ -1,7 +1,9 @@
 """Tests pour le service de cost governance."""
+import threading
+
 import pytest
 from datetime import datetime
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock
 from constants import Defaults
 from services.cost_governance_service import CostGovernanceService
 from services.repositories.cost_budget_repository import (
@@ -136,6 +138,25 @@ def test_update_quota_in_a_new_month_forgets_last_month_spending(file_repository
 
     status = service.get_budget_status("user_1")
     assert (status["quota"], status["amount"]) == (50.0, 0.0)
+
+
+def test_update_quota_keeps_costs_recorded_meanwhile(file_repository):
+    """Une dépense inscrite depuis un autre fil pendant un changement de quota n'est pas effacée."""
+    service = CostGovernanceService(repository=file_repository)
+    service.update_quota("user_1", 10.0)
+    spender = threading.Thread(
+        target=lambda: [service.update_budget("user_1", 1.0) for _ in range(20)]
+    )
+
+    spender.start()
+    quota = 10.0
+    while spender.is_alive():
+        quota += 1.0
+        service.update_quota("user_1", quota)
+    spender.join()
+
+    status = service.get_budget_status("user_1")
+    assert (status["quota"], status["amount"]) == (quota, 20.0)
 
 
 def test_account_without_budget_gets_the_default_quota(file_repository):

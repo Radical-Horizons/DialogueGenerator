@@ -102,7 +102,7 @@ const fn = useCallback(() => {
 
 Symptôme : `npx vitest run` tourne plusieurs minutes sans output ni progression. Méthode de tri rapide :
 
-1. **Vérifier le coût de startup** — sur Windows, le pipeline Vitest (Vite + esbuild + jsdom + setupFiles) prend **20–40 s** sur un fichier moyen au 1er run (cache froid). En dessous, c'est probablement le démarrage. **Ne pas tuer** avant 60 s sur un fichier non-lourd, 2 min sur un fichier de `GraphEditor` complet.
+1. **Vérifier le coût de startup** — sur Windows, le pipeline Vitest (Vite + jsdom + setupFiles) prend **20–40 s** sur un fichier moyen au 1er run (cache froid). En dessous, c'est probablement le démarrage. **Ne pas tuer** avant 60 s sur un fichier non-lourd, 2 min sur un fichier de `GraphEditor` complet.
 2. **Cibler un fichier minimal** — au lieu de `vitest run -t "pattern"` qui transforme **tous** les fichiers du projet pour matcher, lancer `vitest run path/to/specific.test.tsx --reporter=dot`. Diff de temps typique : 1–5 s vs 30–120 s.
 3. **Vérifier la cause d'un `waitFor` long** — si le test attend un élément qui dépend d'un state piloté par un hook DOM (mesure, ResizeObserver, IntersectionObserver, viewport), c'est probablement la cause. Voir section précédente sur `useNarrowInlineSize`.
 4. **`Out-String -Width 200`** sur Windows PowerShell — sans ça, la sortie de `node.exe` peut être tronquée ou bufférisée et donner l'impression d'un blocage muet.

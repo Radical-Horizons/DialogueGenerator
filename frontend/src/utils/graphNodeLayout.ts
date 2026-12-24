@@ -112,8 +112,8 @@ export function siblingBranchOffset(params: {
   const crossAmplitude = crossAmpByMode[spacingMode]
   const centeredIndex = siblingIndex - (siblingCount - 1) / 2
 
-  let mainAxisOffset = 0
-  let crossAxisOffset = 0
+  let mainAxisOffset: number
+  let crossAxisOffset: number
   if (siblingCount <= 3) {
     mainAxisOffset = centeredIndex * mainAmplitude
     crossAxisOffset = centeredIndex * crossAmplitude

@@ -10,9 +10,10 @@ import contextlib
 import os
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
-_REPLACE_ATTEMPTS = 5
+_ATTEMPTS = 5
 
 
 def write_text_atomic(path: Path, text: str, *, fsync: bool = True) -> None:
@@ -42,14 +43,14 @@ def write_text_atomic(path: Path, text: str, *, fsync: bool = True) -> None:
             if fsync:
                 handle.flush()
                 os.fsync(handle.fileno())
-        _replace_with_retry(temporary, target)
+        replace_with_retry(temporary, target)
     finally:
         # Déjà renommé en cas de succès ; un nettoyage raté ne doit pas masquer l'erreur.
         with contextlib.suppress(OSError):
             temporary.unlink(missing_ok=True)
 
 
-def _replace_with_retry(source: Path, target: Path) -> None:
+def replace_with_retry(source: Path, target: Path) -> None:
     """``os.replace`` avec quelques reprises.
 
     Sous Windows, un lecteur (autre processus, antivirus) qui tient le fichier ouvert fait
@@ -62,11 +63,28 @@ def _replace_with_retry(source: Path, target: Path) -> None:
     Raises:
         PermissionError: Fichier toujours tenu après la dernière reprise.
     """
-    for attempt in range(1, _REPLACE_ATTEMPTS + 1):
+    _retry_while_held(lambda: os.replace(source, target))
+
+
+def unlink_with_retry(path: Path) -> None:
+    """Supprime un fichier, avec les mêmes reprises que ``replace_with_retry``.
+
+    Args:
+        path: Fichier à supprimer ; sans effet s'il est absent.
+
+    Raises:
+        PermissionError: Fichier toujours tenu après la dernière reprise.
+    """
+    _retry_while_held(lambda: path.unlink(missing_ok=True))
+
+
+def _retry_while_held(operation: Callable[[], None]) -> None:
+    """Rejoue une opération tant qu'un lecteur tient le fichier, une demi-seconde au plus."""
+    for attempt in range(1, _ATTEMPTS + 1):
         try:
-            os.replace(source, target)
+            operation()
             return
         except PermissionError:
-            if attempt == _REPLACE_ATTEMPTS:
+            if attempt == _ATTEMPTS:
                 raise
             time.sleep(0.05 * attempt)

@@ -18,7 +18,7 @@ npm run setup
 
 Ce script va:
 - Créer un environnement virtuel Python (`.venv/`)
-- Installer toutes les dépendances depuis `requirements.txt`
+- Installer toutes les dépendances depuis `requirements-dev.lock`
 - Vérifier l'installation
 
 **Méthode manuelle:**
@@ -31,7 +31,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
 # Installer les dépendances
-pip install -r requirements.txt
+pip install -r requirements-dev.lock
 ```
 
 **Note:** Tous les scripts npm utilisent automatiquement le venv. Vous n'avez besoin de l'activer manuellement que si vous exécutez des commandes Python directement.
@@ -348,7 +348,7 @@ Chaque entrée de log contient :
 
 Normalisation pré-validation : choix placeholder `__idx_*` sans texte ni cible, champs `null`/vides (`influenceDelta`, `respectDelta`, `condition`, `test`, `title`). Service : `services/unity_export_normalizer.py`. Migration legacy : `python scripts/normalize_unity_dialogues.py` (dry-run) puis `--apply`.
 
-Sécurité écriture : `safe_export_filename`, `safe_document_id`, `_resolve_export_path` — voir [docs/guides/SECURITY.md](docs/guides/SECURITY.md#export-unity--path-traversal).
+Sécurité écriture : `safe_export_filename`, `safe_document_id`, `validate_document_id` — voir [docs/guides/SECURITY.md](docs/guides/SECURITY.md#export-unity--path-traversal).
 
 - `GET /api/v1/config/unity-dialogues-path` - Chemin configuré des dialogues Unity
 - `PUT /api/v1/config/unity-dialogues-path` - Configurer le chemin des dialogues Unity

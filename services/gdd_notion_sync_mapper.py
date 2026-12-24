@@ -10,8 +10,8 @@ from services.gdd_sections_split import (
 )
 
 # Bases synchronisées comme **tables** : pas d’appel ``get_page_content`` dès le départ ;
-# export **compact** ``Nom`` + ``values`` (sections vides). Les autres bases peuvent quand
-# même éviter ``get_page_content`` après sonde dynamique (voir ``GddNotionSyncService``).
+# export **compact** ``Nom`` + ``values`` (sections vides). Les autres bases lisent toujours
+# le corps de chaque ligne (voir ``gdd_notion_sync_reader``).
 NOTION_DATABASE_COMPACT_TABLE_IDS: frozenset[str] = frozenset(
     {
         "22c6e4d2-1b45-8066-b17c-c2af998de0b8",  # Chronologie d'Escelion

@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
-import { StyledSelect, SELECT_ARROW_FONT_SIZE } from './StyledSelect'
+import { StyledSelect } from './StyledSelect'
 import { redesignDisclosureArrow } from '../../theme/redesignTokens'
 
 /** Le seul glyphe descendant du conteneur, quelle que soit la profondeur. */
@@ -30,8 +30,6 @@ describe('Flèches de dépliage — taille lisible (token partagé)', () => {
   })
 
   it('StyledSelect dimensionne son ▼ sur le token', () => {
-    expect(SELECT_ARROW_FONT_SIZE).toBe(redesignDisclosureArrow.solid)
-
     const { container } = render(
       <StyledSelect aria-label="tri">
         <option value="a">A</option>

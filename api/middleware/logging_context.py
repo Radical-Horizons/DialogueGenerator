@@ -2,7 +2,6 @@
 import logging
 from typing import Optional
 from fastapi import Request
-from api.dependencies import get_request_id
 from constants import current_environment
 
 

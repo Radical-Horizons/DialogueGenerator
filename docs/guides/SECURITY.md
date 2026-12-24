@@ -231,7 +231,7 @@ Les routes d'export Unity (graphe `save-and-write`, bibliothèque `batch-export`
 |----------|--------|------|
 | `safe_document_id` | `services/unity_persisted_document_io.py` | Normalise l'id document (pas de `..`, `/`, `\`) |
 | `safe_export_filename` | `services/unity_dialogue_download_service.py` | Basename uniquement, extension `.json` forcée |
-| `_resolve_export_path` | `services/unity_dialogue_export_service.py` | Vérifie que le chemin résolu reste sous le répertoire Unity configuré |
+| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`save-and-write`, `PUT /documents/{id}`, `POST /dialogues/unity/export`) |
 
 Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_unity_export_story_5_1.py`.
 

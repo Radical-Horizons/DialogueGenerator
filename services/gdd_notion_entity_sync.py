@@ -1,22 +1,46 @@
-"""Résolution nom → page Notion pour sync ciblée d'une entité GDD."""
+"""Sync ciblée d'une entité GDD : son nom, sa page Notion, ses fichiers."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from services.element_repository import ElementCategory
 from services.gdd_category_entity_lookup import _find_shard_dir
 from services.gdd_loader import GDDLoader
 from services.gdd_name_resolver import GddNameResolver
-from services.gdd_notion_sync_mapper import extract_page_title
-from services.gdd_notion_sync_utils import category_stem_to_list_category_key, normalize_notion_id
+from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
+from services.gdd_notion_manifest import load_manifest, save_manifest
+from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
+from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS
+from services.gdd_notion_sync_log import log_sync_event
+from services.gdd_notion_sync_mapper import (
+    extract_page_title,
+    is_record_empty_for_sync,
+    merge_records_by_nom,
+)
+from services.gdd_notion_sync_reader import (
+    fetch_pages,
+    fetch_record,
+    find_notion_query_row,
+    is_compact_table_database,
+)
+from services.gdd_notion_sync_retry import SyncBackoffPolicy, read_notion_with_retries
+from services.gdd_notion_sync_scope import data_source_ids_from_settings_source
+from services.gdd_notion_sync_utils import (
+    category_stem_to_list_category_key,
+    redact_notion_token_from_text,
+)
+from services.gdd_notion_sync_workspace import GddSyncWorkspace, append_entity_history
 from services.gdd_shard_filenames import (
     build_gdd_shard_filename,
     notion_page_id_from_shard_stem,
+    write_gdd_shard_atomic,
 )
+from services.notion_api_client import NotionAPIClient
 
 logger = logging.getLogger(__name__)
 
@@ -223,3 +247,212 @@ def resolve_entity_page(
         notion_page_id=None,
         matched_from=None,
     )
+
+
+async def sync_entity(
+    name: str,
+    category_file: str,
+    *,
+    config_store: GddNotionSyncConfigStore,
+    client_factory: Callable[[str], NotionAPIClient],
+    workspace: GddSyncWorkspace,
+    request_id: Optional[str],
+) -> Dict[str, Any]:
+    """Relit une seule fiche dans Notion et l'écrit dans le GDD servi à l'application.
+
+    La base n'est listée que si la fiche n'est pas déjà connue sur le disque.
+
+    Args:
+        name: Nom cherché (exact, alias ou approché).
+        category_file: ``category_file`` de la base où la chercher.
+        config_store: Réglages et token de la synchro.
+        client_factory: Fabrique du client Notion.
+        workspace: Disque de la synchro.
+        request_id: ID de requête pour la corrélation des logs de sync.
+
+    Returns:
+        Dict sérialisable : ``success``, ``message``, nom résolu, page et chemin écrits.
+    """
+    query = (name or "").strip()
+    cat_file = (category_file or "").strip()
+
+    def failed(
+        message: str,
+        *,
+        resolved_name: Optional[str] = None,
+        notion_page_id: Optional[str] = None,
+        gdd_relative_path: Optional[str] = None,
+        last_edited_time: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Réponse d'échec, avec ce qui était déjà connu de la fiche."""
+        return {
+            "success": False,
+            "message": message,
+            "query_name": query,
+            "resolved_name": resolved_name,
+            "notion_page_id": notion_page_id,
+            "gdd_relative_path": gdd_relative_path,
+            "last_edited_time": last_edited_time,
+        }
+
+    if not query:
+        return failed("Le paramètre name est requis.")
+    if not cat_file:
+        return failed("Le paramètre category_file est requis.")
+
+    token = config_store.read_token()
+    if not token:
+        return failed(
+            "Token Notion absent : configurez notion_token.secret ou NOTION_API_KEY."
+        )
+
+    settings = config_store.load_settings()
+    sources = settings.get("sources") or []
+    source: Optional[Dict[str, Any]] = None
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        if str(src.get("category_file", "")).strip() != cat_file:
+            continue
+        if str(src.get("kind", "")).strip().lower() != "database":
+            continue
+        source = src
+        break
+    if source is None:
+        return failed(f"Aucune source Notion database pour category_file={cat_file!r}.")
+
+    resolution = resolve_entity_page(
+        workspace.gdd_root,
+        cat_file,
+        query,
+    )
+    client = client_factory(token)
+    retry_policy = SyncBackoffPolicy()
+    notion_id = str(source.get("notion_id", "")).strip()
+    ds_ids = data_source_ids_from_settings_source(source)
+    pages: List[Mapping[str, Any]] = []
+
+    if not resolution.notion_page_id:
+        try:
+
+            async def _load_pages() -> List[Mapping[str, Any]]:
+                return await fetch_pages(client, "database", notion_id, ds_ids)
+
+            pages = await read_notion_with_retries(
+                _load_pages, retry_policy=retry_policy
+            )
+        except SYNC_RECOVERABLE_ERRORS as exc:
+            msg = redact_notion_token_from_text(str(exc))
+            return failed(
+                f"Impossible de lister Notion pour {cat_file}: {msg}",
+                resolved_name=resolution.resolved_name,
+            )
+        resolution = resolve_entity_page(
+            workspace.gdd_root,
+            cat_file,
+            query,
+            notion_pages=list(pages),
+        )
+
+    if not resolution.notion_page_id:
+        return failed(
+            f"Aucune fiche trouvée pour {query!r} dans {cat_file}.",
+            resolved_name=resolution.resolved_name,
+        )
+
+    page_id = resolution.notion_page_id
+    try:
+        fetched = await fetch_record(
+            client,
+            page_id,
+            query_row=find_notion_query_row(pages, page_id),
+            compact_table=is_compact_table_database(notion_id),
+            retry_policy=retry_policy,
+        )
+    except SYNC_RECOVERABLE_ERRORS as exc:
+        msg = redact_notion_token_from_text(str(exc))
+        return failed(
+            f"Échec lecture Notion pour {page_id}: {msg}",
+            resolved_name=resolution.resolved_name,
+            notion_page_id=page_id,
+            gdd_relative_path=resolution.gdd_relative_path,
+        )
+
+    rec_out = fetched.record
+    last_edited_time = fetched.page.get("last_edited_time")
+    if is_record_empty_for_sync(rec_out):
+        return failed(
+            "Fiche Notion vide (corps et colonnes absents).",
+            resolved_name=str(rec_out.get("Nom") or resolution.resolved_name),
+            notion_page_id=page_id,
+            gdd_relative_path=resolution.gdd_relative_path,
+            last_edited_time=last_edited_time,
+        )
+
+    shard_list_key = category_stem_to_list_category_key(Path(cat_file).stem)
+    use_shards = shard_list_key is not None
+    out_root = workspace.gdd_root
+    gdd_rel = resolution.gdd_relative_path
+    pid_str = str(page_id or "").strip()
+    manifest = await asyncio.to_thread(load_manifest, workspace.manifest_path)
+    changed_outside_sync = await asyncio.to_thread(
+        workspace.category_changed_outside_sync, cat_file, manifest
+    )
+    try:
+        if use_shards and shard_list_key is not None:
+            shard_dir = out_root / shard_list_key
+            shard_dir.mkdir(parents=True, exist_ok=True)
+            shard_path = write_gdd_shard_atomic(shard_dir, rec_out, pid_str)
+            gdd_rel = f"{shard_list_key}/{shard_path.name}"
+        else:
+            out_path = out_root / cat_file
+            existing_raw = read_json_file(out_path, default=[])
+            existing = existing_raw if isinstance(existing_raw, list) else []
+            merged = merge_records_by_nom(existing, [rec_out])
+            write_json_atomic(out_path, merged)
+            gdd_rel = cat_file
+    except SYNC_RECOVERABLE_ERRORS as exc:
+        msg = redact_notion_token_from_text(str(exc))
+        return failed(
+            f"Échec écriture disque: {msg}",
+            resolved_name=str(rec_out.get("Nom") or resolution.resolved_name),
+            notion_page_id=page_id,
+            gdd_relative_path=gdd_rel,
+            last_edited_time=last_edited_time,
+        )
+
+    def _finalize() -> Dict[str, Any]:
+        """Manifeste + historique + rechargement GDD, déportés (bloquant via ContextBuilder.load_gdd_files)."""
+        edited = str(last_edited_time or "")
+        if edited:
+            manifest.set_edited(page_id, edited)
+        if not changed_outside_sync:
+            workspace.record_category_digests([cat_file], manifest)
+        save_manifest(workspace.manifest_path, manifest)
+
+        append_entity_history(
+            cat_file,
+            shard_list_key,
+            use_shards,
+            [(pid_str, rec_out)],
+        )
+        warnings = workspace.refresh_gdd_context()
+        canonical = str(rec_out.get("Nom") or resolution.resolved_name or query)
+        if fetched.image_url and pid_str:
+            for warning in workspace.copy_record_images([(pid_str, fetched.image_url)]):
+                log_sync_event(f"Sync entité {cat_file}: {warning}", request_id=request_id)
+        log_sync_event(
+            f"Sync entité {cat_file}: {canonical} ({page_id})",
+            request_id=request_id,
+        )
+        return {
+            "success": True,
+            "message": " ".join([f"{canonical} synchronisé depuis Notion.", *warnings]),
+            "query_name": query,
+            "resolved_name": canonical,
+            "notion_page_id": page_id,
+            "gdd_relative_path": gdd_rel,
+            "last_edited_time": last_edited_time,
+        }
+
+    return await asyncio.to_thread(_finalize)

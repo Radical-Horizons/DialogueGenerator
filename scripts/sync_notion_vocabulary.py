@@ -9,13 +9,12 @@ import logging
 import re
 import sys
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 
 # Ajouter le répertoire parent au path pour les imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from services.notion_import_service import NotionImportService, VOCABULARY_DATA_SOURCE_ID
-from api.utils.notion_cache import get_notion_cache
+from services.notion_import_service import NotionImportService
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -49,6 +50,19 @@ def export_log_service(export_logs_dir: Path) -> ExportLogService:
 @pytest.mark.unit
 class TestExportLogServicePersistence:
     """AC #1 — persistance append-safe."""
+
+    def test_concurrent_exports_are_all_logged(self, export_logs_dir: Path) -> None:
+        """Deux exports simultanés, même par deux instances du service, laissent deux entrées."""
+        services = [ExportLogService(logs_dir=export_logs_dir) for _ in range(2)]
+
+        def log(index: int) -> None:
+            services[index % 2].log_export({"id": index, "export_status": "success"})
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(log, range(40)))
+
+        assert {entry["id"] for entry in services[0].list_exports().entries} == set(range(40))
+        assert [path.suffix for path in export_logs_dir.iterdir()] == [".json"]
 
     def test_log_export_appends_success_entry(self, export_log_service: ExportLogService):
         entry = build_export_log_metadata(

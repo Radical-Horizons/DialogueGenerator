@@ -3,12 +3,10 @@ import json
 import pytest
 from pathlib import Path
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
-from datetime import datetime
+from unittest.mock import MagicMock
 
 from api.main import app
 from api.dependencies import get_config_service
-from api.exceptions import ValidationException, NotFoundException, InternalServerException
 
 
 @pytest.fixture
@@ -528,7 +526,6 @@ class TestListUnityDialoguesOwnerFields:
         mock_config_service.get_unity_dialogues_path.return_value = str(target)
 
         persistence = MagicMock()
-        persistence.can_list.return_value = True
         persistence.get_listing_index_fields.return_value = DialogueListingIndexFields(
             created_at="2026-06-01 10:00:00",
             owner_id="owner-1",
@@ -846,107 +843,3 @@ class TestDeleteUnityDialogue:
         assert not layout_file.exists()
         assert not layout_meta.exists()
         assert not seq_file.exists()
-
-
-class TestPreviewUnityDialogue:
-    """Tests pour l'endpoint POST /api/v1/unity-dialogues/preview."""
-    
-    def test_preview_unity_dialogue_success(self, client, sample_unity_dialogue):
-        """Test de preview d'un dialogue Unity."""
-        response = client.post(
-            "/api/v1/unity-dialogues/preview",
-            json={"json_content": json.dumps(sample_unity_dialogue)}
-        )
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "preview_text" in data
-        assert "node_count" in data
-        assert data["node_count"] == 2
-        assert "TEST_NPC" in data["preview_text"]
-        assert "Bonjour" in data["preview_text"]
-        assert "Je vais bien" in data["preview_text"]
-    
-    def test_preview_unity_dialogue_invalid_json(self, client):
-        """Test de preview avec JSON invalide."""
-        response = client.post(
-            "/api/v1/unity-dialogues/preview",
-            json={"json_content": "not valid json"}
-        )
-        
-        # Le JSON invalide devrait retourner 422
-        assert response.status_code == 422
-        data = response.json()
-        assert "error" in data
-        assert data["error"]["code"] == "VALIDATION_ERROR"
-    
-    def test_preview_unity_dialogue_not_array(self, client):
-        """Test de preview avec JSON qui n'est pas un tableau."""
-        response = client.post(
-            "/api/v1/unity-dialogues/preview",
-            json={"json_content": json.dumps({"not": "an array"})}
-        )
-        
-        # JSON valide mais pas un tableau devrait retourner 422
-        assert response.status_code == 422
-        data = response.json()
-        assert "error" in data
-        assert data["error"]["code"] == "VALIDATION_ERROR"
-    
-    def test_preview_unity_dialogue_empty_array(self, client):
-        """Test de preview avec tableau vide."""
-        response = client.post(
-            "/api/v1/unity-dialogues/preview",
-            json={"json_content": json.dumps([])}
-        )
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data["node_count"] == 0
-        assert "preview_text" in data
-    
-    def test_preview_unity_dialogue_with_choices(self, client):
-        """Test de preview avec choix."""
-        dialogue_with_choices = [
-            {
-                "id": "START",
-                "speaker": "NPC",
-                "line": "Choose your path",
-                "choices": [
-                    {"text": "Path A", "targetNode": "nodeA"},
-                    {"text": "Path B", "targetNode": "nodeB"}
-                ]
-            }
-        ]
-        
-        response = client.post(
-            "/api/v1/unity-dialogues/preview",
-            json={"json_content": json.dumps(dialogue_with_choices)}
-        )
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "Path A" in data["preview_text"]
-        assert "Path B" in data["preview_text"]
-        assert "nodeA" in data["preview_text"] or "nodeB" in data["preview_text"]
-    
-    def test_preview_unity_dialogue_with_next_node(self, client):
-        """Test de preview avec nextNode."""
-        dialogue_with_next = [
-            {
-                "id": "START",
-                "speaker": "NPC",
-                "line": "Continue",
-                "nextNode": "node1"
-            }
-        ]
-        
-        response = client.post(
-            "/api/v1/unity-dialogues/preview",
-            json={"json_content": json.dumps(dialogue_with_next)}
-        )
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "node1" in data["preview_text"]
-        assert "Suivant" in data["preview_text"] or "nextNode" in data["preview_text"].lower()

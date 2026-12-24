@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 from typing import Any, AsyncIterator, Callable, Dict, List, Optional
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import httpx
 import pytest
@@ -359,19 +359,19 @@ async def test_lot_un_appel_par_emplacement_et_resultats(api: Dict[str, Any]) ->
 
 async def test_lot_porte_estimation_et_depense_en_euros(api: Dict[str, Any]) -> None:
     """Création : totaux estimés gardés ; dépense = Σ ``cost_usd`` × taux ; la reprise les garde."""
-    from api.routers.graph_cost import _USD_TO_EUR_RATE
+    from services.llm_cost_estimation import USD_TO_EUR_RATE
 
     api["orchestrator"].fail_on = {"A|0|-"}
     created = await _launch(api)
     assert created["prompt_tokens"] == 5 * PROMPT_TOKENS
     assert created["completion_tokens"] == 5 * COMPLETION_TOKENS
-    estimated_eur = 5 * (PROMPT_TOKENS + COMPLETION_TOKENS) / 1_000_000 * _USD_TO_EUR_RATE
+    estimated_eur = 5 * (PROMPT_TOKENS + COMPLETION_TOKENS) / 1_000_000 * USD_TO_EUR_RATE
     assert created["estimated_cost_eur"] == pytest.approx(estimated_eur)
     await _finish(api["jobs"], created["job_id"])
 
     job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     # Un échec facturé compte aussi : 5 appels à 0,0125 $.
-    assert job["spent_cost_eur"] == pytest.approx(5 * 0.0125 * _USD_TO_EUR_RATE)
+    assert job["spent_cost_eur"] == pytest.approx(5 * 0.0125 * USD_TO_EUR_RATE)
     assert job["estimated_cost_eur"] == pytest.approx(estimated_eur)
 
     api["orchestrator"].fail_on = set()
@@ -381,7 +381,7 @@ async def test_lot_porte_estimation_et_depense_en_euros(api: Dict[str, Any]) -> 
     assert resumed["estimated_cost_eur"] == pytest.approx(estimated_eur)
     assert after["prompt_tokens"] == 5 * PROMPT_TOKENS
     # L'échec effacé à la reprise sort de la dépense ; le nouvel appel y entre.
-    assert after["spent_cost_eur"] == pytest.approx(5 * 0.0125 * _USD_TO_EUR_RATE)
+    assert after["spent_cost_eur"] == pytest.approx(5 * 0.0125 * USD_TO_EUR_RATE)
 
 
 async def test_resultat_lisible_des_son_arrivee(api: Dict[str, Any]) -> None:

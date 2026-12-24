@@ -2,8 +2,7 @@
 
 import json
 import logging
-from pathlib import Path
-from typing import List, Dict, Any, Optional, Set, Tuple
+from typing import List, Dict, Any, Set, Tuple
 
 # Imports d'Interaction supprimés - système obsolète remplacé par Unity JSON direct
 

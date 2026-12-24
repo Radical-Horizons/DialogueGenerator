@@ -47,7 +47,6 @@ class TestContextFieldsEndpoints:
     
     def test_get_context_fields_character(self, client, mock_context_builder, monkeypatch):
         """Test de récupération des champs pour un personnage."""
-        from api.dependencies import get_context_builder
         
         def mock_get_context_builder():
             return mock_context_builder
@@ -67,7 +66,6 @@ class TestContextFieldsEndpoints:
     
     def test_get_context_fields_location(self, client, mock_context_builder, monkeypatch):
         """Test de récupération des champs pour un lieu."""
-        from api.dependencies import get_context_builder
         
         def mock_get_context_builder():
             return mock_context_builder
@@ -83,7 +81,6 @@ class TestContextFieldsEndpoints:
     
     def test_get_field_suggestions(self, client, mock_context_builder, monkeypatch):
         """Test de récupération des suggestions de champs."""
-        from api.dependencies import get_context_builder
         
         def mock_get_context_builder():
             return mock_context_builder

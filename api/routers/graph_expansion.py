@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
 from datetime import datetime, timezone
@@ -55,13 +54,13 @@ from services.dialogue_tree_expansion_service import (
 )
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
+    DialogueRevisionConflictError,
     DocumentPersistenceService,
 )
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
-from services.unity_dialogue_export_service import unity_export_schema_validator
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from services.unity_export_validation_service import validate_unity_export_document
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
@@ -352,33 +351,25 @@ async def expand_tree(
         if request_data.persist:
             base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
             annotated_dialogue_id = doc_id
-            if (base_dir / f"{doc_id}.json").exists():
-                try:
-                    persistence_service.require_edit(
-                        doc_id,
-                        current_user,
-                        base_dir / f"{doc_id}.json",
-                    )
-                except DialogueAccessDeniedError as exc:
-                    raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail={"code": "dialogue_access_denied"},
-                    ) from exc
+            try:
+                persistence_service.write_document(
+                    base_dir,
+                    doc_id,
+                    result.document,
+                    1,
+                    current_user,
+                    create_only=True,
+                )
+            except (DialogueRevisionConflictError, DialogueAccessDeniedError) as exc:
+                # Nom pris pendant la génération : l'arbre, déjà payé, part avec le refus.
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail={
                         "code": "canonical_revision_required",
-                        "message": "Une expansion persistée ne peut pas écraser un dialogue existant.",
+                        "message": "Un dialogue avec ce nom a été créé pendant la génération.",
+                        "document": result.document,
                     },
-                )
-            persistence_service.write_document(
-                base_dir,
-                doc_id,
-                result.document,
-                1,
-                current_user,
-                create_only=True,
-            )
+                ) from exc
 
         await asyncio.to_thread(
             annotate_generated_nodes,

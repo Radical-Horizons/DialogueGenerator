@@ -4,22 +4,11 @@ Ce module centralise toute la logique d'initialisation complexe de ContextBuilde
 simplifiant ainsi le constructeur de ContextBuilder et améliorant la testabilité.
 """
 import logging
-import os
 from pathlib import Path
 from typing import Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from core.context.context_builder import ContextBuilder
-    from services.gdd_loader import GDDLoader
-    from services.element_repository import ElementRepository
-    from services.element_resolver import ElementResolver
-    from services.context_formatter import ContextFormatter
-    from services.context_serializer import ContextSerializer
-    from services.context_truncator import ContextTruncator
-    from services.context_field_manager import ContextFieldManager
-    from services.element_linker import ElementLinker
-    from services.gdd_data_accessor import GDDDataAccessor
-    from services.context_construction_service import ContextConstructionService
 
 logger = logging.getLogger(__name__)
 

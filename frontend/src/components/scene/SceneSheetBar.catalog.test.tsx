@@ -8,6 +8,7 @@ import * as contextAPI from '../../api/context'
 import { useGraphStore } from '../../store/graphStore'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
+import { sceneRefFor } from '../../utils/sceneSheet'
 
 vi.mock('../../api/context', () => ({
   listCharacters: vi.fn(),
@@ -92,6 +93,35 @@ describe('SceneSheetBar — catalogue GDD', () => {
     )
     expect(contextAPI.listCharacters).toHaveBeenCalledTimes(2)
     expect(contextAPI.listLocations).toHaveBeenCalledTimes(2)
+  })
+
+  it('ne demande que l’index, qui suffit à retrouver une fiche par son alias', async () => {
+    vi.mocked(contextAPI.listCharacters).mockResolvedValue({
+      characters: [
+        {
+          name: 'Uresaïr',
+          data: {
+            Nom: 'Uresaïr',
+            notion_page_id: 'page-uresair',
+            values: { Alias: "Seigneuresse, l'Exégète" },
+          },
+        },
+      ],
+      total: 1,
+    })
+
+    await useSceneCatalogStore.getState().load(7)
+
+    for (const list of Object.values(contextAPI)) {
+      expect(vi.mocked(list as typeof contextAPI.listCharacters).mock.calls).toEqual([
+        [{ fields: 'index' }],
+      ])
+    }
+    const { characters } = useSceneCatalogStore.getState()
+    const found = { entryId: 'page-uresair', name: 'Uresaïr' }
+    expect(sceneRefFor('uresair', characters)).toEqual(found)
+    expect(sceneRefFor('L’Exégète', characters)).toEqual(found)
+    expect(sceneRefFor('Seigneuresse Uresaïr', characters)).toEqual(found)
   })
 
   it('une liste en échec n’emporte pas les autres et tout se relit ensuite', async () => {

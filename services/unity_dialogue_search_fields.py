@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from functools import lru_cache
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any, TypeVar
 
 from services.graph_choice_slots import count_open_slots
+
+logger = logging.getLogger(__name__)
 
 SEARCH_TEXT_MAX_CHARS = 2000
 
@@ -13,6 +20,11 @@ SEARCH_TEXT_MAX_CHARS = 2000
 EXCERPT_MAX_CHARS = 280
 OPENING_NODE_ID = "START"
 PENDING_STATUS = "pending"
+
+# Une entrée pèse 2 à 3 Ko ; les versions remplacées d'une scène sortent par l'ancienneté.
+_LISTING_CACHE_SIZE = 2048
+
+_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -348,3 +360,75 @@ def extract_search_fields(document: Any) -> UnitySearchFields:
         search_text=search_text,
         node_count=count_nodes(document),
     )
+
+
+def encodable(value: _T, source: str) -> _T | None:
+    """Rend ``value``, ou ``None`` si un de ses textes ne peut pas partir en UTF-8.
+
+    ``"\\ud83d"`` sans sa seconde moitié est du JSON valide, mais il ferait échouer la réponse
+    entière, donc la liste de toutes les scènes.
+
+    Args:
+        value: Valeur lue dans un fichier JSON.
+        source: Fichier nommé au journal.
+    """
+    try:
+        json.dumps(value, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        logger.warning("Texte non encodable ignoré au listing (%s)", source)
+        return None
+    return value
+
+
+@dataclass(frozen=True)
+class SceneListingFields:
+    """Champs du listing tirés du seul fichier d'une scène ; ce qui n'a pu être lu reste ``None``."""
+
+    node_count: int | None = None
+    title: str | None = None
+    speakers: list[str] | None = None
+    search_text: str | None = None
+    edge_count: int | None = None
+    reply_count: int | None = None
+    excerpt: str | None = None
+    aggregates: SceneAggregates | None = None
+
+
+def read_listing_fields(path: Path, stat: os.stat_result) -> SceneListingFields:
+    """Champs du listing d'une scène, relus seulement si son fichier a changé.
+
+    Ne dépend que du contenu du fichier : ni les droits ni la fiche de scène n'y entrent.
+
+    Args:
+        path: Fichier de la scène.
+        stat: État du fichier relevé avant la lecture ; relevé après, une écriture entre les
+            deux garderait l'ancien contenu sous la nouvelle date.
+
+    Returns:
+        Les champs lus, partiels si le JSON est illisible ou de forme inattendue.
+
+    Raises:
+        OSError: Fichier impossible à ouvrir.
+    """
+    return _read_listing_fields(path, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=_LISTING_CACHE_SIZE)
+def _read_listing_fields(path: Path, _mtime_ns: int, _size: int) -> SceneListingFields:
+    fields: dict[str, Any] = {}
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        fields["node_count"] = count_nodes(document)
+        nodes = document.get("nodes") if isinstance(document, dict) else document
+        if isinstance(nodes, list):
+            fields["title"] = encodable(extract_explicit_title(document), path.name)
+            speakers, search_text = extract_speakers_and_text(nodes)
+            fields["speakers"] = encodable(speakers, path.name)
+            fields["search_text"] = encodable(search_text, path.name)
+            fields["edge_count"] = count_edges(nodes)
+            fields["reply_count"] = count_replies(nodes)
+            fields["excerpt"] = encodable(extract_excerpt(nodes), path.name)
+            fields["aggregates"] = count_scene_aggregates(nodes)
+    except (ValueError, TypeError, AttributeError) as parse_error:
+        logger.warning("JSON Unity illisible lors du listing (%s): %s", path.name, parse_error)
+    return SceneListingFields(**fields)

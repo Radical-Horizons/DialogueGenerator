@@ -111,8 +111,9 @@ DialogueGenerator/
 ### `api/middleware/`
 **Purpose**: Cross-cutting concerns
 - `rate_limiter.py`: Rate limiting
-- `logging_context.py`: Request logging
-- `http_cache.py`: HTTP caching
+- `request.py`: Request ID, database readiness, HTTP request log
+- `logging_context.py`: Log record enrichment
+- `http_cache.py`: `private, no-store` headers in production
 
 ### `api/dependencies.py`
 **Purpose**: FastAPI dependency injection

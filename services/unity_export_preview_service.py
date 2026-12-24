@@ -100,7 +100,6 @@ def preview_persisted_document(
     validation = validate_unity_export_document(document)
     prepared = prepare_unity_export_document(document)
     preview_json = json.dumps(prepared, ensure_ascii=False, indent=2)
-    doc_id = safe_document_id(document_id)
     return ExportPreviewResult(
         json_content=preview_json,
         size_bytes=json_content_size_bytes(preview_json),

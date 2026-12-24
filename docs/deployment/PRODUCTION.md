@@ -47,7 +47,7 @@ cp -a "$SAUVEGARDE/fichiers/data/presets/<fichier>.json" data/presets/
 
 # Revenir au code d'avant
 git reset --hard "$(cat "$SAUVEGARDE/commit.txt")"
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.lock
 sudo systemctl restart dialogue-generator
 
 # Revenir à la base d'avant (perd ce qui a été écrit depuis)
@@ -297,7 +297,7 @@ git pull origin main
 
 # Mettre à jour les dépendances Python (si nécessaire)
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.lock
 
 # Rebuild le frontend (si nécessaire)
 cd frontend
@@ -336,7 +336,7 @@ nano /opt/DialogueGeneratorV2/.env
 cat /opt/DialogueGeneratorV2/.env | grep -v "^#"
 
 # Vérifier la configuration Nginx
-cat /etc/nginx/sites-available/dialogue-generator
+cat /etc/nginx/sites-enabled/dialogue-generator
 
 # Vérifier la configuration Gunicorn
 cat /opt/DialogueGeneratorV2/gunicorn.conf.py
@@ -360,7 +360,7 @@ cat /opt/DialogueGeneratorV2/gunicorn.conf.py
 ├── .venv/                 # Environnement virtuel Python
 ├── .env                   # Variables d'environnement (NE PAS COMMITER)
 ├── gunicorn.conf.py       # Configuration Gunicorn
-└── requirements.txt       # Dépendances Python
+└── requirements.lock      # Versions exactes des paquets Python (générées : npm run deps:lock)
 ```
 
 ## 🔧 Configuration
@@ -394,7 +394,7 @@ Le service est configuré dans `/etc/systemd/system/dialogue-generator.service`
 
 ### Configuration Nginx
 
-La configuration est dans `/etc/nginx/sites-available/dialogue-generator`
+La configuration servie est `/etc/nginx/sites-enabled/dialogue-generator` (un fichier, pas un lien : modifier la copie de `sites-available` reste sans effet). Modèle : `docs/deployment/nginx.conf.example` ; en-têtes de sécurité : `docs/deployment/nginx-headers.conf.example`, installé dans `/etc/nginx/snippets/dialogue-generator-headers.conf`.
 
 ## 🚀 Déploiement Initial
 
@@ -441,7 +441,7 @@ git pull origin main
 
 # Si dépendances Python changées
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.lock
 
 # Si frontend changé
 cd frontend

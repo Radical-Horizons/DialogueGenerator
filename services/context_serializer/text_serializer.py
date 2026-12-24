@@ -5,7 +5,7 @@ avec marqueurs pour compatibilité avec le format legacy.
 """
 import logging
 import json
-from typing import Any, Dict, List
+from typing import Any, List
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -73,7 +73,6 @@ class TextSerializer:
             >>> "--- CONTEXTE GDD ---" in text
             True
         """
-        from models.prompt_structure import PromptSection, ContextCategory, ContextItem
         
         text_parts = []
         

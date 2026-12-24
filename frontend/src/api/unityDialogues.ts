@@ -3,10 +3,7 @@
  */
 import apiClient from './client'
 import { deleteDocument } from './documents'
-import type {
-  UnityDialogueListResponse,
-  UnityDialogueReadResponse,
-} from '../types/api'
+import type { UnityDialogueListResponse, UnityDialogueReadResponse } from '../types/api'
 import type { UnitySchemaReferenceResponse } from '../types/graph'
 
 /**

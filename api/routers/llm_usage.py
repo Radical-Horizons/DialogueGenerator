@@ -1,7 +1,7 @@
 """Router pour les endpoints de suivi d'utilisation LLM."""
 import asyncio
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -91,7 +91,7 @@ def _context_section_usage_to_response(
     response_model=LLMUsageHistoryResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_usage_history(
+def get_usage_history(
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -192,7 +192,7 @@ async def get_usage_history(
     response_model=DialogueCostResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_dialogue_costs(
+def get_dialogue_costs(
     dialogue_id: str,
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -238,7 +238,7 @@ async def get_dialogue_costs(
     response_model=GenerationLogsResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_generation_logs(
+def get_generation_logs(
     dialogue_id: str,
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -281,7 +281,7 @@ async def get_generation_logs(
     response_model=ContextRelevanceReportResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_node_context_relevance(
+def get_node_context_relevance(
     dialogue_id: str,
     node_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -342,7 +342,7 @@ async def get_node_context_relevance(
     response_model=ContextSectionUsageReportResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_node_context_section_usage(
+def get_node_context_section_usage(
     dialogue_id: str,
     node_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -395,7 +395,7 @@ async def get_node_context_section_usage(
     response_model=ContextRelevanceHistoryResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_dialogue_context_relevance_history(
+def get_dialogue_context_relevance_history(
     dialogue_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -437,7 +437,7 @@ async def get_dialogue_context_relevance_history(
     response_model=AllDialoguesCostResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_all_dialogues_costs(
+def get_all_dialogues_costs(
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -476,7 +476,7 @@ async def get_all_dialogues_costs(
     "/nodes/{node_id}/mark-deleted",
     status_code=status.HTTP_200_OK,
 )
-async def mark_node_deleted(
+def mark_node_deleted(
     node_id: str,
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -598,7 +598,7 @@ async def record_option_kept(
     response_model=LLMUsageStatisticsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_usage_statistics(
+def get_usage_statistics(
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
