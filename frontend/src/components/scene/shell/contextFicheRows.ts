@@ -13,6 +13,7 @@ import {
   setFullFiche,
 } from '../../../utils/sceneFicheChoices'
 import {
+  chosenPart,
   findSearchElement,
   isImposed,
   pageKey,
@@ -47,8 +48,8 @@ export interface FicheRow {
   element: SelectedElement | null
   /** Région du lieu : l'extrait habituel part aussi, le modèle n'a pu qu'y ajouter. */
   onExcerpt: boolean
-  /** Aucune section choisie n'existe plus : l'extrait habituel part à leur place. */
-  sectionsGone: boolean
+  /** Rien de ce que la recherche avait pris n'existe plus : l'extrait habituel part à la place. */
+  sectionsGone: 'PASSAGES' | 'SECTIONS' | null
   /** Fiche choisie que l'auteur peut garder ou écarter ; son id. */
   choiceId: string | null
   kept: boolean
@@ -57,6 +58,8 @@ export interface FicheRow {
 const TO_FULL = { action: 'passer en complet', title: 'Envoyer la fiche entière' }
 const TO_EXCERPT = { action: 'revenir à l’extrait', title: 'Revenir à l’extrait' }
 const TO_SECTIONS = { action: 'revenir aux sections', title: 'Revenir aux sections de la recherche' }
+const TO_PASSAGES = { action: 'revenir aux passages', title: 'Revenir aux passages de la recherche' }
+const BACK = { SECTIONS: TO_SECTIONS, PASSAGES: TO_PASSAGES, EXTRAIT: TO_EXCERPT }
 
 const hasMode = (category: string | null | undefined) =>
   (CATEGORIES_WITH_MODE as readonly string[]).includes(category ?? '')
@@ -88,8 +91,7 @@ function linkedMode(entry: SceneLinkedEntry, full: boolean, id: string | null): 
 /** Mode d'une fiche dont l'extrait vient de la recherche, ou des règles de la scène sous une recherche. */
 function searchedMode(part: SearchModeLabel, full: boolean, id: string | null): FicheMode {
   if (part === 'COMPLET' || !id) return { label: full ? 'COMPLET' : part, ...TO_FULL }
-  const back = part === 'SECTIONS' ? TO_SECTIONS : TO_EXCERPT
-  return { label: full ? 'COMPLET' : part, ...(full ? back : TO_FULL), toggle: (sheet) => setFullFiche(sheet, id, !full) }
+  return { label: full ? 'COMPLET' : part, ...(full ? BACK[part] : TO_FULL), toggle: (sheet) => setFullFiche(sheet, id, !full) }
 }
 
 /**
@@ -127,7 +129,7 @@ export function ficheRow(
     reason: null,
     element,
     onExcerpt,
-    sectionsGone: false,
+    sectionsGone: null,
     choiceId: item.chosen ? id : null,
     kept: Boolean(item.chosen && findSearchElement(sceneKeptFiches(sheet), item.category, item.name, item.fiche_id)),
   }
@@ -138,13 +140,13 @@ export function ficheRow(
   if (element) {
     const part = onExcerpt
       ? added.length > 0
-        ? 'SECTIONS'
+        ? chosenPart(element)
         : 'EXTRAIT'
       : item.category === 'flags'
         ? 'COMPLET'
         : searchModeLabel(element)
     row.mode = searchedMode(part, full, id)
-    row.sectionsGone = lostSections && !full
+    row.sectionsGone = shown && lostSections && !full ? chosenPart(shown) : null
     if (row.mode.label === 'COMPLET') {
       row.element = { ...element, sections: [] }
       row.onExcerpt = false

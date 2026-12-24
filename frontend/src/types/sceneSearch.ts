@@ -15,6 +15,8 @@ export interface SectionFilters {
   include?: string[]
   exclude?: string[]
   reason?: string | null
+  /** Passages envoyés d'une section, par chemin ; section absente : envoyée entière. */
+  passages?: Record<string, string[]>
 }
 
 /** Section envoyée d'une fiche ; `added` : hors de l'extrait habituel. */
@@ -37,7 +39,7 @@ export interface SentSelectedElement {
 export interface SelectedElement extends SentSelectedElement {
   /** Pour l'affichage ; vide = toute la fiche. */
   sections: SelectedSection[]
-  /** Le modèle a choisi des sections (SECTIONS), sinon champs habituels du mode. */
+  /** La recherche a pris quelque chose dans la fiche (PASSAGES ou SECTIONS), sinon champs habituels du mode. */
   sections_chosen: boolean
   /** Raison en français, figée quand l'auteur garde ou écarte la fiche (story 15.5). */
   reasonLabel?: string
@@ -55,7 +57,6 @@ export interface GddSearchSelection {
 }
 
 export type SearchFallbackReason =
-  | 'tool_call_limit'
   | 'token_limit'
   | 'time_limit'
   | 'tools_unsupported'
@@ -66,6 +67,8 @@ export type SearchFallbackReason =
 export interface SelectContextRequest {
   user_instructions: string
   hints: Record<string, string[]>
+  /** Mode d'une fiche imposée, par nom tel qu'écrit dans `hints` ; `full` : rien à y choisir. */
+  hints_mode?: Record<string, 'full' | 'excerpt'>
   /** Fiches écartées par l'auteur, par id. */
   exclude?: string[]
   max_tokens_target: number
@@ -75,9 +78,7 @@ export interface SelectContextRequest {
 }
 
 export interface SelectContextResponse {
-  selected_elements: ElementsByType<
-    SelectedElement & { justification: { search_trace?: string[] } }
-  >
+  selected_elements: ElementsByType<SelectedElement>
   trace: { fallback_reason: SearchFallbackReason | null }
   cost_eur: number
 }
@@ -86,7 +87,7 @@ export interface SelectContextResponse {
 export interface ChosenFichesStatusResponse {
   /** Absentes du GDD : la génération les omet. */
   missing: Record<string, string[]>
-  /** Aucune des sections choisies n'existe plus : l'extrait habituel part à la place. */
+  /** Aucune des sections choisies, ou aucun des passages, n'existe plus : l'extrait habituel part à la place. */
   sections_gone: Record<string, string[]>
 }
 

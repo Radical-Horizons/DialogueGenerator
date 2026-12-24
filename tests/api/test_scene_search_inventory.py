@@ -22,7 +22,7 @@ from api.dependencies import get_config_service
 from api.main import app
 from api.routers.auth import get_current_user
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
-from services.rlm_context_selector import RLMContextSelector
+from services.gdd_passage_selector import GddPassageSelector
 from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION
 from tests.fixtures.scene_search import ARCHIVES, COTE, build_scene_gdd, chosen, scene_search, scene_selections
 
@@ -152,7 +152,7 @@ def prompts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Tu
         raise AssertionError("aucune route ne relance la recherche")
 
     monkeypatch.setattr(PromptEngine, "build_prompt", spy)
-    monkeypatch.setattr(RLMContextSelector, "select_context", refused)
+    monkeypatch.setattr(GddPassageSelector, "select", refused)
     # Sans dépendre de DISABLE_AUTH, qu'un autre test de la suite peut avoir changé.
     app.dependency_overrides[get_current_user] = lambda: {
         "id": "1", "username": "admin", "role": "admin", "is_active": True,
@@ -350,6 +350,6 @@ def test_search_router_is_the_only_one_that_searches() -> None:
     """La recherche facturée n'a qu'une porte."""
     users = {
         path.name for path in Path(context_select.__file__).parent.glob("*.py")
-        if "RLMContextSelector" in path.read_text(encoding="utf-8")
+        if "GddPassageSelector" in path.read_text(encoding="utf-8")
     }
     assert users == {"context_select.py"}

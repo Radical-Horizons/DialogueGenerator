@@ -247,25 +247,25 @@ Build context summary from selected elements.
 **Response:** `BuildContextResponse`
 
 ### POST `/context/select-context`
-Choisit les fiches du GDD utiles à une consigne (modèle économique, recherche outillée), puis construit le contexte avec elles. Rien n'est enregistré. Refusé à l'invité. Hors pré-filtre du middleware de coût : le budget est contrôlé dans la route, au prix du modèle économique sur le plafond d'une exploration (150 000 tokens).
+Choisit les fiches du GDD utiles à une consigne (présélection de passages sans modèle, puis un seul appel au modèle économique), puis construit le contexte avec elles. Rien n'est enregistré. Refusé à l'invité. Hors pré-filtre du middleware de coût : le budget est contrôlé dans la route, au prix du modèle économique sur le plafond d'un appel (20 000 tokens d'entrée, 4 000 de sortie).
 
-**Request Body:** `SelectContextRequest` — `user_instructions` (requis), `hints` (type → noms ou ids imposés), `hints_mode` (nom → `full` ou `excerpt` ; défaut `excerpt`, complété par les sections que le modèle juge utiles), `exclude`, `expansion_radius` (défaut 1), `max_tokens_target` (défaut 15 000), `seed` (noté dans la trace), `search_id` (1 à 64 caractères, nom donné par le client pour pouvoir arrêter la recherche), `dialogue_id` (scène de la recherche : `403` `dialogue_access_denied` si l'appelant ne peut pas l'éditer).
+**Request Body:** `SelectContextRequest` — `user_instructions` (requis), `hints` (type → noms ou ids imposés), `hints_mode` (nom → `full` ou `excerpt` ; défaut `excerpt`, complété par les passages que le modèle juge utiles ; `full` : rien n'y est proposé au modèle), `exclude`, `expansion_radius` (défaut 1), `max_tokens_target` (défaut 15 000), `seed` (noté dans la trace), `search_id` (1 à 64 caractères, nom donné par le client pour pouvoir arrêter la recherche), `dialogue_id` (scène de la recherche : `403` `dialogue_access_denied` si l'appelant ne peut pas l'éditer).
 
 **Response:** `SelectContextResponse`
-- `selected_elements` : type → fiche → `id`, `name` (un homonyme est rangé sous son id), `mode`, `section_filters`, `justification`, et pour l'affichage `sections` (`path`, `title`, `added` = hors de l'extrait habituel ; vide si toute la fiche part) et `sections_chosen`. Suffit à refaire le même contexte sans modèle (`render_selected_elements`).
+- `selected_elements` : type → fiche → `id`, `name` (un homonyme est rangé sous son id), `mode`, `section_filters` (`include`, `exclude`, `reason`, et `passages` : chemin de section → passages envoyés, section absente = entière), `justification`, et pour l'affichage `sections` (`path`, `title`, `added` = hors de l'extrait habituel ; vide si toute la fiche part) et `sections_chosen`. Suffit à refaire le même contexte sans modèle (`render_selected_elements`).
 - `context` : `PromptStructure`, pages système comprises (`flags`, `game_design`, `core_system`, `game_systems`).
-- `trace` : tours, appels d'outils, décisions, `context_tokens` (total de `context`), `over_target_tokens` (dépassement tracé, jamais coupé), `fallback_reason`.
+- `trace` : passages proposés (`candidates`) et choisis (`passages`), décisions, `context_tokens` (total de `context`), `over_target_tokens` (dépassement tracé, jamais coupé), `fallback_reason`.
 - `cost_eur` : coût réel de la recherche, appels en échec compris.
 
-Un échec du modèle reste un `200` : contexte des seules fiches imposées (vide sans elles) et `trace.fallback_reason` (`llm_error`, `tool_call_limit`, `token_limit`, `time_limit` après 120 s, `tools_unsupported` sans clé, `cancelled` si le client l'a arrêtée…).
+Un échec du modèle reste un `200` : contexte des seules fiches imposées (vide sans elles) et `trace.fallback_reason` (`llm_error`, `token_limit`, `time_limit` après 60 s, `no_submission`, `tools_unsupported` sans clé, `cancelled` si le client l'a arrêtée…).
 
 **Errors:** `401` sans session ; `403` invité ; `422` consigne absente ou vide, ou fiche à la fois imposée et exclue ; `429 QUOTA_EXCEEDED` ; `500` générique si le rendu échoue.
 
 ### GET `/context/select-context/estimate`
-Coût au plus d'une recherche, en euros : `{ "max_cost_eur": 0.039 }`. Aucun appel au modèle. `403` invité.
+Coût au plus d'une recherche, en euros : `{ "max_cost_eur": 0.0074 }`. Aucun appel au modèle ; prépare en tâche de fond l'index du GDD pour la recherche qui suit. `403` invité.
 
 ### POST `/context/select-context/{search_id}/cancel`
-Arrête la recherche de l'appelant qui porte ce nom : plus aucun tour ne part, l'appel en vol se termine et son coût est compté. `204`, même si la recherche est finie, inconnue, ou pas encore commencée (elle s'arrête alors avant son premier tour). `403` invité. Registre en mémoire (un seul worker).
+Arrête la recherche de l'appelant qui porte ce nom : l'appel en vol se termine, son résultat est abandonné et son coût est compté. `204`, même si la recherche est finie, inconnue, ou pas encore commencée (elle s'arrête alors avant son appel). `403` invité. Registre en mémoire (un seul worker).
 
 ### POST `/context/select-context/status`
 Dit quelles fiches choisies ou gardées ont changé dans le GDD chargé. Aucun appel au modèle ; ouvert au lecteur et à l'invité. Même lecture que la génération : une fiche dite absente est une fiche qu'elle omet.
@@ -274,20 +274,20 @@ Dit quelles fiches choisies ou gardées ont changé dans le GDD chargé. Aucun a
 
 **Response:** `ChosenFichesStatusResponse`, type de fiche → ids :
 - `missing` : fiches absentes du GDD, retrouvées par id (une fiche renommée n'est pas une perte) ;
-- `sections_gone` : fiches dont aucune section choisie n'existe plus ; l'extrait habituel part à leur place, sauf en `full_ids`.
+- `sections_gone` : fiches dont aucune section choisie, ou aucun passage choisi, n'existe plus ; l'extrait habituel part à leur place, sauf en `full_ids`.
 
 Une fiche imposée (`hint_explicit`) n'y figure jamais. Les deux listes sont vides si le GDD chargé n'a aucune fiche narrative ; un seul type vide, lui, a perdu ses fiches. `500` si le GDD n'est pas chargé.
 
 ### Recherche jointe à une génération : `context_selections.gdd_search`
 Toute route qui reçoit `context_selections` pour construire un prompt accepte la clé facultative `gdd_search` :
-- `selected_elements` : fiches de la recherche et fiches gardées par l'auteur, au format de la réponse de `select-context` (`sections`, `sections_chosen` et `search_trace` inutiles) ;
+- `selected_elements` : fiches de la recherche et fiches gardées par l'auteur, au format de la réponse de `select-context` (`sections` et `sections_chosen` inutiles ; une recherche d'avant le 2026-12-24, sans `passages`, envoie ses sections entières) ;
 - `full_ids` (défaut vide) : ids de page des fiches envoyées en entier ; ils l'emportent sur `mode` et `section_filters` ;
 - `searched` (défaut `true`) : `false` s'il n'y a que des fiches gardées, sans recherche.
 
 Le serveur la fusionne avec les fiches de la scène en un seul endroit, `services/scene_search_context.py` :
-- fiche imposée au lancement (`justification.reason = hint_explicit`) et toujours dans la scène : extrait habituel et sections ajoutées par le modèle ; retirée de la scène : elle ne part plus ;
-- fiche choisie par le modèle : envoyée avec ses sections ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
-- fiche choisie dont toutes les sections ont disparu du GDD : extrait habituel, pages système comprises ; fiche absente du GDD : omise, sans erreur ;
+- fiche imposée au lancement (`justification.reason = hint_explicit`) et toujours dans la scène : extrait habituel et passages ajoutés par le modèle ; retirée de la scène : elle ne part plus ;
+- fiche choisie par le modèle : envoyée avec ses passages, dans leur texte du jour ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
+- fiche choisie dont toutes les sections ou tous les passages ont disparu du GDD : extrait habituel, pages système comprises ; fiche absente du GDD : omise, sans erreur ;
 - fiche de `full_ids` : entière, sans filtre ; sous une recherche, cela vaut aussi pour les PNJ, le PJ, le lieu, sa région et les fiches liées ;
 - fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort et « dialogue précédent » compris ; `full_ids` ne vaut alors que pour elles ;
 - flags et règles du jeu : après les fiches ; sous une recherche, ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.

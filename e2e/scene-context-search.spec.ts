@@ -21,7 +21,7 @@ async function anySpecies(request: APIRequestContext): Promise<Species> {
   return { name: found.name, id: found.data?.notion_page_id as string }
 }
 
-const sectionsAnswer = (species: SectionedSpecies[]) => ({
+const passagesAnswer = (species: SectionedSpecies[]) => ({
   selected_elements: {
     species: Object.fromEntries(
       species.map(({ name, id, sent }) => [
@@ -29,8 +29,8 @@ const sectionsAnswer = (species: SectionedSpecies[]) => ({
         {
           id,
           mode: 'excerpt',
-          section_filters: { include: ['Nom', `sections.${sent.key}`], exclude: [], reason: null },
-          justification: { reason: 'mentioned_explicitly', proof: PROOF, search_trace: [] },
+          section_filters: { include: ['Nom', `sections.${sent.key}`], exclude: [], reason: null, passages: { [`sections.${sent.key}`]: [sent.line] } },
+          justification: { reason: 'mentioned_explicitly', proof: PROOF },
           sections: [{ path: `sections.${sent.key}`, title: 'Section e2e', added: true }],
           sections_chosen: true,
         },
@@ -48,7 +48,7 @@ const answer = ({ name, id }: Species) => ({
         id,
         mode: 'full',
         section_filters: null,
-        justification: { reason: 'mentioned_explicitly', proof: PROOF, search_trace: [] },
+        justification: { reason: 'mentioned_explicitly', proof: PROOF },
         sections: [],
         sections_chosen: false,
       },
@@ -144,7 +144,7 @@ test.describe('Recherche de fiches (story 15.4)', () => {
   test('régler : COMPLET, garder, écarter, relancer, recharger, effacer, remettre (15.5)', async ({ page, request }) => {
     test.slow()
     const [full, kept, dropped, gone, fresh] = await sectionedSpecies(request, 5)
-    let results = sectionsAnswer([full, kept, dropped, gone])
+    let results = passagesAnswer([full, kept, dropped, gone])
     const bodies: Array<{ hints: Record<string, string[]>; exclude?: string[] }> = []
     await page.route('**/api/v1/context/select-context', (route) => {
       bodies.push(route.request().postDataJSON())
@@ -181,14 +181,14 @@ test.describe('Recherche de fiches (story 15.4)', () => {
     expect(settled).not.toContain(kept.other.text)
 
     // Relance : le modèle ne rend plus la gardée ni une autre, rend l'écartée malgré tout, et une nouvelle.
-    results = sectionsAnswer([full, dropped, fresh])
+    results = passagesAnswer([full, dropped, fresh])
     await button('Refaire la recherche').click()
     const changes = drawer.getByRole('group', { name: 'Changements depuis la recherche précédente' })
     await expect(changes).toHaveText(`AJOUTÉE${fresh.name}PARTIE${gone.name}`)
     expect(bodies[1].hints.species).toEqual([kept.id])
     expect(bodies[1].exclude).toEqual([dropped.id])
     await expect(drawer.getByText('CHOISIES PAR LA RECHERCHE · 3')).toBeVisible({ timeout: E2E_MS.graphLoad })
-    await expect(button(`${full.name} : revenir aux sections`)).toBeVisible()
+    await expect(button(`${full.name} : revenir aux passages`)).toBeVisible()
     if (CAPTURES_DIR) {
       await page.setViewportSize({ width: 1280, height: 1040 })
       await drawer.screenshot({ path: `${CAPTURES_DIR}/relance.png` })
@@ -203,7 +203,7 @@ test.describe('Recherche de fiches (story 15.4)', () => {
     await page.reload()
     await openDrawer(page)
     await expect(button(`Ne plus garder ${kept.name}`)).toBeVisible({ timeout: E2E_MS.graphLoad })
-    await expect(button(`${full.name} : revenir aux sections`)).toBeVisible()
+    await expect(button(`${full.name} : revenir aux passages`)).toBeVisible()
     await expect(button(`Remettre ${dropped.name}`)).toBeVisible()
 
     await button('Effacer la recherche').click()

@@ -1,17 +1,18 @@
 """Modèle joué par un script et mini-GDD chargé, pour tester la sélection de contexte sans réseau."""
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from core.context.context_builder import ContextBuilder
-from core.llm.llm_client import DummyLLMClient, scripted_tool_turn
+from core.llm.llm_client import DummyLLMClient, passages_containing, scripted_tool_turn
 from core.llm.tool_calling import ToolTurn, ToolTurnUsage
 from services.context_organizer import _ORGANIZE_JSON_CACHE
 from services.gdd_relation_resolver import build_notion_page_id_index
 from services.gdd_system_pages import GddSystemPagesReader
-from services.rlm_context_selector import SUBMIT_TOOL
+from services.gdd_passage_selector import CHOOSE_TOOL
 from tests.fixtures.mini_gdd import fiche, write_mini_gdd
 
 HOMONYMS = ("20000000-0000-4000-8000-000000000011", "20000000-0000-4000-8000-000000000012")
@@ -30,20 +31,13 @@ _RULES: Dict[str, Any] = {
 }
 
 Call = Tuple[str, Dict[str, Any]]
-Step = Union[List[Call], Exception]
+Step = Union[List[Call], Exception, float]
+"""Appels rendus, erreur levée, ou secondes d'attente sans réponse."""
 
 
-def element(ref: str, **overrides: Any) -> Dict[str, Any]:
-    """Une fiche soumise par le modèle."""
-    return {
-        "id": ref, "mode": "full", "include_sections": [], "exclude_sections": [],
-        "sections_reason": None, "reason": "deduction", "proof": "passage", **overrides,
-    }
-
-
-def submit(*elements: Dict[str, Any]) -> List[Call]:
-    """Tour de soumission."""
-    return [(SUBMIT_TOOL, {"elements": list(elements)})]
+def choose(*texts: str) -> List[Call]:
+    """Passages choisis : ceux dont le titre ou le texte contient un de ces textes."""
+    return [(CHOOSE_TOOL, {"containing": list(texts)})]
 
 
 class ScriptedClient(DummyLLMClient):
@@ -62,12 +56,19 @@ class ScriptedClient(DummyLLMClient):
         self.requests.append(request)
         if isinstance(step, Exception):
             raise step
-        return scripted_tool_turn(len(self.requests), step, self.usage)
+        if isinstance(step, float):
+            await asyncio.sleep(step)
+            raise AssertionError("le tour aurait dû être interrompu")
+        calls = [
+            (name, {"passages": passages_containing(self.message, args["containing"])} if "containing" in args else args)
+            for name, args in step
+        ]
+        return scripted_tool_turn(len(self.requests), calls, self.usage)
 
-    def outputs(self) -> List[Dict[str, Any]]:
-        """Résultats d'outils reçus par le modèle au dernier tour."""
-        items = self.requests[-1]["input_items"]
-        return [json.loads(i["output"]) for i in items if i.get("type") == "function_call_output"]
+    @property
+    def message(self) -> str:
+        """Consigne et passages proposés au dernier appel."""
+        return str(self.requests[-1]["input_items"][0]["content"])
 
 
 def build_selection_gdd(

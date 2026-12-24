@@ -198,7 +198,11 @@ function ItemRow({
         )}
       </span>
       <span style={{ ...monoCaps(10.5, '0'), textAlign: 'right' }}>{formatTokens(item.tokens)}</span>
-      {row?.sectionsGone && <p style={itemNoteStyle}>Les sections choisies n’existent plus : extrait habituel envoyé.</p>}
+      {row?.sectionsGone && (
+        <p style={itemNoteStyle}>
+          Les {row.sectionsGone === 'PASSAGES' ? 'passages choisis' : 'sections choisies'} n’existent plus : extrait habituel envoyé.
+        </p>
+      )}
       {row?.reason && row.element && (
         <ChosenFicheReason element={row.element} label={row.reason} onExcerpt={row.onExcerpt}>
           {row.choiceId &&

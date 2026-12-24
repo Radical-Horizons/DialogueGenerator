@@ -162,7 +162,7 @@ describe('SceneContextSearch (story 15.4)', () => {
     const first = renderDrawer()
     fireEvent.click(screen.getByRole('button', { name: 'Chercher les fiches utiles' }))
     expect(within(section()).getByText('Recherche en cours…')).toBeInTheDocument()
-    expect(screen.getByTestId('context-search-status')).toHaveTextContent('0 S · ENVIRON 20 S')
+    expect(screen.getByTestId('context-search-status')).toHaveTextContent('0 S · ENVIRON 10 S')
     first.unmount()
 
     renderDrawer()
@@ -202,6 +202,41 @@ describe('SceneContextSearch (story 15.4)', () => {
     const flag = within(await rowOf('Flag_grish'))
     fireEvent.click(flag.getByRole('button', { name: 'Flag · Déduit de la scène' }))
     expect(flag.getByTestId('context-search-reason-panel')).toHaveTextContent('Toute la fiche')
+  })
+
+  it('passages choisis : ligne PASSAGES, texte envoyé sous sa section, retour depuis COMPLET ; disparus, la ligne le dit', async () => {
+    const mori = SEARCH.elements.species.Moribandons
+    const elements = {
+      ...SEARCH.elements,
+      species: {
+        Moribandons: {
+          ...mori,
+          justification: { ...mori.justification, proof: 'Grish' },
+          section_filters: { include: ['Nom', 'r', 'v'], passages: { v: ['**Rien** ne se jette.', 'Tout se répare.'] } },
+        },
+      },
+    }
+    vi.mocked(contextAPI.chosenFichesStatus).mockResolvedValue({ missing: {}, sections_gone: {} })
+    setScene({ ...SHEET, gddSearch: { ...SEARCH, elements } })
+    const { unmount } = renderDrawer()
+    const row = within(await rowOf('Moribandons'))
+    fireEvent.click(row.getByRole('button', { name: 'Espèce · Citée dans le brief' }))
+    const sent = row.getByRole('region', { name: 'Passages envoyés : Espèce · Citée dans le brief' })
+    expect(sent.textContent).toBe('ValeursRien ne se jette.Tout se répare.')
+    expect(row.getByTestId('context-search-reason-panel')).toHaveTextContent('SECTIONS ENVOYÉESRésumé')
+    expect(row.queryByText('PASSAGE CITÉ')).toBeNull()
+
+    const mode = row.getByRole('button', { name: 'Moribandons : passer en complet' })
+    expect(mode).toHaveTextContent('PASSAGES')
+    fireEvent.click(mode)
+    expect(row.getByTestId('context-search-reason-panel')).toHaveTextContent('Toute la fiche')
+    expect(row.queryByRole('region')).toBeNull()
+    fireEvent.click(row.getByRole('button', { name: 'Moribandons : revenir aux passages' }))
+    unmount()
+
+    vi.mocked(contextAPI.chosenFichesStatus).mockResolvedValue({ missing: {}, sections_gone: { species: ['mori'] } })
+    renderDrawer()
+    expect(await screen.findByText('Les passages choisis n’existent plus : extrait habituel envoyé.')).toBeInTheDocument()
   })
 
   it('région du lieu : hors du compte des fiches choisies, extrait habituel et sections ajoutées', async () => {
@@ -459,7 +494,7 @@ describe('SceneContextSearch (story 15.4)', () => {
       })
       setScene({ ...SHEET, gddSearch: SEARCH, gddFull: ['grish'] })
       renderDrawer()
-      await waitFor(() => expect(section()).toHaveTextContent('sections utiles, sauf en COMPLET.'))
+      await waitFor(() => expect(section()).toHaveTextContent('passages utiles, sauf en COMPLET.'))
     })
 
     it('après « Effacer » : GARDÉES · n, écartées, recherche au repos, OPTIMISER actif', async () => {

@@ -104,10 +104,20 @@ export function findSearchElement(
   return Object.entries(group).find(([entry]) => speakerKey(entry) === key)?.[1] ?? null
 }
 
-export type SearchModeLabel = 'COMPLET' | 'SECTIONS' | 'EXTRAIT'
+export type SearchModeLabel = 'COMPLET' | 'PASSAGES' | 'SECTIONS' | 'EXTRAIT'
+
+/** Passages choisis d'une section ; vide si elle part entière (recherche d'avant la découpe comprise). */
+export function sectionPassages(element: SelectedElement, path: string): string[] {
+  return element.section_filters?.passages?.[path] ?? []
+}
+
+/** Ce que la recherche a pris dans la fiche : des passages, ou des sections entières. */
+export function chosenPart(element: SelectedElement): 'PASSAGES' | 'SECTIONS' {
+  return element.sections.some(({ path }) => sectionPassages(element, path).length > 0) ? 'PASSAGES' : 'SECTIONS'
+}
 
 export function searchModeLabel(element: SelectedElement): SearchModeLabel {
-  if (element.sections_chosen) return 'SECTIONS'
+  if (element.sections_chosen) return chosenPart(element)
   return element.mode === 'full' ? 'COMPLET' : 'EXTRAIT'
 }
 

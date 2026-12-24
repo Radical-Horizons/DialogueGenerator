@@ -5,6 +5,8 @@
 **Deciders:** Architecture Team  
 **Tags:** #context-selection #llm #rlm #gdd #optimization
 
+> **Mise à jour du 2026-12-24 : plus de boucle d'outils (décision de l'auteur).** 30 à 40 s, c'était trop long, et le contexte se réduit par ce qu'on prend dans les fiches plus que par leur nombre. `services/gdd_passage_selector.py` remplace `rlm_context_selector.py` : le serveur découpe les fiches en passages (≈ 480 caractères), classe sans modèle les plus proches de la scène (fiches de la scène, fiches nommées, liées ou proches), et le modèle choisit en un seul appel. Mesuré sur trois scènes : 2,2 à 8,1 s au lieu de 28 à 39 s, contexte de 5 000 à 6 500 tokens au lieu de 5 800 à 16 500. L'encart suivant ne vaut plus pour les outils, les plafonds et la sonde (supprimée).
+>
 > **Mise à jour du 2026-12-23 (stories 15.1 et 15.3).** Là où le texte de janvier et cet encart diffèrent, l'encart fait foi.
 >
 > - **Modèle** : `ModelNames.ECONOMY` (`gpt-6-luna`) au lieu de GPT-5-mini, sans `temperature` ni `top_p`, sans chaîne de repli : le raisonnement rejoué d'un tour à l'autre n'appartient qu'au modèle qui l'a produit.

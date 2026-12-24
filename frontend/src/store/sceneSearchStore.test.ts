@@ -46,7 +46,7 @@ function response(patch: Partial<SelectContextResponse> = {}): SelectContextResp
   const chosen = element()
   return {
     selected_elements: {
-      species: { Moribandons: { ...chosen, justification: { ...chosen.justification, search_trace: ['search'] } } },
+      species: { Moribandons: chosen },
     },
     trace: { fallback_reason: null },
     cost_eur: 0.012,
@@ -233,7 +233,7 @@ describe('sceneSearchStore (story 15.4)', () => {
   })
 
   it.each([
-    ['time_limit', 'La recherche a dépassé les 2 minutes permises.', true],
+    ['time_limit', 'La recherche a dépassé la minute permise.', true],
     ['llm_error', 'Le modèle de recherche n’a pas répondu correctement.', true],
     ['tools_unsupported', 'Aucun modèle n’est disponible pour la recherche.', false],
   ] as const)('repli %s : cause en français, contexte d’avant', async (reason, message, retry) => {

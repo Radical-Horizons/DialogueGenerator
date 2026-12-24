@@ -3,12 +3,13 @@
 Un seul endroit construit le contexte d'une génération : :func:`build_scene_context`. Sans recherche
 ni fiche gardée, il appelle le ``ContextBuilder`` exactement comme avant. Avec une recherche :
 
-- une fiche imposée au lancement et toujours dans la scène part en extrait, plus les sections que le
-  modèle y a ajoutées ; retirée de la scène, elle ne part plus ;
-- une fiche choisie par le modèle part avec ses sections, sauf si l'auteur l'a ajoutée lui-même
+- une fiche imposée au lancement et toujours dans la scène part en extrait, plus les passages que le
+  modèle y a ajoutés ; retirée de la scène, elle ne part plus ;
+- une fiche choisie par le modèle part avec ses passages (ses sections entières dans une recherche
+  d'avant le 2026-12-24), sauf si l'auteur l'a ajoutée lui-même
   depuis : sa règle l'emporte ;
 - une fiche que l'auteur veut en entier (``full_ids``) part sans filtre, la région du lieu comprise ;
-- une fiche dont toutes les sections choisies ont quitté le GDD part en extrait habituel (story 15.6) ;
+- une fiche dont tous les passages choisis ont quitté le GDD part en extrait habituel (story 15.6) ;
   une fiche qui a quitté le GDD est omise ;
 - les flags et règles du jeu suivent les fiches ; ni figurant, ni dialogue d'une autre génération.
 
@@ -29,7 +30,7 @@ from services.context_token_reconciler import reconcile_prompt_structure_token_c
 from services.element_resolver import ElementResolver
 from services.gdd_notion_sync_utils import normalize_notion_id
 from services.gdd_relation_resolver import looks_like_notion_uuid
-from services.gdd_tools_provider import SYSTEM_TYPES
+from services.gdd_catalog import SYSTEM_TYPES
 from services.scene_dramatis import normalize_character_name
 from services.selected_context_service import (
     CONTEXT_TITLE,
@@ -282,7 +283,7 @@ def _page_key(page_id: str) -> str:
 def _region_filters(
     name: str, element: SelectedElement, context_builder: ContextBuilder
 ) -> Optional[SectionFilters]:
-    """Extrait habituel de la région du lieu, plus les sections que le modèle y a choisies."""
+    """Extrait habituel de la région du lieu, plus les passages que le modèle y a choisis."""
     filters = element.section_filters
     if filters is None:
         return None
@@ -290,7 +291,8 @@ def _region_filters(
     if not usual:
         return None
     added = [path for path in filters.include if path not in usual and path not in filters.exclude]
-    return SectionFilters(include=[*usual, *added], reason=filters.reason)
+    passages = {path: filters.passages[path] for path in added if path in filters.passages}
+    return SectionFilters(include=[*usual, *added], reason=filters.reason, passages=passages)
 
 
 def _with_system_pages(

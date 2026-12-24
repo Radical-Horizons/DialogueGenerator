@@ -41,13 +41,14 @@ def test_response_carries_the_documented_element_shape() -> None:
         "selected_elements": {"characters": {"Uresaïr": {
             "id": "x", "mode": "excerpt",
             "section_filters": {"include": ["sections.biographie"], "exclude": [], "reason": "Son passé"},
-            "justification": {"reason": "mentioned_explicitly", "proof": "p", "search_trace": ["search_bm25"]},
+            "justification": {"reason": "mentioned_explicitly", "proof": "p"},
         }}},
         "context": {"sections": []},
         "trace": {"max_tokens_target": 15000},
     })
 
-    assert response.selected_elements["characters"]["Uresaïr"].section_filters.include == ["sections.biographie"]
+    filters = response.selected_elements["characters"]["Uresaïr"].section_filters
+    assert filters.include == ["sections.biographie"] and filters.passages == {}
     assert response.trace.fallback_reason is None
 
 

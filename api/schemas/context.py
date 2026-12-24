@@ -322,12 +322,12 @@ class SelectContextRequest(BaseModel):
     """Requête de sélection automatique du contexte GDD.
 
     Attributes:
-        user_instructions: Consigne de l'auteur, point de départ de l'exploration.
+        user_instructions: Consigne de l'auteur, point de départ de la recherche.
         hints: Fiches imposées, par type (``{"characters": ["Uresaïr"]}``) : noms, alias ou ids.
         hints_mode: Mode d'une fiche imposée, par nom tel qu'écrit dans ``hints``. Défaut ``excerpt`` :
-            les champs habituels de l'extrait, plus les sections que le modèle juge utiles.
+            les champs habituels de l'extrait, plus les passages que le modèle juge utiles.
         exclude: Fiches refusées (noms, alias ou ids), jamais montrées au modèle.
-        expansion_radius: Sauts de relation permis depuis une fiche.
+        expansion_radius: Sauts de relation permis depuis une fiche imposée.
         max_tokens_target: Taille visée du contexte ; un dépassement est tracé, jamais coupé.
         seed: Noté dans la trace ; l'API n'en a pas, la même sélection n'est pas promise.
         search_id: Nom que le client donne à sa recherche, pour pouvoir l'arrêter.
@@ -381,28 +381,6 @@ def _comparable_name(name: str) -> str:
     return "".join(c for c in folded if not unicodedata.combining(c)).casefold()
 
 
-class SelectionToolCall(BaseModel):
-    """Un appel d'outil de l'exploration.
-
-    Attributes:
-        turn: Tour du modèle (à partir de 1).
-        tool: Nom de l'outil.
-        arguments: Arguments JSON demandés, coupés s'ils sont longs.
-        ok: Faux si une erreur a été rendue au modèle.
-        error: Message de l'erreur.
-        result_chars: Taille du résultat.
-        duration_ms: Durée de l'outil.
-    """
-
-    turn: int = Field(..., description="Tour du modèle (à partir de 1)")
-    tool: str = Field(..., description="Nom de l'outil")
-    arguments: str = Field(..., description="Arguments JSON demandés")
-    ok: bool = Field(..., description="Faux si une erreur a été rendue au modèle")
-    error: Optional[str] = Field(None, description="Message de l'erreur")
-    result_chars: int = Field(..., description="Taille du résultat")
-    duration_ms: int = Field(..., description="Durée de l'outil")
-
-
 class SelectionDecision(BaseModel):
     """Une décision du serveur sur la sélection.
 
@@ -418,16 +396,15 @@ class SelectionDecision(BaseModel):
 
 
 class SelectionTrace(BaseModel):
-    """Trajectoire d'une sélection.
+    """Déroulé d'une sélection.
 
     Attributes:
         seed: Valeur demandée, sans effet sur le modèle.
-        tool_calls: Appels d'outils, dans l'ordre.
         decisions: Fiches gardées et éléments écartés.
-        turns: Tours envoyés au modèle.
-        prompt_tokens: Tokens d'entrée, tous tours cumulés.
-        completion_tokens: Tokens de sortie, tous tours cumulés.
-        exploration_tokens: Entrée + sortie.
+        candidates: Passages proposés au modèle.
+        passages: Passages qu'il a gardés.
+        prompt_tokens: Tokens d'entrée.
+        completion_tokens: Tokens de sortie.
         duration_ms: Durée totale.
         max_tokens_target: Taille visée.
         context_tokens: Taille du contexte rendu avec la sélection ; 0 tant qu'il ne l'est pas.
@@ -437,21 +414,17 @@ class SelectionTrace(BaseModel):
     """
 
     seed: Optional[int] = Field(None, description="Valeur demandée, sans effet sur le modèle")
-    tool_calls: List[SelectionToolCall] = Field(default_factory=list, description="Appels d'outils")
     decisions: List[SelectionDecision] = Field(default_factory=list, description="Décisions du serveur")
-    turns: int = Field(0, description="Tours envoyés au modèle")
-    prompt_tokens: int = Field(0, description="Tokens d'entrée cumulés")
-    completion_tokens: int = Field(0, description="Tokens de sortie cumulés")
-    exploration_tokens: int = Field(0, description="Entrée + sortie")
+    candidates: int = Field(0, description="Passages proposés au modèle")
+    passages: int = Field(0, description="Passages gardés par le modèle")
+    prompt_tokens: int = Field(0, description="Tokens d'entrée")
+    completion_tokens: int = Field(0, description="Tokens de sortie")
     duration_ms: int = Field(0, description="Durée totale")
-    max_tokens_target: int = Field(..., description="Taille visée")
+    max_tokens_target: int = Field(..., description="Taille visée du contexte")
     context_tokens: int = Field(0, description="Tokens du contexte rendu avec la sélection")
     over_target_tokens: int = Field(0, description="Dépassement de la taille visée par ce contexte (0 = aucun)")
     fallback_reason: Optional[
-        Literal[
-            "tool_call_limit", "token_limit", "time_limit", "tools_unsupported", "llm_error", "no_submission",
-            "cancelled",
-        ]
+        Literal["token_limit", "time_limit", "tools_unsupported", "llm_error", "no_submission", "cancelled"]
     ] = Field(None, description="Cause du repli sur les fiches imposées")
     fallback_detail: Optional[str] = Field(None, description="Précision sur le repli")
 
@@ -461,11 +434,11 @@ class ContextSelectionResult(BaseModel):
 
     Attributes:
         selected_elements: Fiches par type, puis par nom (id si homonyme du même type).
-        trace: Trajectoire de l'exploration.
+        trace: Déroulé de la recherche.
     """
 
     selected_elements: SelectedElements = Field(default_factory=dict, description="Fiches par type puis nom")
-    trace: SelectionTrace = Field(..., description="Trajectoire de l'exploration")
+    trace: SelectionTrace = Field(..., description="Déroulé de la recherche")
 
 
 class SelectContextResponse(ContextSelectionResult):
@@ -484,7 +457,7 @@ class SelectContextEstimateResponse(BaseModel):
     """Coût d'une recherche avant de la lancer.
 
     Attributes:
-        max_cost_eur: Coût d'une exploration qui irait au bout de son plafond de tokens.
+        max_cost_eur: Coût d'une recherche qui irait au bout de ses plafonds de tokens.
     """
 
     max_cost_eur: float = Field(..., ge=0, description="Coût au plus, en euros")

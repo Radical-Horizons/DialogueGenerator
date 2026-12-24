@@ -68,7 +68,7 @@ from services.dialogue_index_service import DialogueIndexService
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
 from services.gdd_system_pages import GddSystemPagesReader
-from services.rlm_context_selector import RLMContextSelector, create_selection_client
+from services.gdd_passage_selector import GddPassageSelector, create_selection_client
 from constants import FilePaths, Defaults
 
 logger = logging.getLogger(__name__)
@@ -428,13 +428,13 @@ def get_gdd_system_pages(request: Request) -> GddSystemPagesReader:
     return get_service_container(request).get_gdd_system_pages()
 
 
-async def get_rlm_context_selector(
+async def get_gdd_passage_selector(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     system_pages: Annotated[GddSystemPagesReader, Depends(get_gdd_system_pages)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-) -> AsyncIterator[RLMContextSelector]:
+) -> AsyncIterator[GddPassageSelector]:
     """Sélecteur de contexte d'une requête, sur le modèle économique ; son client est fermé à la fin.
 
     Le dépôt de fiches est lu à chaque requête : le ``ContextBuilder`` le remplace quand le GDD est
@@ -447,7 +447,7 @@ async def get_rlm_context_selector(
         create_selection_client, config_service, usage_service, getattr(request.state, "request_id", None)
     )
     try:
-        yield RLMContextSelector(repository, client, system_pages)
+        yield GddPassageSelector(repository, client, system_pages)
     finally:
         await client.close()
 

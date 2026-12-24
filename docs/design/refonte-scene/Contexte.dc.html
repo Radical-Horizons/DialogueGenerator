@@ -299,8 +299,15 @@
                     <div style="grid-column: 1 / -1; margin: 0 0 9px 25px; padding: 9px 12px; border-radius: 6px; background: {{t.input}}; display: flex; flex-direction: column; gap: 5px">
                       <sc-if value="{{i.hasProof}}" hint-placeholder-val="{{true}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">PASSAGE CITÉ</span>
                       <span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 15px; line-height: 1.4; color: {{t.dia}}">« {{i.proof}} »</span></sc-if>
-                      <span style="margin-top: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">SECTIONS ENVOYÉES</span>
-                      <span style="font-size: 12.5px; line-height: 1.45; color: {{t.body}}">{{i.usual}}<span style="color: {{t.accText}}">{{i.added}}</span></span>
+                      <sc-if value="{{i.hasPassages}}" hint-placeholder-val="{{false}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">PASSAGES ENVOYÉS</span>
+                      <div role="region" aria-label="Passages envoyés" tabindex="0" style="max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px">
+                        <sc-for list="{{i.passages}}" as="p" hint-placeholder-count="1">
+                          <span style="font-size: 12.5px; line-height: 1.45; color: {{t.accText}}">{{p.title}}</span>
+                          <p style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-size: 15px; line-height: 1.4; color: {{t.dia}}">{{p.text}}</p>
+                        </sc-for>
+                      </div></sc-if>
+                      <sc-if value="{{i.hasSections}}" hint-placeholder-val="{{true}}"><span style="margin-top: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">SECTIONS ENVOYÉES</span>
+                      <span style="font-size: 12.5px; line-height: 1.45; color: {{t.body}}">{{i.usual}}<span style="color: {{t.accText}}">{{i.added}}</span></span></sc-if>
                     </div>
                   </sc-if>
                 </li>
@@ -347,7 +354,7 @@
           <span style="font-size: 11px; color: {{t.body}}">≈ {{cost}} € LA SUITE</span>
           <span style="font-size: 10px; color: {{t.muted}}">· 1 OPTION</span>
         </div>
-        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #9a9aa4">Exemple : lieu, brief, choix du modèle, heure, chemin parcouru, fiche et sections disparues. Réels : passages cités du GDD, tailles des fiches, coût maximal et durée moyenne d’une recherche.</p>
+        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #9a9aa4">Exemple : lieu, brief, choix du modèle, heure, chemin parcouru, fiche et passages disparus. Réels : passages du GDD et leur taille, tailles des fiches, coût maximal et durée d’une recherche.</p>
       </div>
     </aside>
   </sc-if>
@@ -357,7 +364,7 @@
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { drawer: true, choix: null, etat: this.norm((props || this.props || {}).etat), open: (props || this.props || {}).etat === 'raison' ? 'artisans' : '' };
+    this.state = { drawer: true, choix: null, etat: this.norm((props || this.props || {}).etat), open: (props || this.props || {}).etat === 'raison' ? 'moribandons' : '' };
     this.scrollEl = null;
     this.colEl = null;
     this.setScroll = (el) => { this.scrollEl = el; };
@@ -383,20 +390,20 @@ class Component extends DCLogic {
     const pe = this.props.etat;
     if (this.lastPropEtat === pe) return;
     this.lastPropEtat = pe;
-    this.setState({ etat: this.norm(pe), choix: null, open: pe === 'raison' ? 'artisans' : '' });
+    this.setState({ etat: this.norm(pe), choix: null, open: pe === 'raison' ? 'moribandons' : '' });
   }
 
   recherche(etat, go) {
     const t = this.T;
     const base = { status: '', hasText: false, text: '', textColor: t.sec, hasSub: false, sub: '', hasButton: true, disabled: false, button: '', btnColor: t.strong, hasCost: false, cost: '', hasErase: false, hasDiff: false, addedLabel: '', addedNames: '', goneLabel: '', goneNames: '', stale: false, reasons: [], go: null, erase: () => go('repos') };
     const over = {
-      repos: { hasText: true, text: 'Un modèle économique lit la fiche de scène et choisit les fiches, sections, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.', button: 'Chercher les fiches utiles', hasCost: true, cost: 'AU PLUS 0,04 €', go: () => go('cours') },
-      cours: { status: '12 S · ENVIRON 20 S', hasText: true, textColor: t.body, text: 'Recherche en cours…', hasSub: true, sub: 'Vous pouvez fermer ce tiroir et continuer à écrire.', button: 'Interrompre', go: () => go('repos') },
-      resultat: { status: '11:24 · 0,01 €', hasText: true, textColor: t.body, text: '3 fiches choisies. Celles de la scène partent en extrait, avec leurs sections utiles.', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,04 €', hasErase: true, go: () => go('cours') },
-      relance: { status: '11:52 · 0,01 €', hasText: true, textColor: t.body, text: '3 fiches choisies, dont 1 gardée. Celles de la scène partent en extrait, avec leurs sections utiles, sauf en COMPLET.', hasDiff: true, addedLabel: 'AJOUTÉES', addedNames: 'Kurgarru, Bastions Oubliés', goneLabel: 'PARTIE', goneNames: 'Flag_perso_grish_rencontre', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,04 €', hasErase: true, erase: () => go('efface'), go: () => go('cours') },
-      perime: { status: '11:24 · 0,01 €', stale: true, reasons: [{ label: 'BRIEF', text: 'modifié' }, { label: 'LIEU', text: 'Nécropole des Éteignoirs au lieu de Caravane-atelier' }, { label: 'INTROUVABLE', text: 'Artisans transmutateurs' }], hasText: true, textColor: t.sec, text: 'Les fiches choisies restent envoyées jusqu’à la prochaine recherche.', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,04 €', hasErase: true, go: () => go('cours') },
-      echec: { hasText: true, textColor: t.err, text: 'La recherche a dépassé les 2 minutes permises.', hasSub: true, sub: 'Le contexte de la scène n’a pas changé.', button: 'Réessayer', hasCost: true, cost: 'AU PLUS 0,04 €', go: () => go('cours') },
-      inactif: { hasText: true, text: 'Rien à chercher : la scène n’a ni brief ni réplique.', button: 'Chercher les fiches utiles', btnColor: t.muted, disabled: true, hasCost: true, cost: 'AU PLUS 0,04 €' }
+      repos: { hasText: true, text: 'Un modèle économique lit la fiche de scène et choisit dans le GDD les passages, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.', button: 'Chercher les fiches utiles', hasCost: true, cost: 'AU PLUS 0,01 €', go: () => go('cours') },
+      cours: { status: '4 S · ENVIRON 10 S', hasText: true, textColor: t.body, text: 'Recherche en cours…', hasSub: true, sub: 'Vous pouvez fermer ce tiroir et continuer à écrire.', button: 'Interrompre', go: () => go('repos') },
+      resultat: { status: '11:24 · < 0,01 €', hasText: true, textColor: t.body, text: '3 fiches choisies. Celles de la scène partent en extrait, avec leurs passages utiles.', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,01 €', hasErase: true, go: () => go('cours') },
+      relance: { status: '11:52 · < 0,01 €', hasText: true, textColor: t.body, text: '3 fiches choisies, dont 1 gardée. Celles de la scène partent en extrait, avec leurs passages utiles, sauf en COMPLET.', hasDiff: true, addedLabel: 'AJOUTÉES', addedNames: 'Kurgarru, Bastions Oubliés', goneLabel: 'PARTIE', goneNames: 'Flag_perso_grish_rencontre', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,01 €', hasErase: true, erase: () => go('efface'), go: () => go('cours') },
+      perime: { status: '11:24 · < 0,01 €', stale: true, reasons: [{ label: 'BRIEF', text: 'modifié' }, { label: 'LIEU', text: 'Nécropole des Éteignoirs au lieu de Caravane-atelier' }, { label: 'INTROUVABLE', text: 'Artisans transmutateurs' }], hasText: true, textColor: t.sec, text: 'Les fiches choisies restent envoyées jusqu’à la prochaine recherche.', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,01 €', hasErase: true, go: () => go('cours') },
+      echec: { hasText: true, textColor: t.err, text: 'La recherche a dépassé la minute permise.', hasSub: true, sub: 'Le contexte de la scène n’a pas changé.', button: 'Réessayer', hasCost: true, cost: 'AU PLUS 0,01 €', go: () => go('cours') },
+      inactif: { hasText: true, text: 'Rien à chercher : la scène n’a ni brief ni réplique.', button: 'Chercher les fiches utiles', btnColor: t.muted, disabled: true, hasCost: true, cost: 'AU PLUS 0,01 €' }
     };
     return Object.assign(base, over[etat === 'raison' || etat === 'abrege' ? 'resultat' : etat === 'efface' ? 'repos' : etat]);
   }
@@ -527,7 +534,7 @@ class Component extends DCLogic {
     const go = (e) => this.setState({ etat: e, choix: null, open: '' });
     // Gestes de l'auteur (story 15.5) : fiches en COMPLET, gardées, écartées.
     const choix = this.state.choix || {
-      full: again ? { grish: true } : {},
+      full: again ? { grish: true } : short ? { moribandons: true, artisans: true } : {},
       kept: again || erased ? { moribandons: true } : {},
       dropped: again || erased ? { artisans: true } : {}
     };
@@ -535,21 +542,21 @@ class Component extends DCLogic {
     const grish = { id: 'grish', name: "Grish T'vok", lock: 'PNJ', av: 'GT', avBg: t.spk, avColor: t.onSpk };
     const uresair = { id: 'uresair', name: 'Uresaïr', lock: 'PJ', av: 'U', avBg: t.raised, avColor: t.body };
     const add = { avBg: t.raised, avColor: t.body, chosen: true };
-    const moribandons = Object.assign({ id: 'moribandons', type: 'ESPÈCES', name: 'Moribandons', av: 'M', n: short ? 3403 : 4587, whole: 14581, mode: 'SECTIONS', why: 'Espèce · Citée dans le brief', proof: 'Le Moribandon propose de réparer ce qui souffre', usual: 'Résumé, Physiologie, Histoire de l’Espèce, ', added: 'Croyances et pratiques partagées, Relations extra-spécifiques' }, add);
-    const artisans = Object.assign({ id: 'artisans', type: 'COMMUNAUTÉS', name: 'Artisans transmutateurs', av: 'AT', n: short ? 3403 : 6885, whole: 15616, mode: 'SECTIONS', why: 'Communauté · Déduite de la scène', proof: 'Effacer le tracé, c’est nier cette dette', usual: 'Résumé, Origine & histoire, ', added: 'Valeurs' }, add);
+    const moribandons = Object.assign({ id: 'moribandons', type: 'ESPÈCES', name: 'Moribandons', av: 'M', n: 244, whole: short ? 3403 : 14581, mode: 'PASSAGES', why: 'Espèce · Citée dans le brief', passages: [{ title: 'Histoire de l\'Espèce', text: 'Cette période affine la Spongiositas et les pratiques d\'absorption mémorielle. Certains individus atteignent aux Bastions des états de saturation compositionnelle que les Plaines Rouillées ne permettaient plus : masses plus denses, surfaces plus patinées, douleurs de jonction plus complexes. Les relations avec les descendants des communautés ambulantes restent ambivalentes. Les Moribandons savent utiliser les ruines mieux que beaucoup d\'héritiers organiques, mais ces héritiers portent la légitimité du deuil mécanique. La crise collective de cette époque n\'est donc pas l\'accès au métal, mais l\'accès au deuil : absorber un fragment domestique peut réparer, profaner ou préserver selon le regard posé sur le geste.' }, { title: 'Croyances et pratiques partagées', text: 'La purge rituelle constitue la pratique culturelle la plus répandue : se délester volontairement d\'une partie de sa masse est une déclaration. Marquer un deuil, abandonner un statut, signifier une rupture ou une transition. C\'est une signature.' }] }, add);
+    const artisans = Object.assign({ id: 'artisans', type: 'COMMUNAUTÉS', name: 'Artisans transmutateurs', av: 'AT', n: 112, whole: short ? 3403 : 15616, mode: 'PASSAGES', why: 'Communauté · Déduite de la scène', passages: [{ title: 'Valeurs', text: 'Le tracé n\'est pas seulement un outil technique : c\'est un engagement moral. Inscrire le tracé, c\'est admettre que l\'objet créé a une généalogie, qu\'il vient de quelque part, qu\'il doit quelque chose aux paradigmes qui l\'ont nourri. Effacer le tracé, c\'est nier cette dette : c\'est mentir sur la nature de l\'objet et, par extension, sur la nature du métier.' }] }, add);
     const flag = Object.assign({ id: 'flag', type: 'FLAGS', name: 'Flag_perso_grish_rencontre', av: 'F', n: 224, mode: 'COMPLET', why: "Flag · Lié à Grish T'vok", proof: 'Indique si le groupe a déjà rencontré Grish T’vok et à quel degré la relation s’est engagée.', usual: 'Toute la fiche' }, add);
     const kurgarru = Object.assign({ id: 'kurgarru', type: 'COMMUNAUTÉS', name: 'Kurgarru', av: 'K', n: 1919, whole: 14178, mode: 'EXTRAIT', why: "Communauté · Liée à Grish T'vok", proof: 'le Codex du Glanage ne prévoit pas de catégorie pour les Moribandons permanents', usual: 'Résumé, Culture, Origine & histoire' }, add);
     const bastions = Object.assign({ id: 'bastions', type: 'LIEUX', name: 'Bastions Oubliés', av: 'BO', n: 1576, whole: 12157, mode: 'EXTRAIT', why: "Lieu · Lié à Grish T'vok", usual: 'Rôle, Résumé, Population, Points d’intérêt' }, add);
     // Caravane-atelier est un lieu libre, sans fiche : la relance montre la même scène dans un lieu du GDD.
     const lieu = { id: 'necropole', name: 'Nécropole des Éteignoirs', lock: 'LIEU', av: 'NÉ', avBg: t.raised, avColor: t.body, n: 2917, whole: 9041, mode: 'EXTRAIT' };
     const scene = found ? [
-      Object.assign({}, grish, { n: 908, whole: 5721, mode: 'SECTIONS', why: '+ Contexte', usual: 'Résumé, Voix et présence, Registre de langage, Expressions courantes, ', added: 'Contexte' }),
+      Object.assign({}, grish, { n: 908, whole: 5721, mode: 'PASSAGES', why: '+ Contexte', usual: 'Résumé, Voix et présence, Registre de langage, Expressions courantes', passages: [{ title: 'Contexte', text: 'Créé involontairement lors d\'un accident dans une décharge toxique, Grish a émergé comme une conscience unifiée à partir de débris organiques et synthétiques. Contrairement à la plupart des Moribandons qui restent dans les décharges à absorber passivement, il a développé très tôt une curiosité pour la fonction des objets qu’il absorbait. Cette curiosité s’est muée en vocation lorsqu’il a découvert qu\'il pouvait intégrer des objets brisés, les comprendre intimement et les reproduire sous une forme améliorée. Aujourd’hui, il parcourt un circuit de deux Nuées d’une douzaine de villages avec sa caravane-extension et agit comme artisan de réparation pour des communautés trop isolées pour disposer de leur propre atelier.' }] }),
       Object.assign({}, uresair, { n: 1966, whole: 34446, mode: 'EXTRAIT' })
     ].concat(again || stale ? [lieu] : []) : [
       Object.assign({}, grish, { tag: 'PERSONNAGES', n: 5721 }),
       Object.assign({}, uresair, { tag: 'PERSONNAGES', n: 1966 })
     ];
-    const pool = again ? [moribandons, kurgarru, bastions, artisans] : stale ? [Object.assign({}, moribandons, { n: 3526, mode: 'EXTRAIT', added: '', note: 'Les sections choisies n’existent plus : extrait habituel envoyé.' }), flag, artisans] : found ? [moribandons, artisans, flag] : erased ? [moribandons, artisans] : [];
+    const pool = again ? [moribandons, kurgarru, bastions, artisans] : stale ? [Object.assign({}, moribandons, { n: 3526, mode: 'EXTRAIT', passages: [], usual: 'Extrait habituel', note: 'Les passages choisis n’existent plus : extrait habituel envoyé.' }), flag, artisans] : found ? [moribandons, artisans, flag] : erased ? [moribandons, artisans] : [];
     const picked = pool.filter((f) => !choix.dropped[f.id] && (found || choix.kept[f.id]));
     const dropped = stale ? [] : pool.filter((f) => choix.dropped[f.id]);
     if (picked.length) picked[0] = Object.assign({}, picked[0], { heading: (found ? 'CHOISIES PAR LA RECHERCHE · ' : 'GARDÉES · ') + picked.length });
@@ -560,14 +567,14 @@ class Component extends DCLogic {
     const fiches = (stale ? sent : scene.concat(picked)).map((f) => {
       const full = Boolean(f.whole && choix.full[f.id]);
       const part = f.mode;
-      return Object.assign({}, f, full ? { n: f.whole, mode: 'COMPLET', usual: 'Toute la fiche', added: '', why: f.chosen ? f.why : '' } : {}, {
+      return Object.assign({}, f, full ? { n: f.whole, mode: 'COMPLET', usual: 'Toute la fiche', added: '', passages: [], why: f.chosen ? f.why : '' } : {}, {
         full: full,
-        modeAria: f.name + (full ? ' : revenir ' + (part === 'EXTRAIT' ? 'à l’extrait' : 'aux sections') : ' : passer en complet'),
-        modeTitle: full ? 'Revenir ' + (part === 'EXTRAIT' ? 'à l’extrait' : 'aux sections de la recherche') : 'Envoyer la fiche entière'
+        modeAria: f.name + (full ? ' : revenir ' + (part === 'EXTRAIT' ? 'à l’extrait' : part === 'PASSAGES' ? 'aux passages' : 'aux sections') : ' : passer en complet'),
+        modeTitle: full ? 'Revenir ' + (part === 'EXTRAIT' ? 'à l’extrait' : (part === 'PASSAGES' ? 'aux passages' : 'aux sections') + ' de la recherche') : 'Envoyer la fiche entière'
       });
     });
     const ramp = ['rgba(143,176,255,1)', 'rgba(143,176,255,0.72)', 'rgba(143,176,255,0.48)', 'rgba(143,176,255,0.32)', 'rgba(143,176,255,0.2)'];
-    const item = (o) => Object.assign({ hasAvatar: false, av: '', avBg: '', avColor: '', tag: '', color: t.body, hasAction: false, action: '', actAria: '', act: null, lock: '', mode: '', modeFixed: false, fixedColor: t.sec, note: '', modeButton: false, modeAria: '', modeTitle: '', modeColor: '', toggleMode: null, canKeep: false, kept: false, keep: null, keepAria: '', canDrop: false, drop: null, dropAria: '', heading: '', hasWhy: false, why: '', open: false, caret: '▸', toggleWhy: null, hasProof: false, proof: '', usual: '', added: '' }, o);
+    const item = (o) => Object.assign({ hasAvatar: false, av: '', avBg: '', avColor: '', tag: '', color: t.body, hasAction: false, action: '', actAria: '', act: null, lock: '', mode: '', modeFixed: false, fixedColor: t.sec, note: '', modeButton: false, modeAria: '', modeTitle: '', modeColor: '', toggleMode: null, canKeep: false, kept: false, keep: null, keepAria: '', canDrop: false, drop: null, dropAria: '', heading: '', hasWhy: false, why: '', open: false, caret: '▸', toggleWhy: null, hasProof: false, proof: '', hasPassages: false, passages: [], hasSections: false, usual: '', added: '' }, o);
     const pathItems = [
       item({ name: 'Ouverture', tag: 'GRISH', tokens: '180' }),
       item({ name: "Réponse d'Uresaïr", tag: '01 · TEST RÉUSSI', tokens: '60' }),
@@ -578,7 +585,7 @@ class Component extends DCLogic {
     const ficheTotal = fiches.reduce((a, f) => a + f.n, 0);
     const sections = [
       { name: 'Fiche de scène', label: 'FICHE DE SCÈNE', n: 420, desc: 'Titre, PNJ, PJ, lieu, brief et ton de la scène.', items: [], canAdd: false },
-      { name: 'Fiches liées', label: 'FICHES LIÉES · ' + fiches.length, n: ficheTotal, desc: fiches.length ? '' : "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène.", items: fiches.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, tag: f.tag || '', tokens: this.fmt(f.n), lock: f.lock || '', mode: f.mode || '', modeFixed: Boolean(f.mode && !f.whole), modeButton: Boolean(f.mode && f.whole), modeAria: f.modeAria, modeTitle: f.modeTitle, modeColor: f.full ? t.strong : t.sec, toggleMode: () => set('full', f.id, !f.full), canKeep: Boolean(f.chosen && !choix.kept[f.id]), kept: Boolean(f.chosen && choix.kept[f.id]), keep: () => set('kept', f.id, !choix.kept[f.id]), keepAria: (choix.kept[f.id] ? 'Ne plus garder ' : 'Garder ') + f.name, canDrop: Boolean(f.chosen), drop: () => set('dropped', f.id, true, { kept: Object.assign({}, choix.kept, { [f.id]: false }), full: Object.assign({}, choix.full, { [f.id]: false }) }), dropAria: 'Écarter ' + f.name, heading: f.heading || '', note: f.note || '', hasWhy: Boolean(f.why), why: f.why || '', open: this.state.open === f.id, caret: this.state.open === f.id ? '▾' : '▸', toggleWhy: () => this.setState({ open: this.state.open === f.id ? '' : f.id }), hasProof: Boolean(f.proof), proof: f.proof || '', usual: f.usual || '', added: f.added || '' })).concat(lost.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, color: t.sec, mode: 'INTROUVABLE', modeFixed: true, fixedColor: t.pend, hasAction: true, action: 'retirer', actAria: 'Retirer ' + f.name, act: () => set('dropped', f.id, true), tokens: '—', note: 'Cette fiche n’existe plus dans le GDD : elle n’est pas envoyée.' }))), canAdd: true, hasDropped: dropped.length > 0, droppedLabel: 'ÉCARTÉES · ' + dropped.length, dropped: dropped.map((f) => ({ name: f.name, tag: f.type, aria: 'Remettre ' + f.name, restore: () => set('dropped', f.id, false, { kept: Object.assign({}, choix.kept, { [f.id]: true }) }) })) },
+      { name: 'Fiches liées', label: 'FICHES LIÉES · ' + fiches.length, n: ficheTotal, desc: fiches.length ? '' : "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène.", items: fiches.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, tag: f.tag || '', tokens: this.fmt(f.n), lock: f.lock || '', mode: f.mode || '', modeFixed: Boolean(f.mode && !f.whole), modeButton: Boolean(f.mode && f.whole), modeAria: f.modeAria, modeTitle: f.modeTitle, modeColor: f.full ? t.strong : t.sec, toggleMode: () => set('full', f.id, !f.full), canKeep: Boolean(f.chosen && !choix.kept[f.id]), kept: Boolean(f.chosen && choix.kept[f.id]), keep: () => set('kept', f.id, !choix.kept[f.id]), keepAria: (choix.kept[f.id] ? 'Ne plus garder ' : 'Garder ') + f.name, canDrop: Boolean(f.chosen), drop: () => set('dropped', f.id, true, { kept: Object.assign({}, choix.kept, { [f.id]: false }), full: Object.assign({}, choix.full, { [f.id]: false }) }), dropAria: 'Écarter ' + f.name, heading: f.heading || '', note: f.note || '', hasWhy: Boolean(f.why), why: f.why || '', open: this.state.open === f.id, caret: this.state.open === f.id ? '▾' : '▸', toggleWhy: () => this.setState({ open: this.state.open === f.id ? '' : f.id }), hasProof: Boolean(f.proof), proof: f.proof || '', hasPassages: Boolean(f.passages && f.passages.length), passages: f.passages || [], hasSections: Boolean(f.usual || f.added), usual: f.usual || '', added: f.added || '' })).concat(lost.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, color: t.sec, mode: 'INTROUVABLE', modeFixed: true, fixedColor: t.pend, hasAction: true, action: 'retirer', actAria: 'Retirer ' + f.name, act: () => set('dropped', f.id, true), tokens: '—', note: 'Cette fiche n’existe plus dans le GDD : elle n’est pas envoyée.' }))), canAdd: true, hasDropped: dropped.length > 0, droppedLabel: 'ÉCARTÉES · ' + dropped.length, dropped: dropped.map((f) => ({ name: f.name, tag: f.type, aria: 'Remettre ' + f.name, restore: () => set('dropped', f.id, false, { kept: Object.assign({}, choix.kept, { [f.id]: true }) }) })) },
       { name: 'Chemin parcouru', label: etat === 'inactif' ? 'CHEMIN PARCOURU' : 'CHEMIN PARCOURU · 4 RÉPLIQUES', n: etat === 'inactif' ? 0 : 4160, desc: etat === 'inactif' ? 'Aucune réplique écrite.' : '', items: etat === 'inactif' ? [] : pathItems, canAdd: false },
       { name: "Consignes du profil d'auteur", label: "PROFIL D'AUTEUR", n: 610, desc: '', items: [], canAdd: false, inline: true, inlineName: 'Littéraire' },
       { name: 'Instructions techniques', label: 'INSTRUCTIONS TECHNIQUES', n: 1280, desc: 'Format Unity, tests et leurs issues, traits et effets.', items: [], canAdd: false }

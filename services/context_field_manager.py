@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, TYPE_CHECKING
 
 from services.context_serializer.deduplicator import FieldDeduplicator
 from services.context_value_cleaner import clean_context_value
+from services.gdd_passages import keep_record_passages
 from services.gdd_sections_split import extract_gdd_field_value
 
 if TYPE_CHECKING:
@@ -260,7 +261,7 @@ class ContextFieldManager:
         section_filters: Optional["SectionFilters"],
         relation_index: Optional[Mapping[str, str]] = None,
     ) -> bool:
-        """Vrai si un filtre garde des sections et qu'aucune n'a plus de contenu sur la fiche.
+        """Vrai si un filtre garde des sections ou des passages et qu'aucun n'a plus de contenu sur la fiche.
 
         Lu avant ``exclude`` : un filtre qui s'annule lui-même n'est pas périmé, il ne laisse que ``Nom``.
 
@@ -271,8 +272,30 @@ class ContextFieldManager:
         """
         if section_filters is None or all(path == _NAME_FIELD for path in section_filters.include):
             return False
+        element_data = keep_record_passages(element_data, section_filters, relation_index)
         asked = [path for path in self._expand_paths(element_data, section_filters.include) if path != _NAME_FIELD]
         return not self._rendered_fields(element_data, asked, relation_index)
+
+    def chosen_record(
+        self,
+        element_data: Dict[str, Any],
+        section_filters: Optional["SectionFilters"],
+        relation_index: Optional[Mapping[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Fiche à rendre : réduite à ses passages choisis, ou entière s'il n'en reste aucun.
+
+        Entière, le mode reprend la main : son extrait habituel ne doit pas manquer d'une section.
+
+        Args:
+            element_data: Données GDD de la fiche.
+            section_filters: Sections et passages choisis ; ``None`` = aucun filtre.
+            relation_index: Index ``{uuid: Nom}`` du rendu.
+        """
+        if section_filters is None or not section_filters.passages:
+            return element_data
+        if self.has_lost_sections(element_data, section_filters, relation_index):
+            return element_data
+        return keep_record_passages(element_data, section_filters, relation_index)
 
     def _resolve_filtered_fields(
         self,

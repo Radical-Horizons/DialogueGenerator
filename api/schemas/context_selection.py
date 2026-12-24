@@ -25,11 +25,16 @@ class SectionFilters(BaseModel):
             standard en ``excerpt``).
         exclude: Chemins à retirer, même s'ils sont dans ``include``.
         reason: Pourquoi ces champs.
+        passages: Chemin d'une section → passages choisis, tels que lus au jour du choix. La section
+            n'envoie que ses lignes encore présentes ; sans passage, elle part entière.
     """
 
     include: List[str] = Field(default_factory=list, description="Chemins à garder ; vide = champs habituels du mode")
     exclude: List[str] = Field(default_factory=list, description="Chemins à retirer")
     reason: Optional[str] = Field(None, description="Pourquoi ces champs")
+    passages: Dict[str, List[str]] = Field(
+        default_factory=dict, description="Passages choisis, par section ; absente = section entière"
+    )
 
 
 class SelectionJustification(BaseModel):
@@ -37,13 +42,11 @@ class SelectionJustification(BaseModel):
 
     Attributes:
         reason: Raison, en code.
-        proof: Passage de la consigne ou du GDD qui l'appuie.
-        search_trace: Outils qui ont cité la fiche, dans l'ordre.
+        proof: Fiche de la scène qui y mène, ou passage qui l'appuie dans une recherche ancienne.
     """
 
     reason: SelectionReason = Field(..., description="Raison, en code")
-    proof: Optional[str] = Field(None, description="Passage de la consigne ou du GDD qui l'appuie")
-    search_trace: List[str] = Field(default_factory=list, description="Outils qui ont cité la fiche")
+    proof: Optional[str] = Field(None, description="Fiche de la scène qui y mène, ou passage cité")
 
 
 class SelectedSection(BaseModel):

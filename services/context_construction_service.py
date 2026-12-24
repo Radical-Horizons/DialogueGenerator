@@ -423,6 +423,9 @@ class ContextConstructionService:
                 element_mode = _setting_for_element(element_modes, category_key, name, canonical_name) or "full"
                 element_filters = _setting_for_element(section_filters, category_key, name, canonical_name)
                 is_filtered = has_section_filters(element_filters)
+                element_data = self._get_field_manager().chosen_record(
+                    element_data, element_filters, self._relation_index
+                )
                 
                 # Champs partagés avec le cache précompilé
                 formatted_content = ""

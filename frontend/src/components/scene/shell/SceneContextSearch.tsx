@@ -22,10 +22,10 @@ import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { drawerLinkStyle, formatEuros, monoCaps, sectionStyle } from './contextDrawerStyles'
 import { isPlaceRegion } from './contextFicheRows'
 
-const EXPECTED_SECONDS = 20
+const EXPECTED_SECONDS = 10
 
 const INTRO =
-  'Un modèle économique lit la fiche de scène et choisit les fiches, sections, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.'
+  'Un modèle économique lit la fiche de scène et choisit dans le GDD les passages, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.'
 
 /** Un plafond s'arrondit au-dessus : « AU PLUS » reste vrai. */
 function maxCostLabel(value: number): string {
@@ -50,7 +50,7 @@ function resultText(chosen: number, kept: number, whole: boolean): string {
   const found =
     chosen === 0 ? 'Aucune fiche de plus' : chosen === 1 ? '1 fiche choisie' : `${chosen} fiches choisies`
   const held = kept > 0 ? `, dont ${kept} gardée${kept > 1 ? 's' : ''}` : ''
-  return `${found}${held}. Celles de la scène partent en extrait, avec leurs sections utiles${whole ? ', sauf en COMPLET' : ''}.`
+  return `${found}${held}. Celles de la scène partent en extrait, avec leurs passages utiles${whole ? ', sauf en COMPLET' : ''}.`
 }
 
 /** Repères en mono et leur texte, alignés sur la ligne de base. */
@@ -111,7 +111,7 @@ function ChangesSinceLastSearch({ changes, region }: { changes: SearchChanges; r
   )
 }
 
-/** « 12 S · ENVIRON 20 S », compté depuis le lancement, même tiroir rouvert. */
+/** « 4 S · ENVIRON 10 S », compté depuis le lancement, même tiroir rouvert. */
 function Elapsed({ startedAt }: { startedAt: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
