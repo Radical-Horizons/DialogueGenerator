@@ -33,6 +33,15 @@ class _Resolver:
 class _FieldManager:
     """Field manager minimal."""
 
+    def chosen_record(
+        self,
+        element_data: Dict[str, Any],
+        section_filters: Optional[Any],
+        relation_index: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Rend la fiche entière : ces tests ne choisissent aucun passage."""
+        return element_data
+
     def get_field_config_for_mode(
         self,
         element_type: str,
