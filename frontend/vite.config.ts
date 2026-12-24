@@ -185,7 +185,8 @@ export default defineConfig({
     minify: 'terser', // Utiliser terser pour une meilleure minification
     terserOptions: {
       compress: {
-        drop_console: true, // Supprimer les console.log en production
+        // Avertissements et erreurs restent : un incident en production se lit dans la console.
+        pure_funcs: ['console.log', 'console.debug', 'console.info'],
       },
     },
     // Code-splitting automatique par Vite (plus fiable que manualChunks)
