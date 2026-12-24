@@ -22,6 +22,10 @@ logger = logging.getLogger(__name__)
 ImageCopier = Callable[[str, str], Dict[str, Any]]
 
 
+#: Début de l'avertissement d'un rechargement raté, tel que l'opérateur le lit.
+CONTEXT_NOT_RELOADED = "Contexte GDD non rechargé, relancez une synchro"
+
+
 def default_image_copier(page_id: str, url: str) -> Dict[str, Any]:
     """Copie réelle vers ``data/gdd_images/`` (téléchargement par ``httpx``)."""
     return GddImageService(default_gdd_images_root()).copy_from_notion(page_id, url)
@@ -93,12 +97,17 @@ class GddSyncWorkspace:
                 )
         return warnings
 
-    def refresh_gdd_context(self) -> None:
-        """Vide le cache fichier GDD puis recharge le ContextBuilder si hook configuré (Story 3.9)."""
+    def refresh_gdd_context(self) -> List[str]:
+        """Vide le cache fichier GDD puis recharge le ContextBuilder si hook configuré (Story 3.9).
+
+        Returns:
+            Un avertissement si le rechargement a échoué : les fichiers écrits, eux, sont en
+            place, donc l'écriture n'est jamais annoncée comme échouée.
+        """
         clear_gdd_runtime_caches()
         hook = self.after_gdd_disk_mutation
         if hook is None:
-            return
+            return []
         try:
             hook()
         except Exception as exc:
@@ -107,6 +116,9 @@ class GddSyncWorkspace:
                 exc,
                 exc_info=True,
             )
+            detail = redact_notion_token_from_text(str(exc)) or type(exc).__name__
+            return [f"{CONTEXT_NOT_RELOADED} : {detail}"]
+        return []
 
 
 def append_entity_history(

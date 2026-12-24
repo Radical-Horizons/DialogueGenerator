@@ -436,7 +436,7 @@ async def sync_entity(
             use_shards,
             [(pid_str, rec_out)],
         )
-        workspace.refresh_gdd_context()
+        warnings = workspace.refresh_gdd_context()
         canonical = str(rec_out.get("Nom") or resolution.resolved_name or query)
         if fetched.image_url and pid_str:
             for warning in workspace.copy_record_images([(pid_str, fetched.image_url)]):
@@ -447,7 +447,7 @@ async def sync_entity(
         )
         return {
             "success": True,
-            "message": f"{canonical} synchronisé depuis Notion.",
+            "message": " ".join([f"{canonical} synchronisé depuis Notion.", *warnings]),
             "query_name": query,
             "resolved_name": canonical,
             "notion_page_id": page_id,

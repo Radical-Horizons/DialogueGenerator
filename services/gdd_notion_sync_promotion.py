@@ -77,7 +77,7 @@ def promote_and_finalize(
                 "Vous pouvez appliquer le miroir malgré tout (bases absentes du staging "
                 "restent inchangées), ou reprendre pour retenter Notion."
             )
-            workspace.refresh_gdd_context()
+            scope.partial.extend(workspace.refresh_gdd_context())
             return GddNotionSyncResult(
                 success=False,
                 message=msg,
@@ -121,8 +121,6 @@ def promote_and_finalize(
             state.manifest.last_full_sync_at = datetime.now(timezone.utc).isoformat()
             save_manifest(workspace.manifest_path, state.manifest)
 
-    workspace.refresh_gdd_context()
-
     success = state.updated > 0 or not scope.partial
     msg = (
         f"{state.updated} entité(s) mise(s) à jour"
@@ -133,6 +131,9 @@ def promote_and_finalize(
         msg += f" — {len(scope.partial)} avertissement(s)"
     if state.mirror_ok and success:
         msg += f" — miroir appliqué (archive : {state.archive_rel})"
+    for warning in workspace.refresh_gdd_context():
+        scope.partial.append(warning)
+        msg += f" — {warning}"
     return GddNotionSyncResult(
         success=success,
         message=msg,
@@ -273,19 +274,20 @@ def apply_pending_staging(
         "Miroir appliqué après confirmation utilisateur (reliquats ignorés).",
         request_id=request_id,
     )
-    workspace.refresh_gdd_context()
-    if workspace.after_gdd_disk_mutation is not None:
-        workspace.after_gdd_disk_mutation()
+    warnings = workspace.refresh_gdd_context()
     progress.clear()
     return GddNotionSyncResult(
         success=True,
-        message=(
-            "Miroir appliqué avec reliquats : les bases sans artefact dans le staging "
-            "n'ont pas été modifiées sur disque. Vérifiez les erreurs du dernier run "
-            "dans le statut ou les logs."
+        message=" ".join(
+            [
+                "Miroir appliqué avec reliquats : les bases sans artefact dans le staging "
+                "n'ont pas été modifiées sur disque. Vérifiez les erreurs du dernier run "
+                "dans le statut ou les logs.",
+                *warnings,
+            ]
         ),
         updated_entities=int(st_chk.updated_entities),
-        partial_errors=[],
+        partial_errors=warnings,
         last_archive_relative=st_chk.archive_rel or None,
         mirror_rebuild_used=True,
         mirror_promotion_pending=False,

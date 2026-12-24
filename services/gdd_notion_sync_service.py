@@ -226,7 +226,7 @@ class GddNotionSyncService:
             retention_count=retention if backup_current else None,
         )
         save_manifest(self._workspace.manifest_path, GddNotionManifest())
-        self._workspace.refresh_gdd_context()
+        warnings = self._workspace.refresh_gdd_context()
         log_sync_event(
             f"GDD restauré depuis archive {archive_id}",
             request_id=request_id,
@@ -236,9 +236,12 @@ class GddNotionSyncService:
             new_backup_name = Path(new_rel).name
         return {
             "ok": True,
-            "message": (
-                "Restauration effectuée. Manifeste Notion réinitialisé ; "
-                "prochaine sync incrémentale rechargera selon Notion."
+            "message": " ".join(
+                [
+                    "Restauration effectuée. Manifeste Notion réinitialisé ; "
+                    "prochaine sync incrémentale rechargera selon Notion.",
+                    *warnings,
+                ]
             ),
             "new_backup_id": new_backup_name,
         }

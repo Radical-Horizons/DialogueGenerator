@@ -926,8 +926,10 @@ class ServiceContainer:
 
             def _after_sync() -> None:
                 self.invalidate_global_relation_index()
-                reload_context_builder_if_loaded(self)
-                self._inject_relation_index_into_context_builder()
+                try:
+                    reload_context_builder_if_loaded(self)
+                finally:
+                    self._inject_relation_index_into_context_builder()
 
             self._gdd_notion_sync_service = GddNotionSyncService(
                 config_store=store,

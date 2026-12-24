@@ -62,6 +62,8 @@ Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lign
 - **POST `/api/v1/gdd-notion-sync/sync`** (sans `full=true`) : sync incrémentale guidée par le manifeste. Respecte `included_categories` (persisté ou filtre UI). Une base dont les fiches ont changé sur le disque hors synchro (déploiement, changement de branche) est relue en entier, quelles que soient les dates du manifeste.
 - **`full=true`** : sync complète — archive l’état courant, écriture sous `.staging/<run>/`, promotion vers les cibles des sources si pas d’erreur bloquante. Le query param `mirror_rebuild` est **déprécié** (sans effet).
 
+**Contexte non rechargé** : après l'écriture, l'application recharge une fois le GDD en mémoire. Si ce rechargement échoue, les fichiers sont quand même en place : la synchro reste réussie et son message porte l'avertissement « Contexte GDD non rechargé » ; relancer une synchro, même sans fiche à mettre à jour, le retente.
+
 **Reprise / abandon** :
 
 - `resume=true` (avec `full=true`) : reprend une sync complète interrompue (checkpoint + staging valides, empreinte des sources inchangée).
