@@ -44,20 +44,3 @@ class TestFieldSuggestionService:
         
         assert "Nom" in suggestions
         assert any("Désir" in s or "Relations" in s for s in suggestions)
-    
-    def test_is_field_suggested(self):
-        """Test de vérification si un champ est suggéré."""
-        service = FieldSuggestionService()
-        
-        # Un champ dans "always" devrait être suggéré
-        result = service.is_field_suggested("Nom", "character", "dialogue")
-        assert result is True
-    
-    def test_get_suggestion_reason(self):
-        """Test de récupération de la raison de suggestion."""
-        service = FieldSuggestionService()
-        
-        reason = service.get_suggestion_reason("Nom", "character", "dialogue")
-        assert reason is not None
-        assert "essentiel" in reason.lower() or "dialogue" in reason.lower()
-

@@ -74,7 +74,7 @@ Le code est organisé dans le dossier `DialogueGenerator/` avec les principaux m
     *   `dependencies.py`: Helpers d'injection de dépendances FastAPI.
 *   `frontend/`: Interface web React (frontend).
     *   `src/`: Code source React/TypeScript.
-*   `config/`: Contient les fichiers de configuration (ex: `llm_config.json`, `context_config.json`, `app_config.json`).
+*   `config/`: Contient les fichiers de configuration (ex: `llm_config.json`, `context_config.json`).
 *   `core/`: Modules métier principaux (logique métier indépendante de l'interface).
     *   `context/`: Construction et gestion du contexte GDD (`context_builder.py`).
     *   `prompt/`: Construction et gestion des prompts LLM (`prompt_engine.py`).

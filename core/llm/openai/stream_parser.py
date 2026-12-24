@@ -77,7 +77,6 @@ class OpenAIStreamParser:
         self.received_text = ""  # tout ce que le modèle a écrit : texte, arguments, raisonnement
         self.function_call_buffer: Dict[str, str] = {}  # call_id -> accumulated arguments
         self.reasoning_buffer: Dict[str, str] = {}  # item_id -> accumulated content
-        self.completed_response: Optional[Dict[str, Any]] = None
     
     async def parse_stream(
         self,
@@ -294,7 +293,6 @@ class OpenAIStreamParser:
                     # Réponse complète
                     response_obj = event_data.get("response")
                     if response_obj:
-                        self.completed_response = response_obj
                         yield StreamChunk(
                             event_type=event_type,
                             data={"response": response_obj},
@@ -347,34 +345,3 @@ class OpenAIStreamParser:
             Arguments JSON accumulés, ou None si pas trouvé.
         """
         return self.function_call_buffer.get(item_id)
-    
-    def get_completed_reasoning(self, item_id: str) -> Optional[str]:
-        """Récupère le contenu accumulé d'un reasoning item.
-        
-        Args:
-            item_id: ID de l'item reasoning.
-            
-        Returns:
-            Contenu accumulé, ou None si pas trouvé.
-        """
-        return self.reasoning_buffer.get(item_id)
-    
-    def get_completed_reasoning_summary(self, item_id: str) -> Optional[str]:
-        """Récupère le résumé de reasoning accumulé (thinking summary GPT-5).
-        
-        Args:
-            item_id: ID de l'item reasoning.
-            
-        Returns:
-            Résumé accumulé, ou None si pas trouvé.
-        """
-        summary_key = f"{item_id}_summary"
-        return self.reasoning_buffer.get(summary_key)
-    
-    def get_completed_response(self) -> Optional[Dict[str, Any]]:
-        """Récupère la réponse complète si disponible.
-        
-        Returns:
-            Réponse complète, ou None si pas encore disponible.
-        """
-        return self.completed_response

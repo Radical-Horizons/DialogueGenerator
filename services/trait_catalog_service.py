@@ -116,41 +116,7 @@ class TraitCatalogService:
         # Dédupliquer et trier
         return sorted(list(set(labels)))
     
-    def get_traits_for_prompt(self) -> str:
-        """Retourne la liste des traits formatée pour le prompt.
-        
-        Returns:
-            Chaîne formatée listant les traits disponibles.
-            Format: "Traits disponibles (positifs/négatifs): Courageux/Lâche, Diplomate/Provocateur, ..."
-        """
-        traits = self.load_traits()
-        
-        if not traits:
-            return "Aucun trait disponible."
-        
-        # Formater les paires positif/négatif
-        trait_pairs = []
-        for trait in traits:
-            positive = trait.get("positive", "")
-            negative = trait.get("negative", "")
-            if positive and negative:
-                trait_pairs.append(f"{positive}/{negative}")
-            elif positive:
-                trait_pairs.append(positive)
-            elif negative:
-                trait_pairs.append(negative)
-        
-        # Limiter à 30 paires pour éviter un prompt trop long
-        trait_pairs_display = trait_pairs[:30]
-        traits_text = ", ".join(trait_pairs_display)
-        
-        if len(trait_pairs) > 30:
-            traits_text += f" (et {len(trait_pairs) - 30} autres paires de traits)"
-        
-        return f"Traits disponibles (positifs/négatifs): {traits_text}"
-    
     def reload(self) -> None:
         """Force le rechargement du CSV (utile si le fichier a été modifié)."""
         self._traits = None
         logger.info("Rechargement forcé du catalogue des traits")
-

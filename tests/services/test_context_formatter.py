@@ -92,21 +92,6 @@ class TestContextFormatter:
         
         assert result == "N/A"
     
-    def test_format_list(self):
-        """Test de formatage de liste."""
-        data_list = ["Item 1", "Item 2", "Item 3"]
-        result = ContextFormatter._format_list(data_list)
-        
-        assert "Item 1" in result
-        assert "Item 2" in result
-        assert "Item 3" in result
-    
-    def test_format_list_empty(self):
-        """Test de formatage de liste vide."""
-        result = ContextFormatter._format_list([])
-        
-        assert result == "N/A"
-    
     def test_format_element_level_1(self, formatter, sample_element_data):
         """Test de formatage d'élément niveau 1."""
         result = formatter.format_element(sample_element_data, "character", 1)
@@ -132,29 +117,3 @@ class TestContextFormatter:
         # Doit formater toutes les clés disponibles
         assert "Nom" in result
         assert "Age" in result
-    
-    def test_apply_excerpt_truncation(self, formatter):
-        """Test de troncature pour mode excerpt."""
-        long_text = "A" * 500
-        config_with_truncate = {
-            "character": {
-                "1": [
-                    {"path": "text", "label": "Texte (extrait)", "truncate": 100}
-                ]
-            }
-        }
-        formatter_with_truncate = ContextFormatter(config_with_truncate)
-        
-        result = formatter_with_truncate._apply_excerpt_truncation(long_text, "character")
-        
-        # Le texte devrait être tronqué
-        assert len(result) < len(long_text)
-        assert "... (extrait)" in result
-    
-    def test_apply_excerpt_truncation_no_truncate(self, formatter):
-        """Test de troncature sans paramètre de troncature."""
-        text = "Short text"
-        result = formatter._apply_excerpt_truncation(text, "character")
-        
-        # Le texte ne devrait pas être modifié
-        assert result == text

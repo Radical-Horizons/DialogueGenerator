@@ -147,39 +147,3 @@ class FieldSuggestionService:
         # Pour l'instant, on garde tous les champs
         # On pourrait ajouter une logique de filtrage plus stricte ici
         return fields
-    
-    def is_field_suggested(
-        self,
-        field_path: str,
-        element_type: str,
-        context: Optional[str] = None
-    ) -> bool:
-        """Vérifie si un champ est suggéré pour le contexte donné."""
-        suggestions = self.get_field_suggestions(element_type, context)
-        return field_path in suggestions
-    
-    def get_suggestion_reason(
-        self,
-        field_path: str,
-        element_type: str,
-        context: Optional[str] = None
-    ) -> Optional[str]:
-        """Retourne la raison pour laquelle un champ est suggéré."""
-        if not context:
-            context = "dialogue"
-        
-        rules = self.SUGGESTION_RULES.get(context, {})
-        
-        # Vérifier si dans "always"
-        if field_path in rules.get("always", []):
-            return f"Champ essentiel pour les scènes de type '{context}'"
-        
-        # Vérifier les mots-clés
-        field_lower = field_path.lower()
-        for keyword_group, keywords in rules.get("keywords", {}).items():
-            for keyword in keywords:
-                if keyword.lower() in field_lower:
-                    return f"Pertinent pour '{keyword_group}' dans les scènes de type '{context}'"
-        
-        return None
-

@@ -8,11 +8,8 @@ from services.gdd_notion_sync_mirror import (
     archive_gdd_snapshot_if_delta,
     collect_sync_targets,
     gdd_live_matches_snapshot_dir,
-    is_transient_partial_error_line,
-    iter_blocking_partial_errors,
     list_gdd_archives,
     partial_errors_block_mirror_promote,
-    partial_errors_should_preserve_mirror_staging,
     prune_archives,
     remove_excluded_database_sources_from_live,
     resolve_archive_dir,
@@ -43,44 +40,6 @@ def test_partial_errors_block_mirror_promote_ignored_page_ok() -> None:
 
 def test_partial_errors_block_mirror_promote_empty_ok() -> None:
     assert partial_errors_block_mirror_promote([]) is False
-
-
-def test_iter_blocking_partial_errors_matches_promote_rules() -> None:
-    p = [
-        "a.json: fetch — timeout",
-        "hint: no block",
-        "b.json page x: 502",
-    ]
-    b = iter_blocking_partial_errors(p)
-    assert len(b) == 2
-    assert "fetch" in b[0]
-    assert "502" in b[1]
-
-
-def test_is_transient_partial_error_line_detects_502_message() -> None:
-    assert is_transient_partial_error_line(
-        "Table.json page cbcd: Server error '502 Bad Gateway' for url"
-    )
-
-
-def test_partial_errors_should_preserve_mirror_staging_transient_only() -> None:
-    partial = [
-        "x.json page abc: Server error '502 Bad Gateway' for url 'https://api.notion.com'",
-    ]
-    assert partial_errors_should_preserve_mirror_staging(partial) is True
-
-
-def test_partial_errors_should_preserve_false_on_non_transient_page_error() -> None:
-    partial = ["x.json page abc: simulated fetch failure"]
-    assert partial_errors_should_preserve_mirror_staging(partial) is False
-
-
-def test_partial_errors_should_preserve_false_on_mixed_errors() -> None:
-    partial = [
-        "x.json page a: 502",
-        "y.json page b: permission denied",
-    ]
-    assert partial_errors_should_preserve_mirror_staging(partial) is False
 
 
 def test_remove_excluded_database_sources_from_live_deletes_hors_perimetre(

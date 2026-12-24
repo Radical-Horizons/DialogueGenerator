@@ -1,5 +1,5 @@
 """Schémas Pydantic pour le vocabulaire Alteir et les guides narratifs."""
-from typing import List, Optional, Dict, Any, Literal
+from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 from datetime import datetime
 
@@ -100,30 +100,3 @@ class VocabularyStatsResponse(BaseModel):
     by_popularité: Dict[str, int] = Field(default_factory=dict, description="Nombre par popularité")
     by_category: Dict[str, int] = Field(default_factory=dict, description="Nombre par catégorie")
     by_type: Dict[str, int] = Field(default_factory=dict, description="Nombre par type")
-
-
-# Types de modes de sélection du vocabulaire
-VocabularyMode = Literal["all", "auto", "none"]
-
-
-class VocabularyConfig(BaseModel):
-    """Configuration du vocabulaire par niveau de popularité.
-    
-    Permet de configurer indépendamment chaque niveau avec un mode de sélection :
-    - "all": Inclure tous les termes de ce niveau
-    - "auto": Inclure uniquement les termes de ce niveau qui sont mentionnés dans le contexte
-    - "none": Ne pas inclure les termes de ce niveau
-    
-    Attributes:
-        Mondialement: Mode de sélection pour le niveau Mondialement.
-        Régionalement: Mode de sélection pour le niveau Régionalement.
-        Localement: Mode de sélection pour le niveau Localement.
-        Communautaire: Mode de sélection pour le niveau Communautaire.
-        Occulte: Mode de sélection pour le niveau Occulte.
-    """
-    Mondialement: VocabularyMode = Field(default="all", description="Mode de sélection pour le niveau Mondialement")
-    Régionalement: VocabularyMode = Field(default="all", description="Mode de sélection pour le niveau Régionalement")
-    Localement: VocabularyMode = Field(default="none", description="Mode de sélection pour le niveau Localement")
-    Communautaire: VocabularyMode = Field(default="none", description="Mode de sélection pour le niveau Communautaire")
-    Occulte: VocabularyMode = Field(default="none", description="Mode de sélection pour le niveau Occulte")
-

@@ -5,7 +5,6 @@ import hashlib
 from dataclasses import dataclass
 import xml.etree.ElementTree as ET
 from utils.xml_utils import (
-    parse_xml_element,
     describe_xml_error,
     indent_xml_element,
     create_xml_document,

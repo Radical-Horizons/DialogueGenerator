@@ -61,40 +61,6 @@ class TestNotionImportService:
             # Si l'erreur est propagée, c'est aussi valide
             pass
     
-    def test_process_vocabulary_search_results(self, notion_import_service):
-        """Test de traitement des résultats de recherche vocabulaire."""
-        search_results = [
-            {
-                "text": '<properties>{"Terme": "Test", "Définition": "Test definition"}</properties>'
-            },
-            {
-                "text": '<properties>{"Terme": "Test2", "Définition": "Test definition 2"}</properties>'
-            }
-        ]
-        
-        result = notion_import_service.process_vocabulary_search_results(search_results)
-        
-        assert isinstance(result, list)
-        # Le résultat peut être filtré si certains termes sont invalides
-        assert len(result) >= 0
-        if len(result) > 0:
-            assert "term" in result[0]
-            assert "definition" in result[0]
-    
-    def test_process_vocabulary_search_results_invalid(self, notion_import_service):
-        """Test de traitement avec résultats invalides."""
-        search_results = [
-            {
-                "text": "Invalid format"
-            }
-        ]
-        
-        result = notion_import_service.process_vocabulary_search_results(search_results)
-        
-        # Les résultats invalides sont ignorés
-        assert isinstance(result, list)
-        assert len(result) == 0
-    
     @pytest.mark.asyncio
     async def test_sync_vocabulary_success(self, notion_import_service, mock_notion_api_client):
         """Test de synchronisation du vocabulaire depuis Notion."""
@@ -130,38 +96,6 @@ class TestNotionImportService:
             await service.sync_vocabulary()
         
         assert "Client Notion API non disponible" in str(exc_info.value)
-    
-    def test_process_guide_page_fetch(self, notion_import_service):
-        """Test de traitement d'une page guide récupérée via fetch."""
-        page_data = {
-            "text": "<content>Guide content here</content>"
-        }
-        
-        result = notion_import_service.process_guide_page_fetch(page_data)
-        
-        assert result == "Guide content here"
-    
-    def test_process_guide_page_fetch_no_content_tag(self, notion_import_service):
-        """Test de traitement sans balise content."""
-        page_data = {
-            "text": "Plain text content"
-        }
-        
-        result = notion_import_service.process_guide_page_fetch(page_data)
-        
-        assert result == "Plain text content"
-    
-    def test_process_page_content(self, notion_import_service):
-        """Test de traitement du contenu d'une page."""
-        content = "Test page content"
-        
-        result = notion_import_service.process_page_content(content)
-        
-        assert "content" in result
-        assert "processed_at" in result
-        assert "length" in result
-        assert result["content"] == content
-        assert result["length"] == len(content)
     
     def test_extract_property_value_title(self, notion_import_service):
         """Test d'extraction de valeur de propriété title."""

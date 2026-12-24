@@ -176,20 +176,6 @@ class TestFieldDeduplicator:
         
         assert deduplicated == []
     
-    def test_get_duplicate_groups_readable_format(self, deduplicator: FieldDeduplicator) -> None:
-        """Test que les groupes de doublons sont dans un format lisible."""
-        data = {
-            "Background.Context": "Histoire complète",
-            "Context": "Histoire complète"
-        }
-        
-        groups = deduplicator.get_duplicate_groups(data)
-        
-        assert len(groups) == 1
-        preview, paths = groups[0]
-        assert "histoire complète" in preview.lower()
-        assert len(paths) == 2
-    
     def test_real_world_uresair_scenario(self, deduplicator: FieldDeduplicator) -> None:
         """Test avec un scénario réel inspiré d'Uresaïr.
         

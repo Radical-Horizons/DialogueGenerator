@@ -594,25 +594,3 @@ class ContextFieldDetector:
         from services.gdd_sections_split import extract_gdd_field_value
 
         return extract_gdd_field_value(data, path)
-    
-    def _value_to_string(self, value: Any) -> str:
-        """Convertit une valeur en string pour mesurer sa longueur."""
-        if isinstance(value, (list, tuple)):
-            # Pour les listes, joindre les éléments
-            if not value:
-                return ""
-            if isinstance(value[0], dict):
-                # Liste de dicts - extraire les noms si possible
-                names = [item.get("Nom", item.get("Titre", str(item))) for item in value]
-                return ", ".join(names)
-            else:
-                return ", ".join(str(item) for item in value)
-        elif isinstance(value, dict):
-            # Pour les dicts, essayer de trouver un résumé ou convertir en JSON
-            if "Résumé" in value or "Résumé de la fiche" in value:
-                return str(value.get("Résumé") or value.get("Résumé de la fiche", ""))
-            # Sinon, juste la représentation string
-            return str(value)
-        else:
-            return str(value)
-

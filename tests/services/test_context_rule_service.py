@@ -71,17 +71,6 @@ class TestContextRuleServiceCRUD:
         r2 = rule_service.create_rule(_make_create_request())
         assert r2.priority == r1.priority + 1
 
-    def test_get_rule_returns_rule(self, rule_service: ContextRuleService) -> None:
-        """get_rule retourne la règle par son id."""
-        created = rule_service.create_rule(_make_create_request())
-        found = rule_service.get_rule(created.id)
-        assert found is not None
-        assert found.id == created.id
-
-    def test_get_rule_unknown_returns_none(self, rule_service: ContextRuleService) -> None:
-        """get_rule retourne None pour un id inconnu."""
-        assert rule_service.get_rule("unknown-id") is None
-
     def test_update_rule_enabled(self, rule_service: ContextRuleService) -> None:
         """update_rule peut désactiver une règle."""
         created = rule_service.create_rule(_make_create_request())

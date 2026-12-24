@@ -166,7 +166,7 @@ class TestOpenAIStreamParser:
         
         assert len(chunks) == 1
         assert chunks[0].event_type == "response.completed"
-        assert parser.get_completed_response() == mock_response
+        assert chunks[0].data == {"response": mock_response}
     
     @pytest.mark.asyncio
     async def test_parse_response_failed(self, parser):
@@ -244,19 +244,6 @@ class TestOpenAIStreamParser:
         
         # Les événements sans type sont ignorés
         assert len(chunks) == 0
-    
-    @pytest.mark.asyncio
-    async def test_get_completed_reasoning_summary(self, parser):
-        """Test récupération du reasoning summary accumulé."""
-        # Simuler l'accumulation d'un summary
-        parser.reasoning_buffer["reasoning_123_summary"] = "This is a summary"
-        
-        summary = parser.get_completed_reasoning_summary("reasoning_123")
-        assert summary == "This is a summary"
-        
-        # Test avec item_id inexistant
-        summary_none = parser.get_completed_reasoning_summary("nonexistent")
-        assert summary_none is None
     
     @pytest.mark.asyncio
     async def test_parse_error_handling(self, parser):

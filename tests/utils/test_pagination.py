@@ -2,7 +2,6 @@
 import pytest
 from api.utils.pagination import (
     PaginationParams,
-    PaginatedResponse,
     paginate_list,
     get_pagination_params
 )
@@ -53,45 +52,6 @@ class TestPaginationParams:
         """Test que page est au minimum 1."""
         params = PaginationParams(page=0, page_size=10)
         assert params.page == 1
-
-
-class TestPaginatedResponse:
-    """Tests pour PaginatedResponse."""
-    
-    def test_create_without_pagination(self):
-        """Test création sans pagination."""
-        items = [1, 2, 3, 4, 5]
-        response = PaginatedResponse.create(items=items, total=5)
-        
-        assert response.items == items
-        assert response.total == 5
-        assert response.page is None
-        assert response.page_size is None
-        assert response.total_pages is None
-    
-    def test_create_with_pagination(self):
-        """Test création avec pagination."""
-        items = [1, 2, 3, 4, 5]
-        pagination_params = PaginationParams(page=1, page_size=2)
-        response = PaginatedResponse.create(items=items, total=5, pagination_params=pagination_params)
-        
-        assert response.items == items
-        assert response.total == 5
-        assert response.page == 1
-        assert response.page_size == 2
-        assert response.total_pages == 3  # 5 items / 2 par page = 3 pages
-    
-    def test_total_pages_calculation(self):
-        """Test le calcul de total_pages."""
-        # 10 items, 3 par page = 4 pages
-        pagination_params = PaginationParams(page=1, page_size=3)
-        response = PaginatedResponse.create(items=[1, 2, 3], total=10, pagination_params=pagination_params)
-        assert response.total_pages == 4
-        
-        # 10 items, 5 par page = 2 pages
-        pagination_params = PaginationParams(page=1, page_size=5)
-        response = PaginatedResponse.create(items=[1, 2, 3, 4, 5], total=10, pagination_params=pagination_params)
-        assert response.total_pages == 2
 
 
 class TestPaginateList:
@@ -151,9 +111,3 @@ class TestGetPaginationParams:
         params = get_pagination_params(page=None, page_size=25)
         assert params.page is None
         assert params.is_enabled is False
-
-
-
-
-
-

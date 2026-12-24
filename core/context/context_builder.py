@@ -24,11 +24,6 @@ if TYPE_CHECKING:
     from services.gdd_data_accessor import GDDDataAccessor
     from services.gdd_name_resolver import GddNameResolver
 
-try:
-    import tiktoken
-except ImportError:
-    tiktoken = None
-
 logger = logging.getLogger(__name__)
 
 # Mise à jour des chemins pour le nouveau emplacement dans core/context/
@@ -46,12 +41,6 @@ _GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS = 0.2
 # par nom d'opération, pour éviter le spam de logs en cas d'appels rapprochés).
 _EVENT_LOOP_WARNING_INTERVAL_SECONDS = 5.0
 _last_event_loop_warning_time: Dict[str, float] = {}
-
-from services.context_construction_service import (
-    ElementBuildResult,
-    CategoryBuildResult,
-    ContextBuildResult
-)
 
 
 def _is_test_environment() -> bool:
@@ -784,53 +773,6 @@ class ContextBuilder:
             logger.warning(message)
             ContextBuilder._last_warning_log_time[log_key] = now
 
-    def _build_context_core(
-        self,
-        selected_elements: dict[str, list[str]],
-        scene_instruction: str,
-        field_configs: Optional[Dict[str, List[str]]] = None,
-        organization_mode: str = "default",
-        max_tokens: int = 70000,
-        include_dialogue_type: bool = True,
-        element_modes: Optional[Dict[str, Dict[str, str]]] = None,
-        build_json_items: bool = False
-    ) -> ContextBuildResult:
-        """Construit la structure de données commune pour le contexte.
-        
-        Délègue la construction à ContextConstructionService qui assemble
-        les éléments GDD sélectionnés selon les paramètres fournis.
-        
-        Args:
-            selected_elements: Dictionnaire des éléments sélectionnés par catégorie
-                (ex: {"characters": ["PNJ1"], "locations": ["Lieu1"]}).
-            scene_instruction: Instructions de scène pour guider la génération.
-            field_configs: Configuration optionnelle des champs à inclure par catégorie.
-            organization_mode: Mode d'organisation du contexte ("default", "narrative", etc.).
-            max_tokens: Nombre maximum de tokens pour le contexte généré.
-            include_dialogue_type: Si True, inclut le type de dialogue dans le contexte.
-            element_modes: Modes optionnels par élément (ex: {"characters": {"PNJ1": "summary"}}).
-            build_json_items: Si True, construit également les items JSON.
-        
-        Returns:
-            ContextBuildResult contenant la structure de données construite.
-        
-        Raises:
-            RuntimeError: Si ContextConstructionService n'est pas initialisé.
-                Appeler load_gdd_files() d'abord.
-        """
-        if self._context_construction_service is None:
-            raise RuntimeError("ContextConstructionService n'est pas initialisé. Appelez load_gdd_files() d'abord.")
-        return self._context_construction_service.build_context_core(
-            selected_elements=selected_elements,
-            scene_instruction=scene_instruction,
-            field_configs=field_configs,
-            organization_mode=organization_mode,
-            max_tokens=max_tokens,
-            include_dialogue_type=include_dialogue_type,
-            element_modes=element_modes,
-            build_json_items=build_json_items
-        )
-
     def build_context_with_custom_fields(
         self,
         selected_elements: dict[str, list[str]],
@@ -1016,44 +958,3 @@ class ContextBuilder:
             character_name=character_name,
             location_names=location_names
         )
-    
-    @staticmethod
-    def potential_related_names_from_text(text: str, known_character_names: list[str]) -> set[str]:
-        """Trouve les noms de personnages mentionnés dans un texte (méthode statique pour compatibilité)."""
-        from services.element_linker import ElementLinker
-        linker = ElementLinker()
-        return linker.find_related_names_in_text(text, known_character_names)
-
-if __name__ == '__main__':
-    # Configuration du logging pour les tests en standalone
-    if not logger.hasHandlers():
-        logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-
-    cb = ContextBuilder()
-    cb.load_gdd_files()
-
-    print(f"\n--- Personnages ({len(cb.characters)}) ---")
-    for name in cb.get_characters_names()[:2]: print(f"  {name}")
-    print(f"\n--- Lieux ({len(cb.locations)}) ---")
-    for name in cb.get_locations_names()[:2]: print(f"  {name}")
-    # ... (autres prints de test)
-
-    if cb.vision_data:
-        print(f"\n--- Vision Data ---")
-        print(f"  Clés dans Vision: {list(cb.vision_data.keys())}")
-
-    if tiktoken and cb.characters and cb.locations:
-        print("\n--- Test build_context avec config --- ")
-        selected_test_elements = {
-            "characters": cb.get_characters_names()[:1], 
-            "locations": cb.get_locations_names()[:1],
-            "items": cb.get_items_names()[:1]
-        }
-        test_instruction = "Le personnage A doit convaincre le personnage B."
-        context = cb.build_context(selected_test_elements, test_instruction, max_tokens=8000, include_dialogue_type=True)
-        print(f"\nContexte Généré (avec config, Dialogue Type, limite 8000 tokens):\nNombre de tokens: {cb._count_tokens(context)}\n{context}")
-
-        context_no_dt = cb.build_context(selected_test_elements, test_instruction, max_tokens=8000, include_dialogue_type=False)
-        print(f"\nContexte Généré (avec config, SANS Dialogue Type, limite 8000 tokens):\nNombre de tokens: {cb._count_tokens(context_no_dt)}\n{context_no_dt}")
-    else:
-        print("\nSkipping build_context test: tiktoken non dispo ou pas assez de données de test.") 

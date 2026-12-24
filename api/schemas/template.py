@@ -163,37 +163,6 @@ class TemplateCreate(BaseModel):
         return _strip_required_name(v)
 
 
-class TemplateShareCreateRequest(BaseModel):
-    """Invitation d'un writer existant par username."""
-
-    username: str = Field(..., min_length=1, max_length=64)
-    canEdit: bool = Field(default=False, description="Droit d'édition (PUT), pas DELETE")
-
-    def normalized_username(self) -> str:
-        """Retourne le username trimé, ou lève si vide après trim."""
-        trimmed = self.username.strip()
-        if not trimmed:
-            raise ValueError("Le nom d'utilisateur est vide")
-        return trimmed
-
-
-class TemplateShareTargetResponse(BaseModel):
-    """Writer actif proposable comme destinataire."""
-
-    id: str
-    username: str
-
-
-class TemplateShareResponse(BaseModel):
-    """Partage d'équipe exposé à l'API."""
-
-    template_id: str
-    user_id: str
-    username: str
-    created_at: str
-    can_edit: bool = False
-
-
 class TemplateCreateResponse(Template):
     """Réponse POST 201 / PUT 200 : template persisté + warnings GDD (jamais bloquants)."""
 
@@ -271,83 +240,6 @@ class PrebuiltTemplate(BaseModel):
         if not PREBUILT_SLUG_PATTERN.match(v):
             raise ValueError(f"Invalid prebuilt slug: {v}")
         return v
-
-
-class MarketplaceListing(BaseModel):
-    """Fiche marketplace (snapshot publié + métadonnées auteur / notes)."""
-
-    id: str = Field(..., description="UUID de la fiche marketplace")
-    sourceTemplateId: str = Field(..., description="UUID du custom d'origine")
-    authorId: str = Field(..., description="users.id de l'auteur")
-    authorUsername: str = Field(..., description="Nom affiché de l'auteur")
-    name: str = Field(..., min_length=1)
-    description: str = Field(default="")
-    category: str = Field(default="Général")
-    icon: str = Field(default="📋")
-    configuration: TemplateConfiguration = Field(..., description="Snapshot figé")
-    createdAt: str = Field(..., description="Horodatage ISO de publication")
-    usageCount: int = Field(default=0, ge=0)
-    ratingAverage: Optional[float] = Field(
-        default=None,
-        description="Moyenne 1–5, None si aucune note",
-    )
-    ratingCount: int = Field(default=0, ge=0)
-    isAnonymous: bool = Field(default=False)
-    isOfficial: bool = Field(default=False)
-
-
-class MarketplacePublishRequest(BaseModel):
-    """Publication d'un template custom vers le marketplace."""
-
-    templateId: str = Field(..., description="UUID du custom à publier")
-    anonymous: bool = Field(default=False, description="Masque le username auteur")
-
-    @field_validator("templateId")
-    @classmethod
-    def validate_template_id(cls, v: str) -> str:
-        """Refuse un identifiant qui n'est pas un UUID."""
-        try:
-            UUID(v)
-        except ValueError as exc:
-            raise ValueError(f"Invalid UUID format: {v}") from exc
-        return v
-
-
-class MarketplaceRatingRequest(BaseModel):
-    """Note 1–5 sur une fiche marketplace."""
-
-    stars: int = Field(..., ge=1, le=5, description="Note entière de 1 à 5")
-
-
-class MarketplaceOfficialRequest(BaseModel):
-    """Marquage catalogue officiel (admin)."""
-
-    isOfficial: bool = Field(..., description="Fiche officielle")
-
-
-class MarketplaceCommentCreateRequest(BaseModel):
-    """Commentaire marketplace (writer, pas guest)."""
-
-    body: str = Field(..., min_length=1, max_length=500)
-
-    @field_validator("body")
-    @classmethod
-    def strip_body(cls, v: str) -> str:
-        """Refuse un commentaire vide après trim."""
-        trimmed = v.strip()
-        if not trimmed:
-            raise ValueError("Le commentaire est vide")
-        return trimmed
-
-
-class MarketplaceCommentResponse(BaseModel):
-    """Commentaire d'une fiche marketplace."""
-
-    id: str
-    listingId: str
-    authorUsername: str
-    body: str
-    createdAt: str
 
 
 class ABTestCreateRequest(BaseModel):
@@ -447,5 +339,3 @@ class TemplateSuggestionUsedResponse(BaseModel):
     source: str
     id: str
     useCount: int
-
-

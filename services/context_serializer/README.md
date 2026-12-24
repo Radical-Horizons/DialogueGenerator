@@ -105,13 +105,6 @@ Espèce: Humain
 - `serialize_to_xml(prompt_structure: PromptStructure) -> ET.Element` : Sérialisation XML complète
 - `serialize_to_text(prompt_structure: PromptStructure) -> str` : Sérialisation texte
 
-**Méthodes de compatibilité** (déléguées aux composants) :
-- `get_section_tag(section_title: str)` → délègue à SectionMapper
-- `categorize_metadata_field(field_label: str)` → délègue à SectionMapper
-- `parse_json_content(content: str)` → délègue à JsonParser
-- `dict_to_xml_elements(...)` → délègue à XmlElementBuilder
-- `parse_informations_section(...)` → délègue à InformationsSectionParser
-
 ## Flux de sérialisation XML
 
 ```
@@ -186,22 +179,14 @@ Tests d'intégration existants préservés :
 - **Testabilité** : 6 tests → 89 tests (+1383%)
 - **Maintenabilité** : Score A+ (était C)
 
-## Compatibilité
-
-L'ancienne API publique est **100% compatible** :
+## Usage
 
 ```python
-# Import reste identique
 from services.context_serializer import ContextSerializer
 
-# API publique inchangée
 serializer = ContextSerializer()
 xml_root = serializer.serialize_to_xml(prompt_structure)
 text = serializer.serialize_to_text(prompt_structure)
-
-# Méthodes de compatibilité
-tag, is_generic = serializer.get_section_tag("IDENTITÉ")
-category, tag = serializer.categorize_metadata_field("Nom")
 ```
 
 ## Injection de dépendances

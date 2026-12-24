@@ -137,15 +137,6 @@ class TestVocabularyService:
         # Vérifier qu'il y a une note sur les termes non affichés
         assert "autres termes non affichés" in formatted
     
-    def test_get_terms_by_category(self, vocabulary_service):
-        """Test du filtrage par catégorie."""
-        all_terms = vocabulary_service.load_vocabulary()
-        magic_terms = vocabulary_service.get_terms_by_category(all_terms, "Magie")
-        
-        assert len(magic_terms) == 1
-        assert magic_terms[0]["term"] == "Mana"
-        assert magic_terms[0]["category"] == "Magie"
-    
     def test_get_statistics(self, vocabulary_service):
         """Test du calcul des statistiques."""
         all_terms = vocabulary_service.load_vocabulary()
@@ -165,4 +156,3 @@ class TestVocabularyService:
         filtered = vocabulary_service.filter_by_popularity(all_terms, "Régionalement")
         
         assert len(filtered) == 2  # Mondialement + Régionalement
-

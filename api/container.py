@@ -999,7 +999,6 @@ class ServiceContainer:
             self._app_settings_repository = None
             self._dialogues_index_repository = None
             self._dialogue_shares_repository = None
-            self._template_shares_repository = None
             self._collections_repository = None
             self._collection_service = None
             self._ai_conversations_repository = None

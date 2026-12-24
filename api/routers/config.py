@@ -23,10 +23,6 @@ from api.schemas.config import (
     ContextPreviewRequest,
     ContextPreviewResponse,
     DefaultFieldConfigResponse,
-    SceneInstructionTemplate,
-    SceneInstructionTemplatesResponse,
-    AuthorProfileTemplate,
-    AuthorProfileTemplatesResponse,
     TemplateFilePathsResponse,
 )
 from services.configuration_service import ConfigurationService, CONFIG_DIR
@@ -1231,4 +1227,3 @@ async def debug_prompt_engine_loaded_code() -> JSONResponse:
             "has_xml_format": "<prompt>" in src or 'create_xml_document' in src,
         }
     )
-
