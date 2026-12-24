@@ -30,18 +30,18 @@ Les filtres de l'écran s'appliquent aux trois.
 - **R2 — Durée par jour :** L'écran Usage et coûts doit afficher la durée médiane de chaque jour de la période choisie.
 - **R2 — Échecs par jour :** L'écran Usage et coûts doit afficher le nombre d'appels et la part d'échecs de chaque jour de la période choisie, interruptions exclues.
 - **R2 — Coût par jour :** L'écran Usage et coûts doit afficher le coût de chaque jour de la période choisie.
-- **R2 — Filtres :** WHEN l'auteur change la période ou le modèle, les trois graphiques doivent suivre.
+- **R2 — Filtres :** WHEN l'auteur change la période, le modèle ou le compte, les trois graphiques doivent suivre.
 - **R2 — Plusieurs modèles :** WHILE aucun modèle n'est filtré, le graphique des coûts doit distinguer les modèles.
 - **R2 — Période précédente :** L'écran doit afficher l'écart de durée, d'échecs et de coût avec la période précédente de même longueur.
 - **R2 — Rien avant :** IF la période précédente ne contient aucun appel, THEN l'écran doit l'écrire au lieu d'un écart.
 - **R2 — Valeur exacte :** WHEN l'auteur atteint un jour à la souris ou au clavier, le graphique doit donner sa date et sa valeur.
 - **R2 — Lecture en tableau :** Chaque graphique doit avoir un équivalent en tableau.
-- **R2 — Export :** WHEN l'auteur exporte la période, l'application doit remettre un fichier CSV de tous les appels de la période et du modèle choisis, toutes pages comprises.
+- **R2 — Export :** WHEN l'auteur exporte la période, l'application doit remettre un fichier CSV de tous les appels de la période, du modèle et du compte choisis, toutes pages comprises.
 - **R2 — Jour local :** Un jour doit aller de minuit à minuit à l'heure de l'auteur.
 
 ## Invariants & Boundaries
 
-- Chacun ne voit et n'exporte que ce que 13.1 l'autorise à voir.
+- Tout compte connecté voit et exporte les appels de toute l'équipe ; l'invité n'a accès à rien.
 - L'export ne contient ni prompt, ni texte généré, ni message d'erreur brut.
 - Un jour sans appel se lit comme une absence, pas comme une durée nulle.
 - Hors périmètre : prévisions, annotations, moyennes mobiles, comparaison libre de deux périodes, temps de réponse de l'API.
@@ -67,7 +67,7 @@ Verify: choisir les 30 derniers jours : trois graphiques par jour, l'écart avec
 ## Notes
 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-13.md.
-- Constat : 13.1 fournit le cloisonnement par compte, la médiane et le compte des interruptions.
+- Constat : 13.1 fournit le filtre par compte, la médiane et le compte des interruptions.
 - Constat : l'application n'a pas de bibliothèque de graphiques ; ces trois graphiques simples n'en demandent pas.
 - Constat : les jours sont aujourd'hui découpés en temps universel, donc décalés d'une ou deux heures.
 - Maquette : la même que 13.1.

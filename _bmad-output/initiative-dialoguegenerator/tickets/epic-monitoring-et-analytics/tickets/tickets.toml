@@ -3,13 +3,13 @@
 [[entry]]
 id = 1
 type = "story"
-title = "Savoir ce que durent les générations, et voir ses propres chiffres"
-description = "Usage et coûts donne la durée des générations par modèle et par type d'action, et retrouve les plus lentes. Chacun n'y voit que ses appels ; l'administrateur voit tout."
-verify = "ouvrir Usage et coûts avec deux comptes différents : chacun voit ses seuls appels, avec la durée médiane par modèle"
+title = "Savoir ce que durent les générations"
+description = "Usage et coûts donne à toute l'équipe la durée des générations par modèle et par type d'action, et retrouve les plus lentes. L'invité n'y a plus accès."
+verify = "ouvrir Usage et coûts sur les 30 derniers jours : chaque modèle et chaque type d'action a sa durée médiane, et le tri par durée mène à la réplique la plus lente"
 covers = ["R1"]
 after = []
 hitl = false
-risk = "medium"
+risk = "low"
 v6_key = "13-1-monitorer-métriques-performance-système-temps-génération-latence-api-fr112"
 notes = ["Constat du tri (2026-12-23) : en partie livrée par Usage et coûts (durée moyenne, taux de succès, durée par appel, filtres période et modèle). Reste : latence API, distribution, alertes.", "Decision (2026-12-24) : réécrite pour l'application d'après la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-13.md."]
 refine = true
