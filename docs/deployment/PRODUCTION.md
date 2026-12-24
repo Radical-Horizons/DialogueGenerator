@@ -21,9 +21,43 @@ ssh ubuntu@137.74.115.203
 
 ### Déploiement : Git sur le VPS
 
-- Par défaut, `npm run deploy` exécute sur le serveur : **`git fetch origin && git reset --hard origin/main`** puis **`pip install -r requirements.txt`**. Les modifications **locales non poussées** sur le dépôt (ex. `data/GDD_categories` suivies par git) sont **écrasées** par GitHub — comportement voulu pour une prod pilotée par le dépôt.
+- `npm run deploy` part d'un dépôt local propre et identique à `origin/<branche>`, sinon il refuse (`-SkipPreflight` pour passer outre). `npm run deploy -- -DryRun` affiche les commandes distantes sans rien lancer.
+- Déroulé : build local → envoi dans `frontend/dist.next` → sauvegarde → **`git reset --hard origin/main`** → **`pip install`** → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
+- Les modifications faites sur le serveur dans des fichiers suivis (ex. `data/GDD_categories`) sont **écrasées** par GitHub — comportement voulu — mais copiées d'abord dans la sauvegarde.
 - Ancien mode merge : lancer le script PowerShell avec **`-GitUseAutostash`** si tu dois absolument tenter un `git pull --autostash`.
-- Branche suivie : **`main`** (paramètre **`-GitRemoteBranch`** si besoin).
+- Branche suivie : **`main`**. Un correctif : `npm run deploy -- -GitRemoteBranch hotfix/1.14.7`, depuis cette branche.
+
+### Sauvegardes et retour arrière
+
+Chaque déploiement crée `/opt/DialogueGeneratorV2-backups/<horodatage>/` (les 10 dernières sont gardées) :
+
+| Fichier | Contenu |
+|---|---|
+| `commit.txt` | commit en place avant le déploiement |
+| `app.db` | copie cohérente de `data/app.db` |
+| `fichiers/` | fichiers modifiés sur le serveur, avec leur arborescence (liste : `fichiers.txt`) |
+| `supprimes.txt` | fichiers suivis qui manquaient sur le serveur |
+
+```bash
+cd /opt/DialogueGeneratorV2
+SAUVEGARDE=$(ls -d ../DialogueGeneratorV2-backups/2* | tail -n 1)
+
+# Récupérer un fichier écrasé par le déploiement
+cp -a "$SAUVEGARDE/fichiers/data/presets/<fichier>.json" data/presets/
+
+# Revenir au code d'avant
+git reset --hard "$(cat "$SAUVEGARDE/commit.txt")"
+.venv/bin/pip install -r requirements.txt
+sudo systemctl restart dialogue-generator
+
+# Revenir à la base d'avant (perd ce qui a été écrit depuis)
+sudo systemctl stop dialogue-generator
+rm -f data/app.db-wal data/app.db-shm
+cp "$SAUVEGARDE/app.db" data/app.db
+sudo systemctl start dialogue-generator
+```
+
+Le frontend d'avant se remet en redéployant la version précédente.
 
 ## 🌐 URLs d'Accès
 
@@ -80,7 +114,8 @@ curl http://localhost:4242/api/v1/healthcheck
 {
   "status": "healthy",
   "service": "DialogueGenerator API",
-  "timestamp": "2026-01-24T18:30:00Z"
+  "timestamp": "2026-01-24T18:30:00Z",
+  "app_version": "1.14.7"
 }
 ```
 
@@ -379,7 +414,7 @@ Le script effectue automatiquement :
 4. ✅ Build du frontend
 5. ✅ Configuration .env
 6. ✅ Création des dossiers GDD
-7. ✅ Configuration Gunicorn
+7. ✅ Présence de `gunicorn.conf.py` (fichier versionné, jamais réécrit)
 8. ✅ Configuration systemd
 9. ✅ Configuration Nginx
 10. ✅ Configuration firewall
@@ -390,7 +425,7 @@ Le script effectue automatiquement :
 
 ## 🔄 Mise à Jour (Update)
 
-Pour mettre à jour le code sans tout reconfigurer :
+Le chemin normal est `npm run deploy` (sauvegarde et contrôles compris, voir plus haut). À la main, en dépannage :
 
 ```bash
 # Sur le serveur
@@ -532,7 +567,7 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - **Guide de déploiement complet** : `docs/guides/DEPLOYMENT.md`
 - **Script de déploiement** : `scripts/deploy-production.sh`
 - **Configuration Nginx** : `docs/deployment/nginx.conf.example`
-- **Configuration Gunicorn** : `docs/deployment/gunicorn.conf.example` ; fichier **versionné** à la racine `gunicorn.conf.py` (ex. **`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream)
+- **Configuration Gunicorn** : `docs/deployment/gunicorn.conf.example` ; fichier **versionné** à la racine `gunicorn.conf.py` qui fait foi (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
 - **Sauvegardes des scènes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, perte du serveur)
 - **Maintenance des données GDD** : `docs/deployment/DATA_MAINTENANCE.md`
 
@@ -546,5 +581,5 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 
 ---
 
-**Dernière mise à jour** : 2026-01-24  
+**Dernière mise à jour** : 2026-12-24  
 **Maintenu par** : Équipe DialogueGenerator

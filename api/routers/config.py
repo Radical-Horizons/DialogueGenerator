@@ -180,7 +180,8 @@ async def update_llm_config(
     config_data: dict,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
+    request_id: Annotated[str, Depends(get_request_id)],
+    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
 ) -> LLMConfigResponse:
     """Met à jour la configuration LLM.
     

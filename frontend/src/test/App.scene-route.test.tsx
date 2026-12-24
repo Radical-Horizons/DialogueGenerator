@@ -6,6 +6,7 @@
  * Story 20.15 : les sections Éditer et Graphe aussi, sauf réglage « Ancien éditeur » affiché.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App'
 import { render, screen } from '@testing-library/react'
 import { useGraphStore } from '../store/graphStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
@@ -77,7 +78,6 @@ describe('Route /scene', () => {
 
   it('monte l’enveloppe de la scène, hors du layout principal', async () => {
     window.history.pushState({}, '', '/scene?scene=forgeron&vue=graphe')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')
@@ -87,7 +87,6 @@ describe('Route /scene', () => {
   it('raccourcis globaux : ALT+N, plus jamais CTRL+1–4 (onglets du navigateur)', async () => {
     registeredKeys.clear()
     window.history.pushState({}, '', '/usage')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('usage')).toBeInTheDocument()
     expect(registeredKeys.has('alt+n')).toBe(true)
@@ -98,7 +97,6 @@ describe('Route /scene', () => {
 
   it('`/fiches` monte l’écran des fiches du GDD (story 20.25, lot B)', async () => {
     window.history.pushState({}, '', '/fiches?cat=lieux')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('gdd-fiches')).toBeInTheDocument()
     expect(screen.queryByText('scene-shell')).toBeNull()
@@ -108,7 +106,6 @@ describe('Route /scene', () => {
     window.history.pushState({}, '', '/usage')
     window.history.pushState({}, '', '/graph-editor/forgeron')
     const length = window.history.length
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')
@@ -118,7 +115,6 @@ describe('Route /scene', () => {
 
   it('`/graph-editor/:id.json` : l’id de la scène perd son extension', async () => {
     window.history.pushState({}, '', '/graph-editor/forgeron.json')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.search).toBe('?scene=forgeron&vue=graphe')
@@ -128,7 +124,6 @@ describe('Route /scene', () => {
     window.history.pushState({}, '', '/usage')
     window.history.pushState({}, '', '/unity-dialogues')
     const length = window.history.length
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')
@@ -139,7 +134,6 @@ describe('Route /scene', () => {
   it('`/graph-editor` → Accueil des scènes', async () => {
     window.history.pushState({}, '', '/graph-editor')
     const length = window.history.length
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')
@@ -151,7 +145,6 @@ describe('Route /scene', () => {
     window.history.pushState({}, '', '/usage')
     window.history.pushState({}, '', '/')
     const length = window.history.length
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(screen.queryByText('dashboard')).toBeNull()
@@ -166,7 +159,6 @@ describe('Route /scene', () => {
       documentId: 'forgeron.json',
     })
     window.history.pushState({}, '', '/')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')
@@ -175,7 +167,6 @@ describe('Route /scene', () => {
 
   it('`/?dialogue=…` sans section → la scène de ce dialogue, vue Script', async () => {
     window.history.pushState({}, '', '/?dialogue=plis.json')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.search).toBe('?scene=plis&vue=script')
@@ -184,7 +175,6 @@ describe('Route /scene', () => {
   it('R9-1 : `/?section=edition&dialogue=…` → Script de la scène, sans entrée d’historique', async () => {
     window.history.pushState({}, '', '/?section=edition&dialogue=forgeron.json')
     const length = window.history.length
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(screen.queryByText('dashboard')).toBeNull()
@@ -195,7 +185,6 @@ describe('Route /scene', () => {
 
   it('R9-2 : `/?section=graph` sans dialogue → Accueil des scènes', async () => {
     window.history.pushState({}, '', '/?section=graph')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')
@@ -206,7 +195,6 @@ describe('Route /scene', () => {
     useUiLayoutStore.setState({ legacyInspector: true })
     useUiLayoutStore.getState().setCenterPanelTab('edition')
     window.history.pushState({}, '', '/?section=graph&dialogue=forgeron.json')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('dashboard')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
@@ -218,7 +206,6 @@ describe('Route /scene', () => {
   it('réglage affiché : `/?section=edition` reste sur la section Éditer de `/`', async () => {
     useUiLayoutStore.setState({ legacyInspector: true })
     window.history.pushState({}, '', '/?section=edition')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('dashboard')).toBeInTheDocument()
     expect(useUiLayoutStore.getState().centerPanelTab).toBe('edition')
@@ -226,7 +213,6 @@ describe('Route /scene', () => {
 
   it('adresse inconnue → Accueil des scènes', async () => {
     window.history.pushState({}, '', '/nulle-part')
-    const { default: App } = await import('../App')
     render(<App />)
     expect(await screen.findByText('scene-shell')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/scene')

@@ -6,6 +6,7 @@ import {
   postGddNotionPreviewDatabaseRow,
   type GddNotionPreviewDatabaseResponse,
 } from '../api/gddNotionSync'
+import { getErrorMessage } from '../types/errors'
 
 export interface UseGddNotionSyncPreviewState {
   previewOpen: boolean
@@ -37,7 +38,7 @@ export function useGddNotionSyncPreview(): UseGddNotionSyncPreviewState {
         setPreviewError(r.message || 'Échec du test')
       }
     } catch (e) {
-      setPreviewError(e instanceof Error ? e.message : 'Requête échouée')
+      setPreviewError(getErrorMessage(e, 'Requête échouée'))
     } finally {
       setPreviewLoading(false)
     }

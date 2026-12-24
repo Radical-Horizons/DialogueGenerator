@@ -51,6 +51,7 @@ import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
+import { DrawerErrorBoundary, ViewErrorBoundary } from '../../shared/AppErrorBoundary'
 import { SceneLoading } from './SceneLoading'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
 import { UnplacedTexts } from '../slot/UnplacedTexts'
@@ -818,31 +819,39 @@ export function SceneShell() {
                     onActiveDialogueDeleted={leaveDeletedScene}
                   />
                 </div>
-                {reviewShown && <SceneLotReview onClose={closeReview} />}
+                {reviewShown && (
+                  <ViewErrorBoundary title="La revue s'est arrêtée">
+                    <SceneLotReview onClose={closeReview} />
+                  </ViewErrorBoundary>
+                )}
                 {view === 'script' && sceneId && !reviewShown && (
-                  <ScriptView
-                    sceneId={sceneId}
-                    loaded={storeHoldsScene}
-                    replyCount={replyCount}
-                    tier={layout.tier}
-                    crumbSlot={crumbSlot}
-                    threadSlot={toolsSlot}
-                    onOpenInGraph={openInGraph}
-                    onOpenLot={lotDrawerAllowed ? openLot : undefined}
-                    focusActive={focusActive}
-                  />
+                  <ViewErrorBoundary title="Le Script s'est arrêté">
+                    <ScriptView
+                      sceneId={sceneId}
+                      loaded={storeHoldsScene}
+                      replyCount={replyCount}
+                      tier={layout.tier}
+                      crumbSlot={crumbSlot}
+                      threadSlot={toolsSlot}
+                      onOpenInGraph={openInGraph}
+                      onOpenLot={lotDrawerAllowed ? openLot : undefined}
+                      focusActive={focusActive}
+                    />
+                  </ViewErrorBoundary>
                 )}
                 {view === 'jouer' && sceneId && !reviewShown && (
-                  <PlayView
-                    sceneId={sceneId}
-                    loaded={storeHoldsScene}
-                    replyCount={replyCount}
-                    crumbSlot={crumbSlot}
-                    toolsSlot={toolsSlot}
-                    onOpenInScript={openInScript}
-                    onOpenInGraph={openPlayedInGraph}
-                    compact={layout.compact}
-                  />
+                  <ViewErrorBoundary title="La vue Jouer s'est arrêtée">
+                    <PlayView
+                      sceneId={sceneId}
+                      loaded={storeHoldsScene}
+                      replyCount={replyCount}
+                      crumbSlot={crumbSlot}
+                      toolsSlot={toolsSlot}
+                      onOpenInScript={openInScript}
+                      onOpenInGraph={openPlayedInGraph}
+                      compact={layout.compact}
+                    />
+                  </ViewErrorBoundary>
                 )}
                 <SceneToastRegion />
               </div>
@@ -887,19 +896,32 @@ export function SceneShell() {
       />
       </div>
       {contextDrawerShown && (
-        <SceneContextDrawer
-          onClose={closeContext}
-          returnFocusRef={contextButtonRef}
-          inertRootRef={envelopeRef}
-        />
+        <DrawerErrorBoundary onClose={closeContext}>
+          <SceneContextDrawer
+            onClose={closeContext}
+            returnFocusRef={contextButtonRef}
+            inertRootRef={envelopeRef}
+          />
+        </DrawerErrorBoundary>
       )}
       {lotDrawerShown && (
-        <SceneLotDrawer onClose={closeLot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
+        <DrawerErrorBoundary onClose={closeLot}>
+          <SceneLotDrawer onClose={closeLot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
+        </DrawerErrorBoundary>
       )}
-      {discussionShown && <DiscussionDrawer onClose={closeDiscussion} inertRootRef={envelopeRef} />}
-      {versionsShown && !sceneVersionsOpen && <VersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />}
-      {versionsShown && sceneVersionsOpen && (
-        <SceneVersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />
+      {discussionShown && (
+        <DrawerErrorBoundary onClose={closeDiscussion}>
+          <DiscussionDrawer onClose={closeDiscussion} inertRootRef={envelopeRef} />
+        </DrawerErrorBoundary>
+      )}
+      {versionsShown && (
+        <DrawerErrorBoundary onClose={closeVersions}>
+          {sceneVersionsOpen ? (
+            <SceneVersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />
+          ) : (
+            <VersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />
+          )}
+        </DrawerErrorBoundary>
       )}
       <AskDrawerHost inertRootRef={envelopeRef} />
       <RenameMechanicHost allowed={lotDrawerAllowed} />

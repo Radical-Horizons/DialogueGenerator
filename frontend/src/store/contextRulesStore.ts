@@ -4,6 +4,7 @@
 import { create } from 'zustand'
 import * as contextAPI from '../api/context'
 import type { ContextRule, CreateRuleRequest, UpdateRuleRequest } from '../types/api'
+import { getErrorMessage } from '../types/errors'
 
 interface ContextRulesState {
   rules: ContextRule[]
@@ -36,7 +37,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       const { rules } = await contextAPI.listRules()
       set({ rules, source: 'specific', isLoading: false })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur de chargement'
+      const message = getErrorMessage(err, 'Erreur de chargement')
       set({ isLoading: false, error: message })
     }
   },
@@ -47,7 +48,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       const response = await contextAPI.getRulesByDialogueType(dialogueType)
       set({ rules: response.rules, source: response.source, isLoading: false })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur de chargement des règles'
+      const message = getErrorMessage(err, 'Erreur de chargement des règles')
       set({ isLoading: false, error: message })
     }
   },
@@ -63,7 +64,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
         isLoading: false,
       })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur de sauvegarde des règles'
+      const message = getErrorMessage(err, 'Erreur de sauvegarde des règles')
       set({ isLoading: false, error: message })
     }
   },
@@ -73,7 +74,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       const created = await contextAPI.createRule(request)
       set(state => ({ rules: [...state.rules, created] }))
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la création'
+      const message = getErrorMessage(err, 'Erreur lors de la création')
       set({ error: message })
     }
   },
@@ -85,7 +86,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
         rules: state.rules.map(r => (r.id === ruleId ? updated : r)),
       }))
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la mise à jour'
+      const message = getErrorMessage(err, 'Erreur lors de la mise à jour')
       set({ error: message })
     }
   },
@@ -99,7 +100,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
         rules: state.rules.map(r => (r.id === ruleId ? updated : r)),
       }))
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors du toggle'
+      const message = getErrorMessage(err, 'Erreur lors du toggle')
       set({ error: message })
     }
   },
@@ -118,7 +119,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       )
     } catch (err) {
       // Rollback : restaure l'ordre original si l'API échoue
-      set({ rules, error: err instanceof Error ? err.message : 'Erreur lors du réordonnancement' })
+      set({ rules, error: getErrorMessage(err, 'Erreur lors du réordonnancement') })
     }
   },
 
@@ -127,7 +128,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       await contextAPI.deleteRule(ruleId)
       set(state => ({ rules: state.rules.filter(r => r.id !== ruleId) }))
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la suppression'
+      const message = getErrorMessage(err, 'Erreur lors de la suppression')
       set({ error: message })
     }
   },

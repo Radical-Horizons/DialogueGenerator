@@ -6,6 +6,7 @@ import type { ContextSelection, OptimizeContextRequest } from '../types/api'
 import { useContextStore } from '../store/contextStore'
 import { useContextConfigStore } from '../store/contextConfigStore'
 import { useGenerationStore } from '../store/generationStore'
+import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
 import { useVocabularyStore } from '../store/vocabularyStore'
 import { useNarrativeGuidesStore } from '../store/narrativeGuidesStore'
 import { useFlagsStore } from '../store/flagsStore'
@@ -80,13 +81,14 @@ export function buildOptimizeContextRequest(): OptimizeContextRequest {
   const inGameFlags = useFlagsStore.getState().getSelectedFlagsArray()
   const userInstructionsValue = gen.generationUserInstructions.trim() || ' '
   const authorProfile = readAuthorProfileSync()
+  const { systemPrompt } = useSceneGenerationSettingsStore.getState().settings
 
   return {
     user_instructions: userInstructionsValue,
     context_selections: buildContextSelectionsStatic(),
     npc_speaker_id: gen.sceneSelection.characterB || undefined,
     max_context_tokens: ctx.contextTokenBudgetMax,
-    system_prompt_override: gen.systemPromptOverride || undefined,
+    system_prompt_override: systemPrompt?.trim() ? systemPrompt : undefined,
     author_profile: authorProfile,
     max_choices: null,
     choices_mode: 'free',

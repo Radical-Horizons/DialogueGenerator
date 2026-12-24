@@ -14,6 +14,7 @@ import {
   computeIncludedCategoriesPayloadFromSelection,
   deriveIncludedDbFilesFromConfig,
 } from '../utils/gddNotionSyncPerimeter'
+import { getErrorMessage } from '../types/errors'
 
 export interface UseGddNotionSyncConfigState {
   config: GddNotionSyncConfigPublic | null
@@ -76,7 +77,7 @@ export function useGddNotionSyncConfig(
     } catch (e) {
       setConfig(null)
       setConfigLoadError(
-        e instanceof Error ? e.message : 'Impossible de charger la configuration Notion sync',
+        getErrorMessage(e, 'Impossible de charger la configuration Notion sync'),
       )
     }
   }, [])
@@ -89,7 +90,7 @@ export function useGddNotionSyncConfig(
     } catch (e) {
       setServerStatus(null)
       setStatusLoadError(
-        e instanceof Error ? e.message : 'Impossible de charger le statut de synchronisation',
+        getErrorMessage(e, 'Impossible de charger le statut de synchronisation'),
       )
     }
   }, [])
@@ -116,7 +117,7 @@ export function useGddNotionSyncConfig(
         setIncludedDbFiles(deriveIncludedDbFilesFromConfig(r.config))
         setSaveMessage('Périmètre des bases enregistré.')
       } catch (e) {
-        const text = e instanceof Error ? e.message : 'Échec enregistrement du périmètre'
+        const text = getErrorMessage(e, 'Échec enregistrement du périmètre')
         setSaveError(text)
       } finally {
         setPerimeterSaving(false)
@@ -150,7 +151,7 @@ export function useGddNotionSyncConfig(
       setSaveMessage('Réglages sauvegardés sur le serveur.')
       onSettingsSaved?.()
     } catch (e) {
-      const text = e instanceof Error ? e.message : 'Échec de l’enregistrement'
+      const text = getErrorMessage(e, 'Échec de l’enregistrement')
       setSaveError(text)
     } finally {
       setSaving(false)

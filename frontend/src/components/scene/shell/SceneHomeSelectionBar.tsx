@@ -215,7 +215,8 @@ export function SceneHomeSelectionBar({
 }
 
 export interface SceneHomeExportsMenuProps {
-  onOpenLogs: () => void
+  /** Absent pour un invité : le journal lui est refusé, l'entrée n'est pas proposée. */
+  onOpenLogs?: () => void
   onOpenExportOptions: () => void
   onOpenDownloadOptions: () => void
   compact?: boolean
@@ -261,7 +262,7 @@ export function SceneHomeExportsMenu({
 
   const choose = (key: (typeof EXPORT_MENU_ITEMS)[number]['key']) => {
     close()
-    if (key === 'logs') onOpenLogs()
+    if (key === 'logs') onOpenLogs?.()
     else if (key === 'export') onOpenExportOptions()
     else onOpenDownloadOptions()
   }
@@ -350,7 +351,7 @@ export function SceneHomeExportsMenu({
             boxShadow: `0 14px 34px ${redesignShadow.a45}`,
           }}
         >
-          {EXPORT_MENU_ITEMS.map((item) => (
+          {EXPORT_MENU_ITEMS.filter((item) => item.key !== 'logs' || onOpenLogs).map((item) => (
             <button
               key={item.key}
               type="button"

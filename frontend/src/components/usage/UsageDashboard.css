@@ -122,6 +122,23 @@
   color: var(--dg-state-error);
 }
 
+/* Invité : même état verrouillé que les sections de Réglages. */
+.usage-dashboard__guest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 0;
+  border-top: 1px solid var(--dg-hairline-standard);
+}
+
+.usage-dashboard__guest p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--dg-text-body);
+}
+
 .usage-dashboard__num {
   font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   font-variant-numeric: tabular-nums;

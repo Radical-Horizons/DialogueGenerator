@@ -1,14 +1,22 @@
 /**
  * Dashboard de suivi d'utilisation LLM.
+ * Invité : l'historique et les statistiques lui sont refusés par le serveur (403) ; l'écran dit
+ * qu'il est réservé aux comptes, sans envoyer aucune requête.
  */
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { getUsageStatistics, type LLMUsageStatistics } from '../../api/llmUsage'
 import { getBudget, getUsage, type BudgetResponse, type UsageResponse } from '../../api/costs'
 import { UsageStatsCard } from './UsageStatsCard'
 import { UsageHistoryTable } from './UsageHistoryTable'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
+import { settingsOutlineButton } from '../settings/settingsStyles'
 import { formatCost, formatDurationMs, formatNumber, formatPercent } from '../../utils/formatCurrency'
 import './UsageDashboard.css'
+
+export const USAGE_GUEST_TEXT = "Le suivi d'utilisation est réservé aux comptes"
 
 type BudgetTone = 'ok' | 'warning' | 'over'
 
@@ -20,6 +28,39 @@ function budgetStatusOf(percentage: number): { tone: BudgetTone; label: string }
 }
 
 export function UsageDashboard() {
+  const isGuest = useAuthStore(selectIsGuest)
+  return isGuest ? <UsageGuestNotice /> : <UsageDashboardContent />
+}
+
+function UsageDashboardHeading() {
+  return (
+    <>
+      <div className="usage-dashboard__eyebrow">Coûts, tokens et appels</div>
+      <h1>Suivi d'utilisation LLM</h1>
+    </>
+  )
+}
+
+function UsageGuestNotice() {
+  const navigate = useNavigate()
+  return (
+    <div className="usage-dashboard">
+      <div className="usage-dashboard__inner">
+        <div className="usage-dashboard__header">
+          <UsageDashboardHeading />
+        </div>
+        <div className="usage-dashboard__guest" data-testid="usage-guest">
+          <p>{USAGE_GUEST_TEXT}. Les scènes et les fiches restent lisibles sans compte.</p>
+          <button type="button" onClick={() => navigate('/login')} style={settingsOutlineButton}>
+            Connexion
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function UsageDashboardContent() {
   const defaultDates = useMemo(() => {
     const today = new Date()
     const thirtyDaysAgo = new Date(today)
@@ -71,8 +112,7 @@ export function UsageDashboard() {
     <div className="usage-dashboard">
       <div className="usage-dashboard__inner">
         <div className="usage-dashboard__header">
-          <div className="usage-dashboard__eyebrow">Coûts, tokens et appels</div>
-          <h1>Suivi d'utilisation LLM</h1>
+          <UsageDashboardHeading />
           <div className="usage-dashboard__filters">
             <div className="filter-group">
               <label htmlFor="start-date">Date de début</label>

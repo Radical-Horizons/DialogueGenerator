@@ -1,0 +1,139 @@
+/**
+ * Erreurs d'affichage : écran complet à la racine, message à la place d'une vue de la scène,
+ * tiroir refermé. Le texte brut de l'erreur part au journal du serveur, jamais à l'écran.
+ */
+import type { CSSProperties, ReactNode } from 'react'
+import { ErrorBoundary } from './ErrorBoundary'
+import { toastManager } from './Toast'
+import { useJournalAvailability } from '../../utils/graphJournal'
+import {
+  redesignFont,
+  redesignHairline,
+  redesignRadius,
+  redesignSurface,
+  redesignText,
+} from '../../theme/redesignTokens'
+
+const screenStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 14,
+  padding: 24,
+  textAlign: 'center',
+  background: redesignSurface.base,
+  color: redesignText.body,
+  fontFamily: redesignFont.sans,
+}
+
+const buttonStyle: CSSProperties = {
+  minHeight: 44,
+  padding: '0 18px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  borderRadius: `${redesignRadius.control}px`,
+  border: `1px solid ${redesignHairline.strong}`,
+  background: redesignSurface.nodeHeader,
+  color: redesignText.strong,
+  font: 'inherit',
+  textDecoration: 'none',
+  cursor: 'pointer',
+}
+
+function ErrorScreen({
+  title,
+  message,
+  fullPage = false,
+  children,
+}: {
+  title: string
+  message: string
+  fullPage?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div role="alert" style={{ ...screenStyle, ...(fullPage && { minHeight: '100vh', boxSizing: 'border-box' }) }}>
+      <h2 style={{ margin: 0, fontFamily: redesignFont.serif, fontWeight: 400, color: redesignText.strong }}>
+        {title}
+      </h2>
+      <p style={{ margin: 0, maxWidth: '56ch', lineHeight: 1.6 }}>{message}</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>{children}</div>
+    </div>
+  )
+}
+
+function ReloadButton() {
+  return (
+    <button type="button" style={buttonStyle} onClick={() => window.location.reload()}>
+      Recharger la page
+    </button>
+  )
+}
+
+function AppErrorScreen() {
+  const journalAvailable = useJournalAvailability((state) => state.available)
+  return (
+    <ErrorScreen
+      fullPage
+      title="L'application s'est arrêtée"
+      message={
+        journalAvailable
+          ? "Une erreur a interrompu l'affichage. Le texte qui n'a pas pu être enregistré est gardé sur ce poste : la scène proposera de le reprendre."
+          : "Une erreur a interrompu l'affichage. Les dernières secondes de saisie peuvent manquer : ce navigateur ne permet pas de les garder sur ce poste."
+      }
+    >
+      <ReloadButton />
+      {/* Pas un lien du routeur : seul un chargement complet repart d'un état sain. */}
+      <a href="/scene" style={buttonStyle}>
+        Toutes les scènes
+      </a>
+    </ErrorScreen>
+  )
+}
+
+/** Racine : sans elle, une erreur d'affichage laisserait une page blanche. */
+export function AppErrorBoundary({ children }: { children: ReactNode }) {
+  return <ErrorBoundary fallback={<AppErrorScreen />}>{children}</ErrorBoundary>
+}
+
+/**
+ * Vue d'une scène (Script, Jouer, revue). Jamais autour de `GraphEditor`, qui enregistre la scène :
+ * masqué dans les autres vues, son arrêt passerait inaperçu. Lui remonte à la racine.
+ */
+export function ViewErrorBoundary({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <ErrorBoundary
+      fallback={(retry) => (
+        <ErrorScreen
+          title={title}
+          message="Une erreur a interrompu cette vue. La scène reste ouverte et continue de s'enregistrer."
+        >
+          <button type="button" style={buttonStyle} onClick={retry}>
+            Réessayer
+          </button>
+          <ReloadButton />
+        </ErrorScreen>
+      )}
+    >
+      {children}
+    </ErrorBoundary>
+  )
+}
+
+/** Tiroir de la scène : il se ferme, le reste de l'écran continue. */
+export function DrawerErrorBoundary({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  return (
+    <ErrorBoundary
+      fallback={<></>}
+      onError={() => {
+        onClose()
+        toastManager.show("Une erreur a fermé ce panneau. La scène continue de s'enregistrer.", 'error')
+      }}
+    >
+      {children}
+    </ErrorBoundary>
+  )
+}

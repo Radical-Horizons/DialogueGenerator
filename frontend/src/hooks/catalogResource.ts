@@ -4,6 +4,7 @@
  * au prochain lecteur monté après `RETRY_AFTER_MS`, jamais en boucle d'une carte à l'autre.
  */
 import { useEffect, useSyncExternalStore } from 'react'
+import { getErrorMessage } from '../types/errors'
 
 export type CatalogStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -52,7 +53,7 @@ export function createCatalogResource<T>(fetcher: () => Promise<T>): CatalogReso
       (err: unknown) => {
         if (mine !== generation) return
         failedAt = Date.now()
-        publish({ status: 'error', data: null, error: err instanceof Error ? err.message : 'Catalogue indisponible' })
+        publish({ status: 'error', data: null, error: getErrorMessage(err, 'Catalogue indisponible') })
       },
     )
   }

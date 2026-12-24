@@ -406,7 +406,6 @@ export interface AiSlopDetectionOptionsState {
   include_repetitions: boolean
   include_generic_phrases: boolean
   custom_keywords: string[]
-  custom_regex_patterns: string[]
 }
 
 export type AiSlopOccurrenceKind = 'gpt_ism' | 'repetition' | 'generic_phrase'

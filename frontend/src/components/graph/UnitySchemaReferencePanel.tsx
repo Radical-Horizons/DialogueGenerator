@@ -6,6 +6,7 @@ import { theme } from '../../theme'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
 import { getUnitySchemaReference } from '../../api/unityDialogues'
 import type { UnitySchemaReferenceResponse } from '../../types/graph'
+import { getErrorMessage } from '../../types/errors'
 
 interface UnitySchemaReferencePanelProps {
   isOpen: boolean
@@ -28,7 +29,7 @@ export function UnitySchemaReferencePanel({ isOpen, onClose }: UnitySchemaRefere
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Impossible de charger le schéma')
+          setError(getErrorMessage(err, 'Impossible de charger le schéma'))
         }
       })
       .finally(() => {

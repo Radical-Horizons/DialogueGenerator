@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from api.dependencies import (
     get_config_service,
     get_context_builder,
+    get_cost_governance_service,
     get_dialogue_tree_expansion_service,
     get_document_persistence_service,
     get_graph_prompt_context_factory,
@@ -22,8 +23,9 @@ from api.dependencies import (
     get_request_id,
     get_token_estimation_service,
     get_unity_dialogue_orchestrator,
+    require_non_guest,
 )
-from api.exceptions import InternalServerException, ValidationException
+from api.exceptions import APIException, InternalServerException, ValidationException
 from api.routers.documents import _resolve_document_base
 from api.routers.auth import get_current_user
 from api.routers.graph_cost import _build_representative_prompt_for_estimate
@@ -32,6 +34,7 @@ from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
+    raise_if_over_budget,
 )
 from api.schemas.graph import (
     ExpandTreeParentFailureDetail,
@@ -42,6 +45,7 @@ from api.schemas.graph import (
 from constants import PlayableCharacters
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
+from services.cost_governance_service import CostGovernanceService
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.dialogue_tree_expansion_service import (
     DialogueTreeExpansionService,
@@ -65,6 +69,10 @@ from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+#: Appels au modèle d'une expansion, au plus : laisse passer 4 niveaux de 4 choix (341).
+#: Profondeur 6 à 8 choix, que le schéma accepte, en demandait près de 300 000.
+MAX_TREE_LLM_CALLS = 500
 
 
 def _sanitize_document_id(title: str) -> str:
@@ -113,8 +121,11 @@ def _estimate_tree_cost_usd(
     )
     completion_tokens_per_node = request_data.max_completion_tokens or completion_tokens_per_node
     total_calls = estimate_tree_llm_calls(request_data.max_depth, request_data.max_choices)
-    total_completion = completion_tokens_per_node * total_calls
-    return pricing_service.calculate_cost(model_id, prompt_tokens, total_completion)
+    return pricing_service.calculate_cost(
+        model_id,
+        prompt_tokens * total_calls,
+        completion_tokens_per_node * total_calls,
+    )
 
 
 def _assert_export_document_valid(
@@ -207,10 +218,12 @@ async def expand_tree(
         DocumentPersistenceService,
         Depends(get_document_persistence_service),
     ],
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> ExpandTreeResponse:
     """Génère un dialogue complet par expansion BFS (START + choix PJ récursifs)."""
+    require_non_guest(current_user)
     try:
         if not request_data.context_selections.characters_full and not request_data.context_selections.characters_excerpt:
             raise ValidationException(
@@ -221,6 +234,15 @@ async def expand_tree(
         document_id = request_data.document_id or _sanitize_document_id(request_data.title)
         llm_model = request_data.llm_model_identifier
         estimated_calls = estimate_tree_llm_calls(request_data.max_depth, request_data.max_choices)
+        if estimated_calls > MAX_TREE_LLM_CALLS:
+            raise ValidationException(
+                message=(
+                    f"Expansion trop grande : {estimated_calls} appels au modèle, "
+                    f"{MAX_TREE_LLM_CALLS} au plus. Réduisez la profondeur ou le nombre de choix."
+                ),
+                details={"llm_calls": estimated_calls, "max_llm_calls": MAX_TREE_LLM_CALLS},
+                request_id=request_id,
+            )
         if request_data.persist and not request_data.dry_run:
             existing_base, existing_id = _resolve_document_base(
                 document_id,
@@ -244,16 +266,16 @@ async def expand_tree(
                     detail={"code": "canonical_revision_required"},
                 )
 
+        cost_usd = await asyncio.to_thread(
+            _estimate_tree_cost_usd,
+            request_data=request_data,
+            config_service=config_service,
+            token_service=token_service,
+            pricing_service=pricing_service,
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
+        )
         if request_data.dry_run:
-            cost_usd = await asyncio.to_thread(
-                _estimate_tree_cost_usd,
-                request_data=request_data,
-                config_service=config_service,
-                token_service=token_service,
-                pricing_service=pricing_service,
-                prompt_context_factory=prompt_context_factory,
-                context_builder=context_builder,
-            )
             return ExpandTreeResponse(
                 document={"schemaVersion": "1.2.0", "nodes": []},
                 node_count=0,
@@ -268,6 +290,7 @@ async def expand_tree(
                 llm_model_identifier=llm_model,
             )
 
+        raise_if_over_budget(cost_service, cost_usd, request_id, llm_calls=estimated_calls)
         llm_client = create_llm_client_for_router(
             llm_model,
             config_service,
@@ -382,7 +405,7 @@ async def expand_tree(
             validation_warnings=validation_warnings,
         )
 
-    except (ValidationException, HTTPException):
+    except (APIException, HTTPException):
         raise
     except Exception as exc:
         logger.exception("Erreur expand-tree (request_id: %s)", request_id)

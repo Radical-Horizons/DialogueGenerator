@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as authAPI from '../api/auth'
-import { resetAuthInitializeLock, useAuthStore } from './authStore'
+import { resetAuthInitializeLock, SESSION_RETRY_MS, useAuthStore } from './authStore'
 
 vi.mock('../api/auth')
 vi.mock('../hooks/useUserSettingsSync', () => ({
@@ -174,5 +174,68 @@ describe('authStore guest-first', () => {
     await expect(useAuthStore.getState().login('x', 'y')).rejects.toThrow('bad credentials')
 
     expect(useAuthStore.getState().isLoading).toBe(false)
+  })
+})
+
+describe('panne passagère du serveur', () => {
+  const OUTAGES = [
+    ['réseau coupé', new Error('Network Error')],
+    ['429', { response: { status: 429 } }],
+    ['503', { response: { status: 503 } }],
+  ] as const
+  const expiredToken = `h.${btoa(JSON.stringify({ exp: 1, role: 'writer' }))}.s`
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    resetAuthInitializeLock()
+    localStorage.clear()
+    localStorage.setItem('access_token', expiredToken)
+    useAuthStore.setState({ user: writerUser, isAuthenticated: true, isLoading: true, bootError: null })
+    mockedAuth.loginAsGuest.mockResolvedValue({ access_token: 'guest-token', token_type: 'bearer', expires_in: 900 })
+    mockedAuth.getCurrentUser.mockResolvedValue(writerUser)
+  })
+
+  afterEach(() => {
+    resetAuthInitializeLock()
+    vi.useRealTimers()
+    vi.mocked(console.error).mockRestore()
+  })
+
+  it.each(OUTAGES)('à l’ouverture, l’auteur garde son compte puis la session se revalide (%s)', async (_, outage) => {
+    mockedAuth.refreshToken.mockRejectedValueOnce(outage).mockRejectedValueOnce(outage)
+    mockedAuth.refreshToken.mockResolvedValueOnce({ access_token: 'neuf', token_type: 'bearer', expires_in: 900 })
+
+    await useAuthStore.getState().initialize()
+
+    expect(useAuthStore.getState()).toMatchObject({ user: writerUser, isAuthenticated: true, isLoading: false })
+    expect(localStorage.getItem('access_token')).toBe(expiredToken)
+    await vi.advanceTimersByTimeAsync(SESSION_RETRY_MS)
+    await vi.advanceTimersByTimeAsync(SESSION_RETRY_MS)
+    expect(mockedAuth.refreshToken).toHaveBeenCalledTimes(3)
+    expect(mockedAuth.loginAsGuest).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().user).toEqual(writerUser)
+    await vi.advanceTimersByTimeAsync(SESSION_RETRY_MS * 3)
+    expect(mockedAuth.refreshToken).toHaveBeenCalledTimes(3)
+  })
+
+  it('une session finalement refusée laisse place à l’invité', async () => {
+    mockedAuth.refreshToken
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 401 } })
+    await useAuthStore.getState().initialize()
+    mockedAuth.getCurrentUser.mockResolvedValue(guestUser)
+    await vi.advanceTimersByTimeAsync(SESSION_RETRY_MS)
+    expect(mockedAuth.loginAsGuest).toHaveBeenCalledOnce()
+    expect(useAuthStore.getState().user).toMatchObject({ role: 'guest' })
+  })
+
+  it.each(OUTAGES)('relire le compte ne ferme pas la session (%s)', async (_, outage) => {
+    mockedAuth.getCurrentUser.mockRejectedValueOnce(outage)
+    await expect(useAuthStore.getState().fetchCurrentUser()).rejects.toBe(outage)
+    expect(useAuthStore.getState()).toMatchObject({ user: writerUser, isAuthenticated: true, isLoading: false })
+    expect(localStorage.getItem('access_token')).toBe(expiredToken)
+    expect(mockedAuth.loginAsGuest).not.toHaveBeenCalled()
   })
 })

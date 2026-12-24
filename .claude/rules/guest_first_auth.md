@@ -12,6 +12,7 @@ paths:
 
 - **Boot** : `isLoading` démarre à `true` jusqu’au premier `initialize()`. Toute route hors `ProtectedRoute` (surtout `/login`) **doit** appeler `initialize()` (App et/ou `LoginForm`) — sinon le bouton reste sur « Connexion... ».
 - **Guest-first** : sans JWT valide, `initialize` → refresh cookie puis `loginAsGuest`. Pas de mock admin Vite / bypass DEV UI.
+- **Panne ≠ session refusée** : seul un 401 ou 403 de `/refresh` efface la session (`isSessionRefused`, `api/client.ts`). Serveur injoignable, 429 ou 5xx : jeton gardé, l'appel échoue avec l'erreur du serveur (l'autosave réessaie) et `authStore` revalide toutes les 5 s. Ne jamais traiter « erreur » comme « déconnecté » : l'auteur passait en lecture seule après une courte coupure.
 - **`/login`** : accessible en guest (ne pas rediriger les `role === 'guest'` vers `/`). Writer/admin déjà authentifiés → redirect `/`.
 - **Logs** : ne pas POSTer `/api/v1/logs/frontend` sans `access_token` (endpoint JWT → 401 bruit prod).
 - **E2E vs prod** : Playwright force souvent `DISABLE_AUTH=true` pour les seeds ; le backend **honore quand même** un Bearer JWT valide (guest / login) pour que cold `/login` reste testable. Sans token → mock admin.
@@ -22,15 +23,22 @@ Le mode invité existe pour **montrer** l'application à quelqu'un sans lui cré
 compte. Un invité **ne doit rien écrire sur le serveur** : ni créer, ni modifier, ni
 supprimer, ni déclencher une génération. Toute la lecture lui reste ouverte.
 
-**Obligation** : chaque handler qui mute un état serveur appelle `require_non_guest(current_user)`
-(`api/dependencies.py`) en **première instruction**, avant toute autre logique.
+**Garde d'application** (`api/authz.py`, v1.14.7) : `deny_guest_by_default` est une dépendance
+de **toute** l'application. Une requête non GET portée par un jeton invité répond 403, sauf si
+`(méthode, chemin déclaré)` figure dans `GUEST_ALLOWED_WRITES` (connexion, journaux du front,
+validations et aperçus qui n'écrivent rien et ne coûtent rien). Une route ajoutée est donc
+fermée d'office. Les lectures sensibles (journaux, prompts et réponses, chemins du serveur,
+configuration Notion) sont dans `GUEST_DENIED_READS`.
 
-```python
-def create_template(..., current_user: ... = Depends(get_current_user)):
-    """Crée un template. Réservé aux comptes."""
-    require_non_guest(current_user)
-    ...
-```
+- Ouvrir une route à l'invité = l'ajouter à la liste, avec la raison ; jamais retirer la garde.
+- `require_non_guest(current_user)` reste en **première instruction** des handlers sensibles
+  (écriture durable, appel facturé) : c'est ce que voient les tests qui surchargent
+  `get_current_user`, et la seconde barrière si la liste se trompe.
+- Avant cette garde, la protection se posait route par route : synchro Notion, restauration
+  d'archive, configuration LLM et expansion d'arbre acceptaient tout visiteur du site public.
+
+**Routes payantes** : refus invité **et** `raise_if_over_budget` (`graph_router_helpers.py`)
+avant de créer le client LLM, toujours sur un coût estimé pour la demande entière.
 
 ⚠️ **Ne pas conditionner la garde au contenu de la requête.** La première version
 n'appliquait le statut privé que si le client omettait `visibility` — un invité qui
@@ -43,10 +51,8 @@ jamais atteindre `require_non_guest`. Ce n'est pas une faille (rien n'est écrit
 test qui vérifie le refus doit envoyer un corps **valide**, sinon il constate un 422 et
 croit avoir testé la garde.
 
-**Preuve** : `tests/api/test_guest_read_only.py` — paramétré sur la liste des mutations,
-plus un test qui vérifie que la lecture reste ouverte. Une route d'écriture ajoutée sans
-garde-fou fait échouer la suite.
-
-**Périmètre couvert à ce jour** : `api/routers/templates.py`, `api/routers/author_profiles.py`, `POST /gdd-notion-sync/sync-entity` (story 20.25 lot B, test `tests/api/test_gdd_fiches.py`) et `PUT`/`DELETE /gdd-images/{id}` (story 20.20 lot B, test `tests/api/test_gdd_images.py` : le `PUT` est multipart, son refus se teste avec un fichier valide).
-Le reste de l'API (documents, graphe, presets, flags, sync GDD) compte encore des routes
-d'écriture sans cette garde — antérieures à cette règle, à traiter séparément.
+**Preuve** : `tests/api/test_guest_deny_by_default.py` parcourt toutes les routes avec un **vrai**
+jeton invité (`AuthService.create_guest_access_token()` ; une surcharge de `get_current_user` ne
+passe pas par la garde d'application) et vérifie que chaque entrée des listes désigne une route
+réelle. `tests/api/test_guest_read_only.py` couvre les handlers, `tests/api/test_paid_routes_budget.py`
+le budget.
