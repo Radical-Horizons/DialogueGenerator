@@ -7,7 +7,7 @@
  * - À la souris : les tailles d'aujourd'hui et le × montré au seul survol.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
@@ -131,6 +131,23 @@ describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
     expect(third.getAllByTestId('mechanic-chip')[0].style.height).toBe('44px')
     expect(third.getByTestId('intended-end-chip').style.height).toBe('44px')
     expect(screen.getByRole('button', { name: '+ Réponse' }).style.height).toBe('44px')
+  })
+
+  it('pied « à valider » : boutons et consigne de 44 px au doigt, 26 à la souris', () => {
+    const pending = { ...DATA, status: 'pending' }
+    useGraphStore.setState({ documentId: 'forge', nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }] })
+    const names = ['Garder', 'Régénérer', 'Rejeter', 'Consigne']
+    const heights = () => names.map((name) => screen.getByRole('button', { name }).style.height)
+    stubPointer(true)
+    const { unmount } = renderCard()
+    expect(heights()).toEqual(['44px', '44px', '44px', '44px'])
+    fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
+    expect(screen.getByTestId('redo-instructions').style.height).toBe('44px')
+    act(() => useWriteSlotStore.getState().closeRedoInstructions('START'))
+    unmount()
+    stubPointer(false)
+    renderCard()
+    expect(heights()).toEqual(['26px', '26px', '26px', '26px'])
   })
 
   it('au doigt : le × supprime sans survol', () => {

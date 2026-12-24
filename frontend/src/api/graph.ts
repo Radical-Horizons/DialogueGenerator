@@ -312,11 +312,12 @@ export async function regenerateNode(
  */
 export async function getNodePrompt(
   dialogueId: string,
-  nodeId: string
+  nodeId: string,
+  callId?: string
 ): Promise<NodePromptResponse> {
   const response = await apiClient.get<NodePromptResponse>(
     '/api/v1/unity-dialogues/graph/prompt',
-    { params: { dialogue_id: dialogueId, node_id: nodeId } }
+    { params: { dialogue_id: dialogueId, node_id: nodeId, call_id: callId } }
   )
   return response.data
 }

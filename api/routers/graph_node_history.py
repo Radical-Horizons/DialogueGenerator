@@ -183,14 +183,26 @@ async def get_node_prompt(
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)] = None,
+    call_id: Optional[str] = None,
 ) -> NodePromptResponse:
-    """Retourne le prompt exact ou reconstruit pour un nœud (Story 1.14)."""
+    """Retourne le prompt exact ou reconstruit pour un nœud (Story 1.14).
+
+    ``call_id`` désigne l'appel d'une option précise : plusieurs options peuvent être rangées sous
+    le même nœud (ouverture), ou sous un autre que celui qui les affiche (variante). Un appel
+    d'un autre dialogue compte comme absent.
+    """
     try:
         _validate_dialogue_exists(dialogue_id, config_service, request_id)
     except (NotFoundException, ValidationException):
         raise
     try:
-        record = usage_service.repository.get_by_dialogue_and_node(dialogue_id, node_id)
+        if call_id:
+            record = usage_service.repository.get_by_call_id(call_id)
+            owner = (record.dialogue_id or "") if record else ""
+            if owner.removesuffix(".json") != dialogue_id.removesuffix(".json"):
+                record = None
+        else:
+            record = usage_service.repository.get_by_dialogue_and_node(dialogue_id, node_id)
     except Exception as e:
         logger.debug(
             "get_node_prompt: impossible de charger le record (dialogue_id=%s, node_id=%s): %s",

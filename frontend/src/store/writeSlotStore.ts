@@ -222,6 +222,15 @@ export interface ReplyOption extends ReplyContent {
   seed?: true
 }
 
+/**
+ * Variante, Réessayer, Régénérer. Consigne : celle donnée ici, sinon le champ « Consigne » ouvert,
+ * sinon celle de l'option affichée ; vide = la consigne par défaut.
+ */
+export interface RedoOptions {
+  expectedTokens?: number | null
+  instructions?: string
+}
+
 /** D'où vient la réplique : ce que Variante redemande. */
 export type ReplySource =
   | {
@@ -292,6 +301,9 @@ interface WriteSlotState {
   pendingSlot: PendingSlotRequest | null
 
   setInstructions: (key: string, text: string) => void
+  /** Ouvre le champ « Consigne » de la prochaine variante, prérempli par celle de l'option affichée. */
+  openRedoInstructions: (nodeId: string) => void
+  closeRedoInstructions: (nodeId: string) => void
   openGraphSlot: (target: WriteSlotTarget) => void
   closeGraphSlot: () => void
   refreshBudget: () => Promise<void>
@@ -306,10 +318,10 @@ interface WriteSlotState {
   generateOpening: (speaker: string, options?: { expectedTokens?: number | null }) => Promise<boolean>
   /** Affiche l'option `index` de la réplique (dialogue ouvert). */
   showOption: (nodeId: string, index: number) => void
-  /** Ajoute une option (même emplacement, même consigne) ; faux si refusé. */
-  variant: (nodeId: string, options?: { expectedTokens?: number | null }) => Promise<boolean>
+  /** Ajoute une option (même emplacement) ; faux si refusé. */
+  variant: (nodeId: string, options?: RedoOptions) => Promise<boolean>
   /** Remplace l'option affichée par une nouvelle génération. */
-  retryOption: (nodeId: string, options?: { expectedTokens?: number | null }) => Promise<boolean>
+  retryOption: (nodeId: string, options?: RedoOptions) => Promise<boolean>
   /** Garde l'option affichée : réplique validée, autres options écartées, rang inscrit. */
   keepOption: (nodeId: string) => Promise<void>
   /** Retire l'option affichée ; la dernière retire la réplique. */
@@ -322,7 +334,7 @@ interface WriteSlotState {
   fold: (nodeId: string) => void
   unfold: (nodeId: string) => void
   /** Régénérer une réplique existante : son texte devient l'option 1, une variante s'ajoute. */
-  regenerate: (nodeId: string) => Promise<boolean>
+  regenerate: (nodeId: string, options?: RedoOptions) => Promise<boolean>
   /** Oublie options et provenance d'une réplique écrite à la main (ouverture tapée). */
   forgetReply: (nodeId: string) => void
   /** Rouvre le flux des jobs gardés pour ce dialogue (rechargement, retour dans la scène). */
@@ -437,6 +449,20 @@ function authorInstruction(instructions: string | undefined): { instruction?: st
   const text = instructions?.trim() ?? ''
   if (!text || text === GRAPH_DEFAULT_REPLY_INSTRUCTION || text === OPENING_DEFAULT_INSTRUCTION) return {}
   return { instruction: text }
+}
+
+/** La même, pour préremplir un champ : vide pour la consigne par défaut. */
+const writtenInstruction = (instructions: string | undefined): string => authorInstruction(instructions).instruction ?? ''
+
+/** Champ « Consigne » ouvert et non retouché : il suit l'option affichée ; une saisie de l'auteur reste. */
+function followShownInstructions(
+  instructions: Record<string, string>,
+  reply: ReplyOptions,
+  next: ReplyOption,
+): Record<string, string> {
+  const key = variantKey(reply.dialogueId, reply.nodeId)
+  if (instructions[key] !== writtenInstruction(reply.options[reply.shown]?.instructions)) return instructions
+  return { ...instructions, [key]: writtenInstruction(next.instructions) }
 }
 
 function provenanceForOption(option: ReplyOption): GeneratedProvenance | null {
@@ -750,8 +776,14 @@ export function busySlotRefs(dialogueId: string): SceneLotSlotRef[] {
   return refs
 }
 
+/** Consigne qu'une réplique d'avant l'emplacement à écrire porte dans le document. */
+function lastInstructionsOf(nodeId: string): string {
+  const data = useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.data
+  return typeof data?.lastGenerationInstructions === 'string' ? data.lastGenerationInstructions : ''
+}
+
 /** D'où vient une réplique existante : la réponse, l'issue ou la suite qui y mène. */
-function sourceOfNode(nodeId: string): ReplySource | null {
+export function sourceOfNode(nodeId: string): ReplySource | null {
   const { nodes } = useGraphStore.getState()
   const node = nodes.find((n) => n.id === nodeId)
   if (!node) return null
@@ -923,6 +955,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     })
   }
 
+  const dropInstructions = (key: string): void =>
+    set((state) => (key in state.instructions ? { instructions: omitKey(state.instructions, key) } : state))
+
   const dropReply = (gk: string): void => {
     set((state) => {
       if (!(gk in state.replies)) return state
@@ -1054,8 +1089,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     set((state) => {
       const generations = { ...state.generations }
       delete generations[key]
+      // La consigne posée referme le champ ; une autre, tapée depuis pour l'essai suivant, reste.
+      const instructions = followShownInstructions(state.instructions, reply, option)
+      const posed = writtenInstruction(instructions[key]) === writtenInstruction(option.instructions)
       return {
         generations,
+        instructions: posed ? omitKey(instructions, key) : instructions,
         arrivals: state.arrivals + 1,
         replies: { ...state.replies, [gk]: { ...reply, options, shown, folded: false } },
         generated: { ...state.generated, [gk]: provenanceForOption(option) as GeneratedProvenance },
@@ -1607,20 +1646,22 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const startVariant = async (
     nodeId: string,
     replaceIndex: number | null,
-    options: { expectedTokens?: number | null },
+    options: RedoOptions,
   ): Promise<boolean> => {
     const graph = useGraphStore.getState()
     const dialogueId = openDialogueId(graph)
     if (!dialogueId || !graph.nodes.some((node) => node.id === nodeId)) return false
     const gk = generatedKey(dialogueId, nodeId)
+    const vk = variantKey(dialogueId, nodeId)
     const reply = get().replies[gk]
     if (!reply) return false
     if (replaceIndex === null && reply.options.length >= MAX_REPLY_OPTIONS) return false
     const { source } = reply
     const shown = reply.options[reply.shown]
+    const written = (options.instructions ?? get().instructions[vk] ?? shown?.instructions ?? '').trim()
     if (reply.folded) patchReply(gk, { folded: false })
     return launch(
-      variantKey(dialogueId, nodeId),
+      vk,
       {
         kind: 'variant',
         opening: source.kind === 'opening',
@@ -1632,8 +1673,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
           source.kind === 'continuation'
             ? { parentNodeId: source.parentNodeId, choiceIndex: null, outcome: source.outcome, speaker: source.speaker }
             : { parentNodeId: '', choiceIndex: null, outcome: null, speaker: source.speaker },
-        instructions:
-          shown?.instructions || (source.kind === 'opening' ? OPENING_DEFAULT_INSTRUCTION : GRAPH_DEFAULT_REPLY_INSTRUCTION),
+        instructions: written || (source.kind === 'opening' ? OPENING_DEFAULT_INSTRUCTION : GRAPH_DEFAULT_REPLY_INSTRUCTION),
       },
       options.expectedTokens ?? null,
     )
@@ -1659,7 +1699,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const provenance = provenanceForOption(option)
       if (provenance) generated[gk] = provenance
       else delete generated[gk]
-      return { generated, replies: { ...state.replies, [gk]: { ...reply, options, shown: index } } }
+      return {
+        generated,
+        replies: { ...state.replies, [gk]: { ...reply, options, shown: index } },
+        instructions: followShownInstructions(state.instructions, reply, option),
+      }
     })
   }
 
@@ -1792,8 +1836,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     const content = nodeContentOf(nodeId)
     if (!source || !content) return false
     const provenance = get().generated[gk]
-    const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
-    const instructions = typeof node?.data?.lastGenerationInstructions === 'string' ? node.data.lastGenerationInstructions : ''
+    const instructions = lastInstructionsOf(nodeId)
     set((state) => ({
       replies: {
         ...state.replies,
@@ -1839,6 +1882,19 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         delete blocked[key]
         return { instructions: { ...state.instructions, [key]: text }, blocked }
       }),
+
+    openRedoInstructions: (nodeId) => {
+      const dialogueId = currentDialogueId()
+      if (!dialogueId) return
+      const reply = get().replies[generatedKey(dialogueId, nodeId)]
+      const kept = reply ? reply.options[reply.shown]?.instructions : lastInstructionsOf(nodeId)
+      get().setInstructions(variantKey(dialogueId, nodeId), writtenInstruction(kept))
+    },
+
+    closeRedoInstructions: (nodeId) => {
+      const dialogueId = currentDialogueId()
+      if (dialogueId) dropInstructions(variantKey(dialogueId, nodeId))
+    },
 
     openGraphSlot: (target) => {
       const dialogueId = currentDialogueId()
@@ -2050,7 +2106,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       }
       const options = { expectedTokens: generation.expectedTokens }
       if (generation.kind === 'variant') {
-        return startVariant(generation.nodeId as string, generation.replaceIndex, options)
+        // La consigne de la variante en échec, corrigée s'il y a lieu, jamais celle de l'option affichée.
+        const instructions = get().instructions[key] ?? generation.instructions
+        return startVariant(generation.nodeId as string, generation.replaceIndex, { ...options, instructions })
       }
       if (generation.kind === 'opening') return get().generateOpening(generation.target.speaker, options)
       return get().generate(generation.target, options)
@@ -2074,9 +2132,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
     keepOption: async (nodeId) => {
       const dialogueId = currentDialogueId()
-      if (!dialogueId) return
-      const gk = generatedKey(dialogueId, nodeId)
-      const reply = get().replies[gk]
+      const gk = dialogueId ? generatedKey(dialogueId, nodeId) : null
+      const reply = gk ? get().replies[gk] : undefined
       const kept = reply?.options[reply.shown]
       try {
         await useGraphStore.getState().acceptNode(nodeId)
@@ -2085,7 +2142,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         console.error('Réplique non validée :', error)
         return
       }
+      if (!dialogueId || !gk) return
       get().discard(variantKey(dialogueId, nodeId))
+      dropInstructions(variantKey(dialogueId, nodeId))
       dropReply(gk)
       if (!reply || !kept?.callId) return
       try {
@@ -2125,6 +2184,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         const gk = generatedKey(dialogueId, nodeId)
         const shown = opened?.options[opened.reply.shown]
         get().discard(variantKey(dialogueId, nodeId))
+        get().closeRedoInstructions(nodeId)
         dropReply(gk)
         // Réplique déjà validée : elle reste ; seule la teinte posée par une variante s'en va.
         if (pending || !shown?.seed) {
@@ -2170,13 +2230,13 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       if (dialogueId) patchReply(generatedKey(dialogueId, nodeId), { folded: false })
     },
 
-    regenerate: async (nodeId) => {
+    regenerate: async (nodeId, options = {}) => {
       const dialogueId = currentDialogueId()
       if (!dialogueId) return false
       const gk = generatedKey(dialogueId, nodeId)
       const created = !get().replies[gk]
       if (!seedReply(dialogueId, nodeId)) return false
-      const started = await startVariant(nodeId, null, {})
+      const started = await startVariant(nodeId, null, options)
       if (!started && created) dropReply(gk)
       return started
     },
@@ -2185,6 +2245,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const dialogueId = currentDialogueId()
       if (!dialogueId) return
       const gk = generatedKey(dialogueId, nodeId)
+      get().closeRedoInstructions(nodeId)
       dropReply(gk)
       set((state) => {
         if (!(gk in state.generated)) return state
@@ -2371,9 +2432,10 @@ function rememberShownOptions(snapshot: object | undefined): void {
 function followRestoredOptions(snapshot: object | undefined): void {
   const dialogueId = currentDialogueId()
   const recorded = snapshot ? shownAtSnapshot.get(snapshot) : undefined
-  const { replies, generated } = useWriteSlotStore.getState()
+  const { replies, generated, instructions } = useWriteSlotStore.getState()
   const nextReplies = { ...replies }
   const nextGenerated = { ...generated }
+  let nextInstructions = instructions
   let changed = false
   for (const [gk, reply] of Object.entries(replies)) {
     if (reply.dialogueId !== dialogueId) continue
@@ -2385,12 +2447,13 @@ function followRestoredOptions(snapshot: object | undefined): void {
     }
     if (index < 0 || index === reply.shown) continue
     nextReplies[gk] = { ...reply, shown: index }
+    nextInstructions = followShownInstructions(nextInstructions, reply, reply.options[index])
     const provenance = provenanceForOption(reply.options[index])
     if (provenance) nextGenerated[gk] = provenance
     else delete nextGenerated[gk]
     changed = true
   }
-  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated })
+  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated, instructions: nextInstructions })
 }
 
 /** Version restaurée (10.5) : aucune étape enregistrée ne correspond, seul le texte du nœud compte. */

@@ -65,6 +65,8 @@ export const OUTCOME_COLUMN_TOP_PX = 1
 export const ADD_CHOICE_ROW_PX = 30
 /** Pied d'une carte à valider (board `Carte`, zone 8) : 9 + 26 + 9 px et son filet. */
 export const TEXT_CARD_PENDING_FOOTER_PX = 45
+/** Au doigt, ses boutons passent de 26 à 44 px. */
+const TOUCH_PENDING_FOOTER_EXTRA_PX = SCENE_TOUCH_TARGET_PX - 26
 /** `nodesep` puis `ranksep` : en `LR`, `nodesep` est l'écart vertical entre cartes d'un rang. */
 const TEXT_CARD_SPACING = { x: 48, y: 160 }
 const SPACING_SCALE: Record<DagreSpacingMode, number> = { compact: 0.75, normal: 1, large: 1.5 }
@@ -275,7 +277,7 @@ export function estimateTextCardHeight(
       lineHeight +
       (choices.length > 0 ? choicesHeight : touch ? SCENE_TOUCH_TARGET_PX : NEXT_FOOTER_PX) +
       (touch ? SCENE_TOUCH_TARGET_PX : ADD_CHOICE_ROW_PX) +
-      (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX : 0)
+      (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX + (touch ? TOUCH_PENDING_FOOTER_EXTRA_PX : 0) : 0)
   )
 }
 

@@ -121,6 +121,7 @@ vi.mock('../../store/graphStore', () => ({
 const mockGraphView = {
   nodeEditRequest: null as string | null,
   clearNodeEditRequest: vi.fn(),
+  closePromptViewer: vi.fn(),
   scenarioPlaythrough: { active: false, showGraphPeek: false },
 }
 vi.mock('../../store/graphViewStore', () => ({

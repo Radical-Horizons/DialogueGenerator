@@ -20,6 +20,7 @@ import { UnityDialogueList } from '../unityDialogues/UnityDialogueList'
 import { DialogueCombobox } from '../unityDialogues/DialogueCombobox'
 import { GraphCanvas } from './GraphCanvas'
 import { JumpToNodeModal } from './JumpToNodeModal'
+import { NodePromptViewer } from './NodePromptViewer'
 import { GraphFiltersPanel } from './GraphFiltersPanel'
 import { GraphSearchBar } from './GraphSearchBar'
 import { GraphEditorHeader } from './GraphEditorHeader'
@@ -821,6 +822,8 @@ export function GraphEditor({
         onCancel={cancelBatchGenerate}
         onRetryFailed={() => void retryFailedParents()}
       />
+      {/* Hors scène, chaque nœud ouvre encore la sienne (`DialogueNode`, `TestNode`). */}
+      {isScene && <NodePromptViewer />}
       {!isScene && inRouter && <ScenePlayRedirect filename={activeDialogueFilename ?? null} />}
       {!isScene && inRouter && <SceneWriteSlotRedirect filename={activeDialogueFilename ?? null} />}
     </div>

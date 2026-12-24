@@ -44,7 +44,6 @@ import { useAuthStore } from '../../../store/authStore'
 import { theme } from '../../../theme'
 import {
   redesignAccent,
-  redesignControl,
   redesignFont,
   redesignGraphEdge,
   redesignHairline,
@@ -60,8 +59,21 @@ import { GeneratedTintContext } from '../../shared/generatedTint'
 import { CardWriteSlots } from '../../scene/slot/CardWriteSlots'
 import { openCardWriteSlot } from '../../scene/slot/slotModel'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
-import { generatedCostLabel, useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
+import {
+  generatedCostLabel,
+  sourceOfNode,
+  useGeneratedProvenance,
+  useReplyOptions,
+  useWriteSlotStore,
+} from '../../../store/writeSlotStore'
 import { OptionsActions, OptionsNav } from '../../scene/slot/OptionsBar'
+import { RedoInstructionsButton, RedoInstructionsField, RedoRefusal } from '../../scene/slot/RedoInstructions'
+import {
+  useRedoEstimate,
+  useRedoInstructions,
+  type RedoInstructionsState,
+} from '../../scene/slot/useRedoInstructions'
+import { CARD_ACTIONS_GAP, cardActionButton } from '../../scene/slot/slotStyles'
 import { DialogueLineField } from '../../scene/DialogueLineField'
 import { DiagnosticMeta } from '../../scene/DiagnosticMark'
 import {
@@ -414,18 +426,6 @@ function OutcomeRows({
   )
 }
 
-const pendingButtonStyle: CSSProperties = {
-  height: 26,
-  padding: '0 9px',
-  border: `1px solid ${redesignControl.border}`,
-  borderRadius: redesignRadius.control,
-  background: 'transparent',
-  color: redesignText.body,
-  fontFamily: 'inherit',
-  fontSize: '12px',
-  cursor: 'pointer',
-}
-
 /** Port d'entrée ; « ? » dès qu'une condition de visibilité existe (board `Carte`, zone 2). */
 function EntryPort({ condition, readOnly }: { condition: string; readOnly: boolean }) {
   if (!condition) {
@@ -569,19 +569,55 @@ function CardLine({
   )
 }
 
+/** Champ « Consigne » du pied sans options, seul à suivre le graphe pour chiffrer : un lot laisse cent pieds fermés. */
+function PendingRedoField({
+  nodeId,
+  state,
+  touch,
+  regenerate,
+  onEditingChange,
+}: {
+  nodeId: string
+  state: RedoInstructionsState
+  touch: boolean
+  regenerate: (expectedTokens: number | null) => void
+  onEditingChange: (field: string, editing: boolean) => void
+}) {
+  const estimate = useRedoEstimate(nodeId, sourceOfNode(nodeId), state.value ?? '', true)
+  return (
+    <RedoInstructionsField
+      state={state}
+      card
+      tall={touch}
+      submit={() => regenerate(estimate.result?.completion_tokens ?? null)}
+      submitLabel="RÉGÉNÉRER"
+      costEur={estimate.result?.estimated_cost_eur}
+      onEditingChange={onEditingChange}
+    />
+  )
+}
+
 /**
  * Pied d'une carte à valider (board `Carte`, zone 8 ; board `Gestes` 03 avec des options) : Garder,
  * Régénérer (ou Réessayer et Variante), Rejeter, coût réel. Régénérer fait du texte courant
  * l'option 1 et écrit une variante (story 20.11 lot C) : plus de `nodes/{id}/regenerate` ici.
+ * « Consigne » ouvre le champ que Régénérer envoie ; fermé, le pied garde sa hauteur.
  */
-function PendingFooter({ data }: { data: TextCardData }) {
+function PendingFooter({
+  data,
+  onEditingChange,
+}: {
+  data: TextCardData
+  onEditingChange: (field: string, editing: boolean) => void
+}) {
   const generated = useGeneratedProvenance(data.id)
   const reply = useReplyOptions(data.id)
-  const acceptNode = useGraphStore((s) => s.acceptNode)
   const [busy, setBusy] = useState(false)
+  const touch = useTouchDensity()
+  const buttonStyle = cardActionButton(touch)
+  const redo = useRedoInstructions(data.id)
 
-  const run = (action: (nodeId: string) => Promise<unknown>) => async (event: MouseEvent) => {
-    event.stopPropagation()
+  const perform = async (action: (nodeId: string) => Promise<unknown>) => {
     if (busy) return
     setBusy(true)
     try {
@@ -592,6 +628,10 @@ function PendingFooter({ data }: { data: TextCardData }) {
       setBusy(false)
     }
   }
+  const run = (action: (nodeId: string) => Promise<unknown>) => (event: MouseEvent) => {
+    event.stopPropagation()
+    void perform(action)
+  }
 
   const footerStyle: CSSProperties = {
     padding: '9px 14px',
@@ -600,7 +640,7 @@ function PendingFooter({ data }: { data: TextCardData }) {
   if (reply) {
     return (
       <div data-testid="text-card-pending-actions" className="nodrag" style={footerStyle}>
-        <OptionsActions nodeId={data.id} reply={reply} variant="card" />
+        <OptionsActions nodeId={data.id} reply={reply} variant="card" onEditingChange={onEditingChange} />
       </div>
     )
   }
@@ -608,47 +648,62 @@ function PendingFooter({ data }: { data: TextCardData }) {
     <div
       data-testid="text-card-pending-actions"
       className="nodrag"
-      style={{ ...footerStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 9 }}
+      style={{ ...footerStyle, display: 'flex', flexDirection: 'column', gap: 9 }}
     >
-      <button
-        type="button"
-        tabIndex={-1}
-        {...chainStopProps}
-        disabled={busy}
-        onClick={run(acceptNode)}
-        style={pendingButtonStyle}
-      >
-        Garder
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        {...chainStopProps}
-        disabled={busy}
-        data-testid="text-card-regenerate"
-        onClick={run((nodeId) => useWriteSlotStore.getState().regenerate(nodeId))}
-        style={pendingButtonStyle}
-      >
-        Régénérer
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        {...chainStopProps}
-        disabled={busy}
-        onClick={run((nodeId) => useWriteSlotStore.getState().rejectOption(nodeId))}
-        style={pendingButtonStyle}
-      >
-        Rejeter
-      </button>
-      {generated && (
-        <span
-          data-testid="text-card-generated-cost"
-          style={{ ...monoStyle, marginLeft: 'auto', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: CARD_ACTIONS_GAP }}>
+        <button
+          type="button"
+          tabIndex={-1}
+          {...chainStopProps}
+          disabled={busy}
+          onClick={run((nodeId) => useWriteSlotStore.getState().keepOption(nodeId))}
+          style={buttonStyle}
         >
-          {generatedCostLabel(generated)}
-        </span>
+          Garder
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          {...chainStopProps}
+          disabled={busy}
+          data-testid="text-card-regenerate"
+          onClick={run((nodeId) => useWriteSlotStore.getState().regenerate(nodeId))}
+          style={buttonStyle}
+        >
+          Régénérer
+        </button>
+        <button
+          type="button"
+          tabIndex={-1}
+          {...chainStopProps}
+          disabled={busy}
+          onClick={run((nodeId) => useWriteSlotStore.getState().rejectOption(nodeId))}
+          style={buttonStyle}
+        >
+          Rejeter
+        </button>
+        <RedoInstructionsButton state={redo} card disabled={busy} style={buttonStyle} />
+        {generated && (
+          <span
+            data-testid="text-card-generated-cost"
+            style={{ ...monoStyle, marginLeft: 'auto', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}
+          >
+            {generatedCostLabel(generated)}
+          </span>
+        )}
+      </div>
+      {redo.value !== null && (
+        <PendingRedoField
+          nodeId={data.id}
+          state={redo}
+          touch={touch}
+          onEditingChange={onEditingChange}
+          regenerate={(expectedTokens) =>
+            void perform((nodeId) => useWriteSlotStore.getState().regenerate(nodeId, { expectedTokens }))
+          }
+        />
       )}
+      <RedoRefusal state={redo} />
     </div>
   )
 }
@@ -1150,7 +1205,7 @@ function WriteBody({
 
       {technical && <LineMechanicsFooter condition={condition} flag={lineFlagOf(data)} controls={lineMechanics} />}
 
-      {showPendingActions && <PendingFooter data={data} />}
+      {showPendingActions && <PendingFooter data={data} onEditingChange={onEditingChange} />}
       {lineMechanics.popover}
     </>
   )
