@@ -8,6 +8,7 @@ from services import context_truncator
 from services.context_truncator import (
     ContextTruncator,
     cap_context_text_to_budget,
+    count_tokens_in_prompt_context_element,
 )
 
 LONG_TEXT = "La Veilleuse garde le phare du détroit. " * 40
@@ -135,3 +136,11 @@ class TestTokenCountCache:
         for _ in range(2):
             with pytest.raises(ValueError):
                 truncator.count_tokens(LONG_TEXT + "<|endoftext|>")
+
+
+def test_context_tokens_include_a_sheet_section_named_context() -> None:
+    """Une section « Contexte » de fiche devient une balise ``<context>`` dans celle du prompt."""
+    inner = f"<characters><context>Bref.</context><voice>{LONG_TEXT}</voice></characters>"
+    prompt = f"<prompt><context>{inner}</context><scene_instructions>Suite.</scene_instructions></prompt>"
+
+    assert count_tokens_in_prompt_context_element(prompt) == ContextTruncator().count_tokens(inner)

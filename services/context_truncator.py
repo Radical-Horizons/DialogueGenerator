@@ -343,10 +343,13 @@ def count_literal_tokens(text: str) -> int:
 
 
 def count_tokens_in_prompt_context_element(raw_xml: str) -> int:
-    """Compte les tokens du contenu interne de la première balise ``<context>`` du prompt.
+    """Compte les tokens du contenu interne de la balise ``<context>`` du prompt.
 
     Utilisé pour aligner ``context_tokens`` (API estimate) sur ce que le LLM reçoit réellement
     dans la section contexte du XML assemblé par ``PromptEngine``.
+
+    Une fiche qui a une section « Contexte » en imbrique une seconde : le contenu va jusqu'à la
+    dernière balise fermante.
 
     Args:
         raw_xml: Document XML du prompt (ex. ``BuiltPrompt.raw_prompt``).
@@ -356,7 +359,7 @@ def count_tokens_in_prompt_context_element(raw_xml: str) -> int:
     """
     if not raw_xml:
         return 0
-    match = re.search(r"<context(?:\s[^>]*)?>([\s\S]*?)</context>", raw_xml)
+    match = re.search(r"<context(?:\s[^>]*)?>([\s\S]*)</context>", raw_xml)
     if not match:
         return 0
     inner = match.group(1).strip()
