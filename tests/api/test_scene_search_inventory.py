@@ -1,4 +1,4 @@
-"""Inventaire : toute route qui reçoit les fiches d'une scène suit aussi sa recherche (story 15.4).
+"""Inventaire : toute route qui reçoit les fiches d'une scène suit aussi sa recherche et les choix de l'auteur.
 
 Une route nouvelle qui porte ``context_selections`` fait échouer le garde tant qu'elle n'est pas
 rangée ici : soit elle construit un prompt (et doit montrer les mêmes fiches), soit la raison pour
@@ -23,8 +23,8 @@ from api.main import app
 from api.routers.auth import get_current_user
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.rlm_context_selector import RLMContextSelector
-from tests.fixtures.mini_gdd import GUILDE
-from tests.fixtures.scene_search import ARCHIVES, build_scene_gdd, chosen, scene_search, scene_selections
+from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION
+from tests.fixtures.scene_search import ARCHIVES, COTE, build_scene_gdd, chosen, scene_search, scene_selections
 
 GRAPH = "/api/v1/unity-dialogues/graph"
 DIALOGUES = "/api/v1/dialogues"
@@ -95,7 +95,7 @@ OTHER_ROUTES = {
     f"{DIALOGUES}/debug/raw-json": "débogage : fiches brutes de la requête, sans rangement de scène",
     "/api/v1/context/estimate-tokens": "compteur du panneau de contexte historique, hors scène",
     "/api/v1/context/build": "panneau de contexte historique, hors scène",
-    "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche",
+    "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche ; fiches gardées comptées : tests/services/test_context_token_budget.py",
     "/api/v1/context/suggestions": "le front exclut les fiches choisies par leur nom",
     "/api/v1/context/gdd-content-fingerprint": "« fiche modifiée depuis » : story 15.6",
 }
@@ -204,6 +204,76 @@ def test_route_sends_the_fiches_of_the_search(
         assert "Tenir les dettes" in context and "La réputation change" in context
 
 
+def _with_search(body: Dict[str, Any], search: Any) -> Dict[str, Any]:
+    """Même corps, avec ces fiches à la place de la recherche ; ``None`` = ni recherche ni gardée."""
+    selections = scene_selections(search)
+    if "parents" in body:
+        return {**body, "parents": [{**parent, "context_selections": selections} for parent in body["parents"]]}
+    return {**body, "context_selections": selections}
+
+
+KEPT_ALONE = {
+    "selected_elements": {
+        "communities": {"Guilde des Prêteurs": chosen(GUILDE, include=["Nom", "sections.but"])},
+        "game_systems": {"Réputation": chosen(REPUTATION, "full", reason="system_rule")},
+    },
+    "searched": False,
+}
+
+
+@pytest.mark.parametrize("path", PROMPT_ROUTES)
+def test_route_sends_the_fiches_kept_after_the_search_is_erased(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], path: str
+) -> None:
+    """Fiche et règle gardées sans recherche : ajoutées au contexte ordinaire, figurant compris."""
+    url = path.replace("{node_id}", "START")
+    assert client.post(url, json=_with_search(PROMPT_ROUTES[path], KEPT_ALONE)).status_code == 200
+
+    assert prompts, "la route n'a construit aucun prompt"
+    for prompt_input, built in prompts:
+        sent = _fiches(prompt_input)
+        assert sent["communities"] == ["Guilde des Prêteurs"] and sent["game_systems"] == ["Réputation"]
+        # L'ouverture d'un arbre tire un figurant de plus, comme sans recherche.
+        assert len(sent["characters"]) >= 3, "PNJ, PJ et figurant"
+        context = _context(built.raw_prompt)
+        assert "Tenir les dettes" in context and "La réputation change" in context
+        assert "Type" not in context.split("Tenir les dettes")[0].split("Guilde des Prêteurs")[-1], "sections gardées"
+
+
+@pytest.mark.parametrize("path", PROMPT_ROUTES)
+def test_route_sends_whole_fiches_and_leaves_out_the_dropped_one(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], path: str
+) -> None:
+    """COMPLET sur le PNJ, une fiche choisie et la région ; l'espèce écartée n'est plus envoyée."""
+    search = scene_search()
+    del search["selected_elements"]["species"]
+    search["full_ids"] = [AMBRE, GUILDE.replace("-", ""), COTE]
+    url = path.replace("{node_id}", "START")
+    assert client.post(url, json=_with_search(PROMPT_ROUTES[path], search)).status_code == 200
+
+    assert prompts, "la route n'a construit aucun prompt"
+    for prompt_input, built in prompts:
+        assert _fiches(prompt_input) == {key: names for key, names in EXPECTED.items() if key != "species"}
+        context = _context(built.raw_prompt)
+        assert "sel noir" in context and "Trois naufrages" in context
+        assert "corail vivant" not in context
+
+
+def test_kept_fiches_leave_the_rest_of_the_context_unchanged(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """Même figurant, mêmes autres fiches qu'une scène sans recherche."""
+    sent = []
+    for search in (None, KEPT_ALONE):
+        prompts.clear()
+        assert client.post(f"{GRAPH}/generate-node", json=_with_search(NODE, search)).status_code == 200
+        sent.append(_fiches(prompts[-1][0]))
+    before, after = sent
+
+    assert len(before["characters"]) == 3
+    assert {key: names for key, names in after.items() if key not in ("communities", "game_systems")} == before
+
+
 def test_every_construction_renders_the_same_context(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
 ) -> None:
@@ -235,7 +305,8 @@ def test_preview_names_the_chosen_fiches_and_the_cuts(
     assert [row["name"] for row in linked["items"] if row.get("chosen")] == [
         "Guilde des Prêteurs", "Corail", "Flag_003", "Réputation",
     ]
-    assert rows["Guilde des Prêteurs"]["fiche_id"] == GUILDE and "fiche_id" not in rows[NPC]
+    assert rows["Guilde des Prêteurs"]["fiche_id"] == GUILDE and rows[NPC]["fiche_id"] == AMBRE
+    assert rows["Côte des Brisants"]["fiche_id"] == COTE
     assert rows["Flag_003"]["category"] == "flags" and rows["Flag_003"]["tokens"] > 0
     assert rows[NPC]["mode"] == "excerpt", "une fiche imposée part en extrait complété"
     assert body["abridged_fiches"] == [] and body["removed_fiches"] == []
@@ -250,6 +321,19 @@ def test_preview_names_the_chosen_fiches_and_the_cuts(
     linked = next(section for section in tight["sections"] if section["key"] == "linked")
     assert linked["tokens"] <= 10000
     assert {NPC, PC, "Port-Gris"} <= {row["name"] for row in linked["items"] if row["tokens"] > 0}
+
+
+def test_preview_shows_the_mode_the_author_set(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """PNJ, région et fiche choisie en COMPLET ; le reste garde son extrait."""
+    search = {**scene_search(), "full_ids": [AMBRE, GUILDE, COTE]}
+    body = client.post(f"{GRAPH}/prompt-preview", json=_with_search(NODE, search)).json()
+    linked = next(section for section in body["sections"] if section["key"] == "linked")
+
+    assert {row["name"] for row in linked["items"] if row["mode"] == "full"} == {
+        NPC, "Guilde des Prêteurs", "Côte des Brisants", "Port-Gris", "Flag_003", "Réputation",
+    }
 
 
 def test_preview_without_search_has_no_new_field(

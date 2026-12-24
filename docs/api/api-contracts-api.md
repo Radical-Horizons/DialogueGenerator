@@ -252,7 +252,7 @@ Choisit les fiches du GDD utiles à une consigne (modèle économique, recherche
 **Request Body:** `SelectContextRequest` — `user_instructions` (requis), `hints` (type → noms ou ids imposés), `hints_mode` (nom → `full` ou `excerpt` ; défaut `excerpt`, complété par les sections que le modèle juge utiles), `exclude`, `expansion_radius` (défaut 1), `max_tokens_target` (défaut 15 000), `seed` (noté dans la trace), `search_id` (1 à 64 caractères, nom donné par le client pour pouvoir arrêter la recherche), `dialogue_id` (scène de la recherche : `403` `dialogue_access_denied` si l'appelant ne peut pas l'éditer).
 
 **Response:** `SelectContextResponse`
-- `selected_elements` : type → fiche → `id`, `mode`, `section_filters`, `justification`, et pour l'affichage `sections` (`path`, `title`, `added` = hors de l'extrait habituel ; vide si toute la fiche part) et `sections_chosen`. Suffit à refaire le même contexte sans modèle (`render_selected_elements`).
+- `selected_elements` : type → fiche → `id`, `name` (un homonyme est rangé sous son id), `mode`, `section_filters`, `justification`, et pour l'affichage `sections` (`path`, `title`, `added` = hors de l'extrait habituel ; vide si toute la fiche part) et `sections_chosen`. Suffit à refaire le même contexte sans modèle (`render_selected_elements`).
 - `context` : `PromptStructure`, pages système comprises (`flags`, `game_design`, `core_system`, `game_systems`).
 - `trace` : tours, appels d'outils, décisions, `context_tokens` (total de `context`), `over_target_tokens` (dépassement tracé, jamais coupé), `fallback_reason`.
 - `cost_eur` : coût réel de la recherche, appels en échec compris.
@@ -268,12 +268,19 @@ Coût au plus d'une recherche, en euros : `{ "max_cost_eur": 0.039 }`. Aucun app
 Arrête la recherche de l'appelant qui porte ce nom : plus aucun tour ne part, l'appel en vol se termine et son coût est compté. `204`, même si la recherche est finie, inconnue, ou pas encore commencée (elle s'arrête alors avant son premier tour). `403` invité. Registre en mémoire (un seul worker).
 
 ### Recherche jointe à une génération : `context_selections.gdd_search`
-Toute route qui reçoit `context_selections` pour construire un prompt accepte la clé facultative `gdd_search` : `{ "selected_elements": … }`, au format de la réponse de `select-context` (`sections`, `sections_chosen` et `search_trace` inutiles). Le serveur la fusionne avec les fiches de la scène en un seul endroit, `services/scene_search_context.py` :
+Toute route qui reçoit `context_selections` pour construire un prompt accepte la clé facultative `gdd_search` :
+- `selected_elements` : fiches de la recherche et fiches gardées par l'auteur, au format de la réponse de `select-context` (`sections`, `sections_chosen` et `search_trace` inutiles) ;
+- `full_ids` (défaut vide) : ids de page des fiches envoyées en entier ; ils l'emportent sur `mode` et `section_filters` ;
+- `searched` (défaut `true`) : `false` s'il n'y a que des fiches gardées, sans recherche.
+
+Le serveur la fusionne avec les fiches de la scène en un seul endroit, `services/scene_search_context.py` :
 - fiche imposée au lancement (`justification.reason = hint_explicit`) et toujours dans la scène : extrait habituel et sections ajoutées par le modèle ; retirée de la scène : elle ne part plus ;
 - fiche choisie par le modèle : envoyée avec ses sections ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
-- flags et règles du jeu : après les fiches ; ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.
+- fiche de `full_ids` : entière, sans filtre ; sous une recherche, cela vaut aussi pour les PNJ, le PJ, le lieu, sa région et les fiches liées ;
+- fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort et « dialogue précédent » compris ; `full_ids` ne vaut alors que pour elles ;
+- flags et règles du jeu : après les fiches ; sous une recherche, ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.
 
-Clé absente ou `null` : contexte identique à celui d'avant, à l'octet près. `POST …/graph/prompt-preview` rend alors aussi, et seulement avec une recherche, `items[].chosen` et `items[].fiche_id` (fiches choisies), `abridged_fiches` et `removed_fiches` (fiches coupées par le budget, nommées).
+Clé absente ou `null` : contexte identique à celui d'avant, à l'octet près. `POST …/graph/prompt-preview` rend alors aussi, et seulement avec cette clé, `items[].chosen` (fiches choisies ou gardées), `items[].fiche_id` (toutes les fiches qui ont une page), `abridged_fiches` et `removed_fiches` (fiches coupées par le budget, nommées).
 
 ---
 

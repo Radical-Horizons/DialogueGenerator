@@ -3,7 +3,7 @@
  * recherche, ou sections ajoutées à une fiche de l'auteur ; dépliée, le passage cité et les
  * sections envoyées, celles hors de l'extrait habituel en couleur d'accent.
  */
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { SelectedElement } from '../../../types/sceneSearch'
 import { redesignAccent, redesignFont, redesignRadius, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { drawerLinkStyle, monoCaps } from './contextDrawerStyles'
@@ -16,11 +16,14 @@ export function ChosenFicheReason({
   element,
   label,
   onExcerpt = false,
+  children,
 }: {
   element: SelectedElement
   label: string
   /** Les sections choisies s'ajoutent à l'extrait habituel, que la recherche ne liste pas. */
   onExcerpt?: boolean
+  /** Gestes de l'auteur sur la fiche, au bout de la ligne. */
+  children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
@@ -31,26 +34,21 @@ export function ChosenFicheReason({
   const proof = element.justification.reason === 'hint_explicit' ? '' : (element.justification.proof ?? '').trim()
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((value) => !value)}
-        style={{
-          ...drawerLinkStyle,
-          gridColumn: '1 / -1',
-          display: 'flex',
-          gap: 6,
-          margin: '-2px 0 5px 25px',
-          textAlign: 'left',
-          whiteSpace: 'normal',
-        }}
-      >
-        {label}
-        <span aria-hidden="true" style={{ color: redesignText.muted }}>
-          {open ? '▾' : '▸'}
-        </span>
-      </button>
+      <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'baseline', gap: 9, margin: children ? '-2px 0 1px 25px' : '-2px 0 5px 25px' }}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          onClick={() => setOpen((value) => !value)}
+          style={{ ...drawerLinkStyle, flex: 1, minWidth: 0, display: 'flex', gap: 6, textAlign: 'left' }}
+        >
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+          <span aria-hidden="true" style={{ color: redesignText.muted }}>
+            {open ? '▾' : '▸'}
+          </span>
+        </button>
+        {children}
+      </div>
       {open && (
         <div
           id={panelId}

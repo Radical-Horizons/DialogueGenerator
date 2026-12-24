@@ -156,9 +156,9 @@ export interface PromptPreviewItem {
   category?: string | null
   mode?: 'full' | 'excerpt' | null
   tag?: string | null
-  /** Fiche ajoutée par la recherche de la scène ; absent sans recherche. */
+  /** Fiche ajoutée par la recherche de la scène, ou gardée par l'auteur. */
   chosen?: boolean
-  /** Id Notion d'une fiche choisie (homonymes). */
+  /** Id Notion, sous une recherche ou des fiches gardées (homonymes). */
   fiche_id?: string
 }
 

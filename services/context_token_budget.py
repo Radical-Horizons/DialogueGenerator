@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from api.schemas.dialogue import ContextSelection, ContextTokenBreakdownRow
 from services.context_truncator import cap_context_text_to_budget
 from services.context_token_reconciler import reconcile_prompt_structure_token_counts
+from services.scene_search_context import build_scene_context
 
 _METRICS_CACHE_MAXSIZE: int = 64
 _METRICS_CACHE: "OrderedDict[str, ContextSelectionTokenMetrics]" = OrderedDict()
@@ -221,6 +222,15 @@ def compute_context_selection_token_metrics(
         )
         if reconciled_total <= 0:
             reconcile_prompt_structure_token_counts(structured)
+    elif full_selection.gdd_search is not None:
+        structured = build_scene_context(
+            context_builder,
+            full_selection,
+            scene_instruction=user_instructions,
+            organization_mode=organization_mode,
+            max_tokens=measurement_max_tokens,
+            field_configs=field_configs,
+        )
     else:
         service_dict = full_selection.to_service_dict()
         structured = context_builder.build_context_json(

@@ -7,7 +7,8 @@ import * as contextAPI from '../api/context'
 import { getBudget } from '../api/costs'
 import type { SelectContextResponse, SelectedElement } from '../types/sceneSearch'
 import { sceneGddSearch } from '../utils/sceneSearch'
-import type { SceneSheet } from '../utils/sceneSheet'
+import { dropFiche, keepFiche } from '../utils/sceneFicheChoices'
+import { addMentionedEntry, type SceneSheet } from '../utils/sceneSheet'
 import { useAuthStore } from './authStore'
 import { useGraphStore } from './graphStore'
 import { useSceneSearchStore } from './sceneSearchStore'
@@ -121,6 +122,42 @@ describe('sceneSearchStore (story 15.4)', () => {
     state().erase()
     expect(useGraphStore.getState().scene).toEqual(SHEET)
     expect(contextAPI.selectContext).toHaveBeenCalledTimes(2)
+  })
+
+  it('écartée pendant la recherche : retirée à la pose ; la gardée garde ses sections', async () => {
+    vi.mocked(contextAPI.selectContext).mockResolvedValueOnce(response({
+      selected_elements: {
+        species: { Moribandons: element() },
+        communities: { Artisans: element({ id: 'arti' }), Kurgarru: element({ id: 'kur' }) },
+      },
+    }))
+    await state().start()
+    const pending = deferred()
+    const running = state().start()
+    const { updateScene } = useGraphStore.getState()
+    updateScene((sheet) => dropFiche(sheet, 'arti'))
+    updateScene((sheet) => keepFiche(sheet, 'mori'))
+    pending.resolve(response({
+      selected_elements: {
+        species: { Moribandons: element({ sections: [] }) },
+        communities: { Artisans: element({ id: 'arti' }) },
+      },
+    }))
+    await running
+
+    const scene = useGraphStore.getState().scene as SceneSheet
+    expect(kept()).toMatchObject({ elements: {}, changes: { added: [], removed: ['Kurgarru'] } })
+    expect(scene.gddKept?.species.Moribandons.sections).toEqual(element().sections)
+    expect(Object.keys(scene.gddDropped?.communities ?? {})).toEqual(['Artisans'])
+
+    // Écartée puis ajoutée à la main : la relance l'impose sans l'exclure.
+    updateScene((sheet) => addMentionedEntry(sheet, 'communities', 'Artisans', 'arti'))
+    expect(useGraphStore.getState().scene).not.toHaveProperty('gddDropped')
+    vi.mocked(contextAPI.selectContext).mockResolvedValueOnce(response())
+    await state().start()
+    const request = vi.mocked(contextAPI.selectContext).mock.lastCall?.[0]
+    expect(request?.hints).toMatchObject({ communities: ['Artisans'], species: ['mori'] })
+    expect(request).not.toHaveProperty('exclude')
   })
 
   it('une seule recherche à la fois par scène', async () => {

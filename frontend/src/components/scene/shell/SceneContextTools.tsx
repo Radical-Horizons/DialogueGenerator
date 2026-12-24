@@ -35,7 +35,9 @@ export function SceneContextTools({
   const optimize = useSceneOptimizeSource(generation)
   const [applied, setApplied] = useState(false)
   // Sous une recherche, les modes des fiches viennent d'elle : optimiser n'aurait pas d'effet.
-  const searched = generation.contextSelections.gdd_search !== undefined
+  // Des fiches gardées seules laissent aux fiches de la scène leurs propres modes.
+  const joined = generation.contextSelections.gdd_search
+  const searched = joined !== undefined && joined.searched !== false
 
   return (
     <section aria-label="Outils du contexte" data-testid="context-drawer-tools" style={sectionStyle}>

@@ -1,17 +1,21 @@
 /**
  * Recherche gardée par la fiche de scène (story 15.4) : lecture, envoi, fiches choisies et leurs
- * raisons en français. Fonctions pures.
+ * raisons en français. Les choix de l'auteur sont dans `sceneFicheChoices`. Fonctions pures.
  */
 import type { ContextSelection } from '../types/api'
 import type {
   ElementsByType,
-  GddSearchSelection,
   SceneGddSearch,
   SelectedElement,
   SentSelectedElement,
 } from '../types/sceneSearch'
 import { speakerKey } from './sceneDramatis'
 import type { SceneSheet } from './sceneSheet'
+
+/** Id de page comparable : Notion l'écrit avec ou sans tirets. */
+export function pageKey(id: string): string {
+  return id.replace(/-/g, '').toLowerCase()
+}
 
 /** Recherche de la fiche ; `null` sans recherche ou si la fiche en porte une illisible. */
 export function sceneGddSearch(sheet: SceneSheet | null | undefined): SceneGddSearch | null {
@@ -27,10 +31,10 @@ export function withSceneGddSearch(sheet: SceneSheet, search: SceneGddSearch | n
   return next
 }
 
-/** Ce qui part au serveur : ni titres de sections, ni heure, ni coût. */
-export function sentGddSearch(search: SceneGddSearch): GddSearchSelection {
+/** Ce qui part au serveur : ni titres de sections, ni raison. */
+export function sentElements(elements: ElementsByType<SelectedElement>): ElementsByType<SentSelectedElement> {
   const sent: ElementsByType<SentSelectedElement> = {}
-  for (const [type, group] of Object.entries(search.elements)) {
+  for (const [type, group] of Object.entries(elements)) {
     sent[type] = {}
     for (const [name, element] of Object.entries(group)) {
       sent[type][name] = {
@@ -38,10 +42,12 @@ export function sentGddSearch(search: SceneGddSearch): GddSearchSelection {
         mode: element.mode,
         section_filters: element.section_filters,
         justification: element.justification,
+        // Sous un nom, la clé suffit ; sous un id, le serveur n'a pas d'autre nom à comparer.
+        ...(element.name && name === element.id ? { name: element.name } : {}),
       }
     }
   }
-  return { selected_elements: sent }
+  return sent
 }
 
 /**
@@ -80,23 +86,20 @@ export function chosenInSelection(
     )
     return Object.entries(group)
       .filter(([name, element]) => !isImposed(element) && !held.has(speakerKey(name)))
-      .map(([name, element]) => ({ type, name, id: element.id }))
+      .map(([name, element]) => ({ type, name: element.name ?? name, id: element.id }))
   })
 }
 
-/** Fiche de la recherche derrière une ligne de l'aperçu, par nom puis par id d'homonyme. */
+/** Fiche derrière une ligne de l'aperçu, par id, sinon par nom. */
 export function findSearchElement(
-  search: SceneGddSearch | null,
+  elements: ElementsByType<SelectedElement>,
   type: string | null | undefined,
   name: string,
   id?: string | null,
 ): SelectedElement | null {
-  const group = search && type ? search.elements[type] : undefined
+  const group = type ? elements[type] : undefined
   if (!group) return null
-  if (id) {
-    const byId = Object.values(group).find((element) => element.id === id)
-    if (byId) return byId
-  }
+  if (id) return Object.values(group).find((element) => pageKey(element.id) === pageKey(id)) ?? null
   const key = speakerKey(name)
   return Object.entries(group).find(([entry]) => speakerKey(entry) === key)?.[1] ?? null
 }
@@ -127,11 +130,11 @@ const TYPE_NOUNS: Record<string, { label: string; feminine: boolean }> = {
 }
 
 /** Fiche de la recherche que cite le passage : « Lié à X » plutôt que « Lié à une autre fiche ». */
-function relatedName(search: SceneGddSearch, element: SelectedElement): string | null {
+function relatedName(elements: ElementsByType<SelectedElement>, element: SelectedElement): string | null {
   const proof = speakerKey(element.justification.proof ?? '')
   if (!proof) return null
   let best: string | null = null
-  for (const group of Object.values(search.elements)) {
+  for (const group of Object.values(elements)) {
     for (const [name, other] of Object.entries(group)) {
       if (other.id === element.id || name === other.id) continue
       if (proof.includes(speakerKey(name)) && name.length > (best?.length ?? 0)) best = name
@@ -141,14 +144,18 @@ function relatedName(search: SceneGddSearch, element: SelectedElement): string |
 }
 
 /** « Espèce · Citée dans le brief », « Flag · Lié à Grish T'vok ». */
-export function chosenReason(search: SceneGddSearch, type: string, element: SelectedElement): string {
+export function chosenReason(
+  search: Pick<SceneGddSearch, 'elements'> & Partial<Pick<SceneGddSearch, 'start'>>,
+  type: string,
+  element: SelectedElement,
+): string {
   const { label, feminine } = TYPE_NOUNS[type] ?? { label: 'Fiche', feminine: true }
   const e = feminine ? 'e' : ''
   switch (element.justification.reason) {
     case 'mentioned_explicitly':
-      return `${label} · Cité${e} dans ${search.start.brief.trim() ? 'le brief' : 'les premières répliques'}`
+      return `${label} · Cité${e} dans ${search.start?.brief.trim() ? 'le brief' : 'les premières répliques'}`
     case 'related_to_selection':
-      return `${label} · Lié${e} à ${relatedName(search, element) ?? 'une autre fiche de la scène'}`
+      return `${label} · Lié${e} à ${relatedName(search.elements, element) ?? 'une autre fiche de la scène'}`
     case 'system_rule':
       return `${label} · Utile aux mécaniques de la scène`
     default:

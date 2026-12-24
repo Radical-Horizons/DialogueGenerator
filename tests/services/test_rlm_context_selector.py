@@ -47,6 +47,7 @@ async def test_explores_then_returns_a_verified_selection(selector: Any) -> None
     ambre = result.selected_elements["characters"]["Ambre du Quai"]
     assert ambre.model_dump() == {
         "id": AMBRE,
+        "name": None,
         "mode": "excerpt",
         "section_filters": {
             "include": ["sections.biographie", "values.Occupation"],

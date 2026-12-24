@@ -53,9 +53,9 @@ class PreviewItem:
     mode: Optional[str] = None
     tag: Optional[str] = None
     chosen: Optional[bool] = None
-    """Vrai pour une fiche ajoutée par la recherche de la scène."""
+    """Vrai pour une fiche ajoutée par la recherche de la scène, ou gardée par l'auteur."""
     fiche_id: Optional[str] = None
-    """Id Notion d'une fiche choisie : deux homonymes ont le même nom."""
+    """Id Notion, sous une recherche ou des fiches gardées : deux homonymes ont le même nom."""
 
 
 @dataclass
@@ -220,9 +220,11 @@ def _linked_items(
     if source.scene_search is None:
         return items
     for item in items:
-        # Sous une recherche, une fiche imposée part en extrait complété, PNJ compris.
-        if item.name in source.scene_search.imposed.get(item.category or "", []):
-            item.mode = source.scene_search.element_modes[item.category or ""][item.name]
+        # Sous une recherche, une fiche imposée part en extrait complété, PNJ compris, ou en COMPLET.
+        category = item.category or ""
+        item.fiche_id = source.scene_search.scene_ids.get(category, {}).get(item.name)
+        if item.mode is not None:
+            item.mode = source.scene_search.element_modes.get(category, {}).get(item.name, item.mode)
     return items + [
         PreviewItem(
             name=fiche.name,

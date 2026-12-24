@@ -141,13 +141,14 @@ def _settle_excerpts(
     Un extrait laissé sans sections passerait par le cache précompilé, dont la version relue n'a pas
     toujours les mêmes champs que la première : le même contexte ne se referait pas à l'identique.
     Les sections d'une fiche que le modèle a choisie lui-même restent telles quelles. Chaque fiche
-    reçoit aussi ses sections nommées, celles hors de l'extrait habituel à part : une fois écrites dans
-    ``include``, plus rien ne les distinguerait.
+    reçoit aussi son nom et ses sections nommées, celles hors de l'extrait habituel à part : une fois
+    écrites dans ``include``, plus rien ne les distinguerait.
     """
     for entry_type, group in selected_elements.items():
         for key, element in group.items():
             added = _settle_excerpt(entry_type, key, element, context_builder, system_pages)
             element.sections = _named_sections(element, added, context_builder, system_pages)
+            element.name = selected_page_name(element, context_builder, system_pages)
 
 
 def _settle_excerpt(
@@ -241,10 +242,10 @@ def _gdd_provider(context_builder: ContextBuilder, system_pages: GddSystemPagesR
     return GDDToolsProvider(context_builder._element_repository, system_pages)
 
 
-def system_page_name(
+def selected_page_name(
     element: SelectedElement, context_builder: ContextBuilder, system_pages: GddSystemPagesReader
 ) -> Optional[str]:
-    """Nom d'un flag ou d'une page système choisis ; ``None`` si la page a quitté le GDD."""
+    """Nom d'une fiche, d'un flag ou d'une page système choisis ; ``None`` si la page a quitté le GDD."""
     try:
         return _gdd_provider(context_builder, system_pages).resolve(element.id).name
     except ToolInputError:

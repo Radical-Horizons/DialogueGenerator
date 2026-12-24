@@ -1,8 +1,10 @@
 /**
  * Ce qu'une recherche dans le GDD reçoit de la scène (story 15.4) : consigne tirée de la fiche,
- * fiches de l'auteur imposées, taille visée. Fonctions pures.
+ * fiches de l'auteur et fiches gardées imposées, fiches écartées exclues, taille visée. Fonctions pures.
  */
 import type { SceneSearchStart, SelectContextRequest } from '../types/sceneSearch'
+import { listFiches, sceneDroppedFiches, sceneKeptFiches } from './sceneFicheChoices'
+import { pageKey } from './sceneSearch'
 import {
   sceneContextBudget,
   sceneTones,
@@ -34,8 +36,8 @@ export function hasSearchMatter(sheet: SceneSheet, rawNodes: unknown): boolean {
   return sheet.brief.trim() !== '' || openingReplies(rawNodes).length > 0
 }
 
-/** Fiches de l'auteur, par type : PNJ, PJ, lieu et fiches liées. */
-function authorFiches(sheet: SceneSheet): Record<string, string[]> {
+/** Fiches imposées, par type : PNJ, PJ, lieu et fiches liées par nom, fiches gardées par id. */
+function imposedFiches(sheet: SceneSheet): Record<string, string[]> {
   const hints: Record<string, string[]> = {}
   const add = (type: string, name: string | undefined) => {
     const trimmed = name?.trim()
@@ -48,6 +50,7 @@ function authorFiches(sheet: SceneSheet): Record<string, string[]> {
   // Un lieu libre n'a pas de fiche : il n'est que nommé dans la consigne.
   if (sheet.place?.entryId) add('locations', sheet.place.name)
   for (const entry of sheet.linkedEntries) add(entry.category, entry.name)
+  for (const { type, element } of listFiches(sceneKeptFiches(sheet))) add(type, element.id)
   return hints
 }
 
@@ -63,6 +66,12 @@ export function buildSceneSearchRequest(options: {
   const brief = stripBriefMentions(sheet.brief, [...sheetEntryNames(sheet), ...catalogNames]).trim()
   const tones = sceneTones(sheet)
   const budget = sceneContextBudget(sheet)
+  const hints = imposedFiches(sheet)
+  const imposed = new Set(Object.values(hints).flat().map(pageKey))
+  // Le serveur refuse une fiche à la fois imposée et exclue.
+  const exclude = listFiches(sceneDroppedFiches(sheet))
+    .map(({ element }) => element.id)
+    .filter((id) => !imposed.has(pageKey(id)))
   const lines = [
     title.trim() && `Scène : ${title.trim()}`,
     sheet.npcs.length > 0 && `PNJ : ${sheet.npcs.map((npc) => npc.name).join(', ')}`,
@@ -73,7 +82,8 @@ export function buildSceneSearchRequest(options: {
   ]
   return {
     user_instructions: lines.filter(Boolean).join('\n'),
-    hints: authorFiches(sheet),
+    hints,
+    ...(exclude.length > 0 ? { exclude } : {}),
     max_tokens_target:
       budget === 'auto' ? SEARCH_MAX_TARGET_TOKENS : Math.min(budget, SEARCH_MAX_TARGET_TOKENS),
     search_id: searchId,

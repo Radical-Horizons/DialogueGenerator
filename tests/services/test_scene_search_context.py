@@ -1,4 +1,4 @@
-"""Fusion de la recherche d'une scène avec ses fiches (story 15.4), sur un mini-GDD."""
+"""Fusion de la recherche d'une scène avec ses fiches (stories 15.4 et 15.5), sur un mini-GDD."""
 from __future__ import annotations
 
 import random
@@ -18,7 +18,7 @@ from services.prompt_builder import fit_context_to_budget
 from services.context_truncator import get_shared_truncator
 from services.scene_dramatis import SceneDramatis, enrich_context_selections_for_scene, place_scene_selections
 from services.scene_search_context import build_scene_context, merge_scene_search
-from tests.fixtures.mini_gdd import flag_id
+from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION, flag_id
 from tests.fixtures.scene_search import (
     BRUME,
     COTE,
@@ -288,3 +288,117 @@ def test_chosen_system_pages_carry_their_name_and_vanish_with_their_page(builder
 
     assert [(fiche.name, fiche.id) for fiche in merged.chosen] == [("Flag_003", flag_id(3))]
     assert list(merged.system_elements["flags"]) == [flag_id(3)]
+
+
+# --- Choix de l'auteur (story 15.5) ---
+
+
+def test_whole_fiche_keeps_its_sections_for_the_way_back(builder: ContextBuilder) -> None:
+    """COMPLET retiré : mêmes sections qu'avant ; un flag et une règle partent entiers dans les deux cas."""
+    search = scene_search()
+    before = text(build(builder, scene_selections(search)))
+    whole = text(build(builder, scene_selections({**search, "full_ids": [AMBRE, GUILDE, flag_id(3)]})))
+
+    assert "sel noir" in whole and "sel noir" not in before
+    assert text(build(builder, scene_selections({**search, "full_ids": []})))[:2000] == before[:2000]
+
+
+def test_whole_system_page_ignores_its_sections(builder: ContextBuilder) -> None:
+    """Règle du jeu en COMPLET : ses sections choisies ne la coupent plus."""
+    rule = chosen(REPUTATION, include=["Nom"], reason="system_rule")
+    search = {"selected_elements": {"game_systems": {"Réputation": rule}}}
+
+    assert "La réputation change" not in text(build(builder, scene_selections(search)))
+    assert "La réputation change" in text(build(builder, scene_selections({**search, "full_ids": [REPUTATION]})))
+
+
+def test_whole_ids_of_the_scene_wait_for_a_search(builder: ContextBuilder) -> None:
+    """Sans recherche, le mode d'une fiche de la scène vient de la fiche de scène seule."""
+    kept = {"communities": {"Guilde des Prêteurs": chosen(GUILDE, include=["Nom", "sections.but"])}}
+    selection = enriched(builder, scene_selections(
+        {"selected_elements": kept, "searched": False, "full_ids": [COTE, GUILDE]}
+    ))
+
+    merged = merge_scene_search(selection, builder)
+
+    assert merged.element_modes["locations"]["Côte des Brisants"] == "excerpt"
+    assert merged.element_modes["communities"][GUILDE] == "full"
+
+
+def test_kept_character_is_never_the_random_extra(builder: ContextBuilder) -> None:
+    """Le figurant tiré au hasard ne remplace pas une fiche gardée, et reste le même s'il est un autre."""
+    def drawn(selections: Dict[str, Any], seed: int) -> str:
+        data = enrich_context_selections_for_scene(
+            selections, DRAMATIS, character_catalog=builder.get_characters_names(), rng=random.Random(seed),
+            context_builder=builder,
+        )
+        return next(name for name in data.characters_excerpt if name != "Uresaïr")
+
+    kept = {"selected_elements": {"characters": {"Brume": chosen(BRUME, include=USUAL)}}, "searched": False}
+    pairs = [(drawn(scene_selections(), seed), drawn(scene_selections(kept), seed)) for seed in range(20)]
+
+    assert any(before == "Brume" for before, _ in pairs)
+    assert all(after != "Brume" and (before == "Brume" or after == before) for before, after in pairs)
+
+
+def test_kept_fiches_alone_keep_the_previous_dialogue_and_no_region(builder: ContextBuilder) -> None:
+    """Fiches gardées sans recherche : le reste suit les règles d'une scène sans recherche."""
+    builder.set_previous_dialogue_context("Dialogue d'une autre scène.")
+    kept = {"selected_elements": {"game_systems": {"Réputation": chosen(REPUTATION, "full")}}, "searched": False}
+    opening = enrich_context_selections_for_scene(scene_selections(kept), DRAMATIS, context_builder=builder)
+
+    assert opening.locations_excerpt == []
+    body = text(build(builder, scene_selections(kept)))
+    assert "autre scène" in body and "La réputation change" in body
+
+
+def test_kept_fiche_gone_from_the_gdd_is_skipped(builder: ContextBuilder) -> None:
+    """Fiche gardée puis retirée du GDD : omise, sans erreur."""
+    gone = chosen("90000000-0000-4000-8000-000000000009")
+    kept = {"selected_elements": {"items": {"Lame": gone}, "flags": {"Perdu": gone}}, "searched": False}
+
+    assert set(names(build(builder, scene_selections(kept)))) == {"characters", "locations"}
+
+
+def test_lore_check_reads_the_scene_the_same_with_a_kept_fiche(
+    builder: ContextBuilder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Garder une fiche ne change rien à la lecture des autres : entières, sans figurant ni région."""
+    built: List[PromptStructure] = []
+    real = builder.build_context_json
+    monkeypatch.setattr(builder, "build_context_json", lambda **kw: built.append(real(**kw)) or built[-1])
+    guilde = chosen(GUILDE, include=["Nom", "sections.but"])
+    kept = {
+        "selected_elements": {
+            "characters": {"Brume": chosen(BRUME, include=USUAL)}, "communities": {"Guilde des Prêteurs": guilde},
+        },
+        "searched": False,
+    }
+
+    merge_lore_facts_with_context_builder([], scene_selections(), "", builder)
+    merge_lore_facts_with_context_builder([], scene_selections(kept), "", builder)
+
+    before, after = (
+        {category.type: [item.model_dump() for item in category.items]
+         for section in structure.sections for category in section.categories or []}
+        for structure in built
+    )
+    assert {key: after[key] for key in before} == before
+    assert names(built[1])["characters"] == ["Brume"]
+    assert names(built[1])["communities"] == ["Guilde des Prêteurs"]
+    assert "aucun retard" not in text(built[1]), "la fiche gardée part avec ses sections"
+
+
+@pytest.mark.parametrize("whole", [False, True], ids=["extrait", "complet"])
+def test_kept_location_that_is_now_the_region_follows_its_mode(builder: ContextBuilder, whole: bool) -> None:
+    """Lieu gardé devenu la région du lieu : en extrait, ou entier en COMPLET, sans recherche non plus."""
+    kept = {
+        "selected_elements": {"locations": {"Côte des Brisants": chosen(COTE, include=["Nom"])}},
+        "searched": False, "full_ids": [COTE] if whole else [],
+    }
+    selection = enriched(builder, scene_selections(kept))
+
+    merged = merge_scene_search(selection, builder)
+
+    assert merged.element_modes["locations"]["Côte des Brisants"] == ("full" if whole else "excerpt")
+    assert ("Trois naufrages" in text(build(builder, scene_selections(kept)))) is whole

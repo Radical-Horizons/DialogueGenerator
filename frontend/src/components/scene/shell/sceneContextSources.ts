@@ -20,6 +20,7 @@ import {
   type MentionCategory,
   type SceneGeneration,
 } from '../../../utils/sceneSheet'
+import { listFiches, sceneDroppedFiches } from '../../../utils/sceneFicheChoices'
 import { chosenInSelection } from '../../../utils/sceneSearch'
 import type { SuggestionEntityType, SuggestionItem } from '../../../types/api'
 import type { ContextSuggestionsSource } from '../../context/ContextSuggestionsPanel'
@@ -51,7 +52,7 @@ export function acceptSceneSuggestions(type: SuggestionEntityType, names: string
 
 type Generation = SceneGeneration & { authorProfile: string | undefined }
 
-/** Suggestions liées au PNJ, au PJ et au lieu de la fiche, sauf ce qu'elle envoie déjà. */
+/** Suggestions liées au PNJ, au PJ et au lieu de la fiche, sauf ce qu'elle envoie déjà et ce que l'auteur a écarté. */
 export function useSceneSuggestionsSource(generation: Generation, enabled: boolean): ContextSuggestionsSource {
   const triggers = useMemo(() => {
     const list: Array<[string, string]> = []
@@ -100,18 +101,24 @@ export function useSceneSuggestionsSource(generation: Generation, enabled: boole
     }
   }, [key])
 
-  const chosen = useMemo(
-    () => new Set(chosenInSelection(generation.contextSelections).map((fiche) => `${fiche.type}:${speakerKey(fiche.name)}`)),
-    [generation.contextSelections],
+  const scene = useGraphStore((s) => s.scene)
+  const settled = useMemo(
+    () =>
+      new Set(
+        [...chosenInSelection(generation.contextSelections), ...listFiches(sceneDroppedFiches(scene))].map(
+          (fiche) => `${fiche.type}:${speakerKey(fiche.name)}`,
+        ),
+      ),
+    [generation.contextSelections, scene],
   )
   const suggestions = useMemo(
     () =>
       fetched.filter(
         (item) =>
           !ignored.includes(`${item.type}:${item.name}`) &&
-          !chosen.has(`${CATEGORY_OF[item.type]}:${speakerKey(item.name)}`),
+          !settled.has(`${CATEGORY_OF[item.type]}:${speakerKey(item.name)}`),
       ),
-    [fetched, ignored, chosen],
+    [fetched, ignored, settled],
   )
   const ignoreAll = useCallback((type: SuggestionEntityType, names: string[]) => {
     setIgnored((list) => [...list, ...names.map((name) => `${type}:${name}`)])

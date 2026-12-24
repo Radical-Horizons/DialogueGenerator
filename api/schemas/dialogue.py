@@ -37,7 +37,7 @@ class ContextSelection(BaseModel):
         narrative_structures: Structures narratives à inclure.
         chapters: Chapitres à inclure.
         scenes: Scènes à inclure.
-        gdd_search: Recherche dans le GDD gardée par la scène. Absente, elle ne sort d'aucun
+        gdd_search: Fiches de la recherche et fiches gardées par la scène. Absente, elle ne sort d'aucun
             ``model_dump`` : tirage du figurant, caches et empreintes restent ceux d'avant.
     """
     characters_full: List[str] = Field(default_factory=list, description="Liste des personnages (mode complet)")

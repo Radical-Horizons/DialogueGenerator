@@ -5,7 +5,7 @@
  * locuteurs et contexte envoyé à une génération. Rien ici ne lit le panneau de contexte.
  */
 import type { ContextSelection } from '../types/api'
-import type { SceneGddSearch } from '../types/sceneSearch'
+import type { ElementsByType, SceneGddSearch, SelectedElement } from '../types/sceneSearch'
 import { resolveGddCanonicalName, type GddCatalogEntry } from './gddEntityNames'
 import {
   DEFAULT_PLAYER_CHARACTER,
@@ -17,7 +17,8 @@ import {
   speakerKey,
   type DramatisGraphNode,
 } from './sceneDramatis'
-import { sceneGddSearch, sentGddSearch } from './sceneSearch'
+import { joinedFiches, sentSceneFiches, setFullFiche } from './sceneFicheChoices'
+import { findSearchElement } from './sceneSearch'
 
 export { speakerKey }
 
@@ -73,6 +74,10 @@ export interface SceneSheet {
   contextBudget?: SceneContextBudget
   /** Recherche dans le GDD gardée par la scène (story 15.4) ; lue par `sceneGddSearch`. */
   gddSearch?: SceneGddSearch
+  /** Fiches gardées et écartées par l'auteur, fiches en COMPLET par id (story 15.5) : `sceneFicheChoices`. */
+  gddKept?: ElementsByType<SelectedElement>
+  gddDropped?: ElementsByType<SelectedElement>
+  gddFull?: string[]
   /** Champs sans interface ici : conservés. */
   [key: string]: unknown
 }
@@ -576,9 +581,9 @@ export function buildSceneGeneration(options: {
   }
   selections.scene_protagonists = { personnage_a: pc, ...(npc ? { personnage_b: npc } : {}) }
 
-  // Clé absente sans recherche : le serveur suit alors exactement le chemin d'avant.
-  const search = sceneGddSearch(sheet)
-  if (search) selections.gdd_search = sentGddSearch(search)
+  // Clé absente sans recherche ni fiche gardée : le serveur suit alors exactement le chemin d'avant.
+  const joined = sentSceneFiches(sheet)
+  if (joined) selections.gdd_search = joined
 
   const tones = sceneTones(sheet)
   const budget = sceneContextBudget(sheet)
@@ -669,12 +674,22 @@ function sameEntry(entry: SceneLinkedEntry, category: string, name: string): boo
   return entry.category === category && speakerKey(entry.name) === speakerKey(name)
 }
 
-/** Fiche sans cette fiche liée (tiroir Contexte, barre de fiche). */
-export function removeLinkedEntry(sheet: SceneSheet, category: string, name: string): SceneSheet {
-  return {
+/** Fiche sans cette fiche liée (tiroir Contexte, barre de fiche), ni son COMPLET. */
+export function removeLinkedEntry(
+  sheet: SceneSheet,
+  category: string,
+  name: string,
+  ficheId?: string,
+): SceneSheet {
+  const id =
+    ficheId ??
+    sheet.linkedEntries.find((entry) => sameEntry(entry, category, name))?.entryId ??
+    findSearchElement(joinedFiches(sheet), category, name)?.id
+  const next = {
     ...sheet,
     linkedEntries: sheet.linkedEntries.filter((entry) => !sameEntry(entry, category, name)),
   }
+  return id ? setFullFiche(next, id, false) : next
 }
 
 /** Fiche liée passée en complet ou en extrait ; sans effet sur une catégorie sans mode. */

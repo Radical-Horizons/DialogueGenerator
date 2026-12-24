@@ -18,6 +18,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Sequence, Tuple
 
+from api.schemas.dialogue import ContextSelection
 from models.prompt_structure import ContextCategory, ContextItem, PromptStructure
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
 
 from services.graph_dialogue_text import build_node_id_to_lore_text, iter_dialogue_like_nodes
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
-from services.scene_search_context import build_scene_context
+from services.scene_search_context import build_scene_context, merge_scene_search
 from services.lore_vague_reference import (
     LoreGddEntityCandidate,
     extract_ambiguity_scope_entities_from_prompt_structure,
@@ -481,7 +482,13 @@ def merge_lore_facts_with_context_builder(
 def _structure_of_scene_with_search(
     context_selections: Dict[str, Any], scene_instruction: str, context_builder: "ContextBuilder"
 ) -> PromptStructure:
-    """Contexte d'une scène qui porte une recherche : les mêmes fiches que ses générations."""
+    """Contexte d'une scène qui porte une recherche : les mêmes fiches que ses générations.
+
+    Des fiches gardées seules s'ajoutent à la lecture d'une scène sans recherche.
+    """
+    raw = ContextSelection.model_validate(context_selections)
+    if raw.gdd_search is not None and not raw.gdd_search.searched:
+        return _structure_with_kept_fiches(raw, scene_instruction, context_builder)
     catalog = context_builder.get_characters_names()
     selection = enrich_context_selections_for_scene(
         context_selections,
@@ -495,6 +502,34 @@ def _structure_of_scene_with_search(
         scene_instruction=scene_instruction or "",
         organization_mode="default",
         max_tokens=70000,
+    )
+
+
+def _structure_with_kept_fiches(
+    selection: ContextSelection, scene_instruction: str, context_builder: "ContextBuilder"
+) -> PromptStructure:
+    """Fiches de la scène lues en entier, comme sans recherche, puis les gardées avec leurs sections.
+
+    Un extrait pourrait taire qu'un personnage est mort ou vivant.
+    """
+    merged = merge_scene_search(selection, context_builder)
+    scene = selection.to_service_dict()
+    selected = selections_dict_to_selected_elements(selection.model_dump())
+    kept_modes: Dict[str, Dict[str, str]] = {}
+    for category, modes in merged.element_modes.items():
+        kept = {name: mode for name, mode in modes.items() if name not in (scene.get(category) or [])}
+        if kept:
+            kept_modes[category] = kept
+            selected[category] = [*selected.get(category, []), *kept]
+    return context_builder.build_context_json(
+        selected_elements=selected,
+        scene_instruction=scene_instruction or "",
+        field_configs=None,
+        organization_mode="default",
+        max_tokens=70000,
+        include_dialogue_type=True,
+        element_modes=kept_modes or None,
+        section_filters=merged.section_filters or None,
     )
 
 

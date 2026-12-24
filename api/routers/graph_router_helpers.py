@@ -76,7 +76,8 @@ def resolve_and_enrich_graph_context(
 
     La fiche figurante tirée au hasard dépend de la scène (sélection, PNJ, PJ) et non plus
     de l'appel : tous les nœuds d'un dialogue partagent le même contexte, donc le même
-    début de prompt, que le cache du fournisseur relit au lieu de le refacturer.
+    début de prompt, que le cache du fournisseur relit au lieu de le refacturer. Les fiches gardées
+    par l'auteur n'entrent pas dans ce tirage : les garder ne change pas le figurant.
     """
     character_catalog = None
     if context_builder is not None:
@@ -87,8 +88,9 @@ def resolve_and_enrich_graph_context(
         npc_speaker_id=npc_speaker_id,
         context_selections=context_selections,
     )
+    drawn_from = {key: value for key, value in context_selections.items() if key != "gdd_search"}
     scene_key = json.dumps(
-        [context_selections, dramatis.npc_speaker_id, dramatis.player_character_id],
+        [drawn_from, dramatis.npc_speaker_id, dramatis.player_character_id],
         sort_keys=True,
         ensure_ascii=False,
         default=str,

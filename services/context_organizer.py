@@ -69,6 +69,7 @@ class ContextOrganizer:
             "sections.re_sume__de_la_fiche",           # shard Notion
             "Registre de langage du personnage",       # ancien format export
             "sections.registre_de_langage_du_personnage",  # shard Notion
+            "sections.registre_de_langage",            # shard Notion (autre nom)
             "Expressions courantes",                   # ancien format export
             "sections.expressions_courantes",          # shard Notion
             "sections.voix_et_pre_sence",              # shard Notion (voix principale)
