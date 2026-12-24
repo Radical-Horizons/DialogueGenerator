@@ -114,8 +114,6 @@ export interface PresetSelectorProps {
    * suppression, Suggestions et Essai A/B, sans rien appliquer ni capturer la page Générer.
    */
   mode?: 'apply' | 'manage';
-  /** Mode gestion : un arbre de l'essai A/B vient d'être chargé dans le graphe. */
-  onAbGraphOpened?: () => void;
 }
 
 export const PresetSelector: React.FC<PresetSelectorProps> = ({
@@ -126,7 +124,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
   getCurrentConfiguration,
   saveStatus,
   mode = 'apply',
-  onAbGraphOpened,
 }) => {
   const manage = mode === 'manage';
   const isNarrow = useTemplatesNarrow();
@@ -528,7 +525,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         templates={templates}
         prebuiltTemplates={prebuiltTemplates}
         initialBId={abSeedBId}
-        onGraphOpened={onAbGraphOpened}
       />
 
       <section

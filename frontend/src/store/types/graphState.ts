@@ -51,7 +51,10 @@ export type VersionOrigin = 'lot' | 'rename' | 'restore'
 /** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / test / end). */
 export type NodeType = 'dialogue' | 'test' | 'end'
 
-/** Champs d'une réponse qu'écrit le popover « Mécaniques de la réponse » (story 20.9 lot A). */
+/**
+ * Champs d'une réponse qu'écrit le popover « Mécaniques de la réponse » (story 20.9 lot A).
+ * `condition` : ancien champ libre, que le popover ne sait que retirer.
+ */
 export type ChoiceMechanicsField =
   | 'test'
   | 'traitRequirements'
@@ -59,6 +62,7 @@ export type ChoiceMechanicsField =
   | 'influenceDelta'
   | 'visibilityConditions'
   | 'choiceEffects'
+  | 'condition'
 
 /** Champs d'une réplique qu'écrit le popover « Mécaniques de la réplique » (story 20.9 lot B). */
 /** `test` : test porté par la réplique elle-même (ancien format), écrit par le renommage (20.19 lot B). */

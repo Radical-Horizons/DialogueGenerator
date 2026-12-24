@@ -605,6 +605,7 @@ function normalizeMechanicValue(field: ChoiceMechanicsField, value: unknown): un
       const rounded = Math.round(number)
       return rounded === 0 ? undefined : rounded
     }
+    case 'condition':
     case 'test':
       return typeof value === 'string' && value.trim() !== '' ? value : undefined
     case 'visibilityConditions': {

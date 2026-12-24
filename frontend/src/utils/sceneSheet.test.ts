@@ -312,7 +312,7 @@ describe('composeSceneInstructions', () => {
   })
 })
 
-describe('newLinkedEntries — « Reprendre les fiches cochées »', () => {
+describe('newLinkedEntries — fiches d’un template', () => {
   it('copie avec le mode, sans doublon ni recopie du PNJ, du PJ et du lieu', () => {
     const current = sheet({
       npcs: [ref(STRAIGHT)],
@@ -465,6 +465,12 @@ describe('mentions du brief', () => {
     expect(addMentionedEntry(base, 'characters', 'Uresaïr', null)).toBe(base)
     expect(addMentionedEntry(base, 'locations', 'La Forge', null)).toBe(base)
     expect(addMentionedEntry(base, 'items', 'Anneau', null)).toBe(base)
+    // Catégorie narrative : la fiche part telle quelle, sans mode.
+    expect(addMentionedEntry(base, 'chapters', 'Le seuil', null).linkedEntries).toContainEqual({
+      category: 'chapters',
+      name: 'Le seuil',
+      entryId: null,
+    })
     expect(addMentionedEntry(base, 'species', 'Moribandons', 'page-m').linkedEntries).toContainEqual(
       { category: 'species', name: 'Moribandons', mode: 'full', entryId: 'page-m' },
     )

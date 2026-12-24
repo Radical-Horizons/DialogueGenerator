@@ -14,6 +14,7 @@ import { documentToGraph } from '../../../utils/documentToGraph'
 import { normalizeTestBars } from '../../../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 import { mechanicChipItems, type TextCardChoice } from '../../../utils/textCardLayout'
+import { toastManager } from '../../shared/Toast'
 import { MechanicChips } from './MechanicChips'
 import { rowOfAnchor } from './mechanicChipsModel'
 import { skillCheckCatalogResource } from '../../../hooks/useSkillCheckCatalog'
@@ -59,6 +60,7 @@ function load() {
           { choiceId: 'c2', text: '', respectDelta: 1 },
           { choiceId: 'c3', text: 'Tenter.', traitRequirements: [{ trait: '', minValue: 1 }] },
           { choiceId: 'c4', text: 'Comprendre.', traitRequirements: [{ trait: 'Empatique', minValue: 5 }] },
+          { choiceId: 'c5', text: 'Insister.', condition: 'FLAG_VU == true' },
         ],
       },
       { id: 'node-a', speaker: 'Grish', line: 'Bien.' },
@@ -241,6 +243,40 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     expect(popover()).not.toBeNull()
     unmount()
     expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
+  })
+
+  it('ancien champ libre `condition` : puce lisible dans toutes les vues, « retirer » dans le popover, annulable', async () => {
+    toastManager.clear()
+    render(<Row choiceKey="c5" num="06" />)
+    const chip = row('c5').getByRole('button', { name: 'Condition (ancien format)' })
+    expect(chip).toHaveAttribute('title', 'Condition (ancien format) : FLAG_VU == true')
+    fireEvent.click(chip)
+    const dialog = popover()!
+    expect(dialog).toHaveTextContent('FLAG_VU == true')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retirer la condition (ancien format)' }))
+    expect(docChoice('c5')).not.toHaveProperty('condition')
+    expect(docChoice('c5').text).toBe('Insister.')
+    expect(row('c5').queryByRole('button', { name: 'Condition (ancien format)' })).toBeNull()
+    expect(popover()).not.toHaveTextContent('ancien format')
+    expect(popover()).toHaveFocus()
+
+    const toast = toastManager.getToasts().at(-1)!
+    expect(toast.message).toBe('Condition (ancien format) retirée')
+    act(() => toast.actions![0].action())
+    expect(docChoice('c5').condition).toBe('FLAG_VU == true')
+  })
+
+  it('réponse sans ancien champ `condition` : ni puce ni rangée', () => {
+    render(<Row choiceKey="c1" num="02" />)
+    fireEvent.click(row('c1').getByTestId('mechanic-add'))
+    expect(popover()).not.toHaveTextContent('ancien format')
+  })
+
+  it('lecture seule : l’ancienne condition se lit, sans popover', () => {
+    render(<Row choiceKey="c5" num="06" readOnly />)
+    expect(row('c5').getByTestId('mechanic-chip')).toHaveTextContent('Condition (ancien format)')
+    expect(row('c5').queryByRole('button')).toBeNull()
   })
 
   it('lecture seule : les puces se lisent, ni « + » ni popover', () => {

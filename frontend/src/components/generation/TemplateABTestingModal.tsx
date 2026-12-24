@@ -1,7 +1,7 @@
 /**
  * Modal plein écran A/B testing de templates (Story 6.7).
- * Invité (story 20.27 lot B) : historique et résultats se lisent ; ni « Lancer », ni
- * « Relancer », ni pouces (écritures refusées par le serveur).
+ * Invité (story 20.27 lot B) : historique, résultats et arbres se lisent ; ni « Lancer », ni
+ * « Relancer », ni pouces, ni « Garder comme scène » (écritures refusées par le serveur).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { theme } from '../../theme'
@@ -40,11 +40,9 @@ import {
   scoreHistorySeries,
   winnerLabel,
 } from '../../utils/abTestCharts'
-import { useGraphStore } from '../../store/graphStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsGuest } from '../../store/authSelectors'
-import { AB_TREE_DOCUMENT_PREFIX } from '../scene/shell/legacyRoutes'
+import { ABTreeReading } from './ABTreeReading'
 
 export interface TemplateABTestingModalProps {
   isOpen: boolean
@@ -52,11 +50,6 @@ export interface TemplateABTestingModalProps {
   templates: Template[]
   prebuiltTemplates: PrebuiltTemplate[]
   initialBId?: string
-  /**
-   * Arbre chargé dans le graphe : l'écran qui ouvre la fenêtre hors du Dashboard (Profils
-   * d'auteur) y navigue. Sur `/`, la section Graphe suffit.
-   */
-  onGraphOpened?: () => void
 }
 
 interface TemplateOption {
@@ -96,7 +89,6 @@ export function TemplateABTestingModal({
   templates,
   prebuiltTemplates,
   initialBId = '',
-  onGraphOpened,
 }: TemplateABTestingModalProps) {
   const readOnly = useAuthStore(selectIsGuest)
   const isNarrow = useTemplatesNarrow()
@@ -236,26 +228,6 @@ export function TemplateABTestingModal({
       setResult(updated)
     } catch {
       toast('Impossible d’enregistrer le pouce', 'error')
-    }
-  }
-
-  const handleOpenGraph = async (generation: ABTestResult['generations'][number]) => {
-    if (!generation.document) {
-      toast('Aucun arbre à ouvrir pour cette génération', 'error')
-      return
-    }
-    try {
-      await useGraphStore
-        .getState()
-        .loadDialogueFromRawJson(
-          JSON.stringify(generation.document),
-          `${AB_TREE_DOCUMENT_PREFIX}${result?.testId ?? 'test'}-${generation.id}`,
-        )
-      useUiLayoutStore.getState().setCenterPanelTab('graph')
-      onClose()
-      onGraphOpened?.()
-    } catch {
-      toast('Impossible d’ouvrir l’arbre dans le graphe', 'error')
     }
   }
 
@@ -614,14 +586,7 @@ export function TemplateABTestingModal({
                         {generation.error ? ` (${generation.error})` : ''}
                       </div>
                       {generation.document ? (
-                        <button
-                          type="button"
-                          data-testid={`ab-test-open-graph-${generation.id}`}
-                          onClick={() => void handleOpenGraph(generation)}
-                          style={{ ...buttonStyle, marginTop: 8 }}
-                        >
-                          Ouvrir dans le graphe
-                        </button>
+                        <ABTreeReading generation={generation} buttonStyle={buttonStyle} />
                       ) : null}
                       {generation.criteria.length > 0 ? (
                         <ul data-testid={`ab-test-criteria-${generation.id}`}>

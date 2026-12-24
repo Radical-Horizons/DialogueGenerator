@@ -6,9 +6,10 @@
  * celles de l'auteur, avec leur raison et ses gestes (`contextFicheRows`), puis celles que le GDD n'a
  * plus et les fiches écartées.
  */
-import { Fragment, useId, useMemo, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useState } from 'react'
 import { useSceneFicheStatus } from '../../../hooks/useSceneFicheStatus'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import { useContextStore } from '../../../store/contextStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../../../store/sceneProfileStore'
@@ -27,10 +28,12 @@ import { pageKey, sceneGddSearch } from '../../../utils/sceneSearch'
 import {
   addMentionedEntry,
   CATEGORIES_WITH_MODE,
+  NARRATIVE_CATEGORIES,
   removeLinkedEntry,
   sceneAuthorProfileId,
   speakerKey,
   type MentionCategory,
+  type NarrativeCategory,
   type SceneSheet,
 } from '../../../utils/sceneSheet'
 import { ChosenFicheReason } from './ChosenFicheReason'
@@ -218,12 +221,15 @@ function ItemRow({
 }
 
 interface AddCandidate {
-  category: MentionCategory
+  category: MentionCategory | NarrativeCategory
   name: string
   entryId: string | null
 }
 
-/** « + Ajouter une fiche @ » : recherche dans les catalogues de la fiche, ajout en complet. */
+/**
+ * « + Ajouter une fiche @ » : recherche dans les catalogues de la fiche, structures, chapitres et
+ * scènes du GDD compris (lus à l'ouverture du champ) ; ajout en complet.
+ */
 function AddFiche({ sheet }: { sheet: SceneSheet }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -233,12 +239,24 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
   const items = useSceneCatalogStore((s) => s.items)
   const species = useSceneCatalogStore((s) => s.species)
   const communities = useSceneCatalogStore((s) => s.communities)
+  const structures = useSceneCatalogStore((s) => s.narrative_structures)
+  const chapters = useSceneCatalogStore((s) => s.chapters)
+  const scenes = useSceneCatalogStore((s) => s.scenes)
+  const gddDataRevision = useContextStore((s) => s.gddDataRevision)
+  useEffect(() => {
+    if (open) void useSceneCatalogStore.getState().loadNarrative(gddDataRevision)
+  }, [open, gddDataRevision])
   const updateScene = useGraphStore((s) => s.updateScene)
 
   const candidates = useMemo((): AddCandidate[] => {
     const wanted = speakerKey(query)
     if (!wanted) return []
-    const catalogs = mentionCatalogs({ characters, places, items, species, communities })
+    const catalogs = {
+      ...mentionCatalogs({ characters, places, items, species, communities }),
+      narrative_structures: structures,
+      chapters,
+      scenes,
+    }
     const held = new Set(
       [
         ...sheet.linkedEntries.map((entry) => `${entry.category}:${speakerKey(entry.name)}`),
@@ -248,7 +266,7 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
       ],
     )
     const found: Array<AddCandidate & { rank: number }> = []
-    for (const category of CATEGORIES_WITH_MODE) {
+    for (const category of [...CATEGORIES_WITH_MODE, ...NARRATIVE_CATEGORIES]) {
       for (const entry of catalogs[category]) {
         const at = speakerKey(entry.name).indexOf(wanted)
         if (at < 0 || held.has(`${category}:${speakerKey(entry.name)}`)) continue
@@ -262,7 +280,7 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
       }
     }
     return found.sort((a, b) => a.rank - b.rank).slice(0, ADD_LIMIT)
-  }, [query, sheet, characters, places, items, species, communities])
+  }, [query, sheet, characters, places, items, species, communities, structures, chapters, scenes])
 
   const add = (candidate: AddCandidate) => {
     updateScene((current) => addMentionedEntry(current, candidate.category, candidate.name, candidate.entryId))

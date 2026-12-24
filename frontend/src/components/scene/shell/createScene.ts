@@ -1,6 +1,7 @@
 /**
- * Création d'une scène (story 20.5, lot C) : document vide enregistré en brouillon sous un
- * id neutre. L'id ne vient jamais du titre et n'est pas réécrit au renommage.
+ * Création d'une scène (story 20.5, lot C) : document vide, ou fourni (arbre d'un essai A/B),
+ * enregistré en brouillon sous un id neutre. L'id ne vient jamais du titre et n'est pas réécrit
+ * au renommage.
  */
 import * as documentsAPI from '../../../api/documents'
 
@@ -29,21 +30,31 @@ export interface CreatedScene {
   title: string
 }
 
+/** Contenu de départ ; absent : une scène vide au titre par défaut. */
+export interface NewSceneSource {
+  document?: Record<string, unknown>
+  title?: string
+}
+
 /**
  * `PUT /documents/{id}` en `createOnly` ; un 409 (id déjà pris) tire un autre id, une
  * seule fois. Toute autre erreur est relancée telle quelle.
  */
-export async function createScene(nextId: () => string = newSceneId): Promise<CreatedScene> {
+export async function createScene({
+  document,
+  title = NEW_SCENE_TITLE,
+  nextId = newSceneId,
+}: NewSceneSource & { nextId?: () => string } = {}): Promise<CreatedScene> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const documentId = nextId()
     try {
       await documentsAPI.putDocument(documentId, {
-        document: { schemaVersion: '1.2.0', title: NEW_SCENE_TITLE, nodes: [] },
+        document: { schemaVersion: '1.2.0', nodes: [], ...document, title },
         revision: 1,
         validationMode: 'draft',
         createOnly: true,
       })
-      return { documentId, title: NEW_SCENE_TITLE }
+      return { documentId, title }
     } catch (error) {
       if (!isConflict(error)) throw error
     }

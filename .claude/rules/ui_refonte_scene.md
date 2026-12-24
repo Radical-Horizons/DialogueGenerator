@@ -79,6 +79,10 @@ Ouvrir les prototypes : configuration `design-refonte-scene` de `.claude/launch.
   ce qui est un exemple est dit en pied de board.
 - **Le modèle de dialogue est un arbre exponentiel** (réponses uniques, test = 4 issues, pas de « continuer ») ; ne
   jamais généraliser à partir de `voknir_latelier_du_cartographe.json`, import Notion hors modèle.
+- **Un arbre qui n'est pas une scène ne passe pas par le store du graphe** : celui d'un essai A/B se lit dans sa
+  fenêtre (`ABTreeReading`, chemin en état local) et ne devient éditable que par « Garder comme scène »
+  (`createScene({ document, title })`). Les fiches d'une scène viennent de sa fiche seule, jamais de
+  `contextStore.selections` : la palette ouvre `/fiches`, l'aperçu des Réglages lit `openSceneContext`.
 
 ## Pièges des prototypes `.dc.html` (runtime `support.js`)
 

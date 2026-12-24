@@ -10,6 +10,7 @@ import { createRef } from 'react'
 import * as contextAPI from '../../../api/context'
 import { previewPrompt } from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
+import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
@@ -141,6 +142,7 @@ describe('SceneContextSearch (story 15.4)', () => {
     vi.mocked(contextAPI.cancelSelectContext).mockResolvedValue(undefined)
     vi.mocked(contextAPI.chosenFichesStatus).mockResolvedValue({ missing: {}, sections_gone: {} })
     useSceneFicheStatusStore.setState({ statuses: {} })
+    useContextConfigStore.setState({ loadDefaultConfig: vi.fn().mockResolvedValue(undefined) })
     vi.mocked(contextAPI.getSuggestions).mockResolvedValue({ suggestions: [] })
     vi.mocked(previewPrompt).mockResolvedValue(PREVIEW)
     useSceneSearchStore.setState({ runs: {}, failures: {}, received: {}, maxCostEur: null })

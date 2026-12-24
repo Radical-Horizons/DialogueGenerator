@@ -195,12 +195,15 @@ même titre que le brief en cours de frappe. Seuls les profils **nommés** sont 
 - **Templates** : `PresetSelector mode="manage"` — filtres, statut, suppression confirmée,
   Suggestions (lecture, sans « Charger »), A/B, édition ; ni application, ni création (un template
   naît de la fiche de scène), ni « Remplacer par la config actuelle ».
+- **Essai A/B** : chaque arbre se lit dans la fenêtre (« Lire l'arbre » : un chemin, un clic sur une
+  réponse le suit) ; « Garder comme scène » en crée une vraie scène, titrée du nom du template, et
+  l'ouvre. Rien n'est chargé dans le graphe ouvert.
 - **Éditeur de template** (`TemplateEditorModal`, aussi sur la page Générer) : il s'enregistre
   seul — nom, description, catégorie, icône et instructions à 800 ms et au blur ; configuration,
   règles et Restaurer au changement. Plus de bouton Enregistrer ni Annuler : « Fermer » envoie ce
   qui reste. État mono dans la fenêtre (« ENREGISTRÉ · HH:MM »).
-- **Invité** : listes et textes lisibles, aucun champ ni bouton d'écriture, pas de « Lancer » A/B ;
-  barre d'état « LECTURE SEULE · INVITÉ ».
+- **Invité** : listes et textes lisibles, aucun champ ni bouton d'écriture, ni « Lancer » ni
+  « Garder comme scène » dans l'essai A/B ; barre d'état « LECTURE SEULE · INVITÉ ».
 
 ### Migration depuis le navigateur
 

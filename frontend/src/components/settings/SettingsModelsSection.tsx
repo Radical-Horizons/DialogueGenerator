@@ -6,7 +6,11 @@
 import { useCallback, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useContextConfigStore } from '../../store/contextConfigStore'
-import { useContextStore } from '../../store/contextStore'
+import { useGraphStore } from '../../store/graphStore'
+import { openSceneContext } from '../../store/slices/sceneSlice'
+import { openDialogueId, openDialogueRef } from '../../store/utils/dialogueOrigin'
+import { getErrorMessage } from '../../types/errors'
+import { CATEGORIES_WITH_MODE, NARRATIVE_CATEGORIES } from '../../utils/sceneSheet'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { ModelSelector } from '../generation/ModelSelector'
 import { PromptsTab } from '../generation/PromptsTab'
@@ -23,6 +27,7 @@ import {
   redesignMonoLabelStyle,
   redesignRadius,
   redesignSpacing,
+  redesignState,
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
@@ -88,6 +93,17 @@ export function SettingsModelsSection({
   )
 }
 
+/** Fiches PNJ, PJ, lieu et liées de la scène ouverte, sans leur mode : la route ne le reçoit pas. */
+function openSceneElements(): Record<string, string[]> {
+  const { contextSelections: selections } = openSceneContext(useGraphStore.getState())
+  const elements: Record<string, string[]> = {}
+  for (const category of CATEGORIES_WITH_MODE) {
+    elements[category] = [...new Set([...selections[`${category}_full`], ...selections[`${category}_excerpt`]])]
+  }
+  for (const category of NARRATIVE_CATEGORIES) elements[category] = selections[category] ?? []
+  return elements
+}
+
 /** Mode d'organisation (persisté par `contextConfigStore`) et prévisualisation du contexte. */
 function PromptOrganization() {
   const organization = useContextConfigStore((s) => s.organization)
@@ -96,27 +112,19 @@ function PromptOrganization() {
   const [previewText, setPreviewText] = useState('')
   const [previewTokens, setPreviewTokens] = useState(0)
   const [isLoadingPreview, setIsLoadingPreview] = useState(false)
+  const [previewError, setPreviewError] = useState<string | null>(null)
+  // Le graphe quitté reste en mémoire : « scène ouverte » est la dernière qu'il a chargée.
+  const sceneName = useGraphStore((s) => (openDialogueId(s) ? openDialogueRef(s).label : null))
 
   const handlePreview = useCallback(async () => {
     setIsLoadingPreview(true)
+    setPreviewError(null)
     try {
-      const { selections } = useContextStore.getState()
-      const both = (full: unknown, excerpt: unknown): string[] => [
-        ...(Array.isArray(full) ? full : []),
-        ...(Array.isArray(excerpt) ? excerpt : []),
-      ]
-      const selectedElements: Record<string, string[]> = {
-        characters: both(selections.characters_full, selections.characters_excerpt),
-        locations: both(selections.locations_full, selections.locations_excerpt),
-        items: both(selections.items_full, selections.items_excerpt),
-        species: both(selections.species_full, selections.species_excerpt),
-        communities: both(selections.communities_full, selections.communities_excerpt),
-      }
-      const response = await getPreview(selectedElements, '', 70000)
+      const response = await getPreview(openSceneElements(), '', 70000)
       setPreviewText(response.preview)
       setPreviewTokens(response.tokens)
     } catch (err) {
-      console.error('Erreur lors de la prévisualisation:', err)
+      setPreviewError(`Prévisualisation impossible : ${getErrorMessage(err)}`)
     } finally {
       setIsLoadingPreview(false)
     }
@@ -163,11 +171,11 @@ function PromptOrganization() {
         <button
           type="button"
           onClick={() => void handlePreview()}
-          disabled={isLoadingPreview}
+          disabled={isLoadingPreview || sceneName === null}
           style={{
             ...settingsOutlineButton,
-            cursor: isLoadingPreview ? 'not-allowed' : 'pointer',
-            opacity: isLoadingPreview ? 0.6 : 1,
+            cursor: isLoadingPreview || sceneName === null ? 'not-allowed' : 'pointer',
+            opacity: isLoadingPreview || sceneName === null ? 0.6 : 1,
           }}
         >
           {isLoadingPreview ? 'Chargement…' : 'Prévisualiser le contexte'}
@@ -186,6 +194,17 @@ function PromptOrganization() {
           position="right"
         />
       </div>
+
+      <p style={{ margin: `0 0 ${redesignSpacing.md}px`, fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
+        {sceneName === null
+          ? 'Aucune scène ouverte : ouvrez une scène, puis revenez ici pour prévisualiser son contexte.'
+          : `Fiches de « ${sceneName} » : PNJ, PJ, lieu et fiches liées. Le prompt exact se lit dans le tiroir Contexte de la scène.`}
+      </p>
+      {previewError && (
+        <p role="alert" style={{ margin: `0 0 ${redesignSpacing.md}px`, fontSize: '13px', color: redesignState.error }}>
+          {previewError}
+        </p>
+      )}
 
       {previewText && (
         <div>

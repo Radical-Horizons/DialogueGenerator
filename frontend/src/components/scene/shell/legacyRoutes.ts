@@ -7,19 +7,6 @@
  */
 import { SCENE_PATH, buildSceneHref, type SceneView } from './sceneRoute'
 
-/**
- * Arbre d'un essai A/B (Profils › Templates) : chargé depuis son JSON sous l'id
- * `ab-<essai>-<génération>`, ce n'est pas une scène. `/?section=graph&ab=1` le garde dans la
- * section Graphe de `/` tant qu'il est le document chargé, réglage « Ancien éditeur » masqué
- * compris (story 20.15).
- */
-export const AB_TREE_DOCUMENT_PREFIX = 'ab-'
-export const AB_TREE_URL_PARAM = 'ab'
-
-export function isAbTreeDocument(id: string | null | undefined): boolean {
-  return Boolean(id?.startsWith(AB_TREE_DOCUMENT_PREFIX))
-}
-
 export type LegacySceneTarget = { kind: 'view'; view: SceneView } | { kind: 'home' }
 
 export interface LegacyRoute {
