@@ -542,6 +542,10 @@ class GddNotionSyncService:
                 request_id=request_id,
             )
 
+        if state.mirror_ok:
+            # Dernier moment où l'annulation laisse le GDD servi intact : la promotion va au bout.
+            await self.progress.cooperative_point()
+
         self.progress.update(
             phase="finalizing",
             message="Finalisation (cache GDD, manifeste)…",

@@ -69,7 +69,7 @@ Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lign
 - `resume=true` (avec `full=true`) : reprend une sync complète interrompue (checkpoint + staging valides, empreinte des sources inchangée).
 - `fresh=true` (avec `full=true`) : abandon checkpoint + staging référencé, nouveau run complet.
 - `DELETE /full-sync-checkpoint` : abandon sans lancer de sync (efface aussi `.staging/`).
-- **Pause / annulation** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel`.
+- **Pause / annulation** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel`. L'annulation prend effet dès la fin de la lecture en cours, et aussitôt pendant une pause : aucune fiche de plus n'est lue, et la base en cours n'est pas écrite. Seule la promotion du miroir, une fois commencée, va au bout.
 
 État du checkpoint : **GET** `/full-sync-checkpoint`. Progression live : **GET** `/sync-progress`.
 

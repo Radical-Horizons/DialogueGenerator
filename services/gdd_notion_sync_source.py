@@ -210,6 +210,9 @@ async def sync_one_source(
             state.pages_processed_count += 1
             progress.update(pages_processed=state.pages_processed_count)
 
+    # Pause ou annulation demandée pendant la lecture de la dernière fiche : rien n'est écrit.
+    await progress.cooperative_point()
+
     def _run() -> None:
         """Écriture disque + historique entité, déportées (I/O bloquant, aucun ``await``)."""
         if not written_page_records:
