@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional, Dict, Any, List, Union
 import logging
 
+from constants import is_production_environment
 from services.atomic_io import write_text_atomic
 
 logger = logging.getLogger(__name__)
@@ -402,7 +403,7 @@ class ConfigurationService:
         configured = os.getenv("SCENE_BACKUP_DIR", "").strip()
         if configured:
             return Path(configured).expanduser()
-        if os.getenv("ENVIRONMENT", "development").strip().lower() == "production":
+        if is_production_environment():
             return Path.home() / "DialogueGenerator-sauvegardes"
         return DIALOGUE_GENERATOR_DIR / "data" / "scene_backups"
 
