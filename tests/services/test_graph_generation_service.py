@@ -3,6 +3,7 @@ import pytest
 from unittest.mock import Mock, AsyncMock, MagicMock
 from typing import Dict, Any, List
 
+from core.llm.errors import LLMProviderError
 from services.graph_generation_service import GraphGenerationService
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
@@ -331,7 +332,7 @@ async def test_generate_nodes_for_all_choices_partial_failure(
     def generate_side_effect(*args, **kwargs):
         generate_side_effect.call_count += 1
         if generate_side_effect.call_count == 2:
-            raise Exception("LLM error")
+            raise LLMProviderError(503, provider_detail="req_123")
         return mock_ok[0] if generate_side_effect.call_count == 1 else mock_ok[1]
 
     generate_side_effect.call_count = 0
@@ -357,7 +358,7 @@ async def test_generate_nodes_for_all_choices_partial_failure(
     assert len(result["failed_choices"]) == 1
     assert "error" in result["failed_choices"][0]
     assert "choice_index" in result["failed_choices"][0]
-    assert "LLM error" in result["failed_choices"][0]["error"]
+    assert result["failed_choices"][0]["error"] == str(LLMProviderError(503))
 
 
 @pytest.mark.asyncio

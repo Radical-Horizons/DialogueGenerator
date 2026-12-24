@@ -17,6 +17,7 @@ from services.generation_intention import generation_response_model, record_node
 from services.generation_stream import (
     GenerationStreamSink,
     current_generation_sink,
+    describe_generation_error,
     is_simulated_client,
 )
 from services.graph_choice_slots import TEST_OUTCOMES
@@ -25,6 +26,7 @@ from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.document_choice_id_service import stable_choice_id
 from services.generated_markup_cleanup import tidy_choice_action_markup
 from services.unity_export_normalizer import normalize_unity_export_document
+from services.unity_node_validation_service import validate_enriched_node
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,17 @@ def resolve_generated_display_name(
         if first_line:
             return first_line
     return start_id
+
+
+def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:
+    """Phrase pour l'auteur : les issues non écrites et la raison de la première.
+
+    Args:
+        failed_outcomes: ``failed_outcomes`` de ``generate_nodes_for_choice_with_test``, non vide.
+    """
+    subject = "Issue non écrite" if len(failed_outcomes) == 1 else "Issues non écrites"
+    labels = ", ".join(failed["label"] for failed in failed_outcomes)
+    return f"{subject} : {labels}. {failed_outcomes[0]['error']}"
 
 
 class UnityDialogueGenerationService:
@@ -333,9 +346,13 @@ class UnityDialogueGenerationService:
 
         Returns:
             Dictionnaire contenant:
-            - "nodes": Un nœud enrichi par issue demandée, dans l'ordre critical-failure,
+            - "nodes": Un nœud enrichi par issue écrite, dans l'ordre critical-failure,
               failure, success, critical-success
             - "connections": Liste avec une connexion contenant les champs test*Node écrits
+            - "failed_outcomes": Issues en échec (``outcome``, ``label``, ``error`` lisible)
+
+        Raises:
+            Exception: Aucune issue n'a pu être écrite (erreur de la première).
         """
         if not choice_content.test:
             raise ValueError("Le choix doit avoir un attribut test pour générer 4 nœuds")
@@ -424,20 +441,46 @@ Instructions pour la suite:
                 start_id=node_id,
                 display_name_override=result_context["label"],
             )
-            produced_ids = [node["id"] for node in enriched or []]
+            for node in enriched:
+                validate_enriched_node(
+                    node,
+                    max_choices=max_choices,
+                    choices_mode="free" if max_choices is None else "capped",
+                )
+            produced_ids = [node["id"] for node in enriched]
             link_nodes_to_calls(produced_ids, llm_calls)
             record_node_intention(produced_ids, response)
-            return node_id, enriched or []
+            return node_id, enriched
 
+        # Une issue en échec ne perd pas les autres : elles sont déjà payées.
         results = await asyncio.gather(
             *[generate_one(rc) for rc in result_contexts],
-            return_exceptions=False,
+            return_exceptions=True,
         )
-        generated_nodes = []
-        node_ids = {}
-        for result_context, (node_id, enriched) in zip(result_contexts, results):
-            node_ids[result_context["name"]] = node_id
-            generated_nodes.extend(enriched)
+        generated_nodes: List[Dict[str, Any]] = []
+        node_ids: Dict[str, str] = {}
+        errors: List[Exception] = []
+        failed_outcomes: List[Dict[str, str]] = []
+        for result_context, result in zip(result_contexts, results):
+            if isinstance(result, Exception):
+                logger.error("Issue %s en échec: %s", result_context["name"], result, exc_info=result)
+                errors.append(result)
+                failed_outcomes.append(
+                    {
+                        "outcome": result_context["name"],
+                        "label": result_context["label"],
+                        "error": describe_generation_error(result)[0],
+                    }
+                )
+            elif isinstance(result, BaseException):
+                # Annulation : ``gather`` la rend comme un résultat.
+                raise result
+            else:
+                node_id, enriched = result
+                node_ids[result_context["name"]] = node_id
+                generated_nodes.extend(enriched)
+        if errors and not generated_nodes:
+            raise errors[0]
 
         # Créer la connexion avec les seules issues écrites
         connection = {"from": parent_node_id, "choice_index": choice_index}
@@ -448,7 +491,8 @@ Instructions pour la suite:
         logger.info(f"Génération terminée: {len(generated_nodes)} nœud(s) pour choix avec test")
         return {
             "nodes": generated_nodes,
-            "connections": [connection]
+            "connections": [connection],
+            "failed_outcomes": failed_outcomes,
         }
     
     def enrich_with_ids(

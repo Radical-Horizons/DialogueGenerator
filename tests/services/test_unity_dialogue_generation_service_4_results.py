@@ -1,7 +1,11 @@
 """Tests pour UnityDialogueGenerationService avec 4 résultats de test."""
+import asyncio
+from typing import Any, Dict, List
+
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 
+from core.llm.errors import LLMProviderError
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueGenerationResponse,
@@ -169,3 +173,76 @@ async def test_enrich_with_ids_choice_with_test_sets_4_connections(unity_service
     assert choice["testFailureNode"] == test_node_ids["failure"]
     assert choice["testSuccessNode"] == test_node_ids["success"]
     assert choice["testCriticalSuccessNode"] == test_node_ids["critical-success"]
+
+
+def _outcome(line: str, choices: int = 0) -> List[UnityDialogueGenerationResponse]:
+    """Réponse du modèle pour une issue."""
+    return [
+        UnityDialogueGenerationResponse(
+            title="Suite",
+            node=UnityDialogueNodeContent(
+                speaker="PNJ",
+                line=line,
+                choices=[UnityDialogueChoiceContent(text=f"Réponse {i}") for i in range(choices)] or None,
+            ),
+        )
+    ]
+
+
+async def _four_outcomes(service: UnityDialogueGenerationService, *replies: Any) -> Dict[str, Any]:
+    """Écrit les quatre issues d'un choix testé, une réponse du modèle par issue, dans l'ordre."""
+    client = MagicMock()
+    client.generate_variants = AsyncMock(side_effect=list(replies))
+    return await service.generate_nodes_for_choice_with_test(
+        llm_client=client,
+        choice_content=UnityDialogueChoiceContent(text="Tenter", test="Raison+Diplomatie:8"),
+        parent_node_id="P",
+        choice_index=0,
+        instructions="Continue",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        (LLMProviderError(503, provider_detail="req_1"), str(LLMProviderError(503))),
+        (["Erreur: Réponse tronquée"], "Réponse tronquée"),
+        (_outcome("Une seule réponse", choices=1), "seulement 1 choix"),
+    ],
+    ids=["fournisseur", "tronquée", "hors règle"],
+)
+async def test_one_failed_outcome_keeps_the_three_others(
+    unity_service: UnityDialogueGenerationService, reply: Any, reason: str
+) -> None:
+    """Trois issues payées ne se perdent pas parce que la quatrième échoue."""
+    result = await _four_outcomes(unity_service, _outcome("CF"), reply, _outcome("S"), _outcome("CS"))
+
+    assert [node["line"] for node in result["nodes"]] == ["CF", "S", "CS"]
+    (connection,) = result["connections"]
+    assert "testFailureNode" not in connection
+    assert connection["testSuccessNode"] == result["nodes"][1]["id"]
+    (failed,) = result["failed_outcomes"]
+    assert (failed["outcome"], failed["label"]) == ("failure", "Échec")
+    assert reason in failed["error"]
+
+
+@pytest.mark.asyncio
+async def test_four_failed_outcomes_raise_the_provider_error(
+    unity_service: UnityDialogueGenerationService,
+) -> None:
+    """Rien d'écrit : l'erreur du fournisseur remonte telle quelle."""
+    with pytest.raises(LLMProviderError) as caught:
+        await _four_outcomes(unity_service, *[LLMProviderError(429)] * 4)
+    assert caught.value.status == 429
+
+
+@pytest.mark.asyncio
+async def test_cancelled_outcome_is_not_a_failed_outcome(
+    unity_service: UnityDialogueGenerationService,
+) -> None:
+    """Une annulation arrête la génération, elle ne devient pas une issue en échec."""
+    with pytest.raises(asyncio.CancelledError):
+        await _four_outcomes(
+            unity_service, _outcome("CF"), asyncio.CancelledError(), _outcome("S"), _outcome("CS")
+        )
