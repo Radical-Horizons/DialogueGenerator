@@ -3,12 +3,7 @@
  */
 import apiClient from './client'
 import { deleteDocument } from './documents'
-import type {
-  UnityDialogueListResponse,
-  UnityDialogueReadResponse,
-  UnityDialoguePreviewRequest,
-  UnityDialoguePreviewResponse,
-} from '../types/api'
+import type { UnityDialogueListResponse, UnityDialogueReadResponse } from '../types/api'
 import type { UnitySchemaReferenceResponse } from '../types/graph'
 
 /**
@@ -54,19 +49,6 @@ export async function getUnityDialogue(filename: string): Promise<UnityDialogueR
  */
 export async function deleteUnityDialogue(filename: string): Promise<void> {
   await deleteDocument(filename.replace(/\.json$/i, ''))
-}
-
-/**
- * Génère un résumé texte injectable LLM à partir d'un dialogue Unity JSON.
- */
-export async function previewUnityDialogue(
-  request: UnityDialoguePreviewRequest
-): Promise<UnityDialoguePreviewResponse> {
-  const response = await apiClient.post<UnityDialoguePreviewResponse>(
-    '/api/v1/unity-dialogues/preview',
-    request
-  )
-  return response.data
 }
 
 /**
