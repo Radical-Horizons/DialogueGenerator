@@ -20,6 +20,8 @@ const ACTION_OPTIONS = [
   '',
   'user.created',
   'user.role_status.updated',
+  'user.password.changed',
+  'user.tokens.revoked',
   'dialogue.saved',
   'dialogue.deleted',
   'dialogue.share.granted',

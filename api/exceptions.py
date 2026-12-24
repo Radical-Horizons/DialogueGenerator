@@ -1,7 +1,10 @@
 """Exceptions personnalisées pour l'API REST."""
+import asyncio
+import json
 import logging
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 
 from constants import is_production_environment
 
@@ -20,6 +23,20 @@ def public_error_message(exc: Exception) -> str:
     if isinstance(exc, APIException) and exc.code != "INTERNAL_ERROR":
         return str(exc.detail)
     return INTERNAL_ERROR_MESSAGE if is_production_environment() else str(exc)
+
+
+def generation_error_message(exc: Exception) -> str:
+    """Motif d'un échec de génération montrable à l'auteur.
+
+    Nos services lèvent des ``ValueError`` dont le texte s'adresse à lui. Celles du décodage et de
+    Pydantic héritent du même type mais citent des données internes : elles restent au journal.
+    """
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return "Le modèle n'a pas répondu à temps."
+    technical = (UnicodeError, json.JSONDecodeError, ValidationError)
+    if isinstance(exc, ValueError) and not isinstance(exc, technical) and str(exc):
+        return str(exc)
+    return public_error_message(exc)
 
 
 class APIException(HTTPException):

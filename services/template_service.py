@@ -278,9 +278,8 @@ class TemplateService:
                 return
         stamp = now.strftime(_VERSION_STAMP_FORMAT)
         path = versions_dir / f"{stamp}.json"
-        path.write_text(
-            json.dumps(template.model_dump(mode="json"), ensure_ascii=False, indent=2),
-            encoding="utf-8",
+        write_text_atomic(
+            path, json.dumps(template.model_dump(mode="json"), ensure_ascii=False, indent=2)
         )
         existing = sorted(
             [p for p in versions_dir.glob("*.json") if _VERSION_ID_RE.match(p.stem)]

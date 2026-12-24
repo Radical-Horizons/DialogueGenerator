@@ -30,6 +30,11 @@ export async function loginAsGuest(): Promise<TokenResponse> {
 /**
  * Déconnexion utilisateur.
  */
+/** Ferme toutes les sessions du compte, celle-ci comprise. */
+export async function logoutEverywhere(): Promise<void> {
+  await apiClient.post('/api/v1/auth/logout-everywhere')
+}
+
 export async function logout(): Promise<void> {
   await apiClient.post('/api/v1/auth/logout')
   localStorage.removeItem('access_token')
