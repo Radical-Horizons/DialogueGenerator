@@ -11,12 +11,32 @@ import xml.etree.ElementTree as ET
 from utils.xml_utils import escape_xml_text
 from services.dialogue_dramatic_progression import DIALOGUE_ORALITY_PROMPT_LINES
 from services.prompt_xml_parsers import build_narrative_guides_xml, build_vocabulary_xml
-from services.context_budget_allocator import allocate_context_budget
+from services.context_budget_allocator import BudgetAllocation, allocate_context_budget_with_cuts
 from services.context_truncator import ContextTruncator, cap_context_text_to_budget, get_shared_truncator
 from services.context_serializer.text_serializer import TextSerializer
 
 # Réserve tokens pour l’enveloppe XML plate (<context><gdd_context>) quand le XML hiérarchique dépasse le budget.
 _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE = 96
+
+
+def fit_context_to_budget(
+    structured_context: Any,
+    max_tokens: int,
+    *,
+    npc_speaker_id: Optional[str],
+    player_character_id: Optional[str],
+) -> BudgetAllocation:
+    """Fait tenir le contexte dans le budget du prompt : PNJ qui parle, PJ et lieux d'abord.
+
+    La cible est nette de l'enveloppe : la forme plate ne doit plus rien couper ensuite.
+    """
+    return allocate_context_budget_with_cuts(
+        structured_context,
+        max(1, max_tokens - _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE),
+        priority_names=(npc_speaker_id, player_character_id),
+        count_tokens=get_shared_truncator().count_tokens,
+    )
+
 
 # Les fiches listent des « expressions courantes » ; sans cette ligne collée à la fiche, le
 # modèle en place une par réplique (vécu sur Voknir le 2026-11-19 : la même maxime dans deux
@@ -415,13 +435,12 @@ class PromptBuilder:
                 max_tok = input.max_context_tokens
                 structured_context = input.structured_context
                 if max_tok is not None and max_tok > 0:
-                    # Cible nette de l'enveloppe : la forme plate ne doit plus rien couper ensuite.
-                    structured_context = allocate_context_budget(
+                    structured_context = fit_context_to_budget(
                         structured_context,
-                        max(1, max_tok - _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE),
-                        priority_names=(input.npc_speaker_id, input.player_character_id),
-                        count_tokens=get_shared_truncator().count_tokens,
-                    )
+                        max_tok,
+                        npc_speaker_id=input.npc_speaker_id,
+                        player_character_id=input.player_character_id,
+                    ).context
                 context_root = cb._context_serializer.serialize_to_xml(structured_context)
 
                 if context_root is None:

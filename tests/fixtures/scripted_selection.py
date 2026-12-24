@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import DummyLLMClient
@@ -78,9 +78,12 @@ class ScriptedClient(DummyLLMClient):
         return [json.loads(i["output"]) for i in items if i.get("type") == "function_call_output"]
 
 
-def build_selection_gdd(root: Path) -> Tuple[ContextBuilder, GddSystemPagesReader]:
+def build_selection_gdd(
+    root: Path, more: Optional[Mapping[str, Sequence[Dict[str, Any]]]] = None
+) -> Tuple[ContextBuilder, GddSystemPagesReader]:
     """Écrit le mini-GDD, plus deux homonymes et un système résumé, et le charge.
 
+    ``more`` : fiches de plus, par dossier de catégorie.
     Le cache disque du GDD doit être coupé (``GDD_DISK_CACHE=false``).
     """
     categories = write_mini_gdd(root)
@@ -99,7 +102,7 @@ def build_selection_gdd(root: Path) -> Tuple[ContextBuilder, GddSystemPagesReade
             }),
         ],
     }
-    for folder, records in extra.items():
+    for folder, records in [*extra.items(), *(more or {}).items()]:
         for record in records:
             path = categories / folder / f"{record['notion_page_id']}.json"
             path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")

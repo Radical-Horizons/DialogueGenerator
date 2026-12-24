@@ -23,6 +23,9 @@ from api.dependencies import (
     require_non_guest,
 )
 from api.routers.auth import get_current_user
+from api.schemas.dialogue import ContextSelection
+from services.context_budget_allocator import BudgetAllocation
+from services.scene_search_context import merge_scene_search
 from services.graph_prompt_preview import PreviewInput, split_prompt_sections
 from api.routers.graph_router_helpers import resolve_and_enrich_graph_context
 from core.prompt.prompt_engine import BuiltPrompt
@@ -91,6 +94,8 @@ class GraphEstimatePrompt:
     enriched_selections: Optional[dict] = None
     structured_context: Any = None
     path_steps: tuple = ()
+    budget_cuts: Optional[BudgetAllocation] = None
+    """Fiches coupées par le budget ; calculé seulement si la scène porte une recherche."""
 
 
 def build_graph_prompt_for_estimate(
@@ -181,6 +186,7 @@ def build_graph_prompt_for_estimate(
             enriched_selections=enriched,
             structured_context=prompt_context.structured_context,
             path_steps=path_steps,
+            budget_cuts=prompt_context.budget_cuts() if enriched.get("gdd_search") else None,
         )
 
     context_blob = json.dumps(context_selections, ensure_ascii=False) if context_selections else ""
@@ -489,6 +495,8 @@ def _preview_from_request(
     built = prompt.built
     if built is None or prompt.dramatis is None:
         raise ValueError("Aperçu indisponible : contexte de génération non résolu")
+    enriched = prompt.enriched_selections or {}
+    cuts = prompt.budget_cuts
     sections = split_prompt_sections(
         PreviewInput(
             raw_prompt=built.raw_prompt,
@@ -496,10 +504,15 @@ def _preview_from_request(
             model_id=model_id,
             user_instructions=request_data.user_instructions,
             request_selections=request_data.context_selections or {},
-            enriched_selections=prompt.enriched_selections or {},
+            enriched_selections=enriched,
             dramatis=prompt.dramatis,
             path_steps=prompt.path_steps,
-            structured_context=prompt.structured_context,
+            structured_context=cuts.context if cuts else prompt.structured_context,
+            scene_search=(
+                merge_scene_search(ContextSelection.model_validate(enriched), context_builder)
+                if enriched.get("gdd_search")
+                else None
+            ),
         )
     )
     structured = built.structured_prompt
@@ -529,6 +542,8 @@ def _preview_from_request(
         structured_prompt=(
             structured.model_dump() if hasattr(structured, "model_dump") else None
         ),
+        abridged_fiches=cuts.abridged if cuts else None,
+        removed_fiches=cuts.removed if cuts else None,
     )
 
 

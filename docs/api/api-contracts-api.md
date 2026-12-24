@@ -249,16 +249,31 @@ Build context summary from selected elements.
 ### POST `/context/select-context`
 Choisit les fiches du GDD utiles à une consigne (modèle économique, recherche outillée), puis construit le contexte avec elles. Rien n'est enregistré. Refusé à l'invité. Hors pré-filtre du middleware de coût : le budget est contrôlé dans la route, au prix du modèle économique sur le plafond d'une exploration (150 000 tokens).
 
-**Request Body:** `SelectContextRequest` — `user_instructions` (requis), `hints` (type → noms ou ids imposés), `hints_mode` (nom → `full` ou `excerpt` ; défaut `excerpt`, complété par les sections que le modèle juge utiles), `exclude`, `expansion_radius` (défaut 1), `max_tokens_target` (défaut 15 000), `seed` (noté dans la trace).
+**Request Body:** `SelectContextRequest` — `user_instructions` (requis), `hints` (type → noms ou ids imposés), `hints_mode` (nom → `full` ou `excerpt` ; défaut `excerpt`, complété par les sections que le modèle juge utiles), `exclude`, `expansion_radius` (défaut 1), `max_tokens_target` (défaut 15 000), `seed` (noté dans la trace), `search_id` (1 à 64 caractères, nom donné par le client pour pouvoir arrêter la recherche), `dialogue_id` (scène de la recherche : `403` `dialogue_access_denied` si l'appelant ne peut pas l'éditer).
 
 **Response:** `SelectContextResponse`
-- `selected_elements` : type → fiche → `id`, `mode`, `section_filters`, `justification`. Suffit à refaire le même contexte sans modèle (`render_selected_elements`).
+- `selected_elements` : type → fiche → `id`, `mode`, `section_filters`, `justification`, et pour l'affichage `sections` (`path`, `title`, `added` = hors de l'extrait habituel ; vide si toute la fiche part) et `sections_chosen`. Suffit à refaire le même contexte sans modèle (`render_selected_elements`).
 - `context` : `PromptStructure`, pages système comprises (`flags`, `game_design`, `core_system`, `game_systems`).
 - `trace` : tours, appels d'outils, décisions, `context_tokens` (total de `context`), `over_target_tokens` (dépassement tracé, jamais coupé), `fallback_reason`.
+- `cost_eur` : coût réel de la recherche, appels en échec compris.
 
-Un échec du modèle reste un `200` : contexte des seules fiches imposées (vide sans elles) et `trace.fallback_reason` (`llm_error`, `tool_call_limit`, `token_limit`, `time_limit` après 120 s, `tools_unsupported` sans clé…).
+Un échec du modèle reste un `200` : contexte des seules fiches imposées (vide sans elles) et `trace.fallback_reason` (`llm_error`, `tool_call_limit`, `token_limit`, `time_limit` après 120 s, `tools_unsupported` sans clé, `cancelled` si le client l'a arrêtée…).
 
 **Errors:** `401` sans session ; `403` invité ; `422` consigne absente ou vide, ou fiche à la fois imposée et exclue ; `429 QUOTA_EXCEEDED` ; `500` générique si le rendu échoue.
+
+### GET `/context/select-context/estimate`
+Coût au plus d'une recherche, en euros : `{ "max_cost_eur": 0.039 }`. Aucun appel au modèle. `403` invité.
+
+### POST `/context/select-context/{search_id}/cancel`
+Arrête la recherche de l'appelant qui porte ce nom : plus aucun tour ne part, l'appel en vol se termine et son coût est compté. `204`, même si la recherche est finie, inconnue, ou pas encore commencée (elle s'arrête alors avant son premier tour). `403` invité. Registre en mémoire (un seul worker).
+
+### Recherche jointe à une génération : `context_selections.gdd_search`
+Toute route qui reçoit `context_selections` pour construire un prompt accepte la clé facultative `gdd_search` : `{ "selected_elements": … }`, au format de la réponse de `select-context` (`sections`, `sections_chosen` et `search_trace` inutiles). Le serveur la fusionne avec les fiches de la scène en un seul endroit, `services/scene_search_context.py` :
+- fiche imposée au lancement (`justification.reason = hint_explicit`) et toujours dans la scène : extrait habituel et sections ajoutées par le modèle ; retirée de la scène : elle ne part plus ;
+- fiche choisie par le modèle : envoyée avec ses sections ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
+- flags et règles du jeu : après les fiches ; ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.
+
+Clé absente ou `null` : contexte identique à celui d'avant, à l'octet près. `POST …/graph/prompt-preview` rend alors aussi, et seulement avec une recherche, `items[].chosen` et `items[].fiche_id` (fiches choisies), `abridged_fiches` et `removed_fiches` (fiches coupées par le budget, nommées).
 
 ---
 

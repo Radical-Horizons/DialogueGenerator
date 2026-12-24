@@ -229,12 +229,27 @@
           <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.sec}}">TOKENS</span>
           <span style="flex: 1"></span>
           <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.muted}}">BUDGET</span>
-          <button type="button" class="sel" aria-haspopup="listbox" style="height: 24px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: {{t.input}}; color: {{t.strong}}; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; cursor: pointer">AUTO<span style="color: {{t.muted}}">▾</span></button>
+          <button type="button" class="sel" aria-haspopup="listbox" style="height: 24px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: {{t.input}}; color: {{t.strong}}; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; cursor: pointer">{{budgetLabel}}<span style="color: {{t.muted}}">▾</span></button>
         </div>
         <div role="img" aria-label="Répartition des tokens par section" style="display: flex; gap: 2px; height: 6px; margin: 9px 0 9px">
           <sc-for list="{{sections}}" as="s" hint-placeholder-count="5"><span style="flex: {{s.flex}}; min-width: 3px; border-radius: 2px; background: {{s.color}}"></span></sc-for>
         </div>
-        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: {{t.sec}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.06em">AUTO</span> : tout passe tel quel.</p>
+        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: {{t.sec}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.06em">{{budgetLabel}}</span> : {{budgetText}}</p>
+
+        <section aria-label="Recherche dans le GDD" style="padding: 9px 0 0; margin-top: 9px; border-top: 1px solid {{t.hair}}">
+          <div style="display: flex; align-items: center; gap: 9px; min-height: 18px">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.sec}}; white-space: nowrap">RECHERCHE DANS LE GDD</span>
+            <span style="flex: 1"></span>
+            <span aria-live="polite" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; white-space: nowrap">{{r.status}}</span>
+          </div>
+          <sc-if value="{{r.hasText}}" hint-placeholder-val="{{true}}"><p style="margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; color: {{r.textColor}}">{{r.text}}</p></sc-if>
+          <sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}"><p style="margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: {{t.sec}}">{{r.sub}}</p></sc-if>
+          <div style="display: flex; align-items: center; gap: 14px; margin-top: 7px; min-height: 28px">
+            <sc-if value="{{r.hasButton}}" hint-placeholder-val="{{true}}"><button type="button" class="tb" disabled="{{r.disabled}}" onClick="{{r.go}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid {{t.chip2}}; background: transparent; color: {{r.btnColor}}; font-family: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer">{{r.button}}</button></sc-if>
+            <sc-if value="{{r.hasCost}}" hint-placeholder-val="{{true}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; white-space: nowrap">{{r.cost}}</span></sc-if>
+            <sc-if value="{{r.hasErase}}" hint-placeholder-val="{{false}}"><span style="flex: 1"></span><button type="button" class="lk" onClick="{{r.erase}}" aria-label="Effacer la recherche">Effacer</button></sc-if>
+          </div>
+        </section>
 
         <sc-for list="{{sections}}" as="s" hint-placeholder-count="5">
           <section aria-label="{{s.name}}" style="padding: 9px 0 0; margin-top: 9px; border-top: 1px solid {{t.hair}}">
@@ -250,14 +265,24 @@
             </sc-if>
             <ul style="list-style: none; margin: 0; padding: 0">
               <sc-for list="{{s.items}}" as="i" hint-placeholder-count="2">
+                <sc-if value="{{i.heading}}" hint-placeholder-val="{{false}}"><li style="padding: 7px 0 2px 17px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{i.heading}}</li></sc-if>
                 <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; column-gap: 9px; align-items: center; min-height: 25px; padding-left: 17px">
                   <span style="display: flex; align-items: center; gap: 7px; min-width: 0">
                     <sc-if value="{{i.hasAvatar}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="width: 18px; height: 18px; flex: none; border-radius: 99px; background: {{i.avBg}}; color: {{i.avColor}}; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px">{{i.av}}</span></sc-if>
                     <span style="font-size: 13px; color: {{i.color}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{i.name}}</span>
                     <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; white-space: nowrap">{{i.tag}}</span>
                   </span>
-                  <span style="text-align: right"><span title="PNJ et PJ se changent dans la fiche de scène" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{i.lock}}</span><sc-if value="{{i.hasAction}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.act}}" aria-label="{{i.actAria}}">{{i.action}}</button></sc-if></span>
+                  <span style="text-align: right"><span title="PNJ et PJ se changent dans la fiche de scène" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{i.lock}}</span><sc-if value="{{i.mode}}" hint-placeholder-val="{{false}}"><span style="margin-left: 9px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.sec}}">{{i.mode}}</span></sc-if><sc-if value="{{i.hasAction}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.act}}" aria-label="{{i.actAria}}">{{i.action}}</button></sc-if></span>
                   <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: {{t.muted}}; text-align: right">{{i.tokens}}</span>
+                  <sc-if value="{{i.hasWhy}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.toggleWhy}}" aria-expanded="{{i.open}}" style="grid-column: 1 / -1; display: flex; gap: 6px; margin: -2px 0 5px 25px; text-align: left; color: {{t.sec}}">{{i.why}}<span aria-hidden="true" style="color: {{t.muted}}">{{i.caret}}</span></button></sc-if>
+                  <sc-if value="{{i.open}}" hint-placeholder-val="{{false}}">
+                    <div style="grid-column: 1 / -1; margin: 0 0 9px 25px; padding: 9px 12px; border-radius: 6px; background: {{t.input}}; display: flex; flex-direction: column; gap: 5px">
+                      <sc-if value="{{i.hasProof}}" hint-placeholder-val="{{true}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">PASSAGE CITÉ</span>
+                      <span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 15px; line-height: 1.4; color: {{t.dia}}">« {{i.proof}} »</span></sc-if>
+                      <span style="margin-top: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">SECTIONS ENVOYÉES</span>
+                      <span style="font-size: 12.5px; line-height: 1.45; color: {{t.body}}">{{i.usual}}<span style="color: {{t.accText}}">{{i.added}}</span></span>
+                    </div>
+                  </sc-if>
                 </li>
               </sc-for>
             </ul>
@@ -286,17 +311,17 @@
           <span style="font-size: 11px; color: {{t.body}}">≈ {{cost}} € LA SUITE</span>
           <span style="font-size: 10px; color: {{t.muted}}">· 1 OPTION</span>
         </div>
-        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #9a9aa4">Exemple : répartition par section et coût estimé. Le total (<span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px">≈ 12 500</span>) est la mesure réelle d'un nœud.</p>
+        <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #9a9aa4">Exemple : lieu, brief, choix du modèle, heure et chemin parcouru. Réels : passages cités du GDD, tailles des fiches, coût maximal et durée moyenne d’une recherche.</p>
       </div>
     </aside>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["repos","cours","resultat","raison","abrege","echec","inactif"],"default":"repos"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { drawer: true, removed: {} };
+    this.state = { drawer: true, removed: {}, etat: this.norm((props || this.props || {}).etat), open: (props || this.props || {}).etat === 'raison' ? 'artisans' : '' };
     this.scrollEl = null;
     this.colEl = null;
     this.setScroll = (el) => { this.scrollEl = el; };
@@ -314,7 +339,32 @@ class Component extends DCLogic {
     this.onKey = (ev) => { if (ev.key === 'Escape' && this.state.drawer) this.setState({ drawer: false }); };
   }
 
+  norm(e) {
+    return ['repos', 'cours', 'resultat', 'raison', 'abrege', 'echec', 'inactif'].indexOf(e) >= 0 ? e : 'repos';
+  }
+
+  componentDidUpdate() {
+    const pe = this.props.etat;
+    if (this.lastPropEtat === pe) return;
+    this.lastPropEtat = pe;
+    this.setState({ etat: this.norm(pe), open: pe === 'raison' ? 'artisans' : '' });
+  }
+
+  recherche(etat, go) {
+    const t = this.T;
+    const base = { status: '', hasText: false, text: '', textColor: t.sec, hasSub: false, sub: '', hasButton: true, disabled: false, button: '', btnColor: t.strong, hasCost: false, cost: '', hasErase: false, go: null, erase: () => go('repos') };
+    const over = {
+      repos: { hasText: true, text: 'Un modèle économique lit la fiche de scène et choisit les fiches, sections, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.', button: 'Chercher les fiches utiles', hasCost: true, cost: 'AU PLUS 0,04 €', go: () => go('cours') },
+      cours: { status: '12 S · ENVIRON 20 S', hasText: true, textColor: t.body, text: 'Recherche en cours…', hasSub: true, sub: 'Vous pouvez fermer ce tiroir et continuer à écrire.', button: 'Interrompre', go: () => go('repos') },
+      resultat: { status: '11:24 · 0,01 €', hasText: true, textColor: t.body, text: '3 fiches choisies. Celles de la scène partent en extrait, avec leurs sections utiles.', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,04 €', hasErase: true, go: () => go('cours') },
+      echec: { hasText: true, textColor: t.err, text: 'La recherche a dépassé les 2 minutes permises.', hasSub: true, sub: 'Le contexte de la scène n’a pas changé.', button: 'Réessayer', hasCost: true, cost: 'AU PLUS 0,04 €', go: () => go('cours') },
+      inactif: { hasText: true, text: 'Rien à chercher : la scène n’a ni brief ni réplique.', button: 'Chercher les fiches utiles', btnColor: t.muted, disabled: true, hasCost: true, cost: 'AU PLUS 0,04 €' }
+    };
+    return Object.assign(base, over[etat === 'raison' || etat === 'abrege' ? 'resultat' : etat]);
+  }
+
   componentDidMount() {
+    this.lastPropEtat = this.props.etat;
     window.addEventListener('keydown', this.onKey);
     this.t1 = setTimeout(() => this.layout(), 60);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => this.layout());
@@ -431,12 +481,25 @@ class Component extends DCLogic {
   renderVals() {
     const t = this.T;
     const rm = this.state.removed;
-    const fiches = [
-      { id: 'grish', name: "Grish T'vok", tag: 'PERSONNAGES', lock: 'PNJ', av: 'GT', avBg: t.spk, avColor: t.onSpk, n: 3150 },
-      { id: 'uresair', name: 'Uresaïr', tag: 'PERSONNAGES', lock: 'PJ', av: 'U', avBg: t.raised, avColor: t.body, n: 2880 }
-    ].filter((f) => !rm[f.id]);
+    const etat = this.state.etat;
+    const found = etat === 'resultat' || etat === 'raison' || etat === 'abrege';
+    const short = etat === 'abrege';
+    const go = (e) => this.setState({ etat: e, open: '' });
+    const grish = { id: 'grish', name: "Grish T'vok", lock: 'PNJ', av: 'GT', avBg: t.spk, avColor: t.onSpk };
+    const uresair = { id: 'uresair', name: 'Uresaïr', lock: 'PJ', av: 'U', avBg: t.raised, avColor: t.body };
+    const add = { avBg: t.raised, avColor: t.body };
+    const fiches = (found ? [
+      Object.assign({}, grish, { n: 908, mode: 'SECTIONS', why: '+ Registre de langage, Contexte', usual: 'Résumé, Voix et présence, Expressions courantes, ', added: 'Registre de langage, Contexte' }),
+      Object.assign({}, uresair, { n: 1966, mode: 'EXTRAIT' }),
+      Object.assign({ id: 'moribandons', name: 'Moribandons', av: 'M', n: short ? 3403 : 4587, mode: 'SECTIONS', heading: 'CHOISIES PAR LA RECHERCHE · 3', why: 'Espèce · Citée dans le brief', proof: 'Le Moribandon propose de réparer ce qui souffre', usual: 'Résumé, Physiologie, Histoire de l’Espèce, ', added: 'Croyances et pratiques partagées, Relations extra-spécifiques' }, add),
+      Object.assign({ id: 'artisans', name: 'Artisans transmutateurs', av: 'AT', n: short ? 3403 : 6885, mode: 'SECTIONS', why: 'Communauté · Déduite de la scène', proof: 'Effacer le tracé, c’est nier cette dette', usual: 'Résumé, Origine & histoire, ', added: 'Valeurs' }, add),
+      Object.assign({ id: 'flag', name: 'Flag_perso_grish_rencontre', av: 'F', n: 224, mode: 'COMPLET', why: "Flag · Lié à Grish T'vok", proof: 'Indique si le groupe a déjà rencontré Grish T’vok et à quel degré la relation s’est engagée.', usual: 'Toute la fiche' }, add)
+    ] : [
+      Object.assign({}, grish, { tag: 'PERSONNAGES', n: 5721 }),
+      Object.assign({}, uresair, { tag: 'PERSONNAGES', n: 1966 })
+    ]).filter((f) => !rm[f.id]);
     const ramp = ['rgba(143,176,255,1)', 'rgba(143,176,255,0.72)', 'rgba(143,176,255,0.48)', 'rgba(143,176,255,0.32)', 'rgba(143,176,255,0.2)'];
-    const item = (o) => Object.assign({ hasAvatar: false, av: '', avBg: '', avColor: '', tag: '', color: t.body, hasAction: false, action: '', actAria: '', act: null, lock: '' }, o);
+    const item = (o) => Object.assign({ hasAvatar: false, av: '', avBg: '', avColor: '', tag: '', color: t.body, hasAction: false, action: '', actAria: '', act: null, lock: '', mode: '', heading: '', hasWhy: false, why: '', open: false, caret: '▸', toggleWhy: null, hasProof: false, proof: '', usual: '', added: '' }, o);
     const pathItems = [
       item({ name: 'Ouverture', tag: 'GRISH', tokens: '180' }),
       item({ name: "Réponse d'Uresaïr", tag: '01 · TEST RÉUSSI', tokens: '60' }),
@@ -447,8 +510,8 @@ class Component extends DCLogic {
     const ficheTotal = fiches.reduce((a, f) => a + f.n, 0);
     const sections = [
       { name: 'Fiche de scène', label: 'FICHE DE SCÈNE', n: 420, desc: 'Titre, PNJ, PJ, lieu, brief et ton de la scène.', items: [], canAdd: false },
-      { name: 'Fiches liées', label: 'FICHES LIÉES · ' + fiches.length, n: ficheTotal, desc: fiches.length ? '' : "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène.", items: fiches.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, tag: f.tag, tokens: this.fmt(f.n), lock: f.lock })), canAdd: true },
-      { name: 'Chemin parcouru', label: 'CHEMIN PARCOURU · 4 RÉPLIQUES', n: 4160, desc: '', items: pathItems, canAdd: false },
+      { name: 'Fiches liées', label: 'FICHES LIÉES · ' + fiches.length, n: ficheTotal, desc: fiches.length ? '' : "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène.", items: fiches.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, tag: f.tag || '', tokens: this.fmt(f.n), lock: f.lock || '', mode: f.mode || '', heading: f.heading || '', hasWhy: Boolean(f.why), why: f.why || '', open: this.state.open === f.id, caret: this.state.open === f.id ? '▾' : '▸', toggleWhy: () => this.setState({ open: this.state.open === f.id ? '' : f.id }), hasProof: Boolean(f.proof), proof: f.proof || '', usual: f.usual || '', added: f.added || '' })), canAdd: true },
+      { name: 'Chemin parcouru', label: etat === 'inactif' ? 'CHEMIN PARCOURU' : 'CHEMIN PARCOURU · 4 RÉPLIQUES', n: etat === 'inactif' ? 0 : 4160, desc: etat === 'inactif' ? 'Aucune réplique écrite.' : '', items: etat === 'inactif' ? [] : pathItems, canAdd: false },
       { name: "Consignes du profil d'auteur", label: "PROFIL D'AUTEUR", n: 610, desc: '', items: [], canAdd: false, inline: true, inlineName: 'Littéraire' },
       { name: 'Instructions techniques', label: 'INSTRUCTIONS TECHNIQUES', n: 1280, desc: 'Format Unity, tests et leurs issues, traits et effets.', items: [], canAdd: false }
     ];
@@ -463,6 +526,9 @@ class Component extends DCLogic {
         this.block('node-383617adbd9a4cbaa35c87c610ba15b6', { c: 0 }, 'RÉPONSE 01 · RÉUSSITE', '', -1)
       ],
       sections: out,
+      r: this.recherche(etat, go),
+      budgetLabel: short ? '10 000' : 'AUTO',
+      budgetText: short ? '2 fiches abrégées, Moribandons et Artisans transmutateurs.' : 'tout passe tel quel.',
       totalLabel: this.fmt(rounded),
       cost: cost.toFixed(2).replace('.', ','),
       ficheCount: fiches.length + (fiches.length > 1 ? ' FICHES' : ' FICHE'),

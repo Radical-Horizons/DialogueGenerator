@@ -1,7 +1,7 @@
 """Contexte GDD et catalogues pour les prompts de génération de nœuds du graphe.
 
 Même construction que le flux « Générer » (``UnityDialogueOrchestrator``) :
-``ContextBuilder.build_context_json_with_previous_dialogue`` pour le contexte structuré,
+``build_scene_context`` (fiches de la scène et de sa recherche) pour le contexte structuré,
 ``load_prompt_catalogs`` pour caractéristiques / compétences / traits, puis
 ``PromptEngine.build_prompt``. Seule différence : les instructions de scène portent
 l'historique du chemin (``dialogue_path_context``) et la consigne du nœud à écrire.
@@ -19,7 +19,10 @@ from typing import Any, Callable, Dict, List, Optional
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
+from services.context_budget_allocator import BudgetAllocation
+from services.prompt_builder import fit_context_to_budget
 from services.prompt_catalog_loader import load_prompt_catalogs
+from services.scene_search_context import build_scene_context
 from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
 
@@ -91,6 +94,16 @@ class GraphPromptContext:
         )
 
 
+    def budget_cuts(self) -> BudgetAllocation:
+        """Ce que le budget coupe dans ce contexte : la même répartition que ``render``."""
+        return fit_context_to_budget(
+            self.structured_context,
+            self.max_context_tokens,
+            npc_speaker_id=self.npc_speaker_id,
+            player_character_id=self.player_character_id,
+        )
+
+
 class GraphPromptContextFactory:
     """Résout le contexte GDD et les catalogues d'une génération de nœud de graphe."""
 
@@ -153,16 +166,12 @@ class GraphPromptContextFactory:
         from api.schemas.dialogue import ContextSelection
 
         selection = ContextSelection.model_validate(context_selections)
-        service_dict = selection.to_service_dict()
-        structured_context = self._context_builder.build_context_json_with_previous_dialogue(
-            previous_dialogue_preview=None,
-            selected_elements=service_dict,
+        structured_context = build_scene_context(
+            self._context_builder,
+            selection,
             scene_instruction=scene_instruction,
-            field_configs=None,
             organization_mode="narrative",
             max_tokens=max_context_tokens,
-            include_dialogue_type=True,
-            element_modes=service_dict.get("_element_modes"),
         )
         skills_list, attributes_list, traits_list = load_prompt_catalogs(
             self._skill_service, self._trait_service

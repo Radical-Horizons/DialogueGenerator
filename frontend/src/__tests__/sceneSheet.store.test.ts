@@ -329,6 +329,27 @@ describe('générations du dialogue ouvert', () => {
     expect(regenerated()).not.toHaveProperty('contextGddContentFingerprint')
   })
 
+  it('la recherche de la scène part avec la génération, jamais dans le nœud (15.4)', async () => {
+    const element = { id: 'x', mode: 'full', section_filters: null, justification: { reason: 'deduction', proof: null } }
+    await openRegenerable({
+      ...sheetOf(STRAIGHT, 'Forge'),
+      gddSearch: {
+        elements: { species: { Moribandons: { ...element, sections: [], sections_chosen: false } } },
+        searchedAt: '2026-12-24T10:00:00.000Z',
+        costEur: 0.01,
+        start: { npcs: [], pc: null, place: null, tones: [], brief: '' },
+      },
+    })
+
+    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
+
+    const sent = vi.mocked(graphAPI.regenerateNode).mock.calls.at(-1)?.[1].context_selections
+    expect(sent?.gdd_search).toEqual({ selected_elements: { species: { Moribandons: element } } })
+    const kept = regenerated()?.gddContextSelectionsSnapshot
+    expect(kept).not.toHaveProperty('gdd_search')
+    expect({ ...kept, gdd_search: sent?.gdd_search }).toEqual(sent)
+  })
+
   it('budget de la fiche et raisonnement de session partent avec la génération et la régénération (20.25)', async () => {
     useLLMStore.setState({ model: 'gpt-6.2-sol', reasoningEffort: 'high' })
     await openRegenerable({ ...sheetOf(STRAIGHT, 'Forge'), contextBudget: 20000 })

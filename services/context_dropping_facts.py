@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set
 
 from services.context_dropping_constants import MIN_LABEL_LEN_LIGHT, MIN_LABEL_LEN_STRICT
 from services.lore_contradiction_validator import normalize_entity_name
+from services.scene_search_context import chosen_fiche_names
 
 _SELECTION_LIST_KEYS: Sequence[str] = (
     "characters_full",
@@ -124,6 +125,14 @@ def extract_key_phrases_from_context(
 
     phrases: List[ContextKeyPhrase] = []
     phrases.extend(_append_from_lists(sel, min_len, "selections"))
+    for category, names in chosen_fiche_names(sel).items():
+        phrases.extend(
+            ContextKeyPhrase(
+                label=name, normalized=normalize_entity_name(name), source_key=f"gdd_search:{category}"
+            )
+            for name in names
+            if len(name) >= min_len
+        )
     phrases.extend(_facts_from_scene_instruction(scene_instruction or "", min_len))
 
     extra = (context_text or "").strip()

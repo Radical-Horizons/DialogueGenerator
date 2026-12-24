@@ -5,6 +5,7 @@
  * locuteurs et contexte envoyé à une génération. Rien ici ne lit le panneau de contexte.
  */
 import type { ContextSelection } from '../types/api'
+import type { SceneGddSearch } from '../types/sceneSearch'
 import { resolveGddCanonicalName, type GddCatalogEntry } from './gddEntityNames'
 import {
   DEFAULT_PLAYER_CHARACTER,
@@ -16,6 +17,7 @@ import {
   speakerKey,
   type DramatisGraphNode,
 } from './sceneDramatis'
+import { sceneGddSearch, sentGddSearch } from './sceneSearch'
 
 export { speakerKey }
 
@@ -69,6 +71,8 @@ export interface SceneSheet {
    * plafond de `SCENE_CONTEXT_BUDGETS`. Lu par `sceneContextBudget`.
    */
   contextBudget?: SceneContextBudget
+  /** Recherche dans le GDD gardée par la scène (story 15.4) ; lue par `sceneGddSearch`. */
+  gddSearch?: SceneGddSearch
   /** Champs sans interface ici : conservés. */
   [key: string]: unknown
 }
@@ -481,7 +485,7 @@ export function emptySelection(): ContextSelection {
 
 type SelectionListKey = Exclude<
   keyof ContextSelection,
-  'scene_protagonists' | 'scene_location' | 'generation_settings'
+  'scene_protagonists' | 'scene_location' | 'generation_settings' | 'gdd_search'
 >
 
 export function selectionKeyOf(entry: SceneLinkedEntry): SelectionListKey | null {
@@ -571,6 +575,10 @@ export function buildSceneGeneration(options: {
     }
   }
   selections.scene_protagonists = { personnage_a: pc, ...(npc ? { personnage_b: npc } : {}) }
+
+  // Clé absente sans recherche : le serveur suit alors exactement le chemin d'avant.
+  const search = sceneGddSearch(sheet)
+  if (search) selections.gdd_search = sentGddSearch(search)
 
   const tones = sceneTones(sheet)
   const budget = sceneContextBudget(sheet)

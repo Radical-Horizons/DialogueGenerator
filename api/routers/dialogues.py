@@ -65,6 +65,7 @@ from api.exceptions import InternalServerException, ValidationException, NotFoun
 from services.dialogue_generation_service import DialogueGenerationService
 from services.configuration_service import ConfigurationService
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
+from services.scene_search_context import build_scene_context
 from services.scene_instruction_loader import augment_first_meeting_instructions
 from services.dialogue_dramatic_progression import (
     DEFAULT_PROGRESSION_MAX_DEPTH,
@@ -281,13 +282,10 @@ def _build_prompt_from_request(
     Raises:
         ValueError: Si le XML généré est invalide.
     """
-    # 1. Convertir ContextSelection en dict
-    context_selections_dict = request_data.context_selections.to_service_dict()
-    
-    # 2. Charger catalogues (skills/traits) pour injection
+    # 1. Charger catalogues (skills/traits) pour injection
     skills_list, attributes_list, traits_list = load_prompt_catalogs(skill_service, trait_service)
 
-    # 3. Résoudre PJ/PNJ et enrichir le contexte
+    # 2. Résoudre PJ/PNJ et enrichir le contexte
     context_builder = dialogue_service.context_builder
     dramatis = resolve_scene_dramatis(
         player_character_id=request_data.player_character_id,
@@ -302,7 +300,6 @@ def _build_prompt_from_request(
         random_excerpt_count=1,
         context_builder=context_builder,
     )
-    context_selections_dict = enriched_context.to_service_dict()
     npc_speaker_id = dramatis.npc_speaker_id
     player_character_id = dramatis.player_character_id
 
@@ -323,19 +320,18 @@ def _build_prompt_from_request(
         scene_type=getattr(request_data, "scene_type", None),
     )
 
-    # 4. Construire le contexte GDD via ContextBuilder (set dialogue précédent +
+    # 3. Construire le contexte GDD via ContextBuilder (set dialogue précédent +
     # build atomiques : ce ContextBuilder est un singleton partagé, et cette
     # fonction s'exécute déjà dans un thread déporté par ses appelants — voir
     # ContextBuilder.build_context_json_with_previous_dialogue).
-    structured_context = context_builder.build_context_json_with_previous_dialogue(
-        previous_dialogue_preview=request_data.previous_dialogue_preview,
-        selected_elements=context_selections_dict,
+    structured_context = build_scene_context(
+        context_builder,
+        enriched_context,
         scene_instruction=scene_instruction,
-        field_configs=request_data.field_configs,
         organization_mode=request_data.organization_mode or "narrative",
         max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-        include_dialogue_type=True,
-        element_modes=context_selections_dict.get("_element_modes")
+        previous_dialogue_preview=request_data.previous_dialogue_preview,
+        field_configs=request_data.field_configs,
     )
     # Sérialiser en texte pour le LLM puis appliquer le plafond (aligné orchestrateur SSE)
     context_text = cap_context_text_to_budget(
@@ -1482,21 +1478,17 @@ async def get_raw_json_context(
     """
     def _run() -> RawJsonContextResponse:
         """Corps synchrone déporté sur un thread (build contexte + prompt via ContextBuilder, bloquant)."""
-        # Convertir ContextSelection en dict
-        context_selections_dict = request_data.context_selections.to_service_dict()
-
         # Construire le contexte JSON (même logique que estimate-tokens). Set +
         # build atomiques (voir ContextBuilder.build_context_json_with_previous_dialogue).
         context_builder = dialogue_service.context_builder
-        structured_context = context_builder.build_context_json_with_previous_dialogue(
-            previous_dialogue_preview=request_data.previous_dialogue_preview,
-            selected_elements=context_selections_dict,
+        structured_context = build_scene_context(
+            context_builder,
+            request_data.context_selections,
             scene_instruction=request_data.user_instructions,
-            field_configs=request_data.field_configs,
             organization_mode=request_data.organization_mode or "narrative",
             max_tokens=request_data.max_context_tokens,
-            include_dialogue_type=True,
-            element_modes=context_selections_dict.get("_element_modes")
+            previous_dialogue_preview=request_data.previous_dialogue_preview,
+            field_configs=request_data.field_configs,
         )
 
         # Construire le prompt pour obtenir le hash (services injectés)

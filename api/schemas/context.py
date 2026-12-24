@@ -2,6 +2,15 @@
 import unicodedata
 from typing import List, Literal, Optional, Dict, Any
 from pydantic import BaseModel, Field, field_validator, model_validator
+from api.schemas.context_selection import (
+    SectionFilters as SectionFilters,
+    SelectedElement as SelectedElement,
+    SelectedElements,
+    SelectedSection as SelectedSection,
+    SelectionJustification as SelectionJustification,
+    SelectionMode,
+    SelectionReason as SelectionReason,
+)
 from api.schemas.dialogue import ContextSelection
 import sys
 from pathlib import Path
@@ -309,12 +318,6 @@ class SuggestionsResponse(BaseModel):
     suggestions: List[SuggestionItem] = Field(..., description="Liste des suggestions")
 
 
-SelectionMode = Literal["full", "excerpt"]
-SelectionReason = Literal[
-    "hint_explicit", "mentioned_explicitly", "related_to_selection", "deduction", "system_rule"
-]
-
-
 class SelectContextRequest(BaseModel):
     """Requête de sélection automatique du contexte GDD.
 
@@ -327,6 +330,8 @@ class SelectContextRequest(BaseModel):
         expansion_radius: Sauts de relation permis depuis une fiche.
         max_tokens_target: Taille visée du contexte ; un dépassement est tracé, jamais coupé.
         seed: Noté dans la trace ; l'API n'en a pas, la même sélection n'est pas promise.
+        search_id: Nom que le client donne à sa recherche, pour pouvoir l'arrêter.
+        dialogue_id: Scène pour laquelle on cherche ; l'auteur doit pouvoir l'éditer.
     """
 
     user_instructions: str = Field(..., min_length=1, description="Consigne de l'auteur")
@@ -340,6 +345,10 @@ class SelectContextRequest(BaseModel):
         15000, ge=1, le=Defaults.MAX_CONTEXT_TOKENS, description="Taille visée du contexte, en tokens"
     )
     seed: Optional[int] = Field(None, description="Noté dans la trace, sans effet sur le modèle")
+    search_id: Optional[str] = Field(
+        None, min_length=1, max_length=64, description="Nom donné par le client, pour arrêter la recherche"
+    )
+    dialogue_id: Optional[str] = Field(None, description="Scène de la recherche ; refusée en lecture seule")
 
     @field_validator("user_instructions")
     @classmethod
@@ -370,55 +379,6 @@ def _comparable_name(name: str) -> str:
     """Nom sans accents, casse ni espaces superflus."""
     folded = unicodedata.normalize("NFKD", " ".join(name.replace("’", "'").split()))
     return "".join(c for c in folded if not unicodedata.combining(c)).casefold()
-
-
-class SectionFilters(BaseModel):
-    """Champs gardés ou retirés d'une fiche, vérifiés sur elle.
-
-    Les deux listes vides valent l'absence de filtre. ``Nom`` est toujours gardé ; si aucun champ
-    d'``include`` n'a de contenu, les champs du mode reprennent leur place.
-
-    Attributes:
-        include: Chemins à garder (``sections.<slug>``, ``values.<champ>``), à la place des champs
-            du mode ; vide = champs habituels du mode (toute la fiche en ``full``, l'extrait
-            standard en ``excerpt``).
-        exclude: Chemins à retirer, même s'ils sont dans ``include``.
-        reason: Pourquoi ces champs.
-    """
-
-    include: List[str] = Field(default_factory=list, description="Chemins à garder ; vide = champs habituels du mode")
-    exclude: List[str] = Field(default_factory=list, description="Chemins à retirer")
-    reason: Optional[str] = Field(None, description="Pourquoi ces champs")
-
-
-class SelectionJustification(BaseModel):
-    """Pourquoi une fiche est sélectionnée.
-
-    Attributes:
-        reason: Raison, en code.
-        proof: Passage de la consigne ou du GDD qui l'appuie.
-        search_trace: Outils qui ont cité la fiche, dans l'ordre.
-    """
-
-    reason: SelectionReason = Field(..., description="Raison, en code")
-    proof: Optional[str] = Field(None, description="Passage de la consigne ou du GDD qui l'appuie")
-    search_trace: List[str] = Field(default_factory=list, description="Outils qui ont cité la fiche")
-
-
-class SelectedElement(BaseModel):
-    """Une fiche sélectionnée.
-
-    Attributes:
-        id: Id Notion de la fiche.
-        mode: Fiche entière ou extrait.
-        section_filters: Champs retenus ; ``None`` = règles habituelles du mode.
-        justification: Raison et preuve.
-    """
-
-    id: str = Field(..., description="Id Notion de la fiche")
-    mode: SelectionMode = Field(..., description="Fiche entière (full) ou extrait (excerpt)")
-    section_filters: Optional[SectionFilters] = Field(None, description="Champs retenus")
-    justification: SelectionJustification = Field(..., description="Raison et preuve")
 
 
 class SelectionToolCall(BaseModel):
@@ -488,13 +448,12 @@ class SelectionTrace(BaseModel):
     context_tokens: int = Field(0, description="Tokens du contexte rendu avec la sélection")
     over_target_tokens: int = Field(0, description="Dépassement de la taille visée par ce contexte (0 = aucun)")
     fallback_reason: Optional[
-        Literal["tool_call_limit", "token_limit", "time_limit", "tools_unsupported", "llm_error", "no_submission"]
+        Literal[
+            "tool_call_limit", "token_limit", "time_limit", "tools_unsupported", "llm_error", "no_submission",
+            "cancelled",
+        ]
     ] = Field(None, description="Cause du repli sur les fiches imposées")
     fallback_detail: Optional[str] = Field(None, description="Précision sur le repli")
-
-
-SelectedElements = Dict[str, Dict[str, SelectedElement]]
-"""Type de fiche → nom (ou id si homonyme du même type) → fiche sélectionnée."""
 
 
 class ContextSelectionResult(BaseModel):
@@ -514,6 +473,18 @@ class SelectContextResponse(ContextSelectionResult):
 
     Attributes:
         context: Contexte structuré (``PromptStructure``) : fiches de ``build_context_json``, puis pages système.
+        cost_eur: Dépense de la recherche, repli et arrêt compris.
     """
 
     context: Dict[str, Any] = Field(..., description="Contexte structuré construit avec la sélection")
+    cost_eur: float = Field(0.0, ge=0, description="Dépense de la recherche, en euros")
+
+
+class SelectContextEstimateResponse(BaseModel):
+    """Coût d'une recherche avant de la lancer.
+
+    Attributes:
+        max_cost_eur: Coût d'une exploration qui irait au bout de son plafond de tokens.
+    """
+
+    max_cost_eur: float = Field(..., ge=0, description="Coût au plus, en euros")

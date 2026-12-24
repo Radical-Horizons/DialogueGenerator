@@ -534,6 +534,7 @@ class ServiceContainer:
             )
             logger.info("Chargement des fichiers GDD...")
             self._context_builder.load_gdd_files()
+            self._context_builder.system_pages = self.get_gdd_system_pages()
             logger.info("ContextBuilder initialisé dans le container avec données GDD chargées.")
             self._inject_relation_index_into_context_builder()
         return self._context_builder

@@ -140,6 +140,14 @@ class PromptPreviewItem(BaseModel):
     category: Optional[str] = Field(None, description="Catégorie de sélection (characters…)")
     mode: Optional[Literal["full", "excerpt"]] = Field(None, description="Mode de la fiche")
     tag: Optional[str] = Field(None, description="Étiquette d'une étape du chemin")
+    chosen: Optional[bool] = Field(
+        None,
+        description="Vrai pour une fiche ajoutée par la recherche de la scène",
+        exclude_if=lambda value: value is None,
+    )
+    fiche_id: Optional[str] = Field(
+        None, description="Id Notion d'une fiche choisie", exclude_if=lambda value: value is None
+    )
 
 
 class PromptPreviewSection(BaseModel):
@@ -165,6 +173,16 @@ class PromptPreviewResponse(BaseModel):
     raw_prompt: str = Field(..., description="Prompt complet (system prompt compris)")
     structured_prompt: Optional[Dict[str, Any]] = Field(
         None, description="Structure du prompt pour StructuredPromptView"
+    )
+    abridged_fiches: Optional[List[str]] = Field(
+        None,
+        description="Fiches raccourcies pour tenir dans le budget (scène avec recherche seulement)",
+        exclude_if=lambda value: value is None,
+    )
+    removed_fiches: Optional[List[str]] = Field(
+        None,
+        description="Fiches retirées faute de budget (scène avec recherche seulement)",
+        exclude_if=lambda value: value is None,
     )
 
 

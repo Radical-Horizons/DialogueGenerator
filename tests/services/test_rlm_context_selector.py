@@ -57,6 +57,8 @@ async def test_explores_then_returns_a_verified_selection(selector: Any) -> None
             "reason": "mentioned_explicitly", "proof": "Ambre doit payer",
             "search_trace": ["search_bm25", "get_node"],
         },
+        "sections": [],
+        "sections_chosen": False,
     }
     assert result.selected_elements["locations"]["Port-Gris"].section_filters is None
     trace = result.trace

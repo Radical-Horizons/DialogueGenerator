@@ -16,6 +16,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from services.dialogue_path_context import DialoguePathStep
 from services.scene_dramatis import SceneDramatis, normalize_character_name
+from services.scene_search_context import MergedSceneSelection
 from services.token_estimation_service import count_prompt_tokens_for_model
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,10 @@ class PreviewItem:
     category: Optional[str] = None
     mode: Optional[str] = None
     tag: Optional[str] = None
+    chosen: Optional[bool] = None
+    """Vrai pour une fiche ajoutée par la recherche de la scène."""
+    fiche_id: Optional[str] = None
+    """Id Notion d'une fiche choisie : deux homonymes ont le même nom."""
 
 
 @dataclass
@@ -76,6 +81,7 @@ class PreviewInput:
     dramatis: SceneDramatis
     path_steps: Sequence[DialoguePathStep] = ()
     structured_context: Any = None
+    scene_search: Optional[MergedSceneSelection] = None
 
 
 def _key(name: Optional[str]) -> str:
@@ -210,7 +216,25 @@ def _linked_items(
                 )
             )
     order = {"PNJ": 0, "PJ": 1, "LIEU": 2, "LIÉE": 3, "FIGURANT": 4}
-    return sorted(items, key=lambda item: order.get(item.role or "", 9))
+    items.sort(key=lambda item: order.get(item.role or "", 9))
+    if source.scene_search is None:
+        return items
+    for item in items:
+        # Sous une recherche, une fiche imposée part en extrait complété, PNJ compris.
+        if item.name in source.scene_search.imposed.get(item.category or "", []):
+            item.mode = source.scene_search.element_modes[item.category or ""][item.name]
+    return items + [
+        PreviewItem(
+            name=fiche.name,
+            tokens=fiche_tokens.get(_key(fiche.name), 0),
+            role="LIÉE",
+            category=fiche.category,
+            mode=fiche.mode,
+            chosen=True,
+            fiche_id=fiche.id,
+        )
+        for fiche in source.scene_search.chosen
+    ]
 
 
 def _path_items(

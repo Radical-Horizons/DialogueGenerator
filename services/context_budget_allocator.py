@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import logging
+from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 from services.context_serializer.text_serializer import TextSerializer
@@ -135,6 +136,17 @@ def _context_categories(structured_context: Any) -> Iterable[Any]:
         yield from getattr(section, "categories", None) or []
 
 
+@dataclass(frozen=True)
+class BudgetAllocation:
+    """Contexte servi dans le budget, et ce qu'il a fallu couper pour y tenir."""
+
+    context: Any
+    abridged: List[str] = field(default_factory=list)
+    """Fiches raccourcies, par nom affiché."""
+    removed: List[str] = field(default_factory=list)
+    """Fiches qui n'entrent pas du tout dans le budget."""
+
+
 def allocate_context_budget(
     structured_context: Any,
     max_tokens: int,
@@ -142,6 +154,25 @@ def allocate_context_budget(
     priority_names: Sequence[Optional[str]],
     count_tokens: TokenCounter,
 ) -> Any:
+    """Contexte seul de :func:`allocate_context_budget_with_cuts`."""
+    return allocate_context_budget_with_cuts(
+        structured_context, max_tokens, priority_names=priority_names, count_tokens=count_tokens
+    ).context
+
+
+def _shown_name(item: Any) -> str:
+    """Nom affiché d'une fiche (``item.name`` peut n'être que « PNJ 1 »)."""
+    metadata = getattr(item, "metadata", None) or {}
+    return str(metadata.get("real_name") or metadata.get("name") or item.name or "")
+
+
+def allocate_context_budget_with_cuts(
+    structured_context: Any,
+    max_tokens: int,
+    *,
+    priority_names: Sequence[Optional[str]],
+    count_tokens: TokenCounter,
+) -> BudgetAllocation:
     """Répartit ``max_tokens`` entre les fiches et raccourcit celles qui dépassent leur part.
 
     Args:
@@ -151,17 +182,18 @@ def allocate_context_budget(
         count_tokens: Compteur de tokens (celui de la troncature finale).
 
     Returns:
-        Le contexte d'origine s'il tient dans le budget, sinon une copie réduite.
+        Le contexte d'origine s'il tient dans le budget, sinon une copie réduite et les fiches
+        coupées.
     """
     categories = list(_context_categories(structured_context))
     entries = [(category, item) for category in categories for item in category.items]
     if not entries or max_tokens <= 0:
-        return structured_context
+        return BudgetAllocation(structured_context)
 
     full_text = TextSerializer().serialize(structured_context)
     total = count_tokens(full_text)
     if total <= max_tokens:
-        return structured_context
+        return BudgetAllocation(structured_context)
 
     sizes = [count_tokens(_item_text(item)) for _, item in entries]
     overhead = max(0, total - sum(sizes))
@@ -187,6 +219,7 @@ def allocate_context_budget(
         allowances[index] = share
 
     allocated = copy.deepcopy(structured_context)
+    cuts = BudgetAllocation(allocated)
     budget_by_entry = iter(zip(sizes, allowances))
     for category in _context_categories(allocated):
         kept_items: List[Any] = []
@@ -196,10 +229,12 @@ def allocate_context_budget(
                 kept_items.append(item)
                 continue
             logger.debug("Budget contexte : %s réduite de %d à %d tokens", item.name, size, allowance)
-            if allowance > 0:
-                kept_items.append(_trim_item(item, allowance, count_tokens))
+            trimmed = _trim_item(item, allowance, count_tokens) if allowance > 0 else None
+            if trimmed is not None:
+                kept_items.append(trimmed)
+            (cuts.abridged if trimmed is not None and trimmed.sections else cuts.removed).append(_shown_name(item))
         category.items = kept_items
     for section in getattr(allocated, "sections", None) or []:
         if getattr(section, "categories", None):
             section.categories = [c for c in section.categories if c.items]
-    return allocated
+    return cuts

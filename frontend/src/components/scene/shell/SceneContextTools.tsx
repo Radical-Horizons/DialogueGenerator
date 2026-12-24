@@ -15,6 +15,8 @@ import { SceneDrawerModal, SceneModalFocusTrap } from './SceneDrawerModal'
 import { useSceneOptimizeSource, useSceneSuggestionsSource } from './sceneContextSources'
 import { drawerLinkStyle, monoCaps, sectionStyle } from './contextDrawerStyles'
 
+const OPTIMIZE_REASON_ID = 'context-optimize-reason'
+
 export type ContextToolModal = 'optimize' | 'rules' | null
 
 export function SceneContextTools({
@@ -32,6 +34,8 @@ export function SceneContextTools({
   const suggestions = useSceneSuggestionsSource(generation, true)
   const optimize = useSceneOptimizeSource(generation)
   const [applied, setApplied] = useState(false)
+  // Sous une recherche, les modes des fiches viennent d'elle : optimiser n'aurait pas d'effet.
+  const searched = generation.contextSelections.gdd_search !== undefined
 
   return (
     <section aria-label="Outils du contexte" data-testid="context-drawer-tools" style={sectionStyle}>
@@ -39,7 +43,13 @@ export function SceneContextTools({
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 9 }}>
         <button
           type="button"
-          style={{ ...drawerLinkStyle, ...monoCaps(10, '0.08em', redesignText.body) }}
+          disabled={searched}
+          aria-describedby={searched ? OPTIMIZE_REASON_ID : undefined}
+          style={{
+            ...drawerLinkStyle,
+            ...monoCaps(10, '0.08em', searched ? redesignText.muted : redesignText.body),
+            cursor: searched ? 'default' : 'pointer',
+          }}
           onClick={() => {
             setApplied(false)
             onModalChange('optimize')
@@ -50,8 +60,13 @@ export function SceneContextTools({
         <button type="button" style={drawerLinkStyle} onClick={() => onModalChange('rules')}>
           Règles de contexte
         </button>
-        {applied && <span style={monoCaps(10, '0.06em')}>OPTIMISATION APPLIQUÉE</span>}
+        {applied && !searched && <span style={monoCaps(10, '0.06em')}>OPTIMISATION APPLIQUÉE</span>}
       </div>
+      {searched && (
+        <p id={OPTIMIZE_REASON_ID} style={{ margin: '5px 0 0', fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>
+          Optimiser est inactif : la recherche choisit déjà les fiches et leurs sections.
+        </p>
+      )}
       {diagnosticsNodeId && (
         <div data-testid="context-drawer-diagnostics" style={{ marginTop: 9 }}>
           <ContextRelevancePanel embedded />

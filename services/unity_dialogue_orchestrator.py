@@ -26,6 +26,7 @@ from services.configuration_service import ConfigurationService
 from services.llm_usage_service import LLMUsageService
 from services.context_truncator import cap_context_text_to_budget
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
+from services.scene_search_context import build_scene_context
 from services.scene_instruction_loader import augment_first_meeting_instructions
 from services.dialogue_dramatic_progression import (
     DEFAULT_PROGRESSION_MAX_DEPTH,
@@ -213,15 +214,13 @@ class UnityDialogueOrchestrator:
             # le build en thread séparé laisserait une fenêtre où un autre thread
             # concurrent pourrait écraser le dialogue précédent avant la lecture.
             structured_context = await asyncio.to_thread(
-                context_builder.build_context_json_with_previous_dialogue,
-                previous_dialogue_preview=request_data.previous_dialogue_preview,
-                selected_elements=context_selections_dict,
+                build_scene_context,
+                context_builder,
+                enriched_context,
                 scene_instruction=scene_instruction,
-                field_configs=None,
                 organization_mode=request_data.organization_mode or "narrative",
                 max_tokens=request_data.max_context_tokens,
-                include_dialogue_type=True,
-                element_modes=context_selections_dict.get("_element_modes")
+                previous_dialogue_preview=request_data.previous_dialogue_preview,
             )
             # Sérialiser en texte pour le LLM, puis appliquer le plafond utilisateur (budget contexte)
             serialized_context = _coerce_context_text(

@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from services.context_serializer import ContextSerializer
     from services.context_truncator import ContextTruncator
     from services.context_construction_service import SectionFiltersByElement
+    from services.gdd_system_pages import GddSystemPagesReader
     from services.context_field_manager import ContextFieldManager
     from services.element_linker import ElementLinker
     from services.gdd_data_accessor import GDDDataAccessor
@@ -197,6 +198,7 @@ class ContextBuilder:
             context_construction_service: Instance de ContextConstructionService (créée après load_gdd_files si None).
         """
         self._config_file_path = config_file_path
+        self._system_pages: Optional['GddSystemPagesReader'] = None
         
         # Charger la configuration
         from services.context_formatter import ContextFormatter as CF
@@ -766,7 +768,8 @@ class ContextBuilder:
         organization_mode: str = "default",
         max_tokens: int = 70000,
         include_dialogue_type: bool = True,
-        element_modes: Optional[Dict[str, Dict[str, str]]] = None
+        element_modes: Optional[Dict[str, Dict[str, str]]] = None,
+        section_filters: Optional['SectionFiltersByElement'] = None,
     ) -> 'PromptStructure':  # type: ignore
         """Pose le dialogue précédent puis construit le contexte, atomiquement.
 
@@ -789,6 +792,7 @@ class ContextBuilder:
             max_tokens: Voir ``build_context_json``.
             include_dialogue_type: Voir ``build_context_json``.
             element_modes: Voir ``build_context_json``.
+            section_filters: Voir ``build_context_json``.
 
         Returns:
             Le contexte structuré, identique à ce que retournerait
@@ -806,7 +810,31 @@ class ContextBuilder:
                 max_tokens=max_tokens,
                 include_dialogue_type=include_dialogue_type,
                 element_modes=element_modes,
+                **({} if section_filters is None else {"section_filters": section_filters}),
             )
+
+    @property
+    def element_resolver(self) -> 'ElementResolver':
+        """Résolveur de fiches ; le GDD doit être chargé."""
+        if self._element_resolver is None:
+            raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+        return self._element_resolver
+
+    @property
+    def system_pages(self) -> 'GddSystemPagesReader':
+        """Lecteur des flags et règles du jeu, rendus après les fiches d'une recherche.
+
+        Le container pose le sien : un second lecteur ferait reconstruire l'index de la sélection.
+        """
+        if self._system_pages is None:
+            from services.gdd_system_pages import GddSystemPagesReader
+
+            self._system_pages = GddSystemPagesReader(self._gdd_categories_path)
+        return self._system_pages
+
+    @system_pages.setter
+    def system_pages(self, reader: 'GddSystemPagesReader') -> None:
+        self._system_pages = reader
 
     def _format_previous_dialogue_for_context(self, max_tokens_for_history: int) -> str:
         """Formate le dialogue précédent stocké pour l'inclure dans le contexte LLM.

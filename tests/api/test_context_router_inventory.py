@@ -40,6 +40,8 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("POST", "/api/v1/context/precomputed-entity-tokens"),
     ("POST", "/api/v1/context/rules"),
     ("POST", "/api/v1/context/select-context"),
+    ("GET", "/api/v1/context/select-context/estimate"),
+    ("POST", "/api/v1/context/select-context/{search_id}/cancel"),
     ("POST", "/api/v1/context/suggestions"),
     ("PUT", "/api/v1/context/rules/by-dialogue-type/{dialogue_type}"),
     ("PUT", "/api/v1/context/rules/{rule_id}"),

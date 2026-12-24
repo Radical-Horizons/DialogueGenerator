@@ -13,6 +13,7 @@ import type { EstimateCostRequest } from '../types/graph'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { findPlaythroughStartNode } from '../utils/scenarioPlaythroughEngine'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
+import { chosenInSelection } from '../utils/sceneSearch'
 import { useSceneGeneration } from './useSceneSheet'
 import { graphGenerationSettings } from '../utils/graphGenerationSettings'
 import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
@@ -25,7 +26,7 @@ const FICHE_KINDS = ['characters', 'locations', 'items', 'species', 'communities
 /** Listes de la sélection qui citent une fiche du GDD sans mode entier / extrait. */
 const OTHER_FICHE_LISTS = ['dialogues_examples', 'narrative_structures', 'chapters', 'scenes'] as const
 
-/** Fiches GDD distinctes d'une sélection (une fiche en entier ou en extrait compte une fois). */
+/** Fiches GDD distinctes d'une sélection, choisies par la recherche comprises ; une fois chacune. */
 export function countContextFiches(selection: ContextSelection): number {
   const seen = new Set<string>()
   const add = (list: string, names: readonly unknown[] | undefined) => {
@@ -38,7 +39,7 @@ export function countContextFiches(selection: ContextSelection): number {
     add(kind, selection[`${kind}_excerpt`])
   }
   for (const list of OTHER_FICHE_LISTS) add(list, selection[list])
-  return seen.size
+  return seen.size + chosenInSelection(selection).length
 }
 
 /** Le texte et la position des répliques n'entrent pas ici : ni frappe ni glisser ne relancent. */

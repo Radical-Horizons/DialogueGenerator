@@ -12,7 +12,7 @@ import json
 import logging
 import re
 import time
-from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, TypedDict
+from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Sequence, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -244,8 +244,13 @@ class RLMContextSelector:
         expansion_radius: int = 1,
         max_tokens_target: int = 15000,
         seed: Optional[int] = None,
+        should_stop: Optional[Callable[[], bool]] = None,
     ) -> ContextSelectionResult:
         """Choisit les fiches et champs utiles à une consigne (arguments : ``SelectContextRequest``).
+
+        Args:
+            should_stop: Lu avant chaque tour : vrai, plus aucun tour ne part. Le tour déjà en vol
+                va au bout, pour que sa dépense soit comptée.
 
         Returns:
             Sélection et trace ; en cas de repli, les seules fiches imposées et la cause.
@@ -273,7 +278,7 @@ class RLMContextSelector:
             exclude=request.exclude,
             expansion_radius=request.expansion_radius,
         )
-        return await _Exploration(self._client, provider, request, self).run(started)
+        return await _Exploration(self._client, provider, request, self, should_stop).run(started)
 
 
 class _Exploration:
@@ -285,8 +290,10 @@ class _Exploration:
         provider: GDDToolsProvider,
         request: SelectContextRequest,
         limits: RLMContextSelector,
+        should_stop: Optional[Callable[[], bool]] = None,
     ) -> None:
         """Ouvre une exploration vide."""
+        self._should_stop = should_stop
         self._client = client
         self._provider = provider
         self._request = request
@@ -314,7 +321,9 @@ class _Exploration:
         except _Fallback as stop:
             self._trace.fallback_reason = stop.reason  # type: ignore[assignment]
             self._trace.fallback_detail = stop.detail
-            if stop.reason in ("tool_call_limit", "token_limit", "time_limit"):
+            if stop.reason == "cancelled":
+                logger.info("Sélection du contexte arrêtée par l'auteur après %d tour(s)", self._trace.turns)
+            elif stop.reason in ("tool_call_limit", "token_limit", "time_limit"):
                 logger.warning("%s (%s)", BUDGET_WARNING, stop.detail)
             else:
                 logger.warning("Sélection du contexte en échec, utilisation hints uniquement : %s", stop.detail)
@@ -401,8 +410,11 @@ class _Exploration:
         """Vérifie qu'un tour tient encore dans le budget et le temps ; rend la place de sa réponse.
 
         Raises:
-            _Fallback: Le temps est écoulé, ou le prochain tour dépasserait le plafond de tokens.
+            _Fallback: L'auteur a arrêté la recherche, le temps est écoulé, ou le prochain tour
+                dépasserait le plafond de tokens.
         """
+        if self._should_stop is not None and self._should_stop():
+            raise _Fallback("cancelled", "Recherche arrêtée par l'auteur.")
         if asyncio.get_running_loop().time() >= self._deadline:
             raise self._too_long()
         room = self._room()

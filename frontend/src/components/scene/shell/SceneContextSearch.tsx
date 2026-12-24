@@ -1,0 +1,190 @@
+/**
+ * « Recherche dans le GDD » du tiroir Contexte (board `Contexte`, prop `etat`, story 15.4) : un
+ * modèle économique choisit les fiches utiles à la scène, sur un geste de l'auteur seulement.
+ * La recherche continue tiroir fermé (`sceneSearchStore`) ; son résultat vit dans la fiche.
+ */
+import { useEffect, useState } from 'react'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
+import { useGraphStore } from '../../../store/graphStore'
+import { useSceneSearchStore, type SceneSearchFailure } from '../../../store/sceneSearchStore'
+import { openDialogueId } from '../../../store/utils/dialogueOrigin'
+import type { ContextSelection } from '../../../types/api'
+import type { SceneGddSearch } from '../../../types/sceneSearch'
+import { redesignFont, redesignHairline, redesignRadius, redesignState, redesignText } from '../../../theme/redesignTokens'
+import { chosenInSelection } from '../../../utils/sceneSearch'
+import { hasSearchMatter } from '../../../utils/sceneSearchRequest'
+import type { SceneSheet } from '../../../utils/sceneSheet'
+import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
+import { drawerLinkStyle, formatEuros, monoCaps, sectionStyle } from './contextDrawerStyles'
+
+const EXPECTED_SECONDS = 20
+
+const INTRO =
+  'Un modèle économique lit la fiche de scène et choisit les fiches, sections, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.'
+
+/** Un plafond s'arrondit au-dessus : « AU PLUS » reste vrai. */
+function maxCostLabel(value: number): string {
+  return `AU PLUS ${formatEuros(Math.ceil(value * 100 - 1e-9) / 100)} €`
+}
+
+function realCostLabel(value: number): string {
+  return value > 0 && value < 0.005 ? '< 0,01 €' : `${formatEuros(value)} €`
+}
+
+/** « 11:24 », précédé du jour si la recherche n'est pas d'aujourd'hui. */
+function searchedAtLabel(iso: string, now = new Date()): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  if (date.toDateString() === now.toDateString()) return time
+  return `${date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} · ${time}`
+}
+
+function resultText(chosen: number): string {
+  const found =
+    chosen === 0 ? 'Aucune fiche de plus' : chosen === 1 ? '1 fiche choisie' : `${chosen} fiches choisies`
+  return `${found}. Celles de la scène partent en extrait, avec leurs sections utiles.`
+}
+
+/** « 12 S · ENVIRON 20 S », compté depuis le lancement, même tiroir rouvert. */
+function Elapsed({ startedAt }: { startedAt: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000))
+  return (
+    <>
+      {seconds} S · ENVIRON {EXPECTED_SECONDS} S
+    </>
+  )
+}
+
+function FailureText({ failure }: { failure: SceneSearchFailure }) {
+  if (failure.kind === 'failed') {
+    return (
+      <p role="alert" style={{ ...textStyle, color: redesignState.error }}>
+        {failure.message}
+      </p>
+    )
+  }
+  return failure.quota === null ? (
+    <p role="alert" style={{ ...textStyle, ...monoCaps(10, '0.06em', redesignState.pending) }}>
+      BUDGET MENSUEL ATTEINT · 100 %
+    </p>
+  ) : (
+    <div style={{ marginTop: 7 }}>
+      <BudgetReachedNotice quota={failure.quota} />
+    </div>
+  )
+}
+
+const textStyle = { margin: '3px 0 0', fontSize: '12.5px', lineHeight: 1.45 } as const
+const subStyle = { margin: '3px 0 0', fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary } as const
+
+export function SceneContextSearch({
+  sheet,
+  search,
+  selections,
+  sentCount,
+}: {
+  sheet: SceneSheet
+  search: SceneGddSearch | null
+  selections: ContextSelection
+  /** Fiches choisies que l'aperçu du serveur envoie ; `null` tant qu'il n'est pas à jour. */
+  sentCount: number | null
+}) {
+  const readOnly = useSceneReadOnly()
+  const dialogueId = useGraphStore((s) => openDialogueId(s))
+  const hasMatter = useGraphStore((s) => hasSearchMatter(sheet, s.document?.nodes))
+  const run = useSceneSearchStore((s) => (dialogueId ? s.runs[dialogueId] : undefined))
+  const failure = useSceneSearchStore((s) => (dialogueId ? s.failures[dialogueId] : undefined))
+  const maxCostEur = useSceneSearchStore((s) => s.maxCostEur)
+
+  useEffect(() => {
+    if (!readOnly) void useSceneSearchStore.getState().loadEstimate()
+  }, [readOnly])
+
+  if (readOnly) return null
+  const { start, interrupt, erase } = useSceneSearchStore.getState()
+
+  const label = run ? 'Interrompre' : failure ? 'Réessayer' : search && hasMatter ? 'Refaire la recherche' : 'Chercher les fiches utiles'
+  const canRetry = !failure || failure.kind === 'budget' || failure.retry
+  const disabled = !run && !hasMatter
+
+  return (
+    <section aria-label="Recherche dans le GDD" data-testid="context-search" style={sectionStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: 18 }}>
+        <span style={monoCaps(10, '0.1em', redesignText.secondary)}>RECHERCHE DANS LE GDD</span>
+        <span style={{ flex: 1 }} />
+        {/* Les secondes ne s'annoncent pas une à une ; l'arrivée, si. */}
+        <span data-testid="context-search-status" aria-live={run ? 'off' : 'polite'} style={monoCaps(10, '0.06em')}>
+          {run ? (
+            <Elapsed startedAt={run.startedAt} />
+          ) : (
+            search && !failure && `${searchedAtLabel(search.searchedAt)} · ${realCostLabel(search.costEur)}`
+          )}
+        </span>
+      </div>
+      {run ? (
+        <div role="status">
+          <p style={{ ...textStyle, color: redesignText.body }}>Recherche en cours…</p>
+          <p style={subStyle}>Vous pouvez fermer ce tiroir et continuer à écrire.</p>
+        </div>
+      ) : failure ? (
+        <>
+          <FailureText failure={failure} />
+          <p style={subStyle}>Le contexte de la scène n’a pas changé.</p>
+        </>
+      ) : !hasMatter ? (
+        <p id="context-search-reason" style={{ ...textStyle, color: redesignText.secondary }}>
+          Rien à chercher : la scène n’a ni brief ni réplique.
+        </p>
+      ) : search ? (
+        <p style={{ ...textStyle, color: redesignText.body }}>{resultText(sentCount ?? chosenInSelection(selections).length)}</p>
+      ) : (
+        <p style={{ ...textStyle, color: redesignText.secondary }}>{INTRO}</p>
+      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 7, minHeight: 28 }}>
+        {(run || canRetry) && (
+          <button
+            type="button"
+            data-testid="context-search-action"
+            disabled={disabled}
+            aria-describedby={disabled && !failure ? 'context-search-reason' : undefined}
+            onClick={() => (run ? interrupt() : void start())}
+            style={{
+              height: 28,
+              padding: '0 12px',
+              borderRadius: redesignRadius.control,
+              border: `1px solid ${redesignHairline.keycap}`,
+              background: 'transparent',
+              color: disabled ? redesignText.muted : redesignText.strong,
+              fontFamily: redesignFont.sans,
+              fontSize: '12.5px',
+              fontWeight: 400,
+              whiteSpace: 'nowrap',
+              cursor: disabled ? 'default' : 'pointer',
+            }}
+          >
+            {label}
+          </button>
+        )}
+        {!run && canRetry && maxCostEur !== null && (
+          <span data-testid="context-search-cost" style={monoCaps(10, '0.06em')}>
+            {maxCostLabel(maxCostEur)}
+          </span>
+        )}
+        {!run && search && (
+          <>
+            <span style={{ flex: 1 }} />
+            <button type="button" aria-label="Effacer la recherche" style={drawerLinkStyle} onClick={erase}>
+              Effacer
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

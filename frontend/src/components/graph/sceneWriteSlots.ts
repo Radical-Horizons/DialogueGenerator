@@ -5,6 +5,7 @@
  * de la même scène, où la demande est servie une fois le dialogue chargé.
  */
 import { useSceneLotStore } from '../../store/sceneLotStore'
+import { useSceneSearchStore } from '../../store/sceneSearchStore'
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useGraphStore } from '../../store/graphStore'
@@ -108,6 +109,8 @@ export function useSceneWriteSlots({
     // Lot de la scène (story 20.12 lot B) : son suivi reprend ; ses résultats en attente ne sont
     // posés qu'en écriture (lecture seule : l'avancement seul, dans la barre d'état).
     void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly })
+    // Recherche de fiches (story 15.4) arrivée pendant que la scène était fermée.
+    useSceneSearchStore.getState().poseReceived(dialogueId)
     const loaded = useGraphStore.getState().dialogueMetadata.filename || dialogueId
     const pending = store.takePendingSlot(loaded)
     if (!pending || readOnly) return
