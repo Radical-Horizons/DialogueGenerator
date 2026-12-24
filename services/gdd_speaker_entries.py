@@ -36,8 +36,11 @@ class _CharacterIndexCache:
         folder = gdd_root / CHARACTERS_FOLDER
         if not folder.is_dir():
             return []
-        files = sorted(p for p in folder.glob("*.json") if p.is_file())
-        fingerprint = tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in files)
+        files = sorted(folder.glob("*.json"))
+        stats = [path.stat() for path in files]
+        fingerprint = tuple(
+            (path.name, stat.st_mtime_ns, stat.st_size) for path, stat in zip(files, stats)
+        )
         with self._lock:
             cached = self._entries.get(folder)
             if cached and cached[0] == fingerprint:
@@ -94,19 +97,31 @@ def resolve_speaker(name: str, index: list[tuple[str, str]]) -> str | None:
     return None
 
 
-def speaker_entry_ids(gdd_root: Path, names: Iterable[str]) -> dict[str, str]:
-    """Locuteurs reconnus → id de leur fiche Personnage.
+def character_index(gdd_root: Path) -> list[tuple[str, str]]:
+    """Index des fiches Personnages, à charger une fois pour toutes les scènes d'une liste.
 
     Args:
         gdd_root: Dossier ``data/GDD_categories``.
+
+    Returns:
+        ``[(nom normalisé, id)]``, vide sans dossier ``personnages``.
+
+    Raises:
+        OSError: Une fiche a disparu pendant la lecture du dossier.
+    """
+    return _CACHE.get(gdd_root)
+
+
+def speaker_entry_ids(index: list[tuple[str, str]], names: Iterable[str]) -> dict[str, str]:
+    """Locuteurs reconnus → id de leur fiche Personnage.
+
+    Args:
+        index: Index rendu par ``character_index``.
         names: Noms à résoudre (locuteurs du dialogue, noms libres de la fiche de scène).
 
     Returns:
         ``{nom tel qu'écrit: notion_page_id}``, sans les noms non reconnus.
     """
-    index = _CACHE.get(gdd_root)
-    if not index:
-        return {}
     resolved: dict[str, str] = {}
     for name in names:
         if not isinstance(name, str) or not name.strip() or name in resolved:

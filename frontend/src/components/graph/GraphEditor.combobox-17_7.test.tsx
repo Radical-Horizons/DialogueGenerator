@@ -32,7 +32,6 @@ vi.mock('../../api/unityDialogues', () => ({
   listUnityDialogues: vi.fn().mockResolvedValue({ dialogues: [], total: 0 }),
   getUnityDialogue: vi.fn(),
   deleteUnityDialogue: vi.fn(),
-  previewUnityDialogue: vi.fn(),
 }))
 
 // Sans ce mock, l'appel réseau réel échoue après le démontage de jsdom et

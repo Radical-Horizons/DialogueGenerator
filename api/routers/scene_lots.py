@@ -59,7 +59,6 @@ from api.middleware.billable_user_context import (
 )
 from api.routers.auth import get_current_user
 from api.routers.graph_cost import (
-    _USD_TO_EUR_RATE,
     _resolve_model_and_provider,
     estimate_tokens_per_node,
 )
@@ -91,6 +90,7 @@ from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.scene_slots import (
@@ -399,7 +399,7 @@ def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResp
         completion_tokens=int(job.get("completion_tokens") or 0),
         estimated_cost_eur=_as_float(job.get("estimated_cost_eur")),
         spent_cost_eur=round(
-            sum(result.cost_usd for result in results.values()) * _USD_TO_EUR_RATE, 6
+            sum(result.cost_usd for result in results.values()) * USD_TO_EUR_RATE, 6
         ),
     )
 
@@ -612,7 +612,7 @@ async def preview_scene_lot(
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
         estimated_cost_usd=cost_usd,
-        estimated_cost_eur=round(cost_usd * _USD_TO_EUR_RATE, 6),
+        estimated_cost_eur=round(cost_usd * USD_TO_EUR_RATE, 6),
         model_id=model_id,
     )
 
@@ -793,7 +793,7 @@ async def start_scene_lot(
             model_id=model_id,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
-            estimated_cost_eur=round(estimated_cost * _USD_TO_EUR_RATE, 6),
+            estimated_cost_eur=round(estimated_cost * USD_TO_EUR_RATE, 6),
         )
 
     task = asyncio.create_task(

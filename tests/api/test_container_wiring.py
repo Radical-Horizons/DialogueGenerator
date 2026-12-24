@@ -10,6 +10,8 @@ On ne vérifie pas le comportement des services ici, seulement qu'ils se constru
 c'est précisément ce que les overrides masquent.
 """
 import inspect
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -62,3 +64,23 @@ def test_le_container_construit_chaque_service_expose(nom_getter, tmp_path, monk
     except Exception:
         # Une dépendance externe indisponible en test n'est pas une dérive de câblage.
         pass
+
+
+def test_simultaneous_first_access_creates_one_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deux fils qui demandent le suivi d'usage en même temps reçoivent le même (verrou d'écriture commun)."""
+    created: list[object] = []
+
+    def create_slowly() -> object:
+        """Laisse à un second fil le temps d'entrer."""
+        time.sleep(0.05)
+        created.append(object())
+        return created[-1]
+
+    monkeypatch.setattr("api.llm_usage_factory.create_llm_usage_service", create_slowly)
+    container = ServiceContainer()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        services = list(pool.map(lambda _: container.get_llm_usage_service(), range(4)))
+
+    assert len(created) == 1
+    assert all(service is created[0] for service in services)

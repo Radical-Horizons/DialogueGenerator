@@ -45,18 +45,24 @@ import type {
 export interface ListContextParams {
   page?: number
   page_size?: number
+  /** `index` : nom, id Notion et alias seulement ; absent : fiches entières. */
+  fields?: 'index'
+}
+
+function listUrl(path: string, params?: ListContextParams): string {
+  const searchParams = new URLSearchParams()
+  if (params?.page != null) searchParams.set('page', String(params.page))
+  if (params?.page_size != null) searchParams.set('page_size', String(params.page_size))
+  if (params?.fields) searchParams.set('fields', params.fields)
+  const query = searchParams.toString()
+  return query ? `${path}?${query}` : path
 }
 
 /**
  * Liste les personnages disponibles (avec pagination optionnelle).
  */
 export async function listCharacters(params?: ListContextParams): Promise<CharacterListResponse> {
-  const searchParams = new URLSearchParams()
-  if (params?.page != null) searchParams.set('page', String(params.page))
-  if (params?.page_size != null) searchParams.set('page_size', String(params.page_size))
-  const query = searchParams.toString()
-  const url = query ? `/api/v1/context/characters?${query}` : '/api/v1/context/characters'
-  const response = await apiClient.get<CharacterListResponse>(url)
+  const response = await apiClient.get<CharacterListResponse>(listUrl('/api/v1/context/characters', params))
   return response.data
 }
 
@@ -72,12 +78,7 @@ export async function getCharacter(name: string): Promise<CharacterResponse> {
  * Liste les lieux disponibles (avec pagination optionnelle).
  */
 export async function listLocations(params?: ListContextParams): Promise<LocationListResponse> {
-  const searchParams = new URLSearchParams()
-  if (params?.page != null) searchParams.set('page', String(params.page))
-  if (params?.page_size != null) searchParams.set('page_size', String(params.page_size))
-  const query = searchParams.toString()
-  const url = query ? `/api/v1/context/locations?${query}` : '/api/v1/context/locations'
-  const response = await apiClient.get<LocationListResponse>(url)
+  const response = await apiClient.get<LocationListResponse>(listUrl('/api/v1/context/locations', params))
   return response.data
 }
 
@@ -93,12 +94,7 @@ export async function getLocation(name: string): Promise<LocationResponse> {
  * Liste les objets disponibles (avec pagination optionnelle).
  */
 export async function listItems(params?: ListContextParams): Promise<ItemListResponse> {
-  const searchParams = new URLSearchParams()
-  if (params?.page != null) searchParams.set('page', String(params.page))
-  if (params?.page_size != null) searchParams.set('page_size', String(params.page_size))
-  const query = searchParams.toString()
-  const url = query ? `/api/v1/context/items?${query}` : '/api/v1/context/items'
-  const response = await apiClient.get<ItemListResponse>(url)
+  const response = await apiClient.get<ItemListResponse>(listUrl('/api/v1/context/items', params))
   return response.data
 }
 
@@ -115,8 +111,8 @@ export async function getItem(name: string): Promise<ItemResponse> {
 /**
  * Liste toutes les espèces disponibles.
  */
-export async function listSpecies(): Promise<SpeciesListResponse> {
-  const response = await apiClient.get<SpeciesListResponse>('/api/v1/context/species')
+export async function listSpecies(params?: Pick<ListContextParams, 'fields'>): Promise<SpeciesListResponse> {
+  const response = await apiClient.get<SpeciesListResponse>(listUrl('/api/v1/context/species', params))
   return response.data
 }
 
@@ -132,12 +128,7 @@ export async function getSpecies(name: string): Promise<SpeciesResponse> {
  * Liste les communautés disponibles (avec pagination optionnelle).
  */
 export async function listCommunities(params?: ListContextParams): Promise<CommunityListResponse> {
-  const searchParams = new URLSearchParams()
-  if (params?.page != null) searchParams.set('page', String(params.page))
-  if (params?.page_size != null) searchParams.set('page_size', String(params.page_size))
-  const query = searchParams.toString()
-  const url = query ? `/api/v1/context/communities?${query}` : '/api/v1/context/communities'
-  const response = await apiClient.get<CommunityListResponse>(url)
+  const response = await apiClient.get<CommunityListResponse>(listUrl('/api/v1/context/communities', params))
   return response.data
 }
 

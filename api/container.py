@@ -3,11 +3,12 @@
 Ce container stocke toutes les instances de services dans app.state,
 permettant une meilleure gestion du cycle de vie et facilitant les tests.
 """
+import functools
 import logging
 import os
 import threading
 from pathlib import Path
-from typing import Dict, Optional, TYPE_CHECKING
+from typing import Callable, Dict, Optional, TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from services.dialogue_preview_service import DialoguePreviewService
@@ -85,6 +86,23 @@ from services.batch_node_generation_service import BatchNodeGenerationService
 
 logger = logging.getLogger(__name__)
 
+ServiceT = TypeVar("ServiceT")
+
+
+def _created_once(getter: Callable[..., ServiceT]) -> Callable[..., ServiceT]:
+    """Accès paresseux sérialisé : deux premières requêtes simultanées partagent la même instance.
+
+    Les routes synchrones tournent dans des fils : deux instances d'un service qui écrit
+    auraient chacune son verrou, et l'une effacerait ce que l'autre vient d'inscrire.
+    """
+
+    @functools.wraps(getter)
+    def locked(self: "ServiceContainer") -> ServiceT:
+        with self._creation_lock:
+            return getter(self)
+
+    return locked
+
 
 class ServiceContainer:
     """Container pour tous les services de l'application.
@@ -135,7 +153,6 @@ class ServiceContainer:
         self._dialogue_preview_service: Optional["DialoguePreviewService"] = None
         self._global_relation_index: Optional[Dict[str, str]] = None
         self._gdd_system_pages: Optional[GddSystemPagesReader] = None
-        self._gdd_system_pages_lock = threading.Lock()
         self._database_connection: Optional[DatabaseConnection] = database_connection
         self._user_repository: Optional[UserRepository] = None
         self._user_settings_repository: Optional[UserSettingsRepository] = None
@@ -169,12 +186,12 @@ class ServiceContainer:
         self._template_suggestion_service: Optional[TemplateSuggestionService] = None
         self._auth_service: Optional[AuthService] = None
         self._database_initialization_failed = database_initialization_failed
-        self._database_lock = threading.RLock()
+        self._creation_lock = threading.RLock()
         logger.debug("ServiceContainer initialisé (services à charger au premier accès)")
 
     def get_database_connection(self) -> DatabaseConnection:
         """Retourne la connexion SQLite partagée du processus."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._database_connection is None:
                 if self._database_initialization_failed:
                     raise RuntimeError(
@@ -189,7 +206,7 @@ class ServiceContainer:
 
     def get_user_repository(self) -> UserRepository:
         """Retourne le repository utilisateur partagé du processus."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._user_repository is None:
                 self._user_repository = UserRepository(self.get_database_connection())
                 logger.info("UserRepository initialisé dans le container.")
@@ -197,7 +214,7 @@ class ServiceContainer:
 
     def get_user_settings_repository(self) -> UserSettingsRepository:
         """Retourne le repository des préférences utilisateur partagé."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._user_settings_repository is None:
                 self._user_settings_repository = UserSettingsRepository(
                     self.get_database_connection()
@@ -207,7 +224,7 @@ class ServiceContainer:
 
     def get_app_settings_repository(self) -> AppSettingsRepository:
         """Retourne le repository des réglages applicatifs partagé."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._app_settings_repository is None:
                 self._app_settings_repository = AppSettingsRepository(
                     self.get_database_connection()
@@ -217,7 +234,7 @@ class ServiceContainer:
 
     def get_dialogues_index_repository(self) -> DialoguesIndexRepository:
         """Retourne le repository d'index des dialogues partagé."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._dialogues_index_repository is None:
                 self._dialogues_index_repository = DialoguesIndexRepository(
                     self.get_database_connection()
@@ -227,7 +244,7 @@ class ServiceContainer:
 
     def get_dialogue_shares_repository(self) -> DialogueSharesRepository:
         """Retourne le repository des partages co-édition."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._dialogue_shares_repository is None:
                 self._dialogue_shares_repository = DialogueSharesRepository(
                     self.get_database_connection()
@@ -237,7 +254,7 @@ class ServiceContainer:
 
     def get_template_ab_testing_service(self) -> TemplateABTestingService:
         """Retourne le service A/B testing de templates."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._template_ab_testing_service is None:
                 self._template_ab_testing_service = TemplateABTestingService(
                     template_service=self.get_template_service(),
@@ -247,7 +264,7 @@ class ServiceContainer:
 
     def get_template_ab_test_job_manager(self) -> TemplateABTestJobManager:
         """Retourne le gestionnaire de jobs A/B templates."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._template_ab_test_job_manager is None:
                 self._template_ab_test_job_manager = TemplateABTestJobManager()
                 logger.info("TemplateABTestJobManager initialisé dans le container.")
@@ -255,7 +272,7 @@ class ServiceContainer:
 
     def get_collections_repository(self) -> CollectionsRepository:
         """Retourne le repository des collections de dialogues."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._collections_repository is None:
                 self._collections_repository = CollectionsRepository(
                     self.get_database_connection()
@@ -265,7 +282,7 @@ class ServiceContainer:
 
     def get_collection_service(self) -> CollectionService:
         """Retourne le service métier des collections de dialogues."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._collection_service is None:
                 self._collection_service = CollectionService(
                     collections_repository=self.get_collections_repository(),
@@ -276,7 +293,7 @@ class ServiceContainer:
 
     def get_ai_conversations_repository(self) -> AIConversationsRepository:
         """Retourne le repository des conversations IA."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._ai_conversations_repository is None:
                 self._ai_conversations_repository = AIConversationsRepository(
                     self.get_database_connection()
@@ -286,7 +303,7 @@ class ServiceContainer:
 
     def get_ai_conversation_service(self) -> AIConversationService:
         """Retourne le service des conversations IA (sujets ``dialogue_node``, ``gdd_query``, ``ui_help``)."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._ai_conversation_service is None:
                 usage_service = self.get_llm_usage_service()
                 config_service = self.get_config_service()
@@ -318,7 +335,7 @@ class ServiceContainer:
 
     def get_dialogues_search_repository(self) -> DialoguesSearchRepository:
         """Retourne le repository FTS5 de recherche dialogues."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._dialogues_search_repository is None:
                 self._dialogues_search_repository = DialoguesSearchRepository(
                     self.get_database_connection()
@@ -328,7 +345,7 @@ class ServiceContainer:
 
     def get_dialogue_index_service(self) -> DialogueIndexService:
         """Retourne le service d'indexation / recherche FTS."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._dialogue_index_service is None:
                 self._dialogue_index_service = DialogueIndexService(
                     self.get_dialogues_search_repository()
@@ -338,7 +355,7 @@ class ServiceContainer:
 
     def get_dialogue_metadata_service(self) -> DialogueMetadataService:
         """Retourne le service d'agrégation des métadonnées dialogue."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._dialogue_metadata_service is None:
                 self._dialogue_metadata_service = DialogueMetadataService(
                     dialogues_index_repository=self.get_dialogues_index_repository(),
@@ -351,7 +368,7 @@ class ServiceContainer:
 
     def get_batch_validation_service(self) -> BatchValidationService:
         """Retourne le service de validation batch FR87."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._batch_validation_service is None:
                 self._batch_validation_service = BatchValidationService(
                     config_service=self.get_config_service(),
@@ -361,7 +378,7 @@ class ServiceContainer:
 
     def get_batch_validation_job_manager(self) -> BatchValidationJobManager:
         """Retourne le gestionnaire de jobs de validation batch."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._batch_validation_job_manager is None:
                 self._batch_validation_job_manager = BatchValidationJobManager(
                     storage_path=batch_jobs_dir() / "batch_validation_jobs.json",
@@ -371,7 +388,7 @@ class ServiceContainer:
 
     def get_batch_node_generation_service(self) -> BatchNodeGenerationService:
         """Retourne le service de génération batch multi-parents FR88."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._batch_node_generation_service is None:
                 self._batch_node_generation_service = BatchNodeGenerationService(
                     orchestrator=self.get_graph_node_orchestrator(),
@@ -381,7 +398,7 @@ class ServiceContainer:
 
     def get_batch_node_generation_job_manager(self) -> BatchNodeGenerationJobManager:
         """Retourne le gestionnaire de jobs de génération batch FR88."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._batch_node_generation_job_manager is None:
                 self._batch_node_generation_job_manager = BatchNodeGenerationJobManager(
                     storage_path=batch_jobs_dir() / "batch_node_generation_jobs.json",
@@ -393,7 +410,7 @@ class ServiceContainer:
 
     def get_scene_lot_job_manager(self) -> SceneLotJobManager:
         """Retourne le gestionnaire des lots par emplacement d'une scène (story 20.12)."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._scene_lot_job_manager is None:
                 self._scene_lot_job_manager = SceneLotJobManager(
                     storage_path=batch_jobs_dir() / "scene_lot_jobs.json",
@@ -403,7 +420,7 @@ class ServiceContainer:
 
     def get_audit_logs_repository(self) -> AuditLogsRepository:
         """Retourne le repository append-only des journaux d'audit."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._audit_logs_repository is None:
                 self._audit_logs_repository = AuditLogsRepository(
                     self.get_database_connection()
@@ -413,7 +430,7 @@ class ServiceContainer:
 
     def get_audit_log_service(self) -> AuditLogService:
         """Retourne le service d'audit des mutations sensibles."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._audit_log_service is None:
                 self._audit_log_service = AuditLogService(
                     self.get_audit_logs_repository()
@@ -427,7 +444,7 @@ class ServiceContainer:
 
     def get_document_persistence_service(self) -> DocumentPersistenceService:
         """Retourne l'autorité injectée de persistance et d'accès dialogue."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._document_persistence_service is None:
                 self._document_persistence_service = DocumentPersistenceService(
                     self.get_dialogues_index_repository(),
@@ -443,7 +460,7 @@ class ServiceContainer:
 
     def get_scene_backup_service(self) -> SceneBackupService:
         """Retourne les sauvegardes de scènes (story 10.3), réglées par ``SCENE_BACKUP_*``."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._scene_backup_service is None:
                 config = self.get_config_service()
                 directory = config.get_scene_backup_dir()
@@ -461,7 +478,7 @@ class ServiceContainer:
 
     def get_dialogue_sharing_service(self) -> DialogueSharingService:
         """Retourne le service de partage co-édition entre writers."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._dialogue_sharing_service is None:
                 self._dialogue_sharing_service = DialogueSharingService(
                     shares_repository=self.get_dialogue_shares_repository(),
@@ -475,7 +492,7 @@ class ServiceContainer:
 
     def get_template_access_service(self) -> TemplateAccessService:
         """Retourne le service d'accès aux templates (propriété + statut)."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._template_access_service is None:
                 self._template_access_service = TemplateAccessService(
                     user_repository=self.get_user_repository(),
@@ -489,7 +506,7 @@ class ServiceContainer:
 
     def get_author_profile_service(self) -> AuthorProfileService:
         """Retourne le service de persistance des profils d'auteur."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._author_profile_service is None:
                 self._author_profile_service = AuthorProfileService()
                 logger.info("AuthorProfileService initialisé dans le container.")
@@ -499,7 +516,7 @@ class ServiceContainer:
         self,
     ) -> TemplateSuggestionUsageRepository:
         """Retourne le repository des compteurs d'usage suggestions."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._template_suggestion_usage_repository is None:
                 self._template_suggestion_usage_repository = (
                     TemplateSuggestionUsageRepository(self.get_database_connection())
@@ -511,7 +528,7 @@ class ServiceContainer:
 
     def get_template_suggestion_service(self) -> TemplateSuggestionService:
         """Retourne le service de suggestions de templates."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._template_suggestion_service is None:
                 self._template_suggestion_service = TemplateSuggestionService(
                     usage_repository=self.get_template_suggestion_usage_repository(),
@@ -522,7 +539,7 @@ class ServiceContainer:
 
     def get_auth_service(self) -> AuthService:
         """Retourne le service d'authentification avec son repository injecté."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._auth_service is None:
                 self._auth_service = AuthService(
                     self.get_user_repository(),
@@ -531,6 +548,7 @@ class ServiceContainer:
                 logger.info("AuthService initialisé dans le container.")
             return self._auth_service
     
+    @_created_once
     def get_config_service(self) -> ConfigurationService:
         """Retourne le service de configuration.
         
@@ -542,6 +560,7 @@ class ServiceContainer:
             logger.info("ConfigurationService initialisé dans le container.")
         return self._config_service
     
+    @_created_once
     def get_context_builder(self) -> ContextBuilder:
         """Retourne le ContextBuilder.
         
@@ -568,6 +587,7 @@ class ServiceContainer:
             self._inject_relation_index_into_context_builder()
         return self._context_builder
     
+    @_created_once
     def get_global_relation_index(self) -> Dict[str, str]:
         """Construit et met en cache l'index cross-catégorie UUID → Nom.
 
@@ -599,17 +619,18 @@ class ServiceContainer:
         if ccs is not None:
             ccs._relation_index = self.get_global_relation_index()
 
+    @_created_once
     def get_gdd_system_pages(self) -> GddSystemPagesReader:
         """Retourne le lecteur des pages système du GDD (flags, règles, systèmes de jeu).
 
         Un seul pour tout le processus : un second relirait les pages, et l'index de la sélection
         de contexte (4 à 8 s) serait reconstruit à chaque changement de lecteur.
         """
-        with self._gdd_system_pages_lock:
-            if self._gdd_system_pages is None:
-                self._gdd_system_pages = GddSystemPagesReader(self._resolve_gdd_categories_path())
-            return self._gdd_system_pages
+        if self._gdd_system_pages is None:
+            self._gdd_system_pages = GddSystemPagesReader(self._resolve_gdd_categories_path())
+        return self._gdd_system_pages
 
+    @_created_once
     def get_vocabulary_service(self) -> VocabularyService:
         """Retourne le service de vocabulaire.
         
@@ -621,6 +642,7 @@ class ServiceContainer:
             logger.info("VocabularyService initialisé dans le container.")
         return self._vocab_service
     
+    @_created_once
     def get_narrative_guides_service(self) -> NarrativeGuidesService:
         """Retourne le service des guides narratifs.
         
@@ -632,6 +654,7 @@ class ServiceContainer:
             logger.info("NarrativeGuidesService initialisé dans le container.")
         return self._guides_service
     
+    @_created_once
     def get_prompt_engine(self) -> PromptEngine:
         """Retourne le PromptEngine.
         
@@ -666,6 +689,7 @@ class ServiceContainer:
             logger.info("PromptEngine initialisé dans le container avec toutes les dépendances injectées.")
         return self._prompt_engine
     
+    @_created_once
     def get_skill_catalog_service(self) -> SkillCatalogService:
         """Retourne le service de catalogue des compétences.
         
@@ -677,6 +701,7 @@ class ServiceContainer:
             logger.info("SkillCatalogService initialisé dans le container.")
         return self._skill_catalog_service
     
+    @_created_once
     def get_trait_catalog_service(self) -> TraitCatalogService:
         """Retourne le service de catalogue des traits.
         
@@ -688,6 +713,7 @@ class ServiceContainer:
             logger.info("TraitCatalogService initialisé dans le container.")
         return self._trait_catalog_service
     
+    @_created_once
     def get_preset_service(self) -> PresetService:
         """Retourne le service de gestion des presets.
         
@@ -704,6 +730,7 @@ class ServiceContainer:
             logger.info("PresetService initialisé dans le container.")
         return self._preset_service
 
+    @_created_once
     def get_template_service(self) -> TemplateService:
         """Retourne le service de gestion des templates custom.
 
@@ -717,6 +744,7 @@ class ServiceContainer:
             logger.info("TemplateService initialisé dans le container.")
         return self._template_service
     
+    @_created_once
     def get_dialogue_generation_service(self) -> DialogueGenerationService:
         """Retourne le service de génération de dialogues.
         
@@ -733,6 +761,7 @@ class ServiceContainer:
             logger.info("DialogueGenerationService initialisé dans le container.")
         return self._dialogue_generation_service
     
+    @_created_once
     def get_llm_usage_service(self) -> LLMUsageService:
         """Retourne le service de tracking d'utilisation LLM.
         
@@ -746,6 +775,7 @@ class ServiceContainer:
             logger.info("LLMUsageService initialisé dans le container.")
         return self._llm_usage_service
     
+    @_created_once
     def get_export_log_service(self) -> ExportLogService:
         """Retourne le service de logs export Unity.
 
@@ -757,6 +787,7 @@ class ServiceContainer:
             logger.info("ExportLogService initialisé dans le container.")
         return self._export_log_service
     
+    @_created_once
     def get_unity_dialogue_generation_service(self) -> UnityDialogueGenerationService:
         """Retourne le service de génération Unity Dialogue.
         
@@ -768,6 +799,7 @@ class ServiceContainer:
             logger.info("UnityDialogueGenerationService initialisé dans le container.")
         return self._unity_generation_service
     
+    @_created_once
     def get_graph_node_orchestrator(self) -> "GraphNodeOrchestrator":
         """Retourne l'orchestrateur de nœuds de graphe.
         
@@ -785,6 +817,7 @@ class ServiceContainer:
             logger.info("GraphNodeOrchestrator initialisé dans le container.")
         return self._graph_node_orchestrator
 
+    @_created_once
     def get_graph_prompt_context_factory(self) -> "GraphPromptContextFactory":
         """Contexte GDD + catalogues des prompts du graphe (mêmes services que « Générer »)."""
         if self._graph_prompt_context_factory is None:
@@ -798,6 +831,7 @@ class ServiceContainer:
             )
         return self._graph_prompt_context_factory
 
+    @_created_once
     def get_dialogue_tree_expansion_service(self) -> "DialogueTreeExpansionService":
         """Retourne le service d'expansion BFS de dialogues complets."""
         if self._dialogue_tree_expansion_service is None:
@@ -809,6 +843,7 @@ class ServiceContainer:
             logger.info("DialogueTreeExpansionService initialisé dans le container.")
         return self._dialogue_tree_expansion_service
     
+    @_created_once
     def get_linked_selector_service(self) -> LinkedSelectorService:
         """Retourne le service de sélection d'éléments liés.
         
@@ -823,6 +858,7 @@ class ServiceContainer:
             logger.info("LinkedSelectorService initialisé dans le container.")
         return self._linked_selector_service
     
+    @_created_once
     def get_notion_import_service(self) -> NotionImportService:
         """Retourne le service d'import Notion.
         
@@ -834,6 +870,7 @@ class ServiceContainer:
             logger.info("NotionImportService initialisé dans le container.")
         return self._notion_import_service
 
+    @_created_once
     def get_cd_rules_service(self) -> ContextDroppingRulesService:
         """Retourne le service de règles anti-context-dropping (Story 4.10).
 
@@ -850,6 +887,7 @@ class ServiceContainer:
             logger.info("ContextDroppingRulesService initialisé dans le container.")
         return self._cd_rules_service
 
+    @_created_once
     def get_context_rule_service(self) -> ContextRuleService:
         """Retourne le service de règles de sélection de contexte GDD.
 
@@ -864,6 +902,7 @@ class ServiceContainer:
             logger.info("ContextRuleService initialisé dans le container.")
         return self._context_rule_service
 
+    @_created_once
     def get_gdd_notion_sync_service(self) -> "GddNotionSyncService":
         """Retourne le service de synchronisation GDD depuis Notion (FR18).
 
@@ -907,6 +946,7 @@ class ServiceContainer:
         root = Path(__file__).resolve().parent.parent
         return resolve_gdd_categories_path(root)
 
+    @_created_once
     def get_dialogue_preview_service(self) -> "DialoguePreviewService":
         """Retourne le service preview document (Story 9.4).
 
@@ -948,7 +988,7 @@ class ServiceContainer:
 
     def close(self) -> None:
         """Ferme les ressources SQLite détenues par le container."""
-        with self._database_lock:
+        with self._creation_lock:
             if self._database_connection is not None:
                 self._database_connection.close()
             self._database_connection = None

@@ -36,7 +36,6 @@ vi.mock('../../api/unityDialogues', () => ({
   listUnityDialogues: vi.fn().mockResolvedValue({ dialogues: [], total: 0 }),
   getUnityDialogue: vi.fn(),
   deleteUnityDialogue: vi.fn(),
-  previewUnityDialogue: vi.fn(),
 }))
 
 const mockUseContextStore = vi.mocked(useContextStore)
