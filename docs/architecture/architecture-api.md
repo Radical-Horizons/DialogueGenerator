@@ -214,8 +214,8 @@ async def endpoint(
 - Request/response logging
 
 **HTTP Caching** (`api/middleware/http_cache.py`):
-- Cache control headers
-- ETag support
+- `private, no-store` on every API or authenticated response in production (no server-side cache)
+- Exception: versioned GDD images, `private, immutable`
 
 **CORS** (`api/main.py`):
 - CORS middleware configuration

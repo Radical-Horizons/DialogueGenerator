@@ -165,15 +165,7 @@ Ces headers sont automatiquement ajoutés par le middleware `DevNoCacheMiddlewar
 
 ### Cache HTTP du backend
 
-Le cache HTTP du backend est **automatiquement désactivé en développement** (voir `api/middleware/http_cache.py`).
-
-Pour vérifier :
-
-```bash
-# Vérifier que ENVIRONMENT n'est pas "production"
-echo $env:ENVIRONMENT  # Windows PowerShell
-# Devrait afficher "development" ou rien
-```
+Le backend ne garde aucune réponse en cache. En production, `api/middleware/http_cache.py` pose `private, no-store` sur les réponses de l'API ; seules les images des fiches GDD, servies sous une URL versionnée, restent en cache dans le navigateur.
 
 ## Erreurs courantes
 
