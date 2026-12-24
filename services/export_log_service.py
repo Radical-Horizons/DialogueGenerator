@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -14,10 +15,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
 from constants import resolve_logs_dir
+from services.atomic_io import write_text_atomic
 from services.llm_usage_service import LLMUsageService
 from services.unity_export_validation_service import validate_unity_export_document
 
 logger = logging.getLogger(__name__)
+
+# Commun aux instances : deux exports simultanés relisent puis réécrivent le même fichier du jour.
+_WRITE_LOCK = threading.Lock()
 
 ExportStatus = Literal["success", "failure"]
 ValidationStatus = Literal["valid", "invalid", "skipped"]
@@ -55,15 +60,6 @@ def _read_daily_entries(log_file: Path) -> List[Dict[str, Any]]:
     except (json.JSONDecodeError, OSError) as exc:
         logger.warning("Lecture logs export ignorée pour %s: %s", log_file, exc)
         return []
-
-
-def _atomic_write_entries(log_file: Path, entries: List[Dict[str, Any]]) -> None:
-    """Écrit atomiquement un tableau JSON (tmp → rename)."""
-    log_file.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(entries, ensure_ascii=False, indent=2)
-    tmp_path = log_file.with_suffix(".json.tmp")
-    tmp_path.write_text(payload, encoding="utf-8")
-    tmp_path.replace(log_file)
 
 
 def build_export_log_metadata(
@@ -196,9 +192,13 @@ class ExportLogService:
         """
         day_key = date.today().isoformat()
         log_file = self._logs_dir / f"{day_key}.json"
-        entries = _read_daily_entries(log_file)
-        entries.append(entry)
-        _atomic_write_entries(log_file, entries)
+        with _WRITE_LOCK:
+            entries = _read_daily_entries(log_file)
+            entries.append(entry)
+            # Un lot écrit une entrée par document : pas d'attente du disque à chacune.
+            write_text_atomic(
+                log_file, json.dumps(entries, ensure_ascii=False, indent=2), fsync=False
+            )
         logger.info(
             "Export log %s dialogue=%s file=%s",
             entry.get("export_status"),

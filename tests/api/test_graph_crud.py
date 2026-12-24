@@ -19,6 +19,7 @@ from unittest.mock import MagicMock, patch
 
 from api.main import app
 from api.dependencies import get_config_service
+from api.routers import graph_io
 from api.schemas.graph import (
     LoadGraphRequest,
     LoadGraphResponse,
@@ -354,6 +355,42 @@ class TestGraphSaveAndWrite:
         content = json.loads(written.read_text(encoding="utf-8"))
         assert content.get("schemaVersion") == "1.1.0"
         assert len(content["nodes"]) == 2
+
+    def test_save_and_write_losing_the_creation_race_returns_conflict(
+        self,
+        client: TestClient,
+        sample_graph_nodes_edges,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Un dialogue du même nom créé pendant la conversion : 409, et il reste intact."""
+        nodes, edges = sample_graph_nodes_edges
+        rival = Path(self._save_and_write_tmp_path) / "Test_Dialogue.json"
+        rival_text = '{"schemaVersion": "1.1.0", "nodes": []}'
+        convert = graph_io.graph_to_unity_json_content
+
+        def convert_while_a_rival_creates(*args, **kwargs):
+            rival.write_text(rival_text, encoding="utf-8")
+            return convert(*args, **kwargs)
+
+        monkeypatch.setattr(
+            graph_io, "graph_to_unity_json_content", convert_while_a_rival_creates
+        )
+        response = client.post(
+            "/api/v1/unity-dialogues/graph/save-and-write",
+            json={
+                "nodes": nodes,
+                "edges": edges,
+                "metadata": {
+                    "title": "Test Dialogue",
+                    "node_count": len(nodes),
+                    "edge_count": len(edges),
+                },
+            },
+        )
+
+        assert response.status_code == 409, response.text
+        assert "canonical_revision_required" in response.text
+        assert rival.read_text(encoding="utf-8") == rival_text
 
     def test_save_and_write_path_not_configured(
         self, client: TestClient, sample_graph_nodes_edges

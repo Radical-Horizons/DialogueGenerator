@@ -38,6 +38,7 @@ from services.graph_conversion_service import GraphConversionService
 from services.llm_usage_service import LLMUsageService
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
+    DialogueRevisionConflictError,
     DocumentPersistenceService,
 )
 from services.document_id_validation import validate_document_id
@@ -63,7 +64,7 @@ router = APIRouter()
     response_model=LoadGraphResponse,
     status_code=status.HTTP_200_OK,
 )
-async def load_graph(
+def load_graph(
     request_data: LoadGraphRequest,
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> LoadGraphResponse:
@@ -122,7 +123,7 @@ async def load_graph(
     response_model=SaveGraphResponse,
     status_code=status.HTTP_200_OK,
 )
-async def save_graph(
+def save_graph(
     request_data: SaveGraphRequest,
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> SaveGraphResponse:
@@ -188,7 +189,7 @@ async def save_graph(
     response_model=SaveGraphResponse,
     status_code=status.HTTP_200_OK,
 )
-async def save_graph_and_write(
+def save_graph_and_write(
     request_data: SaveGraphRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     export_log_service: Annotated[ExportLogService, Depends(get_export_log_service)],
@@ -274,23 +275,29 @@ async def save_graph_and_write(
                     },
                     request_id=request_id,
                 )
-        if document_exists:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "canonical_revision_required",
-                    "message": "Un dialogue avec ce nom existe déjà. Choisissez un autre nom.",
-                },
-            )
-        persistence_service.write_document(
-            unity_dir,
-            document_key,
-            document,
-            1,
-            current_user,
-            sequence=seq,
-            create_only=True,
+        name_taken = HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "canonical_revision_required",
+                "message": "Un dialogue avec ce nom existe déjà. Choisissez un autre nom.",
+            },
         )
+        if document_exists:
+            raise name_taken
+        try:
+            persistence_service.write_document(
+                unity_dir,
+                document_key,
+                document,
+                1,
+                current_user,
+                sequence=seq,
+                create_only=True,
+            )
+        except (DialogueRevisionConflictError, DialogueAccessDeniedError) as exc:
+            # Créé par une autre requête depuis le contrôle ci-dessus, d'un autre compte si l'accès
+            # est refusé.
+            raise name_taken from exc
         filename_out = f"{document_key}.json"
 
         record_graph_export_success(
@@ -354,7 +361,7 @@ async def save_graph_and_write(
     response_model=ExportPreviewResponse,
     status_code=status.HTTP_200_OK,
 )
-async def preview_graph_export_route(
+def preview_graph_export_route(
     request_data: SaveGraphRequest,
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> ExportPreviewResponse:

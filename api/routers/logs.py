@@ -125,7 +125,7 @@ def limit_frontend_logs(func: Callable[..., Any]) -> Callable[..., Any]:
 
 # Endpoints
 @router.get("", response_model=LogSearchResponse, dependencies=[Depends(require_admin_user)])
-async def search_logs(
+def search_logs(
     request: Request,
     log_service: LogService = Depends(get_log_service),
     request_id: str = Depends(get_request_id),
@@ -211,7 +211,7 @@ async def search_logs(
 
 
 @router.get("/stats", response_model=LogStatisticsResponse, dependencies=[Depends(require_admin_user)])
-async def get_log_statistics(
+def get_log_statistics(
     request: Request,
     log_service: LogService = Depends(get_log_service),
     request_id: str = Depends(get_request_id),
@@ -248,7 +248,7 @@ async def get_log_statistics(
 
 
 @router.get("/files", response_model=list[LogFileInfo], dependencies=[Depends(require_admin_user)])
-async def list_log_files(
+def list_log_files(
     request: Request,
     log_service: LogService = Depends(get_log_service),
     request_id: str = Depends(get_request_id)

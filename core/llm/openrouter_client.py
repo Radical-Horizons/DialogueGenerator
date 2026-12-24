@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import time
+from functools import partial
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Type
 
 from openai import AsyncOpenAI
@@ -16,6 +17,7 @@ from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
 from core.llm.provider_call import call_deadline, call_provider, read_provider_stream
 from core.llm.tracking_format import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
+from core.llm.usage_recording import record_off_loop
 from models.dialogue_structure.unity_dialogue_node import is_unity_generation_model
 
 logger = logging.getLogger(__name__)
@@ -281,19 +283,22 @@ class OpenRouterClient(ILLMClient):
                 duration_ms = int((time.time() - start_time) * 1000)
                 if self.usage_service:
                     try:
-                        self.usage_service.track_usage(
-                            request_id=self.request_id,
-                            model_name=self.model_name,
-                            prompt_tokens=prompt_tokens,
-                            completion_tokens=completion_tokens,
-                            total_tokens=total_tokens,
-                            duration_ms=duration_ms,
-                            success=success,
-                            endpoint=self.endpoint,
-                            k_variants=k,
-                            error_message=error_message,
-                            prompt=full_prompt_str,
-                            response=raw_response_str,
+                        await record_off_loop(
+                            partial(
+                                self.usage_service.track_usage,
+                                request_id=self.request_id,
+                                model_name=self.model_name,
+                                prompt_tokens=prompt_tokens,
+                                completion_tokens=completion_tokens,
+                                total_tokens=total_tokens,
+                                duration_ms=duration_ms,
+                                success=success,
+                                endpoint=self.endpoint,
+                                k_variants=k,
+                                error_message=error_message,
+                                prompt=full_prompt_str,
+                                response=raw_response_str,
+                            )
                         )
                     except Exception as tracking_error:
                         logger.error(

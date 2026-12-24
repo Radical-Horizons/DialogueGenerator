@@ -58,7 +58,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 - **Ne jamais** : mettre de secrets en dur ; utiliser `config_manager.py` racine ; créer des singletons globaux pour les services ; écrire des tests dépendant de personnages/lieux GDD réels ; ignorer les types ou les docstrings sur le code touché.
 - **Toujours** : utiliser `ConfigurationService` pour la config ; passer par `ServiceContainer` / `api/dependencies.py` pour l’injection ; mocker LLM et I/O dans les tests ; garder la logique métier dans `services/` (pas dans les routers ni le frontend).
-- **Sécurité:** CORS configuré, validation des entrées, pas de secrets dans logs ou réponses. En prod : HTTPS, cache HTTP activé (TTL configurable).
+- **Sécurité:** CORS configuré, validation des entrées, pas de secrets dans logs ou réponses. En prod : HTTPS, réponses de l’API en `private, no-store` (aucun cache HTTP côté serveur).
 
 ### Domain-Specific & Unobvious Rules (recherche complémentaire)
 

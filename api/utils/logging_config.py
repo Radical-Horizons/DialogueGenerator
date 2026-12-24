@@ -277,9 +277,8 @@ def setup_logging() -> None:
     logging.getLogger("watchfiles").setLevel(logging.WARNING)
     logging.getLogger("watchfiles.main").setLevel(logging.WARNING)
     logging.getLogger("watchfiles.main._log_changes").setLevel(logging.WARNING)
-    # Réduire la verbosité des logs du cache HTTP et GDD en développement
+    # Réduire la verbosité des logs du cache GDD en développement
     if log_format == "text":  # En développement (format texte)
-        logging.getLogger("api.middleware.http_cache").setLevel(logging.INFO)
         logging.getLogger("api.utils.gdd_cache").setLevel(logging.INFO)
         # Hot path contexte (estimate-tokens) : les logs DEBUG par champ/élément des
         # modules de construction/sérialisation sont très volumineux et dominent le

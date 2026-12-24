@@ -462,7 +462,7 @@ app.add_middleware(LoggingMiddleware)
 app.add_middleware(CostGovernanceMiddleware)  # Cost governance (Story 0.7)
 app.add_middleware(BillableUserContextMiddleware)
 
-# Middleware anti-cache en développement (doit être avant le cache HTTP)
+# Aucune réponse de l'API n'est gardée en cache, sauf les URL versionnées (images GDD)
 if not is_production_env:
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import Response
@@ -484,10 +484,10 @@ if not is_production_env:
     
     app.add_middleware(DevNoCacheMiddleware)
     logger.info("Middleware anti-cache activé en développement")
+else:
+    from api.middleware.http_cache import PrivateNoStoreMiddleware
 
-# Middleware de cache HTTP (doit être après RequestID et Logging pour avoir les headers)
-from api.middleware.http_cache import setup_http_cache
-setup_http_cache(app)
+    app.add_middleware(PrivateNoStoreMiddleware)
 
 # Métriques Prometheus (optionnel)
 from api.utils.metrics import setup_prometheus_metrics
