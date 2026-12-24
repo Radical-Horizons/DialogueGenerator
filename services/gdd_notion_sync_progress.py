@@ -65,14 +65,14 @@ class GddNotionSyncProgress:
         self._unpaused.set()
 
     async def cooperative_point(self) -> None:
-        """Point de contrôle : annulation ou attente si pause.
+        """Point de contrôle : attente si pause, puis arrêt si annulation.
 
         Raises:
-            GddNotionSyncUserCancelled: Une annulation a été demandée.
+            GddNotionSyncUserCancelled: Une annulation a été demandée, pendant la pause comprise.
         """
+        await self._unpaused.wait()
         if self._cancel_requested:
             raise GddNotionSyncUserCancelled()
-        await self._unpaused.wait()
 
     def request_pause(self) -> bool:
         """Met la sync en pause si une sync est active. Retourne False sinon."""

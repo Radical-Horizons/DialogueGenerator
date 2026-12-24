@@ -154,7 +154,6 @@ async def sync_one_source(
             progress,
             list(pages),
             category_file=cat_file,
-            retry_policy=retry_policy,
             request_id=request_id,
         )
         if probe_sample_all_empty:
@@ -210,6 +209,9 @@ async def sync_one_source(
         finally:
             state.pages_processed_count += 1
             progress.update(pages_processed=state.pages_processed_count)
+
+    # Pause ou annulation demandée pendant la lecture de la dernière fiche : rien n'est écrit.
+    await progress.cooperative_point()
 
     def _run() -> None:
         """Écriture disque + historique entité, déportées (I/O bloquant, aucun ``await``)."""

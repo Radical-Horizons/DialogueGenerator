@@ -55,7 +55,7 @@ Certaines bases Notion n’ont que des **colonnes** (flags, inventaires, skills,
 - **Pas de `get_page` par ligne** : les colonnes sont lues directement depuis le résultat de **`query_database`** (une requête paginée par base).
 - Sync **complète** compacte monolithe : réécriture du fichier sans relire l’ancien JSON (~1 Mo).
 
-Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lignes (ordre du `query_database`) et signale au journal qu'elles sont vides ; `get_page` et `get_page_content` sont lus pour chaque ligne à mettre à jour.
+Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lignes (ordre du `query_database`) et signale au journal qu'elles sont vides ; `get_page` et `get_page_content` sont lus pour chaque ligne à mettre à jour. Une ligne illisible met seulement fin à la sonde : comme toute autre ligne, elle donne un avertissement et le run continue.
 
 ## Sync incrémentale vs complète
 
@@ -69,7 +69,7 @@ Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lign
 - `resume=true` (avec `full=true`) : reprend une sync complète interrompue (checkpoint + staging valides, empreinte des sources inchangée).
 - `fresh=true` (avec `full=true`) : abandon checkpoint + staging référencé, nouveau run complet.
 - `DELETE /full-sync-checkpoint` : abandon sans lancer de sync (efface aussi `.staging/`).
-- **Pause / annulation** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel`.
+- **Pause / annulation** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel`. L'annulation prend effet dès la fin de la lecture en cours, et aussitôt pendant une pause : aucune fiche de plus n'est lue, et la base en cours n'est pas écrite. Seule la promotion du miroir, une fois commencée, va au bout. Annuler une sync complète supprime son checkpoint ; annuler une sync incrémentale laisse intacte une sync complète en attente (à reprendre ou à appliquer) ; les bases qu'elle avait déjà terminées restent écrites, et l'application les recharge.
 
 État du checkpoint : **GET** `/full-sync-checkpoint`. Progression live : **GET** `/sync-progress`.
 

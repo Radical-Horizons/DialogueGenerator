@@ -35,4 +35,4 @@ paths:
 - **Tout recommencer** : `POST .../sync?full=true&fresh=true` (abandon checkpoint + staging référencé, nouvelle archive + nouveau staging). Une sync complète sans `resume` ni `fresh` abandonne aussi un checkpoint précédent.
 - **Abandon sans relancer** : `DELETE .../full-sync-checkpoint` (efface aussi tout ``.staging/`` — un seul run incomplet à la fois).
 - **État UI** : `GET .../full-sync-checkpoint` (`checkpoint_status`, `orphan_staging_runs`, message explicite).
-- **Pause / reprise / annulation coopératives** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel` (la sync en cours tient le verrou asyncio : le planificateur auto-sync attend la fin).
+- **Pause / reprise / annulation coopératives** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel` (la sync en cours tient le verrou asyncio : le planificateur auto-sync attend la fin). Un `progress.cooperative_point()` précède chaque fiche lue, l'écriture d'une base et la promotion.
