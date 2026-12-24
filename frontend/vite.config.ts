@@ -42,6 +42,8 @@ export default defineConfig({
         // Le bundle principal (pas de manualChunks, voir `build`) a dépassé les 2 MiB par défaut
         // en 20.24 : au-delà, Workbox refuse de le précacher et le build échoue.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // Les polices en plus du défaut, sauf les alphabets que l'app n'affiche pas.
+        globPatterns: ['**/*.{js,wasm,css,html}', '**/*-{latin,symbols2}-*.woff2'],
         navigateFallbackDenylist: [/^\/api(?:\/|$)/],
         runtimeCaching: [
           {
