@@ -1,7 +1,8 @@
 /**
  * Catalogue GDD lu par la fiche de scène : les cinq catégories qu'une mention peut citer,
- * avec leurs données (`notion_page_id`, aperçu). Distinct du panneau de contexte : la
- * fiche et les générations ne lisent pas ses sélections.
+ * réduites à ce qui les identifie (`Nom`, `notion_page_id`, `values.Alias`) ; la fiche entière
+ * se demande à l'ouverture de son aperçu. Distinct du panneau de contexte : la fiche et les
+ * générations ne lisent pas ses sélections.
  */
 import { create } from 'zustand'
 import * as contextAPI from '../api/context'
@@ -21,6 +22,8 @@ interface SceneCatalogState {
 
 let inFlightRevision: number | null = null
 
+const INDEX = { fields: 'index' } as const
+
 export const useSceneCatalogStore = create<SceneCatalogState>((set, get) => ({
   characters: [],
   places: [],
@@ -32,11 +35,11 @@ export const useSceneCatalogStore = create<SceneCatalogState>((set, get) => ({
     if (get().loadedRevision === revision || inFlightRevision === revision) return
     inFlightRevision = revision
     const lists: Array<[keyof SceneCatalogState, () => Promise<GddCatalogEntry[]>]> = [
-      ['characters', async () => (await contextAPI.listCharacters()).characters],
-      ['places', async () => (await contextAPI.listLocations()).locations],
-      ['items', async () => (await contextAPI.listItems()).items],
-      ['species', async () => (await contextAPI.listSpecies()).species],
-      ['communities', async () => (await contextAPI.listCommunities()).communities],
+      ['characters', async () => (await contextAPI.listCharacters(INDEX)).characters],
+      ['places', async () => (await contextAPI.listLocations(INDEX)).locations],
+      ['items', async () => (await contextAPI.listItems(INDEX)).items],
+      ['species', async () => (await contextAPI.listSpecies(INDEX)).species],
+      ['communities', async () => (await contextAPI.listCommunities(INDEX)).communities],
     ]
     // Une catégorie indisponible n'emporte pas les autres.
     const results = await Promise.allSettled(

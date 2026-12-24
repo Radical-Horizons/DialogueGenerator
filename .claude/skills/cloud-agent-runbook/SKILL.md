@@ -48,7 +48,7 @@ There is no separate feature-flag service; behavior is controlled by **environme
 | `AUTH_RATE_LIMIT_ENABLED` | Rate limit on auth routes; Playwright and `tests/conftest.py` disable this for stability. |
 | `OPENAI_API_KEY` | Real LLM; omit or dummy → mock client for basic dev/tests. |
 | `SKIP_STARTUP_CONTEXT_VALIDATION` / `SKIP_STARTUP_LOG_CLEANUP` | Faster startup (also triggered by `npm run dev:fast`). |
-| `GDD_CACHE_ENABLED`, `GDD_DISK_CACHE`, HTTP cache vars | GDD / HTTP caching; useful if debugging stale context. |
+| `GDD_CACHE_ENABLED`, `GDD_DISK_CACHE` | GDD caching; useful if debugging stale context. |
 | `LOG_LEVEL`, `LOG_FORMAT` | Logging verbosity and JSON vs text. |
 | `VITE_API_BASE_URL` | Frontend→API base; Playwright forces empty string so Vite proxies `/api` to **4243** (see `playwright.config.ts`). |
 

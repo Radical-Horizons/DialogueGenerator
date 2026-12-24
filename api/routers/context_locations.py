@@ -15,6 +15,7 @@ from api.schemas.context import (
 )
 from api.dependencies import get_context_builder, get_request_id
 from api.exceptions import NotFoundException
+from api.utils.gdd_list_index import GddListFields, gdd_list_data
 from core.context.context_builder import ContextBuilder
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -25,12 +26,13 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
     response_model=LocationListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_locations(
+def list_locations(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     request_id: Annotated[str, Depends(get_request_id)],
     page: Optional[int] = None,
-    page_size: Optional[int] = None
+    page_size: Optional[int] = None,
+    fields: Optional[GddListFields] = None,
 ) -> LocationListResponse:
     """Liste tous les lieux disponibles avec pagination optionnelle.
     
@@ -40,6 +42,7 @@ async def list_locations(
         request_id: ID de la requête.
         page: Numéro de page (1-indexed). Si None, retourne tous les lieux.
         page_size: Taille de page. Si None, utilise la valeur par défaut (50).
+        fields: ``index`` pour ne rendre que nom, id Notion et alias de chaque fiche.
         
     Returns:
         Liste des lieux (paginée si page fourni, sinon tous).
@@ -48,7 +51,7 @@ async def list_locations(
     
     locations = context_builder.locations
     location_responses = [
-        LocationResponse(name=loc.get("Nom", "Unknown"), data=loc)
+        LocationResponse(name=loc.get("Nom", "Unknown"), data=gdd_list_data(loc, fields))
         for loc in locations
     ]
     total = len(location_responses)
@@ -83,7 +86,7 @@ async def list_locations(
     response_model=RegionListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_regions(
+def list_regions(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -111,7 +114,7 @@ async def list_regions(
     response_model=RegionListResponse,
     status_code=status.HTTP_200_OK,
 )
-async def list_scene_regions(
+def list_scene_regions(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -129,7 +132,7 @@ async def list_scene_regions(
     response_model=SubLocationListResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_scene_sub_locations(
+def get_scene_sub_locations(
     name: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -155,7 +158,7 @@ async def get_scene_sub_locations(
     response_model=SubLocationListResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_sub_locations(
+def get_sub_locations(
     name: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -197,7 +200,7 @@ async def get_sub_locations(
     response_model=LocationResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_location(
+def get_location(
     name: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
