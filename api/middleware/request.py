@@ -80,8 +80,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         Returns:
             La réponse HTTP.
         """
-        from api.middleware.logging_context import add_logging_context_to_record
-        
         request_id = getattr(request.state, "request_id", "unknown")
         start_time = time.time()
         path = request.url.path
