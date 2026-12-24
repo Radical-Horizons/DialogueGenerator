@@ -18,6 +18,7 @@ from api.schemas.dialogue import ContextSelection, EstimateTokensRequest
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine
 from models.prompt_structure import PromptStructure
+from services.context_truncator import clear_token_count_cache
 from tests.fixtures.context_gdd import build_context_gdd
 
 REFERENCE_PATH = Path(__file__).parents[1] / "fixtures" / "context_prompt_reference.json"
@@ -67,8 +68,12 @@ def builder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ContextBuilder:
 
 
 def test_context_sent_to_the_model_is_unchanged(builder: ContextBuilder) -> None:
-    """À l'octet près, le contexte d'avant le retrait du dialogue précédent."""
-    assert rendered_contexts(builder) == json.loads(REFERENCE_PATH.read_text(encoding="utf-8"))
+    """À l'octet près, le contexte d'avant, que les comptes de tokens soient à faire ou déjà en cache."""
+    reference = json.loads(REFERENCE_PATH.read_text(encoding="utf-8"))
+    clear_token_count_cache()
+
+    assert rendered_contexts(builder) == reference
+    assert rendered_contexts(builder) == reference
 
 
 @pytest.mark.parametrize("budget", BUDGETS.values(), ids=BUDGETS.keys())

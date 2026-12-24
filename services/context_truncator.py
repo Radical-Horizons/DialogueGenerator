@@ -1,8 +1,11 @@
 """Service de gestion des tokens et troncature de contexte."""
+import hashlib
 import json
 import logging
 import re
-from typing import Any, Optional, Sequence, Union
+import threading
+from collections import OrderedDict
+from typing import Any, Optional, Sequence, Tuple, Union
 
 # Import tiktoken avec gestion d'erreur
 try:
@@ -13,6 +16,47 @@ except ImportError:
     TIKTOKEN_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+
+_TOKEN_COUNT_CACHE_MAX = 4096
+# Sous cette longueur, encoder prend quelques microsecondes, et une réponse diffusée, comptée
+# morceau par morceau, chasserait les fiches du cache.
+_TOKEN_COUNT_CACHE_MIN_CHARS = 200
+# Le tokenizer lui-même est dans la clé, pas son ``id`` : retenu par le cache, il ne peut pas céder son
+# identité à un autre. Le texte n'y est que par son empreinte, une fiche entière pèse trop.
+_TOKEN_COUNT_CACHE: "OrderedDict[Tuple[Any, bytes], int]" = OrderedDict()
+_TOKEN_COUNT_CACHE_LOCK = threading.Lock()
+
+
+def clear_token_count_cache() -> None:
+    """Vide le cache des comptes de tokens (utilitaire de test)."""
+    with _TOKEN_COUNT_CACHE_LOCK:
+        _TOKEN_COUNT_CACHE.clear()
+
+
+def _encoded_length(tokenizer: Any, text: str) -> int:
+    """Nombre de tokens de ``text``, encodé une seule fois tant qu'il reste dans le cache.
+
+    Args:
+        tokenizer: Tokenizer qui compte.
+        text: Texte à compter.
+
+    Returns:
+        ``len(tokenizer.encode(text))``.
+    """
+    if len(text) < _TOKEN_COUNT_CACHE_MIN_CHARS:
+        return len(tokenizer.encode(text))
+    key = (tokenizer, hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest())
+    with _TOKEN_COUNT_CACHE_LOCK:
+        count = _TOKEN_COUNT_CACHE.get(key)
+        if count is not None:
+            _TOKEN_COUNT_CACHE.move_to_end(key)
+            return count
+    count = len(tokenizer.encode(text))
+    with _TOKEN_COUNT_CACHE_LOCK:
+        _TOKEN_COUNT_CACHE[key] = count
+        while len(_TOKEN_COUNT_CACHE) > _TOKEN_COUNT_CACHE_MAX:
+            _TOKEN_COUNT_CACHE.popitem(last=False)
+    return count
 
 
 class ContextTruncator:
@@ -71,7 +115,7 @@ class ContextTruncator:
             else:
                 text = str(text)
         if self.tokenizer:
-            return len(self.tokenizer.encode(text))
+            return _encoded_length(self.tokenizer, text)
         else:
             return len(text.split())
     
