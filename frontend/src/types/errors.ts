@@ -7,8 +7,6 @@ import type { AxiosError } from 'axios'
  * Messages utilisateur pour codes API connus (éviter le jargon technique).
  */
 const USER_FACING_API_CODES: Record<string, string> = {
-  canonical_revision_required:
-    'Un dialogue avec ce nom existe déjà. La sauvegarde va proposer un nom libre (ex. _2).',
   dialogue_access_denied:
     'Vous n’avez pas la permission de modifier ce dialogue.',
 }
@@ -57,34 +55,9 @@ export function getErrorMessage(error: unknown): string {
     }
     
     const rawData = axiosError.response?.data as Record<string, unknown> | undefined
-    const detail = rawData?.detail
-    if (detail !== undefined && detail !== null && !errorData) {
-      if (typeof detail === 'string') {
-        return detail
-      }
-      if (Array.isArray(detail)) {
-        const parts = detail
-          .map((item: unknown) =>
-            typeof item === 'object' && item !== null && 'msg' in item
-              ? String((item as { msg: unknown }).msg)
-              : String(item)
-          )
-          .filter(Boolean)
-        if (parts.length > 0) {
-          return parts.join('\n')
-        }
-      }
-      if (typeof detail === 'object' && !Array.isArray(detail)) {
-        const detailObj = detail as { code?: unknown; message?: unknown }
-        const code = typeof detailObj.code === 'string' ? detailObj.code : undefined
-        const mapped = code ? USER_FACING_API_CODES[code] : undefined
-        if (mapped) {
-          return mapped
-        }
-        if (typeof detailObj.message === 'string' && detailObj.message.trim()) {
-          return detailObj.message
-        }
-      }
+    // Route inconnue (404, 405) : seule réponse d'erreur qui arrive sans l'enveloppe `error`.
+    if (typeof rawData?.detail === 'string' && !errorData) {
+      return rawData.detail
     }
     const flatMessage = typeof rawData?.message === 'string' ? rawData.message : null
     const validationReport = rawData?.validationReport

@@ -5,7 +5,8 @@ import { theme } from '../../theme'
 import { postGddNotionArchiveRestore } from '../../api/gddNotionSync'
 import { refreshContextAfterGddDiskChange } from '../../hooks/useGddNotionSyncRun'
 import type { GddNotionSyncUiRunResult } from '../../hooks/useGddNotionSyncUi'
-import { apiErrorDetail, buttonStyle } from './gddNotionSyncStyles'
+import { getErrorMessage } from '../../types/errors'
+import { buttonStyle } from './gddNotionSyncStyles'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface GddNotionSyncRestoreModalProps {
@@ -112,7 +113,7 @@ export function GddNotionSyncRestoreModal({
                   }
                   return { ok: r.ok, message: r.message }
                 } catch (e) {
-                  return { ok: false, message: apiErrorDetail(e) }
+                  return { ok: false, message: getErrorMessage(e) }
                 }
               })
             }}
