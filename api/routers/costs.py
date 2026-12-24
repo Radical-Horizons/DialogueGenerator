@@ -116,7 +116,7 @@ async def update_budget(
     response_model=UsageResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_usage(
+def get_usage(
     current_user: Annotated[dict, Depends(get_current_user)],
     request: Request,
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
@@ -146,11 +146,7 @@ async def get_usage(
         start_date = date(current_month.year, current_month.month, 1)
         end_date = date.today()
         
-        records = usage_service.get_usage_history(
-            start_date=start_date,
-            end_date=end_date,
-            billable_user_id=uid,
-        )
+        records = usage_service.get_billed_calls(uid, start_date, end_date)
         
         # Calculer les coûts quotidiens
         daily_costs_dict: Dict[str, float] = {}

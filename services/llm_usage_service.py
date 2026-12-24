@@ -8,8 +8,9 @@ from uuid import uuid4
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
 from services.llm_call_provenance import report_llm_call, report_llm_cost
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
-from services.repositories.llm_usage_repository import ILLMUsageRepository
+from services.repositories.llm_usage_repository import ILLMUsageRepository, LLMUsageCostLine
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +191,6 @@ class LLMUsageService:
         end_date: Optional[date] = None,
         model_name: Optional[str] = None,
         limit: Optional[int] = None,
-        billable_user_id: Optional[str] = None,
     ) -> List[LLMUsageRecord]:
         """Récupère l'historique d'utilisation avec filtres.
         
@@ -199,7 +199,6 @@ class LLMUsageService:
             end_date: Date de fin (optionnel).
             model_name: Filtrer par modèle (optionnel).
             limit: Limiter le nombre de résultats (optionnel).
-            billable_user_id: Si défini, ne retient que les enregistrements de cet utilisateur.
             
         Returns:
             Liste des enregistrements correspondants, triés par timestamp décroissant.
@@ -212,18 +211,34 @@ class LLMUsageService:
             )
         else:
             records = self.repository.get_all(model_name=model_name)
-
-        if billable_user_id is not None:
-            records = [
-                r for r in records
-                if getattr(r, "billable_user_id", None) == billable_user_id
-            ]
         
         # Appliquer la limite si demandée
         if limit:
             records = records[:limit]
         
         return records
+
+    def get_billed_calls(
+        self,
+        billable_user_id: str,
+        start_date: date,
+        end_date: date,
+    ) -> List[LLMUsageCostLine]:
+        """Appels facturés à un utilisateur sur une période, sans prompt ni réponse.
+
+        Args:
+            billable_user_id: Utilisateur facturé.
+            start_date: Date de début (incluse).
+            end_date: Date de fin (incluse).
+
+        Returns:
+            Lignes de coût, la plus récente en premier.
+        """
+        return [
+            line
+            for line in self.repository.get_cost_lines(start_date, end_date)
+            if line.billable_user_id == billable_user_id
+        ]
     
     def annotate_call(
         self,
@@ -374,8 +389,6 @@ class LLMUsageService:
         )
         return NodeGenerationLookup(record=chosen, legacy_ambiguous=legacy_ambiguous)
 
-    _USD_TO_EUR_RATE: float = 0.92
-
     def mark_node_deleted(self, node_id: str, dialogue_id: Optional[str] = None) -> bool:
         """Marque un nœud comme supprimé dans l'historique des coûts.
 
@@ -418,13 +431,16 @@ class LLMUsageService:
             - node_count: int
             - avg_cost_per_node_eur: float
         """
-        grouped = self.repository.get_all_by_dialogue_ids()
+        grouped: Dict[str, List[LLMUsageCostLine]] = {}
+        for line in self.repository.get_cost_lines():
+            if line.dialogue_id:
+                grouped.setdefault(line.dialogue_id, []).append(line)
         summaries = []
-        for dialogue_id, records in grouped.items():
+        for dialogue_id, lines in grouped.items():
             total_cost_eur = round(
-                sum(r.estimated_cost for r in records) * self._USD_TO_EUR_RATE, 8
+                sum(line.estimated_cost for line in lines) * USD_TO_EUR_RATE, 8
             )
-            node_count = len(records)
+            node_count = len(lines)
             avg_cost_per_node_eur = round(total_cost_eur / node_count, 8) if node_count > 0 else 0.0
             summaries.append({
                 "dialogue_id": dialogue_id,
@@ -452,7 +468,10 @@ class LLMUsageService:
             - avg_cost_per_node_eur: float
             - breakdown: list[dict] (NodeCostEntry)
         """
-        records = self.repository.get_by_dialogue_id(dialogue_id)
+        records = sorted(
+            (line for line in self.repository.get_cost_lines() if line.dialogue_id == dialogue_id),
+            key=lambda line: line.timestamp,
+        )
         
         if not records:
             return {
@@ -470,7 +489,7 @@ class LLMUsageService:
                 "model_name": r.model_name,
                 "prompt_tokens": r.prompt_tokens,
                 "completion_tokens": r.completion_tokens,
-                "cost_eur": round(r.estimated_cost * self._USD_TO_EUR_RATE, 8),
+                "cost_eur": round(r.estimated_cost * USD_TO_EUR_RATE, 8),
                 "success": r.success,
                 "deleted": r.deleted,
                 "node_generation": r.endpoint not in NOT_NODE_GENERATION_ENDPOINTS,
@@ -481,7 +500,7 @@ class LLMUsageService:
         ]
         
         total_cost_eur = round(
-            sum(r.estimated_cost for r in records) * self._USD_TO_EUR_RATE, 8
+            sum(r.estimated_cost for r in records) * USD_TO_EUR_RATE, 8
         )
         node_count = len(records)
         avg_cost_per_node_eur = round(total_cost_eur / node_count, 8) if node_count > 0 else 0.0
@@ -524,7 +543,7 @@ class LLMUsageService:
             records = [r for r in records if r.model_name == model_name.strip()]
         records = sorted(records, key=lambda r: r.timestamp, reverse=True)
         total_cost_eur = round(
-            sum(r.estimated_cost for r in records) * self._USD_TO_EUR_RATE, 8
+            sum(r.estimated_cost for r in records) * USD_TO_EUR_RATE, 8
         )
         entries = [
             {
@@ -536,7 +555,7 @@ class LLMUsageService:
                 "completion_tokens": r.completion_tokens,
                 "total_tokens": r.total_tokens,
                 "estimated_cost": r.estimated_cost,
-                "cost_eur": round(r.estimated_cost * self._USD_TO_EUR_RATE, 8),
+                "cost_eur": round(r.estimated_cost * USD_TO_EUR_RATE, 8),
                 "duration_ms": r.duration_ms,
                 "success": r.success,
                 "error_message": r.error_message,

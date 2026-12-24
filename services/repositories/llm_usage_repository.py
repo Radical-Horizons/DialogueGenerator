@@ -4,14 +4,45 @@ import logging
 import os
 import threading
 import time
+from dataclasses import dataclass, fields
 from datetime import datetime, date
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Protocol
+from typing import Callable, Dict, Iterable, List, Optional, Protocol, Tuple, Union
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
 from services.atomic_io import write_text_atomic
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class LLMUsageCostLine:
+    """Ce que les agrégats de coûts lisent d'un appel, sans le prompt ni la réponse (90 % du volume).
+
+    Figée, et distincte de :class:`LLMUsageRecord` : gardée en mémoire, elle ne doit jamais
+    servir à réécrire un relevé, dont elle effacerait le prompt et la réponse.
+    """
+
+    dialogue_id: Optional[str]
+    node_id: Optional[str]
+    timestamp: datetime
+    model_name: str
+    endpoint: str
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+    estimated_cost: float
+    duration_ms: int
+    success: bool
+    deleted: bool
+    fallback_from: Optional[str]
+    fallback_reason: Optional[str]
+    billable_user_id: Optional[str]
+
+    @classmethod
+    def from_record(cls, record: LLMUsageRecord) -> "LLMUsageCostLine":
+        """Ligne de coût d'un relevé complet."""
+        return cls(**{field.name: getattr(record, field.name) for field in fields(cls)})
 
 
 class ILLMUsageRepository(Protocol):
@@ -54,6 +85,24 @@ class ILLMUsageRepository(Protocol):
         """
         ...
     
+    def get_cost_lines(
+        self,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+        model_name: Optional[str] = None,
+    ) -> List[LLMUsageCostLine]:
+        """Lignes de coût des appels, en lecture seule : la source de tous les agrégats.
+
+        Args:
+            start_date: Date de début incluse (optionnel).
+            end_date: Date de fin incluse (optionnel).
+            model_name: Filtrer par modèle (optionnel).
+
+        Returns:
+            Une ligne par appel, la plus récente en premier.
+        """
+        ...
+
     def get_statistics(
         self,
         start_date: Optional[date] = None,
@@ -169,14 +218,6 @@ class ILLMUsageRepository(Protocol):
         """
         ...
 
-    def get_all_by_dialogue_ids(self) -> Dict[str, List[LLMUsageRecord]]:
-        """Récupère tous les enregistrements groupés par dialogue_id.
-        
-        Returns:
-            Dictionnaire {dialogue_id: [records]}, excluant les records sans dialogue_id.
-        """
-        ...
-
 
 class FileLLMUsageRepository:
     """Repository d'utilisation LLM basé sur fichiers JSON.
@@ -197,6 +238,8 @@ class FileLLMUsageRepository:
         # tracés depuis la boucle d'événements et les annotations depuis des threads
         # (asyncio.to_thread) : sans ce verrou, une écriture en écrase une autre.
         self._lock = threading.RLock()
+        # Lignes de coût par jour, avec (mtime_ns, taille) du fichier dont elles sortent.
+        self._cost_lines: Dict[date, Tuple[Tuple[int, int], Tuple[LLMUsageCostLine, ...]]] = {}
         logger.info(f"FileLLMUsageRepository initialisé avec le dossier: {self.storage_dir.absolute()}")
     
     def _get_file_path(self, target_date: date) -> Path:
@@ -243,6 +286,56 @@ class FileLLMUsageRepository:
             except (json.JSONDecodeError, KeyError, ValueError) as e:
                 self._quarantine(file_path, e)
                 return []
+
+    @staticmethod
+    def _file_stamp(file_path: Path) -> Tuple[int, int]:
+        """Date de modification et taille : ce qui change dès qu'un fichier du jour est réécrit."""
+        status = file_path.stat()
+        return status.st_mtime_ns, status.st_size
+
+    def _cost_lines_for_date(self, target_date: date) -> Tuple[LLMUsageCostLine, ...]:
+        """Lignes de coût d'un jour ; son fichier n'est relu que s'il a changé.
+
+        Args:
+            target_date: Jour voulu.
+
+        Returns:
+            Les lignes dans l'ordre du fichier, vide s'il n'existe pas.
+        """
+        with self._lock:
+            try:
+                # Avant la lecture : une réécriture survenue entre les deux fera relire.
+                stamp = self._file_stamp(self._get_file_path(target_date))
+            except FileNotFoundError:
+                return ()
+            cached = self._cost_lines.get(target_date)
+            if cached is None or cached[0] != stamp:
+                records = self._load_records_for_date(target_date)
+                cached = (stamp, tuple(map(LLMUsageCostLine.from_record, records)))
+                self._cost_lines[target_date] = cached
+            return cached[1]
+
+    def _load_records_where(
+        self,
+        matches: Callable[[Union[LLMUsageRecord, LLMUsageCostLine]], bool],
+    ) -> List[LLMUsageRecord]:
+        """Relevés complets qui répondent au critère, en ne relisant que les jours qui en ont un.
+
+        Args:
+            matches: Critère, sur des champs communs au relevé et à sa ligne de coût.
+
+        Returns:
+            Les relevés, triés par timestamp croissant.
+        """
+        found = [
+            record
+            for day in self._dated_files_newest_first()
+            if any(map(matches, self._cost_lines_for_date(day)))
+            for record in self._load_records_for_date(day)
+            if matches(record)
+        ]
+        found.sort(key=lambda record: record.timestamp)
+        return found
 
     def _quarantine(self, file_path: Path, error: Exception) -> None:
         """Met de côté un fichier du jour illisible au lieu de le laisser écraser.
@@ -295,6 +388,10 @@ class FileLLMUsageRepository:
             try:
                 # Une écriture par appel LLM : pas d'attente du disque.
                 write_text_atomic(file_path, text, fsync=False)
+                self._cost_lines[target_date] = (
+                    self._file_stamp(file_path),
+                    tuple(map(LLMUsageCostLine.from_record, records)),
+                )
                 logger.debug(f"Enregistrements sauvegardés dans {file_path} ({len(records)} enregistrements)")
             except IOError as e:
                 logger.error(f"Erreur lors de la sauvegarde dans {file_path}: {e}")
@@ -539,10 +636,7 @@ class FileLLMUsageRepository:
         Returns:
             Liste des enregistrements triés par timestamp croissant.
         """
-        all_records = self.get_all()
-        matched = [r for r in all_records if r.dialogue_id == dialogue_id]
-        matched.sort(key=lambda r: r.timestamp)
-        return matched
+        return self._load_records_where(lambda record: record.dialogue_id == dialogue_id)
 
     def get_by_dialogue_and_node(
         self,
@@ -558,15 +652,13 @@ class FileLLMUsageRepository:
         Returns:
             L'enregistrement trouvé, ou None.
         """
-        records = self.get_by_dialogue_id(dialogue_id)
-        for record in reversed(records):
-            if (
-                record.node_id == node_id
-                and not record.deleted
-                and record.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
-            ):
-                return record
-        return None
+        generations = self._load_records_where(
+            lambda record: record.dialogue_id == dialogue_id
+            and record.node_id == node_id
+            and not record.deleted
+            and record.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
+        )
+        return generations[-1] if generations else None
 
     def mark_node_deleted(self, node_id: str, dialogue_id: Optional[str] = None) -> bool:
         """Marque comme supprimés tous les enregistrements encore actifs d'un nœud.
@@ -588,29 +680,40 @@ class FileLLMUsageRepository:
             base = dialogue_id[:-5] if dialogue_id.endswith(".json") else dialogue_id
             accepted = {base, f"{base}.json"}
         with self._lock:
-            targets = [
-                record
-                for record in self.get_all()
-                if record.node_id == node_id
+            targets = self._load_records_where(
+                lambda record: record.node_id == node_id
                 and not record.deleted
                 and (accepted is None or record.dialogue_id in accepted)
-            ]
+            )
             for record in targets:
                 record.deleted = True
             return bool(self.update_many_written(targets))
 
-    def get_all_by_dialogue_ids(self) -> Dict[str, List[LLMUsageRecord]]:
-        """Récupère tous les enregistrements groupés par dialogue_id.
-        
+    def get_cost_lines(
+        self,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+        model_name: Optional[str] = None,
+    ) -> List[LLMUsageCostLine]:
+        """Lignes de coût des appels ; un fichier du jour inchangé n'est pas rouvert.
+
+        Args:
+            start_date: Date de début incluse (optionnel).
+            end_date: Date de fin incluse (optionnel).
+            model_name: Filtrer par modèle (optionnel).
+
         Returns:
-            Dictionnaire {dialogue_id: [records]}, excluant les records sans dialogue_id.
+            Une ligne par appel, la plus récente en premier.
         """
-        all_records = self.get_all()
-        grouped: Dict[str, List[LLMUsageRecord]] = {}
-        for record in all_records:
-            if record.dialogue_id:
-                grouped.setdefault(record.dialogue_id, []).append(record)
-        return grouped
+        lines = [
+            line
+            for day in self._dated_files_newest_first()
+            if (start_date is None or day >= start_date) and (end_date is None or day <= end_date)
+            for line in self._cost_lines_for_date(day)
+            if not model_name or line.model_name == model_name
+        ]
+        lines.sort(key=lambda line: line.timestamp, reverse=True)
+        return lines
 
     def get_statistics(
         self,
@@ -637,11 +740,7 @@ class FileLLMUsageRepository:
             - success_rate: float
             - avg_duration_ms: float
         """
-        # Récupérer les enregistrements
-        if start_date and end_date:
-            records = self.get_by_date_range(start_date, end_date, model_name)
-        else:
-            records = self.get_all(model_name)
+        records = self.get_cost_lines(start_date, end_date, model_name)
         
         if not records:
             return {

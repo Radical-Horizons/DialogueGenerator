@@ -1,4 +1,7 @@
 """Tests pour le repository d'utilisation LLM."""
+import json
+from collections.abc import Callable
+
 import pytest
 from pathlib import Path
 from datetime import date, datetime, timedelta, UTC
@@ -423,3 +426,133 @@ def test_update_many_written_omits_ambiguous_targets(
     written = repository.update_many_written([good, duplicated])
 
     assert [r.call_id for r in written] == ["call-ok"]
+
+
+@pytest.fixture
+def reads(monkeypatch: pytest.MonkeyPatch) -> list[date]:
+    """Jours dont le fichier est réellement relu, dans l'ordre."""
+    read_days: list[date] = []
+    original = FileLLMUsageRepository._load_records_for_date
+
+    def counting(self: FileLLMUsageRepository, target_date: date) -> list[LLMUsageRecord]:
+        read_days.append(target_date)
+        return original(self, target_date)
+
+    monkeypatch.setattr(FileLLMUsageRepository, "_load_records_for_date", counting)
+    return read_days
+
+
+def _generation(sample_record: LLMUsageRecord, *, dialogue: str, node: str, days_ago: int) -> LLMUsageRecord:
+    """Génération d'un nœud, avec prompt et réponse, il y a ``days_ago`` jours."""
+    record = _call_record(sample_record, call_id=f"{dialogue}-{node}", prompt="prompt", tokens=10, cost=0.5)
+    record.dialogue_id = dialogue
+    record.node_id = node
+    record.timestamp = sample_record.timestamp - timedelta(days=days_ago)
+    return record
+
+
+def _three_days(tmp_path: Path, sample_record: LLMUsageRecord) -> FileLLMUsageRepository:
+    """Dépôt neuf (aucun cache) sur trois jours déjà écrits : D, E, puis D."""
+    writer = FileLLMUsageRepository(storage_dir=str(tmp_path))
+    for dialogue, node, days_ago in (("D", "N1", 2), ("E", "N1", 1), ("D", "N2", 0)):
+        writer.save(_generation(sample_record, dialogue=dialogue, node=node, days_ago=days_ago))
+    return FileLLMUsageRepository(storage_dir=str(tmp_path))
+
+
+def test_second_cost_read_opens_no_file(
+    tmp_path: Path, sample_record: LLMUsageRecord, reads: list[date]
+) -> None:
+    """Coûts et statistiques : chaque fichier est lu une fois, puis plus du tout."""
+    repository = _three_days(tmp_path, sample_record)
+    reads.clear()
+
+    first = repository.get_cost_lines()
+    assert len(reads) == 3
+    assert [(line.dialogue_id, line.node_id) for line in first] == [("D", "N2"), ("E", "N1"), ("D", "N1")]
+
+    assert repository.get_cost_lines() == first
+    today = sample_record.timestamp.date()
+    assert repository.get_statistics(today - timedelta(days=1), today)["calls_count"] == 2
+    assert repository.get_statistics()["total_cost"] == 1.5
+    assert len(reads) == 3
+
+
+def test_own_write_refreshes_costs_without_a_read(
+    repository: FileLLMUsageRepository, sample_record: LLMUsageRecord, reads: list[date]
+) -> None:
+    """Après une inscription, le coût du nouvel appel est connu sans relire le fichier du jour."""
+    repository.save(sample_record)
+    repository.save(_generation(sample_record, dialogue="D", node="N1", days_ago=0))
+    reads.clear()
+
+    assert [line.node_id for line in repository.get_cost_lines()].count("N1") == 1
+    assert reads == []
+
+
+def test_cost_read_sees_an_external_rewrite(tmp_path: Path, sample_record: LLMUsageRecord) -> None:
+    """Un fichier du jour réécrit par un autre processus est relu."""
+    repository = _three_days(tmp_path, sample_record)
+    assert len(repository.get_cost_lines()) == 3
+
+    other_process = FileLLMUsageRepository(storage_dir=str(tmp_path))
+    other_process.save(_generation(sample_record, dialogue="D", node="N3", days_ago=2))
+
+    assert {line.node_id for line in repository.get_cost_lines()} == {"N1", "N2", "N3"}
+
+
+def test_marking_deleted_after_a_cost_read_keeps_prompt_and_response(
+    tmp_path: Path, sample_record: LLMUsageRecord, reads: list[date]
+) -> None:
+    """Le marquage part des relevés complets : ni prompt ni réponse perdus sur le disque."""
+    repository = _three_days(tmp_path, sample_record)
+    repository.get_cost_lines()
+    reads.clear()
+
+    assert repository.mark_node_deleted("N1", dialogue_id="D") is True
+
+    marked_day = (sample_record.timestamp - timedelta(days=2)).date()
+    assert set(reads) == {marked_day}
+    stored = json.loads((tmp_path / f"usage_{marked_day.isoformat()}.json").read_text(encoding="utf-8"))
+    [record] = stored["records"]
+    assert record["deleted"] is True
+    assert record["prompt"] == "prompt"
+    assert record["response"] == "réponse de D-N1"
+    assert [line.node_id for line in repository.get_cost_lines() if line.deleted] == ["N1"]
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda repository: repository.get_by_dialogue_id("E"),
+        lambda repository: [repository.get_by_dialogue_and_node("E", "N1")],
+    ],
+)
+def test_dialogue_records_read_only_the_days_of_the_dialogue(
+    tmp_path: Path,
+    sample_record: LLMUsageRecord,
+    reads: list[date],
+    read: Callable[[FileLLMUsageRepository], list[LLMUsageRecord]],
+) -> None:
+    """Les relevés complets d'un dialogue ne font relire que les jours où il a des appels."""
+    repository = _three_days(tmp_path, sample_record)
+    repository.get_cost_lines()
+    reads.clear()
+
+    [record] = read(repository)
+
+    assert record.prompt == "prompt"
+    assert reads == [(sample_record.timestamp - timedelta(days=1)).date()]
+
+
+def test_unreadable_day_file_is_set_aside_by_a_cost_read(
+    repository: FileLLMUsageRepository, sample_record: LLMUsageRecord, tmp_path: Path
+) -> None:
+    """La lecture des coûts met aussi de côté un fichier illisible, et voit celui qui le remplace."""
+    day_file = tmp_path / f"usage_{sample_record.timestamp.date().isoformat()}.json"
+    day_file.write_text("[", encoding="utf-8")
+
+    assert repository.get_cost_lines() == []
+    assert len(list(tmp_path.glob(f"{day_file.name}.corrupt-*"))) == 1
+
+    repository.save(sample_record)
+    assert len(repository.get_cost_lines()) == 1
