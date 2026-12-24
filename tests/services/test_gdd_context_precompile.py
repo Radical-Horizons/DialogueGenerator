@@ -156,12 +156,12 @@ def test_precompile_entity_unknown_category_returns_zero_no_warning(
 
 
 def test_append_entity_history_triggers_precompile(tmp_path: Path) -> None:
-    """Sync : _append_entity_history appelle precompile_entity."""
-    from services.gdd_notion_sync_service import GddNotionSyncService
+    """Sync : append_entity_history appelle precompile_entity."""
+    from services.gdd_notion_sync_workspace import append_entity_history
 
     record = {"Nom": "Bob", "Introduction": {"Résumé de la fiche": "Test"}}
     with patch("services.gdd_context_precompile.precompile_entity") as mock_pre:
-        GddNotionSyncService._append_entity_history(
+        append_entity_history(
             "personnages",
             None,
             False,

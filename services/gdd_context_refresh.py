@@ -32,13 +32,13 @@ def reload_context_builder_if_loaded(container: Any) -> None:
     N'appelle pas ``get_context_builder()`` si l'instance n'existe pas encore : évite un
     double chargement au démarrage lorsque la sync Notion précède toute requête contexte.
 
+    Un rechargement qui échoue lève : l'appelant doit pouvoir dire que l'application sert
+    encore les anciennes fiches.
+
     Args:
         container: Instance ``ServiceContainer`` (API) avec attribut ``_context_builder``.
     """
-    try:
-        existing = getattr(container, "_context_builder", None)
-        if existing is None:
-            return
-        existing.load_gdd_files()
-    except (AttributeError, OSError, RuntimeError) as exc:
-        logger.debug("reload_context_builder_if_loaded: ignoré (%s)", exc)
+    existing = getattr(container, "_context_builder", None)
+    if existing is None:
+        return
+    existing.load_gdd_files()

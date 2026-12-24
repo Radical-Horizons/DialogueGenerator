@@ -5,7 +5,7 @@ import re
 import unicodedata
 import uuid
 from pathlib import PurePath
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 
 # Clés catégories GDD de type liste (aligné sur ``GDDLoader.CATEGORIES_CONFIG``).
 _GDD_LIST_CATEGORY_KEYS: frozenset[str] = frozenset(
@@ -64,6 +64,15 @@ def normalize_notion_id(raw: str) -> str:
     if len(s) != 32 or not re.fullmatch(r"[0-9a-f]{32}", s):
         raise ValueError("Identifiant Notion invalide (attendu : UUID 32 hex)")
     return str(uuid.UUID(hex=s))
+
+
+def notion_id_short(page_id: Any) -> str:
+    """Suffixe court d'un id Notion pour l'affichage progression (sans secrets)."""
+    raw = str(page_id or "").replace("-", "").lower()
+    if len(raw) >= 8:
+        return raw[-8:]
+    s = str(page_id or "").strip()
+    return (s[:12] + "…") if len(s) > 12 else (s or "?")
 
 
 def mask_secret(value: Optional[str], visible_tail: int = 4) -> str:

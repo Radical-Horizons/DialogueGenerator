@@ -1,0 +1,165 @@
+"""Pause, reprise et annulation d'une synchro GDD en cours (client Notion factice)."""
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Any, Callable, Dict, List
+
+import pytest
+
+from services.gdd_notion_full_sync_checkpoint import checkpoint_json_path
+from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
+from services.gdd_notion_sync_service import GddNotionSyncService
+
+PERSONNAGES_DB = "1886e4d2-1b45-81a2-9340-f77f5f2e5885"
+HEROS = "1886e4d2-1b45-8039-b51b-eb3826fce1b5"
+FIGURANT = "1886e4d2-1b45-8039-b51b-eb3826fce1b6"
+TEMOIN = "1886e4d2-1b45-8039-b51b-eb3826fce1b7"
+
+
+class FakeNotion:
+    """Une base de trois fiches ; ``on_first_page`` se joue pendant la lecture de la première."""
+
+    def __init__(self) -> None:
+        """Aucune action pendant la lecture."""
+        self.on_first_page: Callable[[], Any] = lambda: None
+        self.pages_read: List[str] = []
+
+    async def query_database(self, _database_id: str, **_kw: Any) -> List[Dict[str, Any]]:
+        """Les trois lignes de la base."""
+        return [
+            {"id": pid, "last_edited_time": "2026-12-01T00:00:00.000Z"}
+            for pid in (HEROS, FIGURANT, TEMOIN)
+        ]
+
+    async def get_page(self, page_id: str) -> Dict[str, Any]:
+        """Page avec son titre."""
+        self.pages_read.append(page_id)
+        if len(self.pages_read) == 1:
+            self.on_first_page()
+        title = {"type": "title", "title": [{"plain_text": page_id[-4:]}]}
+        return {
+            "id": page_id,
+            "last_edited_time": "2026-12-01T00:00:00.000Z",
+            "properties": {"Name": title},
+        }
+
+    async def get_page_content(self, _page_id: str) -> str:
+        """Corps commun à toutes les fiches."""
+        return "Texte."
+
+
+@pytest.fixture
+def notion() -> FakeNotion:
+    """Client Notion factice."""
+    return FakeNotion()
+
+
+@pytest.fixture
+def service(tmp_path: Path, notion: FakeNotion) -> GddNotionSyncService:
+    """Synchro de la base Personnages, dont une fiche est déjà sur le disque."""
+    store = GddNotionSyncConfigStore(tmp_path / "settings.json", tmp_path / "token.secret")
+    store.write_token("dummy-token")
+    store.save_settings(
+        {
+            "sources": [
+                {
+                    "kind": "database",
+                    "notion_id": PERSONNAGES_DB,
+                    "category_file": "Personnages.json",
+                }
+            ]
+        }
+    )
+    (tmp_path / "gdd" / "personnages").mkdir(parents=True)
+    (tmp_path / "gdd" / "personnages" / "ancien.json").write_text(
+        '{"Nom": "Ancien"}', encoding="utf-8"
+    )
+    return GddNotionSyncService(
+        config_store=store,
+        manifest_path=tmp_path / "manifest.json",
+        gdd_categories_path=tmp_path / "gdd",
+        status_path=tmp_path / "status.json",
+        client_factory=lambda _k: notion,  # type: ignore[arg-type,return-value]
+        image_copier=lambda _page_id, _url: {"status": "ok"},
+    )
+
+
+@pytest.mark.asyncio
+async def test_cancelled_full_sync_leaves_the_live_files_and_no_staging(
+    service: GddNotionSyncService, notion: FakeNotion, tmp_path: Path
+) -> None:
+    """Annulation entre deux fiches : disque intact, ni staging ni point de reprise."""
+    accepted: List[bool] = []
+    notion.on_first_page = lambda: accepted.append(service.progress.request_cancel())
+
+    result = await service.run_sync(force_full=True)
+
+    assert accepted == [True]
+    assert (result.success, result.message) == (False, "Synchronisation annulée.")
+    assert notion.pages_read == [HEROS]
+    live = tmp_path / "gdd" / "personnages"
+    assert [p.name for p in live.iterdir()] == ["ancien.json"]
+    assert list((tmp_path / "gdd" / ".staging").iterdir()) == []
+    assert not checkpoint_json_path(tmp_path).exists()
+    assert service.progress.read()["active"] is False
+    assert service.read_status()["message"] == "Synchronisation annulée."
+
+
+@pytest.mark.asyncio
+async def test_run_after_a_cancelled_one_goes_to_the_end(
+    service: GddNotionSyncService, notion: FakeNotion
+) -> None:
+    """L'annulation ne vaut que pour le run où elle est demandée."""
+    notion.on_first_page = lambda: service.progress.request_cancel()
+    await service.run_sync(force_full=True)
+
+    assert (await service.run_sync(force_full=True)).updated_entities == 3
+
+
+@pytest.mark.asyncio
+async def test_paused_sync_waits_then_resumes(
+    service: GddNotionSyncService, notion: FakeNotion
+) -> None:
+    """Pause entre deux fiches : rien n'est lu tant que la reprise n'est pas demandée."""
+    notion.on_first_page = lambda: service.progress.request_pause()
+    run = asyncio.create_task(service.run_sync())
+    while not service.progress.read()["paused"]:
+        await asyncio.sleep(0)
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+    assert notion.pages_read == [HEROS]
+    assert service.progress.read()["phase"] == "paused"
+
+    assert service.progress.request_unpause() is True
+    progress = service.progress.read()
+    assert (progress["phase"], progress["paused"]) == ("running", False)
+    result = await run
+    assert (result.success, result.updated_entities) == (True, 3)
+
+
+@pytest.mark.asyncio
+async def test_cancel_also_ends_a_pause(
+    service: GddNotionSyncService, notion: FakeNotion
+) -> None:
+    """Annuler pendant une pause arrête le run au lieu de le laisser suspendu."""
+    notion.on_first_page = lambda: service.progress.request_pause()
+    run = asyncio.create_task(service.run_sync())
+    while not service.progress.read()["paused"]:
+        await asyncio.sleep(0)
+
+    assert service.progress.request_cancel() is True
+
+    result = await asyncio.wait_for(run, timeout=10)
+    assert result.message == "Synchronisation annulée."
+    assert notion.pages_read == [HEROS, FIGURANT]
+
+
+def test_controls_do_nothing_without_a_run(service: GddNotionSyncService) -> None:
+    """Hors synchro, chaque demande est refusée et l'état reste inactif."""
+    assert not service.progress.request_pause()
+    assert not service.progress.request_unpause()
+    assert not service.progress.request_cancel()
+    progress = service.progress.read()
+    assert (progress["active"], progress["phase"]) == (False, "idle")

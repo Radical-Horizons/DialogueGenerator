@@ -208,7 +208,7 @@ async def endpoint(
 - SlowAPI integration
 - Per-endpoint rate limits
 
-**Logging** (`api/middleware/logging_context.py`):
+**Logging** (`api/middleware/request.py`):
 - Request ID generation
 - Structured logging
 - Request/response logging

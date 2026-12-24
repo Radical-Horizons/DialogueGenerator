@@ -1,16 +1,16 @@
 """Tests service sync GDD Notion (mocks client)."""
 import json
 from pathlib import Path
+from typing import Callable
 
 import httpx
 import pytest
 
 from services.gdd_notion_full_sync_checkpoint import checkpoint_json_path
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
-from services.gdd_notion_sync_service import (
-    GddNotionSyncService,
-    _format_partial_error_detail,
-)
+from services.gdd_notion_sync_errors import format_partial_error_detail
+from services.gdd_notion_sync_service import GddNotionSyncService
+from services.gdd_notion_sync_workspace import GddSyncWorkspace
 
 
 def _http_status_error(status: int) -> httpx.HTTPStatusError:
@@ -35,7 +35,7 @@ def test_format_partial_error_detail_includes_notion_json_message() -> None:
     }
     resp = httpx.Response(400, request=req, content=json.dumps(payload).encode())
     exc = httpx.HTTPStatusError("Client error 400", request=req, response=resp)
-    detail = _format_partial_error_detail(exc)
+    detail = format_partial_error_detail(exc)
     assert "HTTP 400" in detail
     assert "validation_error" in detail
     assert "data sources accessible" in detail
@@ -1535,59 +1535,30 @@ async def test_database_sync_fetches_page_body_when_not_in_probe_cache(
     assert "Corps riche pour la ligne 4." in dumped
 
 
-def test_clear_gdd_file_cache_and_notify_context_invokes_hook(tmp_path: Path) -> None:
+def _workspace(tmp_path: Path, hook: Callable[[], None]) -> GddSyncWorkspace:
+    """Disque de synchro dont seul le rappel après écriture compte."""
+    return GddSyncWorkspace(
+        gdd_root=tmp_path / "gdd",
+        manifest_path=tmp_path / "manifest.json",
+        checkpoint_dir=tmp_path,
+        image_copier=lambda _page_id, _url: {"status": "ok"},
+        after_gdd_disk_mutation=hook,
+    )
+
+
+def test_refresh_gdd_context_invokes_hook(tmp_path: Path) -> None:
     """Hook ``after_gdd_disk_mutation`` appelé après vidage cache (Story 3.9)."""
     calls: list[str] = []
 
-    def hook() -> None:
-        calls.append("ok")
+    _workspace(tmp_path, lambda: calls.append("ok")).refresh_gdd_context()
 
-    store = GddNotionSyncConfigStore(tmp_path / "settings.json", tmp_path / "token.secret")
-    store.save_settings(
-        {
-            "schema_version": 1,
-            "sync_interval_minutes": 60,
-            "auto_sync_enabled": False,
-            "sources": [],
-            "included_categories": [],
-        }
-    )
-    gdd_dir = tmp_path / "gdd"
-    gdd_dir.mkdir()
-    svc = GddNotionSyncService(
-        config_store=store,
-        manifest_path=tmp_path / "manifest.json",
-        gdd_categories_path=gdd_dir,
-        status_path=tmp_path / "status.json",
-        after_gdd_disk_mutation=hook,
-    )
-    svc._clear_gdd_file_cache_and_notify_context()
     assert calls == ["ok"]
 
 
-def test_clear_gdd_file_cache_hook_failure_does_not_propagate(tmp_path: Path) -> None:
+def test_refresh_gdd_context_hook_failure_does_not_propagate(tmp_path: Path) -> None:
     """Une erreur dans le hook est journalisée ; pas de propagation (sync déjà persistée)."""
 
     def bad_hook() -> None:
         raise RuntimeError("reload simulated failure")
 
-    store = GddNotionSyncConfigStore(tmp_path / "settings.json", tmp_path / "token.secret")
-    store.save_settings(
-        {
-            "schema_version": 1,
-            "sync_interval_minutes": 60,
-            "auto_sync_enabled": False,
-            "sources": [],
-            "included_categories": [],
-        }
-    )
-    gdd_dir = tmp_path / "gdd"
-    gdd_dir.mkdir()
-    svc = GddNotionSyncService(
-        config_store=store,
-        manifest_path=tmp_path / "manifest.json",
-        gdd_categories_path=gdd_dir,
-        status_path=tmp_path / "status.json",
-        after_gdd_disk_mutation=bad_hook,
-    )
-    svc._clear_gdd_file_cache_and_notify_context()
+    _workspace(tmp_path, bad_hook).refresh_gdd_context()
