@@ -26,10 +26,13 @@ class FakeNotion:
         """Toutes les pages lisibles."""
         self.bodies: Dict[str, str] = {pid: "Texte de Notion." for pid in TITLES}
         self.unreadable: Set[str] = set()
+        self.unlisted: Set[str] = set()
         self.read: List[str] = []
 
     async def query_database(self, database_id: str, **_kw: Any) -> List[Dict[str, Any]]:
-        """Lignes de la base demandée."""
+        """Lignes de la base demandée, ou échec si sa liste est marquée indisponible."""
+        if database_id in self.unlisted:
+            raise ValueError("liste indisponible")
         pids = (HEROS, FIGURANT) if database_id == PERSONNAGES_DB else (ACTE,)
         return [{"id": pid, "last_edited_time": "2026-12-01T00:00:00.000Z"} for pid in pids]
 
@@ -220,16 +223,16 @@ async def test_entity_sync_does_not_hide_other_replaced_shards(
 async def test_forced_promotion_does_not_hide_a_skipped_category(
     service: GddNotionSyncService, notion: FakeNotion, heros_shard: Path
 ) -> None:
-    """Miroir appliqué malgré une base en échec : cette base reste à relire."""
+    """Miroir appliqué malgré une base que Notion n'a pas listée : elle reste à relire."""
     await service.run_sync(force_full=True)
     _roll_back(heros_shard)
-    notion.unreadable = {HEROS, FIGURANT}
+    notion.unlisted = {PERSONNAGES_DB}
     assert (await service.run_sync(force_full=True)).mirror_promotion_pending
     applied = await service.run_sync(force_full=True, apply_staging_despite_errors=True)
     assert applied.success
     assert "Texte du dépôt." in heros_shard.read_text(encoding="utf-8")
 
-    notion.unreadable = set()
+    notion.unlisted = set()
     await service.run_sync()
 
     assert "Texte de Notion." in heros_shard.read_text(encoding="utf-8")
