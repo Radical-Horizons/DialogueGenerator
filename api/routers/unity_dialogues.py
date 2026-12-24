@@ -3,7 +3,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Annotated, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from api.routers.auth import get_current_user
@@ -305,8 +305,8 @@ async def list_unity_dialogues(
                 stat = json_file.stat()
 
                 # Parser une seule fois pour titre + nombre de nœuds/liens. Un
-                # JSON illisible ne doit pas faire échouer tout le listing :
-                # titre, node_count et edge_count restent None dans ce cas.
+                # fichier illisible (JSON, encodage, forme inattendue) ne doit pas
+                # faire échouer tout le listing : ce qui n'a pu être lu reste None.
                 title = None
                 node_count = None
                 edge_count = None
@@ -335,7 +335,7 @@ async def list_unity_dialogues(
                         reply_count = _count_replies(nodes_for_title)
                         excerpt = _extract_excerpt(nodes_for_title)
                         aggregates = _count_scene_aggregates(nodes_for_title)
-                except (json.JSONDecodeError, IOError) as parse_error:
+                except (ValueError, OSError, TypeError, AttributeError) as parse_error:
                     logger.warning(
                         "JSON Unity illisible lors du listing (%s): %s",
                         json_file.name,
@@ -410,7 +410,7 @@ async def list_unity_dialogues(
                     filename=json_file.name,
                     file_path=str(json_file.absolute()),
                     size_bytes=stat.st_size,
-                    modified_time=datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                    modified_time=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                     created_at=created_at,
                     node_count=node_count,
                     edge_count=edge_count,
@@ -701,7 +701,7 @@ async def read_unity_dialogue(
                 json_content=json_content,
                 title=title,
                 size_bytes=stat.st_size,
-                modified_time=datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                modified_time=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                 capabilities=_capabilities_payload(persisted.capabilities),
             )
             
