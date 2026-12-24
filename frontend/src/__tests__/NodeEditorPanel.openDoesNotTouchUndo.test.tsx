@@ -8,12 +8,7 @@ import { render, act } from '@testing-library/react'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { documentToGraph } from '../utils/documentToGraph'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -74,7 +69,6 @@ describe.each([
   ['direct', false],
 ])('NodeEditorPanel - opening a node is not an undoable edit (%s)', (_mode, withDocumentSoT) => {
   beforeEach(() => {
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
     loadGraph(withDocumentSoT)
   })
 

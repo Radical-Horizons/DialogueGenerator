@@ -4,9 +4,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { optimizeContextSelection } from '../../api/context'
 import type { ContextSelection, OptimizeContextRequest, OptimizeContextResponse } from '../../types/api'
-import { useContextStore } from '../../store/contextStore'
 import { useContextConfigStore } from '../../store/contextConfigStore'
-import { buildOptimizeContextRequest } from '../../utils/buildContextOptimizeRequest'
 import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { StyledSelect } from '../shared/StyledSelect'
@@ -26,12 +24,11 @@ const PIN_LABELS: Record<string, string> = {
   communities: 'Communauté',
 }
 
-/**
- * Sélection optimisée et destination de la proposition. Par défaut le contexte global de la
- * page Générer ; le tiroir Contexte d'une scène passe la fiche de scène.
- */
+/** Sélection optimisée et destination de la proposition. */
 export interface ContextOptimizeSource {
   selections: ContextSelection
+  /** Plafond demandé, affiché en face du résultat. */
+  maxTokens: number
   buildRequest: () => OptimizeContextRequest
   apply: (proposed: ContextSelection) => void
   /** Capture l'état courant ; la fonction rendue le restaure (« Annuler »). */
@@ -42,32 +39,14 @@ export interface ContextOptimizeModalProps {
   open: boolean
   onClose: () => void
   onApplied: () => void
-  source?: ContextOptimizeSource
-}
-
-function useGlobalOptimizeSource(): ContextOptimizeSource {
-  const selections = useContextStore((s) => s.selections)
-  const setSelections = useContextStore((s) => s.setSelections)
-  return useMemo(
-    () => ({
-      selections,
-      buildRequest: buildOptimizeContextRequest,
-      apply: setSelections,
-      snapshot: () => {
-        const copy = JSON.parse(JSON.stringify(useContextStore.getState().selections)) as ContextSelection
-        return () => setSelections(copy)
-      },
-    }),
-    [selections, setSelections],
-  )
+  source: ContextOptimizeSource
 }
 
 export function ContextOptimizeModal({ open, onClose, onApplied, source }: ContextOptimizeModalProps) {
   const titleId = useId()
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
-  const globalSource = useGlobalOptimizeSource()
-  const { selections, buildRequest, apply, snapshot } = source ?? globalSource
+  const { selections, maxTokens, buildRequest, apply, snapshot } = source
   const buildRequestRef = useRef(buildRequest)
   buildRequestRef.current = buildRequest
   const snapshotRef = useRef(snapshot)
@@ -78,7 +57,6 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
   const setStrategy = useContextConfigStore((s) => s.setContextOptimizationStrategy)
   const proxyThreshold = useContextConfigStore((s) => s.contextOptimizationProxyThreshold)
   const setProxyThreshold = useContextConfigStore((s) => s.setContextOptimizationProxyThreshold)
-  const contextTokenBudgetMax = useContextConfigStore((s) => s.contextTokenBudgetMax)
 
   const [phase, setPhase] = useState<Phase>('loading')
   const [error, setError] = useState<string | null>(null)
@@ -365,7 +343,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
             <p style={{ fontSize: remSize('body'), margin: '0 0 0.5rem' }}>
               Tokens sélection : {proposal.selection_tokens_before.toLocaleString()} →{' '}
               {proposal.selection_tokens_after.toLocaleString()} (plafond :{' '}
-              {contextTokenBudgetMax.toLocaleString()})
+              {maxTokens.toLocaleString()})
             </p>
             {!proposal.budget_respected && !proposal.no_op && (
               <p role="alert" style={{ fontSize: remSize('body'), color: theme.state.error.color, margin: '0 0 0.5rem' }}>

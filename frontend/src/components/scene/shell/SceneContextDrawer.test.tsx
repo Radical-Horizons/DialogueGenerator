@@ -9,7 +9,6 @@ import type { Node } from 'reactflow'
 import * as graphAPI from '../../../api/graph'
 import * as contextAPI from '../../../api/context'
 import { useAuthStore } from '../../../store/authStore'
-import { useContextStore } from '../../../store/contextStore'
 import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -179,7 +178,6 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
       availableModels: MODELS,
       reasoningEffort: 'default',
     })
-    useContextStore.getState().clearSelections()
     useContextConfigStore.setState({ loadDefaultConfig: vi.fn().mockResolvedValue(undefined) })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
       estimated_cost_eur: 0.01,
@@ -357,7 +355,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(within(drawer).getByTestId('context-drawer-total')).toBeInTheDocument()
   })
 
-  it('accepter une suggestion ajoute la fiche à la scène, pas au contexte global', async () => {
+  it('accepter une suggestion ajoute la fiche à la scène', async () => {
     vi.mocked(contextAPI.getSuggestions).mockResolvedValue({
       suggestions: [{ type: 'location', name: 'Caravane-atelier' }],
     })
@@ -368,14 +366,13 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(useGraphStore.getState().scene?.linkedEntries).toContainEqual(
       expect.objectContaining({ category: 'locations', name: 'Caravane-atelier', mode: 'full' }),
     )
-    expect(useContextStore.getState().selections.locations_full ?? []).not.toContain('Caravane-atelier')
     expect(vi.mocked(contextAPI.getSuggestions).mock.calls[0][0]).toMatchObject({
       trigger_type: 'character',
       trigger_name: 'Grish',
     })
   })
 
-  it('optimiser : la proposition acceptée change les modes de la fiche, pas le contexte global', async () => {
+  it('optimiser : la proposition acceptée change les modes de la fiche', async () => {
     vi.mocked(contextAPI.optimizeContextSelection).mockResolvedValue({
       proposed_context_selections: { characters_full: ['Grish'], characters_excerpt: ['Uresaïr', 'Ama'] },
       selection_tokens_before: 6000,
@@ -397,12 +394,12 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     fireEvent.click(within(drawer).getByRole('button', { name: 'OPTIMISER' }))
     const accept = await screen.findByRole('button', { name: 'Accepter' })
     await waitFor(() => expect(accept).not.toBeDisabled())
+    expect(screen.getByText(/plafond :/)).toHaveTextContent(/plafond : 40\D?000\)/)
     const body = vi.mocked(contextAPI.optimizeContextSelection).mock.calls[0][0]
     expect(body.context_selections.characters_full).toContain('Ama')
     expect(body.max_context_tokens).toBe(40000)
     fireEvent.click(accept)
     expect(useGraphStore.getState().scene?.linkedEntries[0].mode).toBe('excerpt')
-    expect(useContextStore.getState().selections.characters_excerpt ?? []).not.toContain('Ama')
 
     // Annuler ne rend que les fiches liées : le brief et le budget modifiés entre-temps restent.
     act(() => {

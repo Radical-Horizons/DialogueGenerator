@@ -10,15 +10,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, act } from '@testing-library/react'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { ReactFlowProvider } from 'reactflow'
 
 vi.mock('../store/graphStore', () => ({
   useGraphStore: vi.fn(),
-}))
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
 }))
 
 vi.mock('../api/config', () => ({
@@ -95,7 +90,6 @@ describe('NodeEditorPanel - flush on selection change preserves targetNode', () 
     ;(useGraphStore as unknown as { getState: () => typeof mockState }).getState = vi.fn(
       () => mockState
     )
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   it('should NOT overwrite targetNode when flushing form on node deselection', async () => {
@@ -197,7 +191,6 @@ describe('NodeEditorPanel - flush on selection change preserves TestNode result 
     ;(useGraphStore as unknown as { getState: () => typeof mockState }).getState = vi.fn(
       () => mockState
     )
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   it('should NOT overwrite criticalFailureNode etc. when store was updated by generation but form is still empty', async () => {

@@ -8,14 +8,9 @@ import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'
-import { useContextStore } from '../store/contextStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { estimateCost } from '../api/graph'
 import { getBudget } from '../api/costs'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -41,7 +36,6 @@ describe('NodeEditorPanel — modèle de session', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
     vi.mocked(estimateCost).mockResolvedValue({
       estimated_cost_eur: 0.01,
       prompt_tokens: 1000,

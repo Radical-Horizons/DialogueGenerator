@@ -3,7 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 
 const toastMock = vi.fn()
 
@@ -19,7 +19,7 @@ describe('useDialogueLoader', () => {
     toastMock.mockReset()
     getUnityDialogueMock.mockReset()
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().clearTemplateSession()
   })
 
   afterEach(() => {
@@ -52,15 +52,15 @@ describe('useDialogueLoader', () => {
   })
 
   it('clears template session when switching dialogue', async () => {
-    useGenerationStore.getState().setAppliedTemplate('confrontation', 'Confrontation')
-    useGenerationStore.getState().setContextDroppingRulesOverlay({
+    useTemplateSessionStore.getState().setAppliedTemplate('confrontation', 'Confrontation')
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay({
       rules_profile: 'strict',
       tolerance: null,
       mandatory_info: [],
       dialogue_type_overrides: {},
       schema_version: '1.0',
     })
-    useGenerationStore.getState().setContextDroppingWarning('cas')
+    useTemplateSessionStore.getState().setContextDroppingWarning('cas')
 
     const loadDialogueByDocumentIdMock = vi.fn().mockResolvedValue(undefined)
     const validateGraphMock = vi.fn().mockResolvedValue(undefined)
@@ -74,9 +74,9 @@ describe('useDialogueLoader', () => {
       expect(result.current.isLoadingDialogue).toBe(false)
     })
 
-    expect(useGenerationStore.getState().appliedTemplateId).toBeNull()
-    expect(useGenerationStore.getState().contextDroppingRulesOverlay).toBeNull()
-    expect(useGenerationStore.getState().contextDroppingWarning).toBeNull()
+    expect(useTemplateSessionStore.getState().appliedTemplateId).toBeNull()
+    expect(useTemplateSessionStore.getState().contextDroppingRulesOverlay).toBeNull()
+    expect(useTemplateSessionStore.getState().contextDroppingWarning).toBeNull()
   })
 
   it('shows error toast when load fails', async () => {

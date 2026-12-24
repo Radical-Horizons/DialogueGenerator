@@ -11,11 +11,6 @@ import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -71,7 +66,6 @@ describe('NodeEditorPanel - store → form resync of text fields (story 18.3)', 
       edges: [],
       selectedNodeId: BAR_1,
     })
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   const renderPanel = () =>

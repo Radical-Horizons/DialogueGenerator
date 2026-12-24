@@ -7,7 +7,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { DELETED_DIALOGUE_MESSAGE } from '../store/slices/persistenceSlice'
 
 vi.mock('../api/unityDialogues', () => ({
@@ -52,7 +52,7 @@ describe('useDialogueLoader — stabilité', () => {
   beforeEach(() => {
     toastMock.mockReset()
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().clearTemplateSession()
     useGraphViewStore.setState({ routeDialogueRevert: null })
   })
 

@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '@/store/graphStore'
-import { useGenerationStore } from '@/store/generationStore'
+import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import type { Node } from 'reactflow'
 
@@ -27,8 +27,8 @@ vi.mock('@/components/shared/Toast', () => ({
 describe('graphStore - Regeneration & history (Story 1.10)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().setContextDroppingRulesOverlay(null)
-    useGenerationStore.getState().setContextDroppingWarning(null)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
+    useTemplateSessionStore.getState().setContextDroppingWarning(null)
     vi.clearAllMocks()
   })
 

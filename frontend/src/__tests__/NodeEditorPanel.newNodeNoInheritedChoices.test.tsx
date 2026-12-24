@@ -8,11 +8,6 @@ import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -50,7 +45,6 @@ describe('NodeEditorPanel - nouveau nœud sélectionné avant son ajout au store
       edges: [],
       selectedNodeId: 'n1',
     })
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   it("n'hérite pas des choix ni du texte du nœud précédent", async () => {

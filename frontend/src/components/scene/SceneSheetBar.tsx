@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { useGraphStore } from '../../store/graphStore'
-import { useContextStore } from '../../store/contextStore'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
@@ -427,11 +427,11 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
   const [chosen, setChosen] = useState<boolean | null>(null)
   const expanded = chosen ?? isNewScene
 
-  const gddDataRevision = useContextStore((state) => state.gddDataRevision)
+  const gddRevision = useGddRevisionStore((state) => state.revision)
   const loadCatalog = useSceneCatalogStore((state) => state.load)
   useEffect(() => {
-    void loadCatalog(gddDataRevision ?? 0)
-  }, [gddDataRevision, loadCatalog])
+    void loadCatalog(gddRevision)
+  }, [gddRevision, loadCatalog])
 
   const issues = useMemo(() => findSpeakerIssues(nodes ?? [], sheet), [nodes, sheet])
   const issueCount = issues.spellings.length + (issues.emptyNodeIds.length > 0 ? 1 : 0)

@@ -2,7 +2,6 @@
  * Panneau dépliant permanent de suggestions automatiques de contexte GDD (Story 3.3).
  * Toujours visible — affiche le compteur dans le header. Vide si aucune entité sélectionnée.
  */
-import { useContextStore } from '../../store/contextStore'
 import type { SuggestionEntityType, SuggestionItem } from '../../types/api'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
@@ -26,10 +25,7 @@ function groupByType(suggestions: SuggestionItem[]): Map<SuggestionEntityType, S
   return groups
 }
 
-/**
- * D'où viennent les suggestions et où va une suggestion acceptée. Par défaut le contexte
- * global de la page Générer ; le tiroir Contexte d'une scène passe la fiche de scène.
- */
+/** D'où viennent les suggestions et où va une suggestion acceptée. */
 export interface ContextSuggestionsSource {
   suggestions: SuggestionItem[]
   acceptSuggestion: (type: SuggestionEntityType, name: string) => void
@@ -37,19 +33,18 @@ export interface ContextSuggestionsSource {
   acceptAllSuggestionsByType: (type: SuggestionEntityType) => void
   ignoreAllSuggestionsByType: (type: SuggestionEntityType) => void
   /** Phrase du panneau vide. */
-  emptyMessage?: string
+  emptyMessage: string
 }
 
-export function ContextSuggestionsPanel({ source }: { source?: ContextSuggestionsSource } = {}) {
-  const globalSource = useContextStore()
+export function ContextSuggestionsPanel({ source }: { source: ContextSuggestionsSource }) {
   const {
     suggestions,
     acceptSuggestion,
     ignoreSuggestion,
     acceptAllSuggestionsByType,
     ignoreAllSuggestionsByType,
-  } = source ?? globalSource
-  const emptyMessage = source?.emptyMessage ?? 'Sélectionnez une entité pour voir les suggestions liées.'
+    emptyMessage,
+  } = source
 
   const groups = groupByType(suggestions)
 

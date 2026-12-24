@@ -44,7 +44,7 @@ import { GraphExportFormatDialog } from './GraphExportFormatDialog'
 import { useGraphStore } from '../../store/graphStore'
 import { textCardsDirection } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useGenerationStore } from '../../store/generationStore'
+import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useToast } from '../shared'
 import { theme } from '../../theme'
 import { redesignAccent, redesignMonoLabelStyle, redesignSpacing, redesignText } from '../../theme/redesignTokens'
@@ -95,8 +95,8 @@ export function GraphEditor({
   }, [])
   const toast = useToast()
   const queryClient = useQueryClient()
-  const contextDroppingWarning = useGenerationStore((s) => s.contextDroppingWarning)
-  const setContextDroppingWarning = useGenerationStore((s) => s.setContextDroppingWarning)
+  const contextDroppingWarning = useTemplateSessionStore((s) => s.contextDroppingWarning)
+  const setContextDroppingWarning = useTemplateSessionStore((s) => s.setContextDroppingWarning)
 
   useEffect(() => {
     if (!contextDroppingWarning) {

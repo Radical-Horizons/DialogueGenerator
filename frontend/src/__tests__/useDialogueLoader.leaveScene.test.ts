@@ -8,7 +8,7 @@ import { renderHook, act } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { IN_FLIGHT_SAVE_WAIT_MS } from '../store/utils/saveGraphBeforeLeaving'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 
 vi.mock('../api/unityDialogues', () => ({
   getUnityDialogue: vi.fn(),
@@ -41,7 +41,7 @@ async function flushTicks() {
 describe('useDialogueLoader — quitter la scène enregistre ce qui reste', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().clearTemplateSession()
   })
 
   afterEach(() => {

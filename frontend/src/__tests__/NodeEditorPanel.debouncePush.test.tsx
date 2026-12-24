@@ -7,15 +7,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { ReactFlowProvider } from 'reactflow'
 
 vi.mock('../store/graphStore', () => ({
   useGraphStore: vi.fn(),
-}))
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
 }))
 
 vi.mock('../api/config', () => ({
@@ -75,9 +70,6 @@ describe('NodeEditorPanel - ADR-006 debounce push to store', () => {
     }) as typeof useGraphStore)
     ;(useGraphStore as { getState: () => typeof mockState }).getState = vi.fn(() => mockState)
 
-    vi.mocked(useContextStore).mockReturnValue({
-      selections: {},
-    } as ReturnType<typeof useContextStore>)
   })
 
   it('should push panel input to store after debounce (≤ 100 ms)', async () => {

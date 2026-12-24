@@ -5,7 +5,7 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as unityDialoguesAPI from '../api/unityDialogues'
 import { getErrorMessage } from '../types/errors'
 import { API_TIMEOUTS } from '../constants'
@@ -209,7 +209,7 @@ export function useDialogueLoader(
 
   const resetGraphAndTemplateSession = useCallback(() => {
     resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().clearTemplateSession()
   }, [resetGraph])
 
   const notifySaveOutcome = useCallback(
@@ -408,7 +408,7 @@ export function useDialogueLoader(
           setIsLoadingDialogue(false)
           return
         }
-        useGenerationStore.getState().clearTemplateSession()
+        useTemplateSessionStore.getState().clearTemplateSession()
         if (missingChoiceId && !loaded) {
           toast(MISSING_CHOICE_ID_INFO, 'info')
         }

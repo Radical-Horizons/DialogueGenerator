@@ -9,7 +9,7 @@
 import { Fragment, useEffect, useId, useMemo, useState } from 'react'
 import { useSceneFicheStatus } from '../../../hooks/useSceneFicheStatus'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
-import { useContextStore } from '../../../store/contextStore'
+import { useGddRevisionStore } from '../../../store/gddRevisionStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../../../store/sceneProfileStore'
@@ -242,10 +242,10 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
   const structures = useSceneCatalogStore((s) => s.narrative_structures)
   const chapters = useSceneCatalogStore((s) => s.chapters)
   const scenes = useSceneCatalogStore((s) => s.scenes)
-  const gddDataRevision = useContextStore((s) => s.gddDataRevision)
+  const gddRevision = useGddRevisionStore((s) => s.revision)
   useEffect(() => {
-    if (open) void useSceneCatalogStore.getState().loadNarrative(gddDataRevision)
-  }, [open, gddDataRevision])
+    if (open) void useSceneCatalogStore.getState().loadNarrative(gddRevision)
+  }, [open, gddRevision])
   const updateScene = useGraphStore((s) => s.updateScene)
 
   const candidates = useMemo((): AddCandidate[] => {

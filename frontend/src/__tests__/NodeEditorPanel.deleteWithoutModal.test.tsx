@@ -7,13 +7,8 @@ import { render, act, screen, fireEvent } from '@testing-library/react'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { toastManager } from '../components/shared/Toast'
 import { documentToGraph } from '../utils/documentToGraph'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -34,7 +29,6 @@ const hasNode = (id: string) => useGraphStore.getState().nodes.some((n) => n.id 
 
 describe('NodeEditorPanel — Supprimer sans modale (20.18 lot C)', () => {
   beforeEach(() => {
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
     toastManager.clear()
     const document = {
       schemaVersion: '1.1.0',

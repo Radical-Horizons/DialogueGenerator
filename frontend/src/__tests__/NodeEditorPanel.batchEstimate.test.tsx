@@ -7,15 +7,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { estimateCost } from '../api/graph'
 import { getBudget } from '../api/costs'
 import type { EstimateCostRequest } from '../types/graph'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -84,7 +79,6 @@ async function openGenerationOptions() {
 describe('NodeEditorPanel — estimation du lot « tous les choix »', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
     vi.mocked(estimateCost).mockImplementation(fakeEstimate)
     vi.mocked(getBudget).mockResolvedValue({ amount: 0, quota: 100 } as Awaited<ReturnType<typeof getBudget>>)
     loadGraph()

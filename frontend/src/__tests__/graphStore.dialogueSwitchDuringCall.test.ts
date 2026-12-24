@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Edge, Node } from 'reactflow'
 import { useGraphStore } from '@/store/graphStore'
-import { useGenerationStore } from '@/store/generationStore'
+import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import { markNodeDeleted } from '@/api/llmUsage'
 import { toastManager } from '@/components/shared/Toast'
@@ -118,7 +118,7 @@ describe('dialogue changé pendant un appel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().setContextDroppingRulesOverlay(null)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
     vi.mocked(graphAPI.validateGraph).mockResolvedValue({ errors: [], warnings: [], valid: true })
     openDialogue('dialogue-a', 'A')
   })

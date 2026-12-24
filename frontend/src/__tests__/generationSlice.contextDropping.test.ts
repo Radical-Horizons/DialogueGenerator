@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as graphAPI from '../api/graph'
 import { DEFAULT_CONTEXT_DROPPING_RULES, withAntiDropClause } from '../utils/contextDroppingOverlay'
 import type { Node } from 'reactflow'
@@ -19,8 +19,8 @@ vi.mock('../api/graph', () => ({
 describe('generationSlice — overlay anti-drop [6.5]', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
-    useGenerationStore.getState().setContextDroppingWarning(null)
+    useTemplateSessionStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().setContextDroppingWarning(null)
     vi.clearAllMocks()
   })
 
@@ -32,7 +32,7 @@ describe('generationSlice — overlay anti-drop [6.5]', () => {
       data: { id: 'parent-1', speaker: 'PNJ', line: 'Parent' },
     }
     useGraphStore.getState().addNode(parentNode)
-    useGenerationStore.getState().setContextDroppingRulesOverlay(DEFAULT_CONTEXT_DROPPING_RULES)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(DEFAULT_CONTEXT_DROPPING_RULES)
     vi.mocked(graphAPI.generateNode).mockResolvedValue({
       node: {
         id: 'generated-1',
@@ -69,7 +69,7 @@ describe('generationSlice — overlay anti-drop [6.5]', () => {
       data: { id: 'parent-1', speaker: 'PNJ', line: 'Parent' },
     }
     useGraphStore.getState().addNode(parentNode)
-    useGenerationStore.getState().setContextDroppingRulesOverlay({
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay({
       ...DEFAULT_CONTEXT_DROPPING_RULES,
       rules_profile: 'strict',
     })
@@ -97,7 +97,7 @@ describe('generationSlice — overlay anti-drop [6.5]', () => {
 
     expect(result.nodeId).toBe('generated-1')
     await vi.waitFor(() => {
-      expect(useGenerationStore.getState().contextDroppingWarning).toBe(
+      expect(useTemplateSessionStore.getState().contextDroppingWarning).toBe(
         '2 cas de context dropping détectés',
       )
     })
@@ -144,7 +144,7 @@ describe('generationSlice — overlay anti-drop [6.5]', () => {
       data: { id: 'parent-1', speaker: 'PNJ', line: 'Parent' },
     }
     useGraphStore.getState().addNode(parentNode)
-    useGenerationStore.getState().setAppliedTemplate('confrontation', 'Confrontation')
+    useTemplateSessionStore.getState().setAppliedTemplate('confrontation', 'Confrontation')
     vi.mocked(graphAPI.generateNode).mockResolvedValue({
       node: {
         id: 'generated-1',
@@ -185,7 +185,7 @@ describe('generationSlice — overlay anti-drop [6.5]', () => {
     useGraphStore.setState({
       edges: [{ id: 'e1', source: 'parent-1', target: 'child-1' }],
     })
-    useGenerationStore.getState().setContextDroppingRulesOverlay(DEFAULT_CONTEXT_DROPPING_RULES)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(DEFAULT_CONTEXT_DROPPING_RULES)
     vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
       node: { id: 'child-1', type: 'dialogueNode', speaker: 'PNJ', line: 'Régénéré' },
       suggested_connections: [],

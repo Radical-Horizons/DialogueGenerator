@@ -10,13 +10,8 @@ import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
-import { useContextStore } from '../store/contextStore'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { estimateTextCardHeight, TEXT_CARD_WIDTH } from '../utils/textCardLayout'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -77,7 +72,6 @@ async function createEmptyForSecondChoice(direction?: 'LR' | 'TB') {
 describe('NodeEditorPanel — nœud vide d’une réponse en scène', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   it('direction absente = LR : à droite du parent, sous le centre (seconde réponse)', async () => {

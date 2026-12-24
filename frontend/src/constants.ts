@@ -133,22 +133,6 @@ export const DEFAULT_MODEL = MODEL_NAMES.STANDARD
  */
 export const TOUCH_TARGET_MIN_PX = 44
 
-/**
- * Limites pour les tokens de contexte.
- * 
- * Ces valeurs doivent correspondre à celles définies dans constants.py (Defaults.MAX_CONTEXT_TOKENS, Defaults.MIN_CONTEXT_TOKENS)
- */
-export const CONTEXT_TOKENS_LIMITS = {
-  /** Minimum autorisé (aligné API max_context_tokens et budget contexte FR20 — plancher sérieux LLM) */
-  MIN: 10000,
-  /** Maximum autorisé pour le slider et l'API (300K) */
-  MAX: 300000,
-  /** Pas du slider */
-  STEP: 1000,
-  /** Valeur par défaut (150K) */
-  DEFAULT: 150000,
-} as const
-
 /** Optimisation auto du contexte (FR21) — POST /api/v1/context/optimize. */
 export const CONTEXT_OPTIMIZE_API_ENABLED = true
 

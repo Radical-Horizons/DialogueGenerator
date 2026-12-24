@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import type { Node } from 'reactflow'
 import * as graphAPI from '../api/graph'
 import * as documentsAPI from '../api/documents'
@@ -37,8 +37,8 @@ vi.mock('../api/documents', () => ({
 describe('useGraphStore - Pending save state', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().setContextDroppingRulesOverlay(null)
-    useGenerationStore.getState().setContextDroppingWarning(null)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
+    useTemplateSessionStore.getState().setContextDroppingWarning(null)
   })
 
   describe('Initial state', () => {

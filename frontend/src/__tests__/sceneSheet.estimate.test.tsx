@@ -8,7 +8,6 @@ import { ReactFlowProvider } from 'reactflow'
 import { useWriteSlotEstimate } from '../components/scene/slot/useWriteSlotEstimate'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { useSceneProfileStore } from '../store/sceneProfileStore'
 
 const captured = vi.hoisted(() => ({
@@ -28,9 +27,6 @@ vi.mock('../hooks/useEstimation', () => ({
       budgetWarning90: false,
     }
   },
-}))
-vi.mock('../hooks/useCostGovernance', () => ({
-  useCostGovernance: () => ({ checkBudget: vi.fn(), isBlocked: false }),
 }))
 vi.mock('../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn().mockResolvedValue([]),
@@ -73,9 +69,6 @@ beforeEach(() => {
     ],
     status: 'ready',
   })
-  useContextStore.setState((state) => ({
-    selections: { ...state.selections, characters_full: ['Personnage de la colonne'] },
-  }))
   useGraphStore.setState({
     nodes: [node],
     selectedNodeId: 'START',
@@ -91,7 +84,7 @@ beforeEach(() => {
   })
 })
 
-describe('estimations : la fiche de scène, jamais la colonne', () => {
+describe('estimations : la fiche de scène', () => {
   it('emplacement à écrire (20.11 lot D)', () => {
     renderHook(() =>
       useWriteSlotEstimate({ parentNodeId: 'START', choiceIndex: null, outcome: null, speaker: 'PNJ de la fiche' }, '', true),

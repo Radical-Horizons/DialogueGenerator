@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Edge, Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as graphAPI from '../api/graph'
 
 vi.mock('../api/graph', () => ({
@@ -29,7 +29,7 @@ function voknirNode(id: string, line: string): Node {
 describe('generationSlice — PJ/PNJ lus dans le dialogue ouvert', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().setContextDroppingRulesOverlay(null)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
     vi.clearAllMocks()
     vi.mocked(graphAPI.detectContextDropping).mockResolvedValue({
       summary: '0 cas',

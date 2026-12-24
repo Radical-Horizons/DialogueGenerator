@@ -3,7 +3,7 @@
  */
 import { theme } from '../../theme'
 import { postGddNotionArchiveRestore } from '../../api/gddNotionSync'
-import { refreshContextAfterGddDiskChange } from '../../hooks/useGddNotionSyncRun'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import type { GddNotionSyncUiRunResult } from '../../hooks/useGddNotionSyncUi'
 import { getErrorMessage } from '../../types/errors'
 import { buttonStyle } from './gddNotionSyncStyles'
@@ -109,7 +109,7 @@ export function GddNotionSyncRestoreModal({
                   await refreshArchives()
                   await refreshStatus()
                   if (r.ok) {
-                    refreshContextAfterGddDiskChange()
+                    useGddRevisionStore.getState().bump()
                   }
                   return { ok: r.ok, message: r.message }
                 } catch (e) {

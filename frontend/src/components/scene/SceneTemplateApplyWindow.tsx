@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { getTemplateApi, validateTemplateApi } from '../../api/templates'
-import { useGenerationStore } from '../../store/generationStore'
+import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useGraphStore } from '../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice'
@@ -74,7 +74,7 @@ export function SceneTemplateApplyWindow({
       useGraphStore
         .getState()
         .updateScene((current) => applyTemplateToScene(current, configuration, catalogs))
-      const generation = useGenerationStore.getState()
+      const generation = useTemplateSessionStore.getState()
       generation.setContextDroppingRulesOverlay(fresh.configuration.contextDroppingRules ?? null)
       generation.setAppliedTemplate(fresh.id, fresh.name)
       const missing = validation.obsoleteRefs ?? []

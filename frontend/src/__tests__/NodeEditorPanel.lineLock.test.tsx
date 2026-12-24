@@ -11,13 +11,8 @@ import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { commitNodeText, type NodeTextField } from '../components/scene/nodeTextField'
 import { buildSavePayload } from '../store/slices/persistenceSlice'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -80,7 +75,6 @@ describe('NodeEditorPanel — verrou de la réplique (story 18.5b, A14)', () => 
       undoStack: [],
       redoStack: [],
     })
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   it('réplique en lecture seule, lien « Écrire dans la scène » vers la vue Script', () => {
@@ -205,7 +199,6 @@ describe.each([
       undoStack: [],
       redoStack: [],
     })
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   it('lecture seule, hors du formulaire, avec « Écrire dans la scène »', () => {

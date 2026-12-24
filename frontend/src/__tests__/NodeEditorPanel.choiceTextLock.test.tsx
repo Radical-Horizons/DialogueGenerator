@@ -10,14 +10,9 @@ import type { Node } from 'reactflow'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { buildSavePayload } from '../store/slices/persistenceSlice'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { buildChoiceEdge } from '../utils/graphEdgeBuilders'
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -87,7 +82,6 @@ describe('NodeEditorPanel — verrou du texte des réponses (story 18.6, A14)', 
       undoStack: [],
       redoStack: [],
     })
-    vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   })
 
   it('monté, il écoute le flush ; démonté, plus personne (20.9 lot C)', () => {

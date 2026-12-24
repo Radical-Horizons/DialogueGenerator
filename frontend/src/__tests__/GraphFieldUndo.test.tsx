@@ -14,7 +14,6 @@ import { DialogueTitleField } from '../components/scene/DialogueTitleField'
 import { GraphHistoryAnnouncer } from '../components/graph/GraphHistoryAnnouncer'
 import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
-import { useContextStore } from '../store/contextStore'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../hooks/useGraphToolbar'
 
@@ -22,10 +21,6 @@ vi.mock('reactflow', async (importOriginal) => {
   const mod = await importOriginal<typeof import('reactflow')>()
   return { ...mod, Handle: () => null }
 })
-
-vi.mock('../store/contextStore', () => ({
-  useContextStore: vi.fn(),
-}))
 
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [] }),
@@ -80,7 +75,6 @@ beforeEach(() => {
     redoStack: [],
     historyAnnouncement: null,
   })
-  vi.mocked(useContextStore).mockReturnValue({ selections: {} } as ReturnType<typeof useContextStore>)
   useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
 })
 
