@@ -1,8 +1,7 @@
 """Test de non-régression : aucun import déprécié (racine) dans le code Python.
 
 Vérifie qu'aucun fichier .py n'utilise les anciens chemins d'import racine
-(context_builder, prompt_engine, llm_client) pour éviter la réintroduction
-de dette technique et préparer la suppression des wrappers en v2.0.
+(context_builder, prompt_engine, llm_client, config_manager) : ces modules n'existent plus.
 """
 from pathlib import Path
 import os
@@ -19,22 +18,12 @@ DEPRECATED_PATTERNS = [
     (re.compile(r"from\s+context_builder\s+import"), "from context_builder import"),
     (re.compile(r"from\s+prompt_engine\s+import"), "from prompt_engine import"),
     (re.compile(r"from\s+llm_client\s+import"), "from llm_client import"),
+    (re.compile(r"from\s+config_manager\s+import"), "from config_manager import"),
     (re.compile(r"import\s+context_builder\b"), "import context_builder"),
     (re.compile(r"import\s+prompt_engine\b"), "import prompt_engine"),
     (re.compile(r"import\s+llm_client\b"), "import llm_client"),
 ]
 
-# Wrappers de compatibilité **à la racine** : ce sont eux qui portent légitimement
-# les anciens noms. L'exclusion est ancrée sur le chemin relatif, pas sur le nom de
-# fichier : sinon `core/context/context_builder.py`, `core/llm/llm_client.py`,
-# `core/prompt/prompt_engine.py` et `services/config_manager.py` — les vrais modules —
-# échappaient eux aussi au scan.
-EXCLUDED_ROOT_FILES = {
-    "context_builder.py",       # wrapper racine
-    "config_manager.py",        # wrapper racine
-    "prompt_engine.py",         # wrapper racine si présent
-    "llm_client.py",            # wrapper racine si présent
-}
 # Exclu où qu'il soit : ce fichier contient les patterns recherchés.
 EXCLUDED_ANY_DEPTH = {
     "test_no_deprecated_imports.py",
@@ -62,17 +51,13 @@ def _is_excluded_file(path: Path) -> bool:
         path: Chemin absolu du fichier candidat.
 
     Returns:
-        True si le fichier est un wrapper racine, ce test lui-même, ou vit dans un
-        répertoire exclu.
+        True si le fichier est ce test lui-même ou vit dans un répertoire exclu.
     """
     if path.name in EXCLUDED_ANY_DEPTH:
         return True
     try:
         rel = path.relative_to(PROJECT_ROOT)
     except ValueError:
-        return True
-    # `len(rel.parts) == 1` ⇒ le fichier est à la racine du projet.
-    if len(rel.parts) == 1 and path.name in EXCLUDED_ROOT_FILES:
         return True
     for part in rel.parts:
         if part in EXCLUDED_DIRS:
@@ -170,8 +155,8 @@ def test_scan_ignore_venv_worktrees_et_node_modules():
 def test_scan_couvre_le_vrai_code_applicatif():
     """Un scan rapide ne doit pas être un scan vide.
 
-    Régression : l'exclusion des wrappers se faisait sur le **nom de fichier**, ce qui
-    masquait aussi ``core/context/context_builder.py``, ``core/llm/llm_client.py``,
+    Régression : l'exclusion des anciens wrappers racine se faisait sur le **nom de fichier**,
+    ce qui masquait aussi ``core/context/context_builder.py``, ``core/llm/llm_client.py``,
     ``core/prompt/prompt_engine.py`` et ``services/config_manager.py``.
     """
     rel_paths = {p.relative_to(PROJECT_ROOT).as_posix() for p in _collect_python_files()}
@@ -187,6 +172,5 @@ def test_scan_couvre_le_vrai_code_applicatif():
     manquants = {chemin for chemin in attendus if chemin not in rel_paths}
     assert not manquants, f"modules réels absents du scan : {sorted(manquants)}"
 
-    # Les wrappers **racine**, eux, restent exclus : ils portent les anciens noms.
-    assert "context_builder.py" not in rel_paths
-    assert "config_manager.py" not in rel_paths
+    # Les wrappers **racine** sont supprimés et ne reviennent pas.
+    assert not {"context_builder.py", "config_manager.py"} & rel_paths

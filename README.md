@@ -82,7 +82,7 @@ Le code est organisé dans le dossier `DialogueGenerator/` avec les principaux m
 *   `data/`: Données persistantes de l'application.
     *   `interactions/`: Stockage des dialogues générés (fichiers JSON).
 *   `models/`: Structures de données Pydantic utilisées dans l'application.
-    *   `dialogue_structure/`: Modèles pour les éléments de dialogue et les interactions.
+    *   `dialogue_structure/`: Modèles des nœuds de dialogue Unity.
 *   `services/`: Services applicatifs réutilisables (ex: gestion des interactions, rendu JSON Unity, configuration).
     *   `repositories/`: Abstractions pour l'accès aux données (ex: `FileLLMUsageRepository`).
     *   `json_renderer/`: Logique pour convertir les interactions en format JSON Unity.
@@ -97,8 +97,6 @@ Le code est organisé dans le dossier `DialogueGenerator/` avec les principaux m
 L'application utilise `api/container.py` (ServiceContainer) pour gérer le cycle de vie des services.
 Le container est initialisé dans `app.state` au démarrage de l'API (voir `api/main.py`).
 Toutes les dépendances FastAPI utilisent `api/dependencies.py` qui accède au container via `request.app.state.container`.
-
-**Note**: Les modules `context_builder.py`, `prompt_engine.py`, et `llm_client.py` à la racine sont des wrappers de compatibilité qui redirigent vers `core/`. Ils seront supprimés dans la version 2.0.
 
 ## Prérequis et Installation
 

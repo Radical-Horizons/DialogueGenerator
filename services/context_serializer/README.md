@@ -218,10 +218,6 @@ serializer = ContextSerializer(
 )
 ```
 
-## Migration depuis l'ancien code
-
-Aucune migration nécessaire ! Le fichier `services/context_serializer.py` réexporte automatiquement la nouvelle implémentation.
-
 ## Futures améliorations possibles
 
 - Cache pour normalisation de champs fréquents

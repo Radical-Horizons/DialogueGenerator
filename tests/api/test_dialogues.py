@@ -26,7 +26,6 @@ from unittest.mock import MagicMock, AsyncMock
 from api.main import app
 from services.dialogue_generation_service import DialogueGenerationService
 # InteractionService et Interaction supprimés - système obsolète
-from models.dialogue_structure.dialogue_elements import DialogueLineElement
 
 
 @pytest.fixture

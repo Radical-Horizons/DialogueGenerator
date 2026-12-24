@@ -10,7 +10,7 @@ You are a backend architecture specialist reviewing a Python FastAPI service lay
 ## Architecture context
 - **Services layer** (`services/`): all business logic lives here, reusable by API and (historically) desktop UI
 - **DI**: via `api/container.py` (ServiceContainer) — no global singletons outside of it
-- **Deprecated**: `config_manager.py` at root — use `services/configuration_service.py` exclusively
+- **Configuration**: `services/configuration_service.py` exclusively
 - **Deprecated imports**: root-level imports — prefer `from core.context.context_builder import ContextBuilder`
 - **Paths**: always `pathlib.Path`, no POSIX assumptions, `utf-8` encoding
 - **Logging**: messages go to `data/logs/` via the logging system (see `logging.md`)
@@ -28,7 +28,7 @@ You are a backend architecture specialist reviewing a Python FastAPI service lay
 
 ### Architecture violations (highest priority)
 - Is any business logic placed directly in `api/routers/*.py` instead of `services/`?
-- Are there any imports of deprecated `config_manager.py` at root?
+- Is configuration read anywhere without going through `ConfigurationService`?
 - Are there any global module-level singletons outside `api/container.py`?
 - Is `ServiceContainer` constructing services lazily (only on first access)?
 
