@@ -154,7 +154,6 @@ async def sync_one_source(
             progress,
             list(pages),
             category_file=cat_file,
-            retry_policy=retry_policy,
             request_id=request_id,
         )
         if probe_sample_all_empty:

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from services.gdd_image_service import first_notion_image_url
+from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mapper import (
     database_id_is_compact_table_export,
@@ -89,7 +90,6 @@ async def probe_database_body_sample(
     pages: List[Mapping[str, Any]],
     *,
     category_file: str,
-    retry_policy: SyncBackoffPolicy,
     request_id: Optional[str],
 ) -> Tuple[Dict[str, str], bool]:
     """Échantillonne les premières lignes d'une base pour détecter l'absence de corps de page.
@@ -98,6 +98,9 @@ async def probe_database_body_sample(
     des stubs). Si l'échantillon est entièrement vide, un événement de log est émis ;
     les lignes dont l'identifiant n'est **pas** dans le cache sont quand même lues via
     ``get_page_content`` (les lignes suivantes peuvent avoir un corps non vide).
+
+    Une ligne illisible met fin à l'échantillon sans nouvel essai : si elle est à mettre à
+    jour, sa lecture ordinaire la reprend, avec ses reprises et son avertissement.
 
     Returns:
         Tuple ``(cache page_id -> corps déjà lu, probed_sample_all_empty)``.
@@ -120,13 +123,10 @@ async def probe_database_body_sample(
         pid_key = str(pid).strip()
         if not pid_key:
             return cache, False
-
-        async def _read_body() -> str:
-            return await client.get_page_content(pid_key)
-
-        body = await read_notion_with_retries(
-            _read_body, retry_policy=retry_policy
-        )
+        try:
+            body = await client.get_page_content(pid_key)
+        except SYNC_RECOVERABLE_ERRORS:
+            return cache, False
         text = body if isinstance(body, str) else ""
         cache[pid_key] = text
         ordered_ids.append(pid_key)

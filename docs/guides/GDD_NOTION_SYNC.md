@@ -55,7 +55,7 @@ Certaines bases Notion n’ont que des **colonnes** (flags, inventaires, skills,
 - **Pas de `get_page` par ligne** : les colonnes sont lues directement depuis le résultat de **`query_database`** (une requête paginée par base).
 - Sync **complète** compacte monolithe : réécriture du fichier sans relire l’ancien JSON (~1 Mo).
 
-Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lignes (ordre du `query_database`) et signale au journal qu'elles sont vides ; `get_page` et `get_page_content` sont lus pour chaque ligne à mettre à jour.
+Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lignes (ordre du `query_database`) et signale au journal qu'elles sont vides ; `get_page` et `get_page_content` sont lus pour chaque ligne à mettre à jour. Une ligne illisible met seulement fin à la sonde : comme toute autre ligne, elle donne un avertissement et le run continue.
 
 ## Sync incrémentale vs complète
 

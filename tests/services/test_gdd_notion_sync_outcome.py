@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List
 
+import httpx
 import pytest
 
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
@@ -17,8 +18,9 @@ class FakeNotion:
     """Une base de cinq fiches ; ``unreadable`` donne l'erreur que lève le corps d'une fiche."""
 
     def __init__(self) -> None:
-        """Toutes les fiches lisibles."""
+        """Toutes les fiches lisibles, éditées le même jour."""
         self.unreadable: Dict[str, Exception] = {}
+        self.edited: Dict[str, str] = {}
 
     async def query_database(self, _database_id: str, **_kw: Any) -> List[Dict[str, Any]]:
         """Les cinq lignes de la base."""
@@ -29,7 +31,7 @@ class FakeNotion:
         title = {"type": "title", "title": [{"plain_text": f"Fiche {page_id[-1]}"}]}
         return {
             "id": page_id,
-            "last_edited_time": "2026-12-01T00:00:00.000Z",
+            "last_edited_time": self.edited.get(page_id, "2026-12-01T00:00:00.000Z"),
             "properties": {"Name": title},
         }
 
@@ -145,6 +147,78 @@ async def test_sync_says_the_context_was_not_reloaded(
 
     reload.fails = False
     assert (await service.run_sync()).partial_errors == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("force_full", [False, True])
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("illisible"),
+        OSError("disque plein"),
+        httpx.HTTPStatusError(
+            "refus",
+            request=httpx.Request("GET", "https://notion.test"),
+            response=httpx.Response(401),
+        ),
+    ],
+    ids=["donnees", "disque", "authentification"],
+)
+async def test_unreadable_row_is_only_a_warning_wherever_it_is(
+    service: GddNotionSyncService,
+    notion: FakeNotion,
+    live: Path,
+    error: Exception,
+    force_full: bool,
+) -> None:
+    """Une fiche illisible parmi les trois premières vaut la même chose que la dernière."""
+    outcomes = []
+    for unreadable in (FICHES[4], FICHES[1]):
+        notion.unreadable = {unreadable: error}
+        result = await service.run_sync(force_full=force_full, fresh=force_full)
+        outcomes.append(
+            (
+                result.success,
+                result.updated_entities,
+                result.mirror_promotion_pending,
+                [line.replace(unreadable, "ID") for line in result.partial_errors],
+            )
+        )
+        (live.parent.parent / "manifest.json").unlink(missing_ok=True)
+
+    assert outcomes[1] == outcomes[0]
+    assert outcomes[0][1] == 4
+    assert outcomes[0][3][0].startswith("Personnages.json page ID: ")
+
+
+@pytest.mark.asyncio
+async def test_unreadable_row_already_up_to_date_changes_nothing(
+    service: GddNotionSyncService, notion: FakeNotion
+) -> None:
+    """La sonde lit aussi des fiches à jour : leur corps illisible n'est pas un avertissement."""
+    await service.run_sync()
+    notion.edited[FICHES[4]] = "2026-12-02T00:00:00.000Z"
+    notion.unreadable[FICHES[0]] = ValueError("illisible")
+
+    result = await service.run_sync()
+
+    assert (result.success, result.updated_entities, result.partial_errors) == (True, 1, [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("unreadable", [FICHES[1], FICHES[4]])
+async def test_unexpected_error_still_stops_the_run(
+    service: GddNotionSyncService, notion: FakeNotion, unreadable: str
+) -> None:
+    """Une erreur imprévue arrête le run, dans la sonde comme sur une autre ligne."""
+    notion.unreadable[unreadable] = RuntimeError("défaut du programme")
+
+    result = await service.run_sync()
+
+    assert (result.success, result.message) == (
+        False,
+        "Sync Notion échouée — défaut du programme",
+    )
 
 
 @pytest.mark.asyncio
