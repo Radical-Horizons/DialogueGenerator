@@ -120,6 +120,7 @@ Les fichiers suivants doivent être présents dans le répertoire des catégorie
 |----------|-------------|-----------------|
 | `ENVIRONMENT` | Doit être `production` | Définir à `production` |
 | `JWT_SECRET_KEY` | Clé secrète pour JWT | Générer avec : `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| `ADMIN_PASSWORD` | Mot de passe du compte `admin`, obligatoire au premier démarrage | En choisir un propre au serveur (8 caractères au moins, `admin123` refusé) |
 | `OPENAI_API_KEY` | Clé API OpenAI | Obtenir depuis https://platform.openai.com/api-keys |
 | `CORS_ORIGINS` | Domaines autorisés (CSV) | Exemple : `https://votre-domaine.com,https://www.votre-domaine.com` |
 

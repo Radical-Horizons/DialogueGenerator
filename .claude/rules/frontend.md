@@ -13,9 +13,12 @@ paths:
 - **Authentification**: JWT stocké en localStorage (access_token), refresh automatique via intercepteur axios, déconnexion propre.
 - **UX**: États loading/error/empty gérés, messages d'erreur utilisateur-friendly, pas de secrets exposés.
 - **Tests**: Tests unitaires composants (React Testing Library), tests hooks, mocks pour API client.
-- **Build**: Vite pour dev/build, proxy API en dev (`vite.config.ts`), build production dans `dist/`.
+- **Build**: Vite pour dev/build, proxy API en dev (`vite.config.ts`), build production dans `dist/`. Le serveur de dev écoute sur le réseau local : `server.fs.allow` ne sert que `frontend/` et le vrai chemin de `node_modules`. Ne jamais y remettre la racine du dépôt ni `strict: false` : sous Windows, la liste `deny` de Vite se contourne (`.env%5C`), et `.env` serait lisible depuis le réseau.
 - **Commande dev**: `npm run dev` (depuis racine, lance tout) ou `cd frontend && npm run dev` (frontend seul).
 - **Rafraîchissement**: HMR configuré explicitement, cache désactivé en dev, headers anti-cache automatiques. Si changements non visibles : `npm run dev:clean` (nettoie cache Vite). Voir `docs/guides/DEVELOPMENT.md` pour diagnostic.
 - **Positions graphe**: Source de vérité unique = backend layout (`GET/PUT layout`, API documents). Ne pas persister ni lire les positions depuis localStorage.
 - **Responsive (obligatoire)** : skill `.claude/skills/dialogue-frontend/SKILL.md` + règle `.claude/rules/responsive_frontend.md` (Epic 17, tokens, tests, preuve UI).
 - **Références**: Voir `README_API.md` pour contrats API.
+- **Erreurs d'affichage** : `components/shared/AppErrorBoundary.tsx` — racine (`AppErrorBoundary`), vue de scène (`ViewErrorBoundary`), tiroir (`DrawerErrorBoundary`, qui le ferme). Toute nouvelle vue ou tiroir de `SceneShell` y passe ; jamais autour de `GraphEditor`, qui enregistre la scène même masqué. L'erreur part au journal par `logger.error`, jamais à l'écran.
+- **Message d'une erreur d'API** : `getErrorMessage(err, 'Ce qui a échoué')` (`types/errors.ts`), jamais `err.message` : axios y met « Request failed with status code 502 ».
+- **Nouvelle version** : `NewVersionBanner` (`utils/newVersionNotice.ts`) l'annonce au changement de service worker, sans recharger. Ne pas utiliser `virtual:pwa-register`, qui recharge seul en `autoUpdate`.

@@ -1,6 +1,6 @@
 """Service d'authentification pour l'API."""
 import logging
-import os
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Optional
 from uuid import uuid4
@@ -10,6 +10,7 @@ import jwt
 
 from api.config.security_config import get_security_config
 from api.utils.password_policy import PasswordPolicyError, validate_password
+from constants import current_environment
 from services.repositories.sqlite.user_repository import (
     DuplicateUsernameError,
     IUserRepository,
@@ -28,6 +29,9 @@ REFRESH_TOKEN_EXPIRE_DAYS = 7
 GUEST_ACCESS_TOKEN_EXPIRE_HOURS = 8
 GUEST_SUBJECT = "guest"
 GUEST_ROLE = "guest"
+TOKEN_VERSION_CLAIM = "token_version"
+# Identifiant de seed documenté (README, CLAUDE.md, e2e) : public, donc refusé en production.
+DEV_ADMIN_PASSWORD = "admin123"
 _DUMMY_PASSWORD_HASH = bcrypt.hashpw(b"timing-only-password", bcrypt.gensalt())
 
 
@@ -180,6 +184,9 @@ class AuthService:
     ) -> UserRecord:
         """Change le mot de passe d'un compte SQLite après vérification de l'actuel.
 
+        Tous les jetons du compte sont révoqués, y compris ceux de la session appelante :
+        c'est à l'appelant de lui en émettre de nouveaux depuis l'enregistrement rendu.
+
         Args:
             user_id: Identifiant du compte (jamais un principal guest).
             current_password: Mot de passe actuel en clair.
@@ -224,6 +231,39 @@ class AuthService:
             )
         return updated
 
+    def logout_everywhere(self, user_id: str, *, actor: dict[str, object]) -> None:
+        """Révoque tous les jetons d'un compte, sur tous ses appareils.
+
+        Args:
+            user_id: Identifiant du compte (jamais un principal guest).
+            actor: Principal à l'origine de la demande (audit).
+
+        Raises:
+            RuntimeError: Si le repository n'est pas injecté.
+            LookupError: Si le compte est introuvable.
+        """
+        if self._user_repository is None:
+            raise RuntimeError("UserRepository requis pour révoquer des jetons.")
+        if not self._user_repository.revoke_tokens(user_id):
+            raise LookupError("Compte utilisateur introuvable.")
+        logger.info(
+            "Jetons du compte révoqués",
+            extra={
+                "actor_id": actor.get("id"),
+                "actor_username": actor.get("username"),
+                "target_user_id": user_id,
+                "action": "user.tokens.revoked",
+            },
+        )
+        if self._audit_log_service is not None:
+            self._audit_log_service.log_action(
+                action="user.tokens.revoked",
+                target_type="user",
+                target_id=user_id,
+                actor=actor,
+                metadata={"username": actor.get("username")},
+            )
+
     def seed_admin_if_needed(self, admin_password: str | None) -> None:
         """Sème le compte administrateur si la base n'en contient aucun.
 
@@ -235,15 +275,19 @@ class AuthService:
 
         Raises:
             PasswordPolicyError: Si ``ADMIN_PASSWORD`` est défini mais invalide.
+            ValueError: En production, au premier démarrage, si ``ADMIN_PASSWORD`` est
+                absent ou vaut le mot de passe de développement.
         """
         if self._user_repository is None:
             logger.debug("Seed admin ignoré: UserRepository non initialisé.")
             return
+        if get_security_config().is_production:
+            self._check_production_admin_password(admin_password)
         if admin_password is None:
             logger.warning(
                 "ADMIN_PASSWORD non défini — compte admin non seedé. "
                 "Définir ADMIN_PASSWORD avant redémarrage (environnement=%s).",
-                os.getenv("ENVIRONMENT", "development"),
+                current_environment(),
             )
             return
 
@@ -278,6 +322,24 @@ class AuthService:
             logger.info("Seed admin déjà effectué par un autre démarrage concurrent.")
             return
         logger.info("Compte admin seedé depuis ADMIN_PASSWORD")
+
+    def _check_production_admin_password(self, admin_password: str | None) -> None:
+        """Refuse de créer un admin faible en production ; signale celui qui existe déjà.
+
+        Un admin déjà en base ne bloque jamais : le serveur en ligne doit pouvoir redémarrer.
+        """
+        existing = self._user_repository.find_by_username("admin")
+        if existing is None:
+            if admin_password in (None, DEV_ADMIN_PASSWORD):
+                raise ValueError(
+                    "Premier démarrage en production : définissez ADMIN_PASSWORD avec un mot de "
+                    "passe propre à ce serveur (celui de développement est refusé)."
+                )
+        elif self.verify_password(DEV_ADMIN_PASSWORD, existing["hashed_password"]):
+            logger.critical(
+                "Le compte admin utilise encore le mot de passe de développement, qui est public. "
+                "Changez-le dans Réglages › Compte."
+            )
 
     @staticmethod
     def _validate_existing_admin(user: UserRecord) -> None:
@@ -367,8 +429,17 @@ class AuthService:
             "email": user["email"],
             "role": user["role"],
             "is_active": user["is_active"],
+            "token_version": user["token_version"],
         }
     
+    @staticmethod
+    def account_claims(user: Mapping[str, object]) -> dict[str, object]:
+        """Claims des jetons d'un compte : son username et sa version courante."""
+        return {
+            "sub": user["username"],
+            TOKEN_VERSION_CLAIM: user["token_version"],
+        }
+
     def create_access_token(self, data: dict, expires_delta: Optional[timedelta] = None) -> str:
         """Crée un token d'accès JWT.
         
@@ -512,5 +583,28 @@ class AuthService:
             "email": user["email"],
             "role": user["role"],
             "is_active": user["is_active"],
+            "token_version": user["token_version"],
         }
 
+    def get_user_from_payload(self, payload: Mapping[str, object]) -> dict[str, object] | None:
+        """Résout le compte d'un jeton vérifié, si ce jeton n'a pas été révoqué.
+
+        La version se compare sur la ligne lue pour résoudre le compte, sans autre requête.
+        Un jeton émis avant l'ajout des versions n'en porte pas : il vaut 0.
+
+        Args:
+            payload: Claims d'un access ou refresh token de compte.
+
+        Returns:
+            Informations publiques de l'utilisateur actif, ou ``None``.
+        """
+        username = payload.get("sub")
+        if not isinstance(username, str) or not username:
+            return None
+        user = self.get_user_by_username(username)
+        if user is None:
+            return None
+        if payload.get(TOKEN_VERSION_CLAIM, 0) != user["token_version"]:
+            logger.debug("Jeton révoqué présenté pour username=%s.", username)
+            return None
+        return user

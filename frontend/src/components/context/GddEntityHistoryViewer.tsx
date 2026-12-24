@@ -6,6 +6,7 @@ import { getGddEntityHistory } from '../../api/gddContextStale'
 import type { GddEntityHistoryResponse, GddEntityHistoryEvent } from '../../api/gddContextStale'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
+import { getErrorMessage } from '../../types/errors'
 
 export interface GddEntityHistoryViewerProps {
   categoryStem: string
@@ -32,7 +33,7 @@ export function GddEntityHistoryViewer({
       setData(res)
       setSelectedIndex(res.events.length > 0 ? res.events.length - 1 : null)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Erreur chargement historique')
+      setError(getErrorMessage(e, 'Erreur chargement historique'))
     } finally {
       setLoading(false)
     }

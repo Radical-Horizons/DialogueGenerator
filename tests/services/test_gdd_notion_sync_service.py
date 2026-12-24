@@ -491,6 +491,66 @@ async def test_compact_table_incremental_uses_query_rows_without_get_page(
 
 
 @pytest.mark.asyncio
+async def test_sync_entity_unknown_compact_row_uses_query_row(tmp_path: Path) -> None:
+    """Fiche absente du disque dans une base compacte : écrite et datée sans ``get_page``."""
+    page_id = "1886e4d2-1b45-8039-b51b-eb3826fce1b5"
+    edited = "2025-06-01T00:00:00.000Z"
+
+    class FakeClient:
+        async def get_page(self, page_id: str) -> dict:
+            raise AssertionError("get_page ne doit pas être appelé pour base compacte")
+
+        async def query_database(self, database_id: str, **_kw) -> list:
+            return [
+                {
+                    "id": page_id,
+                    "last_edited_time": edited,
+                    "properties": {
+                        "Name": {"type": "title", "title": [{"plain_text": "FlagNeuf"}]},
+                    },
+                }
+            ]
+
+    store = GddNotionSyncConfigStore(tmp_path / "settings.json", tmp_path / "token.secret")
+    store.write_token("dummy-token")
+    store.save_settings(
+        {
+            "schema_version": 1,
+            "sync_interval_minutes": 60,
+            "auto_sync_enabled": False,
+            "sources": [
+                {
+                    "kind": "database",
+                    "notion_id": "5a3b2abf-221b-40c1-9b2a-98c91e13dfd9",
+                    "category_file": "flags_test.json",
+                }
+            ],
+            "included_categories": [],
+        }
+    )
+    gdd_dir = tmp_path / "gdd"
+    gdd_dir.mkdir()
+    svc = GddNotionSyncService(
+        config_store=store,
+        manifest_path=tmp_path / "manifest.json",
+        gdd_categories_path=gdd_dir,
+        status_path=tmp_path / "status.json",
+        client_factory=lambda _k: FakeClient(),
+    )
+
+    result = await svc.sync_entity_by_name(
+        name="FlagNeuf", category_file="flags_test.json"
+    )
+
+    assert result["success"] is True
+    assert result["last_edited_time"] == edited
+    out = json.loads((gdd_dir / "flags_test.json").read_text(encoding="utf-8"))
+    assert [record["Nom"] for record in out] == ["FlagNeuf"]
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["entries"] == {page_id: edited}
+
+
+@pytest.mark.asyncio
 async def test_run_sync_database_non_compact_splits_body_columns_in_values(
     tmp_path: Path,
 ) -> None:

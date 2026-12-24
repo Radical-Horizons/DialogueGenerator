@@ -9,6 +9,7 @@ import {
   syncTestNodeFromChoice,
   type StoredNodePositions,
 } from './testNodeSync'
+import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 
 export const VALID_NODE_TYPES = ['dialogueNode', 'testNode', 'endNode'] as const
 
@@ -63,6 +64,71 @@ export function normalizeChoiceHandleInEdges(edges: Edge[], nodes: Node[]): Edge
   })
 }
 
+/** Premier élément de chaque id, comme le rendrait `find`. */
+function firstById<T extends { id: string }>(items: readonly T[]): Map<string, T> {
+  const byId = new Map<string, T>()
+  for (const item of items) {
+    if (!byId.has(item.id)) byId.set(item.id, item)
+  }
+  return byId
+}
+
+interface EdgeIndex {
+  byId: Map<string, Edge>
+  /** Liens partant d'une barre de test ou y arrivant, dans l'ordre du graphe. */
+  byBar: Map<string, Edge[]>
+}
+
+function indexEdges(edges: Edge[]): EdgeIndex {
+  const byBar = new Map<string, Edge[]>()
+  for (const edge of edges) {
+    for (const end of new Set([edge.source, edge.target])) {
+      if (!end.startsWith('test-node-')) continue
+      const known = byBar.get(end)
+      if (known) known.push(edge)
+      else byBar.set(end, [edge])
+    }
+  }
+  return { byId: firstById(edges), byBar }
+}
+
+function hasDuplicateChoiceIds(choices: Choice[]): boolean {
+  const ids = choices.map((choice, index) => choice.choiceId ?? `__idx_${index}`)
+  return new Set(ids).size !== ids.length
+}
+
+/**
+ * Barre de test déjà à jour, établie avec ses seuls liens ; `null` s'il faut la synchroniser sur
+ * tout le graphe (barre ou lien absent, périmé ou en double).
+ */
+function testBarInSync(
+  node: Node,
+  choices: Choice[],
+  choiceIndex: number,
+  bar: Node | null,
+  nodesById: Map<string, Node>,
+  edges: EdgeIndex,
+): Node | null {
+  const choice = choices[choiceIndex]
+  const barEdges = edges.byBar.get(`test-node-${node.id}-choice-${choiceIndex}`) ?? []
+  const entryId = `e:${node.id}:choice:${choice.choiceId ?? `__idx_${choiceIndex}`}:test`
+  const entry = edges.byId.get(entryId)
+  if (!entry || !barEdges.includes(entry)) return null
+  // Jamais vide : `syncTestNodeFromChoice` ne vérifie plus les cibles sans liste de nœuds.
+  const nearby = [node]
+  for (const { field } of TEST_RESULT_EDGE_CONFIG) {
+    const target = nodesById.get(String(choice[field] ?? ''))
+    if (target) nearby.push(target)
+  }
+  const synced = syncTestNodeFromChoice(
+    choice, choiceIndex, node.id, node, bar, barEdges, nearby, choices,
+  )
+  const unchanged =
+    synced.edges.length === barEdges.length &&
+    synced.edges.every((edge, index) => edge === barEdges[index])
+  return unchanged ? synced.testNode : null
+}
+
 /**
  * Normalise les nodes pour garantir la synchronisation TestBar ↔ choix.
  *
@@ -77,8 +143,9 @@ export function normalizeTestBars(
   edges: Edge[],
   layout?: { nodes?: StoredNodePositions } | null,
 ): { nodes: Node[]; edges: Edge[] } {
-  const normalizedNodes: Node[] = [...nodes]
+  const nodesById = firstById(nodes)
   let currentEdges = [...edges]
+  let edgeIndex: EdgeIndex | null = null
 
   // Phase 1 : Collecter tous les changements nécessaires sans muter la liste pendant le parcours
   const dialogueNodes = nodes.filter((n) => n.type === 'dialogueNode')
@@ -88,28 +155,38 @@ export function normalizeTestBars(
   dialogueNodes.forEach((node) => {
     const choices = (node.data.choices || []) as Choice[]
     const updatedChoices = [...choices]
+    const ambiguousChoices = hasDuplicateChoiceIds(choices)
     let dialogueNodeModified = false
 
     choices.forEach((choice, choiceIndex) => {
       const testBarId = `test-node-${node.id}-choice-${choiceIndex}`
-      
-      const existingTestBar = normalizedNodes.find((n) => n.id === testBarId)
+      const existingTestBar = nodesById.get(testBarId) ?? null
+      if (!choice.test && !existingTestBar) return
 
-      const syncResult = syncTestNodeFromChoice(
-        choice,
-        choiceIndex,
-        node.id,
-        node,
-        existingTestBar || null,
-        currentEdges,
-        normalizedNodes,
-        choices
-      )
-
-      if (syncResult.testNode) {
-        testNodesToKeep.set(testBarId, syncResult.testNode)
+      edgeIndex ??= indexEdges(currentEdges)
+      const inSync =
+        choice.test && !ambiguousChoices
+          ? testBarInSync(node, choices, choiceIndex, existingTestBar, nodesById, edgeIndex)
+          : null
+      if (inSync) {
+        testNodesToKeep.set(testBarId, inSync)
+      } else {
+        const syncResult = syncTestNodeFromChoice(
+          choice,
+          choiceIndex,
+          node.id,
+          node,
+          existingTestBar,
+          currentEdges,
+          nodes,
+          choices
+        )
+        if (syncResult.testNode) {
+          testNodesToKeep.set(testBarId, syncResult.testNode)
+        }
+        currentEdges = syncResult.edges
+        edgeIndex = null
       }
-      currentEdges = syncResult.edges
 
       // Story 16.4 : Si choice.test est présent, targetNode doit être undefined (porté par les edges de test)
       if (choice.test && choice.targetNode) {
@@ -130,7 +207,7 @@ export function normalizeTestBars(
 
   // Phase 2 : Construire la liste finale
   // Garder uniquement les nodes originaux qui ne sont pas des testNodes (ils seront rajoutés s'ils sont dans testNodesToKeep)
-  const nonTestNodes = normalizedNodes.filter((n) => n.type !== 'testNode')
+  const nonTestNodes = nodes.filter((n) => n.type !== 'testNode')
   
   const finalNodes = nonTestNodes.map((n) => nodesToUpdate.get(n.id) || n)
   

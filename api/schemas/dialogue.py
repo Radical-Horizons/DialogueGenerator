@@ -163,7 +163,9 @@ class BasePromptRequest(BaseModel):
         "narrative",
         description="Mode d'organisation du contexte GDD (default, narrative, minimal)",
     )
-    previous_dialogue_preview: Optional[str] = Field(None, description="Texte formaté du dialogue précédent")
+    previous_dialogue_preview: Optional[str] = Field(
+        None, description="Ignoré : dialogue précédent, encore accepté des onglets ouverts avant son retrait"
+    )
     in_game_flags: Optional[List[Dict[str, Any]]] = Field(None, description="Flags in-game sélectionnés pour la génération réactive")
     llm_model_identifier: str = Field(
         default=ModelNames.GPT_5_MINI,

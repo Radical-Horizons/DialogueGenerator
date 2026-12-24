@@ -159,6 +159,9 @@ export function BatchGenerateFromNodesModal({
                   {item.status === 'ok'
                     ? ` (${item.nodes?.length || 0} nœud(s))`
                     : ''}
+                  {item.status === 'ok' && item.failed_choices_count
+                    ? ` — ${item.failed_choices_count} réponse(s) à compléter : relancez la génération depuis ce nœud`
+                    : ''}
                 </li>
               ))}
             </ul>

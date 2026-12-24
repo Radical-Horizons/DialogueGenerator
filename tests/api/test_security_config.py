@@ -1,4 +1,5 @@
 """Tests pour la configuration de sécurité."""
+import logging
 import os
 import pytest
 from unittest.mock import patch
@@ -79,6 +80,30 @@ def test_security_config_validate_production_custom_key():
         config = SecurityConfig()
         # Ne doit pas lever d'exception avec une clé personnalisée
         config.validate_config()
+
+
+@pytest.mark.parametrize(
+    ("secret_length", "alerts"),
+    [(31, ["CRITICAL"]), (32, [])],
+)
+def test_short_jwt_secret_in_production_alerts_without_blocking(
+    caplog: pytest.LogCaptureFixture,
+    secret_length: int,
+    alerts: list[str],
+) -> None:
+    """Un secret court se casse hors ligne, mais le serveur en ligne doit redémarrer."""
+    secret = "x" * secret_length
+    with patch.dict(os.environ, {
+        "ENVIRONMENT": "production",
+        "DISABLE_AUTH": "false",
+        "CORS_ORIGINS": "https://app.example.com",
+        "JWT_SECRET_KEY": secret,
+    }, clear=True):
+        SecurityConfig().validate_config()
+
+    levels = [record.levelname for record in caplog.records if record.levelno == logging.CRITICAL]
+    assert levels == alerts
+    assert secret not in caplog.text
 
 
 def test_security_config_validate_production_rejects_disable_auth():

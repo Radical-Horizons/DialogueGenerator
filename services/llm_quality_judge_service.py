@@ -142,6 +142,7 @@ class LLMQualityJudgeService:
         Raises:
             ValueError: Conversion graphe ou réponse LLM invalide.
             RuntimeError: Réponse LLM vide ou non structurée.
+            LLMProviderError, AllLLMProvidersUnavailableError: Le fournisseur n'a pas répondu.
         """
         unity_json = self._unity_json_from_graph(nodes, edges)
         user_prompt = build_dialogue_quality_judge_user_prompt(unity_json)

@@ -149,17 +149,21 @@ if [ ! -f ".env" ]; then
     
     # Generate JWT secret
     JWT_SECRET=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
+    # First production start is refused without it, and this script starts the service itself.
+    ADMIN_PASSWORD=$(python3 -c "import secrets; print(secrets.token_urlsafe(16))")
     
     log_info "Configuring .env file..."
     log_warning "You need to manually edit .env and set:"
     log_warning "  - ENVIRONMENT=production"
     log_warning "  - JWT_SECRET_KEY (already generated in .env)"
+    log_warning "  - ADMIN_PASSWORD (already generated in .env: password of the admin account)"
     log_warning "  - OPENAI_API_KEY=<your-openai-key>"
     log_warning "  - CORS_ORIGINS=http://$(hostname -I | awk '{print $1}')"
     
     # Set basic values
     sed -i "s/ENVIRONMENT=.*/ENVIRONMENT=production/" .env
     sed -i "s|JWT_SECRET_KEY=.*|JWT_SECRET_KEY=$JWT_SECRET|" .env
+    printf '\nADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD" >> .env
     sed -i "s|CORS_ORIGINS=.*|CORS_ORIGINS=http://$(hostname -I | awk '{print $1}')|" .env
     
     log_success ".env file created (please edit OPENAI_API_KEY manually)"

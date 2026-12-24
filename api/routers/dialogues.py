@@ -1,7 +1,6 @@
 """Router pour la génération de dialogues."""
 import asyncio
 import logging
-import os
 import re
 import json
 from pathlib import Path
@@ -61,7 +60,14 @@ from api.dependencies import (
 from api.routers.graph_router_helpers import annotate_opening_nodes
 from services.llm_call_provenance import collect_node_provenance
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
-from api.exceptions import InternalServerException, ValidationException, NotFoundException, OpenAIException
+from api.exceptions import (
+    APIException,
+    InternalServerException,
+    NotFoundException,
+    OpenAIException,
+    ValidationException,
+    public_error_message,
+)
 from services.dialogue_generation_service import DialogueGenerationService
 from services.configuration_service import ConfigurationService
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
@@ -114,7 +120,7 @@ from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
-from constants import Defaults
+from constants import Defaults, is_production_environment
 from services.context_token_budget import compute_context_selection_token_metrics
 from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
@@ -320,17 +326,14 @@ def _build_prompt_from_request(
         scene_type=getattr(request_data, "scene_type", None),
     )
 
-    # 3. Construire le contexte GDD via ContextBuilder (set dialogue précédent +
-    # build atomiques : ce ContextBuilder est un singleton partagé, et cette
-    # fonction s'exécute déjà dans un thread déporté par ses appelants — voir
-    # ContextBuilder.build_context_json_with_previous_dialogue).
+    # 3. Construire le contexte GDD via ContextBuilder (bloquant : cette fonction
+    # s'exécute dans un thread déporté par ses appelants)
     structured_context = build_scene_context(
         context_builder,
         enriched_context,
         scene_instruction=scene_instruction,
         organization_mode=request_data.organization_mode or "narrative",
         max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-        previous_dialogue_preview=request_data.previous_dialogue_preview,
         field_configs=request_data.field_configs,
     )
     # Sérialiser en texte pour le LLM puis appliquer le plafond (aligné orchestrateur SSE)
@@ -411,7 +414,6 @@ async def preview_prompt(
             narrative_tags=request_data.narrative_tags,
             vocabulary_config=request_data.vocabulary_config,
             include_narrative_guides=request_data.include_narrative_guides,
-            previous_dialogue_preview=request_data.previous_dialogue_preview,
             field_configs=request_data.field_configs,
             organization_mode=request_data.organization_mode,
             in_game_flags=request_data.in_game_flags  # Ajouter les flags
@@ -523,14 +525,6 @@ async def estimate_tokens(
             raise
 
         context_builder = dialogue_service.context_builder
-        # Écriture verrouillée (set_previous_dialogue_context_locked) : cette
-        # fonction ne relit pas la valeur elle-même (metrics réutilise
-        # structured_context déjà construit via _build_prompt_from_request), mais
-        # l'écriture doit rester exclusive vis-à-vis des autres threads déportés
-        # qui posent/lisent le dialogue précédent sur ce ContextBuilder partagé.
-        if request_data.previous_dialogue_preview:
-            context_builder.set_previous_dialogue_context_locked(request_data.previous_dialogue_preview)
-
         metrics = compute_context_selection_token_metrics(
             context_builder,
             full_selection=request_data.context_selections,
@@ -639,7 +633,8 @@ async def generate_unity_dialogue(
         return result
         
     except Exception as e:
-        if isinstance(e, ValidationException): raise
+        if isinstance(e, APIException):
+            raise
         logger.exception(f"Erreur lors de la génération Unity JSON (request_id: {request_id})")
         raise InternalServerException(message=str(e), request_id=request_id)
 
@@ -747,8 +742,7 @@ async def export_unity_dialogue(
                     "code": "canonical_revision_required",
                     "message": (
                         "Un dialogue avec ce nom existe déjà. "
-                        "Choisissez un autre nom (ex. suffixe _2) ou "
-                        "utilisez PUT /documents/{id} pour le mettre à jour."
+                        "Choisissez un autre nom (ex. suffixe _2)."
                     ),
                 },
             )
@@ -1069,7 +1063,7 @@ async def start_batch_validate_job(
             logger.exception(
                 "Job batch-validate %s échoué (request_id: %s)", job_id, request_id
             )
-            job_manager.complete(job_id, status="error", error=str(exc))
+            job_manager.complete(job_id, status="error", error=public_error_message(exc))
 
     async def _runner() -> None:
         await asyncio.to_thread(_run)
@@ -1441,7 +1435,7 @@ class RawJsonContextResponse(BaseModel):
 
 def _block_debug_raw_json_in_production() -> None:
     """Refuse l'endpoint en production avant parsing du corps (évite fuite de schéma 422)."""
-    if os.getenv("ENVIRONMENT", "development") == "production":
+    if is_production_environment():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 
@@ -1478,8 +1472,7 @@ async def get_raw_json_context(
     """
     def _run() -> RawJsonContextResponse:
         """Corps synchrone déporté sur un thread (build contexte + prompt via ContextBuilder, bloquant)."""
-        # Construire le contexte JSON (même logique que estimate-tokens). Set +
-        # build atomiques (voir ContextBuilder.build_context_json_with_previous_dialogue).
+        # Construire le contexte JSON (même logique que estimate-tokens)
         context_builder = dialogue_service.context_builder
         structured_context = build_scene_context(
             context_builder,
@@ -1487,7 +1480,6 @@ async def get_raw_json_context(
             scene_instruction=request_data.user_instructions,
             organization_mode=request_data.organization_mode or "narrative",
             max_tokens=request_data.max_context_tokens,
-            previous_dialogue_preview=request_data.previous_dialogue_preview,
             field_configs=request_data.field_configs,
         )
 

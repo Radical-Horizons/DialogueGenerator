@@ -5,6 +5,9 @@ ne se déclare close qu'après un passage complet. Une reprise ne doit rien dupl
 """
 from __future__ import annotations
 
+import json
+import re
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List
@@ -12,6 +15,8 @@ from typing import Any, Dict, List
 import pytest
 
 from services.template_convergence_service import TemplateConvergenceService
+
+RACINE = Path(__file__).resolve().parents[2]
 
 
 class FauxTemplateService:
@@ -151,3 +156,49 @@ def test_la_reprise_ne_recree_pas_ce_qui_est_passe(cible: FauxTemplateService) -
     assert resultat.from_presets == 1
     assert cible.noms.count("Duel") == 1
     assert "Marché" in cible.noms
+
+
+def test_des_templates_deja_la_n_empechent_pas_l_import(cible: FauxTemplateService) -> None:
+    """Given des templates faits main et aucun marqueur, when on démarre, then le reste arrive.
+
+    C'est l'état d'un serveur en place après la mise à jour : l'ancien marqueur, livré par
+    git avec le service, y a toujours empêché l'import, et il vient d'être retiré.
+    """
+    for nom in ("Fait main", "Duel"):
+        cible.create_template({"name": nom, "configuration": {}})
+        (cible.templates_dir / f"{nom}.json").write_text("{}", encoding="utf-8")
+    presets = SimpleNamespace(list_presets=lambda: [_preset("Duel"), _preset("Marché")])
+    service = TemplateConvergenceService(template_service=cible, preset_service=presets)
+
+    resultat = service.converge()
+
+    assert (resultat.from_presets, resultat.from_catalog, resultat.skipped) == (1, 1, 1)
+    assert cible.noms == ["Fait main", "Duel", "Marché", "Salutation"]
+    assert service.converge().already_done is True
+
+
+def _fichiers_suivis(dossier: str) -> List[str]:
+    """Fichiers de ``dossier`` suivis par git, relatifs à la racine du dépôt."""
+    return subprocess.run(
+        ["git", "ls-files", dossier],
+        cwd=RACINE,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+
+
+def test_aucun_marqueur_n_est_versionne() -> None:
+    """Un marqueur versionné ferait croire à toute installation que l'import est fait."""
+    assert _fichiers_suivis("data/templates/custom") == ["data/templates/custom/.gitkeep"]
+
+
+def test_aucun_preset_de_test_n_est_versionne() -> None:
+    """Un preset versionné devient un template partagé sur chaque nouvelle installation."""
+    noms = [
+        json.loads((RACINE / fichier).read_text(encoding="utf-8"))["name"]
+        for fichier in _fichiers_suivis("data/presets")
+        if fichier.endswith(".json")
+    ]
+
+    assert [nom for nom in noms if re.search(r"\b(test|e2e)\b", nom, re.IGNORECASE)] == []

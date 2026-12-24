@@ -20,6 +20,7 @@ from api.dependencies import (
     get_unity_dialogue_orchestrator,
     require_non_guest,
 )
+from api.exceptions import public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 from api.schemas.preset import PresetValidationResult
@@ -383,7 +384,7 @@ def _schedule_ab_job(
             job_manager.complete(test_id, status="completed")
         except Exception as exc:  # noqa: BLE001
             logger.exception("Job A/B %s échoué (request_id=%s)", test_id, request_id)
-            job_manager.complete(test_id, status="error", error=str(exc))
+            job_manager.complete(test_id, status="error", error=public_error_message(exc))
 
     background_tasks.add_task(_runner)
     return ABTestCreateResponse(
@@ -530,7 +531,7 @@ async def start_ab_test(
         )
     except Exception as exc:
         payload["error"] = str(exc)
-        ab_service.mark_failed(str(payload["testId"]), str(exc))
+        ab_service.mark_failed(str(payload["testId"]), public_error_message(exc))
         logger.exception("Impossible de démarrer le job A/B %s", payload["testId"])
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -655,7 +656,7 @@ async def rerun_ab_test(
             request_id=request_id,
         )
     except Exception as exc:
-        ab_service.mark_failed(str(queued["testId"]), str(exc))
+        ab_service.mark_failed(str(queued["testId"]), public_error_message(exc))
         logger.exception("Impossible de relancer le job A/B %s", queued["testId"])
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

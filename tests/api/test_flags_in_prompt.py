@@ -24,7 +24,6 @@ def mock_dialogue_service():
     ET.SubElement(mock_context_elem, "test_content").text = "Mocked context"
     mock_service.context_builder._context_serializer.serialize_to_xml = MagicMock(return_value=mock_context_elem)
     
-    mock_service.context_builder.set_previous_dialogue_context = MagicMock()
     return mock_service
 
 

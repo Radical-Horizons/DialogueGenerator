@@ -35,26 +35,6 @@ export function formatArchiveSizeBytes(n: number): string {
   return `${rounded} ${units[i]}`
 }
 
-export function apiErrorDetail(e: unknown): string {
-  if (e && typeof e === 'object' && 'response' in e) {
-    const data = (e as { response?: { data?: { detail?: unknown } } }).response?.data
-    const d = data?.detail
-    if (typeof d === 'string') {
-      return d
-    }
-    if (Array.isArray(d)) {
-      const first = d[0] as { msg?: string } | undefined
-      if (first && typeof first.msg === 'string') {
-        return first.msg
-      }
-    }
-  }
-  if (e instanceof Error) {
-    return e.message
-  }
-  return 'Erreur lors de la restauration'
-}
-
 export const labelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',

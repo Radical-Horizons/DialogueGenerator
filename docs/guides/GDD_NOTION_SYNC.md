@@ -59,7 +59,7 @@ Les autres bases peuvent éviter `get_page_content` après **sonde** sur les 3 p
 
 ## Sync incrémentale vs complète
 
-- **POST `/api/v1/gdd-notion-sync/sync`** (sans `full=true`) : sync incrémentale guidée par le manifeste. Respecte `included_categories` (persisté ou filtre UI).
+- **POST `/api/v1/gdd-notion-sync/sync`** (sans `full=true`) : sync incrémentale guidée par le manifeste. Respecte `included_categories` (persisté ou filtre UI). Une base dont les fiches ont changé sur le disque hors synchro (déploiement, changement de branche) est relue en entier, quelles que soient les dates du manifeste.
 - **`full=true`** : sync complète — archive l’état courant, écriture sous `.staging/<run>/`, promotion vers les cibles des sources si pas d’erreur bloquante. Le query param `mirror_rebuild` est **déprécié** (sans effet).
 
 **Reprise / abandon** :

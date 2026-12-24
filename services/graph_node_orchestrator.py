@@ -49,6 +49,7 @@ from services.graph_prompt_context import GraphPromptContextFactory, PromptRende
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
     generate_stable_node_id,
+    unwritten_outcomes_message,
 )
 from services.unity_node_validation_service import (
     ChoicesMode,
@@ -139,6 +140,14 @@ def _build_test_connections(
                 }
             )
     return connections
+
+
+def _unwritten_outcomes(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Champs de ``GenerationResult`` qui disent à l'auteur les issues restées à écrire."""
+    failed = result.get("failed_outcomes")
+    if not failed:
+        return {}
+    return {"failed_choices_count": 1, "warnings": [unwritten_outcomes_message(failed)]}
 
 
 def _resolve_path_steps(
@@ -456,9 +465,9 @@ class GraphNodeOrchestrator:
             )
 
         result = await dispatch()
-        result.warnings = [
+        result.warnings.extend(
             warning for node in result.nodes for warning in find_off_catalog_tests(node)
-        ]
+        )
         return result
 
     # ------------------------------------------------------------------
@@ -506,10 +515,7 @@ class GraphNodeOrchestrator:
 
         if not generated_nodes:
             if failed_choices:
-                raise ValueError(
-                    f"Aucun nœud généré. {len(failed_choices)} échec(s) de génération. "
-                    "Vérifiez les logs pour plus de détails."
-                )
+                raise ValueError(f"Aucun nœud généré. {failed_choices[0]['error']}")
             raise ValueError("Tous les choix sont déjà connectés. Aucun nœud à générer.")
 
         return GenerationResult(
@@ -521,6 +527,9 @@ class GraphNodeOrchestrator:
             connected_choices_count=batch_result.get("connected_choices_count"),
             failed_choices_count=batch_result.get("failed_choices_count"),
             total_choices_count=batch_result.get("total_choices_count"),
+            warnings=[
+                f"Réponse « {failed['choice_text']} » : {failed['error']}" for failed in failed_choices
+            ],
         )
 
     async def _generate_from_test_node(
@@ -608,6 +617,7 @@ class GraphNodeOrchestrator:
             nodes=generated_nodes,
             suggested_connections=connections,
             parent_node_id=parent_node_id,
+            **_unwritten_outcomes(result),
         )
 
     async def _generate_for_choice(
@@ -729,6 +739,7 @@ class GraphNodeOrchestrator:
             nodes=generated_nodes,
             suggested_connections=connections,
             parent_node_id=parent_node_id,
+            **_unwritten_outcomes(result),
         )
 
     async def _generate_normal(

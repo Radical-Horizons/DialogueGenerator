@@ -195,7 +195,7 @@ export function useDialogueBatchActions({
     try {
       await downloadAllExportedFiles(batch.batchSummary.exportedFilenames, downloadOptions, setIsBatchDownloading)
     } catch (err) {
-      toast(`Erreur téléchargement : ${err instanceof Error ? err.message : String(err)}`, 'error')
+      toast(`Erreur téléchargement : ${getErrorMessage(err)}`, 'error')
     }
   }, [batch.batchSummary, downloadOptions, toast])
 
@@ -210,7 +210,7 @@ export function useDialogueBatchActions({
           dialogue.title,
         )
       } catch (err) {
-        toast(`Erreur téléchargement : ${err instanceof Error ? err.message : String(err)}`, 'error')
+        toast(`Erreur téléchargement : ${getErrorMessage(err)}`, 'error')
       }
     },
     [downloadOptions, toast],

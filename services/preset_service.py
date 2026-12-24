@@ -1,6 +1,7 @@
 """Service de gestion des presets de génération."""
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 from uuid import uuid4
@@ -10,6 +11,7 @@ from api.schemas.preset import (
     Preset, PresetMetadata, PresetConfiguration, 
     PresetCreate, PresetUpdate, PresetValidationResult
 )
+from services.atomic_io import write_text_atomic
 from services.configuration_service import ConfigurationService
 from core.context.context_builder import ContextBuilder
 from services.gdd_name_resolver import GddNameResolver
@@ -47,15 +49,10 @@ class PresetService:
         
         # Créer dossier presets si n'existe pas
         self.presets_dir.mkdir(parents=True, exist_ok=True)
+        # Les routes tournent dans des threads : sous Windows, une lecture en cours empêche de
+        # remplacer le fichier.
+        self._lock = threading.RLock()
         logger.info(f"PresetService initialisé avec dossier: {self.presets_dir}")
-
-    def _gdd_name_resolver(self) -> GddNameResolver:
-        """Construit un resolver sur les données GDD courantes."""
-        self.context_builder.load_gdd_files()
-        return GddNameResolver(
-            self.context_builder._gdd_data,
-            self.context_builder._element_repository,
-        )
 
     @staticmethod
     def _remap_string_list(values: List[str], resolved_refs: Dict[str, str]) -> List[str]:
@@ -206,7 +203,10 @@ class PresetService:
         return preset, cleanup_message
     
     def list_presets(self) -> List[Preset]:
-        """Liste tous les presets disponibles.
+        """Liste tous les presets disponibles, dans l'ordre des noms de fichiers.
+        
+        L'ordre du disque change d'un système à l'autre, et l'import en templates garde le
+        premier de deux presets homonymes.
         
         Returns:
             Liste de tous les presets (vide si aucun)
@@ -216,12 +216,9 @@ class PresetService:
         if not self.presets_dir.exists():
             return presets
         
-        for preset_file in self.presets_dir.glob("*.json"):
+        for preset_file in sorted(self.presets_dir.glob("*.json")):
             try:
-                with open(preset_file, "r", encoding="utf-8") as f:
-                    preset_data = json.load(f)
-                    preset = Preset(**preset_data)
-                    presets.append(preset)
+                presets.append(self._load_preset_from_disk(preset_file))
             except (json.JSONDecodeError, ValueError) as e:
                 # Fichier corrompu ou invalide : skip avec log erreur
                 logger.error(f"Erreur chargement preset {preset_file.name}: {e}")
@@ -249,9 +246,7 @@ class PresetService:
             raise FileNotFoundError(f"Preset {preset_id} not found")
         
         try:
-            with open(preset_file, "r", encoding="utf-8") as f:
-                preset_data = json.load(f)
-                preset = Preset(**preset_data)
+            preset = self._load_preset_from_disk(preset_file)
         except json.JSONDecodeError as e:
             raise ValueError(f"Invalid JSON in preset {preset_id}: {e}")
         
@@ -350,7 +345,7 @@ class PresetService:
         warnings: List[str] = []
         resolved_refs: Dict[str, str] = {}
 
-        resolver = self._gdd_name_resolver()
+        resolver = self.context_builder.name_resolver()
         valid_character_names = set(self.context_builder.get_characters_names())
         valid_location_names = set(self.context_builder.get_locations_names())
 
@@ -415,6 +410,18 @@ class PresetService:
         
         return result
     
+    def _load_preset_from_disk(self, preset_file: Path) -> Preset:
+        """Lit un preset depuis son fichier.
+
+        Args:
+            preset_file: Fichier JSON du preset.
+
+        Returns:
+            Preset lu.
+        """
+        with self._lock, open(preset_file, "r", encoding="utf-8") as f:
+            return Preset(**json.load(f))
+
     def _save_preset_to_disk(self, preset: Preset) -> None:
         """Sauvegarde un preset sur disque.
         
@@ -431,8 +438,10 @@ class PresetService:
         preset_json = preset.model_dump(mode="json")
         
         try:
-            with open(preset_file, "w", encoding="utf-8") as f:
-                json.dump(preset_json, f, indent=2, ensure_ascii=False)
+            with self._lock:
+                write_text_atomic(
+                    preset_file, json.dumps(preset_json, indent=2, ensure_ascii=False)
+                )
         except PermissionError as e:
             logger.error(f"Permission denied writing preset {preset.id}: {e}")
             raise

@@ -114,9 +114,8 @@ def render_selected_elements(
 ) -> PromptStructure:
     """Construit le contexte d'une sélection, sans appel LLM (bloquant).
 
-    Le « dialogue précédent » que garde le ``ContextBuilder`` partagé vient d'une autre génération :
-    il est retiré. Les pages système suivent les fiches narratives ; une fiche absente du GDD est
-    omise. Les tokens sont comptés sur le résultat.
+    Les pages système suivent les fiches narratives ; une fiche absente du GDD est omise. Les
+    tokens sont comptés sur le résultat.
 
     Args:
         selected_elements: Fiches choisies, éventuellement relues d'une réponse JSON.

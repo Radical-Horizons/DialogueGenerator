@@ -34,20 +34,56 @@ describe('getErrorMessage', () => {
     expect(msg).toContain('bad edge')
   })
 
-  it('humanise FastAPI detail object canonical_revision_required', () => {
+  it('canonical_revision_required : le message du serveur, selon la route, passe tel quel', () => {
     const err = {
       response: {
         status: 409,
         data: {
-          detail: {
+          error: {
             code: 'canonical_revision_required',
-            message: 'Utilisez PUT /documents/{id} avec la révision courante.',
+            message: 'Une expansion persistée ne peut pas écraser un dialogue existant.',
           },
         },
       },
     }
-    const msg = getErrorMessage(err)
-    expect(msg).toMatch(/existe déjà/i)
-    expect(msg).not.toMatch(/PUT \/documents/)
+    expect(getErrorMessage(err)).toBe('Une expansion persistée ne peut pas écraser un dialogue existant.')
+  })
+
+  it('dialogue_access_denied : phrase claire à la place du code', () => {
+    const err = {
+      response: {
+        status: 403,
+        data: {
+          error: {
+            code: 'dialogue_access_denied',
+            message: 'La demande a été refusée par le serveur.',
+            details: { document_id: 'forgeron' },
+          },
+        },
+      },
+    }
+    expect(getErrorMessage(err)).toBe('Vous n’avez pas la permission de modifier ce dialogue.')
+  })
+})
+
+describe('getErrorMessage : jamais le texte brut d’axios', () => {
+  const http = (status: number, data: unknown) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } })
+
+  it.each([
+    ['enveloppe du serveur', http(422, { error: { message: 'Nom déjà pris' } }), 'Nom déjà pris'],
+    ['page HTML du proxy', http(502, '<html>Bad Gateway</html>'), 'Chargement impossible (erreur 502)'],
+    ['réponse vide', http(500, undefined), 'Chargement impossible (erreur 500)'],
+    ['erreur ordinaire', new Error('Fichier illisible'), 'Fichier illisible'],
+    ['valeur qui n’est pas une erreur', undefined, 'Chargement impossible'],
+  ])('%s', (_, error, expected) => {
+    expect(getErrorMessage(error, 'Chargement impossible')).toBe(expected)
+  })
+
+  it('dit la coupure réseau et le délai dépassé', () => {
+    const network = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', response: undefined })
+    expect(getErrorMessage(network, 'Chargement impossible')).toMatch(/se connecter au serveur/)
+    const timeout = Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' })
+    expect(getErrorMessage(timeout, 'Chargement impossible')).toMatch(/Délai d’attente dépassé/)
   })
 })

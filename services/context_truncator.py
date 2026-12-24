@@ -1,8 +1,11 @@
 """Service de gestion des tokens et troncature de contexte."""
+import hashlib
 import json
 import logging
 import re
-from typing import Any, Optional, Sequence, Union
+import threading
+from collections import OrderedDict
+from typing import Any, Optional, Sequence, Tuple, Union
 
 # Import tiktoken avec gestion d'erreur
 try:
@@ -13,6 +16,47 @@ except ImportError:
     TIKTOKEN_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+
+_TOKEN_COUNT_CACHE_MAX = 4096
+# Sous cette longueur, encoder prend quelques microsecondes, et une réponse diffusée, comptée
+# morceau par morceau, chasserait les fiches du cache.
+_TOKEN_COUNT_CACHE_MIN_CHARS = 200
+# Le tokenizer lui-même est dans la clé, pas son ``id`` : retenu par le cache, il ne peut pas céder son
+# identité à un autre. Le texte n'y est que par son empreinte, une fiche entière pèse trop.
+_TOKEN_COUNT_CACHE: "OrderedDict[Tuple[Any, bytes], int]" = OrderedDict()
+_TOKEN_COUNT_CACHE_LOCK = threading.Lock()
+
+
+def clear_token_count_cache() -> None:
+    """Vide le cache des comptes de tokens (utilitaire de test)."""
+    with _TOKEN_COUNT_CACHE_LOCK:
+        _TOKEN_COUNT_CACHE.clear()
+
+
+def _encoded_length(tokenizer: Any, text: str) -> int:
+    """Nombre de tokens de ``text``, encodé une seule fois tant qu'il reste dans le cache.
+
+    Args:
+        tokenizer: Tokenizer qui compte.
+        text: Texte à compter.
+
+    Returns:
+        ``len(tokenizer.encode(text))``.
+    """
+    if len(text) < _TOKEN_COUNT_CACHE_MIN_CHARS:
+        return len(tokenizer.encode(text))
+    key = (tokenizer, hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest())
+    with _TOKEN_COUNT_CACHE_LOCK:
+        count = _TOKEN_COUNT_CACHE.get(key)
+        if count is not None:
+            _TOKEN_COUNT_CACHE.move_to_end(key)
+            return count
+    count = len(tokenizer.encode(text))
+    with _TOKEN_COUNT_CACHE_LOCK:
+        _TOKEN_COUNT_CACHE[key] = count
+        while len(_TOKEN_COUNT_CACHE) > _TOKEN_COUNT_CACHE_MAX:
+            _TOKEN_COUNT_CACHE.popitem(last=False)
+    return count
 
 
 class ContextTruncator:
@@ -71,7 +115,7 @@ class ContextTruncator:
             else:
                 text = str(text)
         if self.tokenizer:
-            return len(self.tokenizer.encode(text))
+            return _encoded_length(self.tokenizer, text)
         else:
             return len(text.split())
     
@@ -106,48 +150,6 @@ class ContextTruncator:
         words = context.split()
         truncated_words = words[:max_tokens]
         return " ".join(truncated_words) + "\n... (contexte tronqué)"
-    
-    def format_previous_dialogue(self, previous_dialogue: str, max_tokens: int) -> str:
-        """Formate et tronque un dialogue précédent pour l'inclure dans le contexte.
-        
-        Le texte est déjà formaté, on vérifie juste les tokens et tronque si nécessaire.
-        La troncature garde les dernières lignes pour préserver la fin du dialogue.
-        
-        Args:
-            previous_dialogue: Texte formaté du dialogue précédent.
-            max_tokens: Nombre maximum de tokens autorisés.
-            
-        Returns:
-            Dialogue formaté et tronqué si nécessaire.
-        """
-        if not previous_dialogue:
-            return ""
-        
-        tokens = self.count_tokens(previous_dialogue)
-        
-        if tokens <= max_tokens:
-            return previous_dialogue
-        
-        # Tronquer si nécessaire (garder les dernières lignes pour préserver la fin du dialogue)
-        logger.warning(f"ContextTruncator: Limite de tokens ({max_tokens}) atteinte. Troncature du dialogue précédent ({tokens} tokens).")
-        lines = previous_dialogue.split('\n')
-        truncated_lines = []
-        current_tokens = 0
-        
-        # Commencer par la fin pour garder les dernières répliques
-        for line in reversed(lines):
-            line_tokens = self.count_tokens(line + '\n')
-            if current_tokens + line_tokens <= max_tokens:
-                truncated_lines.insert(0, line)
-                current_tokens += line_tokens
-            else:
-                break
-        
-        if not truncated_lines:
-            logger.warning("ContextTruncator: Impossible de tronquer le dialogue précédent, retour vide.")
-            return ""
-        
-        return '\n'.join(truncated_lines)
 
 
 _GDD_CATEGORY_MARKERS: tuple[str, ...] = (
@@ -341,10 +343,13 @@ def count_literal_tokens(text: str) -> int:
 
 
 def count_tokens_in_prompt_context_element(raw_xml: str) -> int:
-    """Compte les tokens du contenu interne de la première balise ``<context>`` du prompt.
+    """Compte les tokens du contenu interne de la balise ``<context>`` du prompt.
 
     Utilisé pour aligner ``context_tokens`` (API estimate) sur ce que le LLM reçoit réellement
     dans la section contexte du XML assemblé par ``PromptEngine``.
+
+    Une fiche qui a une section « Contexte » en imbrique une seconde : le contenu va jusqu'à la
+    dernière balise fermante.
 
     Args:
         raw_xml: Document XML du prompt (ex. ``BuiltPrompt.raw_prompt``).
@@ -354,7 +359,7 @@ def count_tokens_in_prompt_context_element(raw_xml: str) -> int:
     """
     if not raw_xml:
         return 0
-    match = re.search(r"<context(?:\s[^>]*)?>([\s\S]*?)</context>", raw_xml)
+    match = re.search(r"<context(?:\s[^>]*)?>([\s\S]*)</context>", raw_xml)
     if not match:
         return 0
     inner = match.group(1).strip()

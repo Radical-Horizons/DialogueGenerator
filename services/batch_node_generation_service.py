@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Union
 
 from core.llm.llm_client import ILLMClient
+from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import count_open_slots
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 
@@ -132,6 +133,7 @@ def _result_from_generation(
         connected_choices_count=result.connected_choices_count,
         failed_choices_count=result.failed_choices_count,
         total_choices_count=result.total_choices_count,
+        warning=" ".join(result.warnings) or None,
         context_gdd_content_fingerprint=fingerprint,
     )
 
@@ -273,7 +275,7 @@ class BatchNodeGenerationService:
                     )
                 )
             except ValueError as exc:
-                message = str(exc)
+                message = describe_generation_error(exc)[0]
                 if _is_skip_error(message):
                     items.append(
                         BatchParentResult(
@@ -286,7 +288,7 @@ class BatchNodeGenerationService:
                     logger.warning(
                         "Échec génération batch parent %s: %s",
                         parent.parent_node_id,
-                        message,
+                        exc,
                     )
                     items.append(
                         BatchParentResult(
@@ -304,7 +306,7 @@ class BatchNodeGenerationService:
                     BatchParentResult(
                         parent_node_id=parent.parent_node_id,
                         status="error",
-                        error=str(exc),
+                        error=describe_generation_error(exc)[0],
                     )
                 )
 

@@ -7,8 +7,6 @@ import type { AxiosError } from 'axios'
  * Messages utilisateur pour codes API connus (éviter le jargon technique).
  */
 const USER_FACING_API_CODES: Record<string, string> = {
-  canonical_revision_required:
-    'Un dialogue avec ce nom existe déjà. La sauvegarde va proposer un nom libre (ex. _2).',
   dialogue_access_denied:
     'Vous n’avez pas la permission de modifier ce dialogue.',
 }
@@ -35,8 +33,11 @@ export type APIError = AxiosError<APIErrorResponse>
  * 
  * Améliore l'affichage des erreurs de validation backend (ValidationException)
  * et des erreurs réseau (backend inaccessible).
+ *
+ * @param fallback - Ce qui a échoué, dit quand l'erreur n'apprend rien à l'auteur : aucun message
+ *   du serveur, ou le texte brut d'axios (« Request failed with status code 502 »).
  */
-export function getErrorMessage(error: unknown): string {
+export function getErrorMessage(error: unknown, fallback = 'Une erreur est survenue'): string {
   if (error && typeof error === 'object') {
     const maybe = error as { code?: string; message?: string }
     if (maybe.code === 'ECONNABORTED') {
@@ -57,34 +58,9 @@ export function getErrorMessage(error: unknown): string {
     }
     
     const rawData = axiosError.response?.data as Record<string, unknown> | undefined
-    const detail = rawData?.detail
-    if (detail !== undefined && detail !== null && !errorData) {
-      if (typeof detail === 'string') {
-        return detail
-      }
-      if (Array.isArray(detail)) {
-        const parts = detail
-          .map((item: unknown) =>
-            typeof item === 'object' && item !== null && 'msg' in item
-              ? String((item as { msg: unknown }).msg)
-              : String(item)
-          )
-          .filter(Boolean)
-        if (parts.length > 0) {
-          return parts.join('\n')
-        }
-      }
-      if (typeof detail === 'object' && !Array.isArray(detail)) {
-        const detailObj = detail as { code?: unknown; message?: unknown }
-        const code = typeof detailObj.code === 'string' ? detailObj.code : undefined
-        const mapped = code ? USER_FACING_API_CODES[code] : undefined
-        if (mapped) {
-          return mapped
-        }
-        if (typeof detailObj.message === 'string' && detailObj.message.trim()) {
-          return detailObj.message
-        }
-      }
+    // Route inconnue (404, 405) : seule réponse d'erreur qui arrive sans l'enveloppe `error`.
+    if (typeof rawData?.detail === 'string' && !errorData) {
+      return rawData.detail
     }
     const flatMessage = typeof rawData?.message === 'string' ? rawData.message : null
     const validationReport = rawData?.validationReport
@@ -180,7 +156,8 @@ export function getErrorMessage(error: unknown): string {
       }
     }
     
-    return axiosError.message || 'Une erreur est survenue'
+    if (axiosError.response) return `${fallback} (erreur ${axiosError.response.status})`
+    return axiosError.message || fallback
   }
   if (error instanceof Error) {
     // Vérifier aussi pour les erreurs Error simples
@@ -188,9 +165,9 @@ export function getErrorMessage(error: unknown): string {
     if (message.toLowerCase().includes('network') || message.toLowerCase().includes('connection')) {
       return 'Erreur de connexion au serveur. Vérifiez que le backend est démarré et accessible.'
     }
-    return error.message
+    return error.message || fallback
   }
-  return 'Une erreur est survenue'
+  return fallback
 }
 
 

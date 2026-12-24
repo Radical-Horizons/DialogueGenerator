@@ -377,7 +377,7 @@ class DocumentPersistenceService:
             return None
         try:
             payload = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
+        except (ValueError, OSError):
             return None
         created_at = payload.get("created_at") if isinstance(payload, dict) else None
         return created_at if isinstance(created_at, str) and created_at else None

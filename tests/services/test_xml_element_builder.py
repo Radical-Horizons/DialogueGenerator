@@ -141,11 +141,9 @@ def test_build_from_dict_escapes_xml_characters(builder):
     text_elem = parent.find("text")
     assert text_elem is not None
     
-    # Vérifier que le texte est correctement échappé dans le XML
+    # Une seule fois : ElementTree échappe à l'écriture
     xml_str = ET.tostring(parent, encoding='unicode')
-    # Le double échappement peut se produire, vérifier juste que l'échappement est présent
-    assert ("&lt;" in xml_str or "&amp;lt;" in xml_str)
-    assert ("&amp;" in xml_str or "&amp;amp;" in xml_str)
+    assert xml_str == '<root><text>Test &lt;tag&gt; &amp; "quotes"</text></root>'
 
 
 @pytest.mark.unit

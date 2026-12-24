@@ -9,6 +9,7 @@ import { getBudget } from '../api/costs'
 import type { EstimateCostRequest, EstimateCostResponse } from '../types/graph'
 import type { EstimateTokensRequest, EstimateTokensResponse } from '../types/api'
 import type { EstimationResult, EstimationState } from '../types/estimation'
+import { getErrorMessage } from '../types/errors'
 
 const DEBOUNCE_MS = 400
 
@@ -88,7 +89,7 @@ export function useEstimation(input: EstimationInput): UseEstimationReturn {
         setBudgetWarning90(pct >= 90 && pct < 100)
       } catch (err) {
         setState('error')
-        setError(err instanceof Error ? err.message : 'Erreur estimation')
+        setError(getErrorMessage(err, 'Erreur estimation'))
       }
       return
     }
@@ -104,7 +105,7 @@ export function useEstimation(input: EstimationInput): UseEstimationReturn {
         setState('success')
       } catch (err) {
         setState('error')
-        setError(err instanceof Error ? err.message : 'Erreur estimation')
+        setError(getErrorMessage(err, 'Erreur estimation'))
       }
     }
   }, [input.type, input.request])

@@ -8,6 +8,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { UserResponse } from '../types/api'
 import * as authAPI from '../api/auth'
+import { isSessionRefused } from '../api/client'
+import { readJwtPayload } from '../utils/jwt'
 import {
   resetUserSettingsSync,
   synchronizeUserSettings,
@@ -37,46 +39,12 @@ let initializePromise: Promise<void> | null = null
 /** Incrémente à chaque logout / login pour ignorer les résultats initialize obsolètes. */
 let authEpoch = 0
 
-interface JwtPayload {
-  exp?: number
-}
-
-const decodeBase64 = (value: string): string | null => {
-  try {
-    if (typeof globalThis.atob === 'function') {
-      return globalThis.atob(value)
-    }
-    const bufferCtor = (globalThis as unknown as { Buffer?: { from: (input: string, encoding: string) => { toString: (encoding: string) => string } } }).Buffer
-    if (bufferCtor) {
-      return bufferCtor.from(value, 'base64').toString('binary')
-    }
-  } catch {
-    return null
-  }
-  return null
-}
-
-const parseJwtPayload = (token: string): JwtPayload | null => {
-  const parts = token.split('.')
-  if (parts.length < 2) {
-    return null
-  }
-  const payload = parts[1]
-  const normalized = payload.replace(/-/g, '+').replace(/_/g, '/')
-  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
-  const decoded = decodeBase64(padded)
-  if (!decoded) {
-    return null
-  }
-  try {
-    return JSON.parse(decoded) as JwtPayload
-  } catch {
-    return null
-  }
-}
+/** Serveur injoignable à l'ouverture : délai avant de revalider la session gardée. */
+export const SESSION_RETRY_MS = 5_000
+let sessionRetryTimer: number | undefined
 
 const isTokenExpired = (token: string): boolean => {
-  const payload = parseJwtPayload(token)
+  const payload = readJwtPayload(token)
   if (!payload || typeof payload.exp !== 'number') {
     return true
   }
@@ -147,6 +115,7 @@ async function establishGuestSession(
 export function resetAuthInitializeLock(): void {
   initializePromise = null
   authEpoch = 0
+  window.clearTimeout(sessionRetryTimer)
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -216,9 +185,10 @@ export const useAuthStore = create<AuthState>()(
             set({ isLoading: false })
           }
         } catch (error: unknown) {
-          const status = (error as { response?: { status?: number } } | null)?.response?.status
-          if (status !== 401) {
+          if (!isSessionRefused(error)) {
             console.error('Erreur lors de la récupération de l\'utilisateur:', error)
+            if (epoch === authEpoch) set({ isLoading: false })
+            throw error
           }
           clearStoredTokens()
           resetUserSettingsSync()
@@ -247,19 +217,40 @@ export const useAuthStore = create<AuthState>()(
             }
 
             /** Access expiré / absent : cookie refresh (7j) avant bascule guest. */
-            const restoreViaRefreshCookie = async (): Promise<boolean> => {
+            const restoreViaRefreshCookie = async (): Promise<
+              'restored' | 'refused' | 'unreachable'
+            > => {
               try {
                 await authAPI.refreshToken()
-                if (epochAtStart !== authEpoch) return true
+                if (epochAtStart !== authEpoch) return 'restored'
                 const user = await authAPI.getCurrentUser()
                 await restoreSession(user)
-                return true
-              } catch {
+                return 'restored'
+              } catch (error: unknown) {
+                if (!isSessionRefused(error)) return 'unreachable'
                 clearStoredTokens()
                 resetUserSettingsSync()
-                return false
+                return 'refused'
               }
             }
+
+            /** Compte connu, serveur injoignable : la session gardée se revalide sans masquer l'écran. */
+            const keepSessionAndRetry = (): void => {
+              if (epochAtStart !== authEpoch) return
+              set({ isLoading: false })
+              window.clearTimeout(sessionRetryTimer)
+              sessionRetryTimer = window.setTimeout(async () => {
+                if (epochAtStart !== authEpoch) return
+                const outcome = await restoreViaRefreshCookie()
+                if (epochAtStart !== authEpoch) return
+                if (outcome === 'unreachable') keepSessionAndRetry()
+                else if (outcome === 'refused') await establishGuestSession(set, epochAtStart)
+              }, SESSION_RETRY_MS)
+            }
+            const isKnownAccount = (): boolean =>
+              get().isAuthenticated &&
+              get().user?.role !== 'guest' &&
+              localStorage.getItem('access_token') !== null
 
             const token = localStorage.getItem('access_token')
             if (token && !isTokenExpired(token)) {
@@ -268,23 +259,22 @@ export const useAuthStore = create<AuthState>()(
                 await restoreSession(user)
                 return
               } catch (error: unknown) {
-                const status = (error as { response?: { status?: number } } | null)?.response?.status
-                if (status === 401) {
-                  clearStoredTokens()
-                  resetUserSettingsSync()
-                  if (await restoreViaRefreshCookie()) return
-                } else {
-                  // Erreur transitoire : ne pas détruire une session potentiellement valide
+                if (!isSessionRefused(error)) {
                   console.error('Erreur lors de la récupération de l\'utilisateur:', error)
-                  if (epochAtStart === authEpoch) {
-                    set({ isLoading: false })
-                  }
+                  if (isKnownAccount()) keepSessionAndRetry()
+                  else if (epochAtStart === authEpoch) set({ isLoading: false })
                   return
                 }
+                clearStoredTokens()
+                resetUserSettingsSync()
               }
-            } else {
-              // Token expiré ou absent : tenter le refresh cookie avant guest
-              if (await restoreViaRefreshCookie()) return
+            }
+            // Token expiré, absent ou refusé : tenter le refresh cookie avant guest
+            const outcome = await restoreViaRefreshCookie()
+            if (outcome === 'restored') return
+            if (outcome === 'unreachable' && isKnownAccount()) {
+              keepSessionAndRetry()
+              return
             }
 
             if (get().isAuthenticated && !localStorage.getItem('access_token')) {

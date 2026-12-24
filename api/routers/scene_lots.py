@@ -47,7 +47,11 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, NotFoundException, ValidationException
+from api.exceptions import (
+    APIException,
+    NotFoundException,
+    ValidationException,
+)
 from api.middleware.billable_user_context import (
     get_billable_user_id,
     push_billable_user_id,
@@ -83,6 +87,7 @@ from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
+from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
@@ -506,8 +511,8 @@ async def _run_scene_lot(
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - un emplacement en échec n'arrête pas le lot
-                message = str(exc.detail) if isinstance(exc, APIException) else str(exc)
-                logger.warning("Lot %s : emplacement %s en échec : %s", job_id, slot.key, message)
+                message = describe_generation_error(exc)[0]
+                logger.warning("Lot %s : emplacement %s en échec : %s", job_id, slot.key, exc, exc_info=True)
                 result.update(
                     status="error",
                     error=message or type(exc).__name__,
@@ -524,7 +529,7 @@ async def _run_scene_lot(
         raise
     except Exception as exc:  # noqa: BLE001
         logger.exception("Lot de scène %s échoué", job_id)
-        job_manager.complete(job_id, status="error", error=str(exc))
+        job_manager.complete(job_id, status="error", error=describe_generation_error(exc)[0])
     finally:
         reset_billable_user_id(token)
 

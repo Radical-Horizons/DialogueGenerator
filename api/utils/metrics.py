@@ -4,6 +4,8 @@ import logging
 from typing import Optional
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from constants import is_production_environment
+
 logger = logging.getLogger(__name__)
 
 
@@ -16,8 +18,7 @@ def setup_prometheus_metrics(app) -> Optional[Instrumentator]:
     Returns:
         Instance d'Instrumentator si activé, None sinon.
     """
-    _prod = os.getenv("ENVIRONMENT", "development").lower() == "production"
-    _default_metrics = "false" if _prod else "true"
+    _default_metrics = "false" if is_production_environment() else "true"
     enabled = os.getenv("PROMETHEUS_ENABLED", _default_metrics).lower() in ("true", "1", "yes")
     
     if not enabled:

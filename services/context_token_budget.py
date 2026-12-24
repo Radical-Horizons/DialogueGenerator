@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
@@ -18,6 +19,7 @@ from services.scene_search_context import build_scene_context
 
 _METRICS_CACHE_MAXSIZE: int = 64
 _METRICS_CACHE: "OrderedDict[str, ContextSelectionTokenMetrics]" = OrderedDict()
+_METRICS_CACHE_LOCK = threading.Lock()
 
 
 def clear_context_metrics_cache() -> None:
@@ -198,17 +200,19 @@ def compute_context_selection_token_metrics(
             include_breakdown=include_breakdown,
             user_budget_max_tokens=user_budget_max_tokens,
         )
-        cached = _METRICS_CACHE.get(cache_key)
-        if cached is not None:
-            _METRICS_CACHE.move_to_end(cache_key)
-            return cached
+        with _METRICS_CACHE_LOCK:
+            cached = _METRICS_CACHE.get(cache_key)
+            if cached is not None:
+                _METRICS_CACHE.move_to_end(cache_key)
+                return cached
 
     def _finalize(metrics: ContextSelectionTokenMetrics) -> ContextSelectionTokenMetrics:
         if cache_key is not None:
-            _METRICS_CACHE[cache_key] = metrics
-            _METRICS_CACHE.move_to_end(cache_key)
-            while len(_METRICS_CACHE) > _METRICS_CACHE_MAXSIZE:
-                _METRICS_CACHE.popitem(last=False)
+            with _METRICS_CACHE_LOCK:
+                _METRICS_CACHE[cache_key] = metrics
+                _METRICS_CACHE.move_to_end(cache_key)
+                while len(_METRICS_CACHE) > _METRICS_CACHE_MAXSIZE:
+                    _METRICS_CACHE.popitem(last=False)
         return metrics
 
     if prebuilt_structure is not None:

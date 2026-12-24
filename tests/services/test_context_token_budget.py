@@ -7,12 +7,14 @@ import pytest
 from api.schemas.dialogue import ContextOptimizationRules, ContextSelection
 from constants import Defaults
 from models.prompt_structure import PromptMetadata, PromptStructure
+from services import context_token_budget
 from services.context_token_budget import (
     clear_context_metrics_cache,
     compute_context_selection_token_metrics,
 )
 from services.context_selection_optimizer import optimize_context_selection
 from tests.fixtures.mini_gdd import GUILDE, REPUTATION
+from tests.fixtures.racing_cache import RacingCache
 from tests.fixtures.scene_search import build_scene_gdd, chosen, scene_selections
 
 
@@ -115,6 +117,33 @@ def test_metrics_cache_hit_avoids_rebuild(mock_builder: MagicMock) -> None:
     second = compute_context_selection_token_metrics(mock_builder, **kwargs)
     assert first is second
     assert mock_builder.build_context_json.call_count == 1
+
+
+def test_cached_metrics_survive_an_eviction_by_another_estimate(
+    mock_builder: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une autre estimation chasse la mesure pendant qu'on la relit : l'estimation ne tombe pas."""
+    cache = RacingCache()
+    monkeypatch.setattr(context_token_budget, "_METRICS_CACHE", cache)
+    monkeypatch.setattr(context_token_budget, "_METRICS_CACHE_MAXSIZE", 1)
+
+    def measured(name: str) -> context_token_budget.ContextSelectionTokenMetrics:
+        return compute_context_selection_token_metrics(
+            mock_builder,
+            full_selection=ContextSelection(characters_full=[name]),
+            user_instructions=" ",
+            field_configs=None,
+            organization_mode="narrative",
+            measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
+        )
+
+    first = measured("Alice")
+    cache.rival = lambda: measured("Bob")
+
+    assert measured("Alice") is first
+    assert cache.rival_thread is not None
+    cache.rival_thread.join(timeout=5.0)
+    assert len(cache) == 1
 
 
 def test_metrics_cache_invalidated_on_revision_change(mock_builder: MagicMock) -> None:

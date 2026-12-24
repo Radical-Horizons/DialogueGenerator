@@ -74,17 +74,17 @@ async def rate_limit_exception_handler(request: Request, exc: RateLimitExceeded)
     """
     from fastapi.responses import JSONResponse
     
-    security_config = get_security_config()
-    window_seconds = security_config.auth_rate_limit_window
-    
+    limit = exc.limit.limit
+    window_seconds = limit.get_expiry()
+
     return JSONResponse(
         status_code=429,
         content={
             "error": {
                 "code": "RATE_LIMIT_EXCEEDED",
-                "message": f"Trop de requêtes. Limite: {security_config.auth_rate_limit_requests} requêtes par {window_seconds} secondes.",
+                "message": f"Trop de requêtes. Limite : {limit.amount} requêtes par {window_seconds} secondes.",
                 "details": {
-                    "limit": security_config.auth_rate_limit_requests,
+                    "limit": limit.amount,
                     "window_seconds": window_seconds,
                     "retry_after": window_seconds
                 },
@@ -92,7 +92,7 @@ async def rate_limit_exception_handler(request: Request, exc: RateLimitExceeded)
             }
         },
         headers={
-            "X-RateLimit-Limit": str(security_config.auth_rate_limit_requests),
+            "X-RateLimit-Limit": str(limit.amount),
             "X-RateLimit-Window": str(window_seconds),
             "Retry-After": str(window_seconds)
         }

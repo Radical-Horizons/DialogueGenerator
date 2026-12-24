@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -83,8 +83,11 @@ export default defineConfig({
     },
     // Désactiver le cache en développement pour garantir des changements toujours visibles
     fs: {
-      // Permettre l'accès aux fichiers en dehors de la racine si nécessaire
-      strict: false,
+      // Le serveur écoute sur toutes les interfaces : hors de cette liste, tout fichier du poste
+      // serait lisible depuis le réseau local. Jamais la racine du dépôt : elle contient `.env`, et la
+      // liste `deny` de Vite se contourne sous Windows (`.env%5C`, `.env::$DATA`).
+      // Dans un worktree, node_modules est une jonction : son vrai chemin est hors de frontend/.
+      allow: [__dirname, realpathSync(resolve(__dirname, 'node_modules'))],
       // true = moins de stat() répétés → démarrage / résolution de modules plus rapide (Vite recommandé en dev)
       cachedChecks: true,
     },
@@ -185,7 +188,8 @@ export default defineConfig({
     minify: 'terser', // Utiliser terser pour une meilleure minification
     terserOptions: {
       compress: {
-        drop_console: true, // Supprimer les console.log en production
+        // Avertissements et erreurs restent : un incident en production se lit dans la console.
+        pure_funcs: ['console.log', 'console.debug', 'console.info'],
       },
     },
     // Code-splitting automatique par Vite (plus fiable que manualChunks)

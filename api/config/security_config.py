@@ -11,6 +11,10 @@ logger = logging.getLogger(__name__)
 # Valeur par défaut pour JWT_SECRET_KEY (utilisée uniquement en développement)
 DEFAULT_JWT_SECRET_KEY = "your-secret-key-change-in-production"
 
+# HS256 : en dessous de 32 caractères, le secret se devine hors ligne à partir de n'importe
+# quel jeton, et tout visiteur en obtient un avec la session invité.
+MIN_JWT_SECRET_LENGTH = 32
+
 def _is_running_under_pytest() -> bool:
     """Indique si le code s'exécute sous pytest.
 
@@ -79,7 +83,7 @@ class SecurityConfig(BaseSettings):
         Returns:
             True si ENVIRONMENT=production, False sinon.
         """
-        return self.environment.lower() == "production"
+        return self.environment.strip().lower() == "production"
     
     @property
     def is_development(self) -> bool:
@@ -94,7 +98,8 @@ class SecurityConfig(BaseSettings):
         """Valide la configuration de sécurité.
         
         En développement : log des warnings si valeurs par défaut utilisées.
-        En production : lève une exception si JWT_SECRET_KEY est la valeur par défaut.
+        En production : lève une exception si JWT_SECRET_KEY est la valeur par défaut, et
+        journalise CRITICAL si elle est trop courte, sans empêcher le redémarrage.
         
         Raises:
             ValueError: Si la configuration est invalide en production.
@@ -117,6 +122,13 @@ class SecurityConfig(BaseSettings):
                 raise ValueError(
                     "JWT_SECRET_KEY ne peut pas être la valeur par défaut en production. "
                     "Veuillez définir une clé secrète sécurisée dans .env ou les variables d'environnement."
+                )
+            if len(self.jwt_secret_key) < MIN_JWT_SECRET_LENGTH:
+                logger.critical(
+                    "JWT_SECRET_KEY est trop courte (moins de %d caractères) : elle peut être "
+                    "devinée à partir d'un jeton. Remplacez-la ; tous les comptes devront se "
+                    "reconnecter.",
+                    MIN_JWT_SECRET_LENGTH,
                 )
             logger.info("Configuration de sécurité validée (production)")
         else:

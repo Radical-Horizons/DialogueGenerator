@@ -294,11 +294,29 @@ class TestBuildPromptIntegration:
         built = prompt_engine.build_prompt(prompt_input)
         
         # Le XML doit être valide
-        from utils.xml_utils import validate_xml_content
-        assert validate_xml_content(built.raw_prompt)
+        from utils.xml_utils import describe_xml_error
+        assert describe_xml_error(built.raw_prompt) is None
         
         # Parser le XML pour vérifier la structure
         import xml.etree.ElementTree as ET
         xml_content = built.raw_prompt.split('?>', 1)[-1].strip()
         root = ET.fromstring(xml_content)
         assert root.tag == "prompt"
+
+    def test_invalid_xml_is_refused_with_its_position(self, prompt_engine, monkeypatch):
+        """Un prompt mal formé n'est jamais rendu ; l'aperçu et l'estimation montrent où il casse."""
+        broken = "<?xml version='1.0' encoding='UTF-8'?>\n<prompt>\n  <a>texte coupé</b>\n</prompt>"
+        monkeypatch.setattr("core.prompt.prompt_engine.create_xml_document", lambda root: broken)
+
+        with pytest.raises(ValueError, match="XML invalide") as raised:
+            prompt_engine.build_prompt(PromptInput(user_instructions="Suite.", npc_speaker_id="PNJ_1"))
+
+        assert raised.value.raw_xml == broken
+        assert raised.value.xml_error_details == {
+            "line": 2,
+            "column": 18,
+            "error_line": "  <a>texte coupé</b>",
+            "problematic_char": "te coupé</b>",
+            "raw_xml_preview": broken,
+            "raw_xml_length": len(broken),
+        }

@@ -329,3 +329,20 @@ def test_fichier_verrouille_ne_fait_pas_boucler_le_handler(handler, tmp_log_dir,
         assert log_path.read_bytes() == b'[{"message": "tronqu', "le fichier d'autrui reste intact"
     finally:
         root.removeHandler(handler)
+
+
+def test_rotation_cleans_the_folder(handler, tmp_log_dir, monkeypatch):
+    """Un worker qui vit des semaines purge à chaque rotation, pas seulement au démarrage."""
+    monkeypatch.setenv("LOG_MAX_TOTAL_SIZE_MB", "1")
+    expired = tmp_log_dir / f"logs_{(date.today() - timedelta(days=40)).isoformat()}.json"
+    bulky = tmp_log_dir / f"logs_{(date.today() - timedelta(days=1)).isoformat()}.json"
+    expired.write_text("[]", encoding="utf-8")
+    bulky.write_bytes(b"x" * 1_500_000)
+
+    handler.emit(logging.LogRecord("api", logging.INFO, __file__, 1, "avant minuit", (), None))
+    assert expired.exists()
+    handler.current_date = date.today() - timedelta(days=1)
+    handler.emit(logging.LogRecord("api", logging.INFO, __file__, 1, "nouveau jour", (), None))
+
+    assert [path.name for path in tmp_log_dir.iterdir()] == [f"logs_{date.today().isoformat()}.json"]
+    assert "nouveau jour" in handler.current_file_path.read_text(encoding="utf-8")

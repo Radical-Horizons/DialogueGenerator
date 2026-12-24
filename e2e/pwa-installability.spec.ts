@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { test, expect } from '@playwright/test'
 
 test.describe('PWA installability (prod build smoke)', () => {
@@ -37,5 +39,25 @@ test.describe('PWA installability (prod build smoke)', () => {
     const swRes = await request.get(String(swScriptUrl))
     expect(swRes.status()).toBe(200)
   })
+  test('nouvelle version déployée : l’onglet ouvert l’annonce sans se recharger', async ({ page }) => {
+    const swFile = path.resolve(__dirname, '../frontend/dist/sw.js')
+    const original = fs.readFileSync(swFile, 'utf-8')
+    // Sans l'API, l'app affiche quand même son cadre : seul le service worker compte ici.
+    await page.goto('/')
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+    await page.reload()
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as { sameTab: boolean }).sameTab = true
+    })
+    try {
+      fs.writeFileSync(swFile, `${original}\n// version suivante\n`)
+      // Retour sur l'onglet : l'app cherche elle-même la mise à jour.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await expect(page.getByText('Nouvelle version disponible')).toBeVisible({ timeout: 30_000 })
+      expect(await page.evaluate(() => (window as unknown as { sameTab?: boolean }).sameTab)).toBe(true)
+    } finally {
+      fs.writeFileSync(swFile, original)
+    }
+  })
 })
-

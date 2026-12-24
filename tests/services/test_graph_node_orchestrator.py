@@ -284,6 +284,68 @@ class TestGraphNodeOrchestrator:
         assert result.suggested_connections[0]["connection_type"] == "test-critical-failure"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "target",
+        [
+            {
+                "parent_node_id": "NODE_P",
+                "parent_node_content": {"choices": [{"text": "A", "test": "Raison+Rhétorique:8"}]},
+                "target_choice_index": 0,
+            },
+            {
+                "parent_node_id": "test-node-NODE_P-choice-0",
+                "parent_node_content": {"type": "testNode", "test": "Raison+Rhétorique:8"},
+            },
+        ],
+        ids=["choix testé", "barre de test"],
+    )
+    async def test_unwritten_outcomes_are_told_to_the_author(
+        self, orchestrator, mock_generation_service, mock_llm_client, target
+    ):
+        """Issues en échec : les autres sont rendues, l'auteur lit lesquelles manquent et pourquoi."""
+        mock_generation_service.generate_nodes_for_choice_with_test.return_value = {
+            "nodes": [{"id": "NODE_S"}, {"id": "NODE_CS"}],
+            "connections": [{"testSuccessNode": "NODE_S", "testCriticalSuccessNode": "NODE_CS"}],
+            "failed_outcomes": [
+                {"outcome": "critical-failure", "label": "Échec critique", "error": "Service saturé."},
+                {"outcome": "failure", "label": "Échec", "error": "Service saturé."},
+            ],
+        }
+
+        result = await orchestrator.generate(
+            llm_client=mock_llm_client, user_instructions="Go", **target
+        )
+
+        assert [node["id"] for node in result.nodes] == ["NODE_S", "NODE_CS"]
+        assert result.failed_choices_count == 1
+        assert result.warnings == ["Issues non écrites : Échec critique, Échec. Service saturé."]
+
+    @pytest.mark.asyncio
+    async def test_batch_names_the_choices_left_unwritten(self, mock_llm_client):
+        """« Tous les choix » : chaque réponse en échec a son avertissement."""
+        with patch("services.graph_node_orchestrator.GraphGenerationService") as service_class:
+            service_class.return_value.generate_nodes_for_all_choices = AsyncMock(
+                return_value={
+                    "nodes": [{"id": "N1"}],
+                    "connections": [],
+                    "failed_choices": [
+                        {"choice_index": 1, "choice_text": "Partir", "error": "Service saturé."}
+                    ],
+                    "failed_choices_count": 1,
+                }
+            )
+            result = await GraphNodeOrchestrator(generation_service=MagicMock()).generate(
+                llm_client=mock_llm_client,
+                parent_node_id="NODE_P",
+                parent_node_content={"choices": [{"text": "Rester"}, {"text": "Partir"}]},
+                user_instructions="Go",
+                generate_all_choices=True,
+            )
+
+        assert result.failed_choices_count == 1
+        assert result.warnings == ["Réponse « Partir » : Service saturé."]
+
+    @pytest.mark.asyncio
     async def test_generate_choice_with_empty_test_uses_single_node(
         self, orchestrator, mock_generation_service, mock_llm_client
     ):

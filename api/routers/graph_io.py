@@ -279,7 +279,7 @@ async def save_graph_and_write(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={
                     "code": "canonical_revision_required",
-                    "message": "Utilisez PUT /documents/{id} avec la révision courante.",
+                    "message": "Un dialogue avec ce nom existe déjà. Choisissez un autre nom.",
                 },
             )
         persistence_service.write_document(

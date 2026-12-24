@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient
 from core.llm.openai.client import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
 from models.llm_usage import LLMUsageRecord
@@ -455,11 +456,11 @@ async def test_untracked_client_answer_is_kept_without_call(harness: Harness) ->
     "template",
     [
         {"answers": ["Erreur: quota fournisseur"]},
-        {"answers": ["Erreur API: 500"]},
+        {"raise_error": LLMProviderError(500, provider_detail="req_123")},
         {"answers": ["   "]},
         {"raise_error": RuntimeError("réseau coupé")},
     ],
-    ids=["erreur_chaine", "erreur_api", "vide", "exception"],
+    ids=["reponse_inutilisable", "fournisseur", "vide", "exception"],
 )
 async def test_llm_error_persists_nothing(harness: Harness, template: Dict[str, Any]) -> None:
     """Réponse en erreur ou exception ⇒ ConversationLLMError, aucun message."""
@@ -616,23 +617,6 @@ class SilentTrackedClient:
     def get_max_tokens(self) -> int:
         """Plafond factice."""
         return 1000
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "outage",
-    ["Mistral API unavailable: 503", "OpenRouter API unavailable: 502"],
-)
-async def test_provider_outage_strings_are_not_saved(harness: Harness, outage: str) -> None:
-    """Les messages d'indisponibilité Mistral / OpenRouter ⇒ ConversationLLMError, rien de persisté."""
-    harness.client_template["answers"] = [outage]
-    harness.client_template["track"] = False
-    conversation = harness.service.create(WRITER_A, _subject())
-    with pytest.raises(ConversationLLMError):
-        await harness.service.post_message(
-            conversation.id, WRITER_A, "?", billable_user_id="writer-a", request_id="req-1"
-        )
-    assert harness.service.get(conversation.id, WRITER_A).messages == []
 
 
 @pytest.mark.asyncio

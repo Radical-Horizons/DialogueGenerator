@@ -405,6 +405,24 @@ describe('GddNotionSyncSection', () => {
     expect(useContextStore.getState().gddDataRevision).toBe(1)
   })
 
+  it('restauration refusée : la raison du serveur s’affiche', async () => {
+    const user = userEvent.setup()
+    mockGetArchives.mockResolvedValue({
+      archives: [
+        { id: '20260101T120000Z_a1b2c3d4', created_at: '2026-01-01T12:00:00Z', size_bytes: 12_345, fiche_count: 42 },
+      ],
+    })
+    mockPostRestore.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 400'), {
+        response: { status: 400, data: { error: { code: 'HTTP_400', message: 'Sauvegarde introuvable.' } } },
+      }),
+    )
+    render(<GddNotionSyncSection />)
+    await user.click(await screen.findByRole('button', { name: /^Restaurer$/i }))
+    await user.click(screen.getByRole('button', { name: /Confirmer la restauration/i }))
+    expect(await screen.findByText(/Sauvegarde introuvable\./)).toBeInTheDocument()
+  })
+
   it('sync incrémentale : envoie les bases cochées du périmètre sauvegardé', async () => {
     const user = userEvent.setup()
     mockGetConfig.mockResolvedValue({

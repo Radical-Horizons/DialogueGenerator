@@ -25,6 +25,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, Literal, Optional
 
+from services.atomic_io import write_text_atomic
+
 logger = logging.getLogger(__name__)
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -113,16 +115,21 @@ class InMemoryBatchJobManager:
     # --- persistance -------------------------------------------------------
 
     def _load(self) -> None:
-        """Relit l'état disque ; un job actif au redémarrage devient ``interrupted``."""
+        """Relit l'état disque ; un job actif au redémarrage devient ``interrupted``.
+
+        Raises:
+            OSError: État illisible et impossible à mettre de côté.
+        """
         path = self._storage_path
         if path is None or not path.exists():
             return
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            logger.error("%s: état illisible %s: %s", type(self).__name__, path, exc)
+            self._set_aside(path, str(exc))
             return
         if not isinstance(raw, dict):
+            self._set_aside(path, "un dictionnaire de jobs est attendu")
             return
         interrupted = 0
         for job_id, job in raw.items():
@@ -143,6 +150,30 @@ class InMemoryBatchJobManager:
                 interrupted,
             )
 
+    def _set_aside(self, path: Path, reason: str) -> None:
+        """Renomme un état illisible : la prochaine écriture effacerait ses résultats payés.
+
+        Si le renommage échoue, l'erreur remonte et le gestionnaire ne se crée pas : mieux
+        vaut des lots indisponibles qu'un fichier écrasé.
+
+        Args:
+            path: Fichier d'état illisible.
+            reason: Raison, pour le journal.
+
+        Raises:
+            OSError: Renommage impossible.
+        """
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+        aside = path.with_name(f"{path.name}.corrupt-{stamp}")
+        logger.error(
+            "%s: état illisible %s (%s), à mettre de côté sous %s",
+            type(self).__name__,
+            path,
+            reason,
+            aside.name,
+        )
+        os.replace(path, aside)
+
     def _persist(self) -> None:
         """Écrit l'état complet de façon atomique (no-op sans ``storage_path``)."""
         path = self._storage_path
@@ -150,11 +181,7 @@ class InMemoryBatchJobManager:
             return
         with self._lock:
             try:
-                data = json.dumps(self._jobs, ensure_ascii=False, default=str)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                temporary = path.with_suffix(path.suffix + ".tmp")
-                temporary.write_text(data, encoding="utf-8")
-                os.replace(temporary, path)
+                write_text_atomic(path, json.dumps(self._jobs, ensure_ascii=False, default=str))
             except OSError as exc:
                 logger.error(
                     "%s: écriture de l'état impossible %s: %s",
