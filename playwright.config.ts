@@ -5,6 +5,7 @@
  *   APIRequestContext (même fichier que e2e/.auth/user.json) pour les PUT/GET documents/costs.
  * - Frontend : VITE_API_BASE_URL vide → URLs relatives `/api` + proxy Vite → :4243 (évite .env local 4242/ngrok).
  */
+import os from 'node:os'
 import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
@@ -22,6 +23,8 @@ const API_PORT = process.env.E2E_API_PORT || '4243'
 const WEB_PORT = process.env.E2E_WEB_PORT || '3000'
 if (process.env.E2E_API_PORT && !process.env.API_BASE) process.env.API_BASE = `http://127.0.0.1:${API_PORT}`
 
+// Archives de scènes du serveur e2e : jamais dans le dossier de l'auteur, jamais envoyées.
+const SCENE_BACKUP_DIR = path.join(os.tmpdir(), `dialogue-generator-e2e-backups-${API_PORT}`)
 // Tours du modèle de recherche joué, relus par le serveur à chaque tour : une spec écrit le fichier avant de chercher.
 const DUMMY_TOOL_SCRIPT = path.resolve(__dirname, 'tmp', 'e2e-search-script.json')
 
@@ -79,6 +82,9 @@ export default defineConfig({
         JWT_SECRET_KEY: process.env.JWT_SECRET_KEY || 'playwright-e2e-jwt-secret',
         // Évite les timeouts sur auth.spec / setup quand la suite déclenche plusieurs POST /login.
         AUTH_RATE_LIMIT_ENABLED: 'false',
+        SCENE_BACKUP_DIR,
+        SCENE_BACKUP_GIT_URL: '',
+        SCENE_BACKUP_GIT_SSH_KEY: '',
         ...(DUMMY_LLM
           ? { OPENAI_API_KEY: '', MISTRAL_API_KEY: '', DUMMY_LLM_DELAY_SECONDS: '3', DUMMY_TOOL_SCRIPT }
           : {}),

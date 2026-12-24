@@ -50,6 +50,8 @@ from services.repositories.sqlite.template_suggestion_usage_repository import (
     TemplateSuggestionUsageRepository,
 )
 from services.audit_log_service import AuditLogService
+from services.scene_backup_remote import SceneBackupRemote
+from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService
 from services.collection_service import CollectionService
 from services.ai_conversation_service import (
@@ -157,6 +159,7 @@ class ServiceContainer:
         self._audit_logs_repository: Optional[AuditLogsRepository] = None
         self._audit_log_service: Optional[AuditLogService] = None
         self._document_persistence_service: Optional[DocumentPersistenceService] = None
+        self._scene_backup_service: Optional[SceneBackupService] = None
         self._dialogue_sharing_service: Optional[DialogueSharingService] = None
         self._template_access_service: Optional[TemplateAccessService] = None
         self._author_profile_service: Optional[AuthorProfileService] = None
@@ -437,6 +440,24 @@ class ServiceContainer:
                 )
                 logger.info("DocumentPersistenceService initialisé dans le container.")
             return self._document_persistence_service
+
+    def get_scene_backup_service(self) -> SceneBackupService:
+        """Retourne les sauvegardes de scènes (story 10.3), réglées par ``SCENE_BACKUP_*``."""
+        with self._database_lock:
+            if self._scene_backup_service is None:
+                config = self.get_config_service()
+                directory = config.get_scene_backup_dir()
+                url = config.get_scene_backup_git_url()
+                self._scene_backup_service = SceneBackupService(
+                    self.get_document_persistence_service(),
+                    config.get_unity_dialogues_path,
+                    directory,
+                    SceneBackupRemote(directory, url, config.get_scene_backup_git_ssh_key())
+                    if url
+                    else None,
+                )
+                logger.info("SceneBackupService initialisé dans le container.")
+            return self._scene_backup_service
 
     def get_dialogue_sharing_service(self) -> DialogueSharingService:
         """Retourne le service de partage co-édition entre writers."""
@@ -952,6 +973,7 @@ class ServiceContainer:
             self._audit_logs_repository = None
             self._audit_log_service = None
             self._document_persistence_service = None
+            self._scene_backup_service = None
             self._dialogue_sharing_service = None
             self._template_access_service = None
             self._auth_service = None

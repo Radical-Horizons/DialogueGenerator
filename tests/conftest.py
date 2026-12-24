@@ -136,6 +136,10 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "services.template_service.DEFAULT_TEMPLATES_DIR",
         tmp_path / ".pytest-templates" / "custom",
     )
+    # Archives de scènes (story 10.3) : jamais celles du poste, jamais d'envoi réglé sur le poste.
+    monkeypatch.setenv("SCENE_BACKUP_DIR", str(tmp_path / ".pytest-scene-backups"))
+    monkeypatch.delenv("SCENE_BACKUP_GIT_URL", raising=False)
+    monkeypatch.delenv("SCENE_BACKUP_GIT_SSH_KEY", raising=False)
 
 
 @pytest.fixture

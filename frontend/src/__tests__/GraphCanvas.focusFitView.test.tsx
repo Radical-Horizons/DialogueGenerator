@@ -130,6 +130,8 @@ describe('GraphCanvas — focusNode recentre la vue', () => {
       useGraphViewStore.getState().focusNode('n2')
     })
     unmount()
+    // Sur un poste chargé, le recentrage a pu partir avant le démontage : seul l'après compte ici.
+    fitViewSpy.mockClear()
     await settleFocus()
 
     expect(fitViewSpy).not.toHaveBeenCalled()

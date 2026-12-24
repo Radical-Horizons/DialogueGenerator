@@ -393,6 +393,28 @@ class ConfigurationService:
             return None
         return Path(dialogue_path).parent / "Journal"
 
+    def get_scene_backup_dir(self) -> Path:
+        """Dossier des archives de scènes (``SCENE_BACKUP_DIR``).
+
+        En production, hors du dossier de l'application : le déploiement y fait
+        ``git reset --hard``.
+        """
+        configured = os.getenv("SCENE_BACKUP_DIR", "").strip()
+        if configured:
+            return Path(configured).expanduser()
+        if os.getenv("ENVIRONMENT", "development").strip().lower() == "production":
+            return Path.home() / "DialogueGenerator-sauvegardes"
+        return DIALOGUE_GENERATOR_DIR / "data" / "scene_backups"
+
+    def get_scene_backup_git_url(self) -> Optional[str]:
+        """Dépôt privé qui reçoit les archives (``SCENE_BACKUP_GIT_URL``) ; absent : aucun envoi."""
+        return os.getenv("SCENE_BACKUP_GIT_URL", "").strip() or None
+
+    def get_scene_backup_git_ssh_key(self) -> Optional[Path]:
+        """Clé privée réservée à ce dépôt (``SCENE_BACKUP_GIT_SSH_KEY``)."""
+        configured = os.getenv("SCENE_BACKUP_GIT_SSH_KEY", "").strip()
+        return Path(configured).expanduser() if configured else None
+
     def set_unity_dialogues_path(self, new_path_str: Union[str, Path]) -> bool:
         """Sets and saves the new Unity dialogues path after validation.
         

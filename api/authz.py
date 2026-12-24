@@ -60,7 +60,7 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
 )
 
 #: Lectures fermées à un invité : prompts et réponses complets, journaux, chemins du serveur,
-#: configuration de la synchro Notion.
+#: configuration de la synchro Notion, archives des scènes.
 GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
     {
         "/api/v1/logs",
@@ -83,6 +83,9 @@ GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
         "/api/v1/config/llm",
         "/api/v1/config/template-file-paths",
         "/api/v1/config/unity-dialogues-path",
+        "/api/v1/scene-backups",
+        "/api/v1/scene-backups/{archive_id}/scenes",
+        "/api/v1/scene-backups/{archive_id}/download",
     }
 )
 

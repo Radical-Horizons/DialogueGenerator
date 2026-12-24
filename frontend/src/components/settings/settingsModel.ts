@@ -8,7 +8,7 @@ import { formatCurrency } from '../../utils/formatCurrency'
 export const SETTINGS_PATH = '/reglages'
 export const SETTINGS_SECTION_PARAM = 'section'
 
-export type SettingsSectionId = 'apparence' | 'modeles' | 'notion' | 'raccourcis' | 'compte'
+export type SettingsSectionId = 'apparence' | 'modeles' | 'notion' | 'sauvegardes' | 'raccourcis' | 'compte'
 
 export interface SettingsSection {
   id: SettingsSectionId
@@ -19,6 +19,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'apparence', label: 'Apparence' },
   { id: 'modeles', label: 'Modèles et budget' },
   { id: 'notion', label: 'Notion et GDD' },
+  { id: 'sauvegardes', label: 'Sauvegardes' },
   { id: 'raccourcis', label: 'Raccourcis' },
   { id: 'compte', label: 'Compte' },
 ]
@@ -36,6 +37,19 @@ export function resolveSettingsSection(raw: string | null | undefined): Settings
 
 /** Sections lisibles sans compte : rien de partagé n'y est écrit. */
 export const GUEST_OPEN_SETTINGS_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['apparence', 'raccourcis'])
+
+/** Sections de la colonne : l'invité n'a pas accès aux archives, qui portent les scènes de tous. */
+export function visibleSettingsSections(isGuest: boolean): readonly SettingsSection[] {
+  return isGuest ? SETTINGS_SECTIONS.filter((s) => s.id !== 'sauvegardes') : SETTINGS_SECTIONS
+}
+
+/** Phrase sous le titre ; aucune pour les raccourcis, qui ne se règlent pas. */
+export function settingsSectionHint(section: SettingsSectionId): string | null {
+  if (section === 'raccourcis') return null
+  return section === 'sauvegardes'
+    ? 'Toutes les scènes, chaque nuit, sans rien faire.'
+    : "Chaque réglage s'applique aussitôt et s'enregistre seul."
+}
 
 export function settingsHref(section: SettingsSectionId = DEFAULT_SETTINGS_SECTION): string {
   return `${SETTINGS_PATH}?${SETTINGS_SECTION_PARAM}=${section}`
