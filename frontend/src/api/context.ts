@@ -8,11 +8,15 @@ import type {
   OptimizeContextResponse,
 } from '../types/api'
 import type {
+  CharacterResponse,
   CharacterListResponse,
+  LocationResponse,
   LocationListResponse,
   ItemResponse,
   ItemListResponse,
+  SpeciesResponse,
   SpeciesListResponse,
+  CommunityResponse,
   CommunityListResponse,
   NarrativeContextListResponse,
   RegionListResponse,
@@ -56,10 +60,26 @@ export async function listCharacters(params?: ListContextParams): Promise<Charac
 }
 
 /**
+ * Récupère un personnage par son nom.
+ */
+export async function getCharacter(name: string): Promise<CharacterResponse> {
+  const response = await apiClient.get<CharacterResponse>(`/api/v1/context/characters/${encodeURIComponent(name)}`)
+  return response.data
+}
+
+/**
  * Liste les lieux disponibles (avec pagination optionnelle).
  */
 export async function listLocations(params?: ListContextParams): Promise<LocationListResponse> {
   const response = await apiClient.get<LocationListResponse>(listUrl('/api/v1/context/locations', params))
+  return response.data
+}
+
+/**
+ * Récupère un lieu par son nom.
+ */
+export async function getLocation(name: string): Promise<LocationResponse> {
+  const response = await apiClient.get<LocationResponse>(`/api/v1/context/locations/${encodeURIComponent(name)}`)
   return response.data
 }
 
@@ -90,10 +110,26 @@ export async function listSpecies(params?: Pick<ListContextParams, 'fields'>): P
 }
 
 /**
+ * Récupère une espèce par son nom.
+ */
+export async function getSpecies(name: string): Promise<SpeciesResponse> {
+  const response = await apiClient.get<SpeciesResponse>(`/api/v1/context/species/${encodeURIComponent(name)}`)
+  return response.data
+}
+
+/**
  * Liste les communautés disponibles (avec pagination optionnelle).
  */
 export async function listCommunities(params?: ListContextParams): Promise<CommunityListResponse> {
   const response = await apiClient.get<CommunityListResponse>(listUrl('/api/v1/context/communities', params))
+  return response.data
+}
+
+/**
+ * Récupère une communauté par son nom.
+ */
+export async function getCommunity(name: string): Promise<CommunityResponse> {
+  const response = await apiClient.get<CommunityResponse>(`/api/v1/context/communities/${encodeURIComponent(name)}`)
   return response.data
 }
 
