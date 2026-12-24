@@ -5,6 +5,7 @@
  *   APIRequestContext (même fichier que e2e/.auth/user.json) pour les PUT/GET documents/costs.
  * - Frontend : VITE_API_BASE_URL vide → URLs relatives `/api` + proxy Vite → :4243 (évite .env local 4242/ngrok).
  */
+import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 const AUTH_FILE = 'e2e/.auth/user.json'
@@ -20,6 +21,9 @@ if (DUMMY_LLM) {
 const API_PORT = process.env.E2E_API_PORT || '4243'
 const WEB_PORT = process.env.E2E_WEB_PORT || '3000'
 if (process.env.E2E_API_PORT && !process.env.API_BASE) process.env.API_BASE = `http://127.0.0.1:${API_PORT}`
+
+// Tours du modèle de recherche joué, relus par le serveur à chaque tour : une spec écrit le fichier avant de chercher.
+const DUMMY_TOOL_SCRIPT = path.resolve(__dirname, 'tmp', 'e2e-search-script.json')
 
 export default defineConfig({
   testDir: './e2e',
@@ -75,7 +79,9 @@ export default defineConfig({
         JWT_SECRET_KEY: process.env.JWT_SECRET_KEY || 'playwright-e2e-jwt-secret',
         // Évite les timeouts sur auth.spec / setup quand la suite déclenche plusieurs POST /login.
         AUTH_RATE_LIMIT_ENABLED: 'false',
-        ...(DUMMY_LLM ? { OPENAI_API_KEY: '', MISTRAL_API_KEY: '', DUMMY_LLM_DELAY_SECONDS: '3' } : {}),
+        ...(DUMMY_LLM
+          ? { OPENAI_API_KEY: '', MISTRAL_API_KEY: '', DUMMY_LLM_DELAY_SECONDS: '3', DUMMY_TOOL_SCRIPT }
+          : {}),
       },
     },
     {

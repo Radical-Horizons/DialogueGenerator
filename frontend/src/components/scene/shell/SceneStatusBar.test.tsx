@@ -12,6 +12,8 @@ import { useLLMStore } from '../../../store/llmStore'
 import { usePlayStore } from '../../../store/playStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import type { ValidationErrorDetail } from '../../../types/graph'
+import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
+import { useSceneSearchStore } from '../../../store/sceneSearchStore'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
 import { GRAPH_GESTURE_HINT, SceneStatusBar } from './SceneStatusBar'
@@ -469,6 +471,63 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     elapseDebounce()
     expect(graphAPI.estimateCost).toHaveBeenCalledTimes(3)
     expect(vi.mocked(graphAPI.estimateCost).mock.calls[2][0].npc_speaker_id).toBe('Valkazer')
+  })
+
+  describe('recherche dans le GDD à refaire (story 15.6)', () => {
+    const chosen = (id: string) => ({
+      id, mode: 'excerpt', section_filters: null, justification: { reason: 'deduction' }, sections: [], sections_chosen: false,
+    })
+    const searched = (brief: string) => ({
+      ...SHEET,
+      brief,
+      gddSearch: {
+        elements: { species: { Moribandons: chosen('mori') } },
+        searchedAt: 't1',
+        costEur: 0.01,
+        start: { npcs: SHEET.npcs, pc: SHEET.pc, place: null, tones: [], brief: 'Avant.' },
+      },
+    })
+    const setSearched = (brief: string) => act(() => useGraphStore.setState({ scene: searched(brief) as never }))
+    beforeEach(() => {
+      setWriter()
+      setScene()
+    })
+    const context = () => screen.getByTestId('scene-context-count')
+    const bar = () => render(<SceneStatusBar hasScene onToggleContext={() => undefined} />)
+    afterEach(() => {
+      useSceneFicheStatusStore.setState({ statuses: {} })
+      useSceneSearchStore.setState({ runs: {} })
+    })
+
+    it('marque et causes dans CONTEXTE ; rien une fois la valeur remise, ni pendant la relance', () => {
+      setSearched('Après.')
+      bar()
+      expect(context()).toHaveTextContent('CONTEXTE · 3 FICHES▲ À REFAIRE')
+      expect(screen.getByTitle('Recherche à refaire : brief')).toBeInTheDocument()
+      act(() => useSceneSearchStore.setState({ runs: { 'forgeron.json': { searchId: 's', startedAt: 0 } } }))
+      expect(context()).toHaveTextContent(/^CONTEXTE · 3 FICHES$/)
+      act(() => useSceneSearchStore.setState({ runs: {} }))
+      setSearched('Avant.')
+      expect(context()).toHaveTextContent(/^CONTEXTE · 3 FICHES$/)
+    })
+
+    it('fiche introuvable : hors du compte, dite dans les causes', () => {
+      setSearched('Avant.')
+      useSceneFicheStatusStore.setState({
+        statuses: { 'forgeron.json': { missing: new Set(['mori']), sectionsGone: new Set(), searchedAt: 't1' } },
+      })
+      bar()
+      expect(context()).toHaveTextContent('CONTEXTE · 2 FICHES▲ À REFAIRE')
+      expect(screen.getByTitle('Recherche à refaire : fiche introuvable')).toBeInTheDocument()
+    })
+
+    it('lecteur : aucune marque', () => {
+      setSearched('Après.')
+      act(() => useGraphStore.setState({ canEditDocument: false }))
+      render(<SceneStatusBar hasScene />)
+      expect(context()).toHaveTextContent(/^CONTEXTE · 3 FICHES$/)
+      act(() => useGraphStore.setState({ canEditDocument: true }))
+    })
   })
 
   it('ni frappe ni glisser ne relancent l’estimation', () => {

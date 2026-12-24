@@ -8,16 +8,20 @@ ni fiche gardée, il appelle le ``ContextBuilder`` exactement comme avant. Avec 
 - une fiche choisie par le modèle part avec ses sections, sauf si l'auteur l'a ajoutée lui-même
   depuis : sa règle l'emporte ;
 - une fiche que l'auteur veut en entier (``full_ids``) part sans filtre, la région du lieu comprise ;
+- une fiche dont toutes les sections choisies ont quitté le GDD part en extrait habituel (story 15.6) ;
+  une fiche qui a quitté le GDD est omise ;
 - les flags et règles du jeu suivent les fiches ; ni figurant, ni dialogue d'une autre génération.
 
 Des fiches gardées sans recherche (``searched`` faux) s'ajoutent à un contexte pour le reste inchangé.
+
+:func:`read_fiche_status` dit, sans rien construire, quelles fiches sont dans ces deux derniers cas.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
-from api.schemas.context_selection import SectionFilters, SelectedElement, SelectedElements
+from api.schemas.context_selection import GddSearch, SectionFilters, SelectedElement, SelectedElements
 from api.schemas.dialogue import ContextSelection
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptMetadata, PromptSection, PromptStructure
@@ -29,6 +33,7 @@ from services.gdd_tools_provider import SYSTEM_TYPES
 from services.scene_dramatis import normalize_character_name
 from services.selected_context_service import (
     CONTEXT_TITLE,
+    has_lost_sections,
     system_categories,
     selected_page_name,
     usual_excerpt_fields,
@@ -58,6 +63,16 @@ class MergedSceneSelection:
     chosen: List[ChosenFiche] = field(default_factory=list)
     scene_ids: Dict[str, Dict[str, str]] = field(default_factory=dict)
     """Id de page de chaque fiche de la scène, par catégorie puis nom."""
+
+
+@dataclass
+class FicheStatus:
+    """Fiches d'une recherche que le GDD chargé ne sert plus telles quelles, par type puis id."""
+
+    missing: Dict[str, List[str]] = field(default_factory=dict)
+    """Fiches qui ont quitté le GDD."""
+    sections_gone: Dict[str, List[str]] = field(default_factory=dict)
+    """Fiches dont plus aucune section choisie n'existe."""
 
 
 def build_scene_context(
@@ -132,7 +147,7 @@ def merge_scene_search(selection: ContextSelection, context_builder: ContextBuil
             for key, element in group.items():
                 page_name = selected_page_name(element, context_builder, context_builder.system_pages)
                 if page_name is not None and element.justification.reason != _IMPOSED:
-                    mode, filters = _sent_as(element, whole)
+                    mode, filters = _sent_as(category, key, element, whole, context_builder)
                     sent = element.model_copy(update={"mode": mode, "section_filters": filters})
                     merged.system_elements.setdefault(category, {})[key] = sent
                     merged.chosen.append(ChosenFiche(category, page_name, mode, element.id))
@@ -140,7 +155,7 @@ def merge_scene_search(selection: ContextSelection, context_builder: ContextBuil
         if category not in ElementResolver.CATEGORY_TO_ELEMENT_CATEGORY:
             continue
         for key, element in group.items():
-            wanted = element.id if looks_like_notion_uuid(element.id) else key
+            wanted = _reference(key, element)
             record = resolver.resolve_element_data(category, wanted)
             if record is None:
                 # Fiche retirée du GDD depuis la recherche.
@@ -149,7 +164,7 @@ def merge_scene_search(selection: ContextSelection, context_builder: ContextBuil
             imposed = element.justification.reason == _IMPOSED
             if name is None:
                 if not imposed:
-                    mode, filters = _sent_as(element, whole)
+                    mode, filters = _sent_as(category, key, element, whole, context_builder)
                     _send(merged, category, wanted, mode, filters)
                     merged.chosen.append(ChosenFiche(category, _display_name(record, key), mode, element.id))
             elif imposed:
@@ -166,6 +181,40 @@ def merge_scene_search(selection: ContextSelection, context_builder: ContextBuil
                 if key in whole:
                     _send(merged, category, name, "full", None)
     return merged
+
+
+def read_fiche_status(search: GddSearch, context_builder: ContextBuilder) -> FicheStatus:
+    """Fiches choisies ou gardées que le GDD chargé ne sert plus telles quelles (bloquant, sans modèle).
+
+    Une fiche imposée au lancement n'y figure jamais : elle suit la fiche de scène. Un GDD sans aucune
+    fiche narrative n'a pas été lu : il ne dit rien. Une seule catégorie vide, elle, a perdu ses fiches.
+
+    Args:
+        search: Fiches telles que les générations les reçoivent.
+        context_builder: Constructeur de contexte, GDD chargé.
+    """
+    status = FicheStatus()
+    pages = context_builder.system_pages
+    resolver = context_builder.element_resolver
+    if not any(resolver.get_names(category) for category in ElementResolver.CATEGORY_TO_ELEMENT_CATEGORY):
+        return status
+    for category, group in search.selected_elements.items():
+        system = category in SYSTEM_TYPES
+        if not system and category not in ElementResolver.CATEGORY_TO_ELEMENT_CATEGORY:
+            continue
+        for key, element in group.items():
+            if element.justification.reason == _IMPOSED:
+                continue
+            found: Any = (
+                selected_page_name(element, context_builder, pages)
+                if system
+                else resolver.resolve_element_data(category, _reference(key, element))
+            )
+            if found is None:
+                status.missing.setdefault(category, []).append(element.id)
+            elif has_lost_sections(category, key, element, context_builder, pages):
+                status.sections_gone.setdefault(category, []).append(element.id)
+    return status
 
 
 def chosen_fiche_names(context_selections: Mapping[str, Any]) -> Dict[str, List[str]]:
@@ -203,9 +252,26 @@ def _send(
         merged.section_filters.get(category, {}).pop(name, None)
 
 
-def _sent_as(element: SelectedElement, whole: Set[str]) -> Tuple[str, Optional[SectionFilters]]:
-    """Mode et sections d'une fiche choisie : entière si l'auteur l'a mise en COMPLET."""
-    return ("full", None) if _page_key(element.id) in whole else (element.mode, element.section_filters)
+def _reference(key: str, element: SelectedElement) -> str:
+    """Ce qui désigne une fiche narrative : son id de page, sinon son nom."""
+    return element.id if looks_like_notion_uuid(element.id) else key
+
+
+def _sent_as(
+    category: str, key: str, element: SelectedElement, whole: Set[str], context_builder: ContextBuilder
+) -> Tuple[str, Optional[SectionFilters]]:
+    """Mode et sections d'une fiche choisie.
+
+    Entière si l'auteur l'a mise en COMPLET ; en extrait habituel si ses sections n'existent plus :
+    le repli général rendrait toute la fiche, ou son seul nom.
+    """
+    if _page_key(element.id) in whole:
+        return "full", None
+    pages = context_builder.system_pages
+    if not has_lost_sections(category, key, element, context_builder, pages):
+        return element.mode, element.section_filters
+    usual = usual_excerpt_fields(category, key, element, context_builder, pages)
+    return "excerpt", SectionFilters(include=usual) if usual else None
 
 
 def _page_key(page_id: str) -> str:
@@ -220,7 +286,7 @@ def _region_filters(
     filters = element.section_filters
     if filters is None:
         return None
-    usual = usual_excerpt_fields("locations", name, element, context_builder)
+    usual = usual_excerpt_fields("locations", name, element, context_builder, context_builder.system_pages)
     if not usual:
         return None
     added = [path for path in filters.include if path not in usual and path not in filters.exclude]

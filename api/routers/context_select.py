@@ -7,6 +7,8 @@ tout appel (429) ; un échec du modèle rend le contexte des seules fiches impos
 
 ``GET …/estimate`` donne le coût au plus ; ``POST …/{search_id}/cancel`` arrête une recherche que le
 client a nommée : le tour en vol va au bout et sa dépense est comptée, aucun autre ne part.
+
+``POST …/status`` compare les fiches d'une scène au GDD chargé, sans modèle ; invité et lecteur compris.
 """
 from __future__ import annotations
 
@@ -31,7 +33,13 @@ from api.routers.auth import get_current_user
 from api.routers.graph_rewrite import _reject_guest_user
 from api.routers.graph_cost import _USD_TO_EUR_RATE
 from api.routers.graph_router_helpers import require_generation_rights
-from api.schemas.context import SelectContextEstimateResponse, SelectContextRequest, SelectContextResponse
+from api.schemas.context import (
+    ChosenFichesStatusResponse,
+    SelectContextEstimateResponse,
+    SelectContextRequest,
+    SelectContextResponse,
+)
+from api.schemas.context_selection import GddSearch
 from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from services.context_search_stops import ContextSearchStops
@@ -41,6 +49,7 @@ from services.gdd_system_pages import GddSystemPagesReader
 from services.llm_call_provenance import capture_llm_cost
 from services.llm_pricing_service import LLMPricingService
 from services.rlm_context_selector import ImposedAndExcludedError, RLMContextSelector
+from services.scene_search_context import read_fiche_status
 from services.selected_context_service import select_and_render_context
 
 logger = logging.getLogger(__name__)
@@ -74,6 +83,21 @@ def estimate_select_context(
 ) -> SelectContextEstimateResponse:
     """Coût au plus d'une recherche, sans appel au modèle."""
     return SelectContextEstimateResponse(max_cost_eur=round(_cost_ceiling(pricing_service) * _USD_TO_EUR_RATE, 6))
+
+
+@router.post("/select-context/status", response_model=ChosenFichesStatusResponse)
+async def chosen_fiches_status(
+    body: GddSearch,
+    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> ChosenFichesStatusResponse:
+    """Fiches choisies ou gardées qui ont quitté le GDD, ou perdu toutes leurs sections ; aucun modèle."""
+    try:
+        status_of = await asyncio.to_thread(read_fiche_status, body, context_builder)
+    except Exception as exc:
+        logger.exception("select-context/status en échec (request_id=%s)", request_id)
+        raise InternalServerException(message="Les fiches n'ont pas pu être vérifiées.", request_id=request_id) from exc
+    return ChosenFichesStatusResponse(missing=status_of.missing, sections_gone=status_of.sections_gone)
 
 
 @router.post("/select-context/{search_id}/cancel", status_code=status.HTTP_204_NO_CONTENT)

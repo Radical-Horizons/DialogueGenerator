@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from core.context.context_builder import ContextBuilder
-from core.llm.llm_client import DummyLLMClient
-from core.llm.tool_calling import ToolCall, ToolTurn, ToolTurnUsage
+from core.llm.llm_client import DummyLLMClient, scripted_tool_turn
+from core.llm.tool_calling import ToolTurn, ToolTurnUsage
 from services.context_organizer import _ORGANIZE_JSON_CACHE
 from services.gdd_relation_resolver import build_notion_page_id_index
 from services.gdd_system_pages import GddSystemPagesReader
@@ -62,15 +62,7 @@ class ScriptedClient(DummyLLMClient):
         self.requests.append(request)
         if isinstance(step, Exception):
             raise step
-        calls = [
-            ToolCall(f"call_{len(self.requests)}_{rank}", name, json.dumps(arguments))
-            for rank, (name, arguments) in enumerate(step)
-        ]
-        items = [{"type": "reasoning", "id": f"rs_{len(self.requests)}", "summary": []}]
-        items += [
-            {"type": "function_call", "call_id": c.call_id, "name": c.name, "arguments": c.arguments} for c in calls
-        ]
-        return ToolTurn(output_items=items, tool_calls=calls, usage=self.usage)
+        return scripted_tool_turn(len(self.requests), step, self.usage)
 
     def outputs(self) -> List[Dict[str, Any]]:
         """Résultats d'outils reçus par le modèle au dernier tour."""

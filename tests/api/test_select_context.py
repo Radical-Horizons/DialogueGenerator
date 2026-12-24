@@ -1,6 +1,7 @@
 """``POST /api/v1/context/select-context`` : vrai sélecteur sur mini-GDD, modèle joué."""
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from types import SimpleNamespace
@@ -387,3 +388,65 @@ def test_container_shares_one_system_pages_reader() -> None:
     container = app.state.container
 
     assert container.get_gdd_system_pages() is container.get_gdd_system_pages()
+
+
+# --- État des fiches choisies (story 15.6) ---
+
+
+def _found(page_id: str, include: List[str]) -> Dict[str, Any]:
+    """Fiche choisie, telle que le front la renvoie."""
+    return {
+        "id": page_id, "mode": "excerpt", "section_filters": {"include": include},
+        "justification": {"reason": "deduction", "proof": None},
+    }
+
+
+@pytest.mark.parametrize("role", ["admin", "guest"])
+def test_status_reads_the_loaded_gdd_without_model(client: TestClient, api: SimpleNamespace, role: str) -> None:
+    """Fiche partie et sections parties, par type et id ; un invité lit, aucun tour ni budget."""
+    app.dependency_overrides[get_current_user] = lambda: {"id": "1", "username": role, "role": role}
+    model = api.play([submit()])
+    gone = "90000000-0000-4000-8000-000000000009"
+    body = {"selected_elements": {"characters": {
+        "Ambre du Quai": _found(AMBRE, ["Nom", "sections.biographie"]),
+        "Le Veilleur": _found(HOMONYMS[0], ["Nom", "sections.disparue"]),
+        "Perdu": _found(gone, ["Nom"]),
+    }}, "searched": False}
+
+    response = client.post(f"{URL}/status", json=body)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"missing": {"characters": [gone]}, "sections_gone": {"characters": [HOMONYMS[0]]}}
+    assert model.requests == []
+    api.budget.check_budget.assert_not_called()
+
+
+def test_status_fails_when_the_gdd_is_not_loaded(client: TestClient, api: SimpleNamespace) -> None:
+    """GDD non chargé : une erreur, jamais « toutes les fiches sont parties »."""
+    api.builder._element_resolver = None
+
+    response = client.post(f"{URL}/status", json={"selected_elements": {"characters": {"X": _found(AMBRE, ["Nom"])}}})
+
+    assert response.status_code == 500
+
+
+def test_dummy_client_plays_the_script_file(
+    client: TestClient, api: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Fichier relu à chaque recherche ; illisible : le repli d'un modèle sans outils."""
+    script = tmp_path / "script.json"
+    monkeypatch.setenv("DUMMY_TOOL_SCRIPT", str(script))
+
+    def search() -> Dict[str, Any]:
+        api.client = DummyLLMClient(delay_seconds=0)
+        return client.post(URL, json={"user_instructions": "Une scène"}).json()
+
+    script.write_text(json.dumps([[["count", {}]], submit(element(AMBRE))]), encoding="utf-8")
+    first = search()
+    script.write_text(json.dumps([submit(element(REPUTATION))]), encoding="utf-8")
+    second = search()
+    script.write_text("[", encoding="utf-8")
+
+    assert first["trace"]["turns"] == 2 and list(first["selected_elements"]) == ["characters"]
+    assert list(second["selected_elements"]) == ["game_systems"]
+    assert search()["trace"]["fallback_reason"] == "tools_unsupported"

@@ -13,7 +13,8 @@ import type { EstimateCostRequest } from '../types/graph'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { findPlaythroughStartNode } from '../utils/scenarioPlaythroughEngine'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
-import { chosenInSelection } from '../utils/sceneSearch'
+import { chosenInSelection, pageKey } from '../utils/sceneSearch'
+import { useSceneFicheStatus } from './useSceneFicheStatus'
 import { useSceneGeneration } from './useSceneSheet'
 import { graphGenerationSettings } from '../utils/graphGenerationSettings'
 import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
@@ -26,8 +27,11 @@ const FICHE_KINDS = ['characters', 'locations', 'items', 'species', 'communities
 /** Listes de la sélection qui citent une fiche du GDD sans mode entier / extrait. */
 const OTHER_FICHE_LISTS = ['dialogues_examples', 'narrative_structures', 'chapters', 'scenes'] as const
 
-/** Fiches GDD distinctes d'une sélection, choisies par la recherche comprises ; une fois chacune. */
-export function countContextFiches(selection: ContextSelection): number {
+/**
+ * Fiches GDD distinctes d'une sélection, choisies par la recherche comprises ; une fois chacune.
+ * `missing` : ids (`pageKey`) absents du GDD, que la génération omet.
+ */
+export function countContextFiches(selection: ContextSelection, missing: ReadonlySet<string> = new Set()): number {
   const seen = new Set<string>()
   const add = (list: string, names: readonly unknown[] | undefined) => {
     for (const name of names ?? []) {
@@ -39,7 +43,7 @@ export function countContextFiches(selection: ContextSelection): number {
     add(kind, selection[`${kind}_excerpt`])
   }
   for (const list of OTHER_FICHE_LISTS) add(list, selection[list])
-  return seen.size + chosenInSelection(selection).length
+  return seen.size + chosenInSelection(selection).filter(({ id }) => !missing.has(pageKey(id))).length
 }
 
 /** Le texte et la position des répliques n'entrent pas ici : ni frappe ni glisser ne relancent. */
@@ -136,9 +140,10 @@ export interface SceneReplyEstimate {
 export function useSceneReplyEstimate({ enabled }: { enabled: boolean }): SceneReplyEstimate {
   const openingId = useOpeningNodeId()
   const generation = useSceneGeneration(openingId)
+  const { missing } = useSceneFicheStatus()
   const ficheCount = useMemo(
-    () => countContextFiches(generation.contextSelections),
-    [generation.contextSelections],
+    () => countContextFiches(generation.contextSelections, missing),
+    [generation.contextSelections, missing],
   )
   const key = useSceneRequestKey(enabled, openingId)
 

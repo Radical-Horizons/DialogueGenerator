@@ -97,7 +97,7 @@ OTHER_ROUTES = {
     "/api/v1/context/build": "panneau de contexte historique, hors scène",
     "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche ; fiches gardées comptées : tests/services/test_context_token_budget.py",
     "/api/v1/context/suggestions": "le front exclut les fiches choisies par leur nom",
-    "/api/v1/context/gdd-content-fingerprint": "« fiche modifiée depuis » : story 15.6",
+    "/api/v1/context/gdd-content-fingerprint": "« GDD modifié » d'une réplique déjà écrite : les fiches de la recherche n'y comptent pas encore (deferred-work.md)",
 }
 
 

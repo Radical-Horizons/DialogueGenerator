@@ -254,6 +254,26 @@ class ContextFieldManager:
             element_type, mode_fields, include_dialogue_type=include_dialogue_type
         )
 
+    def has_lost_sections(
+        self,
+        element_data: Dict[str, Any],
+        section_filters: Optional["SectionFilters"],
+        relation_index: Optional[Mapping[str, str]] = None,
+    ) -> bool:
+        """Vrai si un filtre garde des sections et qu'aucune n'a plus de contenu sur la fiche.
+
+        Lu avant ``exclude`` : un filtre qui s'annule lui-même n'est pas périmé, il ne laisse que ``Nom``.
+
+        Args:
+            element_data: Données GDD de la fiche.
+            section_filters: Champs gardés ou retirés ; ``None`` = aucun filtre.
+            relation_index: Index ``{uuid: Nom}`` du rendu.
+        """
+        if section_filters is None or all(path == _NAME_FIELD for path in section_filters.include):
+            return False
+        asked = [path for path in self._expand_paths(element_data, section_filters.include) if path != _NAME_FIELD]
+        return not self._rendered_fields(element_data, asked, relation_index)
+
     def _resolve_filtered_fields(
         self,
         element_type: str,
@@ -268,11 +288,7 @@ class ContextFieldManager:
         whole = list_field_paths(element_data)
         exclude = [self._real_path(element_data, path) for path in section_filters.exclude]
         include = self._expand_paths(element_data, section_filters.include)
-        # Avant ``exclude`` : un filtre qui s'annule lui-même n'est pas périmé, il ne laisse que ``Nom``.
-        asks_for_fields = any(path != _NAME_FIELD for path in section_filters.include)
-        if asks_for_fields and not self._rendered_fields(
-            element_data, [path for path in include if path != _NAME_FIELD], relation_index
-        ):
+        if self.has_lost_sections(element_data, section_filters, relation_index):
             logger.warning(
                 "Filtre de sections périmé pour %s '%s' : aucun contenu dans %s, champs du mode %s gardés.",
                 element_type,

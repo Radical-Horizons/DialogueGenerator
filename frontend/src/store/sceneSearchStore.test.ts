@@ -11,12 +11,14 @@ import { dropFiche, keepFiche } from '../utils/sceneFicheChoices'
 import { addMentionedEntry, type SceneSheet } from '../utils/sceneSheet'
 import { useAuthStore } from './authStore'
 import { useGraphStore } from './graphStore'
+import { useSceneFicheStatusStore } from './sceneFicheStatusStore'
 import { useSceneSearchStore } from './sceneSearchStore'
 
 vi.mock('../api/context', () => ({
   selectContext: vi.fn(),
   estimateSelectContext: vi.fn(),
   cancelSelectContext: vi.fn(),
+  chosenFichesStatus: vi.fn(),
 }))
 
 vi.mock('../api/costs', () => ({ getBudget: vi.fn() }))
@@ -182,6 +184,25 @@ describe('sceneSearchStore (story 15.4)', () => {
     await running
     expect(kept()).toBeNull()
     expect(state().failures).toEqual({})
+  })
+
+  it('relance : une gardée introuvable n’est plus imposée et quitte les gardées ; les autres restent', async () => {
+    vi.mocked(contextAPI.selectContext).mockResolvedValueOnce(response())
+    await state().start()
+    const keptAlone = { species: { Moribandons: element(), Autre: element({ id: 'autre' }) } }
+    useGraphStore.getState().updateScene((sheet) => ({ ...sheet, gddKept: keptAlone, gddFull: ['mori'] }))
+    vi.mocked(contextAPI.chosenFichesStatus).mockResolvedValue({ missing: { species: ['mori'] }, sections_gone: {} })
+    await useSceneFicheStatusStore.getState().check()
+
+    vi.mocked(contextAPI.selectContext).mockResolvedValueOnce(response({ selected_elements: {} }))
+    await state().start()
+    const request = vi.mocked(contextAPI.selectContext).mock.lastCall![0]
+    expect(request.hints.species).toEqual(['autre'])
+    expect(request).not.toHaveProperty('exclude')
+    const scene = useGraphStore.getState().scene as SceneSheet
+    expect(scene.gddKept).toEqual({ species: { Autre: element({ id: 'autre' }) } })
+    expect(scene).not.toHaveProperty('gddFull')
+    expect(scene).not.toHaveProperty('gddDropped')
   })
 
   it('autre scène ouverte à l’arrivée : elle reste intacte, la pose attend le retour', async () => {

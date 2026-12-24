@@ -3,9 +3,11 @@
  * board, avec ses tokens comptés par le serveur. Les fiches liées se retirent, passent en
  * extrait ou en complet, et s'ajoutent (« + Ajouter une fiche @ ») ; PNJ, PJ et lieu restent
  * en verrou, un figurant n'a pas d'action. Les fiches choisies par la recherche ou gardées suivent
- * celles de l'auteur, avec leur raison et ses gestes (`contextFicheRows`), puis les fiches écartées.
+ * celles de l'auteur, avec leur raison et ses gestes (`contextFicheRows`), puis celles que le GDD n'a
+ * plus et les fiches écartées.
  */
 import { Fragment, useId, useMemo, useState } from 'react'
+import { useSceneFicheStatus } from '../../../hooks/useSceneFicheStatus'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../../store/sceneCatalogStore'
@@ -20,9 +22,8 @@ import {
 } from '../../../theme/redesignTokens'
 import type { ContextSelection } from '../../../types/api'
 import type { PromptPreviewItem, PromptPreviewSection } from '../../../types/graph'
-import { entityInitials } from '../../../utils/entityInitials'
-import { dropFiche, keepFiche, unkeepFiche } from '../../../utils/sceneFicheChoices'
-import { sceneGddSearch } from '../../../utils/sceneSearch'
+import { dropFiche, keepFiche, lostFiches, unkeepFiche } from '../../../utils/sceneFicheChoices'
+import { pageKey, sceneGddSearch } from '../../../utils/sceneSearch'
 import {
   addMentionedEntry,
   CATEGORIES_WITH_MODE,
@@ -34,13 +35,17 @@ import {
 } from '../../../utils/sceneSheet'
 import { ChosenFicheReason } from './ChosenFicheReason'
 import { DroppedFiches } from './DroppedFiches'
+import { LostFicheRow } from './LostFicheRow'
 import { ficheRow, type FicheRow } from './contextFicheRows'
+import { FicheInitials } from './FicheInitials'
 import {
   CATEGORY_TAGS,
   SECTION_RAMP,
   descStyle,
   drawerLinkStyle,
   formatTokens,
+  itemNoteStyle,
+  itemRowStyle,
   monoCaps,
   sectionStyle,
 } from './contextDrawerStyles'
@@ -140,36 +145,10 @@ function ItemRow({
   return (
     <li
       data-testid="context-drawer-item"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) auto 52px',
-        columnGap: 9,
-        alignItems: 'center',
-        minHeight: 25,
-        paddingLeft: 17,
-      }}
+      style={itemRowStyle}
     >
       <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-        {avatar && (
-          <span
-            aria-hidden="true"
-            style={{
-              width: 18,
-              height: 18,
-              flex: 'none',
-              borderRadius: redesignRadius.chip,
-              background: redesignSurface.nodeHeader,
-              color: redesignText.body,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontFamily: redesignFont.mono,
-              fontSize: '10px',
-            }}
-          >
-            {entityInitials(item.name)}
-          </span>
-        )}
+        {avatar && <FicheInitials name={item.name} />}
         <span
           style={{
             fontSize: '13px',
@@ -219,6 +198,7 @@ function ItemRow({
         )}
       </span>
       <span style={{ ...monoCaps(10.5, '0'), textAlign: 'right' }}>{formatTokens(item.tokens)}</span>
+      {row?.sectionsGone && <p style={itemNoteStyle}>Les sections choisies n’existent plus : extrait habituel envoyé.</p>}
       {row?.reason && row.element && (
         <ChosenFicheReason element={row.element} label={row.reason} onExcerpt={row.onExcerpt}>
           {row.choiceId &&
@@ -387,14 +367,18 @@ export function SceneContextSections({
   )
   const searched = sceneGddSearch(sheet) !== null
   const joined = selections.gdd_search !== undefined
+  const { missing, sectionsGone } = useSceneFicheStatus()
+  const lost = lostFiches(sheet, missing)
+  const lostIds = new Set(lost.map(({ element }) => pageKey(element.id)))
 
   return (
     <>
       {sections.map((section, index) => {
         const linked = section.key === 'linked'
         const rows = section.items
-          .map((item) => ({ item, row: linked ? ficheRow(item, sheet, selections) : null }))
-          .filter(({ row }) => !linked || row !== null)
+          .map((item) => ({ item, row: linked ? ficheRow(item, sheet, selections, sectionsGone) : null }))
+          // Un aperçu d'avant la perte montre encore la fiche.
+          .filter(({ item, row }) => !linked || (row !== null && !(item.chosen && lostIds.has(pageKey(item.fiche_id ?? '')))))
         const chosen = linked ? rows.filter(({ item }) => item.chosen) : []
         const description =
           linked && rows.length === 0
@@ -427,7 +411,7 @@ export function SceneContextSections({
               </span>
             </div>
             {description && <p style={descStyle}>{description}</p>}
-            {rows.length > 0 && (
+            {(rows.length > 0 || (linked && lost.length > 0)) && (
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {rows.map(({ item, row }, itemIndex) => (
                   <Fragment key={`${item.category ?? ''}:${item.fiche_id ?? item.name}:${itemIndex}`}>
@@ -445,6 +429,7 @@ export function SceneContextSections({
                     />
                   </Fragment>
                 ))}
+                {linked && lost.map((fiche) => <LostFicheRow key={fiche.element.id} fiche={fiche} readOnly={readOnly} />)}
               </ul>
             )}
             {linked && !readOnly && <AddFiche sheet={sheet} />}

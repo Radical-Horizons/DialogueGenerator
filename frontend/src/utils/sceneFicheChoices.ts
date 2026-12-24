@@ -168,6 +168,24 @@ export function dropFiche(sheet: SceneSheet, id: string): SceneSheet {
   return withField(setFullFiche(next, id, false), 'gddDropped', dropped)
 }
 
+/** « retirer » une fiche que le GDD n'a plus : rien à écarter, la recherche ne la trouvera pas. */
+export function removeLostFiche(sheet: SceneSheet, id: string): SceneSheet {
+  const next = withSearchElements(sheet, (elements) => without(elements, id))
+  return setFullFiche(withField(next, 'gddKept', without(sceneKeptFiches(sheet), id)), id, false)
+}
+
+/**
+ * Fiches jointes que le GDD n'a plus (`missing` : ids en `pageKey`). Une fiche imposée ou tenue par
+ * l'auteur suit ses propres règles : sa perte ne se signale pas ici.
+ */
+export function lostFiches(sheet: SceneSheet, missing: ReadonlySet<string>): FicheEntry[] {
+  if (missing.size === 0) return []
+  const held = heldByAuthor(sheet)
+  return listFiches(joinedFiches(sheet)).filter(
+    (fiche) => missing.has(pageKey(fiche.element.id)) && !isImposed(fiche.element) && !held(fiche),
+  )
+}
+
 /** Une fiche remise est gardée, avec les sections qu'elle avait. */
 export function restoreFiche(sheet: SceneSheet, id: string): SceneSheet {
   const dropped = sceneDroppedFiches(sheet)
@@ -269,8 +287,15 @@ function releasedAsBefore(sheet: SceneSheet, previous: Elements, found: Elements
   return elements
 }
 
-/** Pose un résultat : les gardées ne bougent pas, les écartées n'entrent pas, le bilan compare. */
-export function withNewSearch(sheet: SceneSheet, search: SceneGddSearch): SceneSheet {
+/**
+ * Pose un résultat : les gardées ne bougent pas, les écartées n'entrent pas, le bilan compare.
+ * `lostIds` : gardées introuvables au lancement, que la recherche n'a pas imposées ; elles partent.
+ */
+export function withNewSearch(current: SceneSheet, search: SceneGddSearch, lostIds: readonly string[] = []): SceneSheet {
+  const sheet = lostIds.reduce(
+    (next, id) => (findById(sceneKeptFiches(next), id) ? removeLostFiche(next, id) : next),
+    current,
+  )
   const previous = sceneGddSearch(sheet)
   const settled = new Set([...idsOf(sceneKeptFiches(sheet)), ...idsOf(sceneDroppedFiches(sheet))])
   const found = previous ? releasedAsBefore(sheet, previous.elements, search.elements) : search.elements

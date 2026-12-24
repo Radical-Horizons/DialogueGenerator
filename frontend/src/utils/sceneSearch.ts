@@ -151,9 +151,10 @@ export function chosenReason(
 ): string {
   const { label, feminine } = TYPE_NOUNS[type] ?? { label: 'Fiche', feminine: true }
   const e = feminine ? 'e' : ''
+  const brief: unknown = search.start?.brief
   switch (element.justification.reason) {
     case 'mentioned_explicitly':
-      return `${label} · Cité${e} dans ${search.start?.brief.trim() ? 'le brief' : 'les premières répliques'}`
+      return `${label} · Cité${e} dans ${typeof brief === 'string' && brief.trim() ? 'le brief' : 'les premières répliques'}`
     case 'related_to_selection':
       return `${label} · Lié${e} à ${relatedName(search.elements, element) ?? 'une autre fiche de la scène'}`
     case 'system_rule':

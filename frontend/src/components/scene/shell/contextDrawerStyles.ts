@@ -95,6 +95,25 @@ export const descStyle: CSSProperties = {
   color: redesignText.secondary,
 }
 
+/** Ligne d'une fiche ou d'une étape : nom, mode et gestes, tokens. */
+export const itemRowStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) auto 52px',
+  columnGap: 9,
+  alignItems: 'center',
+  minHeight: 25,
+  paddingLeft: 17,
+}
+
+/** Phrase sous une ligne, alignée sur le nom. */
+export const itemNoteStyle: CSSProperties = {
+  gridColumn: '1 / -1',
+  margin: '-2px 0 5px 25px',
+  fontSize: '12px',
+  lineHeight: 1.45,
+  color: redesignText.secondary,
+}
+
 /** « 12 500 » : espace fine des milliers, chiffres en mono chez l'appelant. */
 export function formatTokens(value: number): string {
   return Math.round(value).toLocaleString('fr-FR')

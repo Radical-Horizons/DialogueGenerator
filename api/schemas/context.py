@@ -488,3 +488,19 @@ class SelectContextEstimateResponse(BaseModel):
     """
 
     max_cost_eur: float = Field(..., ge=0, description="Coût au plus, en euros")
+
+
+class ChosenFichesStatusResponse(BaseModel):
+    """Fiches choisies ou gardées que le GDD ne sert plus telles quelles, par type puis id.
+
+    Une fiche imposée au lancement n'y figure jamais.
+
+    Attributes:
+        missing: Fiches qui ont quitté le GDD : elles ne sont plus envoyées.
+        sections_gone: Fiches dont plus aucune section choisie n'existe : extrait habituel envoyé.
+    """
+
+    missing: Dict[str, List[str]] = Field(default_factory=dict, description="Ids absents du GDD, par type")
+    sections_gone: Dict[str, List[str]] = Field(
+        default_factory=dict, description="Ids sans plus aucune section choisie, par type"
+    )

@@ -2,21 +2,24 @@
  * « Ce que le modèle saura » (board `Fiche`) : fiches envoyées, brief, ton, profil.
  * Lu dans la même construction que l'envoi.
  */
+import { useSceneFicheStatus } from '../../hooks/useSceneFicheStatus'
 import { useSceneGeneration } from '../../hooks/useSceneSheet'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { sceneProfileProblem, useSceneProfileStore } from '../../store/sceneProfileStore'
-import { chosenInSelection } from '../../utils/sceneSearch'
+import { chosenInSelection, pageKey } from '../../utils/sceneSearch'
 import { speakerKey, type MentionCategory, type SceneGeneration } from '../../utils/sceneSheet'
 import { redesignHairline, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import { monoLabel, rowStyle } from './sceneStyles'
 
 /**
  * Noms des fiches parties au modèle, sans répétition. Un nom libre n'est pas une fiche ;
- * sans catalogue chargé pour sa catégorie, rien ne permet de le dire.
+ * sans catalogue chargé pour sa catégorie, rien ne permet de le dire. Une fiche choisie que le GDD
+ * n'a plus ne part pas.
  */
 function sentEntryNames(
   selections: SceneGeneration['contextSelections'],
   catalogs: ReturnType<typeof mentionCatalogs>,
+  missing: ReadonlySet<string>,
 ): string[] {
   const names = new Map<string, string>()
   for (const [list, value] of Object.entries(selections)) {
@@ -28,7 +31,8 @@ function sentEntryNames(
       if ((!known || known.has(key)) && !names.has(key)) names.set(key, name)
     }
   }
-  return [...names.values(), ...chosenInSelection(selections).map((fiche) => chosenName(fiche, catalogs))]
+  const chosen = chosenInSelection(selections).filter(({ id }) => !missing.has(pageKey(id)))
+  return [...names.values(), ...chosen.map((fiche) => chosenName(fiche, catalogs))]
 }
 
 /** Un homonyme est désigné par son id Notion : son nom se lit au catalogue. */
@@ -48,7 +52,8 @@ export function SceneContextLine() {
     state.voices.find((item) => item.id === generation.authorProfileId),
   )
   const catalog = useSceneCatalogStore()
-  const names = sentEntryNames(generation.contextSelections, mentionCatalogs(catalog))
+  const { missing } = useSceneFicheStatus()
+  const names = sentEntryNames(generation.contextSelections, mentionCatalogs(catalog), missing)
 
   const extras: string[] = []
   if (generation.brief) extras.push('brief')

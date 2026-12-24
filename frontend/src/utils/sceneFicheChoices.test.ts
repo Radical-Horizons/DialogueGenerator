@@ -12,6 +12,8 @@ import {
   joinedReason,
   keepFiche,
   listFiches,
+  lostFiches,
+  removeLostFiche,
   restoreFiche,
   sceneDroppedFiches,
   sceneKeptFiches,
@@ -297,4 +299,35 @@ it('champs illisibles dans la fiche : ignorés', () => {
   expect(sceneDroppedFiches(broken)).toEqual({})
   expect(isFullFiche(broken, 'a')).toBe(false)
   expect(cleanFicheChoices(broken)).not.toHaveProperty('gddKept')
+})
+
+describe('fiches introuvables (story 15.6)', () => {
+  const missing = new Set(['mori', 'grish', 'repu'])
+
+  it('choisies et gardées ; ni l’imposée, ni celle que l’auteur tient', () => {
+    const sheet = keepFiche(SEARCHED, 'repu')
+    expect(lostFiches(sheet, missing).map(({ name }) => name)).toEqual(['Réputation', 'Moribandons'])
+    const linked = addMentionedEntry(sheet, 'species', 'Moribandons', 'mori')
+    expect(lostFiches(linked, missing).map(({ name }) => name)).toEqual(['Réputation'])
+    expect(lostFiches(sheet, new Set())).toEqual([])
+  })
+
+  it('retirer : hors de la recherche et des gardées, COMPLET oublié, jamais écartée', () => {
+    const sheet = setFullFiche(keepFiche(SEARCHED, 'mori'), 'mori', true)
+    const removed = removeLostFiche(sheet, 'mori')
+    expect(names(joinedFiches(removed))).toEqual(['Grish', 'Artisans', 'Réputation'])
+    expect(removed).not.toHaveProperty('gddKept')
+    expect(removed).not.toHaveProperty('gddFull')
+    expect(removed).not.toHaveProperty('gddDropped')
+  })
+
+  it('relance : la gardée introuvable part des gardées ; revenue dans le GDD, elle reste choisie', () => {
+    const sheet = keepFiche(SEARCHED, 'mori')
+    const gone = withNewSearch(sheet, search({ communities: { Artisans: element('arti') } }), ['mori'])
+    expect(names(joinedFiches(gone))).toEqual(['Artisans'])
+    expect(gone).not.toHaveProperty('gddKept')
+    const back = withNewSearch(sheet, search({ species: { Moribandons: MORI } }), ['mori'])
+    expect(back).not.toHaveProperty('gddKept')
+    expect(names(joinedFiches(back))).toEqual(['Moribandons'])
+  })
 })

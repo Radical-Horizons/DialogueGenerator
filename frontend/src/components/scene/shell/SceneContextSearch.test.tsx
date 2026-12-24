@@ -1,19 +1,22 @@
 /**
  * Recherche dans le GDD du tiroir Contexte (stories 15.4 et 15.5) : états du board `Contexte`,
- * lignes des fiches sous une recherche, choix de l'auteur (COMPLET, garder, écarter).
+ * lignes des fiches sous une recherche, choix de l'auteur (COMPLET, garder, écarter) ; recherche à
+ * refaire, fiches introuvables et sections disparues (story 15.6).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { createRef } from 'react'
 import * as contextAPI from '../../../api/context'
 import { previewPrompt } from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
 import type { PromptPreviewResponse } from '../../../types/graph'
 import type { SceneGddSearch, SelectedElement } from '../../../types/sceneSearch'
-import type { SceneSheet } from '../../../utils/sceneSheet'
+import { addMentionedEntry, type SceneSheet } from '../../../utils/sceneSheet'
+import { SCENE_ESTIMATE_DEBOUNCE_MS } from '../../../hooks/useSceneReplyEstimate'
 import { SceneContextDrawer } from './SceneContextDrawer'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn(), previewPrompt: vi.fn() }))
@@ -23,6 +26,7 @@ vi.mock('../../../api/context', () => ({
   selectContext: vi.fn(),
   estimateSelectContext: vi.fn(),
   cancelSelectContext: vi.fn(),
+  chosenFichesStatus: vi.fn(),
 }))
 
 const element = (patch: Partial<SelectedElement>): SelectedElement => ({
@@ -64,7 +68,13 @@ const SEARCH: SceneGddSearch = {
   },
   searchedAt: new Date().toISOString(),
   costEur: 0.012,
-  start: { npcs: [], pc: null, place: null, tones: [], brief: 'x' },
+  start: {
+    npcs: [{ name: 'Grish', entryId: 'grish' }],
+    pc: { name: 'Uresaïr', entryId: 'uresair' },
+    place: null,
+    tones: [],
+    brief: 'Grish propose de réparer.',
+  },
 }
 
 const SHEET: SceneSheet = {
@@ -129,6 +139,8 @@ describe('SceneContextSearch (story 15.4)', () => {
     vi.clearAllMocks()
     vi.mocked(contextAPI.estimateSelectContext).mockResolvedValue({ max_cost_eur: 0.0381 })
     vi.mocked(contextAPI.cancelSelectContext).mockResolvedValue(undefined)
+    vi.mocked(contextAPI.chosenFichesStatus).mockResolvedValue({ missing: {}, sections_gone: {} })
+    useSceneFicheStatusStore.setState({ statuses: {} })
     vi.mocked(contextAPI.getSuggestions).mockResolvedValue({ suggestions: [] })
     vi.mocked(previewPrompt).mockResolvedValue(PREVIEW)
     useSceneSearchStore.setState({ runs: {}, failures: {}, received: {}, maxCostEur: null })
@@ -214,7 +226,11 @@ describe('SceneContextSearch (story 15.4)', () => {
     setScene({
       ...SHEET,
       place: { name: 'Port-Gris', entryId: 'port' },
-      gddSearch: { ...SEARCH, elements: { ...SEARCH.elements, locations: { 'Côte des Brisants': region } } },
+      gddSearch: {
+        ...SEARCH,
+        elements: { ...SEARCH.elements, locations: { 'Côte des Brisants': region } },
+        start: { ...SEARCH.start, place: { name: 'Port-Gris', entryId: 'port' } },
+      },
     })
     renderDrawer()
     const row = within(await rowOf('Côte des Brisants'))
@@ -547,6 +563,167 @@ describe('SceneContextSearch (story 15.4)', () => {
 
       useGraphStore.getState().updateScene((sheet) => ({ ...sheet, gddKept: undefined }))
       expect(scene()).toEqual(settled)
+    })
+  })
+
+  describe('recherche à refaire (story 15.6)', () => {
+    const scene = () => useGraphStore.getState().scene as SceneSheet
+    const notice = () => within(section()).queryByRole('group', { name: 'Recherche à refaire' })
+    const gone = (missing: Record<string, string[]>, sections_gone: Record<string, string[]> = {}) =>
+      vi.mocked(contextAPI.chosenFichesStatus).mockResolvedValue({ missing, sections_gone })
+    const lostRow = () => screen.findByTestId('context-lost-fiche')
+
+    it('raisons du board à la place du bilan ; remettre la valeur d’origine rend le résultat', async () => {
+      setScene({
+        ...SHEET,
+        brief: 'Grish refuse.',
+        place: { name: 'Nécropole', entryId: 'n' },
+        gddSearch: { ...SEARCH, changes: { added: ['Moribandons'], removed: [] } },
+      })
+      renderDrawer()
+      expect(notice()).toHaveTextContent('▲ RECHERCHE À REFAIREBRIEFmodifiéLIEUNécropole, aucun à la recherche')
+      expect(section()).toHaveTextContent('Les fiches choisies restent envoyées jusqu’à la prochaine recherche.')
+      expect(section()).not.toHaveTextContent('AJOUTÉE')
+      expect(within(section()).getByRole('button', { name: 'Refaire la recherche' })).toBeEnabled()
+      expect(contextAPI.selectContext).not.toHaveBeenCalled()
+
+      act(() => useGraphStore.getState().updateScene((sheet) => ({ ...sheet, brief: SHEET.brief, place: null })))
+      expect(notice()).toBeNull()
+      expect(section()).toHaveTextContent('AJOUTÉEMoribandons')
+    })
+
+    it('garder, écarter, COMPLET, lier une fiche, changer le titre : aucune mention', async () => {
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      await rowOf('Moribandons')
+      fireEvent.click(screen.getByRole('button', { name: 'Garder Moribandons' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Moribandons : passer en complet' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Écarter Flag_grish' }))
+      act(() => {
+        useGraphStore.getState().updateScene((sheet) => addMentionedEntry(sheet, 'items', 'Marteau', 'm'))
+        useGraphStore.getState().setDocumentTitle('Autre titre')
+      })
+      expect(scene().linkedEntries.map(({ name }) => name)).toEqual(['Ama', 'Marteau'])
+      expect(useGraphStore.getState().document?.title).toBe('Autre titre')
+      expect(notice()).toBeNull()
+    })
+
+    it('relance en échec : la mention et ses raisons restent au-dessus de l’échec', () => {
+      useSceneSearchStore.setState({ failures: { 'forgeron.json': { kind: 'failed', message: 'Cause.', retry: true } } })
+      setScene({ ...SHEET, brief: 'Autre.', gddSearch: SEARCH })
+      renderDrawer()
+      expect(notice()).toHaveTextContent('BRIEFmodifié')
+      const failure = within(section()).getByText(/Cause\./)
+      expect((notice() as HTMLElement).compareDocumentPosition(failure)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('départ sans brief lisible : le tiroir s’affiche, sans mention', async () => {
+      setScene({ ...SHEET, gddSearch: { ...SEARCH, start: { ...SEARCH.start, brief: undefined as never } } })
+      renderDrawer()
+      expect(within(await rowOf('Moribandons')).getByText('Espèce · Citée dans les premières répliques')).toBeInTheDocument()
+      expect(notice()).toBeNull()
+    })
+
+    it('fiche perdue tiroir ouvert : aperçu rechargé une fois, l’ancien gardé ; rien si le contrôle ne trouve rien', async () => {
+      const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, SCENE_ESTIMATE_DEBOUNCE_MS + 200)))
+      const check = () => act(() => useSceneFicheStatusStore.getState().check())
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      await rowOf('Moribandons')
+      expect(previewPrompt).toHaveBeenCalledTimes(1)
+
+      await check()
+      await settle()
+      expect(previewPrompt).toHaveBeenCalledTimes(1)
+
+      gone({ species: ['mori'] })
+      await check()
+      expect(screen.getByText('Flag_grish')).toBeInTheDocument()
+      await settle()
+      expect(previewPrompt).toHaveBeenCalledTimes(2)
+
+      await check()
+      await settle()
+      expect(previewPrompt).toHaveBeenCalledTimes(2)
+    })
+
+    it('fiche choisie disparue : nommée, INTROUVABLE en dernier, hors des comptes ; « retirer » lève la mention', async () => {
+      gone({ species: ['mori'] })
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      const row = await lostRow()
+      expect(row).toHaveTextContent(
+        'MoribandonsINTROUVABLEretirer—Cette fiche n’existe plus dans le GDD : elle n’est pas envoyée.',
+      )
+      expect(notice()).toHaveTextContent('INTROUVABLEMoribandons')
+      expect(await screen.findByText('FICHES LIÉES · 3')).toBeInTheDocument()
+      expect(screen.getByText('CHOISIES PAR LA RECHERCHE · 1')).toBeInTheDocument()
+      expect(row.parentElement?.lastElementChild).toBe(row)
+
+      fireEvent.click(within(row).getByRole('button', { name: 'Retirer Moribandons' }))
+      expect(notice()).toBeNull()
+      expect(screen.queryByTestId('context-lost-fiche')).toBeNull()
+      expect(scene().gddSearch).not.toHaveProperty('elements.species')
+      expect(scene()).not.toHaveProperty('gddDropped')
+    })
+
+    it('fiche gardée disparue sans recherche : ligne seule, aucune mention', async () => {
+      gone({ species: ['mori'] })
+      setScene({ ...SHEET, gddKept: { species: { Moribandons: SEARCH.elements.species.Moribandons } } })
+      renderDrawer()
+      fireEvent.click(within(await lostRow()).getByRole('button', { name: 'Retirer Moribandons' }))
+      expect(notice()).toBeNull()
+      expect(scene()).not.toHaveProperty('gddKept')
+    })
+
+    it.each(['invité', 'lecteur'])('%s : la ligne sans geste ni mention', async (who) => {
+      gone({ species: ['mori'] })
+      setScene({ ...SHEET, brief: 'Autre.', gddSearch: SEARCH })
+      if (who === 'lecteur') useGraphStore.setState({ canEditDocument: false })
+      else useAuthStore.setState({ user: { id: 'g', username: 'g', role: 'guest', is_active: true } as never })
+      renderDrawer()
+      expect(within(await lostRow()).queryByRole('button')).toBeNull()
+      expect(screen.queryByText(/RECHERCHE À REFAIRE/)).toBeNull()
+    })
+
+    it('contrôle en échec : aucune fausse alerte', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      vi.mocked(contextAPI.chosenFichesStatus).mockRejectedValue(new Error('500'))
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      await rowOf('Moribandons')
+      await waitFor(() => expect(warn).toHaveBeenCalled())
+      expect(screen.queryByTestId('context-lost-fiche')).toBeNull()
+      expect(notice()).toBeNull()
+      warn.mockRestore()
+    })
+
+    it('sections disparues : EXTRAIT, dit sur la ligne, sans mention ; COMPLET l’emporte', async () => {
+      gone({}, { species: ['mori'] })
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      const note = 'Les sections choisies n’existent plus : extrait habituel envoyé.'
+      expect(await screen.findByText(note)).toBeInTheDocument()
+      const row = await rowOf('Moribandons')
+      const mode = within(row).getByRole('button', { name: 'Moribandons : passer en complet' })
+      expect(mode).toHaveTextContent('EXTRAIT')
+      fireEvent.click(within(row).getByRole('button', { name: 'Espèce · Citée dans le brief' }))
+      expect(within(row).getByTestId('context-search-reason-panel')).toHaveTextContent('SECTIONS ENVOYÉESExtrait habituel')
+      expect(notice()).toBeNull()
+
+      fireEvent.click(mode)
+      expect(screen.queryByText(note)).toBeNull()
+      expect(within(await rowOf('Moribandons')).getByRole('button', { name: /revenir à l’extrait/ })).toHaveTextContent('COMPLET')
+    })
+
+    it('pendant la relance : l’avancement à la place de la mention', async () => {
+      vi.mocked(contextAPI.selectContext).mockReturnValue(new Promise(() => undefined))
+      setScene({ ...SHEET, brief: 'Autre.', gddSearch: SEARCH })
+      renderDrawer()
+      expect(notice()).not.toBeNull()
+      fireEvent.click(within(section()).getByRole('button', { name: 'Refaire la recherche' }))
+      expect(await within(section()).findByText('Recherche en cours…')).toBeInTheDocument()
+      expect(notice()).toBeNull()
     })
   })
 

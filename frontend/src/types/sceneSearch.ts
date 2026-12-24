@@ -82,7 +82,15 @@ export interface SelectContextResponse {
   cost_eur: number
 }
 
-/** Ce que la scène disait au lancement ; la péremption (15.6) s'y comparera. */
+/** Fiches choisies ou gardées que le GDD chargé ne rend plus comme au jour du choix ; type → ids. */
+export interface ChosenFichesStatusResponse {
+  /** Absentes du GDD : la génération les omet. */
+  missing: Record<string, string[]>
+  /** Aucune des sections choisies n'existe plus : l'extrait habituel part à la place. */
+  sections_gone: Record<string, string[]>
+}
+
+/** Ce que la scène disait au lancement ; `sceneSearchFreshness` y compare la fiche du moment. */
 export interface SceneSearchStart {
   npcs: SceneRef[]
   pc: SceneRef | null

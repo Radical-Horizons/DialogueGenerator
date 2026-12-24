@@ -26,6 +26,7 @@ vi.mock('../../../api/context', () => ({
   selectContext: vi.fn(),
   estimateSelectContext: vi.fn().mockResolvedValue({ max_cost_eur: 0.039 }),
   cancelSelectContext: vi.fn().mockResolvedValue(undefined),
+  chosenFichesStatus: vi.fn().mockResolvedValue({ missing: {}, sections_gone: {} }),
   listRules: vi.fn().mockResolvedValue({ rules: [] }),
 }))
 vi.mock('../../../api/llmUsage', () => ({
