@@ -9,8 +9,7 @@ Ce guide explique comment diagnostiquer et résoudre les problèmes de rafraîch
 1. **Cache Vite obsolète** : Le cache de pré-transformation dans `node_modules/.vite` peut être obsolète
 2. **HMR (Hot Module Replacement) défaillant** : Le WebSocket pour le rafraîchissement automatique ne fonctionne pas
 3. **Watch de fichiers Windows** : Problèmes connus avec le watch de fichiers sur Windows
-4. **Cache HTTP du backend** : Le backend peut envoyer des headers de cache agressifs
-5. **Cache du navigateur** : Le navigateur peut mettre en cache les assets
+4. **Cache du navigateur** : Le navigateur peut mettre en cache les assets
 
 ## Solutions rapides
 
