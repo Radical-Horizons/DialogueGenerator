@@ -24,6 +24,7 @@
       {"path": "sections.voix_et_pre_sence_physique", "label": "Présence physique", "truncate": 600},
       {"path": "sections.apparence_et_voix", "label": "Apparence", "truncate": 600},
       {"path": "sections.registre_de_langage_du_personnage", "label": "Style de dialogue", "truncate": 700, "truncate_excerpt": 500, "condition_flag": "include_dialogue_type", "is_excerpt": true},
+      {"path": "sections.registre_de_langage", "label": "Style de dialogue", "truncate": 700, "truncate_excerpt": 500, "condition_flag": "include_dialogue_type", "is_excerpt": true},
       {"path": "sections.expressions_courantes", "label": "Expressions courantes", "truncate": 500, "truncate_excerpt": 300, "condition_flag": "include_dialogue_type", "is_excerpt": true}
     ]
   },
