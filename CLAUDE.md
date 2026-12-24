@@ -46,7 +46,7 @@ premier fichier. Voir `.claude/rules/claude_harness_authoring.md`.
 | GDD sur disque, loaders, shards, cache, fingerprints | `.claude/rules/gdd_paths.md` |
 | `context_field_detector`, `context_organizer`, `ContextFieldSelector` | `.claude/rules/field_classification.md` |
 | `services/notion_api_client.py`, `notion_import_service.py` | `.claude/rules/notion_gdd_content_fetch.md` |
-| `services/gdd_notion_sync*.py`, `data/gdd_notion_sync/settings.json` | `.claude/rules/gdd_notion_sync_builder.md` |
+| `services/gdd_notion_*.py`, `data/gdd_notion_sync/settings.json` | `.claude/rules/gdd_notion_sync_builder.md` |
 | `services/game_systems_*.py`, `mechanics_systems.py`, systems frontend | `.claude/rules/game_systems_integration.md` |
 | `tests/**/*.py` | `.claude/rules/tests.md` + `.claude/rules/tests_patterns.md` |
 | `tests/**/*integration*.py`, `test_*_real*.py` | `.claude/rules/tests_integration.md` |

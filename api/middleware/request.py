@@ -1,4 +1,4 @@
-"""Middleware pour l'API FastAPI."""
+"""Middlewares traversés par chaque requête : identifiant, base prête, journal HTTP."""
 import os
 import uuid
 import time
@@ -7,10 +7,7 @@ from typing import Callable
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.types import ASGIApp
 from services.repositories.sqlite.state import get_database_status
-
-logger = logging.getLogger(__name__)
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
@@ -83,8 +80,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         Returns:
             La réponse HTTP.
         """
-        from api.middleware.logging_context import add_logging_context_to_record
-        
         request_id = getattr(request.state, "request_id", "unknown")
         start_time = time.time()
         path = request.url.path
@@ -185,78 +180,3 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                 exc_info=True
             )
             raise
-
-
-class CORSMiddleware:
-    """Middleware CORS personnalisé (alternative à celui de FastAPI si besoin de plus de contrôle)."""
-    
-    def __init__(
-        self,
-        app: ASGIApp,
-        allow_origins: list[str] = None,
-        allow_credentials: bool = True,
-        allow_methods: list[str] = None,
-        allow_headers: list[str] = None
-    ):
-        """Initialise le middleware CORS.
-        
-        Args:
-            app: L'application ASGI.
-            allow_origins: Liste des origines autorisées (None = toutes).
-            allow_credentials: Autoriser les credentials.
-            allow_methods: Méthodes HTTP autorisées (None = toutes).
-            allow_headers: Headers autorisés (None = tous).
-        """
-        self.app = app
-        self.allow_origins = allow_origins or ["*"]
-        self.allow_credentials = allow_credentials
-        self.allow_methods = allow_methods or ["*"]
-        self.allow_headers = allow_headers or ["*"]
-    
-    async def __call__(self, scope, receive, send):
-        """Gère les requêtes CORS.
-        
-        Args:
-            scope: Scope ASGI.
-            receive: Fonction receive ASGI.
-            send: Fonction send ASGI.
-        """
-        if scope["type"] == "http":
-            request = Request(scope, receive)
-            
-            # Gérer les requêtes OPTIONS (preflight)
-            if request.method == "OPTIONS":
-                response = Response()
-                self._add_cors_headers(response, request)
-                await response(scope, receive, send)
-                return
-        
-        await self.app(scope, receive, send)
-    
-    def _add_cors_headers(self, response: Response, request: Request):
-        """Ajoute les headers CORS à la réponse.
-        
-        Args:
-            response: La réponse HTTP.
-            request: La requête HTTP.
-        """
-        origin = request.headers.get("origin")
-        
-        if "*" in self.allow_origins or (origin and origin in self.allow_origins):
-            response.headers["Access-Control-Allow-Origin"] = origin or "*"
-        
-        if self.allow_credentials:
-            response.headers["Access-Control-Allow-Credentials"] = "true"
-        
-        if "*" in self.allow_methods:
-            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS, PATCH"
-        else:
-            response.headers["Access-Control-Allow-Methods"] = ", ".join(self.allow_methods)
-        
-        if "*" in self.allow_headers:
-            response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Request-ID"
-        else:
-            response.headers["Access-Control-Allow-Headers"] = ", ".join(self.allow_headers)
-        
-        response.headers["Access-Control-Max-Age"] = "3600"
-

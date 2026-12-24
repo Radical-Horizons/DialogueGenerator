@@ -84,3 +84,28 @@ def test_simultaneous_first_access_creates_one_instance(monkeypatch: pytest.Monk
 
     assert len(created) == 1
     assert all(service is created[0] for service in services)
+
+
+def test_failed_context_reload_after_a_gdd_sync_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le crochet de synchro laisse voir l'échec du rechargement, et relie quand même l'index."""
+
+    class BrokenBuilder:
+        """Contexte dont le rechargement échoue."""
+
+        def load_gdd_files(self) -> None:
+            """Lecture impossible."""
+            raise OSError("fiche illisible")
+
+    container = ServiceContainer()
+    container._context_builder = BrokenBuilder()  # type: ignore[assignment]
+    linked: list[bool] = []
+    monkeypatch.setattr(
+        container, "_inject_relation_index_into_context_builder", lambda: linked.append(True)
+    )
+
+    warnings = container.get_gdd_notion_sync_service()._workspace.refresh_gdd_context()
+
+    assert len(warnings) == 1 and "fiche illisible" in warnings[0]
+    assert linked == [True]
