@@ -10,6 +10,7 @@ import type { DocumentFieldError } from '../../utils/documentValidationFieldErro
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { JournalEntry } from '../../utils/graphJournal'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
+import type { SceneVersionContent } from '../../types/sceneVersions'
 
 /** Story 20.28 : journal local différent du serveur, proposé à la reprise. */
 export interface JournalRecovery {
@@ -33,7 +34,19 @@ export interface GraphSnapshot {
    * (renommage d'un flag, 20.19 lot B) : une étape ordinaire ne revient pas sur le panneau des flags.
    */
   dialogueFlagBindings?: DialogueFlagBinding[]
+  /** Posé par la seule restauration d'une version (10.5) : une étape ordinaire ne revient pas dessus. */
+  header?: GraphSnapshotHeader
 }
+
+/** Ce que le graphe ne porte pas et qu'une version de la scène remplace aussi. */
+export interface GraphSnapshotHeader {
+  title: unknown
+  scene: SceneSheet | null
+  intentionalCycles: string[]
+}
+
+/** Ce qui remplace l'état du serveur : il garde alors celui-ci comme version de la scène (10.5). */
+export type VersionOrigin = 'lot' | 'rename' | 'restore'
 
 /** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / test / end). */
 export type NodeType = 'dialogue' | 'test' | 'end'
@@ -131,6 +144,18 @@ export interface GraphState {
   /** Suppression en cours : l'autosave attend, le fichier ne doit plus être écrit. */
   isDeletingDocument: boolean
   setDeletingDocument: (deleting: boolean) => void
+  /**
+   * Origine que portera le prochain enregistrement de chaque dialogue, jusqu'à son acquittement :
+   * elle survit à un échec et à un changement de dialogue. Un objet par marque, comparé par identité.
+   */
+  pendingVersionOrigins: Record<string, { origin: VersionOrigin }>
+  /** Le prochain enregistrement du dialogue ouvert remplace un état à garder comme version. */
+  markVersionOrigin: (origin: VersionOrigin) => void
+  /**
+   * Remet une version entière dans la scène ouverte, en une étape d'annulation que l'autosave
+   * enregistre. Renvoie cette étape, ou `null` si la scène ne peut pas s'écrire.
+   */
+  restoreSceneVersion: (version: SceneVersionContent) => GraphSnapshot | null
   /** Titre du dialogue ; `null` le retire. Sans effet en lecture seule. */
   setDocumentTitle: (title: string | null) => void
   /** Geste de l'auteur sur la fiche ; sans effet en lecture seule. */
@@ -433,7 +458,8 @@ export interface GraphState {
   redo: () => void
   canUndo: () => boolean
   canRedo: () => boolean
-  _pushUndoSnapshot: () => void
+  /** `withHeader` : l'étape reviendra aussi sur le titre, la fiche, les flags et les cycles voulus. */
+  _pushUndoSnapshot: (options?: { withHeader?: boolean }) => void
   clearUndoHistory: () => void
   /** Exécute plusieurs mutations synchrones comme une seule étape de Ctrl+Z. */
   runAsSingleUndoStep: (action: () => void) => void
@@ -518,6 +544,7 @@ export const initialState = {
   titleDirty: false,
   flagsDirty: false,
   isDeletingDocument: false,
+  pendingVersionOrigins: {} as Record<string, { origin: VersionOrigin }>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],
   graphFilters: {} as GraphFilters,
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,

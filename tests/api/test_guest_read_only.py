@@ -59,6 +59,7 @@ MUTATIONS = [
     ("DELETE", f"/api/v1/author-profiles/{UUID_QUELCONQUE}", None),
     # Le PUT multipart de /gdd-images est testé avec un corps valide dans test_gdd_images.py.
     ("DELETE", f"/api/v1/gdd-images/{UUID_QUELCONQUE}", None),
+    ("PATCH", "/api/v1/documents/scene/versions/20261224T101500000000", {"name": "sonde"}),
 ]
 
 

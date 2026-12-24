@@ -21,6 +21,8 @@ import { useGraphStore } from '../../../store/graphStore'
 import { useRenameMechanicStore } from '../../../store/renameMechanicStore'
 import { buildSavePayload } from '../../../store/slices/persistenceSlice'
 import { renameMechanicInStore } from '../../../store/utils/renameMechanic'
+import { captureDialogueOrigin, isGraphLeft, isOriginStillOpen } from '../../../store/utils/dialogueOrigin'
+import { savePendingEdits } from '../../../store/utils/versionOrigin'
 import { theme } from '../../../theme'
 import {
   redesignAccent,
@@ -46,6 +48,7 @@ import {
   type MechanicOccurrence,
 } from '../../../utils/mechanicsOccurrences'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
+import { focusSceneFallback } from '../focusSceneFallback'
 import { SceneDialog } from '../SceneWindow'
 import { buttonStyle, fieldStyle, monoLabel, rowLabel, rowStyle } from '../sceneStyles'
 
@@ -137,26 +140,6 @@ function useTargetResolution(kind: MechanicKind, raw: string) {
   }, [raw, status, empty, kind, traitCatalog.traits, skillCatalog.skills, flagIds])
   const loading = status === 'loading' || status === 'idle'
   return { resolution, options, loading, unavailable: !loading && (status === 'error' || empty) }
-}
-
-/**
- * Repli du focus à la fermeture quand l'ouvreur a disparu (popover, menu « Actions ▾ ») : la carte
- * sélectionnée, sinon « Actions ▾ », sinon le premier contrôle de l'en-tête de la scène.
- */
-function focusSceneFallback(): void {
-  const active = document.activeElement
-  if (active && active !== document.body) return
-  const selected = useGraphStore.getState().selectedNodeId
-  const candidates = [
-    selected ? document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(selected)}"]`) : null,
-    document.querySelector<HTMLElement>('[data-testid="btn-actions-dropdown"]'),
-    document.querySelector<HTMLElement>('[data-testid="scene-header"] a, [data-testid="scene-header"] button'),
-  ]
-  for (const candidate of candidates) {
-    if (!candidate) continue
-    candidate.focus()
-    if (document.activeElement === candidate) return
-  }
 }
 
 export function RenameMechanicWindow() {
@@ -274,7 +257,16 @@ export function RenameMechanicWindow() {
     if (!canApply || target === null) return
     setApplying(true)
     const source = from.trim()
+    const origin = captureDialogueOrigin(useGraphStore.getState())
+    if (localOccurrences.length > 0) await savePendingEdits()
+    const current = useGraphStore.getState()
+    if (isGraphLeft(current) || !isOriginStillOpen(origin, current)) {
+      // Autre scène ouverte entre-temps : l'aperçu confirmé n'était pas le sien.
+      setApplying(false)
+      return
+    }
     const local = renameMechanicInStore(useGraphStore.getState, kind, source, target)
+    if (local > 0) current.markVersionOrigin('rename')
     let remote: MechanicRenameApplied | null = null
     let error: string | null = null
     const others = scope === 'all' && preview ? preview.documents : []

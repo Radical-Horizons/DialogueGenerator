@@ -250,6 +250,80 @@ describe('sceneLotStore — réglage et lancement', () => {
     expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
   })
 
+  it('version « Avant un lot » (10.5) : une seule, avant la première pose ; un lot déjà entamé n’en refait pas', async () => {
+    const mark = useGraphStore.getState().markVersionOrigin
+    const marks: number[] = []
+    useGraphStore.setState({ markVersionOrigin: () => void marks.push(useGraphStore.getState().nodes.length) })
+    try {
+      const before = useGraphStore.getState().nodes.length
+      vi.mocked(getSceneLotForDialogue).mockResolvedValue(job())
+      useSceneLotStore.setState({ dialogueId: null })
+      await act(async () => {
+        await useSceneLotStore.getState().resumeForDialogue(SCENE)
+      })
+      await flush()
+      expect(node('lot-b')).toBeDefined()
+      expect(marks).toEqual([before])
+
+      useSceneLotStore.getState().reset()
+      await load()
+      marks.length = 0
+      const started = job({ job_id: 'lot-2' })
+      started.results['START|0|-'] = { ...started.results['START|0|-'], applied: true }
+      vi.mocked(getSceneLotForDialogue).mockResolvedValue(started)
+      await act(async () => {
+        await useSceneLotStore.getState().resumeForDialogue(SCENE)
+      })
+      await flush()
+      expect(node('lot-b')).toBeDefined()
+      expect(marks).toEqual([])
+    } finally {
+      useGraphStore.setState({ markVersionOrigin: mark })
+    }
+  })
+
+  it.each([
+    ['réponse partie', () => useGraphStore.setState((state) => ({
+      nodes: state.nodes.map((n) => (n.id === 'START' ? { ...n, data: { ...n.data, choices: startChoices().slice(1) } } : n)),
+    }))],
+    ['scène quittée', () => useGraphStore.setState({ isLoading: true })],
+  ])('version « Avant un lot » : %s pendant l’enregistrement, la marque attend la première vraie pose', async (_name, change) => {
+    const { saveDialogue } = useGraphStore.getState()
+    const marked = () => useGraphStore.getState().pendingVersionOrigins[SCENE]
+    useGraphStore.setState({
+      pendingVersionOrigins: {},
+      hasUnsavedChanges: true,
+      saveDialogue: vi.fn(async () => {
+        change()
+        useGraphStore.setState({ hasUnsavedChanges: false })
+        return {} as never
+      }),
+    })
+    const resume = async (results: SceneLotJob['results']) => {
+      vi.mocked(getSceneLotForDialogue).mockResolvedValue(job({ results }))
+      useSceneLotStore.setState({ dialogueId: null })
+      await act(async () => {
+        await useSceneLotStore.getState().resumeForDialogue(SCENE)
+      })
+      await flush()
+      await flush()
+    }
+    try {
+      const { results } = job()
+      await resume({ 'START|0|-': results['START|0|-'] })
+      expect(useGraphStore.getState().saveDialogue).toHaveBeenCalledTimes(1)
+      expect(node('lot-a')).toBeUndefined()
+      expect(marked()).toBeUndefined()
+
+      useGraphStore.setState({ isLoading: false })
+      await resume(results)
+      expect(node('lot-b')).toBeDefined()
+      expect(marked()).toEqual({ origin: 'lot' })
+    } finally {
+      useGraphStore.setState({ saveDialogue, pendingVersionOrigins: {} })
+    }
+  })
+
   it('un résultat relu ne se repose pas', async () => {
     await act(async () => {
       await useSceneLotStore.getState().resumeForDialogue(SCENE)

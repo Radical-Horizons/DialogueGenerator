@@ -4,7 +4,8 @@
  */
 import type { StateCreator } from 'zustand'
 import type { Node, Edge } from 'reactflow'
-import type { GraphState, GraphSnapshot } from '../types/graphState'
+import type { GraphState, GraphSnapshot, GraphSnapshotHeader } from '../types/graphState'
+import { openDialogueId } from '../utils/dialogueOrigin'
 import { cloneJson } from '../../utils/cloneJson'
 import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 import { describeHistoryChange } from '../../utils/historyAnnouncement'
@@ -47,14 +48,15 @@ function cloneSnapshot(state: {
 
 /** Le titre n'est pas un geste du graphe : annuler ne doit pas revenir sur un renommage. */
 function restoreDocument(
-  snapshot: Record<string, unknown> | null,
+  { document: snapshot, header }: GraphSnapshot,
   current: Record<string, unknown> | null,
 ): Record<string, unknown> | null {
   if (!snapshot) return null
   const restored = JSON.parse(JSON.stringify(snapshot)) as Record<string, unknown>
   if (current) {
-    if (current.title === undefined) delete restored.title
-    else restored.title = current.title
+    const title = header ? header.title : current.title
+    if (title === undefined) delete restored.title
+    else restored.title = title
   }
   return restored
 }
@@ -69,6 +71,32 @@ function withFlagBindings(
   return { ...opposite, dialogueFlagBindings: state.dialogueFlagBindings.map((b) => ({ ...b })) }
 }
 
+/** Titre, fiche et cycles voulus du moment, pour une étape qui les remplace (restauration, 10.5). */
+function headerOf(
+  state: Pick<GraphState, 'document' | 'scene' | 'intentionalCycles'>,
+): GraphSnapshotHeader {
+  return {
+    title: state.document?.title,
+    scene: state.scene ? cloneJson(state.scene) : null,
+    intentionalCycles: [...state.intentionalCycles],
+  }
+}
+
+function withHeader(opposite: GraphSnapshot, restored: GraphSnapshot, state: GraphState): GraphSnapshot {
+  return restored.header === undefined ? opposite : { ...opposite, header: headerOf(state) }
+}
+
+/** Marqués modifiés : sinon, sur conflit, ceux du serveur reviendraient. */
+function restoredHeader(snapshot: GraphSnapshot): Partial<GraphState> {
+  if (snapshot.header === undefined) return {}
+  return {
+    scene: snapshot.header.scene ? cloneJson(snapshot.header.scene) : null,
+    sceneDirty: true,
+    titleDirty: true,
+    intentionalCycles: [...snapshot.header.intentionalCycles],
+  }
+}
+
 function restoredFlagBindings(snapshot: GraphSnapshot): Partial<GraphState> {
   if (snapshot.dialogueFlagBindings === undefined) return {}
   return {
@@ -77,12 +105,21 @@ function restoredFlagBindings(snapshot: GraphSnapshot): Partial<GraphState> {
   }
 }
 
+/** Restauration annulée avant d'être partie : l'état du serveur n'est pas remplacé. */
+function withoutPendingRestore(state: GraphState): GraphState['pendingVersionOrigins'] {
+  const id = openDialogueId(state)
+  if (!id || state.pendingVersionOrigins[id]?.origin !== 'restore') return state.pendingVersionOrigins
+  const rest = { ...state.pendingVersionOrigins }
+  delete rest[id]
+  return rest
+}
+
 export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set, get) => ({
   undo: () => {
     const state = get()
     if (state.undoStack.length === 0) return
     const snapshot = state.undoStack[state.undoStack.length - 1]
-    const redoSnapshot = withFlagBindings(cloneSnapshot(state), snapshot, state)
+    const redoSnapshot = withHeader(withFlagBindings(cloneSnapshot(state), snapshot, state), snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,
       data: JSON.parse(JSON.stringify(n.data)),
@@ -93,7 +130,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
       edges: restoredEdges,
       undoStack: state.undoStack.slice(0, -1),
       redoStack: [...state.redoStack, redoSnapshot],
-      document: restoreDocument(snapshot.document, state.document),
+      document: restoreDocument(snapshot, state.document),
       layout: snapshot.layout
         ? (JSON.parse(JSON.stringify(snapshot.layout)) as Record<string, unknown>)
         : null,
@@ -102,6 +139,8 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
         seq: (state.historyAnnouncement?.seq ?? 0) + 1,
       },
       ...restoredFlagBindings(snapshot),
+      ...restoredHeader(snapshot),
+      ...(snapshot.header ? { pendingVersionOrigins: withoutPendingRestore(state) } : {}),
     }
     set(updates)
     get().markDirty()
@@ -111,7 +150,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
     const state = get()
     if (state.redoStack.length === 0) return
     const snapshot = state.redoStack[state.redoStack.length - 1]
-    const undoSnapshot = withFlagBindings(cloneSnapshot(state), snapshot, state)
+    const undoSnapshot = withHeader(withFlagBindings(cloneSnapshot(state), snapshot, state), snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,
       data: JSON.parse(JSON.stringify(n.data)),
@@ -121,7 +160,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
       edges: [...snapshot.edges],
       undoStack: [...state.undoStack, undoSnapshot],
       redoStack: state.redoStack.slice(0, -1),
-      document: restoreDocument(snapshot.document, state.document),
+      document: restoreDocument(snapshot, state.document),
       layout: snapshot.layout
         ? (JSON.parse(JSON.stringify(snapshot.layout)) as Record<string, unknown>)
         : null,
@@ -130,18 +169,26 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
         seq: (state.historyAnnouncement?.seq ?? 0) + 1,
       },
       ...restoredFlagBindings(snapshot),
+      ...restoredHeader(snapshot),
     }
     set(redoUpdates)
+    if (snapshot.header) get().markVersionOrigin('restore')
     get().markDirty()
   },
 
   canUndo: () => get().undoStack.length > 0,
   canRedo: () => get().redoStack.length > 0,
 
-  _pushUndoSnapshot: () => {
+  _pushUndoSnapshot: (options) => {
     if (undoStepDepth > 0) return
     const state = get()
-    const snapshot = cloneSnapshot(state)
+    const snapshot: GraphSnapshot = options?.withHeader
+      ? {
+          ...cloneSnapshot(state),
+          dialogueFlagBindings: state.dialogueFlagBindings.map((b) => ({ ...b })),
+          header: headerOf(state),
+        }
+      : cloneSnapshot(state)
     let nextUndo = [...state.undoStack, snapshot]
     if (nextUndo.length > MAX_UNDO_SNAPSHOTS) nextUndo = nextUndo.slice(-MAX_UNDO_SNAPSHOTS)
     set({ undoStack: nextUndo, redoStack: [] })

@@ -24,6 +24,8 @@ export interface PutDocumentRequest {
   createOnly?: boolean
   /** Le document a été lu sur le serveur : supprimé entre-temps → 404, jamais recréé. */
   mustExist?: boolean
+  /** Ce qui remplace l'état du serveur, qu'il garde alors comme version de la scène (10.5). */
+  versionOrigin?: 'lot' | 'rename' | 'restore'
 }
 
 export interface PutDocumentResponse {

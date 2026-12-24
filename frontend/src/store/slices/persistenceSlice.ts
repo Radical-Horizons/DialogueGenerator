@@ -71,6 +71,11 @@ import {
 import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import { useAuthStore } from '../authStore'
 import { parseSceneSheet, type SceneSheet } from '../../utils/sceneSheet'
+import { cloneJson } from '../../utils/cloneJson'
+import { sameJson } from '../../utils/sameJson'
+import type { ComparableScene } from '../../utils/sceneVersionDiff'
+import type { SceneVersionContent } from '../../types/sceneVersions'
+import { openDialogueId } from '../utils/dialogueOrigin'
 import { isNetworkSaveError } from '../../utils/graphSaveStatus'
 
 function unityNodesFromGraph(state: GraphState): Array<{ id?: string }> {
@@ -313,6 +318,39 @@ export function buildSavePayload(state: GraphState): SavePayload {
   return { document, scene: state.scene, layout, flagBindings }
 }
 
+const layoutPositionsOf = (layout: Record<string, unknown>) =>
+  (layout.nodes ?? {}) as Record<string, { x: number; y: number }>
+
+/** Scène ouverte, telle qu'elle s'enregistrerait. */
+export function comparableScene(state: GraphState): ComparableScene {
+  const payload = buildSavePayload(state)
+  return {
+    document: payload.document,
+    scene: payload.scene as Record<string, unknown> | null,
+    positions: layoutPositionsOf(payload.layout),
+    intentionalCycles: state.intentionalCycles,
+  }
+}
+
+/** Version (10.5) passée par la même conversion que la scène ouverte, sans toucher au store. */
+export function comparableVersion(version: SceneVersionContent, get: () => GraphState): ComparableScene {
+  const document = cloneJson(version.document)
+  const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), get)
+  const intentionalCycles = readIntentionalCycleIdsFromLayout(projected.layout)
+  const comparable = comparableScene({
+    ...get(),
+    nodes: projected.nodes,
+    edges: projected.edges,
+    document,
+    layout: projected.layout,
+    scene: parseSceneSheet(cloneJson(version.scene)),
+    dialogueFlagBindings: parseBindingsFromDocument(document),
+    intentionalCycles,
+  })
+  // Une position calculée au chargement n'est pas une position que l'auteur a bougée.
+  return { ...comparable, positions: projected.layoutPositions?.nodes ?? {} }
+}
+
 function journalEntryOf(
   documentId: string,
   seq: number,
@@ -331,27 +369,6 @@ function journalEntryOf(
     layout: toPersistedLayout(payload.layout),
     flagBindings: payload.flagBindings,
   }
-}
-
-/** Égalité de contenu JSON, indépendante de l'ordre des clés. */
-function sameJson(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
-    return (a ?? null) === (b ?? null)
-  }
-  if (Array.isArray(a) !== Array.isArray(b)) return false
-  if (Array.isArray(a)) {
-    const other = b as unknown[]
-    return a.length === other.length && a.every((value, index) => sameJson(value, other[index]))
-  }
-  const left = a as Record<string, unknown>
-  const right = b as Record<string, unknown>
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)])
-  for (const key of keys) {
-    if (left[key] === undefined && right[key] === undefined) continue
-    if (!sameJson(left[key], right[key])) return false
-  }
-  return true
 }
 
 function journalContentMatches(entry: JournalEntry, payload: SavePayload): boolean {
@@ -502,6 +519,8 @@ export type PersistenceSlice = Pick<
   | 'resumeJournal'
   | 'discardJournalRecovery'
   | 'setTextCardsMode'
+  | 'markVersionOrigin'
+  | 'restoreSceneVersion'
 >
 
 let saveQueue: Promise<void> | null = null
@@ -864,6 +883,51 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
     get().markDirty()
   },
 
+  markVersionOrigin: (origin) => {
+    const id = openDialogueId(get())
+    // Une marque pas encore partie vaut toujours : c'est le même état du serveur qui sera remplacé.
+    if (!id || get().canEditDocument === false || get().pendingVersionOrigins[id]) return
+    set((state) => ({ pendingVersionOrigins: { ...state.pendingVersionOrigins, [id]: { origin } } }))
+  },
+
+  restoreSceneVersion: (version) => {
+    const state = get()
+    if (!openDialogueId(state) || !state.document || journalDisabled(state)) return null
+    const document = cloneJson(version.document)
+    const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), get)
+    const present = new Set(projected.nodes.map((node) => node.id))
+    get().endFieldEditBurst()
+    get()._pushUndoSnapshot({ withHeader: true })
+    const step = get().undoStack.at(-1) ?? null
+    useGraphViewStore.getState().setDragPositions(null)
+    set({
+      nodes: projected.nodes,
+      edges: projected.edges,
+      document,
+      layout: projected.layout,
+      intentionalCycles: readIntentionalCycleIdsFromLayout(projected.layout),
+      scene: parseSceneSheet(cloneJson(version.scene)),
+      sceneDirty: true,
+      titleDirty: true,
+      dialogueFlagBindings: parseBindingsFromDocument(document),
+      flagsDirty: true,
+      dialogueMetadata: {
+        ...state.dialogueMetadata,
+        node_count: projected.nodes.filter((n) => n.type !== 'testNode').length,
+        edge_count: projected.edges.length,
+      },
+      selectedNodeId: state.selectedNodeId && present.has(state.selectedNodeId) ? state.selectedNodeId : null,
+      selectedNodeIds: state.selectedNodeIds.filter((id) => present.has(id)),
+      documentFieldErrors: [],
+      highlightedNodeIds: [],
+      highlightedCycleNodes: [],
+    })
+    get().normalizeEdgeColors({ skipMarkDirty: true })
+    get().markVersionOrigin('restore')
+    get().markDirty()
+    return step
+  },
+
   discardJournalRecovery: () => {
     const recovery = get().journalRecovery
     if (!recovery) return
@@ -993,6 +1057,14 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         throw error
       }
       const layoutPayload = payload.layout
+      const versionMark = snap.pendingVersionOrigins[documentId]
+      /** L'état d'avant est gardé par le serveur : la marque a servi, même si l'auteur est parti. */
+      const settleVersionMark = () => {
+        if (!versionMark || get().pendingVersionOrigins[documentId] !== versionMark) return
+        const pendingVersionOrigins = { ...get().pendingVersionOrigins }
+        delete pendingVersionOrigins[documentId]
+        set({ pendingVersionOrigins })
+      }
       const isActiveSave = (): boolean => {
         const current = get()
         const currentId = current.documentId ?? current.dialogueMetadata.filename ?? null
@@ -1058,6 +1130,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           revision,
           validationMode: 'draft' as const,
           ...(state.documentPersisted ? { mustExist: true } : {}),
+          ...(versionMark ? { versionOrigin: versionMark.origin } : {}),
         }
         return trackRevisionInFlight('document', revision, async () =>
           (options?.keepalive ? await documentsAPI.putDocumentKeepalive(documentId, body) : null) ??
@@ -1095,6 +1168,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
 
       try {
         const { result: docRes, conflicted: replacedNewerVersion } = await documentPut
+        settleVersionMark()
         if (!isActiveSave()) {
           return { success: true, filename: documentId } as SaveGraphResponse
         }
@@ -1120,7 +1194,8 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         )
         set({
           document: savedDocument(),
-          layout: layoutPayload,
+          // Positions remplacées pendant le PUT (annulation, restauration) : celles envoyées ont vieilli.
+          ...(get().layout === state.layout ? { layout: layoutPayload } : {}),
           documentRevision: docRes.revision,
           layoutRevision: layoutRes.revision,
           isSaving: false,

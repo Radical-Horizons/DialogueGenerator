@@ -245,6 +245,69 @@ describe('writeSlotStore — 20.11 lot D', () => {
       expect(graphSlot?.target).toMatchObject({ parentNodeId: 'START', choiceIndex: 0, outcome: null })
     })
 
+    it('version « Avant un lot » (10.5) : une par groupe, marquée à la première issue vraiment posée', async () => {
+      const { saveDialogue } = useGraphStore.getState()
+      const marked = () => useGraphStore.getState().pendingVersionOrigins[SCENE]
+      const arrive = async (rank: number, outcome: string) => {
+        await act(async () => {
+          FakeEventSource.instances[rank].emit({
+            type: 'complete',
+            cost_usd: 0.01,
+            result: {
+              nodes: [{ id: `node-${outcome}`, speaker: 'Grish', line: 'Fait.', choices: [] }],
+              suggested_connections: [
+                { from: 'test-node-START-choice-0', to: `node-${outcome}`, connection_type: `test-${outcome}` },
+              ],
+              parent_node_id: 'test-node-START-choice-0',
+            },
+          })
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        })
+      }
+      const present = (id: string) => useGraphStore.getState().nodes.some((node) => node.id === id)
+      try {
+        await generate()
+        // L'issue « échec » est reliée ailleurs pendant l'enregistrement de ce qui attendait.
+        useGraphStore.setState({
+          pendingVersionOrigins: {},
+          hasUnsavedChanges: true,
+          saveDialogue: vi.fn(async () => {
+            useGraphStore.setState((state) => ({
+              hasUnsavedChanges: false,
+              nodes: state.nodes.map((node) =>
+                node.id === 'START'
+                  ? {
+                      ...node,
+                      data: {
+                        ...node.data,
+                        choices: node.data.choices.map((choice: object, index: number) =>
+                          index === 0 ? { ...choice, testFailureNode: 'node-ok' } : choice,
+                        ),
+                      },
+                    }
+                  : node,
+              ),
+            }))
+            return {} as never
+          }),
+        })
+        await arrive(1, 'failure')
+        expect(present('node-failure')).toBe(false)
+        expect(marked()).toBeUndefined()
+
+        await arrive(2, 'success')
+        expect(present('node-success')).toBe(true)
+        expect(marked()).toEqual({ origin: 'lot' })
+
+        useGraphStore.setState({ pendingVersionOrigins: {} })
+        await arrive(0, 'critical-failure')
+        expect(present('node-critical-failure')).toBe(true)
+        expect(marked()).toBeUndefined()
+      } finally {
+        useGraphStore.setState({ saveDialogue, pendingVersionOrigins: {} })
+      }
+    })
+
     it('toutes les issues écrites : rien ne part', async () => {
       await load({
         ...TESTED_DOC,

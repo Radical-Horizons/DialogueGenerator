@@ -48,6 +48,7 @@ import {
   openDialogueId,
   type DialogueOrigin,
 } from './utils/dialogueOrigin'
+import { savePendingEdits } from './utils/versionOrigin'
 import {
   cancelGenerateNodeJob,
   createGenerateNodeJob,
@@ -265,6 +266,8 @@ export interface LotArrival {
   callId: string | null
   /** Modèle du lot (`model_id` du job) : la version « Générée » cite celui-là, pas le réglage courant. */
   model?: string | null
+  /** Aucune réplique du lot n'est encore posée : la pose marque la version « Avant un lot », puis le dit. */
+  onFirstPose?: () => void
 }
 
 /** `applied` : posé ; `exists` : nœud déjà là (déjà posé) ; `target` : plus rien à écrire là ; `closed` : autre dialogue. */
@@ -513,7 +516,7 @@ function isFreeTarget(target: unknown): boolean {
  * Index de la réponse visée, résolu dans le graphe actuel : `undefined` si elle a disparu, ou si
  * elle n'attend plus de suite (`expected` = id de la réplique qu'elle doit porter, pour une variante).
  */
-function resolveTargetIndex(
+export function resolveTargetIndex(
   parentNodeId: string,
   choiceKey: string | null,
   outcome: TestOutcomeHandle | null,
@@ -528,7 +531,14 @@ function resolveTargetIndex(
     if (choices.length > 0) return undefined
     return holds(data.nextNode) ? null : undefined
   }
-  const index = choices.findIndex((choice, i) => choiceKeyOf(choice, i) === choiceKey)
+  let index = choices.findIndex((choice, i) => choiceKeyOf(choice, i) === choiceKey)
+  if (index < 0) {
+    // Réponse alors sans identifiant : une version restaurée la rend avec celui que
+    // l'enregistrement lui a donné.
+    const unnamed = /^__idx_(\d+)$/.exec(choiceKey)
+    const savedKey = unnamed ? stableChoiceId(parentNodeId, Number(unnamed[1])) : null
+    index = choices.findIndex((choice) => savedKey !== null && choice?.choiceId === savedKey)
+  }
   if (index < 0) return undefined
   const choice = choices[index]
   if (outcome) {
@@ -813,6 +823,12 @@ interface Runner {
 
 const runners = new Map<string, Runner>()
 let nextRunId = 1
+/** « 4 ISSUES » : les jobs d'un même groupe, qui gardent ensemble une version de la scène (10.5). */
+interface SlotGroup {
+  kept: boolean
+  saving: Promise<void> | null
+}
+const groupOf = new Map<number, SlotGroup>()
 /** Emplacements de groupe dont le premier job est en cours de création. */
 const groupsInFlight = new Map<
   string,
@@ -1170,6 +1186,20 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     origin: DialogueOrigin | null,
     meta: JobMeta,
   ): Promise<{ outcome: 'applied' | 'closed' | UnappliedOutcome; nodeId: string | null }> => {
+    const group = groupOf.get(generation.runId)
+    if (
+      group &&
+      !group.kept &&
+      !isGraphLeft(useGraphStore.getState()) &&
+      isDialogueOpen({ documentId: generation.dialogueId, label: '' }, useGraphStore.getState()) &&
+      resolveTargetIndex(generation.target.parentNodeId, generation.choiceKey, generation.target.outcome) !== undefined
+    ) {
+      // Les issues arrivées ensemble attendent le même enregistrement ; la première posée marque.
+      group.saving ??= savePendingEdits().finally(() => {
+        group.saving = null
+      })
+      await group.saving
+    }
     const graph = useGraphStore.getState()
     if (isGraphLeft(graph)) return { outcome: 'closed', nodeId: null }
     const open = origin
@@ -1192,7 +1222,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     }
     const { target } = generation
     const index = resolveTargetIndex(target.parentNodeId, generation.choiceKey, target.outcome)
+    groupOf.delete(generation.runId)
     if (index === undefined) return { outcome: 'target', nodeId: null }
+    if (group && !group.kept) {
+      group.kept = true
+      graph.markVersionOrigin('lot')
+    }
     const applied = await useGraphStore.getState().applyGenerateNodeResponse(
       target.parentNodeId,
       response as GenerateNodeResponse,
@@ -1509,6 +1544,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   interface LaunchScene {
     origin: DialogueOrigin
     getGraph: () => GraphState
+    group?: SlotGroup
   }
 
   const openLaunchScene = (): LaunchScene => ({
@@ -1556,6 +1592,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       streamUrl: null,
       resumed: false,
     }
+    if (from.group) groupOf.set(generation.runId, from.group)
     // Avant tout `await` : un second CTRL+↵ voit déjà l'emplacement occupé.
     set((state) => {
       const blocked = { ...state.blocked }
@@ -1687,7 +1724,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     // Une copie : les issues suivantes partent de cette scène, même si l'auteur en ouvre une autre.
     graph.ensureSceneStored()
     const scene = { ...useGraphStore.getState(), ensureSceneStored: () => {} }
-    const from: LaunchScene = { origin: captureDialogueOrigin(scene), getGraph: () => scene }
+    const from: LaunchScene = {
+      origin: captureDialogueOrigin(scene),
+      getGraph: () => scene,
+      ...(outcomes.length > 1 ? { group: { kept: false, saving: null } } : {}),
+    }
     const written = (get().instructions[groupKey] ?? '').trim()
     const perJob = expectedTokens === null ? null : Math.round(expectedTokens / outcomes.length)
     const fieldsFor = (outcome: TestOutcomeHandle) => ({
@@ -2200,16 +2241,29 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     },
 
     applyLotArrival: async (arrival) => {
-      const graph = useGraphStore.getState()
-      if (isGraphLeft(graph) || !isDialogueOpen({ documentId: arrival.dialogueId, label: '' }, graph)) return 'closed'
       const node = arrival.response.node as { id?: unknown; speaker?: unknown } | undefined
       const nodeId = typeof node?.id === 'string' ? node.id : null
-      if (!nodeId) return 'target'
-      if (graph.nodes.some((n) => n.id === nodeId)) return 'exists'
       const choiceKey = arrival.choiceKey
-      const index = resolveTargetIndex(arrival.parentNodeId, choiceKey, arrival.outcome)
-      if (index === undefined || index === null) return 'target'
+      const place = (): number | 'closed' | 'target' | 'exists' => {
+        const state = useGraphStore.getState()
+        if (isGraphLeft(state) || !isDialogueOpen({ documentId: arrival.dialogueId, label: '' }, state)) return 'closed'
+        if (!nodeId) return 'target'
+        if (state.nodes.some((n) => n.id === nodeId)) return 'exists'
+        return resolveTargetIndex(arrival.parentNodeId, choiceKey, arrival.outcome) ?? 'target'
+      }
+      let index = place()
+      if (typeof index === 'number' && arrival.onFirstPose) {
+        await savePendingEdits()
+        // La scène a pu changer pendant l'enregistrement.
+        index = place()
+      }
+      if (typeof index !== 'number' || !nodeId) return index === 'closed' || index === 'exists' ? index : 'target'
+      const graph = useGraphStore.getState()
       const origin = captureDialogueOrigin(graph)
+      if (arrival.onFirstPose) {
+        graph.markVersionOrigin('lot')
+        arrival.onFirstPose()
+      }
       const applied = await graph.applyGenerateNodeResponse(arrival.parentNodeId, arrival.response, {
         instructions: '',
         generate_all_choices: false,
@@ -2337,6 +2391,11 @@ function followRestoredOptions(snapshot: object | undefined): void {
     changed = true
   }
   if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated })
+}
+
+/** Version restaurée (10.5) : aucune étape enregistrée ne correspond, seul le texte du nœud compte. */
+export function followShownTexts(): void {
+  followRestoredOptions(undefined)
 }
 
 type OptionChoices = ReplyContent['choices']

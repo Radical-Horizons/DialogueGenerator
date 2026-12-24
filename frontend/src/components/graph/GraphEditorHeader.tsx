@@ -19,6 +19,7 @@ import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 import { useRenameMechanicStore } from '../../store/renameMechanicStore'
+import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
 
 interface GraphEditorHeaderProps {
   toolbar: UseGraphToolbarReturn
@@ -150,6 +151,8 @@ export function GraphEditorHeader({
   const renameAllowed = useRenameMechanicStore((state) => state.allowed)
   const openRenameMechanic = useRenameMechanicStore((state) => state.openRename)
   const openRename = useCallback(() => openRenameMechanic(), [openRenameMechanic])
+  const versionsAllowed = useVersionsDrawerStore((state) => state.drawerAllowed)
+  const openSceneVersions = useVersionsDrawerStore((state) => state.openScene)
 
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     chrome,
@@ -159,6 +162,7 @@ export function GraphEditorHeader({
     canvasHidden: scene?.canvasHidden,
     revealCanvas: scene?.revealCanvas,
     onRenameMechanic: inScene && renameAllowed && graphWritable ? openRename : undefined,
+    onSceneVersions: inScene && versionsAllowed ? openSceneVersions : undefined,
     inspectorAvailable,
     onToggleDialoguePreview,
     nodes,

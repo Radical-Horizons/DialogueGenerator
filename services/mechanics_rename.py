@@ -725,6 +725,7 @@ class MechanicsRenameService:
                     persisted.revision,
                     current_user,
                     must_exist=True,
+                    version_origin="rename",
                 )
             except DialogueRevisionConflictError as exc:
                 results.append((doc_id, title, "conflict", 0, exc.revision))

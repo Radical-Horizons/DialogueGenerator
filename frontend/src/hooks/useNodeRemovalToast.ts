@@ -22,10 +22,9 @@ let lastUndoToastId: string | null = null
 
 /**
  * Toast « message · Annuler CTRL+Z », 6 s, barre de décompte. À appeler juste après l'étape à
- * annuler : il retient le sommet de la pile d'undo du moment.
+ * annuler : il retient le sommet de la pile d'undo du moment, ou l'étape qu'on lui donne.
  */
-export function showUndoToast(message: string): void {
-  const step = topOfUndoStack()
+export function showUndoToast(message: string, step = topOfUndoStack()): void {
   if (lastUndoToastId !== null) toastManager.remove(lastUndoToastId)
   lastUndoToastId = toastManager.show(
     message,

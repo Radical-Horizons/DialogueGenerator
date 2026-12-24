@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Versions de la réplique</title>
+<title>Versions de la réplique et de la scène</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -47,7 +47,7 @@
       </div>
       <a href="Main.dc.html" style="display: flex; flex-direction: column; gap: 3px; padding: 9px 20px; text-decoration: none; background: {{t.selBg}}; box-shadow: inset 2px 0 0 {{t.accent}}">
         <span style="font-size: 13.5px; font-weight: 500; color: {{t.strong}}">Rencontre avec le forgeron itinérant</span>
-        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.04em; color: {{t.muted}}">19 RÉPLIQUES · <span style="color: {{t.err}}">3 ERREURS</span></span>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.04em; color: {{t.muted}}">{{sceneReplies}} · <span style="color: {{t.err}}">3 ERREURS</span></span>
       </a>
       <a href="#" style="display: flex; flex-direction: column; gap: 3px; padding: 9px 20px; text-decoration: none; border-top: 1px solid {{t.hair}}">
         <span style="font-size: 13.5px; color: {{t.row}}">Rencontre dans les plis d'ossements</span>
@@ -74,8 +74,15 @@
       <section aria-label="Fiche de scène" style="flex: none; padding: 18px 40px 14px; display: flex; flex-direction: column; gap: 9px">
         <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 20px">
           <h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 30px; line-height: 1.12; color: {{t.strong}}">Rencontre avec le forgeron itinérant</h1>
-          <button type="button" style="border: none; background: transparent; padding: 0; font-family: inherit; font-size: 12px; color: {{t.sec}}; cursor: pointer">fiche de scène ▾</button>
+          <button type="button" style="border: none; background: transparent; padding: 0; font-family: inherit; font-size: 12px; color: {{t.sec}}; cursor: pointer" aria-expanded="{{menuOn}}">fiche de scène ▾</button>
         </div>
+        <sc-if value="{{menuOn}}" hint-placeholder-val="{{false}}">
+          <div role="menu" aria-label="Fiche de scène" style="position: absolute; top: 102px; right: 40px; z-index: 5; width: 240px; box-sizing: border-box; padding: 5px 0; background: {{t.card}}; border: 1px solid {{t.hair2}}; border-radius: 8px; box-shadow: 0 18px 40px rgba(0,0,0,0.45)">
+            <sc-for list="{{menu}}" as="m" hint-placeholder-count="8">
+              <button type="button" role="menuitem" onClick="{{m.run}}" style="display: block; width: 100%; min-height: 40px; padding: 0 14px; border: none; background: {{m.bg}}; color: {{m.color}}; font-family: inherit; font-size: 13px; text-align: left; cursor: pointer">{{m.label}}</button>
+            </sc-for>
+          </div>
+        </sc-if>
         <div style="display: flex; align-items: center; gap: 9px; min-width: 0">
           <span style="display: inline-flex; align-items: center; gap: 7px; height: 26px; box-sizing: border-box; padding: 0 10px 0 4px; border-radius: 99px; border: 1px solid {{t.chip}}; flex: none">
             <span style="width: 18px; height: 18px; border-radius: 99px; background: {{t.spk}}; color: {{t.onSpk}}; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px">GT</span>
@@ -259,9 +266,120 @@
       </div>
     </aside>
   </sc-if>
+  <sc-if value="{{sceneOn}}" hint-placeholder-val="{{false}}">
+    <aside id="scene-versions" role="dialog" aria-label="Versions de la scène" class="dr" style="position: absolute; top: 48px; right: 0; bottom: 28px; width: 380px; box-sizing: border-box; background: {{t.card}}; border-left: 1px solid {{t.hair2}}; box-shadow: -24px 0 48px rgba(0,0,0,0.45), -1px 0 0 rgba(0,0,0,0.3); display: flex; flex-direction: column">
+      <div style="flex: none; padding: 20px 20px 14px; display: flex; flex-direction: column; gap: 9px; border-bottom: 1px solid {{t.hair}}">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: {{t.sec}}">HISTORIQUE</span>
+          <button type="button" class="x" onClick="{{closeScene}}" aria-label="Fermer le tiroir" style="display: flex; align-items: center; gap: 7px; border: none; background: transparent; padding: 0; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; cursor: pointer">ÉCHAP<span aria-hidden="true" style="font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 16px; line-height: 1">×</span></button>
+        </div>
+        <h2 style="margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; color: {{t.strong}}">Versions de la scène</h2>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}">{{sCount}}</span>
+      </div>
+
+      <sc-if value="{{sEmpty}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 20px; display: flex; flex-direction: column; gap: 7px">
+          <span style="font-size: 13.5px; color: {{t.body}}">Aucune version précédente</span>
+          <span style="font-size: 12.5px; line-height: 1.5; color: {{t.sec}}">La première se garde toute seule à la prochaine modification de la scène, puis une toutes les 10 minutes d'écriture au plus, et avant chaque suppression, lot ou renommage.</span>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{sFull}}" hint-placeholder-val="{{true}}">
+        <div style="flex: none; max-height: 262px; overflow-y: auto; border-bottom: 1px solid {{t.hair}}">
+          <ol aria-label="Versions, de la plus récente à la plus ancienne" style="list-style: none; margin: 0; padding: 9px 0">
+            <sc-for list="{{sRows}}" as="v" hint-placeholder-count="6">
+              <li>
+                <sc-if value="{{v.hasDay}}" hint-placeholder-val="{{false}}"><span style="display: block; padding: 9px 20px 5px 43px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.label}}">{{v.day}}</span></sc-if>
+                <button type="button" class="vr" onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="width: 100%; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; column-gap: 14px; align-items: start; padding: 9px 20px; border: none; background: {{v.bg}}; box-shadow: {{v.rail}}; text-align: left; font-family: inherit; color: inherit; cursor: pointer">
+                  <span aria-hidden="true" style="width: 9px; height: 9px; margin-top: 4px; box-sizing: border-box; border-radius: 99px; border: 1.5px solid {{v.dotBorder}}; background: {{v.dotFill}}"></span>
+                  <span style="min-width: 0; display: flex; flex-direction: column; gap: 3px">
+                    <span style="display: flex; align-items: baseline; gap: 7px; min-width: 0">
+                      <span style="font-size: 13.5px; font-weight: {{v.weight}}; color: {{v.color}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{v.label}}</span>
+                      <sc-if value="{{v.isCurrent}}" hint-placeholder-val="{{false}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.ok}}">ACTUELLE</span></sc-if>
+                    </span>
+                    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: {{t.muted}}">{{v.meta}}</span>
+                  </span>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; line-height: 18px; color: {{v.timeColor}}">{{v.time}}</span>
+                </button>
+              </li>
+            </sc-for>
+          </ol>
+        </div>
+
+        <sc-if value="{{sBroken}}" hint-placeholder-val="{{false}}">
+          <div role="alert" style="flex: 1; padding: 14px 20px; display: flex; flex-direction: column; gap: 7px">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.err}}">▲ VERSION ILLISIBLE</span>
+            <span style="font-size: 12.5px; line-height: 1.5; color: {{t.sec}}">Le fichier de cette version est abîmé : elle ne se compare pas et ne se restaure pas. La scène n'a pas changé.</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{sDiff}}" hint-placeholder-val="{{true}}">
+          <div style="flex: none; padding: 14px 20px 9px; display: flex; flex-direction: column; gap: 5px">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.sec}}">CHANGEMENTS DEPUIS 11:16</span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.04em; color: {{t.muted}}">3 RETIRÉES · 1 MODIFIÉE</span>
+          </div>
+          <div ref="{{setChanges}}" style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 0 14px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%)">
+            <sc-for list="{{sGroups}}" as="g" hint-placeholder-count="2">
+              <section aria-label="{{g.title}}">
+                <span style="display: block; padding: 7px 20px 3px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.label}}">{{g.title}}</span>
+                <sc-for list="{{g.items}}" as="r" hint-placeholder-count="3">
+                  <div>
+                    <button type="button" class="vr" onClick="{{r.toggle}}" aria-expanded="{{r.open}}" style="width: 100%; min-height: 28px; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; column-gap: 14px; align-items: baseline; padding: 5px 20px; border: none; background: transparent; text-align: left; font-family: inherit; color: inherit; cursor: pointer">
+                      <span aria-hidden="true" style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: {{t.sec}}">{{r.sign}}</span>
+                      <span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: {{t.body}}">{{r.title}}<span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 14.5px; color: {{t.sec}}">&nbsp; {{r.line}}</span></span>
+                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.04em; color: {{t.muted}}">{{r.what}}</span>
+                    </button>
+                    <sc-if value="{{r.open}}" hint-placeholder-val="{{false}}">
+                      <div style="margin: 5px 20px 9px 43px; padding-left: 12px; border-left: 1px solid {{t.hair2}}">
+                        <span style="display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 12px; color: {{t.muted}}"><del style="color: {{t.muted}}; text-decoration-color: rgba(154,154,164,0.8)">barré</del>retiré depuis<span aria-hidden="true">·</span><ins style="text-decoration: none; padding: 0 3px; border-radius: 2px; background: {{t.insBg}}; color: {{t.dia}}">teinté</ins>ajouté depuis</span>
+                        <sc-for list="{{sParas}}" as="p" hint-placeholder-count="1">
+                          <p style="margin: 0 0 9px; font-family: 'Instrument Serif', Georgia, serif; font-size: 15px; line-height: 1.5; color: {{t.dia}}"><sc-for list="{{p.segs}}" as="s" hint-placeholder-count="3"><sc-if value="{{s.eq}}" hint-placeholder-val="{{true}}"><span>{{s.t}}</span></sc-if><sc-if value="{{s.del}}" hint-placeholder-val="{{false}}"><del style="color: {{t.muted}}; opacity: 0.8; text-decoration-color: rgba(154,154,164,0.8)">{{s.t}}</del></sc-if><sc-if value="{{s.ins}}" hint-placeholder-val="{{false}}"><ins style="text-decoration: none; padding: 0 2px; border-radius: 2px; background: {{t.insBg}}; color: {{t.strong}}">{{s.t}}</ins></sc-if></sc-for></p>
+                        </sc-for>
+                      </div>
+                    </sc-if>
+                  </div>
+                </sc-for>
+              </section>
+            </sc-for>
+            <span style="display: block; padding: 9px 20px 3px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.label}}">AUSSI MODIFIÉ</span>
+            <span style="display: block; padding: 3px 20px 14px 43px; font-size: 12.5px; line-height: 1.5; color: {{t.sec}}">Brief de la fiche de scène · positions du graphe</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{sPickCurrent}}" hint-placeholder-val="{{false}}">
+          <p style="flex: 1; margin: 0; padding: 14px 20px; font-size: 12.5px; line-height: 1.5; color: {{t.sec}}">Choisir une version pour lire ce qui a changé depuis.</p>
+        </sc-if>
+
+        <div style="flex: none; border-top: 1px solid {{t.hair}}; padding: 14px 20px; display: flex; flex-direction: column; gap: 9px">
+          <sc-if value="{{sReadOnly}}" hint-placeholder-val="{{false}}">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.sec}}">LECTURE SEULE</span>
+          </sc-if>
+          <sc-if value="{{sNaming}}" hint-placeholder-val="{{false}}">
+            <input type="text" aria-label="Nom de la version" value="Grish avant la coupe" style="height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; border: 1px solid {{t.accent}}; background: {{t.input}}; color: {{t.strong}}; font-family: inherit; font-size: 13px; outline: none">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: {{t.muted}}">↵ GARDER LE NOM · ÉCHAP ANNULER</span>
+          </sc-if>
+          <sc-if value="{{sActions}}" hint-placeholder-val="{{true}}">
+            <div style="display: flex; align-items: center; gap: 9px">
+              <button type="button" class="vb" onClick="{{sRestore}}" aria-disabled="{{sRestoreOff}}" style="height: 32px; flex: none; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; color: {{sRestoreColor}}; font-family: inherit; font-size: 13px; cursor: pointer">Restaurer cette version</button>
+              <button type="button" class="vb" onClick="{{sName}}" style="height: 32px; flex: none; display: flex; align-items: center; padding: 0 14px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: {{t.sec}}; font-family: inherit; font-size: 13px; cursor: pointer">Nommer…</button>
+            </div>
+          </sc-if>
+          <p style="margin: 0; font-size: 12px; line-height: 1.45; color: {{t.sec}}">{{sHint}}</p>
+          <p style="margin: 0; font-size: 12px; line-height: 1.45; color: #9a9aa4">Exemple : les versions, leurs heures, leur auteur et les changements. Les répliques citées sont celles de la scène.</p>
+        </div>
+      </sc-if>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{sToast}}" hint-placeholder-val="{{false}}">
+    <div role="status" style="position: absolute; left: 846px; bottom: 48px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 0 5px 0 14px; height: 40px; border-radius: 8px; background: {{t.raised}}; border: 1px solid {{t.hair2}}; overflow: hidden; white-space: nowrap">
+      <span style="font-size: 13px; color: {{t.strong}}">Version de 11:16 restaurée</span>
+      <button type="button" onClick="{{sUndo}}" style="height: 30px; display: flex; align-items: center; gap: 9px; padding: 0 9px; border: none; border-radius: 6px; background: transparent; color: {{t.accText}}; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Annuler<span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 400; letter-spacing: 0.05em; color: {{t.sec}}">CTRL+Z</span></button>
+      <span aria-hidden="true" style="position: absolute; left: 0; bottom: 0; height: 2px; width: 62%; background: {{t.accent}}; opacity: 0.6"></span>
+    </div>
+  </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["replique","scene","modifiee","nommer","restauree","lecture","vide","illisible","entree"],"default":"replique"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -272,6 +390,7 @@ class Component extends DCLogic {
     this.setScroll = (el) => { this.scrollEl = el; };
     this.setCol = (el) => { this.colEl = el; };
     this.setDiff = (el) => { this.diffEl = el; };
+    this.setChanges = (el) => { this.changesEl = el; if (el && this.state && this.state.etat === 'modifiee') setTimeout(() => { el.scrollTop = 96; }, 80); };
     this.T = {
       app: '#17171b', input: '#1c1c22', raised: '#2a2a33', card: '#1f1f26', hair: 'rgba(255,255,255,0.06)', hair2: 'rgba(255,255,255,0.09)',
       chip: 'rgba(255,255,255,0.12)', chip2: 'rgba(255,255,255,0.22)', strong: '#f2f2f5', body: '#dcdce4', row: '#d5d5dd',
@@ -287,7 +406,10 @@ class Component extends DCLogic {
     const v1 = v2.replace('la toile, Maîtresse ;', 'la toile, voyageuse ;').replace("que l'on montre sans honte", 'dont on ne rougit pas');
     const v3 = real.replace("d'une lime fine.", "d'une lime.");
     this.state = {
-      drawer: true,
+      drawer: this.norm((props || this.props || {}).etat) === 'replique',
+      etat: this.norm((props || this.props || {}).etat),
+      sSel: 1,
+      sOpen: this.norm((props || this.props || {}).etat) === 'modifiee' ? 'm0' : '',
       sel: 1,
       savedAt: '11:24',
       versions: [
@@ -297,7 +419,8 @@ class Component extends DCLogic {
         { kind: 'Retouchée', time: '11:24', meta: 'À LA MAIN', text: real }
       ]
     };
-    this.onKey = (ev) => { if (ev.key === 'Escape' && this.state.drawer) this.setState({ drawer: false }); };
+    this.onKey = (ev) => { if (ev.key === 'Escape' && this.state.drawer) this.setState({ drawer: false });
+      if (ev.key === 'Escape' && !this.state.drawer) this.setState({ etat: 'replique' }); };
   }
 
   componentDidMount() {
@@ -311,7 +434,17 @@ class Component extends DCLogic {
     clearTimeout(this.t1);
   }
 
+  norm(e) {
+    return ['scene', 'modifiee', 'nommer', 'restauree', 'lecture', 'vide', 'illisible', 'entree'].indexOf(e) >= 0 ? e : 'replique';
+  }
+
   componentDidUpdate() {
+    if (this.lastEtat === undefined) this.lastEtat = this.props.etat;
+    if (this.lastEtat !== this.props.etat) {
+      this.lastEtat = this.props.etat;
+      const e = this.norm(this.props.etat);
+      this.setState({ etat: e, drawer: e === 'replique', sSel: 1, sOpen: e === 'modifiee' ? 'm0' : '' });
+    }
     if (this.lastSel !== this.state.sel) {
       this.lastSel = this.state.sel;
       if (this.diffEl) this.diffEl.scrollTop = 0;
@@ -474,6 +607,69 @@ class Component extends DCLogic {
     return { paras: out, dels: dels, adds: adds };
   }
 
+  sceneVals() {
+    const t = this.T;
+    const e = this.state.etat;
+    const on = ['scene', 'modifiee', 'nommer', 'lecture', 'vide', 'illisible'].indexOf(e) >= 0;
+    const rows = [
+      { label: 'Scène actuelle', meta: 'MARC · 16 RÉPLIQUES', time: '11:24', cur: true },
+      { label: 'Avant une suppression', meta: 'MARC · 19 RÉPLIQUES', time: '11:16', day: "AUJOURD'HUI" },
+      { label: "Au fil de l'écriture", meta: 'MARC · 19 RÉPLIQUES', time: '11:05' },
+      { label: 'Première passe complète', meta: 'AVANT UN LOT · MARC · 15 RÉPLIQUES', time: '10:52', named: true },
+      { label: 'Avant un renommage', meta: 'MARC · 15 RÉPLIQUES', time: '18:02', day: 'HIER' },
+      { label: 'Avant une restauration', meta: 'MARC · 13 RÉPLIQUES', time: '17:40' },
+      { label: "Au fil de l'écriture", meta: 'MARC · 11 RÉPLIQUES', time: '15:31', day: 'LUNDI 16 NOVEMBRE' }
+    ];
+    const sel = this.state.sSel;
+    const first = (id) => this.D[id].line.replace(/\*/g, '').slice(0, 60);
+    const ids = Object.keys(this.D);
+    const crit = ids.filter((id) => id !== 'START' && id !== this.ID).slice(0, 3);
+    const item = (id, sign, what, key) => ({
+      sign: sign, title: this.D[id].title, line: first(id), what: what, open: Boolean(key) && this.state.sOpen === key,
+      toggle: () => key && this.setState({ sOpen: this.state.sOpen === key ? '' : key })
+    });
+    const d = this.diff(this.state.versions[1].text, this.state.versions[3].text);
+    return {
+      sceneReplies: on || e === 'entree' ? '16 RÉPLIQUES' : '19 RÉPLIQUES',
+      menuOn: e === 'entree',
+      menu: ['Versions de la scène', 'Flags du dialogue', 'Enregistrer comme template', 'Appliquer un template…', 'Métadonnées', 'Partager', 'Permissions', 'Supprimer'].map((label, i) => ({
+        label: label, bg: i === 0 ? t.selBg : 'transparent', color: label === 'Supprimer' ? t.err : i === 0 ? t.strong : t.body,
+        run: () => this.setState({ etat: i === 0 ? 'scene' : 'entree' })
+      })),
+      sceneOn: on,
+      closeScene: () => this.setState({ etat: 'entree' }),
+      sEmpty: e === 'vide', sFull: e !== 'vide',
+      sCount: e === 'vide' ? 'RENCONTRE AVEC LE FORGERON ITINÉRANT' : '6 VERSIONS · 1 NOMMÉE',
+      sRows: rows.map((r, i) => ({
+        label: r.label, meta: r.meta, time: r.time, hasDay: Boolean(r.day), day: r.day || '', isCurrent: Boolean(r.cur), on: i === sel,
+        weight: r.named ? '500' : '400',
+        color: i === sel || r.cur || r.named ? t.strong : t.body, timeColor: i === sel ? t.strong : t.muted,
+        bg: i === sel ? t.selBg : 'transparent', rail: i === sel ? 'inset 2px 0 0 ' + t.accent : 'none',
+        dotBorder: r.cur ? t.ok : i === sel ? t.accent : t.chip2, dotFill: r.cur ? t.ok : i === sel ? t.accent : t.card,
+        pick: () => this.setState({ sSel: i })
+      })),
+      sBroken: e === 'illisible' && sel !== 0,
+      sDiff: e !== 'illisible' && sel !== 0,
+      sPickCurrent: sel === 0,
+      sGroups: [
+        { title: 'RETIRÉES · 3', items: crit.map((id) => item(id, '−', '', '')) },
+        { title: 'MODIFIÉE · 1', items: [item(this.ID, this.state.sOpen === 'm0' ? '▾' : '▸', 'RÉPLIQUE · LIENS', 'm0')] }
+      ],
+      sParas: d.paras,
+      setChanges: this.setChanges,
+      sReadOnly: e === 'lecture', sNaming: e === 'nommer', sActions: e !== 'lecture' && e !== 'nommer',
+      sRestoreOff: e === 'illisible' || sel === 0, sRestoreColor: e === 'illisible' || sel === 0 ? t.label : t.body,
+      sRestore: () => { if (e !== 'illisible' && sel !== 0) this.setState({ etat: 'restauree' }); },
+      sName: () => this.setState({ etat: 'nommer' }),
+      sHint: e === 'lecture' ? "Les versions se lisent ; restaurer demande le droit d'écrire dans la scène."
+        : e === 'illisible' ? 'Les autres versions restent disponibles.'
+        : e === 'nommer' ? 'Une version nommée est gardée tant que la scène existe.'
+        : 'Toute la scène revient : répliques, liens, titre, fiche et positions. La scène actuelle est gardée comme version.',
+      sToast: e === 'restauree',
+      sUndo: () => this.setState({ etat: 'scene' })
+    };
+  }
+
   renderVals() {
     const t = this.T;
     const vs = this.state.versions;
@@ -514,7 +710,7 @@ class Component extends DCLogic {
       paras: this.paras(vs[cur].text, '')
     });
     const selV = vs[sel];
-    return {
+    return Object.assign(this.sceneVals(), {
       t: t,
       blocks: [b0, b1],
       versions: versions,
@@ -535,7 +731,7 @@ class Component extends DCLogic {
       setDiff: this.setDiff,
       restore: () => this.restore(),
       closeDrawer: () => this.setState({ drawer: false })
-    };
+    });
   }
 
   restore() {

@@ -140,6 +140,9 @@ Assets/Dialogue/*.json
 Assets/Layouts/*.layout.json
 # Fiches de scène (distribution et contexte d'un dialogue, jamais exportées)
 Assets/Scenes/*.scene.json
+# Versions des scènes et journaux d'édition (données de l'auteur, jamais exportées)
+Assets/Versions/
+Assets/Journal/
 # Unity / éditeur meta
 *.meta
 

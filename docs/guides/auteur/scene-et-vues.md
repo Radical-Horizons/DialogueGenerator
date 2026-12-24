@@ -16,7 +16,7 @@ En haut de la scène, la fiche résume ce que le modèle saura : titre, PNJ, PJ,
 
 Ce qui est dans la fiche sert à toutes les générations de la scène : le PNJ qui parle est celui de la réplique précédente s'il est dans la fiche, sinon le premier PNJ de la fiche.
 
-Le menu « fiche de scène ▾ » rassemble les flags du dialogue, « Appliquer un template… », « Enregistrer comme template », le partage, les permissions et la suppression.
+Le menu « fiche de scène ▾ » rassemble les versions de la scène, les flags du dialogue, « Appliquer un template… », « Enregistrer comme template », le partage, les permissions et la suppression.
 
 ## Les trois vues
 
@@ -59,6 +59,14 @@ Les fiches choisies s'ajoutent à la suite des vôtres, chacune avec sa raison ;
 ## Annuler et rétablir
 
 CTRL+Z annule, même dans un champ de la scène ; CTRL+Y ou CTRL+MAJ+Z rétablit. Les frappes d'une même rafale forment une seule étape. Supprimer une réponse affiche un message « Annuler » quelques secondes.
+
+## Retrouver une version précédente de la scène
+
+L'outil garde seul des versions de la scène entière : une toutes les 10 minutes d'écriture au plus, et une avant chaque suppression de réplique, lot, renommage de mécanique ou restauration. « Versions de la scène » les ouvre, depuis « fiche de scène ▾ », « Actions ▾ » ou la palette CTRL+K.
+
+Choisissez une version pour lire ce qui a changé depuis : répliques retirées, ajoutées ou modifiées, mot à mot quand vous en ouvrez une. « Nommer… » lui donne un nom ; une version nommée est gardée tant que la scène existe, les autres jusqu'à 50.
+
+« Restaurer cette version » remet toute la scène dans cet état : répliques, liens, titre, fiche et positions. CTRL+Z, ou « Annuler » dans le message, revient en arrière, et l'état remplacé est lui aussi gardé comme version. Une scène supprimée ne se retrouve pas ainsi : ses versions partent avec elle.
 
 ## Mode Focus
 

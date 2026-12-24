@@ -125,6 +125,8 @@ const claims = new Set<{ dialogueId: string; slots: SceneLotJob['slots'] }>()
 let readingLotOf: string | null = null
 /** Résultats déjà traités (`job|emplacement`) : posés, ou refusés pour une raison durable. */
 const handled = new Set<string>()
+/** Lots dont l'état d'avant la première pose est déjà gardé (10.5) : un lot repris ne le refait pas. */
+const versionKept = new Map<string, boolean>()
 let applyChain: Promise<void> = Promise.resolve()
 
 function sameAnchor(a: LotAnchor | null, b: LotAnchor | null): boolean {
@@ -245,6 +247,9 @@ function keepUnplaced(job: SceneLotJob, slotKey: string, reason: UnplacedReason)
  */
 function applyResults(job: SceneLotJob): Promise<void> {
   applyChain = applyChain.then(async () => {
+    if (!versionKept.has(job.job_id)) {
+      versionKept.set(job.job_id, Object.values(job.results).some((result) => result?.applied))
+    }
     const acked: string[] = []
     const ack = () => {
       if (acked.length === 0) return
@@ -267,6 +272,9 @@ function applyResults(job: SceneLotJob): Promise<void> {
           costUsd: result.cost_usd ?? 0,
           callId: result.call_id ?? null,
           model: job.model_id ?? null,
+          ...(versionKept.get(job.job_id)
+            ? {}
+            : { onFirstPose: () => void versionKept.set(job.job_id, true) }),
         })
       } catch (error) {
         // Scène changée pendant la pose : le résultat attend la réouverture.
@@ -600,6 +608,7 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       previewSeq += 1
       launchSeq += 1
       handled.clear()
+      versionKept.clear()
       claims.clear()
       readingLotOf = null
       applyChain = Promise.resolve()

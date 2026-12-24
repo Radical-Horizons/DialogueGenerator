@@ -2041,6 +2041,27 @@ describe('SceneShell — Versions (story 20.17)', () => {
     expect(screen.queryByTestId('scene-versions-drawer')).toBeNull()
   })
 
+  it('versions de la scène (10.5) : même tiroir, jamais avec celui d’une réplique ni un autre ; ÉCHAP ferme', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    act(() => useVersionsDrawerStore.getState().open('START'))
+    act(() => useVersionsDrawerStore.getState().openScene())
+    expect(await screen.findByTestId('scene-history-drawer')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-versions-drawer')).toBeNull()
+    act(() => useVersionsDrawerStore.getState().open('START'))
+    expect(await screen.findByTestId('scene-versions-drawer')).toBeInTheDocument()
+    expect(screen.queryByTestId('scene-history-drawer')).toBeNull()
+    act(() => useVersionsDrawerStore.getState().openScene())
+    act(() => useSceneLotStore.getState().openDrawer())
+    await waitFor(() => expect(useVersionsDrawerStore.getState().scene).toBe(false))
+    expect(screen.queryByTestId('scene-history-drawer')).toBeNull()
+
+    act(() => useVersionsDrawerStore.getState().openScene())
+    await screen.findByTestId('scene-history-drawer')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByTestId('scene-history-drawer')).toBeNull()
+  })
+
   it('pastille « VERSIONS · n » sur le bloc ; palette « Versions de la réplique »', async () => {
     renderShell('/scene?scene=forgeron&vue=script')
     await screen.findByTestId('script-view')

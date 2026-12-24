@@ -244,6 +244,25 @@ Forme livrée (20.17, `frontend/src/types/editJournal.ts`) :
 - Plafond : 20 versions par réplique, les plus anciennes résumées (texte seul).
 - Restaurer = une étape d'undo et une version « Restaurée » de plus ; aucune version n'est retirée.
 
+### A12 bis — Versions de la scène entière (story 10.5)
+
+**Problème.** Le journal d'A12 suit une réplique qui existe encore : une réplique supprimée est perdue dès que la page
+est rechargée, l'annulation vivant en mémoire.
+
+**Décision.** Le serveur garde l'état **d'avant** un enregistrement (document, fiche, positions) dans
+`Versions/<dialogueId>.versions/` (`services/scene_version_service.py`), pendant le PUT lui-même et sous le même verrou :
+aucun aller-retour de plus, révision du document inchangée, échec journalisé sans faire échouer l'enregistrement.
+
+- Une version au plus par 10 minutes d'écriture ; toujours une avant une suppression, si la dernière version ne contient
+  pas la réplique retirée avec ce texte. Un état identique au dernier gardé n'en crée pas. 50 sans nom, les nommées toutes.
+- Le serveur ne distingue pas une pose de lot d'une frappe : le front enregistre ce qui attend (`savePendingEdits`), revoit
+  sa cible, marque à la première pose réelle (`markVersionOrigin`), et l'enregistrement suivant porte `versionOrigin` (`lot`, `rename`, `restore`). Un lot déjà entamé ne le porte plus.
+- Restaurer passe par la scène ouverte (`restoreSceneVersionInScene`) : une étape d'annulation, puis l'enregistrement
+  ordinaire ; aucune écriture serveur. Cette étape porte aussi titre, fiche et boucles voulues (`GraphSnapshot.header`),
+  qu'une étape ordinaire ne fait jamais revenir.
+- Différences calculées dans le front (`utils/sceneVersionDiff.ts`), les deux côtés passés par la même conversion.
+- Jamais lu par l'export ; supprimé avec la scène. Retrouver une scène supprimée relève de 10.3.
+
 ### A13 — Lots : réutiliser les jobs existants
 
 Le tiroir Lot (`Lot.dc.html`) s'appuie sur les jobs de lot persistés (`data/batch_jobs/*.json`, FR87/FR88) : un seul
