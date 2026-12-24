@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from services.gdd_speaker_entries import speaker_entry_ids
+from services.gdd_speaker_entries import character_index, speaker_entry_ids
 
 
 def _fiche(root: Path, name: str, page_id: str) -> None:
@@ -31,7 +31,7 @@ def test_resolves_exact_comma_and_prefix_names(tmp_path: Path) -> None:
     _fiche(tmp_path, "Brask T’mor", BRASK)
 
     resolved = speaker_entry_ids(
-        tmp_path,
+        character_index(tmp_path),
         [
             "Lira de l'Aube Grise",
             "Lira",
@@ -56,17 +56,17 @@ def test_ambiguous_prefix_resolves_nothing(tmp_path: Path) -> None:
     _fiche(tmp_path, "Mira Sol", "11111111-1111-1111-1111-111111111111")
     _fiche(tmp_path, "Mira Kandar", "22222222-2222-2222-2222-222222222222")
 
-    assert speaker_entry_ids(tmp_path, ["Mira", "Mir"]) == {}
+    assert speaker_entry_ids(character_index(tmp_path), ["Mira", "Mir"]) == {}
 
 
 def test_missing_characters_folder_resolves_nothing(tmp_path: Path) -> None:
     """Sans dossier ``personnages`` (GDD absent), rien n'est résolu."""
-    assert speaker_entry_ids(tmp_path, ["Lira"]) == {}
+    assert speaker_entry_ids(character_index(tmp_path), ["Lira"]) == {}
 
 
 def test_index_follows_a_new_fiche(tmp_path: Path) -> None:
     """Une fiche ajoutée par une synchro est vue au listing suivant (cache par empreinte)."""
     _fiche(tmp_path, "Orven Tal'Mereth", ORVEN)
-    assert speaker_entry_ids(tmp_path, ["Lira"]) == {}
+    assert speaker_entry_ids(character_index(tmp_path), ["Lira"]) == {}
     _fiche(tmp_path, "Lira de l’Aube Grise", LIRA)
-    assert speaker_entry_ids(tmp_path, ["Lira"]) == {"Lira": LIRA.replace("-", "")}
+    assert speaker_entry_ids(character_index(tmp_path), ["Lira"]) == {"Lira": LIRA.replace("-", "")}

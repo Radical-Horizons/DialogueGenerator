@@ -42,14 +42,14 @@ def write_text_atomic(path: Path, text: str, *, fsync: bool = True) -> None:
             if fsync:
                 handle.flush()
                 os.fsync(handle.fileno())
-        _replace_with_retry(temporary, target)
+        replace_with_retry(temporary, target)
     finally:
         # Déjà renommé en cas de succès ; un nettoyage raté ne doit pas masquer l'erreur.
         with contextlib.suppress(OSError):
             temporary.unlink(missing_ok=True)
 
 
-def _replace_with_retry(source: Path, target: Path) -> None:
+def replace_with_retry(source: Path, target: Path) -> None:
     """``os.replace`` avec quelques reprises.
 
     Sous Windows, un lecteur (autre processus, antivirus) qui tient le fichier ouvert fait

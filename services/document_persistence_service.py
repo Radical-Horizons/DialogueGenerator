@@ -12,6 +12,7 @@ import threading
 from typing import TYPE_CHECKING, Mapping
 from uuid import uuid4
 
+from services.atomic_io import replace_with_retry
 from services.repositories.sqlite.dialogue_shares_repository import (
     DialogueSharesRepository,
 )
@@ -428,7 +429,7 @@ class DocumentPersistenceService:
         temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
         try:
             temporary.write_bytes(content)
-            os.replace(temporary, path)
+            replace_with_retry(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
 
