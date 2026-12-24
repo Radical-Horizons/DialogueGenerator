@@ -275,6 +275,24 @@ describe('suite d’une réplique sans réponse', () => {
     expect(docNode('node-a').nextNode).toBe('node-b')
   })
 
+  it('TAB et MAJ+TAB depuis la recherche : le focus reste dans le popover', async () => {
+    const user = userEvent.setup()
+    render(<NextLinkButton nodeId="node-a" style={{}} />)
+    await user.click(next())
+    expect(search()).toHaveFocus()
+    await user.tab()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(linkButton('la suite')).toHaveFocus()
+    // « Relier à… » est le dernier contrôle : TAB boucle sur le premier.
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Fermer la suite de la réplique (ÉCHAP)' })).toHaveFocus()
+
+    await user.click(linkButton('la suite'))
+    await user.tab({ shift: true })
+    expect(linkButton('la suite')).toHaveFocus()
+    expect(popover()).toBeInTheDocument()
+  })
+
   it('un seul popover à la fois ; démonté ou inactif, il se ferme', () => {
     const { rerender, unmount } = render(<NextLinkButton nodeId="node-a" style={{}} />)
     fireEvent.click(next())

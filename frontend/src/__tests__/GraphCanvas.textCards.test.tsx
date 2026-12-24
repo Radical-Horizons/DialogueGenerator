@@ -430,6 +430,19 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(choice().testFailureNode).toBe('a')
     })
 
+    // La liste vit dans `body`, hors du canvas : l'appui n'est pas un clic au-dehors de la fenêtre.
+    it.each(['mouse', 'touch'])('« Relier à… » d’un lien lâché : la réplique se choisit aussi au pointeur (%s)', (pointerType) => {
+      renderCanvas()
+      drop('choice:c0:failure')
+      fireEvent.click(screen.getByRole('button', { name: 'Relier à…' }))
+      const option = () => screen.getByRole('option', { name: /Brillant/ })
+      fireEvent(option(), new PointerEvent('pointerdown', { bubbles: true, pointerType }))
+      fireEvent.mouseDown(option())
+      fireEvent.click(option())
+      expect(choice()).toMatchObject({ testFailureNode: 'c', testSuccessNode: 'b' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
     it('lâché dans le vide, « Nœud vide » : la carte créée seule sélectionnée, curseur dans sa réplique (story 18.9)', () => {
       useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
       useGraphStore.setState({ canEditDocument: true, selectedNodeId: 'START', selectedNodeIds: ['START', 'a'] })

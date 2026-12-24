@@ -4,7 +4,7 @@
  * sur le fil sélectionné du graphe. Toujours vérifié sur le document enregistré. Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { dragPortTo, seedDocumentWithRetry, showCardAtFullZoom, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -198,6 +198,14 @@ test.describe('Relier et délier dans la scène', () => {
 
     await card(page, 'node-a').getByTestId('next-link').click()
     await expect(linkSearch(page)).toBeFocused()
+    // TAB referme la recherche sans quitter le popover, puis y boucle.
+    const link = page.getByRole('button', { name: 'Relier la suite à…' })
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'Fermer la suite de la réplique (ÉCHAP)' })).toBeFocused()
+    await link.click()
+    await expect(linkSearch(page)).toBeFocused()
     await page.keyboard.type('brugo')
     await page.getByRole('option', { name: /Le marteau/ }).click()
     await expect.poll(async () => (await serverNode(request, id, 'node-a'))?.nextNode, { timeout: E2E_MS.graphLoad }).toBe('node-b')
@@ -207,5 +215,58 @@ test.describe('Relier et délier dans la scène', () => {
     await expect
       .poll(async () => (await serverNode(request, id, 'node-a'))?.nextNode ?? null, { timeout: E2E_MS.graphLoad })
       .toBeNull()
+  })
+
+  test('Graphe : lien lâché dans le vide, « Relier à… », la réplique se choisit à la souris', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openScene(page, request, id, 'graphe')
+    await expect(card(page, 'START').locator('[data-card="text"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    const source = await showCardAtFullZoom(page, 'START')
+    const empty = await page.evaluate(() => {
+      const pane = document.querySelector('.react-flow__pane')!
+      const { left, top, right, bottom } = pane.getBoundingClientRect()
+      for (let y = top + 60; y < bottom - 60; y += 40) {
+        for (let x = right - 60; x > left + 60; x -= 40) {
+          const around = [[x, y], [x - 40, y], [x + 40, y], [x, y - 40], [x, y + 40]]
+          if (around.every(([px, py]) => document.elementFromPoint(px, py) === pane)) return { x, y }
+        }
+      }
+      return null
+    })
+    expect(empty, 'un endroit vide du canvas').not.toBeNull()
+    await dragPortTo(page, source.locator('[data-handleid="choice:c-2"]'), empty!)
+    await page.getByRole('button', { name: 'Relier à…', exact: true }).click()
+    await expect(linkSearch(page)).toBeFocused()
+    await page.getByRole('option', { name: /Le marteau/ }).click()
+    await expect(page.getByRole('dialog', { name: 'Lien relâché dans le vide' })).toHaveCount(0)
+    await expect.poll(() => savedTarget(request, id, 1), { timeout: E2E_MS.graphLoad }).toBe('node-b')
+  })
+})
+
+test.describe('Au doigt : un toucher fait juste après avoir écrit', () => {
+  test.slow()
+  test.use({ hasTouch: true })
+
+  test.afterEach(async ({ request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+  })
+
+  test('Script : « + Réponse », touché avec le champ de la réplique encore ouvert, agit du premier coup', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openScene(page, request, id, 'script')
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const block = page.locator('[data-block="START"]')
+    await expect(block).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await block.getByTestId('dialogue-line-read').tap()
+    await expect(block.getByRole('textbox')).toBeFocused()
+    await page.keyboard.type(' Entrez.')
+    const add = block.getByRole('button', { name: '+ Réponse' })
+    await add.tap()
+    // Le champ de la réplique s'est replié, celui de la nouvelle réponse a pris la suite.
+    await expect(block.getByRole('textbox', { name: /éponse/ })).toBeFocused()
+    await expect
+      .poll(async () => (await serverNode(request, id, 'START'))?.choices?.length, { timeout: E2E_MS.graphLoad })
+      .toBe(4)
   })
 })

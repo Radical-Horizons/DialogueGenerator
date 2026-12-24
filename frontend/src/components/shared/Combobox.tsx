@@ -174,8 +174,10 @@ export function Combobox({
       event.stopPropagation()
       close(true)
     } else if (event.key === 'Tab') {
-      // Pas de `preventDefault` : `onClose` rend le focus au bouton d'origine, TAB repart de là.
       close(true)
+      // `onClose` a rendu le focus au bouton d'origine : TAB s'y arrête. En repartir de là, bouton
+      // devenu le dernier contrôle, le ferait sortir du popover.
+      if (document.activeElement !== event.currentTarget) event.preventDefault()
     }
   }
 

@@ -88,6 +88,11 @@ export interface InSituTextFieldProps {
   maxHeight?: number
   onEditingChange?: (editing: boolean) => void
   /**
+   * Focus pris ou perdu par le champ ouvert. Perdu par un appui, il l'est avant le repli
+   * (`useCloseOnBlur`), donc avant que le clic n'agisse.
+   */
+  onFocusChange?: (focused: boolean) => void
+  /**
    * Lu au clic, avant toute sélection de l'hôte : faux, le clic ne monte pas le champ (plusieurs
    * cartes sélectionnées). Une fonction plutôt qu'une prop dérivée : un lasso ne re-rend rien.
    */
@@ -255,6 +260,7 @@ export function InSituTextField({
   describedBy,
   maxHeight,
   onEditingChange,
+  onFocusChange,
   canStartEditing,
   readScrollable = true,
   editRequested = false,
@@ -426,7 +432,7 @@ export function InSituTextField({
     field.scrollTop = pendingScrollRef.current
   }, [active])
 
-  const onBlur = useCloseOnBlur(active, fieldRef, close)
+  const closeOnBlur = useCloseOnBlur(active, fieldRef, close)
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Escape') return
@@ -515,7 +521,11 @@ export function InSituTextField({
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             // Sans toucher au focus demandé par ÉCHAP, si le retrait du champ émet aussi un blur.
-            onBlur={onBlur}
+            onBlur={() => {
+              onFocusChange?.(false)
+              closeOnBlur()
+            }}
+            onFocus={() => onFocusChange?.(true)}
             onDoubleClick={stopEvent}
             onContextMenu={stopEvent}
             style={{

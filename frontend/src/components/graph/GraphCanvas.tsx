@@ -851,6 +851,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   useEffect(() => {
     const handleDown = (e: MouseEvent | PointerEvent) => {
+      // Liste de « Relier à… » d'une fenêtre du canvas, rendue à part dans `body`.
+      if (e.target instanceof window.Element && e.target.closest('[role="listbox"]')) return
       if (ref.current && !ref.current.contains(e.target as globalThis.Node)) {
         setMenu(null)
         setPaneMenu(null)

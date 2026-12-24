@@ -3,7 +3,8 @@
  * d'undo sont ceux de `useGraphToolbar`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
@@ -19,6 +20,15 @@ import {
 } from './DialogueLineField'
 import { caretAfterRestore } from '../../utils/restoredCaret'
 import { InSituTextField } from './InSituTextField'
+import { OptionsNav } from './slot/OptionsBar'
+import { useEditJournalStore } from '../../store/editJournalStore'
+import { generatedKey, useWriteSlotStore, type ReplyOption } from '../../store/writeSlotStore'
+
+vi.mock('../../api/editJournal', () => ({
+  getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
+  putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
+  putEditJournalKeepalive: vi.fn().mockResolvedValue(null),
+}))
 
 const LINE = '*Il se lève.*\n\n« Oui. »'
 
@@ -310,6 +320,28 @@ describe('DialogueLineField — états', () => {
     }
   })
 
+  // Au doigt, le focus part au `mousedown` de compatibilité, après le `pointerup`.
+  it('focus perdu par un toucher : même attente jusqu’au `mouseup`, juste avant le clic', () => {
+    vi.useFakeTimers()
+    try {
+      renderField()
+      clickInSegment('speech', 0)
+      fireEvent.pointerDown(document.body)
+      fireEvent.pointerUp(document.body)
+      act(() => void vi.runAllTimers())
+      fireEvent.mouseDown(document.body)
+      act(() => field().blur())
+      act(() => void vi.runAllTimers())
+      expect(field()).toBeInTheDocument()
+      fireEvent.mouseUp(document.body)
+      expect(field()).toBeInTheDocument()
+      act(() => void vi.runAllTimers())
+      expect(screen.queryByRole('textbox')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('réplique vide : placeholder cliquable en lecture, placeholder du champ en écriture', () => {
     useGraphStore.setState({ nodes: [dialogueNode('')] })
     renderField()
@@ -398,6 +430,95 @@ describe('DialogueLineField — états', () => {
     expect(onDoubleClick).not.toHaveBeenCalled()
     expect(onContextMenu).not.toHaveBeenCalled()
     expect(contextMenuNotPrevented).toBe(true)
+  })
+})
+
+describe('DialogueLineField — retouche au journal (story 20.17)', () => {
+  const SCENE = 'forge'
+  const option = (line: string): ReplyOption => ({
+    title: '',
+    line,
+    choices: [],
+    instructions: '',
+    costUsd: 0,
+    durationMs: 0,
+    callId: null,
+    received: { line, choices: {} },
+  })
+  const texts = () =>
+    (useEditJournalStore.getState().entries.N1?.versions ?? []).map((version) => `${version.kind}:${version.text}`)
+
+  function Options() {
+    const reply = useWriteSlotStore((state) => state.replies[generatedKey(SCENE, 'N1')])
+    return reply ? <OptionsNav nodeId="N1" reply={reply} variant="script" /> : null
+  }
+
+  beforeEach(() => {
+    useGraphStore.setState({ documentId: SCENE, nodes: [dialogueNode('Option une.')] })
+    useEditJournalStore.setState({
+      dialogueId: SCENE,
+      status: 'ready',
+      canWrite: true,
+      entries: {
+        N1: {
+          versions: [
+            { id: 'v1', at: '2026-12-18T10:00:00Z', by: 'llm', kind: 'generee', text: 'Option une.', optionRank: 1, optionCount: 2 },
+          ],
+        },
+      },
+    })
+    useWriteSlotStore.setState({
+      replies: {
+        [generatedKey(SCENE, 'N1')]: {
+          dialogueId: SCENE,
+          nodeId: 'N1',
+          source: { kind: 'opening', speaker: 'PNJ' },
+          options: [option('Option une.'), option('Option deux.')],
+          shown: 0,
+          folded: false,
+        },
+      },
+    })
+  })
+
+  afterEach(() => {
+    useEditJournalStore.getState().reset()
+    useWriteSlotStore.getState().reset()
+  })
+
+  it('retoucher puis cliquer « Option suivante » : la retouche reste dans les versions', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <DialogueLineField nodeId="N1" readOnly={false} />
+        <Options />
+      </>
+    )
+    await user.click(screen.getByTestId('dialogue-line-read'))
+    fireEvent.change(field(), { target: { value: 'Ma retouche.' } })
+    await user.click(screen.getByRole('button', { name: 'Option suivante' }))
+    expect(lineInStore()).toBe('Option deux.')
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+    expect(texts()).toEqual(['generee:Option une.', 'retouchee:Ma retouche.', 'regeneree:Option deux.'])
+  })
+
+  it('focus rendu au champ avant son repli : ce qui suit est une nouvelle retouche', () => {
+    vi.useFakeTimers()
+    try {
+      renderField()
+      fireEvent.click(screen.getByTestId('dialogue-line-read'))
+      fireEvent.change(field(), { target: { value: 'Une.' } })
+      fireEvent.pointerDown(document.body)
+      act(() => field().blur())
+      act(() => field().focus())
+      fireEvent.pointerUp(document.body)
+      act(() => void vi.runAllTimers())
+      fireEvent.change(field(), { target: { value: 'Une, deux.' } })
+      fireEvent.keyDown(field(), { key: 'Escape' })
+      expect(texts().slice(1)).toEqual(['retouchee:Une.', 'retouchee:Une, deux.'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

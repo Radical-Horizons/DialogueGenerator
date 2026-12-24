@@ -41,7 +41,8 @@ export function useInSituEditing(
 /**
  * Sortie du champ par la perte du focus (`onBlur`). Un appui ailleurs retire le focus dès le
  * `mousedown` : fermer là replierait le champ, et la cible quitterait le pointeur avant le `click`.
- * Le champ attend donc le relâchement.
+ * Le champ attend donc le relâchement. Au doigt, le `mousedown` de compatibilité suit le `pointerup` :
+ * lui aussi compte comme un appui.
  */
 export function useCloseOnBlur(
   active: boolean,
@@ -69,16 +70,25 @@ export function useCloseOnBlur(
         }, 0)
       }, 0)
     }
+    // Clic droit simulé par un appui long : aucun `mouseup` ne le suit.
+    const onMousePress = (event: globalThis.MouseEvent) => {
+      if (event.button === 0) onPress()
+    }
     window.addEventListener('pointerdown', onPress, true)
+    window.addEventListener('mousedown', onMousePress, true)
     window.addEventListener('pointerup', onRelease)
     window.addEventListener('pointercancel', onRelease)
+    // En capture : d3 (glisser, zoom du canvas) arrête certains `mouseup`.
+    window.addEventListener('mouseup', onRelease, true)
     return () => {
       window.clearTimeout(timer)
       pointerHeldRef.current = false
       closeOnReleaseRef.current = false
       window.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('mousedown', onMousePress, true)
       window.removeEventListener('pointerup', onRelease)
       window.removeEventListener('pointercancel', onRelease)
+      window.removeEventListener('mouseup', onRelease, true)
     }
   }, [active, close, fieldRef])
 
