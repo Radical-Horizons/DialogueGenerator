@@ -222,20 +222,6 @@ async def test_page_removed_during_the_search_is_omitted(gdd: Gdd, monkeypatch: 
     assert [item["name"] for item in items(response.context, "characters")] == ["Ambre du Quai"]
 
 
-async def test_previous_dialogue_of_another_generation_is_left_out(gdd: Gdd) -> None:
-    """Le dialogue gardé par le ``ContextBuilder`` partagé n'entre ni dans le contexte ni dans son compte."""
-    builder, _ = gdd
-    without = await ask(gdd, choose("noyé de brouillard"))
-    builder.set_previous_dialogue_context("Réplique d'une autre scène")
-
-    response = await ask(gdd, choose("noyé de brouillard"))
-    empty = await ask(gdd, choose())
-
-    assert "autre scène" not in json.dumps(response.context, ensure_ascii=False)
-    assert response.trace.context_tokens == without.trace.context_tokens
-    assert empty.context["sections"] == [] and empty.trace.context_tokens == 0
-
-
 async def test_context_tokens_are_those_of_the_context(gdd: Gdd) -> None:
     """Compte exact du texte rendu, pages système comprises ; dépassement tracé, rien de coupé."""
     response = await ask(

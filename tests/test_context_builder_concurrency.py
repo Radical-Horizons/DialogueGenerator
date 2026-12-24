@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Any, Dict, Iterator
+from typing import Any, Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -169,86 +169,3 @@ def test_build_context_json_uses_lock_when_uncontended(
     # Le verrou doit être libre après l'appel (acquis puis relâché normalement).
     assert builder._reload_lock.acquire(blocking=False)
     builder._reload_lock.release()
-
-
-def test_build_context_json_with_previous_dialogue_is_atomic_under_concurrency(
-    builder: ContextBuilder,
-) -> None:
-    """Deux threads concurrents, dialogues précédents distincts, ne s'entrelacent jamais.
-
-    Reproduit le scénario de régression trouvé en revue sur la spec v3 : avant
-    ``_previous_dialogue_lock``, ``set_previous_dialogue_context()`` (écriture d'un
-    état d'instance sur le ``ContextBuilder`` singleton partagé) et la lecture de
-    ce même état par ``build_context_json()`` n'étaient plus atomiques une fois
-    ces appels déportés en thread réel (``asyncio.to_thread``) — deux requêtes
-    concurrentes pouvaient interlacer leurs paires set+lecture, la requête A
-    lisant alors le dialogue précédent posé par la requête B.
-
-    Le thread 2 doit rester bloqué sur l'acquisition du verrou tant que le
-    thread 1 n'a pas terminé sa section critique (set + lecture) ; chaque thread
-    doit lire exactement le texte qu'il a posé lui-même, jamais celui de l'autre.
-    """
-    thread1_entered_critical_section = threading.Event()
-    thread1_may_finish = threading.Event()
-    call_count = {"n": 0}
-
-    def _fake_build_context_json(*_args: Any, **_kwargs: Any) -> str:
-        """Capture le dialogue précédent visible à cet instant précis pour ce thread."""
-        current = builder.previous_dialogue_context
-        call_count["n"] += 1
-        if call_count["n"] == 1:
-            # Signale que le thread 1 est entré dans la section critique (set déjà
-            # fait, lecture en cours) puis se bloque : le thread 2 doit rester
-            # bloqué sur l'acquisition du verrou pendant toute cette fenêtre.
-            thread1_entered_critical_section.set()
-            assert thread1_may_finish.wait(timeout=5.0), "thread 1 jamais relâché"
-        return f"structured::{current}"
-
-    fake_service = MagicMock()
-    fake_service.build_context_json = MagicMock(side_effect=_fake_build_context_json)
-    builder._context_construction_service = fake_service
-
-    thread1_result: Dict[str, str] = {}
-    thread2_result: Dict[str, str] = {}
-
-    def _run_thread1() -> None:
-        thread1_result["value"] = builder.build_context_json_with_previous_dialogue(
-            previous_dialogue_preview="TEXTE_THREAD_1",
-            selected_elements={},
-            scene_instruction="",
-        )
-
-    def _run_thread2() -> None:
-        thread2_result["value"] = builder.build_context_json_with_previous_dialogue(
-            previous_dialogue_preview="TEXTE_THREAD_2",
-            selected_elements={},
-            scene_instruction="",
-        )
-
-    t1 = threading.Thread(target=_run_thread1)
-    t1.start()
-    assert thread1_entered_critical_section.wait(timeout=5.0), (
-        "thread 1 n'est jamais entré dans sa section critique"
-    )
-
-    t2 = threading.Thread(target=_run_thread2)
-    t2.start()
-    # Le thread 2 tente d'acquérir _previous_dialogue_lock, déjà tenu par le
-    # thread 1 : il doit rester bloqué avant même d'appeler son propre
-    # set_previous_dialogue_context("TEXTE_THREAD_2").
-    time.sleep(0.2)
-    assert "value" not in thread2_result, (
-        "thread 2 n'aurait pas dû pouvoir entrer avant la libération de thread 1 : "
-        "le verrou ne protège pas correctement la section critique."
-    )
-    assert builder.previous_dialogue_context == "TEXTE_THREAD_1", (
-        "le dialogue précédent du thread 1 a été écrasé pendant que thread 2 "
-        "attendait — la fenêtre de course n'est pas fermée."
-    )
-
-    thread1_may_finish.set()
-    t1.join(timeout=5.0)
-    t2.join(timeout=5.0)
-
-    assert thread1_result["value"] == "structured::TEXTE_THREAD_1"
-    assert thread2_result["value"] == "structured::TEXTE_THREAD_2"

@@ -178,8 +178,8 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   fiches trouvées par `GddFichesService.find_for_question` (nom ou épithète contenu dans la
   question d'abord, puis mots de 4 lettres ou plus hors mots vides, score par occurrences ; 5 au
   plus), extraits = texte de la fiche tel que l'écran Fiches le montre (`fiche_extracts`), budget
-  de 6 000 tokens partagé entre les fiches. Pas `ContextBuilder` : singleton qui porte le
-  « dialogue précédent » d'une génération en cours, et une source citée doit ouvrir le texte lu.
+  de 6 000 tokens partagé entre les fiches. Pas `ContextBuilder` : une source
+  citée doit ouvrir le texte lu.
 - **`ui_help {kind, question, screen, shortcuts[]}`** (`UiHelpSubjectResolver`) : `screen` est un id
   fermé (`scene.script`, `scene.graphe`, `scene.jouer`, `accueil`, `fiches`, `reglages`, `profils`),
   sa description vient du guide `ecrans`, jamais du client ; `shortcuts` (80 au plus, 160

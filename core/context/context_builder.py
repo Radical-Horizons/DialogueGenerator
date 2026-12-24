@@ -22,7 +22,6 @@ if TYPE_CHECKING:
     from services.context_field_manager import ContextFieldManager
     from services.element_linker import ElementLinker
     from services.gdd_data_accessor import GDDDataAccessor
-    from services.previous_dialogue_manager import PreviousDialogueManager
 
 try:
     import tiktoken
@@ -116,7 +115,6 @@ class ContextBuilder:
     Cette classe agit comme un orchestrateur qui délègue les responsabilités à des services spécialisés :
     - GDDDataAccessor : Accès aux données GDD
     - ContextConstructionService : Construction du contexte
-    - PreviousDialogueManager : Gestion du dialogue précédent
     - Autres services : Formatage, sérialisation, troncature, etc.
     
     Respecte les principes SOLID :
@@ -176,7 +174,6 @@ class ContextBuilder:
         context_field_manager: Optional['ContextFieldManager'] = None,
         element_linker: Optional['ElementLinker'] = None,
         gdd_data_accessor: Optional['GDDDataAccessor'] = None,
-        previous_dialogue_manager: Optional['PreviousDialogueManager'] = None,
         context_construction_service: Optional['ContextConstructionService'] = None,
     ):
         """Initialise ContextBuilder avec injection optionnelle de dépendances.
@@ -194,7 +191,6 @@ class ContextBuilder:
             context_field_manager: Instance de ContextFieldManager (créée après load_gdd_files si None).
             element_linker: Instance de ElementLinker (créée après load_gdd_files si None).
             gdd_data_accessor: Instance de GDDDataAccessor (créée après load_gdd_files si None).
-            previous_dialogue_manager: Instance de PreviousDialogueManager (créée si None).
             context_construction_service: Instance de ContextConstructionService (créée après load_gdd_files si None).
         """
         self._config_file_path = config_file_path
@@ -282,13 +278,6 @@ class ContextBuilder:
         # GDDDataAccessor (sera créé après load_gdd_files)
         self._gdd_data_accessor: Optional['GDDDataAccessor'] = gdd_data_accessor
         
-        # PreviousDialogueManager
-        if previous_dialogue_manager is None:
-            from services.previous_dialogue_manager import PreviousDialogueManager
-            self._previous_dialogue_manager = PreviousDialogueManager(self._context_truncator)
-        else:
-            self._previous_dialogue_manager = previous_dialogue_manager
-        
         # ContextConstructionService (sera créé après load_gdd_files)
         self._context_construction_service: Optional['ContextConstructionService'] = context_construction_service
 
@@ -300,18 +289,6 @@ class ContextBuilder:
         # timeout court et se replie sans verrou en cas de contention. Voir
         # _bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md
         self._reload_lock = threading.RLock()
-
-        # Verrou dédié protégeant le couple set_previous_dialogue_context() +
-        # build_context_json() : ce ContextBuilder est un singleton partagé, et
-        # `set_previous_dialogue_context` mute un état d'instance lu juste après
-        # par build_context_json(). Avant le déport de ces appels en thread réel
-        # (asyncio.to_thread), la boucle event mono-thread garantissait cette
-        # paire atomique par construction (aucun point de suspension entre les
-        # deux). Une fois déporté, deux threads concurrents peuvent entrelacer
-        # leurs paires set+build sur cette même instance sans ce verrou.
-        # Toujours acquis depuis un thread worker (jamais depuis la boucle
-        # event) — voir build_context_json_with_previous_dialogue().
-        self._previous_dialogue_lock = threading.Lock()
 
     def _count_tokens(self, text: str) -> int:
         """Compte le nombre de tokens dans un texte.
@@ -402,7 +379,6 @@ class ContextBuilder:
                     context_field_manager=self._context_field_manager,
                     context_formatter=self._context_formatter,
                     context_truncator=self._context_truncator,
-                    previous_dialogue_manager=self._previous_dialogue_manager,
                     context_config=self.context_config
                 )
             else:
@@ -411,7 +387,6 @@ class ContextBuilder:
                 self._context_construction_service._context_field_manager = self._context_field_manager
                 self._context_construction_service._context_formatter = self._context_formatter
                 self._context_construction_service._context_truncator = self._context_truncator
-                self._context_construction_service._previous_dialogue_manager = self._previous_dialogue_manager
                 self._context_construction_service._context_config = self.context_config
             self._context_construction_service._context_builder = self
 
@@ -735,84 +710,6 @@ class ContextBuilder:
             return None
         return self._element_resolver.resolve_element_data(category_key, name)
 
-    def set_previous_dialogue_context(self, preview_text: Optional[str]) -> None:
-        """Définit le contexte du dialogue précédent (texte formaté Unity JSON).
-
-        Args:
-            preview_text: Texte formaté généré par preview_unity_dialogue_for_context, ou None pour réinitialiser.
-        """
-        self._previous_dialogue_manager.set_previous_dialogue_context(preview_text)
-
-    def set_previous_dialogue_context_locked(self, preview_text: Optional[str]) -> None:
-        """Pose le dialogue précédent sous ``self._previous_dialogue_lock``.
-
-        À utiliser quand l'écriture n'est pas immédiatement suivie d'un
-        ``build_context_json()`` dans la même fonction (sinon préférer
-        ``build_context_json_with_previous_dialogue``, qui protège les deux en
-        une seule section critique) : sérialise quand même cette écriture vis-à-vis
-        des autres threads qui posent/lisent le dialogue précédent sur ce
-        ``ContextBuilder`` partagé.
-
-        Args:
-            preview_text: Voir ``set_previous_dialogue_context``.
-        """
-        with self._previous_dialogue_lock:
-            self.set_previous_dialogue_context(preview_text)
-
-    def build_context_json_with_previous_dialogue(
-        self,
-        previous_dialogue_preview: Optional[str],
-        selected_elements: dict[str, list[str]],
-        scene_instruction: str,
-        field_configs: Optional[Dict[str, List[str]]] = None,
-        organization_mode: str = "default",
-        max_tokens: int = 70000,
-        include_dialogue_type: bool = True,
-        element_modes: Optional[Dict[str, Dict[str, str]]] = None,
-        section_filters: Optional['SectionFiltersByElement'] = None,
-    ) -> 'PromptStructure':  # type: ignore
-        """Pose le dialogue précédent puis construit le contexte, atomiquement.
-
-        À utiliser à la place de l'enchaînement manuel
-        ``set_previous_dialogue_context()`` + ``build_context_json()`` dès que ce
-        couple s'exécute dans un thread déporté (``asyncio.to_thread``) : ce
-        ``ContextBuilder`` est un singleton partagé entre requêtes, et sans
-        exclusion mutuelle, deux threads concurrents peuvent entrelacer leurs
-        paires set+build sur la même instance (la requête A verrait le dialogue
-        précédent de la requête B). Le couple est protégé par
-        ``self._previous_dialogue_lock``, distinct de ``self._reload_lock``.
-
-        Args:
-            previous_dialogue_preview: Texte du dialogue précédent, ou None/vide
-                pour ne rien poser avant de construire.
-            selected_elements: Voir ``build_context_json``.
-            scene_instruction: Voir ``build_context_json``.
-            field_configs: Voir ``build_context_json``.
-            organization_mode: Voir ``build_context_json``.
-            max_tokens: Voir ``build_context_json``.
-            include_dialogue_type: Voir ``build_context_json``.
-            element_modes: Voir ``build_context_json``.
-            section_filters: Voir ``build_context_json``.
-
-        Returns:
-            Le contexte structuré, identique à ce que retournerait
-            ``build_context_json()`` après un ``set_previous_dialogue_context()``
-            manuel.
-        """
-        with self._previous_dialogue_lock:
-            if previous_dialogue_preview:
-                self.set_previous_dialogue_context(previous_dialogue_preview)
-            return self.build_context_json(
-                selected_elements=selected_elements,
-                scene_instruction=scene_instruction,
-                field_configs=field_configs,
-                organization_mode=organization_mode,
-                max_tokens=max_tokens,
-                include_dialogue_type=include_dialogue_type,
-                element_modes=element_modes,
-                **({} if section_filters is None else {"section_filters": section_filters}),
-            )
-
     @property
     def element_resolver(self) -> 'ElementResolver':
         """Résolveur de fiches ; le GDD doit être chargé."""
@@ -835,26 +732,6 @@ class ContextBuilder:
     @system_pages.setter
     def system_pages(self, reader: 'GddSystemPagesReader') -> None:
         self._system_pages = reader
-
-    def _format_previous_dialogue_for_context(self, max_tokens_for_history: int) -> str:
-        """Formate le dialogue précédent stocké pour l'inclure dans le contexte LLM.
-        
-        Délègue à PreviousDialogueManager. Le texte est déjà formaté
-        (généré par preview_unity_dialogue_for_context), on vérifie juste
-        les tokens et tronque si nécessaire.
-        
-        Args:
-            max_tokens_for_history: Nombre maximum de tokens autorisés pour l'historique.
-        
-        Returns:
-            Le dialogue précédent formaté et tronqué si nécessaire.
-        """
-        return self._previous_dialogue_manager.format_previous_dialogue_for_context(max_tokens_for_history)
-    
-    @property
-    def previous_dialogue_context(self) -> Optional[str]:
-        """Récupère le contexte du dialogue précédent (compatibilité)."""
-        return self._previous_dialogue_manager.previous_dialogue_context
 
     def _throttled_info_log(self, log_key: str, message: str) -> None:
         """Enregistre un message de log avec limitation de fréquence.

@@ -705,28 +705,6 @@ class TestContextBuilderContextBuilding:
         assert "labyrinthe" in context_str or "savoir" in context_str or "secrets" in context_str
         # L'objectif de la scène n'est PAS dans le contexte (ajouté séparément dans le prompt)
 
-    def test_build_context_with_previous_dialogue(self, cb_for_context: ContextBuilder):
-        # Utiliser du texte formaté au lieu d'Interaction
-        preview_text = "--- DIALOGUES PRECEDENTS ---\n\n  Précédent (1/1): 'Rencontre initiale'\n    Elara: Bonjour Gorok.\n\n--- FIN DES DIALOGUES PRECEDENTS ---"
-        cb_for_context.set_previous_dialogue_context(preview_text) # Appel avant build_context
-
-        selected = {
-            "characters": ["Elara"],
-            "locations": ["La Bibliothèque Infinie"],
-        }
-        instruction = "Elara explore la bibliothèque et repense à sa discussion."
-        context_str = cb_for_context.build_context(selected, instruction, max_tokens=2000)
-
-        assert "--- DIALOGUES PRECEDENTS ---" in context_str
-        assert "Bonjour Gorok." in context_str
-        assert "--- CHARACTERS ---" in context_str
-        # Avec le mode "narrative", les champs sont organisés en sections
-        assert "Elara" in context_str
-        assert "--- LOCATIONS ---" in context_str
-        # Avec le mode "narrative", les champs sont organisés en sections
-        assert "La Bibliothèque Infinie" in context_str
-        # L'objectif de la scène n'est PAS dans le contexte (ajouté séparément dans le prompt)
-
     def test_build_context_includes_vision_when_space(self, cb_for_context: ContextBuilder):
         selected = {"characters": ["Grog"]}
         instruction = "Grog se bat."
@@ -747,7 +725,7 @@ class TestContextBuilderContextBuilding:
         context_str = cb_for_context.build_context(selected, instruction, max_tokens=500)
         
         # L'objectif de la scène n'est PAS dans le contexte (ajouté séparément dans le prompt par prompt_engine)
-        # Le contexte devrait être vide quand il n'y a pas d'éléments sélectionnés ni de dialogue précédent
+        # Le contexte devrait être vide quand il n'y a pas d'éléments sélectionnés
         assert context_str.strip() == ""
 
     def test_build_context_element_order(self, cb_for_context: ContextBuilder):

@@ -106,48 +106,6 @@ class ContextTruncator:
         words = context.split()
         truncated_words = words[:max_tokens]
         return " ".join(truncated_words) + "\n... (contexte tronqué)"
-    
-    def format_previous_dialogue(self, previous_dialogue: str, max_tokens: int) -> str:
-        """Formate et tronque un dialogue précédent pour l'inclure dans le contexte.
-        
-        Le texte est déjà formaté, on vérifie juste les tokens et tronque si nécessaire.
-        La troncature garde les dernières lignes pour préserver la fin du dialogue.
-        
-        Args:
-            previous_dialogue: Texte formaté du dialogue précédent.
-            max_tokens: Nombre maximum de tokens autorisés.
-            
-        Returns:
-            Dialogue formaté et tronqué si nécessaire.
-        """
-        if not previous_dialogue:
-            return ""
-        
-        tokens = self.count_tokens(previous_dialogue)
-        
-        if tokens <= max_tokens:
-            return previous_dialogue
-        
-        # Tronquer si nécessaire (garder les dernières lignes pour préserver la fin du dialogue)
-        logger.warning(f"ContextTruncator: Limite de tokens ({max_tokens}) atteinte. Troncature du dialogue précédent ({tokens} tokens).")
-        lines = previous_dialogue.split('\n')
-        truncated_lines = []
-        current_tokens = 0
-        
-        # Commencer par la fin pour garder les dernières répliques
-        for line in reversed(lines):
-            line_tokens = self.count_tokens(line + '\n')
-            if current_tokens + line_tokens <= max_tokens:
-                truncated_lines.insert(0, line)
-                current_tokens += line_tokens
-            else:
-                break
-        
-        if not truncated_lines:
-            logger.warning("ContextTruncator: Impossible de tronquer le dialogue précédent, retour vide.")
-            return ""
-        
-        return '\n'.join(truncated_lines)
 
 
 _GDD_CATEGORY_MARKERS: tuple[str, ...] = (

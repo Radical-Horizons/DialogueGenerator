@@ -11,7 +11,7 @@ ni fiche gardée, il appelle le ``ContextBuilder`` exactement comme avant. Avec 
 - une fiche que l'auteur veut en entier (``full_ids``) part sans filtre, la région du lieu comprise ;
 - une fiche dont tous les passages choisis ont quitté le GDD part en extrait habituel (story 15.6) ;
   une fiche qui a quitté le GDD est omise ;
-- les flags et règles du jeu suivent les fiches ; ni figurant, ni dialogue d'une autre génération.
+- les flags et règles du jeu suivent les fiches ; pas de figurant tiré au sort.
 
 Des fiches gardées sans recherche (``searched`` faux) s'ajoutent à un contexte pour le reste inchangé.
 
@@ -83,7 +83,6 @@ def build_scene_context(
     scene_instruction: str,
     organization_mode: str,
     max_tokens: int,
-    previous_dialogue_preview: Optional[str] = None,
     field_configs: Optional[Dict[str, List[str]]] = None,
 ) -> PromptStructure:
     """Construit le contexte GDD d'une génération (bloquant : à appeler hors boucle event).
@@ -94,12 +93,10 @@ def build_scene_context(
         scene_instruction: Consigne de la scène.
         organization_mode: Mode d'organisation des fiches.
         max_tokens: Plafond du contexte.
-        previous_dialogue_preview: Dialogue précédent fourni par la requête.
         field_configs: Champs par type d'élément.
     """
     service_dict = selection.to_service_dict()
     common: Dict[str, Any] = {
-        "previous_dialogue_preview": previous_dialogue_preview,
         "scene_instruction": scene_instruction,
         "field_configs": field_configs,
         "organization_mode": organization_mode,
@@ -107,18 +104,17 @@ def build_scene_context(
         "include_dialogue_type": True,
     }
     if selection.gdd_search is None:
-        return context_builder.build_context_json_with_previous_dialogue(
+        return context_builder.build_context_json(
             selected_elements=service_dict, element_modes=service_dict.get("_element_modes"), **common
         )
     merged = merge_scene_search(selection, context_builder)
-    structure = context_builder.build_context_json_with_previous_dialogue(
+    structure = context_builder.build_context_json(
         selected_elements=merged.selected_elements,
         element_modes=merged.element_modes,
         section_filters=merged.section_filters,
         **common,
     )
-    keep_previous = bool(previous_dialogue_preview) or not selection.gdd_search.searched
-    return _with_system_pages(structure, merged, context_builder, keep_previous=keep_previous)
+    return _with_system_pages(structure, merged, context_builder)
 
 
 def merge_scene_search(selection: ContextSelection, context_builder: ContextBuilder) -> MergedSceneSelection:
@@ -296,26 +292,17 @@ def _region_filters(
 
 
 def _with_system_pages(
-    structure: PromptStructure,
-    merged: MergedSceneSelection,
-    context_builder: ContextBuilder,
-    *,
-    keep_previous: bool,
+    structure: PromptStructure, merged: MergedSceneSelection, context_builder: ContextBuilder
 ) -> PromptStructure:
-    """Ajoute flags et règles après les fiches et retire le dialogue d'une autre génération.
-
-    Le ``ContextBuilder`` est partagé : le dialogue précédent qu'il garde n'est celui de la requête
-    que si elle vient de le poser.
-    """
-    fiches = [section for section in structure.sections if section.categories]
-    previous = [section for section in structure.sections if not section.categories] if keep_previous else []
+    """Ajoute flags et règles du jeu après les fiches."""
+    fiches = structure.sections
     pages = system_categories(merged.system_elements, context_builder, context_builder.system_pages)
     if pages:
         categories = [category for section in fiches for category in section.categories or []]
         fiches = [PromptSection(type="context", title=CONTEXT_TITLE, content="", categories=[*categories, *pages])]
     metadata: PromptMetadata = structure.metadata
     return reconcile_prompt_structure_token_counts(
-        PromptStructure(sections=[*previous, *fiches], metadata=metadata)
+        PromptStructure(sections=fiches, metadata=metadata)
     )
 
 
