@@ -40,6 +40,7 @@ import {
 } from '../../theme/redesignTokens'
 import { isGddNotionSyncSecondaryDatabase } from '../../constants/gddNotionSyncSecondaryDatabases'
 import { PasswordInput } from '../shared/PasswordInput'
+import { getErrorMessage } from '../../types/errors'
 
 function gddSyncOutcomeBannerPalette(tone: GddNotionSyncOutcomeTone): {
   border: string
@@ -902,7 +903,7 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
                         onCheckpointDiskChanged?.()
                       } catch (e) {
                         setCheckpointBannerError(
-                          e instanceof Error ? e.message : 'Abandon du checkpoint impossible',
+                          getErrorMessage(e, 'Abandon du checkpoint impossible'),
                         )
                       }
                     })()
@@ -939,7 +940,7 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
                       onCheckpointDiskChanged?.()
                     } catch (e) {
                       setCheckpointBannerError(
-                        e instanceof Error ? e.message : 'Nettoyage impossible',
+                        getErrorMessage(e, 'Nettoyage impossible'),
                       )
                     }
                   })()
@@ -968,7 +969,7 @@ export function GddNotionSyncSection({ onCheckpointDiskChanged }: GddNotionSyncS
                       onCheckpointDiskChanged?.()
                     } catch (e) {
                       setCheckpointBannerError(
-                        e instanceof Error ? e.message : 'Nettoyage impossible',
+                        getErrorMessage(e, 'Nettoyage impossible'),
                       )
                     }
                   })()

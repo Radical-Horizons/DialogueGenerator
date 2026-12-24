@@ -52,7 +52,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  ;[apiClient.defaults.adapter, axios.defaults.adapter] = initialAdapters
+  apiClient.defaults.adapter = initialAdapters[0]
+  axios.defaults.adapter = initialAdapters[1]
   localStorage.clear()
   vi.restoreAllMocks()
 })

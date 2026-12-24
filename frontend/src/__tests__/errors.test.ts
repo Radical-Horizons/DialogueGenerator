@@ -51,3 +51,25 @@ describe('getErrorMessage', () => {
     expect(msg).not.toMatch(/PUT \/documents/)
   })
 })
+
+describe('getErrorMessage : jamais le texte brut d’axios', () => {
+  const http = (status: number, data: unknown) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), { response: { status, data } })
+
+  it.each([
+    ['enveloppe du serveur', http(422, { error: { message: 'Nom déjà pris' } }), 'Nom déjà pris'],
+    ['page HTML du proxy', http(502, '<html>Bad Gateway</html>'), 'Chargement impossible (erreur 502)'],
+    ['réponse vide', http(500, undefined), 'Chargement impossible (erreur 500)'],
+    ['erreur ordinaire', new Error('Fichier illisible'), 'Fichier illisible'],
+    ['valeur qui n’est pas une erreur', undefined, 'Chargement impossible'],
+  ])('%s', (_, error, expected) => {
+    expect(getErrorMessage(error, 'Chargement impossible')).toBe(expected)
+  })
+
+  it('dit la coupure réseau et le délai dépassé', () => {
+    const network = Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', response: undefined })
+    expect(getErrorMessage(network, 'Chargement impossible')).toMatch(/se connecter au serveur/)
+    const timeout = Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' })
+    expect(getErrorMessage(timeout, 'Chargement impossible')).toMatch(/Délai d’attente dépassé/)
+  })
+})

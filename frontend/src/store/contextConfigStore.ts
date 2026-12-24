@@ -10,6 +10,7 @@ import {
   registerContextSettingsAdapter,
   USER_SETTING_STORAGE_KEYS,
 } from '../hooks/useUserSettingsSync'
+import { getErrorMessage } from '../types/errors'
 
 function clampContextTokenBudget(value: number): number {
   const n = Number.isFinite(value) ? Math.round(value) : CONTEXT_TOKENS_LIMITS.DEFAULT
@@ -356,7 +357,7 @@ export const useContextConfigStore = create<ContextConfigState>()(
         }
       })
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erreur lors de la détection des champs'
+      const errorMessage = getErrorMessage(err, 'Erreur lors de la détection des champs')
       set({ error: errorMessage, isLoading: false })
       throw err
     }
@@ -523,7 +524,7 @@ export const useContextConfigStore = create<ContextConfigState>()(
       
       return response
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erreur lors de la prévisualisation'
+      const errorMessage = getErrorMessage(err, 'Erreur lors de la prévisualisation')
       set({ error: errorMessage })
       throw err
     }

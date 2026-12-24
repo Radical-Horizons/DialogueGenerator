@@ -37,6 +37,7 @@ import { useContextStore } from '../../store/contextStore';
 import { useGenerationStore } from '../../store/generationStore';
 import { rencontreInitialeBySelectedCharacters } from '../../utils/templateSuggestionScore';
 import type { SaveStatus } from '../shared/SaveStatusIndicator';
+import { getErrorMessage } from '../../types/errors'
 
 function formatActiveTemplateFilters(
   nameFilter: string,
@@ -268,7 +269,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         'success',
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Changement de statut impossible';
+      const message = getErrorMessage(error, 'Changement de statut impossible');
       toast(message, 'error');
     }
   };

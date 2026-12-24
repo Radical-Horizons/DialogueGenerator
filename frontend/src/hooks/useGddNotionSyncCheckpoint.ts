@@ -6,6 +6,7 @@ import {
   getGddFullSyncCheckpoint,
   type GddFullSyncCheckpointResponse,
 } from '../api/gddNotionSync'
+import { getErrorMessage } from '../types/errors'
 
 export interface UseGddNotionSyncCheckpointState {
   checkpoint: GddFullSyncCheckpointResponse | null
@@ -27,7 +28,7 @@ export function useGddNotionSyncCheckpoint(): UseGddNotionSyncCheckpointState {
     } catch (e) {
       setCheckpoint(null)
       setCheckpointBannerError(
-        e instanceof Error ? e.message : 'Impossible de lire le checkpoint de sync complète',
+        getErrorMessage(e, 'Impossible de lire le checkpoint de sync complète'),
       )
     }
   }, [])
