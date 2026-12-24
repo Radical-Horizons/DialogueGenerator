@@ -118,7 +118,7 @@ from services.unity_export_preview_service import (
 )
 from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
-from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from constants import Defaults, is_production_environment
@@ -510,7 +510,7 @@ async def estimate_tokens(
             built.token_count,
             completion_tokens,
         )
-        estimated_cost_eur = round(cost_usd * USD_TO_EUR_RATE, 6)
+        estimated_cost_eur = usd_to_eur(cost_usd)
 
         return EstimateTokensResponse(
             context_tokens=context_tokens,

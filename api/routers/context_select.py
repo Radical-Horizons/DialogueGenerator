@@ -18,6 +18,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, status
 
+from api.authz import require_non_guest_user
 from api.dependencies import (
     get_context_builder,
     get_cost_governance_service,
@@ -27,11 +28,10 @@ from api.dependencies import (
     get_request_id,
     get_gdd_passage_selector,
 )
-from api.exceptions import APIException, InternalServerException, ValidationException
+from api.exceptions import InternalServerException, ValidationException
 from api.middleware.billable_user_context import get_billable_user_id
 from api.routers.auth import get_current_user
-from api.routers.graph_rewrite import _reject_guest_user
-from api.routers.graph_router_helpers import require_generation_rights
+from api.routers.graph_router_helpers import raise_if_over_budget, require_generation_rights
 from api.schemas.context import (
     ChosenFichesStatusResponse,
     SelectContextEstimateResponse,
@@ -46,7 +46,7 @@ from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.llm_call_provenance import capture_llm_cost
-from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.gdd_passage_selector import GddPassageSelector, ImposedAndExcludedError
 from services.scene_search_context import read_fiche_status
@@ -73,7 +73,7 @@ def _cost_ceiling(pricing_service: LLMPricingService) -> float:
 
 @router.get("/select-context/estimate", response_model=SelectContextEstimateResponse)
 def estimate_select_context(
-    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    _current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     system_pages: Annotated[GddSystemPagesReader, Depends(get_gdd_system_pages)],
@@ -85,7 +85,7 @@ def estimate_select_context(
     recherche qui suit parte aussitôt.
     """
     background_tasks.add_task(index_gdd, context_builder, system_pages)
-    return SelectContextEstimateResponse(max_cost_eur=round(_cost_ceiling(pricing_service) * USD_TO_EUR_RATE, 6))
+    return SelectContextEstimateResponse(max_cost_eur=usd_to_eur(_cost_ceiling(pricing_service)))
 
 
 @router.post("/select-context/status", response_model=ChosenFichesStatusResponse)
@@ -105,7 +105,7 @@ async def chosen_fiches_status(
 
 @router.post("/select-context/{search_id}/cancel", status_code=status.HTTP_204_NO_CONTENT)
 async def cancel_select_context(
-    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    _current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     search_id: Annotated[str, Path(min_length=1, max_length=64)],
 ) -> None:
     """Arrête une recherche de l'auteur, même si elle n'est pas encore arrivée."""
@@ -114,7 +114,7 @@ async def cancel_select_context(
 
 @router.post("/select-context", response_model=SelectContextResponse, status_code=status.HTTP_200_OK)
 async def select_context(
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     body: SelectContextRequest,
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
@@ -129,23 +129,13 @@ async def select_context(
     owner = get_billable_user_id()
     # Hors du pré-filtre du middleware, dont le forfait est au prix du modèle par défaut.
     estimated_cost = _cost_ceiling(pricing_service)
-    budget = await asyncio.to_thread(
-        cost_service.check_budget, user_id=owner, estimated_cost=estimated_cost
-    )
-    if not budget["allowed"]:
-        raise APIException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            code="QUOTA_EXCEEDED",
-            message=budget.get("warning", "Monthly quota reached"),
-            details={"percentage": budget["percentage"], "estimated_cost": estimated_cost},
-            request_id=request_id,
-        )
+    await asyncio.to_thread(raise_if_over_budget, cost_service, estimated_cost, request_id)
     search_id = body.search_id
     should_stop = None if search_id is None else lambda: _stops.is_stopped(owner, search_id)
     try:
         with capture_llm_cost() as costs:
             response = await select_and_render_context(body, selector, context_builder, system_pages, should_stop)
-        response.cost_eur = round(sum(costs) * USD_TO_EUR_RATE, 6)
+        response.cost_eur = usd_to_eur(sum(costs))
     except ImposedAndExcludedError as exc:
         raise ValidationException(message=str(exc), details={"hints": str(exc)}, request_id=request_id) from exc
     except Exception as exc:

@@ -9,6 +9,7 @@ from typing import Annotated, Any, Callable, Dict, List, Mapping, Optional
 
 from fastapi import APIRouter, Depends, status
 
+from api.authz import require_non_guest_user
 from api.dependencies import (
     get_batch_node_generation_job_manager,
     get_batch_node_generation_service,
@@ -22,7 +23,6 @@ from api.dependencies import (
     get_llm_usage_service,
     get_request_id,
     get_token_estimation_service,
-    require_non_guest,
 )
 from api.exceptions import (
     AllLLMProvidersUnavailableError,
@@ -84,13 +84,6 @@ from services.token_estimation_service import TokenEstimationService
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
-
-
-def _reject_guest_user(
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-) -> dict[str, object]:
-    """Dépendance FastAPI : refuse les sessions invitées avant le corps métier."""
-    return require_non_guest(current_user)
 
 
 def _owner_key(current_user: dict[str, object]) -> str:
@@ -373,7 +366,7 @@ def _intentions_of(
     status_code=status.HTTP_200_OK,
 )
 async def generate_node(
-    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    _current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_data: GenerateNodeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     orchestrator: Annotated[GraphNodeOrchestrator, Depends(get_graph_node_orchestrator)],
@@ -452,7 +445,7 @@ async def generate_node(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def start_batch_generate_from_nodes_job(
-    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    _current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_data: BatchGenerateFromNodesJobRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     batch_service: Annotated[

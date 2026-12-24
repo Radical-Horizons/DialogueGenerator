@@ -16,13 +16,13 @@ from typing import Annotated, List
 
 from fastapi import APIRouter, Depends, status
 
+from api.authz import require_non_guest_user
 from api.dependencies import (
     get_config_service,
     get_document_persistence_service,
     get_request_id,
     get_skill_catalog_service,
     get_trait_catalog_service,
-    require_non_guest,
 )
 from api.exceptions import ValidationException
 from api.routers.auth import get_current_user
@@ -60,11 +60,6 @@ router = APIRouter(
     tags=["Mechanics - Rename"],
     dependencies=[Depends(get_current_user)],
 )
-
-
-def _non_guest(current_user: Annotated[dict[str, object], Depends(get_current_user)]) -> dict[str, object]:
-    """Refuse l'invité (403) : renommer écrit des documents."""
-    return require_non_guest(current_user)
 
 
 def _catalog(
@@ -152,7 +147,7 @@ async def preview_mechanic_rename(
     traits: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
     skills: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
     flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)],
-    current_user: Annotated[dict[str, object], Depends(_non_guest)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> MechanicRenamePreviewResponse:
     """Occurrences de la mécanique dans les documents listables de la portée ; aucune écriture."""
@@ -201,7 +196,7 @@ async def apply_mechanic_rename(
     traits: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
     skills: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
     flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)],
-    current_user: Annotated[dict[str, object], Depends(_non_guest)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> MechanicRenameApplyResponse:
     """Écrit le renommage dans chaque document modifiable de l'aperçu, à sa révision."""

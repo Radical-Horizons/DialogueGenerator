@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
-import numbers
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import (
@@ -33,6 +32,7 @@ from typing import (
 
 from fastapi import APIRouter, Depends, Query, status
 
+from api.authz import require_non_guest_user
 from api.dependencies import (
     get_config_service,
     get_context_builder,
@@ -45,7 +45,6 @@ from api.dependencies import (
     get_request_id,
     get_scene_lot_job_manager,
     get_token_estimation_service,
-    require_non_guest,
 )
 from api.exceptions import (
     APIException,
@@ -63,7 +62,7 @@ from api.routers.graph_cost import (
     estimate_tokens_per_node,
 )
 from api.routers.graph_generation import execute_generate_node
-from api.routers.graph_router_helpers import require_generation_rights
+from api.routers.graph_router_helpers import raise_if_over_budget, require_generation_rights
 from api.schemas.batch_node_generation import BatchGenerateParentSpec
 from api.schemas.graph import EstimateCostRequest, GenerateNodeRequest
 from api.schemas.scene_lot import (
@@ -90,7 +89,7 @@ from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
-from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_cost_estimation import as_float, usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.scene_slots import (
@@ -120,23 +119,9 @@ _SKIPPED_BUSY = "Suite déjà en cours de génération hors du lot."
 _OUTCOME_FIELDS: tuple[str, ...] = tuple(field for field, _name in TEST_OUTCOMES)
 
 
-def _reject_guest_user(
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-) -> dict[str, object]:
-    """Dépendance FastAPI : refuse les sessions invitées avant le corps métier."""
-    return require_non_guest(current_user)
-
-
 def _now() -> str:
     """Horodatage ISO UTC."""
     return datetime.now(timezone.utc).isoformat()
-
-
-def _as_float(value: Any) -> float:
-    """Valeur numérique, 0 pour un mock ou une absence."""
-    if isinstance(value, numbers.Real) and not isinstance(value, bool):
-        return float(value)
-    return 0.0
 
 
 # --- emplacements et requêtes par parent -------------------------------------------------
@@ -397,10 +382,8 @@ def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResp
         results=results,
         prompt_tokens=int(job.get("prompt_tokens") or 0),
         completion_tokens=int(job.get("completion_tokens") or 0),
-        estimated_cost_eur=_as_float(job.get("estimated_cost_eur")),
-        spent_cost_eur=round(
-            sum(result.cost_usd for result in results.values()) * USD_TO_EUR_RATE, 6
-        ),
+        estimated_cost_eur=as_float(job.get("estimated_cost_eur")),
+        spent_cost_eur=usd_to_eur(sum(result.cost_usd for result in results.values())),
     )
 
 
@@ -506,7 +489,7 @@ async def _run_scene_lot(
                     status="ok",
                     response=response.model_dump(mode="json", by_alias=True),
                     call_id=provenance.get(str(node_id)) if node_id else None,
-                    cost_usd=_as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
+                    cost_usd=as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
                 )
             except asyncio.CancelledError:
                 raise
@@ -516,7 +499,7 @@ async def _run_scene_lot(
                 result.update(
                     status="error",
                     error=message or type(exc).__name__,
-                    cost_usd=_as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
+                    cost_usd=as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
                 )
             result["finished_at"] = _now()
             job_manager.record_item(job_id, slot.key, result)
@@ -539,7 +522,7 @@ async def _run_scene_lot(
 
 @router.post("/preview", response_model=SceneLotPreviewResponse, status_code=status.HTTP_200_OK)
 async def preview_scene_lot(
-    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    _current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_data: SceneLotPreviewRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
@@ -612,14 +595,14 @@ async def preview_scene_lot(
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
         estimated_cost_usd=cost_usd,
-        estimated_cost_eur=round(cost_usd * USD_TO_EUR_RATE, 6),
+        estimated_cost_eur=usd_to_eur(cost_usd),
         model_id=model_id,
     )
 
 
 @router.post("", response_model=SceneLotJobResponse, status_code=status.HTTP_202_ACCEPTED)
 async def start_scene_lot(
-    _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    _current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_data: SceneLotCreateRequest,
     job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -727,22 +710,13 @@ async def start_scene_lot(
         )
         prompt_tokens, completion_tokens, slot_count = _totals(estimates)
         estimated_cost = pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
-        budget = cost_service.check_budget(
-            user_id=get_billable_user_id(), estimated_cost=estimated_cost
+        raise_if_over_budget(
+            cost_service,
+            estimated_cost,
+            request_id,
+            parent_count=len(specs),
+            slot_count=slot_count,
         )
-        if not budget["allowed"]:
-            raise APIException(
-                status_code=429,
-                code="QUOTA_EXCEEDED",
-                message=budget.get("warning") or "Monthly quota reached",
-                details={
-                    "percentage": budget.get("percentage"),
-                    "estimated_cost": estimated_cost,
-                    "parent_count": len(specs),
-                    "slot_count": slot_count,
-                },
-                request_id=request_id,
-            )
 
     settings = _settings_fields(request_data)
     requests = {
@@ -793,7 +767,7 @@ async def start_scene_lot(
             model_id=model_id,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
-            estimated_cost_eur=round(estimated_cost * USD_TO_EUR_RATE, 6),
+            estimated_cost_eur=usd_to_eur(estimated_cost),
         )
 
     task = asyncio.create_task(
@@ -822,7 +796,7 @@ async def start_scene_lot(
 async def get_scene_lot_for_dialogue(
     dialogue_id: Annotated[str, Query(min_length=1)],
     job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
 ) -> SceneLotListResponse:
     """Lot de l'appelant sur ce dialogue : l'ouvert, sinon le dernier (``job`` nul sinon)."""
     owner = None if current_user.get("role") == "admin" else job_owner_key(current_user)
@@ -836,7 +810,7 @@ async def get_scene_lot_for_dialogue(
 async def get_scene_lot(
     job_id: str,
     job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneLotJobResponse:
     """État du lot et résultats déjà écrits, par clé d'emplacement."""
@@ -848,7 +822,7 @@ async def get_scene_lot(
 async def cancel_scene_lot(
     job_id: str,
     job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneLotJobResponse:
     """Interrompt le lot après l'emplacement en cours ; il se reprend (``resume_job_id``)."""
@@ -862,7 +836,7 @@ async def cancel_scene_lot(
 async def abandon_scene_lot(
     job_id: str,
     job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneLotJobResponse:
     """Abandonne le lot : statut terminal, plus de reprise ; ses résultats restent lisibles.
@@ -879,7 +853,7 @@ async def acknowledge_scene_lot_results(
     job_id: str,
     body: SceneLotAppliedRequest,
     job_manager: Annotated[SceneLotJobManager, Depends(get_scene_lot_job_manager)],
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneLotJobResponse:
     """Note les résultats traités par le front : ils ne seront plus reposés (rejet, undo)."""

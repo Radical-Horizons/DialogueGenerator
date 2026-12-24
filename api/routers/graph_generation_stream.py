@@ -24,6 +24,7 @@ from urllib.parse import quote_plus
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import StreamingResponse
 
+from api.authz import require_non_guest_user
 from api.dependencies import (
     get_auth_service,
     get_config_service,
@@ -45,7 +46,6 @@ from api.middleware.billable_user_context import (
 )
 from api.routers.graph_generation import (
     _check_budget_or_raise,
-    _reject_guest_user,
     execute_generate_node,
 )
 from api.routers.streaming import (
@@ -91,6 +91,7 @@ from services.graph_choice_slots import (
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_node_orchestrator import _targets_tested_choice as targets_tested_choice
 from services.graph_prompt_context import GraphPromptContextFactory
+from services.llm_cost_estimation import as_float
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
@@ -164,13 +165,6 @@ def _ensure_job_access(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Accès réservé au propriétaire du job",
         )
-
-
-def _as_float(value: Any) -> float:
-    """Valeur numérique, 0 pour un mock ou une absence."""
-    if isinstance(value, numbers.Real) and not isinstance(value, bool):
-        return float(value)
-    return 0.0
 
 
 def _as_int(value: Any) -> int:
@@ -273,7 +267,7 @@ async def run_graph_generation_job(
                 provenance_out=provenance,
             )
         llm_client = clients[0] if clients else None
-        cost_usd = 0.0 if sink.simulated else _as_float(getattr(llm_client, "last_call_cost", 0.0))
+        cost_usd = 0.0 if sink.simulated else as_float(getattr(llm_client, "last_call_cost", 0.0))
         result = response.model_dump(mode="json")
         completion_tokens = _as_int(getattr(llm_client, "last_usage_completion_tokens", 0))
         manager.append_event(
@@ -344,7 +338,7 @@ async def run_graph_generation_job(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def create_generate_node_job(
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_data: GenerateNodeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     orchestrator: Annotated[GraphNodeOrchestrator, Depends(get_graph_node_orchestrator)],
@@ -485,7 +479,7 @@ async def stream_generate_node_job(
 )
 async def cancel_generate_node_job(
     job_id: str,
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> GenerateNodeJobCancelResponse:
     """Interrompt une génération diffusée : rend le dernier brouillon et le coût engagé.

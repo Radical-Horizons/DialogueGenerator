@@ -46,7 +46,7 @@ from api.schemas.graph import (
 )
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
-from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from constants import Defaults, PlayableCharacters
@@ -402,15 +402,13 @@ async def estimate_cost(
         cost_usd = pricing_service.calculate_cost(
             model_id, prompt_tokens, total_completion_tokens
         )
-        estimated_cost_eur = round(cost_usd * USD_TO_EUR_RATE, 6)
+        estimated_cost_eur = usd_to_eur(cost_usd)
         per_node_breakdown = None
         if batch_count > 1:
-            node_cost_eur = round(
+            node_cost_eur = usd_to_eur(
                 pricing_service.calculate_cost(
                     model_id, prompt_tokens_per_node, completion_tokens_per_node
                 )
-                * USD_TO_EUR_RATE,
-                6,
             )
             per_node_breakdown = [
                 EstimateCostPerNodeBreakdown(
@@ -433,7 +431,7 @@ async def estimate_cost(
                 alt_model, prompt_tokens, total_completion_tokens
             )
             if alt_cost_usd > 0 or estimated_cost_eur == 0:
-                alt_cost_eur = round(alt_cost_usd * USD_TO_EUR_RATE, 6)
+                alt_cost_eur = usd_to_eur(alt_cost_usd)
                 alternative_provider = "mistral" if "mistral" in alt_model.lower() else "openai"
                 alternative_model_id = alt_model
                 alternative_cost_eur = alt_cost_eur
@@ -514,11 +512,7 @@ def _preview_from_request(
         )
     )
     structured = built.structured_prompt
-    cost_eur = round(
-        pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
-        * USD_TO_EUR_RATE,
-        6,
-    )
+    cost_eur = usd_to_eur(pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens))
     return PromptPreviewResponse(
         sections=[
             PromptPreviewSection(

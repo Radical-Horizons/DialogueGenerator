@@ -47,7 +47,7 @@ from services.ai_conversation_service import (
 )
 from services.document_id_validation import validate_document_id
 from services.generation_trace import GenerationTraceUnavailableError
-from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_cost_estimation import usd_to_eur
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -92,7 +92,7 @@ def _estimate_response(estimate: TurnEstimate) -> AIConversationTurnEstimate:
         prompt_tokens=estimate.prompt_tokens,
         completion_tokens=estimate.completion_tokens,
         estimated_cost_usd=estimate.estimated_cost_usd,
-        estimated_cost_eur=round(estimate.estimated_cost_usd * USD_TO_EUR_RATE, 6),
+        estimated_cost_eur=usd_to_eur(estimate.estimated_cost_usd),
     )
 
 

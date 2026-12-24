@@ -65,6 +65,33 @@ async def require_generation_rights(
         ) from exc
 
 
+async def require_dialogue_edit(
+    persistence_service: DocumentPersistenceService,
+    current_user: Mapping[str, object],
+    dialogue_id: str,
+    request_id: Optional[str],
+    *,
+    message: str,
+) -> None:
+    """Refuse un appel facturé sur un dialogue que l'auteur ne peut pas écrire.
+
+    Contrairement à :func:`require_generation_rights`, le dialogue doit être enregistré.
+
+    Raises:
+        APIException: 403 ``dialogue_access_denied``, avec ``message``.
+    """
+    try:
+        document_id = validate_document_id(dialogue_id)
+        await asyncio.to_thread(persistence_service.require_edit, document_id, current_user)
+    except (ValueError, DialogueAccessDeniedError) as exc:
+        raise APIException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="dialogue_access_denied",
+            message=message,
+            request_id=request_id,
+        ) from exc
+
+
 def raise_if_over_budget(
     cost_service: CostGovernanceService,
     estimated_cost: float,
