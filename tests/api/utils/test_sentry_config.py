@@ -105,20 +105,16 @@ class TestSentryConfig:
         capture_exception(exception)
     
     def test_capture_exception_initialized(self, monkeypatch):
-        """Test de capture d'exception avec Sentry initialisé."""
-        import api.utils.sentry_config
-        api.utils.sentry_config._sentry_initialized = True
-        
-        with patch("builtins.__import__") as mock_import:
-            mock_sentry_module = MagicMock()
-            mock_scope = MagicMock()
-            mock_sentry_module.push_scope.return_value.__enter__.return_value = mock_scope
-            mock_sentry_module.capture_exception = MagicMock()
-            mock_import.return_value = mock_sentry_module
-            
-            exception = Exception("Test error")
-            capture_exception(exception, request_id="test123")
-            
-            # Vérifier que capture_exception a été appelé si le module est importé
-            # (peut ne pas être appelé si l'import échoue)
-            pass  # Test passe si aucune exception n'est levée
+        """L'exception part avec son contexte en étiquettes."""
+        import api.utils.sentry_config as config
+
+        sentry = MagicMock()
+        scope = sentry.new_scope.return_value.__enter__.return_value
+        monkeypatch.setattr(config, "_sentry_initialized", True)
+        monkeypatch.setattr(config, "sentry_sdk", sentry)
+        exception = Exception("Test error")
+
+        capture_exception(exception, request_id="test123")
+
+        scope.set_tag.assert_called_once_with("request_id", "test123")
+        sentry.capture_exception.assert_called_once_with(exception)
