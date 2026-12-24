@@ -26,10 +26,14 @@ class FakeNotion:
         """Aucune action pendant la lecture."""
         self.during: Dict[str, Callable[[], Any]] = {}
         self.unreadable: Set[str] = set()
+        self.on_query: Callable[[int], None] = lambda _rank: None
+        self.queries = 0
         self.pages_read: List[str] = []
 
     async def query_database(self, _database_id: str, **_kw: Any) -> List[Dict[str, Any]]:
-        """Les trois lignes de la base."""
+        """Les trois lignes de la base ; ``on_query`` reçoit le rang de l'appel."""
+        self.queries += 1
+        self.on_query(self.queries)
         return [
             {"id": pid, "last_edited_time": "2026-12-01T00:00:00.000Z"}
             for pid in (HEROS, FIGURANT, TEMOIN)
@@ -60,6 +64,12 @@ def notion() -> FakeNotion:
 
 
 @pytest.fixture
+def reloads() -> List[int]:
+    """Nombre de fiches en place à chaque rechargement du contexte."""
+    return []
+
+
+@pytest.fixture
 def live(tmp_path: Path) -> Path:
     """Fiches servies à l'application."""
     return tmp_path / "gdd" / "personnages"
@@ -76,7 +86,9 @@ async def _run_until_paused(
 
 
 @pytest.fixture
-def service(tmp_path: Path, notion: FakeNotion, live: Path) -> GddNotionSyncService:
+def service(
+    tmp_path: Path, notion: FakeNotion, live: Path, reloads: List[int]
+) -> GddNotionSyncService:
     """Synchro de la base Personnages, dont une fiche est déjà sur le disque."""
     store = GddNotionSyncConfigStore(tmp_path / "settings.json", tmp_path / "token.secret")
     store.write_token("dummy-token")
@@ -100,6 +112,7 @@ def service(tmp_path: Path, notion: FakeNotion, live: Path) -> GddNotionSyncServ
         status_path=tmp_path / "status.json",
         client_factory=lambda _k: notion,  # type: ignore[arg-type,return-value]
         image_copier=lambda _page_id, _url: {"status": "ok"},
+        after_gdd_disk_mutation=lambda: reloads.append(len(list(live.iterdir()))),
     )
 
 
@@ -234,6 +247,38 @@ async def test_cancelled_incremental_sync_keeps_a_pending_full_sync(
     applied = await service.run_sync(force_full=True, apply_staging_despite_errors=True)
     assert applied.success
     assert len(list(live.iterdir())) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stopped_by", ["annulation", "erreur imprévue"])
+@pytest.mark.parametrize(("force_full", "expected"), [(False, [4]), (True, [])])
+async def test_stopped_sync_reloads_only_what_it_wrote(
+    service: GddNotionSyncService,
+    notion: FakeNotion,
+    tmp_path: Path,
+    reloads: List[int],
+    stopped_by: str,
+    force_full: bool,
+    expected: List[int],
+) -> None:
+    """Arrêt à la seconde base : l'application voit la première si elle est déjà écrite."""
+    store = GddNotionSyncConfigStore(tmp_path / "settings.json", tmp_path / "token.secret")
+    settings = store.load_settings()
+    [source] = settings["sources"]
+    settings["sources"] = [source, {**source, "category_file": "Lieux.json"}]
+    store.save_settings(settings)
+
+    def stop_on_second_base(rank: int) -> None:
+        if rank == 2 and stopped_by == "annulation":
+            service.progress.request_cancel()
+        elif rank == 2:
+            raise RuntimeError("défaut du programme")
+
+    notion.on_query = stop_on_second_base
+
+    assert (await service.run_sync(force_full=force_full)).success is False
+
+    assert reloads == expected
 
 
 def test_controls_do_nothing_without_a_run(service: GddNotionSyncService) -> None:

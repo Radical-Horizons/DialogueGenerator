@@ -529,19 +529,25 @@ class GddNotionSyncService:
             paused=False,
         )
 
-        for i, source in enumerate(scope.eligible, start=1):
-            await sync_one_source(
-                client,
-                self._workspace,
-                self.progress,
-                index=i,
-                source=source,
-                scope=scope,
-                state=state,
-                force_full=force_full,
-                retry_policy=retry_policy,
-                request_id=request_id,
-            )
+        try:
+            for i, source in enumerate(scope.eligible, start=1):
+                await sync_one_source(
+                    client,
+                    self._workspace,
+                    self.progress,
+                    index=i,
+                    source=source,
+                    scope=scope,
+                    state=state,
+                    force_full=force_full,
+                    retry_policy=retry_policy,
+                    request_id=request_id,
+                )
+        except Exception:
+            if not state.mirror_ok and state.updated:
+                # Les bases déjà terminées sont écrites dans le GDD servi : il faut les voir.
+                await asyncio.to_thread(self._workspace.refresh_gdd_context)
+            raise
 
         if state.mirror_ok:
             # Dernier moment où l'annulation laisse le GDD servi intact : la promotion va au bout.
