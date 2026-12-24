@@ -45,6 +45,8 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         # Tiroir Contexte d'une scène, consulté en lecture : relations du GDD et comptes en cache.
         ("POST", "/api/v1/context/suggestions"),
         ("POST", "/api/v1/context/precomputed-entity-tokens"),
+        # État des fiches déjà choisies : aucune recherche lancée.
+        ("POST", "/api/v1/context/select-context/status"),
         ("POST", "/api/v1/documents/{document_id}/preview"),
         ("POST", "/api/v1/documents/{document_id}/validate-flag-references"),
         ("POST", "/api/v1/dialogues/{document_id}/validate-schema"),
