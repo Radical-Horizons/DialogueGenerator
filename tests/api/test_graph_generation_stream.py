@@ -410,6 +410,28 @@ async def test_provider_failure_code_and_usage(
     assert [record.success for record in usage.repository.get_all()] == ([False] if billed else [])
 
 
+async def test_cut_reply_announces_its_real_cost(api: Dict[str, Any], usage: LLMUsageService) -> None:
+    """Réponse coupée, inscrite par le client : l'erreur annonce le coût inscrit, pas l'estimation."""
+
+    class CutReplyClient(StreamingNodeClient):
+        async def generate_variants_streaming(self, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
+            """Inscrit un prompt presque entier relu du cache, puis échoue."""
+            self.usage.track_usage(
+                request_id=self.request_id, model_name=MODEL, prompt_tokens=900, completion_tokens=1,
+                total_tokens=901, duration_ms=5, success=False, endpoint="graph/generate-node",
+                cached_tokens=890,
+            )
+            raise LLMProviderError(None, recorded=True)
+            yield  # pragma: no cover
+
+    api["state"]["make"] = lambda request_id: CutReplyClient(usage, request_id)
+    error = (await _drain(await _start(api["http"], _continuation_body())))[-1]
+
+    [record] = usage.repository.get_all()
+    assert error["type"] == "error"
+    assert error["cost_engaged_usd"] == pytest.approx(record.estimated_cost)
+
+
 async def test_model_without_trace_sends_no_trace_event(
     api: Dict[str, Any], usage: LLMUsageService
 ) -> None:

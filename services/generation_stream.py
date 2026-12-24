@@ -28,6 +28,7 @@ from api.exceptions import APIException
 from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
 from services.context_truncator import ContextTruncator
+from services.llm_call_provenance import capture_llm_cost
 from services.token_estimation_service import count_prompt_tokens_for_model
 
 logger = logging.getLogger(__name__)
@@ -319,6 +320,7 @@ class GenerationStreamSink:
         self.started = False
         self.simulated = False
         self.completed = False
+        self.billed_costs: List[float] = []
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.json_text = ""
@@ -347,7 +349,13 @@ class GenerationStreamSink:
 
     @property
     def cost_engaged_usd(self) -> float:
-        """Coût des tokens déjà envoyés et reçus, au prix du modèle."""
+        """Coût des tokens déjà envoyés et reçus, au prix du modèle.
+
+        Appel déjà inscrit par le client : son coût réel, que l'estimation dépasse de
+        beaucoup dès que le prompt sort du cache du fournisseur.
+        """
+        if self.completed and self.billed_costs:
+            return sum(self.billed_costs)
         if not self.started or self.simulated or self._pricing_service is None:
             return 0.0
         try:
@@ -511,7 +519,8 @@ def stream_generation_to(sink: GenerationStreamSink) -> Iterator[GenerationStrea
     """
     token = _current_sink.set(sink)
     try:
-        yield sink
+        with capture_llm_cost() as sink.billed_costs:
+            yield sink
     finally:
         _current_sink.reset(token)
 
