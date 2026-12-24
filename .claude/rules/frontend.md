@@ -13,7 +13,7 @@ paths:
 - **Authentification**: JWT stocké en localStorage (access_token), refresh automatique via intercepteur axios, déconnexion propre.
 - **UX**: États loading/error/empty gérés, messages d'erreur utilisateur-friendly, pas de secrets exposés.
 - **Tests**: Tests unitaires composants (React Testing Library), tests hooks, mocks pour API client.
-- **Build**: Vite pour dev/build, proxy API en dev (`vite.config.ts`), build production dans `dist/`.
+- **Build**: Vite pour dev/build, proxy API en dev (`vite.config.ts`), build production dans `dist/`. Le serveur de dev écoute sur le réseau local : `server.fs.allow` ne sert que `frontend/` et le vrai chemin de `node_modules`. Ne jamais y remettre la racine du dépôt ni `strict: false` : sous Windows, la liste `deny` de Vite se contourne (`.env%5C`), et `.env` serait lisible depuis le réseau.
 - **Commande dev**: `npm run dev` (depuis racine, lance tout) ou `cd frontend && npm run dev` (frontend seul).
 - **Rafraîchissement**: HMR configuré explicitement, cache désactivé en dev, headers anti-cache automatiques. Si changements non visibles : `npm run dev:clean` (nettoie cache Vite). Voir `docs/guides/DEVELOPMENT.md` pour diagnostic.
 - **Positions graphe**: Source de vérité unique = backend layout (`GET/PUT layout`, API documents). Ne pas persister ni lire les positions depuis localStorage.

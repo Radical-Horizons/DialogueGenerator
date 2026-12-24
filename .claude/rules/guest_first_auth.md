@@ -16,6 +16,16 @@ paths:
 - **Logs** : ne pas POSTer `/api/v1/logs/frontend` sans `access_token` (endpoint JWT → 401 bruit prod).
 - **E2E vs prod** : Playwright force souvent `DISABLE_AUTH=true` pour les seeds ; le backend **honore quand même** un Bearer JWT valide (guest / login) pour que cold `/login` reste testable. Sans token → mock admin.
 - **Preuve** : Vitest `LoginForm.boot.test.tsx` + `App.auth-boot.test.tsx` ; E2E `npm run test:e2e:auth` (cold `/login` → « Se connecter » enabled). Changement auth → cette commande avant merge.
+
+## Jetons d'un compte : une version, révocable
+
+`users.token_version` est portée par les access et refresh tokens d'un compte et comparée par
+`AuthService.get_user_from_payload`. Tout code qui identifie un **compte** depuis un jeton passe par
+cette méthode, jamais par `get_user_by_username` seul, et tout jeton de compte se fabrique depuis
+`account_claims(user)`. Changer le mot de passe, désactiver un compte ou `logout-everywhere`
+incrémente la version ; `changePassword` (`frontend/src/api/auth.ts`) range le nouvel access token
+rendu par la réponse. Détail : `docs/guides/SECURITY.md`.
+
 ## Invité = lecture seule (règle produit)
 
 Le mode invité existe pour **montrer** l'application à quelqu'un sans lui créer de

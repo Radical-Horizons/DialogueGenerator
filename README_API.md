@@ -374,7 +374,7 @@ ADMIN_PASSWORD=admin123
 
 Puis connexion : username `admin`, mot de passe = valeur de `ADMIN_PASSWORD`.
 
-Sans `ADMIN_PASSWORD`, aucun compte n'est seedé (warning au démarrage) ; l'accès invité reste disponible.
+Sans `ADMIN_PASSWORD`, aucun compte n'est seedé (warning au démarrage) ; l'accès invité reste disponible. En production, le premier démarrage est refusé si `ADMIN_PASSWORD` est absent ou vaut `admin123`.
 
 ### Bypass tests (`DISABLE_AUTH=true`)
 

@@ -449,13 +449,11 @@ def test_seed_admin_invalid_password_fails_configuration(
     assert admin_password not in caplog.text
 
 
-def test_seed_admin_no_env_var_in_production(
+def test_seed_admin_no_env_var_in_development(
     isolated_app_database: DatabaseConnection,
-    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Sans mot de passe, le seed journalise un avertissement et n'écrit rien."""
-    monkeypatch.setenv("ENVIRONMENT", "production")
     service = app.state.container.get_auth_service()
 
     with caplog.at_level(logging.WARNING):
@@ -463,6 +461,59 @@ def test_seed_admin_no_env_var_in_production(
 
     assert app.state.container.get_user_repository().find_by_username("admin") is None
     assert "ADMIN_PASSWORD non défini" in caplog.text
+
+
+@pytest.mark.parametrize("admin_password", [None, "admin123"], ids=["absent", "admin123"])
+def test_first_production_boot_refuses_missing_or_dev_admin_password(
+    isolated_app_database: DatabaseConnection,
+    monkeypatch: pytest.MonkeyPatch,
+    admin_password: str | None,
+) -> None:
+    """En production, le compte admin n'est jamais créé avec l'identifiant documenté."""
+    monkeypatch.setattr(get_security_config(), "environment", "production")
+
+    with pytest.raises(ValueError, match="ADMIN_PASSWORD"):
+        app.state.container.get_auth_service().seed_admin_if_needed(admin_password)
+
+    assert app.state.container.get_user_repository().find_by_username("admin") is None
+
+
+@pytest.mark.parametrize("admin_password", [None, "admin123", "strong-pass-123"])
+def test_production_restart_with_weak_admin_only_alerts(
+    isolated_app_database: DatabaseConnection,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    admin_password: str | None,
+) -> None:
+    """Un admin déjà en base avec admin123 : le serveur redémarre, l'alerte est CRITICAL."""
+    service = app.state.container.get_auth_service()
+    service.seed_admin_if_needed("admin123")
+    monkeypatch.setattr(get_security_config(), "environment", "production")
+
+    caplog.clear()
+    service.seed_admin_if_needed(admin_password)
+
+    alerts = [record.message for record in caplog.records if record.levelno == logging.CRITICAL]
+    assert len(alerts) == 1
+    assert "compte admin" in alerts[0]
+    assert "admin123" not in caplog.text
+
+
+@pytest.mark.parametrize("admin_password", [None, "admin123"])
+def test_production_restart_with_strong_admin_does_not_alert(
+    isolated_app_database: DatabaseConnection,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    admin_password: str | None,
+) -> None:
+    """ADMIN_PASSWORD ne sert qu'au premier démarrage : seul le mot de passe en base compte."""
+    service = app.state.container.get_auth_service()
+    service.seed_admin_if_needed("strong-pass-123")
+    monkeypatch.setattr(get_security_config(), "environment", "production")
+
+    service.seed_admin_if_needed(admin_password)
+
+    assert not [record for record in caplog.records if record.levelno == logging.CRITICAL]
 
 
 def test_seed_admin_invalid_password_blocks_lifespan(
