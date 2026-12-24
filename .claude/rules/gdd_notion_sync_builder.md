@@ -15,6 +15,7 @@ paths:
 - **Sync complète** (`POST .../sync?full=true`) : archive automatique de l’état courant, écriture sous `.staging/<run>/`, promotion miroir vers le live (cibles des sources) si aucune erreur bloquante ; `archive_retention_count` limite le nombre de dossiers sous `.archive/`. Le paramètre query `mirror_rebuild` est déprécié (sans effet). La clé JSON `mirror_rebuild_on_full_sync` est tolérée mais n’influence plus le comportement.
 - **API historique** : `GET .../archives?limit=N` liste les snapshots valides ; `POST .../archives/{id}/restore` rétablit un snapshot (option `backup_current` pour archiver l’état actuel avant).
 - **Après restauration** : le manifeste Notion (`data/.gdd_snapshot/manifest.json`) est réinitialisé pour éviter un décalage avec le disque.
+- **Fiches changées hors synchro** (déploiement, changement de branche) : le manifeste garde par `category_file` une empreinte du contenu écrit (`content_digest`, JSON analysé, donc sans effet des fins de ligne) ; à la synchro incrémentale suivante, une base dont le disque diffère est relue en entier, elle seule. Manifeste sans empreinte : rien n'est invalidé, une sync complète les pose toutes.
 
 ## Filtre de bases (périmètre du run)
 

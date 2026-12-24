@@ -20,7 +20,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 DISK_CACHE_FORMAT_VERSION = 1
-MANIFEST_NAME = "manifest.json"
+# ``manifest.json`` du même dossier appartient à la synchro Notion.
+MANIFEST_NAME = "gdd_data.manifest.json"
 PICKLE_NAME = "gdd_data.pkl"
 SNAPSHOT_SUBDIR = ".gdd_snapshot"
 
