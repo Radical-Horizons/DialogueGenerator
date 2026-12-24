@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
@@ -35,7 +34,6 @@ export interface FuzzyPickerInputProps {
   placeholder?: string
   disabled?: boolean
   hasError?: boolean
-  inputRef?: RefObject<HTMLInputElement>
   'data-testid'?: string
 }
 
@@ -48,14 +46,11 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   placeholder,
   disabled = false,
   hasError = false,
-  inputRef,
   'data-testid': testId,
 }: FuzzyPickerInputProps) {
   const listId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
-  const localInputRef = useRef<HTMLInputElement>(null)
-  const mergedRef = inputRef ?? localInputRef
   const [isOpen, setIsOpen] = useState(false)
   const [highlightIndex, setHighlightIndex] = useState(0)
   const [dropdownBox, setDropdownBox] = useState({ top: 0, left: 0, width: 0 })
@@ -125,7 +120,6 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   return (
     <div ref={containerRef} style={{ position: 'relative' }}>
       <input
-        ref={mergedRef}
         id={id}
         className={mechanicalFormClass.input}
         type="text"

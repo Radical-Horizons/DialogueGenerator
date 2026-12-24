@@ -1,5 +1,5 @@
 /**
- * Mappe les erreurs de validation Unity (API) vers des champs éditables du formulaire.
+ * Mappe les erreurs de validation Unity (API) vers le champ du nœud qu'elles visent.
  */
 import type { Node } from 'reactflow'
 import type { SchemaValidationIssue } from '../types/graph'
@@ -69,7 +69,7 @@ export function humanizeTestFieldMessage(field: string, message: string): string
   return conciseInlineTestMessage(message)
 }
 
-/** Extrait un champ formulaire depuis un message backend sans path structuré. */
+/** Extrait un champ du nœud depuis un message backend sans path structuré. */
 export function inferFieldFromMessage(message: string): string | null {
   const champ = CHAMP_FIELD.exec(message)
   if (!champ?.[1]) return null
@@ -114,7 +114,7 @@ export function resolveNodeIdFromUnityPath(
 }
 
 /**
- * Convertit un chemin JSON Unity en chemin de champ formulaire (relatif au nœud).
+ * Convertit un chemin JSON Unity en chemin de champ relatif au nœud.
  * Ex. nodes.0.choices.1.test → choices.1.test
  */
 export function unityPathToFormField(path: string): string | null {
@@ -135,7 +135,7 @@ export function unityPathToFormField(path: string): string | null {
   return stripped
 }
 
-/** Indique si l'erreur peut être affichée sous un champ éditable connu. */
+/** Indique si l'erreur vise un champ que l'auteur peut corriger. */
 export function isEditableFormField(field: string): boolean {
   if (['speaker', 'line', 'title', 'test', 'nextNode', 'id'].includes(field)) {
     return true
@@ -251,7 +251,7 @@ export interface ExtractedValidationIssues {
   unmappedMessages: string[]
 }
 
-/** Extrait erreurs inline + messages non mappables depuis une erreur API axios. */
+/** Extrait les erreurs de champ et les messages non mappables d'une erreur API axios. */
 export function extractValidationIssuesFromApiError(
   error: unknown,
   unityNodes: Array<{ id?: string }>,
@@ -299,11 +299,4 @@ export function blockingDraftReport(response: {
       (row) => !NON_BLOCKING_REPORT_CODES.has(row.code ?? ''),
     ),
   }
-}
-
-/** Message court pour toast quand des erreurs sont inline. */
-export function inlineValidationToastMessage(count: number): string {
-  return count === 1
-    ? 'Corrigez le champ signalé dans le formulaire ci-dessous.'
-    : `Corrigez les ${count} champs signalés dans le formulaire ci-dessous.`
 }

@@ -365,8 +365,8 @@ export function syncChoiceFromTestNode(
     ...existingChoice,
     test: testExplicit ? testNodeData.test : existingChoice.test,
     // Note: line du TestNode n'est pas synchronisé vers choice.text (choix.text reste inchangé)
-    // pickTestConnectionField : le choix graphe (post-connectNodes / génération) prime sur chaînes vides
-    // du formulaire au flush sélection (évite d'effacer test*Node avant autosave / document SoT).
+    // Le choix du graphe (connectNodes, génération) prime sur une chaîne vide de la barre de test :
+    // sinon test*Node serait effacé avant l'autosave.
     testCriticalFailureNode: pickTestConnectionField(
       ex.testCriticalFailureNode,
       testNodeData.criticalFailureNode

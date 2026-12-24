@@ -10,11 +10,6 @@ vi.mock('../usage/DialogueCostBreakdown', () => ({
 
 describe('DialogueCostModal', () => {
   it("interroge les coûts sous l'identifiant d'usage, sans l'extension .json", () => {
-    render(<DialogueCostModal filename="le_juge_mendiant.json" variant="inspector" />)
-    expect(screen.getByTestId('breakdown-dialogue-id')).toHaveTextContent(/^le_juge_mendiant$/)
-  })
-
-  it('applique le même identifiant dans la variante flottante', () => {
     render(<DialogueCostModal filename="le_juge_mendiant.json" onClose={() => {}} />)
     expect(screen.getByTestId('breakdown-dialogue-id')).toHaveTextContent(/^le_juge_mendiant$/)
   })

@@ -60,7 +60,6 @@ export function CatalogRefusal({
   present = false,
   onAccept,
   onCancel,
-  readOnly = false,
   message,
   id,
   style,
@@ -74,7 +73,6 @@ export function CatalogRefusal({
   onAccept: (value: string) => void
   /** « annuler » : absent pour une valeur présente (rien à annuler). */
   onCancel?: () => void
-  readOnly?: boolean
   /** Raison propre à l'appelant (fenêtre de renommage), à la place du message de saisie. */
   message?: string
   id?: string
@@ -83,7 +81,7 @@ export function CatalogRefusal({
   const renameAllowed = useRenameMechanicStore((state) => state.allowed)
   const openRename = useRenameMechanicStore((state) => state.openRename)
   const renameKind = kind === 'attribute' ? null : kind
-  const canRename = present && !readOnly && renameAllowed && renameKind !== null && value.trim() !== ''
+  const canRename = present && renameAllowed && renameKind !== null && value.trim() !== ''
   return (
     <div id={id} data-testid="catalog-refusal" style={{ display: 'flex', flexDirection: 'column', gap: 5, ...style }}>
       <span
@@ -94,7 +92,7 @@ export function CatalogRefusal({
       </span>
       {(suggestion || onCancel) && (
         <span style={{ ...lineStyle, color: redesignText.secondary }}>
-          {suggestion && !readOnly && (
+          {suggestion && (
             <>
               {CATALOG_SUGGESTION_PREFIX}{' '}
               <button
@@ -109,7 +107,7 @@ export function CatalogRefusal({
             </>
           )}
           {onCancel && (
-            <CatalogCancelButton onCancel={onCancel} style={{ marginLeft: suggestion && !readOnly ? 9 : 0 }} />
+            <CatalogCancelButton onCancel={onCancel} style={{ marginLeft: suggestion ? 9 : 0 }} />
           )}
         </span>
       )}

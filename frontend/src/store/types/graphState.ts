@@ -112,7 +112,7 @@ export interface GraphState {
   // État pending save (auto-save vers backend, pas de draft local)
   hasUnsavedChanges: boolean
   lastSaveError: string | null
-  /** Erreurs validation document mappées sur champs éditables (panneau Détails). */
+  /** Erreurs validation document rattachées au champ du nœud qu'elles visent. */
   documentFieldErrors: DocumentFieldError[]
   lastSavedAt: number | null
 

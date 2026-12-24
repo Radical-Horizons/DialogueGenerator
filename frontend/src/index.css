@@ -198,23 +198,11 @@ a:focus-visible,
   margin-bottom: 0.5rem;
 }
 
-:root {
-  --dg-mechanical-sublabel-offset: calc(0.6875rem * 1.2 + 0.25rem);
-}
-
 .dg-mechanical-sublabel {
   display: block;
   margin: 0 0 0.25rem 0 !important;
   font-size: 0.6875rem;
   font-weight: 600;
-  line-height: 1.2;
-}
-
-.dg-mechanical-section-label {
-  display: block;
-  margin: 0 0 0.25rem 0 !important;
-  font-size: 0.8rem;
-  font-weight: 500;
   line-height: 1.2;
 }
 
@@ -273,28 +261,6 @@ a:focus-visible,
   column-gap: 0.65rem;
   row-gap: 0.25rem;
   align-items: center;
-}
-
-.dg-mechanical-test-condition-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.dg-mechanical-condition-input-wrap {
-  max-width: 100%;
-}
-
-.dg-mechanical-delta-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.dg-mechanical-delta-field {
-  min-width: 0;
 }
 
 /* React Flow: sélection multiple type Photoshop (pointillés blancs, sans fond) */

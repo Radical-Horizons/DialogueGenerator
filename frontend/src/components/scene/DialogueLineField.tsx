@@ -1,8 +1,7 @@
 /**
  * Champ d'écriture d'une réplique (stories 18.5a, 18.5b) sur `InSituTextField`. Monté dans la
- * carte de la scène et le bloc de script : c'est le seul écrivain de la réplique,
- * `NodeEditorPanel` la montre en lecture (A14). La demande d'édition
- * (`nodeEditRequest`) d'un nœud ouvre ce champ.
+ * carte de la scène et le bloc de script : c'est le seul écrivain de la réplique (A14). La demande
+ * d'édition (`nodeEditRequest`) d'un nœud ouvre ce champ.
  */
 import { memo, useCallback, useRef } from 'react'
 import { useGraphStore } from '../../store/graphStore'

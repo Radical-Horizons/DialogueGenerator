@@ -44,7 +44,7 @@ export function ChoiceMechanicsForm({
 }: {
   nodeId: string
   choiceKey: string
-  /** Réponses de la réplique dans le store : le formulaire les indexe comme le panneau. */
+  /** Réponses de la réplique dans le store : le formulaire les indexe comme le document. */
   choices: ChoiceRecord[]
   index: number
   children: ReactNode

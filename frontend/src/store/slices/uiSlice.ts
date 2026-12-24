@@ -181,7 +181,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     }
   },
 
-  /** Story 2.10 FR31: multi-sélection. selectedNodeId = premier de la liste pour NodeEditorPanel. */
+  /** Story 2.10 FR31: multi-sélection ; `selectedNodeId` est le premier de la liste. */
   setSelectedNodes: (requestedIds) => {
     const state = get()
     const nodeIds = [...new Set(requestedIds.map((id) => selectableId(state, id)))]

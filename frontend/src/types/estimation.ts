@@ -12,7 +12,7 @@ export interface EstimationPerNodeBreakdown {
 }
 
 /**
- * Résultat d'estimation normalisé affiché par EstimationBadge.
+ * Résultat d'estimation normalisé.
  * Coût et provider optionnels (flux dialogue sans endpoint estimate-cost).
  */
 export interface EstimationResult {

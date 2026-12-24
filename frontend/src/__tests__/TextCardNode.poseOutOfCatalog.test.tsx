@@ -11,7 +11,6 @@ import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { flagCatalogResource } from '../hooks/useFlagCatalog'
@@ -84,7 +83,6 @@ describe('Pied technique — POSE hors catalogue (story 20.19)', () => {
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({ canEditDocument: true, dialogueFlagBindings: [] })
     useGraphViewStore.setState({ zoomTier: 'write', sceneLens: 'technique', mechanicsPopover: null })
-    useUiLayoutStore.setState({ inspectorTab: 'node' })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
   })
 

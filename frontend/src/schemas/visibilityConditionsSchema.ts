@@ -33,7 +33,7 @@ export const conditionAtomSchema = z.discriminatedUnion('kind', [
 ])
 
 /**
- * Conditions réellement éditables dans le formulaire de nœud.
+ * Conditions réellement éditables (`ConditionEditor`).
  *
  * Sous-ensemble de `ConditionAtom` (`types/visibilityConditions.ts`), qui porte en plus
  * `reputation_fr94` et `faction_title` — évalués à l'exécution mais non produits ici.
