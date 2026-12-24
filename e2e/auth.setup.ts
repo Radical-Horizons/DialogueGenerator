@@ -9,12 +9,15 @@ import { test as setup, expect } from '@playwright/test'
 import { E2E_MS } from './timeouts'
 
 const AUTH_FILE = 'e2e/.auth/user.json'
+/** Premier chargement de la suite : Vite transforme alors toute l'application. */
+const COLD_START_MS = 90_000
 
 setup('authenticate', async ({ page }) => {
+  setup.setTimeout(COLD_START_MS + 30_000)
   await page.goto('/login')
   // Guest-first : attendre la fin de initialize (pas « Connexion... », pas redirect admin)
   await expect(page.getByRole('button', { name: /se connecter/i })).toBeEnabled({
-    timeout: E2E_MS.ui,
+    timeout: COLD_START_MS,
   })
   await page.getByLabel(/nom d'utilisateur/i).fill('admin')
   await page.getByLabel(/mot de passe/i).fill('admin123')

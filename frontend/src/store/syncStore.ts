@@ -3,6 +3,7 @@
  */
 import { create } from 'zustand'
 import * as vocabularyAPI from '../api/vocabulary'
+import { getErrorMessage } from '../types/errors'
 
 interface SyncState {
   // État de synchronisation
@@ -56,9 +57,7 @@ export const useSyncStore = create<SyncState>()((set) => ({
       }
     } catch (err) {
       const errorMessage =
-        err instanceof Error
-          ? err.message
-          : 'Erreur lors de la synchronisation depuis Notion'
+        getErrorMessage(err, 'Erreur lors de la synchronisation depuis Notion')
       set({ error: errorMessage })
       console.error('Erreur lors de la synchronisation:', err)
       return { success: false, error: errorMessage }

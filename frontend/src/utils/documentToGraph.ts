@@ -106,6 +106,7 @@ export function documentToGraph(
     ? document
     : ((document as UnityDocument | Record<string, unknown>)?.nodes as UnityNode[]) ?? []
   const layoutPositions = layout ?? null
+  const existingIds = new Set(nodesArray.map((node) => node?.id))
 
   const nodes: Node[] = []
   const edges: Edge[] = []
@@ -190,7 +191,7 @@ export function documentToGraph(
         })
         for (const config of TEST_RESULT_EDGE_CONFIG) {
           const targetId = choice[config.field] as string | undefined
-          if (targetId && nodesArray.some((n) => n?.id === targetId)) {
+          if (targetId && existingIds.has(targetId)) {
             edges.push({
               id: `${testNodeId}-${config.handleId}-${targetId}`,
               source: testNodeId,
@@ -291,8 +292,10 @@ export function graphToDocument(nodes: Node[], edges: Edge[]): UnityDocument {
     return m ? parseInt(m[1], 10) : -1
   }
 
+  // À id en double, la première réplique reçoit les liens.
+  const unityNodesById = new Map([...unityNodes].reverse().map((node) => [node.id, node]))
   for (const edge of edges) {
-    const sourceNode = unityNodes.find((n) => n.id === edge.source)
+    const sourceNode = unityNodesById.get(edge.source)
     if (!sourceNode) continue
     if (edge.sourceHandle?.startsWith('choice:')) {
       const choiceId = edge.sourceHandle.slice(7)

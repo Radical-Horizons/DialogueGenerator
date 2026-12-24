@@ -3,6 +3,7 @@
  */
 import { useCallback, useState } from 'react'
 import { getGddNotebooklmExportZip } from '../api/gddNotionSync'
+import { getErrorMessage } from '../types/errors'
 
 export interface UseGddNotebooklmExportState {
   notebooklmExporting: boolean
@@ -32,7 +33,7 @@ export function useGddNotebooklmExport(): UseGddNotebooklmExportState {
       URL.revokeObjectURL(url)
     } catch (e) {
       setNotebooklmExportError(
-        e instanceof Error ? e.message : 'Échec du téléchargement de l’export NotebookLM',
+        getErrorMessage(e, 'Échec du téléchargement de l’export NotebookLM'),
       )
     } finally {
       setNotebooklmExporting(false)

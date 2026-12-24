@@ -29,6 +29,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Origine injoignable : par défaut jsdom prend localhost:3000, le port de l'app, et un appel
+    // oublié par un test écrirait dans les vraies scènes de l'app lancée à côté.
+    environmentOptions: { jsdom: { url: 'http://vitest.invalid' } },
     globals: true,
     setupFiles: './src/test/setup.ts',
     css: true,
