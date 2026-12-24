@@ -29,15 +29,14 @@ Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre o
 
 5. **Coque UI : standalone vs Dashboard**  
    - **`GraphEditorPage` (`/graph-editor`, `mode="standalone"`)** : canvas + liste Unity + header ; **pas de `NodeEditorPanel`** monté dans cette vue. *Retirée par la story 20.7 : `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7).*  
-   - **Dashboard** (onglet central **« Éditeur de Graphe »**) : même `GraphEditor` embedded + panneau droit avec **`NodeEditorPanel`** (onglet « Édition de nœud »).  
-   Toute doc / test Playwright qui suppose des champs `input[name="speaker"]`, combobox de cible, etc. sur **standalone** est **incorrecte** : utiliser le **Dashboard** ou documenter l’écart.
+   - **Dashboard** (onglet central « Éditeur de Graphe » et son panneau « Édition de nœud ») : retiré ; le graphe n'est plus monté que par la scène, et un lien se pose depuis la carte.  
 
 6. **Autosave (complément)**  
    La garde « dialogue UI vs dialogue chargé » compare les identifiants **normalisés** (sans extension `.json`, casse) pour éviter de bloquer l’autosave quand la liste expose `foo.json` et le store `foo`.
 
 ## Conséquences
 
-- **E2E** : scénario enregistré **`e2e/graph-connection-target-dropdown.spec.ts`** (seed document API → Dashboard → graphe → combobox « Nœud suivant » → `Fin (END)` → save → vérification document).
+- **E2E** : **`e2e/graph-suite-link.spec.ts`** (suite d'une réplique reliée depuis son port, relue par GET) et **`e2e/scene-links.spec.ts`** (« Relier à… »).
 - **Tests unitaires / RTL** : `mergeNodeEditorForm.test.ts`, `ConnectionTargetSelect.test.tsx`, `nodeTargetLabel.test.ts`, resync panel, etc.
 - **Piste long terme (hors périmètre)** : séparer totalement « texte éditable » et « connexions uniquement graphe » pour réduire encore la surface form/edges (voir discussions plan merge/resync).
 
@@ -46,4 +45,4 @@ Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre o
 - `frontend/src/components/graph/ConnectionTargetSelect.tsx`
 - `frontend/src/utils/mergeNodeEditorForm.ts`, `nodeTargetLabel.ts`, `targetPickerOptions.ts`
 - `frontend/src/hooks/useDialogueLoader.ts` (autosave / normalisation id)
-- `frontend/src/pages/GraphEditorPage.tsx` (retirée, story 20.7), `frontend/src/components/layout/Dashboard.tsx`
+- `frontend/src/components/scene/links/responseLink.ts`

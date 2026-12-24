@@ -18,7 +18,7 @@ Ce skill couvre :
 
 - Ajout ou modification de composants, hooks, styles, store Zustand côté `frontend/`
 - Layout, chrome, modales, toolbar, onglets, panneaux, graphe
-- Régression responsive (320px–1024px, colonnes `ResizablePanels`)
+- Régression responsive (320px–1024px, colonnes et tiroirs de la scène)
 - Tests Vitest / RTL / preuve UI après changement visible
 
 **Règles complémentaires (lire si besoin)** : `.claude/rules/frontend.md`, `.claude/rules/responsive_frontend.md`, `.claude/rules/frontend_testing.md`, `.claude/rules/graph_editor.md`, `.claude/rules/workflow.md`
@@ -48,13 +48,13 @@ Ce skill couvre :
 
 1. **Identifier l’axe** : viewport (`useViewportMode` &lt;768 / &lt;1024) **ou** conteneur (`useNarrowInlineSize` + seuils `responsiveChrome.ts`).
 2. **Tokens** : importer depuis `frontend/src/theme/responsiveChrome.ts` — pas de magic numbers.
-3. **Patterns existants** : `Dashboard.tsx` (drawers FR120), `Tabs` (`segmentedSize`), `GraphEditorHeader` (tri-state), `DialogueCombobox` (narrow).
+3. **Patterns existants** : `SceneShell` (`useSceneBinderLayout`, `useScenePhone`, tiroirs), `GraphEditorHeader` (tri-state), `NarrowOverlayDrawer`.
 4. **Montage tardif** : callback ref du hook (17.8) — jamais `useEffect([ref.current])`.
 5. **Tactile** : `TOUCH_TARGET_MIN_PX` (44) + `fr119-touch.chrome.test.tsx` pour nouveau chrome.
 6. **Tests** : narrow **et** confort si `isNarrow` change le rendu ; seuils = constantes importées.
 7. **Preuve UI** : `npm run dev` — ≥320px, ~480px ou colonne étroite (voir `workflow.md`).
 
-**Interdits rapides** : MQ CSS seule pour comportement critique sans test jsdom ; dupliquer des tokens inline ; masquer une action graphe sans alternative tactile ; casser desktop ≥1024 (3 colonnes).
+**Interdits rapides** : MQ CSS seule pour comportement critique sans test jsdom ; dupliquer des tokens inline ; masquer une action graphe sans alternative tactile ; casser desktop ≥1024.
 
 ---
 
@@ -67,11 +67,10 @@ cd frontend && npx eslint . --ext ts,tsx
 
 | Zone touchée | Tests de régression typiques |
 |--------------|----------------------------|
-| Shell / drawers | `src/components/layout/Dashboard.test.tsx` |
+| Scène, classeur, tiroirs, téléphone | `src/components/scene/shell/*.test.tsx` |
 | FR119 chrome | `src/__tests__/fr119-touch.chrome.test.tsx` |
 | Toolbar graphe | `src/__tests__/GraphEditorHeader.*.test.tsx` |
 | Hook mesure | `src/hooks/useNarrowInlineSize.test.tsx` |
-| Sélecteur dialogue | `src/components/unityDialogues/DialogueCombobox.test.tsx` |
 
 Hooks DOM : voir `frontend_testing.md` (callback ref 17.8, `style.width` en RTL).
 
@@ -82,8 +81,8 @@ Hooks DOM : voir `frontend_testing.md` (callback ref 17.8, `style.width` en RTL)
 ## Fichiers pivots
 
 - `frontend/src/theme/responsiveChrome.ts` — seuils + tokens chrome
-- `frontend/src/hooks/useNarrowInlineSize.ts`, `useViewportMode.ts`, `useMobileShellKeyboardComfort.ts`
-- `frontend/src/components/layout/Dashboard.tsx`, `NarrowOverlayDrawer.tsx`
+- `frontend/src/hooks/useNarrowInlineSize.ts`, `useViewportMode.ts`
+- `frontend/src/components/scene/shell/` (`SceneShell.tsx`, `useSceneBinderLayout.ts`), `frontend/src/components/layout/NarrowOverlayDrawer.tsx`
 - `frontend/src/components/graph/GraphEditorHeader.tsx`, `graphViewportInteraction.ts`
 - Spec produit : `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md`
 - Epic : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md`

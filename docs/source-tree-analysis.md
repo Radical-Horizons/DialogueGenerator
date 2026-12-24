@@ -155,15 +155,13 @@ DialogueGenerator/
 
 ### `frontend/src/store/`
 **Purpose**: Zustand state management stores
-- `contextStore.ts`: Context selection state
-- `generationStore.ts`: Generation state
+- `templateSessionStore.ts`: Template applied to the open scene
+- `gddRevisionStore.ts`: GDD revision after a Notion sync
 - `graphStore.ts`: Graph editor state
 - `authStore.ts`: Authentication state
-- `flagsStore.ts`: Game flags state
 - `vocabularyStore.ts`: Vocabulary state
 - `narrativeGuidesStore.ts`: Narrative guides state
 - `contextConfigStore.ts`: Context configuration state
-- `generationActionsStore.ts`: Action history
 - `syncStore.ts`: Synchronization state
 - `commandPaletteStore.ts`: Command palette state
 

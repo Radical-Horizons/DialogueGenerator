@@ -21,7 +21,7 @@ pas. Les affirmations sur le code citent leur source ; ce qui reste à vérifier
   migrée, jamais supprimée.
 - **RTL hors périmètre** (epic 18 et refonte Scène, tranché en story 18.11). Le graphe et la scène sont écrits pour un
   sens de lecture gauche → droite, à plusieurs étages qu'aucune propriété CSS logique ne retournerait :
-  - les poignées de réponse de `DialogueNode` (section Graphe de `/`) se placent en `left: ${leftPercent}%` puis
+  - les poignées de réponse de `DialogueNode` se placent en `left: ${leftPercent}%` puis
     `transform: translateX(-50%)`, en coordonnées physiques ;
   - la chaîne de champs (`components/scene/fieldChain.ts`) suit l'ordre du DOM : TAB va de l'en-tête à la réplique
     puis aux réponses, et au bout de la carte à la suivante du flux (`utils/cardFlowOrder.ts`, rang puis y) ;
@@ -37,7 +37,7 @@ pas. Les affirmations sur le code citent leur source ; ce qui reste à vérifier
 
 ### A1 — La scène porte sa distribution et son contexte
 
-**Problème.** Le contexte de génération vit dans un store global (`contextStore`, colonne Contexte GDD) partagé par
+**Problème.** Le contexte de génération vivait dans un store global (colonne Contexte GDD) partagé par
 toutes les scènes. Conséquence vécue le 2026-11-19 : une suite du graphe de Voknir générée avec le PNJ d'une autre
 scène ; contournement par `resolveGraphGenerationDramatis` (`frontend/src/utils/sceneDramatis.ts`), qui *devine* le
 PNJ et le PJ à partir du graphe.
@@ -72,9 +72,7 @@ PNJ et le PJ à partir du graphe.
 - **Une scène est enregistrée dès sa création** (ALT+N crée le document avant toute génération). Effet de bord voulu :
   la première réplique générée est rattachée à son appel LLM, ce qui lève la limite « nœud START de Générer sans
   dialogue » de la PR #103 (`docs/architecture/conversations-ia.md`).
-- Toute génération (premier nœud, suite, lot, réécriture) lit la fiche. Le `contextStore` global garde le catalogue
-  GDD et les sélections **hors scène** (page Générer, jusqu'à son retrait ; l'écran Fiches est en lecture seule) ; ses lecteurs dans le chemin de génération sont à
-  inventorier en story 20.4 (critère : plus aucun appel de génération ne lit les sélections globales).
+- Toute génération (premier nœud, suite, lot, réécriture) lit la fiche. Aucun appel de génération ne lit de sélection globale.
 - **Export : `scene` est retirée.** Vérifié le 2026-11-20 sur le contrat publié
   (`docs/JsonDocUnity/Documentation/dialogue-format.schema.json`) : la racine n'a pas d'`additionalProperties`, donc
   une clé de tête en plus y est permise, alors que tous les objets imbriqués l'interdisent. Le chargeur C# n'est pas
@@ -287,16 +285,13 @@ technique (popovers de 20.9), puis passe à **faux** avec 20.9 — sinon un aute
 entre 20.5 et 18.5b. Le retrait définitif (story 20.15) n'a lieu qu'après un mois d'usage avec un compteur à zéro, ou
 sur décision de l'auteur.
 
-**État après 20.15 (décision de l'auteur, 2026-12-18)** : le panneau et l'onglet Éditer sont masqués par défaut,
-partout ; le drapeau devient le réglage « Ancien éditeur » de Réglages › Apparence (Masqué / Affiché, `localStorage`
-`ui.legacyInspector`, sur ce poste, jamais au compte). Masqué, `/?section=edition|graph` mène à la scène. Le compteur
-d'ouvertures est retiré ; les composants restent, derrière le réglage.
+**État (décision de l'auteur)** : le panneau, l'onglet Éditer et la section Graphe de `/` sont supprimés, avec le
+drapeau. `/?section=edition|graph` mène à la scène.
 
 **Un seul écrivain du texte** (constat B2 du contrôle de readiness, garantie qui remplace la story 18.3) : chaque champ
 de `NodeEditorPanel` passe en lecture seule, et son flush ne l'écrit plus, quand son champ in-situ entre en service —
 `line` (18.5b), `choices[].text` (18.6), `speaker` et `title` (18.7) ; un test de régression couvre les scénarios A,
-B, C de 18.3. Même règle pour l'onglet Éditer (`UnityDialogueEditor`), consultable
-en lecture seule jusqu'à son retrait (20.15).
+B, C de 18.3.
 
 ### A15 — Conversations avec l'IA : intégration front (PR #103)
 

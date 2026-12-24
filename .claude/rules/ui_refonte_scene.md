@@ -67,8 +67,8 @@ Ouvrir les prototypes : configuration `design-refonte-scene` de `.claude/launch.
 
 - **Epic 18 est la fondation** : champ `<textarea>` (D4, intact : toute la réplique passe en texte brut à l'entrée,
   aucun éditeur de blocs), clic simple qui pose le curseur à la position cliquée (D1, sans la règle des deux clics),
-  ÉCHAP sort (D2), widget composite (D5). Un seul écrivain du texte : dès qu'un champ in-situ écrit (18.5b),
-  `NodeEditorPanel` et `UnityDialogueEditor` passent en lecture seule pour le texte (A14). La refonte ne rouvre que trois
+  ÉCHAP sort (D2), widget composite (D5). Un seul écrivain du texte : le champ in-situ de la carte
+  ou du bloc du Script (A14). La refonte ne rouvre que trois
   points : largeur de carte (360 px au lieu de 280), D3 (texte lisible hors sélection par paliers de zoom) et la
   hauteur maximale de carte (réplique bornée à 12 lignes, réponses jamais coupées) — écarts au § 14 du README,
   tranchés par la story 20.2 (preuve de perf) ; si elle échoue, **plan B** : 280 px et D3 inchangée.
@@ -81,8 +81,7 @@ Ouvrir les prototypes : configuration `design-refonte-scene` de `.claude/launch.
   jamais généraliser à partir de `voknir_latelier_du_cartographe.json`, import Notion hors modèle.
 - **Un arbre qui n'est pas une scène ne passe pas par le store du graphe** : celui d'un essai A/B se lit dans sa
   fenêtre (`ABTreeReading`, chemin en état local) et ne devient éditable que par « Garder comme scène »
-  (`createScene({ document, title })`). Les fiches d'une scène viennent de sa fiche seule, jamais de
-  `contextStore.selections` : la palette ouvre `/fiches`, l'aperçu des Réglages lit `openSceneContext`.
+  (`createScene({ document, title })`). Les fiches d'une scène viennent de sa fiche seule : la palette ouvre `/fiches`, l'aperçu des Réglages lit `openSceneContext`.
 
 ## Pièges des prototypes `.dc.html` (runtime `support.js`)
 

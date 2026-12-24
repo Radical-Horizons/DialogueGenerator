@@ -16,7 +16,7 @@
 | Resync | `NodeEditorPanel` — empreinte des connexions quand le même nœud reste sélectionné. |
 | Autosave | Comparaison UI/store des ids de dialogue normalisée (`.json` / casse). |
 | Tests | Vitest (merge, labels, `ConnectionTargetSelect`, jump-to, virtualization orphan testNode, autosave mock documents, etc.). |
-| E2E | `e2e/graph-connection-target-dropdown.spec.ts` (Dashboard + combobox Nœud suivant + save + GET document). |
+| E2E | `e2e/graph-suite-link.spec.ts` (suite d'une réplique reliée depuis son port, relue par GET). |
 
 ## Hors périmètre / plus tard
 
@@ -26,4 +26,4 @@
 
 ## Vérification rapide
 
-- `npx vitest run` (frontend) ; `npx playwright test e2e/graph-connection-target-dropdown.spec.ts --project=chromium`.
+- `npx vitest run` (frontend) ; `npx playwright test e2e/graph-suite-link.spec.ts --project=chromium`.

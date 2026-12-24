@@ -9,16 +9,11 @@ Components are organized by feature domain in `frontend/src/components/`.
 ### Authentication (`auth/`)
 - **LoginForm.tsx**: User login form with email/password
 
-### Configuration (`config/`)
-- **UnityConfigDialog.tsx**: Configuration dialog for Unity export settings
-
-### Context Selection (`context/`)
-- **ContextSelector.tsx**: Main context selection interface
-- **ContextList.tsx**: List view of context elements
-- **ContextDetail.tsx**: Detailed view of selected context element
-- **SelectedContextSummary.tsx**: Summary of selected context
-- **RegionSelector.tsx**: Region selection component
-- **ContinuityTab.tsx**: Continuity management tab
+### Context (`context/`)
+- **ContextDetail.tsx**: Detailed view of a GDD record (Fiches screen, record preview)
+- **ContextSuggestionsPanel.tsx**, **ContextRelevancePanel.tsx**, **ContextUsagePanel.tsx**, **ContextComparisonView.tsx**, **ContextOptimizeModal.tsx**: tools of the scene Context drawer
+- **ContextRulesEditor.tsx**: context rules (scene drawer, « Actions ▾ », Réglages)
+- **GddEntityHistoryViewer.tsx**: history of a record
 
 ### Settings (`settings/`)
 - **SettingsPage.tsx**: `/reglages?section=modeles|notion|raccourcis|compte` screen (story 20.27), replaces the former Options modal; header, status bar (save state, MODÈLE), palette
@@ -31,64 +26,56 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **settingsModel.ts**: sections, `settingsHref`, `resolveSettingsSection`, `settingsSaveLabel`, `validateQuota` — single source of the links; `hooks/useOpenSettings.ts` saves the open graph before navigating there
 - **BudgetSettings.tsx**: monthly LLM quota, saved on its own (800 ms after the last valid keystroke, on blur, and on unmount — the outcome still reaches the status bar); only the latest request's answer counts
 
-### Dialogue Generation (`generation/`)
-- **GenerationPanel.tsx**: Main generation interface
-- **ContextFieldSelector.tsx**: Field selection for context
-- **DialogueStructureWidget.tsx**: Dialogue structure configuration
-- **EstimatedPromptPanel.tsx**: Prompt estimation display
-- **PromptsTab.tsx**: Prompt preview and editing
-- **StructuredPromptView.tsx**: Structured prompt visualization
-- **SystemPromptEditor.tsx**: System prompt editor
-- **SceneSelectionWidget.tsx**: Scene selection interface
-- **UnityDialogueEditor.tsx**: Unity dialogue node editor
-- **UnityDialogueViewer.tsx**: Unity dialogue viewer
-- **GraphView.tsx**: Graph visualization
-- **InGameFlagsModal.tsx**: Game flags selection modal
-- **InGameFlagsSummary.tsx**: Selected flags summary
-- **ReasoningTraceViewer.tsx**: LLM reasoning trace viewer
-- **VocabularyGuidesTab.tsx**: Vocabulary guides interface
+### Generation settings, templates and Notion sync (`generation/`)
+- **ModelSelector.tsx**: default model
+- **PromptsTab.tsx**, **StructuredPromptView.tsx**: prompt preview
+- **ContextFieldSelector.tsx**: fields sent for each category
+- **VocabularyGuidesTab.tsx**: vocabulary and narrative guides
+- **DialogueFlagsPanel.tsx**: flags of the dialogue
+- **TemplateCatalog.tsx**, **TemplateCatalogRow.tsx**, **TemplateCreatorModal.tsx**, **TemplateEditorModal.tsx**, **TemplateSuggestionsModal.tsx**, **TemplateABTestingModal.tsx**, **ABTreeReading.tsx**: templates (Profils d'auteur) and A/B trials
+- **GddNotionSync*.tsx**: Notion sync
+- **GenerationOptionsColumns.tsx**: side-by-side options of a line
+
+### Scene (`scene/`)
+- **shell/**: `/scene` screen — home (`SceneHome`), binder, Context drawer, status bar, palette, `RootRedirect` for `/`
+- **slot/**, **lot/**, **rewrite/**, **versions/**, **discussion/**, **mechanics/**, **links/**, **play/**: writing slot and options, batch, rewriting, versions, AI discussion, mechanics, links, Play view
+- **SceneSheetBar.tsx**: scene sheet
 
 ### Graph Editor (`graph/`)
 - **GraphEditor.tsx**: Main graph editor component
 - **GraphCanvas.tsx**: Graph canvas with ReactFlow
 - **NodeEditorPanel.tsx**: Node editing panel
 - **ChoiceEditor.tsx**: Choice editing interface
-- **AIGenerationPanel.tsx**: AI-assisted generation panel
 - **nodes/DialogueNode.tsx**: Dialogue node component
 - **nodes/EndNode.tsx**: End node component
 - **nodes/TestNode.tsx**: Test node component
 
 ### Layout (`layout/`)
 - **MainLayout.tsx**: Main application layout
-- **Dashboard.tsx**: Dashboard page
 - **Header.tsx**: Application header
+- **NarrowOverlayDrawer.tsx**: Right-hand drawer on narrow screens
 
 ### Shared Components (`shared/`)
-- **ActionBar.tsx**: Action toolbar
 - **Combobox.tsx**: Combobox input component
 - **CommandPalette.tsx**: Command palette (Cmd+K)
 - **ConfirmDialog.tsx**: Confirmation dialog
-- **ContextSummaryChips.tsx**: Context summary chips
 - **ErrorBoundary.tsx**: React error boundary
-- **FormField.tsx**: Form field wrapper
-- **KeyboardShortcutsHelp.tsx**: Keyboard shortcuts help
-- **ResizablePanels.tsx**: Resizable panel layout
-- **SaveStatusIndicator.tsx**: Save status indicator
+- **ShortcutsSheet.tsx**: Keyboard shortcuts help (`?`)
 - **Select.tsx**: Select dropdown component
 - **Tabs.tsx**: Tab component
 - **Toast.tsx**: Toast notification
 - **Tooltip.tsx**: Tooltip component
 
 ### Unity Dialogues (`unityDialogues/`)
-- **UnityDialoguesPage.tsx**: Unity dialogues list page
-- **UnityDialogueList.tsx**: Dialogue file list
-- **UnityDialogueItem.tsx**: Dialogue file item
-- **UnityDialogueDetails.tsx**: Dialogue file details
+- **DialogueBatchDialogs.tsx**, **BatchExportToolbar.tsx**, **BatchValidationModal.tsx**: selection of scenes on the home screen
+- **DialogueListContextMenu.tsx**: menu of a scene
+- **CollectionDialogs.tsx**: create, edit and delete a collection
+- **DialogueMetadataPanel.tsx**, **DialogueSharingModal.tsx**, **DialoguePermissionsPanel.tsx**: metadata, sharing, permissions
+- **ExportPreviewModal.tsx**, **ExportLogsPanel.tsx**, **DownloadExportOptionsPanel.tsx**: Unity export
 
 ### Usage Tracking (`usage/`)
 - **UsageDashboard.tsx**: Usage statistics dashboard
 - **UsageStatsCard.tsx**: Usage statistics card
-- **UsageStatsModal.tsx**: Detailed usage modal
 - **UsageHistoryTable.tsx**: Usage history table
 
 ## Component Patterns
@@ -114,30 +101,20 @@ Components are organized by feature domain in `frontend/src/components/`.
 ## Component Hierarchy
 
 ```
-MainLayout
-├── Header
-├── Dashboard
-│   ├── ContextSelector
-│   │   ├── ContextList
-│   │   ├── ContextDetail
-│   │   └── SelectedContextSummary
-│   ├── GenerationPanel
-│   │   ├── ContextFieldSelector
-│   │   ├── SceneSelectionWidget
-│   │   ├── SystemPromptEditor
-│   │   ├── PromptsTab
-│   │   └── UnityDialogueEditor
-│   └── GraphEditor
-│       ├── GraphCanvas
-│       └── NodeEditorPanel
-└── UnityDialoguesPage
-    └── UnityDialogueList
+SceneShell (/scene)
+├── SceneHome
+├── SceneSheetBar
+├── ScriptView
+├── GraphEditor
+│   └── GraphCanvas
+├── PlayView
+└── SceneStatusBar
 ```
 
 ## Reusable Components
 
 Most reusable components are in `shared/`:
-- Form components (FormField, Select, Combobox)
+- Form components (Select, Combobox)
 - Feedback components (Toast, ConfirmDialog)
-- Layout components (ResizablePanels, Tabs)
+- Layout components (Tabs)
 - Utility components (CommandPalette, ErrorBoundary)

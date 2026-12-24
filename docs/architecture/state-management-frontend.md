@@ -5,39 +5,11 @@ The frontend uses **Zustand** for state management with multiple specialized sto
 
 ## Store Architecture
 
-### `contextStore.ts`
-Manages context/GDD element selections.
+### `templateSessionStore.ts`
+Template applied to the open scene (`currentTemplateId`, `currentTemplateName`) and, on that scene only, its A/B comparison (`templateAb`).
 
-**State:**
-- `selections`: Current context selection (characters, locations, items, etc.)
-- `selectedRegion`: Currently selected region
-- `selectedSubLocations`: Selected sub-locations
-- Element lists: `characters`, `locations`, `items`, `species`, `communities`
-
-**Actions:**
-- `setSelections()`: Set full selection state
-- `setElementLists()`: Load available elements from API
-- `toggleCharacter/Location/Item/Species/Community()`: Toggle element selection
-- `setElementMode()`: Set element mode (full/excerpt)
-- `getElementMode()`: Get element mode
-- `isElementSelected()`: Check if element is selected
-- `setRegion()`: Set selected region
-- `toggleSubLocation()`: Toggle sub-location
-- `applyLinkedElements()`: Apply linked elements
-- `clearSelections()`: Clear all selections
-- `restoreState()`: Restore saved state
-
-### `generationStore.ts`
-Manages dialogue generation state.
-
-**State:**
-- Generation parameters
-- Generated variants
-- Current generation status
-
-**Actions:**
-- Generation control (start, cancel, etc.)
-- Variant management
+### `gddRevisionStore.ts`
+GDD revision counter, bumped after a Notion sync so that screens reading the GDD reload it.
 
 ### `graphStore.ts`
 Manages graph editor state.
@@ -58,8 +30,8 @@ Le store est la source de vérité du document (pas de mode draft/save). À chaq
 **React Flow controlled (ADR-007):**  
 Le canvas graphe utilise React Flow en **mode controlled** : les `nodes` et `edges` affichés proviennent uniquement du store (aucun `useNodesState` / `useEdgesState`). Les handlers `onNodesChange` / `onEdgesChange` ne font qu’appeler des actions du store. Le viewport (zoom/pan) reste en état local à React Flow. Une seule source de vérité pour le document affiché → cohérence autosave, undo/redo, synchro. Undo/redo (zundo) restaure l'état du store ; avec le canvas en controlled, l'affichage suit automatiquement. Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-007).
 
-**Connexions / panel (suivi 2026-03) :**  
-Les changements de cible depuis le panel passent par `connectNodes` / `disconnectNodes` ; merge formulaire → store dans `mergeNodeEditorForm.ts` ; resync connexions dans `NodeEditorPanel`. La page standalone `/graph-editor` n’existe plus : `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7) ; édition complète via le Dashboard (onglet graphe). Voir [`adr-graph-connection-targets-ui-shell.md`](./adr-graph-connection-targets-ui-shell.md).
+**Connexions :**  
+Tout changement de cible passe par `connectNodes` / `disconnectNodes`. Voir [`adr-graph-connection-targets-ui-shell.md`](./adr-graph-connection-targets-ui-shell.md).
 
 ### `authStore.ts`
 Manages authentication state.
@@ -73,19 +45,6 @@ Manages authentication state.
 - Login/logout
 - Token refresh
 - User info updates
-
-### `flagsStore.ts`
-Manages game mechanics flags.
-
-**State:**
-- Available flags
-- Selected flags
-- Flag combinations
-
-**Actions:**
-- Flag selection
-- Validation
-- Combination management
 
 ### `vocabularyStore.ts`
 Manages vocabulary entries.
@@ -119,17 +78,6 @@ Manages context configuration.
 **Actions:**
 - Load config
 - Update settings
-
-### `generationActionsStore.ts`
-Manages generation action history.
-
-**State:**
-- Action history
-- Undo/redo stack
-
-**Actions:**
-- Record actions
-- Undo/redo
 
 ### `syncStore.ts`
 Manages synchronization state.

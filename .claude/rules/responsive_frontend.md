@@ -19,6 +19,6 @@ paths:
 - Comportement critique narrow/desktop **uniquement** en CSS media query sans test jsdom équivalent.
 - Dupliquer des tokens déjà dans `responsiveChrome.ts`.
 - Masquer une action graphe sans alternative tactile (FR119).
-- Régression desktop ≥1024 (layout 3 colonnes).
+- Régression desktop ≥1024.
 
 Invocation manuelle : `/dialogue-frontend` dans le chat Agent.

@@ -6,9 +6,7 @@ L'éditeur de graphe narratif permet de visualiser, éditer et gérer les dialog
 
 ## Accès
 
-- **URL** : historiquement `/graph-editor` (vue standalone) ; `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7), et `GraphEditorPage` n'existe plus. Le graphe historique reste dans la section Graphe de `/`.
-- **Dashboard** : onglet central **« 📊 Éditeur de Graphe »** — graphe au centre, **panneau droit « Édition de nœud »** pour speaker, ligne, choix, **comboboxes de cibles**, etc.
-- **Raccourci clavier** : `Ctrl+4` depuis n'importe quelle page
+- **Vue Graphe de la scène** : `/scene?scene=<id>&vue=graphe`, ALT+2 dans une scène. `/graph-editor(/:id)` et `/?section=graph&dialogue=X` y redirigent.
 
 > **Suivi (2026-03)** : décisions détaillées (sélecteurs de cibles branchés sur le store, merge formulaire, resync, implications tests E2E) → [`adr-graph-connection-targets-ui-shell.md`](./adr-graph-connection-targets-ui-shell.md).
 
@@ -16,20 +14,7 @@ L'éditeur de graphe narratif permet de visualiser, éditer et gérer les dialog
 
 ### Layout Principal
 
-**Dashboard (onglet graphe)** — schéma représentatif :
-
-```
-+--------------------------------------------------+
-| Header (titre, actions)                          |
-+--------------------------------------------------+
-| Liste Unity | Canvas (Graphe)  | Panel Édition   |
-|             |                  | (nœud sélec.)   |
-|             | [Graphe]         |                 |
-|             | Minimap          |                 |
-+--------------------------------------------------+
-```
-
-**Page `/graph-editor` (standalone, retirée)** : `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7). Édition texte/connexions via le **Dashboard** ou l'inspecteur de la scène (voir ADR ci-dessus).
+La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'état, à côté du classeur. Tout s'écrit dans les cartes : réplique, réponses, locuteur, titre, mécaniques et liens.
 
 ### Header
 
@@ -38,7 +23,7 @@ L'éditeur de graphe narratif permet de visualiser, éditer et gérer les dialog
 | Mode | Seuil conteneur | Comportement |
 |------|-----------------|--------------|
 | Confortable (full) | ≥640px (`GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX`) | Une rangée horizontale complète |
-| Narrow | &lt;640px | Grille verticale (2 rangées actions/status dans la zone tools) ; `DialogueCombobox` injecté via `headerSelector` (story 17.7) |
+| Narrow | &lt;640px | Grille verticale (2 rangées actions/status dans la zone tools) |
 
 Mesure : hook `useGraphToolbarLayoutMode` (`frontend/src/hooks/useGraphToolbarLayoutMode.ts`) — encapsule `useNarrowInlineSize(GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX, { measureParentClientWidth: true })`. Tokens : `graphToolbarChrome` dans `responsiveChrome.ts`. Détail : [`responsive-ui.md`](./responsive-ui.md).
 
@@ -46,11 +31,9 @@ Mesure : hook `useGraphToolbarLayoutMode` (`frontend/src/hooks/useGraphToolbarLa
 
 **Actions principales** :
 
-- **Titre** : Éditable, nom du dialogue
-- **Retour** : Retour au dashboard
-- **Auto-layout** : Organise automatiquement les nœuds (Ctrl+L)
-- **Valider** : Vérifie le graphe (Ctrl+K)
-- **Sauvegarder** : Sync graphe → API `save-and-write` (Ctrl+S)
+- **Auto-layout** : Organise automatiquement les nœuds
+- **Valider** : Vérifie le graphe
+- **Enregistrement** : automatique (`PUT /documents/{id}`), état affiché dans la barre d'état
 - **Exporter Unity** : Validation schéma puis `POST /unity-dialogues/graph/save-and-write` (écriture disque) ; option **Prévisualiser export** via `preview-export`
 - **Télécharger JSON** : `GET /dialogues/{id}/download` depuis la bibliothèque Unity
 
@@ -61,19 +44,11 @@ Mesure : hook `useGraphToolbarLayoutMode` (`frontend/src/hooks/useGraphToolbarLa
 - **Minimap** : Vue d'ensemble (coin bas-droite)
 - **Snap to Grid** : Alignement automatique
 
-### Panel Édition
+### Écrire dans une carte
 
-*(Visible dans le Dashboard, onglet « Édition de nœud ». `/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7).)*
-
-- **ID du nœud** : Identifiant unique (readonly)
-- **Type** : dialogueNode, testNode, endNode
-- **Titre** : Libellé optionnel (affichage carte / listes / jump-to ; distinct de l’id stable)
-- **Speaker** : Personnage qui parle
-- **Dialogue** : Texte de la réplique
-- **Test** : Test d'attribut (format: `Attribut+Compétence:DD`) — éditeur structuré `AttributeSkillTestEditor` avec autocomplétion catalogue (`GET /mechanics/systems/skill-check-catalog`)
-- **Choix** : Texte, conditions, etc. ; **cibles** (nœud suivant au choix, branches test) via **combobox** branché sur le graphe (pas saisie libre d’id seule)
-- **Nœud suivant** : Combobox lorsqu’il n’y a **pas** de choix (flux `nextNode`)
-- **Actions** : Enregistrer, Supprimer
+- **Réplique, réponses, locuteur, titre** : un clic dans le texte de la carte, au palier « écrire »
+- **Mécaniques** (test, trait requis, conditions, effets) : puces et « + » de la réponse, popover « Mécaniques de la réponse » ; test choisi au catalogue (`GET /mechanics/systems/skill-check-catalog`)
+- **Suite et cibles** : tirer un port vers une carte, ou « Relier à… »
 
 ### Footer
 
@@ -146,8 +121,7 @@ qui n'écrit rien dans le document.
 ### Accès
 
 - `P` (hors champ), le bouton **Jouer** de la barre du graphe et **Qualités ▾ → Preview scénario** :
-  `graphViewStore.requestPlayView()`. En scène, `SceneShell` sert la demande ; dans la section Graphe
-  de `/`, `ScenePlayRedirect` mène à la scène en vue Jouer.
+  `graphViewStore.requestPlayView()`. `SceneShell` sert la demande.
 
 ### Moteur et état
 
@@ -177,26 +151,13 @@ Au téléphone (< 768 px), pas de rail : choix épinglés en bas, cibles de 44 p
 
 ## Raccourcis Clavier
 
-| Raccourci | Action |
-|-----------|--------|
-| `Ctrl+S` | Sauvegarder |
-| `Ctrl+Z` | Annuler |
-| `Ctrl+Shift+Z` | Refaire |
-| `Ctrl+L` | Auto-layout |
-| `Ctrl+K` | Valider |
-| `Ctrl+4` | Ouvrir l'éditeur |
+`?` dans une scène ouvre la liste, la même que Réglages › Raccourcis (`components/shared/generalShortcuts.ts`).
 
 ## Workflow Typique
 
 ### 1. Charger un Dialogue Existant
 
-Option A : Depuis UnityDialogueViewer
-- Générer un dialogue Unity
-- Cliquer "Ouvrir dans l'Éditeur de Graphe"
-
-Option B : Depuis l'URL
-- Ouvrir une scène en vue Graphe (`/scene?scene=<id>&vue=graphe` ; `/graph-editor` y redirige depuis la story 20.7)
-- Le dialogue sera chargé depuis l'état de navigation
+Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/scene?scene=<id>&vue=graphe`.
 
 ### 2. Visualiser le Graphe
 
@@ -206,27 +167,20 @@ Option B : Depuis l'URL
 
 ### 3. Éditer un Nœud
 
-- Cliquer sur un nœud
-- Modifier Speaker/Line dans le panel
-- Enregistrer
+- Zoomer jusqu'au palier « écrire »
+- Cliquer dans le texte de la carte et écrire : tout s'enregistre seul
 
 ### 4. Organiser le Layout
 
-- Cliquer "Auto-layout" ou `Ctrl+L`
+- Cliquer "Auto-layout"
 - Les nœuds s'organisent automatiquement
 - Ajuster manuellement si besoin
 
 ### 5. Valider le Graphe
 
-- Cliquer "Valider" ou `Ctrl+K`
+- Cliquer "Valider"
 - Les erreurs s'affichent dans le footer
 - Cliquer sur les erreurs pour voir les détails
-
-### 6. Sauvegarder
-
-- Cliquer "Sauvegarder" ou `Ctrl+S`
-- Le dialogue est converti en Unity JSON
-- Le fichier est enregistré avec le titre du dialogue
 
 ## Validation
 
@@ -286,7 +240,7 @@ Option B : Depuis l'URL
   - `nodes/TestNode.tsx` : Nœud de test
   - `nodes/EndNode.tsx` : Nœud de fin
   - `NodeEditorPanel.tsx` : Panel d'édition
-- **Page** : `GraphEditorPage.tsx` retirée (story 20.7) ; le graphe vit dans `SceneShell` (`GraphEditor mode="scene"`) et la section Graphe de `/`
+- **Page** : le graphe vit dans `SceneShell` (`GraphEditor`)
 
 ## API REST (graphe et validation)
 
