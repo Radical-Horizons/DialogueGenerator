@@ -216,6 +216,11 @@ describe('cartes de texte — layout', () => {
     expect(estimateTextCardHeight({ ...card, data: { ...card.data, status: 'pending' } })).toBe(
       kept + TEXT_CARD_PENDING_FOOTER_PX
     )
+    // Au doigt, ses boutons font 44 px au lieu de 26.
+    const pending = { ...card, data: { ...card.data, status: 'pending' } }
+    expect(estimateTextCardHeight(pending, { touch: true })).toBe(
+      estimateTextCardHeight(card, { touch: true }) + TEXT_CARD_PENDING_FOOTER_PX + 18
+    )
   })
 
   it('la rangée « + Réponse » (30 px, board `Carte`) compte dans la hauteur, avec ou sans réponses', () => {

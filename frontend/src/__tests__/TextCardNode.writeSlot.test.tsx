@@ -324,6 +324,7 @@ describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes
       'Réessayer',
       'Variante',
       'Rejeter',
+      'Consigne',
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Option précédente' }))
     expect(screen.getByTestId('reply-options-counter')).toHaveTextContent('1/2')

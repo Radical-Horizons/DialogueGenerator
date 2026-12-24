@@ -5,9 +5,11 @@
  *
  * Une variante en cours s'écrit sous les actions (« VARIANTE EN ÉCRITURE »), avec le même corps que
  * l'emplacement à écrire : reçus, engagés, Interrompre ; interrompue ou en échec, elle se garde
- * comme option, se retire ou se relance.
+ * comme option, se retire ou se relance. « Consigne » ouvre le champ que Réessayer et Variante
+ * envoient (`RedoInstructions`).
  *
- * Au téléphone (story 20.18 lot A), dans le Script : toute cible fait 44 px de haut.
+ * Au téléphone (story 20.18 lot A), dans le Script : toute cible fait 44 px de haut ; les actions
+ * aussi sous un pointeur grossier, à toute largeur.
  */
 import { useMemo, type CSSProperties } from 'react'
 import {
@@ -27,12 +29,14 @@ import {
   redesignRadius,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import { formatCost } from '../../../utils/formatCurrency'
 import { monoText } from '../script/scriptModel'
 import { chainStopProps } from '../fieldChain'
 import { GenerationBody, type WriteSlotVariant } from './WriteSlot'
-import { keyHint, secondaryButtonFor } from './slotStyles'
+import { CARD_ACTIONS_GAP, cardActionButton, keyHint, secondaryButtonFor } from './slotStyles'
+import { RedoInstructionsButton, RedoInstructionsField, RedoRefusal } from './RedoInstructions'
+import { useRedoEstimate, useRedoInstructions } from './useRedoInstructions'
+import { useTouchDensity } from '../choiceRowGestures'
 import { useScenePhone } from '../shell/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import {
@@ -41,7 +45,6 @@ import {
   VARIANT_BUSY_REASON,
   variantBlockedReason,
 } from './optionsModel'
-import { useOpeningEstimate, useWriteSlotEstimate } from './useWriteSlotEstimate'
 import { theme } from '../../../theme'
 
 const navButton = (size: number): CSSProperties => ({
@@ -192,34 +195,6 @@ export function OptionsLegend() {
   )
 }
 
-/** Estimation d'une variante de cette réplique : même emplacement, même consigne. */
-function useVariantEstimate(nodeId: string, reply: ReplyOptions, enabled: boolean) {
-  const nodes = useGraphStore((state) => state.nodes)
-  const { source } = reply
-  const instructions = reply.options[reply.shown]?.instructions ?? ''
-  const choiceIndex = useMemo(() => {
-    if (source.kind !== 'continuation' || source.choiceKey === null) return null
-    const parent = nodes.find((node) => node.id === source.parentNodeId)
-    const choices = (parent?.data?.choices ?? []) as unknown[]
-    const index = choices.findIndex((choice, i) => choiceKeyOf(choice, i) === source.choiceKey)
-    return index < 0 ? null : index
-  }, [nodes, source])
-  const continuation = source.kind === 'continuation'
-  const graph = useWriteSlotEstimate(
-    {
-      parentNodeId: continuation ? source.parentNodeId : '',
-      choiceIndex,
-      outcome: continuation ? source.outcome : null,
-      speaker: source.speaker,
-    },
-    instructions,
-    enabled && continuation,
-    nodeId,
-  )
-  const opening = useOpeningEstimate(instructions, enabled && !continuation)
-  return continuation ? graph : opening
-}
-
 /**
  * Actions de l'option affichée : Garder ↵ (seul bouton plein), Réessayer, Variante, Rejeter, coût
  * réel ; au Script, le pied d'estimation et la variante en écriture dessous.
@@ -235,14 +210,23 @@ export function OptionsActions({
 }) {
   const card = variant === 'card'
   const phone = useScenePhone() && !card
-  const height = phone ? SCENE_TOUCH_TARGET_PX : 32
+  const touch = useTouchDensity()
+  const tall = phone || touch
+  const height = tall ? SCENE_TOUCH_TARGET_PX : 32
   const variantJob = useVariantGeneration(nodeId)
   const budgetReached = useWriteSlotStore((state) => state.reachedBudget !== null)
   const jobActive = variantJob !== null && ACTIVE_STATUSES.has(variantJob.status)
   const blockedReason = variantBlockedReason(reply, variantJob, budgetReached)
-  const estimate = useVariantEstimate(nodeId, reply, !card && !jobActive)
-  const expectedTokens = estimate.result?.completion_tokens ?? null
   const shownOption = reply.options[reply.shown]
+  const redo = useRedoInstructions(nodeId)
+  const redoOpen = redo.value !== null && !jobActive
+  const estimate = useRedoEstimate(
+    nodeId,
+    reply.source,
+    redo.value ?? shownOption?.instructions ?? '',
+    !jobActive && (!card || redoOpen),
+  )
+  const expectedTokens = estimate.result?.completion_tokens ?? null
   const store = useWriteSlotStore.getState()
   const dialogueId = useGraphStore((state) => openDialogueId(state))
   const jobKey = dialogueId ? variantKey(dialogueId, nodeId) : null
@@ -251,19 +235,7 @@ export function OptionsActions({
     event.stopPropagation()
     void action()
   }
-  const buttonStyle: CSSProperties = card
-    ? {
-        height: 26,
-        padding: '0 9px',
-        border: `1px solid ${redesignControl.border}`,
-        borderRadius: redesignRadius.control,
-        background: 'transparent',
-        color: redesignText.body,
-        fontFamily: 'inherit',
-        fontSize: '12px',
-        cursor: 'pointer',
-      }
-    : { ...secondaryButtonFor(phone), height }
+  const buttonStyle: CSSProperties = card ? cardActionButton(touch) : { ...secondaryButtonFor(tall), height }
   const disabledStyle = (disabled: boolean): CSSProperties =>
     disabled ? { color: redesignText.muted, cursor: 'not-allowed' } : {}
   const retryDisabled = jobActive || budgetReached
@@ -282,9 +254,9 @@ export function OptionsActions({
     <div
       data-testid={card ? 'text-card-options-actions' : 'reply-options-actions'}
       className={card ? 'nodrag' : undefined}
-      style={{ display: 'flex', flexDirection: 'column', gap: card ? 9 : 9 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 9 }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: card ? CARD_ACTIONS_GAP : 9, flexWrap: 'wrap' }}>
         <button
           type="button"
           data-testid="reply-option-keep"
@@ -312,7 +284,7 @@ export function OptionsActions({
           }
         >
           Garder
-          {!card && !phone && <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}>↵</span>}
+          {!card && !tall && <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}>↵</span>}
         </button>
         <button
           type="button"
@@ -348,6 +320,12 @@ export function OptionsActions({
         >
           Rejeter
         </button>
+        <RedoInstructionsButton
+          state={redo}
+          card={card}
+          disabled={jobActive}
+          style={{ ...buttonStyle, ...disabledStyle(jobActive) }}
+        />
         <span style={{ flex: 1 }} />
         {shownOption && shownOption.received && (
           <span
@@ -358,6 +336,17 @@ export function OptionsActions({
           </span>
         )}
       </div>
+      {redoOpen && (
+        <RedoInstructionsField
+          state={redo}
+          card={card}
+          tall={tall}
+          submit={() => blockedReason === null && void store.variant(nodeId, { expectedTokens })}
+          submitLabel="VARIANTE"
+          costEur={estimate.result?.estimated_cost_eur}
+        />
+      )}
+      <RedoRefusal state={redo} />
       {blockedReason && blockedReason !== VARIANT_BUSY_REASON && (
         <span id={`variant-reason-${nodeId}`} style={{ ...monoText(10, '0.05em'), color: redesignText.label }}>
           {blockedReason}

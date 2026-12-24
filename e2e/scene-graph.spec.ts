@@ -668,7 +668,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     const card = page.locator('.react-flow__node[data-id="node-a"] [data-card="text"]')
     await expect(card).toHaveAttribute('data-status', 'pending')
     const footer = card.getByTestId('text-card-pending-actions')
-    await expect(footer.getByRole('button')).toHaveText(['Garder', 'Régénérer', 'Rejeter'])
+    await expect(footer.getByRole('button')).toHaveText(['Garder', 'Régénérer', 'Rejeter', 'Consigne'])
 
     await footer.getByRole('button', { name: 'Garder' }).click()
     await expect(card).toHaveAttribute('data-status', 'accepted', { timeout: E2E_MS.ui })
@@ -709,7 +709,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(field).toHaveCount(0)
     await expect(card).toHaveAttribute('data-status', 'pending')
     await expect(card.getByTestId('text-card-header')).toContainText('À valider')
-    await expect(footer.getByRole('button')).toHaveText(['Garder', 'Régénérer', 'Rejeter'])
+    await expect(footer.getByRole('button')).toHaveText(['Garder', 'Régénérer', 'Rejeter', 'Consigne'])
     const readBox = (await card.getByTestId('dialogue-line-read').boundingBox())!
     expect((await footer.boundingBox())!.y).toBeGreaterThanOrEqual(readBox.y + readBox.height)
 

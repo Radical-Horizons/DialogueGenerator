@@ -22,6 +22,7 @@ import { commitNodeText } from '../components/scene/nodeTextField'
 import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useLLMStore } from './llmStore'
+import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { writeSlotKey } from './writeSlotStore'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
@@ -588,6 +589,156 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
       expect(lineOf('gen-1')).toBe('Je ne répare rien.')
       expect(node('START')?.data?.nextNode).toBe('gen-1')
     })
+  })
+})
+
+describe('writeSlotStore — consigne d’une régénération', () => {
+  const lastRequest = () => vi.mocked(createGenerateNodeJob).mock.calls.at(-1)?.[0]
+  const typed = () => useWriteSlotStore.getState().instructions[VK]
+  const store = () => useWriteSlotStore.getState()
+  const journalVersions = () => useEditJournalStore.getState().entries['gen-1']?.versions ?? []
+
+  beforeEach(async () => {
+    localStorage.clear()
+    FakeEventSource.instances = []
+    jobCount = 0
+    vi.stubGlobal('EventSource', FakeEventSource)
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+      callback()
+      return 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    vi.mocked(createGenerateNodeJob).mockReset()
+    vi.mocked(cancelGenerateNodeJob).mockReset()
+    store().reset()
+    useEditJournalStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    await load()
+    await useEditJournalStore.getState().load(SCENE, { canWrite: true })
+  })
+
+  afterEach(() => {
+    store().reset()
+    useEditJournalStore.getState().reset()
+    vi.unstubAllGlobals()
+  })
+
+  const launch = (run: () => Promise<boolean>) => act(async () => void (await run()))
+
+  it('Variante avec consigne : envoyée, gardée dans l’option et la version, jamais dans le document', async () => {
+    await firstReply()
+    await launch(() => store().variant('gen-1', { instructions: '  Plus sec, sans excuses.  ' }))
+    expect(lastRequest()?.user_instructions).toContain('Plus sec, sans excuses.')
+    await complete('Non.', 'call-2')
+    await vi.waitFor(() => expect(reply().options).toHaveLength(2))
+    expect(reply().options[1].instructions).toBe('Plus sec, sans excuses.')
+    expect(journalVersions().at(-1)).toMatchObject({ kind: 'regeneree', instruction: 'Plus sec, sans excuses.' })
+    expect(JSON.stringify(useGraphStore.getState().document)).not.toContain('Plus sec')
+    expect(JSON.stringify(node('gen-1')?.data)).not.toContain('Plus sec')
+  })
+
+  it('Réessayer avec consigne : l’option affichée est remplacée et porte la nouvelle consigne', async () => {
+    await firstReply()
+    await launch(() => store().retryOption('gen-1', { instructions: 'Ajouter une menace.' }))
+    expect(lastRequest()?.user_instructions).toContain('Ajouter une menace.')
+    await complete('Partez, ou bien.', 'call-2')
+    await vi.waitFor(() => expect(lineOf('gen-1')).toBe('Partez, ou bien.'))
+    expect(reply().options).toHaveLength(1)
+    expect(reply().options[0].instructions).toBe('Ajouter une menace.')
+  })
+
+  it('Régénérer avec consigne une réplique sans options', async () => {
+    await firstReply()
+    act(() => store().forgetReply('gen-1'))
+    await launch(() => store().regenerate('gen-1', { instructions: 'Plus court.' }))
+    expect(lastRequest()?.user_instructions).toContain('Plus court.')
+  })
+
+  it('sans consigne : celle de l’option affichée ; champ vidé : la consigne par défaut', async () => {
+    await firstReply()
+    await launch(() => store().variant('gen-1', { instructions: 'Plus sec.' }))
+    await complete('Non.', 'call-2')
+    await vi.waitFor(() => expect(reply().options).toHaveLength(2))
+    await launch(() => store().variant('gen-1'))
+    expect(lastRequest()?.user_instructions).toContain('Plus sec.')
+    await complete('Non, merci.', 'call-3')
+    await vi.waitFor(() => expect(reply().options).toHaveLength(3))
+    await launch(() => store().variant('gen-1', { instructions: '   ' }))
+    expect(lastRequest()?.user_instructions).not.toContain('Plus sec.')
+    expect(store().generations[VK].instructions).toBe(GRAPH_DEFAULT_REPLY_INSTRUCTION)
+  })
+
+  it('champ ouvert : prérempli par la consigne de l’auteur, jamais par celle par défaut ; Variante, Réessayer et Régénérer la lisent', async () => {
+    await firstReply()
+    expect(typed()).toBeUndefined()
+    act(() => store().openRedoInstructions('gen-1'))
+    expect(typed()).toBe('')
+    act(() => store().setInstructions(VK, 'Il hésite.'))
+    await launch(() => store().variant('gen-1'))
+    expect(lastRequest()?.user_instructions).toContain('Il hésite.')
+    // Tant que rien n'est posé, la consigne reste : un échec ne la fait pas retaper.
+    expect(typed()).toBe('Il hésite.')
+    await complete('Je… pars.', 'call-2')
+    await vi.waitFor(() => expect(reply().options).toHaveLength(2))
+    expect(typed()).toBeUndefined()
+    act(() => store().openRedoInstructions('gen-1'))
+    expect(typed()).toBe('Il hésite.')
+    act(() => store().closeRedoInstructions('gen-1'))
+    expect(typed()).toBeUndefined()
+  })
+
+  it('changer d’option : le champ suit s’il n’a pas été retouché, garde la saisie sinon', async () => {
+    await firstReply()
+    await launch(() => store().variant('gen-1', { instructions: 'Plus sec.' }))
+    await complete('Non.', 'call-2')
+    await vi.waitFor(() => expect(reply().options).toHaveLength(2))
+    act(() => store().openRedoInstructions('gen-1'))
+    expect(typed()).toBe('Plus sec.')
+    act(() => store().showOption('gen-1', 0))
+    expect(typed()).toBe('')
+    act(() => store().setInstructions(VK, 'À moi.'))
+    act(() => store().showOption('gen-1', 1))
+    expect(typed()).toBe('À moi.')
+  })
+
+  it('variante en échec puis « Réessayer » : la même consigne repart, pas celle de l’option affichée', async () => {
+    await firstReply()
+    await launch(() => store().variant('gen-1', { instructions: 'Plus sec.' }))
+    await act(async () => source().emit({ type: 'error', message: 'Panne', code: 'api_error' }))
+    expect(store().generations[VK].status).toBe('error')
+    await launch(() => store().retry(VK))
+    expect(lastRequest()?.user_instructions).toContain('Plus sec.')
+  })
+
+  it('variante en échec, consigne corrigée dans le champ, « Réessayer » : la consigne corrigée part', async () => {
+    await firstReply()
+    act(() => store().openRedoInstructions('gen-1'))
+    act(() => store().setInstructions(VK, 'Plus sec.'))
+    await launch(() => store().variant('gen-1'))
+    await act(async () => source().emit({ type: 'error', message: 'Panne', code: 'api_error' }))
+    act(() => store().setInstructions(VK, 'Plus doux.'))
+    await launch(() => store().retry(VK))
+    expect(lastRequest()?.user_instructions).toContain('Plus doux.')
+  })
+
+  it('Garder referme le champ', async () => {
+    await firstReply()
+    useGraphStore.setState({ acceptNode: acceptLocally })
+    try {
+      act(() => store().openRedoInstructions('gen-1'))
+      await act(async () => {
+        await store().keepOption('gen-1')
+      })
+      expect(typed()).toBeUndefined()
+    } finally {
+      useGraphStore.setState({ acceptNode: realAccept })
+    }
+  })
+
+  it('l’option d’une variante garde le nœud sous lequel le serveur range son appel', async () => {
+    await firstReply()
+    await variant('Je reste.', 'call-2')
+    expect(reply().options.map((option) => option.callNodeId)).toEqual([undefined, 'gen-x'])
   })
 })
 
