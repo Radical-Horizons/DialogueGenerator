@@ -437,23 +437,21 @@ describe('SceneSheetBar', () => {
     })
   })
 
-  it('« Reprendre les fiches cochées » copie la colonne, retirable', () => {
+  it('une fiche liée se retire ; la sélection du panneau de contexte ne s’y recopie plus', () => {
     useContextStore.setState((state) => ({
       selections: { ...state.selections, items_excerpt: ['Anneau'] },
     }))
+    useGraphStore.getState().updateScene((sheet) => ({
+      ...sheet,
+      linkedEntries: [{ category: 'chapters', name: 'Le seuil', entryId: null }],
+    }))
     render(<SceneSheetBar />)
     expand()
+    expect(screen.queryByRole('button', { name: /fiches cochées/ })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /Reprendre les fiches cochées/ }))
-
-    expect(useGraphStore.getState().scene?.linkedEntries).toEqual([
-      { category: 'items', name: 'Anneau', mode: 'excerpt', entryId: null },
-    ])
-    expect(screen.getByRole('button', { name: /Reprendre les fiches cochées/ })).toBeDisabled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche Anneau' }))
-
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche Le seuil' }))
     expect(useGraphStore.getState().scene?.linkedEntries).toEqual([])
+    expect(screen.getByText(/Pour en ajouter une : @ dans le brief, ou le tiroir Contexte/)).toBeInTheDocument()
   })
 
   it.each([
@@ -474,9 +472,7 @@ describe('SceneSheetBar', () => {
     expect(screen.getByRole('combobox', { name: 'PJ' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: '+ Personnage' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Écrire «/ })).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: /Reprendre les fiches cochées/ }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/Pour en ajouter une/)).not.toBeInTheDocument()
   })
 })
 

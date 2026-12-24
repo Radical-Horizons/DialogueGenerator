@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useScenePromptPreview } from '../../../hooks/useScenePromptPreview'
 import { useSceneGeneration, useSceneSheet } from '../../../hooks/useSceneSheet'
+import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { DEFAULT_REASONING_EFFORT, useLLMStore } from '../../../store/llmStore'
@@ -147,6 +148,10 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
   useEffect(() => {
     if (availableModels.length === 0) void loadModels()
   }, [availableModels.length, loadModels])
+  // « OPTIMISER » lit la configuration des champs, que rien d'autre ne charge en scène.
+  useEffect(() => {
+    void useContextConfigStore.getState().loadDefaultConfig()
+  }, [])
   // Une synchro du GDD a pu passer depuis l'ouverture de la scène.
   useEffect(() => {
     void useSceneFicheStatusStore.getState().check()

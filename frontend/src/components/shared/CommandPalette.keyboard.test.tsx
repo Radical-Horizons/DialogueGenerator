@@ -13,21 +13,6 @@ vi.mock('../../api/unityDialogues', () => ({
   listUnityDialogues: vi.fn().mockResolvedValue({ dialogues: [] }),
 }))
 
-vi.mock('../../store/contextStore', () => ({
-  useContextStore: () => ({
-    selections: {
-      characters: [],
-      locations: [],
-      items: [],
-      characters_full: [],
-      characters_excerpt: [],
-    },
-    toggleCharacter: vi.fn(),
-    toggleLocation: vi.fn(),
-    toggleItem: vi.fn(),
-  }),
-}))
-
 describe('CommandPalette — confort clavier (17.4)', () => {
   it('déclare data-shell-keyboard-zone et applique le padding bas (visual viewport)', async () => {
     render(

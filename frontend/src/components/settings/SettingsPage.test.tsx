@@ -59,6 +59,7 @@ import { invalidateContextFieldsCache } from '../../api/config'
 import { listUnityDialogues } from '../../api/unityDialogues'
 import { putUserSettingsNamespace } from '../../api/userSettings'
 import { defaultGameRules } from '../../utils/defaultGameRules'
+import { useGraphStore } from '../../store/graphStore'
 import { useSceneGenerationSettingsStore } from '../../store/sceneGenerationSettingsStore'
 import { defaultSceneGenerationSettings } from '../../utils/sceneGenerationSettings'
 import { SettingsPage, SETTINGS_GUEST_TEXT } from './SettingsPage'
@@ -142,6 +143,7 @@ beforeEach(() => {
   useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS, loadModels: vi.fn().mockResolvedValue(undefined) })
   vi.mocked(putUserSettingsNamespace).mockImplementation(async (_namespace, settings) => settings)
   useSceneGenerationSettingsStore.setState({ settings: defaultSceneGenerationSettings() })
+  useGraphStore.getState().resetGraph()
   localStorage.removeItem('dialogueGenerator.sceneGeneration.v1')
   setUser('writer')
 })
@@ -261,12 +263,61 @@ describe('SettingsPage — Modèles et budget', () => {
     expect(useContextConfigStore.getState().organization).toBe('narrative')
   })
 
-  it('prévisualisation du contexte : tokens en mono et texte', async () => {
+  const openScene = () =>
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: { title: 'Le forgeron', nodes: [{ id: 'START', speaker: 'Grish', line: 'Ah.' }] },
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { speaker: 'Grish', line: 'Ah.' } }],
+      edges: [],
+      selectedNodeId: null,
+      scene: {
+        npcs: [{ name: 'Grish', entryId: 'grish' }],
+        pc: { name: 'Uresaïr', entryId: 'uresair' },
+        place: { name: 'La Forge', entryId: 'forge' },
+        linkedEntries: [
+          { category: 'items', name: 'Anneau', mode: 'excerpt', entryId: null },
+          { category: 'chapters', name: 'Le seuil', entryId: null },
+        ],
+        brief: '',
+      },
+    })
+
+  it('prévisualisation du contexte : fiches de la scène ouverte, tokens en mono et texte', async () => {
+    openScene()
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Prévisualiser le contexte' }))
+    expect(await screen.findByText(/Le forgeron/, { selector: 'p' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Prévisualiser le contexte' }))
     expect(await screen.findByText('PERSONNAGE : Grish')).toBeInTheDocument()
     expect(screen.getByTestId('settings-preview-tokens')).toHaveTextContent('1234')
-    expect(contextActions.getPreview).toHaveBeenCalledWith(expect.any(Object), '', 70000)
+    expect(contextActions.getPreview).toHaveBeenCalledWith(
+      {
+        characters: ['Grish', 'Uresaïr'],
+        locations: ['La Forge'],
+        items: ['Anneau'],
+        species: [],
+        communities: [],
+        narrative_structures: [],
+        chapters: ['Le seuil'],
+        scenes: [],
+      },
+      '',
+      70000,
+    )
+  })
+
+  it('prévisualisation sans scène ouverte : dit, rien n’est demandé', async () => {
+    renderPage()
+    expect(await screen.findByText(/Aucune scène ouverte/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Prévisualiser le contexte' })).toBeDisabled()
+    expect(contextActions.getPreview).not.toHaveBeenCalled()
+  })
+
+  it('prévisualisation refusée : dite en place', async () => {
+    openScene()
+    contextActions.getPreview.mockRejectedValue(new Error('Serveur indisponible'))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Prévisualiser le contexte' }))
+    expect(await screen.findByText('Prévisualisation impossible : Serveur indisponible')).toBeInTheDocument()
   })
 
   it('Prompts, Usage IA et Logs : présents ; un dialogue choisi ouvre ses logs', async () => {
