@@ -203,10 +203,13 @@ export function OptionsActions({
   nodeId,
   reply,
   variant,
+  onEditingChange,
 }: {
   nodeId: string
   reply: ReplyOptions
   variant: WriteSlotVariant
+  /** Carte : champ « Consigne » en écriture (elle garde son palier). */
+  onEditingChange?: (field: string, editing: boolean) => void
 }) {
   const card = variant === 'card'
   const phone = useScenePhone() && !card
@@ -344,6 +347,7 @@ export function OptionsActions({
           submit={() => blockedReason === null && void store.variant(nodeId, { expectedTokens })}
           submitLabel="VARIANTE"
           costEur={estimate.result?.estimated_cost_eur}
+          onEditingChange={onEditingChange}
         />
       )}
       <RedoRefusal state={redo} />

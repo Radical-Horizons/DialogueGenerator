@@ -735,10 +735,51 @@ describe('writeSlotStore — consigne d’une régénération', () => {
     }
   })
 
-  it('l’option d’une variante garde le nœud sous lequel le serveur range son appel', async () => {
+  it('CTRL+Z qui change l’option affichée : le champ non retouché la suit, la saisie reste sinon', async () => {
     await firstReply()
-    await variant('Je reste.', 'call-2')
-    expect(reply().options.map((option) => option.callNodeId)).toEqual([undefined, 'gen-x'])
+    act(() => commitNodeText('gen-1', 'line', 'Je pars, donc.'))
+    await launch(() => store().variant('gen-1', { instructions: 'Plus sec.' }))
+    await complete('Non.', 'call-2')
+    await vi.waitFor(() => expect(reply().options).toHaveLength(2))
+    act(() => store().openRedoInstructions('gen-1'))
+    expect(typed()).toBe('Plus sec.')
+    act(() => useGraphStore.getState().undo())
+    expect(reply().shown).toBe(0)
+    expect(typed()).toBe('')
+    act(() => store().setInstructions(VK, 'À moi.'))
+    act(() => useGraphStore.getState().redo())
+    expect(typed()).toBe('À moi.')
+  })
+
+  describe('« Garder comme option » le texte d’une variante interrompue', () => {
+    const interrupted = async () => {
+      await firstReply()
+      await launch(() => store().variant('gen-1', { instructions: 'Plus sec.' }))
+      vi.mocked(cancelGenerateNodeJob).mockResolvedValue({
+        success: true,
+        draft: { title: '', line: 'Non, je', choices: [] },
+        cost_engaged_usd: 0.01,
+      } as never)
+      await act(async () => void (await store().interrupt(VK)))
+      act(() => store().openRedoInstructions('gen-1'))
+    }
+    const keep = async () => {
+      await act(async () => void (await store().keepWritten(VK)))
+      expect(reply().options).toHaveLength(2)
+    }
+
+    it('une consigne tapée depuis, pour l’essai suivant, reste', async () => {
+      await interrupted()
+      act(() => store().setInstructions(VK, 'Nouvelle consigne'))
+      await keep()
+      expect(typed()).toBe('Nouvelle consigne')
+    })
+
+    it('champ ouvert sans rien taper : il se referme', async () => {
+      await interrupted()
+      await keep()
+      expect(typed()).toBeUndefined()
+    })
   })
 })
 

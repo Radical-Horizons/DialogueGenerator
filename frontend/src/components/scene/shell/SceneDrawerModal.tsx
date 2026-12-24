@@ -60,6 +60,11 @@ export function SceneDrawerModal({
 
   return (
     <div
+      className="nokey"
+      onKeyDown={(event) => {
+        // Les raccourcis du graphe viseraient la carte sélectionnée derrière la fenêtre.
+        if (event.key !== 'Escape') event.stopPropagation()
+      }}
       style={{
         position: 'fixed',
         inset: 0,

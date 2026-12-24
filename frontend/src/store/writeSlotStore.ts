@@ -195,7 +195,6 @@ interface JobMeta {
   callId: string | null
   /** Intention déclarée à la génération (story 20.23), si le serveur en a demandé une. */
   intention?: string
-  callNodeId?: string
 }
 
 /** Titre, réplique et réponses d'une réplique : ce qu'une option remplace dans le nœud. */
@@ -213,8 +212,6 @@ export interface ReplyOption extends ReplyContent {
   durationMs: number
   /** Appel LLM qui l'a écrite (suivi d'usage de l'option gardée). */
   callId: string | null
-  /** Variante : nœud sous lequel le serveur range cet appel tant que l'option n'est pas gardée. */
-  callNodeId?: string
   /** Modèle qui l'a écrite (journal d'édition, 20.17). */
   model?: string
   /** Intention déclarée par le modèle avant d'écrire cette option (story 20.23). */
@@ -457,6 +454,17 @@ function authorInstruction(instructions: string | undefined): { instruction?: st
 /** La même, pour préremplir un champ : vide pour la consigne par défaut. */
 const writtenInstruction = (instructions: string | undefined): string => authorInstruction(instructions).instruction ?? ''
 
+/** Champ « Consigne » ouvert et non retouché : il suit l'option affichée ; une saisie de l'auteur reste. */
+function followShownInstructions(
+  instructions: Record<string, string>,
+  reply: ReplyOptions,
+  next: ReplyOption,
+): Record<string, string> {
+  const key = variantKey(reply.dialogueId, reply.nodeId)
+  if (instructions[key] !== writtenInstruction(reply.options[reply.shown]?.instructions)) return instructions
+  return { ...instructions, [key]: writtenInstruction(next.instructions) }
+}
+
 function provenanceForOption(option: ReplyOption): GeneratedProvenance | null {
   return option.received ? { ...option.received, durationMs: option.durationMs, costUsd: option.costUsd } : null
 }
@@ -522,12 +530,6 @@ function resultIntention(generation: Pick<WriteSlotGeneration, 'opening'>, resul
   const node = resultNodeOf(generation, result)
   const nodeId = typeof node?.id === 'string' ? node.id : null
   return intentionField(intentionForNode(result as GenerateNodeResponse | undefined, nodeId))
-}
-
-/** Nœud reçu d'une variante : son texte va dans la réplique, mais l'appel reste rangé sous cet id. */
-function resultCallNode(generation: Pick<WriteSlotGeneration, 'opening'>, result: JobResult | undefined): { callNodeId?: string } {
-  const id = generation.opening ? null : resultNodeOf(generation, result)?.id
-  return typeof id === 'string' ? { callNodeId: id } : {}
 }
 
 /** La cible d'une réponse est-elle encore à écrire ? Une carte absente compte comme vide. */
@@ -1087,9 +1089,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     set((state) => {
       const generations = { ...state.generations }
       delete generations[key]
+      // La consigne posée referme le champ ; une autre, tapée depuis pour l'essai suivant, reste.
+      const instructions = followShownInstructions(state.instructions, reply, option)
+      const posed = writtenInstruction(instructions[key]) === writtenInstruction(option.instructions)
       return {
         generations,
-        instructions: omitKey(state.instructions, key),
+        instructions: posed ? omitKey(instructions, key) : instructions,
         arrivals: state.arrivals + 1,
         replies: { ...state.replies, [gk]: { ...reply, options, shown, folded: false } },
         generated: { ...state.generated, [gk]: provenanceForOption(option) as GeneratedProvenance },
@@ -1116,7 +1121,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       costUsd: result.costUsd,
       durationMs: result.durationMs,
       callId: result.callId,
-      ...resultCallNode(generation, result.response),
       ...resultIntention(generation, result.response),
       model: generation.model ?? useLLMStore.getState().model,
       received: receivedOf(content),
@@ -1243,8 +1247,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     if (generation.kind === 'variant') {
       const nodeId = generation.nodeId as string
       if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) return { outcome: 'closed', nodeId: null }
-      const content = receivedContent(nodeId, resultNodeOf(generation, response))
-      return { outcome: applyVariant(key, generation, content, { ...meta, ...resultCallNode(generation, response) }), nodeId }
+      return { outcome: applyVariant(key, generation, receivedContent(nodeId, resultNodeOf(generation, response)), meta), nodeId }
     }
     if (!open) return { outcome: 'closed', nodeId: null }
     if (generation.kind === 'opening') {
@@ -1696,13 +1699,10 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const provenance = provenanceForOption(option)
       if (provenance) generated[gk] = provenance
       else delete generated[gk]
-      // Champ « Consigne » ouvert et non retouché : il suit l'option affichée.
-      const vk = variantKey(reply.dialogueId, reply.nodeId)
-      const untouched = state.instructions[vk] === writtenInstruction(reply.options[reply.shown]?.instructions)
       return {
         generated,
         replies: { ...state.replies, [gk]: { ...reply, options, shown: index } },
-        ...(untouched ? { instructions: { ...state.instructions, [vk]: writtenInstruction(option.instructions) } } : {}),
+        instructions: followShownInstructions(state.instructions, reply, option),
       }
     })
   }
@@ -2132,9 +2132,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
     keepOption: async (nodeId) => {
       const dialogueId = currentDialogueId()
-      if (!dialogueId) return
-      const gk = generatedKey(dialogueId, nodeId)
-      const reply = get().replies[gk]
+      const gk = dialogueId ? generatedKey(dialogueId, nodeId) : null
+      const reply = gk ? get().replies[gk] : undefined
       const kept = reply?.options[reply.shown]
       try {
         await useGraphStore.getState().acceptNode(nodeId)
@@ -2143,8 +2142,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         console.error('Réplique non validée :', error)
         return
       }
+      if (!dialogueId || !gk) return
       get().discard(variantKey(dialogueId, nodeId))
-      get().closeRedoInstructions(nodeId)
+      dropInstructions(variantKey(dialogueId, nodeId))
       dropReply(gk)
       if (!reply || !kept?.callId) return
       try {
@@ -2432,9 +2432,10 @@ function rememberShownOptions(snapshot: object | undefined): void {
 function followRestoredOptions(snapshot: object | undefined): void {
   const dialogueId = currentDialogueId()
   const recorded = snapshot ? shownAtSnapshot.get(snapshot) : undefined
-  const { replies, generated } = useWriteSlotStore.getState()
+  const { replies, generated, instructions } = useWriteSlotStore.getState()
   const nextReplies = { ...replies }
   const nextGenerated = { ...generated }
+  let nextInstructions = instructions
   let changed = false
   for (const [gk, reply] of Object.entries(replies)) {
     if (reply.dialogueId !== dialogueId) continue
@@ -2446,12 +2447,13 @@ function followRestoredOptions(snapshot: object | undefined): void {
     }
     if (index < 0 || index === reply.shown) continue
     nextReplies[gk] = { ...reply, shown: index }
+    nextInstructions = followShownInstructions(nextInstructions, reply, reply.options[index])
     const provenance = provenanceForOption(reply.options[index])
     if (provenance) nextGenerated[gk] = provenance
     else delete nextGenerated[gk]
     changed = true
   }
-  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated })
+  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated, instructions: nextInstructions })
 }
 
 /** Version restaurée (10.5) : aucune étape enregistrée ne correspond, seul le texte du nœud compte. */

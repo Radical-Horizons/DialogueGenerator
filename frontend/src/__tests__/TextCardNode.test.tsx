@@ -520,6 +520,74 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       }
     })
 
+    describe('champ « Consigne » ouvert', () => {
+      const KEY = variantKey('forge', 'START')
+      const typed = () => useWriteSlotStore.getState().instructions[KEY]
+      const openField = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
+        return screen.getByTestId('redo-instructions') as HTMLInputElement
+      }
+      const { acceptNode } = useGraphStore.getState()
+
+      beforeEach(() => {
+        useWriteSlotStore.getState().reset()
+        useGraphStore.setState({
+          documentId: 'forge',
+          nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
+        })
+      })
+      afterEach(() => {
+        useWriteSlotStore.getState().reset()
+        useGraphStore.setState({ acceptNode })
+      })
+
+      it('Garder le referme : aucune saisie cachée pour « Régénérer »', async () => {
+        useGraphStore.setState({ acceptNode: vi.fn().mockResolvedValue(undefined) })
+        renderCard(false, pending)
+        fireEvent.change(openField(), { target: { value: 'FANTOME' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
+        await waitFor(() => expect(typed()).toBeUndefined())
+      })
+
+      it('ÉCHAP le referme et rend le focus à la carte', () => {
+        renderCard(false, pending)
+        fireEvent.keyDown(openField(), { key: 'Escape' })
+        expect(screen.queryByTestId('redo-instructions')).toBeNull()
+        expect(typed()).toBeUndefined()
+        expect(cardWrapper()).toHaveFocus()
+      })
+
+      it('la carte reste au palier « écrire » tant qu’il a le focus ; la molette n’y zoome pas', () => {
+        renderCard(false, pending)
+        const field = openField()
+        expect(field.closest('.nowheel')).not.toBeNull()
+        act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
+        expect(card().dataset.tier).toBe('write')
+        expect(screen.getByTestId('redo-instructions')).toHaveFocus()
+        act(() => field.blur())
+        expect(card().dataset.tier).toBe('read')
+        expect(typed()).toBe('Plus sec.')
+      })
+
+      it('CTRL+↵ : le champ parti avec le job rend le focus à la carte', async () => {
+        const original = useWriteSlotStore.getState().regenerate
+        useWriteSlotStore.setState({
+          regenerate: async () => {
+            useWriteSlotStore.getState().closeRedoInstructions('START')
+            return true
+          },
+        })
+        try {
+          renderCard(false, pending)
+          fireEvent.keyDown(openField(), { key: 'Enter', ctrlKey: true })
+          await waitFor(() => expect(screen.queryByTestId('redo-instructions')).toBeNull())
+          await waitFor(() => expect(cardWrapper()).toHaveFocus())
+        } finally {
+          useWriteSlotStore.setState({ regenerate: original })
+        }
+      })
+    })
+
     it('absent sans utilisateur et pour un document en lecture seule', () => {
       useAuthStore.setState({ user: null })
       const { unmount } = renderCard(false, pending)

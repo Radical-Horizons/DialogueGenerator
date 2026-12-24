@@ -84,10 +84,19 @@ test.describe('Régénérer avec une consigne, voir le prompt', () => {
     const field = footer.getByTestId('redo-instructions')
     await expect(field).toBeFocused()
     await expect(field).toHaveValue(FIRST)
+    // ÉCHAP la referme et rend le focus à la carte.
+    const cardNode = page.locator(`.react-flow__node[data-id="${nodeId}"]`)
+    await field.press('Escape')
+    await expect(field).toHaveCount(0)
+    await expect(cardNode).toBeFocused()
+    await footer.getByRole('button', { name: 'Consigne' }).click()
     await field.fill(SECOND)
     await expect(footer.getByTestId('redo-estimate')).toContainText('€', { timeout: E2E_MS.documentLoad })
     if (CAPTURES_DIR) await card.screenshot({ path: `${CAPTURES_DIR}/consigne-carte.png` })
     await field.press('Control+Enter')
+    // Avant l'arrivée : la réplique posée refait mesurer les cartes (`reprojectDocument`), et une carte
+    // masquée le temps d'une image peut y perdre le focus.
+    await expect(cardNode).toBeFocused()
     await expect(card.getByTestId('reply-options-counter')).toHaveText('2/2', { timeout: E2E_MS.documentLoad })
     await expect(footer.getByTestId('redo-instructions')).toHaveCount(0)
     expect(sent).toHaveLength(2)
@@ -105,8 +114,12 @@ test.describe('Régénérer avec une consigne, voir le prompt', () => {
     await expect(viewer).toContainText('ce n’est pas le texte envoyé')
     await expect(viewer).toContainText('Je repars.')
     await expect(viewer).toContainText(SECOND)
+    // La carte sélectionnée derrière la fenêtre n'entend pas les touches.
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Delete')
     await page.keyboard.press('Escape')
     await expect(viewer).toHaveCount(0)
+    await expect(cardNode).toHaveCount(1)
 
     // Script : tiroir Versions, consigne gardée dans la version, même fenêtre.
     await page.keyboard.press('Alt+1')

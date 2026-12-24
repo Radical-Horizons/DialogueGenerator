@@ -67,7 +67,7 @@ async function readNodePrompt(nodeId: string): Promise<NodePromptState> {
   // celui d'une autre option.
   if (!dialogueId || (option && !option.seed && option.callId === null)) return rebuilt(NOT_RECORDED)
   try {
-    const response = await getNodePrompt(usageDialogueId(dialogueId), option?.callNodeId ?? nodeId)
+    const response = await getNodePrompt(usageDialogueId(dialogueId), nodeId, option?.callId ?? undefined)
     return response.is_historical
       ? { data: { ...response, message: null }, error: null, isLoading: false }
       : rebuilt(NOT_RECORDED)

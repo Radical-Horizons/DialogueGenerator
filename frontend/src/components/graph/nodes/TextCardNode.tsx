@@ -564,11 +564,13 @@ function PendingRedoField({
   state,
   touch,
   regenerate,
+  onEditingChange,
 }: {
   nodeId: string
   state: RedoInstructionsState
   touch: boolean
   regenerate: (expectedTokens: number | null) => void
+  onEditingChange: (field: string, editing: boolean) => void
 }) {
   const estimate = useRedoEstimate(nodeId, sourceOfNode(nodeId), state.value ?? '', true)
   return (
@@ -579,6 +581,7 @@ function PendingRedoField({
       submit={() => regenerate(estimate.result?.completion_tokens ?? null)}
       submitLabel="RÉGÉNÉRER"
       costEur={estimate.result?.estimated_cost_eur}
+      onEditingChange={onEditingChange}
     />
   )
 }
@@ -589,10 +592,15 @@ function PendingRedoField({
  * l'option 1 et écrit une variante (story 20.11 lot C) : plus de `nodes/{id}/regenerate` ici.
  * « Consigne » ouvre le champ que Régénérer envoie ; fermé, le pied garde sa hauteur.
  */
-function PendingFooter({ data }: { data: TextCardData }) {
+function PendingFooter({
+  data,
+  onEditingChange,
+}: {
+  data: TextCardData
+  onEditingChange: (field: string, editing: boolean) => void
+}) {
   const generated = useGeneratedProvenance(data.id)
   const reply = useReplyOptions(data.id)
-  const acceptNode = useGraphStore((s) => s.acceptNode)
   const [busy, setBusy] = useState(false)
   const touch = useTouchDensity()
   const buttonStyle = cardActionButton(touch)
@@ -621,7 +629,7 @@ function PendingFooter({ data }: { data: TextCardData }) {
   if (reply) {
     return (
       <div data-testid="text-card-pending-actions" className="nodrag" style={footerStyle}>
-        <OptionsActions nodeId={data.id} reply={reply} variant="card" />
+        <OptionsActions nodeId={data.id} reply={reply} variant="card" onEditingChange={onEditingChange} />
       </div>
     )
   }
@@ -637,7 +645,7 @@ function PendingFooter({ data }: { data: TextCardData }) {
           tabIndex={-1}
           {...chainStopProps}
           disabled={busy}
-          onClick={run(acceptNode)}
+          onClick={run((nodeId) => useWriteSlotStore.getState().keepOption(nodeId))}
           style={buttonStyle}
         >
           Garder
@@ -678,6 +686,7 @@ function PendingFooter({ data }: { data: TextCardData }) {
           nodeId={data.id}
           state={redo}
           touch={touch}
+          onEditingChange={onEditingChange}
           regenerate={(expectedTokens) =>
             void perform((nodeId) => useWriteSlotStore.getState().regenerate(nodeId, { expectedTokens }))
           }
@@ -1172,7 +1181,7 @@ function WriteBody({
 
       {technical && <LineMechanicsFooter condition={condition} flag={lineFlagOf(data)} controls={lineMechanics} />}
 
-      {showPendingActions && <PendingFooter data={data} />}
+      {showPendingActions && <PendingFooter data={data} onEditingChange={onEditingChange} />}
       {lineMechanics.popover}
     </>
   )

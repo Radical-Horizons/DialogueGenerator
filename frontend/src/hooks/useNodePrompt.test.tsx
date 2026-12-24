@@ -94,15 +94,26 @@ describe('useNodePrompt', () => {
   it('prompt enregistré : celui du serveur, sans avertissement', async () => {
     vi.mocked(getNodePrompt).mockResolvedValue(sent('Prompt entier'))
     const state = await settled()
-    expect(getNodePrompt).toHaveBeenCalledWith('forge', 'gen-1')
+    expect(getNodePrompt).toHaveBeenCalledWith('forge', 'gen-1', undefined)
     expect(state.data).toMatchObject({ raw_prompt: 'Prompt entier', is_historical: true, message: null })
   })
 
-  it('variante affichée : l’appel de cette option, pas celui de la première', async () => {
-    vi.mocked(getNodePrompt).mockResolvedValue(sent('Prompt de la variante'))
-    showOptions([option('Oui.'), option('Non.', { callId: 'call-2', callNodeId: 'gen-x' })], 1)
+  it('options : l’appel de celle affichée, jamais le plus récent de la réplique', async () => {
+    vi.mocked(getNodePrompt).mockResolvedValue(sent('Prompt de l’option'))
+    const options = [option('Oui.'), option('Non.', { callId: 'call-2' })]
+    showOptions(options, 1)
     await settled()
-    expect(getNodePrompt).toHaveBeenCalledWith('forge', 'gen-x')
+    expect(getNodePrompt).toHaveBeenLastCalledWith('forge', 'gen-1', 'call-2')
+    showOptions(options, 0)
+    await settled()
+    expect(getNodePrompt).toHaveBeenLastCalledWith('forge', 'gen-1', 'call-1')
+  })
+
+  it('texte d’avant une régénération : l’appel rangé sous la réplique', async () => {
+    vi.mocked(getNodePrompt).mockResolvedValue(sent('Prompt d’avant'))
+    showOptions([option('Oui.', { callId: null, seed: true }), option('Non.', { callId: 'call-2' })], 0)
+    await settled()
+    expect(getNodePrompt).toHaveBeenCalledWith('forge', 'gen-1', undefined)
   })
 
   it('option sans appel enregistré : aucun autre prompt n’est pris pour le sien, il est reconstruit avec sa consigne', async () => {

@@ -4,10 +4,10 @@
  * saisie part avec eux. L'état vit dans `writeSlotStore` (Script et carte montrent la même saisie),
  * jamais dans le document.
  */
-import { useCallback, useLayoutEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { redesignAccent, redesignControl, redesignText } from '../../../theme/redesignTokens'
 import { formatCost } from '../../../utils/formatCurrency'
-import { chainStopProps, useChainOpen } from '../fieldChain'
+import { chainStopProps, FIELD_CHAIN_ATTR, useChainEscape, useChainOpen, useFieldChainHost } from '../fieldChain'
 import { monoText } from '../script/scriptModel'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import type { RedoInstructionsState } from './useRedoInstructions'
@@ -65,6 +65,7 @@ export function RedoInstructionsField({
   submit,
   submitLabel,
   costEur,
+  onEditingChange,
 }: {
   state: RedoInstructionsState
   card: boolean
@@ -75,6 +76,8 @@ export function RedoInstructionsField({
   submitLabel: string
   /** Carte : coût estimé avec cette consigne (le Script l'a déjà dans son pied). */
   costEur?: number | null
+  /** Carte : elle garde le palier « écrire » tant que le champ a le focus. */
+  onEditingChange?: (field: string, editing: boolean) => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -85,11 +88,35 @@ export function RedoInstructionsField({
     input?.setSelectionRange(input.value.length, input.value.length)
   }, [])
   useChainOpen(hostRef, true, focusField)
+  useChainEscape(hostRef, true, state.close)
   useLayoutEffect(() => {
     if (!focusOnOpen.current) return
     focusOnOpen.current = false
     focusField()
   }, [focusOnOpen, focusField])
+
+  // Le champ part avec le job qu'il lance : sans relais, le focus tomberait sur la page, où ÉCHAP
+  // n'interrompt plus rien et RETOUR ARRIÈRE supprime la carte sélectionnée.
+  const { onExit } = useFieldChainHost()
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    const block = input?.closest<HTMLElement>(`[${FIELD_CHAIN_ATTR}]`)
+    return () => {
+      if (!input || document.activeElement !== input) return
+      queueMicrotask(() => {
+        if (input.isConnected) return
+        if (onExit) onExit()
+        else block?.focus({ preventScroll: true })
+      })
+    }
+  }, [onExit])
+
+  const [focused, setFocused] = useState(false)
+  useEffect(() => {
+    if (!focused || !onEditingChange) return
+    onEditingChange('consigne', true)
+    return () => onEditingChange('consigne', false)
+  }, [focused, onEditingChange])
 
   const hint = tall ? null : `CTRL+↵ ${submitLabel}`
   const cost = card ? (costEur != null ? formatCost(costEur, 'EUR', { approx: true }) : '≈ —') : null
@@ -98,7 +125,7 @@ export function RedoInstructionsField({
     <div
       ref={hostRef}
       {...chainStopProps}
-      className={card ? 'nodrag nopan' : undefined}
+      className={card ? 'nodrag nopan nowheel' : undefined}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: card ? '5px 9px' : 9 }}
@@ -113,6 +140,8 @@ export function RedoInstructionsField({
           value={state.value ?? ''}
           placeholder="Ce qui doit changer (facultatif)"
           onChange={(event) => state.change(event.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.shiftKey) {

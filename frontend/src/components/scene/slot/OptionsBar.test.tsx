@@ -49,6 +49,22 @@ const option = (line: string, instructions: string): ReplyOption => ({
   received: { line, choices: {} },
 })
 
+const streaming = {
+  runId: 1,
+  kind: 'variant',
+  opening: false,
+  choiceKey: 'c-a',
+  nodeId: NODE,
+  replaceIndex: null,
+  status: 'streaming',
+  dialogueId: SCENE,
+  target: { parentNodeId: 'START', choiceIndex: null, outcome: null, speaker: 'Grish' },
+  instructions: 'Plus sec.',
+  draft: { title: '', line: '', choices: [] },
+  trace: '',
+  jobId: 'job-1',
+} as never
+
 function Bar({ variant }: { variant: 'script' | 'card' }) {
   const reply = useReplyOptions(NODE)
   return reply ? <OptionsActions nodeId={NODE} reply={reply} variant={variant} /> : null
@@ -182,30 +198,28 @@ describe('OptionsActions — consigne de la régénération', () => {
   it('variante en écriture : ni champ ni bouton actif, la saisie reste pour un nouvel essai', () => {
     renderBar()
     fireEvent.click(toggle())
-    act(() =>
-      useWriteSlotStore.setState({
-        generations: {
-          [VK]: {
-            runId: 1,
-            kind: 'variant',
-            opening: false,
-            choiceKey: 'c-a',
-            nodeId: NODE,
-            replaceIndex: null,
-            status: 'streaming',
-            dialogueId: SCENE,
-            target: { parentNodeId: 'START', choiceIndex: null, outcome: null, speaker: 'Grish' },
-            instructions: 'Plus sec.',
-            draft: { title: '', line: '', choices: [] },
-            trace: '',
-            jobId: 'job-1',
-          } as never,
-        },
-      }),
-    )
+    act(() => useWriteSlotStore.setState({ generations: { [VK]: streaming } }))
     expect(screen.queryByTestId('redo-instructions')).toBeNull()
     expect(toggle()).toBeDisabled()
     expect(useWriteSlotStore.getState().instructions[VK]).toBe('Plus sec.')
+  })
+
+  it('Script, CTRL+↵ : le champ parti avec le job rend le focus au bloc, où ÉCHAP interrompt', async () => {
+    variant.mockImplementationOnce(async () => {
+      useWriteSlotStore.setState({ generations: { [VK]: streaming } })
+      return true
+    })
+    render(
+      <MemoryRouter>
+        <article data-field-chain="" tabIndex={-1}>
+          <Bar variant="script" />
+        </article>
+      </MemoryRouter>,
+    )
+    fireEvent.click(toggle())
+    fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(screen.getByRole('article')).toHaveFocus())
+    expect(screen.queryByTestId('redo-instructions')).toBeNull()
   })
 
   it('refus du serveur (429 sous le plafond) : la raison s’affiche sous les boutons', () => {
