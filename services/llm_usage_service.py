@@ -14,6 +14,11 @@ from services.repositories.llm_usage_repository import ILLMUsageRepository, LLMU
 
 logger = logging.getLogger(__name__)
 
+# Champs que pose chaque écrivain : d'autres requêtes modifient le même relevé entre-temps.
+_ANNOTATION_FIELDS = ("dialogue_id", "node_id", "template_id", "template_name")
+_OPTION_KEPT_FIELDS = ("dialogue_id", "node_id", "option_rank", "option_count")
+_MEASURE_FIELDS = ("context_relevance", "context_section_usage")
+
 
 @dataclass(frozen=True)
 class NodeGenerationLookup:
@@ -297,7 +302,7 @@ class LLMUsageService:
         record.node_id = node_id
         record.option_rank = option_rank
         record.option_count = option_count
-        written = self.repository.update_many_written([record])
+        written = self.repository.update_many_written([record], _OPTION_KEPT_FIELDS)
         return written[0] if written else None
 
     def get_call(self, call_id: str) -> Optional[LLMUsageRecord]:
@@ -341,7 +346,7 @@ class LLMUsageService:
                     record.template_id = template_id
                     record.template_name = template_name
                 to_update.append(record)
-            written = self.repository.update_many_written(to_update)
+            written = self.repository.update_many_written(to_update, _ANNOTATION_FIELDS)
             annotated = [record.call_id for record in written if record.call_id]
             logger.debug(
                 "annotate_calls: %d appel(s) annoté(s) → dialogue='%s', template='%s'",
@@ -653,7 +658,7 @@ class LLMUsageService:
                     record.prompt, record.response, request_id=record.request_id
                 )
                 to_update.append(record)
-            self.repository.update_many(to_update)
+            self.repository.update_many(to_update, _MEASURE_FIELDS)
         except Exception as e:
             logger.error(
                 "compute_and_persist_context_relevance: échec pour call_ids=%s: %s",
@@ -696,7 +701,7 @@ class LLMUsageService:
                 record.context_section_usage = compute_context_section_usage_result(
                     record.prompt, record.response, request_id=record.request_id
                 )
-            self.repository.update(record)
+            self.repository.update(record, _MEASURE_FIELDS)
             return relevance
         return None
 
@@ -736,7 +741,7 @@ class LLMUsageService:
                 record.context_relevance = compute_context_relevance_result(
                     record.prompt, record.response, request_id=record.request_id
                 )
-            self.repository.update(record)
+            self.repository.update(record, _MEASURE_FIELDS)
             return usage
         return None
 

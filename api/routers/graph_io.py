@@ -294,8 +294,9 @@ def save_graph_and_write(
                 sequence=seq,
                 create_only=True,
             )
-        except DialogueRevisionConflictError as exc:
-            # Créé par une autre requête depuis le contrôle ci-dessus.
+        except (DialogueRevisionConflictError, DialogueAccessDeniedError) as exc:
+            # Créé par une autre requête depuis le contrôle ci-dessus, d'un autre compte si l'accès
+            # est refusé.
             raise name_taken from exc
         filename_out = f"{document_key}.json"
 

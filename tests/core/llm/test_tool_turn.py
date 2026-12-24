@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -152,6 +153,28 @@ async def test_turn_is_recorded_off_the_loop(client: OpenAIClient, usage: LLMUsa
 
     assert len(threads) == 1 and threads != [threading.get_ident()]
     assert client.last_usage_prompt_tokens == 1000
+
+
+@pytest.mark.parametrize("status", ["completed", "failed"])
+async def test_caller_knows_the_answer_is_there_before_it_is_recorded(
+    client: OpenAIClient, usage: LLMUsageService, status: str
+) -> None:
+    """``on_received`` précède l'inscription, réponse en échec comprise : elle est facturée aussi."""
+    steps: List[str] = []
+    save = usage.repository.save
+
+    def recording(record: Any) -> None:
+        steps.append("inscrit")
+        save(record)
+
+    with (
+        patch.object(usage.repository, "save", recording),
+        patch.object(client.client.responses, "create", AsyncMock(return_value=response(status=status))),
+        nullcontext() if status == "completed" else pytest.raises(ToolTurnError),
+    ):
+        await run(client, on_received=lambda: steps.append("reçu"))
+
+    assert steps == ["reçu", "inscrit"]
 
 
 async def test_cancelled_turn_is_recorded_with_its_estimated_input(

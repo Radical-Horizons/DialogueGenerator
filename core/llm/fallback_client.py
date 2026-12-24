@@ -307,6 +307,7 @@ class FallbackLLMClient(ILLMClient):
         max_output_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
         service_tier: Optional[str] = None,
+        on_received: Optional[Callable[[], object]] = None,
     ) -> ToolTurn:
         """Délègue au premier client seul, sans repli.
 
@@ -322,6 +323,7 @@ class FallbackLLMClient(ILLMClient):
             max_output_tokens=max_output_tokens,
             reasoning_effort=reasoning_effort,
             service_tier=service_tier,
+            on_received=on_received,
         )
         self._sync_last_usage_from(client)
         return turn

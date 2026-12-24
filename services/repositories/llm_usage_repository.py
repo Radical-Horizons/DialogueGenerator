@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass, fields
 from datetime import datetime, date
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Protocol, Tuple, Union
+from typing import Callable, Collection, Dict, Iterable, List, Optional, Protocol, Tuple, Union
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
 from services.atomic_io import write_text_atomic
@@ -143,35 +143,44 @@ class ILLMUsageRepository(Protocol):
         """
         ...
 
-    def update(self, record: LLMUsageRecord) -> bool:
+    def update(self, record: LLMUsageRecord, fields: Optional[Collection[str]] = None) -> bool:
         """Met à jour un enregistrement existant (même call_id, même jour).
 
         Un record antérieur à ``call_id`` est retrouvé par ``(request_id, timestamp)``.
 
         Args:
             record: L'enregistrement modifié à persister.
+            fields: Seuls champs à écrire (``None`` = tous).
 
         Returns:
             True si l'entrée a été réécrite.
         """
         ...
 
-    def update_many(self, records: Iterable[LLMUsageRecord]) -> int:
+    def update_many(
+        self, records: Iterable[LLMUsageRecord], fields: Optional[Collection[str]] = None
+    ) -> int:
         """Met à jour plusieurs enregistrements, chaque fichier du jour lu et écrit une fois.
 
         Args:
             records: Enregistrements modifiés.
+            fields: Voir :meth:`update_many_written`.
 
         Returns:
             Nombre d'enregistrements réécrits.
         """
         ...
 
-    def update_many_written(self, records: Iterable[LLMUsageRecord]) -> List[LLMUsageRecord]:
+    def update_many_written(
+        self, records: Iterable[LLMUsageRecord], fields: Optional[Collection[str]] = None
+    ) -> List[LLMUsageRecord]:
         """Comme :meth:`update_many`, mais rend les enregistrements effectivement réécrits.
 
         Args:
             records: Enregistrements modifiés.
+            fields: Seuls champs à poser sur le relevé du fichier, ``None`` = le remplacer entier.
+                Un relevé lu avant l'appel a pu changer depuis (nœud marqué supprimé, option
+                gardée) : l'écrire entier effacerait ce changement.
 
         Returns:
             Les enregistrements écrits, dans l'ordre reçu (les cibles introuvables ou
@@ -562,7 +571,9 @@ class FileLLMUsageRepository:
             return matches
         return None
 
-    def update_many(self, records: Iterable[LLMUsageRecord]) -> int:
+    def update_many(
+        self, records: Iterable[LLMUsageRecord], fields: Optional[Collection[str]] = None
+    ) -> int:
         """Remplace les entrées désignées, chaque fichier du jour lu et écrit une seule fois.
 
         Une requête peut produire plusieurs appels sous le même ``request_id`` : la cible
@@ -571,18 +582,22 @@ class FileLLMUsageRepository:
 
         Args:
             records: Enregistrements modifiés à persister.
+            fields: Seuls champs à écrire (``None`` = tous).
 
         Returns:
             Nombre d'enregistrements réécrits (les cibles introuvables ou ambiguës sont
             ignorées avec un warning).
         """
-        return len(self.update_many_written(records))
+        return len(self.update_many_written(records, fields))
 
-    def update_many_written(self, records: Iterable[LLMUsageRecord]) -> List[LLMUsageRecord]:
+    def update_many_written(
+        self, records: Iterable[LLMUsageRecord], fields: Optional[Collection[str]] = None
+    ) -> List[LLMUsageRecord]:
         """Comme :meth:`update_many`, mais rend les enregistrements effectivement réécrits.
 
         Args:
             records: Enregistrements modifiés à persister.
+            fields: Seuls champs à poser sur le relevé relu sous le verrou (``None`` = tous).
 
         Returns:
             Les enregistrements écrits, dans l'ordre reçu.
@@ -609,23 +624,30 @@ class FileLLMUsageRepository:
                         )
                         continue
                     for index in indices:
-                        existing_records[index] = record
+                        existing_records[index] = (
+                            record
+                            if fields is None
+                            else existing_records[index].model_copy(
+                                update={name: getattr(record, name) for name in fields}
+                            )
+                        )
                     written_ids.add(id(record))
                     changed = True
                 if changed:
                     self._save_records_for_date(record_date, existing_records)
         return [record for record in ordered if id(record) in written_ids]
 
-    def update(self, record: LLMUsageRecord) -> bool:
+    def update(self, record: LLMUsageRecord, fields: Optional[Collection[str]] = None) -> bool:
         """Remplace l'entrée qui désigne le même appel LLM, dans le fichier de son jour.
 
         Args:
             record: L'enregistrement modifié à persister.
+            fields: Seuls champs à écrire (``None`` = tous).
 
         Returns:
             True si l'entrée a été réécrite.
         """
-        return self.update_many([record]) == 1
+        return self.update_many([record], fields) == 1
 
     def get_by_dialogue_id(self, dialogue_id: str) -> List[LLMUsageRecord]:
         """Récupère tous les enregistrements associés à un dialogue.

@@ -10,6 +10,7 @@ from collections import Counter
 from contextlib import aclosing
 import json
 import threading
+from types import SimpleNamespace
 from typing import Any, AsyncIterator, Callable, Dict, Iterator, List, Optional
 from unittest.mock import AsyncMock, MagicMock
 
@@ -605,20 +606,26 @@ async def test_paid_call_is_recorded_off_the_loop(streaming: bool) -> None:
     assert threads and threading.get_ident() not in threads
 
 
+def _slow_recording(usage: MagicMock) -> tuple[threading.Event, threading.Event, List[Dict[str, Any]]]:
+    """Inscription tenue ouverte par le test : (commencée, à libérer, lignes finies d'écrire)."""
+    writing, release = threading.Event(), threading.Event()
+    written: List[Dict[str, Any]] = []
+
+    def record(**fields: Any) -> str:
+        writing.set()
+        assert release.wait(10)
+        written.append(fields)
+        return "call-1"
+
+    usage.track_usage.side_effect = record
+    return writing, release, written
+
+
 @both_paths
 async def test_call_cancelled_while_it_is_recorded_stays_recorded(streaming: bool) -> None:
     """Réponse reçue, puis tâche annulée pendant l'inscription : la ligne s'écrit quand même."""
     usage = _usage()
-    writing, release = threading.Event(), threading.Event()
-    written: List[int] = []
-
-    def slow_record(**fields: Any) -> str:
-        writing.set()
-        assert release.wait(10)
-        written.append(fields["total_tokens"])
-        return "call-1"
-
-    usage.track_usage.side_effect = slow_record
+    writing, release, written = _slow_recording(usage)
     task = asyncio.create_task(_collect(_Provider().client(usage_service=usage), streaming))
     while not writing.is_set():
         await asyncio.wait({task}, timeout=0.01)
@@ -629,7 +636,75 @@ async def test_call_cancelled_while_it_is_recorded_stays_recorded(streaming: boo
 
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert written == [18000]
+    assert [row["total_tokens"] for row in written] == [18000]
+
+
+def _chain_without_stream(usage: MagicMock) -> FallbackLLMClient:
+    """Chaîne dont le premier client répond d'un bloc : le puits ne reçoit aucun morceau."""
+    mistral = _silent_mistral(usage)
+    mistral.client.chat.complete_async = AsyncMock(
+        return_value=SimpleNamespace(
+            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15), choices=[]
+        )
+    )
+    return FallbackLLMClient(
+        model_ids=["mistral", LUNA],
+        create_client_fn=lambda model_id, **_: mistral,
+        create_client_kwargs={},
+        usage_service=usage,
+    )
+
+
+@pytest.mark.parametrize(
+    "client",
+    [
+        lambda usage: _Provider(terra=_disconnected).client(usage_service=usage),
+        lambda usage: _Provider(terra=_failed).client(usage_service=usage),
+        _chain_without_stream,
+    ],
+    ids=["connexion perdue", "échec facturé", "client sans diffusion"],
+)
+async def test_call_cancelled_while_it_is_recorded_is_not_estimated_too(
+    client: Callable[[MagicMock], Any],
+) -> None:
+    """Job annulé pendant que le client inscrit son appel : pas de seconde ligne estimée."""
+    usage = _usage()
+    writing, release, written = _slow_recording(usage)
+    task = asyncio.create_task(_cancelled_job(client(usage), usage))
+    while not writing.is_set():
+        await asyncio.wait({task}, timeout=0.01)
+
+    task.cancel()
+    await asyncio.wait({task}, timeout=0.01)
+    release.set()
+    await task
+
+    assert [row["success"] for row in written] == [False]
+    assert written[0]["request_id"] != "job"
+
+
+async def test_fallback_cancelled_in_flight_is_counted_after_a_recorded_failure() -> None:
+    """Terra en échec et inscrite, Luna interrompue sans réponse : Luna reste à compter."""
+    usage = _usage()
+    body = _response_body(TERRA, status="failed", error={"code": "server_error", "message": SECRET}, output=[])
+    provider = _Provider(terra=lambda _: _sse({"type": "response.failed", "response": body}), luna=_silent)
+    task = asyncio.create_task(_cancelled_job(provider.chain(usage), usage))
+    while not provider.requests[LUNA]:
+        await asyncio.wait({task}, timeout=0.01)
+
+    task.cancel()
+    await task
+
+    assert [row["endpoint"] for row in _rows(usage)] == ["test", "job"]
+
+
+async def _cancelled_job(client: Any, usage: MagicMock) -> None:
+    """Génération sous un puits que l'auteur annule, puis inscription de l'interruption."""
+    sink = GenerationStreamSink(model_name=TERRA, pricing_service=usage.pricing_service)
+    with pytest.raises(asyncio.CancelledError):
+        with stream_generation_to(sink):
+            await UnityDialogueGenerationService().generate_dialogue_node(client, "prompt")
+    record_interrupted_usage(sink, usage, request_id="job", endpoint="job", error_message="annulée")
 
 
 # --- autres fournisseurs ------------------------------------------------------------------

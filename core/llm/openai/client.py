@@ -510,6 +510,7 @@ class OpenAIClient(ILLMClient):
         max_output_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
         service_tier: Optional[str] = None,
+        on_received: Optional[Callable[[], object]] = None,
     ) -> ToolTurn:
         """Un tour d'appels d'outils par la Responses API (contrat : ``ILLMClient.run_tool_turn``).
 
@@ -554,6 +555,8 @@ class OpenAIClient(ILLMClient):
 
         try:
             response = await self._make_api_call_with_protection(params)
+            if on_received is not None:
+                on_received()
             usage = OpenAIUsageTracker.extract_usage_metrics(response)
             if service_tier:
                 # Un appel rétrogradé par le fournisseur est servi, et facturé, en ``default``.

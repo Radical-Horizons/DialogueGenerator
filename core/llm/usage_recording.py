@@ -6,6 +6,10 @@ import contextvars
 from typing import Callable, Optional
 
 
+class CancelledWhileRecording(asyncio.CancelledError):
+    """Annulation reçue pendant l'inscription d'un appel : il est déjà compté, ne pas l'estimer."""
+
+
 async def record_off_loop(record: Callable[[], object]) -> None:
     """Inscrit un appel dans un autre fil et attend la fin de l'écriture.
 
@@ -18,7 +22,7 @@ async def record_off_loop(record: Callable[[], object]) -> None:
         record: Inscription à faire, sans argument.
 
     Raises:
-        asyncio.CancelledError: Tâche annulée pendant l'écriture, qui est terminée.
+        CancelledWhileRecording: Tâche annulée pendant l'écriture, qui est terminée.
         Exception: Échec de ``record``.
     """
     context = contextvars.copy_context()
@@ -31,5 +35,5 @@ async def record_off_loop(record: Callable[[], object]) -> None:
         except asyncio.CancelledError as exc:
             cancellation = exc
     if cancellation is not None:
-        raise cancellation from writing.exception()
+        raise CancelledWhileRecording(*cancellation.args) from writing.exception()
     writing.result()
