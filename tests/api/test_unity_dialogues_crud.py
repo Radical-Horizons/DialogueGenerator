@@ -9,15 +9,9 @@ import pytest
 import json
 from pathlib import Path
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
-from datetime import datetime
+from unittest.mock import MagicMock
 
 from api.main import app
-from api.schemas.dialogue import (
-    UnityDialogueListResponse,
-    UnityDialogueMetadata,
-    UnityDialogueReadResponse,
-)
 from services.configuration_service import ConfigurationService
 
 

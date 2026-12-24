@@ -84,7 +84,7 @@ def _require_text(body: SceneReviewRequest, request_id: Optional[str]) -> None:
     """422 ``scene_empty`` quand aucune réplique ni réponse n'a de texte (aucun appel facturé)."""
     if not review_fields(body.dialogue_nodes):
         raise APIException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             code="scene_empty",
             message=SCENE_EMPTY_MESSAGE,
             request_id=request_id,

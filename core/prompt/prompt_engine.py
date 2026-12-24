@@ -1,12 +1,10 @@
 import logging
-from typing import Tuple, Optional, Dict, Any, List, Literal
-from pathlib import Path
+from typing import Optional, Dict, Any, List, Literal
 import hashlib
 from dataclasses import dataclass
 import xml.etree.ElementTree as ET
 from utils.xml_utils import (
     describe_xml_error,
-    indent_xml_element,
     create_xml_document,
     extract_text_from_element
 )

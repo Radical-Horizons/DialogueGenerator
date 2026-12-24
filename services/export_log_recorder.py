@@ -6,7 +6,6 @@ from typing import Any, Dict, List, Optional
 from api.exceptions import ValidationException
 from services.export_log_service import (
     ExportLogService,
-    ExportSource,
     metadata_from_document,
 )
 from services.llm_usage_service import LLMUsageService

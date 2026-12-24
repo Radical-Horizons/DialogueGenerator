@@ -16,7 +16,6 @@ Types d'événements :
     - error : Erreur survenue
 """
 import logging
-import json
 import asyncio
 from contextlib import aclosing
 from typing import Annotated, AsyncGenerator, Dict, Any, Mapping, Optional

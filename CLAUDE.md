@@ -46,7 +46,7 @@ premier fichier. Voir `.claude/rules/claude_harness_authoring.md`.
 | GDD sur disque, loaders, shards, cache, fingerprints | `.claude/rules/gdd_paths.md` |
 | `context_field_detector`, `context_organizer`, `ContextFieldSelector` | `.claude/rules/field_classification.md` |
 | `services/notion_api_client.py`, `notion_import_service.py` | `.claude/rules/notion_gdd_content_fetch.md` |
-| `services/gdd_notion_sync*.py`, `data/gdd_notion_sync/settings.json` | `.claude/rules/gdd_notion_sync_builder.md` |
+| `services/gdd_notion_*.py`, `data/gdd_notion_sync/settings.json` | `.claude/rules/gdd_notion_sync_builder.md` |
 | `services/game_systems_*.py`, `mechanics_systems.py`, systems frontend | `.claude/rules/game_systems_integration.md` |
 | `tests/**/*.py` | `.claude/rules/tests.md` + `.claude/rules/tests_patterns.md` |
 | `tests/**/*integration*.py`, `test_*_real*.py` | `.claude/rules/tests_integration.md` |
@@ -78,6 +78,7 @@ Grille complète : **`/test-tiers`**. Obligations agents et protocole Vitest : `
 - **Agrégat T0** : `npm run test:smoke` · **T2** : `npm run test:premerge`
 - **E2E** : `npm run test:e2e:smoke` (fumée) · `npm run test:e2e:verify` (complet) · `npm run test:e2e:pwa` (PWA, non inclus dans verify) · `npm run test:e2e:scene` (scène, vrai serveur au modèle factice, ports 4343/3300 ; joué par la CI en trois parts)
 - **Lint frontend** : `npm --prefix frontend run lint` — baseline **zéro erreur**
+- **Lint Python** : `npm run lint:python` (`ruff.toml` : F et E9 seulement) — baseline **zéro erreur**, bloquant en CI, premier geste de `test:premerge`
 - **Typecheck frontend** : `npm --prefix frontend run typecheck` (`tsc --noEmit`) — baseline **zéro erreur**, tests inclus. Ni `vite build` (esbuild, transpile seul) ni Vitest ne vérifient les types : c'est le seul garde-fou. Même job CI que l'ESLint.
 
 **Quelle gate selon la cible** — détail : `.claude/rules/branching.md`.

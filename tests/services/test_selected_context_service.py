@@ -18,10 +18,9 @@ from services.gdd_passage_selector import GddPassageSelector
 from services.gdd_passages import GAP
 from services.gdd_system_pages import GddSystemPagesReader
 from services.selected_context_service import render_selected_elements, select_and_render_context
-from tests.fixtures.mini_gdd import AMBRE, PORT, REPUTATION, fiche, flag_id
+from tests.fixtures.mini_gdd import AMBRE, fiche, flag_id
 from tests.fixtures.scripted_selection import (
     HOMONYMS,
-    SUMMARIZED_SYSTEM,
     ScriptedClient,
     Step,
     build_selection_gdd,

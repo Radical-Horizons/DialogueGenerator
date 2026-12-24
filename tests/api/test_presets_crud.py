@@ -10,7 +10,7 @@ Suite de tests pour valider tous les endpoints CRUD:
 """
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from pathlib import Path
 from uuid import uuid4
 

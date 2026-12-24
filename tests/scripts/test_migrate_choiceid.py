@@ -1,7 +1,5 @@
 """Tests unitaires pour le script de migration choiceId (Story 16.5, AC1, Task 1)."""
-import json
 import pytest
-from pathlib import Path
 
 # Import sera valide après création de scripts/migrate_choiceid.py
 pytest.importorskip("scripts.migrate_choiceid", reason="scripts.migrate_choiceid non créé")

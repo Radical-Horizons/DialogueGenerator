@@ -1,5 +1,4 @@
 """Tests d'intégration pour l'export/import cycle avec 4 résultats de test."""
-import pytest
 import json
 from services.graph_conversion_service import GraphConversionService
 from services.json_renderer import UnityJsonRenderer

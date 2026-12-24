@@ -1,7 +1,7 @@
 """Router pour les endpoints de suivi d'utilisation LLM."""
 import asyncio
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, status

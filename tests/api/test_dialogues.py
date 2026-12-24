@@ -237,7 +237,6 @@ class TestGenerateUnityDialogue:
     async def test_generate_unity_dialogue_success(self, client, mock_dialogue_service, monkeypatch):
         """Test de génération Unity dialogue avec succès."""
         from api.schemas.dialogue import GenerateUnityDialogueResponse
-        from unittest.mock import AsyncMock
         import json
         
         # Mock UnityDialogueOrchestrator qui est utilisé dans le router

@@ -4,7 +4,6 @@ from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
 from services.cost_governance_service import CostGovernanceService
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
-from services.llm_pricing_service import LLMPricingService
 
 
 @pytest.fixture

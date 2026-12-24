@@ -9,7 +9,6 @@ from typing import List, Optional, Dict, Any, TYPE_CHECKING
 import time
 
 if TYPE_CHECKING:
-    import xml.etree.ElementTree as ET
     from models.prompt_structure import PromptStructure
     from services.gdd_loader import GDDLoader, GDDData
     from services.element_repository import ElementRepository
@@ -17,7 +16,10 @@ if TYPE_CHECKING:
     from services.context_formatter import ContextFormatter
     from services.context_serializer import ContextSerializer
     from services.context_truncator import ContextTruncator
-    from services.context_construction_service import SectionFiltersByElement
+    from services.context_construction_service import (
+        ContextConstructionService,
+        SectionFiltersByElement,
+    )
     from services.gdd_system_pages import GddSystemPagesReader
     from services.context_field_manager import ContextFieldManager
     from services.element_linker import ElementLinker

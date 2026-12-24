@@ -1,7 +1,6 @@
 """Tests unitaires ContextDroppingRulesService (Story 4.10 — données génériques)."""
 from __future__ import annotations
 
-import json
 import pytest
 from pathlib import Path
 

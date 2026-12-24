@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Set, Tuple
 
 import pytest
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -21,6 +20,7 @@ import api.routers.context_select as context_select
 from api.dependencies import get_config_service
 from api.main import app
 from api.routers.auth import get_current_user
+from api.utils.route_table import api_routes
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.gdd_passage_selector import GddPassageSelector
 from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION
@@ -116,8 +116,8 @@ def _models(annotation: Any, seen: Set[type]) -> None:
 def _routes_with_selections() -> Set[str]:
     """Chemins dont le corps porte des fiches de scène."""
     paths = set()
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or route.body_field is None:
+    for route in api_routes(app):
+        if route.body_field is None:
             continue
         seen: Set[type] = set()
         _models(route.body_field.field_info.annotation, seen)

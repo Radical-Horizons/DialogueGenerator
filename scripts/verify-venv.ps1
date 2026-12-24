@@ -131,7 +131,7 @@ if ($allChecks) {
         }
         Write-Host ""
         Write-Host "Pour installer les dépendances manquantes:" -ForegroundColor Yellow
-        Write-Host "  & $pythonExe -m pip install -r requirements.txt" -ForegroundColor Cyan
+        Write-Host "  & $pythonExe -m pip install -r requirements-dev.lock" -ForegroundColor Cyan
         Write-Host ""
     }
     

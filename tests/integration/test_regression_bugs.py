@@ -5,17 +5,9 @@ identifiés et corrigés dans Epic 0.
 """
 import pytest
 import json
-from unittest.mock import MagicMock, AsyncMock
-from typing import List, Dict, Any
 
 from services.graph_conversion_service import GraphConversionService
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
-from services.unity_dialogue_generation_service import UnityDialogueGenerationService
-from models.dialogue_structure.unity_dialogue_node import (
-    UnityDialogueGenerationResponse,
-    UnityDialogueNodeContent,
-    UnityDialogueChoiceContent
-)
 
 
 @pytest.fixture

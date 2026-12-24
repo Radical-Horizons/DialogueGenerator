@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from services.dialogue_dramatic_progression import (
     DIALOGUE_ORALITY_PROMPT_LINES,
-    DEFAULT_NODE_SCENE_INSTRUCTIONS,
     beat_instruction_for,
     compose_generation_instructions,
 )

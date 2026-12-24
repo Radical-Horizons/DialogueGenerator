@@ -7,10 +7,8 @@ Marqueurs : p0 (flux critique), p1 (export/import, erreurs), p3 (skip documenté
 """
 import pytest
 import json
-from unittest.mock import MagicMock, AsyncMock, patch
-from fastapi.testclient import TestClient
+from unittest.mock import MagicMock, AsyncMock
 
-from api.main import app
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 from services.graph_conversion_service import GraphConversionService

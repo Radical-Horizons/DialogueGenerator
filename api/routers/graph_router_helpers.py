@@ -13,6 +13,7 @@ from fastapi import status
 
 from api.exceptions import APIException
 from api.middleware.billable_user_context import get_billable_user_id
+from core.context.context_builder import ContextBuilder
 from factories.llm_factory import create_llm_client_with_configured_fallback
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService

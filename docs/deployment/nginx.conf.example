@@ -3,8 +3,9 @@
 # Instructions:
 # 1. Copier ce fichier vers votre répertoire de configuration Nginx
 # 2. Ajuster les chemins et le nom de domaine
-# 3. Tester la configuration: nginx -t
-# 4. Recharger Nginx: nginx -s reload
+# 3. Copier nginx-headers.conf.example dans /etc/nginx/snippets/dialogue-generator-headers.conf
+# 4. Tester la configuration: nginx -t
+# 5. Recharger Nginx: nginx -s reload
 
 server {
     listen 80;
@@ -21,15 +22,28 @@ server {
     proxy_connect_timeout 60s;
     proxy_send_timeout 300s;
 
+    # Compression. `gzip on` est déjà posé dans nginx.conf (http) sur Debian et Ubuntu, mais seul le
+    # HTML y est compressé. Jamais text/event-stream : le flux arriverait par paquets.
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript text/javascript application/json application/manifest+json image/svg+xml;
+
     # Frontend statique
     location / {
         root /chemin/vers/DialogueGenerator/frontend/dist;
         try_files $uri $uri/ /index.html;
-        
-        # Headers de cache pour les assets statiques
-        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+        include snippets/dialogue-generator-headers.conf;
+        # Revalidé à chaque visite : une page gardée demanderait les fichiers de la version d'avant.
+        add_header Cache-Control "no-cache" always;
+
+        # Noms à empreinte : un contenu différent porte un autre nom.
+        location /assets/ {
             expires 1y;
+            include snippets/dialogue-generator-headers.conf;
             add_header Cache-Control "public, immutable";
+            try_files $uri =404;
         }
     }
 
@@ -53,9 +67,8 @@ server {
         proxy_connect_timeout 60s;
         proxy_send_timeout 300s;
         
-        # Headers pour SSE
-        add_header Cache-Control "no-cache";
-        add_header X-Accel-Buffering "no";
+        # Les en-têtes de cache viennent de l'API (images versionnées immuables, le reste no-store).
+        include snippets/dialogue-generator-headers.conf;
     }
 
     # Health check (optionnel, pour monitoring)
@@ -73,7 +86,8 @@ server {
 # Décommenter et configurer après avoir obtenu un certificat SSL
 #
 # server {
-#     listen 443 ssl http2;
+#     listen 443 ssl;
+#     http2 on;
 #     server_name votre-domaine.com www.votre-domaine.com;
 #
 #     ssl_certificate /chemin/vers/certificat.crt;

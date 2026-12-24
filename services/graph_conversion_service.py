@@ -188,7 +188,7 @@ class GraphConversionService:
             logger.error(f"Erreur de parsing JSON: {e}")
             raise ValueError(f"JSON invalide: {e}")
         except Exception as e:
-            logger.exception(f"Erreur lors de la conversion Unity → ReactFlow")
+            logger.exception("Erreur lors de la conversion Unity → ReactFlow")
             raise ValueError(f"Erreur de conversion: {e}")
     
     @staticmethod
@@ -202,10 +202,6 @@ class GraphConversionService:
             Type de nœud: 'dialogueNode', 'testNode', 'endNode'.
         """
         node_id = unity_node.get("id", "")
-        choices = unity_node.get("choices")
-        next_node = unity_node.get("nextNode")
-        has_choices = bool(choices and len(choices) > 0)
-        has_next = bool(next_node)
 
         # Nœud avec test d'attribut (success/failure branching)
         if unity_node.get("test"):
@@ -396,7 +392,7 @@ class GraphConversionService:
             return json_content
             
         except Exception as e:
-            logger.exception(f"Erreur lors de la conversion ReactFlow → Unity")
+            logger.exception("Erreur lors de la conversion ReactFlow → Unity")
             raise ValueError(f"Erreur de conversion: {e}")
 
     @staticmethod

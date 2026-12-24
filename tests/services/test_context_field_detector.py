@@ -1,7 +1,6 @@
 """Tests pour le service ContextFieldDetector."""
-import pytest
 from unittest.mock import MagicMock
-from services.context_field_detector import ContextFieldDetector, FieldInfo
+from services.context_field_detector import ContextFieldDetector
 
 
 class TestContextFieldDetector:

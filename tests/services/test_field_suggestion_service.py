@@ -1,5 +1,4 @@
 """Tests pour le service FieldSuggestionService."""
-import pytest
 from services.field_suggestion_service import FieldSuggestionService
 
 

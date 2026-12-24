@@ -1,6 +1,6 @@
 """Tests pour le service NotionImportService."""
 import pytest
-from unittest.mock import MagicMock, AsyncMock, patch
+from unittest.mock import MagicMock, AsyncMock
 from services.notion_import_service import NotionImportService
 
 

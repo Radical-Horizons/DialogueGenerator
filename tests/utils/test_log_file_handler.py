@@ -3,7 +3,7 @@ import builtins
 import json
 import pytest
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 from api.utils.log_file_handler import DateRotatingFileHandler

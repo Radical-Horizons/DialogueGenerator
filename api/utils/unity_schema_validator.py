@@ -125,7 +125,6 @@ def validate_unity_json(json_data: Union[List[Dict[str, Any]], Dict[str, Any]]) 
 
     try:
         import jsonschema
-        from jsonschema import ValidationError
 
         validator = jsonschema.Draft7Validator(schema)
         errors = []

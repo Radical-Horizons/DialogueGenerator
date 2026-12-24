@@ -5,14 +5,16 @@ permettant une meilleure gestion du cycle de vie et facilitant les tests.
 """
 import functools
 import logging
-import os
 import threading
 from pathlib import Path
 from typing import Callable, Dict, Optional, TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from services.dialogue_preview_service import DialoguePreviewService
+    from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
     from services.gdd_notion_sync_service import GddNotionSyncService
+    from services.graph_node_orchestrator import GraphNodeOrchestrator
+    from services.graph_prompt_context import GraphPromptContextFactory
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import PromptEngine
 from services.configuration_service import ConfigurationService

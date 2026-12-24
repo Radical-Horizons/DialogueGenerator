@@ -19,7 +19,7 @@ if (-not (Test-Path $venvPath)) {
     Write-Host "Ou manuellement:" -ForegroundColor Yellow
     Write-Host "  python -m venv .venv" -ForegroundColor Cyan
     Write-Host "  .\.venv\Scripts\Activate.ps1" -ForegroundColor Cyan
-    Write-Host "  pip install -r requirements.txt" -ForegroundColor Cyan
+    Write-Host "  pip install -r requirements-dev.lock" -ForegroundColor Cyan
     exit 1
 }
 

@@ -1,6 +1,5 @@
 """Tests unitaires pour OpenAIUsageTracker."""
 
-import pytest
 from unittest.mock import MagicMock
 from core.llm.openai.usage_tracker import OpenAIUsageTracker
 

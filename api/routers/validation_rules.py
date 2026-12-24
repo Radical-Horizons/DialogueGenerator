@@ -41,7 +41,7 @@ def get_context_dropping_rules(
     except ValueError as exc:
         logger.warning("Fichier de règles corrompu : %s", exc)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Fichier de règles illisible : {exc}",
         ) from exc
 
@@ -66,6 +66,6 @@ def put_context_dropping_rules(
     except (ValueError, OSError) as exc:
         logger.error("Impossible de sauvegarder les règles : %s", exc)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Erreur lors de la sauvegarde des règles : {exc}",
         ) from exc

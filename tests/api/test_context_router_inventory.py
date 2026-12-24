@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import List, Set, Tuple
 
 from api.main import app
+from api.utils.route_table import api_routes
 
 #: Contrat figé : les 30 endpoints exposés sous ``/api/v1/context``.
 EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
@@ -52,12 +53,11 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
 def _collect_context_routes() -> List[Tuple[str, str]]:
     """Retourne les couples (méthode, chemin) sous ``/api/v1/context``, dans l'ordre d'enregistrement."""
     collected: List[Tuple[str, str]] = []
-    for route in app.routes:
-        path = getattr(route, "path", None)
-        methods = getattr(route, "methods", None)
-        if not path or not methods or not path.startswith("/api/v1/context"):
+    for route in api_routes(app):
+        path = route.path
+        if not path.startswith("/api/v1/context"):
             continue
-        for method in sorted(methods):
+        for method in sorted(route.methods):
             if method in ("HEAD", "OPTIONS"):
                 continue
             collected.append((method, path))

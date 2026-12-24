@@ -1,7 +1,6 @@
 """Service pour suggérer les champs pertinents selon le contexte de génération."""
 import logging
 from typing import List, Set, Optional
-import re
 
 logger = logging.getLogger(__name__)
 

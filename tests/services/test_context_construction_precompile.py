@@ -1,7 +1,6 @@
 """Tests d'intégration : build_context_json lit le cache disque précompilé."""
 from __future__ import annotations
 
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest

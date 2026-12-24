@@ -1,6 +1,5 @@
 """Tests pour la chaîne de fallback LLM (ConfigurationService.get_llm_fallback_chain)."""
 from unittest.mock import patch
-import pytest
 
 from services.configuration_service import ConfigurationService
 

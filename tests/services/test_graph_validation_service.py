@@ -549,7 +549,6 @@ class TestComputeCoverageStats:
 
     def test_full_coverage_when_all_reachable(self):
         """accessible_count == total_nodes → coverage_percentage == 100.0."""
-        from api.schemas.graph import FlowCoverageStats
         nodes = [self._node("A"), self._node("B"), self._node("C")]
         stats = GraphValidationService.compute_coverage_stats(nodes, dead_end_ids=[], cul_de_sac_count=0)
         assert stats.total_nodes == 3
@@ -558,7 +557,6 @@ class TestComputeCoverageStats:
 
     def test_partial_coverage_rounds_to_one_decimal(self):
         """1 dead end sur 3 nœuds → accessible=2, percentage=66.7."""
-        from api.schemas.graph import FlowCoverageStats
         nodes = [self._node("A"), self._node("B"), self._node("C")]
         stats = GraphValidationService.compute_coverage_stats(nodes, dead_end_ids=["A"], cul_de_sac_count=0)
         assert stats.total_nodes == 3
@@ -567,7 +565,6 @@ class TestComputeCoverageStats:
 
     def test_coverage_no_division_by_zero_when_total_nodes_zero(self):
         """Zéro nœud contenu → total_nodes==0, coverage_percentage==100.0 (pas de ZeroDivisionError)."""
-        from api.schemas.graph import FlowCoverageStats
         nodes = [self._node("END", "endNode"), self._node("T1", "testNode")]
         stats = GraphValidationService.compute_coverage_stats(nodes, dead_end_ids=[], cul_de_sac_count=0)
         assert stats.total_nodes == 0

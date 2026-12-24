@@ -123,7 +123,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
 # 3. Installer les dépendances Python
-pip install -r requirements.txt
+pip install -r requirements-dev.lock
 
 # 4. Installer les dépendances frontend
 cd frontend

@@ -1,7 +1,6 @@
 """Schémas Pydantic pour le vocabulaire Alteir et les guides narratifs."""
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
-from datetime import datetime
 
 
 class VocabularyTerm(BaseModel):

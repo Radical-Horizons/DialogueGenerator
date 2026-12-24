@@ -93,7 +93,6 @@ class ContextSerializer:
         Raises:
             ValueError: Si la structure est invalide ou si la sérialisation échoue.
         """
-        from models.prompt_structure import PromptSection, ContextCategory, ContextItem
         
         try:
             # Créer l'élément racine

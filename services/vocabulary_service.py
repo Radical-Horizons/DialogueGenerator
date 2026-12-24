@@ -2,7 +2,6 @@
 import logging
 import re
 from typing import List, Dict, Any, Optional
-from pathlib import Path
 
 from api.utils.notion_cache import get_notion_cache
 
