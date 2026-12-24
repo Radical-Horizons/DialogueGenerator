@@ -1,6 +1,6 @@
 """Contexte GDD choisi par le modèle : sélection (payante), puis rendu (gratuit, sans modèle).
 
-Les deux temps sont séparés : ``selected_elements`` porte l'id, le mode et les sections de chaque
+Les deux temps sont séparés : ``selected_elements`` porte l'id, le mode et les passages de chaque
 fiche, et suffit à refaire le même contexte sans nouvelle recherche.
 """
 from __future__ import annotations
@@ -31,8 +31,9 @@ from services.context_serializer.deduplicator import _is_admin_value_path
 from services.context_token_reconciler import reconcile_prompt_structure_token_counts
 from services.gdd_fiches_service import fold_search_text
 from services.gdd_system_pages import FLAGS, SYSTEM_PAGE_SPECS, GddSystemPagesReader
-from services.gdd_tools_provider import SYSTEM_TYPES, GDDToolsProvider, GddEntry, ToolInputError
-from services.rlm_context_selector import RLMContextSelector, context_build_selection
+from services.gdd_catalog import SYSTEM_TYPES, GddCatalog, GddEntry, UnknownFicheError
+from services.gdd_passage_selector import GddPassageSelector, context_build_selection, section_title
+from services.gdd_passages import keep_passages
 
 _ORGANIZATION_MODE = "narrative"
 """Organisation des générations du graphe (``GraphPromptContextFactory``)."""
@@ -41,9 +42,15 @@ CONTEXT_TITLE = "CONTEXTE GÉNÉRAL DE LA SCÈNE"
 _SUMMARY_MARKS = ("resume", "re_sume", "summary")
 
 
+def index_gdd(context_builder: ContextBuilder, system_pages: GddSystemPagesReader) -> None:
+    """Indexe le GDD s'il ne l'est pas encore (2 s environ, bloquant) ; sans effet si aucun GDD n'est chargé."""
+    if context_builder._element_repository is not None:
+        _gdd_catalog(context_builder, system_pages)
+
+
 async def select_and_render_context(
     request: SelectContextRequest,
-    selector: RLMContextSelector,
+    selector: GddPassageSelector,
     context_builder: ContextBuilder,
     system_pages: GddSystemPagesReader,
     should_stop: Optional[Callable[[], bool]] = None,
@@ -55,7 +62,7 @@ async def select_and_render_context(
         selector: Sélecteur du modèle économique.
         context_builder: Constructeur de contexte, GDD chargé.
         system_pages: Lecteur des pages système, le même que celui du sélecteur.
-        should_stop: Lu avant chaque tour du modèle ; vrai = plus aucun tour.
+        should_stop: Lu avant et après l'appel du modèle ; vrai = recherche abandonnée.
 
     Raises:
         ImposedAndExcludedError: Fiche à la fois imposée et exclue ; aucun appel LLM.
@@ -74,7 +81,7 @@ async def select_and_render_context(
 
 async def select_elements(
     request: SelectContextRequest,
-    selector: RLMContextSelector,
+    selector: GddPassageSelector,
     context_builder: ContextBuilder,
     system_pages: GddSystemPagesReader,
     should_stop: Optional[Callable[[], bool]] = None,
@@ -86,12 +93,16 @@ async def select_elements(
         selector: Sélecteur du modèle économique.
         context_builder: Constructeur de contexte, dont les règles donnent les champs d'un extrait.
         system_pages: Lecteur des pages système.
-        should_stop: Lu avant chaque tour du modèle ; vrai = plus aucun tour.
+        should_stop: Lu avant et après l'appel du modèle ; vrai = recherche abandonnée.
     """
-    arguments = {key: value for key, value in dict(request).items() if key not in ("search_id", "dialogue_id")}
-    if should_stop is not None:
-        arguments["should_stop"] = should_stop
-    selection = await selector.select_context(**arguments)
+    def usual_fields(entry_type: str, key: str, element: SelectedElement) -> Optional[List[str]]:
+        """Extrait habituel d'une fiche imposée, que le modèle n'a pas à relire."""
+        try:
+            return usual_excerpt_fields(entry_type, key, element, context_builder, system_pages)
+        except UnknownFicheError:
+            return None
+
+    selection = await selector.select(request, usual_fields, should_stop)
     await asyncio.to_thread(_settle_excerpts, selection.selected_elements, context_builder, system_pages)
     return selection
 
@@ -166,7 +177,7 @@ def _settle_excerpt(
         return []
     try:
         usual = usual_excerpt_fields(entry_type, key, element, context_builder, system_pages)
-    except ToolInputError:
+    except UnknownFicheError:
         # Page retirée du GDD pendant la recherche : le rendu l'omettra.
         return []
     if filters is not None and not imposed:
@@ -177,7 +188,7 @@ def _settle_excerpt(
         return []
     asked = filters or SectionFilters()
     added = [path for path in asked.include if path not in asked.exclude and path not in usual]
-    element.section_filters = SectionFilters(include=[*usual, *added], reason=asked.reason)
+    element.section_filters = SectionFilters(include=[*usual, *added], reason=asked.reason, passages=asked.passages)
     element.sections_chosen = bool(added)
     return added
 
@@ -193,22 +204,15 @@ def _named_sections(
     if filters is None or not (filters.include or filters.exclude):
         return []
     try:
-        entry = _gdd_provider(context_builder, system_pages).resolve(element.id)
-    except ToolInputError:
+        entry = _gdd_catalog(context_builder, system_pages).resolve(element.id)
+    except UnknownFicheError:
         return []
     paths = filters.include or [path for path in entry.fields if not _is_admin_value_path(path)]
     return [
-        SelectedSection(path=path, title=_section_title(entry, path), added=path in added)
+        SelectedSection(path=path, title=section_title(entry, path), added=path in added)
         for path in dict.fromkeys(paths)
         if path != "Nom" and path in entry.fields and path not in filters.exclude
     ]
-
-
-def _section_title(entry: GddEntry, path: str) -> str:
-    """Titre d'une section tel que Notion le donne, ou nom de la propriété."""
-    if path.startswith("values."):
-        return path.removeprefix("values.")
-    return entry.titles.get(path) or _title_from_path(path)
 
 
 def usual_excerpt_fields(
@@ -221,10 +225,10 @@ def usual_excerpt_fields(
     """Champs de l'extrait habituel d'une fiche ou d'une page ; ``None`` si cet extrait est la fiche entière.
 
     Raises:
-        ToolInputError: Page système absente du GDD.
+        UnknownFicheError: Page système absente du GDD.
     """
     if entry_type in SYSTEM_TYPES:
-        return _usual_page_fields(_gdd_provider(context_builder, system_pages).resolve(element.id))
+        return _usual_page_fields(_gdd_catalog(context_builder, system_pages).resolve(element.id))
     resolver = context_builder._element_resolver
     fields = context_builder._context_field_manager
     construction = context_builder._context_construction_service
@@ -266,17 +270,17 @@ def has_lost_sections(
         record = context_builder.element_resolver.resolve_element_data(entry_type, element.id)
         record = record or context_builder.element_resolver.resolve_element_data(entry_type, key)
         return record is not None and fields.has_lost_sections(record, filters, construction._relation_index)
-    provider = _gdd_provider(context_builder, system_pages)
+    catalog = _gdd_catalog(context_builder, system_pages)
     try:
-        entry = provider.resolve(element.id)
-    except ToolInputError:
+        entry = catalog.resolve(element.id)
+    except UnknownFicheError:
         return False
     asked = [path for path in filters.include if path != "Nom"]
     relation_index = construction._relation_index or {}
     return bool(asked) and not any(
         path in entry.fields
         and not _is_admin_value_path(path)
-        and _field_text(provider, entry, path, relation_index)
+        and _chosen_text(catalog, entry, path, relation_index, filters)
         for path in asked
     )
 
@@ -284,11 +288,11 @@ def has_lost_sections(
 # --- Pages système ---
 
 
-def _gdd_provider(context_builder: ContextBuilder, system_pages: GddSystemPagesReader) -> GDDToolsProvider:
+def _gdd_catalog(context_builder: ContextBuilder, system_pages: GddSystemPagesReader) -> GddCatalog:
     """Accès aux fiches par le corpus déjà indexé pour la sélection."""
     if context_builder._element_repository is None:
         raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
-    return GDDToolsProvider(context_builder._element_repository, system_pages)
+    return GddCatalog(context_builder._element_repository, system_pages)
 
 
 def selected_page_name(
@@ -296,8 +300,8 @@ def selected_page_name(
 ) -> Optional[str]:
     """Nom d'une fiche, d'un flag ou d'une page système choisis ; ``None`` si la page a quitté le GDD."""
     try:
-        return _gdd_provider(context_builder, system_pages).resolve(element.id).name
-    except ToolInputError:
+        return _gdd_catalog(context_builder, system_pages).resolve(element.id).name
+    except UnknownFicheError:
         return None
 
 
@@ -308,7 +312,7 @@ def system_categories(
     chosen = [(spec.key, selected_elements[spec.key]) for spec in SYSTEM_PAGE_SPECS if selected_elements.get(spec.key)]
     if not chosen:
         return []
-    provider = _gdd_provider(context_builder, system_pages)
+    catalog = _gdd_catalog(context_builder, system_pages)
     construction = context_builder._context_construction_service
     relation_index = (construction._relation_index if construction else None) or {}
     categories: List[ContextCategory] = []
@@ -316,10 +320,10 @@ def system_categories(
         items: List[ContextItem] = []
         for element in group.values():
             try:
-                entry = provider.resolve(element.id)
-            except ToolInputError:
+                entry = catalog.resolve(element.id)
+            except UnknownFicheError:
                 continue
-            items.append(_system_item(provider, entry, element, len(items) + 1, relation_index))
+            items.append(_system_item(catalog, entry, element, len(items) + 1, relation_index))
         if items:
             categories.append(
                 ContextCategory(type=entry_type, title=entry_type.replace("_", " ").upper(), items=items)
@@ -328,14 +332,17 @@ def system_categories(
 
 
 def _system_item(
-    provider: GDDToolsProvider,
+    catalog: GddCatalog,
     entry: GddEntry,
     element: SelectedElement,
     rank: int,
     relation_index: Mapping[str, str],
 ) -> ContextItem:
     """Fiche d'un flag ou d'une page : ses propriétés ensemble, puis une section par section Notion."""
-    texts = {path: _field_text(provider, entry, path, relation_index) for path in _system_fields(entry, element)}
+    texts = {
+        path: _chosen_text(catalog, entry, path, relation_index, element.section_filters)
+        for path in _system_fields(entry, element)
+    }
     properties: Dict[str, Any] = {
         path.removeprefix("values."): text
         for path, text in texts.items()
@@ -343,7 +350,7 @@ def _system_item(
     }
     sections = [ItemSection(title="Propriétés", content="", raw_content=properties)]
     sections += [
-        ItemSection(title=_section_title(entry, path), content=text)
+        ItemSection(title=section_title(entry, path), content=text)
         for path, text in texts.items()
         if text and path.startswith("sections.")
     ]
@@ -355,20 +362,33 @@ def _system_item(
     )
 
 
-def _field_text(provider: GDDToolsProvider, entry: GddEntry, path: str, relation_index: Mapping[str, str]) -> str:
+def _chosen_text(
+    catalog: GddCatalog,
+    entry: GddEntry,
+    path: str,
+    relation_index: Mapping[str, str],
+    filters: Optional[SectionFilters],
+) -> str:
+    """Texte d'un champ, réduit à ses passages choisis s'il en a."""
+    text = _field_text(catalog, entry, path, relation_index)
+    passages = filters.passages.get(path) if filters is not None else None
+    return keep_passages(text, passages) if passages else text
+
+
+def _field_text(catalog: GddCatalog, entry: GddEntry, path: str, relation_index: Mapping[str, str]) -> str:
     """Texte d'un champ ; une relation donne les noms connus du GDD entier, comme sur une fiche narrative."""
     targets = entry.relations.get(path)
     if targets is None:
-        return provider.text(entry, path)
-    names = [relation_index.get(target) or _entry_name(provider, target) for target in targets]
+        return entry.fields.get(path, "")
+    names = [relation_index.get(target) or _entry_name(catalog, target) for target in targets]
     return ", ".join(dict.fromkeys(name for name in names if name))
 
 
-def _entry_name(provider: GDDToolsProvider, entry_id: str) -> str:
+def _entry_name(catalog: GddCatalog, entry_id: str) -> str:
     """Nom d'une fiche du corpus, vide si elle n'y est pas."""
     try:
-        return provider.resolve(entry_id).name
-    except ToolInputError:
+        return catalog.resolve(entry_id).name
+    except UnknownFicheError:
         return ""
 
 
@@ -401,8 +421,3 @@ def _is_summary(path: str) -> bool:
     """Vrai si ce champ est un résumé, d'après son nom."""
     folded = fold_search_text(path)
     return any(mark in folded for mark in _SUMMARY_MARKS)
-
-
-def _title_from_path(path: str) -> str:
-    """Titre lisible d'une section que Notion n'a pas titrée."""
-    return " ".join(path.removeprefix("sections.").replace("_", " ").split()).capitalize()

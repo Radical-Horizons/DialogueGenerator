@@ -58,8 +58,7 @@ interface SceneSearchState {
 }
 
 const FALLBACK_MESSAGES: Record<Exclude<SearchFallbackReason, 'cancelled'>, string> = {
-  time_limit: 'La recherche a dépassé les 2 minutes permises.',
-  tool_call_limit: 'La recherche a demandé trop de lectures dans le GDD.',
+  time_limit: 'La recherche a dépassé la minute permise.',
   token_limit: 'La recherche a dépassé la taille permise.',
   llm_error: 'Le modèle de recherche n’a pas répondu correctement.',
   no_submission: 'Le modèle a terminé sans choisir de fiches.',

@@ -1,12 +1,12 @@
 """Router contexte GDD — sélection automatique du contexte à partir de la consigne de l'auteur.
 
-``POST /select-context`` : le modèle économique choisit les fiches, puis le contexte est construit
-avec elles. Rien n'est écrit : ni dialogue, ni sélection. Invité refusé (403), comme un lecteur qui
+``POST /select-context`` : le modèle économique choisit des passages du GDD, puis le contexte est
+construit avec eux. Rien n'est écrit : ni dialogue, ni sélection. Invité refusé (403), comme un lecteur qui
 nomme une scène qu'il ne peut pas éditer ; budget contrôlé avant
 tout appel (429) ; un échec du modèle rend le contexte des seules fiches imposées, en 200.
 
 ``GET …/estimate`` donne le coût au plus ; ``POST …/{search_id}/cancel`` arrête une recherche que le
-client a nommée : le tour en vol va au bout et sa dépense est comptée, aucun autre ne part.
+client a nommée : un appel parti va au bout, sa dépense est comptée et son résultat abandonné.
 
 ``POST …/status`` compare les fiches d'une scène au GDD chargé, sans modèle ; invité et lecteur compris.
 """
@@ -16,7 +16,7 @@ import asyncio
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, status
 
 from api.dependencies import (
     get_context_builder,
@@ -25,7 +25,7 @@ from api.dependencies import (
     get_gdd_system_pages,
     get_llm_pricing_service,
     get_request_id,
-    get_rlm_context_selector,
+    get_gdd_passage_selector,
 )
 from api.exceptions import APIException, InternalServerException, ValidationException
 from api.middleware.billable_user_context import get_billable_user_id
@@ -48,9 +48,9 @@ from services.document_persistence_service import DocumentPersistenceService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.llm_call_provenance import capture_llm_cost
 from services.llm_pricing_service import LLMPricingService
-from services.rlm_context_selector import ImposedAndExcludedError, RLMContextSelector
+from services.gdd_passage_selector import GddPassageSelector, ImposedAndExcludedError
 from services.scene_search_context import read_fiche_status
-from services.selected_context_service import select_and_render_context
+from services.selected_context_service import index_gdd, select_and_render_context
 
 logger = logging.getLogger(__name__)
 
@@ -58,20 +58,15 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 
 _stops = ContextSearchStops()
 
-_OUTPUT_SHARE = 0.1
-"""Part de la sortie dans les tokens d'une exploration, le reste étant de l'entrée."""
-
 
 def _cost_ceiling(pricing_service: LLMPricingService) -> float:
-    """Coût en dollars d'une exploration qui irait au bout de son plafond de tokens."""
-    ceiling = RLMContextSelector.MAX_EXPLORATION_TOKENS
-    completion_tokens = int(ceiling * _OUTPUT_SHARE)
+    """Coût en dollars d'une recherche qui irait au bout de ses plafonds de tokens."""
     return float(
         pricing_service.calculate_cost(
             model_name=ModelNames.ECONOMY,
-            prompt_tokens=ceiling - completion_tokens,
-            completion_tokens=completion_tokens,
-            service_tier=RLMContextSelector.SERVICE_TIER,
+            prompt_tokens=GddPassageSelector.MAX_INPUT_TOKENS,
+            completion_tokens=GddPassageSelector.MAX_OUTPUT_TOKENS,
+            service_tier=GddPassageSelector.SERVICE_TIER,
         )
     )
 
@@ -80,8 +75,16 @@ def _cost_ceiling(pricing_service: LLMPricingService) -> float:
 def estimate_select_context(
     _current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
+    system_pages: Annotated[GddSystemPagesReader, Depends(get_gdd_system_pages)],
+    background_tasks: BackgroundTasks,
 ) -> SelectContextEstimateResponse:
-    """Coût au plus d'une recherche, sans appel au modèle."""
+    """Coût au plus d'une recherche, sans appel au modèle.
+
+    Demandé à l'ouverture du tiroir Contexte : le GDD est indexé dans la foulée, pour que la
+    recherche qui suit parte aussitôt.
+    """
+    background_tasks.add_task(index_gdd, context_builder, system_pages)
     return SelectContextEstimateResponse(max_cost_eur=round(_cost_ceiling(pricing_service) * _USD_TO_EUR_RATE, 6))
 
 
@@ -117,7 +120,7 @@ async def select_context(
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     system_pages: Annotated[GddSystemPagesReader, Depends(get_gdd_system_pages)],
-    selector: Annotated[RLMContextSelector, Depends(get_rlm_context_selector)],
+    selector: Annotated[GddPassageSelector, Depends(get_gdd_passage_selector)],
     persistence_service: Annotated[DocumentPersistenceService, Depends(get_document_persistence_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SelectContextResponse:
@@ -155,11 +158,14 @@ async def select_context(
             _stops.forget(owner, search_id)
     trace = response.trace
     logger.info(
-        "select-context : %d fiche(s), %d tokens de contexte, %d tour(s), %d tokens d'exploration, repli %s (request_id=%s)",
+        "select-context : %d fiche(s), %d tokens de contexte, %d passage(s) sur %d, %d + %d tokens, %d ms, repli %s (request_id=%s)",
         sum(len(group) for group in response.selected_elements.values()),
         trace.context_tokens,
-        trace.turns,
-        trace.exploration_tokens,
+        trace.passages,
+        trace.candidates,
+        trace.prompt_tokens,
+        trace.completion_tokens,
+        trace.duration_ms,
         trace.fallback_reason,
         request_id,
     )

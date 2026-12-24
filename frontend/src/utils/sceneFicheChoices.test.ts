@@ -150,6 +150,7 @@ describe('garder', () => {
 
   it('relance : imposée par son id, puis même élément si le modèle ne la choisit pas ou la rend autrement', () => {
     expect(requested(kept).hints).toMatchObject({ species: ['mori'], characters: ['Grish', 'Uresaïr'] })
+    expect(requested(kept).hints_mode).toEqual({ mori: 'full' })
     const results: SceneGddSearch['elements'][] = [{}, { species: { Moribandons: imposed('mori') } }]
     for (const elements of results) {
       const again = withNewSearch(kept, search(elements))

@@ -10,8 +10,6 @@ import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const CAPTURES_DIR = process.env.E2E_CAPTURES_DIR
-const PROOF = 'Une rencontre au bord de la route.'
-const NEW_BRIEF = 'Le forgeron refuse de parler.'
 
 interface SentRequest {
   context_selections?: { gdd_search?: { selected_elements: Record<string, Record<string, { id: string }>> } }
@@ -48,8 +46,10 @@ test.describe('Savoir quand refaire la recherche (story 15.6)', () => {
 
   test('chercher, garder, écarter, générer, recharger, changer le brief, relancer', async ({ page, request }) => {
     const [kept, dropped, other, fresh] = await sectionedSpecies(request, 4)
-    await seedDocumentWithRetry(request, API_BASE, id, sceneDoc('Parcours e2e'))
-    await playSearch([kept, dropped, other], PROOF)
+    const brief1 = `Une rencontre : ${kept.name}, ${dropped.name} et ${other.name}.`
+    const brief2 = `Le forgeron ne parle que de ${fresh.name}.`
+    await seedDocumentWithRetry(request, API_BASE, id, sceneDoc('Parcours e2e', brief1))
+    await playSearch([kept, dropped, other])
     const prompt = watchPrompt(page)
     const inPrompt = (text: string) => expect.poll(prompt, { timeout: E2E_MS.graphLoad }).toContain(text)
     const notInPrompt = (text: string) => expect.poll(prompt, { timeout: E2E_MS.graphLoad }).not.toContain(text)
@@ -65,6 +65,12 @@ test.describe('Savoir quand refaire la recherche (story 15.6)', () => {
     await expect(drawer.getByText('CHOISIES PAR LA RECHERCHE · 3')).toBeVisible({ timeout: E2E_MS.documentLoad })
     for (const { sent } of [kept, dropped, other]) await inPrompt(sent.text)
     expect(prompt()).not.toContain(other.other.text)
+
+    // La ligne montre le texte envoyé, sous le titre de sa section.
+    const keptRow = drawer.getByRole('listitem').filter({ hasText: kept.name })
+    await expect(keptRow.getByText('PASSAGES', { exact: true })).toBeVisible()
+    await keptRow.getByRole('button', { name: 'Espèce · Citée dans le brief' }).click()
+    await expect(keptRow.getByRole('region', { name: /^Passages envoyés/ })).toContainText(kept.sent.text)
 
     await button(`Garder ${kept.name}`).click()
     await button(`Écarter ${dropped.name}`).click()
@@ -113,24 +119,24 @@ test.describe('Savoir quand refaire la recherche (story 15.6)', () => {
     if (await unfold.isVisible()) await unfold.click()
     const brief = sheet.getByLabel('Brief de la scène')
     await brief.press('Enter')
-    await brief.fill(NEW_BRIEF)
+    await brief.fill(brief2)
     await expect(context).toContainText('▲ À REFAIRE')
     await expect(page.getByTitle('Recherche à refaire : brief')).toBeVisible()
-    await brief.fill(PROOF)
+    await brief.fill(brief1)
     await expect(context).not.toContainText('À REFAIRE')
-    await brief.fill(NEW_BRIEF)
+    await brief.fill(brief2)
 
     // À refaire, la recherche sert encore ; rien n'est parti seul.
     await openDrawer(page)
     await expect(notice).toContainText('RECHERCHE À REFAIREBRIEFmodifié')
-    await inPrompt(NEW_BRIEF)
+    await inPrompt(brief2)
     expect(prompt()).toContain(other.sent.text)
 
-    await playSearch([fresh], PROOF)
+    await playSearch([fresh])
     const relaunch = page.waitForRequest('**/api/v1/context/select-context')
     await button('Refaire la recherche').click()
     const body = (await relaunch).postDataJSON() as { user_instructions: string; hints: Record<string, string[]>; exclude: string[] }
-    expect(body.user_instructions).toContain(NEW_BRIEF)
+    expect(body.user_instructions).toContain(brief2)
     expect(body.hints.species).toEqual([kept.id])
     expect(body.exclude).toEqual([dropped.id])
     await expect(drawer.getByRole('group', { name: 'Changements depuis la recherche précédente' })).toHaveText(
@@ -144,14 +150,14 @@ test.describe('Savoir quand refaire la recherche (story 15.6)', () => {
     expect(prompt()).toContain(kept.sent.text)
   })
 
-  test('fiche retirée du GDD et sections disparues : dites, omises ou en extrait, sans bloquer', async ({ page, request }) => {
+  test('fiche retirée du GDD et passages disparus : dites, omises ou en extrait, sans bloquer', async ({ page, request }) => {
     const [whole, emptied] = await sectionedSpecies(request, 2)
     const lostName = 'Artisans e2e retirés'
-    const element = (ficheId: string, key: string) => ({
+    const element = (ficheId: string, key: string, passages: Record<string, string[]> = {}) => ({
       id: ficheId,
       mode: 'excerpt',
-      section_filters: { include: [`sections.${key}`], exclude: [], reason: null },
-      justification: { reason: 'mentioned_explicitly', proof: PROOF },
+      section_filters: { include: [`sections.${key}`], exclude: [], reason: null, passages },
+      justification: { reason: 'mentioned_explicitly', proof: null },
       sections: [{ path: `sections.${key}`, title: 'Section e2e', added: true }],
       sections_chosen: true,
     })
@@ -164,7 +170,7 @@ test.describe('Savoir quand refaire la recherche (story 15.6)', () => {
           elements: {
             species: {
               [whole.name]: element(whole.id, whole.sent.key),
-              [emptied.name]: element(emptied.id, 'section_e2e_disparue'),
+              [emptied.name]: element(emptied.id, emptied.sent.key, { [`sections.${emptied.sent.key}`]: ['Zyx wvut srqp onml.'] }),
             },
             communities: { [lostName]: element('e2e00000-0000-4000-8000-00000000dead', 'x') },
           },
@@ -183,7 +189,7 @@ test.describe('Savoir quand refaire la recherche (story 15.6)', () => {
     await expect(lost).toContainText('INTROUVABLE')
     await expect(drawer.getByRole('group', { name: 'Recherche à refaire' })).toContainText(`INTROUVABLE${lostName}`)
     await expect(drawer.getByText('CHOISIES PAR LA RECHERCHE · 2')).toBeVisible({ timeout: E2E_MS.graphLoad })
-    await expect(drawer.getByText('Les sections choisies n’existent plus : extrait habituel envoyé.')).toBeVisible()
+    await expect(drawer.getByText('Les passages choisis n’existent plus : extrait habituel envoyé.')).toBeVisible()
     await expect.poll(prompt, { timeout: E2E_MS.graphLoad }).toContain(whole.sent.text)
     expect(prompt()).toContain(emptied.name)
     expect(prompt()).not.toContain(lostName)

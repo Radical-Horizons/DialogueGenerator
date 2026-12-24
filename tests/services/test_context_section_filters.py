@@ -14,7 +14,7 @@ from core.context.context_builder import ContextBuilder
 from services.context_field_manager import list_field_paths
 from services.context_value_cleaner import clean_context_value
 from services.gdd_sections_split import extract_gdd_field_value
-from services.rlm_context_selector import context_build_selection
+from services.gdd_passage_selector import context_build_selection
 from tests.fixtures.context_gdd import RESUME, build_context_gdd
 
 REFERENCE_PATH = Path(__file__).parents[1] / "fixtures" / "context_reference.json"

@@ -52,9 +52,9 @@ En bas de la scène, la barre d'état dit si tout est enregistré (« ENREGISTR�
 
 ## Chercher les fiches utiles
 
-Dans le tiroir Contexte, « Chercher les fiches utiles » fait lire la fiche de scène à un modèle économique : il choisit dans le GDD les fiches, sections, flags et règles du jeu utiles à la scène. Le coût au plus est écrit à côté du bouton, et rien ne part sans ce clic. La recherche dure environ 20 secondes ; vous pouvez fermer le tiroir et continuer à écrire, ou l'interrompre.
+Dans le tiroir Contexte, « Chercher les fiches utiles » fait lire la fiche de scène à un modèle économique : il choisit dans le GDD les passages, flags et règles du jeu utiles à la scène. Le coût au plus est écrit à côté du bouton, et rien ne part sans ce clic. La recherche dure en général moins de 10 secondes ; vous pouvez fermer le tiroir et continuer à écrire, ou l'interrompre.
 
-Les fiches choisies s'ajoutent à la suite des vôtres, chacune avec sa raison ; un clic sur la raison montre le passage cité et les sections envoyées. Toutes les générations de la scène s'en servent ensuite. « Refaire la recherche » remplace le résultat, « Effacer » rend le contexte d'avant.
+Les fiches choisies s'ajoutent à la suite des vôtres, chacune avec sa raison ; un clic sur la raison montre les passages envoyés. Toutes les générations de la scène s'en servent ensuite. « Refaire la recherche » remplace le résultat, « Effacer » rend le contexte d'avant.
 
 ## Annuler et rétablir
 

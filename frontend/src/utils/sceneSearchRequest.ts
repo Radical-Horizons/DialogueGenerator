@@ -74,6 +74,10 @@ export function buildSceneSearchRequest(options: {
   const tones = sceneTones(sheet)
   const budget = sceneContextBudget(sheet)
   const hints = imposedFiches(sheet, new Set(lostIds.map(pageKey)))
+  // Une fiche gardée part déjà : le modèle n'a pas à la relire.
+  const kept = listFiches(sceneKeptFiches(sheet))
+    .map(({ element }) => element.id)
+    .filter((id) => Object.values(hints).some((list) => list.includes(id)))
   const imposed = new Set(Object.values(hints).flat().map(pageKey))
   // Le serveur refuse une fiche à la fois imposée et exclue.
   const exclude = listFiches(sceneDroppedFiches(sheet))
@@ -90,6 +94,7 @@ export function buildSceneSearchRequest(options: {
   return {
     user_instructions: lines.filter(Boolean).join('\n'),
     hints,
+    ...(kept.length > 0 ? { hints_mode: Object.fromEntries(kept.map((id) => [id, 'full' as const])) } : {}),
     ...(exclude.length > 0 ? { exclude } : {}),
     max_tokens_target:
       budget === 'auto' ? SEARCH_MAX_TARGET_TOKENS : Math.min(budget, SEARCH_MAX_TARGET_TOKENS),

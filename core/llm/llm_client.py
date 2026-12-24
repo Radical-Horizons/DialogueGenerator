@@ -146,7 +146,22 @@ def _dummy_scene_review(prompt: str) -> Dict[str, Any]:
 
 
 DUMMY_TOOL_SCRIPT_ENV = "DUMMY_TOOL_SCRIPT"
-"""Fichier JSON des tours d'outils du client factice : ``[[["outil", {arguments}], …], …]``."""
+"""Fichier JSON des tours d'outils du client factice : ``[[["outil", {arguments}], …], …]``.
+
+``{"containing": ["texte", …]}`` à la place des arguments désigne les passages numérotés du message
+qui contiennent ces textes : leur numéro dépend du GDD chargé."""
+
+
+def passages_containing(message: str, texts: Sequence[str]) -> List[int]:
+    """Numéros des passages ``[n] …`` d'un message dont le titre ou le texte contient un de ces textes."""
+    found: List[int] = []
+    title = ""
+    for block in re.split(r"\n(?=\[\d+\] |## )", message):
+        if block.startswith("## "):
+            title = block
+        elif (number := re.match(r"\[(\d+)\] ", block)) and any(text in f"{title}\n{block}" for text in texts):
+            found.append(int(number.group(1)))
+    return found
 
 
 def scripted_tool_turn(
@@ -211,7 +226,12 @@ class DummyLLMClient(ILLMClient):
         done = sum(1 for item in input_items if item.get("type") == "reasoning")
         if self.delay_seconds > 0:
             await asyncio.sleep(self.delay_seconds)
-        return scripted_tool_turn(done + 1, steps[min(done, len(steps) - 1)])
+        message = str(input_items[0].get("content", "")) if input_items else ""
+        calls = [
+            (name, {"passages": passages_containing(message, args["containing"])} if "containing" in args else args)
+            for name, args in steps[min(done, len(steps) - 1)]
+        ]
+        return scripted_tool_turn(done + 1, calls)
 
     async def generate_variants(self, prompt: str, k: int, response_model: Optional[Type[BaseModel]] = None, previous_dialogue_context: Optional[List[Dict[str, Any]]] = None, user_system_prompt_override: Optional[str] = None) -> List[Union[str, BaseModel]]:
         logger.info(f"DummyLLMClient (délai={self.delay_seconds}s): Début de la génération de {k} variante(s). response_model: {response_model.__name__ if response_model else 'None'}")

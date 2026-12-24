@@ -8,14 +8,14 @@ const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 /** Même fichier que `DUMMY_TOOL_SCRIPT` dans `playwright.config.ts`. */
 const SCRIPT_FILE = path.resolve(__dirname, '..', '..', 'tmp', 'e2e-search-script.json')
 
-export const sceneDoc = (title: string) => ({
+export const sceneDoc = (title: string, brief = 'Une rencontre au bord de la route.') => ({
   schemaVersion: '1.2.0',
   title,
   scene: {
     npcs: [{ name: 'Forgeron e2e', entryId: null }],
     pc: { name: 'Uresaïr', entryId: null },
     place: null,
-    brief: 'Une rencontre au bord de la route.',
+    brief,
     linkedEntries: [],
   },
   nodes: [
@@ -34,9 +34,9 @@ export interface Species {
 }
 
 export interface SectionedSpecies extends Species {
-  /** Section envoyée par la recherche, et une autre, que seule la fiche entière porte. */
-  sent: { key: string; text: string }
-  other: { key: string; text: string }
+  /** Section envoyée par la recherche, et une autre, que seule la fiche entière porte ; `line` : la ligne qui porte `text`. */
+  sent: { key: string; text: string; line: string }
+  other: { key: string; text: string; line: string }
 }
 
 /** Les plus courtes espèces dont au moins deux sections portent un passage qu'aucune autre n'a. */
@@ -53,7 +53,8 @@ export async function sectionedSpecies(request: APIRequestContext, wanted: numbe
         const holders = texts.filter((other) => other.includes(passage))
         return holders.length === 1 && holders[0].split(passage).length === 2
       })
-      return text ? [{ key, text }] : []
+      const line = text && String(value).split('\n').find((entry) => entry.includes(text))?.trim()
+      return text && line ? [{ key, text, line }] : []
     })
     return probes.length >= 2 ? [{ name, id, sent: probes[0], other: probes[1], size: texts[index].length }] : []
   })
@@ -71,21 +72,13 @@ export async function openDrawer(page: Page) {
 }
 
 /**
- * Ce que le modèle de recherche joué rendra : il lit le GDD par un outil, puis choisit la section
- * `sent` de chaque espèce. Le serveur relit le fichier à chaque tour.
+ * Ce que le modèle de recherche joué rendra : le passage `sent` de chaque espèce. Le serveur ne
+ * propose que les fiches proches de la consigne : le brief doit les nommer.
  */
-export async function playSearch(species: SectionedSpecies[], proof: string): Promise<void> {
-  const elements = species.map(({ id, sent }) => ({
-    id,
-    mode: 'excerpt',
-    include_sections: ['Nom', `sections.${sent.key}`],
-    exclude_sections: [],
-    sections_reason: null,
-    reason: 'mentioned_explicitly',
-    proof,
-  }))
+export async function playSearch(species: SectionedSpecies[]): Promise<void> {
   await mkdir(path.dirname(SCRIPT_FILE), { recursive: true })
-  await writeFile(SCRIPT_FILE, JSON.stringify([[['count', {}]], [['submit_selection', { elements }]]]), 'utf-8')
+  const containing = species.map(({ sent }) => sent.text)
+  await writeFile(SCRIPT_FILE, JSON.stringify([[['choose_passages', { containing }]]]), 'utf-8')
 }
 
 /** Sans fichier, le client factice refuse la recherche, comme les autres specs l'attendent. */

@@ -26,7 +26,7 @@ from services.scene_search_context import (
     merge_scene_search,
     read_fiche_status,
 )
-from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION, flag_id
+from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION, fiche, flag_id
 from tests.fixtures.scene_search import (
     BRUME,
     COTE,
@@ -519,3 +519,54 @@ def test_reloaded_gdd_serves_the_new_text_and_reports_nothing(builder: ContextBu
     assert "Texte réécrit de biographie" in body and "Texte réécrit de regles" in body
     assert "aucun retard" not in body and "change le prix" not in body
     assert read_fiche_status(GddSearch.model_validate(search), builder) == FicheStatus()
+
+
+# --- Passages choisis dans une section ---
+
+
+def _with_passages(page_id: str, **passages: str) -> Dict[str, Any]:
+    """Fiche choisie dont chaque section n'envoie qu'un passage."""
+    paths = {f"sections.{slug}": [passage] for slug, passage in passages.items()}
+    element = chosen(page_id, include=["Nom", *paths])
+    element["section_filters"]["passages"] = paths
+    return element
+
+
+def test_scene_sends_the_chosen_passages_until_the_author_asks_for_the_whole_fiche(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seul le passage part, dans sa version du jour ; COMPLET envoie tout ; disparu : extrait habituel, et dit."""
+    monkeypatch.setenv("GDD_DISK_CACHE", "false")
+    page = "20000000-0000-4000-8000-000000000041"
+    story = "Le Carrier taille la pierre bleue du nord.\n\nIl a perdu un frère dans la mine."
+    builder = build_scene_gdd(
+        tmp_path / "gdd", characters=[fiche("Le Carrier", page, {"Occupation": "Tailleur"}, {"biographie": story})]
+    )
+
+    def sent(passage: str, **options: Any) -> str:
+        """Prompt de la scène avec ce passage choisi."""
+        search = {"selected_elements": {"characters": {"Le Carrier": _with_passages(page, biographie=passage)}}, **options}
+        return text(build(builder, scene_selections(search)))
+
+    cut = sent("Le Carrier taille la pierre bleue du sud.")
+    assert "pierre bleue du nord" in cut and "perdu un frère" not in cut
+    whole = sent("Le Carrier taille la pierre bleue du nord.", full_ids=[page])
+    assert "pierre bleue du nord" in whole and "perdu un frère" in whole
+    gone = sent("Elle vend des lampes au marché.")
+    assert "Tailleur" in gone and "pierre bleue" not in gone
+
+    status = read_fiche_status(GddSearch.model_validate({"selected_elements": {
+        "characters": {"Le Carrier": _with_passages(page, biographie="Elle vend des lampes au marché.")},
+    }}), builder)
+    assert status.sections_gone == {"characters": [page]}
+
+
+def test_region_gains_its_chosen_passages_only(builder: ContextBuilder) -> None:
+    """Région du lieu : extrait habituel, plus le passage choisi."""
+    search = {"selected_elements": {"locations": {"Côte des Brisants": _with_passages(COTE, histoire="Trois naufrages par lune.")}}}
+    merged = merge_scene_search(enriched(builder, scene_selections(search)), builder)
+
+    assert merged.section_filters["locations"]["Côte des Brisants"].passages == {
+        "sections.histoire": ["Trois naufrages par lune."]
+    }
+    assert "Trois naufrages" in text(build(builder, scene_selections(search)))

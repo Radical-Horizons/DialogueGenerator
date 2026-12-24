@@ -1,15 +1,32 @@
 /**
  * Pourquoi une fiche part ainsi (board `Contexte`, story 15.4) : raison d'une fiche choisie par la
- * recherche, ou sections ajoutées à une fiche de l'auteur ; dépliée, le passage cité et les
- * sections envoyées, celles hors de l'extrait habituel en couleur d'accent.
+ * recherche, ou sections ajoutées à une fiche de l'auteur ; dépliée, les passages envoyés sous le
+ * titre de leur section, puis les sections envoyées entières, celles hors de l'extrait habituel en
+ * couleur d'accent. Une recherche d'avant la découpe en passages montre le passage cité.
  */
-import { useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { SelectedElement } from '../../../types/sceneSearch'
+import { sectionPassages } from '../../../utils/sceneSearch'
 import { redesignAccent, redesignFont, redesignRadius, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { drawerLinkStyle, monoCaps } from './contextDrawerStyles'
 
 function quoted(proof: string): string {
   return `« ${proof.trim().replace(/^[«"“]\s*|\s*[»"”]$/g, '')} »`
+}
+
+const passageStyle: CSSProperties = {
+  margin: 0,
+  fontFamily: redesignFont.serif,
+  fontSize: '15px',
+  lineHeight: 1.4,
+  whiteSpace: 'pre-line',
+  overflowWrap: 'anywhere',
+  color: redesignText.dialogue,
+}
+
+/** Texte lisible d'un passage : sans les marques de gras et de titre du GDD. */
+function plainPassage(text: string): string {
+  return text.replace(/\*\*/g, '').replace(/^#+\s*/gm, '')
 }
 
 export function ChosenFicheReason({
@@ -27,11 +44,17 @@ export function ChosenFicheReason({
 }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
+  const cut = element.sections
+    .map((section) => ({ ...section, passages: sectionPassages(element, section.path) }))
+    .filter(({ passages }) => passages.length > 0)
+  const entire = element.sections.filter(({ path }) => sectionPassages(element, path).length === 0)
   const usual = onExcerpt
     ? ['Extrait habituel']
-    : element.sections.filter((section) => !section.added).map((section) => section.title)
-  const added = element.sections.filter((section) => section.added).map((section) => section.title)
-  const proof = element.justification.reason === 'hint_explicit' ? '' : (element.justification.proof ?? '').trim()
+    : entire.filter((section) => !section.added).map((section) => section.title)
+  const added = entire.filter((section) => section.added).map((section) => section.title)
+  // Avec les passages sous les yeux, la citation n'apprend plus rien.
+  const quotes = cut.length === 0 && element.justification.reason !== 'hint_explicit'
+  const proof = quotes ? (element.justification.proof ?? '').trim() : ''
   return (
     <>
       <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'baseline', gap: 9, margin: children ? '-2px 0 1px 25px' : '-2px 0 5px 25px' }}>
@@ -67,17 +90,41 @@ export function ChosenFicheReason({
           {proof && (
             <>
               <span style={monoCaps(10, '0.08em')}>PASSAGE CITÉ</span>
-              <span style={{ fontFamily: redesignFont.serif, fontSize: '15px', lineHeight: 1.4, color: redesignText.dialogue }}>
-                {quoted(proof)}
+              <span style={passageStyle}>{quoted(proof)}</span>
+            </>
+          )}
+          {cut.length > 0 && (
+            <>
+              <span style={monoCaps(10, '0.08em')}>PASSAGES ENVOYÉS</span>
+              <div
+                role="region"
+                aria-label={`Passages envoyés : ${label}`}
+                tabIndex={0}
+                style={{ maxHeight: 320, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5 }}
+              >
+                {cut.map(({ path, title, passages }) => (
+                  <Fragment key={path}>
+                    <span style={{ fontSize: '12.5px', lineHeight: 1.45, color: redesignAccent.text }}>{title}</span>
+                    {passages.map((passage, index) => (
+                      <p key={index} style={passageStyle}>
+                        {plainPassage(passage)}
+                      </p>
+                    ))}
+                  </Fragment>
+                ))}
+              </div>
+            </>
+          )}
+          {(cut.length === 0 || usual.length > 0 || added.length > 0) && (
+            <>
+              <span style={{ ...monoCaps(10, '0.08em'), marginTop: proof || cut.length > 0 ? 4 : 0 }}>SECTIONS ENVOYÉES</span>
+              <span style={{ fontSize: '12.5px', lineHeight: 1.45, color: redesignText.body }}>
+                {element.sections.length === 0 && !onExcerpt ? 'Toute la fiche' : usual.join(', ')}
+                {usual.length > 0 && added.length > 0 && ', '}
+                {added.length > 0 && <span style={{ color: redesignAccent.text }}>{added.join(', ')}</span>}
               </span>
             </>
           )}
-          <span style={{ ...monoCaps(10, '0.08em'), marginTop: proof ? 4 : 0 }}>SECTIONS ENVOYÉES</span>
-          <span style={{ fontSize: '12.5px', lineHeight: 1.45, color: redesignText.body }}>
-            {element.sections.length === 0 && !onExcerpt ? 'Toute la fiche' : usual.join(', ')}
-            {usual.length > 0 && added.length > 0 && ', '}
-            {added.length > 0 && <span style={{ color: redesignAccent.text }}>{added.join(', ')}</span>}
-          </span>
         </div>
       )}
     </>

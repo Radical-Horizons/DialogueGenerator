@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from core.context.context_builder import ContextBuilder
 from tests.fixtures.mini_gdd import AMBRE, BRUME, CORAIL_ESPECE, GUILDE, PORT, REPUTATION, fiche, flag_id
@@ -19,10 +19,12 @@ USUAL = ["Nom", "values.Occupation"]
 """Extrait habituel d'un personnage dans le mini-GDD."""
 
 
-def build_scene_gdd(root: Path) -> ContextBuilder:
-    """Mini-GDD avec un PJ et une région qui contient Port-Gris."""
+def build_scene_gdd(root: Path, characters: Sequence[Dict[str, Any]] = ()) -> ContextBuilder:
+    """Mini-GDD avec un PJ et une région qui contient Port-Gris, plus ces personnages."""
     builder, pages = build_selection_gdd(root, {
-        "personnages": [fiche("Uresaïr", URESAIR, {"Occupation": "Errant"}, {"biographie": "Uresaïr marche seul."})],
+        "personnages": [
+            fiche("Uresaïr", URESAIR, {"Occupation": "Errant"}, {"biographie": "Uresaïr marche seul."}), *characters,
+        ],
         "lieux": [fiche("Côte des Brisants", COTE, {"Type": "Région", "Contient": PORT}, {
             "ambiance": "Une côte battue par le vent.", "histoire": "Trois naufrages par lune.",
         })],
