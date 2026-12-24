@@ -281,3 +281,85 @@ def abandon_checkpoint_on_disk(gdd_root: Path, sync_dir: Path) -> None:
         remove_staging_run_by_name(gdd_root, state.staging_run_name)
     clear_checkpoint_files(sync_dir)
     prune_staging_runs_keep_only(gdd_root, None)
+
+
+def describe_checkpoint(
+    gdd_root: Path,
+    sync_dir: Path,
+    *,
+    eligible_category_files: Sequence[str],
+    sources_fingerprint: str,
+) -> Dict[str, Any]:
+    """Vue UI : reprise possible ou raison du refus.
+
+    Args:
+        gdd_root: Dossier ``GDD_categories``.
+        sync_dir: Dossier du checkpoint.
+        eligible_category_files: Sources du périmètre enregistré, dans l'ordre.
+        sources_fingerprint: Empreinte de ce périmètre.
+
+    Returns:
+        ``checkpoint_status`` (``none``, ``invalid_file``, ``stale``, ``resumable``),
+        message et avancement du run interrompu.
+    """
+    ck_file = checkpoint_json_path(sync_dir)
+    ck_file_exists = ck_file.is_file()
+    staging_dirs = list_staging_run_dirs(gdd_root)
+    orphan_staging_runs = len(staging_dirs)
+    st = load_checkpoint_state(sync_dir)
+    base: Dict[str, Any] = {
+        "resumable": False,
+        "checkpoint_status": "none",
+        "checkpoint_file_present": ck_file_exists,
+        "orphan_staging_runs": orphan_staging_runs,
+        "message": "",
+        "staging_run_name": st.staging_run_name if st else "",
+        "archive_rel": st.archive_rel if st else "",
+        "sources_total": len(eligible_category_files),
+        "sources_completed": len(st.completed_category_files) if st else 0,
+        "completed_category_files": list(st.completed_category_files) if st else [],
+        "eligible_category_files": list(eligible_category_files),
+        "mirror_promotion_pending": bool(st.mirror_promotion_pending) if st else False,
+    }
+    if st is None:
+        if ck_file_exists:
+            base["checkpoint_status"] = "invalid_file"
+            base["message"] = (
+                "Fichier checkpoint présent mais illisible ou incomplet. "
+                "Abandonnez le checkpoint ou lancez « Tout recommencer »."
+            )
+        else:
+            base["checkpoint_status"] = "none"
+            base["message"] = (
+                "Aucune sync complète à reprendre (pas encore démarrée, terminée, "
+                "ou annulée — l’annulation supprime le checkpoint)."
+            )
+            if orphan_staging_runs > 0:
+                base["message"] += (
+                    f" {orphan_staging_runs} dossier(s) sous .staging/ seront "
+                    "supprimés au prochain abandon ou au démarrage d’une nouvelle sync complète."
+                )
+        return base
+    ok, msg = validate_checkpoint_for_resume(
+        gdd_root,
+        sync_dir,
+        eligible_category_files=eligible_category_files,
+        sources_fingerprint=sources_fingerprint,
+    )
+    if not ok:
+        base["checkpoint_status"] = "stale"
+        base["message"] = msg
+        return base
+    base["resumable"] = True
+    base["checkpoint_status"] = "resumable"
+    if st.mirror_promotion_pending:
+        base["message"] = (
+            "Promotion miroir en attente (erreurs partielles sur le dernier run). "
+            "Appliquez le staging confirmé, reprenez pour retenter Notion, ou abandonnez."
+        )
+    else:
+        base["message"] = (
+            "Reprise possible — utilisez le bouton Reprendre ou Sync complète ci-dessous."
+        )
+    base["sources_completed"] = len(st.completed_category_files)
+    return base
