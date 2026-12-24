@@ -3,7 +3,7 @@ title: 'Sauvegarder toutes les scènes chaque jour et pouvoir en récupérer une
 type: feature
 ticket: 3
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '362428b2f485cea85aa936ecb17f986ee47174f9'
 route: full
 route_source: auto
