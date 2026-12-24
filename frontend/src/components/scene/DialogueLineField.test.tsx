@@ -290,6 +290,26 @@ describe('DialogueLineField — clavier', () => {
 })
 
 describe('DialogueLineField — états', () => {
+  // Fermé au `mousedown`, le champ perd ses lignes d'aide : le bouton visé dessous remonte et le
+  // `click` tombe à côté (« + Réponse », « SUITE → »).
+  it('focus perdu par un appui : le champ ne se ferme qu’une fois le clic relâché et traité', () => {
+    vi.useFakeTimers()
+    try {
+      renderField()
+      clickInSegment('speech', 0)
+      fireEvent.pointerDown(document.body)
+      act(() => field().blur())
+      act(() => void vi.runAllTimers())
+      expect(field()).toBeInTheDocument()
+      fireEvent.pointerUp(document.body)
+      expect(field()).toBeInTheDocument()
+      act(() => void vi.runAllTimers())
+      expect(screen.queryByRole('textbox')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('réplique vide : placeholder cliquable en lecture, placeholder du champ en écriture', () => {
     useGraphStore.setState({ nodes: [dialogueNode('')] })
     renderField()

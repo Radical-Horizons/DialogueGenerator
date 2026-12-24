@@ -48,7 +48,7 @@ import {
 import { InSituDoneButton } from './InSituDoneButton'
 import { useKeepFieldAboveKeyboard } from './useKeepFieldAboveKeyboard'
 import { chainStopProps, focusOpenedField, useChainOpen, useFieldChainHost } from './fieldChain'
-import { useInSituEditing } from './useInSituEditing'
+import { useCloseOnBlur, useInSituEditing } from './useInSituEditing'
 
 /** Écrit en minuscules : c'est aussi la description lue par le lecteur d'écran. */
 export const IN_SITU_FIELD_HINT = 'Texte brut · Échap pour sortir'
@@ -426,6 +426,8 @@ export function InSituTextField({
     field.scrollTop = pendingScrollRef.current
   }, [active])
 
+  const onBlur = useCloseOnBlur(active, fieldRef, close)
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Escape') return
     event.stopPropagation()
@@ -513,7 +515,7 @@ export function InSituTextField({
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             // Sans toucher au focus demandé par ÉCHAP, si le retrait du champ émet aussi un blur.
-            onBlur={() => close()}
+            onBlur={onBlur}
             onDoubleClick={stopEvent}
             onContextMenu={stopEvent}
             style={{
