@@ -90,7 +90,7 @@ invisible en CI, qui n'a pas ces clés.
   clé : elle n'y est plus.
 - Du code qui écrit sous la racine du dépôt sans chemin injectable se redirige dans la
   fixture autouse `isolated_local_state` (déjà : registre d'usage + budget LLM, historique
-  d'entités GDD). Les logs fichier — JSON principal, journal de sync Notion, journal des
+  d'entités GDD, règles d'oubli de contexte, templates). Les logs fichier — JSON principal, journal de sync Notion, journal des
   exports Unity — suivent `LOG_DIR`, que le conftest pointe vers
   `%TEMP%\dialoguegenerator-pytest\logs`. Un nouveau fichier de log doit lire `LOG_DIR`.
 - Garde : `tests/test_pytest_isolation.py`. Une assertion sur une variable secrète compare

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 from constants import Defaults
-from services.repositories.cost_budget_repository import ICostBudgetRepository
+from services.repositories.cost_budget_repository import ICostBudgetRepository, budget_for_month
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +24,26 @@ class CostGovernanceService:
         """
         self.repository = repository
         logger.info("CostGovernanceService initialisé")
+
+    def _budget_for_month(self, user_id: str, month: str) -> Dict[str, Any]:
+        """Budget du compte pour ce mois, sans rien écrire.
+
+        Lire suffit : un nouveau mois ne s'enregistre qu'avec sa première dépense ou un
+        changement de quota. Remettre la dépense à zéro ici effacerait celle qu'une
+        génération en parallèle vient d'ajouter.
+
+        Args:
+            user_id: ID de l'utilisateur.
+            month: Mois au format "YYYY-MM".
+
+        Returns:
+            Dictionnaire avec les clés: month, amount, quota.
+        """
+        return budget_for_month(
+            self.repository.get_stored_budget(user_id),
+            month,
+            float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD),
+        )
     
     def check_budget(
         self,
@@ -44,35 +64,9 @@ class CostGovernanceService:
         """
         current_month = datetime.now().strftime("%Y-%m")
         
-        # Récupérer le budget actuel
-        budget = self.repository.get_budget(user_id, current_month)
-        
-        # Si pas de budget, créer une entrée avec le quota produit par défaut (modifiable via paramètres / fichier)
-        if budget is None:
-            default_quota = float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD)
-            budget = {
-                "month": current_month,
-                "amount": 0.0,
-                "quota": default_quota,
-                "updated_at": datetime.now().isoformat()
-            }
-            self.repository.update_budget(user_id, current_month, 0.0, default_quota)
-        
-        # Vérifier reset mensuel
-        if budget.get("month") != current_month:
-            quota = budget.get("quota", 0.0)  # Préserver le quota
-            self.repository.reset_month(user_id, current_month)
-            # Sauvegarder le budget reseté
-            self.repository.update_budget(user_id, current_month, 0.0, quota)
-            budget = {
-                "month": current_month,
-                "amount": 0.0,
-                "quota": quota,
-                "updated_at": datetime.now().isoformat()
-            }
-        
-        quota = budget.get("quota", 0.0)
-        amount = budget.get("amount", 0.0)
+        budget = self._budget_for_month(user_id, current_month)
+        quota = budget["quota"]
+        amount = budget["amount"]
 
         # Quota <= 0 : pas de plafond mensuel (illimité pour l'usage courant)
         if quota <= 0.0:
@@ -117,33 +111,9 @@ class CostGovernanceService:
             Dictionnaire avec: quota, amount, percentage, remaining
         """
         current_month = datetime.now().strftime("%Y-%m")
-        budget = self.repository.get_budget(user_id, current_month)
-        
-        # Pas d'entrée fichier : afficher le quota par défaut produit (aligné sur première génération / check_budget)
-        if budget is None:
-            q = float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD)
-            return {
-                "quota": q,
-                "amount": 0.0,
-                "percentage": 0.0,
-                "remaining": q,
-            }
-        
-        # Vérifier reset mensuel
-        if budget.get("month") != current_month:
-            quota = budget.get("quota", 0.0)  # Préserver le quota
-            self.repository.reset_month(user_id, current_month)
-            # Sauvegarder le budget reseté
-            self.repository.update_budget(user_id, current_month, 0.0, quota)
-            budget = {
-                "month": current_month,
-                "amount": 0.0,
-                "quota": quota,
-                "updated_at": datetime.now().isoformat()
-            }
-        
-        quota = budget.get("quota", 0.0)
-        amount = budget.get("amount", 0.0)
+        budget = self._budget_for_month(user_id, current_month)
+        quota = budget["quota"]
+        amount = budget["amount"]
         
         if quota == 0.0:
             percentage = 0.0
@@ -183,22 +153,9 @@ class CostGovernanceService:
                 # Fallback sur l'ancienne logique si le repository ne supporte pas correctement add_cost
                 logger.exception("Fallback update_budget: add_cost a échoué")
 
-        budget = self.repository.get_budget(user_id, current_month)
-
-        # Si pas de budget, créer un budget par défaut
-        if budget is None:
-            quota = float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD)
-            amount = cost
-        else:
-            # Vérifier reset mensuel
-            if budget.get("month") != current_month:
-                self.repository.reset_month(user_id, current_month)
-                quota = budget.get("quota", 0.0)
-                amount = cost
-            else:
-                quota = budget.get("quota", 0.0)
-                amount = budget.get("amount", 0.0) + cost
-
+        budget = self._budget_for_month(user_id, current_month)
+        quota = budget["quota"]
+        amount = budget["amount"] + cost
         self.repository.update_budget(user_id, current_month, amount, quota)
         logger.debug(f"Budget mis à jour pour {user_id}: {amount:.2f} / {quota:.2f} USD")
     
@@ -210,18 +167,6 @@ class CostGovernanceService:
             new_quota: Nouveau quota mensuel.
         """
         current_month = datetime.now().strftime("%Y-%m")
-        budget = self.repository.get_budget(user_id, current_month)
-        
-        # Si pas de budget, créer un nouveau budget avec le quota
-        if budget is None:
-            amount = 0.0
-        else:
-            # Vérifier reset mensuel
-            if budget.get("month") != current_month:
-                self.repository.reset_month(user_id, current_month)
-                amount = 0.0
-            else:
-                amount = budget.get("amount", 0.0)
-        
+        amount = self._budget_for_month(user_id, current_month)["amount"]
         self.repository.update_budget(user_id, current_month, amount, new_quota)
         logger.debug(f"Quota mis à jour pour {user_id}: {new_quota:.2f} USD")

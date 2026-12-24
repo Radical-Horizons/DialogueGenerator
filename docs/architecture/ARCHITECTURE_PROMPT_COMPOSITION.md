@@ -66,7 +66,6 @@ if vocabulary_min_importance:
 - Extraction de données par nom
 - Formatage de champs
 - Organisation du contexte
-- Gestion du dialogue précédent
 - Troncature de texte
 - Comptage de tokens
 

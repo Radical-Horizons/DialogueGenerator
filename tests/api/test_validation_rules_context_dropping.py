@@ -2,23 +2,11 @@
 from __future__ import annotations
 
 import pytest
-from pathlib import Path
 from fastapi.testclient import TestClient
 
 from api.exceptions import AuthenticationException
 from api.main import app
 from api.routers.auth import get_current_user
-
-_RULES_FILE = Path("data") / "validation-rules" / "context-dropping.json"
-
-
-@pytest.fixture(autouse=True)
-def _reset_rules_file():
-    """Supprime le fichier de règles avant et après chaque test pour isolation totale."""
-    _RULES_FILE.unlink(missing_ok=True)
-    yield
-    _RULES_FILE.unlink(missing_ok=True)
-
 
 # ── GET sans fichier → défauts documentés ────────────────────────────────────
 

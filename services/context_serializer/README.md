@@ -145,7 +145,7 @@ _serialize_item_section() → pour chaque section
             ↓
             SectionMapper.get_section_tag() → tag sémantique
             ↓
-            Création élément XML avec texte échappé
+            Création élément XML (échappement laissé à ElementTree)
 ```
 
 ## Tests

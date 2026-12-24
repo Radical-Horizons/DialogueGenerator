@@ -323,6 +323,7 @@ async def expand_tree(
                     game_rules=request_data.game_rules,
                     max_completion_tokens=request_data.max_completion_tokens,
                     reasoning_effort=request_data.reasoning_effort,
+                    max_llm_calls=MAX_TREE_LLM_CALLS,
                 )
         except TreeExpansionError as exc:
             details: dict = {

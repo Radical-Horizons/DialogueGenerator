@@ -125,6 +125,21 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     )
     # Images des fiches (story 20.20 lot B) : synchro et route écrivaient sous data/gdd_images.
     monkeypatch.setattr("services.gdd_image_service._GDD_IMAGES_ROOT", tmp_path / ".pytest-gdd-images")
+    # Règles d'oubli de contexte : un test supprimait le vrai fichier du poste. Chemin absolu,
+    # donc `root / FilePaths.CONTEXT_DROPPING_RULES_FILE` du container le rend tel quel.
+    monkeypatch.setattr(
+        "constants.FilePaths.CONTEXT_DROPPING_RULES_FILE",
+        tmp_path / ".pytest-cd-rules" / "context-dropping.json",
+    )
+    # Templates : un test qui joue le démarrage de l'app y importe presets et fiches livrées.
+    monkeypatch.setattr(
+        "services.template_service.DEFAULT_TEMPLATES_DIR",
+        tmp_path / ".pytest-templates" / "custom",
+    )
+    # Archives de scènes (story 10.3) : jamais celles du poste, jamais d'envoi réglé sur le poste.
+    monkeypatch.setenv("SCENE_BACKUP_DIR", str(tmp_path / ".pytest-scene-backups"))
+    monkeypatch.delenv("SCENE_BACKUP_GIT_URL", raising=False)
+    monkeypatch.delenv("SCENE_BACKUP_GIT_SSH_KEY", raising=False)
 
 
 @pytest.fixture

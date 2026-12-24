@@ -119,9 +119,11 @@ curl http://localhost:4242/api/v1/healthcheck
 }
 ```
 
+Cette réponse publique ne donne que l'état global : les vérifications (chemins, environnement, erreurs) sont dans `/health/detailed`.
+
 ### Health Check Détaillé
 
-Vérifie tous les composants (GDD, Vision.json, etc.) :
+Vérifie tous les composants (GDD, Vision.json, etc.) ; réservé à l'administrateur (jeton requis) :
 
 ```bash
 curl http://137.74.115.203/health/detailed | jq
@@ -370,8 +372,11 @@ Le fichier `.env` doit contenir (minimum) :
 ```bash
 ENVIRONMENT=production
 JWT_SECRET_KEY=<clé-secrète-générée>
+# Mot de passe du compte admin. Obligatoire au premier démarrage : absent, trop court ou admin123, l'API refuse de démarrer.
+ADMIN_PASSWORD=<mot de passe propre à ce serveur, 8 caractères au moins>
 OPENAI_API_KEY=<votre-clé-openai>
-NOTION_API_KEY=<votre-clé-notion>  # Optionnel, requis pour vocabulaire/guides
+# Optionnel, requis pour vocabulaire/guides
+NOTION_API_KEY=<votre-clé-notion>
 CORS_ORIGINS=http://137.74.115.203
 API_PORT=4242
 
@@ -380,6 +385,8 @@ API_PORT=4242
 # SENTRY_DSN=<votre-dsn-sentry>  # Si Sentry est configuré
 # AUTH_RATE_LIMIT_ENABLED=true
 ```
+
+Un commentaire se met sur sa propre ligne : systemd (`EnvironmentFile`) lit tout ce qui suit `=` comme la valeur.
 
 ### Service Systemd
 
@@ -559,7 +566,8 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - ✅ Mettre à jour régulièrement le système (`sudo apt update && sudo apt upgrade`)
 - ✅ Surveiller les logs pour détecter les intrusions
 - ✅ Ne jamais commiter le fichier `.env`
-- ✅ Configurer un backup automatique des données GDD et Vision.json
+- ✅ Sauvegardes des scènes : automatiques chaque nuit, hors du dossier de l'application ; régler la copie dans un dépôt privé (`docs/deployment/SAUVEGARDES.md`)
+- ✅ GDD et Vision.json : Notion en est la source, une synchronisation les refait
 
 ## 📚 Documentation Complémentaire
 
@@ -567,6 +575,7 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - **Script de déploiement** : `scripts/deploy-production.sh`
 - **Configuration Nginx** : `docs/deployment/nginx.conf.example`
 - **Configuration Gunicorn** : `docs/deployment/gunicorn.conf.example` ; fichier **versionné** à la racine `gunicorn.conf.py` qui fait foi (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
+- **Sauvegardes des scènes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, perte du serveur)
 - **Maintenance des données GDD** : `docs/deployment/DATA_MAINTENANCE.md`
 
 ## 📝 Notes Importantes

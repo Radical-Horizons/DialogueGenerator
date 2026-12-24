@@ -5,6 +5,9 @@ from pathlib import Path
 from typing import Optional, Dict, Any, List, Union
 import logging
 
+from constants import is_production_environment
+from services.atomic_io import write_text_atomic
+
 logger = logging.getLogger(__name__)
 
 # Define paths at the module level or pass them during instantiation
@@ -24,6 +27,10 @@ DEFAULT_UNITY_DIALOGUES_PATH = DIALOGUE_GENERATOR_DIR / "Assets" / "Dialogue"
 
 class ConfigurationService:
     def __init__(self):
+        # Fichiers illisibles au chargement : le service tourne sur leurs valeurs par défaut,
+        # et les enregistrer effacerait toutes les autres clés du fichier.
+        self._unreadable_files: set[Path] = set()
+
         # Load app_config.json, with migration from ui_settings.json if needed
         self.app_config: Dict[str, Any] = self._load_app_config()
         self.llm_config: Dict[str, Any] = self._load_json_file(LLM_CONFIG_FILE_PATH, default={})
@@ -52,12 +59,11 @@ class ConfigurationService:
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except json.JSONDecodeError:
+            except ValueError:
                 logger.warning(f"Error decoding {file_path}. Returning default: {default}")
-                return default
             except IOError as e:
                 logger.error(f"Could not read {file_path}: {e}. Returning default: {default}")
-                return default
+            self._unreadable_files.add(file_path)
         return default
 
     def _save_json_file(self, file_path: Path, data: Dict[str, Any]) -> bool:
@@ -68,12 +74,14 @@ class ConfigurationService:
             data (Dict[str, Any]): The data to save.
         
         Returns:
-            bool: True if successful, False otherwise.
+            bool: True if successful, False otherwise (écriture ratée, ou fichier illisible
+            au démarrage : il faut le réparer puis relancer l'application).
         """
+        if file_path in self._unreadable_files:
+            logger.error(f"{file_path} was unreadable at startup: not overwritten.")
+            return False
         try:
-            file_path.parent.mkdir(parents=True, exist_ok=True) # Ensure directory exists
-            with open(file_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=4)
+            write_text_atomic(file_path, json.dumps(data, indent=4))
             return True
         except IOError:
             logger.error(f"Could not write to {file_path}.")
@@ -385,6 +393,28 @@ class ConfigurationService:
         if not dialogue_path:
             return None
         return Path(dialogue_path).parent / "Journal"
+
+    def get_scene_backup_dir(self) -> Path:
+        """Dossier des archives de scènes (``SCENE_BACKUP_DIR``).
+
+        En production, hors du dossier de l'application : le déploiement y fait
+        ``git reset --hard``.
+        """
+        configured = os.getenv("SCENE_BACKUP_DIR", "").strip()
+        if configured:
+            return Path(configured).expanduser()
+        if is_production_environment():
+            return Path.home() / "DialogueGenerator-sauvegardes"
+        return DIALOGUE_GENERATOR_DIR / "data" / "scene_backups"
+
+    def get_scene_backup_git_url(self) -> Optional[str]:
+        """Dépôt privé qui reçoit les archives (``SCENE_BACKUP_GIT_URL``) ; absent : aucun envoi."""
+        return os.getenv("SCENE_BACKUP_GIT_URL", "").strip() or None
+
+    def get_scene_backup_git_ssh_key(self) -> Optional[Path]:
+        """Clé privée réservée à ce dépôt (``SCENE_BACKUP_GIT_SSH_KEY``)."""
+        configured = os.getenv("SCENE_BACKUP_GIT_SSH_KEY", "").strip()
+        return Path(configured).expanduser() if configured else None
 
     def set_unity_dialogues_path(self, new_path_str: Union[str, Path]) -> bool:
         """Sets and saves the new Unity dialogues path after validation.

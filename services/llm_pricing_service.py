@@ -1,10 +1,12 @@
 """Service de calcul des prix pour les appels LLM."""
 import json
 import logging
-import os
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+from constants import is_production_environment
+from services.atomic_io import write_text_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +123,7 @@ class LLMPricingService:
                 "Modèle %r non trouvé dans la configuration des prix.",
                 model_name,
             )
-            if os.getenv("ENVIRONMENT", "development").lower() == "production":
+            if is_production_environment():
                 conservative = self.max_reference_cost(prompt_tokens, completion_tokens)
                 logger.warning(
                     "Production: utilisation du coût de référence maximal (conservateur): %.6f USD",
@@ -214,11 +216,16 @@ class LLMPricingService:
         models[model_name] = entry
         self._pricing_config["last_updated"] = date.today().isoformat()
 
-        with open(self.config_path, "w", encoding="utf-8") as handle:
-            json.dump(self._pricing_config, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-        self.reload_config()
+        self._write_config()
         logger.info("Tarif LLM upsert pour %s", model_name)
+
+    def _write_config(self) -> None:
+        """Enregistre les tarifs puis les relit."""
+        write_text_atomic(
+            Path(self.config_path),
+            json.dumps(self._pricing_config, indent=2, ensure_ascii=False) + "\n",
+        )
+        self.reload_config()
 
     def remove_model_pricing(self, model_name: str) -> bool:
         """Supprime le tarif d'un modèle s'il existe.
@@ -235,9 +242,6 @@ class LLMPricingService:
         if not isinstance(models, dict) or model_name not in models:
             return False
         del models[model_name]
-        with open(self.config_path, "w", encoding="utf-8") as handle:
-            json.dump(self._pricing_config, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-        self.reload_config()
+        self._write_config()
         return True
 

@@ -8,7 +8,7 @@ CTRL+, ouvre les réglages depuis la scène, l'écran Fiches ou l'Accueil ; le l
 
 ## Modèles et budget
 
-Le modèle utilisé pour générer, le budget mensuel (quota en dollars) et l'effort de raisonnement. Quand le budget est atteint, aucun appel ne part : les tiroirs et emplacements le disent avant l'appel, jamais après.
+Le modèle utilisé pour générer, le budget mensuel (quota en dollars) et l'effort de raisonnement. Chaque mois, la dépense repart de zéro et votre quota reste. Quand le budget est atteint, aucun appel ne part : les tiroirs et emplacements le disent avant l'appel, jamais après.
 
 Le segment MODÈLE de la barre d'état ouvre aussi ce choix.
 
@@ -26,6 +26,17 @@ Ces réglages valent pour toutes les générations de scène : suite, test, lot,
 ## Notion et GDD
 
 La connexion à Notion, la synchronisation des fiches et les règles de contexte (quels champs de chaque catégorie partent au modèle).
+
+## Sauvegardes
+
+Toutes les scènes sont sauvegardées chaque nuit, à 4 h, sans rien faire. Réglages › Sauvegardes montre la dernière archive, l'état de la copie hors du serveur et la liste des archives gardées : les 14 derniers jours, et la première de chacun des 6 derniers mois. Un invité n'y a pas accès.
+
+« Sauvegarder maintenant » fait une archive tout de suite ; l'écriture continue pendant ce temps. « Télécharger » donne le fichier.
+
+Pour retrouver une scène supprimée ou un état ancien, ouvrir « Récupérer une scène » sur l'archive voulue :
+
+- une scène absente revient à l'Accueil de son propriétaire, avec sa fiche, ses positions, son journal et ses versions ;
+- une scène encore présente ne change pas : son état d'alors s'ajoute à ses versions sous « Sauvegarde du … ». La restaurer se fait ensuite dans « Versions de la scène ».
 
 ## Raccourcis
 

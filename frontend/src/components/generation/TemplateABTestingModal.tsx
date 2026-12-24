@@ -18,6 +18,7 @@ import {
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import { useToast } from '../shared'
+import { getErrorMessage } from '../../types/errors'
 import {
   getAbTestApi,
   listAbTestsApi,
@@ -218,13 +219,7 @@ export function TemplateABTestingModal({
       await loadTest(created.testId)
       startPolling(created.testId)
     } catch (caught) {
-      const message =
-        caught && typeof caught === 'object' && 'response' in caught
-          ? String(
-              (caught as { response?: { data?: { detail?: string } } }).response?.data?.detail ??
-                'Impossible de lancer le test A/B',
-            )
-          : 'Impossible de lancer le test A/B'
+      const message = getErrorMessage(caught)
       setError(message)
       toast(message, 'error')
     } finally {

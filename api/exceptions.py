@@ -3,7 +3,23 @@ import logging
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, status
 
+from constants import is_production_environment
+
 logger = logging.getLogger(__name__)
+
+#: Texte montré à la place de celui d'une erreur interne, en production.
+INTERNAL_ERROR_MESSAGE = "Une erreur interne s'est produite"
+
+
+def public_error_message(exc: Exception) -> str:
+    """Texte d'erreur montrable à l'auteur, pour un flux qui ne passe pas par les handlers de l'API.
+
+    Une ``APIException`` porte un message destiné à l'interface ; toute autre exception reste au
+    journal en production.
+    """
+    if isinstance(exc, APIException) and exc.code != "INTERNAL_ERROR":
+        return str(exc.detail)
+    return INTERNAL_ERROR_MESSAGE if is_production_environment() else str(exc)
 
 
 class APIException(HTTPException):

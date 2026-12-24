@@ -1,6 +1,5 @@
 """Middleware pour la gouvernance des coûts LLM."""
 import logging
-import os
 from typing import Callable, Optional
 
 from fastapi import Request, Response, status
@@ -10,7 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from services.cost_governance_service import CostGovernanceService
 from services.llm_pricing_service import LLMPricingService
 from api.dependencies import get_cost_budget_repository
-from constants import Defaults
+from constants import Defaults, is_production_environment
 
 from api.middleware.billable_user_context import get_billable_user_id
 
@@ -180,28 +179,26 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
             # Erreurs de données (JSON invalide, clés manquantes, etc.)
             # Fail-safe: bloquer la génération pour protéger le budget
             logger.error(f"Erreur de données dans CostGovernanceMiddleware: {e}", exc_info=True)
-            _prod = os.getenv("ENVIRONMENT", "development") == "production"
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={
                     "error": {
                         "code": "BUDGET_CHECK_ERROR",
                         "message": "Erreur lors de la vérification du budget. La génération a été bloquée pour protéger votre budget.",
-                        "details": {} if _prod else {"error": str(e)},
+                        "details": {} if is_production_environment() else {"error": str(e)},
                     }
                 }
             )
         except Exception as e:
             # Erreur inattendue: fail-safe en bloquant la génération
             logger.error(f"Erreur inattendue dans CostGovernanceMiddleware: {e}", exc_info=True)
-            _prod = os.getenv("ENVIRONMENT", "development") == "production"
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={
                     "error": {
                         "code": "BUDGET_CHECK_ERROR",
                         "message": "Erreur lors de la vérification du budget. La génération a été bloquée pour protéger votre budget.",
-                        "details": {} if _prod else {"error": str(e)},
+                        "details": {} if is_production_environment() else {"error": str(e)},
                     }
                 }
             )

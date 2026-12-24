@@ -9,7 +9,7 @@ All endpoints (except `/auth/login` and `/auth/guest`) require JWT authenticatio
 
 **Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
 
-**Routes payantes** : `expand-tree` (500 appels au modèle au plus, sinon `422`), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
+**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
 ---
 
@@ -49,8 +49,23 @@ Get current authenticated user information. `role` ∈ `admin` | `writer` | `gue
 
 **Response:** `UserResponse` including `role` (`admin | writer | guest`) and `is_active`.
 
+### POST `/auth/me/password`
+Changes the password of the signed-in account (`admin` or `writer`; guests receive `403`).
+Every token issued before the change is revoked. The caller gets new ones: the access token
+in the body, the refresh token in the cookie.
+
+**Request Body:** `{ "current_password": "string", "new_password": "string" }`
+
+**Response:** `TokenResponse`. A wrong current password returns `401`.
+
 ### POST `/auth/logout`
-Logout and invalidate refresh token.
+Clears the refresh cookie of this device. Other devices stay signed in.
+
+**Response:** `204 No Content`
+
+### POST `/auth/logout-everywhere`
+Revokes every access and refresh token of the account, on all its devices, including the
+caller's. Guests receive `403`.
 
 **Response:** `204 No Content`
 
@@ -293,8 +308,8 @@ Le serveur la fusionne avec les fiches de la scène en un seul endroit, `service
 - fiche choisie par le modèle : envoyée avec ses passages, dans leur texte du jour ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
 - fiche choisie dont toutes les sections ou tous les passages ont disparu du GDD : extrait habituel, pages système comprises ; fiche absente du GDD : omise, sans erreur ;
 - fiche de `full_ids` : entière, sans filtre ; sous une recherche, cela vaut aussi pour les PNJ, le PJ, le lieu, sa région et les fiches liées ;
-- fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort et « dialogue précédent » compris ; `full_ids` ne vaut alors que pour elles ;
-- flags et règles du jeu : après les fiches ; sous une recherche, ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.
+- fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort compris ; `full_ids` ne vaut alors que pour elles ;
+- flags et règles du jeu : après les fiches ; sous une recherche, pas de figurant tiré au sort.
 
 Clé absente ou `null` : contexte identique à celui d'avant, à l'octet près. `POST …/graph/prompt-preview` rend alors aussi, et seulement avec cette clé, `items[].chosen` (fiches choisies ou gardées), `items[].fiche_id` (toutes les fiches qui ont une page), `abridged_fiches` et `removed_fiches` (fiches coupées par le budget, nommées).
 
@@ -973,7 +988,8 @@ Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'éta
 gardé sous cette origine. Jamais lu par l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
-name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore`. Lecture ouverte à qui peut lire
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|backup`
+(`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
 le document. `404` si le document n'existe pas.
 
 ### GET `/documents/{document_id}/versions/{version_id}`
@@ -984,6 +1000,26 @@ le document. `404` si le document n'existe pas.
 Nomme une version (120 caractères au plus) ; `null` ou vide retire le nom. Une version nommée n'est jamais élaguée.
 
 **Request Body:** `PatchSceneVersionRequest` — `{ name }`. **Response:** `SceneVersionItem`. `403` sans droit d'édition.
+
+### Sauvegardes des scènes : `/scene-backups`
+Archives de toutes les scènes (story 10.3). Invité : `403` sur chaque route. Aucune route ne remplace le
+contenu d'une scène présente.
+
+- **GET `/scene-backups`** → `SceneBackupsResponse` — `{ archives: [{ id, created_at, size_bytes, readable,
+  scene_count, unreadable_scene_count, kept_as }], late, late_days, failure, running, remote: { status, at,
+  reason } }`, de la plus récente à la plus ancienne ; `kept_as` ∈ `daily|monthly|null`, `remote.status` ∈
+  `off|pending|sending|sent|failed`.
+- **POST `/scene-backups`** → `201`, l'archive créée ; une sauvegarde déjà en cours rend son résultat aux deux
+  demandes. `507` disque plein, `500` autre échec (`SCENE_BACKUP_FAILED`), sans archive partielle.
+- **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count,
+  readable, updated_at, on_server }] }`.
+- **GET `/scene-backups/{archive_id}/download`** → le fichier zip.
+- **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome, version_name, owner_kept,
+  can_open }`, `outcome` ∈ `recreated|version_added`, décidé au moment de l'écriture. `owner_kept: false` :
+  propriétaire inconnu du serveur, la scène va au compte qui récupère.
+
+`404` archive ou scène inconnue ; `422` archive abîmée (`SCENE_BACKUP_UNREADABLE`) ou état illisible d'une scène
+présente (`SCENE_CONTENT_UNREADABLE`), sans rien modifier.
 
 ### POST `/documents/{document_id}/preview`
 Preview scénario avec état simulé (flags, réputation legacy, stats FR94).
@@ -1313,6 +1349,18 @@ Name a version (120 characters at most; `null` or empty clears it). A named vers
 
 **Errors:** `403` if the caller cannot edit; `404` if the version is unknown.
 
+### Scene backups: `/scene-backups`
+
+Nightly archives of every scene (story 10.3). Guests get `403` on every route. No route replaces the content of an existing scene.
+
+- **GET `/scene-backups`** → `SceneBackupsResponse` — `{ archives, late, late_days, failure, running, remote }`, newest first.
+- **POST `/scene-backups`** → `201` with the new archive; concurrent calls share one result. `507` disk full, `500` otherwise (`SCENE_BACKUP_FAILED`).
+- **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count, readable, updated_at, on_server }] }`
+- **GET `/scene-backups/{archive_id}/download`** → the zip file.
+- **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome: "recreated" | "version_added", version_name, owner_kept, can_open }`; `owner_kept` is `false` when the server does not know the owner, and the scene goes to the caller.
+
+**Errors:** `404` unknown archive or scene; `422` damaged archive (`SCENE_BACKUP_UNREADABLE`) or unreadable state of an existing scene (`SCENE_CONTENT_UNREADABLE`); nothing is modified.
+
 ### POST `/documents/{document_id}/preview`
 
 Evaluate node/choice visibility for a simulated game state (Epic 9 — stories 9.4 / 9.6, FR92 / FR94). Reads the **persisted** document from disk (not an inline body).
@@ -1562,9 +1610,9 @@ List available log files.
 ### POST `/logs/frontend`
 Receive frontend log entries.
 
-**Request Body:** Frontend log data
+**Request Body:** Frontend log data (`level`, `message`, `logger`, `error`, `context`). Une entrée trop longue est tronquée, un niveau inconnu vaut `INFO`.
 
-**Response:** `204 No Content`
+**Response:** `200` `{"status": "ok", ...}` ; `429` au-delà de 120 entrées par minute et par adresse
 
 ---
 
@@ -1609,8 +1657,11 @@ All endpoints may return standard error responses:
 {
   "error": {
     "code": "INTERNAL_ERROR",
-    "message": "Internal server error",
+    "message": "Une erreur interne s'est produite",
+    "details": {},
     "request_id": "string"
   }
 }
 ```
+
+En production, ce message remplace toujours celui de l'exception ; le texte réel est au journal, sous le même `request_id`.

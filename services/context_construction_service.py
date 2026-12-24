@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from services.context_organizer import ContextOrganizer
     from services.context_formatter import ContextFormatter
     from services.context_truncator import ContextTruncator
-    from services.previous_dialogue_manager import PreviousDialogueManager
     from models.prompt_structure import PromptStructure, PromptSection, ContextCategory, PromptMetadata, ContextItem, ItemSection
 
 logger = logging.getLogger(__name__)
@@ -69,8 +68,6 @@ class CategoryBuildResult:
 @dataclass
 class ContextBuildResult:
     """Résultat intermédiaire de la construction de contexte."""
-    previous_dialogue: Optional[str] = None
-    previous_dialogue_tokens: int = 0
     categories: List[CategoryBuildResult] = field(default_factory=list)
     total_tokens: int = 0
 
@@ -90,7 +87,6 @@ class ContextConstructionService:
         context_field_manager: Optional['ContextFieldManager'] = None,
         context_formatter: Optional['ContextFormatter'] = None,
         context_truncator: Optional['ContextTruncator'] = None,
-        previous_dialogue_manager: Optional['PreviousDialogueManager'] = None,
         context_config: Optional[Dict[str, Any]] = None,
         relation_index: Optional[Dict[str, str]] = None,
     ):
@@ -101,7 +97,6 @@ class ContextConstructionService:
             context_field_manager: Manager de champs pour configuration.
             context_formatter: Formatter pour formatage des éléments.
             context_truncator: Truncator pour comptage et troncature de tokens.
-            previous_dialogue_manager: Manager du dialogue précédent.
             context_config: Configuration de contexte (pour build_context).
             relation_index: Index cross-catégorie UUID → Nom pour résoudre les UUIDs dans
                 les champs ``values.*`` lors de la construction du contexte LLM.
@@ -110,7 +105,6 @@ class ContextConstructionService:
         self._context_field_manager = context_field_manager
         self._context_formatter = context_formatter
         self._context_truncator = context_truncator
-        self._previous_dialogue_manager = previous_dialogue_manager
         self._context_config = context_config or {}
         self._context_builder: Optional[Any] = None
         self._relation_index: Optional[Dict[str, str]] = relation_index
@@ -333,7 +327,7 @@ class ContextConstructionService:
             scene_instruction: Instruction de scène (non utilisée, conservée pour compatibilité).
             field_configs: Configuration des champs par type d'élément.
             organization_mode: Mode d'organisation ("default", "narrative", "minimal").
-            max_tokens: Nombre maximum de tokens (pour formatage dialogue précédent).
+            max_tokens: Nombre maximum de tokens (non utilisé, conservé pour compatibilité).
             include_dialogue_type: Inclure le type de dialogue.
             element_modes: Modes par élément (ex: {"characters": {"PNJ 1": "full"}}).
             build_json_items: Si True, construit aussi les ContextItem JSON.
@@ -347,13 +341,6 @@ class ContextConstructionService:
         
         organizer = ContextOrganizer(relation_index=self._relation_index)
         
-        # Contexte du dialogue précédent
-        previous_dialogue_formatted = ""
-        previous_dialogue_tokens = 0
-        if self._previous_dialogue_manager:
-            previous_dialogue_formatted = self._previous_dialogue_manager.format_previous_dialogue_for_context(max_tokens)
-            previous_dialogue_tokens = self._count_tokens(previous_dialogue_formatted) if previous_dialogue_formatted else 0
-        
         # Informations sur le GDD avec champs personnalisés
         selected_elements, element_modes = self._with_scene_protagonists_as_characters(
             selected_elements,
@@ -366,7 +353,7 @@ class ContextConstructionService:
         )
         
         categories = []
-        total_tokens = previous_dialogue_tokens
+        total_tokens = 0
         
         for category_key, names_list in prioritized_elements_for_context.items():
             if not isinstance(names_list, list) or not names_list:
@@ -543,8 +530,6 @@ class ContextConstructionService:
                 ))
         
         return ContextBuildResult(
-            previous_dialogue=previous_dialogue_formatted,
-            previous_dialogue_tokens=previous_dialogue_tokens,
             categories=categories,
             total_tokens=total_tokens
         )
@@ -635,11 +620,6 @@ class ContextConstructionService:
         # Formater en texte avec marqueurs
         context_parts = []
         
-        # Contexte du dialogue précédent
-        if build_result.previous_dialogue:
-            context_parts.append(build_result.previous_dialogue)
-            logger.info(f"Historique du dialogue précédent ajouté au contexte.")
-        
         # Informations sur le GDD avec marqueurs
         for category in build_result.categories:
             context_parts.append(f"\n--- {category.category_title.upper()} ---")
@@ -704,15 +684,6 @@ class ContextConstructionService:
         )
         
         sections = []
-        
-        # Contexte du dialogue précédent
-        if build_result.previous_dialogue:
-            sections.append(PromptSection(
-                type="context",
-                title="Dialogue précédent",
-                content=build_result.previous_dialogue,
-                tokenCount=build_result.previous_dialogue_tokens
-            ))
         
         # Construire les catégories JSON
         categories = []

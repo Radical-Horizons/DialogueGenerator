@@ -26,6 +26,7 @@ import httpx
 from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
 from services.gdd_notion_manifest import (
     GddNotionManifest,
+    content_digest,
     filter_stale_page_ids,
     load_manifest,
     save_manifest,
@@ -59,6 +60,7 @@ from services.gdd_notion_sync_mirror import (
     prune_archives,
     remove_excluded_database_sources_from_live,
     resolve_archive_dir,
+    resolve_gdd_live_path_for_category_file,
     restore_gdd_from_archive,
 )
 from services.gdd_notion_sync_mapper import (
@@ -350,6 +352,35 @@ class GddNotionSyncService:
             self._store.write_token(notion_token.strip())
         self._store.save_settings(current)
         return self._store.public_settings_view()
+
+    def _category_digest(self, cat_file: str) -> Optional[str]:
+        """Empreinte actuelle d'une catégorie sur le disque (``None`` si absente)."""
+        return content_digest(
+            resolve_gdd_live_path_for_category_file(self._gdd_categories_path, cat_file)
+        )
+
+    def _category_changed_outside_sync(
+        self, cat_file: str, manifest: GddNotionManifest
+    ) -> bool:
+        """True si la catégorie n'est plus celle que la dernière sync a écrite.
+
+        Un déploiement (``git reset --hard``) ou un changement de branche remet d'anciennes
+        fiches alors que le manifeste, hors dépôt, les dit encore à jour. Sans empreinte
+        enregistrée (manifeste antérieur), rien n'est invalidé.
+        """
+        recorded = manifest.category_digests.get(cat_file)
+        return recorded is not None and recorded != self._category_digest(cat_file)
+
+    def _record_category_digests(
+        self, cat_files: List[str], manifest: GddNotionManifest
+    ) -> None:
+        """Note dans le manifeste l'empreinte des catégories qui viennent d'être écrites."""
+        for cat_file in cat_files:
+            digest = self._category_digest(cat_file)
+            if digest is None:
+                manifest.category_digests.pop(cat_file, None)
+            else:
+                manifest.category_digests[cat_file] = digest
 
     def _write_status(self, payload: Dict[str, Any]) -> None:
         self._status_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1015,6 +1046,7 @@ class GddNotionSyncService:
 
         page_id = resolution.notion_page_id
         rec_out: Dict[str, Any]
+        full_page: Mapping[str, Any]
         image_url: Optional[str] = None
         try:
             try:
@@ -1028,6 +1060,7 @@ class GddNotionSyncService:
                 and query_row is not None
                 and notion_query_row_has_properties(query_row)
             ):
+                full_page = query_row
                 rec_out = notion_page_to_compact_row_record(query_row)
             else:
 
@@ -1085,6 +1118,10 @@ class GddNotionSyncService:
         out_root = self._gdd_categories_path
         gdd_rel = resolution.gdd_relative_path
         pid_str = str(page_id or "").strip()
+        manifest = await asyncio.to_thread(load_manifest, self._manifest_path)
+        changed_outside_sync = await asyncio.to_thread(
+            self._category_changed_outside_sync, cat_file, manifest
+        )
         try:
             if use_shards and shard_list_key is not None:
                 shard_dir = out_root / shard_list_key
@@ -1112,11 +1149,12 @@ class GddNotionSyncService:
 
         def _finalize() -> Dict[str, Any]:
             """Manifeste + historique + rechargement GDD, déportés (bloquant via ContextBuilder.load_gdd_files)."""
-            manifest = load_manifest(self._manifest_path)
             edited = str(full_page.get("last_edited_time") or "")
             if edited:
                 manifest.set_edited(page_id, edited)
-                save_manifest(self._manifest_path, manifest)
+            if not changed_outside_sync:
+                self._record_category_digests([cat_file], manifest)
+            save_manifest(self._manifest_path, manifest)
 
             self._append_entity_history(
                 cat_file,
@@ -1448,14 +1486,20 @@ class GddNotionSyncService:
                 message="Promotion du staging (confirmation erreurs partielles)…",
                 paused=False,
             )
-            manifest_run.last_full_sync_at = datetime.now(timezone.utc).isoformat()
-            save_manifest(self._manifest_path, manifest_run)
+            promoted_cf = [
+                cf
+                for cf in eligible_cf
+                if resolve_gdd_live_path_for_category_file(staging_apply, cf).exists()
+            ]
             promote_staging_to_live(
                 self._gdd_categories_path,
                 staging_apply,
                 sync_targets_apply,
                 allow_missing_staged=True,
             )
+            manifest_run.last_full_sync_at = datetime.now(timezone.utc).isoformat()
+            self._record_category_digests(promoted_cf, manifest_run)
+            save_manifest(self._manifest_path, manifest_run)
             prune_included: List[str] = list(persisted_included_list)
             removed_live = remove_excluded_database_sources_from_live(
                 self._gdd_categories_path,
@@ -1962,8 +2006,17 @@ class GddNotionSyncService:
             return
 
         await self._cooperative_sync_point()
+        reread_all = force_full
+        if not force_full and await asyncio.to_thread(
+            self._category_changed_outside_sync, cat_file, state.manifest
+        ):
+            log_sync_event(
+                f"{cat_file} modifié hors synchro : toutes ses fiches sont relues",
+                request_id=request_id,
+            )
+            reread_all = True
         _, stale_pages = filter_stale_page_ids(
-            list(pages), state.manifest, force_full=force_full
+            list(pages), state.manifest, force_full=reread_all
         )
         if not stale_pages:
             log_sync_event(
@@ -2095,6 +2148,7 @@ class GddNotionSyncService:
                         manifest_touched = True
                     state.updated += 1
             except _SYNC_RECOVERABLE as exc:
+                state.manifest.forget(pid)
                 scope.partial.append(
                     f"{cat_file} page {pid}: {_format_partial_error_detail(exc)}"
                 )
@@ -2104,9 +2158,9 @@ class GddNotionSyncService:
 
         def _run() -> None:
             """Écriture disque + historique entité, déportées (I/O bloquant, aucun ``await``)."""
-            if manifest_touched and not state.defer_manifest_persist:
-                save_manifest(self._manifest_path, state.manifest)
             if not written_page_records:
+                if manifest_touched and not state.defer_manifest_persist:
+                    save_manifest(self._manifest_path, state.manifest)
                 self._sync_progress_update(sources_completed=index)
                 self._save_checkpoint_after_source(cat_file, state)
                 return
@@ -2132,6 +2186,8 @@ class GddNotionSyncService:
                     cat_file, shard_list_key, use_shards, written_page_records
                 )
             except _SYNC_RECOVERABLE as exc:
+                for pid_str, _rec in written_page_records:
+                    state.manifest.forget(pid_str)
                 scope.partial.append(f"{cat_file}: écriture — {_format_partial_error_detail(exc)}")
                 self._sync_progress_update(sources_completed=index)
                 return
@@ -2139,6 +2195,7 @@ class GddNotionSyncService:
             scope.partial.extend(self._copy_record_images(record_images))
 
             if not state.defer_manifest_persist:
+                self._record_category_digests([cat_file], state.manifest)
                 save_manifest(self._manifest_path, state.manifest)
             log_sync_event(
                 f"Écrit {cat_file}: {len(written_page_records)} entité(s) traitée(s)",
@@ -2208,15 +2265,16 @@ class GddNotionSyncService:
                 phase="promoting",
                 message="Promotion du miroir vers GDD_categories…",
             )
-            if force_full:
-                state.manifest.last_full_sync_at = datetime.now(timezone.utc).isoformat()
-            save_manifest(self._manifest_path, state.manifest)
             promote_staging_to_live(
                 self._gdd_categories_path,
                 state.staging_run,
                 state.sync_targets,
                 allow_missing_staged=False,
             )
+            if force_full:
+                state.manifest.last_full_sync_at = datetime.now(timezone.utc).isoformat()
+            self._record_category_digests(scope.eligible_cf, state.manifest)
+            save_manifest(self._manifest_path, state.manifest)
             prune_included: List[str] = (
                 [] if scope.scope_set else list(scope.persisted_included_list)
             )

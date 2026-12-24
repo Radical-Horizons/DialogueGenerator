@@ -21,8 +21,8 @@ def mock_config_service() -> Mock:
 @pytest.fixture
 def mock_context_builder() -> Mock:
     """ContextBuilder mocké avec IDs génériques (pas de noms GDD réels)."""
-    from services.element_repository import ElementRepository
     from services.gdd_loader import GDDData
+    from services.gdd_name_resolver import GddNameResolver
 
     gdd_data = GDDData(
         characters=[
@@ -34,13 +34,10 @@ def mock_context_builder() -> Mock:
             {"Nom": "loc-beta", "id": "loc-002"},
         ],
     )
-    repo = ElementRepository(gdd_data)
     builder = Mock()
-    builder._gdd_data = gdd_data
-    builder._element_repository = repo
+    builder.name_resolver.return_value = GddNameResolver(gdd_data)
     builder.get_characters_names.return_value = ["char-alpha", "char-beta"]
     builder.get_locations_names.return_value = ["loc-alpha", "loc-beta"]
-    builder.load_gdd_files = Mock()
     return builder
 
 

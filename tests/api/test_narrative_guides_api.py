@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from unittest.mock import MagicMock, AsyncMock, patch
 from datetime import datetime
 
+from api.exceptions import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.dependencies import get_narrative_guides_service, get_notion_import_service
 from services.narrative_guides_service import NarrativeGuidesService
@@ -135,6 +136,21 @@ class TestGetExtractedRules:
         data = response.json()
         # L'API retourne "error" avec code, message, details
         assert "error" in data or "detail" in data
+
+
+@pytest.mark.parametrize("url", ["/api/narrative-guides/sync", "/api/vocabulary/sync"])
+def test_sync_error_text_is_hidden_in_production(
+    client: TestClient, mock_notion_import_service: MagicMock, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    """La synchro répond 200 avec son erreur : hors des handlers, même règle qu'eux."""
+    failure = PermissionError("[Errno 13] Permission denied: '/srv/app/data/notion_cache'")
+    mock_notion_import_service.sync_guide = AsyncMock(side_effect=failure)
+    mock_notion_import_service.sync_vocabulary = AsyncMock(side_effect=failure)
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    assert client.post(url).json()["error"] == INTERNAL_ERROR_MESSAGE
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    assert client.post(url).json()["error"] == str(failure)
 
 
 class TestSyncNarrativeGuides:

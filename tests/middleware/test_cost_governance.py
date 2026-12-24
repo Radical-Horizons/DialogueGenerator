@@ -88,6 +88,29 @@ def test_middleware_blocks_at_100_percent(temp_budget_file):
         assert response.json()["error"]["code"] == "QUOTA_EXCEEDED"
 
 
+def test_middleware_blocks_when_budget_file_is_unreadable(temp_budget_file):
+    """Budget illisible : la génération est refusée et le fichier reste tel quel.
+
+    Le lire comme « aucun budget » rouvrait le quota par défaut à tous les comptes.
+    """
+    truncated = b'{"budgets": {"default_user": {"month": "2026-12", "amo'
+    temp_budget_file.write_bytes(truncated)
+    repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
+    test_app = FastAPI()
+    test_app.add_middleware(CostGovernanceMiddleware)
+
+    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    async def test_generate():
+        return JSONResponse(content={"status": "generated"})
+
+    with patch("api.middleware.cost_governance.get_cost_budget_repository", return_value=repository):
+        response = TestClient(test_app).post("/api/v1/dialogues/generate/unity-dialogue", json={})
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "BUDGET_CHECK_ERROR"
+    assert temp_budget_file.read_bytes() == truncated
+
+
 def test_middleware_warns_at_90_percent(temp_budget_file):
     """Teste que le middleware affiche un warning à 90% mais autorise."""
     from datetime import datetime

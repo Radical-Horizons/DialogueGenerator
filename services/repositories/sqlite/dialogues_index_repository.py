@@ -80,6 +80,36 @@ class DialoguesIndexRepository:
             raise RuntimeError(f"Création de l'index dialogue impossible: {document_id}")
         return entry
 
+    def put(self, entry: DialogueIndexEntry) -> None:
+        """Écrit une entrée avec ses dates d'origine, en reprenant celle qui porterait déjà cet id.
+
+        Mise à jour sur place : supprimer d'abord emporterait les partages et les collections.
+        """
+        with self._database.transaction(immediate=True) as connection:
+            connection.execute(
+                """
+                INSERT INTO dialogues_index(
+                    document_id, owner_id, storage_path, last_modified_by,
+                    created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(document_id) DO UPDATE SET
+                    owner_id = excluded.owner_id,
+                    storage_path = excluded.storage_path,
+                    last_modified_by = excluded.last_modified_by,
+                    created_at = excluded.created_at,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    entry.document_id,
+                    entry.owner_id,
+                    str(Path(entry.storage_path).resolve()),
+                    entry.last_modified_by,
+                    entry.created_at,
+                    entry.updated_at,
+                ),
+            )
+
     def find_by_document_id(self, document_id: str) -> DialogueIndexEntry | None:
         """Retourne l'entrée d'un document, si elle existe."""
         rows = self._database.execute_fetchall(

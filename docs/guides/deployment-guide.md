@@ -108,12 +108,14 @@ GDD_IMPORT_PATH=/server/data/gdd/import/Bible_Narrative
 ENVIRONMENT=production
 OPENAI_API_KEY=your_production_key
 JWT_SECRET_KEY=your_strong_secret_key  # MUST change from default!
+ADMIN_PASSWORD=your_own_admin_password
 CORS_ORIGINS=https://yourdomain.com
 ```
 
 ### Security Variables
 
 - **JWT_SECRET_KEY**: Generate strong random key (minimum 32 characters)
+- **ADMIN_PASSWORD**: Password of the `admin` account; the first start is refused when it is missing or `admin123`
 - **OPENAI_API_KEY**: Production OpenAI API key
 - **CORS_ORIGINS**: Comma-separated list of allowed origins
 

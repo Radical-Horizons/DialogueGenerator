@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
+from api.exceptions import public_error_message
 from api.schemas.dialogue import ContextSelection
 from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
 from api.schemas.template import TemplateConfiguration
@@ -26,6 +27,7 @@ from api.schemas.template import (
     MIN_GENERATIONS,
     MIN_MAX_DEPTH,
 )
+from services.generation_stream import describe_generation_error
 from services.graph_conversion_service import GraphConversionService
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
@@ -473,7 +475,7 @@ class TemplateABTestingService:
         except Exception as exc:
             logger.exception("A/B test %s échoué", test_id)
             payload["status"] = "failed"
-            payload["error"] = str(exc)
+            payload["error"] = public_error_message(exc)
             self._write_results(test_id, payload)
             raise
 
@@ -561,7 +563,7 @@ class TemplateABTestingService:
                 index,
                 exc,
             )
-            row["error"] = str(exc)
+            row["error"] = describe_generation_error(exc)[0]
         row["durationMs"] = int((time.perf_counter() - started) * 1000)
         row["costEur"] = round(self._usage_usd(usage_service, cost_started) * _USD_TO_EUR_RATE, 8)
         return row

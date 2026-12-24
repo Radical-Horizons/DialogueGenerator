@@ -91,7 +91,7 @@ describe('NewSceneShortcut (ALT+N)', () => {
 
   it('écriture refusée par le serveur (403) : message clair, rien d’ouvert', async () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValue(
-      Object.assign(new Error('refus'), { response: { status: 403, data: { detail: { code: 'dialogue_access_denied' } } } }),
+      Object.assign(new Error('refus'), { response: { status: 403, data: { error: { code: 'dialogue_access_denied' } } } }),
     )
     renderAt('/scene')
     pressAltN()

@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
@@ -288,20 +289,20 @@ class TestStreamedGenerationService:
 
     @pytest.mark.asyncio
     async def test_failed_stream_raises_and_keeps_the_draft(self) -> None:
-        """`response.failed` en cours : ValueError, le brouillon reçu reste dans le puits."""
+        """Fournisseur en échec en cours de flux : son erreur remonte, le brouillon reste dans le puits."""
 
         class FailingClient:
             model_name = "gpt-6.2-sol"
 
             async def generate_variants_streaming(self, **_: Any) -> Any:
                 yield _delta('{"node":{"line":"Début')
-                yield StreamChunk(event_type="response.failed", data={"error": "refus"})
+                raise LLMProviderError(503, provider_detail="req_123")
 
             async def generate_variants(self, **_: Any) -> List[Any]:
                 raise AssertionError("la branche diffusée doit être prise")
 
         sink = GenerationStreamSink(model_name="gpt-6.2-sol")
-        with stream_generation_to(sink), pytest.raises(ValueError, match="refus"):
+        with stream_generation_to(sink), pytest.raises(LLMProviderError):
             await UnityDialogueGenerationService().generate_dialogue_node(FailingClient(), "p")
         assert sink.draft["line"] == "Début"
         assert interrupted_usage_estimate(sink) is not None

@@ -7,6 +7,7 @@ Les voix fournies avec le projet restent un catalogue en lecture seule.
 
 import json
 import logging
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -17,6 +18,7 @@ from api.schemas.author_profile import (
     AuthorProfileMetadata,
     PrebuiltAuthorProfile,
 )
+from services.atomic_io import write_text_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +44,8 @@ class AuthorProfileService:
         self.profiles_dir = profiles_dir or DEFAULT_PROFILES_DIR
         self.profiles_dir.mkdir(parents=True, exist_ok=True)
         self.prebuilt_path = prebuilt_path or DEFAULT_PREBUILT_FILE
+        # Les routes tournent dans des threads : une mise à jour relit puis réécrit le profil.
+        self._lock = threading.RLock()
         logger.info("AuthorProfileService initialisé sur %s", self.profiles_dir)
 
     def _profile_path(self, profile_id: str) -> Path:
@@ -52,11 +56,19 @@ class AuthorProfileService:
             raise FileNotFoundError(f"Profil {profile_id} introuvable") from exc
         return self.profiles_dir / f"{profile_id}.json"
 
+    def _load(self, path: Path) -> AuthorProfile:
+        """Lit un profil depuis son fichier."""
+        with self._lock:
+            return AuthorProfile(**json.loads(path.read_text(encoding="utf-8")))
+
     def _save(self, profile: AuthorProfile) -> None:
         """Écrit le profil sur disque, sans les champs calculés."""
         payload = profile.model_dump(mode="json", exclude={"relation"})
-        path = self._profile_path(profile.id)
-        path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        with self._lock:
+            write_text_atomic(
+                self._profile_path(profile.id),
+                json.dumps(payload, ensure_ascii=False, indent=2),
+            )
 
     def create_profile(self, data: Dict[str, Any]) -> AuthorProfile:
         """Crée et persiste un profil.
@@ -89,7 +101,7 @@ class AuthorProfileService:
             return profiles
         for path in sorted(self.profiles_dir.glob("*.json")):
             try:
-                profiles.append(AuthorProfile(**json.loads(path.read_text(encoding="utf-8"))))
+                profiles.append(self._load(path))
             except (json.JSONDecodeError, ValueError, TypeError, OSError) as exc:
                 logger.error("Profil d'auteur illisible %s: %s", path.name, exc)
                 continue
@@ -104,7 +116,7 @@ class AuthorProfileService:
         path = self._profile_path(profile_id)
         if not path.exists():
             raise FileNotFoundError(f"Profil {profile_id} introuvable")
-        return AuthorProfile(**json.loads(path.read_text(encoding="utf-8")))
+        return self._load(path)
 
     def update_profile(self, profile_id: str, data: Dict[str, Any]) -> AuthorProfile:
         """Met à jour un profil existant (champs partiels).
@@ -112,18 +124,19 @@ class AuthorProfileService:
         Raises:
             FileNotFoundError: Profil absent.
         """
-        profile = self.get_profile(profile_id)
         updates: Dict[str, Any] = {}
         for field in ("name", "description", "content"):
             if data.get(field) is not None:
                 updates[field] = data[field]
         if data.get("visibility") in ("shared", "private"):
             updates["visibility"] = data["visibility"]
-        updates["metadata"] = profile.metadata.model_copy(
-            update={"modified": datetime.now(timezone.utc)}
-        )
-        updated = profile.model_copy(update=updates)
-        self._save(updated)
+        with self._lock:
+            profile = self.get_profile(profile_id)
+            updates["metadata"] = profile.metadata.model_copy(
+                update={"modified": datetime.now(timezone.utc)}
+            )
+            updated = profile.model_copy(update=updates)
+            self._save(updated)
         logger.info("Profil d'auteur mis à jour: %s", profile_id)
         return updated
 

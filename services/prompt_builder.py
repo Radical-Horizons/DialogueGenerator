@@ -8,7 +8,7 @@ import logging
 from typing import Optional, TYPE_CHECKING, List, Dict, Any
 import xml.etree.ElementTree as ET
 
-from utils.xml_utils import escape_xml_text
+from utils.xml_utils import clean_xml_text
 from services.dialogue_dramatic_progression import DIALOGUE_ORALITY_PROMPT_LINES
 from services.prompt_xml_parsers import build_narrative_guides_xml, build_vocabulary_xml
 from services.context_budget_allocator import BudgetAllocation, allocate_context_budget_with_cuts
@@ -135,12 +135,12 @@ class PromptBuilder:
         # DIRECTIVES D'AUTEUR (GLOBAL)
         if input.author_profile and input.author_profile.strip():
             author_elem = ET.SubElement(contract_elem, "author_directives")
-            author_elem.text = escape_xml_text(input.author_profile)
+            author_elem.text = clean_xml_text(input.author_profile)
             has_content = True
 
         if input.game_rules and input.game_rules.strip():
             rules_elem = ET.SubElement(contract_elem, "game_rules")
-            rules_elem.text = escape_xml_text(input.game_rules)
+            rules_elem.text = clean_xml_text(input.game_rules)
             has_content = True
         
         # TON NARRATIF
@@ -148,7 +148,7 @@ class PromptBuilder:
             tags_text = ", ".join([f"#{tag}" for tag in input.narrative_tags])
             if tags_text.strip():
                 tone_elem = ET.SubElement(contract_elem, "narrative_tone")
-                tone_elem.text = escape_xml_text(f"Ton : {tags_text}. Adapte le style, le rythme et l'intensité émotionnelle en fonction de ces tags.")
+                tone_elem.text = clean_xml_text(f"Ton : {tags_text}. Adapte le style, le rythme et l'intensité émotionnelle en fonction de ces tags.")
                 has_content = True
         
         # RÈGLES DE PRIORITÉ (toujours présentes car essentielles)
@@ -160,7 +160,7 @@ class PromptBuilder:
         )
         if priority_text.strip():
             priority_elem = ET.SubElement(contract_elem, "priority_rules")
-            priority_elem.text = escape_xml_text(priority_text)
+            priority_elem.text = clean_xml_text(priority_text)
             has_content = True
         
         # FORMAT DE SORTIE / INTERDICTIONS (toujours présentes car essentielles)
@@ -172,7 +172,7 @@ class PromptBuilder:
         )
         if format_text.strip():
             format_elem = ET.SubElement(contract_elem, "output_format")
-            format_elem.text = escape_xml_text(format_text)
+            format_elem.text = clean_xml_text(format_text)
             has_content = True
         
         # Ne retourner que si au moins un élément a du contenu
@@ -264,7 +264,7 @@ class PromptBuilder:
             raw_content = (cut[:last_nl] if last_nl > 1200 else cut) + "\n... (extrait)"
 
         voice_elem = ET.Element("speaker_voice")
-        voice_elem.text = escape_xml_text(
+        voice_elem.text = clean_xml_text(
             f"Voix du PNJ {npc_name} — à respecter dans toutes les répliques `line` :\n{raw_content}"
             f"\n\n{SPEAKER_VOICE_TICS_RULE}"
         )
@@ -312,7 +312,7 @@ class PromptBuilder:
         if input.in_game_flags and len(input.in_game_flags) > 0:
             gen_parts.append("- **IMPORTANT : Le PNJ doit réagir/mentionner explicitement au moins 1 flag in-game sélectionné dans son dialogue.**")
         
-        gen_elem.text = escape_xml_text("\n".join(gen_parts))
+        gen_elem.text = clean_xml_text("\n".join(gen_parts))
         has_content = True
 
         if input.attributes_list:
@@ -322,7 +322,7 @@ class PromptBuilder:
                 f"Caractéristiques disponibles: {attrs_text}\n"
                 "Utilisez exactement ces noms (sans espace) avant le « + » dans les tests."
             )
-            attrs_elem.text = escape_xml_text(attrs_content)
+            attrs_elem.text = clean_xml_text(attrs_content)
             has_content = True
         
         # COMPÉTENCES DISPONIBLES
@@ -335,7 +335,7 @@ class PromptBuilder:
                 f"Compétences disponibles (identifiants sans espace): {skills_text}\n"
                 "Utilisez exactement ces identifiants après le « + » (format: Caractéristique+Compétence:DD)."
             )
-            skills_elem.text = escape_xml_text(skills_content)
+            skills_elem.text = clean_xml_text(skills_content)
             has_content = True
         
         # TRAITS DISPONIBLES
@@ -343,7 +343,7 @@ class PromptBuilder:
             traits_elem = ET.SubElement(technical_elem, "available_traits")
             traits_text = ", ".join(input.traits_list)
             traits_content = f"Traits disponibles: {traits_text}\nUtilise ces traits dans traitRequirements des choix (format: [{{'trait': 'NomTrait', 'minValue': 5}}]).\nLes traits peuvent être positifs (ex: 'Courageux') ou négatifs (ex: 'Lâche')."
-            traits_elem.text = escape_xml_text(traits_content)
+            traits_elem.text = clean_xml_text(traits_content)
             has_content = True
         
         return technical_elem if has_content else None
@@ -380,7 +380,7 @@ class PromptBuilder:
         
         if flag_pairs:
             flags_text = "[FLAGS IN-GAME] " + ", ".join(flag_pairs)
-            flags_elem.text = escape_xml_text(flags_text)
+            flags_elem.text = clean_xml_text(flags_text)
             return flags_elem
         
         return None
@@ -466,7 +466,7 @@ class PromptBuilder:
                             body_text = self._cap_gdd_context_text(text_ser, inner_budget, input)
                         flat_ctx = ET.Element("context")
                         gdd_el = ET.SubElement(flat_ctx, "gdd_context")
-                        gdd_el.text = escape_xml_text(body_text)
+                        gdd_el.text = clean_xml_text(body_text)
                         if input.in_game_flags and len(input.in_game_flags) > 0:
                             flags_elem = self._build_in_game_flags_element(input.in_game_flags)
                             if flags_elem is not None:
@@ -517,7 +517,7 @@ class PromptBuilder:
             location_text = f"Lieu : {lieu}"
             if sous_lieu:
                 location_text += f"\nSous-Lieu : {sous_lieu}"
-            location_elem.text = escape_xml_text(location_text)
+            location_elem.text = clean_xml_text(location_text)
             
             # INJECTION DES FLAGS IN-GAME (si présents et pas de structured_context)
             if input.in_game_flags and len(input.in_game_flags) > 0:
@@ -624,5 +624,5 @@ class PromptBuilder:
             return None
         
         scene_elem = ET.Element("scene_instructions")
-        scene_elem.text = escape_xml_text(input.user_instructions)
+        scene_elem.text = clean_xml_text(input.user_instructions)
         return scene_elem

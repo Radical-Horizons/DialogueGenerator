@@ -1,6 +1,7 @@
 """Tests comportementaux du runner de migrations SQLite."""
 
 import os
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -22,6 +23,7 @@ EXPECTED_MIGRATION_VERSIONS = [
     ("011",),
     ("012",),
     ("013",),
+    ("014",),
 ]
 
 
@@ -106,3 +108,30 @@ def test_lifespan_creates_and_reuses_application_database(tmp_path: Path) -> Non
     finally:
         os.environ.clear()
         os.environ.update(original_environment)
+
+
+def test_token_version_is_zero_for_existing_accounts(tmp_path: Path) -> None:
+    """Un compte créé avant la migration 014 garde ses jetons : sa version vaut 0."""
+    from services.repositories.sqlite.connection import DatabaseConnection
+    from services.repositories.sqlite.migrations import runner as migrations_runner
+
+    current = Path(migrations_runner.__file__).parent
+    previous = tmp_path / "before_014"
+    previous.mkdir()
+    for path in current.glob("*.sql"):
+        if int(migrations_runner.MigrationRunner._version_from_path(path)) < 14:
+            shutil.copy(path, previous)
+
+    database = DatabaseConnection(tmp_path / "app.db")
+    try:
+        migrations_runner.MigrationRunner(database, previous).run_pending()
+        database.execute(
+            "INSERT INTO users(id, username, role, is_active, created_at, updated_at) "
+            "VALUES ('u1', 'ancien', 'writer', 1, 'x', 'x')"
+        )
+        applied = migrations_runner.MigrationRunner(database).run_pending()
+
+        assert applied == ["014"]
+        assert database.execute_scalar("SELECT token_version FROM users WHERE id = 'u1'") == 0
+    finally:
+        database.close()

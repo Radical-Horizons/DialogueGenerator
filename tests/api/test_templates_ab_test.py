@@ -17,6 +17,7 @@ from api.dependencies import (
     get_template_ab_testing_service,
     get_template_service,
 )
+from api.exceptions import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
 from api.schemas.dialogue_quality import (
@@ -115,20 +116,17 @@ def _tree_result() -> TreeExpansionResult:
 @pytest.fixture
 def mock_context_builder() -> Mock:
     """ContextBuilder mocké avec IDs génériques."""
-    from services.element_repository import ElementRepository
     from services.gdd_loader import GDDData
+    from services.gdd_name_resolver import GddNameResolver
 
     gdd_data = GDDData(
         characters=[{"Nom": "char-alpha", "id": "char-001"}],
         locations=[{"Nom": "loc-alpha", "id": "loc-001"}],
     )
-    repo = ElementRepository(gdd_data)
     builder = Mock()
-    builder._gdd_data = gdd_data
-    builder._element_repository = repo
+    builder.name_resolver.return_value = GddNameResolver(gdd_data)
     builder.get_characters_names.return_value = ["char-alpha"]
     builder.get_locations_names.return_value = ["loc-alpha"]
-    builder.load_gdd_files = Mock()
     return builder
 
 
@@ -350,6 +348,34 @@ def test_ab_test_without_owner_key_is_admin_only(ab_client: TestClient) -> None:
         assert seen.status_code == 200
     finally:
         app.dependency_overrides[get_current_user] = lambda: _user("writer-a")
+
+
+def test_ab_test_failure_hides_the_exception_text_in_production(
+    ab_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ni le job, ni le document du test relu après un redémarrage ne rendent le texte interne."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    ab_service = app.dependency_overrides[get_template_ab_testing_service]()
+    monkeypatch.setattr(
+        ab_service, "_compute_totals", Mock(side_effect=PermissionError("[Errno 13] '/srv/app/data/ab_tests'"))
+    )
+    created = ab_client.post(
+        "/api/v1/templates/ab-test",
+        json={
+            "templateAId": _create_custom(ab_client, name="Alpha"),
+            "templateBId": _create_custom(ab_client, name="Beta"),
+            "generationsPerTemplate": 1,
+            "maxDepth": 1,
+        },
+    )
+    url = f"/api/v1/templates/ab-test/{created.json()['testId']}"
+
+    during = ab_client.get(url).json()
+    app.dependency_overrides[get_template_ab_test_job_manager] = lambda: TemplateABTestJobManager()
+    after_restart = ab_client.get(url).json()
+
+    assert (during["status"], during["error"]) == ("failed", INTERNAL_ERROR_MESSAGE)
+    assert (after_restart["status"], after_restart["error"]) == ("failed", INTERNAL_ERROR_MESSAGE)
 
 
 def test_ab_test_partial_generation_error(ab_client: TestClient) -> None:

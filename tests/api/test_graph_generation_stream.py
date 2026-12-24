@@ -27,11 +27,13 @@ from api.dependencies import (
     get_llm_usage_service,
     get_token_estimation_service,
 )
+from api.exceptions import AllLLMProvidersUnavailableError
 from api.main import app
 from api.routers.auth import get_current_user
 from api.routers.graph_generation_stream import stream_graph_generation
 from api.routers.streaming import SSEStreamAuth, authenticate_sse_stream
 from api.services.generation_job_manager import get_graph_job_manager
+from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
@@ -66,12 +68,14 @@ class StreamingNodeClient:
         pause: float = 0.0,
         with_trace: bool = True,
         fail_at: Optional[int] = None,
+        failure: Optional[Exception] = None,
     ) -> None:
         self.usage = usage
         self.request_id = request_id
         self.pause = pause
         self.with_trace = with_trace
         self.fail_at = fail_at
+        self.failure = failure or LLMProviderError(500, provider_detail="req_123")
         self.reasoning_summary: Optional[str] = None
         self.calls = 0
         self.last_call_cost = 0.0
@@ -108,8 +112,7 @@ class StreamingNodeClient:
         for index, start in enumerate(range(0, len(payload), 10)):
             await asyncio.sleep(self.pause)
             if self.fail_at is not None and index == self.fail_at:
-                yield StreamChunk(event_type="response.failed", data={"error": "délai dépassé"})
-                return
+                raise self.failure
             yield StreamChunk(
                 event_type="response.function_call_arguments.delta",
                 data={"delta": payload[start : start + 10]},
@@ -358,19 +361,75 @@ async def test_cancel_keeps_draft_and_records_engaged_cost(
 async def test_error_mid_stream_returns_reason_draft_and_cost(
     api: Dict[str, Any], usage: LLMUsageService
 ) -> None:
-    """Refus du fournisseur en cours : `error` avec raison, brouillon et coût engagé ; usage inscrit."""
+    """Panne du fournisseur en cours : `error` avec raison, brouillon et coût engagé ; usage inscrit."""
     api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id, fail_at=9)
     job_id = await _start(api["http"], _continuation_body())
     events = await _drain(job_id)
 
     error = events[-1]
     assert error["type"] == "error"
-    assert "délai dépassé" in error["message"]
+    assert error["message"] == str(LLMProviderError(500))
+    assert "req_123" not in json.dumps(events)
     assert error["code"] == "api_error"
     assert error["draft"]["line"]
     assert error["cost_engaged_usd"] > 0
     assert error["received_tokens"] > 0
     assert [record.success for record in usage.repository.get_all()] == [False]
+
+
+def _exhausted(cause: LLMProviderError) -> AllLLMProvidersUnavailableError:
+    """Chaîne de repli épuisée, comme la lève ``FallbackLLMClient``."""
+    exhausted = AllLLMProvidersUnavailableError(message="gpt-6.2-sol: statut 429: req_123")
+    exhausted.__cause__ = cause
+    return exhausted
+
+
+@pytest.mark.parametrize(
+    ("failure", "code", "billed"),
+    [
+        (LLMProviderError(400, refused=True), "api_error", False),
+        (LLMProviderError(None, timed_out=True), "timeout", True),
+        (_exhausted(LLMProviderError(429, refused=True)), "api_error", False),
+        (_exhausted(LLMProviderError(None, timed_out=True)), "timeout", True),
+    ],
+    ids=["refus", "délai", "chaîne saturée", "chaîne hors délai"],
+)
+async def test_provider_failure_code_and_usage(
+    api: Dict[str, Any], usage: LLMUsageService, failure: Exception, code: str, billed: bool
+) -> None:
+    """Sans rien reçu : code connu du front ; un refus ne coûte rien, un délai dépassé compte."""
+    api["state"]["make"] = lambda request_id: StreamingNodeClient(
+        usage, request_id, with_trace=False, fail_at=0, failure=failure
+    )
+    events = await _drain(await _start(api["http"], _continuation_body()))
+
+    error = events[-1]
+    assert (error["type"], error["code"]) == ("error", code)
+    assert "req_123" not in json.dumps(events)
+    assert (error["cost_engaged_usd"] > 0) is billed
+    assert [record.success for record in usage.repository.get_all()] == ([False] if billed else [])
+
+
+async def test_cut_reply_announces_its_real_cost(api: Dict[str, Any], usage: LLMUsageService) -> None:
+    """Réponse coupée, inscrite par le client : l'erreur annonce le coût inscrit, pas l'estimation."""
+
+    class CutReplyClient(StreamingNodeClient):
+        async def generate_variants_streaming(self, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
+            """Inscrit un prompt presque entier relu du cache, puis échoue."""
+            self.usage.track_usage(
+                request_id=self.request_id, model_name=MODEL, prompt_tokens=900, completion_tokens=1,
+                total_tokens=901, duration_ms=5, success=False, endpoint="graph/generate-node",
+                cached_tokens=890,
+            )
+            raise LLMProviderError(None, recorded=True)
+            yield  # pragma: no cover
+
+    api["state"]["make"] = lambda request_id: CutReplyClient(usage, request_id)
+    error = (await _drain(await _start(api["http"], _continuation_body())))[-1]
+
+    [record] = usage.repository.get_all()
+    assert error["type"] == "error"
+    assert error["cost_engaged_usd"] == pytest.approx(record.estimated_cost)
 
 
 async def test_model_without_trace_sends_no_trace_event(

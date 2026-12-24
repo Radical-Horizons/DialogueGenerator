@@ -127,8 +127,8 @@ class LogService:
             timestamp_str = log.get("timestamp", "")
             if timestamp_str:
                 try:
-                    # Extraire la date du timestamp ISO
-                    log_date = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00")).date()
+                    # Les fichiers d'avant le 2026-12-24 portent « +00:00Z », que fromisoformat refuse.
+                    log_date = datetime.fromisoformat(timestamp_str.replace("+00:00Z", "Z")).date()
                     date_str = log_date.isoformat()
                     daily_counts[date_str] = daily_counts.get(date_str, 0) + 1
                 except (ValueError, AttributeError):
@@ -195,43 +195,6 @@ class LogService:
                 continue
         
         return files_info
-    
-    def cleanup_old_files(self, retention_days: int = 30) -> int:
-        """Supprime les fichiers de logs plus anciens que retention_days.
-        
-        Args:
-            retention_days: Nombre de jours de rétention.
-            
-        Returns:
-            Nombre de fichiers supprimés.
-        """
-        if not self.log_dir.exists():
-            return 0
-        
-        deleted_count = 0
-        cutoff_date = date.today() - timedelta(days=retention_days)
-        
-        try:
-            for file_path in self.log_dir.glob("logs_*.json"):
-                try:
-                    # Extraire la date du nom de fichier
-                    filename = file_path.stem
-                    date_part = filename.split('_')[1]
-                    if '_' in date_part:
-                        date_part = date_part.split('_')[0]
-                    file_date = datetime.strptime(date_part, "%Y-%m-%d").date()
-                    
-                    if file_date < cutoff_date:
-                        file_path.unlink()
-                        deleted_count += 1
-                        logger.info(f"Fichier de log supprimé: {file_path.name}")
-                except (ValueError, IndexError):
-                    # Nom de fichier invalide, ignorer
-                    continue
-        except Exception as e:
-            logger.error(f"Erreur lors du nettoyage des logs: {e}")
-        
-        return deleted_count
     
     def _get_file_path(self, target_date: date) -> Path:
         """Génère le chemin du fichier pour une date donnée.
