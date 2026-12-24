@@ -231,56 +231,12 @@ log_info "Step 9: Configuring Nginx..."
 
 SERVER_IP=$(hostname -I | awk '{print $1}')
 
-sudo tee /etc/nginx/sites-available/${NGINX_SITE_NAME} > /dev/null << EOF
-server {
-    listen 80;
-    server_name ${SERVER_IP};
-
-    # Max upload size
-    client_max_body_size 10M;
-    
-    # Timeout for long requests (dialogue generation)
-    proxy_read_timeout 300s;
-    proxy_connect_timeout 60s;
-    proxy_send_timeout 300s;
-
-    # Frontend static files
-    location / {
-        root ${PROJECT_DIR}/frontend/dist;
-        try_files \$uri \$uri/ /index.html;
-        
-        # Cache headers for static assets
-        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)\$ {
-            expires 1y;
-            add_header Cache-Control "public, immutable";
-        }
-    }
-
-    # API backend
-    location /api {
-        proxy_pass http://127.0.0.1:${API_PORT};
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        
-        # WebSocket support
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
-
-    # Health check
-    location /health {
-        proxy_pass http://127.0.0.1:${API_PORT}/health;
-        access_log off;
-    }
-
-    # Logs
-    access_log /var/log/nginx/${NGINX_SITE_NAME}-access.log;
-    error_log /var/log/nginx/${NGINX_SITE_NAME}-error.log;
-}
-EOF
+sudo cp "${PROJECT_DIR}/docs/deployment/nginx-headers.conf.example" /etc/nginx/snippets/dialogue-generator-headers.conf
+sed -e "s|votre-domaine.com www.votre-domaine.com|${SERVER_IP}|" \
+    -e "s|/chemin/vers/DialogueGenerator|${PROJECT_DIR}|" \
+    -e "s|localhost:4242|127.0.0.1:${API_PORT}|" \
+    "${PROJECT_DIR}/docs/deployment/nginx.conf.example" |
+    sudo tee /etc/nginx/sites-available/${NGINX_SITE_NAME} > /dev/null
 
 # Enable site
 sudo ln -sf /etc/nginx/sites-available/${NGINX_SITE_NAME} /etc/nginx/sites-enabled/

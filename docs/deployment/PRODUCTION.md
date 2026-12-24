@@ -334,7 +334,7 @@ nano /opt/DialogueGeneratorV2/.env
 cat /opt/DialogueGeneratorV2/.env | grep -v "^#"
 
 # Vérifier la configuration Nginx
-cat /etc/nginx/sites-available/dialogue-generator
+cat /etc/nginx/sites-enabled/dialogue-generator
 
 # Vérifier la configuration Gunicorn
 cat /opt/DialogueGeneratorV2/gunicorn.conf.py
@@ -387,7 +387,7 @@ Le service est configuré dans `/etc/systemd/system/dialogue-generator.service`
 
 ### Configuration Nginx
 
-La configuration est dans `/etc/nginx/sites-available/dialogue-generator`
+La configuration servie est `/etc/nginx/sites-enabled/dialogue-generator` (un fichier, pas un lien : modifier la copie de `sites-available` reste sans effet). Modèle : `docs/deployment/nginx.conf.example` ; en-têtes de sécurité : `docs/deployment/nginx-headers.conf.example`, installé dans `/etc/nginx/snippets/dialogue-generator-headers.conf`.
 
 ## 🚀 Déploiement Initial
 

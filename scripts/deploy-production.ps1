@@ -246,42 +246,10 @@ if ($SkipNginx) {
     Write-Warning "Config nginx non verifiee (-SkipNginx)"
 } else {
     Write-Step "Config nginx (flux SSE)"
-    Invoke-Remote -FailureMessage "Mise a jour de nginx impossible (-SkipNginx pour passer outre). Le code du serveur n'a pas change." -Script @'
-CONF=/etc/nginx/sites-available/dialogue-generator
-if grep -Fq 'proxy_buffering off' "$CONF"; then
-    echo "Config nginx deja a jour"
-    exit 0
-fi
-grep -q 'location /api' "$CONF" || echec "section location /api introuvable dans $CONF"
-COPIE="$CONF.backup.$(date +%Y%m%d-%H%M%S)"
-sudo cp "$CONF" "$COPIE"
-NOUVELLE="$(mktemp)"
-awk '
-/Connection "upgrade";/ {
-    print
-    print ""
-    print "        # Server-Sent Events (SSE) support"
-    print "        proxy_buffering off;"
-    print "        proxy_cache off;"
-    print "        proxy_read_timeout 300s;"
-    print "        proxy_connect_timeout 60s;"
-    print "        proxy_send_timeout 300s;"
-    print ""
-    print "        # Headers pour SSE"
-    print "        add_header Cache-Control \"no-cache\";"
-    print "        add_header X-Accel-Buffering \"no\";"
-    next
-}
-{ print }
-' "$CONF" > "$NOUVELLE"
-sudo cp "$NOUVELLE" "$CONF"
-rm -f "$NOUVELLE"
-if ! sudo nginx -t; then
-    sudo cp "$COPIE" "$CONF"
-    echec "config nginx invalide, copie $COPIE remise en place"
-fi
-sudo systemctl reload nginx
-echo "Config nginx mise a jour (copie de l'ancienne : $COPIE)"
+    Invoke-Remote -FailureMessage "Config nginx a corriger (-SkipNginx pour passer outre). Le code du serveur n'a pas change." -Script @'
+CONF="$(readlink -f /etc/nginx/sites-enabled/dialogue-generator)"
+grep -Fq 'proxy_buffering off' "$CONF" || echec "$CONF garde les flux SSE en tampon : reprendre la section /api de docs/deployment/nginx.conf.example"
+echo "Config nginx : flux SSE sans tampon"
 '@
 }
 

@@ -31,4 +31,4 @@ paths:
 
 - **Config prod app** : `ENVIRONMENT=production`, `DISABLE_AUTH=false` si auth requise, `JWT_SECRET_KEY`, `OPENAI_API_KEY` si besoin ; CORS : `PUBLIC_ORIGIN` (ou `CORS_ORIGINS`). Écarts `context_config` vs GDD : avertissements au démarrage — voir `PRODUCTION.md`, `npm run diagnose:prod-context`.
 
-- **Nginx** : exemple `docs/deployment/nginx.conf.example` ; SSE `/api` : `proxy_buffering off` (le script de déploiement l'ajoute s'il manque).
+- **Nginx** : exemple `docs/deployment/nginx.conf.example` ; SSE `/api` : `proxy_buffering off` (le déploiement s'arrête s'il manque). Fichier servi : `sites-enabled/dialogue-generator`, distinct de celui de `sites-available`. Un `add_header` dans une `location` annule ceux du dessus : les en-têtes de sécurité s'incluent dans chaque `location` de l'app.
