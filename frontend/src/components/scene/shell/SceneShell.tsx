@@ -54,6 +54,7 @@ import { SceneHome } from './SceneHome'
 import { SceneLoading } from './SceneLoading'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
 import { UnplacedTexts } from '../slot/UnplacedTexts'
+import { SceneFicheStatusChecker } from './SceneFicheStatusChecker'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
 import { ScriptView } from '../script/ScriptView'
@@ -868,6 +869,7 @@ export function SceneShell() {
           )}
         </main>
       </div>
+      {sceneOpen && !layout.compact && <SceneFicheStatusChecker />}
       {sceneOpen && sceneId && <SceneResumeRecorder key={sceneId} sceneId={sceneId} view={view} />}
       <SceneStatusBar
         hasScene={canOpenScene && storeHoldsScene}

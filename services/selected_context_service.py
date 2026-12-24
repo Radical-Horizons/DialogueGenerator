@@ -164,15 +164,11 @@ def _settle_excerpt(
     element.sections_chosen = filters is not None and not imposed
     if element.mode != "excerpt":
         return []
-    if entry_type in SYSTEM_TYPES:
-        try:
-            page = _gdd_provider(context_builder, system_pages).resolve(element.id)
-        except ToolInputError:
-            # Page retirée du GDD pendant la recherche : le rendu l'omettra.
-            return []
-        usual: Optional[List[str]] = _usual_page_fields(page)
-    else:
-        usual = usual_excerpt_fields(entry_type, key, element, context_builder)
+    try:
+        usual = usual_excerpt_fields(entry_type, key, element, context_builder, system_pages)
+    except ToolInputError:
+        # Page retirée du GDD pendant la recherche : le rendu l'omettra.
+        return []
     if filters is not None and not imposed:
         return [path for path in filters.include if usual is not None and path not in usual]
     if not usual:
@@ -216,9 +212,19 @@ def _section_title(entry: GddEntry, path: str) -> str:
 
 
 def usual_excerpt_fields(
-    entry_type: str, key: str, element: SelectedElement, context_builder: ContextBuilder
+    entry_type: str,
+    key: str,
+    element: SelectedElement,
+    context_builder: ContextBuilder,
+    system_pages: GddSystemPagesReader,
 ) -> Optional[List[str]]:
-    """Champs de l'extrait habituel d'une fiche narrative ; ``None`` si cet extrait est la fiche entière."""
+    """Champs de l'extrait habituel d'une fiche ou d'une page ; ``None`` si cet extrait est la fiche entière.
+
+    Raises:
+        ToolInputError: Page système absente du GDD.
+    """
+    if entry_type in SYSTEM_TYPES:
+        return _usual_page_fields(_gdd_provider(context_builder, system_pages).resolve(element.id))
     resolver = context_builder._element_resolver
     fields = context_builder._context_field_manager
     construction = context_builder._context_construction_service
@@ -229,6 +235,49 @@ def usual_excerpt_fields(
         return []
     return fields.resolve_fields_for_element(
         resolver.get_element_type(entry_type), record, "excerpt", relation_index=construction._relation_index
+    )
+
+
+def has_lost_sections(
+    entry_type: str,
+    key: str,
+    element: SelectedElement,
+    context_builder: ContextBuilder,
+    system_pages: GddSystemPagesReader,
+) -> bool:
+    """Vrai si aucune des sections choisies d'une fiche n'a plus de texte ; faux si elle a quitté le GDD.
+
+    Args:
+        entry_type: Type de la fiche, page système comprise.
+        key: Clé de la fiche dans la sélection.
+        element: Fiche choisie.
+        context_builder: Constructeur de contexte, GDD chargé.
+        system_pages: Lecteur des pages système.
+    """
+    filters = element.section_filters
+    if filters is None or entry_type == FLAGS:
+        # Un flag part toujours entier.
+        return False
+    fields = context_builder._context_field_manager
+    construction = context_builder._context_construction_service
+    if fields is None or construction is None:
+        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+    if entry_type not in SYSTEM_TYPES:
+        record = context_builder.element_resolver.resolve_element_data(entry_type, element.id)
+        record = record or context_builder.element_resolver.resolve_element_data(entry_type, key)
+        return record is not None and fields.has_lost_sections(record, filters, construction._relation_index)
+    provider = _gdd_provider(context_builder, system_pages)
+    try:
+        entry = provider.resolve(element.id)
+    except ToolInputError:
+        return False
+    asked = [path for path in filters.include if path != "Nom"]
+    relation_index = construction._relation_index or {}
+    return bool(asked) and not any(
+        path in entry.fields
+        and not _is_admin_value_path(path)
+        and _field_text(provider, entry, path, relation_index)
+        for path in asked
     )
 
 

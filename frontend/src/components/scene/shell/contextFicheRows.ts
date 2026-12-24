@@ -15,6 +15,7 @@ import {
 import {
   findSearchElement,
   isImposed,
+  pageKey,
   sceneGddSearch,
   searchModeLabel,
   type SearchModeLabel,
@@ -46,6 +47,8 @@ export interface FicheRow {
   element: SelectedElement | null
   /** Région du lieu : l'extrait habituel part aussi, le modèle n'a pu qu'y ajouter. */
   onExcerpt: boolean
+  /** Aucune section choisie n'existe plus : l'extrait habituel part à leur place. */
+  sectionsGone: boolean
   /** Fiche choisie que l'auteur peut garder ou écarter ; son id. */
   choiceId: string | null
   kept: boolean
@@ -95,9 +98,14 @@ function searchedMode(part: SearchModeLabel, full: boolean, id: string | null): 
  *
  * Une fiche choisie, une fiche imposée au lancement et la région du lieu suivent la recherche. Une
  * fiche que l'auteur a liée depuis garde sa propre règle. Sans recherche, seules les fiches gardées,
- * région du lieu comprise, ont un mode de plus.
+ * région du lieu comprise, ont un mode de plus. `gone` : ids (`pageKey`) sans plus aucune section choisie.
  */
-export function ficheRow(item: PromptPreviewItem, sheet: SceneSheet, selections: ContextSelection): FicheRow | null {
+export function ficheRow(
+  item: PromptPreviewItem,
+  sheet: SceneSheet,
+  selections: ContextSelection,
+  gone: ReadonlySet<string> = new Set(),
+): FicheRow | null {
   const found = findSearchElement(joinedFiches(sheet), item.category, item.name, item.fiche_id)
   if (item.chosen && !found) return null
   const searched = sceneGddSearch(sheet) !== null
@@ -107,8 +115,10 @@ export function ficheRow(item: PromptPreviewItem, sheet: SceneSheet, selections:
         (linked) => linked.category === item.category && speakerKey(linked.name) === speakerKey(item.name),
       )
   const isRegion = isPlaceRegion(item, sheet)
-  const onExcerpt = Boolean(found && isRegion && !item.chosen && !isImposed(found))
-  const element = found && (item.chosen || isImposed(found) || isRegion) ? found : null
+  const shown = found && (item.chosen || isImposed(found) || isRegion) ? found : null
+  const lostSections = Boolean(shown?.sections_chosen && !isImposed(shown) && gone.has(pageKey(shown.id)))
+  const element = shown && lostSections ? { ...shown, sections: [], sections_chosen: false, mode: 'excerpt' as const } : shown
+  const onExcerpt = Boolean(found && isRegion && !item.chosen && !isImposed(found)) || lostSections
   const id = item.fiche_id ?? element?.id ?? entry?.entryId ?? null
   const row: FicheRow = {
     lock: item.chosen ? undefined : lockOf(item, sheet, entry !== undefined),
@@ -117,6 +127,7 @@ export function ficheRow(item: PromptPreviewItem, sheet: SceneSheet, selections:
     reason: null,
     element,
     onExcerpt,
+    sectionsGone: false,
     choiceId: item.chosen ? id : null,
     kept: Boolean(item.chosen && findSearchElement(sceneKeptFiches(sheet), item.category, item.name, item.fiche_id)),
   }
@@ -133,7 +144,11 @@ export function ficheRow(item: PromptPreviewItem, sheet: SceneSheet, selections:
         ? 'COMPLET'
         : searchModeLabel(element)
     row.mode = searchedMode(part, full, id)
-    if (row.mode.label === 'COMPLET') row.element = { ...element, sections: [] }
+    row.sectionsGone = lostSections && !full
+    if (row.mode.label === 'COMPLET') {
+      row.element = { ...element, sections: [] }
+      row.onExcerpt = false
+    }
     if (item.chosen) row.reason = joinedReason(sheet, item.category ?? '', element)
     else if (added.length > 0 && !full) row.reason = `+ ${added.join(', ')}`
   } else if (entry && row.removable) {

@@ -888,3 +888,7 @@
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-chercher-les-fiches-utiles-a-la-scene-plan.md`
   summary: "(préexistant, laissé tel quel par décision de 15.4) Sans recherche de fiches, les répliques enfants d'une expansion (`expand-tree`) sont écrites sans aucune fiche du GDD, et sans le BUDGET de la scène."
   evidence: "Prompts relevés sans modèle sur 4 vraies scènes (forgeron, Voknir, Korga, Zaehria) : aucun bloc `<context>` dans les enfants, 2 727 à 2 731 tokens contre 13 482 à 53 641 pour l'ouverture. Cause : `services/dialogue_tree_expansion_service.py` passe `to_service_dict()`, que la fabrique revalide en `ContextSelection`, d'où des listes vides ; `max_context_tokens` n'est pas transmis. Corrigé seulement quand la scène porte une recherche."
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-savoir-quand-refaire-la-recherche-plan.md`
+  summary: "L'alerte « GDD modifié » d'une réplique déjà écrite ne regarde pas les fiches choisies par la recherche ni les fiches gardées : l'une d'elles modifiée après la génération ne déclenche rien."
+  evidence: "`POST /context/gdd-content-fingerprint` ne lit que les listes de `context_selections` ; `gdd_search` en est retiré avant l'enregistrement dans le nœud (`withoutGddSearch`). Exclu de 15.6 ; inventorié dans `tests/api/test_scene_search_inventory.py`."

@@ -267,6 +267,17 @@ Coût au plus d'une recherche, en euros : `{ "max_cost_eur": 0.039 }`. Aucun app
 ### POST `/context/select-context/{search_id}/cancel`
 Arrête la recherche de l'appelant qui porte ce nom : plus aucun tour ne part, l'appel en vol se termine et son coût est compté. `204`, même si la recherche est finie, inconnue, ou pas encore commencée (elle s'arrête alors avant son premier tour). `403` invité. Registre en mémoire (un seul worker).
 
+### POST `/context/select-context/status`
+Dit quelles fiches choisies ou gardées ont changé dans le GDD chargé. Aucun appel au modèle ; ouvert au lecteur et à l'invité. Même lecture que la génération : une fiche dite absente est une fiche qu'elle omet.
+
+**Request Body:** la sélection `gdd_search` telle qu'elle part avec une génération (ci-dessous).
+
+**Response:** `ChosenFichesStatusResponse`, type de fiche → ids :
+- `missing` : fiches absentes du GDD, retrouvées par id (une fiche renommée n'est pas une perte) ;
+- `sections_gone` : fiches dont aucune section choisie n'existe plus ; l'extrait habituel part à leur place, sauf en `full_ids`.
+
+Une fiche imposée (`hint_explicit`) n'y figure jamais. Les deux listes sont vides si le GDD chargé n'a aucune fiche narrative ; un seul type vide, lui, a perdu ses fiches. `500` si le GDD n'est pas chargé.
+
 ### Recherche jointe à une génération : `context_selections.gdd_search`
 Toute route qui reçoit `context_selections` pour construire un prompt accepte la clé facultative `gdd_search` :
 - `selected_elements` : fiches de la recherche et fiches gardées par l'auteur, au format de la réponse de `select-context` (`sections`, `sections_chosen` et `search_trace` inutiles) ;
@@ -276,6 +287,7 @@ Toute route qui reçoit `context_selections` pour construire un prompt accepte l
 Le serveur la fusionne avec les fiches de la scène en un seul endroit, `services/scene_search_context.py` :
 - fiche imposée au lancement (`justification.reason = hint_explicit`) et toujours dans la scène : extrait habituel et sections ajoutées par le modèle ; retirée de la scène : elle ne part plus ;
 - fiche choisie par le modèle : envoyée avec ses sections ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
+- fiche choisie dont toutes les sections ont disparu du GDD : extrait habituel, pages système comprises ; fiche absente du GDD : omise, sans erreur ;
 - fiche de `full_ids` : entière, sans filtre ; sous une recherche, cela vaut aussi pour les PNJ, le PJ, le lieu, sa région et les fiches liées ;
 - fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort et « dialogue précédent » compris ; `full_ids` ne vaut alors que pour elles ;
 - flags et règles du jeu : après les fiches ; sous une recherche, ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.

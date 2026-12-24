@@ -20,7 +20,7 @@ export function ChosenFicheReason({
 }: {
   element: SelectedElement
   label: string
-  /** Les sections choisies s'ajoutent à l'extrait habituel, que la recherche ne liste pas. */
+  /** L'extrait habituel part, avec les sections choisies s'il en reste ; la recherche ne le liste pas. */
   onExcerpt?: boolean
   /** Gestes de l'auteur sur la fiche, au bout de la ligne. */
   children?: ReactNode
@@ -74,7 +74,7 @@ export function ChosenFicheReason({
           )}
           <span style={{ ...monoCaps(10, '0.08em'), marginTop: proof ? 4 : 0 }}>SECTIONS ENVOYÉES</span>
           <span style={{ fontSize: '12.5px', lineHeight: 1.45, color: redesignText.body }}>
-            {element.sections.length === 0 ? 'Toute la fiche' : usual.join(', ')}
+            {element.sections.length === 0 && !onExcerpt ? 'Toute la fiche' : usual.join(', ')}
             {usual.length > 0 && added.length > 0 && ', '}
             {added.length > 0 && <span style={{ color: redesignAccent.text }}>{added.join(', ')}</span>}
           </span>

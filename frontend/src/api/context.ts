@@ -35,7 +35,12 @@ import type {
   RulesListResponse,
   DialogueTypeRulesResponse,
 } from '../types/api'
-import type { SelectContextRequest, SelectContextResponse } from '../types/sceneSearch'
+import type {
+  ChosenFichesStatusResponse,
+  GddSearchSelection,
+  SelectContextRequest,
+  SelectContextResponse,
+} from '../types/sceneSearch'
 
 export interface ListContextParams {
   page?: number
@@ -309,6 +314,15 @@ export async function selectContext(request: SelectContextRequest): Promise<Sele
   const response = await apiClient.post<SelectContextResponse>('/api/v1/context/select-context', request, {
     timeout: API_TIMEOUTS.CONTEXT_SEARCH,
   })
+  return response.data
+}
+
+/** Fiches choisies que le GDD n'a plus, ou dont les sections ont disparu ; aucun appel au modèle. */
+export async function chosenFichesStatus(selection: GddSearchSelection): Promise<ChosenFichesStatusResponse> {
+  const response = await apiClient.post<ChosenFichesStatusResponse>(
+    '/api/v1/context/select-context/status',
+    selection,
+  )
   return response.data
 }
 

@@ -5,36 +5,12 @@
  */
 import { test, expect, type APIRequestContext, type Page, type Route } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
-import { E2E_MS } from './timeouts'
+import { openDrawer, sceneDoc, sectionedSpecies, type SectionedSpecies, type Species } from './helpers/gddSearch'
+import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const CAPTURES_DIR = process.env.E2E_CAPTURES_DIR
 const PROOF = 'Le passage cité par la recherche e2e'
-
-const sceneDoc = (title: string) => ({
-  schemaVersion: '1.2.0',
-  title,
-  scene: {
-    npcs: [{ name: 'Forgeron e2e', entryId: null }],
-    pc: { name: 'Uresaïr', entryId: null },
-    place: null,
-    brief: 'Une rencontre au bord de la route.',
-    linkedEntries: [],
-  },
-  nodes: [
-    {
-      id: 'START',
-      speaker: 'Forgeron e2e',
-      line: 'Bonjour, voyageuse.',
-      choices: [{ text: 'Bonjour.', targetNode: 'END' }],
-    },
-  ],
-})
-
-interface Species {
-  name: string
-  id: string
-}
 
 /** Première espèce du GDD qui a une page Notion. */
 async function anySpecies(request: APIRequestContext): Promise<Species> {
@@ -43,34 +19,6 @@ async function anySpecies(request: APIRequestContext): Promise<Species> {
   const found = species.find((entry) => typeof entry.data?.notion_page_id === 'string')
   if (!found) throw new Error('Aucune espèce au GDD du serveur e2e')
   return { name: found.name, id: found.data?.notion_page_id as string }
-}
-
-interface SectionedSpecies extends Species {
-  /** Section envoyée par la recherche, et une autre, que seule la fiche entière porte. */
-  sent: { key: string; text: string }
-  other: { key: string; text: string }
-}
-
-/** Les plus courtes espèces dont au moins deux sections portent un passage qu'aucune autre n'a. */
-async function sectionedSpecies(request: APIRequestContext, wanted: number): Promise<SectionedSpecies[]> {
-  const res = await request.get(`${API_BASE}/api/v1/context/species`)
-  const { species } = (await res.json()) as { species: Array<{ name: string; data?: Record<string, unknown> }> }
-  const texts = species.map(({ data }) => JSON.stringify(data?.sections ?? {}))
-  const found = species.flatMap(({ name, data }, index) => {
-    const id = data?.notion_page_id
-    if (typeof id !== 'string') return []
-    const probes = Object.entries((data?.sections ?? {}) as Record<string, unknown>).flatMap(([key, value]) => {
-      const passages = String(value).match(/\p{L}[\p{L} ,']{24,}/gu) ?? []
-      const text = passages.map((passage) => passage.trim()).find((passage) => {
-        const holders = texts.filter((other) => other.includes(passage))
-        return holders.length === 1 && holders[0].split(passage).length === 2
-      })
-      return text ? [{ key, text }] : []
-    })
-    return probes.length >= 2 ? [{ name, id, sent: probes[0], other: probes[1], size: texts[index].length }] : []
-  })
-  if (found.length < wanted) throw new Error(`${found.length} espèces à sections au GDD du serveur e2e, ${wanted} voulues`)
-  return found.sort((a, b) => a.size - b.size).slice(0, wanted)
 }
 
 const sectionsAnswer = (species: SectionedSpecies[]) => ({
@@ -118,15 +66,6 @@ async function navigate(page: Page, href: string) {
   }, href)
 }
 
-async function openDrawer(page: Page) {
-  const context = page.getByTestId('scene-context-count')
-  await expect(context).toBeVisible({ timeout: E2E_MS.graphLoad })
-  await context.click()
-  const drawer = page.getByRole('dialog', { name: 'Contexte de génération' })
-  await expect(drawer).toBeVisible()
-  return drawer
-}
-
 test.describe('Recherche de fiches (story 15.4)', () => {
   let id = ''
   let otherId = ''
@@ -151,6 +90,7 @@ test.describe('Recherche de fiches (story 15.4)', () => {
   }
 
   test('chercher, lire la raison, voir le prompt, recharger, effacer', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
     const species = await anySpecies(request)
     await page.route('**/api/v1/context/select-context', (route) => route.fulfill({ json: answer(species) }))
     await page.goto(`/scene?scene=${encodeURIComponent(id)}`)

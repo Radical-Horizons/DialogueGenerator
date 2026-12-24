@@ -15,23 +15,28 @@
  * Accueil, sans scène (story 20.26 lot B, board `Bibliotheque`) : « TOUTES LES SCÈNES AFFICHÉES »
  * ou « n SUR N AFFICHÉES » à droite.
  * Mode Focus (story 20.16, board `Main`) : ENREGISTRÉ · FOCUS · ÉCHAP POUR SORTIR ··· MOTS · ? RACCOURCIS.
+ * Recherche dans le GDD à refaire (story 15.6, board `Contexte`) : « ▲ À REFAIRE » dans CONTEXTE.
  * Ambiance (story 20.20, board `Ambiance`) : « AMBIANCE PLEINE · BRAISE » avant l'espace, la teinte
  * seulement dans une scène teintée ; ni au téléphone, ni en mode Focus, ni en Ambiance Aucune.
  */
 import { useCallback, useEffect, useMemo, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useSceneSearchStore } from '../../../store/sceneSearchStore'
+import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { usePlayGame } from '../../../store/playStore'
 import { countPlayedChoices, playCountLabel } from '../../../utils/playthroughReplay'
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
+import { staleSearchTitle } from '../../../utils/sceneSearchFreshness'
 import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCount'
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
+import { useSearchStaleReasons } from '../../../hooks/useSceneFicheStatus'
 import { selectContentNodes } from '../../../hooks/useSceneSheet'
 import { GraphSaveStatusIndicator } from '../../graph/GraphToolbarStatusRow'
 import { SceneHealthPopover } from './SceneHealthPopover'
 import { SceneModelPopover } from './SceneModelPopover'
 import { SceneShortcutsPopover } from './SceneShortcutsPopover'
-import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle } from './statusBarStyles'
+import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle, statusColors } from './statusBarStyles'
 import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import { redesignSurface } from '../../../theme/redesignTokens'
@@ -101,6 +106,11 @@ export function SceneStatusBar({
   const ambianceStatus = ambianceStatusLabel(ambiance.level, shown ? ambiance.tint : null)
 
   const { ficheCount, tokensPerReply } = useSceneReplyEstimate({ enabled: writer && !compact })
+
+  const staleReasons = useSearchStaleReasons()
+  const dialogueId = useGraphStore((s) => openDialogueId(s))
+  // La recherche en cours est celle qui la refait.
+  const searching = useSceneSearchStore((s) => Boolean(dialogueId && s.runs[dialogueId]))
 
   const openPopover = useSceneStatusPopoverStore((s) => s.open)
   const setOpenPopover = useCallback((which: SceneStatusPopover | null) => {
@@ -247,6 +257,11 @@ export function SceneStatusBar({
               }}
             >
               {formatContextFiches(ficheCount)}
+              {staleReasons.length > 0 && !searching && (
+                <span title={staleSearchTitle(staleReasons)} style={{ color: statusColors.pending }}>
+                  <span aria-hidden="true">▲ </span>À REFAIRE
+                </span>
+              )}
               {contextOpen && <span aria-hidden="true" style={{ color: redesignText.muted }}>▸</span>}
             </button>
           ) : (

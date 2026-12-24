@@ -176,3 +176,37 @@ class TestContextOrganizer:
         organizer = ContextOrganizer(relation_index={uid: "Van'Doei"})
         assert organizer._format_value(uid) == "Van'Doei"
 
+
+
+@pytest.mark.parametrize("mode", ["default", "narrative", "minimal"])
+def test_json_follows_the_fiche_after_a_gdd_reload(mode: str) -> None:
+    """Même fiche, mêmes champs, texte modifié dans le GDD : le rendu gardé en mémoire ne ressert pas."""
+
+    def rendered(biography: str) -> str:
+        item = ContextOrganizer().organize_context_json(
+            {"Nom": "Ambre", "notion_page_id": "reload", "sections": {"biographie": biography}},
+            "character",
+            ["Nom", "sections.biographie"],
+            mode,
+        )
+        assert item is not None
+        return item.model_dump_json()
+
+    assert "la Côte" in rendered("Elle vient de la Côte.")
+    after = rendered("Elle vient des Monts.")
+    assert "des Monts" in after and "la Côte" not in after
+
+
+def test_json_follows_a_renamed_relation() -> None:
+    """Une page citée renommée change le texte sans changer la fiche qui la cite."""
+    page = "10000000-0000-4000-8000-00000000000a"
+    data = {"Nom": "Ambre", "notion_page_id": "relation", "values": {"Relations": page}}
+
+    def rendered(name: str) -> str:
+        organizer = ContextOrganizer(relation_index={page: name})
+        item = organizer.organize_context_json(data, "character", ["Nom", "values.Relations"])
+        assert item is not None
+        return item.model_dump_json()
+
+    assert "Brume" in rendered("Brume")
+    assert "Brune" in rendered("Brune")

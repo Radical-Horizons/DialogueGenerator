@@ -4,12 +4,12 @@ import json
 import logging
 import os
 from abc import ABC, abstractmethod
-from typing import Any, AsyncIterator, Dict, List, Optional, Type, Union
+from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple, Type, Union
 from pydantic import BaseModel, ValidationError
 import inspect
 import re
 
-from core.llm.tool_calling import ToolCallingUnsupportedError, ToolTurn
+from core.llm.tool_calling import ToolCall, ToolCallingUnsupportedError, ToolTurn, ToolTurnUsage
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +145,43 @@ def _dummy_scene_review(prompt: str) -> Dict[str, Any]:
     return {"notes": notes}
 
 
+DUMMY_TOOL_SCRIPT_ENV = "DUMMY_TOOL_SCRIPT"
+"""Fichier JSON des tours d'outils du client factice : ``[[["outil", {arguments}], …], …]``."""
+
+
+def scripted_tool_turn(
+    rank: int, calls: Sequence[Tuple[str, Dict[str, Any]]], usage: ToolTurnUsage = ToolTurnUsage(1000, 100, 1100)
+) -> ToolTurn:
+    """Tour joué : les items et appels qu'un modèle rendrait, raisonnement compris.
+
+    Args:
+        rank: Rang du tour dans la conversation, à partir de 1.
+        calls: Outils appelés, avec leurs arguments.
+        usage: Tokens annoncés.
+    """
+    tool_calls = [ToolCall(f"call_{rank}_{place}", name, json.dumps(args)) for place, (name, args) in enumerate(calls)]
+    items: List[Dict[str, Any]] = [{"type": "reasoning", "id": f"rs_{rank}", "summary": []}]
+    items += [
+        {"type": "function_call", "call_id": call.call_id, "name": call.name, "arguments": call.arguments}
+        for call in tool_calls
+    ]
+    return ToolTurn(output_items=items, tool_calls=tool_calls, usage=usage)
+
+
+def _dummy_tool_script() -> Optional[List[List[Tuple[str, Dict[str, Any]]]]]:
+    """Tours du fichier ``DUMMY_TOOL_SCRIPT``, relu à chaque tour ; ``None`` s'il manque ou ne se lit pas."""
+    path = os.getenv(DUMMY_TOOL_SCRIPT_ENV, "").strip()
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as file:
+            steps = [[(str(name), dict(arguments)) for name, arguments in step] for step in json.load(file)]
+    except (OSError, ValueError, TypeError) as exc:
+        logger.warning("Script d'outils factice illisible (%s) : %s", path, exc)
+        return None
+    return steps or None
+
+
 class DummyLLMClient(ILLMClient):
     simulated = True
     """Aucun appel facturé : la diffusion et l'usage le savent (coût 0, rien d'inscrit)."""
@@ -162,6 +199,19 @@ class DummyLLMClient(ILLMClient):
         self.last_usage_completion_tokens: int = 0
         self.reasoning_summary: Optional[str] = None
         logger.info(f"DummyLLMClient initialisé avec un délai de {self.delay_seconds}s par variante.")
+
+    async def run_tool_turn(self, *, input_items: List[Dict[str, Any]], **request: Any) -> ToolTurn:
+        """Joue le tour suivant du fichier ``DUMMY_TOOL_SCRIPT``, le dernier répété ; sans script, refuse.
+
+        Le rang se lit dans la conversation : un client neuf par recherche reprend au premier tour.
+        """
+        steps = _dummy_tool_script()
+        if steps is None:
+            return await super().run_tool_turn(input_items=input_items, **request)
+        done = sum(1 for item in input_items if item.get("type") == "reasoning")
+        if self.delay_seconds > 0:
+            await asyncio.sleep(self.delay_seconds)
+        return scripted_tool_turn(done + 1, steps[min(done, len(steps) - 1)])
 
     async def generate_variants(self, prompt: str, k: int, response_model: Optional[Type[BaseModel]] = None, previous_dialogue_context: Optional[List[Dict[str, Any]]] = None, user_system_prompt_override: Optional[str] = None) -> List[Union[str, BaseModel]]:
         logger.info(f"DummyLLMClient (délai={self.delay_seconds}s): Début de la génération de {k} variante(s). response_model: {response_model.__name__ if response_model else 'None'}")

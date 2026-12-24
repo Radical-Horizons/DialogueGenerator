@@ -36,8 +36,11 @@ export function hasSearchMatter(sheet: SceneSheet, rawNodes: unknown): boolean {
   return sheet.brief.trim() !== '' || openingReplies(rawNodes).length > 0
 }
 
-/** Fiches imposées, par type : PNJ, PJ, lieu et fiches liées par nom, fiches gardées par id. */
-function imposedFiches(sheet: SceneSheet): Record<string, string[]> {
+/**
+ * Fiches imposées, par type : PNJ, PJ, lieu et fiches liées par nom, fiches gardées par id, sauf
+ * celles que le GDD n'a plus.
+ */
+function imposedFiches(sheet: SceneSheet, lost: ReadonlySet<string>): Record<string, string[]> {
   const hints: Record<string, string[]> = {}
   const add = (type: string, name: string | undefined) => {
     const trimmed = name?.trim()
@@ -50,7 +53,9 @@ function imposedFiches(sheet: SceneSheet): Record<string, string[]> {
   // Un lieu libre n'a pas de fiche : il n'est que nommé dans la consigne.
   if (sheet.place?.entryId) add('locations', sheet.place.name)
   for (const entry of sheet.linkedEntries) add(entry.category, entry.name)
-  for (const { type, element } of listFiches(sceneKeptFiches(sheet))) add(type, element.id)
+  for (const { type, element } of listFiches(sceneKeptFiches(sheet))) {
+    if (!lost.has(pageKey(element.id))) add(type, element.id)
+  }
   return hints
 }
 
@@ -61,12 +66,14 @@ export function buildSceneSearchRequest(options: {
   searchId: string
   dialogueId: string
   catalogNames?: string[]
+  /** Fiches gardées introuvables dans le GDD, par id. */
+  lostIds?: readonly string[]
 }): SelectContextRequest {
-  const { sheet, title, nodes, searchId, dialogueId, catalogNames = [] } = options
+  const { sheet, title, nodes, searchId, dialogueId, catalogNames = [], lostIds = [] } = options
   const brief = stripBriefMentions(sheet.brief, [...sheetEntryNames(sheet), ...catalogNames]).trim()
   const tones = sceneTones(sheet)
   const budget = sceneContextBudget(sheet)
-  const hints = imposedFiches(sheet)
+  const hints = imposedFiches(sheet, new Set(lostIds.map(pageKey)))
   const imposed = new Set(Object.values(hints).flat().map(pageKey))
   // Le serveur refuse une fiche à la fois imposée et exclue.
   const exclude = listFiches(sceneDroppedFiches(sheet))

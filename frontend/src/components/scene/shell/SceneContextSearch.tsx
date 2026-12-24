@@ -3,7 +3,8 @@
  * modèle économique choisit les fiches utiles à la scène, sur un geste de l'auteur seulement.
  * La recherche continue tiroir fermé (`sceneSearchStore`) ; son résultat vit dans la fiche.
  */
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { useSceneFicheStatus, useSearchStaleReasons } from '../../../hooks/useSceneFicheStatus'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneSearchStore, type SceneSearchFailure } from '../../../store/sceneSearchStore'
@@ -15,6 +16,7 @@ import { redesignFont, redesignHairline, redesignRadius, redesignState, redesign
 import { chosenInSelection, pageKey } from '../../../utils/sceneSearch'
 import { hasSearchMatter } from '../../../utils/sceneSearchRequest'
 import { listFiches, sceneKeptFiches } from '../../../utils/sceneFicheChoices'
+import type { StaleReason } from '../../../utils/sceneSearchFreshness'
 import { speakerKey, type SceneSheet } from '../../../utils/sceneSheet'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { drawerLinkStyle, formatEuros, monoCaps, sectionStyle } from './contextDrawerStyles'
@@ -51,18 +53,10 @@ function resultText(chosen: number, kept: number, whole: boolean): string {
   return `${found}${held}. Celles de la scène partent en extrait, avec leurs sections utiles${whole ? ', sauf en COMPLET' : ''}.`
 }
 
-/** Ce que la relance a changé ; la région du lieu, envoyée sans être choisie, n'y est pas nommée. */
-function ChangesSinceLastSearch({ changes, region }: { changes: SearchChanges; region: string | null }) {
-  const listed = (names: string[]) => names.filter((name) => speakerKey(name) !== speakerKey(region ?? ''))
-  const lines = [
-    { label: 'AJOUTÉE', names: listed(changes.added) },
-    { label: 'PARTIE', names: listed(changes.removed) },
-  ].filter(({ names }) => names.length > 0)
-  if (lines.length === 0) return <p style={subStyle}>Aucune fiche ajoutée ni partie.</p>
+/** Repères en mono et leur texte, alignés sur la ligne de base. */
+function FactGrid({ facts }: { facts: Array<{ label: string; text: ReactNode }> }) {
   return (
     <div
-      role="group"
-      aria-label="Changements depuis la recherche précédente"
       style={{
         display: 'grid',
         gridTemplateColumns: 'auto minmax(0, 1fr)',
@@ -75,15 +69,44 @@ function ChangesSinceLastSearch({ changes, region }: { changes: SearchChanges; r
         color: redesignText.body,
       }}
     >
-      {lines.map(({ label, names }) => (
+      {facts.map(({ label, text }) => (
         <Fragment key={label}>
-          <span style={monoCaps(10, '0.08em')}>
-            {label}
-            {names.length > 1 ? 'S' : ''}
-          </span>
-          <span>{names.join(', ')}</span>
+          <span style={monoCaps(10, '0.08em')}>{label}</span>
+          <span>{text}</span>
         </Fragment>
       ))}
+    </div>
+  )
+}
+
+/** Ce qui a changé depuis le lancement ; rien ne part seul. */
+function StaleNotice({ reasons }: { reasons: StaleReason[] }) {
+  return (
+    <div role="group" aria-label="Recherche à refaire" style={{ margin: '5px 0 0' }}>
+      <div style={monoCaps(10, '0.08em', redesignState.pending)}>
+        <span aria-hidden="true">▲ </span>RECHERCHE À REFAIRE
+      </div>
+      <FactGrid facts={reasons} />
+    </div>
+  )
+}
+
+/** Ce que la relance a changé ; la région du lieu, envoyée sans être choisie, n'y est pas nommée. */
+function ChangesSinceLastSearch({ changes, region }: { changes: SearchChanges; region: string | null }) {
+  const listed = (names: string[]) => names.filter((name) => speakerKey(name) !== speakerKey(region ?? ''))
+  const lines = [
+    { label: 'AJOUTÉE', names: listed(changes.added) },
+    { label: 'PARTIE', names: listed(changes.removed) },
+  ].filter(({ names }) => names.length > 0)
+  if (lines.length === 0) return <p style={subStyle}>Aucune fiche ajoutée ni partie.</p>
+  return (
+    <div
+      role="group"
+      aria-label="Changements depuis la recherche précédente"
+    >
+      <FactGrid
+        facts={lines.map(({ label, names }) => ({ label: `${label}${names.length > 1 ? 'S' : ''}`, text: names.join(', ') }))}
+      />
     </div>
   )
 }
@@ -146,6 +169,8 @@ export function SceneContextSearch({
   const run = useSceneSearchStore((s) => (dialogueId ? s.runs[dialogueId] : undefined))
   const failure = useSceneSearchStore((s) => (dialogueId ? s.failures[dialogueId] : undefined))
   const maxCostEur = useSceneSearchStore((s) => s.maxCostEur)
+  const { missing } = useSceneFicheStatus()
+  const staleReasons = useSearchStaleReasons()
 
   useEffect(() => {
     if (!readOnly) void useSceneSearchStore.getState().loadEstimate()
@@ -156,7 +181,7 @@ export function SceneContextSearch({
 
   const chosen = sent && upToDate
     ? sent.filter((item) => item.chosen).map((item) => ({ type: item.category, name: item.name, id: item.fiche_id ?? '' }))
-    : chosenInSelection(selections)
+    : chosenInSelection(selections).filter(({ id }) => !missing.has(pageKey(id)))
   const keptIds = new Set(listFiches(sceneKeptFiches(sheet)).map(({ element }) => pageKey(element.id)))
   const keptCount = chosen.filter(({ id }) => keptIds.has(pageKey(id))).length
   // Un nom libre, sans page, n'est pas une fiche envoyée.
@@ -188,13 +213,24 @@ export function SceneContextSearch({
         </div>
       ) : failure ? (
         <>
+          {staleReasons.length > 0 && <StaleNotice reasons={staleReasons} />}
           <FailureText failure={failure} />
           <p style={subStyle}>Le contexte de la scène n’a pas changé.</p>
         </>
       ) : !hasMatter ? (
-        <p id="context-search-reason" style={{ ...textStyle, color: redesignText.secondary }}>
-          Rien à chercher : la scène n’a ni brief ni réplique.
-        </p>
+        <>
+          {staleReasons.length > 0 && <StaleNotice reasons={staleReasons} />}
+          <p id="context-search-reason" style={{ ...textStyle, color: redesignText.secondary }}>
+            Rien à chercher : la scène n’a ni brief ni réplique.
+          </p>
+        </>
+      ) : staleReasons.length > 0 ? (
+        <>
+          <StaleNotice reasons={staleReasons} />
+          <p style={{ ...textStyle, color: redesignText.secondary }}>
+            Les fiches choisies restent envoyées jusqu’à la prochaine recherche.
+          </p>
+        </>
       ) : search ? (
         <>
           <p style={{ ...textStyle, color: redesignText.body }}>{resultText(chosen.length, keptCount, whole)}</p>

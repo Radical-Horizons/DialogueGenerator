@@ -1,6 +1,7 @@
 """Fusion de la recherche d'une scène avec ses fiches (stories 15.4 et 15.5), sur un mini-GDD."""
 from __future__ import annotations
 
+import json
 import random
 from pathlib import Path
 from typing import Any, Dict, List
@@ -8,16 +9,23 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from api.schemas.context_selection import GddSearch
 from api.schemas.dialogue import ContextSelection
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptStructure
 from services.context_dropping_facts import extract_key_phrases_from_context
 from services.gdd_context_fingerprint import compute_gdd_content_fingerprint
+from services.gdd_context_refresh import clear_gdd_runtime_caches
 from services.lore_contradiction_validator import merge_lore_facts_with_context_builder
 from services.prompt_builder import fit_context_to_budget
 from services.context_truncator import get_shared_truncator
 from services.scene_dramatis import SceneDramatis, enrich_context_selections_for_scene, place_scene_selections
-from services.scene_search_context import build_scene_context, merge_scene_search
+from services.scene_search_context import (
+    FicheStatus,
+    build_scene_context,
+    merge_scene_search,
+    read_fiche_status,
+)
 from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION, flag_id
 from tests.fixtures.scene_search import (
     BRUME,
@@ -402,3 +410,112 @@ def test_kept_location_that_is_now_the_region_follows_its_mode(builder: ContextB
 
     assert merged.element_modes["locations"]["Côte des Brisants"] == ("full" if whole else "excerpt")
     assert ("Trois naufrages" in text(build(builder, scene_selections(kept)))) is whole
+
+
+# --- GDD changé depuis la recherche (story 15.6) ---
+
+GONE = "90000000-0000-4000-8000-000000000009"
+LOST = ["Nom", "sections.disparue"]
+
+
+def _pages(**elements: Dict[str, Any]) -> Dict[str, Any]:
+    """Recherche sans fiche imposée, une fiche par type."""
+    return {"selected_elements": {category: {"Fiche": element} for category, element in elements.items()}}
+
+
+@pytest.mark.parametrize("mode", ["full", "excerpt"])
+@pytest.mark.parametrize("category", ["characters", "communities", "game_systems"])
+def test_fiche_without_any_chosen_section_left_goes_as_its_usual_excerpt(
+    builder: ContextBuilder, mode: str, category: str
+) -> None:
+    """Même contexte que la même fiche choisie en extrait habituel ; COMPLET l'emporte."""
+    page_id = {"characters": BRUME, "communities": GUILDE, "game_systems": REPUTATION}[category]
+    usual = {"characters": USUAL, "communities": None, "game_systems": ["Nom", "sections.regles"]}[category]
+
+    def body(element: Dict[str, Any], **search: Any) -> str:
+        structure = build(builder, scene_selections({**_pages(**{category: element}), **search}))
+        return json.dumps(structure.model_dump()["sections"])
+
+    lost = chosen(page_id, mode, include=LOST)
+
+    assert body(lost) == body(chosen(page_id, "excerpt", include=usual))
+    assert body(lost, full_ids=[page_id]) == body(chosen(page_id, "full"))
+
+
+def test_one_section_left_is_sent_alone(builder: ContextBuilder) -> None:
+    """Une section choisie sur deux existe encore : elle seule part, rien n'est signalé."""
+    left = _pages(
+        characters=chosen(BRUME, include=[*LOST, "sections.biographie"]),
+        game_systems=chosen(REPUTATION, include=[*LOST, "sections.regles"]),
+    )
+    body = text(build(builder, scene_selections(left)))
+
+    assert "aucun retard" in body and "Usurière" not in body and "La réputation change" in body
+    status = read_fiche_status(GddSearch.model_validate(left), builder)
+    assert status.missing == {} and status.sections_gone == {}
+
+
+def test_status_tells_gone_fiches_from_gone_sections(builder: ContextBuilder) -> None:
+    """Fiche ou page absente ; sections parties ; ni fiche imposée, ni flag, ni type inconnu."""
+    search = GddSearch.model_validate({"selected_elements": {
+        "characters": {
+            "Brume": chosen(BRUME, include=LOST),
+            "Renommée depuis": chosen(AMBRE, include=USUAL),
+            "Perdu": chosen(GONE),
+            "Imposé": chosen(GONE, include=LOST, reason="hint_explicit"),
+        },
+        "game_systems": {"Réputation": chosen(REPUTATION, include=LOST), "Perdu": chosen(GONE, "full")},
+        "flags": {"Flag_003": chosen(flag_id(3), include=LOST), "Perdu": chosen(GONE, "full")},
+        "items": {"Lame": chosen(GONE)},
+        "inconnu": {"X": chosen(GONE)},
+    }})
+
+    status = read_fiche_status(search, builder)
+
+    assert status.missing == {"characters": [GONE], "game_systems": [GONE], "flags": [GONE], "items": [GONE]}
+    assert status.sections_gone == {"characters": [BRUME], "game_systems": [REPUTATION]}
+
+
+def test_status_reports_the_only_page_of_a_system_type(builder: ContextBuilder, tmp_path: Path) -> None:
+    """Type système d'une seule page : elle quitte le GDD, elle est dite absente."""
+    page = tmp_path / "gdd" / "GDD_categories" / "Game_Design.json"
+    page_id = json.loads(page.read_text(encoding="utf-8"))[0]["notion_page_id"]
+    search = GddSearch.model_validate(_pages(game_design=chosen(page_id, "full")))
+    assert read_fiche_status(search, builder) == FicheStatus()
+
+    page.unlink()
+
+    assert read_fiche_status(search, builder).missing == {"game_design": [page_id]}
+
+
+def test_status_says_nothing_of_a_gdd_without_narrative_fiches(
+    builder: ContextBuilder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Aucune fiche narrative chargée : le GDD n'a pas été lu, aucune fiche n'est dite absente."""
+    monkeypatch.setattr(builder.element_resolver, "get_names", lambda category: [])
+    search = GddSearch.model_validate(_pages(characters=chosen(GONE), game_systems=chosen(GONE, "full")))
+
+    assert read_fiche_status(search, builder) == FicheStatus()
+
+
+def test_reloaded_gdd_serves_the_new_text_and_reports_nothing(builder: ContextBuilder, tmp_path: Path) -> None:
+    """Fiches réécrites puis GDD rechargé : même recherche, nouveau texte, aucun signalement."""
+    search = _pages(
+        characters=chosen(BRUME, include=["Nom", "sections.biographie"]),
+        game_systems=chosen(REPUTATION, include=["Nom", "sections.regles"]),
+    )
+    assert "aucun retard" in text(build(builder, scene_selections(search)))
+    folder = tmp_path / "gdd" / "GDD_categories"
+    for path, slug in (("personnages", "biographie"), ("systemes_de_jeu", "regles")):
+        page = folder / path / f"{BRUME if path == 'personnages' else REPUTATION}.json"
+        record = json.loads(page.read_text(encoding="utf-8"))
+        record["sections"][slug] = f"Texte réécrit de {slug}."
+        page.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+
+    clear_gdd_runtime_caches()
+    builder.load_gdd_files()
+    body = text(build(builder, scene_selections(search)))
+
+    assert "Texte réécrit de biographie" in body and "Texte réécrit de regles" in body
+    assert "aucun retard" not in body and "change le prix" not in body
+    assert read_fiche_status(GddSearch.model_validate(search), builder) == FicheStatus()

@@ -16,11 +16,12 @@ import type {
   SelectContextResponse,
   SelectedElement,
 } from '../types/sceneSearch'
-import { withNewSearch, withoutSearch } from '../utils/sceneFicheChoices'
+import { lostFiches, withNewSearch, withoutSearch } from '../utils/sceneFicheChoices'
 import { buildSceneSearchRequest, hasSearchMatter, searchStartOf } from '../utils/sceneSearchRequest'
 import { useAuthStore } from './authStore'
 import { useGraphStore } from './graphStore'
 import { mentionNames, useSceneCatalogStore } from './sceneCatalogStore'
+import { sceneFicheStatusOf, useSceneFicheStatusStore } from './sceneFicheStatusStore'
 import { effectiveSceneSheet } from './slices/sceneSlice'
 import { classifyTurnFailure, serverError } from './utils/conversationErrors'
 import { isGraphLeft, openDialogueId, openDialogueRef } from './utils/dialogueOrigin'
@@ -31,6 +32,12 @@ export interface SceneSearchRun {
   startedAt: number
 }
 
+/** Résultat qui attend sa scène, avec les fiches introuvables au lancement. */
+export interface ReceivedSceneSearch {
+  search: SceneGddSearch
+  lostIds: string[]
+}
+
 export type SceneSearchFailure =
   | { kind: 'budget'; quota: number | null }
   | { kind: 'failed'; message: string; retry: boolean }
@@ -39,7 +46,7 @@ interface SceneSearchState {
   runs: Record<string, SceneSearchRun>
   failures: Record<string, SceneSearchFailure>
   /** Résultats arrivés hors de leur scène. */
-  received: Record<string, SceneGddSearch>
+  received: Record<string, ReceivedSceneSearch>
   /** Coût au plus donné par le serveur ; `null` tant qu'inconnu. */
   maxCostEur: number | null
   loadEstimate: () => Promise<void>
@@ -144,6 +151,8 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       if (!hasSearchMatter(sheet, nodes)) return
       const searchId = crypto.randomUUID()
       const start: SceneSearchStart = searchStartOf(sheet)
+      const { missing } = sceneFicheStatusOf(useSceneFicheStatusStore.getState().statuses[dialogueId], sheet)
+      const lostIds = lostFiches(sheet, missing).map(({ element }) => element.id)
       set((s) => ({
         runs: { ...s.runs, [dialogueId]: { searchId, startedAt: Date.now() } },
         failures: omit(s.failures, dialogueId),
@@ -157,6 +166,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
             searchId,
             dialogueId,
             catalogNames: mentionNames(useSceneCatalogStore.getState()),
+            lostIds,
           }),
         )
         // Interrompue ou relancée entre-temps : ce résultat n'est plus attendu.
@@ -178,7 +188,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
         }
         set((s) => ({
           runs: omit(s.runs, dialogueId),
-          received: { ...s.received, [dialogueId]: search },
+          received: { ...s.received, [dialogueId]: { search, lostIds } },
         }))
         get().poseReceived(dialogueId)
       } catch (error) {
@@ -206,12 +216,12 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
     },
 
     poseReceived: (dialogueId) => {
-      const search = get().received[dialogueId]
+      const waiting = get().received[dialogueId]
       const graph = useGraphStore.getState()
       // Un graphe quitté reste en mémoire sans que rien ne l'enregistre : la pose attend le retour.
-      if (!search || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || !canWrite()) return
+      if (!waiting || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || !canWrite()) return
       set((s) => ({ received: omit(s.received, dialogueId) }))
-      graph.updateScene((sheet) => withNewSearch(sheet, search))
+      graph.updateScene((sheet) => withNewSearch(sheet, waiting.search, waiting.lostIds))
     },
   }
 })
