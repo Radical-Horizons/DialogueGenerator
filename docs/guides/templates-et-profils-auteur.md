@@ -37,8 +37,10 @@ Une fiche livrée n'était pas figée par choix de conception : elle l'était pa
 vivait dans un fichier de config. Convergée, elle s'édite comme le reste.
 
 La convergence **copie** : `data/presets/` et le catalogue restent intacts. Le marqueur
-`.convergence-templates-v1` n'est posé qu'après un passage complet, et la reprise se fait
-par nom — un passage interrompu ne duplique rien.
+`.convergence-terminee` n'est posé qu'après un passage complet, et la reprise se fait
+par nom — un passage interrompu ne duplique rien. Il est ignoré par git : une installation
+neuve importe donc les fiches livrées, et un dossier qui contient déjà des templates sans
+marqueur est tenu pour convergé.
 
 ⚠️ **Déduplication par nom**, mesurée sur les données réelles : 27 fichiers de presets
 pour 5 noms distincts, le reste étant des doublons de tests E2E. Ne pas conclure d'un

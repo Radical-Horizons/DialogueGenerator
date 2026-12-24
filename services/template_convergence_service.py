@@ -8,7 +8,9 @@ qui contenait déjà ce qu'il proposait, et des fiches qu'il ne pouvait pas modi
 
 La convergence **copie** : ni les presets ni le catalogue ne sont effacés. Un marqueur
 sur disque empêche la répétition, et la reprise se fait par nom pour qu'un passage
-interrompu ne produise pas de doublon.
+interrompu ne produise pas de doublon. Les marqueurs sont propres à chaque installation,
+donc ignorés par git : versionné, l'ancien faisait croire à une installation neuve que
+l'import était fait.
 
 Les objets convergés n'ont pas de propriétaire : ils sont `shared`, donc visibles et
 modifiables par toute l'équipe — ce que le catalogue n'était jamais.
@@ -23,7 +25,8 @@ from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
-MARKER_NAME = ".convergence-templates-v1"
+MARKER_NAME = ".convergence-terminee"
+STARTED_MARKER_NAME = ".convergence-commencee"
 
 
 @dataclass(frozen=True)
@@ -59,9 +62,23 @@ class TemplateConvergenceService:
         """Marqueur posé à côté des templates, pour rester avec la donnée cible."""
         return Path(self._templates.templates_dir) / MARKER_NAME
 
+    @property
+    def _started_marker(self) -> Path:
+        """Présent sans l'autre : l'import a été coupé, ce qui est déjà posé n'est pas tout."""
+        return Path(self._templates.templates_dir) / STARTED_MARKER_NAME
+
     def already_converged(self) -> bool:
-        """La convergence a-t-elle déjà abouti sur ce déploiement ?"""
-        return self._marker.exists()
+        """La convergence a-t-elle déjà abouti sur ce déploiement ?
+
+        Des templates sans aucun marqueur viennent d'une installation dont le marqueur,
+        alors versionné, est parti avec une mise à jour : y réimporter recréerait ce que
+        l'équipe a supprimé ou renommé.
+        """
+        if self._marker.exists():
+            return True
+        return not self._started_marker.exists() and any(
+            Path(self._templates.templates_dir).glob("*.json")
+        )
 
     @staticmethod
     def _payload_from_preset(preset: Any) -> Dict[str, Any]:
@@ -115,8 +132,10 @@ class TemplateConvergenceService:
             Le compte de ce qui a été créé et ignoré.
         """
         if self.already_converged():
+            self._marker.touch()
             return ConvergenceResult(0, 0, 0, already_done=True)
 
+        self._started_marker.touch()
         seen = self._existing_names()
 
         presets = [self._payload_from_preset(p) for p in self._presets.list_presets()]
@@ -129,8 +148,7 @@ class TemplateConvergenceService:
 
         # Le marqueur n'est posé qu'après un passage complet : une interruption laisse
         # la convergence ouverte, et la reprise par nom évite de recréer l'existant.
-        self._marker.parent.mkdir(parents=True, exist_ok=True)
-        self._marker.write_text("", encoding="utf-8")
+        self._marker.touch()
 
         result = ConvergenceResult(
             from_presets=from_presets,
