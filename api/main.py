@@ -181,7 +181,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         report = validator.get_validation_report(context_config)
                         logger.warning(f"Validation des champs GDD (rapport complet):\n{report}")
 
-                    if environment == "production" and total_errors > 0:
+                    if is_production_environment() and total_errors > 0:
                         logger.critical("Champs invalides détectés dans context_config.json - l'application ne peut pas démarrer en production.")
                         raise ValueError(f"Configuration invalide: {total_errors} champs invalides détectés")
                 else:
