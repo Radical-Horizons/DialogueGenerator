@@ -3,7 +3,7 @@ title: 'Régler les fiches choisies'
 type: feature
 ticket: '5'
 created: '2026-12-24'
-status: built
+status: done
 baseline_revision: '2b3769e633bd2e8cedef8010ea70620046538355'
 route: full
 route_source: auto
