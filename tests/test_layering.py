@@ -3,6 +3,7 @@
 ``services/``, ``core/`` et ``models/`` devraient se passer de FastAPI, de ses schémas et de
 ses exceptions HTTP. La dette existante est figée ici, couple par couple : un import nouveau
 fait échouer le test, un import retiré aussi, pour que la liste ne puisse que rétrécir.
+Entre routers, aucun emprunt de nom privé.
 """
 from __future__ import annotations
 
@@ -137,6 +138,22 @@ def test_removed_api_imports_leave_the_known_list() -> None:
         "Ces imports n'existent plus : les retirer de KNOWN_API_IMPORTS "
         "(tests/test_layering.py).\n"
         f"{_as_lines(removed)}"
+    )
+
+
+def test_routers_do_not_borrow_private_names() -> None:
+    """Un nom privé d'un module ne sert pas à un router : ce qui se partage va dans un module commun."""
+    borrowed = [
+        f"{path.name} importe {node.module}.{alias.name}"
+        for path in sorted((PROJECT_ROOT / "api" / "routers").glob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig")))
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.name.startswith("_")
+    ]
+    assert not borrowed, (
+        "Déplacer la fonction dans api/utils/, api/routers/graph_router_helpers.py ou "
+        "services/ :\n" + "\n".join(borrowed)
     )
 
 

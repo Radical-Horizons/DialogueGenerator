@@ -57,10 +57,6 @@ from api.middleware.billable_user_context import (
     reset_billable_user_id,
 )
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import (
-    _resolve_model_and_provider,
-    estimate_tokens_per_node,
-)
 from api.routers.graph_generation import execute_generate_node
 from api.routers.graph_router_helpers import raise_if_over_budget, require_generation_rights
 from api.schemas.batch_node_generation import BatchGenerateParentSpec
@@ -80,6 +76,7 @@ from api.schemas.scene_lot import (
 )
 from api.services.scene_lot_job_manager import BLOCKING_STATUSES, SceneLotJobManager
 from api.services.in_memory_batch_job_manager import ACTIVE_STATUSES
+from api.utils.graph_estimation import estimate_tokens_per_node, resolve_model_and_provider
 from api.utils.job_ownership import job_owner_key
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
@@ -571,7 +568,7 @@ async def preview_scene_lot(
         if scope == request_data.scope:
             selected = selection
     assert selected is not None
-    model_id, _provider = _resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(request_data.llm_model_identifier, config_service)
     estimates = await asyncio.to_thread(
         _estimate_slots,
         request_data,
@@ -695,7 +692,7 @@ async def start_scene_lot(
             )
         specs[parent_id] = spec
 
-    model_id, _provider = _resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(request_data.llm_model_identifier, config_service)
     prompt_tokens = completion_tokens = 0
     estimated_cost = 0.0
     if to_run:

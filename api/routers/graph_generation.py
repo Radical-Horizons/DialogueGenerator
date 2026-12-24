@@ -33,13 +33,12 @@ from api.exceptions import (
     public_error_message,
 )
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import estimate_requests_tokens, fingerprint_for_selections_safe
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
-    raise_if_over_budget,
+    fingerprint_for_selections_safe,
     require_generation_rights,
     resolve_and_enrich_graph_context,
 )
@@ -59,8 +58,8 @@ from api.schemas.graph import (
 )
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
 from api.utils.batch_job_resume import resolve_resume_job_id
+from api.utils.graph_estimation import raise_if_requests_over_budget
 from api.utils.job_ownership import job_owner_key
-from constants import Defaults
 from core.context.context_builder import ContextBuilder
 from services.batch_node_generation_service import (
     BATCH_GENERATE_HARD_MAX,
@@ -89,47 +88,6 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 def _owner_key(current_user: dict[str, object]) -> str:
     """Identifiant propriétaire pour les jobs en mémoire."""
     return job_owner_key(current_user)
-
-
-async def _check_budget_or_raise(
-    requests: List[EstimateCostRequest],
-    model_id: Optional[str],
-    *,
-    token_service: TokenEstimationService,
-    prompt_context_factory: GraphPromptContextFactory,
-    context_builder: ContextBuilder,
-    pricing_service: LLMPricingService,
-    cost_service: CostGovernanceService,
-    request_id: str,
-) -> None:
-    """Vérifie le budget sur la demande réelle (post-parsing du body), avant tout appel LLM.
-
-    Le montant opposé au budget est celui qu'``estimate-cost`` montre à l'auteur :
-    nœuds à écrire × (prompt complet + réponse). Il fait autorité sur le pré-check
-    forfaitaire du middleware (``CostGovernanceMiddleware``), qui ne lit pas le body.
-    """
-    prompt_tokens, completion_tokens, call_count = await asyncio.to_thread(
-        estimate_requests_tokens,
-        requests,
-        model_id or Defaults.MODEL_ID,
-        token_service=token_service,
-        prompt_context_factory=prompt_context_factory,
-        context_builder=context_builder,
-    )
-    if not call_count:
-        return
-    estimated_cost = pricing_service.calculate_cost(
-        model_name=model_id or Defaults.MODEL_ID,
-        prompt_tokens=prompt_tokens,
-        completion_tokens=completion_tokens,
-    )
-    raise_if_over_budget(
-        cost_service,
-        estimated_cost,
-        request_id,
-        parent_count=len(requests),
-        slot_count=call_count,
-    )
 
 
 def _report_to_response(report: BatchNodeGenerationReport) -> BatchGenerateFromNodesReport:
@@ -394,7 +352,7 @@ async def generate_node(
         await require_generation_rights(
             persistence_service, _current_user, request_data.dialogue_id, request_id
         )
-        await _check_budget_or_raise(
+        await raise_if_requests_over_budget(
             [
                 EstimateCostRequest.model_validate(
                     request_data.model_dump(include=set(EstimateCostRequest.model_fields))
@@ -516,7 +474,7 @@ async def start_batch_generate_from_nodes_job(
         if p.parent_node_id not in done
     ]
     if parents:
-        await _check_budget_or_raise(
+        await raise_if_requests_over_budget(
             [
                 EstimateCostRequest(
                     parent_node_id=p.parent_node_id,

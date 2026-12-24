@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -47,6 +46,7 @@ from services.unity_dialogue_export_service import (
     unity_export_schema_validator,
 )
 from services.unity_export_preview_service import preview_graph_export
+from services.unity_persisted_document_io import resolve_unity_dir
 from services.unity_graph_export_serialization import (
     export_filename_from_title,
     graph_to_unity_json_content,
@@ -224,14 +224,7 @@ def save_graph_and_write(
                 details={"field": "document_id"},
                 request_id=request_id,
             ) from exc
-        unity_path = config_service.get_unity_dialogues_path()
-        if not unity_path:
-            raise ValidationException(
-                message="Le chemin Unity dialogues n'est pas configuré.",
-                details={"field": "unity_dialogues_path"},
-                request_id=request_id,
-            )
-        unity_dir = Path(unity_path)
+        unity_dir = resolve_unity_dir(config_service, request_id)
         document_exists = (unity_dir / f"{document_key}.json").exists()
         if document_exists:
             try:

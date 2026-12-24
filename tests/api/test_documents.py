@@ -111,7 +111,7 @@ class TestGetDocument:
     def test_get_document_empty_id_returns_422(self, client, mock_config_service):
         """GET avec document_id vide après strip (ex. espaces) → 422 (AC1, validation)."""
         mock_config_service.get_unity_dialogues_path.return_value = Path("/any")
-        # document_id = "   " → _safe_document_id retourne "" → ValidationException
+        # document_id = "   " → identifiant vide → ValidationException
         response = client.get("/api/v1/documents/%20%20%20")
         assert response.status_code == 422
 

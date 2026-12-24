@@ -31,7 +31,6 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.exceptions import APIException
-from api.routers.graph_cost import _resolve_model_and_provider
 from api.routers.graph_router_helpers import (
     apply_reasoning_effort,
     create_llm_client_for_router,
@@ -45,6 +44,7 @@ from api.schemas.scene_review import (
     SceneReviewRequest,
     SceneReviewResponse,
 )
+from api.utils.graph_estimation import resolve_model_and_provider
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
@@ -112,7 +112,7 @@ def _build_review_prompt(
     context_builder: ContextBuilder,
 ) -> _ReviewPrompt:
     """Construit le prompt envoyé et l'estime (bloquant : contexte GDD, comptage)."""
-    model_id, _provider = _resolve_model_and_provider(body.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier, config_service)
     dramatis, enriched = resolve_and_enrich_graph_context(
         body.context_selections or {},
         player_character_id=body.player_character_id,

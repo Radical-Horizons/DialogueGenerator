@@ -31,7 +31,7 @@ from api.exceptions import AllLLMProvidersUnavailableError
 from api.main import app
 from api.routers.auth import get_current_user
 from api.routers.graph_generation_stream import stream_graph_generation
-from api.routers.streaming import SSEStreamAuth, authenticate_sse_stream
+from api.utils.sse_stream import SSEStreamAuth, authenticate_sse_stream
 from api.services.generation_job_manager import get_graph_job_manager
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient
@@ -538,7 +538,7 @@ async def test_guest_is_refused(api: Dict[str, Any]) -> None:
 async def test_other_user_cannot_cancel(api: Dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     """Propriétaire seul (admin compris) : un autre auteur reçoit 403."""
     monkeypatch.setattr(
-        "api.routers.graph_generation_stream._security_skips_job_ownership", lambda: False
+        "api.routers.graph_generation_stream.job_ownership_disabled", lambda: False
     )
     app.dependency_overrides[get_current_user] = lambda: {"id": "a", "username": "a", "role": "writer"}
     job_id = await _start(api["http"], _continuation_body())
@@ -612,7 +612,7 @@ async def test_stream_route_over_http_with_resume_and_owner_check(
     assert _events(tail.text) == events[cut + 1 :]
 
     monkeypatch.setattr(
-        "api.routers.graph_generation_stream._security_skips_job_ownership", lambda: False
+        "api.routers.graph_generation_stream.job_ownership_disabled", lambda: False
     )
     app.dependency_overrides[authenticate_sse_stream] = lambda: SSEStreamAuth(
         user={"id": "b", "username": "b", "role": "writer"}, authenticated_via_sse_token=False

@@ -33,7 +33,6 @@ from api.dependencies import (
 )
 from api.exceptions import APIException
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import _resolve_model_and_provider
 from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
@@ -47,6 +46,7 @@ from api.schemas.graph_rewrite import (
     RewriteSpanRequest,
     RewriteSpanResponse,
 )
+from api.utils.graph_estimation import resolve_model_and_provider
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
@@ -100,7 +100,7 @@ def _build_rewrite_prompt(
     context_builder: ContextBuilder,
 ) -> _RewritePrompt:
     """Construit le prompt envoyé et l'estime (bloquant : contexte GDD, comptage)."""
-    model_id, _provider = _resolve_model_and_provider(body.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier, config_service)
     dramatis, enriched = resolve_and_enrich_graph_context(
         body.context_selections or {},
         player_character_id=body.player_character_id,

@@ -19,12 +19,11 @@ import logging
 import json
 import asyncio
 from contextlib import aclosing
-from typing import Annotated, AsyncGenerator, Dict, Any, Mapping, NamedTuple, Optional
+from typing import Annotated, AsyncGenerator, Dict, Any, Mapping, Optional
 from urllib.parse import quote_plus
 
-from fastapi import APIRouter, Depends, Header, Request, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, Request, HTTPException, status
 from fastapi.responses import StreamingResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.routers.auth import get_current_user
 from api.schemas.generation_jobs import GenerationJobCreate, GenerationJobResponse, GenerationJobStatus
@@ -44,9 +43,19 @@ from api.dependencies import (
 )
 from services.document_persistence_service import DocumentPersistenceService
 from services.llm_usage_service import LLMUsageService
-from api.exceptions import AuthenticationException, public_error_message
-from api.config.security_config import get_security_config
-from api.utils.sse_job_token import create_sse_job_token, verify_sse_job_token
+from api.exceptions import public_error_message
+from api.utils.sse_job_token import create_sse_job_token
+from api.utils.sse_stream import (
+    CANCEL_TIMEOUT_SECONDS,
+    GENERATION_LOST_MESSAGE,
+    SSE_HEARTBEAT,
+    SSE_HEARTBEAT_SECONDS,
+    SSEStreamAuth,
+    authenticate_sse_stream,
+    format_sse,
+    job_ownership_disabled,
+    parse_last_event_id,
+)
 from api.middleware.billable_user_context import push_billable_user_id, reset_billable_user_id
 from api.utils.job_ownership import job_owner_key
 from services.generation_stream import (
@@ -61,21 +70,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-_bearer_optional = HTTPBearer(auto_error=False)
-
-
-class SSEStreamAuth(NamedTuple):
-    """Utilisateur authentifié pour le SSE et indicateur jeton job (évite IDOR Bearer)."""
-
-    user: dict
-    authenticated_via_sse_token: bool
-
-
-def _security_skips_job_ownership() -> bool:
-    """Dev local avec auth désactivée : pas de contrôle propriétaire (voir AGENTS.md)."""
-    cfg = get_security_config()
-    return bool(cfg.is_development and cfg.disable_auth)
-
 
 def _job_owner_label(user: dict) -> str:
     """Clé alignée sur ``owner_username`` stocké à la création du job."""
@@ -84,7 +78,7 @@ def _job_owner_label(user: dict) -> str:
 
 def _ensure_job_owned_by(job: Dict[str, Any], user: dict) -> None:
     """Vérifie que l'utilisateur est le propriétaire du job (routes REST)."""
-    if _security_skips_job_ownership():
+    if job_ownership_disabled():
         return
     owner = job.get("owner_username")
     if owner is None:
@@ -98,7 +92,7 @@ def _ensure_job_owned_by(job: Dict[str, Any], user: dict) -> None:
 
 def _ensure_stream_allowed_for_job(job: Dict[str, Any], stream_auth: SSEStreamAuth) -> None:
     """SSE : jeton ``sse_token`` OK ; Bearer exige même utilisateur que ``owner_username``."""
-    if _security_skips_job_ownership():
+    if job_ownership_disabled():
         return
     if stream_auth.authenticated_via_sse_token:
         return
@@ -110,87 +104,6 @@ def _ensure_stream_allowed_for_job(job: Dict[str, Any], stream_auth: SSEStreamAu
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Accès réservé au propriétaire du job",
         )
-
-
-async def authenticate_sse_stream(
-    job_id: str,
-    request: Request,
-    auth_service: Annotated[
-        AuthService,
-        Depends(get_auth_service),
-    ],
-    sse_token: Optional[str] = Query(
-        None,
-        description="Jeton JWT court (émis à la création du job) pour EventSource sans header Authorization.",
-    ),
-    credentials: Annotated[
-        Optional[HTTPAuthorizationCredentials],
-        Depends(_bearer_optional),
-    ] = None,
-) -> SSEStreamAuth:
-    """Authentifie le GET SSE : query ``sse_token`` ou Bearer access token."""
-    security_config = get_security_config()
-    if security_config.is_development and security_config.disable_auth:
-        return SSEStreamAuth(
-            user={
-                "id": "1",
-                "username": "admin",
-                "email": "admin@example.com",
-            },
-            authenticated_via_sse_token=False,
-        )
-
-    request_id = getattr(request.state, "request_id", "unknown")
-
-    if sse_token:
-        payload = verify_sse_job_token(
-            sse_token,
-            job_id,
-            auth_service=auth_service,
-        )
-        if payload:
-            username = payload.get("sub")
-            if isinstance(username, str) and username:
-                user = auth_service.get_user_by_username(username)
-                if user:
-                    return SSEStreamAuth(user=user, authenticated_via_sse_token=True)
-
-    if credentials is not None:
-        pl = auth_service.verify_token(credentials.credentials, token_type="access")
-        if pl is not None:
-            user = auth_service.get_user_from_payload(pl)
-            if user:
-                return SSEStreamAuth(user=user, authenticated_via_sse_token=False)
-
-    raise AuthenticationException(
-        message="Authentification requise pour le flux SSE (sse_token ou Bearer)",
-        request_id=request_id,
-    )
-
-# Constante pour timeout d'annulation (10 secondes) - Story 0.8
-CANCEL_TIMEOUT_SECONDS = 10
-
-# Les jobs vivent en mémoire : un job inconnu est presque toujours un job perdu au redémarrage.
-GENERATION_LOST_MESSAGE = (
-    "Génération introuvable : le serveur a redémarré depuis son lancement, elle est perdue."
-)
-
-
-# Un proxy (Vite en dev, nginx en prod) peut garder la connexion du navigateur ouverte
-# alors que l'API est tombée : sans battement, le client attendrait indéfiniment.
-SSE_HEARTBEAT_SECONDS = 5.0
-SSE_HEARTBEAT = "event: ping\ndata: {}\n\n"
-
-
-def _parse_last_event_id(raw: Optional[str]) -> Optional[int]:
-    """Lit l'en-tête ``Last-Event-ID`` envoyé par ``EventSource`` à la reconnexion."""
-    if raw is None:
-        return None
-    try:
-        value = int(raw.strip())
-    except ValueError:
-        return None
-    return value if value >= 0 else None
 
 
 def _calculate_duration(job: Dict[str, Any]) -> float:
@@ -286,14 +199,6 @@ def _opening_call_id(provenance: Mapping[str, str], result: Any) -> Optional[str
         if node_id and provenance.get(str(node_id)):
             return provenance[str(node_id)]
     return None
-
-
-def _sse(payload: Dict[str, Any], event_id: Optional[int] = None) -> str:
-    """Formate un événement SSE ; ``id`` permet la reprise via ``Last-Event-ID``."""
-    data = json.dumps(payload, ensure_ascii=False)
-    if event_id is None:
-        return f"data: {data}\n\n"
-    return f"id: {event_id}\ndata: {data}\n\n"
 
 
 async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -> None:
@@ -478,7 +383,7 @@ async def stream_generation(
     job = job_manager.get_job(job_id)
 
     if not job:
-        yield _sse({"type": "error", "message": GENERATION_LOST_MESSAGE, "code": "not_found"})
+        yield format_sse({"type": "error", "message": GENERATION_LOST_MESSAGE, "code": "not_found"})
         return
 
     if job.get("status") == "queued":
@@ -493,7 +398,7 @@ async def stream_generation(
                 job.get("status"),
                 extra={"job_id": job_id, "status": job.get("status")},
             )
-            yield _sse({"type": "error", "message": "Impossible de démarrer le flux pour ce job"})
+            yield format_sse({"type": "error", "message": "Impossible de démarrer le flux pour ce job"})
             return
 
     start_index = 0 if last_event_id is None else last_event_id + 1
@@ -504,13 +409,13 @@ async def stream_generation(
             yield SSE_HEARTBEAT
             continue
         index, payload = item
-        yield _sse(payload, index)
+        yield format_sse(payload, index)
 
     job_now = job_manager.get_job(job_id)
     if job_now is not None and not has_terminal_event(job_now):
         status_now = job_now.get("status")
         message = job_now.get("error") or f"Job en état terminal: {status_now}"
-        yield _sse({"type": "error", "message": message, "code": status_now})
+        yield format_sse({"type": "error", "message": message, "code": status_now})
 
 
 async def stream_generation_with_billable_user(
@@ -651,7 +556,7 @@ async def stream_job(
 
     return StreamingResponse(
         stream_generation_with_billable_user(
-            job_id, orchestrator, billable_uid, _parse_last_event_id(last_event_id)
+            job_id, orchestrator, billable_uid, parse_last_event_id(last_event_id)
         ),
         media_type="text/event-stream",
         headers={

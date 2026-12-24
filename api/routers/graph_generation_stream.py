@@ -44,21 +44,7 @@ from api.middleware.billable_user_context import (
     push_billable_user_id,
     reset_billable_user_id,
 )
-from api.routers.graph_generation import (
-    _check_budget_or_raise,
-    execute_generate_node,
-)
-from api.routers.streaming import (
-    CANCEL_TIMEOUT_SECONDS,
-    GENERATION_LOST_MESSAGE,
-    SSE_HEARTBEAT,
-    SSE_HEARTBEAT_SECONDS,
-    SSEStreamAuth,
-    _parse_last_event_id,
-    _security_skips_job_ownership,
-    _sse,
-    authenticate_sse_stream,
-)
+from api.routers.graph_generation import execute_generate_node
 from api.routers.graph_router_helpers import require_generation_rights
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.schemas.graph import (
@@ -69,8 +55,20 @@ from api.schemas.graph import (
 )
 from api.services.auth_service import AuthService
 from api.services.generation_job_manager import get_graph_job_manager, has_terminal_event
+from api.utils.graph_estimation import raise_if_requests_over_budget
 from api.utils.job_ownership import job_owner_key
 from api.utils.sse_job_token import create_sse_job_token
+from api.utils.sse_stream import (
+    CANCEL_TIMEOUT_SECONDS,
+    GENERATION_LOST_MESSAGE,
+    SSE_HEARTBEAT,
+    SSE_HEARTBEAT_SECONDS,
+    SSEStreamAuth,
+    authenticate_sse_stream,
+    format_sse,
+    job_ownership_disabled,
+    parse_last_event_id,
+)
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
@@ -88,8 +86,7 @@ from services.graph_choice_slots import (
     count_generation_calls,
     outcome_already_written,
 )
-from services.graph_node_orchestrator import GraphNodeOrchestrator
-from services.graph_node_orchestrator import _targets_tested_choice as targets_tested_choice
+from services.graph_node_orchestrator import GraphNodeOrchestrator, targets_tested_choice
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.llm_cost_estimation import as_float
 from services.llm_pricing_service import LLMPricingService
@@ -155,7 +152,7 @@ def _ensure_job_access(
     via_sse_token: bool = False,
 ) -> None:
     """Propriétaire du job (ou admin) seulement ; le jeton SSE du job vaut accès."""
-    if _security_skips_job_ownership() or via_sse_token:
+    if job_ownership_disabled() or via_sse_token:
         return
     owner = job.get("owner_username")
     if owner is None:
@@ -365,7 +362,7 @@ async def create_generate_node_job(
     await require_generation_rights(
         persistence_service, current_user, request_data.dialogue_id, request_id
     )
-    await _check_budget_or_raise(
+    await raise_if_requests_over_budget(
         [
             EstimateCostRequest.model_validate(
                 request_data.model_dump(include=set(EstimateCostRequest.model_fields))
@@ -429,7 +426,7 @@ async def stream_graph_generation(
     manager = get_graph_job_manager()
     job = manager.get_job(job_id)
     if not job:
-        yield _sse({"type": "error", "message": GENERATION_LOST_MESSAGE, "code": "not_found"})
+        yield format_sse({"type": "error", "message": GENERATION_LOST_MESSAGE, "code": "not_found"})
         return
 
     start_index = 0 if last_event_id is None else last_event_id + 1
@@ -438,13 +435,13 @@ async def stream_graph_generation(
             yield SSE_HEARTBEAT
             continue
         index, payload = item
-        yield _sse(payload, index)
+        yield format_sse(payload, index)
 
     job_now = manager.get_job(job_id)
     if job_now is not None and not has_terminal_event(job_now):
         status_now = job_now.get("status")
         message = job_now.get("error") or f"Job en état terminal: {status_now}"
-        yield _sse({"type": "error", "message": message, "code": status_now})
+        yield format_sse({"type": "error", "message": message, "code": status_now})
 
 
 @router.get("/generate-node/jobs/{job_id}/stream", response_class=StreamingResponse)
@@ -463,7 +460,7 @@ async def stream_generate_node_job(
             job, stream_auth.user, via_sse_token=stream_auth.authenticated_via_sse_token
         )
     return StreamingResponse(
-        stream_graph_generation(job_id, _parse_last_event_id(last_event_id)),
+        stream_graph_generation(job_id, parse_last_event_id(last_event_id)),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
