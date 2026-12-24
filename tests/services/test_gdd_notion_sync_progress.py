@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Set
 
 import pytest
 
@@ -25,6 +25,7 @@ class FakeNotion:
     def __init__(self) -> None:
         """Aucune action pendant la lecture."""
         self.during: Dict[str, Callable[[], Any]] = {}
+        self.unreadable: Set[str] = set()
         self.pages_read: List[str] = []
 
     async def query_database(self, _database_id: str, **_kw: Any) -> List[Dict[str, Any]]:
@@ -45,8 +46,10 @@ class FakeNotion:
             "properties": {"Name": title},
         }
 
-    async def get_page_content(self, _page_id: str) -> str:
-        """Corps commun à toutes les fiches."""
+    async def get_page_content(self, page_id: str) -> str:
+        """Corps commun à toutes les fiches, sauf à celles marquées illisibles."""
+        if page_id in self.unreadable:
+            raise ValueError("illisible")
         return "Texte."
 
 
@@ -212,6 +215,25 @@ async def test_cancel_before_the_promotion_leaves_the_live_files(
 
     assert result.message == "Synchronisation annulée."
     assert [p.name for p in live.iterdir()] == ["ancien.json"]
+
+
+@pytest.mark.asyncio
+async def test_cancelled_incremental_sync_keeps_a_pending_full_sync(
+    service: GddNotionSyncService, notion: FakeNotion, live: Path
+) -> None:
+    """Une synchro complète attend une décision : annuler une incrémentale n'y touche pas."""
+    notion.unreadable = {TEMOIN}
+    assert (await service.run_sync(force_full=True)).mirror_promotion_pending
+    pending = service.describe_full_sync_checkpoint()
+    notion.during[HEROS] = lambda: service.progress.request_cancel()
+
+    assert (await service.run_sync()).message == "Synchronisation annulée."
+
+    assert service.describe_full_sync_checkpoint() == pending
+    assert (pending["resumable"], pending["mirror_promotion_pending"]) == (True, True)
+    applied = await service.run_sync(force_full=True, apply_staging_despite_errors=True)
+    assert applied.success
+    assert len(list(live.iterdir())) == 2
 
 
 def test_controls_do_nothing_without_a_run(service: GddNotionSyncService) -> None:

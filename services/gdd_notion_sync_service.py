@@ -424,9 +424,10 @@ class GddNotionSyncService:
                 is_transient=is_transient_notion_http_error,
             )
         except GddNotionSyncUserCancelled:
-            abandon_checkpoint_on_disk(
-                self._workspace.gdd_root, self._workspace.checkpoint_dir
-            )
+            if force_full:
+                abandon_checkpoint_on_disk(
+                    self._workspace.gdd_root, self._workspace.checkpoint_dir
+                )
             result = GddNotionSyncResult(
                 success=False,
                 message="Synchronisation annulée.",
