@@ -140,6 +140,15 @@ describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
     expect((useGraphStore.getState().nodes[0].data.choices as unknown[]).length).toBe(2)
   })
 
+  it('« SUITE → » d’une réplique sans réponse : 44 px au doigt', () => {
+    stubPointer(true)
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...DATA, choices: [] } }],
+    })
+    renderCard()
+    expect(screen.getByTestId('next-link').style.height).toBe('44px')
+  })
+
   it('à la souris : tailles d’aujourd’hui, × et « ■ Fin » au seul survol', () => {
     stubPointer(false)
     renderCard()

@@ -4,6 +4,7 @@
 import type { Node } from 'reactflow'
 import type { ComboboxOption } from '../components/shared/Combobox'
 import { formatTargetOptionLabel } from './nodeTargetLabel'
+import { textCardLabel } from './textCardLayout'
 
 const END_VALUE = 'END'
 const END_LABEL = 'Fin (END)'
@@ -13,6 +14,20 @@ export interface ListTargetPickerOptionsParams {
   excludeIds?: Iterable<string>
   /** Inclut l’entrée symbolique END (même si aucun endNode n’est dans le graphe). */
   includeEnd?: boolean
+  /** « Relier à… » de la scène : nom de la carte seul, locuteur, début du texte et id en détail. */
+  withDetails?: boolean
+}
+
+const DETAIL_LINE_CHARS = 80
+
+/** « LOCUTEUR · début du texte · id », sans répéter ce que dit déjà le libellé. */
+function targetDetail(node: Node, label: string): string {
+  const { speaker, line } = (node.data ?? {}) as { speaker?: unknown; line?: unknown }
+  const text = typeof line === 'string' ? line.replace(/\*/g, '').replace(/\s+/g, ' ').trim() : ''
+  const start = text.length > DETAIL_LINE_CHARS ? `${text.slice(0, DETAIL_LINE_CHARS)}…` : text
+  return [typeof speaker === 'string' ? speaker.trim() : '', start, node.id]
+    .filter((part) => part !== '' && part !== label)
+    .join(' · ')
 }
 
 /**
@@ -33,6 +48,8 @@ export function listTargetPickerOptions(
   const candidates = nodes.filter((node) => {
     if (node.type === 'testNode') return false
     if (exclude.has(node.id)) return false
+    // Sans l'entrée « Fin », sa carte non plus : dans une scène, `END` veut dire « suite à écrire ».
+    if (!includeEnd && (node.type === 'endNode' || node.id === END_VALUE)) return false
     return true
   })
 
@@ -40,9 +57,11 @@ export function listTargetPickerOptions(
     if (node.id === END_VALUE && includeEnd) {
       continue
     }
+    const label = params.withDetails ? textCardLabel(node) : formatTargetOptionLabel(node, { showId: 'whenDistinct' })
     out.push({
       value: node.id,
-      label: formatTargetOptionLabel(node, { showId: 'whenDistinct' }),
+      label,
+      ...(params.withDetails && { detail: targetDetail(node, label) }),
     })
   }
 

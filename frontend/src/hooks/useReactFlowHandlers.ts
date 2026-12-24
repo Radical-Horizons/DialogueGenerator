@@ -300,6 +300,9 @@ export function useReactFlowHandlers(
   )
 
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    // Cartes : React Flow ne propose ici que les liens d'une carte supprimée, qui partent avec elle.
+    // Un fil sélectionné se délie par ses propres touches (`GraphCanvas`).
+    if (isTextCardsWorkingLayout(useGraphStore.getState().layout)) return
     const removeIds = changes
       .filter((c): c is { type: 'remove'; id: string } => c.type === 'remove' && Boolean(c.id))
       .map((c) => c.id)

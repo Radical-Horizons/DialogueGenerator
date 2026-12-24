@@ -23,6 +23,7 @@ import ReactFlow, {
   Background,
   MiniMap,
   useReactFlow,
+  type Edge,
   type NodeChange,
   type ReactFlowInstance,
   type Node as ReactFlowNode,
@@ -47,6 +48,8 @@ import {
 } from './cardTabOrder'
 import { bringCardIntoView, enterCreatedTextCard, enterTextCard } from './enterTextCard'
 import { openCardWriteSlot } from '../scene/slot/slotModel'
+import { responseLinkOfEdge, unlinkResponse } from '../scene/links/responseLink'
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useWriteSlotStore } from '../../store/writeSlotStore'
@@ -92,6 +95,7 @@ import {
   EDGE_NEUTRAL_COLOR,
   EDGE_STROKE_WIDTH,
   highlightSelectedOutgoingEdges,
+  markSelectedEdge,
   stableChoiceEdgeId,
   TEST_RESULT_EDGE_CONFIG,
   toRestingCanvasEdge,
@@ -596,9 +600,12 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const fitViewRequestedAfterDimensionsRef = useRef(false)
   /** Dernière carte qui a eu le focus (lot B 18.9) : la carte d'entrée du bloc ; les ids se répètent d'un dialogue à l'autre. */
   const lastFocusedCardRef = useRef<string | null>(null)
+  /** Fil des cartes choisi d'un clic, que Suppr ou Retour arrière délie. */
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
   useEffect(() => {
     fitViewRequestedAfterDimensionsRef.current = false
     lastFocusedCardRef.current = null
+    setSelectedEdgeId(null)
   }, [documentId])
 
   useLayoutEffect(() => {
@@ -871,6 +878,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       return
     }
     onPaneClickBase()
+    setSelectedEdgeId(null)
     setMenu(null)
     setPaneMenu(null)
   }
@@ -1048,10 +1056,34 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         : restingEdges,
     [textCards, restingEdges, neutralOutcomes, gutterEndById]
   )
+  // Un fil ou des cartes, jamais les deux : les mêmes touches retirent l'un ou les autres.
+  const cardsSelected = selectedNodeIds.length > 0
+  useEffect(() => {
+    if (cardsSelected) setSelectedEdgeId(null)
+  }, [cardsSelected])
+  const edgesUnlinkable = textCards && !hidden && !canvasReadOnly && !sceneReadOnly
+  const activeEdgeId = edgesUnlinkable ? selectedEdgeId : null
   const edges = useMemo(
-    () => highlightSelectedOutgoingEdges(canvasEdges, selectedNodeId, brokenEdgeTargets),
-    [canvasEdges, selectedNodeId, brokenEdgeTargets]
+    () => markSelectedEdge(highlightSelectedOutgoingEdges(canvasEdges, selectedNodeId, brokenEdgeTargets), activeEdgeId),
+    [canvasEdges, selectedNodeId, brokenEdgeTargets, activeEdgeId]
   )
+  const onEdgeClick = (_event: unknown, edge: Edge) => {
+    if (!edgesUnlinkable) return
+    useGraphStore.getState().clearSelection()
+    setSelectedEdgeId(edge.id)
+  }
+  const unlinkSelectedEdge = () => {
+    const edge = canvasEdges.find(({ id }) => id === activeEdgeId)
+    const link = edge && responseLinkOfEdge(edge, useGraphStore.getState().nodes)
+    setSelectedEdgeId(null)
+    if (link) unlinkResponse(link)
+  }
+  const edgeShortcut = { enabled: activeEdgeId !== null, handler: unlinkSelectedEdge }
+  useKeyboardShortcuts([
+    { ...edgeShortcut, key: 'delete', description: 'Délier le fil sélectionné' },
+    { ...edgeShortcut, key: 'backspace', description: 'Délier le fil sélectionné' },
+    { ...edgeShortcut, key: 'escape', description: 'Désélectionner le fil', handler: () => setSelectedEdgeId(null) },
+  ])
 
   const nodeTypes: NodeTypes = useMemo(
     () => ({
@@ -1200,6 +1232,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         onNodeContextMenu={onNodeContextMenu}
         onPaneContextMenu={onPaneContextMenu}
         onPaneClick={onPaneClick}
+        onEdgeClick={onEdgeClick}
         onNodeDragStart={onNodeDragStartWrapped}
         onNodeDragStop={onNodeDragStop}
         // À 0, React Flow lance le « drag » au mousedown : un simple clic poussait un snapshot.
@@ -1380,6 +1413,14 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         onCreateEmpty={handleDropChoiceCreateEmpty}
         onGenerate={handleDropChoiceGenerate}
         isGenerating={isGenerating}
+        link={
+          textCards && dropChoiceMenu
+            ? responseLinkOfEdge(
+                { source: dropChoiceMenu.sourceNodeId, sourceHandle: dropChoiceMenu.sourceHandleId },
+                storeNodes
+              )
+            : null
+        }
         generateLabel={
           dropOutcome === undefined
             ? undefined

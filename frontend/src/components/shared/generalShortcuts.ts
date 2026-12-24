@@ -100,7 +100,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   },
   { context: 'Graphe', keys: ['l'], description: 'Lentille Technique (bascule TEXTE / TECHNIQUE)' },
   { context: 'Graphe', keys: ['ctrl+j'], description: 'Aller à une réplique' },
-  { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée' },
+  { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée, délier le fil sélectionné' },
   { context: 'Graphe', keys: ['w', 'a', 's', 'd'], description: 'Déplacer la vue (comme les flèches)' },
   // Jouer
   { context: 'Jouer', keys: ['1'], description: 'Choisir une réponse (touches 1 à 9)' },

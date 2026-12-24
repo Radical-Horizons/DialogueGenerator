@@ -416,6 +416,20 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(choice(1).testFailureNode).toBeUndefined()
     })
 
+    it('lâché dans le vide, « Relier à… » : la réplique cherchée par son nom, en une étape', () => {
+      renderCanvas()
+      drop('choice:c0:failure')
+      fireEvent.click(screen.getByRole('button', { name: 'Relier à…' }))
+      const search = screen.getByRole('combobox', { name: 'Relier à' })
+      expect(search).toHaveFocus()
+      fireEvent.change(search, { target: { value: 'brillant' } })
+      fireEvent.keyDown(search, { key: 'Enter' })
+      expect(choice()).toMatchObject({ testFailureNode: 'c', testSuccessNode: 'b' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      act(() => useGraphStore.getState().undo())
+      expect(choice().testFailureNode).toBe('a')
+    })
+
     it('lâché dans le vide, « Nœud vide » : la carte créée seule sélectionnée, curseur dans sa réplique (story 18.9)', () => {
       useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
       useGraphStore.setState({ canEditDocument: true, selectedNodeId: 'START', selectedNodeIds: ['START', 'a'] })

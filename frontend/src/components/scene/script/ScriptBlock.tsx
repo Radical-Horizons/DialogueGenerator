@@ -32,7 +32,7 @@ import { DialogueTitleField } from '../DialogueTitleField'
 import { useGraphStore } from '../../../store/graphStore'
 import { useEditingFields } from '../useEditingFields'
 import { useChoiceGestures } from '../useChoiceGestures'
-import { useFocusAddAfterRemoval } from '../choiceRowGestures'
+import { rowTargetSize, useFocusAddAfterRemoval, useTouchDensity } from '../choiceRowGestures'
 import {
   chainStopProps,
   FIELD_CHAIN_ATTR,
@@ -53,6 +53,7 @@ import {
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
 import { ScriptResponses } from './ScriptResponses'
+import { NextLinkButton } from '../links/NextLinkButton'
 import { NodeDiagnosticMarks } from '../DiagnosticMark'
 import { WhyButton } from '../discussion/WhyButton'
 import { VersionsButton } from '../versions/VersionsButton'
@@ -209,6 +210,8 @@ export function ScriptBlock({
   const chainHost = useMemo<FieldChainHost>(() => ({ chain: true, tabbable: true }), [])
   const generated = useGeneratedProvenance(node.id)
   const phone = useScenePhone()
+  const coarse = useTouchDensity()
+  const touch = phone || coarse
   // Au téléphone, locuteur et titre s'ouvrent au doigt : zone de 44 px (hauteur de ligne, pas de
   // corps de texte plus gros), story 20.18 lot A.
   const headerFieldStyle: CSSProperties | undefined =
@@ -331,7 +334,16 @@ export function ScriptBlock({
         />
       ) : (
         <div style={{ margin: '20px 0 34px' }}>
-          <p style={{ ...monoText(), margin: 0, color: redesignText.label }}>AUCUNE RÉPONSE</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 20 }}>
+            <p style={{ ...monoText(), margin: 0, color: redesignText.label }}>AUCUNE RÉPONSE</p>
+            {!readOnly && inGraph && (
+              <NextLinkButton
+                nodeId={node.id}
+                showTarget
+                style={{ ...monoText(), minHeight: rowTargetSize(touch), color: redesignText.secondary }}
+              />
+            )}
+          </div>
           {canAdd && (
             <button
               ref={addButtonRef}

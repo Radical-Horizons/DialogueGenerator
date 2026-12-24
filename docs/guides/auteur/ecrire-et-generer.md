@@ -20,6 +20,8 @@ Chaque réponse mène à sa suite. Une réponse sans suite affiche « SUITE À �
 
 Dans le graphe, tirez le port d'une réponse (le rond à droite) vers une carte pour la relier. Lâché dans le vide, le port ouvre un menu : nouvelle réplique, générer, ou relier. Un lien vers une carte lointaine s'arrête dans la marge sur « → TITRE » : un clic centre la carte visée.
 
+Sans la souris, ou depuis le Script : le « + » (ou une puce) d'une réponse ouvre ses mécaniques, avec une ligne « Suite » (une par issue si elle porte un test). « Relier à… » cherche la réplique par son titre, son locuteur, le début de son texte ou son id ; « Délier » retire le lien et laisse la réplique en place. Pour une réplique sans réponse, le même choix s'ouvre par « SUITE → ». Dans le graphe, un clic sur un fil le sélectionne et Suppr le délie. « Annuler » rend le lien.
+
 ## Mécaniques d'une réponse
 
 Les puces d'une réponse (trait, test, respect, influence, fin) et le « + » au bout de sa rangée ouvrent le popover « Mécaniques de la réponse » : test d'attribut et de compétence, trait requis, respect, influence, conditions et effets. Tout s'écrit au fil de la saisie ; un test incomplet n'est pas enregistré, le pied le dit.

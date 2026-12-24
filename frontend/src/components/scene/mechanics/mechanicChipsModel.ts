@@ -8,6 +8,8 @@ import { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../shell/binde
 /** Ancre du « + » au bout de la rangée. */
 export const ADD_MECHANIC_ANCHOR = 'add'
 export const ADD_MECHANIC_LABEL = 'Ajouter une mécanique'
+/** Au survol : le même popover relie et délie la suite de la réponse. */
+export const ADD_MECHANIC_TITLE = 'Ajouter une mécanique, relier ou délier la suite'
 
 /** Les rangées qui se déplient ; la clé d'une puce ouvre la sienne. */
 export type MechanicRow = 'trait' | 'respect' | 'influence' | 'condition' | 'effects'
