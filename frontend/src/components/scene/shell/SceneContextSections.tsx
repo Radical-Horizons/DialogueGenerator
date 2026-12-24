@@ -2,36 +2,41 @@
  * Sections du tiroir Contexte (board `Contexte`) : une par partie du prompt, dans l'ordre du
  * board, avec ses tokens comptés par le serveur. Les fiches liées se retirent, passent en
  * extrait ou en complet, et s'ajoutent (« + Ajouter une fiche @ ») ; PNJ, PJ et lieu restent
- * en verrou, un figurant n'a pas d'action. Sous une recherche (story 15.4), les fiches choisies
- * suivent celles de l'auteur avec leur raison, et le mode d'une fiche cherchée est une étiquette.
+ * en verrou, un figurant n'a pas d'action. Les fiches choisies par la recherche ou gardées suivent
+ * celles de l'auteur, avec leur raison et ses gestes (`contextFicheRows`), puis les fiches écartées.
  */
 import { Fragment, useId, useMemo, useState } from 'react'
+import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../../../store/sceneProfileStore'
 import {
+  redesignAccent,
   redesignControl,
   redesignFont,
   redesignRadius,
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import type { ContextSelection } from '../../../types/api'
 import type { PromptPreviewItem, PromptPreviewSection } from '../../../types/graph'
-import type { SceneGddSearch, SelectedElement } from '../../../types/sceneSearch'
 import { entityInitials } from '../../../utils/entityInitials'
-import { chosenReason, findSearchElement, isImposed, searchModeLabel, type SearchModeLabel } from '../../../utils/sceneSearch'
+import { dropFiche, keepFiche, unkeepFiche } from '../../../utils/sceneFicheChoices'
+import { sceneGddSearch } from '../../../utils/sceneSearch'
 import {
   addMentionedEntry,
   CATEGORIES_WITH_MODE,
   removeLinkedEntry,
   sceneAuthorProfileId,
-  setLinkedEntryMode,
   speakerKey,
   type MentionCategory,
   type SceneSheet,
 } from '../../../utils/sceneSheet'
 import { ChosenFicheReason } from './ChosenFicheReason'
+import { DroppedFiches } from './DroppedFiches'
+import { ficheRow, type FicheRow } from './contextFicheRows'
 import {
+  CATEGORY_TAGS,
   SECTION_RAMP,
   descStyle,
   drawerLinkStyle,
@@ -39,18 +44,6 @@ import {
   monoCaps,
   sectionStyle,
 } from './contextDrawerStyles'
-
-const CATEGORY_TAGS: Record<string, string> = {
-  characters: 'PERSONNAGES',
-  locations: 'LIEUX',
-  items: 'OBJETS',
-  species: 'ESPÈCES',
-  communities: 'COMMUNAUTÉS',
-  dialogues_examples: 'DIALOGUES',
-  narrative_structures: 'STRUCTURES',
-  chapters: 'CHAPITRES',
-  scenes: 'SCÈNES',
-}
 
 const SECTION_NAMES: Record<PromptPreviewSection['key'], string> = {
   scene: 'Fiche de scène',
@@ -68,8 +61,8 @@ const SECTION_DESCRIPTIONS: Partial<Record<PromptPreviewSection['key'], string>>
 const LOCK_TITLE = 'PNJ, PJ et lieu se changent dans la fiche de scène'
 const ADD_LIMIT = 8
 
-function sectionLabel(section: PromptPreviewSection): string {
-  if (section.key === 'linked') return `${section.label} · ${section.items.length}`
+function sectionLabel(section: PromptPreviewSection, rows: number): string {
+  if (section.key === 'linked') return `${section.label} · ${rows}`
   if (section.key === 'path') {
     const replies = section.items.filter((item) => item.tag === 'RÉPLIQUE').length
     return replies > 0 ? `${section.label} · ${replies} RÉPLIQUE${replies > 1 ? 'S' : ''}` : section.label
@@ -100,89 +93,50 @@ export function SectionBar({ sections }: { sections: PromptPreviewSection[] }) {
   )
 }
 
-interface LinkedAction {
-  lock?: string
-  mode?: 'full' | 'excerpt'
-  removable: boolean
-}
-
-function linkedAction(item: PromptPreviewItem, sheet: SceneSheet): LinkedAction {
-  if (item.role === 'PNJ' || item.role === 'PJ' || item.role === 'LIEU') {
-    return { lock: item.role, removable: false }
-  }
-  if (item.role === 'FIGURANT') return { removable: false }
-  const key = speakerKey(item.name)
-  const entry = sheet.linkedEntries.find(
-    (linked) => linked.category === item.category && speakerKey(linked.name) === key,
+/** « garder », « GARDÉE », « écarter » : gestes de l'auteur sur une fiche choisie. */
+function ChoiceGestures({ name, id, kept }: { name: string; id: string; kept: boolean }) {
+  const updateScene = useGraphStore((s) => s.updateScene)
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={kept ? `Ne plus garder ${name}` : `Garder ${name}`}
+        title={kept ? 'Ne plus garder' : undefined}
+        style={{ ...drawerLinkStyle, ...(kept ? monoCaps(10, '0.08em', redesignAccent.text) : {}), minHeight: 24 }}
+        onClick={() => updateScene((sheet) => (kept ? unkeepFiche(sheet, id) : keepFiche(sheet, id)))}
+      >
+        {kept ? 'GARDÉE' : 'garder'}
+      </button>
+      <button
+        type="button"
+        aria-label={`Écarter ${name}`}
+        style={{ ...drawerLinkStyle, minHeight: 24 }}
+        onClick={() => updateScene((sheet) => dropFiche(sheet, id))}
+      >
+        écarter
+      </button>
+    </>
   )
-  if (entry) {
-    const hasMode = (CATEGORIES_WITH_MODE as readonly string[]).includes(entry.category)
-    return { removable: true, mode: hasMode ? (entry.mode === 'excerpt' ? 'excerpt' : 'full') : undefined }
-  }
-  if (item.category === 'characters' && sheet.npcs.some((npc) => speakerKey(npc.name) === key)) {
-    return { lock: 'PNJ', removable: false }
-  }
-  return { removable: false }
-}
-
-/** Ce que la recherche dit d'une ligne : étiquette de mode et raison. */
-interface SearchedRow {
-  element: SelectedElement
-  mode: SearchModeLabel
-  reason: string | null
-  /** Région du lieu : l'extrait habituel part aussi, le modèle n'a pu qu'y ajouter. */
-  onExcerpt: boolean
-}
-
-/**
- * Une fiche choisie, ou une fiche de l'auteur imposée au lancement. Une fiche que l'auteur a
- * ajoutée depuis suit sa propre règle : elle garde son bouton de mode. La région du lieu, jamais
- * dans la fiche de scène, reçoit les sections que le modèle y a prises.
- */
-function searchedRow(
-  item: PromptPreviewItem,
-  search: SceneGddSearch | null,
-  sheet: SceneSheet,
-): SearchedRow | null {
-  const element = findSearchElement(search, item.category, item.name, item.fiche_id)
-  if (!search || !element) return null
-  const isRegion = item.role === 'LIEU' && speakerKey(item.name) !== speakerKey(sheet.place?.name ?? '')
-  if (!item.chosen && !isImposed(element) && !isRegion) return null
-  const onExcerpt = isRegion && !item.chosen && !isImposed(element)
-  const added = element.sections.filter((section) => section.added).map((section) => section.title)
-  return {
-    element,
-    mode: onExcerpt ? (added.length > 0 ? 'SECTIONS' : 'EXTRAIT') : searchModeLabel(element),
-    onExcerpt,
-    reason: item.chosen
-      ? chosenReason(search, item.category ?? '', element)
-      : added.length > 0
-        ? `+ ${added.join(', ')}`
-        : null,
-  }
 }
 
 function ItemRow({
   item,
   avatar,
-  underSearch,
-  searched,
-  action,
-  onRemove,
-  onToggleMode,
+  category,
+  row,
+  readOnly,
 }: {
   item: PromptPreviewItem
   avatar: boolean
-  /** La scène porte une recherche : la catégorie s'efface, la raison la donne. */
-  underSearch: boolean
-  searched: SearchedRow | null
-  action?: LinkedAction
-  onRemove?: () => void
-  onToggleMode?: () => void
+  /** Étiquette de catégorie ; vide quand une raison la donne déjà. */
+  category: string
+  row: FicheRow | null
+  readOnly: boolean
 }) {
-  const category = underSearch ? '' : (CATEGORY_TAGS[item.category ?? ''] ?? '')
+  const updateScene = useGraphStore((s) => s.updateScene)
   const tag = item.role === 'FIGURANT' ? 'FIGURANT' : (item.tag ?? category)
   const muted = item.tag === 'RÉFÉRENCE'
+  const mode = row?.mode
   return (
     <li
       data-testid="context-drawer-item"
@@ -229,32 +183,51 @@ function ItemRow({
         </span>
         {tag && <span style={monoCaps(10, '0.06em')}>{tag}</span>}
       </span>
-      <span style={{ textAlign: 'right', display: 'flex', gap: 9, justifyContent: 'flex-end' }}>
-        {action?.lock && (
+      <span style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: 9, justifyContent: 'flex-end' }}>
+        {row?.lock && (
           <span title={LOCK_TITLE} style={monoCaps(10, '0.08em')}>
-            {action.lock}
+            {row.lock}
           </span>
         )}
-        {searched && <span style={monoCaps(10, '0.08em', redesignText.secondary)}>{searched.mode}</span>}
-        {action?.mode && !searched && (
+        {mode &&
+          (mode.toggle && !readOnly ? (
+            <button
+              type="button"
+              style={{
+                ...drawerLinkStyle,
+                ...monoCaps(10, '0.08em', mode.label === 'COMPLET' ? redesignText.strong : redesignText.secondary),
+                minHeight: 24,
+              }}
+              aria-label={`${item.name} : ${mode.action}`}
+              title={mode.title}
+              onClick={() => updateScene(mode.toggle!)}
+            >
+              {mode.label}
+            </button>
+          ) : (
+            <span style={monoCaps(10, '0.08em', redesignText.secondary)}>{mode.label}</span>
+          ))}
+        {row?.removable && !readOnly && (
           <button
             type="button"
-            style={{ ...drawerLinkStyle, ...monoCaps(10, '0.08em', redesignText.secondary) }}
-            aria-label={`${item.name} : ${action.mode === 'full' ? 'passer en extrait' : 'passer en complet'}`}
-            onClick={onToggleMode}
+            style={drawerLinkStyle}
+            aria-label={`Retirer ${item.name}`}
+            onClick={() => updateScene((sheet) => removeLinkedEntry(sheet, item.category ?? '', item.name, item.fiche_id))}
           >
-            {action.mode === 'full' ? 'COMPLET' : 'EXTRAIT'}
-          </button>
-        )}
-        {action?.removable && (
-          <button type="button" style={drawerLinkStyle} aria-label={`Retirer ${item.name}`} onClick={onRemove}>
             retirer
           </button>
         )}
       </span>
       <span style={{ ...monoCaps(10.5, '0'), textAlign: 'right' }}>{formatTokens(item.tokens)}</span>
-      {searched?.reason && (
-        <ChosenFicheReason element={searched.element} label={searched.reason} onExcerpt={searched.onExcerpt} />
+      {row?.reason && row.element && (
+        <ChosenFicheReason element={row.element} label={row.reason} onExcerpt={row.onExcerpt}>
+          {row.choiceId &&
+            (readOnly ? (
+              row.kept && <span style={monoCaps(10, '0.08em', redesignAccent.text)}>GARDÉE</span>
+            ) : (
+              <ChoiceGestures name={item.name} id={row.choiceId} kept={row.kept} />
+            ))}
+        </ChosenFicheReason>
       )}
     </li>
   )
@@ -400,26 +373,31 @@ function AddFiche({ sheet }: { sheet: SceneSheet }) {
 export function SceneContextSections({
   sections,
   sheet,
-  search,
+  selections,
 }: {
   sections: PromptPreviewSection[]
   sheet: SceneSheet
-  /** Recherche gardée par la scène (story 15.4) ; `null` : écran d'avant. */
-  search: SceneGddSearch | null
+  /** Fiches telles que la génération les envoie. */
+  selections: ContextSelection
 }) {
-  const updateScene = useGraphStore((s) => s.updateScene)
+  const readOnly = useSceneReadOnly()
   const profileId = sceneAuthorProfileId(sheet)
   const profileName = useSceneProfileStore(
     (s) => s.voices.find((voice) => voice.id === profileId)?.name,
   )
+  const searched = sceneGddSearch(sheet) !== null
+  const joined = selections.gdd_search !== undefined
 
   return (
     <>
       {sections.map((section, index) => {
         const linked = section.key === 'linked'
-        const chosen = linked ? section.items.filter((item) => item.chosen) : []
+        const rows = section.items
+          .map((item) => ({ item, row: linked ? ficheRow(item, sheet, selections) : null }))
+          .filter(({ row }) => !linked || row !== null)
+        const chosen = linked ? rows.filter(({ item }) => item.chosen) : []
         const description =
-          section.key === 'linked' && section.items.length === 0
+          linked && rows.length === 0
             ? "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène."
             : SECTION_DESCRIPTIONS[section.key]
         return (
@@ -439,7 +417,7 @@ export function SceneContextSections({
                   background: SECTION_RAMP[index % SECTION_RAMP.length],
                 }}
               />
-              <span style={monoCaps(10, '0.1em', redesignText.secondary)}>{sectionLabel(section)}</span>
+              <span style={monoCaps(10, '0.1em', redesignText.secondary)}>{sectionLabel(section, rows.length)}</span>
               {section.key === 'author_profile' && profileName && (
                 <span style={{ fontSize: '13px', color: redesignText.body }}>{profileName}</span>
               )}
@@ -449,43 +427,28 @@ export function SceneContextSections({
               </span>
             </div>
             {description && <p style={descStyle}>{description}</p>}
-            {section.items.length > 0 && (
+            {rows.length > 0 && (
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {section.items.map((item, itemIndex) => {
-                  const action = linked && !item.chosen ? linkedAction(item, sheet) : undefined
-                  return (
-                    <Fragment key={`${item.category ?? ''}:${item.name}:${itemIndex}`}>
-                      {item === chosen[0] && (
-                        <li style={{ ...monoCaps(10, '0.08em'), padding: '7px 0 2px 17px' }}>
-                          CHOISIES PAR LA RECHERCHE · {chosen.length}
-                        </li>
-                      )}
-                      <ItemRow
-                        item={item}
-                        avatar={linked && (search !== null || item.category === 'characters')}
-                        underSearch={linked && search !== null}
-                        searched={linked ? searchedRow(item, search, sheet) : null}
-                        action={action}
-                        onRemove={() =>
-                          updateScene((current) => removeLinkedEntry(current, item.category ?? '', item.name))
-                        }
-                        onToggleMode={() =>
-                          updateScene((current) =>
-                            setLinkedEntryMode(
-                              current,
-                              item.category ?? '',
-                              item.name,
-                              action?.mode === 'full' ? 'excerpt' : 'full',
-                            ),
-                          )
-                        }
-                      />
-                    </Fragment>
-                  )
-                })}
+                {rows.map(({ item, row }, itemIndex) => (
+                  <Fragment key={`${item.category ?? ''}:${item.fiche_id ?? item.name}:${itemIndex}`}>
+                    {item === chosen[0]?.item && (
+                      <li style={{ ...monoCaps(10, '0.08em'), padding: '7px 0 2px 17px' }}>
+                        {searched ? 'CHOISIES PAR LA RECHERCHE' : 'GARDÉES'} · {chosen.length}
+                      </li>
+                    )}
+                    <ItemRow
+                      item={item}
+                      avatar={linked && (joined || item.category === 'characters')}
+                      category={searched || item.chosen ? '' : (CATEGORY_TAGS[item.category ?? ''] ?? '')}
+                      row={row}
+                      readOnly={readOnly}
+                    />
+                  </Fragment>
+                ))}
               </ul>
             )}
-            {section.key === 'linked' && <AddFiche sheet={sheet} />}
+            {linked && !readOnly && <AddFiche sheet={sheet} />}
+            {linked && <DroppedFiches sheet={sheet} sent={section.items} />}
           </section>
         )
       })}

@@ -65,6 +65,7 @@ class SelectedElement(BaseModel):
 
     Attributes:
         id: Id Notion de la fiche.
+        name: Nom de la fiche, pour l'affichage : un homonyme est rangé sous son id.
         mode: Fiche entière ou extrait.
         section_filters: Champs retenus ; ``None`` = règles habituelles du mode.
         justification: Raison et preuve.
@@ -73,6 +74,7 @@ class SelectedElement(BaseModel):
     """
 
     id: str = Field(..., description="Id Notion de la fiche")
+    name: Optional[str] = Field(None, description="Nom de la fiche, pour l'affichage")
     mode: SelectionMode = Field(..., description="Fiche entière (full) ou extrait (excerpt)")
     section_filters: Optional[SectionFilters] = Field(None, description="Champs retenus")
     justification: SelectionJustification = Field(..., description="Raison et preuve")
@@ -87,13 +89,20 @@ SelectedElements = Dict[str, Dict[str, SelectedElement]]
 
 
 class GddSearch(BaseModel):
-    """Recherche gardée par une scène, jointe à chaque génération.
+    """Fiches d'une recherche et fiches gardées par l'auteur, jointes à chaque génération.
 
     Attributes:
-        selected_elements: Fiches choisies ; ``hint_explicit`` désigne une fiche imposée au lancement.
+        selected_elements: Fiches choisies ou gardées ; ``hint_explicit`` désigne une fiche imposée au
+            lancement.
+        full_ids: Ids des fiches que l'auteur envoie en entier, celles de la scène et la région du
+            lieu comprises. Ils l'emportent sur le mode et les sections, gardés pour le retour.
+        searched: Faux s'il n'y a que des fiches gardées : le reste du contexte suit alors les règles
+            d'une scène sans recherche.
         added_region: Région que le serveur a ajoutée pour situer le lieu. Elle n'est pas un choix de
             l'auteur : les sections que le modèle y a choisies s'ajoutent à son extrait.
     """
 
     selected_elements: SelectedElements = Field(default_factory=dict, description="Fiches par type puis nom")
+    full_ids: List[str] = Field(default_factory=list, description="Ids des fiches envoyées en entier")
+    searched: bool = Field(True, description="Faux : fiches gardées seules, sans recherche")
     added_region: Optional[str] = Field(None, description="Région ajoutée par le serveur (interne)")

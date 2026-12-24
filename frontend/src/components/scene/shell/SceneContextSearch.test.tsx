@@ -1,6 +1,6 @@
 /**
- * Recherche dans le GDD du tiroir Contexte (story 15.4) : états du board `Contexte` et lignes des
- * fiches sous une recherche.
+ * Recherche dans le GDD du tiroir Contexte (stories 15.4 et 15.5) : états du board `Contexte`,
+ * lignes des fiches sous une recherche, choix de l'auteur (COMPLET, garder, écarter).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -159,7 +159,7 @@ describe('SceneContextSearch (story 15.4)', () => {
     expect(screen.getByRole('button', { name: 'Chercher les fiches utiles' })).toBeInTheDocument()
   })
 
-  it('résultat : compte, heure et coût, fiches choisies après celles de l’auteur, étiquettes sans bouton', async () => {
+  it('résultat : compte, heure et coût, fiches choisies après celles de l’auteur, modes', async () => {
     setScene({ ...SHEET, gddSearch: SEARCH })
     renderDrawer()
     expect(section()).toHaveTextContent('2 fiches choisies. Celles de la scène partent en extrait')
@@ -169,9 +169,8 @@ describe('SceneContextSearch (story 15.4)', () => {
     expect(within(await rowOf('Grish')).getByText('SECTIONS')).toBeInTheDocument()
     expect(within(await rowOf('Grish')).getByRole('button', { name: '+ Contexte' })).toBeInTheDocument()
     const ama = within(await rowOf('Ama'))
-    expect(ama.getByText('EXTRAIT').tagName).toBe('SPAN')
-    expect(ama.getAllByRole('button').map((button) => button.textContent)).toEqual(['retirer'])
-    expect(within(await rowOf('Flag_grish')).getByText('COMPLET')).toBeInTheDocument()
+    expect(ama.getAllByRole('button').map((button) => button.textContent)).toEqual(['EXTRAIT', 'retirer'])
+    expect(within(await rowOf('Flag_grish')).getByText('COMPLET').tagName).toBe('SPAN')
     expect(within(await rowOf('Flag_grish')).queryByText('retirer')).toBeNull()
     expect(screen.getByTestId('context-drawer-budget-sentence')).toHaveTextContent('AUTO : tout passe tel quel.')
   })
@@ -189,7 +188,7 @@ describe('SceneContextSearch (story 15.4)', () => {
     expect(panel).toHaveTextContent('Résumé, Valeurs')
 
     const flag = within(await rowOf('Flag_grish'))
-    fireEvent.click(flag.getByRole('button'))
+    fireEvent.click(flag.getByRole('button', { name: 'Flag · Déduit de la scène' }))
     expect(flag.getByTestId('context-search-reason-panel')).toHaveTextContent('Toute la fiche')
   })
 
@@ -301,6 +300,254 @@ describe('SceneContextSearch (story 15.4)', () => {
     const tools = screen.getByTestId('context-drawer-tools')
     expect(await within(tools).findByText(/Autre espèce/)).toBeInTheDocument()
     expect(within(tools).queryByText(/Moribandons/)).toBeNull()
+  })
+
+  describe('choix de l’auteur (story 15.5)', () => {
+    const scene = () => useGraphStore.getState().scene as SceneSheet
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+    it('COMPLET : PNJ et fiche choisie basculent et reviennent, sans appel au modèle ; la raison reste', async () => {
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      await rowOf('Grish')
+      const button = screen.getByRole('button', { name: 'Grish : passer en complet' })
+      expect(button).toHaveAttribute('title', 'Envoyer la fiche entière')
+      fireEvent.click(button)
+      click('Moribandons : passer en complet')
+
+      expect(scene().gddFull).toEqual(['grish', 'mori'])
+      const grish = within(await rowOf('Grish'))
+      expect(grish.getByRole('button')).toHaveTextContent('COMPLET')
+      expect(grish.getByRole('button')).toHaveAttribute('title', 'Revenir aux sections de la recherche')
+      const mori = within(await rowOf('Moribandons'))
+      fireEvent.click(mori.getByRole('button', { name: 'Espèce · Citée dans le brief' }))
+      expect(mori.getByTestId('context-search-reason-panel')).toHaveTextContent('Toute la fiche')
+      await waitFor(() =>
+        expect(vi.mocked(previewPrompt).mock.lastCall?.[0].context_selections?.gdd_search).toMatchObject({
+          full_ids: ['grish', 'mori'],
+        }),
+      )
+
+      click('Grish : revenir aux sections')
+      click('Moribandons : revenir aux sections')
+      expect(scene()).not.toHaveProperty('gddFull')
+      expect(contextAPI.selectContext).not.toHaveBeenCalled()
+    })
+
+    it('fiche liée depuis la recherche : son bouton change son mode, pas le COMPLET des fiches cherchées', async () => {
+      const added = { category: 'items', name: 'Marteau', mode: 'full' as const, entryId: 'marteau' }
+      vi.mocked(previewPrompt).mockResolvedValue({
+        ...PREVIEW,
+        sections: [{ ...PREVIEW.sections[0], items: [
+          { name: 'Marteau', tokens: 10, role: 'LIÉE', category: 'items', mode: 'full', fiche_id: 'marteau' },
+        ] }],
+      })
+      setScene({ ...SHEET, linkedEntries: [added], gddSearch: SEARCH, gddFull: ['marteau'] })
+      renderDrawer()
+      await rowOf('Marteau')
+      click('Marteau : passer en extrait')
+      expect(scene().linkedEntries[0].mode).toBe('excerpt')
+      expect(scene()).not.toHaveProperty('gddFull')
+    })
+
+    it('fiche liée en COMPLET, aperçu sans id : l’id de la fiche de scène suffit', async () => {
+      const added = { category: 'items', name: 'Marteau', mode: 'full' as const, entryId: 'marteau' }
+      vi.mocked(previewPrompt).mockResolvedValue({
+        ...PREVIEW,
+        sections: [{ ...PREVIEW.sections[0], items: [
+          { name: 'Marteau', tokens: 10, role: 'LIÉE', category: 'items', mode: 'full' },
+        ] }],
+      })
+      setScene({ ...SHEET, linkedEntries: [added], gddSearch: SEARCH, gddFull: ['marteau'] })
+      renderDrawer()
+      await rowOf('Marteau')
+      click('Marteau : passer en extrait')
+      expect(scene()).not.toHaveProperty('gddFull')
+    })
+
+    it('PNJ changé depuis la recherche : part entier, étiquette sans bouton', async () => {
+      setScene({ ...SHEET, npcs: [{ name: 'Voknir', entryId: 'vok' }], gddSearch: SEARCH })
+      vi.mocked(previewPrompt).mockResolvedValue({
+        ...PREVIEW,
+        sections: [{ ...PREVIEW.sections[0], items: [
+          { name: 'Voknir', tokens: 10, role: 'PNJ', category: 'characters', mode: 'full', fiche_id: 'vok' },
+        ] }],
+      })
+      renderDrawer()
+      const row = within(await rowOf('Voknir'))
+      expect(row.getByText('COMPLET').tagName).toBe('SPAN')
+      expect(row.queryByRole('button')).toBeNull()
+    })
+
+    it('garder puis ne plus garder : « GARDÉE », compte dit, la fiche reste', async () => {
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      await rowOf('Moribandons')
+      click('Garder Moribandons')
+      expect(screen.getByRole('button', { name: 'Ne plus garder Moribandons' })).toHaveTextContent('GARDÉE')
+      expect(section()).toHaveTextContent('2 fiches choisies, dont 1 gardée.')
+      expect(scene().gddKept?.species.Moribandons.reasonLabel).toBe('Espèce · Citée dans le brief')
+      click('Ne plus garder Moribandons')
+      expect(scene()).toEqual({ ...SHEET, gddSearch: expect.anything() })
+      expect(screen.getByRole('button', { name: 'Garder Moribandons' })).toHaveTextContent('garder')
+    })
+
+    it('écarter : la ligne part aussitôt sous ÉCARTÉES ; remettre la garde', async () => {
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      await rowOf('Moribandons')
+      click('Écarter Moribandons')
+      expect(screen.getByText('CHOISIES PAR LA RECHERCHE · 1')).toBeInTheDocument()
+      const group = within(screen.getByRole('group', { name: 'Fiches écartées' }))
+      expect(group.getByText('ÉCARTÉES · 1')).toBeInTheDocument()
+      expect(group.getByText('ESPÈCES')).toBeInTheDocument()
+
+      click('Remettre Moribandons')
+      expect(screen.queryByRole('group', { name: 'Fiches écartées' })).toBeNull()
+      expect(scene().gddKept?.species.Moribandons.sections).toEqual(SEARCH.elements.species.Moribandons.sections)
+      expect(contextAPI.selectContext).not.toHaveBeenCalled()
+    })
+
+    it('bilan d’une relance : noms ajoutés et partis, sans la région ; aucun écart dit ; rien à la première', async () => {
+      vi.mocked(previewPrompt).mockResolvedValue({
+        ...PREVIEW,
+        sections: [{ ...PREVIEW.sections[0], items: [
+          ...PREVIEW.sections[0].items,
+          { name: 'Côte', tokens: 300, role: 'LIEU', category: 'locations', mode: 'excerpt', fiche_id: 'cote' },
+        ] }],
+      })
+      const label = 'Changements depuis la recherche précédente'
+      setScene({ ...SHEET, gddSearch: { ...SEARCH, changes: { added: ['Kurgarru', 'Côte', 'Bastions'], removed: ['Flag_1'] } } })
+      const first = renderDrawer()
+      await waitFor(() =>
+        expect(screen.getByRole('group', { name: label }).textContent).toBe('AJOUTÉESKurgarru, BastionsPARTIEFlag_1'),
+      )
+      expect(screen.getByRole('button', { name: 'Côte : passer en complet' })).toBeInTheDocument()
+      first.unmount()
+
+      setScene({ ...SHEET, gddSearch: { ...SEARCH, changes: { added: [], removed: [] } } })
+      const second = renderDrawer()
+      expect(section()).toHaveTextContent('Aucune fiche ajoutée ni partie.')
+      second.unmount()
+
+      setScene({ ...SHEET, gddSearch: SEARCH })
+      renderDrawer()
+      expect(section()).not.toHaveTextContent('ajoutée')
+    })
+
+    it('« sauf en COMPLET » dès qu’une fiche de la scène part entière', async () => {
+      const [grish, ...others] = PREVIEW.sections[0].items
+      vi.mocked(previewPrompt).mockResolvedValue({
+        ...PREVIEW,
+        sections: [{ ...PREVIEW.sections[0], items: [{ ...grish, mode: 'full', fiche_id: 'grish' }, ...others] }],
+      })
+      setScene({ ...SHEET, gddSearch: SEARCH, gddFull: ['grish'] })
+      renderDrawer()
+      await waitFor(() => expect(section()).toHaveTextContent('sections utiles, sauf en COMPLET.'))
+    })
+
+    it('après « Effacer » : GARDÉES · n, écartées, recherche au repos, OPTIMISER actif', async () => {
+      const mori = { ...SEARCH.elements.species.Moribandons, reasonLabel: 'Espèce · Citée dans le brief' }
+      setScene({
+        ...SHEET,
+        gddKept: { species: { Moribandons: mori } },
+        gddDropped: { flags: { Flag_grish: { ...element({ id: 'flag' }), reasonLabel: 'x' } } },
+      })
+      vi.mocked(previewPrompt).mockResolvedValue({
+        ...PREVIEW,
+        sections: [{ ...PREVIEW.sections[0], items: PREVIEW.sections[0].items.slice(0, 3) }],
+      })
+      renderDrawer()
+      expect(await screen.findByText('GARDÉES · 1')).toBeInTheDocument()
+      expect(screen.getByText('FICHES LIÉES · 3')).toBeInTheDocument()
+      const grish = within(await rowOf('Grish'))
+      expect(grish.getByText('PERSONNAGES')).toBeInTheDocument()
+      expect(grish.queryByRole('button')).toBeNull()
+      expect(within(await rowOf('Ama')).getByRole('button', { name: 'Ama : passer en extrait' })).toBeInTheDocument()
+      const row = within(await rowOf('Moribandons'))
+      expect(row.getByRole('button', { name: 'Moribandons : passer en complet' })).toHaveTextContent('SECTIONS')
+      expect(row.getByRole('button', { name: 'Espèce · Citée dans le brief' })).toBeInTheDocument()
+      expect(screen.getByText('ÉCARTÉES · 1')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Chercher les fiches utiles' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'OPTIMISER' })).toBeEnabled()
+
+      click('Ne plus garder Moribandons')
+      expect(screen.queryByText('GARDÉES · 1')).toBeNull()
+      expect(scene()).not.toHaveProperty('gddKept')
+    })
+
+    describe('lieu devenu la région du lieu de la scène', () => {
+      const cote = element({ id: 'cote', section_filters: { include: ['Nom'], exclude: [], reason: null } })
+      const withRegion = (fiche_id?: string) =>
+        vi.mocked(previewPrompt).mockResolvedValue({
+          ...PREVIEW,
+          sections: [{ ...PREVIEW.sections[0], items: [
+            { name: 'Côte', tokens: 300, role: 'LIEU', category: 'locations', mode: 'excerpt', ...(fiche_id && { fiche_id }) },
+          ] }],
+        })
+      const place = { name: 'Port-Gris', entryId: 'port' }
+
+      it('gardé : COMPLET se règle sans recherche', async () => {
+        withRegion('cote')
+        setScene({ ...SHEET, place, gddKept: { locations: { Côte: cote } } })
+        renderDrawer()
+        await rowOf('Côte')
+        click('Côte : passer en complet')
+        expect(scene().gddFull).toEqual(['cote'])
+        expect(within(await rowOf('Côte')).getByRole('button')).toHaveTextContent('COMPLET')
+        click('Côte : revenir à l’extrait')
+        expect(scene()).not.toHaveProperty('gddFull')
+      })
+
+      it.each([undefined, 'cote'])('écarté : pas sous ÉCARTÉES tant qu’il part (id de l’aperçu : %s)', async (id) => {
+        withRegion(id)
+        setScene({ ...SHEET, place, gddDropped: { locations: { Côte: cote }, species: { Autre: element({ id: 'autre' }) } } })
+        const { unmount } = renderDrawer()
+        await rowOf('Côte')
+        expect(screen.getByText('ÉCARTÉES · 1')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Remettre Côte' })).toBeNull()
+        unmount()
+
+        vi.mocked(previewPrompt).mockResolvedValue(PREVIEW)
+        setScene({ ...scene(), place: null })
+        renderDrawer()
+        expect(await screen.findByRole('button', { name: 'Remettre Côte' })).toBeInTheDocument()
+      })
+    })
+
+    it('suggestions : sans les fiches écartées', async () => {
+      vi.mocked(contextAPI.getSuggestions).mockResolvedValue({
+        suggestions: [
+          { type: 'species', name: 'Moribandons', reason: 'x' },
+          { type: 'species', name: 'Autre espèce', reason: 'x' },
+        ],
+      } as never)
+      setScene({ ...SHEET, gddDropped: { species: { Moribandons: element({ id: 'mori' }) } } })
+      renderDrawer()
+      const tools = screen.getByTestId('context-drawer-tools')
+      expect(await within(tools).findByText(/Autre espèce/)).toBeInTheDocument()
+      expect(within(tools).queryByText(/Moribandons/)).toBeNull()
+    })
+
+    it.each(['invité', 'lecteur'])('%s : listes en lecture, aucun geste ; la fiche refuse l’écriture', async (who) => {
+      const mori = SEARCH.elements.species.Moribandons
+      const settled: SceneSheet = {
+        ...SHEET,
+        gddSearch: { ...SEARCH, elements: { flags: SEARCH.elements.flags } },
+        gddKept: { species: { Moribandons: mori } },
+        gddDropped: { communities: { Artisans: element({ id: 'arti' }) } },
+      }
+      setScene(settled)
+      if (who === 'lecteur') useGraphStore.setState({ canEditDocument: false })
+      else useAuthStore.setState({ user: { id: 'g', username: 'g', role: 'guest', is_active: true } as never })
+      renderDrawer()
+      expect(within(await rowOf('Moribandons')).getByText('GARDÉE').tagName).toBe('SPAN')
+      expect(screen.getByText('ÉCARTÉES · 1')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /arder|carter|Remettre|passer en|revenir|Retirer|Ajouter une fiche/ })).toBeNull()
+
+      useGraphStore.getState().updateScene((sheet) => ({ ...sheet, gddKept: undefined }))
+      expect(scene()).toEqual(settled)
+    })
   })
 
   it('lecture seule : ni recherche ni effacement', () => {

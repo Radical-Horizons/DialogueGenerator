@@ -108,7 +108,7 @@ export interface ContextSelection {
   scene_protagonists?: Record<string, unknown>
   scene_location?: Record<string, unknown>
   generation_settings?: Record<string, unknown>
-  /** Recherche gardée par la scène (story 15.4) ; clé absente sans recherche, jamais `null`. */
+  /** Fiches de la recherche et fiches gardées ; clé absente sans l'une ni l'autre, jamais `null`. */
   gdd_search?: GddSearchSelection
 }
 

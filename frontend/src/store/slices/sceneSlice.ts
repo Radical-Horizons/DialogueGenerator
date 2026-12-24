@@ -12,6 +12,7 @@ import {
   type SceneGeneration,
   type SceneSheet,
 } from '../../utils/sceneSheet'
+import { cleanFicheChoices } from '../../utils/sceneFicheChoices'
 import { findPlaythroughStartNode } from '../../utils/scenarioPlaythroughEngine'
 
 export type SceneSlice = Pick<
@@ -63,7 +64,7 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
     const state = get()
     if (isReadOnly(state)) return
     // Enregistrée par le front, la fiche fige la distribution qu'elle montrait.
-    const next = { ...change(effectiveSceneSheet(state)) }
+    const next = { ...cleanFicheChoices(change(effectiveSceneSheet(state))) }
     delete next.castDeduced
     set({ scene: next, sceneDirty: true })
     get().markDirty()

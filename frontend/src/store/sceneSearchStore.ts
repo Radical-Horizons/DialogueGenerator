@@ -1,7 +1,7 @@
 /**
  * Recherche des fiches utiles à une scène (story 15.4) : lancer, interrompre, poser, effacer.
  *
- * Le résultat vit dans la fiche de scène (`gddSearch`) ; ce store ne tient que ce qui n'y est pas
+ * Le résultat vit dans la fiche de scène (`gddSearch`), à côté des choix de l'auteur qu'il respecte ; ce store ne tient que ce qui n'y est pas
  * encore, par dialogue : la recherche en cours, qui survit à la fermeture du tiroir et au
  * changement de scène, l'échec à montrer, et un résultat arrivé pendant que sa scène était fermée,
  * posé à son retour. Une recherche est facturée : elle ne part que de `start`.
@@ -16,7 +16,7 @@ import type {
   SelectContextResponse,
   SelectedElement,
 } from '../types/sceneSearch'
-import { withSceneGddSearch } from '../utils/sceneSearch'
+import { withNewSearch, withoutSearch } from '../utils/sceneFicheChoices'
 import { buildSceneSearchRequest, hasSearchMatter, searchStartOf } from '../utils/sceneSearchRequest'
 import { useAuthStore } from './authStore'
 import { useGraphStore } from './graphStore'
@@ -78,6 +78,7 @@ function keptElements(response: SelectContextResponse): ElementsByType<SelectedE
       const { reason, proof } = element.justification
       kept[type][name] = {
         id: element.id,
+        ...(element.name ? { name: element.name } : {}),
         mode: element.mode,
         section_filters: element.section_filters,
         justification: { reason, proof: proof ?? null },
@@ -201,7 +202,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       const dialogueId = openDialogueId(useGraphStore.getState())
       if (!dialogueId) return
       set((s) => ({ failures: omit(s.failures, dialogueId) }))
-      useGraphStore.getState().updateScene((sheet) => withSceneGddSearch(sheet, null))
+      useGraphStore.getState().updateScene(withoutSearch)
     },
 
     poseReceived: (dialogueId) => {
@@ -210,7 +211,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       // Un graphe quitté reste en mémoire sans que rien ne l'enregistre : la pose attend le retour.
       if (!search || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || !canWrite()) return
       set((s) => ({ received: omit(s.received, dialogueId) }))
-      graph.updateScene((sheet) => withSceneGddSearch(sheet, search))
+      graph.updateScene((sheet) => withNewSearch(sheet, search))
     },
   }
 })

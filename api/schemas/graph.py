@@ -142,11 +142,13 @@ class PromptPreviewItem(BaseModel):
     tag: Optional[str] = Field(None, description="Étiquette d'une étape du chemin")
     chosen: Optional[bool] = Field(
         None,
-        description="Vrai pour une fiche ajoutée par la recherche de la scène",
+        description="Vrai pour une fiche ajoutée par la recherche de la scène, ou gardée par l'auteur",
         exclude_if=lambda value: value is None,
     )
     fiche_id: Optional[str] = Field(
-        None, description="Id Notion d'une fiche choisie", exclude_if=lambda value: value is None
+        None,
+        description="Id Notion de la fiche, sous une recherche ou des fiches gardées",
+        exclude_if=lambda value: value is None,
     )
 
 

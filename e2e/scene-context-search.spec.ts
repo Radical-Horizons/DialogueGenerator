@@ -1,7 +1,7 @@
 /**
- * Story 15.4 : chercher les fiches utiles à la scène depuis le tiroir Contexte. La réponse de la
- * recherche est donnée par le test (aucun appel LLM) ; fiche de scène, aperçu du prompt, export et
- * GDD sont ceux du vrai serveur.
+ * Stories 15.4 et 15.5 : chercher les fiches utiles à la scène depuis le tiroir Contexte, puis les
+ * régler (COMPLET, garder, écarter). La réponse de la recherche est donnée par le test (aucun appel
+ * LLM) ; fiche de scène, aperçu du prompt, export et GDD sont ceux du vrai serveur.
  */
 import { test, expect, type APIRequestContext, type Page, type Route } from '@playwright/test'
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
@@ -44,6 +44,54 @@ async function anySpecies(request: APIRequestContext): Promise<Species> {
   if (!found) throw new Error('Aucune espèce au GDD du serveur e2e')
   return { name: found.name, id: found.data?.notion_page_id as string }
 }
+
+interface SectionedSpecies extends Species {
+  /** Section envoyée par la recherche, et une autre, que seule la fiche entière porte. */
+  sent: { key: string; text: string }
+  other: { key: string; text: string }
+}
+
+/** Les plus courtes espèces dont au moins deux sections portent un passage qu'aucune autre n'a. */
+async function sectionedSpecies(request: APIRequestContext, wanted: number): Promise<SectionedSpecies[]> {
+  const res = await request.get(`${API_BASE}/api/v1/context/species`)
+  const { species } = (await res.json()) as { species: Array<{ name: string; data?: Record<string, unknown> }> }
+  const texts = species.map(({ data }) => JSON.stringify(data?.sections ?? {}))
+  const found = species.flatMap(({ name, data }, index) => {
+    const id = data?.notion_page_id
+    if (typeof id !== 'string') return []
+    const probes = Object.entries((data?.sections ?? {}) as Record<string, unknown>).flatMap(([key, value]) => {
+      const passages = String(value).match(/\p{L}[\p{L} ,']{24,}/gu) ?? []
+      const text = passages.map((passage) => passage.trim()).find((passage) => {
+        const holders = texts.filter((other) => other.includes(passage))
+        return holders.length === 1 && holders[0].split(passage).length === 2
+      })
+      return text ? [{ key, text }] : []
+    })
+    return probes.length >= 2 ? [{ name, id, sent: probes[0], other: probes[1], size: texts[index].length }] : []
+  })
+  if (found.length < wanted) throw new Error(`${found.length} espèces à sections au GDD du serveur e2e, ${wanted} voulues`)
+  return found.sort((a, b) => a.size - b.size).slice(0, wanted)
+}
+
+const sectionsAnswer = (species: SectionedSpecies[]) => ({
+  selected_elements: {
+    species: Object.fromEntries(
+      species.map(({ name, id, sent }) => [
+        name,
+        {
+          id,
+          mode: 'excerpt',
+          section_filters: { include: ['Nom', `sections.${sent.key}`], exclude: [], reason: null },
+          justification: { reason: 'mentioned_explicitly', proof: PROOF, search_trace: [] },
+          sections: [{ path: `sections.${sent.key}`, title: 'Section e2e', added: true }],
+          sections_chosen: true,
+        },
+      ]),
+    ),
+  },
+  trace: { fallback_reason: null },
+  cost_eur: 0.012,
+})
 
 const answer = ({ name, id }: Species) => ({
   selected_elements: {
@@ -151,6 +199,94 @@ test.describe('Recherche de fiches (story 15.4)', () => {
     await expect(reopened.getByText('CHOISIES PAR LA RECHERCHE · 1')).toHaveCount(0, { timeout: E2E_MS.graphLoad })
     await expect(count).toHaveText(before ?? '')
     await expect.poll(() => savedScene(request, id), { timeout: E2E_MS.graphLoad }).not.toHaveProperty('gddSearch')
+  })
+
+  test('régler : COMPLET, garder, écarter, relancer, recharger, effacer, remettre (15.5)', async ({ page, request }) => {
+    test.slow()
+    const [full, kept, dropped, gone, fresh] = await sectionedSpecies(request, 5)
+    let results = sectionsAnswer([full, kept, dropped, gone])
+    const bodies: Array<{ hints: Record<string, string[]>; exclude?: string[] }> = []
+    await page.route('**/api/v1/context/select-context', (route) => {
+      bodies.push(route.request().postDataJSON())
+      return route.fulfill({ json: results })
+    })
+    await page.goto(`/scene?scene=${encodeURIComponent(id)}`)
+    const drawer = await openDrawer(page)
+    const button = (name: string) => drawer.getByRole('button', { name, exact: true })
+    // Le prompt que « Voir le prompt complet » affiche : le dernier aperçu rendu par le serveur.
+    let prompt = ''
+    page.on('response', async (response) => {
+      if (!response.url().includes('/graph/prompt-preview') || !response.ok()) return
+      prompt = ((await response.json().catch(() => null)) as { raw_prompt: string } | null)?.raw_prompt ?? prompt
+    })
+    const promptText = () => prompt
+
+    await button('Chercher les fiches utiles').click()
+    await expect(drawer.getByText('CHOISIES PAR LA RECHERCHE · 4')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect.poll(promptText, { timeout: E2E_MS.graphLoad }).toContain(dropped.sent.text)
+    const sections = prompt
+    for (const { sent } of [full, kept, dropped, gone]) expect(sections).toContain(sent.text)
+    expect(sections).not.toContain(full.other.text)
+
+    await button(`${full.name} : passer en complet`).click()
+    await button(`Garder ${kept.name}`).click()
+    await button(`Écarter ${dropped.name}`).click()
+    await expect(drawer.getByText('CHOISIES PAR LA RECHERCHE · 3')).toBeVisible()
+    await expect(drawer.getByRole('group', { name: 'Fiches écartées' })).toContainText(dropped.name)
+    await expect.poll(promptText, { timeout: E2E_MS.graphLoad }).toContain(full.other.text)
+    await expect.poll(promptText, { timeout: E2E_MS.graphLoad }).not.toContain(dropped.sent.text)
+    const settled = prompt
+    expect(settled).toContain(full.other.text)
+    expect(settled).toContain(kept.sent.text)
+    expect(settled).not.toContain(kept.other.text)
+
+    // Relance : le modèle ne rend plus la gardée ni une autre, rend l'écartée malgré tout, et une nouvelle.
+    results = sectionsAnswer([full, dropped, fresh])
+    await button('Refaire la recherche').click()
+    const changes = drawer.getByRole('group', { name: 'Changements depuis la recherche précédente' })
+    await expect(changes).toHaveText(`AJOUTÉE${fresh.name}PARTIE${gone.name}`)
+    expect(bodies[1].hints.species).toEqual([kept.id])
+    expect(bodies[1].exclude).toEqual([dropped.id])
+    await expect(drawer.getByText('CHOISIES PAR LA RECHERCHE · 3')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(button(`${full.name} : revenir aux sections`)).toBeVisible()
+    if (CAPTURES_DIR) {
+      await page.setViewportSize({ width: 1280, height: 1040 })
+      await drawer.screenshot({ path: `${CAPTURES_DIR}/relance.png` })
+    }
+
+    await expect
+      .poll(async () => (await savedScene(request, id))?.gddSearch, { timeout: E2E_MS.graphLoad })
+      .toHaveProperty('changes', { added: [fresh.name], removed: [gone.name] })
+    const exported = await request.get(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/preview-export`)
+    expect(await exported.text()).not.toMatch(/gddSearch|gddKept|gddDropped|gddFull/)
+
+    await page.reload()
+    await openDrawer(page)
+    await expect(button(`Ne plus garder ${kept.name}`)).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(button(`${full.name} : revenir aux sections`)).toBeVisible()
+    await expect(button(`Remettre ${dropped.name}`)).toBeVisible()
+
+    await button('Effacer la recherche').click()
+    await expect(drawer.getByText('GARDÉES · 1')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(button('Chercher les fiches utiles')).toBeVisible()
+    await expect(button('OPTIMISER')).toBeEnabled()
+    await expect(button(`Remettre ${dropped.name}`)).toBeVisible()
+    await expect.poll(promptText, { timeout: E2E_MS.graphLoad }).not.toContain(full.sent.text)
+    expect(prompt).toContain(kept.sent.text)
+    if (CAPTURES_DIR) await drawer.screenshot({ path: `${CAPTURES_DIR}/efface.png` })
+
+    await button(`Remettre ${dropped.name}`).click()
+    await expect(drawer.getByText('GARDÉES · 2')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(drawer.getByRole('group', { name: 'Fiches écartées' })).toHaveCount(0)
+    await expect.poll(promptText, { timeout: E2E_MS.graphLoad }).toContain(dropped.sent.text)
+
+    await button(`Ne plus garder ${kept.name}`).click()
+    await button(`Écarter ${dropped.name}`).click()
+    await expect(drawer.getByText(/^GARDÉES/)).toHaveCount(0)
+    await expect
+      .poll(async () => Object.keys((await savedScene(request, id)) ?? {}), { timeout: E2E_MS.graphLoad })
+      .not.toContain('gddKept')
+    expect(bodies).toHaveLength(2)
   })
 
   test('autre scène ouverte pendant la recherche : intacte, le résultat est posé au retour', async ({ page, request }) => {

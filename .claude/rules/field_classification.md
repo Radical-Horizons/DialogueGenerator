@@ -47,6 +47,7 @@ Détection : `_is_metadata_field()` utilise d’abord `Introduction` si présent
 - Une fiche se désigne par son nom ou par son id de page : par id, deux homonymes sortent tous les deux ; par nom, le premier seul.
 - Le cache précompilé range les fiches par nom : `save_variant` jette les variantes d'une autre empreinte (homonyme, fiche modifiée).
 - Contexte choisi par le modèle : `services/selected_context_service.py` écrit les sections de chaque extrait et ajoute les pages système après `build_context_json`, qui les ignore.
+- Fiche mise en COMPLET par l'auteur (`gdd_search.full_ids`) : `services/scene_search_context.py` l'envoie en `full` **sans** filtre, sections du modèle et extrait de la région compris ; les sections restent dans la fiche de scène, jamais effacées côté serveur.
 - `_ORGANIZE_JSON_CACHE` (`context_organizer.py`) a pour clé l'id de page et la liste de champs, **sans** les libellés : la même liste avec d'autres libellés ressort le premier rendu. D'où le `None` (fiche entière) rendu quand un filtre `full` ne retire rien.
 - En organisation « minimal », une fiche à `include` se rend en « default », sinon ses sections choisies seraient retirées comme non essentielles.
 

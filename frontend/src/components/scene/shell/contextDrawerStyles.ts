@@ -16,6 +16,24 @@ import {
 export const CONTEXT_DRAWER_ID = 'contexte'
 export const CONTEXT_DRAWER_WIDTH = 380
 
+/** Étiquette de catégorie d'une fiche. */
+export const CATEGORY_TAGS: Record<string, string> = {
+  characters: 'PERSONNAGES',
+  locations: 'LIEUX',
+  items: 'OBJETS',
+  species: 'ESPÈCES',
+  communities: 'COMMUNAUTÉS',
+  quests: 'QUÊTES',
+  dialogues_examples: 'DIALOGUES',
+  narrative_structures: 'STRUCTURES',
+  chapters: 'CHAPITRES',
+  scenes: 'SCÈNES',
+  flags: 'FLAGS',
+  game_design: 'RÈGLES DU JEU',
+  core_system: 'RÈGLES DU JEU',
+  game_systems: 'RÈGLES DU JEU',
+}
+
 /** Rampe de la barre de répartition, une teinte par section dans l'ordre du board. */
 export const SECTION_RAMP = [
   redesignAccent.ramp1,

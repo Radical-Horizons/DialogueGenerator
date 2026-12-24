@@ -3,19 +3,22 @@
  * modèle économique choisit les fiches utiles à la scène, sur un geste de l'auteur seulement.
  * La recherche continue tiroir fermé (`sceneSearchStore`) ; son résultat vit dans la fiche.
  */
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneSearchStore, type SceneSearchFailure } from '../../../store/sceneSearchStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import type { ContextSelection } from '../../../types/api'
-import type { SceneGddSearch } from '../../../types/sceneSearch'
+import type { PromptPreviewItem } from '../../../types/graph'
+import type { SceneGddSearch, SearchChanges } from '../../../types/sceneSearch'
 import { redesignFont, redesignHairline, redesignRadius, redesignState, redesignText } from '../../../theme/redesignTokens'
-import { chosenInSelection } from '../../../utils/sceneSearch'
+import { chosenInSelection, pageKey } from '../../../utils/sceneSearch'
 import { hasSearchMatter } from '../../../utils/sceneSearchRequest'
-import type { SceneSheet } from '../../../utils/sceneSheet'
+import { listFiches, sceneKeptFiches } from '../../../utils/sceneFicheChoices'
+import { speakerKey, type SceneSheet } from '../../../utils/sceneSheet'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { drawerLinkStyle, formatEuros, monoCaps, sectionStyle } from './contextDrawerStyles'
+import { isPlaceRegion } from './contextFicheRows'
 
 const EXPECTED_SECONDS = 20
 
@@ -40,10 +43,49 @@ function searchedAtLabel(iso: string, now = new Date()): string {
   return `${date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} · ${time}`
 }
 
-function resultText(chosen: number): string {
+/** Compte des fiches choisies ; `whole` : une fiche de la scène part en COMPLET. */
+function resultText(chosen: number, kept: number, whole: boolean): string {
   const found =
     chosen === 0 ? 'Aucune fiche de plus' : chosen === 1 ? '1 fiche choisie' : `${chosen} fiches choisies`
-  return `${found}. Celles de la scène partent en extrait, avec leurs sections utiles.`
+  const held = kept > 0 ? `, dont ${kept} gardée${kept > 1 ? 's' : ''}` : ''
+  return `${found}${held}. Celles de la scène partent en extrait, avec leurs sections utiles${whole ? ', sauf en COMPLET' : ''}.`
+}
+
+/** Ce que la relance a changé ; la région du lieu, envoyée sans être choisie, n'y est pas nommée. */
+function ChangesSinceLastSearch({ changes, region }: { changes: SearchChanges; region: string | null }) {
+  const listed = (names: string[]) => names.filter((name) => speakerKey(name) !== speakerKey(region ?? ''))
+  const lines = [
+    { label: 'AJOUTÉE', names: listed(changes.added) },
+    { label: 'PARTIE', names: listed(changes.removed) },
+  ].filter(({ names }) => names.length > 0)
+  if (lines.length === 0) return <p style={subStyle}>Aucune fiche ajoutée ni partie.</p>
+  return (
+    <div
+      role="group"
+      aria-label="Changements depuis la recherche précédente"
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'auto minmax(0, 1fr)',
+        columnGap: 9,
+        rowGap: 3,
+        alignItems: 'baseline',
+        margin: '5px 0 0',
+        fontSize: '12.5px',
+        lineHeight: 1.45,
+        color: redesignText.body,
+      }}
+    >
+      {lines.map(({ label, names }) => (
+        <Fragment key={label}>
+          <span style={monoCaps(10, '0.08em')}>
+            {label}
+            {names.length > 1 ? 'S' : ''}
+          </span>
+          <span>{names.join(', ')}</span>
+        </Fragment>
+      ))}
+    </div>
+  )
 }
 
 /** « 12 S · ENVIRON 20 S », compté depuis le lancement, même tiroir rouvert. */
@@ -87,13 +129,16 @@ export function SceneContextSearch({
   sheet,
   search,
   selections,
-  sentCount,
+  sent,
+  upToDate,
 }: {
   sheet: SceneSheet
   search: SceneGddSearch | null
   selections: ContextSelection
-  /** Fiches choisies que l'aperçu du serveur envoie ; `null` tant qu'il n'est pas à jour. */
-  sentCount: number | null
+  /** Fiches de l'aperçu du serveur ; `null` sans aperçu. */
+  sent: PromptPreviewItem[] | null
+  /** L'aperçu correspond à la fiche de scène : son compte est celui de la génération. */
+  upToDate: boolean
 }) {
   const readOnly = useSceneReadOnly()
   const dialogueId = useGraphStore((s) => openDialogueId(s))
@@ -108,6 +153,15 @@ export function SceneContextSearch({
 
   if (readOnly) return null
   const { start, interrupt, erase } = useSceneSearchStore.getState()
+
+  const chosen = sent && upToDate
+    ? sent.filter((item) => item.chosen).map((item) => ({ type: item.category, name: item.name, id: item.fiche_id ?? '' }))
+    : chosenInSelection(selections)
+  const keptIds = new Set(listFiches(sceneKeptFiches(sheet)).map(({ element }) => pageKey(element.id)))
+  const keptCount = chosen.filter(({ id }) => keptIds.has(pageKey(id))).length
+  // Un nom libre, sans page, n'est pas une fiche envoyée.
+  const whole = (sent ?? []).some((item) => !item.chosen && item.fiche_id && item.mode === 'full')
+  const region = (sent ?? []).find((item) => isPlaceRegion(item, sheet))
 
   const label = run ? 'Interrompre' : failure ? 'Réessayer' : search && hasMatter ? 'Refaire la recherche' : 'Chercher les fiches utiles'
   const canRetry = !failure || failure.kind === 'budget' || failure.retry
@@ -142,7 +196,10 @@ export function SceneContextSearch({
           Rien à chercher : la scène n’a ni brief ni réplique.
         </p>
       ) : search ? (
-        <p style={{ ...textStyle, color: redesignText.body }}>{resultText(sentCount ?? chosenInSelection(selections).length)}</p>
+        <>
+          <p style={{ ...textStyle, color: redesignText.body }}>{resultText(chosen.length, keptCount, whole)}</p>
+          {search.changes && <ChangesSinceLastSearch changes={search.changes} region={region?.name ?? null} />}
+        </>
       ) : (
         <p style={{ ...textStyle, color: redesignText.secondary }}>{INTRO}</p>
       )}

@@ -24,7 +24,7 @@ import {
   type SceneContextBudget,
 } from '../../../utils/sceneSheet'
 import { sceneGddSearch } from '../../../utils/sceneSearch'
-import type { PromptPreviewResponse } from '../../../types/graph'
+import type { PromptPreviewItem, PromptPreviewResponse } from '../../../types/graph'
 import type { PromptStructure } from '../../../types/prompt'
 import { StructuredPromptView } from '../../generation/StructuredPromptView'
 import { SceneContextSearch } from './SceneContextSearch'
@@ -58,11 +58,11 @@ function namedFiches(names: string[], verb: string): string {
 }
 
 /** Le serveur seul sait quelle région il ajoute et quelles fiches ont quitté le GDD. */
-function sentChosenCount(data: PromptPreviewResponse): number {
-  return data.sections.flatMap((section) => section.items).filter((item) => item.chosen).length
+function sentFiches(data: PromptPreviewResponse): PromptPreviewItem[] {
+  return data.sections.filter((section) => section.key === 'linked').flatMap((section) => section.items)
 }
 
-/** Sous une recherche, le serveur nomme ce que le budget a coupé ; `null` sans recherche. */
+/** Le serveur nomme ce que le budget a coupé sous une recherche ou des fiches gardées ; sinon `null`. */
 function cutSentence(data: PromptPreviewResponse | null): string | null {
   if (!data?.abridged_fiches && !data?.removed_fiches) return null
   const parts: string[] = []
@@ -278,15 +278,18 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
           </div>
           {data && !unavailable && <SectionBar sections={data.sections} />}
           <p data-testid="context-drawer-budget-sentence" style={{ margin: data && !unavailable ? 0 : '9px 0 0', fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>
-            {budgetSentence(budget, search && !unavailable ? cutSentence(data) : null)}
+            {budgetSentence(budget, generation.contextSelections.gdd_search && !unavailable ? cutSentence(data) : null)}
           </p>
           <SceneContextSearch
             sheet={sheet}
             search={search}
             selections={generation.contextSelections}
-            sentCount={data && !unavailable && !preview.loading ? sentChosenCount(data) : null}
+            sent={data && !unavailable ? sentFiches(data) : null}
+            upToDate={!preview.loading}
           />
-          {data && !unavailable && <SceneContextSections sections={data.sections} sheet={sheet} search={search} />}
+          {data && !unavailable && (
+            <SceneContextSections sections={data.sections} sheet={sheet} selections={generation.contextSelections} />
+          )}
           <SceneContextTools
             generation={generation}
             diagnosticsNodeId={selectedDialogueId}

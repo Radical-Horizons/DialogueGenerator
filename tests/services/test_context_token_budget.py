@@ -1,15 +1,19 @@
 """Tests du calcul breakdown tokens contexte (FR20)."""
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextSelection
+from api.schemas.dialogue import ContextOptimizationRules, ContextSelection
 from constants import Defaults
 from models.prompt_structure import PromptMetadata, PromptStructure
 from services.context_token_budget import (
     clear_context_metrics_cache,
     compute_context_selection_token_metrics,
 )
+from services.context_selection_optimizer import optimize_context_selection
+from tests.fixtures.mini_gdd import GUILDE, REPUTATION
+from tests.fixtures.scene_search import build_scene_gdd, chosen, scene_selections
 
 
 @pytest.fixture(autouse=True)
@@ -181,3 +185,25 @@ def test_prebuilt_with_total_tokens_skips_second_reconcile(mock_builder: MagicMo
         )
     mock_reconcile.assert_not_called()
     assert metrics.selection_tokens == 99
+
+
+@pytest.mark.parametrize("kept", [
+    {"communities": {"Guilde des Prêteurs": chosen(GUILDE, "full")}},
+    {"game_systems": {"Réputation": chosen(REPUTATION, "full", reason="system_rule")}},
+], ids=["fiche", "regle-du-jeu"])
+def test_optimizer_counts_the_kept_fiches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kept: dict) -> None:
+    """Une fiche gardée pèse dans la sélection mesurée : « budget respecté » en tient compte."""
+    monkeypatch.setenv("GDD_DISK_CACHE", "false")
+    builder = build_scene_gdd(tmp_path / "gdd")
+
+    def measured(selections: dict, budget: int):
+        return optimize_context_selection(
+            builder, initial_selection=ContextSelection.model_validate(selections), user_instructions="",
+            field_configs=None, organization_mode="narrative", budget_tokens=budget, rules=ContextOptimizationRules(),
+        )
+
+    bare = measured(scene_selections(), 50000).selection_tokens_before
+    with_kept = measured(scene_selections({"selected_elements": kept, "searched": False}), bare)
+
+    assert with_kept.selection_tokens_before > bare
+    assert with_kept.no_op is False

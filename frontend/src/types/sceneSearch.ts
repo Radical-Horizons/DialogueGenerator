@@ -27,6 +27,8 @@ export interface SelectedSection {
 /** Fiche jointe à une génération (`context_selections.gdd_search`). */
 export interface SentSelectedElement {
   id: string
+  /** Nom de la fiche ; un homonyme est rangé sous son id. */
+  name?: string | null
   mode: 'full' | 'excerpt'
   section_filters: SectionFilters | null
   justification: { reason: SelectionReason; proof?: string | null }
@@ -37,6 +39,8 @@ export interface SelectedElement extends SentSelectedElement {
   sections: SelectedSection[]
   /** Le modèle a choisi des sections (SECTIONS), sinon champs habituels du mode. */
   sections_chosen: boolean
+  /** Raison en français, figée quand l'auteur garde ou écarte la fiche (story 15.5). */
+  reasonLabel?: string
 }
 
 /** Type de fiche → nom (ou id pour un homonyme) → fiche. */
@@ -44,6 +48,10 @@ export type ElementsByType<T> = Record<string, Record<string, T>>
 
 export interface GddSearchSelection {
   selected_elements: ElementsByType<SentSelectedElement>
+  /** Fiches envoyées en entier, par id ; l'emportent sur le mode et les sections. */
+  full_ids?: string[]
+  /** Faux : fiches gardées seules, sans recherche. Absent : une recherche. */
+  searched?: boolean
 }
 
 export type SearchFallbackReason =
@@ -58,6 +66,8 @@ export type SearchFallbackReason =
 export interface SelectContextRequest {
   user_instructions: string
   hints: Record<string, string[]>
+  /** Fiches écartées par l'auteur, par id. */
+  exclude?: string[]
   max_tokens_target: number
   search_id: string
   /** Le serveur refuse une scène en lecture seule. */
@@ -81,6 +91,12 @@ export interface SceneSearchStart {
   brief: string
 }
 
+/** Noms des fiches ajoutées et parties depuis la recherche précédente. */
+export interface SearchChanges {
+  added: string[]
+  removed: string[]
+}
+
 /** Recherche gardée dans la fiche de scène (`gddSearch`), jamais dans l'export. */
 export interface SceneGddSearch {
   elements: ElementsByType<SelectedElement>
@@ -88,4 +104,6 @@ export interface SceneGddSearch {
   searchedAt: string
   costEur: number
   start: SceneSearchStart
+  /** Absent d'une première recherche. */
+  changes?: SearchChanges
 }

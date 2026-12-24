@@ -89,7 +89,7 @@
           </span>
           <span style="display: inline-flex; align-items: center; gap: 7px; height: 26px; box-sizing: border-box; padding: 0 10px; border-radius: 99px; border: 1px solid {{t.chip}}; flex: none">
             <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.label}}">LIEU</span>
-            <span style="font-size: 12.5px; color: {{t.body}}">Caravane-atelier</span>
+            <span style="font-size: 12.5px; color: {{t.body}}">{{placeName}}</span>
           </span>
           <span aria-hidden="true" style="width: 1px; height: 16px; background: {{t.hair2}}; flex: none"></span>
           <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: {{t.label}}; flex: none">BRIEF</span>
@@ -244,6 +244,12 @@
           </div>
           <sc-if value="{{r.hasText}}" hint-placeholder-val="{{true}}"><p style="margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; color: {{r.textColor}}">{{r.text}}</p></sc-if>
           <sc-if value="{{r.hasSub}}" hint-placeholder-val="{{false}}"><p style="margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: {{t.sec}}">{{r.sub}}</p></sc-if>
+          <sc-if value="{{r.hasDiff}}" hint-placeholder-val="{{false}}">
+            <div role="group" aria-label="Changements depuis la recherche précédente" style="display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 9px; row-gap: 3px; align-items: baseline; margin: 5px 0 0; font-size: 12.5px; line-height: 1.45; color: {{t.body}}">
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{r.addedLabel}}</span><span>{{r.addedNames}}</span>
+              <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{r.goneLabel}}</span><span>{{r.goneNames}}</span>
+            </div>
+          </sc-if>
           <div style="display: flex; align-items: center; gap: 14px; margin-top: 7px; min-height: 28px">
             <sc-if value="{{r.hasButton}}" hint-placeholder-val="{{true}}"><button type="button" class="tb" disabled="{{r.disabled}}" onClick="{{r.go}}" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid {{t.chip2}}; background: transparent; color: {{r.btnColor}}; font-family: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer">{{r.button}}</button></sc-if>
             <sc-if value="{{r.hasCost}}" hint-placeholder-val="{{true}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; white-space: nowrap">{{r.cost}}</span></sc-if>
@@ -272,9 +278,14 @@
                     <span style="font-size: 13px; color: {{i.color}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{i.name}}</span>
                     <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; white-space: nowrap">{{i.tag}}</span>
                   </span>
-                  <span style="text-align: right"><span title="PNJ et PJ se changent dans la fiche de scène" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{i.lock}}</span><sc-if value="{{i.mode}}" hint-placeholder-val="{{false}}"><span style="margin-left: 9px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.sec}}">{{i.mode}}</span></sc-if><sc-if value="{{i.hasAction}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.act}}" aria-label="{{i.actAria}}">{{i.action}}</button></sc-if></span>
+                  <span style="text-align: right"><span title="PNJ et PJ se changent dans la fiche de scène" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{i.lock}}</span><sc-if value="{{i.modeFixed}}" hint-placeholder-val="{{false}}"><span style="margin-left: 9px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.sec}}">{{i.mode}}</span></sc-if><sc-if value="{{i.modeButton}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.toggleMode}}" aria-label="{{i.modeAria}}" title="{{i.modeTitle}}" style="margin-left: 9px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{i.modeColor}}">{{i.mode}}</button></sc-if><sc-if value="{{i.hasAction}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.act}}" aria-label="{{i.actAria}}">{{i.action}}</button></sc-if></span>
                   <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: {{t.muted}}; text-align: right">{{i.tokens}}</span>
-                  <sc-if value="{{i.hasWhy}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.toggleWhy}}" aria-expanded="{{i.open}}" style="grid-column: 1 / -1; display: flex; gap: 6px; margin: -2px 0 5px 25px; text-align: left; color: {{t.sec}}">{{i.why}}<span aria-hidden="true" style="color: {{t.muted}}">{{i.caret}}</span></button></sc-if>
+                  <sc-if value="{{i.hasWhy}}" hint-placeholder-val="{{false}}"><div style="grid-column: 1 / -1; display: flex; align-items: baseline; gap: 9px; margin: -2px 0 5px 25px">
+                    <button type="button" class="lk" onClick="{{i.toggleWhy}}" aria-expanded="{{i.open}}" style="flex: 1; min-width: 0; display: flex; gap: 6px; text-align: left; color: {{t.sec}}"><span style="overflow: hidden; text-overflow: ellipsis">{{i.why}}</span><span aria-hidden="true" style="color: {{t.muted}}">{{i.caret}}</span></button>
+                    <sc-if value="{{i.canKeep}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.keep}}" aria-label="{{i.keepAria}}">garder</button></sc-if>
+                    <sc-if value="{{i.kept}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.keep}}" aria-label="{{i.keepAria}}" title="Ne plus garder" style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.accText}}">GARDÉE</button></sc-if>
+                    <sc-if value="{{i.canDrop}}" hint-placeholder-val="{{false}}"><button type="button" class="lk" onClick="{{i.drop}}" aria-label="{{i.dropAria}}">écarter</button></sc-if>
+                  </div></sc-if>
                   <sc-if value="{{i.open}}" hint-placeholder-val="{{false}}">
                     <div style="grid-column: 1 / -1; margin: 0 0 9px 25px; padding: 9px 12px; border-radius: 6px; background: {{t.input}}; display: flex; flex-direction: column; gap: 5px">
                       <sc-if value="{{i.hasProof}}" hint-placeholder-val="{{true}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">PASSAGE CITÉ</span>
@@ -288,6 +299,22 @@
             </ul>
             <sc-if value="{{s.canAdd}}" hint-placeholder-val="{{false}}">
               <button type="button" class="lk" style="display: flex; align-items: center; gap: 9px; margin: 3px 0 0 17px; color: {{t.body}}">+ Ajouter une fiche<span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: {{t.muted}}">@</span></button>
+            </sc-if>
+            <sc-if value="{{s.hasDropped}}" hint-placeholder-val="{{false}}">
+              <div role="group" aria-label="Fiches écartées" style="margin: 9px 0 0 17px">
+                <div style="padding: 0 0 2px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">{{s.droppedLabel}}</div>
+                <p style="margin: 0 0 2px; font-size: 12px; line-height: 1.45; color: {{t.sec}}">La recherche ne les proposera plus pour cette scène.</p>
+                <ul style="list-style: none; margin: 0; padding: 0">
+                  <sc-for list="{{s.dropped}}" as="d" hint-placeholder-count="1">
+                    <li style="display: flex; align-items: center; gap: 9px; min-height: 25px">
+                      <span style="min-width: 0; font-size: 13px; color: {{t.sec}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.name}}</span>
+                      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.muted}}; white-space: nowrap">{{d.tag}}</span>
+                      <span style="flex: 1"></span>
+                      <button type="button" class="lk" onClick="{{d.restore}}" aria-label="{{d.aria}}">remettre</button>
+                    </li>
+                  </sc-for>
+                </ul>
+              </div>
             </sc-if>
           </section>
         </sc-for>
@@ -317,11 +344,11 @@
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["repos","cours","resultat","raison","abrege","echec","inactif"],"default":"repos"},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["repos","cours","resultat","raison","abrege","relance","efface","echec","inactif"],"default":"repos"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { drawer: true, removed: {}, etat: this.norm((props || this.props || {}).etat), open: (props || this.props || {}).etat === 'raison' ? 'artisans' : '' };
+    this.state = { drawer: true, choix: null, etat: this.norm((props || this.props || {}).etat), open: (props || this.props || {}).etat === 'raison' ? 'artisans' : '' };
     this.scrollEl = null;
     this.colEl = null;
     this.setScroll = (el) => { this.scrollEl = el; };
@@ -340,27 +367,28 @@ class Component extends DCLogic {
   }
 
   norm(e) {
-    return ['repos', 'cours', 'resultat', 'raison', 'abrege', 'echec', 'inactif'].indexOf(e) >= 0 ? e : 'repos';
+    return ['repos', 'cours', 'resultat', 'raison', 'abrege', 'relance', 'efface', 'echec', 'inactif'].indexOf(e) >= 0 ? e : 'repos';
   }
 
   componentDidUpdate() {
     const pe = this.props.etat;
     if (this.lastPropEtat === pe) return;
     this.lastPropEtat = pe;
-    this.setState({ etat: this.norm(pe), open: pe === 'raison' ? 'artisans' : '' });
+    this.setState({ etat: this.norm(pe), choix: null, open: pe === 'raison' ? 'artisans' : '' });
   }
 
   recherche(etat, go) {
     const t = this.T;
-    const base = { status: '', hasText: false, text: '', textColor: t.sec, hasSub: false, sub: '', hasButton: true, disabled: false, button: '', btnColor: t.strong, hasCost: false, cost: '', hasErase: false, go: null, erase: () => go('repos') };
+    const base = { status: '', hasText: false, text: '', textColor: t.sec, hasSub: false, sub: '', hasButton: true, disabled: false, button: '', btnColor: t.strong, hasCost: false, cost: '', hasErase: false, hasDiff: false, addedLabel: '', addedNames: '', goneLabel: '', goneNames: '', go: null, erase: () => go('repos') };
     const over = {
       repos: { hasText: true, text: 'Un modèle économique lit la fiche de scène et choisit les fiches, sections, flags et règles du jeu utiles. Toutes les générations de la scène s’en servent ensuite.', button: 'Chercher les fiches utiles', hasCost: true, cost: 'AU PLUS 0,04 €', go: () => go('cours') },
       cours: { status: '12 S · ENVIRON 20 S', hasText: true, textColor: t.body, text: 'Recherche en cours…', hasSub: true, sub: 'Vous pouvez fermer ce tiroir et continuer à écrire.', button: 'Interrompre', go: () => go('repos') },
       resultat: { status: '11:24 · 0,01 €', hasText: true, textColor: t.body, text: '3 fiches choisies. Celles de la scène partent en extrait, avec leurs sections utiles.', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,04 €', hasErase: true, go: () => go('cours') },
+      relance: { status: '11:52 · 0,01 €', hasText: true, textColor: t.body, text: '3 fiches choisies, dont 1 gardée. Celles de la scène partent en extrait, avec leurs sections utiles, sauf en COMPLET.', hasDiff: true, addedLabel: 'AJOUTÉES', addedNames: 'Kurgarru, Bastions Oubliés', goneLabel: 'PARTIE', goneNames: 'Flag_perso_grish_rencontre', button: 'Refaire la recherche', hasCost: true, cost: 'AU PLUS 0,04 €', hasErase: true, erase: () => go('efface'), go: () => go('cours') },
       echec: { hasText: true, textColor: t.err, text: 'La recherche a dépassé les 2 minutes permises.', hasSub: true, sub: 'Le contexte de la scène n’a pas changé.', button: 'Réessayer', hasCost: true, cost: 'AU PLUS 0,04 €', go: () => go('cours') },
       inactif: { hasText: true, text: 'Rien à chercher : la scène n’a ni brief ni réplique.', button: 'Chercher les fiches utiles', btnColor: t.muted, disabled: true, hasCost: true, cost: 'AU PLUS 0,04 €' }
     };
-    return Object.assign(base, over[etat === 'raison' || etat === 'abrege' ? 'resultat' : etat]);
+    return Object.assign(base, over[etat === 'raison' || etat === 'abrege' ? 'resultat' : etat === 'efface' ? 'repos' : etat]);
   }
 
   componentDidMount() {
@@ -480,26 +508,51 @@ class Component extends DCLogic {
 
   renderVals() {
     const t = this.T;
-    const rm = this.state.removed;
     const etat = this.state.etat;
-    const found = etat === 'resultat' || etat === 'raison' || etat === 'abrege';
+    const again = etat === 'relance';
+    const erased = etat === 'efface';
+    const found = etat === 'resultat' || etat === 'raison' || etat === 'abrege' || again;
     const short = etat === 'abrege';
-    const go = (e) => this.setState({ etat: e, open: '' });
+    const go = (e) => this.setState({ etat: e, choix: null, open: '' });
+    // Gestes de l'auteur (story 15.5) : fiches en COMPLET, gardées, écartées.
+    const choix = this.state.choix || {
+      full: again ? { grish: true } : {},
+      kept: again || erased ? { moribandons: true } : {},
+      dropped: again || erased ? { artisans: true } : {}
+    };
+    const set = (group, id, on, more) => this.setState({ choix: Object.assign({}, choix, { [group]: Object.assign({}, choix[group], { [id]: on }) }, more || {}) });
     const grish = { id: 'grish', name: "Grish T'vok", lock: 'PNJ', av: 'GT', avBg: t.spk, avColor: t.onSpk };
     const uresair = { id: 'uresair', name: 'Uresaïr', lock: 'PJ', av: 'U', avBg: t.raised, avColor: t.body };
-    const add = { avBg: t.raised, avColor: t.body };
-    const fiches = (found ? [
-      Object.assign({}, grish, { n: 908, mode: 'SECTIONS', why: '+ Registre de langage, Contexte', usual: 'Résumé, Voix et présence, Expressions courantes, ', added: 'Registre de langage, Contexte' }),
-      Object.assign({}, uresair, { n: 1966, mode: 'EXTRAIT' }),
-      Object.assign({ id: 'moribandons', name: 'Moribandons', av: 'M', n: short ? 3403 : 4587, mode: 'SECTIONS', heading: 'CHOISIES PAR LA RECHERCHE · 3', why: 'Espèce · Citée dans le brief', proof: 'Le Moribandon propose de réparer ce qui souffre', usual: 'Résumé, Physiologie, Histoire de l’Espèce, ', added: 'Croyances et pratiques partagées, Relations extra-spécifiques' }, add),
-      Object.assign({ id: 'artisans', name: 'Artisans transmutateurs', av: 'AT', n: short ? 3403 : 6885, mode: 'SECTIONS', why: 'Communauté · Déduite de la scène', proof: 'Effacer le tracé, c’est nier cette dette', usual: 'Résumé, Origine & histoire, ', added: 'Valeurs' }, add),
-      Object.assign({ id: 'flag', name: 'Flag_perso_grish_rencontre', av: 'F', n: 224, mode: 'COMPLET', why: "Flag · Lié à Grish T'vok", proof: 'Indique si le groupe a déjà rencontré Grish T’vok et à quel degré la relation s’est engagée.', usual: 'Toute la fiche' }, add)
-    ] : [
+    const add = { avBg: t.raised, avColor: t.body, chosen: true };
+    const moribandons = Object.assign({ id: 'moribandons', type: 'ESPÈCES', name: 'Moribandons', av: 'M', n: short ? 3403 : 4587, whole: 14581, mode: 'SECTIONS', why: 'Espèce · Citée dans le brief', proof: 'Le Moribandon propose de réparer ce qui souffre', usual: 'Résumé, Physiologie, Histoire de l’Espèce, ', added: 'Croyances et pratiques partagées, Relations extra-spécifiques' }, add);
+    const artisans = Object.assign({ id: 'artisans', type: 'COMMUNAUTÉS', name: 'Artisans transmutateurs', av: 'AT', n: short ? 3403 : 6885, whole: 15616, mode: 'SECTIONS', why: 'Communauté · Déduite de la scène', proof: 'Effacer le tracé, c’est nier cette dette', usual: 'Résumé, Origine & histoire, ', added: 'Valeurs' }, add);
+    const flag = Object.assign({ id: 'flag', type: 'FLAGS', name: 'Flag_perso_grish_rencontre', av: 'F', n: 224, mode: 'COMPLET', why: "Flag · Lié à Grish T'vok", proof: 'Indique si le groupe a déjà rencontré Grish T’vok et à quel degré la relation s’est engagée.', usual: 'Toute la fiche' }, add);
+    const kurgarru = Object.assign({ id: 'kurgarru', type: 'COMMUNAUTÉS', name: 'Kurgarru', av: 'K', n: 1919, whole: 14178, mode: 'EXTRAIT', why: "Communauté · Liée à Grish T'vok", proof: 'le Codex du Glanage ne prévoit pas de catégorie pour les Moribandons permanents', usual: 'Résumé, Culture, Origine & histoire' }, add);
+    const bastions = Object.assign({ id: 'bastions', type: 'LIEUX', name: 'Bastions Oubliés', av: 'BO', n: 1576, whole: 12157, mode: 'EXTRAIT', why: "Lieu · Lié à Grish T'vok", usual: 'Rôle, Résumé, Population, Points d’intérêt' }, add);
+    // Caravane-atelier est un lieu libre, sans fiche : la relance montre la même scène dans un lieu du GDD.
+    const lieu = { id: 'necropole', name: 'Nécropole des Éteignoirs', lock: 'LIEU', av: 'NÉ', avBg: t.raised, avColor: t.body, n: 2917, whole: 9041, mode: 'EXTRAIT' };
+    const scene = found ? [
+      Object.assign({}, grish, { n: 908, whole: 5721, mode: 'SECTIONS', why: '+ Contexte', usual: 'Résumé, Voix et présence, Registre de langage, Expressions courantes, ', added: 'Contexte' }),
+      Object.assign({}, uresair, { n: 1966, whole: 34446, mode: 'EXTRAIT' })
+    ].concat(again ? [lieu] : []) : [
       Object.assign({}, grish, { tag: 'PERSONNAGES', n: 5721 }),
       Object.assign({}, uresair, { tag: 'PERSONNAGES', n: 1966 })
-    ]).filter((f) => !rm[f.id]);
+    ];
+    const pool = again ? [moribandons, kurgarru, bastions, artisans] : found ? [moribandons, artisans, flag] : erased ? [moribandons, artisans] : [];
+    const picked = pool.filter((f) => !choix.dropped[f.id] && (found || choix.kept[f.id]));
+    const dropped = pool.filter((f) => choix.dropped[f.id]);
+    if (picked.length) picked[0] = Object.assign({}, picked[0], { heading: (found ? 'CHOISIES PAR LA RECHERCHE · ' : 'GARDÉES · ') + picked.length });
+    const fiches = scene.concat(picked).map((f) => {
+      const full = Boolean(f.whole && choix.full[f.id]);
+      const part = f.mode;
+      return Object.assign({}, f, full ? { n: f.whole, mode: 'COMPLET', usual: 'Toute la fiche', added: '', why: f.chosen ? f.why : '' } : {}, {
+        full: full,
+        modeAria: f.name + (full ? ' : revenir ' + (part === 'EXTRAIT' ? 'à l’extrait' : 'aux sections') : ' : passer en complet'),
+        modeTitle: full ? 'Revenir ' + (part === 'EXTRAIT' ? 'à l’extrait' : 'aux sections de la recherche') : 'Envoyer la fiche entière'
+      });
+    });
     const ramp = ['rgba(143,176,255,1)', 'rgba(143,176,255,0.72)', 'rgba(143,176,255,0.48)', 'rgba(143,176,255,0.32)', 'rgba(143,176,255,0.2)'];
-    const item = (o) => Object.assign({ hasAvatar: false, av: '', avBg: '', avColor: '', tag: '', color: t.body, hasAction: false, action: '', actAria: '', act: null, lock: '', mode: '', heading: '', hasWhy: false, why: '', open: false, caret: '▸', toggleWhy: null, hasProof: false, proof: '', usual: '', added: '' }, o);
+    const item = (o) => Object.assign({ hasAvatar: false, av: '', avBg: '', avColor: '', tag: '', color: t.body, hasAction: false, action: '', actAria: '', act: null, lock: '', mode: '', modeFixed: false, modeButton: false, modeAria: '', modeTitle: '', modeColor: '', toggleMode: null, canKeep: false, kept: false, keep: null, keepAria: '', canDrop: false, drop: null, dropAria: '', heading: '', hasWhy: false, why: '', open: false, caret: '▸', toggleWhy: null, hasProof: false, proof: '', usual: '', added: '' }, o);
     const pathItems = [
       item({ name: 'Ouverture', tag: 'GRISH', tokens: '180' }),
       item({ name: "Réponse d'Uresaïr", tag: '01 · TEST RÉUSSI', tokens: '60' }),
@@ -510,13 +563,13 @@ class Component extends DCLogic {
     const ficheTotal = fiches.reduce((a, f) => a + f.n, 0);
     const sections = [
       { name: 'Fiche de scène', label: 'FICHE DE SCÈNE', n: 420, desc: 'Titre, PNJ, PJ, lieu, brief et ton de la scène.', items: [], canAdd: false },
-      { name: 'Fiches liées', label: 'FICHES LIÉES · ' + fiches.length, n: ficheTotal, desc: fiches.length ? '' : "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène.", items: fiches.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, tag: f.tag || '', tokens: this.fmt(f.n), lock: f.lock || '', mode: f.mode || '', heading: f.heading || '', hasWhy: Boolean(f.why), why: f.why || '', open: this.state.open === f.id, caret: this.state.open === f.id ? '▾' : '▸', toggleWhy: () => this.setState({ open: this.state.open === f.id ? '' : f.id }), hasProof: Boolean(f.proof), proof: f.proof || '', usual: f.usual || '', added: f.added || '' })), canAdd: true },
+      { name: 'Fiches liées', label: 'FICHES LIÉES · ' + fiches.length, n: ficheTotal, desc: fiches.length ? '' : "Aucune fiche liée : le modèle ne connaîtra que ce que dit la scène.", items: fiches.map((f) => item({ hasAvatar: true, av: f.av, avBg: f.avBg, avColor: f.avColor, name: f.name, tag: f.tag || '', tokens: this.fmt(f.n), lock: f.lock || '', mode: f.mode || '', modeFixed: Boolean(f.mode && !f.whole), modeButton: Boolean(f.mode && f.whole), modeAria: f.modeAria, modeTitle: f.modeTitle, modeColor: f.full ? t.strong : t.sec, toggleMode: () => set('full', f.id, !f.full), canKeep: Boolean(f.chosen && !choix.kept[f.id]), kept: Boolean(f.chosen && choix.kept[f.id]), keep: () => set('kept', f.id, !choix.kept[f.id]), keepAria: (choix.kept[f.id] ? 'Ne plus garder ' : 'Garder ') + f.name, canDrop: Boolean(f.chosen), drop: () => set('dropped', f.id, true, { kept: Object.assign({}, choix.kept, { [f.id]: false }), full: Object.assign({}, choix.full, { [f.id]: false }) }), dropAria: 'Écarter ' + f.name, heading: f.heading || '', hasWhy: Boolean(f.why), why: f.why || '', open: this.state.open === f.id, caret: this.state.open === f.id ? '▾' : '▸', toggleWhy: () => this.setState({ open: this.state.open === f.id ? '' : f.id }), hasProof: Boolean(f.proof), proof: f.proof || '', usual: f.usual || '', added: f.added || '' })), canAdd: true, hasDropped: dropped.length > 0, droppedLabel: 'ÉCARTÉES · ' + dropped.length, dropped: dropped.map((f) => ({ name: f.name, tag: f.type, aria: 'Remettre ' + f.name, restore: () => set('dropped', f.id, false, { kept: Object.assign({}, choix.kept, { [f.id]: true }) }) })) },
       { name: 'Chemin parcouru', label: etat === 'inactif' ? 'CHEMIN PARCOURU' : 'CHEMIN PARCOURU · 4 RÉPLIQUES', n: etat === 'inactif' ? 0 : 4160, desc: etat === 'inactif' ? 'Aucune réplique écrite.' : '', items: etat === 'inactif' ? [] : pathItems, canAdd: false },
       { name: "Consignes du profil d'auteur", label: "PROFIL D'AUTEUR", n: 610, desc: '', items: [], canAdd: false, inline: true, inlineName: 'Littéraire' },
       { name: 'Instructions techniques', label: 'INSTRUCTIONS TECHNIQUES', n: 1280, desc: 'Format Unity, tests et leurs issues, traits et effets.', items: [], canAdd: false }
     ];
     const total = sections.reduce((a, s) => a + s.n, 0);
-    const out = sections.map((s, i) => Object.assign({ inline: false, inlineName: '' }, s, { tokens: this.fmt(s.n), flex: Math.max(1, s.n), color: ramp[i], hasDesc: Boolean(s.desc) }));
+    const out = sections.map((s, i) => Object.assign({ inline: false, inlineName: '', hasDropped: false, droppedLabel: '', dropped: [] }, s, { tokens: this.fmt(s.n), flex: Math.max(1, s.n), color: ramp[i], hasDesc: Boolean(s.desc) }));
     const rounded = Math.round(total / 100) * 100;
     const cost = (total * 2 + 3500 * 10) / 1e6 * 0.86;
     return {
@@ -530,6 +583,7 @@ class Component extends DCLogic {
       budgetLabel: short ? '10 000' : 'AUTO',
       budgetText: short ? '2 fiches abrégées, Moribandons et Artisans transmutateurs.' : 'tout passe tel quel.',
       totalLabel: this.fmt(rounded),
+      placeName: again ? 'Nécropole des Éteignoirs' : 'Caravane-atelier',
       cost: cost.toFixed(2).replace('.', ','),
       ficheCount: fiches.length + (fiches.length > 1 ? ' FICHES' : ' FICHE'),
       drawerOn: this.state.drawer,
@@ -540,12 +594,6 @@ class Component extends DCLogic {
       setCol: this.setCol,
       toggleDrawer: () => this.setState({ drawer: !this.state.drawer })
     };
-  }
-
-  remove(id) {
-    const r = Object.assign({}, this.state.removed);
-    r[id] = true;
-    this.setState({ removed: r });
   }
 }
 </script>

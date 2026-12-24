@@ -267,6 +267,9 @@ def test_sections_are_named_and_additions_told_apart(client: TestClient, api: Si
     assert [chosen["characters"]["Ambre du Quai"]["sections_chosen"],
             chosen["communities"]["Guilde des Prêteurs"]["sections_chosen"]] == [True, True]
     assert [flag["sections"] for flag in chosen["flags"].values()] == [[]]
+    assert {entry["name"] for group in chosen.values() for entry in group.values()} >= {
+        "Ambre du Quai", "Guilde des Prêteurs",
+    }
 
 
 def test_plain_excerpts_are_not_marked_as_chosen_sections(client: TestClient, api: SimpleNamespace) -> None:
