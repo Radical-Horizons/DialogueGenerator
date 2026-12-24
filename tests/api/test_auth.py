@@ -242,7 +242,7 @@ def test_change_own_password_success(seeded_auth_client: TestClient) -> None:
             "new_password": "admin123-updated",
         },
     )
-    assert change.status_code == 204
+    assert change.status_code == 200
 
     assert seeded_auth_client.post(
         "/api/v1/auth/login",
@@ -264,7 +264,7 @@ def test_change_own_password_success(seeded_auth_client: TestClient) -> None:
             "new_password": "admin123",
         },
     )
-    assert restore.status_code == 204
+    assert restore.status_code == 200
 
 
 def test_change_own_password_rejects_wrong_current(

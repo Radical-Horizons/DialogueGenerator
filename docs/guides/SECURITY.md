@@ -27,7 +27,7 @@ Pour générer une clé secrète JWT forte :
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-**Important** : En production, `JWT_SECRET_KEY` **doit** être changée et ne peut pas être la valeur par défaut. L'application refusera de démarrer si la valeur par défaut est utilisée en production.
+**Important** : En production, `JWT_SECRET_KEY` **doit** être changée et ne peut pas être la valeur par défaut. L'application refusera de démarrer si la valeur par défaut est utilisée en production. En dessous de 32 caractères, elle démarre mais journalise une alerte `CRITICAL` : un secret court se devine hors ligne à partir d'un jeton invité.
 
 ### Variables d'environnement principales
 
@@ -41,7 +41,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `AUTH_RATE_LIMIT_WINDOW` | Fenêtre en secondes | Non | `60` |
 | `CORS_ORIGINS` | Origines CORS autorisées (CSV) | Oui (si prod) | `*` (dev) |
 | `DISABLE_AUTH` | Bypass JWT (mock admin) — **interdit** si `ENVIRONMENT=production` | Non | `false` |
-| `ADMIN_PASSWORD` | Mot de passe du compte seed `admin` au premier démarrage (bcrypt en SQLite) | Recommandé (prod) | — |
+| `ADMIN_PASSWORD` | Mot de passe du compte seed `admin` au premier démarrage (bcrypt en SQLite) ; `admin123` refusé en production | Oui, au premier démarrage (prod) | — |
 | `APP_DATABASE` | Chemin SQLite applicatif (override tests) | Non | `data/app.db` |
 
 ## Rate Limiting
@@ -107,7 +107,17 @@ L'API utilise JWT (JSON Web Tokens) pour l'authentification :
 
 Les refresh tokens peuvent être utilisés pour obtenir de nouveaux access tokens via `POST /api/v1/auth/refresh`. Le cookie `refresh_token` est limité au path `/api/v1/auth`, httpOnly, Secure en production.
 
-`POST /api/v1/auth/logout` efface toujours le cookie refresh (même si l'access token est expiré). Il n'existe pas encore de blacklist serveur : un access token reste valide jusqu'à expiration (~15 min).
+`POST /api/v1/auth/logout` efface toujours le cookie refresh (même si l'access token est expiré). Elle ne concerne que cet appareil, et l'access token déjà émis reste valide jusqu'à expiration (~15 min).
+
+### Révocation des tokens
+
+Chaque compte porte une version (`users.token_version`), recopiée dans ses access et refresh tokens. Un jeton dont la version n'est plus celle du compte est refusé (401). La version augmente, donc tous les jetons du compte tombent, quand :
+
+- le mot de passe change (la session qui le change reçoit de nouveaux jetons dans la réponse) ;
+- un administrateur désactive le compte (le réactiver ne rend pas les anciens jetons) ;
+- le compte appelle `POST /api/v1/auth/logout-everywhere`.
+
+Un jeton sans version (émis avant la migration `014`) vaut 0. Changer un rôle ne révoque rien : le rôle est relu en base à chaque requête. L'invité n'a pas de compte, donc pas de version.
 
 ### Rôles et session invité (Epic 7)
 
@@ -125,9 +135,9 @@ Les refresh tokens peuvent être utilisés pour obtenir de nouveaux access token
 
 Les utilisateurs persistés vivent dans `data/app.db` (override `APP_DATABASE`). Migrations versionnées au démarrage (`services/repositories/sqlite/migrations/`, tables `users`, `user_settings`, `app_settings`, `dialogues_index`, `dialogue_shares`, `audit_logs`).
 
-- **Seed admin** : au premier boot, si `ADMIN_PASSWORD` est défini et qu'aucun `admin` n'existe, le compte `admin` est créé (mot de passe hashé bcrypt). Sans `ADMIN_PASSWORD` : warning au démarrage, pas de seed automatique.
+- **Seed admin** : au premier boot, si `ADMIN_PASSWORD` est défini et qu'aucun `admin` n'existe, le compte `admin` est créé (mot de passe hashé bcrypt). Sans `ADMIN_PASSWORD` : warning au démarrage, pas de seed automatique. **En production**, ce premier démarrage est refusé si `ADMIN_PASSWORD` est absent ou vaut `admin123` ; si le compte `admin` existe déjà avec `admin123`, le serveur démarre et journalise une alerte `CRITICAL`.
 - **Provisioning** : `POST /api/v1/users` (admin only) crée des comptes `writer`.
-- **Changement de mot de passe** : `POST /api/v1/auth/me/password` (admin/writer ; `403` pour guest).
+- **Changement de mot de passe** : `POST /api/v1/auth/me/password` (admin/writer ; `403` pour guest) ; révoque les autres sessions du compte.
 
 Contrats détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md) (sections Authentication, Administration, Dialogue Shares).
 
@@ -145,7 +155,8 @@ Les mutations sensibles (création/utilisateur, sauvegarde/suppression dialogue,
 Avant de déployer en production, vérifier :
 
 - [ ] `.env` est créé et configuré avec des valeurs sécurisées
-- [ ] `JWT_SECRET_KEY` est changée (pas la valeur par défaut)
+- [ ] `JWT_SECRET_KEY` est changée (pas la valeur par défaut) et fait au moins 32 caractères
+- [ ] `ADMIN_PASSWORD` est défini et propre à ce serveur (premier démarrage)
 - [ ] `ENVIRONMENT=production` est défini
 - [ ] `OPENAI_API_KEY` est configurée
 - [ ] `CORS_ORIGINS` est configuré avec les domaines autorisés (format CSV)
@@ -158,7 +169,7 @@ Avant de déployer en production, vérifier :
 L'application valide automatiquement la configuration au démarrage :
 
 - **En développement** : Warnings si valeurs par défaut utilisées
-- **En production** : Erreur et arrêt si `JWT_SECRET_KEY` est la valeur par défaut
+- **En production** : Erreur et arrêt si `JWT_SECRET_KEY` est la valeur par défaut ; alerte `CRITICAL` sans arrêt si elle fait moins de 32 caractères
 
 ### Message d'erreur en cas de configuration invalide
 
@@ -192,8 +203,8 @@ Veuillez définir une clé secrète sécurisée dans .env ou les variables d'env
 
 ## Limitations actuelles
 
-- **Pas de blacklist JWT** : un access token reste valide jusqu'à expiration après logout
-- **Pas de suivi de sessions actives** : pas de révocation centralisée des refresh tokens côté serveur
+- **Pas de blacklist JWT par jeton** : après un simple logout, l'access token reste valide jusqu'à expiration ; la révocation se fait par compte entier
+- **Pas de suivi de sessions actives** : impossible de lister les appareils connectés ou d'en couper un seul
 - **Invité** : pas de compte ni de refresh ; reconnexion guest requise après expiration du token
 
 ## Limites anti-DoS (Epic 9)
@@ -235,7 +246,7 @@ En développement, les détails restent visibles pour le diagnostic. Voir aussi 
 
 ## Évolutions futures
 
-- Blacklist ou rotation serveur des refresh tokens
+- Rotation des refresh tokens à chaque usage
 - Authentification multi-facteurs (2FA)
 - Gestion des sessions avec suivi des connexions actives
 
