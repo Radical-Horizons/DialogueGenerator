@@ -148,6 +148,25 @@ def test_logout_everywhere_revokes_all_devices(author: UserRecord) -> None:
     assert [_refresh_status(token) for token in (refresh, other_refresh)] == [401, 401]
 
 
+@pytest.mark.parametrize(
+    "stream_url",
+    [
+        "/api/v1/dialogues/generate/jobs/inconnu/stream",
+        "/api/v1/unity-dialogues/graph/generate-node/jobs/inconnu/stream",
+    ],
+)
+def test_revoked_token_does_not_open_a_generation_stream(
+    author: UserRecord, stream_url: str
+) -> None:
+    """Les flux SSE résolvent leur Bearer sans ``get_current_user`` : même refus."""
+    access, _refresh = _login()
+    assert TestClient(app).get(stream_url, headers=_bearer(access)).status_code == 200
+
+    app.state.container.get_auth_service().logout_everywhere(author["id"], actor=dict(author))
+
+    assert TestClient(app).get(stream_url, headers=_bearer(access)).status_code == 401
+
+
 def test_plain_logout_keeps_the_other_devices(author: UserRecord) -> None:
     """« Déconnexion » ne concerne que l'appareil qui la demande."""
     access, _refresh = _login()

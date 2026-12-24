@@ -158,11 +158,9 @@ async def authenticate_sse_stream(
     if credentials is not None:
         pl = auth_service.verify_token(credentials.credentials, token_type="access")
         if pl is not None:
-            username = pl.get("sub")
-            if isinstance(username, str) and username:
-                user = auth_service.get_user_by_username(username)
-                if user:
-                    return SSEStreamAuth(user=user, authenticated_via_sse_token=False)
+            user = auth_service.get_user_from_payload(pl)
+            if user:
+                return SSEStreamAuth(user=user, authenticated_via_sse_token=False)
 
     raise AuthenticationException(
         message="Authentification requise pour le flux SSE (sse_token ou Bearer)",

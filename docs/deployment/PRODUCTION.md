@@ -370,8 +370,11 @@ Le fichier `.env` doit contenir (minimum) :
 ```bash
 ENVIRONMENT=production
 JWT_SECRET_KEY=<clé-secrète-générée>
+# Mot de passe du compte admin. Obligatoire au premier démarrage : absent, trop court ou admin123, l'API refuse de démarrer.
+ADMIN_PASSWORD=<mot de passe propre à ce serveur, 8 caractères au moins>
 OPENAI_API_KEY=<votre-clé-openai>
-NOTION_API_KEY=<votre-clé-notion>  # Optionnel, requis pour vocabulaire/guides
+# Optionnel, requis pour vocabulaire/guides
+NOTION_API_KEY=<votre-clé-notion>
 CORS_ORIGINS=http://137.74.115.203
 API_PORT=4242
 
@@ -380,6 +383,8 @@ API_PORT=4242
 # SENTRY_DSN=<votre-dsn-sentry>  # Si Sentry est configuré
 # AUTH_RATE_LIMIT_ENABLED=true
 ```
+
+Un commentaire se met sur sa propre ligne : systemd (`EnvironmentFile`) lit tout ce qui suit `=` comme la valeur.
 
 ### Service Systemd
 
