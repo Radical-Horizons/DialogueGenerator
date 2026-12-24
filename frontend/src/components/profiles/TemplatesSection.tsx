@@ -1,9 +1,8 @@
 /**
- * Section « Templates » de `/profils` (story 20.27 lot B) : le catalogue de `PresetSelector` en
- * mode gestion (statut, filtres, édition, suppression, Suggestions, Essai A/B), sans rien
- * appliquer. La création reste « fiche de scène ▾ › Enregistrer comme template ».
+ * Section « Templates » de `/profils` (story 20.27 lot B). La création reste « fiche de scène ▾ ›
+ * Enregistrer comme template ».
  */
-import { PresetSelector } from '../generation/PresetSelector'
+import { TemplateCatalog } from '../generation/TemplateCatalog'
 import { TemplatesNarrowProvider } from '../generation/TemplatesNarrowContext'
 import { redesignText } from '../../theme/redesignTokens'
 import { settingsHairline } from '../settings/settingsStyles'
@@ -15,7 +14,7 @@ export function TemplatesSection({ narrow }: { narrow: boolean }) {
         Un template se crée depuis une scène : fiche de scène ▾ › Enregistrer comme template.
       </p>
       <TemplatesNarrowProvider value={narrow}>
-        <PresetSelector mode="manage" />
+        <TemplateCatalog />
       </TemplatesNarrowProvider>
     </div>
   )

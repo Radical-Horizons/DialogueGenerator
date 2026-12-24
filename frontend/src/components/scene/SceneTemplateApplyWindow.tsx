@@ -14,13 +14,12 @@ import { useTemplateStore } from '../../store/templateStore'
 import { redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import { getErrorMessage } from '../../types/errors'
 import type { Template } from '../../types/template'
-import { applyResolvedReferences } from '../../utils/presetUtils'
-import { templateToPreset } from '../../utils/templateApply'
 import {
   applyTemplateToScene,
   describeSceneTemplate,
   isSceneSheetFilled,
 } from '../../utils/sceneTemplate'
+import { resolveTemplateReferences } from '../../utils/templateReferences'
 import { useToast } from '../shared'
 import { SceneDialog } from './SceneWindow'
 import { buttonStyle, monoLabel } from './sceneStyles'
@@ -58,8 +57,8 @@ export function SceneTemplateApplyWindow({
       const validation = await validateTemplateApi(fresh.id)
       if (!alive.current) return
       // Alias remis au nom du GDD ; un nom absent reste, la fiche accepte un nom libre.
-      const { configuration } = applyResolvedReferences(
-        templateToPreset(fresh),
+      const configuration = resolveTemplateReferences(
+        fresh.configuration,
         validation.resolvedRefs ?? {},
       )
       const sheet = effectiveSceneSheet(useGraphStore.getState())

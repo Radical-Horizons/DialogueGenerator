@@ -1,8 +1,8 @@
 /**
- * Tests du modal Suggestions (empty, liste, Charger).
+ * Tests du modal Suggestions (vide, liste, fermeture).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { TemplateSuggestionsModal } from '../components/generation/TemplateSuggestionsModal'
 import type { TemplateSuggestion } from '../types/template'
 
@@ -51,25 +51,19 @@ describe('TemplateSuggestionsModal', () => {
   it('affiche l’empty state sans suggestion', async () => {
     render(
       <TemplateSuggestionsModal
-        isOpen
         onClose={vi.fn()}
         request={emptyRequest}
-        onLoad={vi.fn()}
       />,
     )
     expect(await screen.findByTestId('suggestions-empty')).toBeInTheDocument()
   })
 
-  it('affiche score, raisons et charge au clic', async () => {
+  it('affiche score et raisons, sans rien proposer à charger', async () => {
     mockSuggest.mockResolvedValue([item()])
-    const onLoad = vi.fn()
-    const onClose = vi.fn()
     render(
       <TemplateSuggestionsModal
-        isOpen
-        onClose={onClose}
+        onClose={vi.fn()}
         request={{ ...emptyRequest, instructions: 'confrontation' }}
-        onLoad={onLoad}
       />,
     )
     expect(await screen.findByTestId('suggestion-item')).toBeInTheDocument()
@@ -78,32 +72,7 @@ describe('TemplateSuggestionsModal', () => {
     expect(screen.getByTestId('suggestion-reasons')).toHaveTextContent(
       'Correspond aux mots-clés du brief',
     )
-    fireEvent.click(screen.getByTestId('suggestion-load-btn'))
-    await waitFor(() => {
-      expect(onLoad).toHaveBeenCalled()
-    })
-    expect(onClose).toHaveBeenCalled()
-  })
-
-  it('reste ouvert si Charger échoue', async () => {
-    mockSuggest.mockResolvedValue([item()])
-    const onLoad = vi.fn().mockRejectedValue(new Error('load-failed'))
-    const onClose = vi.fn()
-    render(
-      <TemplateSuggestionsModal
-        isOpen
-        onClose={onClose}
-        request={{ ...emptyRequest, instructions: 'confrontation' }}
-        onLoad={onLoad}
-      />,
-    )
-    expect(await screen.findByTestId('suggestion-load-btn')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('suggestion-load-btn'))
-    await waitFor(() => {
-      expect(onLoad).toHaveBeenCalled()
-    })
-    expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByTestId('template-suggestions-modal')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /charger/i })).not.toBeInTheDocument()
   })
 
   it('ferme avec Escape et libelle un custom partagé', async () => {
@@ -113,10 +82,8 @@ describe('TemplateSuggestionsModal', () => {
     const onClose = vi.fn()
     render(
       <TemplateSuggestionsModal
-        isOpen
         onClose={onClose}
         request={{ ...emptyRequest, instructions: 'confrontation' }}
-        onLoad={vi.fn()}
       />,
     )
     expect(await screen.findByTestId('suggestion-source')).toHaveTextContent('Partagé')

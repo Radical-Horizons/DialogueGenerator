@@ -36,11 +36,6 @@ import { settingsSaveLabel, type SettingsSaveState } from '../settings/settingsM
 export interface TemplateEditorModalProps {
   isOpen: boolean
   template: Template | null
-  /**
-   * Snapshot courant du panneau génération (remplace le contexte / LLM). Absent hors de la
-   * page Générer (écran Profils d'auteur) : « Remplacer par la config actuelle » n'y est pas.
-   */
-  captureSnapshot?: () => TemplateConfiguration | null
   onClose: () => void
   /** Appelé après chaque PUT 200 (ex. reset des filtres). */
   onSaved?: () => void
@@ -105,7 +100,6 @@ function formatHistoryDate(isoString: string): string {
 export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   isOpen,
   template,
-  captureSnapshot,
   onClose,
   onSaved,
 }) => {
@@ -316,19 +310,6 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   }
 
   const preview = { ...configuration, instructions }
-
-  const handleReplaceSnapshot = () => {
-    const snapshot = captureSnapshot?.()
-    if (!snapshot) {
-      toast('Aucune configuration actuelle à capturer', 'error')
-      return
-    }
-    changeConfiguration(
-      { ...snapshot, contextDroppingRules: configuration.contextDroppingRules },
-      snapshot.instructions || '',
-    )
-    toast('Configuration actuelle appliquée au template', 'info')
-  }
 
   const handleCustomizeRules = async () => {
     if (rulesLoading) {
@@ -649,27 +630,6 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
               </div>
             )}
           </div>
-          {captureSnapshot && !readOnly && (
-            <button
-              type="button"
-              data-testid="template-editor-replace-snapshot-btn"
-              onClick={handleReplaceSnapshot}
-              style={{
-                marginTop: `${chrome.controlGapRem}rem`,
-                minHeight: TOUCH_TARGET_MIN_PX,
-                padding: chrome.buttonPadding,
-                backgroundColor: theme.button.default.background,
-                border: `1px solid ${theme.border.secondary}`,
-                borderRadius: `${redesignRadius.control}px`,
-                color: theme.button.default.color,
-                cursor: 'pointer',
-                fontSize: `${chrome.buttonFontRem}rem`,
-                width: '100%',
-              }}
-            >
-              Remplacer par la config actuelle
-            </button>
-          )}
         </div>
 
         {configuration.contextDroppingRules ? (

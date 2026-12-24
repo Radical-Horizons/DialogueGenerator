@@ -1,5 +1,5 @@
 /**
- * Modal plein écran des suggestions de templates (Story 6.9).
+ * Modal plein écran des suggestions de templates (Story 6.9) : on consulte, rien ne s'applique.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { theme } from '../../theme'
@@ -18,11 +18,8 @@ import { suggestTemplatesApi } from '../../api/templates'
 import type { TemplateSuggestion, TemplateSuggestionRequest } from '../../types/template'
 
 export interface TemplateSuggestionsModalProps {
-  isOpen: boolean
   onClose: () => void
   request: TemplateSuggestionRequest
-  /** Absent en mode gestion (écran Profils d'auteur) : on consulte, rien ne s'applique. */
-  onLoad?: (item: TemplateSuggestion) => void | Promise<void>
 }
 
 function sourceLabel(item: TemplateSuggestion): string {
@@ -41,19 +38,13 @@ function sourceLabel(item: TemplateSuggestion): string {
   return 'Mes templates'
 }
 
-export function TemplateSuggestionsModal({
-  isOpen,
-  onClose,
-  request,
-  onLoad,
-}: TemplateSuggestionsModalProps) {
+export function TemplateSuggestionsModal({ onClose, request }: TemplateSuggestionsModalProps) {
   const isNarrow = useTemplatesNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
   const type = isNarrow ? modalTypography.narrow : modalTypography.comfortable
   const [items, setItems] = useState<TemplateSuggestion[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [busyId, setBusyId] = useState<string | null>(null)
   const loadSeq = useRef(0)
 
   const loadSuggestions = useCallback(async () => {
@@ -80,20 +71,10 @@ export function TemplateSuggestionsModal({
   }, [request])
 
   useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-    setItems([])
-    setError(null)
-    setBusyId(null)
-    setIsLoading(true)
     void loadSuggestions()
-  }, [isOpen, loadSuggestions])
+  }, [loadSuggestions])
 
   useEffect(() => {
-    if (!isOpen) {
-      return
-    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose()
@@ -101,11 +82,7 @@ export function TemplateSuggestionsModal({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, onClose])
-
-  if (!isOpen) {
-    return null
-  }
+  }, [onClose])
 
   const buttonStyle: CSSProperties = {
     padding: chrome.buttonPadding,
@@ -235,30 +212,6 @@ export function TemplateSuggestionsModal({
                     ))}
                   </ul>
                 </div>
-                {onLoad && (
-                <button
-                  type="button"
-                  data-testid="suggestion-load-btn"
-                  disabled={busyId === item.id}
-                  onClick={async () => {
-                    setBusyId(item.id)
-                    try {
-                      await onLoad(item)
-                      onClose()
-                    } catch {
-                      // Apply 6.3 a échoué : le toast est déjà posé, on reste ouvert.
-                    } finally {
-                      setBusyId(null)
-                    }
-                  }}
-                  style={{
-                    ...buttonStyle,
-                    minWidth: isNarrow ? undefined : '7rem',
-                  }}
-                >
-                  Charger
-                </button>
-                )}
               </div>
             ))
           )}

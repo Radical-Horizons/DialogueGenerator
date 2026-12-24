@@ -49,7 +49,6 @@ export interface TemplateABTestingModalProps {
   onClose: () => void
   templates: Template[]
   prebuiltTemplates: PrebuiltTemplate[]
-  initialBId?: string
 }
 
 interface TemplateOption {
@@ -88,7 +87,6 @@ export function TemplateABTestingModal({
   onClose,
   templates,
   prebuiltTemplates,
-  initialBId = '',
 }: TemplateABTestingModalProps) {
   const readOnly = useAuthStore(selectIsGuest)
   const isNarrow = useTemplatesNarrow()
@@ -164,9 +162,6 @@ export function TemplateABTestingModal({
       return
     }
     setError(null)
-    if (initialBId) {
-      setTemplateBId(initialBId)
-    }
     void loadHistory()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -178,7 +173,7 @@ export function TemplateABTestingModal({
       window.removeEventListener('keydown', onKeyDown)
       stopPoll()
     }
-  }, [isOpen, onClose, loadHistory, initialBId])
+  }, [isOpen, onClose, loadHistory])
 
   const startPolling = (testId: string) => {
     stopPoll()

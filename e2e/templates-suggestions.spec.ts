@@ -54,7 +54,7 @@ test.describe('Templates — suggestions [6.9]', { tag: '@smoke' }, () => {
       await route.continue()
     })
 
-    // Les templates se gèrent dans Profils › Templates (le catalogue de `PresetSelector` en mode gestion).
+    // Les templates se gèrent dans Profils › Templates (le catalogue de templates).
     await page.goto('/profils?section=templates')
     await expect(page.getByTestId('templates-section')).toBeVisible({ timeout: E2E_MS.ui })
 

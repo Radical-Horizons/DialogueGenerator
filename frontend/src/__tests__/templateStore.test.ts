@@ -7,7 +7,7 @@ import type { AxiosResponse } from 'axios'
 import { renderHook, act } from '@testing-library/react'
 import { useTemplateStore } from '../store/templateStore'
 import * as templatesApi from '../api/templates'
-import type { PrebuiltTemplate, Template, TemplateCreateResponse } from '../types/template'
+import type { PrebuiltTemplate, Template, TemplateWriteResponse } from '../types/template'
 
 vi.mock('../api/templates')
 
@@ -60,7 +60,7 @@ describe('useTemplateStore', () => {
   })
 
   it('crée un template et l’ajoute à la liste', async () => {
-    const created: TemplateCreateResponse = { ...sampleTemplate, warnings: [] }
+    const created: TemplateWriteResponse = { ...sampleTemplate, warnings: [] }
     vi.mocked(templatesApi.createTemplateApi).mockResolvedValueOnce(created)
     const { result } = renderHook(() => useTemplateStore())
 
@@ -81,7 +81,7 @@ describe('useTemplateStore', () => {
   })
 
   it('expose les warnings de création sans échouer', async () => {
-    const created: TemplateCreateResponse = {
+    const created: TemplateWriteResponse = {
       ...sampleTemplate,
       warnings: ["Character 'char-obsolete' not found in GDD"],
     }
@@ -117,7 +117,7 @@ describe('useTemplateStore', () => {
           resolveList = resolve
         })
     )
-    const created: TemplateCreateResponse = { ...sampleTemplate, warnings: [] }
+    const created: TemplateWriteResponse = { ...sampleTemplate, warnings: [] }
     vi.mocked(templatesApi.createTemplateApi).mockResolvedValueOnce(created)
 
     const { result } = renderHook(() => useTemplateStore())
@@ -158,7 +158,7 @@ describe('useTemplateStore', () => {
           resolveList = resolve
         })
     )
-    const created: TemplateCreateResponse = { ...sampleTemplate, warnings: [] }
+    const created: TemplateWriteResponse = { ...sampleTemplate, warnings: [] }
     vi.mocked(templatesApi.createTemplateApi).mockResolvedValueOnce(created)
 
     const { result } = renderHook(() => useTemplateStore())
@@ -252,7 +252,7 @@ describe('useTemplateStore', () => {
   })
 
   it('met à jour un template en place (même id)', async () => {
-    const created: TemplateCreateResponse = { ...sampleTemplate, warnings: [] }
+    const created: TemplateWriteResponse = { ...sampleTemplate, warnings: [] }
     vi.mocked(templatesApi.createTemplateApi).mockResolvedValueOnce(created)
     vi.mocked(templatesApi.updateTemplateApi).mockResolvedValueOnce({
       ...sampleTemplate,
@@ -281,7 +281,7 @@ describe('useTemplateStore', () => {
   })
 
   it('retire le template de la liste après delete', async () => {
-    const created: TemplateCreateResponse = { ...sampleTemplate, warnings: [] }
+    const created: TemplateWriteResponse = { ...sampleTemplate, warnings: [] }
     vi.mocked(templatesApi.createTemplateApi).mockResolvedValueOnce(created)
     vi.mocked(templatesApi.deleteTemplateApi).mockResolvedValueOnce()
     const { result } = renderHook(() => useTemplateStore())

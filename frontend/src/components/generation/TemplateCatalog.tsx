@@ -1,30 +1,19 @@
 /**
- * PresetSelector - Composant de sélection et gestion des presets
- * 
- * Permet de :
- * - Charger un preset existant (dropdown)
- * - Sauvegarder la configuration actuelle comme preset
- * - Supprimer un preset (menu contextuel)
+ * Catalogue des templates de Profils d'auteur (story 20.27 lot B) : filtres, statut, édition,
+ * suppression, Suggestions pour la scène ouverte et Essai A/B. Rien ne s'applique d'ici : un
+ * template s'applique depuis la fiche de scène, et s'y crée.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { usePresetStore } from '../../store/presetStore';
 import { useTemplateStore } from '../../store/templateStore';
 import { migrateLocalBriefsToTemplates } from '../../utils/migrateLocalBriefsToTemplates';
-import { useLLMStore } from '../../store/llmStore';
-import type { Preset, PresetConfiguration } from '../../types/preset';
-import type { Template, TemplateConfiguration, PrebuiltTemplate, TemplateSuggestion, TemplateSuggestionRequest } from '../../types/template';
+import type { Template, TemplateSuggestionRequest } from '../../types/template';
 import { theme } from '../../theme';
-import {
-  redesignBackdrop,
-  redesignRadius,
-} from '../../theme/redesignTokens';
+import { redesignRadius } from '../../theme/redesignTokens';
 import { generationPanelChrome } from '../../theme/responsiveChrome';
 import { TOUCH_TARGET_MIN_PX } from '../../constants';
-import { useToast, SaveStatusIndicator, ConfirmDialog } from '../shared';
+import { useToast, ConfirmDialog } from '../shared';
 import { useTemplatesNarrow } from './TemplatesNarrowContext';
-import { TemplateCreatorModal } from './TemplateCreatorModal';
 import { TemplateEditorModal } from './TemplateEditorModal';
-import { PrebuiltTemplateModal } from './PrebuiltTemplateModal';
 import { TemplateSuggestionsModal } from './TemplateSuggestionsModal';
 import { TemplateABTestingModal } from './TemplateABTestingModal';
 import { NarrowOverlayDrawer } from '../layout/NarrowOverlayDrawer';
@@ -33,10 +22,10 @@ import { buildTemplateCatalog, filterCatalog } from '../../utils/templateCatalog
 import type { CatalogueItem, TemplateVisibility } from '../../utils/templateCatalog';
 import { TemplateCatalogRow } from './TemplateCatalogRow';
 import { useAuthStore } from '../../store/authStore';
-import { useContextStore } from '../../store/contextStore';
-import { useGenerationStore } from '../../store/generationStore';
-import { rencontreInitialeBySelectedCharacters } from '../../utils/templateSuggestionScore';
-import type { SaveStatus } from '../shared/SaveStatusIndicator';
+import { useGraphStore } from '../../store/graphStore';
+import { useSceneCatalogStore } from '../../store/sceneCatalogStore';
+import { effectiveSceneSheet } from '../../store/slices/sceneSlice';
+import { sceneSuggestionRequest } from '../../utils/templateSuggestionRequest';
 import { getErrorMessage } from '../../types/errors'
 
 function formatActiveTemplateFilters(
@@ -57,85 +46,12 @@ function formatActiveTemplateFilters(
   return `Filtres : ${parts.join(' · ')}`;
 }
 
-function buildSuggestionRequest(
-  getCurrentConfiguration?: () => PresetConfiguration,
-  currentConfiguration?: PresetConfiguration,
-): TemplateSuggestionRequest {
-  const generation = useGenerationStore.getState();
-  const context = useContextStore.getState();
-  const config = getCurrentConfiguration?.() ?? currentConfiguration;
-  const uniq = <T,>(arr: T[]) => Array.from(new Set(arr));
-  const characters = uniq([
-    ...(Array.isArray(context.selections.characters_full) ? context.selections.characters_full : []),
-    ...(Array.isArray(context.selections.characters_excerpt)
-      ? context.selections.characters_excerpt
-      : []),
-  ]);
-  const locations = uniq([
-    ...(Array.isArray(context.selections.locations_full) ? context.selections.locations_full : []),
-    ...(Array.isArray(context.selections.locations_excerpt)
-      ? context.selections.locations_excerpt
-      : []),
-    ...(context.selectedRegion ? [context.selectedRegion] : []),
-    ...(Array.isArray(context.selectedSubLocations) ? context.selectedSubLocations : []),
-  ]);
-  return {
-    instructions: generation.generationUserInstructions || config?.instructions || '',
-    sceneType:
-      !config?.sceneType || config.sceneType.trim().toLowerCase() === 'generic'
-        ? ''
-        : config.sceneType,
-    characters,
-    locations,
-    rencontreInitialeByCharacter: rencontreInitialeBySelectedCharacters(
-      characters,
-      context.characters,
-    ),
-  };
-}
-
-export interface PresetSelectorProps {
-  /** Callback appelé quand un preset est chargé */
-  onPresetLoaded?: (preset: Preset) => void;
-  /** Callback appelé quand un template custom est appliqué (clic carte) */
-  onTemplateLoaded?: (template: Template) => void;
-  /** Callback appelé quand une fiche pré-built est chargée (bouton Charger) */
-  onPrebuiltLoaded?: (prebuilt: PrebuiltTemplate) => void;
-  /** Callback appelé depuis le modal Suggestions */
-  onSuggestionLoaded?: (item: TemplateSuggestion) => void | Promise<void>;
-  /** Configuration actuelle pour sauvegarde */
-  currentConfiguration?: PresetConfiguration;
-  /** Getter lazy pour éviter recalculs coûteux à chaque render */
-  getCurrentConfiguration?: () => PresetConfiguration;
-  /** Statut de sauvegarde */
-  saveStatus?: SaveStatus;
-  /**
-   * `manage` (écran Profils d'auteur, story 20.27 lot B) : catalogue, statut, édition,
-   * suppression, Suggestions et Essai A/B, sans rien appliquer ni capturer la page Générer.
-   */
-  mode?: 'apply' | 'manage';
-}
-
-export const PresetSelector: React.FC<PresetSelectorProps> = ({
-  onTemplateLoaded,
-  onPrebuiltLoaded,
-  onSuggestionLoaded,
-  currentConfiguration,
-  getCurrentConfiguration,
-  saveStatus,
-  mode = 'apply',
-}) => {
-  const manage = mode === 'manage';
+export function TemplateCatalog() {
   const isNarrow = useTemplatesNarrow();
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable;
   // Un invité consulte : proposer une action que le serveur refusera serait une
   // promesse que l'écran ne peut pas tenir.
   const readOnly = useAuthStore((s) => s.user?.role === 'guest');
-  const {
-    error,
-    loadPresets,
-    deletePreset,
-  } = usePresetStore();
   const {
     templates,
     prebuiltTemplates,
@@ -148,30 +64,18 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
     deleteTemplate,
   } = useTemplateStore();
   const toast = useToast();
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
-  const [presetToDelete, setPresetToDelete] = useState<Preset | null>(null);
-  const [snapshotConfiguration, setSnapshotConfiguration] = useState<TemplateConfiguration | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
   const [deletingTemplate, setDeletingTemplate] = useState<Template | null>(null);
-  const [viewingPrebuilt, setViewingPrebuilt] = useState<PrebuiltTemplate | null>(null);
   const [nameFilter, setNameFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [contextFilter, setContextFilter] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const deletingTemplateRef = useRef(false);
-  const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
-  const [suggestionRequest, setSuggestionRequest] = useState<TemplateSuggestionRequest>({
-    instructions: '',
-    sceneType: '',
-    characters: [],
-    locations: [],
-    rencontreInitialeByCharacter: {},
-  });
+  /** Scénario cherché, lu à l'ouverture des Suggestions ; `null` : fenêtre fermée. */
+  const [suggestionRequest, setSuggestionRequest] = useState<TemplateSuggestionRequest | null>(null);
   // Le statut est un filtre, pas un découpage : la liste reste une.
   const [visibilityFilter, setVisibilityFilter] = useState<'tous' | TemplateVisibility>('tous');
   const [isAbTestOpen, setIsAbTestOpen] = useState(false);
-  const [abSeedBId, setAbSeedBId] = useState('');
 
   // Une seule liste : catalogue fourni, mes templates et ceux de l'équipe. Rien n'est
   // écarté ici — seul un filtre demandé par l'utilisateur retire des éléments. La version
@@ -222,7 +126,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
   };
 
   useEffect(() => {
-    loadPresets();
     void loadPrebuiltTemplates();
     // Les briefs du navigateur rejoignent les templates serveur au premier passage.
     // La migration copie et se reprend d'elle-même : un échec n'empêche pas la liste
@@ -232,22 +135,7 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
       .finally(() => {
         void loadTemplates();
       });
-  }, [loadPresets, loadTemplates, loadPrebuiltTemplates]);
-
-
-  const captureTemplateSnapshot = (): TemplateConfiguration | null => {
-    const cfg = currentConfiguration || getCurrentConfiguration?.() || null;
-    if (!cfg) {
-      return null;
-    }
-    const llmState = useLLMStore.getState();
-    const snapshot: TemplateConfiguration = {
-      ...cfg,
-      llmProvider: llmState.provider,
-    };
-    delete snapshot.temperature;
-    return snapshot;
-  };
+  }, [loadTemplates, loadPrebuiltTemplates]);
 
   /**
    * Bascule le statut privé/partagé d'un template dont on est propriétaire.
@@ -271,23 +159,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
     }
   };
 
-
-
-
-  const handleLoadPrebuilt = (prebuilt: PrebuiltTemplate) => {
-    onPrebuiltLoaded?.(prebuilt);
-    setViewingPrebuilt(null);
-  };
-
-
-  const handleDeletePreset = async () => {
-    if (!presetToDelete) return;
-
-    await deletePreset(presetToDelete.id);
-    setIsDeleteConfirmOpen(false);
-    setPresetToDelete(null);
-  };
-
   const handleDeleteTemplate = async () => {
     if (!deletingTemplate || deletingTemplateRef.current) return;
     deletingTemplateRef.current = true;
@@ -305,7 +176,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
       setDeletingTemplate(null);
     }
   };
-
 
   const visibilityOptions: Array<{ valeur: 'tous' | TemplateVisibility; libelle: string }> = [
     { valeur: 'tous', libelle: 'Tous' },
@@ -388,12 +258,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
 
   return (
     <div style={{ marginBottom: '1rem' }}>
-      {/* Error display */}
-      {error && (
-        <div style={{ color: theme.state.error.color, marginBottom: '0.5rem', fontSize: '0.875rem' }}>
-          {error}
-        </div>
-      )}
       {templateError && (
         <div
           data-testid="mes-templates-error"
@@ -403,7 +267,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         </div>
       )}
 
-      {/* Barre compacte : Charger + Sauvegarder */}
       <div
         style={{
           display: 'flex',
@@ -417,9 +280,11 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
           data-testid="suggestions-open-btn"
           onClick={() => {
             setSuggestionRequest(
-              buildSuggestionRequest(getCurrentConfiguration, currentConfiguration),
+              sceneSuggestionRequest(
+                effectiveSceneSheet(useGraphStore.getState()),
+                useSceneCatalogStore.getState().characters,
+              ),
             );
-            setIsSuggestionsOpen(true);
           }}
           style={{
             padding: chrome.buttonPadding,
@@ -437,7 +302,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         >
           Suggestions
         </button>
-
 
         <button
           type="button"
@@ -459,34 +323,12 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         >
           A/B tester
         </button>
-
-        {/* Indicateur de statut de sauvegarde */}
-        {saveStatus && (
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <SaveStatusIndicator status={saveStatus} />
-          </div>
-        )}
       </div>
-
-      <TemplateCreatorModal
-        isOpen={isCreateModalOpen}
-        snapshot={snapshotConfiguration}
-        onCreated={() => {
-          setNameFilter('');
-          setCategoryFilter('');
-          setContextFilter('');
-        }}
-        onClose={() => {
-          setIsCreateModalOpen(false);
-          setSnapshotConfiguration(null);
-        }}
-      />
 
       <TemplateEditorModal
         key={editingTemplate?.id ?? 'closed'}
         isOpen={editingTemplate != null}
         template={editingTemplate}
-        captureSnapshot={manage ? undefined : captureTemplateSnapshot}
         onSaved={() => {
           setNameFilter('');
           setCategoryFilter('');
@@ -495,36 +337,15 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         onClose={() => setEditingTemplate(null)}
       />
 
-      <PrebuiltTemplateModal
-        isOpen={viewingPrebuilt != null}
-        template={viewingPrebuilt}
-        onClose={() => setViewingPrebuilt(null)}
-        onLoad={handleLoadPrebuilt}
-      />
-
-      <TemplateSuggestionsModal
-        isOpen={isSuggestionsOpen}
-        onClose={() => setIsSuggestionsOpen(false)}
-        request={suggestionRequest}
-        onLoad={
-          manage
-            ? undefined
-            : async (item) => {
-                await onSuggestionLoaded?.(item);
-              }
-        }
-      />
-
+      {suggestionRequest && (
+        <TemplateSuggestionsModal request={suggestionRequest} onClose={() => setSuggestionRequest(null)} />
+      )}
 
       <TemplateABTestingModal
         isOpen={isAbTestOpen}
-        onClose={() => {
-          setIsAbTestOpen(false);
-          setAbSeedBId('');
-        }}
+        onClose={() => setIsAbTestOpen(false)}
         templates={templates}
         prebuiltTemplates={prebuiltTemplates}
-        initialBId={abSeedBId}
       />
 
       <section
@@ -634,7 +455,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
                   item={item}
                   chrome={chrome}
                   readOnly={readOnly}
-                  onApply={manage ? undefined : (template) => onTemplateLoaded?.(template)}
                   onToggleVisibility={(template) => {
                     void handleToggleVisibility(template);
                   }}
@@ -647,71 +467,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         )}
       </section>
 
-
-
-      {/* Modal confirmation suppression */}
-      {isDeleteConfirmOpen && presetToDelete && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: redesignBackdrop.a70,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 2000,
-          }}
-          onClick={() => setIsDeleteConfirmOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: theme.background.panel,
-              padding: '2rem',
-              borderRadius: '8px',
-              minWidth: '350px',
-              border: `1px solid ${theme.border.primary}`,
-            }}
-          >
-            <h3 style={{ marginTop: 0, color: theme.text.primary }}>Supprimer preset</h3>
-            <p style={{ color: theme.text.secondary }}>
-              Êtes-vous sûr de vouloir supprimer le preset "{presetToDelete.name}" ?
-            </p>
-
-            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setIsDeleteConfirmOpen(false)}
-                style={{
-                  padding: '0.5rem 1rem',
-                  backgroundColor: theme.background.secondary,
-                  border: `1px solid ${theme.border.primary}`,
-                  borderRadius: '4px',
-                  color: theme.text.primary,
-                  cursor: 'pointer',
-                }}
-              >
-                Annuler
-              </button>
-              <button
-                onClick={handleDeletePreset}
-                style={{
-                  padding: '0.5rem 1rem',
-                  backgroundColor: theme.state.error.color,
-                  border: 'none',
-                  borderRadius: '4px',
-                  color: theme.button.primary.color,
-                  cursor: 'pointer',
-                }}
-              >
-                Confirmer
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <ConfirmDialog
         isOpen={deletingTemplate != null}
@@ -729,7 +484,6 @@ export const PresetSelector: React.FC<PresetSelectorProps> = ({
         }}
         onCancel={() => setDeletingTemplate(null)}
       />
-
     </div>
   );
-};
+}

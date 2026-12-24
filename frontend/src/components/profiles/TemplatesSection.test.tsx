@@ -3,16 +3,17 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { useTemplatesNarrow } from '../generation/TemplatesNarrowContext'
 
-vi.mock('../generation/PresetSelector', () => ({
-  PresetSelector: (props: { mode?: string }) => <div data-testid="catalog" data-mode={props.mode} />,
+vi.mock('../generation/TemplateCatalog', () => ({
+  TemplateCatalog: () => <div data-testid="catalog" data-narrow={String(useTemplatesNarrow())} />,
 }))
 
 import { TemplatesSection } from './TemplatesSection'
 
 describe('TemplatesSection', () => {
-  it('catalogue en mode gestion', () => {
-    render(<TemplatesSection narrow={false} />)
-    expect(screen.getByTestId('catalog')).toHaveAttribute('data-mode', 'manage')
+  it.each([true, false])('le catalogue suit la largeur de la page (étroite : %s)', (narrow) => {
+    render(<TemplatesSection narrow={narrow} />)
+    expect(screen.getByTestId('catalog')).toHaveAttribute('data-narrow', String(narrow))
   })
 })

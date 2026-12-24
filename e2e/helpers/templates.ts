@@ -106,7 +106,7 @@ export async function deleteTemplateViaApi(request: APIRequestContext, id: strin
   if (id) await request.delete(`${API_BASE}/api/v1/templates/${id}`).catch(() => {})
 }
 
-/** Profils › Templates : le catalogue de `PresetSelector` en mode gestion. */
+/** Profils › Templates : le catalogue de templates. */
 export async function openTemplatesSection(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/profils?section=templates')
