@@ -1,5 +1,6 @@
 /**
- * Nouvelle scène (story 20.5, lot C) : ALT+N, « + » du classeur, bouton de l'Accueil.
+ * Nouvelle scène (story 20.5, lot C) : ALT+N, « + » du classeur, bouton de l'Accueil, « Garder
+ * comme scène » d'un essai A/B.
  * Un seul geste à la fois sur toute l'app : l'état vit dans un store, pas dans le composant.
  */
 import { useCallback } from 'react'
@@ -9,7 +10,7 @@ import { create } from 'zustand'
 import { useAuthStore } from '../store/authStore'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 import { getErrorMessage } from '../types/errors'
-import { createScene } from '../components/scene/shell/createScene'
+import { createScene, type NewSceneSource } from '../components/scene/shell/createScene'
 import { SCENE_PATH, buildSceneHref } from '../components/scene/shell/sceneRoute'
 import { useToast } from '../components/shared/Toast'
 import { SCENE_BINDER_QUERY_KEY } from '../components/scene/shell/sceneBinderQuery'
@@ -45,7 +46,7 @@ export function useNewScene() {
   const creating = useNewSceneStore((s) => s.creating)
   const error = useNewSceneStore((s) => s.error)
 
-  const createNewScene = useCallback(async () => {
+  const createNewScene = useCallback(async (source?: NewSceneSource) => {
     // Verrou synchrone : un second geste pendant la création ne fait rien.
     if (!canCreate || useNewSceneStore.getState().creating) return
     useNewSceneStore.setState({ creating: true, error: null })
@@ -62,7 +63,7 @@ export function useNewScene() {
         fail(NEW_SCENE_SAVE_FAILED)
         return
       }
-      const { documentId } = await createScene()
+      const { documentId } = await createScene(source)
       // Toutes les copies du classeur, même hors écran : sinon `/scene` s'ouvrirait sur une
       // liste périmée et dirait la scène introuvable le temps de la relire.
       await queryClient.invalidateQueries({ queryKey: SCENE_BINDER_QUERY_KEY, refetchType: 'all' })

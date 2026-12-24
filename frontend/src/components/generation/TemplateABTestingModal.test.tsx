@@ -2,7 +2,7 @@
  * Tests du modal A/B templates (lancer, historique, pouce, relance).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { TemplateABTestingModal } from './TemplateABTestingModal'
 import type { ABTestResult, Template } from '../../types/template'
 import { useAuthStore } from '../../store/authStore'
@@ -14,6 +14,7 @@ const mockGet = vi.fn()
 const mockFeedback = vi.fn()
 const mockRerun = vi.fn()
 const mockToast = vi.fn()
+const mockCreateNewScene = vi.fn()
 
 vi.mock('../../api/templates', () => ({
   listAbTestsApi: (...args: unknown[]) => mockList(...args),
@@ -27,6 +28,19 @@ vi.mock('../../api/templates', () => ({
 vi.mock('../shared', () => ({
   useToast: () => mockToast,
 }))
+
+vi.mock('../../hooks/useNewScene', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../hooks/useNewScene')>()
+  return {
+    ...actual,
+    useNewScene: () => ({
+      canCreate: actual.useIsSceneWriter(),
+      creating: false,
+      error: null,
+      createNewScene: mockCreateNewScene,
+    }),
+  }
+})
 
 function template(id: string, name: string): Template {
   return {
@@ -313,30 +327,98 @@ describe('TemplateABTestingModal', () => {
     expect(screen.queryByTestId('ab-test-thumb-up-gen-1')).not.toBeInTheDocument()
   })
 
-  it('« Ouvrir dans le graphe » prévient l’écran qui a ouvert la fenêtre (Profils d’auteur)', async () => {
+  /** Essai dont l'arbre porte une réponse simple, une réponse testée et un renvoi. */
+  const TREE = {
+    schemaVersion: '1.2.0',
+    title: 'A/B Alpha #1',
+    nodes: [
+      {
+        id: 'START',
+        speaker: 'Grish',
+        title: 'Le seuil',
+        line: '*Il lève la tête.* Qui va là ?',
+        choices: [
+          { choiceId: 'c1', text: 'Un ami.', targetNode: 'n1' },
+          {
+            choiceId: 'c2',
+            text: 'Le bousculer.',
+            test: 'Corps+Force:12',
+            testSuccessNode: 'n2',
+            testFailureNode: 'n3',
+          },
+          { choiceId: 'c3', text: 'Partir.' },
+        ],
+      },
+      { id: 'n1', speaker: 'Grish', line: 'Alors entre.', choices: [{ choiceId: 'c4', text: 'Revenir.', targetNode: 'START' }] },
+      { id: 'n2', speaker: 'Grish', line: 'Il recule.' },
+      { id: 'n3', speaker: 'Grish', line: 'Il tient bon.' },
+    ],
+  }
+
+  const withTree = () =>
+    completedResult({ generations: [{ ...completedResult().generations[0], document: TREE }] })
+
+  async function openTree() {
     mockList.mockResolvedValue([historyItem])
-    mockGet.mockResolvedValue(
-      completedResult({
-        generations: [{ ...completedResult().generations[0], document: { schemaVersion: '1.1.0', nodes: [] } }],
-      }),
-    )
-    const loadSpy = vi.fn().mockResolvedValue(undefined)
-    useGraphStore.setState({ loadDialogueFromRawJson: loadSpy })
-    const onClose = vi.fn()
-    const onGraphOpened = vi.fn()
+    mockGet.mockResolvedValue(withTree())
     render(
       <TemplateABTestingModal
         isOpen
-        onClose={onClose}
-        onGraphOpened={onGraphOpened}
+        onClose={vi.fn()}
         templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
         prebuiltTemplates={[]}
       />,
     )
     fireEvent.click(await screen.findByTestId('ab-test-history-item-test-1'))
-    fireEvent.click(await screen.findByTestId('ab-test-open-graph-gen-1'))
-    await waitFor(() => expect(onGraphOpened).toHaveBeenCalled())
-    expect(loadSpy).toHaveBeenCalled()
-    expect(onClose).toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('ab-test-read-gen-1'))
+    return within(screen.getByTestId('ab-tree-reader-gen-1'))
+  }
+
+  it('l’arbre se lit dans la fenêtre : une réponse se suit d’un clic, le graphe ouvert ne bouge pas', async () => {
+    useGraphStore.setState({ documentId: 'forgeron.json', document: { title: 'Forgeron', nodes: [] } })
+    const before = useGraphStore.getState()
+    const tree = await openTree()
+
+    expect(tree.getByText('Qui va là ?')).toBeInTheDocument()
+    expect(tree.getByText('Alors entre.')).toBeInTheDocument()
+    expect(tree.getByRole('button', { name: /^Réponse 01 · Un ami/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(tree.getByTestId('ab-tree-ending')).toHaveTextContent('RETOUR À « Le seuil »')
+
+    fireEvent.click(tree.getByRole('button', { name: /^Réponse 03/ }))
+    expect(tree.queryByText('Alors entre.')).not.toBeInTheDocument()
+    expect(tree.getByTestId('ab-tree-ending')).toHaveTextContent('SUITE À ÉCRIRE')
+
+    expect(useGraphStore.getState()).toBe(before)
+    expect(screen.queryByText('Ouvrir dans le graphe')).not.toBeInTheDocument()
+  })
+
+  it('réponse testée : l’issue suivie se choisit', async () => {
+    const tree = await openTree()
+    fireEvent.click(tree.getByRole('button', { name: /^Réponse 02/ }))
+    expect(tree.getByText('Il recule.')).toBeInTheDocument()
+    expect(tree.getByTestId('ab-tree-ending')).toHaveTextContent('FIN')
+
+    fireEvent.click(tree.getByRole('button', { name: 'ÉCHEC' }))
+    expect(tree.getByText('Il tient bon.')).toBeInTheDocument()
+    expect(tree.queryByText('Il recule.')).not.toBeInTheDocument()
+  })
+
+  it('la lecture se referme', async () => {
+    await openTree()
+    fireEvent.click(screen.getByTestId('ab-test-read-gen-1'))
+    expect(screen.queryByTestId('ab-tree-reader-gen-1')).not.toBeInTheDocument()
+  })
+
+  it('« Garder comme scène » crée une scène avec cet arbre', async () => {
+    await openTree()
+    fireEvent.click(screen.getByRole('button', { name: 'Garder comme scène' }))
+    expect(mockCreateNewScene).toHaveBeenCalledWith({ document: TREE, title: 'Alpha #1' })
+  })
+
+  it('invité : l’arbre se lit, sans « Garder comme scène »', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
+    const tree = await openTree()
+    expect(tree.getByText('Alors entre.')).toBeInTheDocument()
+    expect(screen.queryByTestId('ab-test-keep-gen-1')).not.toBeInTheDocument()
   })
 })

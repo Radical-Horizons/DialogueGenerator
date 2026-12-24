@@ -23,7 +23,7 @@ describe('createScene', () => {
   it('succès : PUT createOnly d’un document vide en brouillon, révision 1', async () => {
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 1 } as never)
 
-    const created = await createScene(() => 'scene_0a1b2c3d')
+    const created = await createScene({ nextId: () => 'scene_0a1b2c3d' })
 
     expect(created).toEqual({ documentId: 'scene_0a1b2c3d', title: NEW_SCENE_TITLE })
     expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
@@ -35,11 +35,28 @@ describe('createScene', () => {
     })
   })
 
+  it('document et titre fournis : c’est ce document qui est enregistré, sous ce titre', async () => {
+    vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 1 } as never)
+    const nodes = [{ id: 'START', speaker: 'Grish', line: 'Ah.', choices: [] }]
+
+    const created = await createScene({
+      document: { schemaVersion: '1.1.0', title: 'A/B Alpha #1', nodes },
+      title: 'Alpha #1',
+      nextId: () => 'scene_0a1b2c3d',
+    })
+
+    expect(created).toEqual({ documentId: 'scene_0a1b2c3d', title: 'Alpha #1' })
+    expect(documentsAPI.putDocument).toHaveBeenCalledWith(
+      'scene_0a1b2c3d',
+      expect.objectContaining({ document: { schemaVersion: '1.1.0', title: 'Alpha #1', nodes }, createOnly: true }),
+    )
+  })
+
   it('collision : un 409 tire un second id, une seule relance', async () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(conflict()).mockResolvedValueOnce({ revision: 1 } as never)
     const ids = ['scene_aaaaaaaa', 'scene_bbbbbbbb']
 
-    const created = await createScene(() => ids.shift() as string)
+    const created = await createScene({ nextId: () => ids.shift() as string })
 
     expect(created.documentId).toBe('scene_bbbbbbbb')
     expect(vi.mocked(documentsAPI.putDocument).mock.calls.map((c) => c[0])).toEqual([

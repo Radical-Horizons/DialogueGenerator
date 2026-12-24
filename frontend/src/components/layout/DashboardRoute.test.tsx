@@ -82,27 +82,15 @@ describe('DashboardRoute', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/scene$/)
   })
 
-  it('section sans dialogue nommé : l’Accueil, même avec un document au graphe (arbre A/B, pas une scène)', () => {
-    useGraphStore.setState({ documentId: 'ab-test-1-g1' })
+  it('section sans dialogue nommé : l’Accueil, même avec un document au graphe', () => {
+    useGraphStore.setState({ documentId: 'forgeron' })
     renderAt('/?section=graph')
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/scene$/)
   })
 
-  it('arbre d’un essai A/B (`ab=1`) : la section Graphe reste ouverte, réglage masqué', () => {
+  it('ancien lien d’un arbre d’essai A/B (`ab=1`) : l’Accueil, l’arbre se lit dans la fenêtre de l’essai', () => {
     useGraphStore.setState({ documentId: 'ab-test-1-g1' })
     renderAt('/?section=graph&ab=1')
-    expect(screen.getByTestId('dashboard')).toBeInTheDocument()
-    expect(screen.queryByTestId('location')).toBeNull()
-  })
-
-  it('`ab=1` sans arbre A/B chargé : vue Graphe de la scène nommée (un vrai dialogue ouvert depuis là)', () => {
-    useGraphStore.setState({ documentId: 'forgeron' })
-    renderAt('/?section=graph&ab=1&dialogue=forgeron.json')
-    expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=forgeron&vue=graphe')
-  })
-
-  it('`ab=1` ne garde que la section Graphe : Éditer redirige toujours', () => {
-    renderAt('/?section=edition&ab=1')
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/scene$/)
   })
 
