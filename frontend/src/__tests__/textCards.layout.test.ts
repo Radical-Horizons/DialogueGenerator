@@ -239,6 +239,10 @@ describe('cartes de texte — layout', () => {
     // Puces et « + » au-delà d'une ligne : une rangée de plus.
     const many = { text: 'Bien.', traitRequirements: [{ trait: 'Empathique', minValue: 5 }, { trait: 'Loyal', minValue: 5 }], respectDelta: 1 }
     expect(height(many) - height({ text: 'Bien.' })).toBe(29)
+    // Ancien champ `condition` : sa puce tient à côté du « + », pas à côté d'une autre.
+    const legacy = { text: 'Bien.', condition: 'FLAG_VU == true' }
+    expect(height(legacy)).toBe(height({ text: 'Bien.' }))
+    expect(height({ ...legacy, respectDelta: 1 }) - height({ text: 'Bien.' })).toBe(29)
   })
 
   it('issues d’un test, colonne à droite du texte : la réponse prend la plus haute des deux colonnes', () => {

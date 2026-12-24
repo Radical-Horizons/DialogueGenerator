@@ -154,6 +154,9 @@ function testChipLabel(test: string): string {
   return skill && dc ? `Test ${skill} · DD ${dc}` : `Test ${test}`
 }
 
+/** Champ libre `condition` d'une réponse, remplacé par `visibilityConditions` : il se lit et se retire. */
+export const LEGACY_CONDITION_LABEL = 'Condition (ancien format)'
+
 /**
  * Puces mécaniques d'une réponse (board `Carte`, zone 5), sans « ■ FIN ». Une ligne de trait sans
  * nom (en cours d'écriture) n'a pas de puce ; l'ancre d'un trait garde l'index de sa ligne. En vue
@@ -172,6 +175,10 @@ export function mechanicChipItems(choice: TextCardChoice, options: { technical?:
   }
   if (choice.respectDelta) items.push({ anchor: 'respect', label: `Respect ${signed(choice.respectDelta)}` })
   if (choice.influenceDelta) items.push({ anchor: 'influence', label: `Influence ${signed(choice.influenceDelta)}` })
+  const legacyCondition = typeof choice.condition === 'string' ? choice.condition.trim() : ''
+  if (legacyCondition) {
+    items.push({ anchor: 'legacy-condition', label: LEGACY_CONDITION_LABEL, title: `${LEGACY_CONDITION_LABEL} : ${legacyCondition}` })
+  }
   if (options.technical) {
     const condition = formatVisibilityConditionsSummary(choice.visibilityConditions as VisibilityConditionsBlock | undefined)
     if (condition) items.push({ anchor: 'condition', label: `Cond. ${condition}`, title: `Condition : ${condition}` })

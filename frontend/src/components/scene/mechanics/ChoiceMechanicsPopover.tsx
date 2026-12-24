@@ -27,8 +27,10 @@ import { catalogTestValue } from '../../../utils/attributeSkillTest'
 import { useSkillCheckCatalog } from '../../../hooks/useSkillCheckCatalog'
 import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
 import { useTraitCatalog } from '../../../hooks/useTraitCatalog'
+import { showUndoToast } from '../../../hooks/useNodeRemovalToast'
 import { OUT_OF_CATALOG_SUFFIX, isKnownTrait } from '../../../utils/mechanicsCatalog'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
+import { LEGACY_CONDITION_LABEL } from '../../../utils/textCardLayout'
 import { scriptNodeTitle } from '../../../utils/scriptPath'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
 import { formatChoiceEffectsSummary } from '../../../utils/choiceEffects'
@@ -66,6 +68,7 @@ type Choice = Record<string, unknown> & {
   influenceDelta?: number | null
   visibilityConditions?: VisibilityConditionsBlock
   choiceEffects?: ChoiceEffect[]
+  condition?: unknown
 }
 
 function DeltaField({ label, value, onChange }: { label: string; value: number | null | undefined; onChange: (v: string) => void }) {
@@ -173,6 +176,7 @@ export function ChoiceMechanicsPopover({
     typeof choice.influenceDelta === 'number' && Number.isFinite(choice.influenceDelta) ? choice.influenceDelta : null
   const condition = formatVisibilityConditionsSummary(choice.visibilityConditions)
   const effects = formatChoiceEffectsSummary(choice.choiceEffects)
+  const legacyCondition = typeof choice.condition === 'string' ? choice.condition.trim() : ''
 
   const rows = (
     <div style={mechanicsRowsStyle}>
@@ -241,6 +245,24 @@ export function ChoiceMechanicsPopover({
           onRefusedChange={setConditionRefused}
         />
       </Row>
+      {legacyCondition && (
+        <>
+          <span style={{ color: redesignText.secondary }}>{LEGACY_CONDITION_LABEL}</span>
+          <span style={{ color: redesignText.body, minWidth: 0, overflowWrap: 'anywhere' }}>{legacyCondition}</span>
+          <button
+            type="button"
+            aria-label="Retirer la condition (ancien format)"
+            onClick={(event) => {
+              // Le bouton part avec la rangée : le focus reste dans le popover.
+              event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true })
+              if (write('condition', undefined)) showUndoToast(`${LEGACY_CONDITION_LABEL} retirée`)
+            }}
+            style={linkButtonStyle}
+          >
+            retirer
+          </button>
+        </>
+      )}
       <Row
         label="Effets"
         summary={effects || 'aucun'}
