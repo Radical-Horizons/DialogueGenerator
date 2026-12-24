@@ -12,15 +12,6 @@ export async function getAllUserSettings(): Promise<AllUserSettings> {
   return response.data
 }
 
-export async function getUserSettingsNamespace(
-  namespace: UserSettingsNamespace,
-): Promise<UserSettingsMap> {
-  const response = await apiClient.get<UserSettingsMap>(
-    `/api/v1/users/me/settings/${namespace}`,
-  )
-  return response.data
-}
-
 export async function putUserSettingsNamespace(
   namespace: UserSettingsNamespace,
   settings: UserSettingsMap,

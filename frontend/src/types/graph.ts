@@ -9,10 +9,6 @@ export interface GraphMetadata {
   filename?: string
 }
 
-export interface LoadGraphRequest {
-  json_content: string
-}
-
 export interface GraphNodePayload {
   id: string
   /** Optionnel : React Flow autorise un nœud sans `type` (rendu par défaut). */
@@ -32,12 +28,6 @@ export interface GraphEdgePayload {
   sourceHandle?: string
   targetHandle?: string
   [key: string]: unknown
-}
-
-export interface LoadGraphResponse {
-  nodes: GraphNodePayload[]
-  edges: GraphEdgePayload[]
-  metadata: GraphMetadata
 }
 
 export interface SaveGraphRequest {

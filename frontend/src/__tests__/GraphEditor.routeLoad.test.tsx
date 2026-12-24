@@ -22,8 +22,6 @@ vi.mock('../components/shared', async (importOriginal) => {
   return {
     ...actual,
     useToast: () => toastMock,
-    SaveStatusIndicator: () =>
-      React.createElement('div', { 'data-testid': 'save-status-indicator' }),
     ConfirmDialog: () => null,
   }
 })
@@ -46,7 +44,6 @@ vi.mock('../api/unityDialogues', () => ({
   listUnityDialogues: vi.fn().mockResolvedValue({ dialogues: [], total: 0 }),
   getUnityDialogue: (...args: unknown[]) => getUnityDialogueMock(...args),
   deleteUnityDialogue: vi.fn().mockResolvedValue(undefined),
-  previewUnityDialogue: vi.fn().mockResolvedValue({ preview_text: '', node_count: 0 }),
 }))
 
 vi.mock('../api/documents', () => ({
@@ -62,8 +59,6 @@ const { validateSchemaMock, saveGraphAndWriteMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: (...args: unknown[]) => saveGraphAndWriteMock(...args),
   validateSchema: (...args: unknown[]) => validateSchemaMock(...args),
   generateNode: vi.fn(),

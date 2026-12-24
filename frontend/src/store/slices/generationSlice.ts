@@ -297,7 +297,7 @@ export async function buildGenerateNodeRequest(
     parentNodeId,
   )
   const contextSelections = generation.contextSelections as unknown as Record<string, unknown>
-  // Plafond passé par l'appel (panneau IA, `null` = libre) : il l'emporte sur les Réglages.
+  // Plafond passé par l'appel (`null` = libre) : il l'emporte sur les Réglages.
   const callMaxChoices =
     'max_choices' in options
       ? typeof options.max_choices === 'number'

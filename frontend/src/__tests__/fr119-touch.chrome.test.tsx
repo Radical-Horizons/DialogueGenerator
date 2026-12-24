@@ -65,7 +65,6 @@ describe('FR119 touch targets — chrome', () => {
     render(
       <div style={{ width: 320 }}>
         <Tabs
-          variant="segmented"
           activeTabId="a"
           onTabChange={() => {}}
           tabs={[

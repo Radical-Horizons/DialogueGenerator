@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   evaluateVisibilityConditions,
-  formatConditionSummary,
+  formatVisibilityConditionsSummary,
   formatReputationRequirement,
 } from './visibilityConditions'
 import type { VisibilityConditionsBlock } from '../types/visibilityConditions'
@@ -33,12 +33,12 @@ describe('visibilityConditions utils', () => {
     ).toBe(false)
   })
 
-  it('formatConditionSummary renders atom text', () => {
+  it('formatVisibilityConditionsSummary renders atom text', () => {
     const block: VisibilityConditionsBlock = {
       combinator: 'AND',
       items: [{ kind: 'flag_bool', flagId: 'X', equals: true }],
     }
-    expect(formatConditionSummary(block)).toContain('X')
-    expect(formatConditionSummary(block)).toContain('true')
+    expect(formatVisibilityConditionsSummary(block)).toContain('X')
+    expect(formatVisibilityConditionsSummary(block)).toContain('true')
   })
 })

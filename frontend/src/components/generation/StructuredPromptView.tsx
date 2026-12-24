@@ -2,7 +2,7 @@
  * Composant pour afficher le prompt structuré avec sections dépliables.
  */
 import { useState, useMemo, useCallback, useEffect } from 'react'
-import { parsePromptSections, parsePromptFromJson, type PromptSection } from '../../hooks/usePromptPreview'
+import { parsePromptSections, parsePromptFromJson, type PromptSection } from '../../utils/promptSections'
 import { renderMarkdown } from '../../utils/markdownRenderer'
 import { prettifyJsonInText } from '../../utils/jsonPrettifier'
 import { theme } from '../../theme'

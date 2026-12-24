@@ -23,7 +23,6 @@ import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import * as skillCheckCatalogAPI from '../../../api/skillCheckCatalog'
 
 vi.mock('../../../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 vi.mock('../../../api/flags', () => ({ listFlags: vi.fn().mockResolvedValue({ flags: [], total: 0 }) }))
 vi.mock('../../../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))

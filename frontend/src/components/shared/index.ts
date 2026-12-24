@@ -15,7 +15,6 @@ export {
 } from './Toast'
 export { Combobox, type ComboboxOption } from './Combobox'
 export { CommandPalette } from './CommandPalette'
-export { SaveStatusIndicator } from './SaveStatusIndicator'
 export { Badge, type BadgeProps } from './Badge'
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
 export { PasswordInput, type PasswordInputProps } from './PasswordInput'

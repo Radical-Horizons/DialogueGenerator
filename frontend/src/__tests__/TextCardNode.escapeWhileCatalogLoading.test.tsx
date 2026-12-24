@@ -24,7 +24,6 @@ const pendingFlags = vi.hoisted(() => {
 })
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn(() => pendingFlags.promise) }))
 vi.mock('../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))

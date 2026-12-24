@@ -14,8 +14,6 @@ import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as graphAPI from '../api/graph'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),

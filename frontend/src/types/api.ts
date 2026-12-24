@@ -2,9 +2,7 @@
  * Types TypeScript pour l'API.
  */
 
-import type { ChoiceEffect } from './choiceEffects'
 import type { GddSearchSelection } from './sceneSearch'
-import type { VisibilityConditionsBlock } from './visibilityConditions'
 
 // WARNING: Types distincts pour éviter les faux amis
 // RawPrompt = Le prompt brut réellement utilisé pour la génération
@@ -205,41 +203,6 @@ export interface EstimateTokensResponse {
   estimated_cost_eur?: number | null
 }
 
-export interface PrecomputedEntityRef {
-  entity_type: 'characters' | 'locations' | 'items' | 'species' | 'communities'
-  name: string
-  mode?: ElementMode
-}
-
-export interface PrecomputedEntityTokensRequest {
-  entities: PrecomputedEntityRef[]
-  organization_mode?: string
-  field_configs?: Record<string, string[]>
-  include_prompt_overhead?: boolean
-  user_instructions?: string
-  include_narrative_guides?: boolean
-  system_prompt_override?: string | null
-  game_rules?: string | null
-  author_profile?: string | null
-  vocabulary_config?: Record<string, string> | null
-}
-
-export interface PrecomputedEntityTokenRow {
-  entity_type: string
-  name: string
-  mode: string
-  token_count: number
-  cache_hit: boolean
-  context_item?: Record<string, unknown> | null
-}
-
-export interface PrecomputedEntityTokensResponse {
-  entities: PrecomputedEntityTokenRow[]
-  selection_tokens_sum: number
-  prompt_overhead_tokens?: number
-  prompt_overhead_sections?: import('./prompt').PromptSection[]
-}
-
 export interface PreviewPromptRequest extends BasePromptRequest {
   field_configs?: Record<string, string[]>
   organization_mode?: string
@@ -341,18 +304,6 @@ export interface SubLocationListResponse {
   region_name: string
 }
 
-export interface LinkedElementsRequest {
-  character_a?: string
-  character_b?: string
-  scene_region?: string
-  sub_location?: string
-}
-
-export interface LinkedElementsResponse {
-  linked_elements: string[]
-  total: number
-}
-
 export type SuggestionEntityType = 'character' | 'location' | 'item' | 'species' | 'community'
 
 export interface SuggestionItem {
@@ -412,11 +363,6 @@ export interface UpdateRuleRequest {
   dialogueType?: string | null
 }
 
-export interface RulesListResponse {
-  rules: ContextRule[]
-  total: number
-}
-
 export interface DialogueTypeRulesResponse {
   dialogueType: string
   source: 'specific' | 'fallback_global'
@@ -434,10 +380,6 @@ export interface LLMModelResponse {
 export interface LLMModelsListResponse {
   models: LLMModelResponse[]
   total: number
-}
-
-export interface UnityDialoguesPathResponse {
-  path: string
 }
 
 // InteractionContextPathResponse supprimé - système obsolète
@@ -478,29 +420,6 @@ export interface GenerateUnityDialogueResponse {
   estimated_tokens: number
   warning?: string
   structured_prompt?: import('./prompt').PromptStructure | null
-}
-
-/** GET /api/v1/dialogues/generate/jobs/{job_id} — aligné sur ``GenerationJobStatus`` OpenAPI. */
-export interface GenerationJobStatus {
-  job_id: string
-  status: 'queued' | 'running' | 'completed' | 'error' | 'cancelled'
-  result: Record<string, unknown> | null
-  error: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface ExportUnityDialogueRequest {
-  json_content: string
-  title: string
-  filename?: string
-}
-
-export interface ExportUnityDialogueResponse {
-  filename: string
-  success: boolean
-  /** @deprecated Non renvoyé par l'API — utiliser filename */
-  file_path?: string | null
 }
 
 export interface BatchExportFailedItem {
@@ -635,61 +554,6 @@ export interface UnityDialogueReadResponse {
   size_bytes: number
   modified_time: string
   capabilities?: UnityDialogueMetadata['capabilities']
-}
-
-export interface UnityDialoguePreviewRequest {
-  json_content: string
-}
-
-export interface UnityDialoguePreviewResponse {
-  preview_text: string
-  node_count: number
-}
-
-// Unity Dialogue Node Types (for editor)
-export interface UnityDialogueChoice {
-  text: string
-  targetNode: string
-  traitRequirements?: Array<{
-    trait: string
-    minValue: number
-  }>
-  allowInfluenceForcing?: boolean
-  influenceThreshold?: number
-  influenceDelta?: number
-  respectDelta?: number
-  test?: string
-  testCriticalFailureNode?: string
-  testFailureNode?: string
-  testSuccessNode?: string
-  testCriticalSuccessNode?: string
-  condition?: string
-  visibilityConditions?: VisibilityConditionsBlock
-  choiceEffects?: ChoiceEffect[]
-  [key: string]: unknown
-}
-
-export interface UnityDialogueNode {
-  id: string
-  speaker?: string
-  line?: string
-  nextNode?: string
-  visibilityConditions?: VisibilityConditionsBlock
-  choices?: UnityDialogueChoice[]
-  test?: string
-  successNode?: string
-  failureNode?: string
-  isLongRest?: boolean
-  startState?: number
-  cutsceneMode?: boolean
-  cutsceneImageId?: string
-  cutsceneId?: string
-  exitCutsceneMode?: boolean
-  consequences?: {
-    flag: string
-    description?: string
-  }
-  [key: string]: unknown
 }
 
 // FR42 — types juge qualité (canoniques dans graph.ts).

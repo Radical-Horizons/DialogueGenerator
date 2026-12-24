@@ -30,7 +30,6 @@ vi.mock('../../api/config', () => ({
 }))
 vi.mock('../../api/userSettings', () => ({
   getAllUserSettings: vi.fn().mockResolvedValue({}),
-  getUserSettingsNamespace: vi.fn().mockResolvedValue({}),
   putUserSettingsNamespace: vi.fn(),
 }))
 vi.mock('../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))

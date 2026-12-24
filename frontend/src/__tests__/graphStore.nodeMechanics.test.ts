@@ -11,7 +11,6 @@ import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 
 const condition = {

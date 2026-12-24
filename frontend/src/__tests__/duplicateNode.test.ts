@@ -77,45 +77,6 @@ describe('graphStore - Duplicate Nodes', () => {
     expect(state.selectedNodeId).toBe(duplicate!.id)
   })
 
-  it('should duplicate multiple nodes with progressive offset', () => {
-    const store = useGraphStore.getState()
-    
-    const nodes: Node[] = [
-      {
-        id: 'node-1',
-        type: 'dialogueNode',
-        position: { x: 100, y: 100 },
-        data: { id: 'node-1', line: 'Node 1' }
-      },
-      {
-        id: 'node-2',
-        type: 'dialogueNode',
-        position: { x: 200, y: 200 },
-        data: { id: 'node-2', line: 'Node 2' }
-      }
-    ]
-    
-    useGraphStore.setState({ nodes })
-    
-    store.duplicateNodes(['node-1', 'node-2'])
-    
-    const state = useGraphStore.getState()
-    expect(state.nodes.length).toBe(4)
-    
-    const duplicates = state.nodes.filter(n => n.id.startsWith('manual-'))
-    expect(duplicates.length).toBe(2)
-    
-    // Vérifier les offsets progressifs (+40 par index + 1)
-    const dup1 = duplicates.find(d => d.data.line === 'Node 1')
-    const dup2 = duplicates.find(d => d.data.line === 'Node 2')
-    
-    expect(dup1!.position).toEqual({ x: 140, y: 140 }) // DUPLICATE_OFFSET_STEP * 1
-    expect(dup2!.position).toEqual({ x: 280, y: 280 }) // DUPLICATE_OFFSET_STEP * 2
-
-    // duplicateNodes sélectionne le dernier nœud dupliqué
-    expect(state.selectedNodeId).toBe(dup2!.id)
-  })
-
   it('should return null when trying to duplicate a non-existent or non-dialogue node', () => {
     const store = useGraphStore.getState()
     

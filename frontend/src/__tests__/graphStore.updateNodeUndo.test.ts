@@ -7,11 +7,6 @@ import { useGraphStore } from '../store/graphStore'
 import { documentToGraph } from '../utils/documentToGraph'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({
-    nodes: [],
-    edges: [],
-    metadata: { title: 'Test', filename: 'test.json' },
-  }),
 }))
 
 const N1: Node = {

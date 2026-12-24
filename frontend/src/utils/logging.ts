@@ -127,13 +127,6 @@ class FrontendLogger {
 export const logger = new FrontendLogger('frontend')
 
 /**
- * Crée un logger avec un nom spécifique.
- */
-export function createLogger(name: string): FrontendLogger {
-  return new FrontendLogger(name)
-}
-
-/**
  * Configure le gestionnaire d'erreurs global pour capturer les erreurs non gérées.
  */
 export function setupGlobalErrorHandling(): void {
@@ -170,5 +163,3 @@ export function initLogging(): void {
     logger.info('Système de logging frontend initialisé')
   }
 }
-
-

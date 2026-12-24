@@ -159,7 +159,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        {/* Story 20.27, lot B : voix d'écriture et templates, hors de la page Générer. */}
+        {/* Story 20.27, lot B : voix d'écriture et templates. */}
         <Route
           path={PROFILES_PATH}
           element={

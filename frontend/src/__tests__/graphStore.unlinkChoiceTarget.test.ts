@@ -10,7 +10,6 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { computeSceneDiagnostics } from '../utils/sceneDiagnostics'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 
 function load() {

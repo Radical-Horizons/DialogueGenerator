@@ -10,8 +10,6 @@ import { buildSavePayload } from '../store/slices/persistenceSlice'
 import { documentToGraph } from '../utils/documentToGraph'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),

@@ -180,11 +180,6 @@ export function lotPhase(job: SceneLotJob | null): LotPhase {
   }
 }
 
-/** Emplacements traités : `ok`, en erreur ou sautés. */
-export function processedCount(job: SceneLotJob): number {
-  return Object.keys(job.results).length
-}
-
 export function okCount(job: SceneLotJob): number {
   return Object.values(job.results).filter((result) => result.status === 'ok').length
 }

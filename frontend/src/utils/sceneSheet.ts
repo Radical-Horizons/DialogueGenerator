@@ -2,7 +2,7 @@
  * Fiche de scène : la distribution et le contexte d'un dialogue (architecture A1).
  *
  * Fonctions pures : lecture de la fiche, déduction depuis le dialogue, graphies des
- * locuteurs et contexte envoyé à une génération. Rien ici ne lit le panneau de contexte.
+ * locuteurs et contexte envoyé à une génération.
  */
 import type { ContextSelection } from '../types/api'
 import type { ElementsByType, SceneGddSearch, SelectedElement } from '../types/sceneSearch'

@@ -279,18 +279,6 @@ export function useKeyboardShortcuts(
 }
 
 /**
- * Hook utilitaire pour créer un raccourci simple.
- */
-export function useKeyboardShortcut(
-  key: string,
-  handler: (event: KeyboardEvent) => void,
-  description: string,
-  deps: React.DependencyList = []
-): void {
-  useKeyboardShortcuts([{ key, handler, description }], deps)
-}
-
-/**
  * Formate une combinaison de touches pour affichage.
  */
 export function formatShortcut(key: string): string {
@@ -331,4 +319,3 @@ export function getAllShortcuts(): Array<{ key: string; description: string }> {
   
   return result.sort((a, b) => a.key.localeCompare(b.key))
 }
-

@@ -16,8 +16,6 @@ import { countWords } from './sceneWordCount'
 /** Versions gardées entières par réplique ; les plus anciennes ne gardent que `{at, text}`. */
 export const MAX_JOURNAL_VERSIONS = 20
 
-export const EMPTY_EDIT_JOURNAL: EditJournal = { entries: {} }
-
 let idSeq = 0
 
 /** Identifiant de version unique entre deux onglets (fusion par `id` au 409). */

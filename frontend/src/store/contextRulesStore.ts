@@ -13,9 +13,7 @@ interface ContextRulesState {
   isLoading: boolean
   error: string | null
 
-  loadRules: () => Promise<void>
   loadRulesByDialogueType: (dialogueType: string) => Promise<void>
-  saveRulesByDialogueType: (dialogueType: string, rules: CreateRuleRequest[]) => Promise<void>
   createRule: (request: CreateRuleRequest) => Promise<void>
   updateRule: (ruleId: string, request: UpdateRuleRequest) => Promise<void>
   toggleRule: (ruleId: string) => Promise<void>
@@ -31,17 +29,6 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
   isLoading: false,
   error: null,
 
-  loadRules: async () => {
-    set({ isLoading: true, error: null })
-    try {
-      const { rules } = await contextAPI.listRules()
-      set({ rules, source: 'specific', isLoading: false })
-    } catch (err) {
-      const message = getErrorMessage(err, 'Erreur de chargement')
-      set({ isLoading: false, error: message })
-    }
-  },
-
   loadRulesByDialogueType: async (dialogueType: string) => {
     set({ isLoading: true, error: null, selectedDialogueType: dialogueType })
     try {
@@ -49,22 +36,6 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       set({ rules: response.rules, source: response.source, isLoading: false })
     } catch (err) {
       const message = getErrorMessage(err, 'Erreur de chargement des règles')
-      set({ isLoading: false, error: message })
-    }
-  },
-
-  saveRulesByDialogueType: async (dialogueType: string, rules: CreateRuleRequest[]) => {
-    set({ isLoading: true, error: null })
-    try {
-      const response = await contextAPI.putRulesByDialogueType(dialogueType, rules)
-      set({
-        selectedDialogueType: dialogueType,
-        rules: response.rules,
-        source: response.source,
-        isLoading: false,
-      })
-    } catch (err) {
-      const message = getErrorMessage(err, 'Erreur de sauvegarde des règles')
       set({ isLoading: false, error: message })
     }
   },

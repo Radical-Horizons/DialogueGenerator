@@ -6,9 +6,6 @@ import { API_TIMEOUTS } from '../constants'
 import { buildCostEstimateHeaders, type CostEstimateHeadersInput } from './costEstimateHeaders'
 import type {
   GenerateUnityDialogueRequest,
-  GenerateUnityDialogueResponse,
-  ExportUnityDialogueRequest,
-  ExportUnityDialogueResponse,
   BatchExportRequest,
   BatchExportResponse,
   BatchExportPreviewRequest,
@@ -17,32 +14,8 @@ import type {
   EstimateTokensResponse,
   PreviewPromptRequest,
   PreviewPromptResponse,
-  GenerationJobStatus,
 } from '../types/api'
 import type { ValidateSchemaResponse, ExportPreviewResponse } from '../types/graph'
-
-// NOTE: generateDialogueVariants et generateInteractionVariants ont été supprimés. Utiliser generateUnityDialogue à la place.
-
-/**
- * Génère un nœud de dialogue au format Unity JSON.
- * 
- * Utilise un timeout étendu (5 minutes) pour permettre aux générations LLM longues de se terminer.
- */
-export async function generateUnityDialogue(
-  request: GenerateUnityDialogueRequest,
-  costEstimate?: CostEstimateHeadersInput
-): Promise<GenerateUnityDialogueResponse> {
-  const hdr = buildCostEstimateHeaders(costEstimate)
-  const response = await apiClient.post<GenerateUnityDialogueResponse>(
-    '/api/v1/dialogues/generate/unity-dialogue',
-    request,
-    {
-      timeout: API_TIMEOUTS.LLM_GENERATION, // 5 minutes pour les générations LLM
-      ...(hdr ? { headers: hdr } : {}),
-    }
-  )
-  return response.data
-}
 
 /**
  * Crée un job de génération Unity Dialogue avec streaming SSE (Story 0.2).
@@ -70,16 +43,6 @@ export async function cancelGenerationJob(
 ): Promise<{ success: boolean; message: string; job_id: string }> {
   const response = await apiClient.post<{ success: boolean; message: string; job_id: string }>(
     `/api/v1/dialogues/generate/jobs/${job_id}/cancel`
-  )
-  return response.data
-}
-
-/**
- * Statut d'un job de génération (polling ; le flux principal reste SSE).
- */
-export async function getGenerationJobStatus(job_id: string): Promise<GenerationJobStatus> {
-  const response = await apiClient.get<GenerationJobStatus>(
-    `/api/v1/dialogues/generate/jobs/${job_id}`
   )
   return response.data
 }
@@ -119,20 +82,6 @@ export async function previewPrompt(
     {
       timeout: 60000, // 60 secondes pour la construction du prompt (plus long en production via ngrok)
     }
-  )
-  return response.data
-}
-
-
-/**
- * Exporte un dialogue Unity JSON vers un fichier.
- */
-export async function exportUnityDialogue(
-  request: ExportUnityDialogueRequest
-): Promise<ExportUnityDialogueResponse> {
-  const response = await apiClient.post<ExportUnityDialogueResponse>(
-    '/api/v1/dialogues/unity/export',
-    request
   )
   return response.data
 }
@@ -222,4 +171,3 @@ export async function downloadUnityDialogue(documentId: string, signal?: AbortSi
   )
   return response.data
 }
-

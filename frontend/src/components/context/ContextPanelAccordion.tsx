@@ -19,9 +19,6 @@ const ACCORDION_STYLES = `
   .context-panel-accordion-section[open] > summary .context-panel-chevron {
     transform: rotate(90deg);
   }
-  .context-panel-accordion-group > .context-panel-accordion-section:last-child {
-    border-bottom: none;
-  }
 `
 
 function ChevronRightIcon({ size = 12 }: { size?: number }) {
@@ -43,25 +40,6 @@ function ChevronRightIcon({ size = 12 }: { size?: number }) {
         strokeLinejoin="round"
       />
     </svg>
-  )
-}
-
-export function ContextPanelAccordionGroup({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <style>{ACCORDION_STYLES}</style>
-      <div
-        data-testid="context-panel-accordion-group"
-        className="context-panel-accordion-group"
-        style={{
-          flexShrink: 0,
-          borderTop: `1px solid ${theme.border.primary}`,
-          backgroundColor: theme.background.secondary,
-        }}
-      >
-        {children}
-      </div>
-    </>
   )
 }
 
@@ -97,6 +75,7 @@ export function ContextPanelAccordionSection({
         borderBottom: `1px solid ${theme.border.primary}`,
       }}
     >
+      <style>{ACCORDION_STYLES}</style>
       <summary
         data-testid={summaryTestId}
         style={{

@@ -378,7 +378,6 @@ export function TemplateCatalog() {
             </button>
             <NarrowOverlayDrawer
               open={filtersOpen}
-              side="right"
               titleId="template-catalog-filters-title"
               title="Filtrer les templates"
               closeLabel="Fermer les filtres"

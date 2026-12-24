@@ -11,8 +11,8 @@ export interface TemplateMetadata {
 }
 
 /**
- * Configuration gardée par un template, à la forme historique (page Générer retirée en 20.11) :
- * les réglages LLM des anciens templates sont conservés, sans être lus par la scène.
+ * Configuration gardée par un template, à la forme historique : les réglages LLM
+ * des anciens templates sont conservés, sans être lus par la scène.
  */
 export interface TemplateConfiguration {
   characters: string[]

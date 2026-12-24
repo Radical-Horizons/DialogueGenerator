@@ -18,7 +18,6 @@ import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import { applyMechanicRename, previewMechanicRename } from '../../../api/mechanicsRename'
 
 vi.mock('../../../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 vi.mock('../../../api/traitCatalog', () => ({
   getTraitCatalog: vi.fn().mockResolvedValue({

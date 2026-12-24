@@ -116,11 +116,6 @@ export function saveLocalSceneGenerationSettings(settings: SceneGenerationSettin
   }
 }
 
-/** Plafond de réponses que le panneau IA propose au départ (`null` = libre). */
-export function initialMaxChoices(settings: SceneGenerationSettings): number | null {
-  return settings.choices.mode === 'capped' ? settings.choices.max : null
-}
-
 /**
  * Champs d'une requête du graphe ; un champ vide ou AUTO n'est pas envoyé. `intent_notes` part
  * toujours : coupé dans les Réglages, il l'emporte sur le défaut du serveur.

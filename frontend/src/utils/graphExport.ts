@@ -112,38 +112,3 @@ export async function exportGraphToSVG(
     throw error
   }
 }
-
-/**
- * Exporte tout le graphe (pas seulement la vue visible).
- * Ajuste le viewport pour inclure tous les nœuds avant l'export.
- */
-export async function exportFullGraphToPNG(
-  reactFlowInstance: unknown,
-  filename: string = 'graph-full',
-  quality: number = 1.0
-): Promise<void> {
-  try {
-    const rf = reactFlowInstance as {
-      getViewport: () => { x: number; y: number; zoom: number }
-      fitView: (opts: { padding: number; duration: number }) => void
-      setViewport: (v: { x: number; y: number; zoom: number }) => void
-    }
-    // Sauvegarder le viewport actuel
-    const currentViewport = rf.getViewport()
-
-    // Ajuster le viewport pour inclure tous les nœuds
-    rf.fitView({ padding: 0.1, duration: 0 })
-
-    // Attendre que le viewport soit ajusté
-    await new Promise((resolve) => setTimeout(resolve, 200))
-
-    // Exporter
-    await exportGraphToPNG(reactFlowInstance, filename, quality)
-
-    // Restaurer le viewport original
-    rf.setViewport(currentViewport)
-  } catch (error) {
-    console.error('Erreur lors de l\'export du graphe complet:', error)
-    throw error
-  }
-}

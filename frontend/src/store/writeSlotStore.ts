@@ -862,8 +862,7 @@ const BUDGET_WARNING_WINDOW_MS = 10_000
 let lastBudgetWarningAt = Number.NEGATIVE_INFINITY
 
 /**
- * Avertissement à 90 % du quota (gouvernance de coût, repris de la page Générer retirée en 20.11
- * lot D) : lu après le départ du job, il ne retarde ni ne bloque rien ; le plafond reste au 429.
+ * Avertissement à 90 % du quota (gouvernance de coût) : lu après le départ du job, il ne retarde ni ne bloque rien ; le plafond reste au 429.
  */
 function warnIfBudgetNear(): void {
   const now = Date.now()

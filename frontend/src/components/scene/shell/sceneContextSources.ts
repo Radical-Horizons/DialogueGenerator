@@ -1,6 +1,5 @@
 /**
- * Sources « fiche de scène » des fonctions de la colonne Contexte reprises dans le tiroir
- * (story 20.25) : suggestions et optimisation lisent ce qu'envoie la génération du graphe et
+ * Sources « fiche de scène » des outils du tiroir Contexte (story 20.25) : suggestions et optimisation lisent ce qu'envoie la génération du graphe et
  * écrivent dans la fiche.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'

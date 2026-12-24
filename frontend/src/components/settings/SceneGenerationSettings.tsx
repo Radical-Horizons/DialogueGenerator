@@ -375,7 +375,7 @@ export function SceneGenerationSettings({
           </div>
         ) : (
           <div style={hintStyle}>
-            Libre : l'IA choisit entre 2 et 8. Le panneau IA d'une scène part de ce réglage.
+            Libre : l'IA choisit entre 2 et 8.
           </div>
         )}
       </fieldset>

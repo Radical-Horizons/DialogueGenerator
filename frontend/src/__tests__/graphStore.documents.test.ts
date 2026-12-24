@@ -192,58 +192,6 @@ describe('graphStore - document SoT load/save', () => {
     })
   })
 
-  describe('applyUnityDocumentNodes (1ʳᵉ génération / panneau droit)', () => {
-    it('propage les edits Unity vers document+graphe et conserve les modifications au save', async () => {
-      vi.mocked(documentsAPI.getDocument).mockResolvedValue({
-        document: sampleDocument,
-        schemaVersion: '1.1.0',
-        revision: 1,
-      })
-      vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-        layout: sampleLayout,
-        revision: 1,
-      })
-      vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 2 })
-      vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 2 })
-
-      const { loadDialogueByDocumentId, applyUnityDocumentNodes, saveDialogue } =
-        useGraphStore.getState()
-      await loadDialogueByDocumentId('test-doc')
-
-      const startBefore = useGraphStore.getState().nodes.find((n) => n.id === 'START')
-      expect(startBefore?.position).toEqual({ x: 100, y: 200 })
-
-      applyUnityDocumentNodes([
-        { id: 'START', speaker: 'NPC', line: 'Texte édité panneau droit', nextNode: 'END' },
-        { id: 'END', line: '' },
-      ])
-
-      const afterEdit = useGraphStore.getState()
-      expect(afterEdit.hasUnsavedChanges).toBe(true)
-      expect((afterEdit.document as DocumentNodesRef).nodes?.[0]?.line).toBe(
-        'Texte édité panneau droit',
-      )
-      const startAfter = afterEdit.nodes.find((n) => n.id === 'START')
-      expect(startAfter?.data?.line).toBe('Texte édité panneau droit')
-      expect(startAfter?.position).toEqual({ x: 100, y: 200 })
-
-      await saveDialogue()
-      expect(documentsAPI.putDocument).toHaveBeenCalledWith(
-        'test-doc',
-        expect.objectContaining({
-          document: expect.objectContaining({
-            nodes: expect.arrayContaining([
-              expect.objectContaining({
-                id: 'START',
-                line: 'Texte édité panneau droit',
-              }),
-            ]),
-          }),
-        }),
-      )
-    })
-  })
-
   describe('saveDialogue with document SoT', () => {
     it('calls putDocument and putLayout when document is set', async () => {
       vi.mocked(documentsAPI.getDocument).mockResolvedValue({

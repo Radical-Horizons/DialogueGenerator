@@ -1,8 +1,7 @@
 /**
  * Catalogue GDD lu par la fiche de scène : les cinq catégories qu'une mention peut citer,
  * avec leurs données (`notion_page_id`, aperçu), et à part les catégories narratives, lues
- * seulement quand l'auteur ajoute une fiche. Distinct du panneau de contexte : la fiche et les
- * générations ne lisent pas ses sélections.
+ * seulement quand l'auteur ajoute une fiche.
  */
 import { create } from 'zustand'
 import * as contextAPI from '../api/context'

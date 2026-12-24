@@ -9,7 +9,6 @@ import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'Test', filename: 'test.json' } }),
 }))
 
 const state = () => useGraphStore.getState()

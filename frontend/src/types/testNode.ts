@@ -24,8 +24,3 @@ export interface TestNodeSyncResult {
   testNode: Node | null
   edges: Edge[]
 }
-
-/**
- * Direction de synchronisation pour éviter les boucles infinies.
- */
-export type SyncDirection = 'choice-to-test' | 'test-to-choice'

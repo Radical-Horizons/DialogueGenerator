@@ -36,7 +36,6 @@ vi.mock('../../api/documents', () => ({
 }))
 vi.mock('../../api/graph', () => ({
   validateGraph: vi.fn(),
-  loadGraph: vi.fn(),
   getContextDroppingRules: vi.fn(),
 }))
 vi.mock('../../utils/graphJournal', async (importOriginal) => ({

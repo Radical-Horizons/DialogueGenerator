@@ -14,7 +14,6 @@ const putUserSettingsNamespace = vi.hoisted(() => vi.fn())
 vi.mock('../../api/userSettings', () => ({
   putUserSettingsNamespace,
   getAllUserSettings: vi.fn().mockResolvedValue({}),
-  getUserSettingsNamespace: vi.fn().mockResolvedValue({}),
 }))
 
 const root = document.documentElement

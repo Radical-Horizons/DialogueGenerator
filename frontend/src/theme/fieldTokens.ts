@@ -69,13 +69,3 @@ export function readonlyFieldInputStyle(): CSSProperties {
     cursor: 'default',
   }
 }
-
-/** Zone de texte longue éditable. */
-export function editableFieldTextareaStyle(minHeight = '6rem'): CSSProperties {
-  return {
-    ...editableFieldInputStyle(),
-    minHeight,
-    resize: 'vertical',
-    lineHeight: 1.45,
-  }
-}

@@ -7,7 +7,7 @@
  * Exécution : npm run test -- promptParsing.integration
  */
 import { describe, it, expect } from 'vitest'
-import { parsePromptSections } from '@/hooks/usePromptPreview'
+import { parsePromptSections } from '@/utils/promptSections'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { fileURLToPath } from 'url'

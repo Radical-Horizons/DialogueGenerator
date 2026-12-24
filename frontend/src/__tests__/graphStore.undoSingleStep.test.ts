@@ -9,8 +9,6 @@ import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
@@ -80,15 +78,6 @@ describe('graphStore — une action, un snapshot undo', () => {
       data: { id: 'plain', speaker: '', line: '', choices: [] },
     })
     expect(useGraphStore.getState().edges).toEqual(edgesBefore)
-  })
-
-  it('duplicateNodes ne pousse qu’un snapshot pour toute la sélection', () => {
-    useGraphStore.getState().addNode(dialogueWithTest('other'))
-    useGraphStore.getState().clearUndoHistory()
-
-    useGraphStore.getState().duplicateNodes(['origin', 'other'])
-
-    expect(useGraphStore.getState().undoStack).toHaveLength(1)
   })
 
   it('runAsSingleUndoStep regroupe plusieurs mutations en un seul Ctrl+Z', () => {

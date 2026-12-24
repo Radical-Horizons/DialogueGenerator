@@ -17,8 +17,6 @@ import { GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX } from '../theme/responsiveChrome'
 
 vi.mock('../api/graph', () => ({
   getNodePrompt: vi.fn(),
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),

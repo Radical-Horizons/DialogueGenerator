@@ -17,7 +17,6 @@ import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardC
 import { flagCatalogResource } from '../hooks/useFlagCatalog'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 vi.mock('../api/flags', () => ({
   listFlags: vi.fn().mockResolvedValue({

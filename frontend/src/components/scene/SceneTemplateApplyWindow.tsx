@@ -2,7 +2,7 @@
  * « Appliquer un template… » : remplace distribution, lieu, brief et fiches liées de la
  * scène ouverte. Répliques, tons et profil restent. Les règles d'abandon de contexte du
  * template s'appliquent aux générations suivantes, et le template appliqué entre au journal
- * des appels (seul écrivain depuis le retrait de la page Générer, story 20.11 lot D).
+ * des appels (seul écrivain).
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { getTemplateApi, validateTemplateApi } from '../../api/templates'

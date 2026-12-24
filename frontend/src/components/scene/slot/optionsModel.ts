@@ -1,6 +1,6 @@
 /**
  * Options d'une réplique générée (story 20.11 lot C) : libellés, raison d'une Variante éteinte,
- * job de variante du dialogue ouvert, forme « option de la page Générer » pour la comparaison.
+ * job de variante du dialogue ouvert, projection pour la comparaison côte à côte.
  */
 import type { GenerationOptionSlot } from '../../../store/generationOptionsStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -39,7 +39,7 @@ export function variantBlockedReason(
   return null
 }
 
-/** Une option, sous la forme d'une option de la page Générer (JSON Unity d'un seul nœud). */
+/** Une option, sous la forme que lit la comparaison (JSON Unity d'un seul nœud). */
 export function optionSlotOf(index: number, content: ReplyContent, speaker: string): GenerationOptionSlot {
   const node = { speaker, line: content.line, choices: content.choices }
   return {

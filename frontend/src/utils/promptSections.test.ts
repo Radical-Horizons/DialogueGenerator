@@ -2,8 +2,7 @@
  * Tests unitaires pour le parsing du prompt structuré.
  */
 import { describe, it, expect } from 'vitest'
-import { renderHook } from '@testing-library/react'
-import { parsePromptSections, parsePromptFromJson, usePromptPreview } from './usePromptPreview'
+import { parsePromptSections, parsePromptFromJson } from './promptSections'
 
 describe('parsePromptSections', () => {
   describe('Parsing des marqueurs explicites', () => {
@@ -554,38 +553,5 @@ describe('parsePromptFromJson', () => {
     expect(result[0].title).toBe('SECTION 3. INSTRUCTIONS')
     expect(result[0].content).toBe('Test instructions')
     expect(result[0].children).toBeUndefined()
-  })
-})
-
-describe('usePromptPreview with structured prompt', () => {
-  it('should use structured prompt when available', () => {
-    const promptJson: import('../types/prompt').PromptStructure = {
-      sections: [
-        {
-          type: 'context',
-          title: 'CONTEXTE',
-          content: '',
-          tokenCount: 10,
-          categories: []
-        }
-      ],
-      metadata: {
-        totalTokens: 10,
-        generatedAt: '2025-01-01T12:00:00Z'
-      }
-    }
-
-    const { result } = renderHook(() => usePromptPreview('fallback text', promptJson))
-
-    expect(result.current.sections).toHaveLength(1)
-    expect(result.current.sections[0].title).toBe('CONTEXTE')
-  })
-
-  it('should fallback to text parsing when structured prompt is null', () => {
-    const textPrompt = '### SECTION 1. TEST\n\nTest content'
-    
-    const { result } = renderHook(() => usePromptPreview(textPrompt, null))
-
-    expect(result.current.sections.length).toBeGreaterThan(0)
   })
 })

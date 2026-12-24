@@ -6,8 +6,6 @@ import { deleteDocument } from './documents'
 import type {
   UnityDialogueListResponse,
   UnityDialogueReadResponse,
-  UnityDialoguePreviewRequest,
-  UnityDialoguePreviewResponse,
 } from '../types/api'
 import type { UnitySchemaReferenceResponse } from '../types/graph'
 
@@ -57,19 +55,6 @@ export async function deleteUnityDialogue(filename: string): Promise<void> {
 }
 
 /**
- * Génère un résumé texte injectable LLM à partir d'un dialogue Unity JSON.
- */
-export async function previewUnityDialogue(
-  request: UnityDialoguePreviewRequest
-): Promise<UnityDialoguePreviewResponse> {
-  const response = await apiClient.post<UnityDialoguePreviewResponse>(
-    '/api/v1/unity-dialogues/preview',
-    request
-  )
-  return response.data
-}
-
-/**
  * Métadonnées du schéma Unity de référence (Story 5.3 / FR51).
  */
 export async function getUnitySchemaReference(): Promise<UnitySchemaReferenceResponse> {
@@ -78,7 +63,3 @@ export async function getUnitySchemaReference(): Promise<UnitySchemaReferenceRes
   )
   return response.data
 }
-
-
-
-

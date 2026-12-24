@@ -12,8 +12,6 @@ import { normalizeTestBars } from '../utils/graphNormalizers'
 import { mergeLayoutWithNodePositions } from '../utils/syncDocLayout'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),

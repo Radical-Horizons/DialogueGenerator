@@ -4,7 +4,6 @@
 import type { StateCreator } from 'zustand'
 import type {
   GraphState,
-  GraphMetadata,
   GraphLayoutSpacingMode,
 } from '../types/graphState'
 import { initialState } from '../types/graphState'
@@ -53,7 +52,6 @@ export type UISlice = Pick<
   | 'markCycleAsIntentional'
   | 'unmarkCycleAsIntentional'
   | 'markDirty'
-  | 'updateMetadata'
   | 'resetGraph'
   | 'setDocumentFieldErrors'
   | 'clearDocumentFieldError'
@@ -332,16 +330,6 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       clientSeq: state.clientSeq + 1,
     }))
     // Rien d'autre ici : le journal local s'écrit hors du store, coalescé (`graphJournalWriter`).
-  },
-
-  updateMetadata: (updates: Partial<GraphMetadata>) => {
-    set((state) => ({
-      dialogueMetadata: {
-        ...state.dialogueMetadata,
-        ...updates,
-      },
-    }))
-    get().markDirty()
   },
 
   resetGraph: () => {

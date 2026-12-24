@@ -18,8 +18,6 @@ import * as graphDevLog from '../utils/graphDevLog'
 
 // Mock graphAPI
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
@@ -456,81 +454,28 @@ describe('useGraphStore - Pending save state', () => {
       expect(state.hasUnsavedChanges).toBe(true)
     })
 
-    it('should mark dirty when updateMetadata is called', () => {
-      const { updateMetadata } = useGraphStore.getState()
-      updateMetadata({ title: 'New Title' })
-      const state = useGraphStore.getState()
-      expect(state.hasUnsavedChanges).toBe(true)
-    })
-
-    it('should NOT mark dirty when loadDialogue is called', async () => {
-      const { markDirty, loadDialogue } = useGraphStore.getState()
-      
-      // Marquer dirty d'abord
-      markDirty()
-      expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
-      
-      // Mock graphAPI.loadGraph (accessible via vi.mocked après import)
-      const graphAPI = await import('../api/graph')
-      const mockLoadGraph = vi.mocked(graphAPI.loadGraph)
-      mockLoadGraph.mockResolvedValueOnce({
-        nodes: [],
-        edges: [],
-        metadata: {
-          title: 'Test Dialogue',
-          node_count: 0,
-          edge_count: 0,
-          filename: 'test.json',
-        },
-      })
-      
-      // Appeler loadDialogue
-      await loadDialogue('{"id": "START"}')
-      
-      const state = useGraphStore.getState()
-      expect(state.hasUnsavedChanges).toBe(false)
-      expect(state.lastSaveError).toBeNull()
-      expect(state.lastSavedAt).toBeNull()
-
-      // Vérifier que loadGraph a été appelé
-      expect(mockLoadGraph).toHaveBeenCalledWith({ json_content: '{"id": "START"}' })
-    })
   })
 
   describe('Story 2.2 (AC #4): graph unload on dialogue change', () => {
-    it('after loadDialogue(B), state nodes/edges match B only; no leak of previous graph', async () => {
-      const graphAPI = await import('../api/graph')
-      const mockLoadGraph = vi.mocked(graphAPI.loadGraph)
-      const dialogueA = {
-        nodes: [
-          { id: 'nA1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { speaker: 'A', line: 'A1' } },
-          { id: 'nA2', type: 'dialogueNode', position: { x: 100, y: 0 }, data: { speaker: 'A', line: 'A2' } },
-        ],
-        edges: [{ id: 'eA1', source: 'nA1', target: 'nA2' }],
-        metadata: { title: 'Dialogue A', node_count: 2, edge_count: 1, filename: 'a.json' },
-      }
-      const dialogueB = {
-        nodes: [
-          { id: 'nB1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { speaker: 'B', line: 'B1' } },
-          { id: 'nB2', type: 'dialogueNode', position: { x: 100, y: 0 }, data: { speaker: 'B', line: 'B2' } },
-        ],
-        edges: [{ id: 'eB1', source: 'nB1', target: 'nB2' }],
-        metadata: { title: 'Dialogue B', node_count: 2, edge_count: 1, filename: 'b.json' },
-      }
-      mockLoadGraph
-        .mockResolvedValueOnce(dialogueA as Awaited<ReturnType<typeof graphAPI.loadGraph>>)
-        .mockResolvedValueOnce(dialogueB as Awaited<ReturnType<typeof graphAPI.loadGraph>>)
-      const { loadDialogue } = useGraphStore.getState()
-      await loadDialogue('{"dialogue":"A"}')
-      let state = useGraphStore.getState()
-      expect(state.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(['nA1', 'nA2']))
-      expect(state.edges.some((e) => e.source === 'nA1' && e.target === 'nA2')).toBe(true)
-      await loadDialogue('{"dialogue":"B"}')
-      state = useGraphStore.getState()
-      expect(state.nodes.map((n) => n.id)).toEqual(expect.arrayContaining(['nB1', 'nB2']))
-      expect(state.nodes.some((n) => n.id === 'nA1' || n.id === 'nA2')).toBe(false)
-      expect(state.edges.some((e) => e.source === 'nB1' && e.target === 'nB2')).toBe(true)
-      expect(state.edges.some((e) => e.source === 'nA1')).toBe(false)
+    it('after loading B, state nodes/edges match B only; no leak of previous graph', async () => {
+      const documentOf = (name: string) =>
+        JSON.stringify({
+          schemaVersion: '1.2.0',
+          nodes: [
+            { id: `n${name}1`, speaker: name, line: `${name}1`, nextNode: `n${name}2` },
+            { id: `n${name}2`, speaker: name, line: `${name}2` },
+          ],
+        })
+      const linksOf = () => useGraphStore.getState().edges.map((e) => `${e.source}->${e.target}`)
+      const { loadDialogueFromRawJson } = useGraphStore.getState()
+
+      await loadDialogueFromRawJson(documentOf('A'), 'a')
+      expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['nA1', 'nA2'])
+      expect(linksOf()).toEqual(['nA1->nA2'])
+
+      await loadDialogueFromRawJson(documentOf('B'), 'b')
+      expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['nB1', 'nB2'])
+      expect(linksOf()).toEqual(['nB1->nB2'])
     })
   })
 

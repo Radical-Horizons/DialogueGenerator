@@ -51,8 +51,7 @@ export function graphGenerationSettings(options: {
 }
 
 /**
- * Nombre de réponses choisi pour cet appel (« Nombre maximum de choix » du panneau IA) : il
- * l'emporte sur les Réglages. `null` = libre ; absent = rien de choisi, les Réglages valent.
+ * Nombre de réponses choisi pour cet appel : il l'emporte sur les Réglages. `null` = libre ; absent = rien de choisi, les Réglages valent.
  */
 export function withCallMaxChoices(
   settings: GraphGenerationSettings,

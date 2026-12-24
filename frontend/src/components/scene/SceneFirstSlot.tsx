@@ -2,7 +2,7 @@
  * Premier emplacement à écrire d'une scène sans réplique, vue Graphe (board `Fiche`). Même corps que
  * le Script (`WriteSlot` en ouverture, story 20.11 lot C) : « taper » crée la réplique d'ouverture
  * vide et l'amène en vue, où son champ sert la demande d'édition (story 18.5b) ; « Générer la
- * première réplique » (CTRL+↵) l'écrit par le job de la page Générer, nourri par la fiche.
+ * première réplique » (CTRL+↵) l'écrit par le job d'ouverture, nourri par la fiche.
  */
 import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'

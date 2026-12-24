@@ -1,6 +1,6 @@
 /**
- * Panneau dépliant permanent de suggestions automatiques de contexte GDD (Story 3.3).
- * Toujours visible — affiche le compteur dans le header. Vide si aucune entité sélectionnée.
+ * Section dépliante des suggestions de contexte GDD (story 3.3), compteur dans l'en-tête même
+ * repliée.
  */
 import type { SuggestionEntityType, SuggestionItem } from '../../types/api'
 import { theme } from '../../theme'

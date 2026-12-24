@@ -7,8 +7,8 @@ import {
 
 export type UseNarrowInlineSizeOptions = {
   /**
-   * true : mesurer la coque parente directe (panneau % du ResizablePanels).
-   * false : mesurer à partir du nœud référencé (racine Tabs).
+   * Mesurer la coque parente directe plutôt que le nœud référencé, quand celui-ci peut en
+   * déborder (barre et espace de travail du graphe).
    */
   measureParentClientWidth?: boolean
 }

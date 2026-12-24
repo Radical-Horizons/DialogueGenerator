@@ -22,7 +22,6 @@ vi.mock('../api/graph', () => ({
   regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
-  loadGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   calculateLayout: vi.fn(),
 }))

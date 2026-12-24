@@ -1,5 +1,5 @@
 /**
- * Fonctions de la colonne Contexte GDD reprises dans le tiroir (story 20.25), sur la fiche de
+ * Outils du tiroir Contexte (story 20.25), sur la fiche de
  * scène : suggestions, optimisation sous budget, règles de contexte, et pour une réplique
  * sélectionnée le diagnostic de sa génération (pertinence, usage des sections, comparaison).
  */

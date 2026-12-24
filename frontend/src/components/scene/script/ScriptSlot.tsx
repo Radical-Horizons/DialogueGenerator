@@ -71,7 +71,7 @@ export function ScriptSlot({
 }: {
   /** Suite visée : réplique, réponse, issue et locuteur attendu. */
   target: WriteSlotTarget
-  /** Première réplique d'une scène vide : génération par la page Générer (lot C). */
+  /** Première réplique d'une scène vide : génération par le job d'ouverture. */
   opening?: boolean
   onBeforeGenerate?: () => void
   /** Nom accessible de la section. */

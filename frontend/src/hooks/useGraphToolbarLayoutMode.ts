@@ -125,6 +125,3 @@ export function useGraphToolbarLayoutMode(
     rootLayout,
   }
 }
-
-/** Alias legacy (slug sprint « tri-state » — layout binaire uniquement). */
-export const useGraphToolbarTriState = useGraphToolbarLayoutMode

@@ -4,35 +4,24 @@
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
 import type {
-  EstimateTokensRequest,
-  EstimateTokensResponse,
   OptimizeContextRequest,
   OptimizeContextResponse,
-  PrecomputedEntityTokensRequest,
-  PrecomputedEntityTokensResponse,
 } from '../types/api'
 import type {
-  CharacterResponse,
   CharacterListResponse,
-  LocationResponse,
   LocationListResponse,
   ItemResponse,
   ItemListResponse,
-  SpeciesResponse,
   SpeciesListResponse,
-  CommunityResponse,
   CommunityListResponse,
   NarrativeContextListResponse,
   RegionListResponse,
   SubLocationListResponse,
-  LinkedElementsRequest,
-  LinkedElementsResponse,
   SuggestionsRequest,
   SuggestionsResponse,
   ContextRule,
   CreateRuleRequest,
   UpdateRuleRequest,
-  RulesListResponse,
   DialogueTypeRulesResponse,
 } from '../types/api'
 import type {
@@ -61,14 +50,6 @@ export async function listCharacters(params?: ListContextParams): Promise<Charac
 }
 
 /**
- * Récupère un personnage par son nom.
- */
-export async function getCharacter(name: string): Promise<CharacterResponse> {
-  const response = await apiClient.get<CharacterResponse>(`/api/v1/context/characters/${encodeURIComponent(name)}`)
-  return response.data
-}
-
-/**
  * Liste les lieux disponibles (avec pagination optionnelle).
  */
 export async function listLocations(params?: ListContextParams): Promise<LocationListResponse> {
@@ -78,14 +59,6 @@ export async function listLocations(params?: ListContextParams): Promise<Locatio
   const query = searchParams.toString()
   const url = query ? `/api/v1/context/locations?${query}` : '/api/v1/context/locations'
   const response = await apiClient.get<LocationListResponse>(url)
-  return response.data
-}
-
-/**
- * Récupère un lieu par son nom.
- */
-export async function getLocation(name: string): Promise<LocationResponse> {
-  const response = await apiClient.get<LocationResponse>(`/api/v1/context/locations/${encodeURIComponent(name)}`)
   return response.data
 }
 
@@ -121,14 +94,6 @@ export async function listSpecies(): Promise<SpeciesListResponse> {
 }
 
 /**
- * Récupère une espèce par son nom.
- */
-export async function getSpecies(name: string): Promise<SpeciesResponse> {
-  const response = await apiClient.get<SpeciesResponse>(`/api/v1/context/species/${encodeURIComponent(name)}`)
-  return response.data
-}
-
-/**
  * Liste les communautés disponibles (avec pagination optionnelle).
  */
 export async function listCommunities(params?: ListContextParams): Promise<CommunityListResponse> {
@@ -138,14 +103,6 @@ export async function listCommunities(params?: ListContextParams): Promise<Commu
   const query = searchParams.toString()
   const url = query ? `/api/v1/context/communities?${query}` : '/api/v1/context/communities'
   const response = await apiClient.get<CommunityListResponse>(url)
-  return response.data
-}
-
-/**
- * Récupère une communauté par son nom.
- */
-export async function getCommunity(name: string): Promise<CommunityResponse> {
-  const response = await apiClient.get<CommunityResponse>(`/api/v1/context/communities/${encodeURIComponent(name)}`)
   return response.data
 }
 
@@ -159,16 +116,6 @@ export async function listNarrativeContexts(): Promise<NarrativeContextListRespo
  */
 export async function listRegions(): Promise<RegionListResponse> {
   const response = await apiClient.get<RegionListResponse>('/api/v1/context/locations/regions')
-  return response.data
-}
-
-/**
- * Récupère les sous-lieux d'une région.
- */
-export async function getSubLocations(regionName: string): Promise<SubLocationListResponse> {
-  const response = await apiClient.get<SubLocationListResponse>(
-    `/api/v1/context/locations/regions/${encodeURIComponent(regionName)}/sub-locations`
-  )
   return response.data
 }
 
@@ -191,14 +138,6 @@ export async function getSceneSubLocations(regionName: string): Promise<SubLocat
 }
 
 /**
- * Suggère des éléments liés à partir de personnages et lieux.
- */
-export async function getLinkedElements(request: LinkedElementsRequest): Promise<LinkedElementsResponse> {
-  const response = await apiClient.post<LinkedElementsResponse>('/api/v1/context/linked-elements', request)
-  return response.data
-}
-
-/**
  * Retourne des suggestions d'entités GDD liées à l'entité trigger (sélection automatique basée sur règles).
  */
 export async function getSuggestions(request: SuggestionsRequest): Promise<SuggestionsResponse> {
@@ -209,14 +148,6 @@ export async function getSuggestions(request: SuggestionsRequest): Promise<Sugge
 // ---------------------------------------------------------------------------
 // Règles de sélection de contexte — CRUD (Story 3.4)
 // ---------------------------------------------------------------------------
-
-/**
- * Liste toutes les règles de sélection de contexte.
- */
-export async function listRules(): Promise<RulesListResponse> {
-  const response = await apiClient.get<RulesListResponse>('/api/v1/context/rules')
-  return response.data
-}
 
 /**
  * Crée une nouvelle règle de sélection de contexte.
@@ -247,49 +178,6 @@ export async function deleteRule(ruleId: string): Promise<void> {
 export async function getRulesByDialogueType(dialogueType: string): Promise<DialogueTypeRulesResponse> {
   const response = await apiClient.get<DialogueTypeRulesResponse>(
     `/api/v1/context/rules/by-dialogue-type/${encodeURIComponent(dialogueType)}`
-  )
-  return response.data
-}
-
-/**
- * Remplace l'ensemble des règles d'un type de dialogue.
- */
-export async function putRulesByDialogueType(
-  dialogueType: string,
-  rules: CreateRuleRequest[]
-): Promise<DialogueTypeRulesResponse> {
-  const response = await apiClient.put<DialogueTypeRulesResponse>(
-    `/api/v1/context/rules/by-dialogue-type/${encodeURIComponent(dialogueType)}`,
-    rules
-  )
-  return response.data
-}
-
-/**
- * Estime les tokens du contexte + prompt (identique au flux génération, endpoint contexte).
- */
-export async function estimateContextTokens(
-  body: EstimateTokensRequest,
-  signal?: AbortSignal
-): Promise<EstimateTokensResponse> {
-  const response = await apiClient.post<EstimateTokensResponse>('/api/v1/context/estimate-tokens', body, {
-    signal,
-    timeout: API_TIMEOUTS.CONTEXT_ESTIMATION,
-  })
-  return response.data
-}
-
-/**
- * Tokens précompilés par fiche (cache disque) — chemin rapide ajout incrémental.
- */
-export async function fetchPrecomputedEntityTokens(
-  body: PrecomputedEntityTokensRequest,
-  signal?: AbortSignal,
-): Promise<PrecomputedEntityTokensResponse> {
-  const response = await apiClient.post<PrecomputedEntityTokensResponse>(
-    '/api/v1/context/precomputed-entity-tokens',
-    body,
-    { signal, timeout: API_TIMEOUTS.PRECOMPUTED_ENTITY_TOKENS },
   )
   return response.data
 }

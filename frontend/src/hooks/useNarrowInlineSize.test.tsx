@@ -102,7 +102,7 @@ describe('useNarrowInlineSize', () => {
     }
   })
 
-  it('mesure le parent quand measureParentClientWidth est true (colonne Dashboard)', () => {
+  it('mesure le parent quand measureParentClientWidth est true', () => {
     function Host() {
       const { ref, isNarrow } = useNarrowInlineSize(640, { measureParentClientWidth: true })
       return (

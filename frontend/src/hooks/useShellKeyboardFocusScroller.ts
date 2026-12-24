@@ -9,7 +9,7 @@ function shouldScrollFocusedField(el: EventTarget | null): el is HTMLElement {
 
 /**
  * Scroll du champ focalisé dans la zone utile (clavier logiciel, story 17.4).
- * Monté une seule fois au niveau `MainLayout` pour couvrir les drawers et `CommandPalette`.
+ * Monté une seule fois au niveau `MainLayout` pour couvrir la `CommandPalette`.
  */
 export function useShellKeyboardFocusScroller(enabled: boolean): void {
   useEffect(() => {
@@ -18,9 +18,7 @@ export function useShellKeyboardFocusScroller(enabled: boolean): void {
     const onFocusIn = (ev: FocusEvent) => {
       const t = ev.target
       if (!shouldScrollFocusedField(t)) return
-      const inDrawer = t.closest('[data-narrow-drawer-root="true"]')
-      const inShellKeyboardZone = t.closest('[data-shell-keyboard-zone="true"]')
-      if (!inDrawer && !inShellKeyboardZone) return
+      if (!t.closest('[data-shell-keyboard-zone="true"]')) return
       t.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
 

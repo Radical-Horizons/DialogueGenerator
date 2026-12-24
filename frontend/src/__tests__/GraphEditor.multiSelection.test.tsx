@@ -45,7 +45,6 @@ vi.mock('../components/shared', async (importOriginal) => {
   return {
     ...actual,
     useToast: () => toastMock,
-    SaveStatusIndicator: () => null,
     ConfirmDialog: ({
       isOpen,
       title,

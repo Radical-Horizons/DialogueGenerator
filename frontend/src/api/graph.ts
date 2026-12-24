@@ -5,8 +5,6 @@ import apiClient from './client'
 import { buildCostEstimateHeaders, type CostEstimateHeadersInput } from './costEstimateHeaders'
 import { API_TIMEOUTS } from '../constants'
 import type {
-  LoadGraphRequest,
-  LoadGraphResponse,
   SaveGraphRequest,
   SaveGraphResponse,
   ExportPreviewResponse,
@@ -36,30 +34,6 @@ import type {
   DetectContextDroppingResponse,
   ContextDroppingRules,
 } from '../types/graph'
-
-/**
- * Charge un dialogue Unity JSON et le convertit en graphe.
- */
-export async function loadGraph(request: LoadGraphRequest): Promise<LoadGraphResponse> {
-  const response = await apiClient.post<LoadGraphResponse>(
-    `/api/v1/unity-dialogues/graph/load`,
-    request,
-    { timeout: API_TIMEOUTS.DOCUMENT_IO }
-  )
-  return response.data
-}
-
-/**
- * Sauvegarde un graphe modifié (reconvertit en Unity JSON).
- */
-export async function saveGraph(request: SaveGraphRequest): Promise<SaveGraphResponse> {
-  const response = await apiClient.post<SaveGraphResponse>(
-    `/api/v1/unity-dialogues/graph/save`,
-    request,
-    { timeout: API_TIMEOUTS.DOCUMENT_IO }
-  )
-  return response.data
-}
 
 /**
  * Sauvegarde un graphe et écrit le fichier sur disque (conversion + validation + écriture en un appel).

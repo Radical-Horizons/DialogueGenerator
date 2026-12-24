@@ -1,8 +1,5 @@
-/**
- * Hook personnalisé pour formater et afficher le prompt.
- */
-import { useMemo } from 'react'
-import { hasJsonContent } from '../utils/jsonPrettifier'
+/** Prompt envoyé au modèle, découpé en sections imbriquées pour l'affichage. */
+import { hasJsonContent } from './jsonPrettifier'
 import type { PromptStructure, ItemSection, ContextCategory } from '../types/prompt'
 
 export interface PromptSection {
@@ -710,36 +707,3 @@ export function parsePromptSections(prompt: string): PromptSection[] {
   
   return sections
 }
-
-export function usePromptPreview(
-  promptText: string | null | undefined,
-  structuredPrompt: PromptStructure | null | undefined = null
-) {
-  const formattedPrompt = useMemo(() => {
-    if (!promptText) return ''
-    // Pour l'instant, on retourne le texte tel quel
-    // On pourrait ajouter de la coloration syntaxique ou du formatage ici
-    return promptText
-  }, [promptText])
-  
-  const sections = useMemo(() => {
-    // Priorité au JSON structuré si disponible
-    if (structuredPrompt) {
-      return parsePromptFromJson(structuredPrompt)
-    }
-    // Fallback sur parsing texte
-    if (promptText) {
-      return parsePromptSections(promptText)
-    }
-    return []
-  }, [promptText, structuredPrompt])
-
-  return {
-    formattedPrompt,
-    sections,
-    isEmpty: !promptText || promptText.trim().length === 0,
-  }
-}
-
-
-
