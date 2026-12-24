@@ -1,17 +1,19 @@
 """Tests pour les endpoints de logs."""
+import importlib.util
 import json
 import logging
 import pytest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from api.main import app
 from api.middleware.rate_limiter import rate_limit_exception_handler
+from api.routers.auth import get_current_user
 from api.services.log_service import LogService
 from api.utils.log_file_handler import DateRotatingFileHandler
 
@@ -255,26 +257,34 @@ def test_frontend_log_with_unknown_level_is_info(
 
 
 def test_frontend_logs_are_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Au-delà du plafond par minute et par adresse, 429 ; limiteur désactivé, la route reste telle quelle."""
+    """La route elle-même répond 429 au-delà de son plafond par minute et par adresse.
+
+    La limite se pose à la déclaration de la route, et les tests tournent sans limiteur : le
+    module est donc chargé une seconde fois, sous un autre nom, avec un limiteur en mémoire.
+    """
     from api.routers import logs
 
     limiter = Limiter(key_func=get_remote_address, storage_uri="memory://")
-    monkeypatch.setattr(logs, "get_limiter", lambda: limiter)
-    monkeypatch.setattr(logs, "FRONTEND_LOG_RATE", "2/minute")
+    monkeypatch.setattr("api.middleware.rate_limiter.get_limiter", lambda: limiter)
+    spec = importlib.util.spec_from_file_location("limited_logs", logs.__file__)
+    assert spec is not None and spec.loader is not None
+    limited_logs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(limited_logs)
+    monkeypatch.setattr(logging.getLogger("frontend"), "disabled", True)
     limited_app = FastAPI()
     limited_app.state.limiter = limiter
     limited_app.add_exception_handler(RateLimitExceeded, rate_limit_exception_handler)
-
-    @limited_app.post("/frontend")
-    @logs.limit_frontend_logs
-    async def receive(request: Request) -> dict[str, str]:
-        return {"status": "ok"}
+    limited_app.include_router(limited_logs.router)
+    limited_app.dependency_overrides[get_current_user] = lambda: {"username": "writer"}
+    allowed = int(logs.FRONTEND_LOG_RATE.split("/")[0])
 
     limited_client = TestClient(limited_app)
-    assert [limited_client.post("/frontend").status_code for _ in range(3)] == [200, 200, 429]
+    statuses = [
+        limited_client.post("/api/v1/logs/frontend", json={"level": "INFO", "message": "coucou"}).status_code
+        for _ in range(allowed + 1)
+    ]
 
-    monkeypatch.setattr(logs, "get_limiter", lambda: None)
-    assert logs.limit_frontend_logs(receive) is receive
+    assert statuses == [200] * allowed + [429]
 
 
 def test_statistics_count_days_from_written_records(tmp_path: Path) -> None:

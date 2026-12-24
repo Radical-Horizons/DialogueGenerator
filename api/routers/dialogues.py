@@ -60,7 +60,13 @@ from api.dependencies import (
 from api.routers.graph_router_helpers import annotate_opening_nodes
 from services.llm_call_provenance import collect_node_provenance
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
-from api.exceptions import InternalServerException, ValidationException, NotFoundException, OpenAIException
+from api.exceptions import (
+    InternalServerException,
+    NotFoundException,
+    OpenAIException,
+    ValidationException,
+    public_error_message,
+)
 from services.dialogue_generation_service import DialogueGenerationService
 from services.configuration_service import ConfigurationService
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
@@ -1067,7 +1073,7 @@ async def start_batch_validate_job(
             logger.exception(
                 "Job batch-validate %s échoué (request_id: %s)", job_id, request_id
             )
-            job_manager.complete(job_id, status="error", error=str(exc))
+            job_manager.complete(job_id, status="error", error=public_error_message(exc))
 
     async def _runner() -> None:
         await asyncio.to_thread(_run)

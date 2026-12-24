@@ -1,13 +1,15 @@
 """Tests d'intégration pour le router SSE streaming."""
 import pytest
 import json
+from pathlib import Path
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch, MagicMock
 
-from api.exceptions import INTERNAL_ERROR_MESSAGE, ValidationException
+from api.exceptions import AllLLMProvidersUnavailableError, INTERNAL_ERROR_MESSAGE, ValidationException
 from api.main import app
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection
+from services.unity_dialogue_generation_service import ProviderFailureError
 
 @pytest.fixture
 def client():
@@ -578,38 +580,71 @@ async def test_error_after_partial_draft_returns_draft_and_cost_and_records_usag
     assert [record.success for record in usage.repository.get_all()] == [False]
 
 
+_DISK_ERROR = PermissionError("[Errno 13] Permission denied: '/srv/app/data/app.db'")
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("environment", "error", "expected"),
     [
-        ("production", RuntimeError("/srv/app/data illisible"), INTERNAL_ERROR_MESSAGE),
-        ("development", RuntimeError("/srv/app/data illisible"), "/srv/app/data illisible"),
+        ("production", _DISK_ERROR, INTERNAL_ERROR_MESSAGE),
+        ("development", _DISK_ERROR, str(_DISK_ERROR)),
         ("production", ValidationException(message="Aucun PNJ choisi."), "Aucun PNJ choisi."),
+        ("production", AllLLMProvidersUnavailableError(message="Aucun modèle ne répond."), "Aucun modèle ne répond."),
+        ("production", ProviderFailureError("Quota du fournisseur épuisé."), "Quota du fournisseur épuisé."),
     ],
 )
 async def test_unexpected_error_text_stays_in_the_log_in_production(
-    monkeypatch: pytest.MonkeyPatch, environment: str, error: Exception, expected: str
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, environment: str, error: Exception, expected: str
 ) -> None:
-    """Le flux ne passe pas par les handlers d'erreurs : même règle, un message métier reste lisible."""
+    """Vrai orchestrateur, appel interrompu : le flux et le statut ne montrent que les messages métier
+    et ceux du fournisseur ; la ligne d'usage garde le texte réel."""
     from api.routers import streaming as streaming_mod
     from api.services.generation_job_manager import get_job_manager
+    from core.llm.openai.stream_parser import StreamChunk
+    from services.llm_pricing_service import LLMPricingService
+    from services.llm_usage_service import LLMUsageService
+    from services.repositories.llm_usage_repository import FileLLMUsageRepository
+    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
+
+    class BrokenClient:
+        """Client diffusé qui échoue après un premier morceau."""
+
+        async def generate_variants_streaming(self, **_kwargs):
+            yield StreamChunk(event_type="response.function_call_arguments.delta", data={"delta": '{"title":"T"'})
+            raise error
 
     monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setattr(
+        "services.unity_dialogue_orchestrator.LLMClientFactory.create_client", lambda **_kwargs: BrokenClient()
+    )
+    usage = LLMUsageService(
+        repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
+        pricing_service=LLMPricingService(),
+    )
+    context_builder = MagicMock()
+    context_builder.get_characters_names.return_value = ["character_1"]
+    context_builder.serialize_context_to_text.return_value = "Contexte"
+    prompt_engine = MagicMock()
+    prompt_engine.build_prompt.return_value.raw_prompt = "prompt " * 200
+    orchestrator = UnityDialogueOrchestrator(
+        dialogue_service=MagicMock(context_builder=context_builder),
+        prompt_engine=prompt_engine,
+        skill_service=MagicMock(),
+        trait_service=MagicMock(),
+        config_service=MagicMock(),
+        usage_service=usage,
+        request_id="req-9",
+    )
+    manager = get_job_manager()
+    job_id = manager.create_job(_minimal_job_request(), owner_username="admin")
 
-    class FailingOrchestrator:
-        """Orchestrateur qui échoue avant tout événement."""
+    raw = await _collect(streaming_mod.stream_generation(job_id, orchestrator))
 
-        usage_service = None
-
-        async def generate_with_events(self, request_data, check_cancelled):
-            raise error
-            yield
-
-    job_id = get_job_manager().create_job(_minimal_job_request(), owner_username="admin")
-    raw = await _collect(streaming_mod.stream_generation(job_id, FailingOrchestrator()))
     events = [json.loads(line[6:]) for line in raw.splitlines() if line.startswith("data: ")]
-
     assert (events[-1]["type"], events[-1]["message"]) == ("error", expected)
+    assert manager.get_job(job_id)["error"] == expected
+    assert [record.error_message for record in usage.repository.get_all()] == [str(error)]
 
 
 async def _collect(stream) -> str:

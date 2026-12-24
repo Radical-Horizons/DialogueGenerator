@@ -330,7 +330,8 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
             )) as events:
                 async for event in events:
                     if event.type == 'error':
-                        _record_interrupted(job_id, orchestrator, str(event.data.get("message", "")))
+                        reason = event.data.get("log_message") or event.data.get("message", "")
+                        _record_interrupted(job_id, orchestrator, str(reason))
                     if await _handle_generation_event(job_id, job, event, provenance):
                         return
 

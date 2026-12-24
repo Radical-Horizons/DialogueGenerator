@@ -275,6 +275,45 @@ def test_listing_survit_a_un_json_de_forme_inattendue(dialogues_dir: Path, nodes
     assert _listed("saine.json")["title"] == "Le forgeron"
 
 
+@pytest.mark.parametrize("field", ["title", "speaker", "line"])
+def test_listing_survit_a_un_demi_caractere_isole(
+    dialogues_dir: Path, caplog: pytest.LogCaptureFixture, field: str
+) -> None:
+    """``"\\ud83d"`` seul est du JSON valide, mais la réponse ne pourrait pas l'encoder : ce texte est ignoré."""
+    node = {"id": "START", "speaker": "Uresaïr", "line": "Salut."}
+    document: dict[str, Any] = {"title": "Coupée", "nodes": [node]}
+    (document if field == "title" else node)[field] = "Salut \ud83d"
+    (dialogues_dir / "coupee.json").write_text(json.dumps(document), encoding="utf-8")
+    (dialogues_dir / "saine.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+
+    broken = _listed("coupee.json")
+
+    assert broken["node_count"] == 1
+    assert broken["title"] == (None if field == "title" else "Coupée")
+    assert broken["speakers"] == (None if field == "speaker" else ["Uresaïr"])
+    assert broken["excerpt"] == (None if field == "line" else "Salut.")
+    assert _listed("saine.json")["title"] == "Le forgeron"
+    assert "coupee.json" in caplog.text
+
+
+def test_listing_survit_a_des_fichiers_compagnons_abimes(dialogues_dir: Path) -> None:
+    """Lieu de la fiche au demi-caractère isolé, ``.meta`` en cp1252 : la scène reste listée, sans eux."""
+    (dialogues_dir / "forgeron.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    (dialogues_dir / "forgeron.meta").write_bytes('{"created_at": "é"}'.encode("cp1252"))
+    scenes = dialogues_dir.parent / "Scenes"
+    scenes.mkdir()
+    (scenes / "forgeron.scene.json").write_text(
+        json.dumps({"npcs": [{"entryId": "g", "name": "Grish"}], "place": {"entryId": None, "name": "Forge \ud83d"}}),
+        encoding="utf-8",
+    )
+
+    item = _listed("forgeron.json")
+
+    assert (item["title"], item["place_name"]) == ("Le forgeron", None)
+    assert [member["name"] for member in item["cast"]] == ["Grish"]
+    assert datetime.fromisoformat(item["created_at"]).tzinfo is not None
+
+
 def test_date_de_modification_avec_fuseau(dialogues_dir: Path) -> None:
     """``modified_time`` porte son décalage UTC, au listing comme à la lecture : le navigateur
     prendrait une date sans fuseau pour son heure locale."""
