@@ -4,6 +4,8 @@
  */
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
+import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
+import { safeStorage } from '../utils/safeStorage'
 import type {
   DocumentGetResponse,
   PutDocumentRequest,
@@ -61,7 +63,7 @@ export async function putKeepalive<T>(path: string, body: unknown): Promise<T | 
   if (keepaliveBytesInFlight + size > KEEPALIVE_BODY_MAX_BYTES) return null
   keepaliveBytesInFlight += size
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  const token = localStorage.getItem('access_token')
+  const token = safeStorage.getItem(ACCESS_TOKEN_KEY)
   if (token) headers.Authorization = `Bearer ${token}`
   let response: Response
   try {

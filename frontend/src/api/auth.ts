@@ -3,6 +3,8 @@
  */
 import apiClient from './client'
 import type { LoginRequest, TokenResponse, UserResponse } from '../types/api'
+import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
+import { safeStorage } from '../utils/safeStorage'
 
 /**
  * Connexion utilisateur.
@@ -12,7 +14,7 @@ export async function login(credentials: LoginRequest): Promise<TokenResponse> {
   const { access_token } = response.data
   
   // Stocker le token
-  localStorage.setItem('access_token', access_token)
+  safeStorage.setItem(ACCESS_TOKEN_KEY, access_token)
   
   return response.data
 }
@@ -23,7 +25,7 @@ export async function login(credentials: LoginRequest): Promise<TokenResponse> {
 export async function loginAsGuest(): Promise<TokenResponse> {
   const response = await apiClient.post<TokenResponse>('/api/v1/auth/guest')
   const { access_token } = response.data
-  localStorage.setItem('access_token', access_token)
+  safeStorage.setItem(ACCESS_TOKEN_KEY, access_token)
   return response.data
 }
 
@@ -35,8 +37,8 @@ export async function logoutEverywhere(): Promise<void> {
 /** Déconnexion de cet appareil. */
 export async function logout(): Promise<void> {
   await apiClient.post('/api/v1/auth/logout')
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('refresh_token')
+  safeStorage.removeItem(ACCESS_TOKEN_KEY)
+  safeStorage.removeItem('refresh_token')
 }
 
 /**
@@ -48,7 +50,7 @@ export async function refreshToken(): Promise<TokenResponse> {
   const response = await apiClient.post<TokenResponse>('/api/v1/auth/refresh', {})
   
   const { access_token } = response.data
-  localStorage.setItem('access_token', access_token)
+  safeStorage.setItem(ACCESS_TOKEN_KEY, access_token)
   
   return response.data
 }
@@ -74,6 +76,6 @@ export interface ChangePasswordRequest {
  */
 export async function changePassword(payload: ChangePasswordRequest): Promise<void> {
   const response = await apiClient.post<TokenResponse>('/api/v1/auth/me/password', payload)
-  localStorage.setItem('access_token', response.data.access_token)
+  safeStorage.setItem(ACCESS_TOKEN_KEY, response.data.access_token)
 }
 

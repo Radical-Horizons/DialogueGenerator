@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand'
 import { putUserSettingsNamespace } from '../api/userSettings'
-import { isUserSettingsSyncEligible, subscribeUserSettingsHydration } from '../hooks/useUserSettingsSync'
+import { isUserSettingsSyncEligible, subscribeUserSettingsHydration } from '../utils/userSettingsSync'
 import type { SettingsSaveState } from '../components/settings/settingsModel'
 import { useAuthStore } from './authStore'
 import {

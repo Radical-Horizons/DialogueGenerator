@@ -4,7 +4,7 @@ import * as authAPI from '../api/auth'
 import { resetAuthInitializeLock, SESSION_RETRY_MS, useAuthStore } from './authStore'
 
 vi.mock('../api/auth')
-vi.mock('../hooks/useUserSettingsSync', () => ({
+vi.mock('../utils/userSettingsSync', () => ({
   resetUserSettingsSync: vi.fn(),
   synchronizeUserSettings: vi.fn().mockResolvedValue(undefined),
 }))

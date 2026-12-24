@@ -1,10 +1,10 @@
 /**
  * Réglages de génération des scènes en mémoire (story 20.27 lot C). Copie locale au démarrage,
- * puis la préférence du compte à chaque synchronisation (`useUserSettingsSync`).
+ * puis la préférence du compte à chaque synchronisation (`utils/userSettingsSync.ts`).
  */
 import { create } from 'zustand'
 import { putUserSettingsNamespace } from '../api/userSettings'
-import { subscribeUserSettingsHydration } from '../hooks/useUserSettingsSync'
+import { subscribeUserSettingsHydration } from '../utils/userSettingsSync'
 import {
   loadLocalSceneGenerationSettings,
   parseSceneGenerationSettings,

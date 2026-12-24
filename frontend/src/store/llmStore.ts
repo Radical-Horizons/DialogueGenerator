@@ -4,6 +4,7 @@
 import { create } from 'zustand'
 import { listLLMModels } from '../api/config'
 import { DEFAULT_MODEL, MODEL_NAMES, normalizeModelId } from '../constants'
+import { safeStorage } from '../utils/safeStorage'
 
 interface LLMModel {
   api_identifier: string;
@@ -35,14 +36,6 @@ interface LLMStore {
 export const DEFAULT_REASONING_EFFORT = 'default'
 const REASONING_STORAGE_KEY = 'llm-reasoning-effort'
 
-function readStoredReasoning(): string {
-  try {
-    return localStorage.getItem(REASONING_STORAGE_KEY) || DEFAULT_REASONING_EFFORT
-  } catch {
-    return DEFAULT_REASONING_EFFORT
-  }
-}
-
 /** Révision du modèle par défaut déjà appliquée sur ce poste. */
 const DEFAULT_REVISION_KEY = 'llm-model-default-revision'
 const DEFAULT_REVISION = '2026-12-23-terra'
@@ -52,14 +45,14 @@ const DEFAULT_REVISION = '2026-12-23-terra'
  * la migration des anciens slugs, sans choix de l'auteur : il passe une seule fois à Terra.
  */
 function readInitialModel(): string {
-  const stored = localStorage.getItem('llm-model')
-  const applied = localStorage.getItem(DEFAULT_REVISION_KEY) === DEFAULT_REVISION
+  const stored = safeStorage.getItem('llm-model')
+  const applied = safeStorage.getItem(DEFAULT_REVISION_KEY) === DEFAULT_REVISION
   const model =
     stored === null || (!applied && stored === MODEL_NAMES.PREMIUM)
       ? DEFAULT_MODEL
       : normalizeModelId(stored)
-  if (!applied) localStorage.setItem(DEFAULT_REVISION_KEY, DEFAULT_REVISION)
-  if (stored !== null && model !== stored) localStorage.setItem('llm-model', model)
+  if (!applied) safeStorage.setItem(DEFAULT_REVISION_KEY, DEFAULT_REVISION)
+  if (stored !== null && model !== stored) safeStorage.setItem('llm-model', model)
   return model
 }
 
@@ -67,29 +60,25 @@ const initialModel = readInitialModel()
 
 export const useLLMStore = create<LLMStore>((set) => ({
   // État initial
-  provider: (localStorage.getItem('llm-provider') as 'openai' | 'mistral' | 'openrouter') || 'openai',
+  provider: (safeStorage.getItem('llm-provider') as 'openai' | 'mistral' | 'openrouter') || 'openai',
   model: initialModel,
   availableModels: [],
-  reasoningEffort: readStoredReasoning(),
+  reasoningEffort: safeStorage.getItem(REASONING_STORAGE_KEY) || DEFAULT_REASONING_EFFORT,
 
   // Actions
   setReasoningEffort: (effort) => {
-    try {
-      localStorage.setItem(REASONING_STORAGE_KEY, effort)
-    } catch {
-      // Stockage refusé : le niveau vaut pour la session.
-    }
+    safeStorage.setItem(REASONING_STORAGE_KEY, effort)
     set({ reasoningEffort: effort })
   },
 
   setProvider: (provider) => {
-    localStorage.setItem('llm-provider', provider);
+    safeStorage.setItem('llm-provider', provider);
     set({ provider });
   },
 
   setModel: (model) => {
     const normalized = normalizeModelId(model)
-    localStorage.setItem('llm-model', normalized)
+    safeStorage.setItem('llm-model', normalized)
     set({ model: normalized })
   },
 

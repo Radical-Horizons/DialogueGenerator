@@ -3,6 +3,8 @@
  * lecture, densité, mouvement. Modèle pur — valeurs par défaut, lecture d'une valeur stockée champ
  * par champ, bornes, et ce qui se pose sur `<html>`. L'état vit dans `store/appearanceStore.ts`.
  */
+import { safeStorage } from './safeStorage'
+import { USER_SETTING_STORAGE_KEYS } from './userSettingsRegistry'
 
 export type AppearanceTheme = 'nuit' | 'papier' | 'systeme'
 export type AppearanceDensity = 'confort' | 'compact'
@@ -40,7 +42,7 @@ export const DEFAULT_APPEARANCE: Readonly<Appearance> = {
 }
 
 /** Copie locale, lue avant le premier rendu (`main.tsx`). */
-export const APPEARANCE_STORAGE_KEY = 'dialogueGenerator.appearance.v1'
+export const APPEARANCE_STORAGE_KEY = USER_SETTING_STORAGE_KEYS.appearance
 
 /**
  * Largeur moyenne d'un caractère de la colonne de lecture, en em : 72 caractères à 19 px font la
@@ -157,7 +159,7 @@ export function scrollBehavior(): ScrollBehavior {
 
 export function loadLocalAppearance(): Appearance {
   try {
-    const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY)
+    const raw = safeStorage.getItem(APPEARANCE_STORAGE_KEY)
     return parseAppearance(raw === null ? null : JSON.parse(raw))
   } catch {
     return { ...DEFAULT_APPEARANCE }
@@ -165,11 +167,7 @@ export function loadLocalAppearance(): Appearance {
 }
 
 export function saveLocalAppearance(appearance: Appearance): void {
-  try {
-    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(appearance))
-  } catch {
-    // Stockage refusé : le réglage vaut pour la session.
-  }
+  safeStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(appearance))
 }
 
 const THEME_LABEL: Record<EffectiveTheme, string> = { nuit: 'NUIT', papier: 'PAPIER' }

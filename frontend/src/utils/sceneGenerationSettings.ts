@@ -7,7 +7,8 @@
  */
 import type { GraphGenerationSettings } from '../types/graph'
 import { defaultGameRules } from './defaultGameRules'
-import { USER_SETTING_STORAGE_KEYS } from '../hooks/useUserSettingsSync'
+import { safeStorage } from './safeStorage'
+import { USER_SETTING_STORAGE_KEYS } from './userSettingsRegistry'
 
 export const SCENE_GENERATION_STORAGE_KEY = USER_SETTING_STORAGE_KEYS.sceneGeneration
 
@@ -98,7 +99,7 @@ export function toStoredSceneGenerationSettings(
 
 export function loadLocalSceneGenerationSettings(): SceneGenerationSettings {
   try {
-    const raw = localStorage.getItem(SCENE_GENERATION_STORAGE_KEY)
+    const raw = safeStorage.getItem(SCENE_GENERATION_STORAGE_KEY)
     return raw === null ? defaultSceneGenerationSettings() : parseSceneGenerationSettings(JSON.parse(raw))
   } catch {
     return defaultSceneGenerationSettings()
@@ -106,14 +107,7 @@ export function loadLocalSceneGenerationSettings(): SceneGenerationSettings {
 }
 
 export function saveLocalSceneGenerationSettings(settings: SceneGenerationSettings): void {
-  try {
-    localStorage.setItem(
-      SCENE_GENERATION_STORAGE_KEY,
-      JSON.stringify(toStoredSceneGenerationSettings(settings)),
-    )
-  } catch {
-    // Stockage refusé : la préférence du compte reste la copie de référence.
-  }
+  safeStorage.setItem(SCENE_GENERATION_STORAGE_KEY, JSON.stringify(toStoredSceneGenerationSettings(settings)))
 }
 
 /**
