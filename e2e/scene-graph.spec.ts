@@ -2,8 +2,7 @@
  * Story 20.7 lot A : la vue Graphe d'une scène dessine les cartes de texte (360 px, flux
  * gauche → droite, liens sans étiquette, en-tête seul glissable) ; une carte à valider se
  * garde depuis son pied ; « De haut en bas (ordre d'avant) » range les cartes sous `nodesLR`
- * sans toucher aux positions du graphe historique, que la section Graphe de `/` continue
- * d'afficher.
+ * sans toucher aux positions de `nodes`.
  * Lot B : chrome du board (barrette de zoom à palier, carte, lentille, aide de gestes), cadre
  * des répliques jamais atteintes au palier « situer », un seul chemin entre Script et Graphe,
  * `/graph-editor` redirigé vers la scène.
@@ -21,7 +20,7 @@
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { enableLegacyEditor, seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -57,7 +56,7 @@ const orphans = [
   { id: 'node-y', title: 'Perdue aussi', speaker: 'Forgeron', line: 'Ni là.', choices: [{ choiceId: 'c-6', text: 'Fin.' }] },
 ]
 
-/** Positions du graphe historique : `node-b` à gauche de `node-a`. */
+/** Positions haut → bas d'un layout existant (`nodes`) : `node-b` à gauche de `node-a`. */
 const topToBottom: Record<string, Point> = {
   START: { x: 0, y: 0 },
   'node-a': { x: 400, y: 400 },
@@ -133,7 +132,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
   })
 
-  test('cartes de 360 px de gauche à droite ; seul l’en-tête glisse ; la section Graphe de / garde ses positions', async ({ page, request }, testInfo) => {
+  test('cartes de 360 px de gauche à droite ; seul l’en-tête glisse ; les positions de `nodes` restent intactes', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id, { nodes: topToBottom })
 
@@ -189,14 +188,6 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       .poll(async () => (await serverLayout(request, id)).nodesLR?.['node-a'], { timeout: E2E_MS.graphLoad })
       .toEqual(moved)
     expect((await serverLayout(request, id)).nodes).toMatchObject(topToBottom)
-
-    // Même dialogue hors scène (section Graphe de `/`, réglage « Ancien éditeur » depuis 20.15) :
-    // graphe historique, positions `nodes`.
-    await enableLegacyEditor(page)
-    await page.goto(`/?section=graph&dialogue=${encodeURIComponent(`${id}.json`)}`)
-    await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
-    await expect(page.locator('[data-card="text"]')).toHaveCount(0)
-    await expect.poll(() => storePosition(page, 'node-a')).toEqual(topToBottom['node-a'])
   })
 
   test('écrire dans la carte : un clic, la frappe, ÉCHAP, rechargement — le texte est gardé (18.5b)', async ({ page, request }, testInfo) => {
@@ -209,8 +200,6 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     const field = card.getByRole('textbox', { name: 'Réplique de Forgeron' })
     await expect(field).toBeFocused()
     await expect(card.getByTestId('text-card-writing')).toHaveText('EN ÉCRITURE')
-    // L'inspecteur reste en lecture : le formulaire du nœud n'est pas ouvert.
-    await expect(page.getByTestId('graph-inspector-node-editor')).toHaveCount(0)
 
     await page.keyboard.press('End')
     await page.keyboard.type(' *Il sourit.*')
@@ -250,7 +239,6 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     const field = card.getByRole('textbox', { name: 'Réponse 02' })
     await expect(field).toBeFocused()
     await expect(card.getByTestId('text-card-writing')).toHaveText('EN ÉCRITURE')
-    await expect(page.getByTestId('graph-inspector-node-editor')).toHaveCount(0)
 
     await page.keyboard.press('End')
     await page.keyboard.type(' *Il tend la main.*')

@@ -1,5 +1,5 @@
 /**
- * Aides communes aux specs `templates-*` (story 20.11 lot D : la page Générer n'existe plus).
+ * Aides communes aux specs `templates-*`.
  *
  * Les templates se gèrent dans Profils › Templates (`/profils?section=templates`) et
  * s'appliquent / s'enregistrent depuis le menu « fiche de scène ▾ » d'une scène.

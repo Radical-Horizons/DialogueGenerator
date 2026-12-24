@@ -1,21 +1,15 @@
 /**
  * ADR-008 E2E : édition, liens, duplication et glisser, relus par l'API.
- * Story 16.6 (AC: 2) ; depuis la story 20.9 lot C, tout se fait dans la scène (la carte, ses
- * ports, son menu, ses popovers : plus d'inspecteur). Seule la lecture seule du panneau de la
- * section Graphe de `/` reste testée là, tant que ce panneau existe (retrait en 20.15).
+ * Story 16.6 (AC: 2) ; tout se fait dans la scène (la carte, ses ports, son menu, ses popovers).
  *
  * Stratégie : chaque test seed la fixture via API, interagit via le navigateur,
  * puis vérifie la persistance via API (GET du document ou du layout).
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { triggerGraphSave } from './trigger-graph-save'
 import {
   centerOf,
   dragPortTo,
   gotoSceneGraphAndWaitForDocument,
-  openDashboardGraphTabAndSelectDocument,
-  openLegacyDashboard,
-  openNodeEditor,
   sceneCardOf,
   seedCardPositions,
   showCardAtFullZoom,
@@ -73,34 +67,7 @@ async function openSceneAtStart(page: Page, request: APIRequestContext, fixtureI
   await seedCardPositions(request, API_BASE, fixtureId, CARD_POSITIONS)
   await gotoSceneGraphAndWaitForDocument(page, fixtureId)
   const start = await showCardAtFullZoom(page, 'START')
-  await expect(page.getByTestId('graph-inspector')).toHaveCount(0)
   return start
-}
-
-/**
- * Déclenche la sauvegarde via `graphViewStore.requestSave()` (même chemin que flush → useDialogueLoader).
- * On évite Ctrl+S car le focus peut être capturé par un <input>.
- */
-async function triggerSave(page: Page): Promise<void> {
-  const waitSave = page.waitForRequest(
-    (request) =>
-      (request.method() === 'POST' &&
-        /\/api\/v1\/unity-dialogues\/graph\/save(?:-and-write)?$/.test(request.url())) ||
-      (request.method() === 'PUT' &&
-        request.url().includes('/api/v1/documents/') &&
-        !request.url().includes('/layout')),
-    { timeout: E2E_MS.graphCanvas }
-  )
-  await triggerGraphSave(page)
-  const request = await waitSave
-  const resp = await request.response()
-  if (!resp) {
-    throw new Error(`Save request ended without response: ${request.url()}`)
-  }
-  if (!resp.ok()) {
-    const body = await resp.text().catch(() => '')
-    throw new Error(`Save failed ${resp.status()}: ${body}`)
-  }
 }
 
 /** Document persisté (GET `/api/v1/documents/{id}`). */
@@ -201,50 +168,6 @@ test.describe('ADR-008 E2E (Story 16.6)', () => {
     const persistedStart = (await persistedNodes(request, fixtureId)).find((n) => n.id === 'START')
     expect(persistedStart).toMatchObject({ speaker: 'E2E' })
     expect(persistedStart).not.toHaveProperty('title')
-  })
-
-  // ── Task 2.1 bis : lecture seule du panneau (réglage « Ancien éditeur », 20.15) ───
-  test('section Graphe de `/` : influence écrite dans le panneau, relue par GET ; réplique, locuteur, titre et réponses en lecture seule', async ({
-    page,
-    request,
-  }, testInfo) => {
-    const fixtureId = uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo)
-    await seedFixture(request, fixtureId)
-    // Surface historique : réglage « Ancien éditeur » affiché (story 20.15).
-    await openLegacyDashboard(page, 'graph')
-    await openDashboardGraphTabAndSelectDocument(page, fixtureId)
-    await expect(page.locator('[data-testid="graph-node-content"]').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
-
-    await page.locator('[data-testid="graph-editor"] .react-flow__node[data-id="START"]').click()
-    await openNodeEditor(page)
-
-    // Un champ que le panneau écrit encore : l'UI doit refléter immédiatement la nouvelle valeur.
-    const influence = page.locator('input[name="choices.0.influenceDelta"]')
-    await influence.fill('2')
-    await expect(influence).toHaveValue('2', { timeout: E2E_MS.control })
-    await influence.press('Tab')
-
-    // Stories 18.5b et 18.7 : réplique, locuteur et titre s'écrivent dans la scène ; le panneau
-    // les montre en lecture seule.
-    await expect(page.getByTestId('node-editor-speaker')).toHaveText('E2E')
-    await expect(page.getByTestId('node-editor-title')).toHaveText('Sans titre')
-    await expect(page.locator('input[name="speaker"], input[name="title"]')).toHaveCount(0)
-    await expect(page.getByTestId('node-editor-line')).toHaveAttribute('aria-readonly', 'true')
-    await expect(page.getByTestId('node-editor-write-in-scene')).toHaveAttribute(
-      'href',
-      `/scene?${new URLSearchParams({ scene: fixtureId, vue: 'script' })}`,
-    )
-
-    // Story 18.6 : le texte des réponses aussi (la fixture a une réponse « Go »).
-    await expect(page.getByTestId('choice-text-0')).toHaveAttribute('aria-readonly', 'true')
-    await expect(page.getByTestId('choice-text-0')).toHaveText('Go')
-    await expect(page.locator('textarea[name="choices.0.text"]')).toHaveCount(0)
-
-    // Panneau monté : l'enregistrement explicite attend son flush, puis le PUT réussit.
-    await triggerSave(page)
-    const start = (await persistedNodes(request, fixtureId)).find((n) => n.id === 'START')
-    expect(start).toMatchObject({ speaker: 'E2E', choices: [{ text: 'Go', influenceDelta: 2 }] })
-    expect(start).not.toHaveProperty('title')
   })
 
   // ── Task 2.2 : relier une réponse depuis son port ───────────────────────

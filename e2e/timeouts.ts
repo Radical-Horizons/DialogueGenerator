@@ -23,9 +23,9 @@ export const E2E_MS = {
   short: 5_000,
   /** Dropdown, contrôle intermédiaire. */
   medium: 8_000,
-  /** Dashboard, onglets, navigation standard. */
+  /** Navigation standard. */
   ui: 10_000,
-  /** Champ éditeur nœud, combobox graphe. */
+  /** Champ d'une carte ou d'une fiche. */
   graphField: 15_000,
   /** Nœud canvas, graphe visible. */
   graphCanvas: 20_000,
@@ -39,8 +39,8 @@ export const E2E_MS = {
   graphPanel: 30_000,
   /** Génération / attente texte succès locale. */
   graphFlow: 30_000,
-  /** Recherche dialogue + item liste dashboard. */
-  dashboardList: 45_000,
+  /** Recherche et liste des scènes. */
+  sceneList: 45_000,
   /** Poll nombre de nœuds. */
   pollNodes: 45_000,
   /** Poll arêtes. */
@@ -49,7 +49,7 @@ export const E2E_MS = {
   generationMenu: 60_000,
   /** Nœud pending après succès LLM. */
   llmPendingNode: 60_000,
-  /** Premier nœud React Flow après flux dashboard lourd. */
+  /** Premier nœud React Flow après un rechargement. */
   graphFirstNode: 90_000,
   /** Seuil perf chargement document (assertion p95). */
   perfMaxLoad: 90_000,
@@ -79,7 +79,7 @@ export const E2E_TEST_TIMEOUT_MS = {
   llmSuite: 360_000,
   /** API / preflight léger. */
   apiMedium: 60_000,
-  /** Coûts / dashboard. */
+  /** Coûts. */
   cost: 90_000,
   /** beforeAll health + budget LLM. */
   healthBeforeAll: 120_000,

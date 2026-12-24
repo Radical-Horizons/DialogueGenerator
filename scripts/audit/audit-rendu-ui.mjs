@@ -230,22 +230,18 @@ async function auditer(nom, largeur, hauteur, preparer) {
   await page.close()
 }
 
-await auditer('1c generation', 1440, 880)
-await auditer('1c large', 1890, 900)
-await auditer('2d tablette', 1024, 800)
-await auditer('mobile', 380, 800)
-await auditer('edition', 1440, 880, async (p) => {
-  await p.getByTestId('header-section-edition').click()
+const ouvrir = (chemin) => async (p) => {
+  await p.goto(`http://localhost:3000${chemin}`, { waitUntil: 'networkidle' })
   await p.waitForTimeout(2200)
-})
-await auditer('2e graphe', 1440, 880, async (p) => {
-  await p.getByTestId('header-section-graph').click()
-  await p.waitForTimeout(2500)
-})
-await auditer('2c ecriture', 1440, 880, async (p) => {
-  await p.keyboard.press('Control+\\')
-  await p.waitForTimeout(1200)
-})
+}
+
+await auditer('accueil', 1440, 880)
+await auditer('accueil large', 1890, 900)
+await auditer('accueil tablette', 1024, 800)
+await auditer('accueil mobile', 380, 800)
+await auditer('fiches', 1440, 880, ouvrir('/fiches'))
+await auditer('reglages', 1440, 880, ouvrir('/reglages'))
+await auditer('profils', 1440, 880, ouvrir('/profils'))
 
 await browser.close()
 

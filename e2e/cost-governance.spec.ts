@@ -3,10 +3,10 @@
  *
  * Scénarios testés :
  * - AC#1 (UI) : budget entre 90 et 100 % — l'emplacement reste ouvert, le job part et le toast
- *   « Budget atteint à N % » le dit (repris de la page Générer, retirée en 20.11 lot D)
+ *   « Budget atteint à N % » le dit
  * - AC#2 (UI) : budget à 100 % — « budget atteint » dans l'emplacement, « Générer » grisé, aucun appel
  * - AC#2 (API) : 429 `QUOTA_EXCEEDED` du serveur au POST du job — la raison est dite dans l'emplacement
- * - AC#3 : Dashboard affiche budget et graphique
+ * - AC#3 : `/usage` affiche budget et graphique
  * - AC#1 : Configuration budget fonctionne (API)
  *
  * Les tests UI simulent `GET /costs/budget` ; ceux qui écrivent le quota réel du compte admin local
@@ -64,7 +64,6 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
   test.describe.configure({ mode: 'serial' })
 
   const login = async (page: Page) => {
-    // Les sections de `/` mènent à la scène sans l'ancien éditeur (story 20.15) : on y va droit.
     await page.goto('/scene')
     const loginHeading = page.getByRole('heading', { name: /connexion/i })
     const isLoginPage = await loginHeading.isVisible({ timeout: E2E_MS.graphField }).catch(() => false)
@@ -81,7 +80,7 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
     await openApp(page)
   })
 
-  test('AC#3: Dashboard affiche budget et graphique', async ({ page }) => {
+  test('AC#3: /usage affiche budget et graphique', async ({ page }) => {
     // L'ancien bouton « Usage » de la barre a disparu avec la refonte : le test se sautait.
     // Le tableau de bord reste servi par la route `/usage`.
     await page.goto('/usage')

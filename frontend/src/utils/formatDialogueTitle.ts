@@ -10,20 +10,6 @@ export function formatDialogueTitle(filename: string): string {
 }
 
 /**
- * Dérive un documentId stable depuis un titre libre (création / 1ʳᵉ génération).
- * Retourne une chaîne vide si le titre ne contient aucun caractère utilisable.
- */
-export function titleToDocumentId(title: string): string {
-  return title
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .replace(/[-\s]+/g, '_')
-    .toLowerCase()
-}
-
-/**
  * Identifiant d'un dialogue tel que l'API le connaît : le nom du fichier sans
  * `.json`, casse et accents intacts. C'est ce qui part vers le serveur
  * (collections, export, validation) — le disque de prod est sensible à la casse.

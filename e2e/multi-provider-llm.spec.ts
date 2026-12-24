@@ -1,8 +1,8 @@
 /**
  * Tests E2E pour la sélection multi-provider LLM (Story 0.3, repris en 20.11 lot D).
  *
- * Le choix du modèle vit dans Réglages › Modèles et budget (`/reglages?section=modeles`) depuis le
- * retrait de la page Générer ; il se persiste dans `localStorage` (`llm-model`) et part avec chaque
+ * Le choix du modèle vit dans Réglages › Modèles et budget (`/reglages?section=modeles`) ;
+ * il se persiste dans `localStorage` (`llm-model`) et part avec chaque
  * génération de l'emplacement à écrire (`llm_model_identifier`).
  */
 import { test, expect, type Page } from '@playwright/test'

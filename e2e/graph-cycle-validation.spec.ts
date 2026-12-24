@@ -1,15 +1,8 @@
 /**
- * Tests E2E pour la validation de cycles dans les graphes (Story 0.6)
- * 
- * Scénarios testés :
- * - AC#1 : Warning cycle affiché avec highlight orange des nœuds
- * - AC#2 : Plusieurs cycles listés, cliquables pour zoomer
- * - AC#3 : Marquage cycle intentionnel (checkbox)
- * - AC#4 : Graphe sans cycles ne montre pas de warning cycle
+ * Validation des cycles d'un graphe par l'API (story 0.6) : cycle signalé, plusieurs cycles listés,
+ * identifiant stable, graphe sans cycle. Le panneau de la scène est couvert par Vitest.
  */
 import { test, expect, type APIRequestContext } from '@playwright/test'
-
-import { openGraphSection } from './helpers'
 
 test.describe('Graph Cycle Validation (Story 0.6)', () => {
   /**
@@ -234,48 +227,5 @@ test.describe('Graph Cycle Validation (Story 0.6)', () => {
     cycleWarnings.forEach((w: { cycle_id?: string }) => {
       expect(w.cycle_id).toMatch(/^cycle_[a-f0-9]{16}$/)
     })
-  })
-
-  // Note: Les tests suivants nécessitent une intégration complète avec l'UI
-  test.describe('UI (placeholders)', () => {
-    test.beforeEach(async ({ page }) => {
-      await openGraphSection(page)
-    })
-
-  test.skip('AC#1 (UI): Warning cycle affiché dans le panneau d\'erreurs', async ({ page }) => {
-    // TODO: Implémenter quand on aura un moyen de charger un graphe dans l'UI
-    // Ce test nécessite:
-    // 1. Créer ou charger un dialogue Unity avec cycle
-    // 2. Lancer la validation depuis l'UI
-    // 3. Vérifier que le warning s'affiche dans le panneau d'erreurs
-  })
-
-  test.skip('AC#1 (UI): Nœuds du cycle surlignés orange', async ({ page }) => {
-    // TODO: Implémenter quand on aura un moyen de charger un graphe dans l'UI
-    // Ce test nécessite:
-    // 1. Créer ou charger un dialogue Unity avec cycle
-    // 2. Lancer la validation depuis l'UI
-    // 3. Vérifier que les nœuds A, B, C ont un border orange
-  })
-
-  test.skip('AC#2 (UI): Clic sur cycle zoome vers les nœuds', async ({ page }) => {
-    // TODO: Implémenter quand on aura un moyen de charger un graphe dans l'UI
-    // Ce test nécessite:
-    // 1. Créer ou charger un dialogue Unity avec cycle
-    // 2. Lancer la validation depuis l'UI
-    // 3. Cliquer sur le warning de cycle
-    // 4. Vérifier que le zoom s'effectue vers les nœuds du cycle
-  })
-
-  test.skip('AC#3 (UI): Checkbox marquer cycle intentionnel fonctionne', async ({ page }) => {
-    // TODO: Implémenter quand on aura un moyen de charger un graphe dans l'UI
-    // Ce test nécessite:
-    // 1. Créer ou charger un dialogue Unity avec cycle
-    // 2. Lancer la validation depuis l'UI
-    // 3. Cocher la checkbox "Marquer comme intentionnel"
-    // 4. Vérifier que le warning disparaît
-    // 5. Décocher la checkbox
-    // 6. Vérifier que le warning réapparaît
-  })
   })
 })

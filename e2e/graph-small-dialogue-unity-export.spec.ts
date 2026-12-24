@@ -2,7 +2,7 @@
  * E2E : dialogue minimal avec branche (choix) + export Unity JSON.
  *
  * Valide le flux scène (vue Graphe) → Actions ▾ → Export Unity (validate-schema bloquant puis
- * écriture serveur — Story 5.1). Depuis la story 20.15, la section Graphe de `/` mène à la scène.
+ * écriture serveur — Story 5.1).
  *
  * Le document existe déjà sur disque : l'écriture passe par PUT /documents/{id}
  * avec sa révision. `save-and-write` ne crée que des documents neufs et répond

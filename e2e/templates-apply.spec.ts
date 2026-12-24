@@ -1,7 +1,7 @@
 /**
  * E2E Story 6.3 — appliquer un template custom (repris en 20.11 lot D).
  *
- * La page Générer n'existe plus : un template s'applique à la fiche de la scène ouverte
+ * Un template s'applique à la fiche de la scène ouverte
  * (« fiche de scène ▾ › Appliquer un template… », `SceneTemplateApplyWindow`) et « Éditer » se fait
  * dans Profils › Templates, sans rien appliquer.
  */

@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import type { Browser, Locator, Page } from '@playwright/test'
-import { enableLegacyEditor, uniqueE2EDocumentId, seedDocumentWithRetry, matchDocumentJsonGetResponse } from './helpers'
+import { uniqueE2EDocumentId, seedDocumentWithRetry, matchDocumentJsonGetResponse } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const COMFORT_LOAD_MS = 3000 // p95 load < 3s pour cible confort (N < 500)
@@ -78,11 +78,7 @@ test.describe('ADR-008 Perf (Story 16.6)', () => {
  * passages alternés avant / après (`PERF_BEFORE_DIST` = build de référence), `PERF_PASSES`
  * passages de chaque, charge consignée, témoin de 2 répliques joué avec le même geste, travail
  * du fil principal lu dans la trace. Le résumé retient la médiane des p95 par passage.
- * `PERF_VARIANTS` choisit les variantes, `PERF_STEPS` les étapes.
- *
- * Variantes (story 20.7, lot B) : `scene`, la vue Graphe d'une scène (cartes de texte), seule
- * jugée ; `historic`, le graphe historique de la section Graphe de `/`, pour comparaison.
- * `/graph-editor` n'est plus qu'une redirection vers la scène.
+ * `PERF_STEPS` choisit les étapes.
  */
 const PERF_500 = {
   loadMs: 3000,
@@ -109,28 +105,9 @@ const TRACE_CATEGORIES = [
 const STEPS = process.env.PERF_STEPS?.split(',')
 const wants = (step: string) => STEPS == null || STEPS.includes(step)
 
-interface Variant {
-  name: string
-  /** Vue Graphe de la scène (cartes de texte) ; sinon section Graphe de `/`. */
-  scene: boolean
-  judged: boolean
-}
-
-const VARIANTS: Variant[] = [
-  { name: 'scene', scene: true, judged: true },
-  { name: 'historic', scene: false, judged: false },
-]
-const JUDGED_VARIANT: Variant = (() => {
-  const judged = VARIANTS.find((v) => v.judged)
-  if (!judged) throw new Error('Aucune variante jugée dans VARIANTS')
-  return judged
-})()
-
-/** Adresse qui ouvre le document dans la variante. */
-function documentPath(documentId: string, variant: Variant): string {
-  return variant.scene
-    ? `/scene?scene=${encodeURIComponent(documentId)}&vue=graphe`
-    : `/?section=graph&dialogue=${encodeURIComponent(`${documentId}.json`)}`
+/** Vue Graphe de la scène. */
+function documentPath(documentId: string): string {
+  return `/scene?scene=${encodeURIComponent(documentId)}&vue=graphe`
 }
 
 const CARD = '[data-testid="graph-node-content"][data-node-type="dialogue"]'
@@ -170,25 +147,25 @@ async function wheelToZoom(page: Page, target: number): Promise<void> {
 }
 
 /** Ouvre le document et rend les durées jusqu'à l'affichage stable. */
-async function openAndTime(page: Page, documentId: string, variant: Variant) {
-  await page.goto(documentPath(documentId, variant), {
+async function openAndTime(page: Page, documentId: string) {
+  await page.goto(documentPath(documentId), {
     waitUntil: 'commit',
   })
   await page.waitForFunction(() => document.readyState !== 'loading')
   return page.evaluate(
-    ({ id, card, scene }) =>
+    ({ id, card }) =>
       new Promise<{ fromGetMs: number; fromNavigationMs: number }>((resolve, reject) => {
         const deadline = performance.now() + 90_000
         const check = () => {
           const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')
           const match = /scale\(([\d.]+)\)/.exec(viewport?.style.transform ?? '')
           const node = document.querySelector<HTMLElement>(card)
-          // Fini : cartes à l'écran, vue ajustée et, en scène, palier posé.
+          // Fini : cartes à l'écran, vue ajustée, palier posé.
           const done =
             node != null &&
             match != null &&
             Number(match[1]) < 0.99 &&
-            (!scene || node.dataset.tier === 'situate')
+            node.dataset.tier === 'situate'
           if (done) {
             requestAnimationFrame(() =>
               setTimeout(() => {
@@ -212,7 +189,7 @@ async function openAndTime(page: Page, documentId: string, variant: Variant) {
         }
         check()
       }),
-    { id: encodeURIComponent(documentId), card: CARD, scene: variant.scene }
+    { id: encodeURIComponent(documentId), card: CARD }
   )
 }
 
@@ -506,47 +483,28 @@ function witnessDocument(fixture: Record<string, unknown>): Record<string, unkno
   }
 }
 
-async function openWitness(page: Page, documentId: string, variant: Variant) {
+async function openWitness(page: Page, documentId: string) {
   await page.goto('about:blank')
-  await page.goto(documentPath(documentId, variant))
+  await page.goto(documentPath(documentId))
   await expect(page.locator(CARD).first()).toBeVisible({ timeout: E2E_MS.graphLoad })
   await page.waitForTimeout(1500)
 }
 
-/**
- * Met le curseur dans un champ du nœud. Scène : la réplique s'écrit dans la carte (story 18.5b).
- * Graphe historique : l'inspecteur n'a plus les textes qu'en lecture (18.7), on tape des chiffres
- * dans l'influence d'une réponse.
- */
-async function startTyping(page: Page, card: Locator, variant: Variant): Promise<Locator> {
-  if (variant.scene) {
-    await card.getByTestId('dialogue-line-read').click()
-    const field = card.getByTestId('dialogue-line-field').locator('textarea')
-    await expect(field).toBeFocused({ timeout: E2E_MS.graphField })
-    await page.waitForTimeout(500)
-    return field
-  }
-  const field = page.getByTestId('graph-inspector').locator('input[name="choices.0.influenceDelta"]')
-  await card.click({ position: { x: 100, y: 12 } })
-  await page
-    .getByTestId('graph-inspector-node-summary')
-    .getByRole('button', { name: 'éditer' })
-    .first()
-    .click()
-  await field.click()
+/** Met le curseur dans la réplique de la carte (story 18.5b). */
+async function startTyping(page: Page, card: Locator): Promise<Locator> {
+  await card.getByTestId('dialogue-line-read').click()
+  const field = card.getByTestId('dialogue-line-field').locator('textarea')
+  await expect(field).toBeFocused({ timeout: E2E_MS.graphField })
   await page.waitForTimeout(500)
   return field
 }
 
-/** Un champ numérique ignore les lettres : le graphe historique reçoit autant de chiffres. */
-const typedIn = (variant: Variant, text: string) => (variant.scene ? text : text.replace(/./g, '1'))
-
 const TYPED = 'Une suite tapée au clavier pour la mesure. '
 
-async function measureTyping(page: Page, field: Locator, variant: Variant) {
+async function measureTyping(page: Page, field: Locator) {
   const valueBefore = await field.inputValue()
   await installLatencyProbe(page, 'keydown', 'input')
-  await page.keyboard.type(typedIn(variant, TYPED.slice(0, Math.max(REPS * 2, 20))), { delay: 90 })
+  await page.keyboard.type(TYPED.slice(0, Math.max(REPS * 2, 20)), { delay: 90 })
   await page.waitForTimeout(1000)
   const typing = await readProbe(page)
   await expect(field, 'la frappe a changé le champ').not.toHaveValue(valueBefore)
@@ -573,8 +531,8 @@ async function dragWork(browser: Browser, page: Page, card: Locator, name: strin
 }
 
 /** Travail du fil principal par frappe, enregistrement automatique compris. */
-async function typingWork(browser: Browser, page: Page, name: string, variant: Variant) {
-  const keys = typedIn(variant, 'abcdefghij klmnopqrs')
+async function typingWork(browser: Browser, page: Page, name: string) {
+  const keys = 'abcdefghij klmnopqrs'
   const work = await mainThreadWork(browser, page, name, async () => {
     await page.keyboard.type(keys, { delay: 90 })
     await page.waitForTimeout(2500)
@@ -657,10 +615,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
   test.skip(!process.env.PERF_HARNESS, 'Mesure locale : npm run test:perf:graph')
   test.setTimeout(45 * 60_000)
 
-  const selected = process.env.PERF_VARIANTS?.split(',')
-
-  const runs: Array<{ variant: Variant; build: Build; pass: number }> = []
-  const judgedVariant = JUDGED_VARIANT
+  const runs: Array<{ build: Build; pass: number }> = []
   const builds: Build[] = AMBIANCE_COMPARE
     ? AMBIANCE_ARMS
     : process.env.PERF_BEFORE_DIST
@@ -669,22 +624,17 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
   for (let pass = 1; pass <= PASSES; pass++) {
     // Ordre inversé un passage sur deux : une charge qui monte ne pèse pas toujours du même côté.
     for (const build of pass % 2 === 1 ? builds : [...builds].reverse()) {
-      runs.push({ variant: judgedVariant, build, pass })
+      runs.push({ build, pass })
     }
   }
-  if (!AMBIANCE_COMPARE) {
-    for (const variant of VARIANTS.filter((v) => v !== judgedVariant)) runs.push({ variant, build: 'apres', pass: 1 })
-  }
-
-  for (const { variant, build, pass } of runs) {
-    test.describe(`${variant.name}, ${build}, passage ${pass}`, () => {
+  for (const { build, pass } of runs) {
+    test.describe(`${build}, passage ${pass}`, () => {
       if (BUILD_URL[build]) test.use({ baseURL: BUILD_URL[build] })
 
-    test(`500 répliques — ${variant.name} ${build} ${pass}`, async ({ page, request, browser }, testInfo) => {
-      test.skip(selected != null && !selected.includes(variant.name), 'Variante non demandée')
-      const documentId = `e2e-perf500-${variant.name}`
-      const witnessId = `e2e-perf2-${variant.name}`
-      const runName = `${variant.name}-${build}-${pass}`
+    test(`500 répliques — ${build} ${pass}`, async ({ page, request, browser }, testInfo) => {
+      const documentId = 'e2e-perf500'
+      const witnessId = 'e2e-perf2'
+      const runName = `${build}-${pass}`
       const fixture = JSON.parse(
         fs.readFileSync(path.join('e2e', 'fixtures', 'perf-graph-500.json'), 'utf-8')
       ) as Record<string, unknown>
@@ -697,8 +647,6 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         // l'entrée du GET document sort du tampon des mesures de ressources.
         performance.setResourceTimingBufferSize(10_000)
       })
-      // Graphe historique : section Graphe de `/`, derrière le réglage « Ancien éditeur » (20.15).
-      if (!variant.scene) await enableLegacyEditor(page)
       const ambiance = ambianceOf(build)
       const npcIds: [string, string] = [randomBytes(16).toString('hex'), randomBytes(16).toString('hex')]
       const armAppearance = ambiance ? { ...AMBIANCE_APPEARANCE, ambiance } : null
@@ -756,7 +704,6 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       const results: Record<string, unknown> = {
         gpuCompositing,
         headless: testInfo.project.use.headless ?? true,
-        variant: variant.name,
         target,
         repetitions: REPS,
         browser: `${testInfo.project.use.channel} ${browser.version()}`,
@@ -799,7 +746,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         if (!wants('load')) {
           // Sans l'étape de chargement : un document neuf, ouvert une fois pour le disposer.
           await reseed()
-          await openAndTime(page, documentId, variant)
+          await openAndTime(page, documentId)
           await page.waitForTimeout(2000)
         }
         if (wants('load')) {
@@ -809,13 +756,11 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           for (let i = 0; i < REPS; i++) {
             await page.goto('about:blank')
             await reseed()
-            const layoutSaved = variant.scene
-              ? page.waitForResponse(
-                  (r) => r.request().method() === 'PUT' && r.url().endsWith('/layout'),
-                  { timeout: 120_000 }
-                )
-              : null
-            const timing = await openAndTime(page, documentId, variant)
+            const layoutSaved = page.waitForResponse(
+              (r) => r.request().method() === 'PUT' && r.url().endsWith('/layout'),
+              { timeout: 120_000 }
+            )
+            const timing = await openAndTime(page, documentId)
             first.push(timing.fromGetMs)
             firstNavigation.push(timing.fromNavigationMs)
             await layoutSaved
@@ -823,16 +768,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           results.firstOpen = { fromGet: stats(first), fromNavigation: stats(firstNavigation) }
           save()
 
-          // Ouvertures suivantes : positions enregistrées. Le graphe actuel ne les écrit qu'au
-          // premier changement : un glisser les pose.
-          if (!variant.scene) {
-            const saved = page.waitForResponse(
-              (r) => r.request().method() === 'PUT' && r.url().endsWith('/layout'),
-              { timeout: 120_000 }
-            )
-            await dragCard(page, await zoomToWorkingView(page), 1)
-            await saved
-          }
+          // Ouvertures suivantes : positions enregistrées.
           await page.waitForTimeout(1500)
           const next: number[] = []
           const nextNavigation: number[] = []
@@ -843,7 +779,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           page.on('request', countWrites)
           for (let i = 0; i < REPS; i++) {
             await page.goto('about:blank')
-            const timing = await openAndTime(page, documentId, variant)
+            const timing = await openAndTime(page, documentId)
             next.push(timing.fromGetMs)
             nextNavigation.push(timing.fromNavigationMs)
             await page.waitForTimeout(300)
@@ -859,7 +795,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         if (wants('zoom')) {
           // Zoom continu 100 % → 20 %.
           await page.goto('about:blank')
-          await openAndTime(page, documentId, variant)
+          await openAndTime(page, documentId)
           await page.waitForTimeout(2000)
           await zoomToWorkingView(page)
           loads.zoom = await machineLoad(page)
@@ -912,26 +848,26 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         if (wants('typing')) {
           // Frappe : à la touche enfoncée jusqu'à l'image qui suit.
           await page.goto('about:blank')
-          await openAndTime(page, documentId, variant)
+          await openAndTime(page, documentId)
           await page.waitForTimeout(1500)
           const card = await zoomToWorkingView(page)
-          const field = await startTyping(page, card, variant)
+          const field = await startTyping(page, card)
           loads.typing = await machineLoad(page)
-          results.typing = await measureTyping(page, field, variant)
-          results.typingWork = await typingWork(browser, page, `frappe-${runName}`, variant)
+          results.typing = await measureTyping(page, field)
+          results.typingWork = await typingWork(browser, page, `frappe-${runName}`)
           save()
         }
         if (wants('drag')) {
           // Glisser une carte, au palier de travail puis vue ajustée.
           await page.goto('about:blank')
-          await openAndTime(page, documentId, variant)
+          await openAndTime(page, documentId)
           await page.waitForTimeout(1500)
           const working = await zoomToWorkingView(page)
           loads.drag = await machineLoad(page)
           results.dragAtZoom100 = await measureDrags(page, working)
           results.dragWorkAtZoom100 = await dragWork(browser, page, working, `glisser100-${runName}`)
           await page.goto('about:blank')
-          await openAndTime(page, documentId, variant)
+          await openAndTime(page, documentId)
           await page.waitForTimeout(1500)
           const fitted = await centralCard(page)
           const fittedCard = page.locator(`.react-flow__node[data-id="${fitted.id}"] ${CARD}`)
@@ -939,7 +875,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           results.dragWorkAtFit = await dragWork(browser, page, fittedCard, `glisser-vue-${runName}`)
           save()
         }
-        if (variant.scene && (wants('typing') || wants('drag'))) {
+        if (wants('typing') || wants('drag')) {
           // Témoin : les mêmes gestes sur 2 répliques, le plancher de la mesure sur ce poste.
           await page.goto('about:blank')
           await request.delete(`${API_BASE}/api/v1/documents/${witnessId}`)
@@ -947,14 +883,14 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
           const witness: Record<string, unknown> = {}
           results.witness = witness
           if (wants('typing')) {
-            await openWitness(page, witnessId, variant)
+            await openWitness(page, witnessId)
             const card = await zoomToWorkingView(page)
-            const field = await startTyping(page, card, variant)
-            witness.typing = await measureTyping(page, field, variant)
-            witness.typingWork = await typingWork(browser, page, `temoin-frappe-${runName}`, variant)
+            const field = await startTyping(page, card)
+            witness.typing = await measureTyping(page, field)
+            witness.typingWork = await typingWork(browser, page, `temoin-frappe-${runName}`)
           }
           if (wants('drag')) {
-            await openWitness(page, witnessId, variant)
+            await openWitness(page, witnessId)
             const card = await zoomToWorkingView(page)
             witness.drag = await measureDrags(page, card)
             witness.dragWork = await dragWork(browser, page, card, `temoin-glisser-${runName}`)
@@ -986,8 +922,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
   test('résumé des passages et verdicts', async ({ browserName }, testInfo) => {
     void browserName
     const target = process.env.PERF_TARGET === 'dev' ? 'dev' : 'prod'
-    const judged = selected == null || selected.includes(judgedVariant.name)
-    const summary = summarize(target, judged)
+    const summary = summarize(target)
     fs.mkdirSync(RUN_DIR, { recursive: true })
     fs.writeFileSync(path.join(RUN_DIR, 'resume.json'), JSON.stringify(summary, null, 2))
     await testInfo.attach('resume', { body: JSON.stringify(summary, null, 2) })
@@ -1065,14 +1000,13 @@ function zoomExcess(result: PassResult): number | undefined {
   return round1(p95 - (Math.max(16.7, idle) + 0.5))
 }
 
-/** `judged` : la variante jugée fait partie du lancement (`PERF_VARIANTS`). */
-function summarize(target: string, judged: boolean) {
+function summarize(target: string) {
   const files = fs.existsSync(RUN_DIR)
     ? fs.readdirSync(RUN_DIR).filter((f) => f.endsWith(`-${target}.json`) && !f.startsWith('trace-'))
     : []
   const all = files.map((f) => JSON.parse(fs.readFileSync(path.join(RUN_DIR, f), 'utf-8')) as PassResult)
   const groups: Record<string, PassResult[]> = {}
-  for (const result of all) (groups[`${result.variant}-${result.build}`] ??= []).push(result)
+  for (const result of all) (groups[String(result.build)] ??= []).push(result)
   const table = Object.fromEntries(
     Object.entries(groups).map(([name, results]) => [
       name,
@@ -1092,13 +1026,13 @@ function summarize(target: string, judged: boolean) {
     ['zoom', 'images au zoom : excès sur la limite du passage (ms)', zoomExcess, 0],
     ['zoom', 'tâche la plus longue au zoom (ms)', (r) => read(r, 'zoom.longestTaskMs'), PERF_500.longTaskMs],
   ]
-  const expected = criteria.filter(([step]) => judged && wants(step))
+  const expected = criteria.filter(([step]) => wants(step))
   // En comparaison d'ambiance, NFR-P1 se juge sur chaque bras : les deux doivent le tenir.
   const arms: Array<[string | null, Build]> = AMBIANCE_COMPARE
     ? AMBIANCE_ARMS.map((arm) => [arm, arm])
     : [[null, 'apres']]
   const verdicts = arms.flatMap(([arm, build]) => {
-    const results = groups[`${JUDGED_VARIANT.name}-${build}`] ?? []
+    const results = groups[build] ?? []
     return expected.map((criterion) => ({ ...(arm ? { arm } : {}), ...judge(results, criterion) }))
   })
   return { runDir: RUN_DIR, passes: PASSES, repetitions: REPS, table, verdicts, ...ambianceSummary() }
@@ -1139,12 +1073,11 @@ function summarize(target: string, judged: boolean) {
  * retiré (story 20.20).
  */
 function ambianceEffectOf(groups: Record<string, PassResult[]>) {
-  const name = JUDGED_VARIANT.name
   const keys = ['firstOpen.fromGet.p95', 'nextOpen.fromGet.p95']
   return Object.fromEntries(
     keys.map((key) => {
-      const aucune = across(groups[`${name}-ambiance-aucune`] ?? [], (r) => read(r, key))
-      const pleine = across(groups[`${name}-ambiance-pleine`] ?? [], (r) => read(r, key))
+      const aucune = across(groups['ambiance-aucune'] ?? [], (r) => read(r, key))
+      const pleine = across(groups['ambiance-pleine'] ?? [], (r) => read(r, key))
       const relative =
         aucune && pleine && aucune.median > 0 ? round1(((pleine.median - aucune.median) / aucune.median) * 100) : null
       // Dans le bruit : la médiane d'un bras tombe dans la plage de l'autre.
