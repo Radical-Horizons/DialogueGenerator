@@ -3,18 +3,19 @@
 Ce module fournit des fonctions réutilisables pour :
 - Le nettoyage de texte destiné à un élément XML
 - L'indentation d'éléments XML
-- La validation de contenu XML
+- La localisation d'une erreur XML
 - La création de documents XML complets
 """
 import xml.etree.ElementTree as ET
 import re
 import logging
-from typing import Optional
+from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
 
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
+_XML_LINE_BREAK = re.compile(r"\r\n|\r|\n")  # les fins de ligne que compte l'analyseur XML
 
 
 def clean_xml_text(text: Optional[str]) -> str:
@@ -65,63 +66,32 @@ def indent_xml_element(elem: ET.Element, level: int = 0) -> None:
             elem.tail = i
 
 
-def validate_xml_content(xml_str: str) -> bool:
-    """Valide basiquement le contenu XML.
-    
-    Vérifie que le XML peut être parsé sans erreur.
-    Ne valide pas contre un schéma XSD, seulement la structure de base.
-    
+def describe_xml_error(xml_str: str) -> Optional[Dict[str, Any]]:
+    """Dit où un document XML casse, ou ``None`` s'il se relit.
+
     Args:
-        xml_str: Chaîne XML à valider.
-        
+        xml_str: Document XML, avec ou sans déclaration.
+
     Returns:
-        True si le XML est valide, False sinon.
+        ``line`` et ``column`` de l'erreur (comptées sans la déclaration), ligne fautive
+        (``error_line``), son passage à 10 caractères près (``problematic_char``), début et longueur
+        du document ; ``None`` si le XML est valide.
     """
-    if not xml_str or not xml_str.strip():
-        return False
-    
+    content = xml_str.split("?>", 1)[-1].strip() if xml_str.startswith("<?xml") else xml_str
     try:
-        # Enlever la déclaration XML si présente pour le parsing
-        xml_content = xml_str
-        if xml_content.startswith('<?xml'):
-            xml_content = xml_content.split('?>', 1)[-1].strip()
-        
-        # Parser le XML
-        ET.fromstring(xml_content)
-        return True
-    except ET.ParseError as e:
-        logger.error(f"Erreur de parsing XML: {e}")
-        logger.error(f"XML invalide (premiers 500 caractères): {xml_content[:500]}")
-        # Logger plus de détails sur l'erreur
-        # Extraire ligne et colonne depuis le message d'erreur (format: "line X, column Y")
-        import re
-        lineno = None
-        offset = None
-        msg = str(e)
-        match = re.search(r'line (\d+), column (\d+)', msg)
-        if match:
-            lineno = int(match.group(1))
-            offset = int(match.group(2))
-        elif hasattr(e, 'position') and e.position:
-            lineno, offset = e.position
-        elif hasattr(e, 'lineno'):
-            lineno = e.lineno
-            offset = getattr(e, 'offset', None) or getattr(e, 'colno', None)
-        
-        if lineno and offset:
-            lines = xml_content.split('\n')
-            if lineno <= len(lines):
-                error_line = lines[lineno - 1]
-                logger.error(f"Ligne {lineno}, colonne {offset}: {repr(error_line)}")
-                if offset <= len(error_line):
-                    start = max(0, offset - 10)
-                    end = min(len(error_line), offset + 10)
-                    logger.error(f"Caractère problématique (colonne {offset}): {repr(error_line[start:end])}")
-        return False
-    except Exception as e:
-        logger.error(f"Erreur lors de la validation XML: {e}")
-        logger.error(f"XML invalide (premiers 500 caractères): {xml_content[:500]}")
-        return False
+        ET.fromstring(content)
+        return None
+    except ET.ParseError as error:
+        line, column = error.position
+        error_line = _XML_LINE_BREAK.split(content)[line - 1]
+        return {
+            "line": line,
+            "column": column,
+            "error_line": error_line,
+            "problematic_char": error_line[max(0, column - 10):column + 10],
+            "raw_xml_preview": xml_str[:2000],
+            "raw_xml_length": len(xml_str),
+        }
 
 
 def create_xml_document(root_elem: ET.Element) -> str:
