@@ -44,3 +44,5 @@ Les utilisateurs peuvent monitorer les métriques de performance du système (te
 ## Notes
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
+- Source conflict: R1 demande le temps de réponse de l'API à l'écran ; 13.1 ne garde que les durées de génération, utiles à l'auteur. R2 — prévisions et annotations sortent de 13.2. En attente de l'accord de l'auteur.
+- Ordre proposé le 2026-12-24 : 13.2 après 13.1, qui fournit l'accès par compte et le calcul des durées.

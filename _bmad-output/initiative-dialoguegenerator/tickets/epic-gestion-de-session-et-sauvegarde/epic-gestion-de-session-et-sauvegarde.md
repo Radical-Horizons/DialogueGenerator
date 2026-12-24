@@ -45,7 +45,6 @@ Les utilisateurs peuvent compter sur un travail persisté en continu et récupé
 
 - R1 : System persists user work continuously with **no explicit save action** — store on keystroke (≤100 ms), local journal (IndexedDB, `clientSeq`), then automatic push to the backend *(REWORDED 2026-10-29 — ADR-006 supersedes « every 2 minutes »)*
 - R2 : System can restore session after browser crash
-- R3 : Users can **force an immediate synchronization** of the current dialogue (`Ctrl+S`) instead of waiting for the automatic push *(REWORDED 2026-10-29 — ADR-006 forbids a « Save » button; this is its optional « Synchroniser maintenant »)*
 - R4 : Users can commit dialogue changes to Git repository (manual workflow external)
 - R5 : System can detect changes **not yet acknowledged by the backend** and warn before leaving, without presenting them as lost work *(REWORDED 2026-10-29 — under ADR-006 nothing is ever unsaved locally)*
 - R6 : Users can view previous versions of dialogue (basic history MVP) *(NEW - Basic history)*
@@ -60,3 +59,7 @@ Les utilisateurs peuvent compter sur un travail persisté en continu et récupé
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
 - Decision: 2026-12-23 — tri du backlog : 10.1 et 10.4 couvertes par l'epic 20, 10.2 écartée ; R3 (Ctrl+S) sort du périmètre car contraire à C2, et R5 se lit sans avertissement au départ. Restent 10.3, 10.5, 10.6.
+- Source conflict: R4 demande des commits Git, alors que les scènes ne sont pas suivies par Git et qu'un déploiement effacerait ces commits ; 10.3 devient une sauvegarde quotidienne, copiée dans un dépôt Git privé, avec récupération d'une scène. En attente de l'accord de l'auteur.
+- Source conflict: R6 suppose une version par sauvegarde, alors que l'application enregistre à chaque frappe ; 10.5 garde une version au plus toutes les 10 minutes, et avant chaque suppression, lot ou renommage. En attente de l'accord de l'auteur.
+- Source conflict: R7 (historique détaillé) serait couverte par l'auteur et les différences affichés par 10.5 ; 10.6 proposée à l'abandon. En attente de l'accord de l'auteur.
+- Ordre proposé le 2026-12-24 : 10.5, puis 10.3, dont la récupération d'une scène s'appuie sur les versions.

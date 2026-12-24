@@ -43,13 +43,9 @@ Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur p
 
 ## Done when
 
-- R1 : New users can access wizard onboarding for first dialogue creation (V1.0+)
 - R2 : Users can access in-app documentation and tutorials
 - R3 : System can provide contextual help based on user actions
 - R4 : Users can access sample dialogues for learning
-- R5 : System can detect user skill level and adapt UI (power vs guided mode) (V1.5+)
-- R6 : Power users can toggle advanced mode for full control *(NEW - Power mode explicit)*
-- Et R7 à R7 : chacune tracée par au moins une entrée terminée.
 
 ## References
 
@@ -60,3 +56,5 @@ Les nouveaux utilisateurs peuvent accéder à un wizard d'onboarding pour leur p
 
 - Assumption: « Done when » dérivé des exigences à la migration (2026-12-16), à confirmer à la prochaine revue de l'épic.
 - Decision: 2026-12-23 — l'auteur écarte le wizard, les modes guidé et avancé et le parcours débutant (11.1, 11.5 à 11.11) : R1, R5, R6 et R7 sortent du périmètre et du « Done when ». Restent 11.2, 11.3, 11.4 (R2, R3, R4).
+- Source conflict: R2 (tutoriels) — un guide écrit « Premiers pas » remplace vidéos et visites guidées ; R3 (aide selon les gestes) — l'explication se demande, elle ne surgit pas ; R4 (dialogues d'exemple) — une seule scène complète au lieu d'une galerie. En attente de l'accord de l'auteur.
+- Ordre proposé le 2026-12-24 : 11.3 après 11.2, qui écrit les sections d'aide où mènent ses liens.
