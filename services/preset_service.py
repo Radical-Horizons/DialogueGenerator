@@ -49,14 +49,6 @@ class PresetService:
         self.presets_dir.mkdir(parents=True, exist_ok=True)
         logger.info(f"PresetService initialisé avec dossier: {self.presets_dir}")
 
-    def _gdd_name_resolver(self) -> GddNameResolver:
-        """Construit un resolver sur les données GDD courantes."""
-        self.context_builder.load_gdd_files()
-        return GddNameResolver(
-            self.context_builder._gdd_data,
-            self.context_builder._element_repository,
-        )
-
     @staticmethod
     def _remap_string_list(values: List[str], resolved_refs: Dict[str, str]) -> List[str]:
         """Remplace les libellés résolus et déduplique en conservant l'ordre."""
@@ -350,7 +342,7 @@ class PresetService:
         warnings: List[str] = []
         resolved_refs: Dict[str, str] = {}
 
-        resolver = self._gdd_name_resolver()
+        resolver = self.context_builder.name_resolver()
         valid_character_names = set(self.context_builder.get_characters_names())
         valid_location_names = set(self.context_builder.get_locations_names())
 

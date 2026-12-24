@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from services.context_field_manager import ContextFieldManager
     from services.element_linker import ElementLinker
     from services.gdd_data_accessor import GDDDataAccessor
+    from services.gdd_name_resolver import GddNameResolver
     from services.previous_dialogue_manager import PreviousDialogueManager
 
 try:
@@ -426,6 +427,21 @@ class ContextBuilder:
             Numéro de révision courant des données GDD en mémoire.
         """
         return self._gdd_revision
+
+    def name_resolver(self) -> 'GddNameResolver':
+        """Resolver de noms sur le GDD en mémoire, chargé seulement s'il ne l'est pas encore.
+
+        Ne relit jamais un GDD déjà chargé : après une synchro, c'est
+        ``reload_context_builder_if_loaded`` qui rafraîchit les données.
+
+        Returns:
+            Resolver lié aux données courantes.
+        """
+        from services.gdd_name_resolver import GddNameResolver
+
+        if self._gdd_data is None:
+            self.load_gdd_files()
+        return GddNameResolver(self._gdd_data, self._element_repository)
 
     # Propriétés pour compatibilité rétroactive (délèguent à GDDDataAccessor)
     @property
