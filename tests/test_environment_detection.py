@@ -40,8 +40,6 @@ def test_no_other_module_reads_the_variable() -> None:
     ``SecurityConfig`` la charge par Pydantic pour ses propres validations.
     """
     pattern = re.compile(r"""(getenv|environ\.get)\(\s*["']ENVIRONMENT["']|environ\[["']ENVIRONMENT["']\]""")
-    # Affichage seul, dans l'avertissement du seed administrateur ; à retirer quand il lira ``current_environment``.
-    allowed = {"api/services/auth_service.py"}
     readers = {
         path.relative_to(REPO_ROOT).as_posix()
         for folder in ("api", "services", "core", "models")
@@ -49,4 +47,4 @@ def test_no_other_module_reads_the_variable() -> None:
         if pattern.search(path.read_text(encoding="utf-8"))
     }
 
-    assert readers <= allowed
+    assert readers == set()

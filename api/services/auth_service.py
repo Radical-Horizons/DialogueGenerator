@@ -1,6 +1,5 @@
 """Service d'authentification pour l'API."""
 import logging
-import os
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Optional
@@ -11,6 +10,7 @@ from jose import JWTError, jwt
 
 from api.config.security_config import get_security_config
 from api.utils.password_policy import PasswordPolicyError, validate_password
+from constants import current_environment
 from services.repositories.sqlite.user_repository import (
     DuplicateUsernameError,
     IUserRepository,
@@ -287,7 +287,7 @@ class AuthService:
             logger.warning(
                 "ADMIN_PASSWORD non défini — compte admin non seedé. "
                 "Définir ADMIN_PASSWORD avant redémarrage (environnement=%s).",
-                os.getenv("ENVIRONMENT", "development"),
+                current_environment(),
             )
             return
 

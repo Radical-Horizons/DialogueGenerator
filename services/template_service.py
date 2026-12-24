@@ -16,6 +16,7 @@ from api.schemas.template import (
     TemplateHistoryEntry,
     TemplateVersionSummary,
 )
+from services.atomic_io import write_text_atomic
 from services.preset_service import PresetService
 
 logger = logging.getLogger(__name__)
@@ -476,20 +477,11 @@ class TemplateService:
         )
         if not payload.get("ownerId"):
             payload.pop("ownerId", None)
-        tmp_file = self.templates_dir / f".{template.id}.json.tmp"
         try:
-            with open(tmp_file, "w", encoding="utf-8") as handle:
-                json.dump(payload, handle, indent=2, ensure_ascii=False)
-            tmp_file.replace(template_file)
+            write_text_atomic(template_file, json.dumps(payload, indent=2, ensure_ascii=False))
         except PermissionError as exc:
             logger.error("Permission denied writing template %s: %s", template.id, exc)
             raise
         except OSError as exc:
             logger.error("Disk error writing template %s: %s", template.id, exc)
             raise
-        finally:
-            if tmp_file.exists():
-                try:
-                    tmp_file.unlink()
-                except OSError:
-                    logger.warning("Impossible de supprimer le fichier temp %s", tmp_file)

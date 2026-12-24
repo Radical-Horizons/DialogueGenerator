@@ -83,7 +83,7 @@ class SecurityConfig(BaseSettings):
         Returns:
             True si ENVIRONMENT=production, False sinon.
         """
-        return self.environment.lower() == "production"
+        return self.environment.strip().lower() == "production"
     
     @property
     def is_development(self) -> bool:

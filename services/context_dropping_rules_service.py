@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from api.schemas.validation_rules import ContextDroppingRulesSchema
+from services.atomic_io import write_text_atomic
 from services.context_dropping_constants import DEFAULT_RULES_PROFILE
 
 logger = logging.getLogger(__name__)
@@ -96,8 +97,4 @@ class ContextDroppingRulesService:
 
     def _write_file(self, payload: Dict[str, Any]) -> None:
         """I/O atomique : écriture UTF-8 dans le fichier de stockage."""
-        self._storage_file.parent.mkdir(parents=True, exist_ok=True)
-        self._storage_file.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        write_text_atomic(self._storage_file, json.dumps(payload, ensure_ascii=False, indent=2))
