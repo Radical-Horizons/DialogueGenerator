@@ -161,7 +161,7 @@ Pour vérifier que les données sont correctement chargées :
 
 ### GDD
 - Code de chargement : `services/gdd_loader.py`
-- Sync Notion → `data/GDD_categories/` : `services/gdd_notion_sync_service.py`, `api/routers/gdd_notion_sync.py`, guide [`docs/guides/GDD_NOTION_SYNC.md`](../guides/GDD_NOTION_SYNC.md)
+- Sync Notion → `data/GDD_categories/` : `services/gdd_notion_sync_service.py` et modules `services/gdd_notion_*.py`, `api/routers/gdd_notion_sync.py`, guide [`docs/guides/GDD_NOTION_SYNC.md`](../guides/GDD_NOTION_SYNC.md)
 - Configuration des chemins : `services/gdd_paths.py`, `services/configuration_service.py`
 - Documentation des chemins : `.cursor/rules/gdd_paths.mdc`
 

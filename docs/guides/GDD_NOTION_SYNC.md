@@ -36,7 +36,7 @@ Deux mécanismes distincts contrôlent quelles sources sont synchronisées :
 | **`included_categories` persisté** | `settings.json` | Défaut pour chaque run (`included_filter=persisted`, défaut API). Mis à jour via `PUT /config` ou bouton **Sauver** de l’UI. |
 | **Filtre éphémère UI** | Query `included_filter=ui` + `included_category` répété | Cases cochées **sans** sauvegarde : le prochain run utilise uniquement cette sélection. L’UI envoie ce mode à chaque sync depuis v1.8.4. |
 
-**Sync incrémentale et complète** appliquent le même filtre de périmètre (`_collect_eligible_sources` dans `GddNotionSyncService`). Avant juillet 2026, la sync incrémentale ignorait parfois le périmètre coché — corrigé ; les deux modes sont alignés.
+**Sync incrémentale et complète** appliquent le même filtre de périmètre (`collect_eligible_sources` dans `services/gdd_notion_sync_scope.py`). Avant juillet 2026, la sync incrémentale ignorait parfois le périmètre coché — corrigé ; les deux modes sont alignés.
 
 **Piège UI** : ne pas lancer de sync tant que `GET /config` n’a pas répondu. Si l’UI envoyait `included_filter=ui` avec une liste vide pendant le chargement, le service interpréterait « aucun filtre » et parcourrait **toutes** les sources (bases + fiches page). `GddNotionSyncSection` renvoie `undefined` pour le filtre éphémère tant que `config` est `null` et désactive les boutons de sync.
 
@@ -55,19 +55,21 @@ Certaines bases Notion n’ont que des **colonnes** (flags, inventaires, skills,
 - **Pas de `get_page` par ligne** : les colonnes sont lues directement depuis le résultat de **`query_database`** (une requête paginée par base).
 - Sync **complète** compacte monolithe : réécriture du fichier sans relire l’ancien JSON (~1 Mo).
 
-Les autres bases peuvent éviter `get_page_content` après **sonde** sur les 3 premières lignes (ordre du `query_database`) ; titre et colonnes restent synchronisés via `get_page` si la sonde ne suffit pas.
+Pour les autres bases, une **sonde** lit d'avance le corps des 3 premières lignes (ordre du `query_database`) et signale au journal qu'elles sont vides ; `get_page` et `get_page_content` sont lus pour chaque ligne à mettre à jour. Une ligne illisible met seulement fin à la sonde : comme toute autre ligne, elle donne un avertissement et le run continue.
 
 ## Sync incrémentale vs complète
 
 - **POST `/api/v1/gdd-notion-sync/sync`** (sans `full=true`) : sync incrémentale guidée par le manifeste. Respecte `included_categories` (persisté ou filtre UI). Une base dont les fiches ont changé sur le disque hors synchro (déploiement, changement de branche) est relue en entier, quelles que soient les dates du manifeste.
 - **`full=true`** : sync complète — archive l’état courant, écriture sous `.staging/<run>/`, promotion vers les cibles des sources si pas d’erreur bloquante. Le query param `mirror_rebuild` est **déprécié** (sans effet).
 
+**Contexte non rechargé** : après l'écriture, l'application recharge une fois le GDD en mémoire. Si ce rechargement échoue, les fichiers sont quand même en place : la synchro reste réussie et son message porte l'avertissement « Contexte GDD non rechargé » ; relancer une synchro, même sans fiche à mettre à jour, le retente.
+
 **Reprise / abandon** :
 
 - `resume=true` (avec `full=true`) : reprend une sync complète interrompue (checkpoint + staging valides, empreinte des sources inchangée).
 - `fresh=true` (avec `full=true`) : abandon checkpoint + staging référencé, nouveau run complet.
 - `DELETE /full-sync-checkpoint` : abandon sans lancer de sync (efface aussi `.staging/`).
-- **Pause / annulation** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel`.
+- **Pause / annulation** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel`. L'annulation prend effet dès la fin de la lecture en cours, et aussitôt pendant une pause : aucune fiche de plus n'est lue, et la base en cours n'est pas écrite. Seule la promotion du miroir, une fois commencée, va au bout. Annuler une sync complète supprime son checkpoint ; annuler une sync incrémentale laisse intacte une sync complète en attente (à reprendre ou à appliquer) ; les bases qu'elle avait déjà terminées restent écrites, et l'application les recharge.
 
 État du checkpoint : **GET** `/full-sync-checkpoint`. Progression live : **GET** `/sync-progress`.
 
@@ -93,7 +95,9 @@ Implémentation : `services/gdd_notebooklm_export.py`, `GddNotionSyncService.bui
 | Zone | Fichiers |
 |------|-----------|
 | Routes HTTP | `api/routers/gdd_notion_sync.py` |
-| Service | `services/gdd_notion_sync_service.py` |
+| Service (enchaîne les phases d'un run) | `services/gdd_notion_sync_service.py` |
+| Phases d'un run | `services/gdd_notion_sync_scope.py` (périmètre), `…_run_state.py` (archive, staging, checkpoint), `…_source.py` (une source), `…_promotion.py` (staging vers le live) |
+| Lecture Notion, fiche seule | `services/gdd_notion_sync_reader.py`, `services/gdd_notion_entity_sync.py` |
 | Client frontend | `frontend/src/api/gddNotionSync.ts` |
 | Injection DI | `api/container.py` (`get_gdd_notion_sync_service`) |
 | Constantes chemins | `constants.py` (`FilePaths.GDD_NOTION_SYNC_*`) |
