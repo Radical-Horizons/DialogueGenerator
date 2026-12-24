@@ -63,6 +63,7 @@ export const SCENE_VERSION_ORIGIN_LABELS: Record<SceneVersionOrigin, string> = {
   lot: 'Avant un lot',
   rename: 'Avant un renommage',
   restore: 'Avant une restauration',
+  backup: 'Depuis une sauvegarde',
 }
 
 export const CHANGE_PART_LABELS: Record<ReplyChangePart, string> = {

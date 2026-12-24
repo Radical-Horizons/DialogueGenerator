@@ -113,7 +113,7 @@ class SceneVersionItem(SceneVersionStamp):
     """Une version de la liste ; ``at`` et ``by`` sont ceux de l'état gardé."""
 
     id: str = Field(..., description="Identifiant horodaté de la version")
-    origin: Literal["writing", "deletion", "lot", "rename", "restore"] = Field(
+    origin: Literal["writing", "deletion", "lot", "rename", "restore", "backup"] = Field(
         ..., description="Ce qui a remplacé cet état"
     )
     name: Optional[str] = Field(default=None, description="Nom donné par un auteur")

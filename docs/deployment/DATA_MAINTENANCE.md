@@ -83,7 +83,7 @@ Chaque dialogue peut avoir une **fiche de scène** (PNJ, PJ, lieu, brief, fiches
 
 - Elle s'écrit, se restaure et se supprime avec le document (`services/document_persistence_service.py`) ; l'API la rend sous la clé `scene` du document.
 - Elle **ne se copie pas** vers le projet Unity : aucun export ne la contient.
-- Elle est ignorée par git, comme les dialogues : l'**inclure dans les sauvegardes** du serveur avec `Assets/Dialogue/` et `Assets/Layouts/`.
+- Elle est ignorée par git, comme les dialogues : la **sauvegarde de la nuit** la prend, avec `Assets/Dialogue/` et `Assets/Layouts/` (`docs/deployment/SAUVEGARDES.md`).
 - Renommer ou copier un dialogue à la main sur le disque impose de faire de même avec sa fiche.
 
 ### Versions des scènes (`Assets/Versions/`)
@@ -91,9 +91,9 @@ Chaque dialogue peut avoir une **fiche de scène** (PNJ, PJ, lieu, brief, fiches
 Le serveur garde l'état **d'avant** certains enregistrements (`services/scene_version_service.py`) : une version toutes les 10 minutes d'écriture au plus, et une avant chaque suppression de réplique, lot, renommage de mécanique ou restauration.
 
 - Un dossier par scène, `Assets/Versions/{id}.versions/` : `index.json` (la liste) et un `{versionId}.json` par version (document, fiche de scène, positions).
-- 50 versions sans nom par scène ; une version nommée reste tant que la scène existe. Le dossier part avec la scène : ce n'est **pas** une sauvegarde de la bibliothèque.
+- 50 versions sans nom par scène ; une version nommée reste tant que la scène existe. Le dossier part avec la scène : ce n'est **pas** une sauvegarde de la bibliothèque (voir `docs/deployment/SAUVEGARDES.md`). Récupérer depuis une archive une scène encore présente y ajoute une version « Sauvegarde du … », sans effet sur la règle des 10 minutes.
 - Un `index.json` abîmé ou absent se reconstruit depuis les fichiers lisibles. Une version abîmée s'affiche « VERSION ILLISIBLE » et ne se restaure pas ; la supprimer à la main est sans effet sur la scène.
-- Aucun export ne lit ce dossier, et il est ignoré par git : l'**inclure dans les sauvegardes** du serveur, avec `Assets/Journal/`.
+- Aucun export ne lit ce dossier, et il est ignoré par git : la **sauvegarde de la nuit** le prend, avec `Assets/Journal/`.
 
 ### Schéma JSON Unity
 

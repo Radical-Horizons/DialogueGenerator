@@ -6,10 +6,14 @@ révision ni aller-retour de plus. Seule définition des règles : quand garder,
 
 Rangement : ``Versions/<id>.versions/index.json`` et ``<versionId>.json``, à côté de ``Dialogue``.
 Aucun export ne lit ce dossier.
+
+Une version d'origine ``backup`` (story 10.3) vient d'une archive, pas d'un enregistrement : les
+règles « quand garder » ne la voient pas.
 """
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -19,14 +23,14 @@ import os
 from pathlib import Path
 import re
 import shutil
-from typing import Any, Callable, Iterable, Literal
+from typing import Any, Callable, Iterable, Iterator, Literal, Mapping
 from uuid import uuid4
 
 from services.unity_dialogue_search_fields import count_replies
 
 logger = logging.getLogger(__name__)
 
-VersionOrigin = Literal["writing", "deletion", "lot", "rename", "restore"]
+VersionOrigin = Literal["writing", "deletion", "lot", "rename", "restore", "backup"]
 RequestedOrigin = Literal["lot", "rename", "restore"]
 
 VERSIONS_DIRECTORY = "Versions"
@@ -38,7 +42,7 @@ VERSION_NAME_MAX_LENGTH = 120
 _INDEX_FILENAME = "index.json"
 _VERSION_ID = re.compile(r"\d{8}T\d{12}")
 _STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
-_ORIGINS = frozenset({"writing", "deletion", "lot", "rename", "restore"})
+_ORIGINS = frozenset({"writing", "deletion", "lot", "rename", "restore", "backup"})
 _CHOICE_LINKS = (
     "targetNode",
     "testCriticalFailureNode",
@@ -103,6 +107,16 @@ def scene_versions_dir(base_dir: Path, document_id: str) -> Path:
         ``<base_dir>/../Versions/{document_id}.versions``.
     """
     return base_dir.parent / VERSIONS_DIRECTORY / f"{document_id}{VERSIONS_SUFFIX}"
+
+
+def is_version_filename(name: str) -> bool:
+    """Vrai pour un fichier qu'écrit ce service : l'index ou une version."""
+    return name == _INDEX_FILENAME or is_version_content_filename(name)
+
+
+def is_version_content_filename(name: str) -> bool:
+    """Vrai pour le fichier d'une version (``<versionId>.json``)."""
+    return name.endswith(".json") and _VERSION_ID.fullmatch(name.removesuffix(".json")) is not None
 
 
 def _utc_now() -> datetime:
@@ -309,8 +323,18 @@ class SceneVersionService:
             self._keep(directory, versions, before, stamp, "restore" if restored else "writing")
 
     def list_versions(self, base_dir: Path, document_id: str) -> list[SceneVersion]:
-        """Versions de la plus récente à la plus ancienne."""
-        return list(reversed(self._read_index(scene_versions_dir(base_dir, document_id))))
+        """Versions de la plus récente à la plus ancienne.
+
+        Une version venue d'une archive se range à la date de l'état qu'elle porte, pas à celle de
+        son ajout.
+        """
+        versions = self._read_index(scene_versions_dir(base_dir, document_id))
+        listed = [version for version in reversed(versions) if version.origin != "backup"]
+        for backup in (version for version in versions if version.origin == "backup"):
+            at = _parse(backup.at)
+            place = next((i for i, v in enumerate(listed) if _parse(v.at) <= at), len(listed))
+            listed.insert(place, backup)
+        return listed
 
     def read_version(
         self, base_dir: Path, document_id: str, version_id: str
@@ -354,11 +378,72 @@ class SceneVersionService:
     def delete_versions(self, base_dir: Path, document_id: str) -> None:
         """Supprime toutes les versions d'une scène ; sans effet s'il n'y en a pas."""
         directory = scene_versions_dir(base_dir, document_id)
+        self._forget(directory)
+        if directory.exists():
+            shutil.rmtree(directory)
+
+    def add_backup(
+        self, base_dir: Path, document_id: str, state: SceneState, stamp: SceneStamp, name: str
+    ) -> SceneVersion:
+        """Ajoute l'état tiré d'une archive, nommé ; le même état sous le même nom n'est pas doublé."""
+        directory = scene_versions_dir(base_dir, document_id)
+        versions = self._read_index(directory)
+        fingerprint = _fingerprint(state)
+        for version in versions:
+            if (version.origin, version.name, version.fingerprint) == ("backup", name, fingerprint):
+                return version
+        now = self._clock()
+        version = self._new_version(versions, state, stamp, "backup", name, fingerprint, now)
+        path = directory / f"{version.id}.json"
+        existed = directory.exists()
+        directory.mkdir(parents=True, exist_ok=True)
+        try:
+            self._write_version(path, version, state)
+            self._write_index(directory, [*versions, version])
+        except BaseException:
+            path.unlink(missing_ok=True)
+            if not existed:
+                shutil.rmtree(directory, ignore_errors=True)
+            raise
+        return version
+
+    @contextmanager
+    def installing(
+        self, base_dir: Path, document_id: str, files: Mapping[str, bytes]
+    ) -> Iterator[None]:
+        """Pose les versions d'une scène recréée ; un échec dans le bloc rend le dossier d'avant.
+
+        Args:
+            base_dir: Dossier des documents.
+            document_id: Scène recréée.
+            files: Octets par nom de fichier (``is_version_filename``) ; vide : aucune version.
+        """
+        directory = scene_versions_dir(base_dir, document_id)
+        self._forget(directory)
+        # Un dossier resté là appartient à une scène disparue : mis de côté le temps de réussir.
+        aside: Path | None = None
+        if directory.exists():
+            aside = directory.with_name(f".{directory.name}.{uuid4().hex}.old")
+            os.replace(directory, aside)
+        try:
+            for name, content in files.items():
+                directory.mkdir(parents=True, exist_ok=True)
+                (directory / name).write_bytes(content)
+            yield
+        except BaseException:
+            shutil.rmtree(directory, ignore_errors=True)
+            if aside is not None:
+                os.replace(aside, directory)
+            raise
+        finally:
+            self._forget(directory)
+        if aside is not None:
+            shutil.rmtree(aside, ignore_errors=True)
+
+    def _forget(self, directory: Path) -> None:
         self._indexes.pop(directory, None)
         self._stamps.pop(directory, None)
         self._restored_documents.discard(directory)
-        if directory.exists():
-            shutil.rmtree(directory)
 
     @staticmethod
     def _find(versions: Iterable[SceneVersion], version_id: str) -> SceneVersion:
@@ -367,8 +452,14 @@ class SceneVersionService:
                 return version
         raise SceneVersionNotFoundError(version_id)
 
+    @staticmethod
+    def _last_kept(versions: list[SceneVersion]) -> SceneVersion | None:
+        """Dernière version gardée par un enregistrement ; celles d'une archive ne comptent pas."""
+        return next((version for version in reversed(versions) if version.origin != "backup"), None)
+
     def _is_due(self, versions: list[SceneVersion]) -> bool:
-        return not versions or self._clock() - _parse(versions[-1].kept_at) > VERSION_COALESCE
+        last = self._last_kept(versions)
+        return last is None or self._clock() - _parse(last.kept_at) > VERSION_COALESCE
 
     def _loses_reply(
         self,
@@ -386,7 +477,8 @@ class SceneVersionService:
         ]
         if not removed:
             return False
-        payload = self._read_payload(directory / f"{versions[-1].id}.json") if versions else None
+        last = self._last_kept(versions)
+        payload = self._read_payload(directory / f"{last.id}.json") if last else None
         if payload is None:
             return True
         return not all(_contains_reply(payload[0].document, node) for node in removed)
@@ -401,25 +493,39 @@ class SceneVersionService:
     ) -> None:
         now = self._clock()
         fingerprint = _fingerprint(state)
-        if versions and versions[-1].fingerprint == fingerprint:
-            self._write_index(directory, [*versions[:-1], replace(versions[-1], kept_at=_iso(now))])
+        last = self._last_kept(versions)
+        if last is not None and last.fingerprint == fingerprint:
+            again = replace(last, kept_at=_iso(now))
+            self._write_index(directory, [again if v.id == last.id else v for v in versions])
             return
-        version = SceneVersion(
-            id=self._next_id(versions, now),
-            at=stamp.at,
-            by=self.username_of(stamp.by),
-            origin=origin,
-            name=None,
-            reply_count=count_replies(_nodes(state.document)),
-            kept_at=_iso(now),
-            fingerprint=fingerprint,
-        )
+        version = self._new_version(versions, state, stamp, origin, None, fingerprint, now)
         directory.mkdir(parents=True, exist_ok=True)
         self._write_version(directory / f"{version.id}.json", version, state)
         kept, dropped = self._prune([*versions, version])
         self._write_index(directory, kept)
         for old in dropped:
             (directory / f"{old.id}.json").unlink(missing_ok=True)
+
+    def _new_version(
+        self,
+        versions: list[SceneVersion],
+        state: SceneState,
+        stamp: SceneStamp,
+        origin: VersionOrigin,
+        name: str | None,
+        fingerprint: str,
+        now: datetime,
+    ) -> SceneVersion:
+        return SceneVersion(
+            id=self._next_id(versions, now),
+            at=stamp.at,
+            by=self.username_of(stamp.by),
+            origin=origin,
+            name=name,
+            reply_count=count_replies(_nodes(state.document)),
+            kept_at=_iso(now),
+            fingerprint=fingerprint,
+        )
 
     @staticmethod
     def _prune(versions: list[SceneVersion]) -> tuple[list[SceneVersion], list[SceneVersion]]:

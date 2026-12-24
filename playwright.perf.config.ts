@@ -11,6 +11,8 @@
  * Comparaison avant / après : construire la référence à part (`vite build --outDir <dossier>`
  * dans un arbre au commit de référence) puis ajouter `PERF_BEFORE_DIST=<dossier absolu>`.
  */
+import os from 'node:os'
+import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 const useDevServer = process.env.PERF_TARGET === 'dev'
@@ -71,6 +73,10 @@ export default defineConfig({
         AUTH_RATE_LIMIT_ENABLED: 'false',
         ADMIN_PASSWORD: 'admin123',
         JWT_SECRET_KEY: 'playwright-perf-jwt-secret',
+        // Archives de scènes : jamais dans le dossier de l'auteur, jamais envoyées.
+        SCENE_BACKUP_DIR: path.join(os.tmpdir(), 'dialogue-generator-e2e-backups-4243'),
+        SCENE_BACKUP_GIT_URL: '',
+        SCENE_BACKUP_GIT_SSH_KEY: '',
       },
     },
     {

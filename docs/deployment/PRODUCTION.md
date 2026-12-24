@@ -559,7 +559,8 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - ✅ Mettre à jour régulièrement le système (`sudo apt update && sudo apt upgrade`)
 - ✅ Surveiller les logs pour détecter les intrusions
 - ✅ Ne jamais commiter le fichier `.env`
-- ✅ Configurer un backup automatique des données GDD et Vision.json
+- ✅ Sauvegardes des scènes : automatiques chaque nuit, hors du dossier de l'application ; régler la copie dans un dépôt privé (`docs/deployment/SAUVEGARDES.md`)
+- ✅ GDD et Vision.json : Notion en est la source, une synchronisation les refait
 
 ## 📚 Documentation Complémentaire
 
@@ -567,6 +568,7 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - **Script de déploiement** : `scripts/deploy-production.sh`
 - **Configuration Nginx** : `docs/deployment/nginx.conf.example`
 - **Configuration Gunicorn** : `docs/deployment/gunicorn.conf.example` ; fichier **versionné** à la racine `gunicorn.conf.py` qui fait foi (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
+- **Sauvegardes des scènes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, perte du serveur)
 - **Maintenance des données GDD** : `docs/deployment/DATA_MAINTENANCE.md`
 
 ## 📝 Notes Importantes
