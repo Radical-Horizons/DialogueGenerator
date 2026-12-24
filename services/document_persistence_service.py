@@ -20,6 +20,17 @@ from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
 
+from services.scene_version_service import (
+    RequestedOrigin,
+    SceneStamp,
+    SceneState,
+    SceneVersion,
+    SceneVersionService,
+    normalize_timestamp,
+    parse_document,
+    parse_object,
+)
+
 if TYPE_CHECKING:
     from services.audit_log_service import AuditLogService
     from services.dialogue_index_service import DialogueIndexService
@@ -30,6 +41,7 @@ logger = logging.getLogger(__name__)
 # le fichier du dialogue est celui qui part dans le jeu.
 SCENE_KEY = "scene"
 SCENE_DIRECTORY = "Scenes"
+LAYOUT_DIRECTORY = "Layouts"
 
 
 def scene_sheet_path(base_dir: Path, document_id: str) -> Path:
@@ -163,12 +175,17 @@ class DocumentPersistenceService:
         shares_repository: DialogueSharesRepository | None = None,
         audit_log_service: "AuditLogService | None" = None,
         dialogue_index_service: "DialogueIndexService | None" = None,
+        scene_versions: SceneVersionService | None = None,
     ) -> None:
-        """Initialise le service avec l'index et les partages injectés."""
+        """Initialise le service avec l'index et les partages injectés.
+
+        Sans ``scene_versions``, aucune version de scène n'est gardée.
+        """
         self._repository = repository
         self._shares_repository = shares_repository
         self._audit_log_service = audit_log_service
         self._dialogue_index_service = dialogue_index_service
+        self._scene_versions = scene_versions
         self._lock = threading.RLock()
 
     @staticmethod
@@ -518,8 +535,13 @@ class DocumentPersistenceService:
         sequence: int | None = None,
         create_only: bool = False,
         must_exist: bool = False,
+        version_origin: RequestedOrigin | None = None,
     ) -> int:
         """Écrit document, révision et séquence puis indexe après succès fichier.
+
+        L'état remplacé est gardé comme version de la scène si une règle le demande
+        (``SceneVersionService``) ; ``version_origin`` dit ce qui le remplace quand le contenu
+        seul ne le montre pas.
 
         ``must_exist`` : le client édite un document qu'il a lu sur le serveur ; s'il a
         disparu (supprimé), lever ``DialogueNotFoundError`` plutôt que le recréer.
@@ -594,6 +616,7 @@ class DocumentPersistenceService:
             if not create_only:
                 snapshot_paths.insert(0, document_path)
             snapshot = self._snapshot(snapshot_paths)
+            recorded = self._recorded_stamp(entry, document_path) if existed else None
             actor_id = self._referenced_actor_id(current_user)
             created_document = False
             try:
@@ -647,6 +670,17 @@ class DocumentPersistenceService:
                     document_id,
                 )
                 raise
+            self._keep_replaced_document(
+                base_dir,
+                document_id,
+                snapshot,
+                document,
+                scene,
+                has_scene,
+                existed,
+                recorded,
+                version_origin,
+            )
             if self._dialogue_index_service is not None:
                 try:
                     self._dialogue_index_service.index_document(document_id, document)
@@ -667,6 +701,163 @@ class DocumentPersistenceService:
                     },
                 )
             return new_revision
+
+    def _recorded_stamp(
+        self, entry: DialogueIndexEntry | None, document_path: Path
+    ) -> SceneStamp | None:
+        """Date et auteur de l'état présent, lus avant de le remplacer."""
+        try:
+            if entry is not None:
+                return SceneStamp(normalize_timestamp(entry.updated_at), entry.last_modified_by)
+            modified = datetime.fromtimestamp(document_path.stat().st_mtime, tz=timezone.utc)
+            return SceneStamp(normalize_timestamp(modified.isoformat()), None)
+        except (OSError, ValueError):
+            logger.warning("Date de modification illisible : %s", document_path, exc_info=True)
+            return None
+
+    def _keep_replaced_document(
+        self,
+        base_dir: Path,
+        document_id: str,
+        snapshot: Mapping[Path, bytes | None],
+        document: dict[str, object],
+        scene: dict[str, object] | None,
+        has_scene: bool,
+        existed: bool,
+        recorded: SceneStamp | None,
+        origin: RequestedOrigin | None,
+    ) -> None:
+        """Confie l'état remplacé aux versions ; un échec n'atteint jamais l'enregistrement."""
+        if self._scene_versions is None:
+            return
+        try:
+            if not existed:
+                # Document neuf : un dossier resté là appartient à une scène disparue.
+                self._scene_versions.delete_versions(base_dir, document_id)
+                return
+            before = parse_document(snapshot.get(base_dir / f"{document_id}.json"))
+            if recorded is None or before is None:
+                return
+            before_scene = parse_object(snapshot.get(scene_sheet_path(base_dir, document_id)))
+            layout_path = self._layout_path(base_dir, document_id)
+            layout = parse_object(layout_path.read_bytes() if layout_path.exists() else None)
+            self._scene_versions.after_document_write(
+                base_dir,
+                document_id,
+                SceneState(without_scene(before), before_scene, layout),
+                document,
+                scene if has_scene else before_scene,
+                recorded,
+                origin,
+            )
+        except Exception:
+            logger.exception("Version de scène non gardée pour %s", document_id)
+
+    def _keep_replaced_layout(
+        self,
+        base_dir: Path,
+        document_id: str,
+        previous: bytes | None,
+        layout: dict[str, object],
+        recorded: SceneStamp | None,
+    ) -> None:
+        """Pendant de ``_keep_replaced_document`` pour les positions."""
+        if self._scene_versions is None or recorded is None:
+            return
+        try:
+            document = parse_document((base_dir / f"{document_id}.json").read_bytes())
+            if document is None:
+                return
+            before = SceneState(
+                without_scene(document),
+                self._read_scene(scene_sheet_path(base_dir, document_id)),
+                parse_object(previous),
+            )
+            self._scene_versions.after_layout_write(
+                base_dir, document_id, before, layout, recorded
+            )
+        except Exception:
+            logger.exception("Version de scène non gardée pour %s", document_id)
+
+    def _drop_versions(self, base_dir: Path, document_id: str) -> None:
+        if self._scene_versions is None:
+            return
+        try:
+            self._scene_versions.delete_versions(base_dir, document_id)
+        except OSError:
+            logger.exception("Versions de scène non supprimées pour %s", document_id)
+
+    @staticmethod
+    def _layout_path(base_dir: Path, document_id: str) -> Path:
+        return base_dir.parent / LAYOUT_DIRECTORY / f"{document_id}.layout.json"
+
+    def _require_versions(
+        self, base_dir: Path, document_id: str
+    ) -> tuple[SceneVersionService, Path]:
+        """Service des versions d'un document présent sur le disque."""
+        document_path = base_dir / f"{document_id}.json"
+        if self._scene_versions is None or not document_path.exists():
+            raise DialogueNotFoundError(document_id)
+        return self._scene_versions, document_path
+
+    def list_scene_versions(
+        self,
+        base_dir: Path,
+        document_id: str,
+        current_user: Mapping[str, object],
+    ) -> tuple[SceneStamp | None, list[SceneVersion]]:
+        """Dernière modification de la scène (auteur en clair) et ses versions, récentes d'abord."""
+        with self._lock:
+            versions, document_path = self._require_versions(base_dir, document_id)
+            self.require_access(document_id, current_user, document_path)
+            recorded = self._recorded_stamp(
+                self._repository.find_by_document_id(document_id), document_path
+            )
+            current = None
+            if recorded is not None:
+                stamp = versions.current_stamp(base_dir, document_id, recorded)
+                current = SceneStamp(stamp.at, versions.username_of(stamp.by))
+            return current, versions.list_versions(base_dir, document_id)
+
+    def read_scene_version(
+        self,
+        base_dir: Path,
+        document_id: str,
+        version_id: str,
+        current_user: Mapping[str, object],
+    ) -> tuple[SceneVersion, SceneState]:
+        """Lit une version entière après contrôle de lecture.
+
+        Raises:
+            SceneVersionNotFoundError: Version inconnue de cette scène.
+            SceneVersionUnreadableError: Fichier absent ou abîmé.
+        """
+        with self._lock:
+            versions, document_path = self._require_versions(base_dir, document_id)
+            self.require_access(document_id, current_user, document_path)
+            return versions.read_version(base_dir, document_id, version_id)
+
+    def name_scene_version(
+        self,
+        base_dir: Path,
+        document_id: str,
+        version_id: str,
+        name: str | None,
+        current_user: Mapping[str, object],
+    ) -> SceneVersion:
+        """Nomme une version (ou retire son nom) après contrôle d'écriture.
+
+        Raises:
+            SceneVersionNotFoundError: Version inconnue de cette scène.
+        """
+        with self._lock:
+            if self._is_guest(current_user):
+                raise DialogueAccessDeniedError(
+                    f"Écriture refusée pour le dialogue {document_id}"
+                )
+            versions, document_path = self._require_versions(base_dir, document_id)
+            self.require_edit(document_id, current_user, document_path)
+            return versions.name_version(base_dir, document_id, version_id, name)
 
     def read_layout(
         self,
@@ -734,6 +925,10 @@ class DocumentPersistenceService:
                     raise DialogueRevisionConflictError(payload={}, revision=1)
                 new_revision = 1
 
+            document_path = document_base_dir / f"{document_id}.json"
+            recorded = self._recorded_stamp(
+                self._repository.find_by_document_id(document_id), document_path
+            )
             snapshot = self._snapshot([layout_path, meta_path])
             try:
                 self._replace_file(layout_path, self._document_bytes(layout))
@@ -749,6 +944,9 @@ class DocumentPersistenceService:
                     document_id,
                 )
                 raise
+            self._keep_replaced_layout(
+                document_base_dir, document_id, snapshot[layout_path], layout, recorded
+            )
             return new_revision
 
     def read_edit_journal(
@@ -842,7 +1040,10 @@ class DocumentPersistenceService:
         current_user: Mapping[str, object],
         journal_base_dir: Path | None = None,
     ) -> None:
-        """Supprime document, révisions, layout, journal, séquence, fiche et index en compensation."""
+        """Supprime document, révisions, layout, journal, séquence, fiche et index en compensation.
+
+        Les versions de la scène partent en dernier : elles ne reviendraient pas d'un échec.
+        """
         with self._lock:
             document_path = document_base_dir / f"{document_id}.json"
             self.require_delete(document_id, current_user, document_path)
@@ -875,6 +1076,7 @@ class DocumentPersistenceService:
                     document_id,
                 )
                 raise
+            self._drop_versions(document_base_dir, document_id)
             if self._dialogue_index_service is not None:
                 try:
                     self._dialogue_index_service.remove_document(document_id)

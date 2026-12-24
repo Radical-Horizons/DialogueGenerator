@@ -50,6 +50,7 @@ from services.repositories.sqlite.template_suggestion_usage_repository import (
     TemplateSuggestionUsageRepository,
 )
 from services.audit_log_service import AuditLogService
+from services.scene_version_service import SceneVersionService
 from services.collection_service import CollectionService
 from services.ai_conversation_service import (
     AIConversationService,
@@ -417,6 +418,10 @@ class ServiceContainer:
                 logger.info("AuditLogService initialisé dans le container.")
             return self._audit_log_service
 
+    def _resolve_username(self, user_id: str) -> str | None:
+        user = self.get_user_repository().find_by_id(user_id)
+        return user["username"] if user is not None else None
+
     def get_document_persistence_service(self) -> DocumentPersistenceService:
         """Retourne l'autorité injectée de persistance et d'accès dialogue."""
         with self._database_lock:
@@ -426,6 +431,9 @@ class ServiceContainer:
                     self.get_dialogue_shares_repository(),
                     audit_log_service=self.get_audit_log_service(),
                     dialogue_index_service=self.get_dialogue_index_service(),
+                    scene_versions=SceneVersionService(
+                        resolve_username=self._resolve_username
+                    ),
                 )
                 logger.info("DocumentPersistenceService initialisé dans le container.")
             return self._document_persistence_service

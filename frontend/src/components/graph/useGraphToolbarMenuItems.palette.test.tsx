@@ -179,6 +179,17 @@ describe('useGraphToolbarMenuItems — palette', () => {
     raf.mockRestore()
   })
 
+  it('« Versions de la scène » (10.5) : menu et palette, sans quitter le Script ni droit d’écriture', () => {
+    const revealCanvas = vi.fn()
+    const onSceneVersions = vi.fn()
+    renderHook(() => useGraphToolbarMenuItems(params({ onSceneVersions, canEditGraph: false, canvasHidden: true, revealCanvas })))
+    const command = published().find((c) => c.id === 'graph.scene-versions')
+    expect(command?.label).toBe('Versions de la scène')
+    command?.run()
+    expect(onSceneVersions).toHaveBeenCalledTimes(1)
+    expect(revealCanvas).not.toHaveBeenCalled()
+  })
+
   it('hors scène rien n’est publié ; au démontage la source est retirée', () => {
     const outside = renderHook(() => useGraphToolbarMenuItems(params({ publishToPalette: false })))
     expect(published()).toEqual([])

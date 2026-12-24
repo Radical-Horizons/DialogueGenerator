@@ -36,12 +36,17 @@ from api.schemas.documents import (
     EDIT_JOURNAL_MAX_BYTES,
     EditJournalGetResponse,
     LayoutGetResponse,
+    PatchSceneVersionRequest,
     PutDocumentRequest,
     PutDocumentResponse,
     PutEditJournalRequest,
     PutEditJournalResponse,
     PutLayoutRequest,
     PutLayoutResponse,
+    SceneVersionItem,
+    SceneVersionListResponse,
+    SceneVersionResponse,
+    SceneVersionStamp,
     ValidateFlagReferencesRequest,
     ValidateFlagReferencesResponse,
 )
@@ -65,6 +70,11 @@ from services.document_persistence_service import (
     SCENE_KEY,
 )
 from services.document_id_validation import validate_document_id
+from services.scene_version_service import (
+    SceneVersion,
+    SceneVersionNotFoundError,
+    SceneVersionUnreadableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -577,6 +587,134 @@ async def put_layout(
         )
 
 
+def _version_item(version: SceneVersion) -> SceneVersionItem:
+    """Ligne de la liste des versions (contrat HTTP)."""
+    return SceneVersionItem(
+        id=version.id,
+        at=version.at,
+        by=version.by,
+        origin=version.origin,
+        name=version.name,
+        replyCount=version.reply_count,
+    )
+
+
+@router.get(
+    "/{document_id}/versions",
+    response_model=SceneVersionListResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def list_scene_versions(
+    document_id: str,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneVersionListResponse:
+    """Liste les versions de la scène, de la plus récente à la plus ancienne (lecteurs compris)."""
+    base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+    try:
+        current, versions = persistence_service.list_scene_versions(base_dir, doc_id, current_user)
+    except DialogueAccessDeniedError:
+        _raise_access_denied(document_id)
+    except DialogueNotFoundError:
+        raise NotFoundException(
+            resource_type="Document", resource_id=document_id, request_id=request_id
+        )
+    return SceneVersionListResponse(
+        current=SceneVersionStamp(at=current.at, by=current.by) if current else None,
+        versions=[_version_item(version) for version in versions],
+    )
+
+
+@router.get(
+    "/{document_id}/versions/{version_id}",
+    response_model=SceneVersionResponse,
+    status_code=status.HTTP_200_OK,
+    responses={422: {"description": "Fichier de version absent ou abîmé (`SCENE_VERSION_UNREADABLE`)."}},
+)
+async def get_scene_version(
+    document_id: str,
+    version_id: str,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneVersionResponse:
+    """Lit une version entière : document, fiche de scène et positions."""
+    base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+    try:
+        version, state = persistence_service.read_scene_version(
+            base_dir, doc_id, version_id, current_user
+        )
+    except DialogueAccessDeniedError:
+        _raise_access_denied(document_id)
+    except DialogueNotFoundError:
+        raise NotFoundException(
+            resource_type="Document", resource_id=document_id, request_id=request_id
+        )
+    except SceneVersionNotFoundError:
+        raise NotFoundException(
+            resource_type="Version", resource_id=version_id, request_id=request_id
+        )
+    except SceneVersionUnreadableError:
+        raise APIException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="SCENE_VERSION_UNREADABLE",
+            message="Le fichier de cette version est abîmé ou absent.",
+            details={"version_id": version_id},
+            request_id=request_id,
+        )
+    return SceneVersionResponse(
+        version=_version_item(version),
+        document=state.document,
+        scene=state.scene,
+        layout=state.layout,
+    )
+
+
+@router.patch(
+    "/{document_id}/versions/{version_id}",
+    response_model=SceneVersionItem,
+    status_code=status.HTTP_200_OK,
+)
+async def name_scene_version(
+    document_id: str,
+    version_id: str,
+    body: PatchSceneVersionRequest,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService,
+        Depends(get_document_persistence_service),
+    ],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> SceneVersionItem:
+    """Nomme une version (écrivain seulement) ; une version nommée n'est jamais élaguée."""
+    base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+    try:
+        version = persistence_service.name_scene_version(
+            base_dir, doc_id, version_id, body.name, current_user
+        )
+    except DialogueAccessDeniedError:
+        _raise_access_denied(document_id)
+    except DialogueNotFoundError:
+        raise NotFoundException(
+            resource_type="Document", resource_id=document_id, request_id=request_id
+        )
+    except SceneVersionNotFoundError:
+        raise NotFoundException(
+            resource_type="Version", resource_id=version_id, request_id=request_id
+        )
+    return _version_item(version)
+
+
 def _resolve_journal_base(
     config_service: ConfigurationService,
     request_id: str,
@@ -887,6 +1025,7 @@ async def put_document(
             current_user,
             create_only=body.createOnly,
             must_exist=body.mustExist,
+            version_origin=body.versionOrigin,
         )
 
         logger.info(f"PUT document {doc_id} revision={new_revision} mode={validation_mode} (request_id: {request_id})")

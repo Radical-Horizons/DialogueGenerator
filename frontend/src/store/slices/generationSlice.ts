@@ -4,7 +4,7 @@
 import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
 import type { GraphState } from '../types/graphState'
-import type { GenerateNodeRequest } from '../../types/graph'
+import type { GenerateNodeRequest, GenerateNodeResponse } from '../../types/graph'
 import type { Choice } from '../../schemas/nodeEditorSchema'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import {
@@ -367,6 +367,15 @@ export async function buildGenerateNodeRequest(
   }
 }
 
+/**
+ * Passage obligé entre la réponse et sa pose (`options.beforeApply`) : l'appelant y retire ce qui
+ * n'a plus de place. `null` : rien à poser.
+ */
+export type BeforeApply = (
+  response: GenerateNodeResponse,
+  origin: DialogueOrigin,
+) => Promise<GenerateNodeResponse | null>
+
 export type GenerationSlice = Pick<
   GraphState,
   'generateFromNode' | 'applyGenerateNodeResponse' | 'acceptNode' | 'rejectNode' | 'regenerateNode'
@@ -391,8 +400,18 @@ export const createGenerationSlice: StateCreator<
         llmModelIdentifier: built.llmModelIdentifier ?? undefined,
       })
 
-      return await get().applyGenerateNodeResponse(parentNodeId, response, {
-        ...options,
+      const { beforeApply, ...applyOptions } = options
+      const placed =
+        typeof beforeApply === 'function'
+          ? await (beforeApply as BeforeApply)(response, origin)
+          : response
+      if (placed === null) {
+        releaseGenerating(origin, get, set)
+        return { nodeId: null, generatedCount: 0 }
+      }
+
+      return await get().applyGenerateNodeResponse(parentNodeId, placed, {
+        ...applyOptions,
         context_selections: built.contextSelections,
         instructions,
         generate_all_choices: built.generateAllChoices,

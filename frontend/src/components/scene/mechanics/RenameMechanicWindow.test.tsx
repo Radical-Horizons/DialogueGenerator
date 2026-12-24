@@ -95,7 +95,7 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     useRenameMechanicStore.setState({ open: false, prefill: null, trigger: null, allowed: false })
   })
 
-  it('cette scène : occurrences listées, Appliquer renomme en une étape d’undo, CTRL+Z rend tout', () => {
+  it('cette scène : occurrences listées, Appliquer renomme en une étape d’undo, CTRL+Z rend tout', async () => {
     openWindow()
     expect(screen.getByRole('dialog', { name: 'Renommer une mécanique' })).toBeInTheDocument()
     expect(screen.getByTestId('rename-mechanic-from')).toHaveValue('Empatique')
@@ -110,7 +110,7 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     expect(apply()).toBeEnabled()
 
     fireEvent.click(apply())
-    expect(traitsOf()).toEqual(['Empathique', 'Empathique'])
+    await waitFor(() => expect(traitsOf()).toEqual(['Empathique', 'Empathique']))
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
     expect(screen.getByTestId('rename-mechanic-summary')).toHaveTextContent(
       '2 occurrences renommées en « Empathique » dans 1 scène.',
@@ -196,6 +196,37 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     const summary = screen.getByTestId('rename-mechanic-summary')
     expect(summary).toHaveTextContent('3 occurrences renommées en « Empathique » dans 2 scènes.')
     expect(summary).toHaveTextContent('Lecture seule, non modifiée : Scène verrouillée.')
+  })
+
+  it('autre scène ouverte pendant l’enregistrement : rien n’est renommé, ni ici ni ailleurs', async () => {
+    const other = { document_id: 'autre', title: 'Autre scène', count: 1, revision: 4, writable: true, occurrences: [] }
+    vi.mocked(previewMechanicRename).mockResolvedValue({ kind: 'trait', source: 'Empatique', target: 'Empathique', total: 1, documents: [other] })
+    const saveDialogue = useGraphStore.getState().saveDialogue
+    useGraphStore.setState({
+      pendingVersionOrigins: {},
+      hasUnsavedChanges: true,
+      saveDialogue: vi.fn(async () => {
+        load()
+        useGraphStore.getState().incrementLoadSeq()
+        useGraphStore.setState({ documentId: 'arrivee', isLoading: false, hasUnsavedChanges: false })
+        return {} as never
+      }),
+    })
+    try {
+      openWindow()
+      fireEvent.change(screen.getByTestId('rename-mechanic-to'), { target: { value: 'Empathique' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Toutes les scènes' }))
+      await waitFor(() => expect(apply()).toBeEnabled())
+      fireEvent.click(apply())
+      await waitFor(() => expect(useGraphStore.getState().documentId).toBe('arrivee'))
+      await waitFor(() => expect(apply()).toBeEnabled())
+      expect(traitsOf()).toEqual(['Empatique', 'empatique'])
+      expect(applyMechanicRename).not.toHaveBeenCalled()
+      expect(useGraphStore.getState().pendingVersionOrigins).toEqual({})
+      expect(screen.queryByTestId('rename-mechanic-summary')).toBeNull()
+    } finally {
+      useGraphStore.setState({ saveDialogue })
+    }
   })
 
   it('ÉCHAP ferme la fenêtre', () => {

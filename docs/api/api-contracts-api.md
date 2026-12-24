@@ -928,7 +928,7 @@ Codes diagnostic sociaux possibles dans `validationReport` :
 | `reputation_palier_runtime_only` | `RepPalier*` stocké dans `dialogueFlags` |
 
 ### DELETE `/documents/{document_id}`
-Supprime le document et ses fichiers associés (`.meta`, layout, journal d'édition).
+Supprime le document et ses fichiers associés (`.meta`, layout, journal d'édition, versions de la scène).
 
 **Response:** `204 No Content`
 
@@ -961,6 +961,25 @@ modification du document ne bougent.
 **Response:** `PutEditJournalResponse` — `{ revision }`. `409` avec `{ journal, revision }` du
 serveur si la révision est périmée (le front fusionne par id de version et relance une fois),
 `403` sans droit d'édition, `404` document absent, `413` (`edit_journal_too_large`) au-delà de 2 Mio.
+
+### GET `/documents/{document_id}/versions`
+Versions de la scène entière (story 10.5), de la plus récente à la plus ancienne. Le serveur les garde
+lui-même pendant `PUT /documents/{document_id}` : aucune route n'en crée, n'en supprime ni n'en restaure.
+Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'état qu'il remplace est alors
+gardé sous cette origine. Jamais lu par l'export Unity.
+
+**Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore`. Lecture ouverte à qui peut lire
+le document. `404` si le document n'existe pas.
+
+### GET `/documents/{document_id}/versions/{version_id}`
+**Response:** `SceneVersionResponse` — `{ version, document, scene, layout }`. `404` version inconnue,
+`422` (`SCENE_VERSION_UNREADABLE`) si son fichier est absent ou abîmé.
+
+### PATCH `/documents/{document_id}/versions/{version_id}`
+Nomme une version (120 caractères au plus) ; `null` ou vide retire le nom. Une version nommée n'est jamais élaguée.
+
+**Request Body:** `PatchSceneVersionRequest` — `{ name }`. **Response:** `SceneVersionItem`. `403` sans droit d'édition.
 
 ### POST `/documents/{document_id}/preview`
 Preview scénario avec état simulé (flags, réputation legacy, stats FR94).
@@ -1224,7 +1243,7 @@ Validate and persist document. Optimistic locking via `revision` in body.
 
 ### DELETE `/documents/{document_id}`
 
-Delete document, layout, edit journal, revision/sequence sidecars, and ownership index entry atomically from the caller's perspective.
+Delete document, layout, edit journal, scene versions, revision/sequence sidecars, and ownership index entry atomically from the caller's perspective.
 
 **Response:** `204 No Content`
 
@@ -1265,6 +1284,30 @@ Persist the journal with its own revision counter; the document revision and mod
 **Response:** `PutEditJournalResponse` — `{ revision }`
 
 **Errors:** `403` if the caller cannot edit; `404` if the document is missing; `409` with the server `{ journal, revision }` if revision stale; `413` (`edit_journal_too_large`) above 2 MiB.
+
+### GET `/documents/{document_id}/versions`
+
+List whole-scene versions (story 10.5), newest first. The server keeps them itself during `PUT /documents/{document_id}`; no route creates, deletes or restores one. That PUT accepts an optional `versionOrigin` (`lot`, `rename`, `restore`).
+
+**Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin, name, replyCount }] }`
+
+**Errors:** `403` if the caller cannot read; `404` if the document is missing.
+
+### GET `/documents/{document_id}/versions/{version_id}`
+
+**Response:** `SceneVersionResponse` — `{ version, document, scene, layout }`
+
+**Errors:** `403` if the caller cannot read; `404` if the version is unknown; `422` (`SCENE_VERSION_UNREADABLE`) if its file is missing or damaged.
+
+### PATCH `/documents/{document_id}/versions/{version_id}`
+
+Name a version (120 characters at most; `null` or empty clears it). A named version is never pruned.
+
+**Request Body:** `PatchSceneVersionRequest` — `{ name }`
+
+**Response:** `SceneVersionItem`
+
+**Errors:** `403` if the caller cannot edit; `404` if the version is unknown.
 
 ### POST `/documents/{document_id}/preview`
 

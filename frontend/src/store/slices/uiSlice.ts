@@ -349,6 +349,8 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     const currentLayoutSpacingMode = get().layoutSpacingMode
     set({
       ...initialState,
+      // Une origine en attente appartient à son dialogue, pas au graphe affiché.
+      pendingVersionOrigins: get().pendingVersionOrigins,
       activeLoadSeq: currentSeq,
       layoutSpacingMode: currentLayoutSpacingMode,
     })

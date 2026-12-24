@@ -15,9 +15,13 @@ import type { UseToastFn } from '../components/shared'
 import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobStore'
 import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'
+import type { BeforeApply } from '../store/slices/generationSlice'
+import { choiceKeysOfNode, keepUnplacedNodes, placeBatchResult } from '../store/utils/batchPlacement'
+import { savePendingEdits } from '../store/utils/versionOrigin'
 import {
   captureDialogueOrigin,
   isDialogueOpen,
+  isGraphLeft,
   isOriginStillOpen,
   openDialogueId,
   openDialogueRef,
@@ -162,20 +166,41 @@ export function useBatchGenerateFromNodes(
     reportDialogueRef.current = target
     void (async () => {
       const apply = useGraphStore.getState().applyGenerateNodeResponse
+      const { choiceKeys } = job
+      const documentId = target?.documentId ?? openDialogueId(useGraphStore.getState())
+      const stillOpen = () => {
+        const state = useGraphStore.getState()
+        return !isGraphLeft(state) && (!target || isDialogueOpen(target, state))
+      }
+      const place = (item: BatchGenerateParentItem) =>
+        placeBatchResult(item.parent_node_id, choiceKeys[item.parent_node_id] ?? [], item)
+      let versionKept = false
       for (const item of pendingApplyReport.items) {
         if (item.status !== 'ok' || !item.nodes?.length) continue
+        if (!versionKept && stillOpen() && place(item).placed.nodes.length > 0) await savePendingEdits()
+        if (!stillOpen()) {
+          keepUnplacedNodes(documentId, item.nodes, 'request')
+          continue
+        }
+        const { placed, unplaced, reason } = place(item)
+        keepUnplacedNodes(documentId, unplaced, reason)
+        if (placed.nodes.length === 0) continue
+        if (!versionKept) {
+          versionKept = true
+          useGraphStore.getState().markVersionOrigin('lot')
+        }
         try {
           await apply(
             item.parent_node_id,
             {
-              nodes: item.nodes,
-              suggested_connections: item.suggested_connections,
+              nodes: placed.nodes,
+              suggested_connections: placed.suggested_connections,
               generated_choices_count: item.generated_choices_count,
               connected_choices_count: item.connected_choices_count,
               failed_choices_count: item.failed_choices_count,
               total_choices_count: item.total_choices_count,
               context_gdd_content_fingerprint: item.context_gdd_content_fingerprint,
-              batch_count: item.nodes.length,
+              batch_count: placed.nodes.length,
             },
             {
               context_selections: contextForParent(item.parent_node_id),
@@ -185,6 +210,7 @@ export function useBatchGenerateFromNodes(
           )
         } catch (err) {
           console.error('[BatchGenerate] apply failed', item.parent_node_id, err)
+          keepUnplacedNodes(documentId, placed.nodes, 'request')
         }
       }
       setReport(pendingApplyReport)
@@ -223,8 +249,12 @@ export function useBatchGenerateFromNodes(
       const generateFromNode = useGraphStore.getState().generateFromNode
       const origin = captureDialogueOrigin(useGraphStore.getState())
       reportDialogueRef.current = origin
-      const leftDialogue = () => !isOriginStillOpen(origin, useGraphStore.getState())
+      const leftDialogue = () => {
+        const state = useGraphStore.getState()
+        return isGraphLeft(state) || !isOriginStillOpen(origin, state)
+      }
       const collected: BatchGenerateParentItem[] = []
+      let versionKept = false
 
       for (let index = 0; index < parentIds.length; index += 1) {
         const switched = leftDialogue()
@@ -235,7 +265,7 @@ export function useBatchGenerateFromNodes(
               status: 'cancelled',
               nodes: [],
               suggested_connections: [],
-              warning: switched ? 'Dialogue changé' : 'Annulé',
+              warning: switched ? 'Dialogue quitté' : 'Annulé',
             })
           }
           break
@@ -271,8 +301,38 @@ export function useBatchGenerateFromNodes(
           continue
         }
 
+        const choiceKeys = choiceKeysOfNode(parentId)
+        /** Reçu et à poser : gardé sans place si la pose échoue, compté au rapport sinon. */
+        let received: BatchGenerateParentItem['nodes'] = []
+        const beforeApply: BeforeApply = async (response) => {
+          const nodes = (response.nodes?.length ? response.nodes : response.node ? [response.node] : []) as typeof received
+          const answer = { nodes, suggested_connections: response.suggested_connections ?? [] }
+          received = nodes
+          if (!versionKept && !leftDialogue() && placeBatchResult(parentId, choiceKeys, answer).placed.nodes.length > 0) {
+            await savePendingEdits()
+          }
+          if (isGraphLeft(useGraphStore.getState())) {
+            // Plus rien n'enregistre ce graphe, que la pose accepterait pourtant.
+            keepUnplacedNodes(origin.documentId, nodes, 'request')
+            received = []
+            return null
+          }
+          // Autre dialogue ouvert : la pose refuse, et le texte reste gardé.
+          if (leftDialogue()) return response
+          const { placed, unplaced, reason } = placeBatchResult(parentId, choiceKeys, answer)
+          keepUnplacedNodes(origin.documentId, unplaced, reason)
+          received = placed.nodes
+          if (!versionKept && placed.nodes.length > 0) {
+            versionKept = true
+            useGraphStore.getState().markVersionOrigin('lot')
+          }
+          return placed.nodes.length > 0 || nodes.length === 0
+            ? ({ ...response, node: null, ...placed } as unknown as typeof response)
+            : null
+        }
         try {
           const result = await generateFromNode(parentId, '', {
+            beforeApply,
             llm_model_identifier: useLLMStore.getState().model,
             generate_all_choices: true,
             onBatchProgress: (j: number, k: number) => {
@@ -283,32 +343,21 @@ export function useBatchGenerateFromNodes(
               })
             },
           })
-          const nodesAfter = useGraphStore.getState().nodes
-          const parentAfter = nodesAfter.find((n) => n.id === parentId)
-          const linkedTargets = new Set(
-            ((parentAfter?.data?.choices || []) as Array<{ targetNode?: string }>)
-              .map((c) => c.targetNode)
-              .filter(Boolean)
-          )
-          const newNodes = nodesAfter
-            .filter((n) => linkedTargets.has(n.id) && n.id !== parentId)
-            .map((n) => ({ id: n.id, ...(n.data as object) })) as BatchGenerateParentItem['nodes']
-
+          const placedNodes = received.length > 0 ? received : result.nodeId ? [{ id: result.nodeId }] : []
           collected.push({
             parent_node_id: parentId,
-            status: 'ok',
-            nodes: newNodes.length
-              ? newNodes
-              : result.nodeId
-                ? [{ id: result.nodeId }]
-                : [],
+            // Rien de posé : ni compté, ni proposé à « Réessayer » (les textes sont déjà payés).
+            status: placedNodes.length > 0 ? 'ok' : 'skipped',
+            ...(placedNodes.length > 0 ? {} : { warning: 'Aucune réplique posée dans la scène ; tout texte reçu est gardé sans place' }),
+            nodes: placedNodes,
             suggested_connections: [],
-            generated_choices_count: result.batchInfo?.generatedChoices,
+            generated_choices_count: placedNodes.length,
             connected_choices_count: result.batchInfo?.connectedChoices,
             failed_choices_count: result.batchInfo?.failedChoices,
             total_choices_count: result.batchInfo?.totalChoices,
           })
         } catch (err) {
+          keepUnplacedNodes(origin.documentId, received, 'request')
           const message = getErrorMessage(err)
           const isSkip =
             /déjà connectés|aucun choix|aucun nœud à générer/i.test(message)
@@ -333,7 +382,7 @@ export function useBatchGenerateFromNodes(
       setReport(result)
       if (leftDialogue()) {
         toast(
-          `Lot arrêté : vous avez changé de dialogue. ${result.total_nodes_generated} nœuds générés dans « ${origin.label} ».`,
+          `Lot arrêté : vous avez quitté le dialogue. ${result.total_nodes_generated} nœuds générés dans « ${origin.label} ».`,
           'warning',
           8000
         )
@@ -387,6 +436,9 @@ export function useBatchGenerateFromNodes(
       setReport(null)
       const state = useGraphStore.getState()
       const dialogue = openDialogueRef(state)
+      const choiceKeys = Object.fromEntries(specs.map(({ parent_node_id: id }) => [id, choiceKeysOfNode(id)]))
+      // Reprise : les répliques déjà écrites l'ont été sur les réponses du premier départ.
+      if (resumeJobId === held.jobId) Object.assign(choiceKeys, held.choiceKeys)
       // Tons et profil sont ceux du dialogue : un seul envoi pour tous les parents.
       const created = await startBatchGenerateFromNodesJob({
         document_id: state.dialogueMetadata.filename || undefined,
@@ -399,7 +451,7 @@ export function useBatchGenerateFromNodes(
         total: created.total,
         detail: resumeJobId ? 'Reprise du lot' : 'Job démarré',
       })
-      startPolling(created.job_id, dialogue)
+      startPolling(created.job_id, dialogue, choiceKeys)
       // Relais vers `jobIsPolling` : ce hook n'est plus "local" une fois le
       // job accepté par le serveur — évite que `isGenerating` reste bloqué
       // à `true` une fois le job (et le polling) terminés.

@@ -21,7 +21,8 @@ export interface ReceivedText {
   title: string
   line: string
   choices: string[]
-  costUsd: number
+  /** `null` : coût inconnu (sélection multiple, dont le coût ne se dit pas par réplique). */
+  costUsd: number | null
   receivedAt: string
 }
 

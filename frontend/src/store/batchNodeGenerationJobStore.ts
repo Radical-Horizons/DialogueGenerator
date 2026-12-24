@@ -38,7 +38,9 @@ export interface BatchNodeGenerationJobState {
   cancelRequested: boolean
   /** Rapport prêt à appliquer sur le graphe (consommable une fois). */
   pendingApplyReport: BatchGenerateReport | null
-  startPolling: (jobId: string, dialogue: DialogueRef) => void
+  /** Clés des réponses de chaque réplique au départ du lot : à l'arrivée, une réponse a pu changer de rang. */
+  choiceKeys: Record<string, string[]>
+  startPolling: (jobId: string, dialogue: DialogueRef, choiceKeys?: Record<string, string[]>) => void
   cancelActiveJob: () => void
   clearPendingApply: () => void
   dismissReport: () => void
@@ -61,6 +63,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
     isPolling: false,
     cancelRequested: false,
     pendingApplyReport: null,
+    choiceKeys: {},
 
     clearPendingApply: () => set({ pendingApplyReport: null }),
 
@@ -77,7 +80,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
       })
     },
 
-    startPolling: (jobId: string, dialogue: DialogueRef) => {
+    startPolling: (jobId, dialogue, choiceKeys = {}) => {
       pollGeneration += 1
       const generation = pollGeneration
       set({
@@ -92,6 +95,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
         isPolling: true,
         cancelRequested: false,
         pendingApplyReport: null,
+        choiceKeys,
       })
 
       void (async () => {

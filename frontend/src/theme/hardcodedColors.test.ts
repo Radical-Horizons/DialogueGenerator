@@ -28,6 +28,11 @@ const EXCEPTIONS: Exception[] = [
     reason: 'masque (`mask-image`) : seule l’opacité compte, pas la teinte',
   },
   {
+    file: 'components/scene/versions/SceneVersionsDrawer.tsx',
+    literal: '#000',
+    reason: 'masque (`mask-image`) : seule l’opacité compte, pas la teinte',
+  },
+  {
     file: 'components/scene/discussion/discussionParts.tsx',
     literal: '#000',
     reason: 'masque (`mask-image`) : seule l’opacité compte, pas la teinte',

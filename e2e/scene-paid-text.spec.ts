@@ -98,7 +98,13 @@ test.describe('Aucun texte payé perdu', () => {
   }
   async function generate(page: Page, rank: number): Promise<Locator> {
     const slot = await openSlot(page, rank)
-    await slot.getByTestId('write-slot-instructions').press('Control+Enter')
+    // Tant que l'app lit le lot de la scène, juste après l'ouverture, CTRL+↵ est refusé : on refrappe.
+    await expect(async () => {
+      if ((await slot.getAttribute('data-slot-status')) === 'rest') {
+        await slot.getByTestId('write-slot-instructions').press('Control+Enter')
+      }
+      await expect(slot).not.toHaveAttribute('data-slot-status', 'rest', { timeout: 1_000 })
+    }).toPass({ timeout: E2E_MS.ui })
     await expect(slot).toHaveAttribute('data-slot-status', 'streaming', { timeout: E2E_MS.ui })
     return slot
   }
@@ -131,7 +137,10 @@ test.describe('Aucun texte payé perdu', () => {
       }, href)
       if (via === 'Accueil') await expect(page.getByTestId('scene-home-scroll')).toBeVisible({ timeout: E2E_MS.documentLoad })
       else await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.documentLoad })
-      await page.waitForTimeout(5_000)
+      // Finie avant le rechargement : sinon la scène rouverte suit le job et pose le texte elle-même.
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('dialogueGenerator.writeSlotResults.v1')), { timeout: E2E_MS.documentLoad })
+        .toContain('Texte de test')
       expect(await savedTarget(request, 'e2e_b')).toBe('END')
       await page.reload()
       await gotoSceneGraphAndWaitForDocument(page, id)

@@ -28,6 +28,18 @@ vi.mock('../api/authorProfiles', () => ({
   ]),
 }))
 
+// Pose et version « Avant un lot » : jouées sur le vrai store dans `sceneVersionOrigins.test.ts`.
+vi.mock('../store/utils/versionOrigin', () => ({ savePendingEdits: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../store/utils/batchPlacement', () => ({
+  choiceKeysOfNode: () => [],
+  placeBatchResult: (_parentId: string, _keys: string[], result: object) => ({
+    placed: result,
+    unplaced: [],
+    reason: 'gone',
+  }),
+  keepUnplacedNodes: vi.fn(),
+}))
+
 const generateFromNode = vi.fn()
 const applyGenerateNodeResponse = vi.fn()
 const startPolling = vi.fn()
@@ -61,6 +73,7 @@ const graphState = {
   applyGenerateNodeResponse,
   scene: null as Record<string, unknown> | null,
   ensureSceneStored: vi.fn(),
+  markVersionOrigin: vi.fn(),
   layout: null as Record<string, unknown> | null,
 }
 
@@ -308,7 +321,7 @@ describe('useBatchGenerateFromNodes', () => {
       await result.current.startBatchGenerate(ids)
     })
     expect(batchApi.startBatchGenerateFromNodesJob).toHaveBeenCalled()
-    expect(startPolling).toHaveBeenCalledWith('job-1', { documentId: 'big.json', label: 'big' })
+    expect(startPolling).toHaveBeenCalledWith('job-1', { documentId: 'big.json', label: 'big' }, expect.anything())
     expect(generateFromNode).not.toHaveBeenCalled()
     expect(vi.mocked(batchApi.startBatchGenerateFromNodesJob).mock.calls[0][0].llm_model_identifier).toBe(
       'gpt-6-luna',
@@ -472,10 +485,11 @@ describe('useBatchGenerateFromNodes', () => {
     const body = vi.mocked(batchApi.startBatchGenerateFromNodesJob).mock.calls[0][0]
     expect(body.resume_job_id).toBe('job-interrupted')
     expect(body.parents.map((p) => p.parent_node_id)).toEqual(ids)
-    expect(startPolling).toHaveBeenCalledWith('job-interrupted', {
-      documentId: 'demo.json',
-      label: 'demo',
-    })
+    expect(startPolling).toHaveBeenCalledWith(
+      'job-interrupted',
+      { documentId: 'demo.json', label: 'demo' },
+      expect.anything(),
+    )
     expect(generateFromNode).not.toHaveBeenCalled()
     expect(applyGenerateNodeResponse).not.toHaveBeenCalled()
   })

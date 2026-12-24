@@ -169,6 +169,7 @@ class FakePersistence:
         client_revision: int,
         current_user: Mapping[str, object],
         must_exist: bool = False,
+        version_origin: Optional[str] = None,
     ) -> int:
         """Écrit à la révision attendue, sinon conflit ; ``bump_before_write`` simule une écriture concurrente."""
         if self.bump_before_write == document_id:
@@ -176,6 +177,7 @@ class FakePersistence:
         if client_revision != self.revisions[document_id]:
             raise DialogueRevisionConflictError(payload=self.documents[document_id], revision=self.revisions[document_id])
         assert must_exist
+        assert version_origin == "rename"
         self.writes.append(document_id)
         self.documents[document_id] = document
         self.revisions[document_id] += 1

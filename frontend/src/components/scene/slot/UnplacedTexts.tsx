@@ -38,7 +38,9 @@ function UnplacedText({ text }: { text: ReceivedText }) {
       <span style={{ fontSize: '12px', color: redesignText.secondary }}>
         {text.speaker && <span style={{ color: redesignText.body }}>{text.speaker} · </span>}
         {UNPLACED_LABELS.reasons[text.reason]}{' '}
-        <span style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>{formatCost(text.costUsd, 'USD')}</span>
+        {typeof text.costUsd === 'number' && (
+          <span style={{ ...monoText(10, '0.05em'), color: redesignText.muted }}>{formatCost(text.costUsd, 'USD')}</span>
+        )}
       </span>
       <div data-testid="unplaced-line" style={{ fontSize: '15px', lineHeight: 1.6, color: redesignText.dialogue, userSelect: 'text' }}>
         <DialogueLineText text={text.line} />

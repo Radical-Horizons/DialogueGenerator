@@ -17,6 +17,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice'
+import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
 import { theme } from '../../theme'
 import {
   redesignHairline,
@@ -40,6 +41,7 @@ import { SceneFlagsWindow } from './SceneFlagsWindow'
 import { SceneTemplateApplyWindow } from './SceneTemplateApplyWindow'
 import { SceneWindowFocus } from './SceneWindow'
 import { buttonStyle } from './sceneStyles'
+import { SCENE_VERSIONS_LABELS } from './versions/sceneVersionsLabels'
 
 type SceneWindowId = 'flags' | 'apply' | 'metadata' | 'share' | 'permissions'
 
@@ -87,6 +89,7 @@ export function SceneSheetMenu({
   const canDelete = useGraphStore((state) => state.canDeleteDocument)
   const isOwner = useGraphStore((state) => state.isDocumentOwner)
   const isDeleting = useGraphStore((state) => state.isDeletingDocument)
+  const versionsAllowed = useVersionsDrawerStore((state) => state.drawerAllowed)
   const toast = useToast()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -186,6 +189,14 @@ export function SceneSheetMenu({
   }
 
   const entries: MenuEntry[] = [
+    ...(versionsAllowed
+      ? [
+          {
+            label: SCENE_VERSIONS_LABELS.title,
+            onSelect: () => useVersionsDrawerStore.getState().openScene(),
+          },
+        ]
+      : []),
     { label: 'Flags du dialogue', onSelect: () => setOpenWindow('flags') },
     ...(hasAccount
       ? [{ label: 'Enregistrer comme template', onSelect: () => void saveAsTemplate() }]

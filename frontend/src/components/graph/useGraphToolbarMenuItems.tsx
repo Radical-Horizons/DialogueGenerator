@@ -9,6 +9,7 @@ import { useUiLayoutStore, type InspectorTab } from '../../store/uiLayoutStore'
 import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
+import { SCENE_VERSIONS_LABELS } from '../scene/versions/sceneVersionsLabels'
 import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
 import { enterCreatedTextCard } from './enterTextCard'
 import type { GraphToolbarChromeTokens } from './graphToolbarTypes'
@@ -89,6 +90,8 @@ export interface GraphToolbarMenuItemsParams {
    * seule, téléphone), l'entrée n'est pas proposée.
    */
   onRenameMechanic?: () => void
+  /** Tiroir « Versions de la scène » (story 10.5) ; absent hors scène et au téléphone. */
+  onSceneVersions?: () => void
   setShowValidationToolsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   setShowQualityLlmPanel: (next: boolean | ((v: boolean) => boolean)) => void
   showQualityLlmPanel: boolean
@@ -131,6 +134,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     canvasHidden = false,
     revealCanvas,
     onRenameMechanic,
+    onSceneVersions,
     inspectorAvailable,
     onToggleDialoguePreview,
     nodes,
@@ -294,9 +298,22 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             },
           ]
         : []),
+      ...(onSceneVersions
+        ? [
+            {
+              id: 'scene-versions',
+              label: SCENE_VERSIONS_LABELS.title,
+              testId: 'btn-scene-versions',
+              title: 'Relire, nommer ou restaurer un état précédent de la scène entière',
+              enabled: hasActiveDialogue,
+              run: onSceneVersions,
+            },
+          ]
+        : []),
     ],
     [
       onRenameMechanic,
+      onSceneVersions,
       addNode,
       canEditGraph,
       createEmptyNode,
@@ -324,10 +341,11 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     return allActionDescriptors
       .filter((action) => action.id !== 'export-image')
       .map((action) =>
-        // Export Unity et Règles de contexte ne regardent pas le canvas : rien à montrer.
+        // Ces commandes ne regardent pas le canvas : rien à montrer.
         action.id === 'export-unity' ||
         action.id === 'context-rules' ||
         action.id === 'rename-mechanic' ||
+        action.id === 'scene-versions' ||
         !revealCanvas
           ? action
           : {

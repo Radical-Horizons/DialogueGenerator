@@ -13,6 +13,7 @@ import { useContextStore } from '../../store/contextStore'
 import { useGenerationStore } from '../../store/generationStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useTemplateStore } from '../../store/templateStore'
+import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
 import * as documentsAPI from '../../api/documents'
 import * as graphAPI from '../../api/graph'
 import * as templatesAPI from '../../api/templates'
@@ -264,6 +265,21 @@ describe('entrées et droits', () => {
     await open({ ...capabilities })
 
     expect(entryLabels()).toEqual(expected)
+  })
+
+  it('« Versions de la scène » en tête dès que le tiroir est permis, lecteur compris (story 10.5)', async () => {
+    useVersionsDrawerStore.setState({ drawerAllowed: true })
+    try {
+      signIn('guest')
+      render(<Harness />)
+      await open({ can_edit: false, can_delete: false, is_owner: false })
+      expect(entryLabels()).toEqual(['Versions de la scène', 'Flags du dialogue', 'Métadonnées'])
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Versions de la scène' }))
+      expect(useVersionsDrawerStore.getState()).toMatchObject({ scene: true, nodeId: null })
+    } finally {
+      useVersionsDrawerStore.getState().setDrawerAllowed(false)
+    }
+    expect(useVersionsDrawerStore.getState().scene).toBe(false)
   })
 
   it('le menu est là, fiche repliée comme dépliée', async () => {

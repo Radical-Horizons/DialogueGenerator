@@ -65,6 +65,7 @@ import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
 import { DiscussionDrawer } from '../discussion/DiscussionDrawer'
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
+import { SceneVersionsDrawer } from '../versions/SceneVersionsDrawer'
 import { VersionsDrawer } from '../versions/VersionsDrawer'
 import { RenameMechanicHost } from '../mechanics/RenameMechanicWindow'
 import { VERSIONS_LABELS } from '../versions/versionsLabels'
@@ -486,7 +487,8 @@ export function SceneShell() {
   // « Demander » (20.22) l'emporte dans le même rendu : le tiroir qui part ne retire pas son `inert`.
   const askOpen = useAskStore((s) => s.isOpen)
   // Versions (20.17) aussi : son ouvreur est un store, il ne peut pas fermer cet état local.
-  const versionsOpen = useVersionsDrawerStore((s) => s.nodeId !== null)
+  const sceneVersionsOpen = useVersionsDrawerStore((s) => s.scene)
+  const versionsOpen = useVersionsDrawerStore((s) => s.nodeId !== null || s.scene)
   const contextDrawerShown = contextOpen && contextDrawerAllowed && !askOpen && !versionsOpen
   // Fermé pour de bon dès qu'il ne peut plus s'afficher : il ne revient pas seul plus tard.
   useEffect(() => {
@@ -895,7 +897,10 @@ export function SceneShell() {
         <SceneLotDrawer onClose={closeLot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
       )}
       {discussionShown && <DiscussionDrawer onClose={closeDiscussion} inertRootRef={envelopeRef} />}
-      {versionsShown && <VersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />}
+      {versionsShown && !sceneVersionsOpen && <VersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />}
+      {versionsShown && sceneVersionsOpen && (
+        <SceneVersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />
+      )}
       <AskDrawerHost inertRootRef={envelopeRef} />
       <RenameMechanicHost allowed={lotDrawerAllowed} />
       {layout.drawerOpen && (

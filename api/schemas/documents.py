@@ -53,6 +53,13 @@ class PutDocumentRequest(BaseModel):
             "Un document supprimé entre-temps donne 404 au lieu d'être recréé."
         ),
     )
+    versionOrigin: Optional[Literal["lot", "rename", "restore"]] = Field(
+        default=None,
+        description=(
+            "Ce qui remplace l'état présent (première pose d'un lot, renommage, restauration) : "
+            "le serveur garde cet état comme version de la scène, sous ce libellé."
+        ),
+    )
 
 
 class PutDocumentResponse(BaseModel):
@@ -90,6 +97,53 @@ class PutLayoutResponse(BaseModel):
     """Réponse PUT /documents/{id}/layout en succès : revision."""
 
     revision: int = Field(..., ge=1, description="Numéro de révision après persistance")
+
+
+# --- Versions de la scène (Story 10.5) ---
+
+
+class SceneVersionStamp(BaseModel):
+    """Dernière modification d'un état de la scène."""
+
+    at: str = Field(..., description="Date ISO UTC")
+    by: Optional[str] = Field(default=None, description="Nom de l'auteur, s'il est connu")
+
+
+class SceneVersionItem(SceneVersionStamp):
+    """Une version de la liste ; ``at`` et ``by`` sont ceux de l'état gardé."""
+
+    id: str = Field(..., description="Identifiant horodaté de la version")
+    origin: Literal["writing", "deletion", "lot", "rename", "restore"] = Field(
+        ..., description="Ce qui a remplacé cet état"
+    )
+    name: Optional[str] = Field(default=None, description="Nom donné par un auteur")
+    replyCount: int = Field(..., ge=0, description="Nombre de répliques écrites")
+
+
+class SceneVersionListResponse(BaseModel):
+    """Réponse GET /documents/{id}/versions, de la plus récente à la plus ancienne."""
+
+    current: Optional[SceneVersionStamp] = Field(
+        default=None, description="Dernière modification de la scène actuelle"
+    )
+    versions: List[SceneVersionItem] = Field(default_factory=list)
+
+
+class SceneVersionResponse(BaseModel):
+    """Réponse GET /documents/{id}/versions/{version_id} : contenu entier."""
+
+    version: SceneVersionItem
+    document: Dict[str, Any] = Field(..., description="Document canonique, sans fiche de scène")
+    scene: Optional[Dict[str, Any]] = Field(default=None, description="Fiche de scène")
+    layout: Optional[Dict[str, Any]] = Field(default=None, description="Positions du graphe")
+
+
+class PatchSceneVersionRequest(BaseModel):
+    """Corps PATCH /documents/{id}/versions/{version_id}."""
+
+    name: Optional[str] = Field(
+        ..., max_length=120, description="Nom de la version ; vide ou null le retire"
+    )
 
 
 # --- Journal d'édition (Story 20.17, A12) ---
