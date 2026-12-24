@@ -1015,6 +1015,7 @@ class GddNotionSyncService:
 
         page_id = resolution.notion_page_id
         rec_out: Dict[str, Any]
+        full_page: Mapping[str, Any]
         image_url: Optional[str] = None
         try:
             try:
@@ -1028,6 +1029,7 @@ class GddNotionSyncService:
                 and query_row is not None
                 and notion_query_row_has_properties(query_row)
             ):
+                full_page = query_row
                 rec_out = notion_page_to_compact_row_record(query_row)
             else:
 
