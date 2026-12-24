@@ -2,7 +2,10 @@
 import logging
 import hashlib
 from collections import defaultdict, deque
-from typing import Any, Dict, List, Optional, Set
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set
+
+if TYPE_CHECKING:
+    from api.schemas.graph import FlowCoverageStats
 
 logger = logging.getLogger(__name__)
 

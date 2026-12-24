@@ -7,7 +7,7 @@ import asyncio
 import logging
 import os
 from pathlib import Path
-from typing import Annotated, AsyncIterator, Optional
+from typing import TYPE_CHECKING, Annotated, AsyncIterator, Optional
 
 from fastapi import Depends, HTTPException, status
 from starlette.requests import Request
@@ -68,6 +68,13 @@ from services.audit_log_service import AuditLogService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.gdd_passage_selector import GddPassageSelector, create_selection_client
 from constants import FilePaths
+
+if TYPE_CHECKING:
+    from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
+    from services.graph_node_orchestrator import GraphNodeOrchestrator
+    from services.graph_prompt_context import GraphPromptContextFactory
+    from services.llm_quality_judge_service import LLMQualityJudgeService
+    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 

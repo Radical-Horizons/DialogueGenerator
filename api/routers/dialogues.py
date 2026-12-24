@@ -11,7 +11,6 @@ from fastapi.responses import Response
 from api.routers.auth import get_current_user
 from api.utils.batch_job_resume import resolve_resume_job_id
 from api.utils.job_ownership import job_owner_key
-from starlette.requests import Request
 from api.schemas.dialogue import (
     EstimateTokensRequest,
     EstimateTokensResponse,
@@ -856,7 +855,7 @@ async def batch_export_unity_dialogues(
         raise
     except ValidationException:
         raise
-    except Exception as e:
+    except Exception:
         logger.exception("Erreur batch export Unity (request_id: %s)", request_id)
         raise InternalServerException(
             message="Erreur lors de l'export batch Unity JSON",
@@ -1217,7 +1216,7 @@ async def preview_unity_dialogue_export(
             details={"document_id": document_id},
             request_id=request_id,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception(
             "Erreur preview-export document %s (request_id: %s)", document_id, request_id
         )

@@ -78,8 +78,6 @@ class ContextFieldValidator:
         Returns:
             Chemin d'un champ similaire trouvé, ou None.
         """
-        invalid_lower = invalid_path.lower()
-        
         # Extraire les mots-clés du chemin invalide
         keywords = []
         for part in invalid_path.split('.'):

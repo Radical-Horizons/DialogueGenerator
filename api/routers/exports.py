@@ -55,7 +55,7 @@ async def get_export_logs(
             success_count=result.success_count,
             failure_count=result.failure_count,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Erreur GET export logs (request_id: %s)", request_id)
         raise InternalServerException(
             message="Erreur lors de la récupération des logs d'export",

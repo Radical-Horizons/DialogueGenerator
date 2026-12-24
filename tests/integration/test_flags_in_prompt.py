@@ -70,7 +70,7 @@ def test_injection_flags_in_prompt_xml():
         {"id": "CURRENT_EFFORT", "value": 5, "category": "Stat"}
     ]
     
-    prompt_input = PromptInput(
+    PromptInput(
         user_instructions="Test instructions",
         npc_speaker_id="TEST_NPC",
         in_game_flags=flags

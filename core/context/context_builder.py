@@ -16,7 +16,10 @@ if TYPE_CHECKING:
     from services.context_formatter import ContextFormatter
     from services.context_serializer import ContextSerializer
     from services.context_truncator import ContextTruncator
-    from services.context_construction_service import SectionFiltersByElement
+    from services.context_construction_service import (
+        ContextConstructionService,
+        SectionFiltersByElement,
+    )
     from services.gdd_system_pages import GddSystemPagesReader
     from services.context_field_manager import ContextFieldManager
     from services.element_linker import ElementLinker

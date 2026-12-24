@@ -48,7 +48,6 @@ def _run(label: str, sel_map: dict, use_cache: bool) -> None:
     )
     sd = cs.to_service_dict()
 
-    ctx = patch("services.gdd_context_precompile.try_load_cached_context_item", return_value=None) if not use_cache else patch.dict({})
     print(f"\n=== {label} ===")
     t0 = time.perf_counter()
     if use_cache:

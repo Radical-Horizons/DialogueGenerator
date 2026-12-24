@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 if TYPE_CHECKING:
-    from services.gdd_loader import GDDLoader
+    from services.gdd_loader import GDDData, GDDLoader
 
 logger = logging.getLogger(__name__)
 

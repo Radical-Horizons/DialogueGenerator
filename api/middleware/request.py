@@ -80,10 +80,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         Returns:
             La réponse HTTP.
         """
-<<<<<<< HEAD:api/middleware.py
-        
-=======
->>>>>>> opt/9-serveur:api/middleware/request.py
         request_id = getattr(request.state, "request_id", "unknown")
         start_time = time.time()
         path = request.url.path
@@ -96,12 +92,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             print(f"=== LoggingMiddleware HIT: {request.method} {path} request_id={request_id} ===", file=sys.stderr, flush=True)
         
         request_logger = logging.getLogger("api.middleware")
-        extra = {
-            "request_id": request_id,
-            "endpoint": path,
-            "method": request.method,
-            "client": request.client.host if request.client else "unknown"
-        }
         
         # Niveaux et filtres (réduction de bruit en dev)
         # - HTTP_LOG_LEVEL contrôle le niveau mini pour loguer les succès (2xx/3xx)

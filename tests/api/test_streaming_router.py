@@ -55,7 +55,6 @@ async def test_create_job_and_stream_real_generation(client: TestClient, monkeyp
     job_data = response.json()
     assert "job_id" in job_data
     assert "stream_url" in job_data
-    job_id = job_data["job_id"]
     
     # Streamer le job (avec mock de l'orchestrateur pour éviter vrai appel LLM)
     with patch('services.unity_dialogue_orchestrator.UnityDialogueOrchestrator') as mock_orchestrator_class:

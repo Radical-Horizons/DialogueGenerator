@@ -450,9 +450,7 @@ async def test_orchestrator_streaming_cancellation(orchestrator, sample_request_
                     if event.type == 'chunk' and len([e for e in events if e.type == 'chunk']) >= 1:
                         cancelled = True
                 
-                # Vérifier qu'on a reçu un événement d'erreur d'annulation
-                error_events = [e for e in events if e.type == 'error' and 'annulée' in e.data.get('message', '')]
-                # Note: L'annulation peut être détectée à différents moments selon l'implémentation
+                # L'annulation peut être détectée à différents moments selon l'implémentation
                 assert len(events) > 0
 
 

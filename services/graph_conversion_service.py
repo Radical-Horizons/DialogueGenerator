@@ -202,10 +202,6 @@ class GraphConversionService:
             Type de nœud: 'dialogueNode', 'testNode', 'endNode'.
         """
         node_id = unity_node.get("id", "")
-        choices = unity_node.get("choices")
-        next_node = unity_node.get("nextNode")
-        has_choices = bool(choices and len(choices) > 0)
-        has_next = bool(next_node)
 
         # Nœud avec test d'attribut (success/failure branching)
         if unity_node.get("test"):

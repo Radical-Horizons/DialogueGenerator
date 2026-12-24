@@ -97,6 +97,15 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.lock
 
+      - name: Ruff (noms inconnus, imports et variables morts)
+        run: python -m ruff check .
+
+      - name: Vulnérabilités connues des paquets livrés (informatif)
+        continue-on-error: true
+        run: |
+          python -m pip install pip-audit
+          python -m pip_audit -r requirements.lock --require-hashes --disable-pip
+
       - name: Run tests (PR / dispatch — hors slow, tier T2)
         if: github.event_name != 'push'
         env:

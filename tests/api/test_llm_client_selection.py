@@ -195,7 +195,7 @@ def test_llm_factory_handles_model_without_client_type():
         with patch('factories.llm_factory.OpenAIClient') as mock_openai:
             mock_openai.return_value = MagicMock(spec=OpenAIClient)
             
-            client = LLMClientFactory.create_client(
+            LLMClientFactory.create_client(
                 model_id="gpt-6-luna",
                 config=config,
                 available_models=available_models

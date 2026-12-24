@@ -359,7 +359,7 @@ class UnityDialogueGenerationService:
             if len(test_parts) != 2:
                 raise ValueError(f"Format de test invalide: {choice_content.test}")
             dd = int(test_parts[1])
-        except (ValueError, IndexError) as e:
+        except (ValueError, IndexError):
             logger.warning(f"Impossible d'extraire DD du test {choice_content.test}, utilisation de DD=8 par défaut")
             dd = 8
         

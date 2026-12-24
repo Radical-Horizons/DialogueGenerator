@@ -314,13 +314,6 @@ class ContextFieldDetector:
         # Regrouper les champs uniques par fiche
         unique_fields_by_item: Dict[str, Dict[str, str]] = defaultdict(dict)
         
-        # Déterminer l'ordre des clés racine pour identifier les métadonnées
-        root_keys_order = []
-        if sample_data:
-            first_item = sample_data[0]
-            if isinstance(first_item, dict):
-                root_keys_order = list(first_item.keys())
-        
         for item in sample_data:
             if not isinstance(item, dict):
                 continue
