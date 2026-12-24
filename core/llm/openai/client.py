@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import time
+from functools import partial
 from typing import List, Optional, Type, Union, Dict, Any, Callable, Coroutine, AsyncGenerator, AsyncIterator
 from pydantic import BaseModel
 from openai import AsyncOpenAI
@@ -18,6 +19,7 @@ from core.llm.tracking_format import (
     TRACKED_PROMPT_INPUT_MARKER,
     format_tracked_prompt,
 )
+from core.llm.usage_recording import record_off_loop
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 from core.llm.openai.prompt_cache import build_user_message
 from core.llm.openai.response_parser import OpenAIResponseParser
@@ -228,14 +230,17 @@ class OpenAIClient(ILLMClient):
                 error_message = str(e)
                 raise
             finally:
-                self._track_variant(
-                    response,
-                    received_text=received_text,
-                    prompt=full_prompt_str,
-                    duration_ms=int((time.time() - start_time) * 1000),
-                    success=success,
-                    error_message=error_message,
-                    k=k,
+                await record_off_loop(
+                    partial(
+                        self._track_variant,
+                        response,
+                        received_text=received_text,
+                        prompt=full_prompt_str,
+                        duration_ms=int((time.time() - start_time) * 1000),
+                        success=success,
+                        error_message=error_message,
+                        k=k,
+                    )
                 )
 
         return generated_results
@@ -482,14 +487,17 @@ class OpenAIClient(ILLMClient):
                 # Flux quitté par l'appelant avant la réponse finale : c'est lui qui estime
                 # l'usage de ce qu'il a reçu (``record_interrupted_usage``).
                 if final_response is not None or received_text is not None:
-                    self._track_variant(
-                        final_response,
-                        received_text=received_text,
-                        prompt=full_prompt_str,
-                        duration_ms=int((time.time() - start_time) * 1000),
-                        success=success,
-                        error_message=error_message,
-                        k=k,
+                    await record_off_loop(
+                        partial(
+                            self._track_variant,
+                            final_response,
+                            received_text=received_text,
+                            prompt=full_prompt_str,
+                            duration_ms=int((time.time() - start_time) * 1000),
+                            success=success,
+                            error_message=error_message,
+                            k=k,
+                        )
                     )
 
     async def run_tool_turn(
@@ -592,15 +600,18 @@ class OpenAIClient(ILLMClient):
             logger.error("Tour d'outils en échec (%s) : %s", self.model_name, exc)
             raise
         finally:
-            self._track_tool_turn(
-                instructions=instructions,
-                input_items=input_items,
-                output_items=output_items,
-                usage=usage,
-                duration_ms=int((time.time() - start_time) * 1000),
-                success=success,
-                error_message=error_message,
-                service_tier=service_tier,
+            await record_off_loop(
+                partial(
+                    self._track_tool_turn,
+                    instructions=instructions,
+                    input_items=input_items,
+                    output_items=output_items,
+                    usage=usage,
+                    duration_ms=int((time.time() - start_time) * 1000),
+                    success=success,
+                    error_message=error_message,
+                    service_tier=service_tier,
+                )
             )
 
     def _track_tool_turn(

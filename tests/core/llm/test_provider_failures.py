@@ -9,6 +9,7 @@ import asyncio
 from collections import Counter
 from contextlib import aclosing
 import json
+import threading
 from typing import Any, AsyncIterator, Callable, Dict, Iterator, List, Optional
 from unittest.mock import AsyncMock, MagicMock
 
@@ -578,12 +579,66 @@ async def test_timed_out_chain_is_counted_once_per_model(
     assert all(row["prompt_tokens"] > 0 for row in _rows(usage))
 
 
+def _threads(usage: MagicMock) -> List[int]:
+    """Fils où ``track_usage`` tournera, dans l'ordre des inscriptions."""
+    seen: List[int] = []
+
+    def record(**_: Any) -> str:
+        seen.append(threading.get_ident())
+        return "call-1"
+
+    usage.track_usage.side_effect = record
+    return seen
+
+
+@both_paths
+async def test_paid_call_is_recorded_off_the_loop(streaming: bool) -> None:
+    """Réécrire le fichier d'usage du jour ne fige plus les autres auteurs."""
+    usage = _usage()
+    threads = _threads(usage)
+    chain = _Provider(terra=lambda _: _refuse(503)).chain(usage)
+
+    assert await _collect(chain, streaming) == [f"Réponse de {LUNA}"]
+
+    assert _rows(usage)[-1]["fallback_from"] == TERRA
+    assert chain.last_call_cost == pytest.approx(0.018)
+    assert threads and threading.get_ident() not in threads
+
+
+@both_paths
+async def test_call_cancelled_while_it_is_recorded_stays_recorded(streaming: bool) -> None:
+    """Réponse reçue, puis tâche annulée pendant l'inscription : la ligne s'écrit quand même."""
+    usage = _usage()
+    writing, release = threading.Event(), threading.Event()
+    written: List[int] = []
+
+    def slow_record(**fields: Any) -> str:
+        writing.set()
+        assert release.wait(10)
+        written.append(fields["total_tokens"])
+        return "call-1"
+
+    usage.track_usage.side_effect = slow_record
+    task = asyncio.create_task(_collect(_Provider().client(usage_service=usage), streaming))
+    while not writing.is_set():
+        await asyncio.wait({task}, timeout=0.01)
+
+    task.cancel()
+    await asyncio.wait({task}, timeout=0.01)
+    release.set()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert written == [18000]
+
+
 # --- autres fournisseurs ------------------------------------------------------------------
 
 
 async def test_mistral_failure_is_typed_and_recorded_once() -> None:
     """Mistral : trois tentatives, une erreur typée, une seule ligne d'usage."""
     usage = _usage()
+    threads = _threads(usage)
     client = MistralClient(api_key="test", usage_service=usage)
     client.client = MagicMock()
     client.client.chat.complete_async = AsyncMock(side_effect=SDKError(SECRET, httpx.Response(503)))
@@ -594,11 +649,13 @@ async def test_mistral_failure_is_typed_and_recorded_once() -> None:
     assert (caught.value.status, caught.value.retryable) == (503, True)
     assert client.client.chat.complete_async.await_count == 3
     assert [row["success"] for row in _rows(usage)] == [False]
+    assert threads != [threading.get_ident()]
 
 
 async def test_openrouter_failure_is_typed_and_recorded_once() -> None:
     """OpenRouter : trois requêtes en tout, une erreur typée, une seule ligne d'usage."""
     usage = _usage()
+    threads = _threads(usage)
     requests: List[httpx.Request] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -614,3 +671,4 @@ async def test_openrouter_failure_is_typed_and_recorded_once() -> None:
     assert (caught.value.status, caught.value.retryable) == (429, True)
     assert len(requests) == 3
     assert [row["success"] for row in _rows(usage)] == [False]
+    assert threads != [threading.get_ident()]
