@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from functools import partial
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, status
@@ -37,6 +38,7 @@ from api.schemas.graph import (
     DetectContextDroppingResponse,
 )
 from api.utils.context_dropping_response import build_detect_context_dropping_response
+from core.llm.usage_recording import record_off_loop
 from services.ai_slop_detector import (
     AISlopDetector,
     AiSlopDetectionOptionsData,
@@ -328,17 +330,20 @@ async def evaluate_dialogue_quality(
         )
         duration_ms = int((time.perf_counter() - t0) * 1000)
         try:
-            usage_service.track_usage(
-                request_id=request_id,
-                model_name=primary_model,
-                prompt_tokens=0,
-                completion_tokens=0,
-                total_tokens=0,
-                duration_ms=max(1, duration_ms),
-                success=False,
-                endpoint=_QUALITY_ENDPOINT,
-                k_variants=1,
-                error_message=str(exc),
+            await record_off_loop(
+                partial(
+                    usage_service.track_usage,
+                    request_id=request_id,
+                    model_name=primary_model,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    total_tokens=0,
+                    duration_ms=max(1, duration_ms),
+                    success=False,
+                    endpoint=_QUALITY_ENDPOINT,
+                    k_variants=1,
+                    error_message=str(exc),
+                )
             )
         except Exception as track_exc:
             logger.debug(

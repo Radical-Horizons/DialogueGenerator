@@ -82,6 +82,7 @@ from services.prompt_catalog_loader import load_prompt_catalogs
 from services.trait_catalog_service import TraitCatalogService
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
+    DialogueRevisionConflictError,
     DocumentPersistenceService,
 )
 from services.document_id_validation import validate_document_id
@@ -644,7 +645,7 @@ async def generate_unity_dialogue(
     response_model=ExportUnityDialogueResponse,
     status_code=status.HTTP_200_OK
 )
-async def export_unity_dialogue(
+def export_unity_dialogue(
     request_data: ExportUnityDialogueRequest,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -723,6 +724,16 @@ async def export_unity_dialogue(
                 request_id=request_id,
             )
         unity_dir = Path(unity_path)
+        name_taken = HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "canonical_revision_required",
+                "message": (
+                    "Un dialogue avec ce nom existe déjà. "
+                    "Choisissez un autre nom (ex. suffixe _2)."
+                ),
+            },
+        )
         if (unity_dir / f"{document_id}.json").exists():
             try:
                 persistence_service.require_edit(
@@ -735,24 +746,20 @@ async def export_unity_dialogue(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail={"code": "dialogue_access_denied"},
                 ) from exc
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "canonical_revision_required",
-                    "message": (
-                        "Un dialogue avec ce nom existe déjà. "
-                        "Choisissez un autre nom (ex. suffixe _2)."
-                    ),
-                },
+            raise name_taken
+        try:
+            persistence_service.write_document(
+                unity_dir,
+                document_id,
+                parsed_document,
+                1,
+                current_user,
+                create_only=True,
             )
-        persistence_service.write_document(
-            unity_dir,
-            document_id,
-            parsed_document,
-            1,
-            current_user,
-            create_only=True,
-        )
+        except (DialogueRevisionConflictError, DialogueAccessDeniedError) as exc:
+            # Créé par une autre requête depuis le contrôle ci-dessus, d'un autre compte si l'accès
+            # est refusé.
+            raise name_taken from exc
         filename = f"{document_id}.json"
         record_unity_export_success(
             export_log_service,

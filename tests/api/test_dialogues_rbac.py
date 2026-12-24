@@ -11,9 +11,10 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
-from api.routers import graph_io
+from api.routers import dialogues, graph_io
 from api.routers.auth import get_current_user
 from services.configuration_service import ConfigurationService
+from services.document_persistence_service import DocumentPersistenceService
 from services.repositories.sqlite.connection import DatabaseConnection
 
 
@@ -304,6 +305,41 @@ def test_save_and_write_losing_the_creation_race_is_a_conflict_whoever_won(
     assert response.status_code == 409, response.text
     assert "canonical_revision_required" in response.text
     assert json.loads((dialogue_dir / "Test_Dialogue.json").read_text(encoding="utf-8")) == created
+
+
+@pytest.mark.parametrize("rival", ["writer-a", "writer-b"], ids=["même compte", "autre compte"])
+def test_unity_export_losing_the_creation_race_is_a_conflict_whoever_won(
+    rbac_client: tuple[TestClient, MagicMock, Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    rival: str,
+) -> None:
+    """Nom pris pendant la validation : 409, et le dialogue créé entre-temps reste intact."""
+    client, _, dialogue_dir, _ = rbac_client
+    created = {"schemaVersion": "1.2.0", "title": "Rival", "nodes": []}
+
+    def write_as_the_rival(*args: Any, **kwargs: Any) -> Any:
+        """Le rival passe entre le contrôle d'existence et l'écriture."""
+        monkeypatch.setattr(DocumentPersistenceService, "write_document", write)
+        app.dependency_overrides[get_current_user] = lambda: _user(rival)
+        assert client.put(
+            "/api/v1/documents/course", json={"document": created, "revision": 1}
+        ).status_code == 200
+        return write(*args, **kwargs)
+
+    write = DocumentPersistenceService.write_document
+    monkeypatch.setattr(DocumentPersistenceService, "write_document", write_as_the_rival)
+    monkeypatch.setattr(
+        dialogues, "validate_unity_export_document", lambda _: MagicMock(is_valid=True, errors=[])
+    )
+
+    response = client.post(
+        "/api/v1/dialogues/unity/export",
+        json={"json_content": json.dumps({"schemaVersion": "1.2.0", "nodes": []}), "title": "C", "filename": "course"},
+    )
+
+    assert response.status_code == 409, response.text
+    assert "canonical_revision_required" in response.text
+    assert json.loads((dialogue_dir / "course.json").read_text(encoding="utf-8")) == created
 
 
 def test_indexed_storage_path_cannot_authorize_homonymous_file(

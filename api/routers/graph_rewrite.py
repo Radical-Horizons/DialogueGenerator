@@ -34,7 +34,7 @@ from api.dependencies import (
 from api.exceptions import APIException
 from api.middleware.billable_user_context import get_billable_user_id
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import _USD_TO_EUR_RATE, _resolve_model_and_provider
+from api.routers.graph_cost import _resolve_model_and_provider
 from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
@@ -66,6 +66,7 @@ from services.graph_rewrite_span import (
     variants_of_response,
 )
 from services.llm_call_provenance import capture_llm_calls
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
@@ -192,7 +193,7 @@ def _cost_usd(pricing_service: LLMPricingService, built: _RewritePrompt) -> floa
 
 
 def _to_eur(cost_usd: float) -> float:
-    return round(cost_usd * _USD_TO_EUR_RATE, 6)
+    return round(cost_usd * USD_TO_EUR_RATE, 6)
 
 
 def _as_float(value: Any) -> float:
