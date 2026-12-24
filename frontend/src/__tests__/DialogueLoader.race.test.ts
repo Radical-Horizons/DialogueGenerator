@@ -23,6 +23,12 @@ vi.mock('../api/documents', () => ({
   getLayout: (id: string) => getLayoutMock(id),
 }))
 
+// Le chargement attend la validation : sans ce mock, elle part sur le réseau.
+vi.mock('../api/graph', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/graph')>()),
+  validateGraph: () => Promise.resolve({ valid: true, errors: [], warnings: [] }),
+}))
+
 describe('useDialogueLoader Race Conditions', () => {
   beforeEach(() => {
     toastMock.mockReset()
@@ -122,9 +128,9 @@ describe('useDialogueLoader Race Conditions', () => {
     getLayoutMock.mockImplementation(() => Promise.resolve({ layout: {}, revision: 1 }))
     setPendingValidationFocus('node-7')
 
-    renderHook(() =>
-      useDialogueLoader(toastMock, { normalizedDialogueId: 'korga', decodedDialogueId: 'korga' }),
-    )
+    // Cible stable, comme celle de `GraphEditor` : un nouvel objet à chaque rendu relancerait le chargement.
+    const korga = { normalizedDialogueId: 'korga', decodedDialogueId: 'korga' }
+    renderHook(() => useDialogueLoader(toastMock, korga))
 
     await waitFor(() => expect(useGraphStore.getState().selectedNodeId).toBe('node-7'))
     expect(consumePendingValidationFocus()).toBeUndefined()
