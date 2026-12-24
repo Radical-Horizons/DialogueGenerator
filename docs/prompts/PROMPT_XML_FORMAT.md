@@ -187,13 +187,15 @@ Les attributs sont utilisés de manière minimale, uniquement quand ils changent
 
 ## Échappement XML
 
-Tous les contenus texte sont automatiquement échappés :
+ElementTree échappe tous les contenus texte à l'écriture, une seule fois :
 
 - `&` → `&amp;`
 - `<` → `&lt;`
 - `>` → `&gt;`
 
 Les guillemets dans les attributs sont gérés automatiquement par la bibliothèque XML.
+
+Ne jamais échapper à la main un texte posé sur `.text` ou un attribut : jusqu'au 2026-12-24, le modèle lisait `&amp;gt;` pour un `>`. `clean_xml_text` (`utils/xml_utils.py`) ne retire que les caractères de contrôle interdits en XML. Relu par `ET.fromstring`, le prompt rend le texte source exact (`tests/services/test_prompt_text_round_trip.py`).
 
 ## Profondeur maximale
 

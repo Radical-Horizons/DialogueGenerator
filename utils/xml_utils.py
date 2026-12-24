@@ -1,7 +1,7 @@
 """Utilitaires XML partagés pour la construction de prompts.
 
 Ce module fournit des fonctions réutilisables pour :
-- L'échappement de texte XML
+- Le nettoyage de texte destiné à un élément XML
 - L'indentation d'éléments XML
 - La validation de contenu XML
 - La création de documents XML complets
@@ -14,53 +14,23 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 
-def escape_xml_text(text: str) -> str:
-    """Échappe les caractères spéciaux XML dans un texte.
-    
-    Gère :
-    - Les caractères XML de base (&, <, >)
-    - Les caractères de contrôle (0x00-0x1F sauf 0x09, 0x0A, 0x0D)
-    - Les entités déjà échappées (évite le double échappement)
-    
+_CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
+
+
+def clean_xml_text(text: Optional[str]) -> str:
+    """Retire d'un texte les caractères de contrôle interdits en XML.
+
+    À poser sur ``.text`` ou un attribut d'un élément ``ElementTree``, qui échappe lui-même
+    ``&``, ``<`` et ``>`` à l'écriture : les échapper ici ferait lire ``&amp;gt;`` au modèle.
+    Ne suffit donc pas pour du XML assemblé par concaténation de chaînes.
+
     Args:
-        text: Texte à échapper.
-        
+        text: Texte source.
+
     Returns:
-        Texte échappé pour inclusion dans XML.
+        Texte source sans caractères de contrôle ; tabulation et fins de ligne gardées.
     """
-    if not text:
-        return ""
-    
-    # Éviter le double échappement : si le texte contient déjà des entités échappées,
-    # on ne les échappe pas à nouveau
-    # Pattern pour détecter les entités XML valides : &amp; &lt; &gt; &quot; &apos; ou &#...;
-    entity_pattern = r'&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);'
-    
-    # Remplacer temporairement les entités existantes par des placeholders uniques
-    placeholders = {}
-    matches = list(re.finditer(entity_pattern, text))
-    # Traiter de la fin vers le début pour préserver les indices
-    for match in reversed(matches):
-        placeholder = f"__ENTITY_PLACEHOLDER_{len(placeholders)}__"
-        placeholders[placeholder] = match.group(0)
-        text = text[:match.start()] + placeholder + text[match.end():]
-    
-    # Échapper les & restants (qui ne sont pas dans des entités)
-    text = text.replace("&", "&amp;")
-    
-    # Échapper < et >
-    text = text.replace("<", "&lt;")
-    text = text.replace(">", "&gt;")
-    
-    # Restaurer les entités originales (qui étaient déjà échappées)
-    for placeholder, entity in placeholders.items():
-        text = text.replace(placeholder, entity)
-    
-    # Supprimer les caractères de contrôle invalides (0x00-0x08, 0x0B-0x0C, 0x0E-0x1F)
-    # Garder : 0x09 (tab), 0x0A (LF), 0x0D (CR)
-    text = re.sub(r'[\x00-\x08\x0B-\x0C\x0E-\x1F]', '', text)
-    
-    return text
+    return _CONTROL_CHARACTERS.sub("", text) if text else ""
 
 
 def indent_xml_element(elem: ET.Element, level: int = 0) -> None:
