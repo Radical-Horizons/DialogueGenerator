@@ -3,6 +3,7 @@ import logging
 from typing import Optional
 from fastapi import Request
 from api.dependencies import get_request_id
+from constants import current_environment
 
 
 class LoggingContextAdapter(logging.LoggerAdapter):
@@ -66,9 +67,7 @@ def get_logger_with_context(request: Optional[Request] = None, user_id: Optional
         context["method"] = request.method
     
     # Environnement
-    import os
-    environment = os.getenv("ENVIRONMENT", "development")
-    context["environment"] = environment
+    context["environment"] = current_environment()
     
     # Créer l'adapter avec le contexte
     adapter = LoggingContextAdapter(logger, context)
@@ -101,9 +100,7 @@ def add_logging_context_to_record(record: logging.LogRecord, request: Optional[R
             record.method = request.method
     
     # Ajouter l'environnement
-    import os
-    environment = os.getenv("ENVIRONMENT", "development")
-    record.environment = environment
+    record.environment = current_environment()
 
 
 

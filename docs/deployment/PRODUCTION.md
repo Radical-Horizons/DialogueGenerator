@@ -119,9 +119,11 @@ curl http://localhost:4242/api/v1/healthcheck
 }
 ```
 
+Cette réponse publique ne donne que l'état global : les vérifications (chemins, environnement, erreurs) sont dans `/health/detailed`.
+
 ### Health Check Détaillé
 
-Vérifie tous les composants (GDD, Vision.json, etc.) :
+Vérifie tous les composants (GDD, Vision.json, etc.) ; réservé à l'administrateur (jeton requis) :
 
 ```bash
 curl http://137.74.115.203/health/detailed | jq

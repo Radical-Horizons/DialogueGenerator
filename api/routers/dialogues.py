@@ -1,7 +1,6 @@
 """Router pour la génération de dialogues."""
 import asyncio
 import logging
-import os
 import re
 import json
 from pathlib import Path
@@ -61,7 +60,13 @@ from api.dependencies import (
 from api.routers.graph_router_helpers import annotate_opening_nodes
 from services.llm_call_provenance import collect_node_provenance
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
-from api.exceptions import InternalServerException, ValidationException, NotFoundException, OpenAIException
+from api.exceptions import (
+    InternalServerException,
+    NotFoundException,
+    OpenAIException,
+    ValidationException,
+    public_error_message,
+)
 from services.dialogue_generation_service import DialogueGenerationService
 from services.configuration_service import ConfigurationService
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
@@ -114,7 +119,7 @@ from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
-from constants import Defaults
+from constants import Defaults, is_production_environment
 from services.context_token_budget import compute_context_selection_token_metrics
 from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
@@ -747,8 +752,7 @@ async def export_unity_dialogue(
                     "code": "canonical_revision_required",
                     "message": (
                         "Un dialogue avec ce nom existe déjà. "
-                        "Choisissez un autre nom (ex. suffixe _2) ou "
-                        "utilisez PUT /documents/{id} pour le mettre à jour."
+                        "Choisissez un autre nom (ex. suffixe _2)."
                     ),
                 },
             )
@@ -1069,7 +1073,7 @@ async def start_batch_validate_job(
             logger.exception(
                 "Job batch-validate %s échoué (request_id: %s)", job_id, request_id
             )
-            job_manager.complete(job_id, status="error", error=str(exc))
+            job_manager.complete(job_id, status="error", error=public_error_message(exc))
 
     async def _runner() -> None:
         await asyncio.to_thread(_run)
@@ -1441,7 +1445,7 @@ class RawJsonContextResponse(BaseModel):
 
 def _block_debug_raw_json_in_production() -> None:
     """Refuse l'endpoint en production avant parsing du corps (évite fuite de schéma 422)."""
-    if os.getenv("ENVIRONMENT", "development") == "production":
+    if is_production_environment():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 

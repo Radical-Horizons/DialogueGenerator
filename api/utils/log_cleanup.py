@@ -10,12 +10,25 @@ from constants import resolve_logs_dir
 logger = logging.getLogger(__name__)
 
 
-def cleanup_old_logs(retention_days: int = 30, log_dir: Optional[str] = None) -> int:
-    """Supprime les fichiers de logs plus anciens que retention_days.
+def _log_file_date(file_path: Path) -> Optional[date]:
+    """Lit la date dans ``logs_YYYY-MM-DD[_HHMMSS].json`` ; ``None`` si le nom n'en porte pas."""
+    try:
+        return date.fromisoformat(file_path.stem.split("_")[1])
+    except (ValueError, IndexError):
+        return None
+
+
+def cleanup_old_logs(
+    retention_days: int = 30,
+    log_dir: Optional[str] = None,
+    max_total_size_mb: Optional[int] = None,
+) -> int:
+    """Supprime les fichiers trop anciens, puis les plus vieux tant que le dossier dépasse son plafond.
     
     Args:
         retention_days: Nombre de jours de rétention (défaut: 30).
         log_dir: Dossier contenant les fichiers de logs. Par défaut: ``resolve_logs_dir()``.
+        max_total_size_mb: Taille totale maximale du dossier. Par défaut: ``LOG_MAX_TOTAL_SIZE_MB`` ou 1000.
 
     Returns:
         Nombre de fichiers supprimés.
@@ -24,32 +37,34 @@ def cleanup_old_logs(retention_days: int = 30, log_dir: Optional[str] = None) ->
     if not log_path.exists():
         logger.debug(f"Dossier de logs n'existe pas: {log_path}")
         return 0
-    
-    deleted_count = 0
+
+    if max_total_size_mb is None:
+        max_total_size_mb = int(os.getenv("LOG_MAX_TOTAL_SIZE_MB", "1000"))
     cutoff_date = date.today() - timedelta(days=retention_days)
-    
-    try:
-        for file_path in log_path.glob("logs_*.json"):
-            try:
-                # Extraire la date du nom de fichier
-                # Format: logs_YYYY-MM-DD.json ou logs_YYYY-MM-DD_HHMMSS.json
-                filename = file_path.stem  # logs_2024-12-15 ou logs_2024-12-15_123045
-                date_part = filename.split('_')[1]  # 2024-12-15 ou 2024-12-15_123045
-                if '_' in date_part:
-                    date_part = date_part.split('_')[0]  # 2024-12-15
-                file_date = date.fromisoformat(date_part)
-                
-                if file_date < cutoff_date:
-                    file_path.unlink()
-                    deleted_count += 1
-                    logger.info(f"Fichier de log supprimé: {file_path.name} (date: {file_date.isoformat()})")
-            except (ValueError, IndexError) as e:
-                # Nom de fichier invalide, ignorer
-                logger.debug(f"Nom de fichier de log invalide ignoré: {file_path.name} ({e})")
-                continue
-    except Exception as e:
-        logger.error(f"Erreur lors du nettoyage des logs: {e}")
-    
+    deleted_count = 0
+
+    dated_files = [
+        (file_date, file_path.stat(), file_path)
+        for file_path in log_path.glob("logs_*.json")
+        if (file_date := _log_file_date(file_path)) is not None
+    ]
+    dated_files.sort(key=lambda entry: (entry[0], entry[1].st_mtime, entry[2].name))
+    total_size = sum(stat.st_size for _, stat, _ in dated_files)
+
+    for file_date, stat, file_path in dated_files:
+        # Le plus récent est celui qui s'écrit : le plafond ne l'emporte jamais.
+        over_cap = total_size > max_total_size_mb * 1024 * 1024 and file_path != dated_files[-1][2]
+        if file_date >= cutoff_date and not over_cap:
+            break
+        try:
+            file_path.unlink()
+        except OSError as e:
+            logger.warning(f"Fichier de log impossible à supprimer: {file_path.name} ({e})")
+            continue
+        total_size -= stat.st_size
+        deleted_count += 1
+        logger.info(f"Fichier de log supprimé: {file_path.name} (date: {file_date.isoformat()})")
+
     if deleted_count > 0:
         logger.info(f"Nettoyage des logs terminé: {deleted_count} fichier(s) supprimé(s)")
     

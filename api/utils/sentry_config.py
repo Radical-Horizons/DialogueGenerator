@@ -3,6 +3,8 @@ import os
 import logging
 from typing import Optional
 
+from constants import current_environment
+
 logger = logging.getLogger(__name__)
 
 _sentry_initialized = False
@@ -48,7 +50,7 @@ def init_sentry() -> bool:
         if sentry_sdk is None or FastApiIntegration is None or AsyncioIntegration is None:
             raise ImportError("sentry-sdk non disponible")
         
-        environment = os.getenv("SENTRY_ENVIRONMENT", os.getenv("ENVIRONMENT", "development"))
+        environment = os.getenv("SENTRY_ENVIRONMENT", current_environment())
         traces_sample_rate = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))
         
         # Ne pas envoyer d'exceptions en développement sauf si explicitement activé

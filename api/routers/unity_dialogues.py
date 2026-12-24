@@ -2,8 +2,8 @@
 import json
 import logging
 from pathlib import Path
-from typing import Annotated, Any, Optional
-from datetime import datetime
+from typing import Annotated, Any, Optional, TypeVar
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from api.routers.auth import get_current_user
@@ -58,6 +58,26 @@ from api.dependencies import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
+
+_T = TypeVar("_T")
+
+
+def _encodable(value: _T, source: str) -> Optional[_T]:
+    """Rend ``value``, ou ``None`` si un de ses textes ne peut pas partir en UTF-8.
+
+    ``"\\ud83d"`` sans sa seconde moitié est du JSON valide, mais il ferait échouer la réponse
+    entière, donc la liste de toutes les scènes.
+
+    Args:
+        value: Valeur lue dans un fichier JSON.
+        source: Fichier nommé au journal.
+    """
+    try:
+        json.dumps(value, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        logger.warning("Texte non encodable ignoré au listing (%s)", source)
+        return None
+    return value
 
 
 def _capabilities_payload(capabilities: object) -> dict[str, bool]:
@@ -305,8 +325,8 @@ async def list_unity_dialogues(
                 stat = json_file.stat()
 
                 # Parser une seule fois pour titre + nombre de nœuds/liens. Un
-                # JSON illisible ne doit pas faire échouer tout le listing :
-                # titre, node_count et edge_count restent None dans ce cas.
+                # fichier illisible (JSON, encodage, forme inattendue) ne doit pas
+                # faire échouer tout le listing : ce qui n'a pu être lu reste None.
                 title = None
                 node_count = None
                 edge_count = None
@@ -327,15 +347,16 @@ async def list_unity_dialogues(
                         else None
                     )
                     if isinstance(nodes_for_title, list):
-                        title = _extract_explicit_title(json_data)
-                        speakers, search_text = _extract_speakers_and_text(
-                            nodes_for_title
+                        title = _encodable(_extract_explicit_title(json_data), json_file.name)
+                        speakers, search_text = (
+                            _encodable(value, json_file.name)
+                            for value in _extract_speakers_and_text(nodes_for_title)
                         )
                         edge_count = _count_edges(nodes_for_title)
                         reply_count = _count_replies(nodes_for_title)
-                        excerpt = _extract_excerpt(nodes_for_title)
+                        excerpt = _encodable(_extract_excerpt(nodes_for_title), json_file.name)
                         aggregates = _count_scene_aggregates(nodes_for_title)
-                except (json.JSONDecodeError, IOError) as parse_error:
+                except (ValueError, OSError, TypeError, AttributeError) as parse_error:
                     logger.warning(
                         "JSON Unity illisible lors du listing (%s): %s",
                         json_file.name,
@@ -391,10 +412,12 @@ async def list_unity_dialogues(
                 scene_sheet = persistence_service.read_scene_sheet(
                     unity_dir, document_id
                 )
-                place_name, place_tint, place_entry_id = _extract_scene_place(
-                    scene_sheet
+                sheet_name = f"{document_id}.scene.json"
+                place_name, place_tint, place_entry_id = (
+                    _encodable(value, sheet_name)
+                    for value in _extract_scene_place(scene_sheet)
                 )
-                cast = _extract_scene_cast(scene_sheet)
+                cast = _encodable(_extract_scene_cast(scene_sheet), sheet_name)
                 speaker_entries = (
                     None
                     if speakers is None
@@ -410,7 +433,7 @@ async def list_unity_dialogues(
                     filename=json_file.name,
                     file_path=str(json_file.absolute()),
                     size_bytes=stat.st_size,
-                    modified_time=datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                    modified_time=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                     created_at=created_at,
                     node_count=node_count,
                     edge_count=edge_count,
@@ -429,7 +452,7 @@ async def list_unity_dialogues(
                     place_name=place_name,
                     place_tint=place_tint,
                     place_entry_id=place_entry_id,
-                    scene_entry_id=_extract_scene_entry_id(scene_sheet),
+                    scene_entry_id=_encodable(_extract_scene_entry_id(scene_sheet), sheet_name),
                     owner_id=owner_id,
                     owner_username=owner_username,
                     share_count=share_counts.get(document_id, 0),
@@ -701,7 +724,7 @@ async def read_unity_dialogue(
                 json_content=json_content,
                 title=title,
                 size_bytes=stat.st_size,
-                modified_time=datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                modified_time=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                 capabilities=_capabilities_payload(persisted.capabilities),
             )
             

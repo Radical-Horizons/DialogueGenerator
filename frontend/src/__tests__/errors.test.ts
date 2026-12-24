@@ -34,20 +34,34 @@ describe('getErrorMessage', () => {
     expect(msg).toContain('bad edge')
   })
 
-  it('humanise FastAPI detail object canonical_revision_required', () => {
+  it('canonical_revision_required : le message du serveur, selon la route, passe tel quel', () => {
     const err = {
       response: {
         status: 409,
         data: {
-          detail: {
+          error: {
             code: 'canonical_revision_required',
-            message: 'Utilisez PUT /documents/{id} avec la révision courante.',
+            message: 'Une expansion persistée ne peut pas écraser un dialogue existant.',
           },
         },
       },
     }
-    const msg = getErrorMessage(err)
-    expect(msg).toMatch(/existe déjà/i)
-    expect(msg).not.toMatch(/PUT \/documents/)
+    expect(getErrorMessage(err)).toBe('Une expansion persistée ne peut pas écraser un dialogue existant.')
+  })
+
+  it('dialogue_access_denied : phrase claire à la place du code', () => {
+    const err = {
+      response: {
+        status: 403,
+        data: {
+          error: {
+            code: 'dialogue_access_denied',
+            message: 'La demande a été refusée par le serveur.',
+            details: { document_id: 'forgeron' },
+          },
+        },
+      },
+    }
+    expect(getErrorMessage(err)).toBe('Vous n’avez pas la permission de modifier ce dialogue.')
   })
 })

@@ -1,10 +1,11 @@
 """Service de calcul des prix pour les appels LLM."""
 import json
 import logging
-import os
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+from constants import is_production_environment
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +122,7 @@ class LLMPricingService:
                 "Modèle %r non trouvé dans la configuration des prix.",
                 model_name,
             )
-            if os.getenv("ENVIRONMENT", "development").lower() == "production":
+            if is_production_environment():
                 conservative = self.max_reference_cost(prompt_tokens, completion_tokens)
                 logger.warning(
                     "Production: utilisation du coût de référence maximal (conservateur): %.6f USD",

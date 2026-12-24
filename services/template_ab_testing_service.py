@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
+from api.exceptions import public_error_message
 from api.schemas.dialogue import ContextSelection
 from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
 from api.schemas.template import TemplateConfiguration
@@ -473,7 +474,7 @@ class TemplateABTestingService:
         except Exception as exc:
             logger.exception("A/B test %s échoué", test_id)
             payload["status"] = "failed"
-            payload["error"] = str(exc)
+            payload["error"] = public_error_message(exc)
             self._write_results(test_id, payload)
             raise
 

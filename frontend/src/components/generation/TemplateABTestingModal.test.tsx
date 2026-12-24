@@ -136,6 +136,26 @@ describe('TemplateABTestingModal', () => {
     expect(await screen.findByTestId('ab-test-history-empty')).toHaveTextContent('Aucun test A/B')
   })
 
+  it('lancement refusé : la raison du serveur s’affiche', async () => {
+    mockStart.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 404'), {
+        response: { status: 404, data: { error: { code: 'NOT_FOUND', message: 'Template introuvable' } } },
+      }),
+    )
+    render(
+      <TemplateABTestingModal
+        isOpen
+        onClose={vi.fn()}
+        templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
+        prebuiltTemplates={[]}
+      />,
+    )
+    fireEvent.change(screen.getByTestId('ab-test-template-a'), { target: { value: 'tpl-a' } })
+    fireEvent.change(screen.getByTestId('ab-test-template-b'), { target: { value: 'tpl-b' } })
+    fireEvent.click(screen.getByTestId('ab-test-launch-btn'))
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Template introuvable', 'error'))
+  })
+
   it('lance un test et affiche le gagnant + barres', async () => {
     render(
       <TemplateABTestingModal

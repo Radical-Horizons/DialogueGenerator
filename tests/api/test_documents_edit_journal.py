@@ -201,7 +201,7 @@ def test_guest_reads_but_cannot_write(journal_client: Storage) -> None:
 
     assert read.status_code == 200
     assert write.status_code == 403
-    assert "dialogue_access_denied" in write.json()["error"]["message"]
+    assert write.json()["error"]["code"] == "dialogue_access_denied"
     assert not (journal_dir / "scene.journal.json").exists()
 
 
