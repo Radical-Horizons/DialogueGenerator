@@ -43,7 +43,7 @@ DialogueGenerator is an AI-assisted dialogue generation tool for role-playing ga
 ### Frontend
 - **Framework**: React 18.2.0
 - **Language**: TypeScript 5.2.0
-- **Build Tool**: Vite 4.4.0
+- **Build Tool**: Vite 8
 - **State Management**: Zustand 4.4.0
 - **Data Fetching**: React Query 5.90.12
 - **Routing**: React Router 6.20.0

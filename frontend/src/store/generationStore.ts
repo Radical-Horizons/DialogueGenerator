@@ -252,7 +252,7 @@ export const useGenerationStore = create<GenerationState>((set) => ({
 
   setRawPrompt: (prompt, tokens, hash, isEstimating, structuredPrompt = null, previewHashUpdate) =>
     set((state) => {
-      let nextPreview = state.previewInputHash
+      let nextPreview: typeof state.previewInputHash
       if (previewHashUpdate === undefined || previewHashUpdate === 'invalidate') {
         nextPreview = null
       } else if (previewHashUpdate === 'preserve') {

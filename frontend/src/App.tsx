@@ -20,9 +20,9 @@ import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
 import { AppErrorBoundary } from './components/shared/AppErrorBoundary'
+import { NewVersionBanner } from './components/shared/NewVersionBanner'
 import { NewSceneShortcut } from './components/scene/shell/NewSceneShortcut'
 import { initLogging } from './utils/logging'
-import { watchForNewVersion } from './utils/newVersionNotice'
 import { theme } from './theme'
 import './App.css'
 
@@ -210,12 +210,12 @@ function App() {
       console.error('[App] Erreur lors de l\'initialisation auth:', error)
     })
     initLogging()
-    return watchForNewVersion()
   }, [])
 
   return (
     <QueryClientProvider client={queryClient}>
       <ToastContainer />
+      <NewVersionBanner />
       <BrowserRouter>
         <AppErrorBoundary>
           <AppRoutes />

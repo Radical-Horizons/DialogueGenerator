@@ -5,14 +5,11 @@
  *
  * Ne pas passer par `virtual:pwa-register`, qui recharge la page seul en mode `autoUpdate`.
  */
-import { toastManager } from '../components/shared/Toast'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000
 /** Au-delà, le journal local garde ce qui n'est pas parti : inutile de retenir l'auteur. */
 export const SAVE_BEFORE_RELOAD_MS = 5_000
-/** Plus long délai qu'accepte `setTimeout` : le message reste jusqu'au geste de l'auteur. */
-const STAYS_UNTIL_CLOSED_MS = 2 ** 31 - 1
 
 export async function reloadAfterSave(
   reload: () => void = () => window.location.reload(),
@@ -24,8 +21,8 @@ export async function reloadAfterSave(
   reload()
 }
 
-/** Installe la surveillance ; rend de quoi l'arrêter. */
-export function watchForNewVersion(): () => void {
+/** Appelle `onNewVersion` une fois, quand une version plus récente a pris la main ; rend de quoi arrêter. */
+export function watchForNewVersion(onNewVersion: () => void): () => void {
   const serviceWorker = navigator.serviceWorker
   // Première visite : le service worker qui s'installe est celui de la version déjà affichée.
   if (!serviceWorker?.controller) return () => undefined
@@ -34,9 +31,7 @@ export function watchForNewVersion(): () => void {
   const announce = () => {
     if (announced) return
     announced = true
-    toastManager.show('Nouvelle version disponible.', 'info', STAYS_UNTIL_CLOSED_MS, [
-      { label: 'Recharger', action: () => void reloadAfterSave(), style: 'primary' },
-    ])
+    onNewVersion()
   }
   const check = () => {
     if (document.visibilityState !== 'visible') return

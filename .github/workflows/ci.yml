@@ -65,7 +65,13 @@ jobs:
         run: npm run lint
         working-directory: frontend
 
-      # `vite build` transpile via esbuild sans vérifier les types, et Vitest ne
+      # Informatif : une faille publiée du jour au lendemain ne doit pas bloquer une PR sans rapport.
+      - name: Vulnérabilités connues des paquets livrés
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend
+        continue-on-error: true
+
+      # `vite build` transpile sans vérifier les types, et Vitest ne
       # typecheck pas : sans cette étape, aucun job ne lit `tsconfig.json`. Des erreurs
       # s'accumulaient donc en silence — 119 au moment de l'ajout, dont des imports vers
       # un paquet absent (`@xyflow/react`), des tokens de thème inexistants rendus
@@ -78,10 +84,8 @@ jobs:
   backend:
     name: Backend (pytest)
     runs-on: ubuntu-latest
-    # Durées observées sur PR : 34 et 36 min. 90 min laisse une marge large
-    # si la suite s'alourdit, tout en évitant qu'un job bloqué occupe un
-    # runner jusqu'à la limite par défaut de 6 h.
-    timeout-minutes: 90
+    # Environ 2 min sur une PR (décembre 2026) : la limite n'arrête qu'un job bloqué.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
 
@@ -116,7 +120,11 @@ jobs:
         run: python -m pytest tests/ -v --tb=short
 
   frontend:
-    name: Frontend (Vitest)
+    name: Frontend (Vitest ${{ matrix.part }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -135,14 +143,14 @@ jobs:
 
       - name: Run Vitest (PR / dispatch — suite rapide, tier T2)
         if: github.event_name != 'push'
-        run: npx vitest run --max-workers=2
+        run: npx vitest run --max-workers=2 --shard=${{ matrix.part }}/2
         working-directory: frontend
 
       - name: Run Vitest (push main — suite complète, tier T3)
         if: github.event_name == 'push'
         env:
           VITEST_FULL: "1"
-        run: npx vitest run --max-workers=2
+        run: npx vitest run --max-workers=2 --shard=${{ matrix.part }}/2
         working-directory: frontend
 
   pwa:

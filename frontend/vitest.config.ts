@@ -21,7 +21,6 @@ const runFullSuite = process.env.VITEST_FULL === '1'
 const isCi = process.env.CI === 'true'
 
 export default defineConfig({
-  // @ts-expect-error - Rollup version mismatch between vitest and vite, but works at runtime
   plugins: [react()],
   /** Aligné sur vite.config (Header affiche la date de build). */
   define: {
@@ -48,7 +47,6 @@ export default defineConfig({
      * CI : 2 (aligné sur la commande workflow ; vitest.config prime si non passé en CLI).
      */
     maxWorkers: isCi ? 2 : 4,
-    minWorkers: 1,
     /**
      * Force l'arrêt des workers après 3s de teardown pour éviter les processus zombies
      * (handles ouverts de type setTimeout, IndexedDB, etc.).

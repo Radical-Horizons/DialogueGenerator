@@ -45,7 +45,7 @@ function renderHighlighted(text: string, ranges: TextRange[]) {
     i = r.end
   }
   if (i < text.length) {
-    parts.push(<span key={`t-${k++}`}>{text.slice(i)}</span>)
+    parts.push(<span key={`t-${k}`}>{text.slice(i)}</span>)
   }
   return <>{parts}</>
 }

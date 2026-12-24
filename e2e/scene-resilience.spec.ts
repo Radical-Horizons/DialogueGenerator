@@ -91,7 +91,7 @@ test.describe('Pannes', () => {
       navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))
     })
     const reload = page.getByRole('button', { name: 'Recharger', exact: true })
-    await expect(page.getByText('Nouvelle version disponible.')).toBeVisible()
+    await expect(page.getByText('Nouvelle version disponible')).toBeVisible()
     await capture(page, 'nouvelle-version')
     expect(await page.evaluate(() => (window as unknown as { sameTab?: boolean }).sameTab)).toBe(true)
     await reload.click()

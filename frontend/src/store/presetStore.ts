@@ -141,7 +141,7 @@ export const usePresetStore = create<PresetStore>((set) => ({
     try {
       return await validatePresetApi(id);
     } catch (error) {
-      throw new Error(formatPresetRequestError('validate preset', error));
+      throw new Error(formatPresetRequestError('validate preset', error), { cause: error });
     }
   },
 

@@ -21,6 +21,9 @@ const published: [string, string][] = Object.entries(nightTokens).flatMap(([fami
 const rootValue = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
+/** jsdom retire les espaces après les virgules d'une variable CSS, un navigateur les garde. */
+const compact = (value: string) => value.replace(/\s+/g, '')
+
 const sheets = () => document.querySelectorAll('style#dg-tokens')
 
 afterEach(() => {
@@ -41,7 +44,7 @@ describe('publishTokens', () => {
 
     expect(published.length).toBeGreaterThan(40)
     for (const [name, value] of published) {
-      expect(rootValue(name), name).toBe(value)
+      expect(compact(rootValue(name)), name).toBe(compact(value))
     }
     expect(rootValue('--dg-spacing-xs')).toBe('5px')
     expect(rootValue('--dg-rail-width')).toBe('56px')
