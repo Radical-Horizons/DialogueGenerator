@@ -2,7 +2,6 @@
 import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock, AsyncMock, patch
-from datetime import datetime
 
 from api.exceptions import INTERNAL_ERROR_MESSAGE
 from api.main import app

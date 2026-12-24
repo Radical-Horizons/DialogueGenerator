@@ -1,8 +1,8 @@
 """Tests unitaires pour GenerationJobManager."""
 import pytest
 import asyncio
-from datetime import datetime, timezone, timedelta
-from unittest.mock import patch, MagicMock
+from datetime import datetime, timezone
+from unittest.mock import MagicMock
 from api.services.generation_job_manager import GenerationJobManager
 
 
@@ -39,7 +39,6 @@ def test_cancel_job_annules_asyncio_task(job_manager, job_id):
 
 def test_cancel_job_logs_detailed_metadata(job_manager, job_id, caplog):
     """Test que cancel_job() log des métadonnées détaillées (timestamp, durée)."""
-    import logging
     
     # Attendre un peu pour avoir une durée > 0
     import time

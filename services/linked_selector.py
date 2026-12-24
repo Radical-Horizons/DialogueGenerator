@@ -1,5 +1,5 @@
 import logging
-from typing import List, Dict, Any, Optional
+from typing import List, Any, Optional
 
 from core.context.context_builder import ContextBuilder
 

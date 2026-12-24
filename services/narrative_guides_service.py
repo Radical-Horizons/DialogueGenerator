@@ -1,7 +1,7 @@
 """Service pour gérer les guides narratifs (Guide des dialogues + Guide de narration)."""
 import logging
 import re
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, List
 
 from api.utils.notion_cache import get_notion_cache
 

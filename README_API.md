@@ -18,7 +18,7 @@ npm run setup
 
 Ce script va:
 - Créer un environnement virtuel Python (`.venv/`)
-- Installer toutes les dépendances depuis `requirements.txt`
+- Installer toutes les dépendances depuis `requirements-dev.lock`
 - Vérifier l'installation
 
 **Méthode manuelle:**
@@ -31,7 +31,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
 # Installer les dépendances
-pip install -r requirements.txt
+pip install -r requirements-dev.lock
 ```
 
 **Note:** Tous les scripts npm utilisent automatiquement le venv. Vous n'avez besoin de l'activer manuellement que si vous exécutez des commandes Python directement.

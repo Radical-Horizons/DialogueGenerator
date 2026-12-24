@@ -1,7 +1,6 @@
 """Tests unitaires pour OpenAIParameterBuilder."""
 
 import pytest
-from unittest.mock import MagicMock
 from pydantic import BaseModel, Field
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 

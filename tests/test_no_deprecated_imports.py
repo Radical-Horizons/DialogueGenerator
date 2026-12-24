@@ -140,7 +140,6 @@ def test_no_deprecated_root_imports():
     if not all_violations:
         return
 
-    rel_paths = [str(p.relative_to(PROJECT_ROOT)) for p, _, _, _ in all_violations]
     lines_msg = "\n".join(
         f"  {p.relative_to(PROJECT_ROOT)}:{ln}: {desc} -> {content!r}"
         for p, ln, desc, content in all_violations

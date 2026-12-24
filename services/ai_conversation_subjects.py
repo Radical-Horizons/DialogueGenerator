@@ -22,7 +22,7 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Sequence
 
 from services.ai_conversation_service import ConversationSeed, InvalidSubjectError
 from services.gdd_fiches_service import GddFichesService, fold_search_text, question_words

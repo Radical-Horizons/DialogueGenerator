@@ -2,7 +2,7 @@
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Annotated, Optional, Dict, Any
+from typing import Annotated, Optional, Dict
 from fastapi import APIRouter, Depends, Query, status
 
 from api.routers.auth import get_current_user
@@ -18,7 +18,6 @@ from api.schemas.flags import (
     ImportSnapshotResponse,
     ExportSnapshotRequest,
     ExportSnapshotResponse,
-    InGameFlag,
     FlagValue
 )
 from api.exceptions import InternalServerException, ValidationException, NotFoundException

@@ -203,7 +203,6 @@ class OpenAIReasoningExtractor:
             
             # Si summary est toujours vide, gérer selon le modèle
             if not reasoning_summary_text:
-                reasoning_id = getattr(reasoning_content_item, "id", None)
                 is_mini_or_nano = model_name and ("mini" in model_name.lower() or "nano" in model_name.lower())
                 
                 if is_mini_or_nano:

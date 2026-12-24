@@ -226,7 +226,7 @@ def http_benchmark() -> None:
         with urllib.request.urlopen(req, timeout=120) as resp:
             raw = resp.read()
         ms = (time.perf_counter() - t0) * 1000
-        print(f"\n=== HTTP estimate-tokens (4 fiches) ===")
+        print("\n=== HTTP estimate-tokens (4 fiches) ===")
         print(f"  total: {ms:.0f} ms, response: {len(raw) / 1024:.0f} KB")
     except urllib.error.URLError as exc:
         print(f"\nHTTP skip: {exc}")

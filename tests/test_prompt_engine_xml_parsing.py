@@ -211,7 +211,7 @@ class TestParseXmlToPromptStructure:
         root = ET.Element("prompt")
         
         # Section vide
-        contract = ET.SubElement(root, "contract")
+        ET.SubElement(root, "contract")
         # Pas de contenu
         
         result = prompt_engine._parse_xml_to_prompt_structure(root, None, 100)

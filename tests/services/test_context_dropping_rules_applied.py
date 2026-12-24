@@ -4,7 +4,6 @@ Données génériques uniquement — aucun nom GDD réel.
 """
 from __future__ import annotations
 
-import pytest
 
 from services.context_dropping_detector import (
     ContextDroppingDetector,

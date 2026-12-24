@@ -1,8 +1,8 @@
 """Tests unitaires pour OpenAIStreamParser."""
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-from core.llm.openai.stream_parser import OpenAIStreamParser, StreamChunk, StreamEventType
+from unittest.mock import AsyncMock, MagicMock
+from core.llm.openai.stream_parser import OpenAIStreamParser, StreamEventType
 
 
 class TestOpenAIStreamParser:

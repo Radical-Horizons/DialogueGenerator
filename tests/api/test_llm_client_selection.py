@@ -13,9 +13,7 @@ from core.llm.openai.client import OpenAIClient
 def client_with_real_config():
     """Fixture avec configuration réelle pour tester la sélection du client."""
     from api.dependencies import (
-        get_dialogue_generation_service,
-# get_interaction_service supprimé - système obsolète
-        get_config_service
+        get_dialogue_generation_service
     )
     from services.dialogue_generation_service import DialogueGenerationService
     # InteractionService supprimé - système obsolète
@@ -197,7 +195,7 @@ def test_llm_factory_handles_model_without_client_type():
         with patch('factories.llm_factory.OpenAIClient') as mock_openai:
             mock_openai.return_value = MagicMock(spec=OpenAIClient)
             
-            client = LLMClientFactory.create_client(
+            LLMClientFactory.create_client(
                 model_id="gpt-6-luna",
                 config=config,
                 available_models=available_models

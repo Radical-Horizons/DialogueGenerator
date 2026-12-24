@@ -3,10 +3,9 @@ import copy
 import hashlib
 import json
 import logging
-import re
 import threading
 from collections import OrderedDict, defaultdict
-from typing import Any, List, Dict, Mapping, Optional, Tuple
+from typing import Any, List, Dict, Mapping, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -164,8 +163,6 @@ class ContextOrganizer:
         # Valider que les champs existent réellement (filtrage silencieux avec log)
         if fields_to_include:
             try:
-                from services.context_field_detector import ContextFieldDetector
-                from core.context.context_builder import ContextBuilder
                 
                 # Essayer de récupérer le ContextBuilder depuis le contexte (si disponible)
                 # Sinon, on valide uniquement en extrayant les valeurs

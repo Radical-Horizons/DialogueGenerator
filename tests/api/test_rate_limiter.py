@@ -2,8 +2,7 @@
 import os
 import pytest
 from unittest.mock import patch, MagicMock
-from fastapi import FastAPI, Request
-from fastapi.testclient import TestClient
+from fastapi import Request
 from limits import parse
 from slowapi.errors import RateLimitExceeded
 from api.middleware.rate_limiter import (
@@ -12,7 +11,6 @@ from api.middleware.rate_limiter import (
     get_rate_limit_string,
     rate_limit_exception_handler
 )
-from api.config.security_config import get_security_config
 
 
 @pytest.fixture(autouse=True)

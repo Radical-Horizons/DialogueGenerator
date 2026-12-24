@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from api.container import ServiceContainer
-from api.schemas.dialogue import ContextSelection, EstimateTokensRequest
+from api.schemas.dialogue import ContextSelection
 from constants import Defaults
 from services.gdd_context_precompile import STEM_TO_CATEGORY_KEY
 
@@ -48,7 +48,6 @@ def _run(label: str, sel_map: dict, use_cache: bool) -> None:
     )
     sd = cs.to_service_dict()
 
-    ctx = patch("services.gdd_context_precompile.try_load_cached_context_item", return_value=None) if not use_cache else patch.dict({})
     print(f"\n=== {label} ===")
     t0 = time.perf_counter()
     if use_cache:

@@ -1,6 +1,6 @@
 """Service de résolution d'éléments GDD avec mappings centralisés."""
 import logging
-from typing import Dict, List, Optional, Any, Callable
+from typing import Dict, List, Optional, Any
 
 from services.element_repository import ElementRepository, ElementCategory
 from services.gdd_notion_sync_utils import normalize_notion_id

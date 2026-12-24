@@ -1,7 +1,7 @@
 """Tests unitaires pour les endpoints /api/v1/mechanics/flags."""
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from api.main import app
 
 
@@ -360,7 +360,6 @@ def test_import_snapshot_invalid_format(client, mock_flag_service):
 
 def test_export_snapshot_success(client, mock_flag_service):
     """Test de l'export d'un snapshot."""
-    from datetime import datetime, timezone
     
     # Pas besoin de configurer le mock car export_snapshot utilise la sélection du frontend
     # On teste juste que l'endpoint retourne un snapshot vide si pas de flags fournis

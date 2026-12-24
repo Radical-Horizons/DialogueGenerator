@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from api.container import ServiceContainer
 from api.main import app
 from api.routers.context_build import _build_lightweight_prompt_structure
-from api.schemas.dialogue import ContextSelection, EstimateTokensRequest
+from api.schemas.dialogue import EstimateTokensRequest
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
 from services.context_token_budget import compute_context_selection_token_metrics

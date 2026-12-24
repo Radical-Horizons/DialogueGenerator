@@ -1,6 +1,6 @@
 """Tests pour les endpoints de suivi LLM."""
 import pytest
-from datetime import date, datetime, timedelta, UTC
+from datetime import datetime, timedelta, UTC
 from fastapi.testclient import TestClient
 from models.llm_usage import LLMUsageRecord
 from services.llm_usage_service import LLMUsageService

@@ -1,5 +1,4 @@
 """Tests pour les utilitaires de pagination."""
-import pytest
 from api.utils.pagination import (
     PaginationParams,
     PaginatedResponse,

@@ -22,7 +22,7 @@ from services.gdd_passage_selector import (
 )
 from services.gdd_system_pages import GddSystemPagesReader
 from tests.core.llm.test_tool_turn import response
-from tests.fixtures.mini_gdd import AMBRE, BRUME, CORAIL_ESPECE, GUILDE, PORT, REPUTATION, flag_id
+from tests.fixtures.mini_gdd import AMBRE, flag_id
 from tests.fixtures.scripted_selection import ScriptedClient, choose
 
 Select = Callable[..., Any]

@@ -287,13 +287,6 @@ class FieldDeduplicator:
             # Pas de doublons de valeurs détectés
             return fields_to_include
         
-        # Créer un mapping chemin -> valeur normalisée
-        field_paths = self.extract_field_paths(element_data)
-        path_to_normalized = {
-            path: self._normalize_value(value)
-            for path, value in field_paths.items()
-        }
-        
         # Pour chaque groupe de doublons, choisir le meilleur chemin
         paths_to_keep: Set[str] = set()
         paths_to_remove: Set[str] = set()

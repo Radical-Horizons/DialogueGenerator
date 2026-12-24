@@ -3,12 +3,12 @@ import json
 import os
 import pytest
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 from uuid import UUID
 from core.context.context_builder import ContextBuilder
 from services.gdd_loader import GDDData
 from services.gdd_name_resolver import GddNameResolver
-from services.preset_service import PresetService, PresetValidationResult
+from services.preset_service import PresetService
 from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
 
 
@@ -317,7 +317,6 @@ class TestPresetValidation:
         Then: validation échoue avec warning spécifique
         """
         # Créer preset avec référence invalide directement (sans passer par create_preset qui nettoie)
-        from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
         from datetime import datetime, timezone
         from uuid import uuid4
         
@@ -349,7 +348,6 @@ class TestPresetValidation:
         Then: validation échoue avec warning spécifique
         """
         # Créer preset avec référence invalide directement (sans passer par create_preset qui nettoie)
-        from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
         from datetime import datetime, timezone
         from uuid import uuid4
         
@@ -380,7 +378,6 @@ class TestPresetValidation:
         Then: tous les obsolètes détectés
         """
         # Créer preset avec références invalides directement (sans passer par create_preset qui nettoie)
-        from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
         from datetime import datetime, timezone
         from uuid import uuid4
         
@@ -475,7 +472,6 @@ class TestPresetReferenceResolution:
         self, tmp_path: Path, mock_config_service: Mock, uresair_context_builder: Mock
     ):
         """Seigneuresse Uresaïr est résolu en Uresaïr (valid=True)."""
-        from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
         from datetime import datetime, timezone
         from uuid import uuid4
 

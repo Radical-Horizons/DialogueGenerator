@@ -5,7 +5,7 @@ Couche pure + service injectable ; aligné sur ``visibility_condition_validation
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, MutableMapping
+from typing import Any, List, Mapping, MutableMapping
 
 from pydantic import TypeAdapter
 

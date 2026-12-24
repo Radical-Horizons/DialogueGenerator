@@ -2,7 +2,6 @@
 import os
 import json
 import logging
-import pytest
 from unittest.mock import patch
 from api.utils.logging_config import (
     JSONFormatter,
