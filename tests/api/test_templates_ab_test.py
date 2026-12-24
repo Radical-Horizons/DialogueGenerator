@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.dependencies import (
+    get_cost_governance_service,
     get_dialogue_tree_expansion_service,
     get_llm_quality_judge_service,
     get_template_ab_test_job_manager,
@@ -257,6 +258,42 @@ def test_ab_test_launch_completes_with_winner(ab_client: TestClient) -> None:
     assert len(body["generations"]) == 2
     assert body["totals"]["templateA"]["meanOverall"] == 8
     assert body["totals"]["templateB"]["meanOverall"] == 5
+
+
+def test_ab_test_budget_epuise_refuse_lancement_et_relance(ab_client: TestClient) -> None:
+    """Un essai compte tous ses appels contre le budget mensuel avant de démarrer.
+
+    Refusé, il ne laisse aucun essai en attente dans la liste.
+    """
+    ids = {
+        "templateAId": _create_custom(ab_client, name="Budget A"),
+        "templateBId": _create_custom(ab_client, name="Budget B"),
+    }
+    lancement = {**ids, "generationsPerTemplate": 1, "maxDepth": 1}
+    premier = ab_client.post("/api/v1/templates/ab-test", json=lancement)
+    assert premier.status_code == 202, premier.text
+
+    budget = Mock()
+    budget.check_budget.return_value = {
+        "allowed": False,
+        "percentage": 100.0,
+        "warning": "Budget mensuel atteint",
+    }
+    app.dependency_overrides[get_cost_governance_service] = lambda: budget
+    try:
+        refuses = [
+            ab_client.post("/api/v1/templates/ab-test", json=lancement),
+            ab_client.post(f"/api/v1/templates/ab-test/{premier.json()['testId']}/rerun"),
+        ]
+    finally:
+        app.dependency_overrides.pop(get_cost_governance_service, None)
+
+    for refus in refuses:
+        assert refus.status_code == 429, refus.text
+        assert refus.json()["error"]["code"] == "QUOTA_EXCEEDED"
+    # Deux arbres d'un niveau à 3 réponses (4 appels chacun), puis deux notes du juge.
+    assert refuses[0].json()["error"]["details"]["llm_calls"] == 10
+    assert len(ab_client.get("/api/v1/templates/ab-test").json()) == 1
 
 
 def test_ab_test_guest_is_refused(ab_client: TestClient) -> None:

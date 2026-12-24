@@ -12,8 +12,10 @@ from typing import Any, Iterable, Mapping, Optional
 from fastapi import status
 
 from api.exceptions import APIException
+from api.middleware.billable_user_context import get_billable_user_id
 from factories.llm_factory import create_llm_client_with_configured_fallback
 from services.configuration_service import ConfigurationService
+from services.cost_governance_service import CostGovernanceService
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
@@ -61,6 +63,42 @@ async def require_generation_rights(
             message="Génération refusée : ce dialogue ne vous est pas ouvert en écriture.",
             request_id=request_id,
         ) from exc
+
+
+def raise_if_over_budget(
+    cost_service: CostGovernanceService,
+    estimated_cost: float,
+    request_id: Optional[str],
+    **details: object,
+) -> None:
+    """Refuse, avant tout appel facturé, une demande qui dépasse le budget mensuel.
+
+    Args:
+        cost_service: Service de budget.
+        estimated_cost: Coût estimé de toute la demande, en USD.
+        request_id: Identifiant de la requête.
+        **details: Précisions ajoutées à l'erreur (nombre d'appels, de parents…).
+
+    Raises:
+        APIException: 429 ``QUOTA_EXCEEDED``.
+    """
+    budget_check = cost_service.check_budget(
+        user_id=get_billable_user_id(),
+        estimated_cost=estimated_cost,
+    )
+    if budget_check["allowed"]:
+        return
+    raise APIException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        code="QUOTA_EXCEEDED",
+        message=budget_check.get("warning") or "Monthly quota reached",
+        details={
+            "percentage": budget_check["percentage"],
+            "estimated_cost": estimated_cost,
+            **details,
+        },
+        request_id=request_id,
+    )
 
 
 def resolve_and_enrich_graph_context(

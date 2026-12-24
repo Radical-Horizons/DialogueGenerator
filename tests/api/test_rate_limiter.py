@@ -14,6 +14,26 @@ from api.middleware.rate_limiter import (
 from api.config.security_config import get_security_config
 
 
+@pytest.fixture(autouse=True)
+def restore_singletons(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rend la configuration et le limiteur d'avant le test.
+
+    Ces tests les recréent sous un environnement vidé (``disable_auth`` faux) : sans cela, les
+    tests suivants du même processus recevaient des 401, selon l'ordre des fichiers.
+    """
+    import api.config.security_config
+    import api.middleware.rate_limiter
+
+    monkeypatch.setattr(
+        api.config.security_config,
+        "_security_config",
+        api.config.security_config._security_config,
+    )
+    monkeypatch.setattr(
+        api.middleware.rate_limiter, "_rate_limiter", api.middleware.rate_limiter._rate_limiter
+    )
+
+
 def test_get_rate_limiter_enabled():
     """Test que get_rate_limiter retourne un limiter quand activé."""
     with patch.dict(os.environ, {

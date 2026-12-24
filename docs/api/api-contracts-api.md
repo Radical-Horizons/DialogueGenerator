@@ -7,6 +7,10 @@
 ## Authentication
 All endpoints (except `/auth/login` and `/auth/guest`) require JWT authentication via `Authorization: Bearer <token>` header.
 
+**Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
+
+**Routes payantes** : `expand-tree` (500 appels au modèle au plus, sinon `422`), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
+
 ---
 
 ## Authentication Endpoints (`/api/v1/auth`)
@@ -1443,6 +1447,8 @@ Get detailed usage history.
 ---
 
 ## Logs Endpoints (`/api/v1/logs`)
+
+**Lecture réservée à l'administrateur** (`403` pour writer et invité) ; seul `POST /logs/frontend` est ouvert.
 
 ### GET `/logs`
 Search application logs.

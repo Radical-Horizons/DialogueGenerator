@@ -1,7 +1,10 @@
 /**
  * Panneau « Qualité LLM » : évaluation juge + rapport + historique session (FR42).
+ * L'évaluation est un appel payant : fermée à l'invité, qui lit pourquoi.
  */
 import { useCallback, useState } from 'react'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import * as graphAPI from '../../api/graph'
@@ -16,7 +19,12 @@ import {
 import { GraphQualityLlmHistorySparkline } from './GraphQualityLlmHistorySparkline'
 import { GraphQualityLlmCriteriaList } from './GraphQualityLlmCriteriaList'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
+import { AccountRequiredNote } from '../shared/AccountRequiredNote'
 import { toGraphNodePayloads, toGraphEdgePayloads } from '../../utils/graphPayload'
+
+export const QUALITY_GUEST_TEXT =
+  'Évaluer la qualité demande un compte : chaque évaluation est un appel au modèle, compté dans le budget.'
+const GUEST_NOTE_ID = 'graph-quality-llm-guest'
 
 interface GraphQualityLlmPanelProps {
   /** `inspector` : rendu nu dans l'inspecteur de graphe (écran 2e), sans chrome flottant. */
@@ -35,6 +43,7 @@ interface HistoryEntry {
 export function GraphQualityLlmPanel({ variant = 'floating', onClose }: GraphQualityLlmPanelProps) {
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
+  const isGuest = useAuthStore(selectIsGuest)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -57,6 +66,8 @@ export function GraphQualityLlmPanel({ variant = 'floating', onClose }: GraphQua
       setLoading(false)
     }
   }, [nodes, edges])
+
+  const evaluateDisabled = isGuest || loading || nodes.length === 0
 
   const band = last ? qualityBandForOverallScore(last.overall_score) : null
   const lowSuggestions =
@@ -86,24 +97,24 @@ export function GraphQualityLlmPanel({ variant = 'floating', onClose }: GraphQua
       <button
         type="button"
         data-testid="graph-quality-llm-evaluate"
-        disabled={loading || nodes.length === 0}
+        disabled={evaluateDisabled}
+        aria-describedby={isGuest ? GUEST_NOTE_ID : undefined}
         onClick={() => void runEvaluate()}
         style={{
           padding: '0.5rem 1rem',
           borderRadius: 6,
           border: `1px solid ${theme.border.primary}`,
-          backgroundColor:
-            loading || nodes.length === 0
-              ? theme.state.hover.background
-              : theme.button.primary.background,
-          color:
-            loading || nodes.length === 0 ? theme.text.secondary : theme.button.primary.color,
-          cursor: loading || nodes.length === 0 ? 'not-allowed' : 'pointer',
+          backgroundColor: evaluateDisabled
+            ? theme.state.hover.background
+            : theme.button.primary.background,
+          color: evaluateDisabled ? theme.text.secondary : theme.button.primary.color,
+          cursor: evaluateDisabled ? 'not-allowed' : 'pointer',
           marginBottom: '0.75rem',
         }}
       >
         {loading ? 'Évaluation…' : 'Évaluer la qualité'}
       </button>
+      {isGuest ? <AccountRequiredNote id={GUEST_NOTE_ID}>{QUALITY_GUEST_TEXT}</AccountRequiredNote> : null}
       {error ? (
         <div
           role="alert"

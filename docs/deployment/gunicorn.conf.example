@@ -14,15 +14,16 @@ workers = 1
 # Classe de worker (utiliser uvicorn.workers.UvicornWorker pour FastAPI)
 worker_class = "uvicorn.workers.UvicornWorker"
 
-# Adresse et port d'écoute
-bind = "0.0.0.0:4242"
+# Adresse et port d'écoute : boucle locale seulement, c'est nginx qui est exposé
+bind = "127.0.0.1:4242"
 
 # Timeout pour les requêtes (augmenter pour les requêtes LLM longues)
 timeout = 300
 
-# Nombre de requêtes avant redémarrage d'un worker (pour éviter les fuites mémoire)
-max_requests = 1000
-max_requests_jitter = 50
+# Jamais de recyclage du worker : un redémarrage coupe les flux SSE ouverts et les
+# générations déjà payées, qui vivent dans sa mémoire. 0 = sans limite.
+max_requests = 0
+max_requests_jitter = 0
 
 # Logging
 accesslog = "-"  # stdout

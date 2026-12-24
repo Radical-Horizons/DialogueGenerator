@@ -123,8 +123,12 @@ toujours couvert.
 
 ### Un pytest muet n'est pas un pytest lent
 
-- **Jamais deux pytest en même temps** sur le poste, worktrees compris : `tests/conftest.py`
-  impose un `LOG_DIR` commun, et deux processus s'y disputent le fichier du jour.
+- **Jamais deux pytest nus en même temps** sur le poste, worktrees compris : `tests/conftest.py`
+  impose un `LOG_DIR` commun, et deux processus s'y disputent le fichier du jour. Pour aller plus
+  vite : `node scripts/pytest-tier.cjs <fast|full> --parts 8`, dont chaque part a son dossier de
+  logs (`PYTEST_PART`) et sa sortie dans `tmp/pytest-part-<i>.txt`.
+- Un test qui recrée un singleton (`_security_config = None`…) le **rend** : l'ordre des fichiers
+  change d'une part à l'autre (vécu : `test_rate_limiter.py` laissait des 401 aux suivants).
 - **Pas de `| tail` ni de sortie bufferisée** sur un run long : rediriger vers un fichier
   avec `PYTHONUNBUFFERED=1`, sinon un run figé et un run lent se ressemblent.
 - **Rien d'écrit au bout de 2 minutes** (ni « collected ») : vider la pile tout de suite,

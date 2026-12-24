@@ -1,5 +1,4 @@
 """Schémas Pydantic pour l'API de gestion de graphes."""
-import re
 from datetime import datetime
 from typing import List, Dict, Any, Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -8,12 +7,6 @@ from api.schemas.dialogue import ContextSelection
 from api.schemas.graph_generation_settings import GraphGenerationSettings
 from constants import Defaults, ModelNames
 from services.scene_dramatis import context_has_location
-
-from services.ai_slop_detector import (
-    MAX_CUSTOM_REGEX_PATTERN_CHARS,
-    MAX_CUSTOM_REGEX_PATTERN_COUNT,
-    custom_regex_pattern_policy_violation,
-)
 
 
 # Issues d'un test (noms de ``TEST_OUTCOMES`` dans ``services/graph_choice_slots.py``).
@@ -579,32 +572,6 @@ class AiSlopDetectionOptions(BaseModel):
     include_repetitions: bool = Field(True, description="Activer la détection de répétitions textuelles")
     include_generic_phrases: bool = Field(True, description="Activer les phrases génériques du catalogue")
     custom_keywords: List[str] = Field(default_factory=list, description="Mots ou sous-chaînes supplémentaires")
-    custom_regex_patterns: List[str] = Field(
-        default_factory=list,
-        max_length=MAX_CUSTOM_REGEX_PATTERN_COUNT,
-        description=(
-            "Motifs regex Python (IGNORECASE côté service) — "
-            f"max {MAX_CUSTOM_REGEX_PATTERN_COUNT} motifs, "
-            f"{MAX_CUSTOM_REGEX_PATTERN_CHARS} caractères chacun ; motifs à risque ReDoS refusés."
-        ),
-    )
-
-    @field_validator("custom_regex_patterns", mode="after")
-    @classmethod
-    def validate_regex_patterns(cls, patterns: List[str]) -> List[str]:
-        """Valide limites, politique anti-ReDoS heuristique et syntaxe des regex."""
-        for p in patterns:
-            s = str(p).strip()
-            if not s:
-                continue
-            violation = custom_regex_pattern_policy_violation(s)
-            if violation:
-                raise ValueError(violation) from None
-            try:
-                re.compile(s)
-            except re.error as exc:
-                raise ValueError(f"Regex invalide : {p!r} ({exc})") from exc
-        return patterns
 
 
 class DetectAiSlopRequest(BaseModel):
@@ -614,7 +581,7 @@ class DetectAiSlopRequest(BaseModel):
     edges: List[Dict[str, Any]] = Field(..., description="Edges ReactFlow")
     options: Optional[AiSlopDetectionOptions] = Field(
         None,
-        description="Options de détection (familles, motifs personnalisés)",
+        description="Options de détection (familles, mots-clés personnalisés)",
     )
 
 

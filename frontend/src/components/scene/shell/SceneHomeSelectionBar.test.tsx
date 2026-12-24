@@ -117,6 +117,15 @@ describe('SceneHomeExportsMenu', () => {
     expect(button).toHaveFocus()
   })
 
+  it('invité, sans accès au journal : l’entrée n’est pas proposée', () => {
+    render(<SceneHomeExportsMenu onOpenExportOptions={vi.fn()} onOpenDownloadOptions={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /Exports/ }))
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      "Options d'export",
+      'Options de téléchargement',
+    ])
+  })
+
   it('clavier : ↓ ouvre, flèches et Fin parcourent, ÉCHAP ferme et rend le focus', () => {
     const h = renderMenu()
     const button = screen.getByRole('button', { name: /Exports/ })

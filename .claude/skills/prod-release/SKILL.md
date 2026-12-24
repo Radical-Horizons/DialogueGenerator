@@ -33,7 +33,7 @@ Rule versioning : [`.claude/rules/app_versioning.md`](../../rules/app_versioning
 - [ ] 4. Bump semver + verify sur une branche release/vX.Y.Z, PR vers main, fusion (CI verte)
 - [ ] 5. Gate T3 locale sur main à jour (le commit qui sera déployé)
 - [ ] 6. Mettre à jour canvas VERSIONS
-- [ ] 7. npm run deploy depuis main
+- [ ] 7. npm run deploy depuis main (correctif urgent : branche `hotfix/X.Y.Z` depuis le dernier tag, `npm run deploy -- -GitRemoteBranch hotfix/X.Y.Z`, et le même correctif par PR vers main)
 - [ ] 8. Health prod + tag git vX.Y.Z + push tag
 ```
 
