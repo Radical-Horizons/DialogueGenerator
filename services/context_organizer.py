@@ -1,5 +1,7 @@
 """Service pour organiser intelligemment les sections du contexte dans le prompt."""
 import copy
+import hashlib
+import json
 import logging
 import re
 from collections import OrderedDict, defaultdict
@@ -374,7 +376,6 @@ class ContextOrganizer:
             if "Résumé" in value or "Résumé de la fiche" in value:
                 return str(value.get("Résumé") or value.get("Résumé de la fiche", ""))
             # Sinon, convertir en JSON compact
-            import json
             return json.dumps(value, ensure_ascii=False, indent=2)
         elif isinstance(value, list):
             # Pour les listes, joindre les éléments
@@ -499,14 +500,18 @@ class ContextOrganizer:
         
         # Valider les champs
         validated_fields = []
+        values = []
         for field_path in fields_to_include:
             value = self._extract_field_value(element_data, field_path)
             if value is not None:
                 validated_fields.append(field_path)
+                values.append(value)
         
         if not validated_fields:
             return None
 
+        # Le contenu, pages citées nommées, entre dans la clé : ce cache survit au rechargement du GDD.
+        content = json.dumps(values, ensure_ascii=False, sort_keys=True, default=str)
         cache_key = (
             element_type,
             str(element_data.get("Nom", "")),
@@ -514,6 +519,7 @@ class ContextOrganizer:
             organization_mode,
             element_mode or "full",
             tuple(validated_fields),
+            hashlib.sha256(content.encode("utf-8")).hexdigest(),
         )
         cached_item = _ORGANIZE_JSON_CACHE.get(cache_key)
         if cached_item is not None:
