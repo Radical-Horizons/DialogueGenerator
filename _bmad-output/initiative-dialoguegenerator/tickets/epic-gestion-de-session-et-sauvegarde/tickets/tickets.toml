@@ -27,18 +27,6 @@ v6_key = "10-2-sauvegarder-manuellement-le-progrès-dialogue-fr97"
 notes = ["Dropped: contredit C2 (jamais de Ctrl+S, décision de l'auteur du 2026-11-11) ; l'enregistrement automatique et le journal local la rendent sans objet. Tri du 2026-12-23."]
 
 [[entry]]
-id = 3
-type = "story"
-title = "Commiter changements dialogue vers dépôt Git (workflow externe) (FR98)"
-description = "commiter mes changements de dialogues vers le dépôt Git\n\nCritères d'origine (epic-10.md, v6) :\n\nAs a **utilisateur gérant des dialogues**,\nI want **commiter mes changements de dialogues vers le dépôt Git**,\nSo that **je peux versionner mes dialogues et collaborer avec l'équipe via Git**.\n\n**Acceptance Criteria:**\n\n**Given** j'ai sauvegardé des modifications de dialogues\n**When** je clique sur \"Commit Git\"\n**Then** un modal s'affiche me demandant un message de commit\n**And** je peux voir la liste des fichiers modifiés (dialogues JSON)\n\n**Given** je saisis un message de commit (ex: \"Ajout dialogue Akthar - rencontre initiale\")\n**When** je confirme le commit\n**Then** les fichiers dialogues sont commités vers le dépôt Git local\n**And** un message de confirmation s'affiche \"Commit réussi - X fichiers modifiés\"\n**And** le commit est visible dans l'historique Git\n\n**Given** le dépôt Git n'est pas initialisé\n**When** je tente de commiter\n**Then** un message d'erreur s'affiche \"Dépôt Git non initialisé - initialiser d'abord\"\n**And** je peux initialiser le dépôt Git (bouton \"Initialiser Git\")\n\n**Given** j'ai des changements non sauvegardés\n**When** je tente de commiter\n**Then** un warning s'affiche \"X dialogues ont des modifications non sauvegardées - sauvegarder d'abord ?\"\n**And** je peux sauvegarder automatiquement avant commit (bouton \"Sauvegarder et commiter\")\n\n**Given** je commite plusieurs dialogues\n**When** le commit est lancé\n**Then** tous les dialogues modifiés depuis le dernier commit sont inclus\n**And** un résumé s'affiche \"X dialogues commités, Y fichiers modifiés\"\n\n**Given** le commit Git échoue (conflit, pas de remote configuré)\n**When** l'erreur se produit\n**Then** un message d'erreur détaillé s'affiche (ex: \"Conflit Git détecté - résoudre manuellement\")\n**And** les fichiers restent modifiés localement (pas de rollback)\n**And** je peux résoudre le conflit manuellement via Git\n\n**Given** je consulte l'historique Git\n**When** j'ouvre \"Historique Git\"\n**Then** une liste des commits récents s'affiche avec messages, dates, auteurs\n**And** je peux voir les différences entre commits (diff view)\n\n**Technical Requirements:**\n- Backend : Service `GitService` avec méthodes `commit_dialogues(message, file_paths)`, `get_git_status()`, `init_repo()`\n- Git : Utiliser `gitpython` ou commandes Git via subprocess pour opérations Git\n- Workflow : Commit local uniquement (pas de push automatique, workflow externe comme spécifié)\n- Frontend : Composant `GitCommitModal.tsx` avec input message + liste fichiers + bouton commit\n- Validation : Vérifier Git initialisé, fichiers modifiés détectés, message non vide\n- Historique : Endpoint `/api/v1/git/history` (GET) retourne liste commits récents\n- Tests : Unit (Git operations), Integration (API Git), E2E (workflow commit Git)\n\n**References:** FR98 (Git commit workflow externe), Story 10.2 (sauvegarde manuelle), Story 10.5 (historique), NFR-R3 (Data Loss Prevention)\n\n---"
-verify = "un modal s'affiche me demandant un message de commit"
-covers = ["R4"]
-after = []
-hitl = false
-risk = "low"
-v6_key = "10-3-commiter-changements-dialogue-vers-dépôt-git-workflow-externe-fr98"
-
-[[entry]]
 id = 4
 type = "story"
 title = "Avertir avant de quitter si des changements ne sont pas encore acquittés (FR99)"
@@ -54,24 +42,40 @@ notes = ["Dropped: état de sauvegarde permanent et journal local livrés par 18
 [[entry]]
 id = 5
 type = "story"
-title = "Voir versions précédentes dialogue (historique basique MVP) (FR100)"
-description = "voir les versions précédentes d'un dialogue\n\nCritères d'origine (epic-10.md, v6) :\n\nAs a **utilisateur gérant des dialogues**,\nI want **voir les versions précédentes d'un dialogue**,\nSo that **je peux comparer les modifications et restaurer une version antérieure si nécessaire**.\n\n**Acceptance Criteria:**\n\n**Given** j'ai un dialogue avec plusieurs sauvegardes\n**When** j'ouvre \"Historique\" pour le dialogue\n**Then** une liste chronologique des versions s'affiche (plus récent → plus ancien)\n**And** chaque version affiche : date/heure, auteur (si RBAC activé), nombre de nœuds, taille fichier\n\n**Given** je consulte une version précédente\n**When** je clique sur une version dans l'historique\n**Then** un aperçu de la version s'affiche (graphe avec nœuds de cette version)\n**And** je peux voir les différences avec la version actuelle (nœuds ajoutés/supprimés/modifiés)\n\n**Given** je restaure une version précédente\n**When** je clique sur \"Restaurer cette version\"\n**Then** une confirmation s'affiche \"Remplacer la version actuelle par cette version ?\"\n**And** je peux confirmer ou annuler\n\n**Given** je confirme la restauration\n**When** la version est restaurée\n**Then** le dialogue est remplacé par la version sélectionnée\n**And** la version actuelle devient la nouvelle version dans l'historique\n**And** un message s'affiche \"Version restaurée - dialogue mis à jour\"\n\n**Given** je consulte l'historique d'un dialogue\n**When** l'historique est chargé\n**Then** les versions sont limitées aux 50 dernières (pour performance)\n**And** un indicateur affiche \"Affichage des 50 dernières versions\"\n\n**Given** un dialogue n'a qu'une seule version\n**When** j'ouvre l'historique\n**Then** un message s'affiche \"Aucune version précédente - première sauvegarde\"\n**And** seule la version actuelle est affichée\n\n**Given** je compare deux versions\n**When** je sélectionne deux versions dans l'historique\n**Then** un diff s'affiche montrant les différences (nœuds ajoutés/supprimés/modifiés)\n**And** les différences sont surlignées (vert = ajouté, rouge = supprimé, orange = modifié)\n\n**Technical Requirements:**\n- Backend : Service `DialogueHistoryService` avec méthode `get_dialogue_history(dialogue_id)` retournant liste versions\n- Stockage : Table `dialogue_versions` (id, dialogue_id, version_number, content_json, created_at, author_id) ou fichiers versionnés\n- API : Endpoint `/api/v1/dialogues/{id}/history` (GET) retourne historique, `/api/v1/dialogues/{id}/history/{version}` (GET) retourne version spécifique\n- Restauration : Endpoint `/api/v1/dialogues/{id}/restore-version` (POST) avec version_number pour restauration\n- Frontend : Composant `DialogueHistoryPanel.tsx` avec liste versions + aperçu + restauration\n- Diff : Service `DialogueDiffService` pour calcul différences entre versions (nœuds, connexions)\n- Performance : Limiter historique à 50 versions, pagination si nécessaire\n- Tests : Unit (historique logique), Integration (API history), E2E (workflow historique)\n\n**References:** FR100 (historique basique MVP), Story 10.2 (sauvegarde manuelle), Story 10.6 (historique détaillé V2.0+), Story 7.4 (RBAC auteur)\n\n---"
-verify = "une liste chronologique des versions s'affiche (plus récent → plus ancien)"
+title = "Retrouver et restaurer une version précédente de la scène"
+description = "Le serveur garde des versions de la scène entière au fil de l'écriture et avant chaque suppression, lot ou renommage. L'auteur voit ce qui a changé et restaure en un geste réversible."
+verify = "supprimer trois répliques, recharger la page, ouvrir « Versions de la scène », restaurer la version précédente : les trois répliques reviennent ; « Annuler » les retire à nouveau"
 covers = ["R6"]
 after = []
 hitl = false
-risk = "low"
+risk = "medium"
 v6_key = "10-5-voir-versions-précédentes-dialogue-historique-basique-mvp-fr100"
-notes = ["Constat du tri (2026-12-23) : reste entière au niveau du dialogue : 20.17 ne garde que les versions d'une réplique (texte), pas d'un dialogue complet."]
+notes = ["Constat du tri (2026-12-23) : reste entière au niveau du dialogue : 20.17 ne garde que les versions d'une réplique (texte), pas d'un dialogue complet.", "Decision (2026-12-24) : réécrite pour l'application d'après la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-10.md."]
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Sauvegarder toutes les scènes chaque jour et pouvoir en récupérer une"
+description = "Le serveur archive chaque jour toutes les scènes et les copie dans un dépôt Git privé. L'auteur télécharge une archive ou en récupère une scène, même supprimée."
+verify = "lancer une sauvegarde depuis Réglages, supprimer une scène, la récupérer depuis l'archive : elle réapparaît à l'Accueil avec sa fiche et ses versions"
+covers = ["R4"]
+after = [5]
+hitl = false
+risk = "high"
+v6_key = "10-3-commiter-changements-dialogue-vers-dépôt-git-workflow-externe-fr98"
+refine = true
+notes = ["Decision (2026-12-24) : réécrite pour l'application d'après la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-10.md."]
 
 [[entry]]
 id = 6
 type = "story"
 title = "Voir historique détaillé modifications dialogue (V2.0+) (FR101)"
-description = "voir l'historique détaillé des modifications d'un dialogue (qui a modifié quoi, quand)\n\nCritères d'origine (epic-10.md, v6) :\n\nAs a **utilisateur gérant des dialogues**,\nI want **voir l'historique détaillé des modifications d'un dialogue (qui a modifié quoi, quand)**,\nSo that **je peux tracer toutes les modifications et comprendre l'évolution du dialogue dans le temps**.\n\n**Acceptance Criteria:**\n\n**Given** le système d'historique détaillé est disponible (V2.0+)\n**When** j'ouvre \"Historique détaillé\" pour un dialogue\n**Then** une timeline chronologique s'affiche avec toutes les modifications\n**And** chaque modification affiche : timestamp, auteur, type modification (création, édition, suppression nœud), détails\n\n**Given** je consulte l'historique détaillé\n**When** la timeline est chargée\n**Then** je peux voir : création dialogue, ajout nœuds, modification texte, suppression nœuds, ajout connexions\n**And** chaque entrée affiche l'auteur (si RBAC activé, voir Epic 7)\n\n**Given** je filtre l'historique par auteur\n**When** je sélectionne un utilisateur\n**Then** seules les modifications de cet utilisateur sont affichées\n**And** un résumé s'affiche \"X modifications par [username]\"\n\n**Given** je filtre l'historique par type modification\n**When** je sélectionne \"Ajout nœuds\"\n**Then** seules les modifications d'ajout de nœuds sont affichées\n**And** je peux voir quels nœuds ont été ajoutés et quand\n\n**Given** je consulte les détails d'une modification\n**When** je clique sur une entrée de l'historique\n**Then** les détails complets s'affichent : avant/après, nœuds concernés, valeurs modifiées\n**And** je peux voir un diff visuel des changements\n\n**Given** je compare deux points dans l'historique\n**When** je sélectionne deux timestamps\n**Then** un diff complet s'affiche montrant toutes les différences entre ces deux points\n**And** je peux voir l'évolution complète du dialogue entre ces deux moments\n\n**Given** j'exporte l'historique détaillé\n**When** je clique sur \"Exporter historique\" (CSV ou JSON)\n**Then** un fichier est téléchargé avec toutes les modifications (format structuré)\n**And** l'export inclut : timestamp, auteur, type, détails, avant/après\n\n**Technical Requirements:**\n- Backend : Service `DialogueHistoryService` avec méthode `get_detailed_history(dialogue_id, filters)` pour historique détaillé\n- Stockage : Table `dialogue_history_entries` (id, dialogue_id, entry_type, details_json, author_id, timestamp) pour chaque modification\n- Tracking : Intercepteur modifications (ajout/suppression/modification nœuds) pour enregistrement automatique dans historique\n- API : Endpoint `/api/v1/dialogues/{id}/history-detailed` (GET) avec filtres auteur/type/période\n- Frontend : Composant `DialogueDetailedHistoryPanel.tsx` avec timeline + filtres + diff view\n- Diff : Service `DialogueDiffService` pour calcul différences détaillées (champs modifiés, valeurs avant/après)\n- Performance : Pagination historique (50 entrées par page), index sur timestamp pour requêtes rapides\n- Tests : Unit (tracking modifications), Integration (API history detailed), E2E (workflow historique détaillé)\n\n**References:** FR101 (historique détaillé V2.0+), Story 10.5 (historique basique), Story 7.4 (RBAC auteur), Story 7.8 (audit logs)"
-verify = "une timeline chronologique s'affiche avec toutes les modifications"
+description = "Voir qui a modifié quoi, et quand, dans une scène."
+verify = "deux comptes modifient la même scène : l'historique attribue chaque changement au bon compte"
 covers = ["R7"]
 after = []
 hitl = false
 risk = "low"
 v6_key = "10-6-voir-historique-détaillé-modifications-dialogue-v20-fr101"
+notes = ["Dropped: 10.5 donne l'auteur, l'heure et les différences de chaque version de la scène ; le journal d'administration garde qui a enregistré, supprimé ou partagé. Décision de l'auteur du 2026-12-24."]
