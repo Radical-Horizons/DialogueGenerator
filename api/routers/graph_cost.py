@@ -46,15 +46,13 @@ from api.schemas.graph import (
 )
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
+from services.llm_cost_estimation import USD_TO_EUR_RATE as _USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from constants import Defaults, PlayableCharacters
 from services.scene_dramatis import resolve_scene_dramatis
 
 logger = logging.getLogger(__name__)
-
-# Taux de conversion USD → EUR (à mettre à jour périodiquement, voir llm_pricing.json note).
-_USD_TO_EUR_RATE: float = 0.92
 
 # Provider alternatif de comparaison pour l'AC #3 (Mistral: -X% vs OpenAI).
 _ALTERNATIVE_MODEL: dict[str, str] = {

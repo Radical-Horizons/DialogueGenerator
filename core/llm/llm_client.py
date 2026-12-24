@@ -4,7 +4,7 @@ import json
 import logging
 import os
 from abc import ABC, abstractmethod
-from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple, Type, Union
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Sequence, Tuple, Type, Union
 from pydantic import BaseModel, ValidationError
 import inspect
 import re
@@ -47,6 +47,7 @@ class ILLMClient(ABC):
         max_output_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
         service_tier: Optional[str] = None,
+        on_received: Optional[Callable[[], object]] = None,
     ) -> ToolTurn:
         """Fait un tour d'une conversation où le modèle peut appeler des outils.
 
@@ -61,6 +62,8 @@ class ILLMClient(ABC):
             max_output_tokens: Plafond de la réponse, raisonnement compris ; ``None`` = client.
             reasoning_effort: Effort de ce tour ; ``None`` = celui du client.
             service_tier: Palier demandé (``fast`` : plus rapide, plus cher) ; ``None`` = standard.
+            on_received: Appelé dès que la réponse est là, avant son inscription à l'usage :
+                l'appelant y désarme son délai, une réponse payée ne se jette pas.
 
         Returns:
             Items de sortie, appels demandés, texte et usage du tour.

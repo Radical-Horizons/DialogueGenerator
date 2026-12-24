@@ -3,7 +3,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
+from api.routers import graph_io
 from api.routers.auth import get_current_user
 from services.configuration_service import ConfigurationService
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -262,6 +263,47 @@ def test_concurrent_create_only_has_single_winner(
         (dialogue_dir / "concurrent-title.json").read_text(encoding="utf-8")
     )
     assert persisted["title"] == winning_title
+
+
+@pytest.mark.parametrize("rival", ["writer-a", "writer-b"], ids=["même compte", "autre compte"])
+def test_save_and_write_losing_the_creation_race_is_a_conflict_whoever_won(
+    rbac_client: tuple[TestClient, MagicMock, Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    rival: str,
+) -> None:
+    """Nom pris pendant la conversion : 409, et le dialogue créé entre-temps reste intact."""
+    client, _, dialogue_dir, _ = rbac_client
+    created = {"schemaVersion": "1.2.0", "title": "Rival", "nodes": []}
+    convert = graph_io.graph_to_unity_json_content
+
+    def convert_while_a_rival_creates(*args: Any, **kwargs: Any) -> Any:
+        app.dependency_overrides[get_current_user] = lambda: _user(rival)
+        assert client.put(
+            "/api/v1/documents/Test_Dialogue", json={"document": created, "revision": 1}
+        ).status_code == 200
+        return convert(*args, **kwargs)
+
+    monkeypatch.setattr(graph_io, "graph_to_unity_json_content", convert_while_a_rival_creates)
+
+    response = client.post(
+        "/api/v1/unity-dialogues/graph/save-and-write",
+        json={
+            "nodes": [
+                {
+                    "id": "START",
+                    "type": "dialogueNode",
+                    "data": {"id": "START", "displayName": "Accueil", "speaker": "PNJ", "line": "Bonjour."},
+                    "position": {"x": 0, "y": 0},
+                }
+            ],
+            "edges": [],
+            "metadata": {"title": "Test Dialogue", "node_count": 1, "edge_count": 0},
+        },
+    )
+
+    assert response.status_code == 409, response.text
+    assert "canonical_revision_required" in response.text
+    assert json.loads((dialogue_dir / "Test_Dialogue.json").read_text(encoding="utf-8")) == created
 
 
 def test_indexed_storage_path_cannot_authorize_homonymous_file(
