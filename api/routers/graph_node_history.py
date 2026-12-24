@@ -16,21 +16,28 @@ from fastapi import APIRouter, Depends, status
 from api.dependencies import (
     get_config_service,
     get_context_builder,
+    get_cost_governance_service,
     get_document_persistence_service,
     get_graph_node_orchestrator,
+    get_graph_prompt_context_factory,
+    get_llm_pricing_service,
     get_llm_usage_service,
     get_request_id,
+    get_token_estimation_service,
+    require_non_guest,
 )
 from api.exceptions import (
-    AllLLMProvidersUnavailableError,
+    APIException,
     InternalServerException,
     NotFoundException,
     ValidationException,
 )
 from api.routers.auth import get_current_user
 from api.routers.graph_cost import fingerprint_for_selections_safe
+from api.routers.graph_generation import _check_budget_or_raise
 from api.schemas.graph import (
     AcceptNodeRequest,
+    EstimateCostRequest,
     NodePromptResponse,
     RegenerateNodeRequest,
     RegenerateNodeResponse,
@@ -39,11 +46,15 @@ from api.schemas.graph import (
 )
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
+from services.cost_governance_service import CostGovernanceService
 from services.dialogue_path_context import build_enriched_generation_prompt
 from services.document_persistence_service import DocumentPersistenceService
 from services.graph_node_orchestrator import GraphNodeOrchestrator
+from services.graph_prompt_context import GraphPromptContextFactory
 from services.llm_call_provenance import collect_node_provenance
+from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
+from services.token_estimation_service import TokenEstimationService
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
     apply_max_completion_tokens,
@@ -286,15 +297,38 @@ async def regenerate_node(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    prompt_context_factory: Annotated[
+        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
+    ],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> RegenerateNodeResponse:
     """Régénère un nœud avec de nouvelles instructions (Story 1.10)."""
+    require_non_guest(current_user)
     await require_generation_rights(
         persistence_service, current_user, request_data.dialogue_id, request_id
     )
     try:
         _validate_dialogue_exists(
             request_data.dialogue_id, config_service, request_id
+        )
+        await _check_budget_or_raise(
+            [
+                EstimateCostRequest(
+                    **request_data.model_dump(include=set(EstimateCostRequest.model_fields)),
+                    user_instructions=request_data.new_instructions,
+                    target_choice_index=request_data.via_choice_index,
+                )
+            ],
+            request_data.llm_model_identifier,
+            token_service=token_service,
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
+            pricing_service=pricing_service,
+            cost_service=cost_service,
+            request_id=request_id,
         )
         llm_client = create_llm_client_for_router(
             request_data.llm_model_identifier,
@@ -384,11 +418,7 @@ async def regenerate_node(
             suggested_connections=suggested_connections,
             context_gdd_content_fingerprint=gdd_fp,
         )
-    except (NotFoundException, ValidationException):
-        raise
-    except AllLLMProvidersUnavailableError:
-        raise
-    except InternalServerException:
+    except APIException:
         raise
     except Exception as e:
         logger.exception("Erreur lors de la régénération du nœud (request_id: %s)", request_id)

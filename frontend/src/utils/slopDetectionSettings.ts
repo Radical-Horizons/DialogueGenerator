@@ -13,7 +13,6 @@ export const defaultSlopDetectionOptions = (): AiSlopDetectionOptionsState => ({
   include_repetitions: true,
   include_generic_phrases: true,
   custom_keywords: [],
-  custom_regex_patterns: [],
 })
 
 export function loadSlopDetectionOptions(): AiSlopDetectionOptionsState {
@@ -33,9 +32,6 @@ export function loadSlopDetectionOptions(): AiSlopDetectionOptionsState {
           : base.include_generic_phrases,
       custom_keywords: Array.isArray(parsed.custom_keywords)
         ? parsed.custom_keywords.filter((x) => typeof x === 'string')
-        : [],
-      custom_regex_patterns: Array.isArray(parsed.custom_regex_patterns)
-        ? parsed.custom_regex_patterns.filter((x) => typeof x === 'string')
         : [],
     }
   } catch {

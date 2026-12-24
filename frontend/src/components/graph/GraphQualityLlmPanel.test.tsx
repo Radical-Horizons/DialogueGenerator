@@ -4,7 +4,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { GraphQualityLlmPanel } from './GraphQualityLlmPanel'
+import { GraphQualityLlmPanel, QUALITY_GUEST_TEXT } from './GraphQualityLlmPanel'
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import type { EvaluateDialogueQualityResponse } from '../../types/graph'
 
@@ -13,6 +14,13 @@ vi.mock('../../api/graph', () => ({
 }))
 
 import * as graphAPI from '../../api/graph'
+
+function setRole(role: 'writer' | 'guest') {
+  useAuthStore.setState({
+    isAuthenticated: true,
+    user: { id: '1', username: role === 'guest' ? 'invité' : 'marc', role, is_active: true } as never,
+  })
+}
 
 function seedStoreOneDialogueNode() {
   useGraphStore.setState({
@@ -93,6 +101,28 @@ describe('GraphQualityLlmPanel', () => {
   beforeEach(() => {
     vi.mocked(graphAPI.evaluateDialogueQuality).mockReset()
     useGraphStore.setState({ nodes: [], edges: [] })
+    setRole('writer')
+  })
+
+  it('invité : évaluation désactivée, raison visible, aucun appel payant', async () => {
+    setRole('guest')
+    seedStoreOneDialogueNode()
+    render(<GraphQualityLlmPanel onClose={() => undefined} />)
+
+    const evaluate = screen.getByRole('button', { name: 'Évaluer la qualité' })
+    expect(evaluate).toBeDisabled()
+    expect(evaluate).toHaveAccessibleDescription(QUALITY_GUEST_TEXT)
+    expect(screen.getByText(QUALITY_GUEST_TEXT)).toBeVisible()
+
+    await userEvent.click(evaluate)
+    expect(graphAPI.evaluateDialogueQuality).not.toHaveBeenCalled()
+  })
+
+  it('compte : évaluation active, sans mention d’invité', () => {
+    seedStoreOneDialogueNode()
+    render(<GraphQualityLlmPanel onClose={() => undefined} />)
+    expect(screen.getByRole('button', { name: 'Évaluer la qualité' })).toBeEnabled()
+    expect(screen.queryByText(QUALITY_GUEST_TEXT)).not.toBeInTheDocument()
   })
 
   it('affiche loading puis score et un critère après succès API', async () => {

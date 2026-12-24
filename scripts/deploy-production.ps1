@@ -1,6 +1,17 @@
-# Script de déploiement en production
-# Build le frontend et upload sur le serveur
-# Usage: .\scripts\deploy-production.ps1 [-SkipBuild] ... [-GitUseAutostash]  (defaut: fetch + reset --hard origin/main sur le VPS)
+# Script de déploiement en production (build local, puis tout le reste par SSH).
+#
+# Usage :
+#   npm run deploy
+#   npm run deploy -- -GitRemoteBranch hotfix/1.14.7
+#   npm run deploy -- -DryRun -SkipBuild      (affiche les commandes distantes, n'en lance aucune)
+#
+# Ordre : préalables -> build -> dist.next -> nginx -> sauvegarde -> git -> pip -> redémarrage
+#         -> /health à la bonne version -> bascule de dist -> contrôle public.
+# Le premier échec arrête tout avec le code 1 ; ce que les visiteurs voient ne change qu'à la bascule.
+#
+# Fichier UTF-8 sans BOM : PowerShell 5.1 le lit en Windows-1252. D'où des messages affichés et des
+# scripts distants en ASCII, et ni guillemet typographique, ni tiret long, ni flèche nulle part :
+# leurs octets 0x91-0x94 y deviennent des délimiteurs de chaîne.
 
 param(
     [switch]$SkipBuild = $false,
@@ -8,444 +19,480 @@ param(
     [switch]$SkipNginx = $false,
     [switch]$SkipGitPull = $false,
     [switch]$SkipPipInstall = $false,
+    [switch]$SkipPreflight = $false,
     [switch]$GitUseAutostash = $false,
+    [switch]$DryRun = $false,
     [string]$ServerHost = "137.74.115.203",
     [string]$ServerUser = "ubuntu",
+    # Les motifs protègent les scripts distants, où ces valeurs sont recopiées entre quotes.
+    [ValidatePattern('^/[\w.-]+(/[\w.-]+)*$')]
     [string]$ServerPath = "/opt/DialogueGeneratorV2",
     [string]$HealthCheckHost = "demo.auto-diffusion.net",
+    [ValidatePattern('^[\w][\w./-]*$')]
     [string]$GitRemoteBranch = "main",
-    [switch]$SkipDistPermissions = $false
+    [switch]$SkipDistPermissions = $false,
+    [int]$HealthTimeoutSeconds = 90
 )
 
 $ErrorActionPreference = "Stop"
 
 # Définir l'encodage de sortie en UTF-8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Couleurs pour la sortie
 function Write-Info { Write-Host "[INFO] $args" -ForegroundColor Cyan }
 function Write-Success { Write-Host "[SUCCESS] $args" -ForegroundColor Green }
 function Write-Warning { Write-Host "[WARNING] $args" -ForegroundColor Yellow }
 function Write-Error { Write-Host "[ERROR] $args" -ForegroundColor Red }
+function Write-Step { Write-Host "`n=== $args ===" -ForegroundColor Cyan }
 
-# Git/progress sur stderr declenche NativeCommandError avec $ErrorActionPreference Stop — on neutralise pendant la capture.
-function Invoke-SshRemoteCapture {
+function Stop-Deploy {
+    param([Parameter(Mandatory)][string]$Message)
+    Write-Error $Message
+    Write-Host "`n=== Deploiement ARRETE ===" -ForegroundColor Red
+    exit 1
+}
+
+$serviceName = "dialogue-generator"
+$apiPort = 4242
+$sshTarget = "${ServerUser}@${ServerHost}"
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$frontendPath = Join-Path $projectRoot "frontend"
+$distPath = Join-Path $frontendPath "dist"
+
+# Prologue commun aux scripts distants.
+$remotePrologue = @'
+set -euo pipefail
+echec() { echo "ECHEC: $1" >&2; exit 1; }
+'@
+
+# Exécute un script bash sur le serveur, ou l'affiche en -DryRun ; tout code non nul arrête le déploiement.
+# Le script voyage en base64 : aucun guillemet à échapper, ni pour PowerShell 5.1 ni pour le shell distant.
+# Les accolades obligent bash à lire le script entier avant d'en exécuter la première ligne.
+function Invoke-Remote {
     param(
-        [Parameter(Mandatory)][string]$SshTarget,
-        [Parameter(Mandatory)][string]$RemoteShellCommand
+        [Parameter(Mandatory)][string]$Script,
+        [Parameter(Mandatory)][string]$FailureMessage,
+        [string[]]$Variables = @()
     )
-    $prevEap = $ErrorActionPreference
+    $body = (@($remotePrologue) + $Variables + @("{", $Script, "} </dev/null", "")) -join "`n"
+    $body = $body.Replace("`r`n", "`n")
+
+    if ($DryRun) {
+        Write-Host "--- [DRY-RUN] ssh $sshTarget bash ---" -ForegroundColor DarkGray
+        Write-Host $body
+        Write-Host "--- [DRY-RUN] fin ---" -ForegroundColor DarkGray
+        return
+    }
+
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($body))
+    # Sous Stop, une ligne de git sur stderr peut devenir une erreur PowerShell : on ne juge que le code retour.
+    $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    try {
-        $raw = & ssh.exe -o BatchMode=yes $SshTarget $RemoteShellCommand 2>&1
-        $lines = @(
-            foreach ($o in @($raw)) {
-                if ($null -eq $o) { continue }
-                if ($o -is [System.Management.Automation.ErrorRecord]) { $o.ToString() } else { "$o" }
-            }
-        )
-        [pscustomobject]@{
-            Text     = $lines -join "`n"
-            ExitCode = $LASTEXITCODE
-        }
-    } finally {
-        $ErrorActionPreference = $prevEap
+    $global:LASTEXITCODE = 255
+    & ssh -n -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 $sshTarget "echo $encoded | base64 -d | bash" | Out-Host
+    $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = $previousPreference
+
+    if ($exitCode -ne 0) {
+        Stop-Deploy "$FailureMessage (code $exitCode)"
     }
 }
 
-function Invoke-SshRemote {
-    param(
-        [Parameter(Mandatory)][string]$SshTarget,
-        [Parameter(Mandatory)][string]$RemoteShellCommand
-    )
-    $prevEap = $ErrorActionPreference
+function Invoke-LocalGit {
+    $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    try {
-        & ssh.exe -o BatchMode=yes $SshTarget $RemoteShellCommand
-        return $LASTEXITCODE
-    } finally {
-        $ErrorActionPreference = $prevEap
+    & git -C $projectRoot @args
+    $ErrorActionPreference = $previousPreference
+}
+
+# Refus d'un préalable ; en -DryRun, rien ne part : on se contente de le dire.
+function Deny-Preflight {
+    param([Parameter(Mandatory)][string]$Message)
+    if ($DryRun) {
+        Write-Warning "$Message (serait refuse sans -DryRun)"
+    } else {
+        Stop-Deploy "$Message Rien n'a ete envoye. (-SkipPreflight pour passer outre)"
     }
 }
 
-Write-Host "`n=== Déploiement en Production ===" -ForegroundColor Cyan
-Write-Info "Serveur: ${ServerUser}@${ServerHost}"
-Write-Info "Chemin serveur: $ServerPath"
-Write-Host ""
-
-# Vérifier que nous sommes dans le bon répertoire
-$projectRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $projectRoot
-Write-Info "Répertoire projet: $projectRoot"
+$expectedVersion = (Get-Content -Path (Join-Path $projectRoot "package.json") -Raw | ConvertFrom-Json).version
 
-# Vérifier que SCP est disponible (OpenSSH)
-$scpAvailable = Get-Command scp -ErrorAction SilentlyContinue
-if (-not $scpAvailable) {
-    Write-Error "SCP n'est pas disponible. Installez OpenSSH Client (Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0)"
-    exit 1
-}
+Write-Host "`n=== Deploiement en production ===" -ForegroundColor Cyan
+if ($DryRun) { Write-Warning "-DryRun : aucune commande n'est lancee, ni sur le serveur ni pour le build" }
+Write-Info "Serveur : ${sshTarget}:${ServerPath}"
+Write-Info "Projet local : $projectRoot"
+Write-Info "Version : $expectedVersion | branche : origin/$GitRemoteBranch"
 
-# Vérifier que SSH est disponible
-$sshAvailable = Get-Command ssh -ErrorAction SilentlyContinue
-if (-not $sshAvailable) {
-    Write-Error "SSH n'est pas disponible. Installez OpenSSH Client"
-    exit 1
-}
-
-# Vérifier la connexion SSH (test rapide)
-Write-Info "Vérification de la connexion SSH..."
-$sshTestCommand = "ssh -o ConnectTimeout=5 -o BatchMode=yes ${ServerUser}@${ServerHost} 'echo OK' 2>&1"
-$sshTestResult = Invoke-Expression $sshTestCommand 2>&1
-if ($LASTEXITCODE -ne 0 -or $sshTestResult -notmatch "OK") {
-    Write-Warning "La connexion SSH nécessite une authentification (mot de passe ou clé SSH)"
-    Write-Info "Assurez-vous que votre clé SSH est configurée ou que vous avez accès au mot de passe"
-    Write-Info "Pour configurer une clé SSH: ssh-copy-id ${ServerUser}@${ServerHost}"
-}
-
-# Étape 1: Build du frontend
-if (-not $SkipBuild) {
-    Write-Host "`n=== Étape 1: Build du frontend ===" -ForegroundColor Cyan
-    
-    # Vérifier que Node.js est installé
-    $nodeVersion = node --version 2>$null
-    if (-not $nodeVersion) {
-        Write-Error "Node.js n'est pas installé ou pas dans le PATH"
-        exit 1
-    }
-    Write-Info "Node.js version: $nodeVersion"
-    
-    # Aller dans le dossier frontend
-    $frontendPath = Join-Path $projectRoot "frontend"
-    if (-not (Test-Path $frontendPath)) {
-        Write-Error "Le dossier frontend n'existe pas"
-        exit 1
-    }
-    
-    Set-Location $frontendPath
-    
-    # Installer les dépendances si nécessaire
-    Write-Info "Vérification des dépendances..."
-    npm install --silent
-    
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Échec de l'installation des dépendances"
-        exit 1
-    }
-    
-    # Build
-    Write-Info "Build du frontend en cours..."
-    npm run build
-    
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Échec du build"
-        exit 1
-    }
-    
-    # Vérifier que le dossier dist existe
-    $distPath = Join-Path $frontendPath "dist"
-    if (-not (Test-Path $distPath)) {
-        Write-Error "Le dossier dist n'a pas été créé"
-        exit 1
-    }
-    
-    Write-Success "Build terminé avec succès"
-    Write-Info "Fichiers dans: $distPath"
+# --- Préalables ---------------------------------------------------------------------------------
+$expectedCommit = ""
+if ($SkipPreflight) {
+    Write-Warning "Prealables ignores (-SkipPreflight) : rien ne garantit que le build local correspond au code du serveur"
 } else {
-    Write-Warning 'Build ignoré (--SkipBuild)'
-    $frontendPath = Join-Path $projectRoot "frontend"
-    $distPath = Join-Path $frontendPath "dist"
-    
-    if (-not (Test-Path $distPath)) {
-        Write-Error "Le dossier dist n'existe pas. Lancez le build d'abord."
-        exit 1
+    Write-Step "Prealables"
+
+    # Les données GDD bougent à chaque synchro et n'entrent pas dans ce qui est envoyé (voir git_commit.md).
+    $dirty = @(Invoke-LocalGit status --porcelain . ':(exclude)data/GDD_categories' ':(exclude)data/Vision.json')
+    if ($LASTEXITCODE -ne 0) { Stop-Deploy "git status a echoue dans $projectRoot" }
+    if ($dirty.Count -gt 0) {
+        $dirty | Select-Object -First 20 | ForEach-Object { Write-Host "  $_" }
+        Deny-Preflight "$($dirty.Count) fichier(s) non commite(s) dans le depot local."
+    }
+
+    if ($DryRun) {
+        Write-Info "git fetch origin $GitRemoteBranch non lance (-DryRun) : comparaison avec la derniere valeur connue"
+    } else {
+        Invoke-LocalGit fetch origin "+refs/heads/${GitRemoteBranch}:refs/remotes/origin/${GitRemoteBranch}"
+        if ($LASTEXITCODE -ne 0) { Deny-Preflight "git fetch de origin/$GitRemoteBranch a echoue." }
+    }
+    $localCommit = "$(Invoke-LocalGit rev-parse HEAD)".Trim()
+    $remoteCommit = "$(Invoke-LocalGit rev-parse --verify --quiet "refs/remotes/origin/$GitRemoteBranch")".Trim()
+    if ($localCommit -ne $remoteCommit) {
+        Deny-Preflight "HEAD local ($localCommit) differe de origin/$GitRemoteBranch ($remoteCommit) : le site et l'API viendraient de deux codes differents."
+    }
+    $expectedCommit = $localCommit
+
+    # /health rend api/app_version.py : un écart avec package.json ferait échouer l'attente APRES le redémarrage.
+    & node (Join-Path $projectRoot "scripts/verify-app-version.js")
+    if ($LASTEXITCODE -ne 0) { Deny-Preflight "Versions desalignees (npm run version:sync)." }
+
+    if (-not $DryRun) { Write-Success "Depot propre, a jour avec origin/$GitRemoteBranch ($localCommit)" }
+}
+
+if (-not $DryRun) {
+    foreach ($tool in @("ssh", "scp")) {
+        if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+            Stop-Deploy "$tool n'est pas disponible. Installez OpenSSH Client (Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0)"
+        }
     }
 }
 
-# Étape 2: Upload du build sur le serveur
-Write-Host "`n=== Étape 2: Upload du build sur le serveur ===" -ForegroundColor Cyan
+Write-Step "Controle du serveur"
+Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "Serveur injoignable par cle SSH (ssh-copy-id $sshTarget) ou incomplet. Rien n'a change." -Script @'
+git -C "$REPO" rev-parse --git-dir >/dev/null || echec "$REPO n'est pas un depot git utilisable"
+[ -x "$REPO/.venv/bin/python" ] || echec "venv introuvable dans $REPO/.venv"
+command -v curl >/dev/null || echec "curl absent du serveur"
+sudo -n true || echec "sudo demande un mot de passe"
+echo "Serveur pret"
+'@
 
-# Créer un dossier temporaire pour l'upload
-$tempDir = Join-Path $env:TEMP "dialogue-generator-deploy-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
-Write-Info "Dossier temporaire: $tempDir"
-
-# Copier le contenu de dist dans le dossier temporaire
-Write-Info "Préparation des fichiers pour l'upload..."
-Copy-Item -Path "$distPath\*" -Destination $tempDir -Recurse -Force
-
-# Compter les fichiers
-$fileCount = (Get-ChildItem -Path $tempDir -Recurse -File).Count
-Write-Info "$fileCount fichiers à uploader"
-
-# Upload via SCP
-Write-Info "Upload en cours sur ${ServerUser}@${ServerHost}:${ServerPath}/frontend/dist/..."
-Write-Warning "Cela peut prendre quelques minutes..."
-
-# Liste explicite plutôt qu'un joker : lancé depuis Git Bash, le PATH donne le scp de Git,
-# qui ne développe pas "*" passé par PowerShell (stat local "...\*": No such file).
-$uploadItems = @(Get-ChildItem -Path $tempDir | ForEach-Object { $_.FullName })
-& scp -r @uploadItems "${ServerUser}@${ServerHost}:${ServerPath}/frontend/dist/"
-
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "Échec de l'upload"
-    Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-    exit 1
+# --- Build --------------------------------------------------------------------------------------
+if ($SkipBuild) {
+    Write-Warning "Build ignore (-SkipBuild) : c'est le dossier frontend/dist existant qui part"
+} elseif ($DryRun) {
+    Write-Step "Build du frontend"
+    Write-Host "[DRY-RUN] (local) npm install --silent ; npm run build"
+} else {
+    Write-Step "Build du frontend"
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        Stop-Deploy "Node.js n'est pas installe ou pas dans le PATH"
+    }
+    Set-Location $frontendPath
+    npm install --silent
+    if ($LASTEXITCODE -ne 0) { Stop-Deploy "Echec de l'installation des dependances. Rien n'a ete envoye." }
+    npm run build
+    if ($LASTEXITCODE -ne 0) { Stop-Deploy "Echec du build. Rien n'a ete envoye." }
+    Set-Location $projectRoot
+    Write-Success "Build termine"
 }
 
-Write-Success "Upload terminé avec succès"
+$distIndex = Join-Path $distPath "index.html"
+$uploadItems = @()
+$fileCount = 0
+if (Test-Path $distIndex) {
+    # Liste explicite plutôt qu'un joker : lancé depuis Git Bash, le PATH donne le scp de Git,
+    # qui ne développe pas "*" passé par PowerShell (stat local "...\*": No such file).
+    $uploadItems = @(Get-ChildItem -Path $distPath -Force | ForEach-Object { $_.FullName })
+    $fileCount = @(Get-ChildItem -Path $distPath -Recurse -File -Force).Count
+    Write-Info "frontend/dist : $fileCount fichiers, construit le $((Get-Item $distIndex).LastWriteTime)"
+} elseif ($DryRun) {
+    Write-Warning "frontend/dist/index.html absent (serait refuse sans -DryRun)"
+} else {
+    Stop-Deploy "frontend/dist/index.html n'existe pas. Lancez le build d'abord."
+}
 
-# Nettoyer le dossier temporaire
-Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+# --- Téléversement à côté -----------------------------------------------------------------------
+Write-Step "Televersement dans frontend/dist.next (le site en ligne ne bouge pas)"
+Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "Preparation de dist.next impossible. Rien n'a change." -Script @'
+rm -rf "$REPO/frontend/dist.next"
+mkdir -p "$REPO/frontend/dist.next"
+'@
+
+if ($DryRun) {
+    Write-Host "[DRY-RUN] scp -r frontend/dist/(contenu) ${sshTarget}:${ServerPath}/frontend/dist.next/"
+} else {
+    & scp -r -q -o BatchMode=yes @uploadItems "${sshTarget}:${ServerPath}/frontend/dist.next/"
+    if ($LASTEXITCODE -ne 0) { Stop-Deploy "Echec de l'upload (code $LASTEXITCODE). Le site en ligne n'a pas change." }
+}
 
 # SCP depuis Windows peut laisser des fichiers sans lecture pour www-data -> 403 sur /assets/*
-if (-not $SkipDistPermissions) {
-    Write-Host "`n=== Étape 2b: Permissions frontend/dist (nginx) ===" -ForegroundColor Cyan
-    $permRemote = "sudo chown -R ${ServerUser}:${ServerUser} ${ServerPath}/frontend/dist && sudo chmod -R 755 ${ServerPath}/frontend/dist && sudo find ${ServerPath}/frontend/dist -type f -exec chmod 644 {} \;"
-    $permExit = Invoke-SshRemote -SshTarget "${ServerUser}@${ServerHost}" -RemoteShellCommand $permRemote
-    if ($permExit -ne 0) {
-        Write-Warning "chown/chmod dist a echoue (code $permExit). En SSH: $permRemote"
-    } else {
-        Write-Success "frontend/dist lisible par nginx (www-data)"
-    }
-} else {
-    Write-Warning 'Permissions dist ignorees (--SkipDistPermissions)'
-}
-
-# Étape 3: Synchronisation git sur le serveur (optionnel)
-if (-not $SkipGitPull) {
-    Write-Host "`n=== Étape 3: Synchronisation git (serveur) ===" -ForegroundColor Cyan
-
-    $gitExit = 1
-    $gitText = ""
-
-    if ($GitUseAutostash) {
-        Write-Info 'Mode autostash: git pull --autostash (peut echouer si conflits avec data/ modifie sur le VPS)'
-        $remotePull = "cd ${ServerPath} && git pull --autostash"
-        $pullR = Invoke-SshRemoteCapture -SshTarget "${ServerUser}@${ServerHost}" -RemoteShellCommand $remotePull
-        $gitText = $pullR.Text
-        Write-Host $gitText
-        $gitExit = $pullR.ExitCode
-        if ($gitText -match "Applying autostash resulted in conflicts") {
-            Write-Warning "Conflit autostash. Relancez sans -GitUseAutostash (reset hard) ou reparez en SSH."
-        }
-    } else {
-        Write-Info "Mode defaut: git fetch + reset --hard origin/$GitRemoteBranch (le code sur le VPS = GitHub, fini les blocages data/GDD)"
-        $remoteSync = "cd ${ServerPath} && git fetch origin && git reset --hard origin/${GitRemoteBranch}"
-        $syncR = Invoke-SshRemoteCapture -SshTarget "${ServerUser}@${ServerHost}" -RemoteShellCommand $remoteSync
-        $gitText = $syncR.Text
-        Write-Host $gitText
-        $gitExit = $syncR.ExitCode
-    }
-
-    if ($gitExit -ne 0) {
-        Write-Warning "Echec git sur le serveur (code $gitExit). Verifiez SSH et le depot ${ServerPath}."
-    } else {
-        Write-Success "Depot serveur aligne sur origin/${GitRemoteBranch}"
-    }
-
-    if ($gitExit -eq 0 -and -not $SkipPipInstall) {
-        Write-Host "`n=== Étape 3b: Dependances Python (venv serveur) ===" -ForegroundColor Cyan
-        Write-Info "pip install -r requirements.txt ..."
-        $pipRemote = "cd ${ServerPath} && .venv/bin/pip install -r requirements.txt -q"
-        $pipExit = Invoke-SshRemote -SshTarget "${ServerUser}@${ServerHost}" -RemoteShellCommand $pipRemote
-        if ($pipExit -ne 0) {
-            Write-Warning ('pip install a echoue en SSH: cd ' + $ServerPath + ' ; .venv/bin/pip install -r requirements.txt')
-        } else {
-            Write-Success "Dependances Python a jour"
-        }
-    }
-} else {
-    Write-Warning 'Synchronisation git serveur ignoree (--SkipGitPull)'
-}
-
-# Étape 4: Mise à jour de la config Nginx (optionnel)
-if (-not $SkipNginx) {
-    Write-Host "`n=== Étape 4: Mise à jour de la config Nginx ===" -ForegroundColor Cyan
-    
-    Write-Info "Vérification de la config Nginx actuelle..."
-    
-    # Motif complet entre quotes côté shell distant (évite grep: off: No such file)
-    $sshTarget = "${ServerUser}@${ServerHost}"
-    $remoteNginxCheck = 'grep -Fq ''proxy_buffering off'' /etc/nginx/sites-available/dialogue-generator && echo OK || echo MISSING'
-    $nginxR = Invoke-SshRemoteCapture -SshTarget $sshTarget -RemoteShellCommand $remoteNginxCheck
-    $nginxLines = $nginxR.Text -split "`n"
-    $nginxStatus = ($nginxLines | Select-Object -Last 1).ToString().Trim()
-    
-    if ($nginxStatus -eq "OK") {
-        Write-Success "Config Nginx déjà à jour (SSE support présent)"
-    } else {
-        Write-Warning "Config Nginx nécessite une mise à jour pour le support SSE"
-        Write-Info "Mise à jour de la config Nginx..."
-        
-        # Créer un script temporaire pour mettre à jour Nginx
-        # Utiliser un here-string avec @' pour éviter l'interprétation PowerShell
-        $nginxUpdateScript = @'
-#!/bin/bash
-set -e
-
-NGINX_CONFIG="/etc/nginx/sites-available/dialogue-generator"
-BACKUP_CONFIG="${NGINX_CONFIG}.backup.$(date +%Y%m%d-%H%M%S)"
-
-# Backup de la config actuelle
-sudo cp "${NGINX_CONFIG}" "${BACKUP_CONFIG}"
-echo "Backup créé: ${BACKUP_CONFIG}"
-
-# Vérifier si la section location /api existe
-if ! grep -q "location /api" "${NGINX_CONFIG}"; then
-    echo "ERREUR: Section location /api introuvable dans la config"
-    exit 1
+$fixPermissions = if ($SkipDistPermissions) { "0" } else { "1" }
+Invoke-Remote -Variables "REPO='$ServerPath'", "ATTENDUS=$fileCount", "PERMISSIONS=$fixPermissions" -FailureMessage "dist.next incomplet ou illisible. Le site en ligne n'a pas change." -Script @'
+cd "$REPO/frontend"
+RECUS="$(find dist.next -type f | wc -l)"
+[ "$RECUS" -eq "$ATTENDUS" ] || echec "$RECUS fichiers recus dans dist.next, $ATTENDUS attendus"
+if [ "$PERMISSIONS" = 1 ]; then
+    mkdir -p dist
+    sudo chown -R "$(id -un):$(id -gn)" dist dist.next
+    sudo find dist dist.next -type d -exec chmod 755 {} +
+    sudo find dist dist.next -type f -exec chmod 644 {} +
 fi
-
-# Utiliser awk pour insérer les paramètres SSE après "Connection "upgrade";"
-# Si proxy_buffering off n'existe pas déjà
-if ! grep -q "proxy_buffering off" "${NGINX_CONFIG}"; then
-    sudo awk '
-    /Connection "upgrade";/ {
-        print
-        print ""
-        print "        # Server-Sent Events (SSE) support"
-        print "        proxy_buffering off;"
-        print "        proxy_cache off;"
-        print "        proxy_read_timeout 300s;"
-        print "        proxy_connect_timeout 60s;"
-        print "        proxy_send_timeout 300s;"
-        print ""
-        print "        # Headers pour SSE"
-        print "        add_header Cache-Control \"no-cache\";"
-        print "        add_header X-Accel-Buffering \"no\";"
-        next
-    }
-    { print }
-    ' "${NGINX_CONFIG}" > "${NGINX_CONFIG}.tmp" && sudo mv "${NGINX_CONFIG}.tmp" "${NGINX_CONFIG}"
-    echo "Paramètres SSE ajoutés à la config"
-else
-    echo "Paramètres SSE déjà présents, pas de modification nécessaire"
-fi
-
-# Tester la config
-if sudo nginx -t; then
-    echo "Config Nginx valide, rechargement..."
-    sudo systemctl reload nginx
-    echo "Nginx rechargé avec succès"
-else
-    echo "ERREUR: Config Nginx invalide, restauration du backup"
-    sudo cp "${BACKUP_CONFIG}" "${NGINX_CONFIG}"
-    exit 1
-fi
+echo "dist.next : $RECUS fichiers recus"
 '@
-        
-        # Écrire le script temporaire
-        $tempScript = Join-Path $env:TEMP "update-nginx-$(Get-Date -Format 'yyyyMMdd-HHmmss').sh"
-        $nginxUpdateScript | Out-File -FilePath $tempScript -Encoding UTF8 -NoNewline
-        
-        # Upload et exécuter le script
-        Write-Info "Upload du script de mise à jour Nginx..."
-        $scpScriptCommand = "scp `"$tempScript`" ${ServerUser}@${ServerHost}:/tmp/update-nginx.sh"
-        Invoke-Expression $scpScriptCommand
-        
-        if ($LASTEXITCODE -eq 0) {
-            Write-Info "Exécution du script de mise à jour..."
-            $execScriptCommand = "ssh ${ServerUser}@${ServerHost} 'chmod +x /tmp/update-nginx.sh && bash /tmp/update-nginx.sh && rm /tmp/update-nginx.sh'"
-            Invoke-Expression $execScriptCommand
-            
-            if ($LASTEXITCODE -eq 0) {
-                Write-Success "Config Nginx mise à jour avec succès"
-            } else {
-                Write-Warning "Échec de la mise à jour Nginx (peut nécessiter une intervention manuelle)"
-            }
-        } else {
-            Write-Warning "Échec de l'upload du script Nginx"
-        }
-        
-        # Nettoyer le script temporaire local
-        Remove-Item -Path $tempScript -Force -ErrorAction SilentlyContinue
-    }
+
+# --- Nginx --------------------------------------------------------------------------------------
+if ($SkipNginx) {
+    Write-Warning "Config nginx non verifiee (-SkipNginx)"
 } else {
-    Write-Warning 'Mise à jour Nginx ignorée (--SkipNginx)'
+    Write-Step "Config nginx (flux SSE)"
+    Invoke-Remote -FailureMessage "Mise a jour de nginx impossible (-SkipNginx pour passer outre). Le code du serveur n'a pas change." -Script @'
+CONF=/etc/nginx/sites-available/dialogue-generator
+if grep -Fq 'proxy_buffering off' "$CONF"; then
+    echo "Config nginx deja a jour"
+    exit 0
+fi
+grep -q 'location /api' "$CONF" || echec "section location /api introuvable dans $CONF"
+COPIE="$CONF.backup.$(date +%Y%m%d-%H%M%S)"
+sudo cp "$CONF" "$COPIE"
+NOUVELLE="$(mktemp)"
+awk '
+/Connection "upgrade";/ {
+    print
+    print ""
+    print "        # Server-Sent Events (SSE) support"
+    print "        proxy_buffering off;"
+    print "        proxy_cache off;"
+    print "        proxy_read_timeout 300s;"
+    print "        proxy_connect_timeout 60s;"
+    print "        proxy_send_timeout 300s;"
+    print ""
+    print "        # Headers pour SSE"
+    print "        add_header Cache-Control \"no-cache\";"
+    print "        add_header X-Accel-Buffering \"no\";"
+    next
+}
+{ print }
+' "$CONF" > "$NOUVELLE"
+sudo cp "$NOUVELLE" "$CONF"
+rm -f "$NOUVELLE"
+if ! sudo nginx -t; then
+    sudo cp "$COPIE" "$CONF"
+    echec "config nginx invalide, copie $COPIE remise en place"
+fi
+sudo systemctl reload nginx
+echo "Config nginx mise a jour (copie de l'ancienne : $COPIE)"
+'@
 }
 
-# Étape 5: Redémarrer le service (optionnel)
-if (-not $SkipRestart) {
-    Write-Host "`n=== Étape 5: Redémarrage du service ===" -ForegroundColor Cyan
-    
-    Write-Info "Redémarrage du service dialogue-generator..."
-    $sshCommand = "ssh ${ServerUser}@${ServerHost} 'sudo systemctl restart dialogue-generator'"
-    Invoke-Expression $sshCommand
-    
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Échec du redémarrage du service (peut nécessiter une intervention manuelle)"
-    } else {
-        Write-Success "Service redémarré avec succès"
-        
-        # Attendre un peu pour que le service démarre
-        Start-Sleep -Seconds 2
-        
-        # Vérifier le statut
-        Write-Info "Vérification du statut du service..."
-        $statusCommand = "ssh ${ServerUser}@${ServerHost} 'sudo systemctl status dialogue-generator --no-pager -l'"
-        Invoke-Expression $statusCommand
-    }
-} else {
-    Write-Warning 'Redémarrage ignoré (--SkipRestart)'
-    Write-Info "N'oubliez pas de redémarrer le service manuellement:"
-    Write-Info "  ssh ${ServerUser}@${ServerHost}"
-    Write-Info "  sudo systemctl restart dialogue-generator"
+# --- Sauvegarde ---------------------------------------------------------------------------------
+$syncGit = if ($SkipGitPull) { "0" } else { "1" }
+$gitVariables = @("REPO='$ServerPath'", "BRANCHE='$GitRemoteBranch'", "ATTENDU='$expectedCommit'")
+
+if (-not $SkipGitPull) {
+    Write-Step "Recuperation de origin/$GitRemoteBranch sur le serveur (fetch seul)"
+    Invoke-Remote -Variables $gitVariables -FailureMessage "git fetch refuse sur le serveur. Le code du serveur n'a pas change." -Script @'
+cd "$REPO"
+git fetch origin "+refs/heads/$BRANCHE:refs/remotes/origin/$BRANCHE"
+CIBLE="$(git rev-parse "refs/remotes/origin/$BRANCHE")"
+if [ -n "$ATTENDU" ] && [ "$CIBLE" != "$ATTENDU" ]; then
+    echec "origin/$BRANCHE vaut $CIBLE, le build local vient de $ATTENDU"
+fi
+echo "Cible : $CIBLE"
+'@
 }
 
-# Étape 6: Vérification
-Write-Host "`n=== Étape 6: Vérification ===" -ForegroundColor Cyan
+Write-Step "Sauvegarde sur le serveur (${ServerPath}-backups)"
+Invoke-Remote -Variables ($gitVariables + "SYNC_GIT=$syncGit") -FailureMessage "Sauvegarde impossible. Le code du serveur n'a pas change." -Script @'
+cd "$REPO"
+umask 077
+RACINE="$REPO-backups"
+DEST="$RACINE/$(date +%Y%m%d-%H%M%S)"
+sudo mkdir -p "$RACINE"
+sudo chown "$(id -un):$(id -gn)" "$RACINE"
+chmod 700 "$RACINE"
+mkdir "$DEST" "$DEST/fichiers"
+git rev-parse HEAD > "$DEST/commit.txt"
 
-Write-Info "Vérification du health check (IP + en-tête Host si configuré)..."
-$healthPaths = @("/health", "/api/v1/healthcheck")
-$healthVerified = $false
-foreach ($path in $healthPaths) {
-    $uri = "http://${ServerHost}${path}"
-    $headerVariants = [System.Collections.ArrayList]@()
-    if ($HealthCheckHost) {
-        [void]$headerVariants.Add(@{ Name = "Host: $HealthCheckHost"; Headers = @{ Host = $HealthCheckHost } })
-    }
-    [void]$headerVariants.Add(@{ Name = "sans Host"; Headers = $null })
-    foreach ($hv in $headerVariants) {
-        try {
-            $req = @{
-                Uri             = $uri
-                Method          = "Get"
-                TimeoutSec      = 10
-                UseBasicParsing = $true
-                ErrorAction     = "Stop"
-            }
-            if ($null -ne $hv.Headers) {
-                $req["Headers"] = $hv.Headers
-            }
-            $response = Invoke-WebRequest @req
-            if ($response.StatusCode -eq 200) {
-                try {
-                    $health = $response.Content | ConvertFrom-Json
-                    if ($health.status -eq "healthy") {
-                        Write-Success "Health check: OK ($($hv.Name) | $path | status: $($health.status))"
-                    } else {
-                        Write-Warning "Health check: Degraded ($($hv.Name) | $path | status: $($health.status))"
-                    }
-                } catch {
-                    Write-Success "Health check: HTTP 200 ($($hv.Name) | $path | body not JSON)"
+if [ ! -f data/app.db ]; then
+    echo "ATTENTION: data/app.db absent, aucune base sauvegardee"
+elif command -v sqlite3 >/dev/null; then
+    (cd "$DEST" && sqlite3 -cmd '.timeout 10000' "$REPO/data/app.db" '.backup app.db')
+    [ -s "$DEST/app.db" ] && [ "$(sqlite3 "$DEST/app.db" 'PRAGMA quick_check;')" = ok ] || echec "copie de data/app.db illisible"
+else
+    .venv/bin/python - data/app.db "$DEST/app.db" <<'PY' || echec "copie de data/app.db impossible"
+import sqlite3
+import sys
+
+source = sqlite3.connect(sys.argv[1], timeout=10)
+copie = sqlite3.connect(sys.argv[2])
+source.backup(copie)
+etat = copie.execute("PRAGMA quick_check").fetchone()[0]
+copie.close()
+source.close()
+sys.exit(0 if etat == "ok" else 1)
+PY
+fi
+
+# Jamais de .env, et jamais le contenu d'un fichier a l'ecran : des noms seulement.
+copier() {
+    case "$1" in .env|*/.env) return 0 ;; esac
+    cp -a --parents -- "$1" "$DEST/fichiers/"
+    printf '%s\n' "$1" >> "$DEST/fichiers.txt"
+}
+: > "$DEST/fichiers.txt"
+git diff --name-only --no-renames --diff-filter=d -z HEAD > "$DEST/.liste"
+while IFS= read -r -d '' FICHIER; do copier "$FICHIER"; done < "$DEST/.liste"
+if [ "$SYNC_GIT" = 1 ]; then
+    # reset --hard ecrase aussi un fichier non suivi que la cible apporte.
+    git diff --name-only --no-renames --diff-filter=A -z HEAD "refs/remotes/origin/$BRANCHE" > "$DEST/.liste"
+    while IFS= read -r -d '' FICHIER; do
+        if [ -e "$FICHIER" ]; then copier "$FICHIER"; fi
+    done < "$DEST/.liste"
+fi
+git diff --name-only --no-renames --diff-filter=D -z HEAD | tr '\0' '\n' > "$DEST/supprimes.txt"
+rm -f "$DEST/.liste"
+
+echo "Sauvegarde : $DEST"
+echo "Commit en place : $(cat "$DEST/commit.txt")"
+if [ -f "$DEST/app.db" ]; then echo "Base : app.db, $(wc -c < "$DEST/app.db") octets"; fi
+echo "Fichiers modifies copies : $(wc -l < "$DEST/fichiers.txt")"
+sed 's/^/  /' "$DEST/fichiers.txt"
+echo "Fichiers suivis absents du serveur, que git remettra : $(wc -l < "$DEST/supprimes.txt")"
+sed 's/^/  /' "$DEST/supprimes.txt"
+
+# Les 10 dernieres seulement, et rien d'autre que des dossiers horodates.
+find "$RACINE" -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' \
+    | sort -r | tail -n +11 | while IFS= read -r ANCIENNE; do rm -rf -- "$ANCIENNE"; done
+'@
+
+# --- Code ---------------------------------------------------------------------------------------
+$rollbackHint = "Retour arriere : git reset --hard <commit.txt de la derniere sauvegarde> dans $ServerPath, puis pip et redemarrage."
+if ($SkipGitPull) {
+    Write-Warning "Synchronisation git du serveur ignoree (-SkipGitPull)"
+} elseif ($GitUseAutostash) {
+    Write-Step "Code : git pull --autostash"
+    Invoke-Remote -Variables $gitVariables -FailureMessage "git pull --autostash a echoue. Le service n'a pas ete redemarre. $rollbackHint" -Script @'
+cd "$REPO"
+git pull --autostash origin "$BRANCHE"
+[ -z "$(git diff --name-only --diff-filter=U)" ] || echec "conflit autostash : relancer sans -GitUseAutostash ou reparer en SSH"
+if [ -n "$ATTENDU" ] && [ "$(git rev-parse HEAD)" != "$ATTENDU" ]; then
+    echec "HEAD du serveur ne vaut pas $ATTENDU"
+fi
+git log -1 --format='Code : %h %s'
+'@
+} else {
+    Write-Step "Code : git reset --hard origin/$GitRemoteBranch"
+    Invoke-Remote -Variables $gitVariables -FailureMessage "git reset a echoue. Le service n'a pas ete redemarre. $rollbackHint" -Script @'
+cd "$REPO"
+git reset --hard --quiet "refs/remotes/origin/$BRANCHE"
+git log -1 --format='Code : %h %s'
+'@
+}
+
+# --- Dépendances Python -------------------------------------------------------------------------
+if ($SkipGitPull -or $SkipPipInstall) {
+    Write-Warning "pip install ignore"
+} else {
+    Write-Step "Dependances Python (venv du serveur)"
+    Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "pip install a echoue. Le service n'a pas ete redemarre. $rollbackHint" -Script @'
+cd "$REPO"
+.venv/bin/pip install -r requirements.txt -q
+echo "Dependances Python a jour"
+'@
+}
+
+# --- Redémarrage --------------------------------------------------------------------------------
+if ($SkipRestart) {
+    Write-Warning "Redemarrage ignore (-SkipRestart) : l'ancienne API tourne toujours. A faire : ssh $sshTarget sudo systemctl restart $serviceName"
+} else {
+    Write-Step "Redemarrage du service"
+    Invoke-Remote -Variables "SERVICE='$serviceName'" -FailureMessage "Le service n'a pas redemarre. Le site en ligne garde l'ancien frontend. $rollbackHint" -Script @'
+AVANT="$(systemctl show -p ActiveEnterTimestamp --value "$SERVICE")"
+if ! sudo systemctl restart "$SERVICE"; then
+    sudo systemctl status "$SERVICE" --no-pager -l | head -n 25 || true
+    echec "systemctl restart a echoue"
+fi
+APRES="$(systemctl show -p ActiveEnterTimestamp --value "$SERVICE")"
+[ -n "$APRES" ] && [ "$APRES" != "$AVANT" ] || echec "le service tourne depuis '$AVANT' : il n'a pas redemarre"
+echo "Service actif depuis : $APRES (avant : $AVANT)"
+'@
+
+    Write-Step "Attente de /health en version $expectedVersion ($HealthTimeoutSeconds s au plus)"
+    Invoke-Remote -Variables "SERVICE='$serviceName'", "PORT=$apiPort", "VERSION='$expectedVersion'", "DELAI=$HealthTimeoutSeconds" -FailureMessage "L'API ne repond pas dans la bonne version. Le site en ligne garde l'ancien frontend. $rollbackHint" -Script @'
+FIN=$((SECONDS + DELAI))
+while :; do
+    # -f : un 503 (unhealthy) compte comme une absence de reponse.
+    REPONSE="$(curl -sf -m 5 "http://127.0.0.1:$PORT/health" || true)"
+    LUE="$(printf '%s' "$REPONSE" | sed -n 's/.*"app_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+    if [ "$LUE" = "$VERSION" ]; then break; fi
+    if [ "$SECONDS" -ge "$FIN" ]; then
+        sudo systemctl status "$SERVICE" --no-pager -l | head -n 25 || true
+        echec "version lue : '${LUE:-aucune}', attendue : '$VERSION'"
+    fi
+    sleep 2
+done
+echo "API en version $LUE"
+'@
+}
+
+# --- Bascule du frontend ------------------------------------------------------------------------
+Write-Step "Bascule de frontend/dist"
+Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "Bascule du frontend interrompue : relancer le deploiement (l'API, elle, est a jour)." -Script @'
+cd "$REPO/frontend"
+[ -s dist.next/index.html ] || echec "dist.next/index.html absent"
+mkdir -p dist
+# Les anciens assets restent : un onglet ouvert les demande encore.
+# Les fichiers d'entree passent en dernier, et sw.js apres index.html : un nouveau service worker
+# met index.html en cache des son installation, il ne doit pas y trouver l'ancien.
+ENTREES="manifest.webmanifest registerSW.js index.html sw.js"
+find dist.next -mindepth 1 -maxdepth 1 | while IFS= read -r ELEMENT; do
+    case " $ENTREES " in *" ${ELEMENT##*/} "*) continue ;; esac
+    cp -a -- "$ELEMENT" dist/
+done
+for ENTREE in $ENTREES; do
+    [ -f "dist.next/$ENTREE" ] || continue
+    cp -a -- "dist.next/$ENTREE" "dist/.$ENTREE.next"
+    mv -f -- "dist/.$ENTREE.next" "dist/$ENTREE"
+done
+rm -rf dist.next
+echo "Nouveau frontend en ligne"
+'@
+
+# --- Contrôle public ----------------------------------------------------------------------------
+Write-Step "Controle par nginx"
+# Sans redémarrage, l'API garde son ancienne version : seule sa réponse compte.
+$requiredVersion = if ($SkipRestart) { "" } else { $expectedVersion }
+if ($DryRun) {
+    Write-Host "[DRY-RUN] GET http://${ServerHost}/health (Host: $HealthCheckHost)"
+} else {
+    $healthVerified = $false
+    foreach ($path in @("/health", "/api/v1/healthcheck")) {
+        foreach ($hostHeader in @($HealthCheckHost, "") | Select-Object -Unique) {
+            $request = @{ Uri = "http://${ServerHost}${path}"; TimeoutSec = 10; UseBasicParsing = $true; ErrorAction = "Stop" }
+            if ($hostHeader) { $request["Headers"] = @{ Host = $hostHeader } }
+            try {
+                $health = (Invoke-WebRequest @request).Content | ConvertFrom-Json
+                if (-not $requiredVersion -or $health.app_version -eq $requiredVersion) {
+                    Write-Success "Health check: OK (Host: $hostHeader | $path | status: $($health.status) | version: $($health.app_version))"
+                    $healthVerified = $true
+                    break
                 }
-                $healthVerified = $true
-                break
+                Write-Warning "$path (Host: $hostHeader) : version '$($health.app_version)', attendue '$requiredVersion'"
+            } catch {
+                Write-Warning "$path (Host: $hostHeader) : $($_.Exception.Message)"
             }
-        } catch {
-            continue
         }
+        if ($healthVerified) { break }
     }
-    if ($healthVerified) { break }
-}
-if (-not $healthVerified) {
-    Write-Warning "Aucun health check HTTP 200 sur $healthPaths (essayez -HealthCheckHost ou vérifiez Nginx)."
+    if (-not $healthVerified) {
+        Stop-Deploy "L'API est en place mais ne repond pas a travers nginx (essayez -HealthCheckHost, puis sudo nginx -t sur le serveur)."
+    }
 }
 
-# Résumé
-Write-Host "`n=== Déploiement terminé ===" -ForegroundColor Green
-Write-Info "Frontend déployé sur: http://${ServerHost}"
-Write-Info "API disponible sur: http://${ServerHost}/api"
-Write-Info "Documentation API: http://${ServerHost}/api/docs"
-Write-Host ""
+if ($DryRun) {
+    Write-Host "`n=== -DryRun termine : rien n'a ete lance ===" -ForegroundColor Green
+} else {
+    Write-Host "`n=== Deploiement termine : $expectedVersion ===" -ForegroundColor Green
+    Write-Info "Site : https://$HealthCheckHost"
+}

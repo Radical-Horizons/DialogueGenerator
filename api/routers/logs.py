@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from api.routers.auth import get_current_user
 from pydantic import BaseModel
 
+from api.authz import require_admin_user
 from api.dependencies import get_request_id
 from api.services.log_service import LogService
 
@@ -87,7 +88,7 @@ def get_log_service() -> LogService:
 
 
 # Endpoints
-@router.get("", response_model=LogSearchResponse)
+@router.get("", response_model=LogSearchResponse, dependencies=[Depends(require_admin_user)])
 async def search_logs(
     request: Request,
     log_service: LogService = Depends(get_log_service),
@@ -173,7 +174,7 @@ async def search_logs(
         raise
 
 
-@router.get("/stats", response_model=LogStatisticsResponse)
+@router.get("/stats", response_model=LogStatisticsResponse, dependencies=[Depends(require_admin_user)])
 async def get_log_statistics(
     request: Request,
     log_service: LogService = Depends(get_log_service),
@@ -210,7 +211,7 @@ async def get_log_statistics(
         raise
 
 
-@router.get("/files", response_model=list[LogFileInfo])
+@router.get("/files", response_model=list[LogFileInfo], dependencies=[Depends(require_admin_user)])
 async def list_log_files(
     request: Request,
     log_service: LogService = Depends(get_log_service),

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { theme } from '../../theme'
 import type { ValidationErrorDetail } from '../../types/graph'
@@ -59,6 +60,8 @@ export function ValidationErrorsByType({
   syncMissingDisplayNames,
   onDisplayNamesRepaired,
 }: ValidationErrorsByTypeProps) {
+  // Une réparation écrit dans le document : en lecture seule, elle finirait en échec d'enregistrement.
+  const readOnly = useSceneReadOnly()
   return (
     <>
       {Object.entries(errorsByType).map(([type, typeErrors]) => {
@@ -86,7 +89,7 @@ export function ValidationErrorsByType({
               <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                 {getLabelForType(type)} ({typeErrors.length})
               </span>
-              {nodeIds.length > 0 ? (
+              {!readOnly && nodeIds.length > 0 ? (
                 <button
                   type="button"
                   aria-label="Corriger tous les displayName manquants"
@@ -199,7 +202,7 @@ export function ValidationErrorsByType({
                   Éditer le nœud
                 </button>
               ) : null}
-              {isDocumentIdRepairable(err) && err.node_id ? (
+              {!readOnly && isDocumentIdRepairable(err) && err.node_id ? (
                 <button
                   type="button"
                   aria-label="Générer stableID (aligner data.id)"

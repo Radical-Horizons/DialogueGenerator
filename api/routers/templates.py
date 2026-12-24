@@ -6,7 +6,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from api.dependencies import (
     get_config_service,
+    get_cost_governance_service,
     get_dialogue_tree_expansion_service,
+    get_llm_pricing_service,
     get_llm_quality_judge_service,
     get_llm_usage_service,
     get_request_id,
@@ -19,7 +21,7 @@ from api.dependencies import (
     require_non_guest,
 )
 from api.routers.auth import get_current_user
-from api.routers.graph_router_helpers import create_llm_client_for_router
+from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 from api.schemas.preset import PresetValidationResult
 from api.schemas.template import (
     ABTestCreateRequest,
@@ -40,7 +42,9 @@ from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from api.utils.job_ownership import template_owner_key
 from constants import ModelNames
 from services.configuration_service import ConfigurationService
+from services.cost_governance_service import CostGovernanceService
 from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
+from services.llm_pricing_service import LLMPricingService
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
 from services.template_ab_testing_service import (
@@ -61,10 +65,14 @@ from services.template_suggestion_service import (
     TemplateSuggestionService,
     TemplateSuggestionValidationError,
 )
+from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 logger = logging.getLogger(__name__)
+
+#: Prompt d'un nœud au budget de contexte par défaut (mesuré : 12 à 13 000 tokens).
+AB_TEST_PROMPT_TOKENS_PER_CALL = 13_000
 
 
 
@@ -386,6 +394,42 @@ def _schedule_ab_job(
     )
 
 
+def _check_ab_budget(
+    *,
+    template_a_id: str,
+    template_b_id: str,
+    generations_per_template: int,
+    max_depth: int,
+    ab_service: TemplateABTestingService,
+    config_service: ConfigurationService,
+    pricing_service: LLMPricingService,
+    cost_service: CostGovernanceService,
+    request_id: str,
+) -> None:
+    """Refuse un test qui dépasserait le budget mensuel, avant d'en créer le document."""
+    generation_calls, judge_calls = ab_service.estimate_launch_calls(
+        template_a_id, template_b_id, generations_per_template, max_depth
+    )
+    judge_model = LLMQualityJudgeService.resolve_default_model_id(config_service)
+    estimated_cost = sum(
+        pricing_service.calculate_cost(
+            model_id,
+            AB_TEST_PROMPT_TOKENS_PER_CALL * calls,
+            DEFAULT_COMPLETION_TOKENS_PER_NODE * calls,
+        )
+        for model_id, calls in (
+            (ModelNames.ECONOMY, generation_calls),
+            (judge_model, judge_calls),
+        )
+    )
+    raise_if_over_budget(
+        cost_service,
+        estimated_cost,
+        request_id,
+        llm_calls=generation_calls + judge_calls,
+    )
+
+
 @router.get("/ab-test")
 def list_ab_tests(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
@@ -418,6 +462,8 @@ async def start_ab_test(
     judge_service: LLMQualityJudgeService = Depends(get_llm_quality_judge_service),
     config_service: ConfigurationService = Depends(get_config_service),
     usage_service: LLMUsageService = Depends(get_llm_usage_service),
+    pricing_service: LLMPricingService = Depends(get_llm_pricing_service),
+    cost_service: CostGovernanceService = Depends(get_cost_governance_service),
     request_id: str = Depends(get_request_id),
     template_service: TemplateService = Depends(get_template_service),
     access_service: TemplateAccessService = Depends(get_template_access_service),
@@ -440,6 +486,17 @@ async def start_ab_test(
         )
         _require_ab_side_readable(
             body.templateBId, current_user, template_service, access_service
+        )
+        _check_ab_budget(
+            template_a_id=body.templateAId,
+            template_b_id=body.templateBId,
+            generations_per_template=body.generationsPerTemplate,
+            max_depth=body.maxDepth,
+            ab_service=ab_service,
+            config_service=config_service,
+            pricing_service=pricing_service,
+            cost_service=cost_service,
+            request_id=request_id,
         )
         payload = ab_service.create_queued_test(
             template_a_id=body.templateAId,
@@ -552,6 +609,8 @@ async def rerun_ab_test(
     judge_service: LLMQualityJudgeService = Depends(get_llm_quality_judge_service),
     config_service: ConfigurationService = Depends(get_config_service),
     usage_service: LLMUsageService = Depends(get_llm_usage_service),
+    pricing_service: LLMPricingService = Depends(get_llm_pricing_service),
+    cost_service: CostGovernanceService = Depends(get_cost_governance_service),
     request_id: str = Depends(get_request_id),
 ) -> ABTestCreateResponse:
     """Relance un test lié au parent (snapshots templates actuels).
@@ -565,6 +624,17 @@ async def rerun_ab_test(
             parent,
             owner_key=template_owner_key(current_user),
             is_admin=_ab_is_admin(current_user),
+        )
+        _check_ab_budget(
+            template_a_id=str(parent["templateAId"]),
+            template_b_id=str(parent["templateBId"]),
+            generations_per_template=int(parent["generationsPerTemplate"]),
+            max_depth=int(parent["maxDepth"]),
+            ab_service=ab_service,
+            config_service=config_service,
+            pricing_service=pricing_service,
+            cost_service=cost_service,
+            request_id=request_id,
         )
         queued = ab_service.prepare_rerun(test_id)
     except (TemplateABTestValidationError, TemplateABTestNotFoundError, FileNotFoundError) as exc:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from typing import Annotated, Optional
@@ -11,11 +12,16 @@ from fastapi import APIRouter, Depends, status
 from api.dependencies import (
     get_cd_rules_service,
     get_config_service,
+    get_cost_governance_service,
+    get_llm_pricing_service,
     get_llm_quality_judge_service,
     get_llm_usage_service,
     get_request_id,
+    get_token_estimation_service,
+    require_non_guest,
 )
-from api.exceptions import AllLLMProvidersUnavailableError, InternalServerException, ValidationException
+from api.exceptions import APIException, InternalServerException, ValidationException
+from api.routers.auth import get_current_user
 from api.schemas.dialogue_quality import (
     EvaluateDialogueQualityRequest,
     EvaluateDialogueQualityResponse,
@@ -37,11 +43,14 @@ from services.ai_slop_detector import (
     AiSlopDetectionResult,
 )
 from services.configuration_service import ConfigurationService
+from services.cost_governance_service import CostGovernanceService
 from services.context_dropping_detector import ContextDroppingDetector, ContextDroppingOptionsData
 from services.context_dropping_rules_service import ContextDroppingRulesService
+from services.llm_pricing_service import LLMPricingService
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
-from api.routers.graph_router_helpers import create_llm_client_for_router
+from services.token_estimation_service import TokenEstimationService
+from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +68,6 @@ def _ai_slop_options_to_data(
         include_repetitions=options.include_repetitions,
         include_generic_phrases=options.include_generic_phrases,
         custom_keywords=list(options.custom_keywords),
-        custom_regex_patterns=list(options.custom_regex_patterns),
     )
 
 
@@ -258,9 +266,14 @@ async def evaluate_dialogue_quality(
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     judge_service: Annotated[LLMQualityJudgeService, Depends(get_llm_quality_judge_service)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> EvaluateDialogueQualityResponse:
     """Évalue la qualité narrative du graphe via un juge LLM (FR42)."""
+    require_non_guest(current_user)
     raw_model = request_data.llm_model_identifier
     if raw_model and str(raw_model).strip():
         primary_model = str(raw_model).strip()
@@ -269,6 +282,16 @@ async def evaluate_dialogue_quality(
 
     t0 = time.perf_counter()
     try:
+        # Le juge reçoit tout le graphe : sa taille en JSON borne celle du prompt.
+        prompt_tokens, completion_tokens = token_service.estimate_tokens(
+            json.dumps([request_data.nodes, request_data.edges], ensure_ascii=False),
+            primary_model,
+        )
+        raise_if_over_budget(
+            cost_service,
+            pricing_service.calculate_cost(primary_model, prompt_tokens, completion_tokens),
+            request_id,
+        )
         # Le client enregistre lui-même l'usage et le coût de l'appel ; un second
         # track_usage ici comptait chaque évaluation deux fois dans le budget (2026-11-19).
         llm_client = create_llm_client_for_router(
@@ -296,7 +319,7 @@ async def evaluate_dialogue_quality(
             message=str(exc),
             request_id=request_id,
         ) from exc
-    except AllLLMProvidersUnavailableError:
+    except APIException:
         raise
     except Exception as exc:
         logger.exception(

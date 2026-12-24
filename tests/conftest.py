@@ -1,6 +1,7 @@
 """Configuration globale des tests pytest."""
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Iterator
@@ -25,7 +26,11 @@ os.environ.setdefault("PROMETHEUS_ENABLED", "false")
 # ~30 000 entrées par run T2 : hors de `data/logs/`, que le diagnostic lit comme la trace
 # de l'app réelle. Dossier fixe, borné par la rétention du handler. Imposé, pas `setdefault` :
 # un `LOG_DIR` hérité de la machine passerait devant, comme les clés ci-dessous.
-os.environ["LOG_DIR"] = str(Path(tempfile.gettempdir()) / "dialoguegenerator-pytest" / "logs")
+# Une part de `pytest-tier.cjs --parts` a le sien : deux processus se disputeraient le fichier du jour.
+_PYTEST_PART = os.environ.get("PYTEST_PART", "")
+os.environ["LOG_DIR"] = str(
+    Path(tempfile.gettempdir()) / "dialoguegenerator-pytest" / f"logs{_PYTEST_PART and '-' + _PYTEST_PART}"
+)
 
 # Clés des services facturés ou distants. Sur un poste de dev elles vivent souvent dans
 # l'environnement utilisateur Windows : pytest en hérite, et le garde `load_dotenv` de
@@ -128,13 +133,33 @@ def real_service_credentials() -> dict[str, str]:
     return dict(_REAL_SERVICE_CREDENTIALS)
 
 
+@pytest.fixture(scope="session")
+def migrated_database_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Base migrée une seule fois par session, copiée pour chaque test.
+
+    Rejouer les migrations à chaque test coûtait l'essentiel de la durée de la suite.
+    """
+    template_path = tmp_path_factory.mktemp("app-database-template") / "app.db"
+    database = initialize_database(template_path)
+    if database is None:
+        raise RuntimeError(f"Impossible de préparer la base modèle: {template_path}")
+    # `close` referme le journal WAL : le fichier copié est complet à lui seul.
+    database.close()
+    reset_database_status()
+    return template_path
+
+
 @pytest.fixture(scope="function", autouse=True)
-def isolated_app_database(tmp_path: Path) -> Iterator[DatabaseConnection]:
+def isolated_app_database(
+    tmp_path: Path, migrated_database_template: Path
+) -> Iterator[DatabaseConnection]:
     """Isole chaque test dans une base SQLite temporaire migrée."""
     previous_database = os.environ.get("APP_DATABASE")
     database_path = tmp_path / ".pytest-app-database" / "app.db"
     os.environ["APP_DATABASE"] = str(database_path)
     reset_database_status()
+    database_path.parent.mkdir(parents=True)
+    shutil.copyfile(migrated_database_template, database_path)
     database: DatabaseConnection | None = None
     try:
         database = initialize_database(database_path)

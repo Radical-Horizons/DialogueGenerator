@@ -1,0 +1,148 @@
+"""Un invité ne peut rien écrire ni rien dépenser, quelle que soit la route.
+
+Régression (décembre 2026) : la garde se posait route par route. Un visiteur anonyme du site
+public pouvait écraser le GDD (synchro Notion, restauration d'archive) et la configuration LLM,
+et lancer une expansion d'arbre de plusieurs centaines de milliers d'appels.
+
+Le jeton est un vrai jeton invité : une surcharge de ``get_current_user`` ne passerait pas par
+la garde d'application et ne prouverait rien.
+"""
+from __future__ import annotations
+
+import re
+
+import pytest
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+
+from api.authz import GUEST_ALLOWED_WRITES, GUEST_DENIED_READS, SAFE_METHODS
+from api.config.security_config import get_security_config
+from api.main import app
+
+#: Seules routes publiques : session, santé, et une route de diagnostic qui répond 404 en production.
+ROUTES_SANS_JETON: frozenset[str] = frozenset(
+    {
+        "/api/v1/auth/guest",
+        "/api/v1/auth/login",
+        "/api/v1/auth/logout",
+        "/api/v1/healthcheck",
+        "/debug/prompt-engine",
+        "/health",
+    }
+)
+
+UUID_QUELCONQUE = "11111111-2222-3333-4444-555555555555"
+
+
+def _routes(*, ecriture: bool) -> list[tuple[str, str]]:
+    """Couples (méthode, chemin déclaré) de toutes les routes de l'application."""
+    couples = {
+        (method, route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        for method in route.methods
+        if (method not in SAFE_METHODS) is ecriture
+    }
+    return sorted(couples, key=lambda couple: (couple[1], couple[0]))
+
+
+def _url(path: str) -> str:
+    """Remplace chaque paramètre du chemin par une valeur sans effet."""
+    return re.sub(r"\{[^}]+\}", UUID_QUELCONQUE, path)
+
+
+@pytest.fixture
+def invite(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """Client portant un vrai jeton invité, authentification stricte."""
+    monkeypatch.setattr(get_security_config(), "disable_auth", False)
+    token = app.state.container.get_auth_service().create_guest_access_token()
+    client.headers["Authorization"] = f"Bearer {token}"
+    return client
+
+
+def _reponses_autres_que_403(invite: TestClient, couples: list[tuple[str, str]]) -> list[str]:
+    """Routes qui n'ont pas répondu 403 ; une seule boucle, l'application n'est montée qu'une fois."""
+    ouvertes = []
+    for method, path in couples:
+        response = invite.request(method, _url(path), json=None if method == "GET" else {})
+        if response.status_code != 403:
+            ouvertes.append(f"{method} {path} -> {response.status_code}")
+    return ouvertes
+
+
+@pytest.mark.p0
+def test_toute_ecriture_est_refusee_a_un_invite(invite: TestClient) -> None:
+    """403 avant même la validation du corps : une route ajoutée est fermée d'office."""
+    fermees = [couple for couple in _routes(ecriture=True) if couple not in GUEST_ALLOWED_WRITES]
+    assert len(fermees) > 80
+    assert _reponses_autres_que_403(invite, fermees) == []
+
+
+@pytest.mark.p0
+def test_les_lectures_sensibles_sont_refusees_a_un_invite(invite: TestClient) -> None:
+    """Prompts, journaux, chemins du serveur et configuration Notion ne se lisent pas en invité."""
+    fermees = [("GET", path) for path in sorted(GUEST_DENIED_READS)]
+    assert _reponses_autres_que_403(invite, fermees) == []
+
+
+def test_chaque_entree_des_listes_designe_une_route_reelle() -> None:
+    """Une route renommée ne laisse pas derrière elle une permission ou un refus sans objet."""
+    assert GUEST_ALLOWED_WRITES <= set(_routes(ecriture=True))
+    assert GUEST_DENIED_READS <= {path for _method, path in _routes(ecriture=False)}
+
+
+def test_un_invite_garde_la_lecture_de_la_demonstration(invite: TestClient) -> None:
+    """Le mode invité sert à montrer l'application : la lecture reste ouverte."""
+    for path in (
+        "/api/v1/unity-dialogues",
+        "/api/v1/templates",
+        "/api/v1/collections",
+        "/api/v1/config/llm/models",
+        "/api/v1/costs/budget",
+        "/api/v1/llm-usage/dialogues/costs",
+    ):
+        response = invite.get(path)
+        assert response.status_code not in (401, 403), f"GET {path} : {response.status_code}"
+
+
+def test_un_invite_garde_les_verifications_sans_ecriture(invite: TestClient) -> None:
+    """Une route de la liste ouverte n'est pas arrêtée par la garde d'application."""
+    response = invite.post(
+        "/api/v1/unity-dialogues/graph/validate",
+        json={"nodes": [], "edges": []},
+    )
+    assert response.status_code not in (401, 403)
+
+
+@pytest.mark.p0
+@pytest.mark.parametrize("ecriture", [True, False], ids=["ecritures", "lectures"])
+def test_sans_jeton_aucune_route_ne_repond(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, ecriture: bool
+) -> None:
+    """La garde laisse passer une requête sans jeton : chaque route doit donc répondre 401.
+
+    Sinon il suffirait de retirer l'en-tête pour contourner le refus fait à l'invité.
+    """
+    monkeypatch.setattr(get_security_config(), "disable_auth", False)
+    couples = [couple for couple in _routes(ecriture=ecriture) if couple[1] not in ROUTES_SANS_JETON]
+    ouvertes = []
+    for method, path in couples:
+        response = client.request(method, _url(path), json={} if ecriture else None)
+        if response.status_code not in (401, 403):
+            ouvertes.append(f"{method} {path} -> {response.status_code}")
+    assert not ouvertes, "\n".join(ouvertes)
+
+
+def test_un_compte_n_est_pas_concerne(
+    seeded_auth_client: TestClient,
+) -> None:
+    """Un compte réel atteint les routes d'écriture."""
+    token = app.state.container.get_auth_service().create_access_token(
+        {"sub": "admin", "role": "admin"}
+    )
+    response = seeded_auth_client.post(
+        "/api/v1/collections",
+        json={"name": "sonde"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code not in (401, 403)
