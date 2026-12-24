@@ -12,7 +12,7 @@ import threading
 from typing import TYPE_CHECKING, Mapping
 from uuid import uuid4
 
-from services.atomic_io import replace_with_retry
+from services.atomic_io import replace_with_retry, unlink_with_retry
 from services.repositories.sqlite.dialogue_shares_repository import (
     DialogueSharesRepository,
 )
@@ -649,7 +649,7 @@ class DocumentPersistenceService:
                 if scene is not None:
                     self._replace_file(scene_path, self._document_bytes(scene))
                 elif has_scene or not existed:
-                    scene_path.unlink(missing_ok=True)
+                    unlink_with_retry(scene_path)
                 self._replace_file(meta_path, self._meta_bytes(new_revision, created_at))
                 if sequence is not None:
                     self._replace_file(sequence_path, f"{sequence}\n".encode("utf-8"))
@@ -1068,7 +1068,7 @@ class DocumentPersistenceService:
             snapshot = self._snapshot(paths)
             try:
                 for path in paths:
-                    path.unlink(missing_ok=True)
+                    unlink_with_retry(path)
                 self._repository.delete(document_id)
             except Exception:
                 self._restore(snapshot)

@@ -15,6 +15,7 @@ from services import atomic_io
 from services.document_persistence_service import (
     DialogueRevisionConflictError,
     DocumentPersistenceService,
+    scene_sheet_path,
 )
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import (
@@ -178,6 +179,63 @@ def test_write_is_retried_while_a_reader_holds_the_file(
 
     assert revision == 2
     assert json.loads((tmp_path / "scene.json").read_text(encoding="utf-8"))["title"] == "après"
+
+
+def _hold_twice(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
+    """Fait refuser les deux premières suppressions de chaque fichier nommé."""
+    real_unlink = Path.unlink
+    refusals = {name: 2 for name in names}
+
+    def _held_unlink(path: Path, missing_ok: bool = False) -> None:
+        if refusals.get(path.name, 0):
+            refusals[path.name] -= 1
+            raise PermissionError("fichier tenu par un lecteur")
+        real_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", _held_unlink)
+    monkeypatch.setattr(atomic_io.time, "sleep", lambda _seconds: None)
+
+
+def test_deletion_is_retried_while_a_reader_holds_the_files(
+    isolated_app_database: DatabaseConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sous Windows, un listing qui lit la scène ou sa fiche bloque leur suppression un instant."""
+    service = _service_with_writer(isolated_app_database)
+    dialogues = tmp_path / "Dialogue"
+    document = {"nodes": [], "scene": {"brief": "La forge"}}
+    service.write_document(dialogues, "scene", document, 1, _writer())
+    sheet = scene_sheet_path(dialogues, "scene")
+    assert sheet.exists()
+    _hold_twice(monkeypatch, "scene.json", sheet.name)
+
+    service.delete_document(dialogues, None, "scene", _writer())
+
+    assert list(dialogues.iterdir()) == []
+    assert not sheet.exists()
+
+
+def test_emptied_scene_sheet_is_removed_while_a_reader_holds_it(
+    isolated_app_database: DatabaseConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Vider la fiche de scène pendant un listing ne refuse pas l'enregistrement."""
+    service = _service_with_writer(isolated_app_database)
+    dialogues = tmp_path / "Dialogue"
+    document = {"nodes": [], "scene": {"brief": "La forge"}}
+    service.write_document(dialogues, "scene", document, 1, _writer())
+    sheet = scene_sheet_path(dialogues, "scene")
+    assert sheet.exists()
+    _hold_twice(monkeypatch, sheet.name)
+
+    revision = service.write_document(
+        dialogues, "scene", {"nodes": [], "scene": None}, 1, _writer()
+    )
+
+    assert revision == 2
+    assert not sheet.exists()
 
 
 def test_unindexed_document_keeps_its_creation_date_across_writes(
