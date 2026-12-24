@@ -6,7 +6,7 @@ parent: epic-accessibilite
 covers: [R4]
 context:
   - docs/design/refonte-scene/README.md
-after: []
+after: [3]
 refined: false
 hitl: false
 risk: medium
@@ -16,7 +16,7 @@ risk: medium
 
 ## Description
 
-Une bonne partie du chemin est faite : le Script se lit comme un texte, les cartes se parcourent au clavier, les générations et l'enregistrement sont annoncés. Il reste des trous, et rien ne vérifie l'ensemble. Cette story les comble.
+Une bonne partie du chemin est faite : le Script se lit comme un texte, les cartes se parcourent au clavier, les générations sont annoncées. Il reste des trous, et rien ne vérifie l'ensemble. Cette story les comble.
 
 - **Noms :** chaque carte, bouton et champ dit ce qu'il est, en français.
 - **Annonces :** les messages de l'application sont lus, sans flot pendant une génération.
@@ -30,12 +30,14 @@ Une bonne partie du chemin est faite : le Script se lit comme un texte, les cart
 - **R4 — Contrôles :** Chaque bouton, lien et champ doit avoir un nom.
 - **R4 — Messages :** WHEN l'application affiche un message temporaire, un lecteur d'écran doit le lire.
 - **R4 — Génération :** WHILE une réplique s'écrit, l'application doit annoncer le début et la fin, sans lire chaque morceau reçu.
+- **R4 — Enregistrement :** WHEN l'enregistrement échoue ou reprend, l'application doit l'annoncer, sans annoncer chaque sauvegarde automatique.
 - **R4 — Lot :** WHILE un lot tourne, l'application doit annoncer sa fin, ses erreurs et son interruption.
 - **R4 — Titres :** Chaque page doit avoir un seul titre principal.
 - **R4 — Répliques :** Un lecteur d'écran doit pouvoir passer d'une réplique du Script à la suivante par les titres.
-- **R4 — Sauter au contenu :** WHEN l'utilisateur presse TAB en arrivant sur une page, le premier arrêt doit être « Aller au contenu ».
+- **R4 — Sauter au contenu :** WHEN l'utilisateur presse TAB en arrivant sur une page, le premier arrêt doit être « Aller au contenu », sauf dans une scène en vue Script, où TAB mène à la suite à écrire.
 - **R4 — Fenêtres :** WHILE une fenêtre modale est ouverte, le focus clavier doit rester dedans.
 - **R4 — Fermeture :** WHEN une fenêtre modale se ferme, le focus doit revenir au contrôle qui l'a ouverte.
+- **R4 — Contrôle disparu :** IF ce contrôle n'existe plus, THEN le focus doit aller au titre de la page.
 - **R4 — Audit :** L'audit automatique des écrans principaux ne doit relever aucun problème grave ou critique hors exceptions écrites.
 
 ## Invariants & Boundaries
@@ -49,13 +51,13 @@ Une bonne partie du chemin est faite : le Script se lit comme un texte, les cart
 
 | Cas | Condition | Résultat attendu | Contrôle |
 | --- | --- | --- | --- |
-| Audit | Accueil, Script, Graphe, Jouer, Fiches, Réglages, Profils, Usage, Aide, connexion ; tiroirs et fenêtres ouverts | Aucun problème grave ou critique hors exceptions | Audit automatique dans la suite E2E |
+| Audit | Accueil, Script, Graphe, Jouer, Fiches, Réglages, Profils, Usage, Aide, administration, connexion ; tiroirs et fenêtres ouverts | Aucun problème grave ou critique hors exceptions | Audit automatique dans la suite E2E |
 | Noms | Carte avec et sans titre, réplique vide | Nom utile dans les trois cas | Test |
-| Annonces | Génération, lot, erreur, annulation, enregistrement | Une annonce par événement | Test des zones d'annonce |
-| Fenêtres | Comparaison d'options, Partager, Permissions, menu du compte | Focus gardé puis rendu | E2E |
+| Annonces | Génération, lot, erreur, annulation, échec et reprise d'enregistrement | Une annonce par événement | Test des zones d'annonce |
+| Fenêtres | Toute fenêtre modale hors ancien éditeur, dont comparaison d'options, confirmation, mot de passe, aperçu d'export, validation par lot, éditeur de template, synchronisation Notion | Focus gardé puis rendu | E2E |
 | Parcours sans écran | Ouvrir, lire, écrire, relier, générer, jouer, exporter | Faisable avec les seuls noms et annonces | Parcours sur l'arbre d'accessibilité, puis NVDA si disponible |
 
-Verify: avec un lecteur d'écran et sans regarder : ouvrir une scène, lire une réplique, en écrire une, suivre une réponse, enregistrer.
+Verify: avec un lecteur d'écran et sans regarder : ouvrir une scène, lire une réplique, en écrire une, suivre une réponse, entendre un échec d'enregistrement.
 
 ## References
 
@@ -67,5 +69,7 @@ Verify: avec un lecteur d'écran et sans regarder : ouvrir une scène, lire une 
 - Decision (2026-12-24) : réécrite à la demande de l'auteur, les critères de janvier 2026 décrivant une application d'avant la refonte « Scène ». Critères d'origine dans _bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-14.md.
 - Assumption : la mention « V2.0+ » tombe : le clavier et une partie des annonces sont livrés.
 - Constat : une carte est un bouton qui contient d'autres boutons ; l'audit le signalera sans doute. C'est l'exception attendue, voulue par la story 18.9.
+- Constat : 14.3 corrige d'abord les contrastes de Nuit, sinon l'audit échouerait dessus.
+- Constat : dans le Script, le lien « Aller au contenu » reste le premier élément de la page, atteignable au lecteur d'écran.
 - Constat : aucun outil d'audit n'est installé ; en ajouter un aux dépendances de développement.
 - Contrôle de plus (risque moyen) : écoute d'un parcours complet avec NVDA, gratuit sous Windows.

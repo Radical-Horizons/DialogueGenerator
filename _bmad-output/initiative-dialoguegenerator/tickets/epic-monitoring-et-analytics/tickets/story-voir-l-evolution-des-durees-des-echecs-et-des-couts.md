@@ -28,7 +28,7 @@ Les filtres de l'écran s'appliquent aux trois.
 ## Requirements
 
 - **R2 — Durée par jour :** L'écran Usage et coûts doit afficher la durée médiane de chaque jour de la période choisie.
-- **R2 — Échecs par jour :** L'écran Usage et coûts doit afficher le nombre d'appels et la part d'échecs de chaque jour de la période choisie.
+- **R2 — Échecs par jour :** L'écran Usage et coûts doit afficher le nombre d'appels et la part d'échecs de chaque jour de la période choisie, interruptions exclues.
 - **R2 — Coût par jour :** L'écran Usage et coûts doit afficher le coût de chaque jour de la période choisie.
 - **R2 — Filtres :** WHEN l'auteur change la période ou le modèle, les trois graphiques doivent suivre.
 - **R2 — Plusieurs modèles :** WHILE aucun modèle n'est filtré, le graphique des coûts doit distinguer les modèles.
@@ -36,13 +36,13 @@ Les filtres de l'écran s'appliquent aux trois.
 - **R2 — Rien avant :** IF la période précédente ne contient aucun appel, THEN l'écran doit l'écrire au lieu d'un écart.
 - **R2 — Valeur exacte :** WHEN l'auteur atteint un jour à la souris ou au clavier, le graphique doit donner sa date et sa valeur.
 - **R2 — Lecture en tableau :** Chaque graphique doit avoir un équivalent en tableau.
-- **R2 — Export :** WHEN l'auteur exporte la période, l'application doit remettre un fichier CSV des appels affichés.
+- **R2 — Export :** WHEN l'auteur exporte la période, l'application doit remettre un fichier CSV de tous les appels de la période et du modèle choisis, toutes pages comprises.
 - **R2 — Jour local :** Un jour doit aller de minuit à minuit à l'heure de l'auteur.
 
 ## Invariants & Boundaries
 
 - Chacun ne voit et n'exporte que ce que 13.1 l'autorise à voir.
-- L'export ne contient ni prompt, ni texte généré.
+- L'export ne contient ni prompt, ni texte généré, ni message d'erreur brut.
 - Un jour sans appel se lit comme une absence, pas comme une durée nulle.
 - Hors périmètre : prévisions, annotations, moyennes mobiles, comparaison libre de deux périodes, temps de réponse de l'API.
 
@@ -55,7 +55,7 @@ Les filtres de l'écran s'appliquent aux trois.
 | Jours vides | Trois jours sans appel | Trou dans la durée, zéro appel | Test |
 | Filtres | Modèle puis période changés | Trois graphiques, écarts et export cohérents | E2E |
 | Accès sans souris | Clavier seul | Valeurs lisibles, tableau atteignable | E2E |
-| CSV | Export ouvert dans un tableur français | Accents et nombres corrects | Test et essai |
+| CSV | 120 appels exportés, fichier ouvert dans un tableur français | 120 lignes, accents et nombres corrects | Test et essai |
 
 Verify: choisir les 30 derniers jours : trois graphiques par jour, l'écart avec les 30 jours d'avant, et un export CSV qui s'ouvre dans un tableur.
 
