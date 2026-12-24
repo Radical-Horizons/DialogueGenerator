@@ -25,6 +25,8 @@ from api.authz import deny_guest_by_default, require_admin_user
 from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE, ValidationException
 from api.dependencies import get_request_id
 from api.config.security_config import get_security_config
+from services.scene_backup_scheduler import run_scene_backups
+from services.scene_backup_service import SceneBackupService
 from api.config.cors_resolution import resolve_production_cors_origins
 from api.middleware.rate_limiter import get_limiter, rate_limit_exception_handler
 from api.app_version import APP_VERSION
@@ -332,6 +334,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             gdd_notion_scheduler()
         )
 
+        def scene_backup_service() -> SceneBackupService | None:
+            container = getattr(app.state, "container", None)
+            return container.get_scene_backup_service() if container is not None else None
+
+        app.state._scene_backup_task = asyncio.create_task(
+            run_scene_backups(scene_backup_service)
+        )
+
         _startup_timer.mark("lifespan_startup_complete")
         _startup_timer.log_report()
 
@@ -369,13 +379,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception as e:
             logger.warning(f"Erreur lors de l'arrêt des cleanup tasks batch: {e}")
 
-        sched_task = getattr(app.state, "_gdd_notion_scheduler_task", None)
-        if sched_task is not None:
-            sched_task.cancel()
-            try:
-                await sched_task
-            except asyncio.CancelledError:
-                pass
+        for task_name in ("_gdd_notion_scheduler_task", "_scene_backup_task"):
+            sched_task = getattr(app.state, task_name, None)
+            if sched_task is not None:
+                sched_task.cancel()
+                try:
+                    await sched_task
+                except asyncio.CancelledError:
+                    pass
 
         container = getattr(app.state, "container", None)
         if container is not None:
@@ -803,6 +814,10 @@ app.include_router(narrative_guides.router)
 app.include_router(mechanics_flags.router)
 app.include_router(mechanics_systems.router)
 app.include_router(mechanics_rename.router)
+
+from api.routers import scene_backups
+
+app.include_router(scene_backups.router)
 
 # Routers éditeur de graphe (Story 4.14 — split api/routers/graph.py)
 _GRAPH_ROUTER_MODULES = (

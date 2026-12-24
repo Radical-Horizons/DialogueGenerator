@@ -21,6 +21,7 @@ email-validator>=2.0.0
 python-dotenv>=1.0.0
 slowapi>=0.1.9
 httpx>=0.25.0  # Client HTTP async pour l'API Notion
+tzdata>=2024.1  # Heure de Paris des sauvegardes de scènes (Windows n'a pas de base de fuseaux)
 Pillow>=10.0  # Retouche et WebP des images des fiches GDD (story 20.20 lot B)
 # Observabilité et monitoring
 prometheus-fastapi-instrumentator>=6.0.0

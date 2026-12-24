@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
@@ -9,7 +10,7 @@ import logging
 import os
 from pathlib import Path
 import threading
-from typing import TYPE_CHECKING, Mapping
+from typing import TYPE_CHECKING, Literal, Mapping
 from uuid import uuid4
 
 from services.repositories.sqlite.dialogue_shares_repository import (
@@ -26,9 +27,13 @@ from services.scene_version_service import (
     SceneState,
     SceneVersion,
     SceneVersionService,
+    VERSIONS_DIRECTORY,
+    VERSIONS_SUFFIX,
+    is_version_filename,
     normalize_timestamp,
     parse_document,
     parse_object,
+    scene_versions_dir,
 )
 
 if TYPE_CHECKING:
@@ -42,6 +47,8 @@ logger = logging.getLogger(__name__)
 SCENE_KEY = "scene"
 SCENE_DIRECTORY = "Scenes"
 LAYOUT_DIRECTORY = "Layouts"
+DIALOGUE_DIRECTORY = "Dialogue"
+JOURNAL_DIRECTORY = "Journal"
 
 
 def scene_sheet_path(base_dir: Path, document_id: str) -> Path:
@@ -62,6 +69,35 @@ def without_scene(document: dict[str, object]) -> dict[str, object]:
     if SCENE_KEY not in document:
         return document
     return {key: value for key, value in document.items() if key != SCENE_KEY}
+
+
+def scene_companion_paths(document_id: str) -> tuple[str, ...]:
+    """Fichiers d'une scène, relatifs à ``Assets`` : le dialogue d'abord, puis ses compagnons.
+
+    Ses versions n'y sont pas (``is_scene_file``) : leur nombre varie.
+    """
+    return (
+        f"{DIALOGUE_DIRECTORY}/{document_id}.json",
+        f"{DIALOGUE_DIRECTORY}/{document_id}.meta",
+        f"{DIALOGUE_DIRECTORY}/{document_id}.seq",
+        f"{SCENE_DIRECTORY}/{document_id}.scene.json",
+        f"{LAYOUT_DIRECTORY}/{document_id}.layout.json",
+        f"{LAYOUT_DIRECTORY}/{document_id}.layout.meta",
+        f"{JOURNAL_DIRECTORY}/{document_id}.journal.json",
+        f"{JOURNAL_DIRECTORY}/{document_id}.journal.meta",
+    )
+
+
+def _versions_prefix(document_id: str) -> str:
+    return f"{VERSIONS_DIRECTORY}/{document_id}{VERSIONS_SUFFIX}/"
+
+
+def is_scene_file(document_id: str, relative_path: str) -> bool:
+    """Vrai si ce chemin relatif à ``Assets`` est un fichier que l'application écrit pour la scène."""
+    prefix = _versions_prefix(document_id)
+    if relative_path.startswith(prefix):
+        return is_version_filename(relative_path.removeprefix(prefix))
+    return relative_path in scene_companion_paths(document_id)
 
 
 def file_creation_time_iso(stat_result: os.stat_result) -> str:
@@ -100,6 +136,10 @@ class DialogueRevisionConflictError(Exception):
     scene: dict[str, object] | None = None
 
 
+class SceneContentUnreadableError(ValueError):
+    """Scène archivée au JSON illisible : aucune version ne peut en être tirée."""
+
+
 @dataclass(frozen=True)
 class DialogueCapabilities:
     """Capacités calculées par l'autorité d'accès."""
@@ -135,6 +175,37 @@ class PersistedEditJournal:
 
     journal: dict[str, object]
     revision: int
+
+
+@dataclass(frozen=True)
+class SceneFiles:
+    """Une scène entière telle qu'elle est sur le disque, avec ce que l'index en sait.
+
+    ``files`` : octets par chemin relatif à ``Assets``. Dates en ISO UTC.
+    """
+
+    document_id: str
+    files: Mapping[str, bytes]
+    owner_id: str | None
+    created_at: str
+    updated_at: str
+
+    @property
+    def document(self) -> bytes:
+        """Octets du dialogue."""
+        return self.files[scene_companion_paths(self.document_id)[0]]
+
+
+@dataclass(frozen=True)
+class RecoveredScene:
+    """Ce qu'une récupération a fait ; ``owner_kept`` : la scène est à son propriétaire.
+
+    Faux si le serveur ne le connaît pas : compte disparu, ou scène archivée sans propriétaire.
+    """
+
+    outcome: Literal["recreated", "version_added"]
+    owner_kept: bool
+    can_open: bool
 
 
 def edit_journal_paths(journal_base_dir: Path, document_id: str) -> tuple[Path, Path]:
@@ -1031,6 +1102,215 @@ class DocumentPersistenceService:
                 )
                 raise
             return new_revision
+
+    def read_scene_files(self, base_dir: Path, document_id: str) -> SceneFiles | None:
+        """Lit une scène entière sous le verrou d'écriture, pour l'archiver.
+
+        Args:
+            base_dir: Dossier des documents (``Assets/Dialogue``).
+            document_id: Identifiant du document.
+
+        Returns:
+            Ses fichiers en octets, ou ``None`` si elle vient d'être supprimée.
+        """
+        with self._lock:
+            document_path = base_dir / f"{document_id}.json"
+            if not document_path.exists():
+                return None
+            files: dict[str, bytes] = {}
+            for relative in scene_companion_paths(document_id):
+                path = self._scene_file_path(base_dir, relative)
+                if path.exists():
+                    files[relative] = path.read_bytes()
+            versions_dir = scene_versions_dir(base_dir, document_id)
+            if versions_dir.is_dir():
+                for path in sorted(versions_dir.iterdir()):
+                    if is_version_filename(path.name):
+                        files[f"{_versions_prefix(document_id)}{path.name}"] = path.read_bytes()
+            entry = self._repository.find_by_document_id(document_id)
+            stat = document_path.stat()
+            modified = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
+            created = (
+                entry.created_at
+                if entry is not None
+                else self.read_recorded_created_at(base_dir, document_id)
+            )
+            return SceneFiles(
+                document_id=document_id,
+                files=files,
+                owner_id=entry.owner_id if entry is not None else None,
+                created_at=self._valid_timestamp(created, file_creation_time_iso(stat)),
+                updated_at=self._valid_timestamp(
+                    entry.updated_at if entry is not None else None, modified
+                ),
+            )
+
+    @staticmethod
+    def _scene_file_path(base_dir: Path, relative: str) -> Path:
+        """Chemin réel d'un fichier de scène ; ``Dialogue`` est ``base_dir``, quel que soit son nom."""
+        directory, _, name = relative.partition("/")
+        return (base_dir if directory == DIALOGUE_DIRECTORY else base_dir.parent / directory) / name
+
+    @staticmethod
+    def _valid_timestamp(value: str | None, fallback: str) -> str:
+        try:
+            return normalize_timestamp(value or fallback)
+        except ValueError:
+            return normalize_timestamp(fallback)
+
+    def recover_scene(
+        self,
+        base_dir: Path,
+        archived: SceneFiles,
+        version_name: str,
+        current_user: Mapping[str, object],
+    ) -> RecoveredScene:
+        """Remet une scène archivée, sans jamais toucher à celle qui serait là.
+
+        Absente : elle revient entière, chez son propriétaire (à défaut, chez l'acteur), avec ses
+        dates et sans dernier auteur connu. Présente : l'état archivé s'ajoute à ses versions, sans droit d'édition requis.
+        La présence se décide ici, sous verrou, à la création exclusive du fichier du dialogue.
+
+        Raises:
+            DialogueAccessDeniedError: Invité.
+            SceneContentUnreadableError: Scène présente et contenu archivé illisible.
+        """
+        document_id = archived.document_id
+        with self._lock:
+            if self._is_guest(current_user):
+                raise DialogueAccessDeniedError(f"Récupération refusée pour {document_id}")
+            document_path = base_dir / f"{document_id}.json"
+            if document_path.exists():
+                self._add_archived_version(base_dir, archived, version_name)
+                outcome: Literal["recreated", "version_added"] = "version_added"
+                owner_kept = True
+            else:
+                try:
+                    owner_kept = self._recreate_scene(base_dir, archived, current_user)
+                    outcome = "recreated"
+                except FileExistsError:
+                    if not document_path.exists():
+                        raise
+                    # Un autre processus vient de la créer.
+                    self._add_archived_version(base_dir, archived, version_name)
+                    outcome, owner_kept = "version_added", True
+            if outcome == "recreated" and self._dialogue_index_service is not None:
+                document = parse_document(archived.document)
+                try:
+                    if document is not None:
+                        self._dialogue_index_service.index_document(document_id, document)
+                except Exception:
+                    logger.exception("Échec d'indexation FTS après récupération de %s", document_id)
+            if self._audit_log_service is not None:
+                self._audit_log_service.log_action(
+                    action="dialogue.recovered",
+                    target_type="dialogue",
+                    target_id=document_id,
+                    actor=current_user,
+                    metadata={"outcome": outcome, "from": version_name},
+                )
+            return RecoveredScene(
+                outcome=outcome,
+                owner_kept=owner_kept,
+                can_open=self.capabilities(document_id, current_user, document_path).can_read,
+            )
+
+    def _add_archived_version(
+        self, base_dir: Path, archived: SceneFiles, version_name: str
+    ) -> None:
+        document_id = archived.document_id
+        document = parse_document(archived.document)
+        if document is None or not isinstance(document.get("nodes"), list):
+            raise SceneContentUnreadableError(document_id)
+        if self._scene_versions is None:
+            raise RuntimeError("Versions de scène indisponibles")
+        _, _, _, scene, layout, *_ = scene_companion_paths(document_id)
+        self._scene_versions.add_backup(
+            base_dir,
+            document_id,
+            SceneState(
+                without_scene(document),
+                parse_object(archived.files.get(scene)),
+                parse_object(archived.files.get(layout)),
+            ),
+            SceneStamp(archived.updated_at, None),
+            version_name,
+        )
+
+    def _recreate_scene(
+        self,
+        base_dir: Path,
+        archived: SceneFiles,
+        current_user: Mapping[str, object],
+    ) -> bool:
+        """Écrit fichiers, versions puis index ; tout ou rien. Vrai si le propriétaire est gardé.
+
+        Raises:
+            FileExistsError: Le dialogue existe finalement ; rien n'a été écrit.
+        """
+        document_id = archived.document_id
+        document_path, *companions = (
+            self._scene_file_path(base_dir, relative)
+            for relative in scene_companion_paths(document_id)
+        )
+        contents = {
+            self._scene_file_path(base_dir, relative): archived.files.get(relative)
+            for relative in scene_companion_paths(document_id)
+        }
+        prefix = _versions_prefix(document_id)
+        versions = {
+            relative.removeprefix(prefix): content
+            for relative, content in archived.files.items()
+            if relative.startswith(prefix)
+        }
+        owner_kept = archived.owner_id is not None and self._repository.user_exists(
+            archived.owner_id
+        )
+        owner_id = archived.owner_id if owner_kept else self._referenced_actor_id(current_user)
+        snapshot = self._snapshot(companions)
+        self._create_file(document_path, archived.document)
+        try:
+            for path in companions:
+                content = contents[path]
+                if content is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    self._replace_file(path, content)
+            # La bibliothèque trie et date les scènes d'après le fichier.
+            modified = self._parse_utc(archived.updated_at).timestamp()
+            os.utime(document_path, (modified, modified))
+            installing = (
+                self._scene_versions.installing(base_dir, document_id, versions)
+                if self._scene_versions is not None
+                else nullcontext()
+            )
+            with installing:
+                # En dernier : rien ne reste à défaire dans l'index si une étape d'avant échoue.
+                self._repository.put(
+                    DialogueIndexEntry(
+                        document_id=document_id,
+                        owner_id=owner_id,
+                        storage_path=str(document_path),
+                        last_modified_by=None,
+                        created_at=self._sqlite_timestamp(archived.created_at),
+                        updated_at=self._sqlite_timestamp(archived.updated_at),
+                    )
+                )
+        except BaseException:
+            document_path.unlink(missing_ok=True)
+            self._restore(snapshot)
+            logger.exception("Compensation après échec de récupération de %s", document_id)
+            raise
+        return owner_kept
+
+    @staticmethod
+    def _sqlite_timestamp(value: str) -> str:
+        """Format de ``datetime('now')``, celui des autres lignes de l'index."""
+        return DocumentPersistenceService._parse_utc(value).strftime("%Y-%m-%d %H:%M:%S")
+
+    @staticmethod
+    def _parse_utc(value: str) -> datetime:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
     def delete_document(
         self,

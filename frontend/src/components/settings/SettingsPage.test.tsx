@@ -34,6 +34,10 @@ vi.mock('../../api/userSettings', () => ({
   putUserSettingsNamespace: vi.fn(),
 }))
 vi.mock('../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn() }))
+vi.mock('../../api/sceneBackups', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/sceneBackups')>()),
+  getSceneBackups: vi.fn(),
+}))
 vi.mock('../layout/AccountMenu', () => ({ AccountMenu: () => null }))
 vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
 vi.mock('../generation/GddNotionSyncSection', () => ({
@@ -59,6 +63,7 @@ import { listGddFiches } from '../../api/gddFiches'
 import { getGddFullSyncCheckpoint } from '../../api/gddNotionSync'
 import { invalidateContextFieldsCache } from '../../api/config'
 import { listUnityDialogues } from '../../api/unityDialogues'
+import { getSceneBackups } from '../../api/sceneBackups'
 import { putUserSettingsNamespace } from '../../api/userSettings'
 import { defaultGameRules } from '../../utils/defaultGameRules'
 import { useSceneGenerationSettingsStore } from '../../store/sceneGenerationSettingsStore'
@@ -162,6 +167,7 @@ describe('SettingsPage — coque et sections (story 20.27)', () => {
       'Apparence',
       'Modèles et budget',
       'Notion et GDD',
+      'Sauvegardes',
       'Raccourcis',
       'Compte',
     ])
@@ -527,6 +533,32 @@ describe('SettingsPage — génération des scènes (story 20.27 lot C)', () => 
     })
     expect(rules).toHaveValue('Règle du compte')
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
+  })
+})
+
+describe('SettingsPage — Sauvegardes (story 10.3)', () => {
+  it('phrase du board à la place de celle des réglages', async () => {
+    vi.mocked(getSceneBackups).mockResolvedValue({
+      archives: [],
+      late: true,
+      late_days: null,
+      failure: null,
+      running: false,
+      remote: { status: 'off', at: null, reason: null },
+    })
+    renderPage('/reglages?section=sauvegardes')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sauvegardes' })).toBeInTheDocument()
+    expect(screen.getByText('Toutes les scènes, chaque nuit, sans rien faire.')).toBeInTheDocument()
+    expect(screen.queryByText(/Chaque réglage s'applique/)).toBeNull()
+    expect(await screen.findByTestId('settings-backups')).toBeInTheDocument()
+  })
+
+  it('invité : absente de la colonne ; par l’URL, rien n’est lu', async () => {
+    setUser('guest')
+    renderPage('/reglages?section=sauvegardes')
+    expect(await screen.findByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeInTheDocument()
+    expect(screen.queryByTestId('settings-nav-sauvegardes')).toBeNull()
+    expect(getSceneBackups).not.toHaveBeenCalled()
   })
 })
 
