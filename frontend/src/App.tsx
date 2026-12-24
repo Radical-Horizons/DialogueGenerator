@@ -216,12 +216,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ToastContainer />
       <NewVersionBanner />
-      <BrowserRouter
-        future={{
-          v7_startTransition: true,
-          v7_relativeSplatPath: true,
-        }}
-      >
+      <BrowserRouter>
         <AppErrorBoundary>
           <AppRoutes />
         </AppErrorBoundary>

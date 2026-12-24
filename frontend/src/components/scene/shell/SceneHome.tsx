@@ -82,7 +82,7 @@ export const SCENE_HOME_NO_MATCH_TITLE = 'Aucune scène ne correspond.'
 export const SCENE_HOME_NO_MATCH_TEXT =
   "Les scènes qui répondent à la recherche et aux filtres s'affichent ici. Retirer un filtre, ou créer une nouvelle scène."
 
-export const SCENE_HOME_COLLECTIONS_QUERY_KEY = ['scene-home', 'collections'] as const
+const SCENE_HOME_COLLECTIONS_QUERY_KEY = ['scene-home', 'collections'] as const
 /** Même anti-rebond que la recherche plein texte de la liste des dialogues. */
 export const SCENE_HOME_SEARCH_DEBOUNCE_MS = 300
 export const SCENE_HOME_SEARCHING = 'Recherche…'

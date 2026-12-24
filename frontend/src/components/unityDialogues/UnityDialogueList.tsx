@@ -15,7 +15,7 @@ import {
   DialogueListContextMenu,
   type DialogueListContextMenuState,
 } from './DialogueListContextMenu'
-import { SELECT_ARROW_FONT_SIZE, StyledSelect } from '../shared/StyledSelect'
+import { StyledSelect } from '../shared/StyledSelect'
 import { useDialogueListData } from '../../hooks/useDialogueListData'
 import {
   normalizeDialogueFilenameKey,
@@ -38,6 +38,7 @@ import {
 import * as documentsAPI from '../../api/documents'
 import {
   redesignAccent,
+  redesignDisclosureArrow,
   redesignFont,
   redesignHairline,
   redesignSpacing,
@@ -504,7 +505,7 @@ export const UnityDialogueList = forwardRef<UnityDialogueListRef, UnityDialogueL
             }}
           >
             Filtres
-            <span aria-hidden="true" style={{ fontSize: SELECT_ARROW_FONT_SIZE, lineHeight: 1 }}>
+            <span aria-hidden="true" style={{ fontSize: redesignDisclosureArrow.solid, lineHeight: 1 }}>
               {showFilters ? '▼' : '▶'}
             </span>
           </button>
