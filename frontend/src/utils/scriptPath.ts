@@ -342,6 +342,29 @@ export interface ScriptCounters {
   emptyResponses: number
 }
 
+type NodeCounters = Pick<ScriptCounters, 'words' | 'openSlots' | 'emptyResponses'>
+
+/** Par nœud du document, remplacé à chaque modification : une frappe ne recompte que sa réplique. */
+const countersByNode = new WeakMap<ScriptNode, NodeCounters>()
+
+/** Part d'une réplique dans les compteurs ; elle ne dépend d'aucun autre nœud. */
+function nodeCounters(node: ScriptNode): NodeCounters {
+  const known = countersByNode.get(node)
+  if (known) return known
+  const choices = choicesOf(node)
+  const counters: NodeCounters = {
+    words: countWords(node.line),
+    openSlots: countExpandedBatchNodesForChoices(choices),
+    emptyResponses: 0,
+  }
+  for (const choice of choices) {
+    counters.words += countWords(choice.text)
+    if (choiceIsEmpty(choice)) counters.emptyResponses += 1
+  }
+  countersByNode.set(node, counters)
+  return counters
+}
+
 /** Compteurs du fil, en une passe sur `document.nodes`. */
 export function scriptCounters(rawNodes: unknown): ScriptCounters {
   const nodes = readNodes(rawNodes)
@@ -349,13 +372,10 @@ export function scriptCounters(rawNodes: unknown): ScriptCounters {
   let openSlots = 0
   let emptyResponses = 0
   for (const node of nodes) {
-    words += countWords(node.line)
-    const choices = choicesOf(node)
-    openSlots += countExpandedBatchNodesForChoices(choices)
-    for (const choice of choices) {
-      words += countWords(choice.text)
-      if (choiceIsEmpty(choice)) emptyResponses += 1
-    }
+    const counters = nodeCounters(node)
+    words += counters.words
+    openSlots += counters.openSlots
+    emptyResponses += counters.emptyResponses
   }
   return { replies: nodes.length, words, minutes: readingMinutes(words), openSlots, emptyResponses }
 }

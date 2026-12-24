@@ -9,6 +9,7 @@ import { theme } from '../../theme'
 import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import type { FlagDefinition } from '../../types/flags'
 import { computeDialogueFlagThresholdWarnings } from '../../utils/dialogueFlagThresholdWarnings'
+import { getErrorMessage } from '../../types/errors'
 
 function defaultInitialForFlag(def: FlagDefinition): boolean | number | string {
   const sem = def.semanticType
@@ -52,7 +53,7 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
         setCatalogById(idx)
       })
       .catch((e: unknown) => {
-        if (!cancelled) setLoadErr(e instanceof Error ? e.message : String(e))
+        if (!cancelled) setLoadErr(getErrorMessage(e))
       })
     return () => {
       cancelled = true

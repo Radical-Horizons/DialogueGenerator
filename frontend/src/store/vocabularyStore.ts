@@ -8,6 +8,7 @@ import type {
   VocabularyTerm,
   VocabularyResponse,
 } from '../api/vocabulary'
+import { getErrorMessage } from '../types/errors'
 
 export type PopularityLevel =
   | 'Mondialement'
@@ -86,7 +87,7 @@ export const useVocabularyStore = create<VocabularyState>()(
           })
         } catch (err) {
           const errorMessage =
-            err instanceof Error ? err.message : 'Erreur lors du chargement du vocabulaire'
+            getErrorMessage(err, 'Erreur lors du chargement du vocabulaire')
           set({ error: errorMessage })
           console.error('Erreur lors du chargement du vocabulaire:', err)
         }
@@ -106,9 +107,7 @@ export const useVocabularyStore = create<VocabularyState>()(
           })
         } catch (err) {
           const errorMessage =
-            err instanceof Error
-              ? err.message
-              : 'Erreur lors du chargement des statistiques'
+            getErrorMessage(err, 'Erreur lors du chargement des statistiques')
           set({ error: errorMessage })
           console.error('Erreur lors du chargement des statistiques:', err)
         }

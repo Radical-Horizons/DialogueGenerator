@@ -5,6 +5,8 @@
  * tolérance, le premier échec réseau arrêtait le polling sur une erreur et le
  * client ne voyait jamais le statut `interrupted` que le serveur relu expose.
  */
+import { getErrorMessage } from '../types/errors'
+
 
 /** Échecs consécutifs tolérés (~45 s avec le délai ci-dessous). */
 export const MAX_TRANSIENT_POLL_FAILURES = 30
@@ -21,5 +23,5 @@ export function pollErrorMessage(err: unknown, fallback: string): string {
   if (status === 404) {
     return 'Lot introuvable : expiré ou supprimé côté serveur'
   }
-  return err instanceof Error ? err.message : fallback
+  return getErrorMessage(err, fallback)
 }

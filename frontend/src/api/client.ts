@@ -2,6 +2,7 @@
  * Client HTTP pour l'API REST.
  */
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
+import { readJwtPayload } from '../utils/jwt'
 
 // En développement, utiliser le proxy Vite (/api) au lieu de l'URL directe
 // En production, utiliser VITE_API_BASE_URL ou des URLs relatives (/api)
@@ -40,103 +41,76 @@ apiClient.interceptors.request.use(
   }
 )
 
-/**
- * Verrou anti-tempête pour le refresh token.
- * Si plusieurs requêtes partent simultanément avec token expiré,
- * une seule Promise de refresh est créée et partagée.
- */
-let refreshTokenPromise: Promise<string> | null = null
+/** Routes qui ouvrent ou ferment une session : leur 401 est une réponse, pas un jeton périmé. */
+const SESSION_ROUTES = /\/auth\/(login|guest|refresh|logout)$/
 
 /**
- * Intercepteur pour gérer les erreurs et le rafraîchissement de token.
+ * Le serveur a refusé la session. Une panne réseau, un 429 ou un 5xx n'en dit rien : la session
+ * est gardée, sinon un auteur passerait en lecture seule à chaque redémarrage du serveur.
+ */
+export function isSessionRefused(error: unknown): boolean {
+  const status = (error as AxiosError | null)?.response?.status
+  return status === 401 || status === 403
+}
+
+/** Renouvellement en cours, partagé par toutes les requêtes parties avec le jeton expiré. */
+let renewal: Promise<string> | null = null
+
+/**
+ * Nouveau jeton : cookie httpOnly pour un compte, nouvelle session pour un invité (il n'a pas de
+ * cookie). Par `axios` nu : l'intercepteur d'`apiClient` relancerait un renouvellement.
+ */
+function renewAccessToken(expired: string): Promise<string> {
+  const route = readJwtPayload(expired)?.role === 'guest' ? 'guest' : 'refresh'
+  // Connexion ou déconnexion pendant l'attente : son jeton l'emporte.
+  const stillCurrent = () => localStorage.getItem('access_token') === expired
+  renewal ??= axios
+    .post<{ access_token: string }>(
+      `${API_BASE_URL}/api/v1/auth/${route}`,
+      {},
+      { timeout: 30000, withCredentials: true }
+    )
+    .then(({ data }) => {
+      if (stillCurrent()) localStorage.setItem('access_token', data.access_token)
+      return data.access_token
+    })
+    .catch((error: unknown) => {
+      if (isSessionRefused(error) && stillCurrent()) localStorage.removeItem('access_token')
+      throw error
+    })
+    .finally(() => {
+      renewal = null
+    })
+  return renewal
+}
+
+/**
+ * Intercepteur pour gérer les erreurs et le renouvellement du jeton.
  */
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+    const originalRequest = error.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined
+    const token = localStorage.getItem('access_token')
 
-    // Si erreur 401 et pas déjà retenté (y compris en DEV avec DISABLE_AUTH=false)
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true
-
-      // Si pas de token dans localStorage, c'est normal (utilisateur non connecté)
-      // Ne pas essayer de refresh, rejeter silencieusement
-      const token = localStorage.getItem('access_token')
-      if (!token) {
-        // Pas de token, erreur 401 normale - ne pas logger
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      token &&
+      !SESSION_ROUTES.test(originalRequest.url ?? '')
+    ) {
+      if (originalRequest._retry) {
+        // Un invité dont la session neuve est refusée en rouvrirait une à chaque requête.
+        if (readJwtPayload(token)?.role === 'guest') localStorage.removeItem('access_token')
         return Promise.reject(error)
       }
-
-      // Invité : pas de refresh cookie — forcer la reconnexion
-      try {
-        const payloadPart = token.split('.')[1]
-        if (payloadPart) {
-          const normalized = payloadPart.replace(/-/g, '+').replace(/_/g, '/')
-          const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
-          const payload = JSON.parse(atob(padded)) as { role?: string }
-          if (payload.role === 'guest') {
-            localStorage.removeItem('access_token')
-            return Promise.reject(error)
-          }
-        }
-      } catch {
-        // Ignorer un JWT illisible ; tenter le refresh classique
-      }
-
-      try {
-        // Si un refresh est déjà en cours, attendre cette Promise
-        if (refreshTokenPromise) {
-          const newAccessToken = await refreshTokenPromise
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
-          }
-          return apiClient(originalRequest)
-        }
-
-        // Sinon, créer une nouvelle Promise de refresh
-        refreshTokenPromise = (async () => {
-          try {
-            // Le refresh token est maintenant dans un cookie httpOnly, pas besoin de le passer dans le body
-            // IMPORTANT: Utiliser axios directement pour éviter que l'intercepteur ne déclenche un autre refresh
-            // (ce qui créerait une boucle infinie si le refresh échoue)
-            const axiosInstance = axios.create({
-              baseURL: API_BASE_URL,
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              timeout: 30000,
-              withCredentials: true,
-            })
-            const response = await axiosInstance.post(
-              '/api/v1/auth/refresh',
-              {} // Body vide, le cookie est envoyé automatiquement avec withCredentials
-            )
-
-            const { access_token } = response.data
-            localStorage.setItem('access_token', access_token)
-            return access_token
-          } finally {
-            // Nettoyer la Promise après utilisation (succès ou échec)
-            refreshTokenPromise = null
-          }
-        })()
-
-        const newAccessToken = await refreshTokenPromise
-
-        // Réessayer la requête originale avec le nouveau token
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
-        }
-        return apiClient(originalRequest)
-      } catch (refreshError) {
-        // Échec du rafraîchissement, nettoyer et déconnexion
-        refreshTokenPromise = null
-        localStorage.removeItem('access_token')
-        // Le refresh_token est dans un cookie, on ne peut pas le supprimer côté client
-        // Le serveur le supprimera lors de la redirection vers /login
-        // Ne pas rediriger automatiquement, laisser l'app gérer
-        return Promise.reject(refreshError)
-      }
+      originalRequest._retry = true
+      // Jeton déjà renouvelé pendant que cette requête était en vol : il suffit de la rejouer.
+      const alreadyRenewed = originalRequest.headers?.Authorization !== `Bearer ${token}`
+      if (!alreadyRenewed) await renewAccessToken(token)
+      return apiClient(originalRequest)
     }
 
     // Pour les erreurs de connexion (ERR_CONNECTION_REFUSED), logger seulement en dev

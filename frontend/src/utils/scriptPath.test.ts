@@ -2,7 +2,7 @@
  * Vue Script (story 20.6, lot A) : chemin suivi, états mono, compteurs. Les compteurs sont
  * comparés, sur chaque fixture, à un calcul de référence fait réponse par réponse.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
@@ -22,7 +22,9 @@ import {
   type ScriptNode,
 } from './scriptPath'
 import { choiceHasNonemptyTest, countOpenTestOutcomes, isOpenTarget } from './graphChoiceLabels'
-import { countDocumentWords, readingMinutes } from './sceneWordCount'
+import * as sceneWordCount from './sceneWordCount'
+
+const { countDocumentWords, readingMinutes } = sceneWordCount
 
 const FIXTURES_DIR = resolve(process.cwd(), '..', 'tests', 'fixtures', 'unity_dialogues', 'inputs')
 
@@ -248,6 +250,24 @@ describe('scriptCounters', () => {
 
   it('document illisible : zéros', () => {
     expect(scriptCounters(undefined)).toEqual({ replies: 0, words: 0, minutes: 0, openSlots: 0, emptyResponses: 0 })
+  })
+
+  it('suit une retouche, une réponse retirée et un retour en arrière, sans relire les autres répliques', () => {
+    const nodes = readFixture('forgeron-itinerant.json') as ScriptNode[]
+    const before = scriptCounters(nodes)
+    const target = nodes.find((node) => (node.choices ?? []).length > 1) as ScriptNode
+    const replace = (patch: Partial<ScriptNode>) =>
+      nodes.map((node) => (node === target ? { ...node, ...patch } : node))
+    const retouched = replace({ line: 'Trois mots neufs' })
+    const withoutChoice = replace({ choices: (target.choices ?? []).slice(1) })
+
+    const read = vi.spyOn(sceneWordCount, 'countWords')
+    expect(scriptCounters(retouched)).toEqual(referenceCounters(retouched))
+    const readTexts = read.mock.calls.length
+    read.mockRestore()
+    expect(readTexts).toBe(1 + (target.choices ?? []).length)
+    expect(scriptCounters(withoutChoice)).toEqual(referenceCounters(withoutChoice))
+    expect(scriptCounters(nodes)).toEqual(before)
   })
 })
 

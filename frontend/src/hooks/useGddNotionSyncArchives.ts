@@ -3,6 +3,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { getGddNotionArchives, type GddArchiveEntry } from '../api/gddNotionSync'
+import { getErrorMessage } from '../types/errors'
 
 export interface UseGddNotionSyncArchivesState {
   archives: GddArchiveEntry[]
@@ -34,7 +35,7 @@ export function useGddNotionSyncArchives(
     } catch (e) {
       setArchives([])
       setArchivesLoadError(
-        e instanceof Error ? e.message : 'Impossible de charger l’historique des sauvegardes',
+        getErrorMessage(e, 'Impossible de charger l’historique des sauvegardes'),
       )
     }
   }, [archiveRetentionSetting])

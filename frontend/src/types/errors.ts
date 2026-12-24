@@ -33,8 +33,11 @@ export type APIError = AxiosError<APIErrorResponse>
  * 
  * Améliore l'affichage des erreurs de validation backend (ValidationException)
  * et des erreurs réseau (backend inaccessible).
+ *
+ * @param fallback - Ce qui a échoué, dit quand l'erreur n'apprend rien à l'auteur : aucun message
+ *   du serveur, ou le texte brut d'axios (« Request failed with status code 502 »).
  */
-export function getErrorMessage(error: unknown): string {
+export function getErrorMessage(error: unknown, fallback = 'Une erreur est survenue'): string {
   if (error && typeof error === 'object') {
     const maybe = error as { code?: string; message?: string }
     if (maybe.code === 'ECONNABORTED') {
@@ -153,7 +156,8 @@ export function getErrorMessage(error: unknown): string {
       }
     }
     
-    return axiosError.message || 'Une erreur est survenue'
+    if (axiosError.response) return `${fallback} (erreur ${axiosError.response.status})`
+    return axiosError.message || fallback
   }
   if (error instanceof Error) {
     // Vérifier aussi pour les erreurs Error simples
@@ -161,9 +165,9 @@ export function getErrorMessage(error: unknown): string {
     if (message.toLowerCase().includes('network') || message.toLowerCase().includes('connection')) {
       return 'Erreur de connexion au serveur. Vérifiez que le backend est démarré et accessible.'
     }
-    return error.message
+    return error.message || fallback
   }
-  return 'Une erreur est survenue'
+  return fallback
 }
 
 

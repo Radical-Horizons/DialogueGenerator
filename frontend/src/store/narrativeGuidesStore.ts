@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import * as vocabularyAPI from '../api/vocabulary'
 import type { NarrativeGuideResponse } from '../api/vocabulary'
+import { getErrorMessage } from '../types/errors'
 
 interface NarrativeGuidesState {
   // État des guides
@@ -42,9 +43,7 @@ export const useNarrativeGuidesStore = create<NarrativeGuidesState>()(
           })
         } catch (err) {
           const errorMessage =
-            err instanceof Error
-              ? err.message
-              : 'Erreur lors du chargement des guides narratifs'
+            getErrorMessage(err, 'Erreur lors du chargement des guides narratifs')
           set({ error: errorMessage })
           console.error('Erreur lors du chargement des guides narratifs:', err)
         }

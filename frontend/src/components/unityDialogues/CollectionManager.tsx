@@ -16,6 +16,7 @@ import { remSize } from '../../theme/uiTypography'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { StyledSelect } from '../shared/StyledSelect'
 import { COLLECTION_ICON_PALETTE } from './collectionIconPalette'
+import { getErrorMessage } from '../../types/errors'
 
 export interface CollectionManagerProps {
   collections: DialogueCollection[]
@@ -343,7 +344,7 @@ export function CollectionFormDialog({ mode, collection = null, onSubmit, onClos
       })
       onClose()
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : String(err))
+      setFormError(getErrorMessage(err))
     } finally {
       setIsSubmitting(false)
     }
@@ -503,7 +504,7 @@ export function CollectionDeleteDialog({ collection, onConfirm, onClose }: Colle
       await onConfirm(collection)
       onClose()
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : String(err))
+      setDeleteError(getErrorMessage(err))
     } finally {
       setIsDeleting(false)
     }

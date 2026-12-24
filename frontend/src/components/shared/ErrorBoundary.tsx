@@ -3,10 +3,12 @@
  */
 import { Component, ErrorInfo, ReactNode } from 'react'
 import { theme } from '../../theme'
+import { logger } from '../../utils/logging'
 
 interface Props {
   children: ReactNode
-  fallback?: ReactNode
+  /** Écran de remplacement ; la fonction reçoit de quoi retenter l'affichage. */
+  fallback?: ReactNode | ((retry: () => void) => ReactNode)
   onError?: (error: Error, errorInfo: ErrorInfo) => void
 }
 
@@ -32,14 +34,19 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-    console.error('ErrorBoundary caught an error:', error, errorInfo)
+    logger.error("Erreur d'affichage", error, {
+      context: { componentStack: errorInfo.componentStack, url: window.location.href },
+    })
     this.props.onError?.(error, errorInfo)
   }
 
+  private readonly retry = (): void => this.setState({ hasError: false, error: null })
+
   render(): ReactNode {
     if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback
+      const { fallback } = this.props
+      if (fallback) {
+        return typeof fallback === 'function' ? fallback(this.retry) : fallback
       }
 
       return (

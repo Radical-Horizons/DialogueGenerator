@@ -19,6 +19,8 @@ import { PROFILES_PATH } from './components/profiles/profilesModel'
 import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
+import { AppErrorBoundary } from './components/shared/AppErrorBoundary'
+import { NewVersionBanner } from './components/shared/NewVersionBanner'
 import { NewSceneShortcut } from './components/scene/shell/NewSceneShortcut'
 import { initLogging } from './utils/logging'
 import { theme } from './theme'
@@ -213,13 +215,16 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastContainer />
+      <NewVersionBanner />
       <BrowserRouter
         future={{
           v7_startTransition: true,
           v7_relativeSplatPath: true,
         }}
       >
-        <AppRoutes />
+        <AppErrorBoundary>
+          <AppRoutes />
+        </AppErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   )
