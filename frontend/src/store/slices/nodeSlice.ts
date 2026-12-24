@@ -1135,8 +1135,8 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
       if (nodeId.startsWith('test-node-') || nodeId.startsWith('test:')) {
         const parent = getParentChoiceForTestNode(nodeId, state.nodes)
 
-        let newNodes = state.nodes
-        let newEdges = state.edges
+        let newNodes: typeof state.nodes
+        let newEdges: typeof state.edges
 
         if (parent) {
           const updatedChoices = (parent.dialogueNode.data.choices as Choice[]).map(

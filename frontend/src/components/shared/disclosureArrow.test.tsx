@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
-import { StyledSelect, SELECT_ARROW_FONT_SIZE } from './StyledSelect'
+import { StyledSelect } from './StyledSelect'
 import { Header } from '../layout/Header'
 import { redesignDisclosureArrow } from '../../theme/redesignTokens'
 import { useUnityBatchExportMenuStore } from '../../store/unityBatchExportMenuStore'
@@ -41,8 +41,6 @@ describe('Flèches de dépliage — taille lisible (token partagé)', () => {
   })
 
   it('StyledSelect dimensionne son ▼ sur le token', () => {
-    expect(SELECT_ARROW_FONT_SIZE).toBe(redesignDisclosureArrow.solid)
-
     const { container } = render(
       <StyledSelect aria-label="tri">
         <option value="a">A</option>

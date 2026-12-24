@@ -195,7 +195,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
     if (!row || row.status !== 'pending' || latest.current.busy) return
     setBusy(true)
     setError(null)
-    let removed = false
+    let removed: boolean
     try {
       removed = await useWriteSlotStore.getState().rejectReply(row.nodeId)
     } finally {

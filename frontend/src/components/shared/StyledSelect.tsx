@@ -15,13 +15,6 @@ import { redesignDisclosureArrow } from '../../theme/redesignTokens'
  */
 const ARROW_GUTTER = '1.85rem'
 
-/**
- * Taille de la flèche ▼, exportée pour que les triggers non-`<select>`
- * (ex. le disclosure « Filtres ▾ » de la liste de dialogues) affichent une
- * flèche de la même taille plutôt que d'improviser leur propre valeur.
- */
-export const SELECT_ARROW_FONT_SIZE = redesignDisclosureArrow.solid
-
 export function StyledSelect({
   style,
   wrapperStyle,
@@ -70,7 +63,7 @@ export function StyledSelect({
           top: '50%',
           transform: 'translateY(-50%)',
           pointerEvents: 'none',
-          fontSize: SELECT_ARROW_FONT_SIZE,
+          fontSize: redesignDisclosureArrow.solid,
           lineHeight: 1,
           color: theme.text.secondary,
           userSelect: 'none',
