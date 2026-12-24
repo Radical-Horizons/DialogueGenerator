@@ -54,7 +54,7 @@ test.describe('PWA installability (prod build smoke)', () => {
       fs.writeFileSync(swFile, `${original}\n// version suivante\n`)
       // Retour sur l'onglet : l'app cherche elle-même la mise à jour.
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-      await expect(page.getByText('Nouvelle version disponible.')).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByText('Nouvelle version disponible')).toBeVisible({ timeout: 30_000 })
       expect(await page.evaluate(() => (window as unknown as { sameTab?: boolean }).sameTab)).toBe(true)
     } finally {
       fs.writeFileSync(swFile, original)
