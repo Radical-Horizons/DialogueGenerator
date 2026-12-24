@@ -49,19 +49,17 @@ def _user(user_id: str, role: str = "writer", **extra: Any) -> dict[str, object]
 @pytest.fixture
 def mock_context_builder() -> Mock:
     """ContextBuilder mocké avec IDs génériques."""
-    from services.element_repository import ElementRepository
     from services.gdd_loader import GDDData
+    from services.gdd_name_resolver import GddNameResolver
 
     gdd_data = GDDData(
         characters=[{"Nom": "char-alpha", "id": "char-001"}],
         locations=[{"Nom": "loc-alpha", "id": "loc-001"}],
     )
     builder = Mock()
-    builder._gdd_data = gdd_data
-    builder._element_repository = ElementRepository(gdd_data)
+    builder.name_resolver.return_value = GddNameResolver(gdd_data)
     builder.get_characters_names.return_value = ["char-alpha"]
     builder.get_locations_names.return_value = ["loc-alpha"]
-    builder.load_gdd_files = Mock()
     return builder
 
 

@@ -1,9 +1,13 @@
 """Tests unitaires pour PresetService."""
 import json
+import os
 import pytest
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 from uuid import UUID
+from core.context.context_builder import ContextBuilder
+from services.gdd_loader import GDDData
+from services.gdd_name_resolver import GddNameResolver
 from services.preset_service import PresetService, PresetValidationResult
 from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
 
@@ -26,10 +30,7 @@ def mock_config_service() -> Mock:
 
 @pytest.fixture
 def mock_context_builder() -> Mock:
-    """Fixture pour ContextBuilder mocké avec repository GDD réel."""
-    from services.element_repository import ElementRepository
-    from services.gdd_loader import GDDData
-
+    """Fixture pour ContextBuilder mocké avec resolver GDD réel."""
     gdd_data = GDDData(
         characters=[
             {"Nom": "Akthar", "id": "char-001"},
@@ -40,17 +41,14 @@ def mock_context_builder() -> Mock:
             {"Nom": "Temple", "id": "loc-002"},
         ],
     )
-    repo = ElementRepository(gdd_data)
     builder = Mock()
-    builder._gdd_data = gdd_data
-    builder._element_repository = repo
+    builder.name_resolver.return_value = GddNameResolver(gdd_data)
     builder.gdd_data = {
         "Personnages": gdd_data.characters,
         "Lieux": gdd_data.locations,
     }
     builder.get_characters_names.return_value = ["Akthar", "Neth"]
     builder.get_locations_names.return_value = ["Avili de l'Éternel Retour", "Temple"]
-    builder.load_gdd_files = Mock()
     return builder
 
 
@@ -163,6 +161,22 @@ class TestPresetServiceList:
         assert "Preset 1" in preset_names
         assert "Preset 2" in preset_names
     
+    def test_list_presets_order_does_not_depend_on_disk(
+        self, preset_service: PresetService, sample_preset_data: dict
+    ) -> None:
+        """Given: un disque qui rend les fichiers dans un ordre quelconque (ext4)
+        When: list_presets est appelé
+        Then: même ordre partout — l'import en templates garde le premier de deux homonymes
+        """
+        for name in ("Preset 1", "Preset 2", "Preset 3"):
+            preset_service.create_preset({**sample_preset_data, "name": name})
+        files = sorted(preset_service.presets_dir.glob("*.json"))
+
+        with patch.object(Path, "glob", return_value=iter(reversed(files))):
+            presets = preset_service.list_presets()
+
+        assert [f"{preset.id}.json" for preset in presets] == [file.name for file in files]
+
     def test_list_presets_skips_corrupted_files(self, preset_service: PresetService, sample_preset_data: dict):
         """Given: un fichier JSON corrompu dans dossier presets
         When: list_presets est appelé
@@ -416,6 +430,25 @@ class TestPresetServiceErrorHandling:
             with pytest.raises(OSError, match="No space left on device"):
                 preset_service.create_preset(sample_preset_data)[0]
 
+    def test_failed_write_keeps_the_previous_preset(
+        self,
+        preset_service: PresetService,
+        sample_preset_data: dict,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Une mise à jour qui échoue à l'écriture laisse le preset d'avant, entier."""
+        preset, _ = preset_service.create_preset(sample_preset_data)
+
+        def _disk_full(_source: Path, _target: Path) -> None:
+            raise OSError("disque plein")
+
+        monkeypatch.setattr(os, "replace", _disk_full)
+
+        with pytest.raises(OSError, match="disque plein"):
+            preset_service.update_preset(preset.id, {"name": "Perdu"})
+
+        assert preset_service.load_preset(preset.id).name == "Test Preset"
+
 
 class TestPresetReferenceResolution:
     """Résolution alias / fuzzy lors de la validation preset."""
@@ -423,9 +456,6 @@ class TestPresetReferenceResolution:
     @pytest.fixture
     def uresair_context_builder(self) -> Mock:
         """ContextBuilder avec fiche Uresaïr et alias Seigneuresse."""
-        from services.element_repository import ElementRepository
-        from services.gdd_loader import GDDData
-
         gdd_data = GDDData(
             characters=[
                 {
@@ -435,13 +465,10 @@ class TestPresetReferenceResolution:
             ],
             locations=[{"Nom": "Temple"}],
         )
-        repo = ElementRepository(gdd_data)
         builder = Mock()
-        builder._gdd_data = gdd_data
-        builder._element_repository = repo
+        builder.name_resolver.return_value = GddNameResolver(gdd_data)
         builder.get_characters_names.return_value = ["Uresaïr"]
         builder.get_locations_names.return_value = ["Temple"]
-        builder.load_gdd_files = Mock()
         return builder
 
     def test_validate_resolves_historical_character_name(
@@ -476,6 +503,60 @@ class TestPresetReferenceResolution:
         assert result.valid is True
         assert result.obsoleteRefs == []
         assert result.resolvedRefs == {"Seigneuresse Uresaïr": "Uresaïr"}
+
+
+class TestValidationKeepsLoadedGdd:
+    """Valider ou enregistrer un preset lit le GDD en mémoire, sans le recharger."""
+
+    @pytest.fixture
+    def real_context_builder(self) -> ContextBuilder:
+        """ContextBuilder réel, chargeur factice qui compte ses lectures."""
+        loader = Mock()
+        loader.load_all.side_effect = lambda: GDDData(
+            characters=[{"Nom": "Akthar"}, {"Nom": "Neth"}],
+            locations=[{"Nom": "Avili de l'Éternel Retour"}, {"Nom": "Temple"}],
+        )
+        return ContextBuilder(gdd_loader=loader)
+
+    def test_validation_does_not_reload_loaded_gdd(
+        self,
+        tmp_path: Path,
+        mock_config_service: Mock,
+        sample_preset_data: dict,
+        real_context_builder: ContextBuilder,
+    ):
+        """GDD chargé : création, validation et mise à jour ne le relisent pas."""
+        real_context_builder.load_gdd_files()
+        revision = real_context_builder.gdd_revision
+        service = PresetService(
+            mock_config_service, real_context_builder, tmp_path / "presets"
+        )
+
+        preset, cleanup_message = service.create_preset(sample_preset_data)
+        assert service.validate_preset_references(preset).valid is True
+        service.update_preset(preset.id, {"name": "Renommé"})
+
+        assert cleanup_message is None
+        assert real_context_builder._gdd_loader.load_all.call_count == 1
+        assert real_context_builder.gdd_revision == revision
+
+    def test_validation_loads_gdd_once_when_nothing_is_loaded(
+        self,
+        tmp_path: Path,
+        mock_config_service: Mock,
+        sample_preset_data: dict,
+        real_context_builder: ContextBuilder,
+    ):
+        """GDD jamais chargé : la première validation le charge, la suivante le garde."""
+        service = PresetService(
+            mock_config_service, real_context_builder, tmp_path / "presets"
+        )
+
+        preset, cleanup_message = service.create_preset(sample_preset_data)
+        assert service.validate_preset_references(preset).valid is True
+
+        assert cleanup_message is None
+        assert real_context_builder._gdd_loader.load_all.call_count == 1
 
 
 class TestPresetAutoCleanup:

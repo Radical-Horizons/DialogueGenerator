@@ -204,6 +204,12 @@ class OpenAIResponseParser:
         return None, error_msg, False
 
     @staticmethod
+    def truncation_message(response: Any, variant_index: int = 1) -> str:
+        """Raison d'une réponse ``incomplete`` (plafond de tokens, filtre), sans son contenu."""
+        reason = getattr(getattr(response, "incomplete_details", None), "reason", None)
+        return f"Réponse tronquée par l'API (variante {variant_index}{', ' + str(reason) if reason else ''})"
+
+    @staticmethod
     def parse_response(
         response: Any,
         response_model: Optional[Type[BaseModel]],
@@ -233,12 +239,7 @@ class OpenAIResponseParser:
         # Réponse coupée (max_output_tokens atteint, raisonnement compris) : son texte est
         # tronqué, il ne doit pas passer pour une réponse complète.
         if getattr(response, "status", None) == "incomplete":
-            details = getattr(response, "incomplete_details", None)
-            reason = getattr(details, "reason", None) if details is not None else None
-            error_msg = (
-                f"Réponse tronquée par l'API (variante {variant_index}"
-                f"{', ' + str(reason) if reason else ''})"
-            )
+            error_msg = OpenAIResponseParser.truncation_message(response, variant_index)
             logger.warning(error_msg)
             return None, error_msg, False
 

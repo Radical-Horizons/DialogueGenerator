@@ -1,11 +1,11 @@
 """Router pour la configuration."""
 import asyncio
 import logging
-import os
 from typing import Annotated, Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 
-from api.routers.auth import get_current_user, get_current_user_or_none
+from api.authz import require_admin_user
+from api.routers.auth import get_current_user
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from api.dependencies import (
@@ -13,7 +13,6 @@ from api.dependencies import (
     get_context_builder,
     get_request_id,
     get_llm_pricing_service,
-    require_admin,
 )
 from api.exceptions import InternalServerException, ValidationException, NotFoundException
 from api.schemas.config import (
@@ -37,20 +36,11 @@ from services.context_organizer import ContextOrganizer
 from api.utils.context_field_cache import get_context_field_cache
 from core.context.context_builder import ContextBuilder
 from services.llm_pricing_service import LLMPricingService
+from constants import is_production_environment
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
-
-
-async def _require_admin_user(
-    current_user: Annotated[
-        Optional[dict[str, object]],
-        Depends(get_current_user_or_none),
-    ],
-) -> dict[str, object]:
-    """Résout et vérifie l'administrateur de la requête."""
-    return require_admin(current_user)
 
 
 class LLMConfigResponse(BaseModel):
@@ -181,7 +171,7 @@ async def update_llm_config(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)],
-    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
 ) -> LLMConfigResponse:
     """Met à jour la configuration LLM.
     
@@ -309,7 +299,7 @@ def _model_to_response(model: Dict[str, Any]) -> LLMModelResponse:
 )
 async def create_llm_model(
     body: LLMModelUpsertRequest,
-    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -399,7 +389,7 @@ async def create_llm_model(
 async def patch_llm_model(
     api_identifier: str,
     body: LLMModelPatchRequest,
-    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -474,7 +464,7 @@ async def patch_llm_model(
 )
 async def delete_llm_model(
     api_identifier: str,
-    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -1222,7 +1212,7 @@ async def get_template_file_paths(
 )
 async def debug_prompt_engine_loaded_code() -> JSONResponse:
     """Expose des infos de debug sur le PromptEngine chargé côté serveur (dev)."""
-    if os.getenv("ENVIRONMENT", "development") == "production":
+    if is_production_environment():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     import inspect

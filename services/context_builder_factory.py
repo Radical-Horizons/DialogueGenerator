@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     from services.context_field_manager import ContextFieldManager
     from services.element_linker import ElementLinker
     from services.gdd_data_accessor import GDDDataAccessor
-    from services.previous_dialogue_manager import PreviousDialogueManager
     from services.context_construction_service import ContextConstructionService
 
 logger = logging.getLogger(__name__)
@@ -112,10 +111,6 @@ class ContextBuilderFactory:
         from services.context_truncator import ContextTruncator
         context_truncator = ContextTruncator()
         
-        # 5. PreviousDialogueManager (gestion du dialogue précédent)
-        from services.previous_dialogue_manager import PreviousDialogueManager
-        previous_dialogue_manager = PreviousDialogueManager(context_truncator)
-        
         # Créer ContextBuilder avec les dépendances de base
         # Les autres dépendances seront créées après load_gdd_files()
         context_builder = ContextBuilder(
@@ -125,8 +120,7 @@ class ContextBuilderFactory:
             gdd_loader=gdd_loader,
             context_formatter=context_formatter,
             context_serializer=context_serializer,
-            context_truncator=context_truncator,
-            previous_dialogue_manager=previous_dialogue_manager
+            context_truncator=context_truncator
         )
         
         logger.info("ContextBuilder créé via ContextBuilderFactory")

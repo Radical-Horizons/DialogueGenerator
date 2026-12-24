@@ -13,6 +13,7 @@ from api.dependencies import (
     get_unity_dialogue_orchestrator,
 )
 from api.main import app
+from api.routers.graph_expansion import MAX_TREE_LLM_CALLS
 from api.schemas.graph import ExpandTreeResponse
 from services.configuration_service import ConfigurationService
 from services.dialogue_tree_expansion_service import TreeExpansionResult
@@ -183,6 +184,34 @@ async def test_expand_tree_depth_1_with_mock_service(
     assert data.levels_expanded == 1
     assert data.expansion_status == "complete"
     mock_expansion.expand.assert_awaited_once()
+    assert mock_expansion.expand.await_args.kwargs["max_llm_calls"] == MAX_TREE_LLM_CALLS
+
+
+def test_expand_tree_returns_the_paid_tree_when_its_name_was_taken_meanwhile(
+    client: TestClient, sample_body: dict, mock_config_service: MagicMock, tmp_path: Path
+) -> None:
+    """Dialogue du même nom créé pendant la génération : 409 avec l'arbre payé, le rival intact."""
+    mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+    rival = tmp_path / "course.json"
+    tree = {"schemaVersion": "1.2.0", "nodes": [{"id": "START", "line": "Bonjour."}]}
+
+    async def expand_while_a_rival_creates(**_: object) -> TreeExpansionResult:
+        rival.write_text("{}", encoding="utf-8")
+        return TreeExpansionResult(
+            document=tree, node_count=1, llm_calls=1, levels_expanded=0, failed_parents=[],
+            failed_parent_details=[], expansion_status="complete", title="Course",
+        )
+
+    app.dependency_overrides[get_dialogue_tree_expansion_service] = lambda: MagicMock(
+        expand=expand_while_a_rival_creates
+    )
+    sample_body.update({"persist": True, "document_id": "course"})
+    with patch("api.routers.graph_expansion.create_llm_client_for_router"):
+        response = client.post("/api/v1/unity-dialogues/graph/expand-tree", json=sample_body)
+
+    assert response.status_code == 409, response.text
+    assert "Bonjour." in response.text
+    assert rival.read_text(encoding="utf-8") == "{}"
 
 
 def test_expand_tree_invalid_document_returns_422(

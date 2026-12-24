@@ -5,9 +5,9 @@ import sqlite3
 import tempfile
 from typing import Dict, Any, Optional
 from pathlib import Path
-from constants import FilePaths
 from api.config.security_config import get_security_config
 from api.app_version import APP_VERSION
+from services.configuration_service import DEFAULT_UNITY_DIALOGUES_PATH
 from services.repositories.sqlite.state import get_database_status
 
 # Import canonique (évite les imports racine dépréciés). Optionnel pour éviter dépendances circulaires.
@@ -172,14 +172,13 @@ def check_gdd_files() -> HealthCheckResult:
 
 
 def check_storage() -> HealthCheckResult:
-    """Vérifie que le répertoire de stockage des interactions est accessible en écriture.
+    """Vérifie que le dossier des scènes est accessible en écriture.
     
     Returns:
         HealthCheckResult avec le statut de vérification.
     """
     try:
-        project_root = Path(__file__).resolve().parents[2]
-        storage_dir = project_root / FilePaths.INTERACTIONS_DIR
+        storage_dir = DEFAULT_UNITY_DIALOGUES_PATH
         
         # Vérifier que le répertoire existe
         if not storage_dir.exists():

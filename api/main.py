@@ -7,9 +7,8 @@ import os
 import logging
 import sys
 import asyncio
-from datetime import datetime, timezone
 from contextlib import asynccontextmanager
-from typing import Annotated, AsyncIterator, Optional
+from typing import Annotated, Any, AsyncIterator
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware as FastAPICORSMiddleware
@@ -22,16 +21,17 @@ from api.middleware import (
 )
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware
-from api.authz import deny_guest_by_default
-from api.exceptions import APIException, ValidationException
-from api.dependencies import get_request_id, require_admin
+from api.authz import deny_guest_by_default, require_admin_user
+from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE, ValidationException
+from api.dependencies import get_request_id
 from api.config.security_config import get_security_config
-from api.routers.auth import get_current_user_or_none
 from services.scene_backup_scheduler import run_scene_backups
 from services.scene_backup_service import SceneBackupService
 from api.config.cors_resolution import resolve_production_cors_origins
 from api.middleware.rate_limiter import get_limiter, rate_limit_exception_handler
 from api.app_version import APP_VERSION
+from api.utils.timestamps import utc_now_iso
+from constants import current_environment, is_production_environment
 from services.repositories.sqlite.bootstrap import initialize_database
 from services.repositories.sqlite.state import mark_database_error, reset_database_status
 
@@ -83,7 +83,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         # Startup
         logger.info("Démarrage de l'API DialogueGenerator...")
-        logger.info(f"Timestamp: {datetime.now(timezone.utc).isoformat()}Z")
+        logger.info(f"Timestamp: {utc_now_iso()}")
 
         from api.utils.startup_timing import StartupPhaseTimer, is_startup_timing_enabled
 
@@ -156,9 +156,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             context_config = config_service.get_context_config()
             _startup_timer.mark("context_config_read")
 
-            environment = os.getenv("ENVIRONMENT", "development").lower().strip()
             skip_context_validation = (
-                environment != "production"
+                not is_production_environment()
                 and os.getenv("SKIP_STARTUP_CONTEXT_VALIDATION", "").lower() in ("true", "1", "yes")
             )
 
@@ -182,7 +181,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         report = validator.get_validation_report(context_config)
                         logger.warning(f"Validation des champs GDD (rapport complet):\n{report}")
 
-                    if environment == "production" and total_errors > 0:
+                    if is_production_environment() and total_errors > 0:
                         logger.critical("Champs invalides détectés dans context_config.json - l'application ne peut pas démarrer en production.")
                         raise ValueError(f"Configuration invalide: {total_errors} champs invalides détectés")
                 else:
@@ -398,7 +397,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         reset_database_status()
 
 
-_IS_PRODUCTION_ENV = os.getenv("ENVIRONMENT", "development").lower() == "production"
+_IS_PRODUCTION_ENV = is_production_environment()
 
 # Création de l'application FastAPI
 app = FastAPI(
@@ -463,7 +462,7 @@ app.add_middleware(LoggingMiddleware)
 app.add_middleware(CostGovernanceMiddleware)  # Cost governance (Story 0.7)
 app.add_middleware(BillableUserContextMiddleware)
 
-# Middleware anti-cache en développement (doit être avant le cache HTTP)
+# Aucune réponse de l'API n'est gardée en cache, sauf les URL versionnées (images GDD)
 if not is_production_env:
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import Response
@@ -485,10 +484,10 @@ if not is_production_env:
     
     app.add_middleware(DevNoCacheMiddleware)
     logger.info("Middleware anti-cache activé en développement")
+else:
+    from api.middleware.http_cache import PrivateNoStoreMiddleware
 
-# Middleware de cache HTTP (doit être après RequestID et Logging pour avoir les headers)
-from api.middleware.http_cache import setup_http_cache
-setup_http_cache(app)
+    app.add_middleware(PrivateNoStoreMiddleware)
 
 # Métriques Prometheus (optionnel)
 from api.utils.metrics import setup_prometheus_metrics
@@ -569,15 +568,28 @@ if limiter is not None:
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
-    """Uniformise les ``HTTPException`` génériques avec l'enveloppe ``error``."""
+    """Uniformise les ``HTTPException`` génériques avec l'enveloppe ``error``.
+
+    Un détail en dictionnaire porte son propre ``code`` et son ``message`` ; ses autres clés
+    vont dans ``details``. En production, le texte d'une erreur 500 reste au journal.
+    """
     request_id = getattr(request.state, "request_id", "unknown")
-    detail = exc.detail
-    if isinstance(detail, list):
+    detail: Any = exc.detail
+    details_body: dict[str, Any] = {}
+    detail_code: Any = None
+    if isinstance(detail, dict):
+        details_body = dict(detail)
+        detail_code = details_body.pop("code", None)
+        message = details_body.pop("message", None) or "La demande a été refusée par le serveur."
+        request_id = details_body.pop("request_id", request_id)
+    elif isinstance(detail, list):
         message = "Erreur de validation"
-        details_body: dict = {"detail": detail}
+        details_body = {"detail": detail}
     else:
         message = str(detail) if detail is not None else "Erreur HTTP"
-        details_body = {}
+    if exc.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR and is_production_environment():
+        logger.error("Erreur HTTP 500 (request_id: %s): %s", request_id, detail)
+        message, details_body = INTERNAL_ERROR_MESSAGE, {}
     code_map = {
         401: "AUTHENTICATION_ERROR",
         403: "AUTHORIZATION_ERROR",
@@ -587,7 +599,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
         422: "VALIDATION_ERROR",
         429: "QUOTA_EXCEEDED",
     }
-    code = code_map.get(exc.status_code, f"HTTP_{exc.status_code}")
+    code = detail_code or code_map.get(exc.status_code, f"HTTP_{exc.status_code}")
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -605,7 +617,10 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
 @app.exception_handler(APIException)
 async def api_exception_handler(request: Request, exc: APIException) -> JSONResponse:
     """Gère les exceptions API personnalisées.
-    
+
+    En production, le message et les détails d'une erreur interne (souvent le texte d'une
+    exception Python) restent au journal ; les autres codes portent un message destiné à l'interface.
+
     Args:
         request: La requête HTTP.
         exc: L'exception API.
@@ -614,17 +629,17 @@ async def api_exception_handler(request: Request, exc: APIException) -> JSONResp
         Réponse JSON avec format d'erreur standardisé.
     """
     request_id = getattr(request.state, "request_id", "unknown")
-    is_production = os.getenv("ENVIRONMENT", "development") == "production"
-    details = exc.details
-    if is_production and exc.code == "INTERNAL_ERROR":
-        details = {}
+    message, details = exc.detail, exc.details
+    if exc.code == "INTERNAL_ERROR" and is_production_environment():
+        logger.error("Erreur interne (request_id: %s): %s %s", exc.request_id or request_id, message, details)
+        message, details = INTERNAL_ERROR_MESSAGE, {}
 
     return JSONResponse(
         status_code=exc.status_code,
         content={
             "error": {
                 "code": exc.code,
-                "message": exc.detail,
+                "message": message,
                 "details": details,
                 "request_id": exc.request_id or request_id
             }
@@ -646,16 +661,15 @@ async def general_exception_handler(request: Request, exc: Exception) -> JSONRes
     request_id = getattr(request.state, "request_id", "unknown")
     logger.exception(f"Exception non gérée (request_id: {request_id}): {exc}")
     
-    # En production, ne pas exposer les détails de l'exception
-    is_production = os.getenv("ENVIRONMENT", "development") == "production"
-    
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "error": {
                 "code": "INTERNAL_ERROR",
-                "message": "Une erreur interne s'est produite",
-                "details": {} if is_production else {"type": type(exc).__name__, "message": str(exc)},
+                "message": INTERNAL_ERROR_MESSAGE,
+                "details": (
+                    {} if is_production_environment() else {"type": type(exc).__name__, "message": str(exc)}
+                ),
                 "request_id": request_id
             }
         }
@@ -667,14 +681,18 @@ async def general_exception_handler(request: Request, exc: Exception) -> JSONRes
 @app.get("/api/v1/healthcheck", tags=["Health"])  # Alias pour compatibilité avec monitoring
 async def health_check() -> JSONResponse:
     """Endpoint de vérification de santé basique de l'API.
-    
+
+    Route publique : les vérifications elles-mêmes (chemins du serveur, environnement,
+    textes d'erreur) ne sont données que par ``/health/detailed``.
+
     Returns:
         Statut de santé basique de l'API (200 si healthy, 503 si unhealthy).
     """
     from api.utils.health_check import perform_health_checks
     
     health_result = perform_health_checks(detailed=False)
-    health_result["timestamp"] = datetime.now(timezone.utc).isoformat() + "Z"
+    health_result.pop("checks")
+    health_result["timestamp"] = utc_now_iso()
     health_result["service"] = "DialogueGenerator API"
     
     # Retourner 503 si unhealthy
@@ -686,19 +704,9 @@ async def health_check() -> JSONResponse:
     )
 
 
-async def _require_admin_for_detailed_health(
-    current_user: Annotated[
-        Optional[dict[str, object]],
-        Depends(get_current_user_or_none),
-    ],
-) -> dict[str, object]:
-    """Restreint le health détaillé aux administrateurs (y compris en production)."""
-    return require_admin(current_user)
-
-
 @app.get("/health/detailed", tags=["Health"])
 async def health_check_detailed(
-    _admin: Annotated[dict[str, object], Depends(_require_admin_for_detailed_health)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
 ) -> JSONResponse:
     """Endpoint de vérification de santé détaillé avec toutes les dépendances.
 
@@ -712,7 +720,7 @@ async def health_check_detailed(
     from api.utils.health_check import perform_health_checks
 
     health_result = perform_health_checks(detailed=True)
-    health_result["timestamp"] = datetime.now(timezone.utc).isoformat() + "Z"
+    health_result["timestamp"] = utc_now_iso()
     health_result["service"] = "DialogueGenerator API"
 
     # Retourner 503 si unhealthy, 200 même si degraded (l'app fonctionne mais avec limitations)
@@ -902,7 +910,7 @@ app.include_router(help_guides.router)
 @app.get("/debug/prompt-engine", tags=["Debug"])
 async def debug_prompt_engine() -> JSONResponse:
     """Expose basic PromptEngine debug info (development only)."""
-    if os.getenv("ENVIRONMENT", "development") == "production":
+    if is_production_environment():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     import inspect
@@ -933,7 +941,7 @@ try:
     
     if frontend_dist.exists():
         app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="static")
-        logger.info(f"Frontend statique monté depuis: {frontend_dist} (mode: {os.getenv('ENVIRONMENT', 'development')})")
+        logger.info(f"Frontend statique monté depuis: {frontend_dist} (mode: {current_environment()})")
     else:
         logger.warning(f"Dossier frontend/dist introuvable: {frontend_dist}")
         logger.info("Le frontend ne sera pas servi. Builder le frontend avec 'npm run deploy:build' pour l'activer.")

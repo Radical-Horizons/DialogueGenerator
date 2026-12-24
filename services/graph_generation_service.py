@@ -17,11 +17,15 @@ from services.graph_choice_slots import (
 from services.graph_prompt_context import PromptRenderer
 from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
+from services.generation_stream import describe_generation_error
 from services.unity_dialogue_generation_service import (
+    UNUSABLE_ANSWER_MESSAGE,
     UnityDialogueGenerationService,
     generate_stable_node_id,
+    unwritten_outcomes_message,
 )
 from services.unity_node_validation_service import ChoicesMode, validate_enriched_node
+from core.llm.errors import provider_failure
 from core.llm.llm_client import ILLMClient
 
 logger = logging.getLogger(__name__)
@@ -45,6 +49,15 @@ def _build_test_outcome_connections(
                 }
             )
     return connections
+
+
+def _choice_failure(exc: Exception, choice: Dict[str, Any]) -> Dict[str, Any]:
+    """Échec d'une réponse : message lisible, texte de la réponse et erreur d'origine."""
+    return {
+        "error": describe_generation_error(exc)[0],
+        "choice_text": choice.get("text", ""),
+        "exception": exc,
+    }
 
 
 class GraphGenerationService:
@@ -146,7 +159,10 @@ class GraphGenerationService:
             List[Dict[str, Any]],
             Optional[Dict[str, Any]],
         ]:
-            """Retourne (index, nodes, connections, error_dict|None)."""
+            """Retourne (index, nodes, connections, error_dict|None).
+
+            Une erreur peut accompagner des nœuds : issues de test écrites en partie.
+            """
             parent_speaker = parent_node.get("speaker", "PNJ")
             parent_line = parent_node.get("line", "")
 
@@ -176,19 +192,22 @@ class GraphGenerationService:
                             [],
                             [],
                             {
-                                "error": "No nodes from choice_with_test",
+                                "error": UNUSABLE_ANSWER_MESSAGE,
                                 "choice_text": choice.get("text", ""),
                             },
                         )
-                    for test_node in nodes:
-                        validate_enriched_node(
-                            test_node,
-                            max_choices=0,
-                            choices_mode="capped",
-                        )
                     test_node_id = f"test-node-{parent_id}-choice-{choice_index}"
                     connections = _build_test_outcome_connections(test_node_id, conns_raw[0])
-                    return (choice_index, nodes, connections, None)
+                    failed_outcomes = result.get("failed_outcomes")
+                    error = (
+                        {
+                            "error": unwritten_outcomes_message(failed_outcomes),
+                            "choice_text": choice.get("text", ""),
+                        }
+                        if failed_outcomes
+                        else None
+                    )
+                    return (choice_index, nodes, connections, error)
                 except Exception as e:
                     logger.error(
                         "Erreur génération des issues de test, choix %s parent %s: %s",
@@ -197,12 +216,7 @@ class GraphGenerationService:
                         e,
                         exc_info=True,
                     )
-                    return (
-                        choice_index,
-                        [],
-                        [],
-                        {"error": str(e), "choice_text": choice.get("text", "")},
-                    )
+                    return (choice_index, [], [], _choice_failure(e, choice))
 
             choice_text = choice.get("text", "")
             enriched_instructions = build_enriched_generation_prompt(
@@ -245,7 +259,7 @@ class GraphGenerationService:
                         choice_index,
                         [],
                         [],
-                        {"error": "No enriched nodes returned", "choice_text": choice_text},
+                        {"error": UNUSABLE_ANSWER_MESSAGE, "choice_text": choice_text},
                     )
                 generated_node = enriched_nodes[0]
                 if not generated_node.get("id"):
@@ -254,7 +268,7 @@ class GraphGenerationService:
                         choice_index,
                         [],
                         [],
-                        {"error": "No ID generated", "choice_text": choice_text},
+                        {"error": UNUSABLE_ANSWER_MESSAGE, "choice_text": choice_text},
                     )
                 validate_enriched_node(
                     generated_node,
@@ -278,12 +292,7 @@ class GraphGenerationService:
                     e,
                     exc_info=True,
                 )
-                return (
-                    choice_index,
-                    [],
-                    [],
-                    {"error": str(e), "choice_text": choice.get("text", "")},
-                )
+                return (choice_index, [], [], _choice_failure(e, choice))
 
         tasks: List[asyncio.Task] = []
         for choice_index, choice in choices_to_generate:
@@ -319,6 +328,8 @@ class GraphGenerationService:
         failed_choices: List[Dict[str, Any]] = []
 
         for choice_index, nodes, conns, err in results:
+            generated_nodes.extend(nodes)
+            suggested_connections.extend(conns)
             if err is not None:
                 failed_choices.append(
                     {
@@ -327,9 +338,12 @@ class GraphGenerationService:
                         "error": err.get("error", "Unknown error"),
                     }
                 )
-            else:
-                generated_nodes.extend(nodes)
-                suggested_connections.extend(conns)
+
+        if not generated_nodes:
+            for _, _, _, err in results:
+                cause = (err or {}).get("exception")
+                if cause is not None and provider_failure(cause) is not None:
+                    raise cause
         
         # Logger un avertissement si des échecs partiels
         if failed_choices:

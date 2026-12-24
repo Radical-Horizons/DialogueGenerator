@@ -1,7 +1,7 @@
 ---
 description: GDD Notion sync — régénérer settings depuis l’API quand le flux ou le script change
 paths:
-  - "services/gdd_notion_sync*.py"
+  - "services/gdd_notion_*.py"
   - "data/gdd_notion_sync/settings.json"
   - "scripts/build_gdd_notion_settings_from_notion.py"
 ---
@@ -10,16 +10,21 @@ paths:
   (`.env` avec `NOTION_API_KEY`).
 - Si l’appel réseau est impossible ou refusé par l’utilisateur, l’indiquer clairement plutôt que de laisser un `settings.json` supposé à jour.
 
+## Où vit quoi
+
+`GddNotionSyncService` (`gdd_notion_sync_service.py`) enchaîne les phases d'un run et tient le verrou ; chaque phase a son module (préfixe `gdd_notion` omis ci-après), qui reçoit ce dont il a besoin : périmètre `_sync_scope`, préparation et checkpoint `_sync_run_state`, une source `_sync_source`, promotion du staging `_sync_promotion`, lecture Notion `_sync_reader`, une fiche seule `gdd_notion_entity_sync.py`. Dossiers, empreintes et rechargement du contexte : `GddSyncWorkspace` (`_sync_workspace`) ; pause et annulation : `service.progress` (`_sync_progress`). Un test remplace un nom **dans le module qui l'utilise** (`gdd_notion_sync_source.write_gdd_shard_atomic`), jamais dans le service.
+
 ## Sync complète + historique
 
 - **Sync complète** (`POST .../sync?full=true`) : archive automatique de l’état courant, écriture sous `.staging/<run>/`, promotion miroir vers le live (cibles des sources) si aucune erreur bloquante ; `archive_retention_count` limite le nombre de dossiers sous `.archive/`. Le paramètre query `mirror_rebuild` est déprécié (sans effet). La clé JSON `mirror_rebuild_on_full_sync` est tolérée mais n’influence plus le comportement.
 - **API historique** : `GET .../archives?limit=N` liste les snapshots valides ; `POST .../archives/{id}/restore` rétablit un snapshot (option `backup_current` pour archiver l’état actuel avant).
 - **Après restauration** : le manifeste Notion (`data/.gdd_snapshot/manifest.json`) est réinitialisé pour éviter un décalage avec le disque.
+- **Fiches changées hors synchro** (déploiement, changement de branche) : le manifeste garde par `category_file` une empreinte du contenu écrit (`content_digest`, JSON analysé, donc sans effet des fins de ligne) ; à la synchro incrémentale suivante, une base dont le disque diffère est relue en entier, elle seule. Manifeste sans empreinte : rien n'est invalidé, une sync complète les pose toutes.
 
 ## Filtre de bases (périmètre du run)
 
 - **Deux filtres distincts** : `included_categories` **persisté** dans `settings.json` (utilisé par défaut, `included_filter=persisted`) et le filtre **éphémère** de l’UI (`included_filter=ui` + `included_category` répété).
-- **`[]` signifie « aucun filtre »** côté service (`_collect_eligible_sources`) : toutes les bases **et** toutes les fiches `page` deviennent éligibles. Un filtre non vide restreint aux bases listées et **ignore** les sources `page`.
+- **`[]` signifie « aucun filtre »** côté service (`collect_eligible_sources`, `services/gdd_notion_sync_scope.py`) : toutes les bases **et** toutes les fiches `page` deviennent éligibles. Un filtre non vide restreint aux bases listées et **ignore** les sources `page`.
 - **Piège UI** : ne jamais envoyer `included_filter=ui` avec une liste vide quand l’état des cases n’est pas encore connu (config `GET /config` en vol). `GddNotionSyncSection` renvoie `undefined` tant que `config` est `null` (retombe sur le périmètre persisté) et désactive les boutons de sync — sinon un clic pendant le chargement lance un run sur **toutes** les sources (116 en juillet 2026 : 40 bases + 76 fiches).
 - **Diagnostic** : dans `data/logs/logs_YYYY-MM-DD.json`, un run filtré émet `… exclu du périmètre (included_categories)` / `… ignoré (périmètre restreint aux bases listées)` avec le `request_id` du run ; leur absence = filtre vide. `sources_total` du modal de progression = nombre de sources éligibles.
 
@@ -30,4 +35,4 @@ paths:
 - **Tout recommencer** : `POST .../sync?full=true&fresh=true` (abandon checkpoint + staging référencé, nouvelle archive + nouveau staging). Une sync complète sans `resume` ni `fresh` abandonne aussi un checkpoint précédent.
 - **Abandon sans relancer** : `DELETE .../full-sync-checkpoint` (efface aussi tout ``.staging/`` — un seul run incomplet à la fois).
 - **État UI** : `GET .../full-sync-checkpoint` (`checkpoint_status`, `orphan_staging_runs`, message explicite).
-- **Pause / reprise / annulation coopératives** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel` (la sync en cours tient le verrou asyncio : le planificateur auto-sync attend la fin).
+- **Pause / reprise / annulation coopératives** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel` (la sync en cours tient le verrou asyncio : le planificateur auto-sync attend la fin). Un `progress.cooperative_point()` précède chaque fiche lue, l'écriture d'une base et la promotion.

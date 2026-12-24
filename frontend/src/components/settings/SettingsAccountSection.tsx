@@ -4,7 +4,10 @@
  */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import * as authAPI from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
+import { getErrorMessage } from '../../types/errors'
+import { toastManager } from '../shared/Toast'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { redesignFont, redesignText } from '../../theme/redesignTokens'
 import { SettingsBlock } from './SettingsBlock'
@@ -14,7 +17,21 @@ export function SettingsAccountSection() {
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [closingAll, setClosingAll] = useState(false)
   if (!user) return null
+
+  const logoutEverywhere = async () => {
+    setClosingAll(true)
+    try {
+      await authAPI.logoutEverywhere()
+    } catch (error) {
+      setClosingAll(false)
+      toastManager.show(getErrorMessage(error, 'Déconnexion impossible : les sessions restent ouvertes.'), 'error')
+      return
+    }
+    await logout()
+  }
+
   const isAdmin = user.role === 'admin' && user.is_active
 
   return (
@@ -45,9 +62,19 @@ export function SettingsAccountSection() {
         </SettingsBlock>
       )}
       <SettingsBlock id="logout" title="SESSION">
-        <button type="button" onClick={() => void logout()} style={settingsOutlineButton}>
-          Déconnexion
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => void logout()} style={settingsOutlineButton}>
+            Déconnexion
+          </button>
+          <button
+            type="button"
+            disabled={closingAll}
+            onClick={() => void logoutEverywhere()}
+            style={settingsOutlineButton}
+          >
+            Se déconnecter de tous les appareils
+          </button>
+        </div>
       </SettingsBlock>
       <ChangePasswordModal isOpen={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </>

@@ -11,7 +11,7 @@ from api.dependencies import (
     get_notion_import_service,
     get_request_id
 )
-from api.exceptions import InternalServerException
+from api.exceptions import InternalServerException, public_error_message
 from api.schemas.vocabulary import (
     NarrativeGuideResponse,
     NarrativeGuidesSyncResponse
@@ -185,6 +185,6 @@ async def sync_narrative_guides(
             dialogue_guide_length=0,
             narrative_guide_length=0,
             last_sync=None,
-            error=str(e)
+            error=public_error_message(e)
         )
 

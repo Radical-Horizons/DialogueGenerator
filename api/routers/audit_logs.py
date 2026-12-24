@@ -10,23 +10,13 @@ from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
-from api.dependencies import get_audit_log_service, require_admin
-from api.routers.auth import get_current_user_or_none
+from api.authz import require_admin_user
+from api.dependencies import get_audit_log_service
 from api.schemas.audit_logs import AuditLogEntryResponse, AuditLogListResponse
 from services.audit_log_service import AuditLogService
 from services.repositories.sqlite.audit_logs_repository import AuditLogEntry
 
 router = APIRouter()
-
-
-async def _require_admin_user(
-    current_user: Annotated[
-        Optional[dict[str, object]],
-        Depends(get_current_user_or_none),
-    ],
-) -> dict[str, object]:
-    """Résout et vérifie l'administrateur de la requête."""
-    return require_admin(current_user)
 
 
 def _parse_metadata(raw: str) -> dict[str, Any]:
@@ -71,7 +61,7 @@ def _csv_safe(value: object) -> str:
     status_code=status.HTTP_200_OK,
 )
 async def list_audit_logs(
-    _admin_user: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     audit_service: Annotated[AuditLogService, Depends(get_audit_log_service)],
     user_id: Optional[str] = Query(default=None, description="Filtrer par actor_user_id"),
     username: Optional[str] = Query(default=None, description="Filtrer par actor_username"),
@@ -109,7 +99,7 @@ async def list_audit_logs(
     status_code=status.HTTP_200_OK,
 )
 async def export_audit_logs(
-    _admin_user: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     audit_service: Annotated[AuditLogService, Depends(get_audit_log_service)],
     format: str = Query(default="json", pattern="^(json|csv)$"),
     user_id: Optional[str] = Query(default=None),

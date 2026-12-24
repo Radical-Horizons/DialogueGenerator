@@ -11,7 +11,7 @@ from models.llm_usage import LLMUsageRecord
 def mock_repository():
     """Crée un repository mock (``update_many_written`` rend ce qu'on lui confie)."""
     repository = Mock()
-    repository.update_many_written.side_effect = lambda records: list(records)
+    repository.update_many_written.side_effect = lambda records, fields: list(records)
     return repository
 
 
@@ -284,7 +284,7 @@ def test_annotate_call_not_found_logs_warning(usage_service, mock_repository):
     # Ne doit pas lever d'exception
     usage_service.annotate_call("call_unknown", "dialogue_123", "node_456")
     
-    mock_repository.update_many_written.assert_called_once_with([])
+    assert [list(call.args[0]) for call in mock_repository.update_many_written.call_args_list] == [[]]
 
 
 def test_get_dialogue_costs_aggregation(usage_service, mock_repository):
@@ -307,7 +307,7 @@ def test_get_dialogue_costs_aggregation(usage_service, mock_repository):
         )
         for i in range(3)
     ]
-    mock_repository.get_by_dialogue_id.return_value = records
+    mock_repository.get_cost_lines.return_value = records
     
     result = usage_service.get_dialogue_costs("dialogue_test")
     
@@ -341,7 +341,7 @@ def test_get_dialogue_costs_marks_calls_that_did_not_write_the_node(usage_servic
             node_id="node_1",
         )
 
-    mock_repository.get_by_dialogue_id.return_value = [
+    mock_repository.get_cost_lines.return_value = [
         record("req_gen", "generate-node"),
         record("req_rewrite", REWRITE_SPAN_ENDPOINT),
     ]
@@ -353,7 +353,7 @@ def test_get_dialogue_costs_marks_calls_that_did_not_write_the_node(usage_servic
 
 def test_get_dialogue_costs_empty(usage_service, mock_repository):
     """Teste l'agrégation quand aucun record n'existe."""
-    mock_repository.get_by_dialogue_id.return_value = []
+    mock_repository.get_cost_lines.return_value = []
     
     result = usage_service.get_dialogue_costs("dialogue_empty")
     
@@ -399,7 +399,7 @@ def test_get_dialogue_costs_reflects_deleted_field(usage_service, mock_repositor
             deleted=True,
         ),
     ]
-    mock_repository.get_by_dialogue_id.return_value = records
+    mock_repository.get_cost_lines.return_value = records
 
     result = usage_service.get_dialogue_costs("diag_del")
 
@@ -430,41 +430,24 @@ def test_mark_node_deleted_not_found(usage_service, mock_repository):
 def test_get_all_dialogues_costs_sorted(usage_service, mock_repository):
     """Teste que get_all_dialogues_costs retourne les dialogues triés par coût décroissant."""
     base_time = datetime.now(UTC)
-    grouped = {
-        "diag_cheap": [
-            LLMUsageRecord(
-                request_id="req_c1",
-                timestamp=base_time,
-                model_name="gpt-5.6-terra",
-                prompt_tokens=100,
-                completion_tokens=20,
-                total_tokens=120,
-                estimated_cost=0.001,  # USD
-                duration_ms=300,
-                success=True,
-                endpoint="generate-node",
-                dialogue_id="diag_cheap",
-                node_id="node_c1",
-            )
-        ],
-        "diag_expensive": [
-            LLMUsageRecord(
-                request_id="req_e1",
-                timestamp=base_time,
-                model_name="gpt-5.6-terra",
-                prompt_tokens=5000,
-                completion_tokens=1000,
-                total_tokens=6000,
-                estimated_cost=0.1,  # USD
-                duration_ms=2000,
-                success=True,
-                endpoint="generate-node",
-                dialogue_id="diag_expensive",
-                node_id="node_e1",
-            )
-        ],
-    }
-    mock_repository.get_all_by_dialogue_ids.return_value = grouped
+    lines = [
+        LLMUsageRecord(
+            request_id=f"req_{dialogue_id}",
+            timestamp=base_time,
+            model_name="gpt-5.6-terra",
+            prompt_tokens=100,
+            completion_tokens=20,
+            total_tokens=120,
+            estimated_cost=cost_usd,
+            duration_ms=300,
+            success=True,
+            endpoint="generate-node",
+            dialogue_id=dialogue_id,
+            node_id="node_1",
+        )
+        for dialogue_id, cost_usd in (("diag_cheap", 0.001), ("diag_expensive", 0.1), (None, 5.0))
+    ]
+    mock_repository.get_cost_lines.return_value = lines
 
     results = usage_service.get_all_dialogues_costs()
 
@@ -548,6 +531,45 @@ def test_compute_and_persist_context_relevance_targets_call(tmp_path):
     assert service.get_record_by_call_id(first).context_relevance is None
 
 
+@pytest.mark.parametrize(
+    ("write", "field"),
+    [
+        (lambda service: service.get_context_relevance_for_node("D", "N"), "context_relevance"),
+        (lambda service: service.get_context_section_usage_for_node("D", "N"), "context_section_usage"),
+        (lambda service: service.compute_and_persist_context_relevance("c1"), "context_relevance"),
+        (lambda service: service.annotate_call("c1", "D", "N", template_id="t"), "template_id"),
+        (lambda service: service.record_option_kept("c1", "D", "N", 1, 2), "option_rank"),
+    ],
+    ids=["pertinence", "sections", "mesures du lot", "annotation", "option gardée"],
+)
+def test_node_deleted_while_another_write_is_prepared_stays_deleted(tmp_path, monkeypatch, write, field):
+    """Réplique rejetée entre la lecture du relevé et son écriture : le marquage reste."""
+    from services.repositories.llm_usage_repository import FileLLMUsageRepository
+
+    repository = FileLLMUsageRepository(storage_dir=str(tmp_path))
+    service = LLMUsageService(repository=repository, pricing_service=LLMPricingService())
+    record = _node_record(call_id="c1", request_id="r", dialogue_id="D", node_id="N", seconds=1)
+    record.prompt = "### Personnages\nTokenA.\n\n--- Input ---\n[]"
+    record.response = "TokenA"
+    repository.save(record)
+
+    def rejected_after(read):
+        def reading(*args):
+            found = read(*args)
+            assert service.mark_node_deleted("N", "D")
+            return found
+
+        return reading
+
+    for name in ("get_by_dialogue_and_node", "get_by_call_ids"):
+        monkeypatch.setattr(repository, name, rejected_after(getattr(repository, name)))
+    write(service)
+
+    (stored,) = repository.get_all()
+    assert stored.deleted is True
+    assert getattr(stored, field) is not None
+
+
 def _node_record(
     *,
     call_id: str | None,
@@ -627,6 +649,8 @@ def test_annotate_calls_reports_only_records_actually_written(usage_service, moc
     first = _node_record(call_id="c1", request_id="r", dialogue_id=None, node_id=None, seconds=1)
     second = _node_record(call_id="c2", request_id="r", dialogue_id=None, node_id=None, seconds=2)
     mock_repository.get_by_call_ids.return_value = {"c1": first, "c2": second}
-    mock_repository.update_many_written.side_effect = lambda records: [r for r in records if r.call_id == "c2"]
+    mock_repository.update_many_written.side_effect = (
+        lambda records, fields: [r for r in records if r.call_id == "c2"]
+    )
 
     assert usage_service.annotate_calls([("c1", "N1"), ("c2", "N2")], "D") == ["c2"]

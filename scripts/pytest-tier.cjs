@@ -22,12 +22,12 @@ const markerByTier = {
   full: null,
 }
 
-/** Fichiers de tests, comme pytest les découvre (`norecursedirs = manual`). */
+/** Fichiers de tests, comme pytest les découvre. */
 function listTestFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
-      return ['manual', 'fixtures', '__pycache__'].includes(entry.name) ? [] : listTestFiles(full)
+      return ['fixtures', '__pycache__'].includes(entry.name) ? [] : listTestFiles(full)
     }
     return /^test_.*\.py$|_test\.py$/.test(entry.name)
       ? [{ file: path.relative(ROOT, full), size: fs.statSync(full).size }]

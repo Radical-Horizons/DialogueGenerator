@@ -238,6 +238,7 @@ Variables d'environnement pour le logging :
 - `LOG_RETENTION_DAYS`: Durée de rétention en jours (défaut: `30`)
 - `LOG_DIR`: Dossier de stockage, pour l'écriture comme pour la consultation (défaut: `data/logs` à la racine du dépôt)
 - `LOG_MAX_FILE_SIZE_MB`: Taille max avant rotation intra-jour (défaut: `100`)
+- `LOG_MAX_TOTAL_SIZE_MB`: Taille max du dossier, les plus vieux fichiers partent d'abord (défaut: `1000`)
 - `LOG_FORMAT`: Format console (`json` ou `text`, défaut: `text` en dev, `json` en prod)
 - `LOG_LEVEL`: Niveau de log (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, défaut: `INFO`)
 
@@ -301,11 +302,11 @@ GET /api/v1/logs/files
 
 ### Logs frontend
 
-Le frontend envoie automatiquement ses logs critiques au backend via `POST /api/v1/logs/frontend`. Les logs frontend sont intégrés dans le même système d'archivage.
+Le frontend envoie automatiquement ses logs critiques au backend via `POST /api/v1/logs/frontend`. Les logs frontend sont intégrés dans le même système d'archivage. Une entrée trop longue est tronquée (message 4 000 caractères, erreur et contexte 8 000 chacun) ; au-delà de 120 entrées par minute et par adresse, `429`.
 
 ### Nettoyage automatique
 
-Les fichiers de logs plus anciens que `LOG_RETENTION_DAYS` sont automatiquement supprimés au démarrage de l'API. Le nettoyage peut également être déclenché manuellement :
+Les fichiers de logs plus anciens que `LOG_RETENTION_DAYS` sont automatiquement supprimés au démarrage de l'API et à chaque rotation, puis les plus vieux tant que le dossier dépasse `LOG_MAX_TOTAL_SIZE_MB`. Le nettoyage peut également être déclenché manuellement :
 
 ```bash
 python -m api.utils.log_cleanup [retention_days]
@@ -347,7 +348,7 @@ Chaque entrée de log contient :
 
 Normalisation pré-validation : choix placeholder `__idx_*` sans texte ni cible, champs `null`/vides (`influenceDelta`, `respectDelta`, `condition`, `test`, `title`). Service : `services/unity_export_normalizer.py`. Migration legacy : `python scripts/normalize_unity_dialogues.py` (dry-run) puis `--apply`.
 
-Sécurité écriture : `safe_export_filename`, `safe_document_id`, `_resolve_export_path` — voir [docs/guides/SECURITY.md](docs/guides/SECURITY.md#export-unity--path-traversal).
+Sécurité écriture : `safe_export_filename`, `safe_document_id`, `validate_document_id` — voir [docs/guides/SECURITY.md](docs/guides/SECURITY.md#export-unity--path-traversal).
 
 - `GET /api/v1/config/unity-dialogues-path` - Chemin configuré des dialogues Unity
 - `PUT /api/v1/config/unity-dialogues-path` - Configurer le chemin des dialogues Unity
@@ -373,7 +374,7 @@ ADMIN_PASSWORD=admin123
 
 Puis connexion : username `admin`, mot de passe = valeur de `ADMIN_PASSWORD`.
 
-Sans `ADMIN_PASSWORD`, aucun compte n'est seedé (warning au démarrage) ; l'accès invité reste disponible.
+Sans `ADMIN_PASSWORD`, aucun compte n'est seedé (warning au démarrage) ; l'accès invité reste disponible. En production, le premier démarrage est refusé si `ADMIN_PASSWORD` est absent ou vaut `admin123`.
 
 ### Bypass tests (`DISABLE_AUTH=true`)
 

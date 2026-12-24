@@ -1,14 +1,12 @@
 import logging
 from typing import Tuple, Optional, Dict, Any, List, Literal
 from pathlib import Path
-import time
-import json
 import hashlib
 from dataclasses import dataclass
 import xml.etree.ElementTree as ET
 from utils.xml_utils import (
     parse_xml_element,
-    validate_xml_content,
+    describe_xml_error,
     indent_xml_element,
     create_xml_document,
     extract_text_from_element
@@ -89,26 +87,6 @@ class PromptEngine:
     Cette classe combine un system prompt, un contexte de scène, et une instruction
     utilisateur pour créer un prompt final optimisé pour la génération de dialogue.
     """
-    _last_info_log_time = {}
-    _info_log_interval = 5.0
-
-    def _throttled_info_log(self, log_key: str, message: str) -> None:
-        """Enregistre un message de log avec limitation de fréquence.
-        
-        Évite le spam de logs en limitant la fréquence d'enregistrement
-        des messages pour une clé donnée. Un message avec la même clé
-        ne sera loggé qu'une fois toutes les 5 secondes maximum.
-        
-        Args:
-            log_key: Clé unique pour identifier le type de log (utilisée pour le throttling).
-            message: Message à enregistrer dans les logs.
-        """
-        now = time.time()
-        last_time = PromptEngine._last_info_log_time.get(log_key, 0)
-        if now - last_time > PromptEngine._info_log_interval:
-            logger.info(message)
-            PromptEngine._last_info_log_time[log_key] = now
-
     def __init__(
         self, 
         system_prompt_template: Optional[str] = None,
@@ -188,34 +166,6 @@ class PromptEngine:
 
         return count_prompt_tokens_for_model(text, model_name)
 
-
-    def _format_tone_section(self, generation_params: Dict[str, Any]) -> Optional[str]:
-        """Formate la section ton et style en combinant tone et narrative_tags.
-        
-        Args:
-            generation_params: Dictionnaire contenant les paramètres de génération.
-            
-        Returns:
-            Chaîne formatée pour la section ton et style, ou None si aucun ton n'est défini.
-        """
-        tone = generation_params.get("tone")
-        narrative_tags = generation_params.get("narrative_tags", [])
-        
-        if not tone and not narrative_tags:
-            return None
-        
-        parts = []
-        if tone:
-            parts.append(f"Ton général : {tone}")
-        if narrative_tags:
-            tags_text = ", ".join([f"#{tag}" for tag in narrative_tags])
-            parts.append(f"Tags narratifs : {tags_text}")
-            parts.append("Adapte le style, le rythme et l'intensité émotionnelle en fonction de ces tags.")
-        
-        return "\n".join(parts)
-
-    # build_prompt() est la méthode principale pour construire tous les prompts
-    
     def _parse_xml_to_prompt_structure(
         self, 
         xml_root: ET.Element, 
@@ -351,81 +301,13 @@ class PromptEngine:
             except Exception as e:
                 logger.warning(f"Erreur lors du parsing XML vers PromptStructure: {e}")
         
-        # Valider le XML final
-        # Cette validation est critique car le XML généré doit être valide pour être utilisé
-        # par le LLM. Si la validation échoue, on capture tous les détails possibles pour
-        # faciliter le débogage (ligne, colonne, caractère problématique, etc.)
-        if not validate_xml_content(full_prompt):
-            logger.error("XML invalide généré dans build_prompt()")
-            
-            # Capturer les détails précis de l'erreur XML pour faciliter le débogage
-            xml_error_details = {}
-            try:
-                # Extraire le contenu XML sans la déclaration <?xml ... ?>
-                xml_content = full_prompt.split('?>', 1)[-1].strip()
-                # Tenter de parser pour obtenir les détails de l'erreur
-                ET.fromstring(xml_content)
-            except ET.ParseError as parse_err:
-                # Extraire ligne et colonne depuis le message d'erreur
-                # Format typique: "line X, column Y"
-                import re
-                lineno = None
-                offset = None
-                msg = str(parse_err)
-                logger.error(f"Message d'erreur complet: {repr(msg)}")
-                
-                # Essayer plusieurs méthodes pour extraire la position de l'erreur
-                match = re.search(r'line (\d+), column (\d+)', msg)
-                if match:
-                    lineno = int(match.group(1))
-                    offset = int(match.group(2))
-                    logger.error(f"Regex match réussi: ligne {lineno}, colonne {offset}")
-                elif hasattr(parse_err, 'position') and parse_err.position:
-                    # Méthode alternative si l'exception expose directement la position
-                    lineno, offset = parse_err.position
-                elif hasattr(parse_err, 'lineno'):
-                    # Méthode de fallback pour les anciennes versions
-                    lineno = parse_err.lineno
-                    offset = getattr(parse_err, 'offset', None) or getattr(parse_err, 'colno', None)
-                else:
-                    logger.error(f"Regex match échoué pour: {msg}")
-                
-                # Extraire la ligne problématique et le caractère autour de l'erreur
-                error_line = None
-                problematic_char = None
-                
-                if lineno and offset:
-                    lines = xml_content.split('\n')
-                    if lineno <= len(lines):
-                        error_line = lines[lineno - 1]
-                        if offset <= len(error_line):
-                            # Extraire un contexte autour du caractère problématique (±10 caractères)
-                            start = max(0, offset - 10)
-                            end = min(len(error_line), offset + 10)
-                            problematic_char = error_line[start:end]
-                
-                # Construire un dictionnaire de détails pour l'exception
-                xml_error_details = {
-                    "line": lineno,
-                    "column": offset,
-                    "error_line": error_line,
-                    "problematic_char": problematic_char,
-                    "raw_xml_preview": full_prompt[:2000] if len(full_prompt) > 2000 else full_prompt,
-                    "raw_xml_length": len(full_prompt)
-                }
-                
-                # Logger tous les détails pour faciliter le débogage
-                logger.error(f"Détails de l'erreur XML: {parse_err}")
-                logger.error(f"Position: ligne {lineno}, colonne {offset}")
-                if error_line:
-                    logger.error(f"Ligne problématique: {repr(error_line)}")
-                if problematic_char:
-                    logger.error(f"Caractère problématique (colonne {offset}): {repr(problematic_char)}")
-            except Exception as e:
-                logger.error(f"Erreur lors de la validation XML: {e}")
-            
-            # Créer une exception personnalisée avec les détails XML attachés
-            # Cela permet au code appelant d'accéder aux détails pour un meilleur traitement d'erreur
+        xml_error_details = describe_xml_error(full_prompt)
+        if xml_error_details:
+            logger.error(
+                "XML invalide dans le prompt final, ligne %s, colonne %s : %r",
+                xml_error_details["line"], xml_error_details["column"], xml_error_details["problematic_char"],
+            )
+            # Lus par l'aperçu et l'estimation (api/routers/dialogues.py), qui les rendent à l'appelant
             error = ValueError("XML invalide dans le prompt final")
             error.xml_error_details = xml_error_details
             error.raw_xml = full_prompt

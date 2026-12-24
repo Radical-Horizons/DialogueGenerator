@@ -826,7 +826,10 @@ class ExpandTreeResponse(BaseModel):
     )
     expansion_status: Literal["complete", "partial"] = Field(
         "complete",
-        description="complete si tous les parents expandus ; partial si allow_partial et échecs",
+        description=(
+            "complete si tous les parents expandus ; partial si allow_partial et échecs, "
+            "ou si l'expansion s'est arrêtée au plafond d'appels au modèle"
+        ),
     )
     validation_warnings: List[SchemaValidationIssueDetail] = Field(
         default_factory=list,

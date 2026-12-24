@@ -163,7 +163,9 @@ class BasePromptRequest(BaseModel):
         "narrative",
         description="Mode d'organisation du contexte GDD (default, narrative, minimal)",
     )
-    previous_dialogue_preview: Optional[str] = Field(None, description="Texte formaté du dialogue précédent")
+    previous_dialogue_preview: Optional[str] = Field(
+        None, description="Ignoré : dialogue précédent, encore accepté des onglets ouverts avant son retrait"
+    )
     in_game_flags: Optional[List[Dict[str, Any]]] = Field(None, description="Flags in-game sélectionnés pour la génération réactive")
     llm_model_identifier: str = Field(
         default=ModelNames.GPT_5_MINI,
@@ -957,23 +959,3 @@ class UnityDialogueReadResponse(BaseModel):
         default=None,
         description="Capacités CRUD calculées côté serveur.",
     )
-
-
-class UnityDialoguePreviewRequest(BaseModel):
-    """Requête pour générer un preview texte d'un dialogue Unity.
-    
-    Attributes:
-        json_content: Contenu JSON du dialogue Unity.
-    """
-    json_content: str = Field(..., description="Contenu JSON du dialogue Unity")
-
-
-class UnityDialoguePreviewResponse(BaseModel):
-    """Réponse pour le preview texte d'un dialogue Unity.
-    
-    Attributes:
-        preview_text: Texte formaté pour injection LLM.
-        node_count: Nombre de nœuds dans le dialogue.
-    """
-    preview_text: str = Field(..., description="Texte formaté pour injection LLM")
-    node_count: int = Field(..., description="Nombre de nœuds")

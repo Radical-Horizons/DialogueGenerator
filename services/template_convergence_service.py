@@ -8,7 +8,10 @@ qui contenait déjà ce qu'il proposait, et des fiches qu'il ne pouvait pas modi
 
 La convergence **copie** : ni les presets ni le catalogue ne sont effacés. Un marqueur
 sur disque empêche la répétition, et la reprise se fait par nom pour qu'un passage
-interrompu ne produise pas de doublon.
+interrompu ne produise pas de doublon. Le marqueur est propre à chaque installation, donc
+ignoré par git : l'ancien, versionné dans le même commit que ce service, a empêché l'import
+partout où l'application est arrivée par git, production comprise. Des templates déjà là
+sans marqueur ne prouvent donc rien : ce qui manque est importé.
 
 Les objets convergés n'ont pas de propriétaire : ils sont `shared`, donc visibles et
 modifiables par toute l'équipe — ce que le catalogue n'était jamais.
@@ -23,7 +26,7 @@ from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
-MARKER_NAME = ".convergence-templates-v1"
+MARKER_NAME = ".convergence-terminee"
 
 
 @dataclass(frozen=True)
@@ -129,8 +132,7 @@ class TemplateConvergenceService:
 
         # Le marqueur n'est posé qu'après un passage complet : une interruption laisse
         # la convergence ouverte, et la reprise par nom évite de recréer l'existant.
-        self._marker.parent.mkdir(parents=True, exist_ok=True)
-        self._marker.write_text("", encoding="utf-8")
+        self._marker.touch()
 
         result = ConvergenceResult(
             from_presets=from_presets,

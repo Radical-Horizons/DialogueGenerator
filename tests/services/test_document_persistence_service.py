@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
+import json
+import os
 from pathlib import Path
 from threading import Event
 
 import pytest
 
-from services.document_persistence_service import DocumentPersistenceService
+from services import atomic_io
+from services.document_persistence_service import (
+    DialogueRevisionConflictError,
+    DocumentPersistenceService,
+    scene_sheet_path,
+)
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
@@ -23,6 +31,19 @@ def _writer() -> dict[str, object]:
         "role": "writer",
         "is_active": True,
     }
+
+
+def _service_with_writer(database: DatabaseConnection) -> DocumentPersistenceService:
+    """Service sur la base de test, où ``_writer`` existe."""
+    database.execute(
+        """
+        INSERT INTO users(
+            id, username, role, is_active, created_at, updated_at
+        ) VALUES (?, ?, 'writer', 1, datetime('now'), datetime('now'))
+        """,
+        ("writer-lock", "writer-lock"),
+    )
+    return DocumentPersistenceService(DialoguesIndexRepository(database))
 
 
 def test_read_document_cannot_observe_new_blob_with_old_revision(
@@ -87,6 +108,134 @@ def test_read_document_cannot_observe_new_blob_with_old_revision(
 
     assert persisted.document["title"] == "after"
     assert persisted.revision == 2
+
+
+def test_a_second_writer_waits_for_the_whole_read_check_write(
+    isolated_app_database: DatabaseConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Deux écritures à la même révision : la seconde attend, relit la révision et perd."""
+    service = _service_with_writer(isolated_app_database)
+
+    def write(title: str) -> int:
+        """Écrit la scène à la révision 1."""
+        document = {"schemaVersion": "1.2.0", "title": title, "nodes": []}
+        return service.write_document(tmp_path, "scene", document, 1, _writer())
+
+    write("avant")
+    first_is_writing = Event()
+    allow_first = Event()
+    original_replace = service._replace_file
+
+    def held_replace(path: Path, content: bytes) -> None:
+        """Retient la première écriture avant qu'elle ne touche au disque."""
+        first_is_writing.set()
+        assert allow_first.wait(timeout=5)
+        original_replace(path, content)
+
+    monkeypatch.setattr(service, "_replace_file", held_replace)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(write, "première")
+        assert first_is_writing.wait(timeout=5)
+        second = executor.submit(write, "seconde")
+        try:
+            with pytest.raises(FutureTimeoutError):
+                second.exception(timeout=0.2)
+        finally:
+            allow_first.set()
+
+        assert first.result(timeout=5) == 2
+        with pytest.raises(DialogueRevisionConflictError) as conflict:
+            second.result(timeout=5)
+
+    assert conflict.value.revision == 2
+    assert conflict.value.payload["title"] == "première"
+
+
+def test_write_is_retried_while_a_reader_holds_the_file(
+    isolated_app_database: DatabaseConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sous Windows, un listing qui lit la scène bloque son remplacement un instant."""
+    service = _service_with_writer(isolated_app_database)
+    service.write_document(tmp_path, "scene", {"title": "avant", "nodes": []}, 1, _writer())
+    real_replace = os.replace
+    refusals = iter([True, True])
+
+    def _held_twice(source: Path, destination: Path) -> None:
+        if next(refusals, False):
+            raise PermissionError("fichier tenu par un lecteur")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(os, "replace", _held_twice)
+    monkeypatch.setattr(atomic_io.time, "sleep", lambda _seconds: None)
+
+    revision = service.write_document(
+        tmp_path, "scene", {"title": "après", "nodes": []}, 1, _writer()
+    )
+
+    assert revision == 2
+    assert json.loads((tmp_path / "scene.json").read_text(encoding="utf-8"))["title"] == "après"
+
+
+def _hold_twice(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
+    """Fait refuser les deux premières suppressions de chaque fichier nommé."""
+    real_unlink = Path.unlink
+    refusals = {name: 2 for name in names}
+
+    def _held_unlink(path: Path, missing_ok: bool = False) -> None:
+        if refusals.get(path.name, 0):
+            refusals[path.name] -= 1
+            raise PermissionError("fichier tenu par un lecteur")
+        real_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", _held_unlink)
+    monkeypatch.setattr(atomic_io.time, "sleep", lambda _seconds: None)
+
+
+def test_deletion_is_retried_while_a_reader_holds_the_files(
+    isolated_app_database: DatabaseConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sous Windows, un listing qui lit la scène ou sa fiche bloque leur suppression un instant."""
+    service = _service_with_writer(isolated_app_database)
+    dialogues = tmp_path / "Dialogue"
+    document = {"nodes": [], "scene": {"brief": "La forge"}}
+    service.write_document(dialogues, "scene", document, 1, _writer())
+    sheet = scene_sheet_path(dialogues, "scene")
+    assert sheet.exists()
+    _hold_twice(monkeypatch, "scene.json", sheet.name)
+
+    service.delete_document(dialogues, None, "scene", _writer())
+
+    assert list(dialogues.iterdir()) == []
+    assert not sheet.exists()
+
+
+def test_emptied_scene_sheet_is_removed_while_a_reader_holds_it(
+    isolated_app_database: DatabaseConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Vider la fiche de scène pendant un listing ne refuse pas l'enregistrement."""
+    service = _service_with_writer(isolated_app_database)
+    dialogues = tmp_path / "Dialogue"
+    document = {"nodes": [], "scene": {"brief": "La forge"}}
+    service.write_document(dialogues, "scene", document, 1, _writer())
+    sheet = scene_sheet_path(dialogues, "scene")
+    assert sheet.exists()
+    _hold_twice(monkeypatch, sheet.name)
+
+    revision = service.write_document(
+        dialogues, "scene", {"nodes": [], "scene": None}, 1, _writer()
+    )
+
+    assert revision == 2
+    assert not sheet.exists()
 
 
 def test_unindexed_document_keeps_its_creation_date_across_writes(

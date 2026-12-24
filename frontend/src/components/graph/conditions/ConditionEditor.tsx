@@ -122,7 +122,7 @@ export const ConditionEditor = memo(function ConditionEditor({
   useEffect(() => {
     let c = false
     contextAPI
-      .listCommunities({ page_size: 500 })
+      .listCommunities({ fields: 'index' })
       .then((res) => {
         if (!c) setCommunities(res.communities)
       })

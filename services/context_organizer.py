@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import re
+import threading
 from collections import OrderedDict, defaultdict
 from typing import Any, List, Dict, Mapping, Optional, Tuple
 
@@ -19,6 +20,7 @@ except ImportError:
 
 _ORGANIZE_JSON_CACHE: "OrderedDict[tuple, ContextItem]" = OrderedDict()
 _ORGANIZE_JSON_CACHE_MAX = 128
+_ORGANIZE_JSON_CACHE_LOCK = threading.Lock()
 
 
 class ContextOrganizer:
@@ -521,9 +523,11 @@ class ContextOrganizer:
             tuple(validated_fields),
             hashlib.sha256(content.encode("utf-8")).hexdigest(),
         )
-        cached_item = _ORGANIZE_JSON_CACHE.get(cache_key)
+        with _ORGANIZE_JSON_CACHE_LOCK:
+            cached_item = _ORGANIZE_JSON_CACHE.get(cache_key)
+            if cached_item is not None:
+                _ORGANIZE_JSON_CACHE.move_to_end(cache_key)
         if cached_item is not None:
-            _ORGANIZE_JSON_CACHE.move_to_end(cache_key)
             return copy.deepcopy(cached_item)
         
         # Organiser selon le mode
@@ -553,9 +557,11 @@ class ContextOrganizer:
             tokenCount=total_token_count,
             metadata={"element_name": element_name}
         )
-        _ORGANIZE_JSON_CACHE[cache_key] = copy.deepcopy(result)
-        if len(_ORGANIZE_JSON_CACHE) > _ORGANIZE_JSON_CACHE_MAX:
-            _ORGANIZE_JSON_CACHE.popitem(last=False)
+        kept = copy.deepcopy(result)
+        with _ORGANIZE_JSON_CACHE_LOCK:
+            _ORGANIZE_JSON_CACHE[cache_key] = kept
+            if len(_ORGANIZE_JSON_CACHE) > _ORGANIZE_JSON_CACHE_MAX:
+                _ORGANIZE_JSON_CACHE.popitem(last=False)
         return result
     
     def _organize_default_json(

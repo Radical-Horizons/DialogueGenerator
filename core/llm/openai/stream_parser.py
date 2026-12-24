@@ -74,6 +74,7 @@ class OpenAIStreamParser:
             reasoning_callback: Callback optionnel pour notifier les chunks de reasoning.
         """
         self.reasoning_callback = reasoning_callback
+        self.received_text = ""  # tout ce que le modèle a écrit : texte, arguments, raisonnement
         self.function_call_buffer: Dict[str, str] = {}  # call_id -> accumulated arguments
         self.reasoning_buffer: Dict[str, str] = {}  # item_id -> accumulated content
         self.completed_response: Optional[Dict[str, Any]] = None
@@ -120,6 +121,8 @@ class OpenAIStreamParser:
                     event_data["response"] = getattr(event, "response")
                 if hasattr(event, "error"):
                     event_data["error"] = getattr(event, "error")
+                if event_type.endswith(".delta"):
+                    self.received_text += event_data.get("delta") or ""
                 
                 # Parser selon le type d'événement (format Responses API)
                 if event_type == "response.output_text.delta":
@@ -299,11 +302,19 @@ class OpenAIStreamParser:
                         )
                 
                 elif event_type == "response.failed":
-                    # Erreur
-                    error_data = event_data.get("error", {})
+                    # La raison et l'usage sont dans ``response`` : l'événement n'a pas d'``error``.
+                    response_obj = event_data.get("response")
                     yield StreamChunk(
                         event_type=event_type,
-                        data={"error": error_data},
+                        data={"error": getattr(response_obj, "error", None), "response": response_obj},
+                        sequence=sequence_number
+                    )
+
+                elif event_type == StreamEventType.ERROR.value:
+                    # Erreur du service hors réponse : ``code`` et ``message`` sont sur l'événement.
+                    yield StreamChunk(
+                        event_type=StreamEventType.RESPONSE_FAILED.value,
+                        data={"error": event, "response": None},
                         sequence=sequence_number
                     )
 

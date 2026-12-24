@@ -11,7 +11,7 @@ from api.dependencies import (
     get_notion_import_service,
     get_request_id
 )
-from api.exceptions import InternalServerException
+from api.exceptions import InternalServerException, public_error_message
 from api.schemas.vocabulary import (
     VocabularyResponse,
     VocabularySyncResponse,
@@ -159,7 +159,7 @@ async def sync_vocabulary(
             success=False,
             terms_count=0,
             last_sync=None,
-            error=str(e)
+            error=public_error_message(e)
         )
 
 

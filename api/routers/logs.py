@@ -1,18 +1,29 @@
 """Router pour la consultation et gestion des logs."""
+import json
 import logging
 from datetime import date
-from typing import Optional
+from typing import Annotated, Any, Callable, Final, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
 
 from api.routers.auth import get_current_user
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
 
 from api.authz import require_admin_user
 from api.dependencies import get_request_id
+from api.middleware.rate_limiter import get_limiter
 from api.services.log_service import LogService
 
 logger = logging.getLogger(__name__)
+
+#: Un invité, donc n'importe quel visiteur, peut écrire ici : chaque entrée est coupée à ces
+#: tailles (jamais refusée, une erreur tronquée vaut mieux que rien) et leur débit est plafonné.
+FRONTEND_MESSAGE_MAX_CHARS: Final = 4_000
+FRONTEND_NAME_MAX_CHARS: Final = 100
+FRONTEND_PAYLOAD_MAX_CHARS: Final = 8_000
+FRONTEND_LOG_RATE: Final = "120/minute"
+
+_FRONTEND_LEVELS: Final = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 
 router = APIRouter(
     prefix="/api/v1/logs",
@@ -67,14 +78,33 @@ class LogFileInfo(BaseModel):
     entry_count: int
 
 
+def _known_level(level: str) -> str:
+    """Ramène un niveau inconnu à ``INFO``."""
+    return level.upper() if level.upper() in _FRONTEND_LEVELS else "INFO"
+
+
+def _within_budget(payload: dict[str, Any]) -> dict[str, Any]:
+    """Garde les entrées dans l'ordre jusqu'à ``FRONTEND_PAYLOAD_MAX_CHARS`` ; la dernière est coupée."""
+    kept: dict[str, Any] = {}
+    remaining = FRONTEND_PAYLOAD_MAX_CHARS
+    for key, value in payload.items():
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        room = remaining - len(key)
+        if room <= 0:
+            break
+        kept[key] = value if len(text) <= room else text[:room]
+        remaining = room - len(text)
+    return kept
+
+
 class FrontendLogRequest(BaseModel):
-    """Requête pour recevoir un log frontend."""
-    level: str
-    message: str
+    """Requête pour recevoir un log frontend ; ``timestamp`` est accepté, mais l'heure du serveur fait foi."""
+    level: Annotated[str, AfterValidator(_known_level)]
+    message: Annotated[str, AfterValidator(lambda text: text[:FRONTEND_MESSAGE_MAX_CHARS])]
     timestamp: Optional[str] = None
-    logger: Optional[str] = None
-    error: Optional[dict] = None
-    context: Optional[dict] = None
+    logger: Annotated[str, AfterValidator(lambda name: name[:FRONTEND_NAME_MAX_CHARS])] = "frontend"
+    error: Optional[Annotated[dict[str, Any], AfterValidator(_within_budget)]] = None
+    context: Optional[Annotated[dict[str, Any], AfterValidator(_within_budget)]] = None
 
 
 # Dépendances
@@ -87,9 +117,15 @@ def get_log_service() -> LogService:
     return LogService()
 
 
+def limit_frontend_logs(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Applique ``FRONTEND_LOG_RATE`` par adresse, si le limiteur est activé."""
+    limiter = get_limiter()
+    return func if limiter is None else limiter.limit(FRONTEND_LOG_RATE)(func)
+
+
 # Endpoints
 @router.get("", response_model=LogSearchResponse, dependencies=[Depends(require_admin_user)])
-async def search_logs(
+def search_logs(
     request: Request,
     log_service: LogService = Depends(get_log_service),
     request_id: str = Depends(get_request_id),
@@ -175,7 +211,7 @@ async def search_logs(
 
 
 @router.get("/stats", response_model=LogStatisticsResponse, dependencies=[Depends(require_admin_user)])
-async def get_log_statistics(
+def get_log_statistics(
     request: Request,
     log_service: LogService = Depends(get_log_service),
     request_id: str = Depends(get_request_id),
@@ -212,7 +248,7 @@ async def get_log_statistics(
 
 
 @router.get("/files", response_model=list[LogFileInfo], dependencies=[Depends(require_admin_user)])
-async def list_log_files(
+def list_log_files(
     request: Request,
     log_service: LogService = Depends(get_log_service),
     request_id: str = Depends(get_request_id)
@@ -236,71 +272,41 @@ async def list_log_files(
 
 
 @router.post("/frontend")
+@limit_frontend_logs
 async def receive_frontend_log(
     request: Request,
     log_data: FrontendLogRequest,
     request_id: str = Depends(get_request_id)
-) -> dict:
+) -> dict[str, str]:
     """Reçoit un log depuis le frontend et l'enregistre.
     
     Args:
-        request: La requête HTTP.
+        request: La requête HTTP (lue par le limiteur).
         log_data: Données du log frontend.
         request_id: ID de la requête actuelle.
         
     Returns:
         Confirmation de réception.
     """
-    try:
-        # Enrichir le log avec des informations du contexte
-        import os
-        from datetime import datetime, timezone
-        
-        log_entry = {
-            "timestamp": log_data.timestamp or datetime.now(timezone.utc).isoformat() + "Z",
-            "level": log_data.level.upper(),
-            "logger": log_data.logger or "frontend",
-            "message": log_data.message,
-            "module": "frontend",
-            "function": None,
-            "line": None,
-            "request_id": request_id,
-            "environment": os.getenv("ENVIRONMENT", "development"),
-            "user_agent": request.headers.get("user-agent"),
-            "url": str(request.url) if hasattr(request, "url") else None
-        }
-        
-        # Ajouter les erreurs si présentes
-        if log_data.error:
-            log_entry["exception"] = str(log_data.error)
-            log_entry["exception_type"] = log_data.error.get("name", "Error")
-        
-        # Ajouter le contexte supplémentaire
-        if log_data.context:
-            log_entry["context"] = log_data.context
-        
-        # Écrire le log via le système de logging standard
-        # Utiliser le logger approprié selon le niveau
-        frontend_logger = logging.getLogger("frontend")
-        log_level = getattr(logging, log_data.level.upper(), logging.INFO)
-        frontend_logger.log(
-            log_level,
-            log_data.message,
-            extra={
-                "request_id": request_id,
-                "frontend_log": True,
-                "error": log_data.error,
-                "context": log_data.context
-            }
+    # Le nom vient du navigateur : préfixé, il ne se fait pas passer pour un logger du serveur.
+    name = log_data.logger if log_data.logger.startswith("frontend") else f"frontend.{log_data.logger}"
+    fields: dict[str, Any] = {"logger": name}
+    if log_data.error:
+        error_name = str(log_data.error.get("name") or "Error")[:FRONTEND_NAME_MAX_CHARS]
+        fields["exception_type"] = error_name
+        fields["exception"] = "\n".join(
+            str(part) for part in (log_data.error.get("message"), log_data.error.get("stack")) if part
         )
-        
-        return {
-            "status": "ok",
-            "message": "Log frontend enregistré",
-            "request_id": request_id
-        }
-    except Exception as e:
-        logger.exception(f"Erreur lors de l'enregistrement du log frontend (request_id: {request_id}): {e}")
-        raise
+    if log_data.context:
+        fields["context"] = log_data.context
 
-
+    logging.getLogger("frontend").log(
+        logging.getLevelNamesMapping()[log_data.level],
+        log_data.message,
+        extra={"request_id": request_id, "extra_fields": fields},
+    )
+    return {
+        "status": "ok",
+        "message": "Log frontend enregistré",
+        "request_id": request_id
+    }

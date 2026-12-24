@@ -31,6 +31,7 @@ from api.dependencies import (
     get_llm_usage_service,
     get_token_estimation_service,
 )
+from api.exceptions import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
@@ -151,6 +152,36 @@ async def _wait_terminal(client: httpx.AsyncClient, url: str) -> dict[str, Any]:
             return body
         await asyncio.sleep(0.02)
     raise AssertionError(f"job jamais terminé : {body}")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("url", [JOBS_URL, VALIDATE_JOBS_URL])
+async def test_failed_job_hides_the_exception_text_in_production(
+    generation_api: dict[str, Any], monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    """Le statut d'un lot en échec est lisible (par un invité, pour la validation) : ni chemin ni texte interne."""
+    failure = PermissionError("[Errno 13] Permission denied: '/srv/app/data/Dialogues'")
+    generation = MagicMock(generate_batch=AsyncMock(side_effect=failure))
+    app.dependency_overrides[get_batch_node_generation_service] = lambda: generation
+    validation = MagicMock()
+    validation.validate_batch.side_effect = failure
+    app.dependency_overrides[get_batch_validation_service] = lambda: validation
+    app.dependency_overrides[get_document_persistence_service] = lambda: MagicMock()
+    _use_manager(BatchNodeGenerationJobManager(), get_batch_node_generation_job_manager)
+    _use_manager(BatchValidationJobManager(), get_batch_validation_job_manager)
+    body = (
+        {"parents": [_parent_spec(pid) for pid in PARENT_IDS]}
+        if url == JOBS_URL
+        else {"document_ids": [f"d{i}" for i in range(20)]}
+    )
+
+    for environment, expected in (("production", INTERNAL_ERROR_MESSAGE), ("development", str(failure))):
+        monkeypatch.setenv("ENVIRONMENT", environment)
+        async with _async_client() as client:
+            created = await client.post(url, json=body)
+            assert created.status_code == 202, created.text
+            job = await _wait_terminal(client, f"{url}/{created.json()['job_id']}")
+        assert (job["status"], job["error"]) == ("error", expected)
 
 
 def test_restart_turns_running_job_into_interrupted(storage: Path) -> None:

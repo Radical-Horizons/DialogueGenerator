@@ -3,6 +3,7 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock
 
 from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import LLMProviderError
 from core.llm.fallback_client import FallbackLLMClient
 from core.llm.llm_client import ILLMClient
 
@@ -54,8 +55,8 @@ async def test_primary_success_no_fallback_call(create_client_fn, mock_primary_c
 
 @pytest.mark.asyncio
 async def test_primary_fails_fallback_succeeds(create_client_fn, mock_primary_client, mock_fallback_client):
-    """Client principal échoue 3 fois → fallback utilisé."""
-    mock_primary_client.generate_variants = AsyncMock(side_effect=Exception("Timeout"))
+    """Client principal hors délai → fallback utilisé, sans refaire l'appel principal ici."""
+    mock_primary_client.generate_variants = AsyncMock(side_effect=LLMProviderError(None, timed_out=True))
     client = FallbackLLMClient(
         model_ids=["gpt-5.6-terra", "labs-mistral-small-creative"],
         create_client_fn=create_client_fn,
@@ -64,14 +65,33 @@ async def test_primary_fails_fallback_succeeds(create_client_fn, mock_primary_cl
     )
     result = await client.generate_variants("prompt", k=1)
     assert result == ["result-fallback"]
+    mock_primary_client.generate_variants.assert_called_once()
     mock_fallback_client.generate_variants.assert_called_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [LLMProviderError(400), RuntimeError("bug")], ids=["refus", "bug"])
+async def test_other_errors_do_not_reach_the_fallback(
+    create_client_fn, mock_primary_client, mock_fallback_client, error
+):
+    """Demande refusée ou bug : l'erreur remonte, un autre modèle n'y changerait rien."""
+    mock_primary_client.generate_variants = AsyncMock(side_effect=error)
+    client = FallbackLLMClient(
+        model_ids=["gpt-5.6-terra", "labs-mistral-small-creative"],
+        create_client_fn=create_client_fn,
+        create_client_kwargs={"config": {}, "available_models": []},
+        usage_service=MagicMock(),
+    )
+    with pytest.raises(type(error)):
+        await client.generate_variants("prompt", k=1)
+    mock_fallback_client.generate_variants.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_all_clients_fail_raises_all_unavailable(create_client_fn, mock_primary_client, mock_fallback_client):
     """Tous les clients échouent → AllLLMProvidersUnavailableError."""
-    mock_primary_client.generate_variants = AsyncMock(side_effect=Exception("500"))
-    mock_fallback_client.generate_variants = AsyncMock(side_effect=Exception("503"))
+    mock_primary_client.generate_variants = AsyncMock(side_effect=LLMProviderError(500))
+    mock_fallback_client.generate_variants = AsyncMock(side_effect=LLMProviderError(429))
     client = FallbackLLMClient(
         model_ids=["gpt-5.6-terra", "labs-mistral-small-creative"],
         create_client_fn=create_client_fn,
@@ -80,7 +100,7 @@ async def test_all_clients_fail_raises_all_unavailable(create_client_fn, mock_pr
     )
     with pytest.raises(AllLLMProvidersUnavailableError) as exc_info:
         await client.generate_variants("prompt", k=1)
-    assert "Tous les providers LLM sont indisponibles" in str(exc_info.value.detail)
+    assert exc_info.value.detail == str(LLMProviderError(429))
 
 
 def test_fallback_client_requires_at_least_two_models():
@@ -111,7 +131,9 @@ async def test_fallback_success_calls_track_usage_with_fallback_from_reason():
     """Quand le fallback réussit, track_usage est appelé avec fallback_from et fallback_reason (Story 1.16)."""
     mock_usage = MagicMock()
     primary_client = MagicMock(spec=ILLMClient)
-    primary_client.generate_variants = AsyncMock(side_effect=Exception("Timeout"))
+    primary_client.generate_variants = AsyncMock(
+        side_effect=LLMProviderError(503, provider_detail="Overloaded")
+    )
     primary_client.get_max_tokens = MagicMock(return_value=32000)
 
     async def fallback_gen_var(*args: object, **kwargs: object) -> list:
@@ -156,5 +178,4 @@ async def test_fallback_success_calls_track_usage_with_fallback_from_reason():
     assert mock_usage.track_usage.called
     call_kwargs = mock_usage.track_usage.call_args[1]
     assert call_kwargs.get("fallback_from") == "gpt-5.6-terra"
-    assert call_kwargs.get("fallback_reason") is not None
-    assert "Timeout" in str(call_kwargs.get("fallback_reason", ""))
+    assert call_kwargs.get("fallback_reason") == "statut 503: Overloaded"

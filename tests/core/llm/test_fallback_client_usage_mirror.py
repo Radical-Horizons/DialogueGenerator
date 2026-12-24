@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import BaseModel
 
+from core.llm.errors import LLMProviderError
 from core.llm.fallback_client import FallbackLLMClient
 from core.llm.llm_client import ILLMClient
 
@@ -26,7 +27,7 @@ class _StubPrimary(ILLMClient):
         previous_dialogue_context: Optional[List[dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
     ) -> List[Union[str, BaseModel]]:
-        raise RuntimeError("primary down")
+        raise LLMProviderError(503)
 
     def get_max_tokens(self) -> int:
         return 8000

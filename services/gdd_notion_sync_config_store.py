@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from services.atomic_io import write_text_atomic
 from services.gdd_notion_sync_utils import normalize_notion_id
 
 logger = logging.getLogger(__name__)
@@ -72,10 +73,7 @@ class GddNotionSyncConfigStore:
         self.ensure_dirs()
         to_write = dict(DEFAULT_SETTINGS)
         to_write.update(data)
-        self._settings_path.write_text(
-            json.dumps(to_write, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        write_text_atomic(self._settings_path, json.dumps(to_write, ensure_ascii=False, indent=2))
 
     def read_token(self) -> Optional[str]:
         """Lit le token depuis fichier dédié puis NOTION_API_KEY."""
@@ -92,7 +90,7 @@ class GddNotionSyncConfigStore:
     def write_token(self, token: str) -> None:
         """Persiste le token (fichier local restreint au déploiement)."""
         self.ensure_dirs()
-        self._token_path.write_text(token.strip(), encoding="utf-8")
+        write_text_atomic(self._token_path, token.strip())
 
     def clear_token_file(self) -> None:
         """Supprime le fichier token (retomber sur env uniquement)."""

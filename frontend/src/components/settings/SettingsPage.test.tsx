@@ -7,10 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import * as authAPI from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import { useLLMStore } from '../../store/llmStore'
 import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
+import { toastManager } from '../shared/Toast'
 
 vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), updateBudget: vi.fn() }))
 vi.mock('../../api/gddFiches', async (importOriginal) => {
@@ -360,6 +362,25 @@ describe('SettingsPage — Raccourcis et Compte', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Déconnexion' }))
     expect(useAuthStore.getState().logout).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('link', { name: 'Administration' })).toBeNull()
+  })
+
+  it('« Se déconnecter de tous les appareils » ferme les sessions au serveur, puis celle-ci', async () => {
+    const everywhere = vi.spyOn(authAPI, 'logoutEverywhere').mockResolvedValue(undefined)
+    renderPage('/reglages?section=compte')
+    fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter de tous les appareils' }))
+    await waitFor(() => expect(useAuthStore.getState().logout).toHaveBeenCalledTimes(1))
+    expect(everywhere).toHaveBeenCalledTimes(1)
+  })
+
+  it('« Se déconnecter de tous les appareils » refusé par le serveur : la session reste ouverte et le dit', async () => {
+    vi.spyOn(authAPI, 'logoutEverywhere').mockRejectedValue(new Error('panne'))
+    const toast = vi.spyOn(toastManager, 'show')
+    renderPage('/reglages?section=compte')
+    const button = await screen.findByRole('button', { name: 'Se déconnecter de tous les appareils' })
+    fireEvent.click(button)
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.any(String), 'error'))
+    expect(useAuthStore.getState().logout).not.toHaveBeenCalled()
+    expect(button).toBeEnabled()
   })
 
   it('Administration : seulement pour l’admin actif', async () => {

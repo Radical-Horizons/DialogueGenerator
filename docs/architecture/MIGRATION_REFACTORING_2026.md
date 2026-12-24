@@ -51,7 +51,7 @@ config = config_service.get_llm_config()
 
 - Fichiers temporaires déplacés vers `tests/manual/`
 - Tous les tests automatiques restent dans `tests/`
-- Les scripts de debug manuels sont maintenant dans `tests/manual/`
+- Les scripts de debug manuels de `tests/manual/` ont été supprimés en décembre 2026
 
 ## Compatibilité
 

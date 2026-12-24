@@ -4,6 +4,8 @@ import pytest
 from unittest.mock import patch, MagicMock
 from pathlib import Path
 from api.app_version import APP_VERSION
+from api.utils import health_check
+from services.configuration_service import ConfigurationService
 from api.utils.health_check import (
     HealthCheckResult,
     check_config,
@@ -31,42 +33,45 @@ def test_health_check_result_to_dict():
     assert result_dict["details"] == {"key": "value"}
 
 
-def test_check_storage_success(tmp_path):
-    """Test que check_storage retourne healthy quand le répertoire est accessible."""
-    with patch("api.utils.health_check.FilePaths") as mock_filepaths:
-        mock_filepaths.INTERACTIONS_DIR = tmp_path
-        
+DIALOGUES_PATH = "api.utils.health_check.DEFAULT_UNITY_DIALOGUES_PATH"
+
+
+def test_check_storage_success(tmp_path: Path) -> None:
+    """Le dossier des scènes accessible en écriture est sain, sans fichier résiduel."""
+    dialogues_dir = tmp_path / "Dialogue"
+    with patch(DIALOGUES_PATH, dialogues_dir):
         result = check_storage()
-        
-        assert result.status == "healthy"
-        assert result.name == "storage"
+
+    assert (result.name, result.status) == ("storage", "healthy")
+    assert list(dialogues_dir.iterdir()) == []
 
 
-def test_check_storage_cannot_create(tmp_path):
-    """Test que check_storage retourne unhealthy si le répertoire ne peut pas être créé."""
-    # Simuler un répertoire qui ne peut pas être créé
-    with patch("api.utils.health_check.FilePaths") as mock_filepaths:
-        mock_filepaths.INTERACTIONS_DIR = tmp_path / "nonexistent" / "subdir"
-        
+def test_check_storage_cannot_create(tmp_path: Path) -> None:
+    """Un dossier des scènes absent et impossible à créer est signalé."""
+    with patch(DIALOGUES_PATH, tmp_path / "nonexistent" / "subdir"):
         with patch("pathlib.Path.mkdir", side_effect=PermissionError("Permission denied")):
             result = check_storage()
-            
-            assert result.status == "unhealthy"
-            assert "Permission denied" in result.message or "Impossible" in result.message
+
+    assert result.status == "unhealthy"
+    assert "Permission denied" in result.message
 
 
-def test_check_storage_uses_workspace_root_and_temporary_file(tmp_path):
-    """Test que check_storage utilise la racine du projet et un fichier temporaire."""
-    fake_module_path = tmp_path / "api" / "utils" / "health_check.py"
-    expected_storage_path = tmp_path / "data" / "interactions"
-
-    with patch("api.utils.health_check.__file__", str(fake_module_path)):
-        with patch("api.utils.health_check.tempfile.TemporaryFile") as mock_temporary_file:
+def test_check_storage_reports_an_unwritable_dialogue_folder(tmp_path: Path) -> None:
+    """La sonde écrit là où vivent les scènes : elle lisait ``data/interactions``, que l'app n'utilise plus."""
+    with patch(DIALOGUES_PATH, tmp_path):
+        with patch(
+            "api.utils.health_check.tempfile.TemporaryFile", side_effect=PermissionError("Permission denied")
+        ) as probe:
             result = check_storage()
 
-    assert result.status == "healthy"
-    assert result.details["path"] == str(expected_storage_path)
-    mock_temporary_file.assert_called_once_with(dir=expected_storage_path)
+    probe.assert_called_once_with(dir=tmp_path)
+    assert result.status == "unhealthy"
+    assert result.details["path"] == str(tmp_path)
+
+
+def test_check_storage_probes_the_folder_served_by_the_configuration() -> None:
+    """Même dossier que celui que le service de configuration sert aux routes."""
+    assert health_check.DEFAULT_UNITY_DIALOGUES_PATH == ConfigurationService().get_unity_dialogues_path()
 
 
 def test_check_config_development():

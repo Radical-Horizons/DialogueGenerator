@@ -159,7 +159,7 @@ def _group_response(group: DurationGroup) -> UsageDurationGroupResponse:
     response_model=LLMUsageHistoryResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_usage_history(
+def get_usage_history(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     persistence_service: Annotated[
@@ -228,7 +228,7 @@ async def get_usage_history(
         )
 
     try:
-        return await asyncio.to_thread(read)
+        return read()
     except Exception as e:
         logger.exception(f"Erreur lors de la récupération de l'historique LLM (request_id: {request_id})")
         raise InternalServerException(
@@ -243,7 +243,7 @@ async def get_usage_history(
     response_model=DialogueCostResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_dialogue_costs(
+def get_dialogue_costs(
     dialogue_id: str,
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -289,7 +289,7 @@ async def get_dialogue_costs(
     response_model=GenerationLogsResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_generation_logs(
+def get_generation_logs(
     dialogue_id: str,
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -332,7 +332,7 @@ async def get_generation_logs(
     response_model=ContextRelevanceReportResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_node_context_relevance(
+def get_node_context_relevance(
     dialogue_id: str,
     node_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -393,7 +393,7 @@ async def get_node_context_relevance(
     response_model=ContextSectionUsageReportResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_node_context_section_usage(
+def get_node_context_section_usage(
     dialogue_id: str,
     node_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -446,7 +446,7 @@ async def get_node_context_section_usage(
     response_model=ContextRelevanceHistoryResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_dialogue_context_relevance_history(
+def get_dialogue_context_relevance_history(
     dialogue_id: str,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -488,7 +488,7 @@ async def get_dialogue_context_relevance_history(
     response_model=AllDialoguesCostResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_all_dialogues_costs(
+def get_all_dialogues_costs(
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -527,7 +527,7 @@ async def get_all_dialogues_costs(
     "/nodes/{node_id}/mark-deleted",
     status_code=status.HTTP_200_OK,
 )
-async def mark_node_deleted(
+def mark_node_deleted(
     node_id: str,
     request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
@@ -649,7 +649,7 @@ async def record_option_kept(
     response_model=LLMUsageStatisticsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_usage_statistics(
+def get_usage_statistics(
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
     start_date: Optional[date] = Query(
@@ -716,7 +716,7 @@ async def get_usage_statistics(
         )
 
     try:
-        return await asyncio.to_thread(read)
+        return read()
     except Exception as e:
         logger.exception(f"Erreur lors du calcul des statistiques LLM (request_id: {request_id})")
         raise InternalServerException(

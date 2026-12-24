@@ -5,11 +5,39 @@ import os
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional, Protocol
+from typing import Any, Dict, Optional, Protocol
 
-from constants import Defaults
+from services.atomic_io import write_text_atomic
 
 logger = logging.getLogger(__name__)
+
+
+class CostBudgetUnreadableError(RuntimeError):
+    """Le fichier des budgets existe mais ne se lit pas : aucun budget ne peut être affirmé."""
+
+
+def budget_for_month(
+    stored: Optional[Dict[str, Any]], month: str, default_quota: float
+) -> Dict[str, Any]:
+    """Budget d'un compte pour un mois : le quota passe d'un mois à l'autre, pas la dépense.
+
+    Seule règle de changement de mois, partagée par le repository et le service.
+
+    Args:
+        stored: Budget rangé, quel que soit son mois, ou None pour un compte jamais vu.
+        month: Mois voulu, au format "YYYY-MM".
+        default_quota: Quota d'un compte qui n'en a pas.
+
+    Returns:
+        Dictionnaire avec les clés: month, amount, quota.
+    """
+    stored = stored or {}
+    spent = stored.get("amount", 0.0) if stored.get("month") == month else 0.0
+    return {
+        "month": month,
+        "amount": float(spent),
+        "quota": float(stored.get("quota", default_quota)),
+    }
 
 
 class ICostBudgetRepository(Protocol):
@@ -28,6 +56,18 @@ class ICostBudgetRepository(Protocol):
         """
         ...
     
+    def get_stored_budget(self, user_id: str) -> Optional[Dict]:
+        """Récupère le budget rangé d'un utilisateur, quel que soit son mois.
+
+        Args:
+            user_id: ID de l'utilisateur.
+
+        Returns:
+            Dictionnaire avec les clés: month, amount, quota, updated_at.
+            Retourne None si l'utilisateur n'a jamais eu de budget.
+        """
+        ...
+
     def update_budget(self, user_id: str, month: str, amount: float, quota: float) -> None:
         """Met à jour le budget pour un utilisateur et un mois.
         
@@ -39,15 +79,6 @@ class ICostBudgetRepository(Protocol):
         """
         ...
     
-    def reset_month(self, user_id: str, new_month: str) -> None:
-        """Réinitialise le budget pour un nouveau mois.
-        
-        Args:
-            user_id: ID de l'utilisateur.
-            new_month: Nouveau mois au format "YYYY-MM".
-        """
-        ...
-
     def add_cost(self, user_id: str, month: str, delta: float, quota: float) -> float:
         """Ajoute un coût au montant dépensé de manière atomique.
 
@@ -64,6 +95,16 @@ class ICostBudgetRepository(Protocol):
         """
         ...
 
+    def set_quota(self, user_id: str, month: str, quota: float) -> None:
+        """Change le quota sans toucher au montant dépensé, de manière atomique.
+
+        Args:
+            user_id: ID de l'utilisateur.
+            month: Mois au format "YYYY-MM".
+            quota: Nouveau quota mensuel.
+        """
+        ...
+
 
 class FileCostBudgetRepository:
     """Repository de budgets LLM basé sur fichier JSON.
@@ -72,13 +113,16 @@ class FileCostBudgetRepository:
     Format: data/cost_budgets.json
     Structure: {user_id: {month: "2026-01", amount: 90.0, quota: 100.0, updated_at: timestamp}}
     
-    Protection contre les race conditions: utilise un verrou de fichier (threading.Lock)
+    Protection contre les race conditions: utilise un verrou de fichier (threading.RLock)
     pour garantir l'atomicité des opérations read-modify-write.
+
+    Un fichier illisible lève ``CostBudgetUnreadableError`` et reste en place. Le lire comme
+    vide, ou le renommer, rouvrirait le quota par défaut à tous les comptes.
     """
     
     # Verrou global partagé par toutes les instances pour le même fichier
     # (Permet la protection même si plusieurs instances sont créées)
-    _file_locks: Dict[str, threading.Lock] = {}
+    _file_locks: Dict[str, "threading.RLock"] = {}
     _locks_lock = threading.Lock()  # Verrou pour protéger _file_locks
     
     def __init__(self, storage_file: str):
@@ -95,7 +139,7 @@ class FileCostBudgetRepository:
         file_key = str(self.storage_file.absolute())
         with self._locks_lock:
             if file_key not in self._file_locks:
-                self._file_locks[file_key] = threading.Lock()
+                self._file_locks[file_key] = threading.RLock()
             self._lock = self._file_locks[file_key]
         
         logger.info(f"FileCostBudgetRepository initialisé avec le fichier: {self.storage_file.absolute()}")
@@ -104,19 +148,29 @@ class FileCostBudgetRepository:
         """Charge tous les budgets depuis le fichier.
         
         Returns:
-            Dictionnaire {user_id: {month, amount, quota, updated_at}}
+            Dictionnaire {user_id: {month, amount, quota, updated_at}}, vide si le fichier
+            n'existe pas encore.
+
+        Raises:
+            CostBudgetUnreadableError: Le fichier existe mais ne se lit pas.
         """
-        with self._lock:  # Protection contre les race conditions
-            if not self.storage_file.exists():
-                return {}
-            
+        with self._lock:
             try:
-                with open(self.storage_file, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                return data.get("budgets", {})
-            except (json.JSONDecodeError, KeyError, IOError) as e:
-                logger.error(f"Erreur lors du chargement de {self.storage_file}: {e}")
+                data = json.loads(self.storage_file.read_text(encoding="utf-8"))
+            except FileNotFoundError:
                 return {}
+            except (ValueError, OSError) as e:
+                raise self._unreadable(str(e)) from e
+            budgets = data.get("budgets", {}) if isinstance(data, dict) else None
+            if not isinstance(budgets, dict):
+                raise self._unreadable("aucun dictionnaire « budgets »")
+            return budgets
+
+    def _unreadable(self, reason: str) -> CostBudgetUnreadableError:
+        """Journalise un fichier illisible et prépare l'erreur à lever."""
+        message = f"Budgets LLM illisibles dans {self.storage_file} ({reason})"
+        logger.error("%s : fichier laissé en place, à réparer ou à restaurer.", message)
+        return CostBudgetUnreadableError(message)
     
     def _save_all_budgets(self, budgets: Dict[str, Dict]) -> None:
         """Sauvegarde tous les budgets dans le fichier.
@@ -124,18 +178,32 @@ class FileCostBudgetRepository:
         Args:
             budgets: Dictionnaire {user_id: {month, amount, quota, updated_at}}
         """
-        with self._lock:  # Protection contre les race conditions
+        with self._lock:
             data = {
                 "budgets": budgets
             }
             
             try:
-                with open(self.storage_file, 'w', encoding='utf-8') as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False, default=str)
+                write_text_atomic(
+                    self.storage_file,
+                    json.dumps(data, indent=2, ensure_ascii=False, default=str),
+                )
                 logger.debug(f"Budgets sauvegardés dans {self.storage_file}")
             except IOError as e:
                 logger.error(f"Erreur lors de la sauvegarde dans {self.storage_file}: {e}")
                 raise
+
+    def get_stored_budget(self, user_id: str) -> Optional[Dict]:
+        """Récupère le budget rangé d'un utilisateur, quel que soit son mois.
+
+        Args:
+            user_id: ID de l'utilisateur.
+
+        Returns:
+            Dictionnaire avec les clés: month, amount, quota, updated_at.
+            Retourne None si l'utilisateur n'a jamais eu de budget.
+        """
+        return self._load_all_budgets().get(user_id)
     
     def get_budget(self, user_id: str, month: str) -> Optional[Dict]:
         """Récupère le budget pour un utilisateur et un mois.
@@ -148,8 +216,7 @@ class FileCostBudgetRepository:
             Dictionnaire avec les clés: month, amount, quota, updated_at.
             Retourne None si le budget n'existe pas.
         """
-        budgets = self._load_all_budgets()
-        user_budget = budgets.get(user_id)
+        user_budget = self.get_stored_budget(user_id)
         
         if user_budget is None:
             return None
@@ -158,7 +225,7 @@ class FileCostBudgetRepository:
         if user_budget.get("month") == month:
             return user_budget
         
-        # Si le mois ne correspond pas, retourner None (le service gérera le reset)
+        # Budget d'un autre mois : `get_stored_budget` le rend.
         return None
     
     def update_budget(self, user_id: str, month: str, amount: float, quota: float) -> None:
@@ -173,7 +240,7 @@ class FileCostBudgetRepository:
             quota: Quota mensuel.
         """
         with self._lock:  # Protection contre les race conditions (opération atomique)
-            budgets = self._load_all_budgets_unlocked()
+            budgets = self._load_all_budgets()
             
             budgets[user_id] = {
                 "month": month,
@@ -182,7 +249,7 @@ class FileCostBudgetRepository:
                 "updated_at": datetime.now().isoformat()
             }
             
-            self._save_all_budgets_unlocked(budgets)
+            self._save_all_budgets(budgets)
             logger.debug(f"Budget mis à jour pour {user_id} ({month}): {amount:.2f}€ / {quota:.2f}€")
 
     def add_cost(self, user_id: str, month: str, delta: float, quota: float) -> float:
@@ -201,82 +268,30 @@ class FileCostBudgetRepository:
             raise ValueError(f"delta doit être >= 0 (reçu: {delta})")
 
         with self._lock:
-            budgets = self._load_all_budgets_unlocked()
-            existing = budgets.get(user_id)
-
-            # Si pas de budget ou mois différent, on initialise/reset.
-            if not existing or existing.get("month") != month:
-                current_amount = 0.0
-                current_quota = float(existing.get("quota", quota)) if existing else float(quota)
-            else:
-                current_amount = float(existing.get("amount", 0.0))
-                current_quota = float(existing.get("quota", quota))
-
-            new_amount = current_amount + float(delta)
+            budgets = self._load_all_budgets()
+            current = budget_for_month(budgets.get(user_id), month, quota)
+            new_amount = current["amount"] + float(delta)
             budgets[user_id] = {
-                "month": month,
+                **current,
                 "amount": new_amount,
-                "quota": current_quota,
                 "updated_at": datetime.now().isoformat(),
             }
-            self._save_all_budgets_unlocked(budgets)
+            self._save_all_budgets(budgets)
             return new_amount
-    
-    def _load_all_budgets_unlocked(self) -> Dict[str, Dict]:
-        """Charge tous les budgets (version interne sans lock - appelée depuis méthode déjà verrouillée)."""
-        if not self.storage_file.exists():
-            return {}
-        
-        try:
-            with open(self.storage_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            return data.get("budgets", {})
-        except (json.JSONDecodeError, KeyError, IOError) as e:
-            logger.error(f"Erreur lors du chargement de {self.storage_file}: {e}")
-            return {}
-    
-    def _save_all_budgets_unlocked(self, budgets: Dict[str, Dict]) -> None:
-        """Sauvegarde tous les budgets (version interne sans lock - appelée depuis méthode déjà verrouillée)."""
-        data = {
-            "budgets": budgets
-        }
-        
-        try:
-            with open(self.storage_file, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False, default=str)
-            logger.debug(f"Budgets sauvegardés dans {self.storage_file}")
-        except IOError as e:
-            logger.error(f"Erreur lors de la sauvegarde dans {self.storage_file}: {e}")
-            raise
-    
-    def reset_month(self, user_id: str, new_month: str) -> None:
-        """Réinitialise le budget pour un nouveau mois.
-        
-        Opération atomique avec protection contre les race conditions.
-        
+
+    def set_quota(self, user_id: str, month: str, quota: float) -> None:
+        """Change le quota ; la dépense du mois est relue sous le verrou, donc jamais écrasée.
+
         Args:
             user_id: ID de l'utilisateur.
-            new_month: Nouveau mois au format "YYYY-MM".
+            month: Mois au format "YYYY-MM".
+            quota: Nouveau quota mensuel.
         """
-        with self._lock:  # Protection contre les race conditions (opération atomique)
-            budgets = self._load_all_budgets_unlocked()
-            user_budget = budgets.get(user_id)
-            
-            if user_budget is None:
-                budgets[user_id] = {
-                    "month": new_month,
-                    "amount": 0.0,
-                    "quota": float(Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD),
-                    "updated_at": datetime.now().isoformat()
-                }
-            else:
-                # Préserver le quota, reset amount à 0
-                budgets[user_id] = {
-                    "month": new_month,
-                    "amount": 0.0,
-                    "quota": user_budget.get("quota", 0.0),
-                    "updated_at": datetime.now().isoformat()
-                }
-            
-            self._save_all_budgets_unlocked(budgets)
-            logger.debug(f"Budget reseté pour {user_id} vers {new_month}")
+        with self._lock:
+            budgets = self._load_all_budgets()
+            budgets[user_id] = {
+                **budget_for_month(budgets.get(user_id), month, quota),
+                "quota": quota,
+                "updated_at": datetime.now().isoformat(),
+            }
+            self._save_all_budgets(budgets)

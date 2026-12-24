@@ -62,6 +62,21 @@ def resolve_logs_dir() -> Path:
     override = os.getenv("LOG_DIR", "").strip()
     return Path(override) if override else _REPO_ROOT / FilePaths.LOGS_DIR
 
+
+def current_environment() -> str:
+    """Retourne le nom de l'environnement, en minuscules ; ``development`` si ``ENVIRONMENT`` est absent ou vide.
+
+    Seule lecture à utiliser : une comparaison sensible à la casse rouvrait les routes de debug
+    avec ``ENVIRONMENT=Production``. Lue à chaque appel, pas à l'import : les tests en changent.
+    """
+    return os.getenv("ENVIRONMENT", "").strip().lower() or "development"
+
+
+def is_production_environment() -> bool:
+    """Indique si l'application tourne en production."""
+    return current_environment() == "production"
+
+
 class ModelNames:
     """Noms des modèles LLM utilisés dans l'application.
 

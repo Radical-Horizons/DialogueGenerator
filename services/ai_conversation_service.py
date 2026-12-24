@@ -75,13 +75,8 @@ _TITLE_MAX_LENGTH = 120
 # Estimation pour le contrôle budget avant appel (le coût réel est relevé après).
 _ESTIMATED_COMPLETION_TOKENS = 1000
 _CHARS_PER_TOKEN = 4
-# Chaînes que les clients LLM rendent à la place d'une réponse quand l'appel échoue.
-_LLM_ERROR_PREFIXES = (
-    "Erreur: ",
-    "Erreur API: ",
-    "Mistral API unavailable: ",
-    "OpenRouter API unavailable: ",
-)
+# Début de ce que les clients LLM rendent pour une réponse facturée mais inutilisable (tronquée, vide).
+_UNUSABLE_ANSWER_PREFIX = "Erreur: "
 _CURRENT_NODE_HEADER = (
     "Le nœud tel qu'il est aujourd'hui dans le dialogue (l'auteur a pu le retoucher) :"
 )
@@ -1086,7 +1081,7 @@ class AIConversationService:
         unusable = (
             not isinstance(answer, str)
             or not answer.strip()
-            or answer.startswith(_LLM_ERROR_PREFIXES)
+            or answer.startswith(_UNUSABLE_ANSWER_PREFIX)
             # Un client qui trace son usage n'a signalé aucun appel réussi : la chaîne
             # rendue est un message d'échec, pas une réponse (et elle a pu être facturée).
             or (_client_tracks_usage(llm_client) and not llm_calls)

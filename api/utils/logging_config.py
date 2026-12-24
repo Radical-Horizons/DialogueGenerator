@@ -4,8 +4,10 @@ import sys
 import logging
 import json
 from typing import Any, Dict
-from datetime import datetime, timezone
 from pathlib import Path
+
+from api.utils.timestamps import utc_now_iso
+from constants import current_environment, is_production_environment
 
 
 class JSONFormatter(logging.Formatter):
@@ -25,7 +27,7 @@ class JSONFormatter(logging.Formatter):
             Chaîne JSON formatée.
         """
         log_data: Dict[str, Any] = {
-            "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
+            "timestamp": utc_now_iso(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -114,11 +116,10 @@ def get_log_format() -> str:
         Format de log : "json" ou "text".
     """
     format_str = os.getenv("LOG_FORMAT", "").lower()
-    environment = os.getenv("ENVIRONMENT", "development").lower()
     
     # Par défaut : text en dev, json en prod
     if not format_str:
-        return "json" if environment == "production" else "text"
+        return "json" if is_production_environment() else "text"
     
     return format_str if format_str in ("json", "text") else "text"
 
@@ -201,7 +202,7 @@ def setup_logging() -> None:
     log_level = get_log_level()
     console_level = get_console_log_level()
     file_level = get_file_log_level()
-    environment = os.getenv("ENVIRONMENT", "development")
+    environment = current_environment()
     
     # Créer le formateur approprié
     if log_format == "json":
@@ -276,9 +277,8 @@ def setup_logging() -> None:
     logging.getLogger("watchfiles").setLevel(logging.WARNING)
     logging.getLogger("watchfiles.main").setLevel(logging.WARNING)
     logging.getLogger("watchfiles.main._log_changes").setLevel(logging.WARNING)
-    # Réduire la verbosité des logs du cache HTTP et GDD en développement
+    # Réduire la verbosité des logs du cache GDD en développement
     if log_format == "text":  # En développement (format texte)
-        logging.getLogger("api.middleware.http_cache").setLevel(logging.INFO)
         logging.getLogger("api.utils.gdd_cache").setLevel(logging.INFO)
         # Hot path contexte (estimate-tokens) : les logs DEBUG par champ/élément des
         # modules de construction/sérialisation sont très volumineux et dominent le

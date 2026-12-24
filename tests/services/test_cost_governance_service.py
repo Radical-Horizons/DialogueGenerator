@@ -1,9 +1,15 @@
 """Tests pour le service de cost governance."""
+import threading
+
 import pytest
 from datetime import datetime
 from unittest.mock import Mock, MagicMock
+from constants import Defaults
 from services.cost_governance_service import CostGovernanceService
-from services.repositories.cost_budget_repository import ICostBudgetRepository
+from services.repositories.cost_budget_repository import (
+    FileCostBudgetRepository,
+    ICostBudgetRepository,
+)
 
 
 @pytest.fixture
@@ -22,7 +28,7 @@ def test_check_budget_allowed_under_90_percent(cost_governance_service, mock_bud
     """Teste check_budget quand budget < 90% (pas de warning)."""
     # Setup: budget actuel = 50€ sur 100€ (50%)
     current_month = datetime.now().strftime("%Y-%m")
-    mock_budget_repository.get_budget.return_value = {
+    mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 50.0,
         "quota": 100.0,
@@ -40,7 +46,7 @@ def test_check_budget_soft_warning_at_90_percent(cost_governance_service, mock_b
     """Teste check_budget avec soft warning à 90%."""
     # Setup: budget actuel = 80€ sur 100€, coût estimé = 10€ → 90€ total (90%)
     current_month = datetime.now().strftime("%Y-%m")
-    mock_budget_repository.get_budget.return_value = {
+    mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 80.0,
         "quota": 100.0,
@@ -60,7 +66,7 @@ def test_check_budget_hard_block_at_100_percent(cost_governance_service, mock_bu
     """Teste check_budget avec hard block à 100%."""
     # Setup: budget actuel = 90€ sur 100€, coût estimé = 10€ → 100€ total (100%)
     current_month = datetime.now().strftime("%Y-%m")
-    mock_budget_repository.get_budget.return_value = {
+    mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 90.0,
         "quota": 100.0,
@@ -78,7 +84,7 @@ def test_check_budget_hard_block_over_100_percent(cost_governance_service, mock_
     """Teste check_budget avec hard block > 100%."""
     # Setup: budget actuel = 95€ sur 100€, coût estimé = 10€ → 105€ total (105%)
     current_month = datetime.now().strftime("%Y-%m")
-    mock_budget_repository.get_budget.return_value = {
+    mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 95.0,
         "quota": 100.0,
@@ -91,37 +97,81 @@ def test_check_budget_hard_block_over_100_percent(cost_governance_service, mock_
     assert result["percentage"] == pytest.approx(105.0, rel=1e-2)  # (95+10)/100 = 105%
 
 
-def test_check_budget_reset_monthly(cost_governance_service, mock_budget_repository):
-    """Teste reset mensuel automatique."""
-    from datetime import datetime
-    current_month = datetime.now().strftime("%Y-%m")
-    previous_month = "2025-12"  # Mois précédent
-    
-    # Setup: budget du mois précédent
-    mock_budget_repository.get_budget.return_value = {
-        "month": previous_month,
-        "amount": 90.0,
-        "quota": 100.0,
-        "updated_at": datetime.now().isoformat()
-    }
-    
-    # Mock reset_month pour vérifier qu'il est appelé
-    mock_budget_repository.reset_month = Mock()
-    
-    result = cost_governance_service.check_budget(user_id="user_1", estimated_cost=10.0)
-    
-    # Vérifier que reset_month a été appelé avec le nouveau mois
-    mock_budget_repository.reset_month.assert_called_once_with("user_1", current_month)
-    
-    # Après reset, amount = 0.0, donc (0+10)/100 = 10%
+@pytest.fixture
+def file_repository(tmp_path):
+    """Vrai repository fichier : un mock rendait le budget d'un mois passé, pas lui."""
+    return FileCostBudgetRepository(storage_file=str(tmp_path / "cost_budgets.json"))
+
+
+@pytest.mark.parametrize(
+    ("quota", "percentage"),
+    [(100.0, 10.0), (0.0, 0.0)],
+    ids=["quota-releve", "sans-plafond"],
+)
+def test_new_month_keeps_the_chosen_quota(file_repository, quota, percentage):
+    """Au premier contrôle du mois, la dépense repart de zéro et le quota choisi reste.
+
+    Avant, le quota retombait à 10 USD chaque mois, « sans plafond » (0) compris.
+    """
+    file_repository.update_budget("user_1", "2025-12", 90.0, quota)
+    service = CostGovernanceService(repository=file_repository)
+
+    result = service.check_budget(user_id="user_1", estimated_cost=10.0)
+    status = service.get_budget_status("user_1")
+
     assert result["allowed"] is True
-    assert result["percentage"] == pytest.approx(10.0, rel=1e-2)
+    assert result["percentage"] == pytest.approx(percentage)
+    assert (status["quota"], status["amount"]) == (quota, 0.0)
+
+    service.update_budget("user_1", 2.0)
+
+    status = service.get_budget_status("user_1")
+    assert (status["quota"], status["amount"]) == (quota, 2.0)
+
+
+def test_update_quota_in_a_new_month_forgets_last_month_spending(file_repository):
+    """Changer son quota en début de mois ne ramène pas la dépense du mois passé."""
+    file_repository.update_budget("user_1", "2025-12", 90.0, 100.0)
+    service = CostGovernanceService(repository=file_repository)
+
+    service.update_quota("user_1", 50.0)
+
+    status = service.get_budget_status("user_1")
+    assert (status["quota"], status["amount"]) == (50.0, 0.0)
+
+
+def test_update_quota_keeps_costs_recorded_meanwhile(file_repository):
+    """Une dépense inscrite depuis un autre fil pendant un changement de quota n'est pas effacée."""
+    service = CostGovernanceService(repository=file_repository)
+    service.update_quota("user_1", 10.0)
+    spender = threading.Thread(
+        target=lambda: [service.update_budget("user_1", 1.0) for _ in range(20)]
+    )
+
+    spender.start()
+    quota = 10.0
+    while spender.is_alive():
+        quota += 1.0
+        service.update_quota("user_1", quota)
+    spender.join()
+
+    status = service.get_budget_status("user_1")
+    assert (status["quota"], status["amount"]) == (quota, 20.0)
+
+
+def test_account_without_budget_gets_the_default_quota(file_repository):
+    """Un compte jamais vu suit le quota produit par défaut."""
+    service = CostGovernanceService(repository=file_repository)
+
+    assert service.check_budget(user_id="nouveau", estimated_cost=9.0)["allowed"] is True
+    assert service.check_budget(user_id="nouveau", estimated_cost=10.0)["allowed"] is False
+    assert service.get_budget_status("nouveau")["quota"] == Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
 
 
 def test_get_budget_status(cost_governance_service, mock_budget_repository):
     """Teste get_budget_status."""
     current_month = datetime.now().strftime("%Y-%m")
-    mock_budget_repository.get_budget.return_value = {
+    mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 75.0,
         "quota": 100.0,
@@ -141,7 +191,7 @@ def test_update_budget(cost_governance_service, mock_budget_repository):
     current_month = datetime.now().strftime("%Y-%m")
     
     # Setup: budget existant avec 50€ dépensés sur 100€
-    mock_budget_repository.get_budget.return_value = {
+    mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 50.0,
         "quota": 100.0,
@@ -165,7 +215,7 @@ def test_update_budget(cost_governance_service, mock_budget_repository):
 def test_check_budget_quota_zero_means_unlimited(cost_governance_service, mock_budget_repository):
     """Quota 0 (ou absent) = pas de plafond : générations autorisées."""
     current_month = datetime.now().strftime("%Y-%m")
-    mock_budget_repository.get_budget.return_value = {
+    mock_budget_repository.get_stored_budget.return_value = {
         "month": current_month,
         "amount": 0.0,
         "quota": 0.0,

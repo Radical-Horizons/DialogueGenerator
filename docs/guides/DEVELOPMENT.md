@@ -9,8 +9,7 @@ Ce guide explique comment diagnostiquer et résoudre les problèmes de rafraîch
 1. **Cache Vite obsolète** : Le cache de pré-transformation dans `node_modules/.vite` peut être obsolète
 2. **HMR (Hot Module Replacement) défaillant** : Le WebSocket pour le rafraîchissement automatique ne fonctionne pas
 3. **Watch de fichiers Windows** : Problèmes connus avec le watch de fichiers sur Windows
-4. **Cache HTTP du backend** : Le backend peut envoyer des headers de cache agressifs
-5. **Cache du navigateur** : Le navigateur peut mettre en cache les assets
+4. **Cache du navigateur** : Le navigateur peut mettre en cache les assets
 
 ## Solutions rapides
 
@@ -165,15 +164,7 @@ Ces headers sont automatiquement ajoutés par le middleware `DevNoCacheMiddlewar
 
 ### Cache HTTP du backend
 
-Le cache HTTP du backend est **automatiquement désactivé en développement** (voir `api/middleware/http_cache.py`).
-
-Pour vérifier :
-
-```bash
-# Vérifier que ENVIRONMENT n'est pas "production"
-echo $env:ENVIRONMENT  # Windows PowerShell
-# Devrait afficher "development" ou rien
-```
+Le backend ne garde aucune réponse en cache. En production, `api/middleware/http_cache.py` pose `private, no-store` sur les réponses de l'API ; seules les images des fiches GDD, servies sous une URL versionnée, restent en cache dans le navigateur.
 
 ## Erreurs courantes
 

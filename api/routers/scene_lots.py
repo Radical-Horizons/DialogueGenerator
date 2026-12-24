@@ -47,7 +47,11 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, NotFoundException, ValidationException
+from api.exceptions import (
+    APIException,
+    NotFoundException,
+    ValidationException,
+)
 from api.middleware.billable_user_context import (
     get_billable_user_id,
     push_billable_user_id,
@@ -55,7 +59,6 @@ from api.middleware.billable_user_context import (
 )
 from api.routers.auth import get_current_user
 from api.routers.graph_cost import (
-    _USD_TO_EUR_RATE,
     _resolve_model_and_provider,
     estimate_tokens_per_node,
 )
@@ -83,9 +86,11 @@ from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
+from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
@@ -395,7 +400,7 @@ def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResp
         completion_tokens=int(job.get("completion_tokens") or 0),
         estimated_cost_eur=_as_float(job.get("estimated_cost_eur")),
         spent_cost_eur=round(
-            sum(result.cost_usd for result in results.values()) * _USD_TO_EUR_RATE, 6
+            sum(result.cost_usd for result in results.values()) * USD_TO_EUR_RATE, 6
         ),
     )
 
@@ -508,8 +513,8 @@ async def _run_scene_lot(
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - un emplacement en échec n'arrête pas le lot
-                message = str(exc.detail) if isinstance(exc, APIException) else str(exc)
-                logger.warning("Lot %s : emplacement %s en échec : %s", job_id, slot.key, message)
+                message = describe_generation_error(exc)[0]
+                logger.warning("Lot %s : emplacement %s en échec : %s", job_id, slot.key, exc, exc_info=True)
                 result.update(
                     status="error",
                     error=message or type(exc).__name__,
@@ -526,7 +531,7 @@ async def _run_scene_lot(
         raise
     except Exception as exc:  # noqa: BLE001
         logger.exception("Lot de scène %s échoué", job_id)
-        job_manager.complete(job_id, status="error", error=str(exc))
+        job_manager.complete(job_id, status="error", error=describe_generation_error(exc)[0])
     finally:
         reset_billable_user_id(token)
 
@@ -609,7 +614,7 @@ async def preview_scene_lot(
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
         estimated_cost_usd=cost_usd,
-        estimated_cost_eur=round(cost_usd * _USD_TO_EUR_RATE, 6),
+        estimated_cost_eur=round(cost_usd * USD_TO_EUR_RATE, 6),
         model_id=model_id,
     )
 
@@ -790,7 +795,7 @@ async def start_scene_lot(
             model_id=model_id,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
-            estimated_cost_eur=round(estimated_cost * _USD_TO_EUR_RATE, 6),
+            estimated_cost_eur=round(estimated_cost * USD_TO_EUR_RATE, 6),
         )
 
     task = asyncio.create_task(

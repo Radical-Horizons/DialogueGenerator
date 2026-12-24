@@ -4,9 +4,12 @@ import json
 import logging
 import threading
 from pathlib import Path
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, Optional
 from logging.handlers import BaseRotatingHandler
+
+from api.utils.log_cleanup import cleanup_old_logs
+from api.utils.timestamps import utc_now_iso
 
 # Fenêtre suffisante pour retrouver le « ] » final malgré du whitespace de fin.
 _TAIL_PROBE_BYTES = 64
@@ -95,15 +98,21 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         Rotation si :
         - Changement de jour
         - Fichier actuel trop volumineux (> max_file_size_bytes)
+
+        Chaque rotation nettoie le dossier : le worker vit des semaines, le nettoyage du
+        démarrage ne suffit pas. L'ouverture initiale n'en est pas une.
         """
         today = date.today()
         
         # Rotation si changement de jour
         if self.current_date != today:
+            is_rotation = self.current_date is not None
             self._close_current_file()
             self.current_date = today
             self.current_file_path = self._get_file_path(today)
             self._open_file()
+            if is_rotation:
+                self.cleanup_old_files()
             return
         
         # Rotation si fichier trop volumineux
@@ -116,6 +125,7 @@ class DateRotatingFileHandler(BaseRotatingHandler):
                 self._close_current_file()
                 self.current_file_path = new_path
                 self._open_file()
+                self.cleanup_old_files()
     
     def _open_file(self) -> None:
         """Ouvre le fichier de log actuel.
@@ -218,7 +228,7 @@ class DateRotatingFileHandler(BaseRotatingHandler):
             Dictionnaire représentant le log.
         """
         log_data: Dict[str, Any] = {
-            "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
+            "timestamp": utc_now_iso(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
@@ -327,36 +337,9 @@ class DateRotatingFileHandler(BaseRotatingHandler):
         self._rotate_if_needed()
     
     def cleanup_old_files(self) -> int:
-        """Supprime les fichiers de logs plus anciens que retention_days.
+        """Supprime les fichiers trop anciens ou en trop (voir ``cleanup_old_logs``).
         
         Returns:
             Nombre de fichiers supprimés.
         """
-        if not self.log_dir.exists():
-            return 0
-        
-        deleted_count = 0
-        cutoff_date = date.today() - timedelta(days=self.retention_days)
-        
-        try:
-            for file_path in self.log_dir.glob("logs_*.json"):
-                # Extraire la date du nom de fichier
-                try:
-                    # Format: logs_YYYY-MM-DD.json ou logs_YYYY-MM-DD_HHMMSS.json
-                    filename = file_path.stem  # logs_2024-12-15 ou logs_2024-12-15_123045
-                    date_part = filename.split('_')[1]  # 2024-12-15 ou 2024-12-15_123045
-                    if '_' in date_part:
-                        date_part = date_part.split('_')[0]  # 2024-12-15
-                    file_date = datetime.strptime(date_part, "%Y-%m-%d").date()
-                    
-                    if file_date < cutoff_date:
-                        file_path.unlink()
-                        deleted_count += 1
-                except (ValueError, IndexError):
-                    # Nom de fichier invalide, ignorer
-                    continue
-        except Exception as e:
-            logging.getLogger(__name__).error(f"Erreur lors du nettoyage des logs: {e}")
-        
-        return deleted_count
-
+        return cleanup_old_logs(retention_days=self.retention_days, log_dir=str(self.log_dir))

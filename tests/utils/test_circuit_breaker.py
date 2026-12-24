@@ -10,6 +10,7 @@ from api.utils.circuit_breaker import (
     CircuitBreakerOpenError,
     get_llm_circuit_breaker
 )
+from core.llm.errors import LLMProviderError
 
 
 def test_circuit_breaker_initial_state():
@@ -41,11 +42,11 @@ async def test_circuit_breaker_opens_after_threshold():
     cb = CircuitBreaker(failure_threshold=3, timeout=1.0)
     
     async def failing_func():
-        raise ValueError("Error")
+        raise LLMProviderError(503)
     
     # Échouer 3 fois (threshold)
     for _ in range(3):
-        with pytest.raises(ValueError):
+        with pytest.raises(LLMProviderError):
             await cb.call_async(failing_func)
     
     # Le circuit devrait être ouvert maintenant
@@ -54,16 +55,32 @@ async def test_circuit_breaker_opens_after_threshold():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("error", [LLMProviderError(400), ValueError("bug")], ids=["refus", "bug"])
+async def test_circuit_breaker_ignores_errors_unrelated_to_the_service(error):
+    """Une demande refusée ou un bug ne disent rien de la santé du service."""
+    cb = CircuitBreaker(failure_threshold=2, timeout=10.0)
+
+    async def failing_func():
+        raise error
+
+    for _ in range(4):
+        with pytest.raises(type(error)):
+            await cb.call_async(failing_func)
+
+    assert cb.state == CircuitState.CLOSED
+
+
+@pytest.mark.asyncio
 async def test_circuit_breaker_blocks_when_open():
     """Test que le circuit breaker bloque les appels quand ouvert."""
     cb = CircuitBreaker(failure_threshold=2, timeout=10.0)
     
     async def failing_func():
-        raise ValueError("Error")
+        raise LLMProviderError(503)
     
     # Ouvrir le circuit
     for _ in range(2):
-        with pytest.raises(ValueError):
+        with pytest.raises(LLMProviderError):
             await cb.call_async(failing_func)
     
     assert cb.state == CircuitState.OPEN
@@ -79,11 +96,11 @@ async def test_circuit_breaker_transitions_to_half_open():
     cb = CircuitBreaker(failure_threshold=2, timeout=0.1)
     
     async def failing_func():
-        raise ValueError("Error")
+        raise LLMProviderError(503)
     
     # Ouvrir le circuit
     for _ in range(2):
-        with pytest.raises(ValueError):
+        with pytest.raises(LLMProviderError):
             await cb.call_async(failing_func)
     
     assert cb.state == CircuitState.OPEN
@@ -96,7 +113,7 @@ async def test_circuit_breaker_transitions_to_half_open():
     # On simule un appel qui échouerait mais le circuit passe d'abord en half-open
     try:
         await cb.call_async(failing_func)
-    except (CircuitBreakerOpenError, ValueError):
+    except (CircuitBreakerOpenError, LLMProviderError):
         pass  # On s'attend à une exception
     
     # Le circuit devrait être en half-open ou ouvert selon l'implémentation
@@ -109,14 +126,14 @@ async def test_circuit_breaker_closes_after_success_in_half_open():
     cb = CircuitBreaker(failure_threshold=2, timeout=0.1)
     
     async def failing_func():
-        raise ValueError("Error")
+        raise LLMProviderError(503)
     
     async def success_func():
         return "success"
     
     # Ouvrir le circuit
     for _ in range(2):
-        with pytest.raises(ValueError):
+        with pytest.raises(LLMProviderError):
             await cb.call_async(failing_func)
     
     assert cb.state == CircuitState.OPEN
@@ -133,6 +150,19 @@ async def test_circuit_breaker_closes_after_success_in_half_open():
     
     # Le circuit devrait être fermé maintenant
     assert cb.state == CircuitState.CLOSED
+
+
+@pytest.mark.asyncio
+async def test_late_success_leaves_an_open_circuit_open():
+    """Un appel parti avant l'ouverture et qui réussit ensuite ne relance pas le trafic."""
+    cb = CircuitBreaker(failure_threshold=1, timeout=60.0)
+    cb.record_failure(LLMProviderError(503))
+
+    cb.record_success()
+
+    assert cb.state == CircuitState.OPEN
+    with pytest.raises(CircuitBreakerOpenError):
+        await cb.call_async(asyncio.sleep, 0)
 
 
 def test_circuit_breaker_reset():
@@ -163,11 +193,7 @@ def test_circuit_breaker_get_state():
 def test_get_llm_circuit_breaker_enabled():
     """Test que get_llm_circuit_breaker retourne un circuit breaker si activé."""
     with patch.dict(os.environ, {"LLM_CIRCUIT_BREAKER_ENABLED": "true"}, clear=True):
-        # Réinitialiser le singleton pour le test
-        import api.utils.circuit_breaker
-        api.utils.circuit_breaker._llm_circuit_breaker = None
-        
-        cb = get_llm_circuit_breaker()
+        cb = get_llm_circuit_breaker("modele-de-test")
         
         assert cb is not None
         assert isinstance(cb, CircuitBreaker)
@@ -176,11 +202,7 @@ def test_get_llm_circuit_breaker_enabled():
 def test_get_llm_circuit_breaker_disabled():
     """Test que get_llm_circuit_breaker retourne None si désactivé."""
     with patch.dict(os.environ, {"LLM_CIRCUIT_BREAKER_ENABLED": "false"}, clear=True):
-        # Réinitialiser le singleton pour le test
-        import api.utils.circuit_breaker
-        api.utils.circuit_breaker._llm_circuit_breaker = None
-        
-        cb = get_llm_circuit_breaker()
+        cb = get_llm_circuit_breaker("modele-de-test")
         
         assert cb is None
 

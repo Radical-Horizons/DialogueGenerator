@@ -770,7 +770,7 @@ def _real_start_orchestrator(
 
     context_builder = MagicMock()
     context_builder.get_characters_names.return_value = ["PNJ Test"]
-    context_builder.build_context_json_with_previous_dialogue.return_value = {"test": "context"}
+    context_builder.build_context_json.return_value = {"test": "context"}
     context_builder.serialize_context_to_text.return_value = "Contexte"
     dialogue_service = MagicMock()
     dialogue_service.context_builder = context_builder

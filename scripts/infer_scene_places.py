@@ -79,9 +79,9 @@ def build_guesser(model: str) -> tuple[PlaceGuesser, Any]:
             prompt, k=1, response_model=ScenePlaceGuess, user_system_prompt_override=PLACE_SYSTEM_PROMPT
         )
         answer = variants[0]
-        if isinstance(answer, ScenePlaceGuess):
-            return answer
-        return ScenePlaceGuess.model_validate(answer if isinstance(answer, dict) else json.loads(str(answer)))
+        if not isinstance(answer, ScenePlaceGuess):
+            raise RuntimeError(f"Réponse du modèle inutilisable : {answer}")
+        return answer
 
     return guess, client
 

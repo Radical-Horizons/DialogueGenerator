@@ -1,5 +1,6 @@
 """Router pour l'authentification."""
 import logging
+from collections.abc import Mapping
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -14,7 +15,7 @@ from api.schemas.auth import (
 )
 from api.services.auth_service import AuthService
 from api.exceptions import AuthenticationException, AuthorizationException, ValidationException
-from api.dependencies import get_auth_service, get_request_id
+from api.dependencies import get_auth_service, get_request_id, require_non_guest
 from api.config.security_config import get_security_config
 from api.middleware.rate_limiter import get_limiter, get_rate_limit_string
 from api.utils.password_policy import PasswordPolicyError
@@ -91,6 +92,30 @@ def _delete_refresh_cookie(response: Response) -> None:
     )
 
 
+def _open_account_session(
+    response: Response,
+    auth_service: AuthService,
+    user: Mapping[str, object],
+) -> TokenResponse:
+    """Émet les deux jetons d'un compte : le refresh en cookie, l'access dans le corps.
+
+    Args:
+        response: La réponse HTTP, qui reçoit le cookie.
+        auth_service: Service d'authentification.
+        user: Compte à sa version de jeton courante.
+
+    Returns:
+        Corps de réponse portant l'access token.
+    """
+    claims = auth_service.account_claims(user)
+    _set_refresh_cookie(response, auth_service.create_refresh_token(data=claims))
+    return TokenResponse(
+        access_token=auth_service.create_access_token(data=claims),
+        token_type="bearer",
+        expires_in=auth_service.access_token_expire.total_seconds(),
+    )
+
+
 async def get_current_user(
     request: Request,
     auth_service: Annotated[
@@ -133,10 +158,9 @@ async def get_current_user(
                 username = payload.get("sub")
                 if payload.get("role") == "guest" and username == "guest":
                     return auth_service.guest_principal_from_payload(payload)
-                if isinstance(username, str) and username:
-                    user = auth_service.get_user_by_username(username)
-                    if user is not None:
-                        return user
+                user = auth_service.get_user_from_payload(payload)
+                if user is not None:
+                    return user
         logger.debug(
             "DISABLE_AUTH=true: JWT absent ou non résolu, utilisateur mock (développement uniquement)"
         )
@@ -176,7 +200,7 @@ async def get_current_user(
     if payload.get("role") == "guest" and username == "guest":
         return auth_service.guest_principal_from_payload(payload)
 
-    user = auth_service.get_user_by_username(username)
+    user = auth_service.get_user_from_payload(payload)
     if user is None:
         raise AuthenticationException(
             message="Token invalide ou expiré",
@@ -216,7 +240,7 @@ async def get_current_user_or_none(
 
 @router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def login(
+def login(
     login_data: LoginRequest,
     request: Request,
     response: Response,
@@ -248,20 +272,9 @@ async def login(
             request_id=request_id
         )
     
-    # Créer les tokens
-    access_token = auth_service.create_access_token(data={"sub": user["username"]})
-    refresh_token = auth_service.create_refresh_token(data={"sub": user["username"]})
-    
-    # Définir le cookie refresh_token (httpOnly, sécurisé)
-    _set_refresh_cookie(response, refresh_token)
-    
     logger.info(f"Utilisateur '{user['username']}' connecté (request_id: {request_id})")
     
-    return TokenResponse(
-        access_token=access_token,
-        token_type="bearer",
-        expires_in=auth_service.access_token_expire.total_seconds()
-    )
+    return _open_account_session(response, auth_service, user)
 
 
 @router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_200_OK)
@@ -357,7 +370,7 @@ async def refresh_token(
             request_id=request_id
         )
     
-    user = auth_service.get_user_by_username(username)
+    user = auth_service.get_user_from_payload(payload)
     if user is None:
         raise AuthenticationException(
             message="Refresh token invalide ou expiré",
@@ -365,7 +378,7 @@ async def refresh_token(
         )
 
     # Créer un nouveau access token
-    access_token = auth_service.create_access_token(data={"sub": user["username"]})
+    access_token = auth_service.create_access_token(data=auth_service.account_claims(user))
     
     return TokenResponse(
         access_token=access_token,
@@ -395,21 +408,29 @@ async def get_current_user_info(
     )
 
 
-@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/me/password", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def change_own_password(
+def change_own_password(
     payload: ChangePasswordRequest,
     request: Request,
+    response: Response,
     current_user: Annotated[dict, Depends(get_current_user)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
-) -> None:
+) -> TokenResponse:
     """Change le mot de passe du compte authentifié (admin / writer).
+
+    Les jetons du compte sont tous révoqués ; la session appelante en reçoit de nouveaux
+    et reste donc connectée.
 
     Args:
         payload: Mot de passe actuel et nouveau.
         request: Requête HTTP (request_id).
+        response: Réponse HTTP, qui reçoit le nouveau cookie refresh.
         current_user: Principal JWT résolu.
         auth_service: Service d'authentification injecté.
+
+    Returns:
+        Nouvel access token ; le refresh est dans le cookie.
     """
     request_id = getattr(request.state, "request_id", "unknown")
     if current_user.get("role") == "guest":
@@ -424,7 +445,7 @@ async def change_own_password(
             request_id=request_id,
         )
     try:
-        auth_service.change_password(
+        updated_user = auth_service.change_password(
             user_id,
             current_password=payload.current_password,
             new_password=payload.new_password,
@@ -445,6 +466,33 @@ async def change_own_password(
             message=str(exc),
             request_id=request_id,
         ) from exc
+    return _open_account_session(response, auth_service, updated_user)
+
+
+@router.post("/logout-everywhere", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_everywhere(
+    request: Request,
+    response: Response,
+    current_user: Annotated[dict, Depends(get_current_user)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> None:
+    """Déconnecte le compte de tous ses appareils, y compris celui qui le demande.
+
+    Args:
+        request: Requête HTTP (request_id).
+        response: Réponse HTTP, dont le cookie refresh est effacé.
+        current_user: Principal JWT résolu.
+        auth_service: Service d'authentification injecté.
+    """
+    require_non_guest(current_user)
+    try:
+        auth_service.logout_everywhere(str(current_user["id"]), actor=current_user)
+    except LookupError as exc:
+        raise AuthenticationException(
+            message=str(exc),
+            request_id=getattr(request.state, "request_id", "unknown"),
+        ) from exc
+    _delete_refresh_cookie(response)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -459,7 +507,7 @@ async def logout(
         Depends(HTTPBearer(auto_error=False)),
     ] = None,
 ) -> None:
-    """Endpoint de déconnexion.
+    """Endpoint de déconnexion de cet appareil ; les autres sessions du compte restent ouvertes.
     
     Efface toujours le cookie ``refresh_token`` même si l'access token est expiré
     (``EventSource`` / onglet fermé : l'utilisateur doit pouvoir terminer la session).
