@@ -7,7 +7,7 @@ from typing import Callable, Iterator
 
 import pytest
 
-from core.llm.usage_recording import record_off_loop
+from core.llm.usage_recording import cancelled_after_recording, record_off_loop
 from services.llm_call_provenance import capture_llm_calls, report_llm_call
 
 
@@ -78,9 +78,10 @@ async def test_cancelled_task_ends_after_its_write(write: _SlowWrite) -> None:
         assert not task.done()
     write.release.set()
 
-    with pytest.raises(asyncio.CancelledError, match="arrêt demandé"):
+    with pytest.raises(asyncio.CancelledError, match="arrêt demandé") as cancelled:
         await task
     assert write.done
+    assert cancelled_after_recording(cancelled.value)
 
 
 async def test_deadline_reached_during_the_write_stays_a_timeout(write: _SlowWrite) -> None:

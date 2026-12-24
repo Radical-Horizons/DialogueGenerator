@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from api.exceptions import APIException
 from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
-from core.llm.usage_recording import CancelledWhileRecording
+from core.llm.usage_recording import cancelled_after_recording
 from services.context_truncator import ContextTruncator
 from services.llm_call_provenance import capture_llm_cost
 from services.token_estimation_service import count_prompt_tokens_for_model
@@ -522,9 +522,9 @@ def stream_generation_to(sink: GenerationStreamSink) -> Iterator[GenerationStrea
     try:
         with capture_llm_cost() as sink.billed_costs:
             yield sink
-    except CancelledWhileRecording:
+    except asyncio.CancelledError as exc:
         # Appel en échec ou client sans diffusion : aucun morceau n'a dit au puits qu'il est compté.
-        sink.completed = True
+        sink.completed = sink.completed or cancelled_after_recording(exc)
         raise
     finally:
         _current_sink.reset(token)
