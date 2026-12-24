@@ -1,5 +1,6 @@
 """Tests unitaires pour PresetService."""
 import json
+import os
 import pytest
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
@@ -415,6 +416,25 @@ class TestPresetServiceErrorHandling:
         with patch("builtins.open", side_effect=OSError("No space left on device")):
             with pytest.raises(OSError, match="No space left on device"):
                 preset_service.create_preset(sample_preset_data)[0]
+
+    def test_failed_write_keeps_the_previous_preset(
+        self,
+        preset_service: PresetService,
+        sample_preset_data: dict,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Une mise à jour qui échoue à l'écriture laisse le preset d'avant, entier."""
+        preset, _ = preset_service.create_preset(sample_preset_data)
+
+        def _disk_full(_source: Path, _target: Path) -> None:
+            raise OSError("disque plein")
+
+        monkeypatch.setattr(os, "replace", _disk_full)
+
+        with pytest.raises(OSError, match="disque plein"):
+            preset_service.update_preset(preset.id, {"name": "Perdu"})
+
+        assert preset_service.load_preset(preset.id).name == "Test Preset"
 
 
 class TestPresetReferenceResolution:
