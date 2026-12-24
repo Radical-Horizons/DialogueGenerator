@@ -4,17 +4,21 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from api.dependencies import get_config_service
 from api.main import app
-from api.utils.unity_schema_validator import validate_unity_json
 from services.graph_conversion_service import GraphConversionService
-from services.unity_dialogue_export_service import write_unity_dialogue_to_file
-from services.unity_export_validation_service import validate_unity_export_document
+from services.unity_export_validation_service import (
+    unity_export_schema_validator,
+    validate_unity_export_document,
+)
+from services.unity_graph_export_serialization import graph_to_unity_json_content
 
 client = TestClient(app)
 
@@ -464,23 +468,20 @@ class TestUnityExportPerformance:
     """
 
     def test_save_and_write_under_200ms_small_graph(self, unity_tmp_path: Path) -> None:
-        mock_config = MagicMock()
-        mock_config.get_unity_dialogues_path.return_value = str(unity_tmp_path)
-
-        unity_str = GraphConversionService.graph_to_unity_json(
-            _VALID_GRAPH["nodes"], _VALID_GRAPH["edges"]
-        )
-        doc = json.loads(unity_str)
-        validate_unity_json(doc)
+        persistence = app.state.container.get_document_persistence_service()
+        author = {"id": "admin", "username": "admin", "role": "admin", "is_active": True}
+        nodes, edges = _VALID_GRAPH["nodes"], _VALID_GRAPH["edges"]
+        unity_export_schema_validator(graph_to_unity_json_content(nodes, edges)[0])
 
         start = time.perf_counter()
-        path, _ = write_unity_dialogue_to_file(
-            config_service=mock_config,
-            json_content=unity_str,
-            filename="Export_Test.json",
+        document, _ = graph_to_unity_json_content(nodes, edges)
+        is_valid, _ = unity_export_schema_validator(document)
+        persistence.write_document(
+            unity_tmp_path, "Export_Test", document, 1, author, create_only=True
         )
         core_ms = (time.perf_counter() - start) * 1000
-        assert path.exists()
+        assert is_valid
+        assert (unity_tmp_path / "Export_Test.json").exists()
         assert core_ms < 200, f"export core took {core_ms:.1f} ms (NFR-P3)"
 
         api_graph = {
@@ -509,42 +510,63 @@ class TestUnityExportPerformance:
 
 @pytest.mark.api
 class TestValidatorAlignmentExportValidateSchema:
-    """AC #1 Task 4 — validate-schema et write_unity_dialogue_to_file même verdict."""
+    """AC #1 Task 4 — validate-schema et save-and-write rendent le même verdict."""
 
-    def test_validate_schema_and_write_use_same_verdict_valid(self, unity_tmp_path: Path):
-        unity_str = GraphConversionService.graph_to_unity_json(
-            _VALID_GRAPH["nodes"], _VALID_GRAPH["edges"]
+    @pytest.mark.parametrize(
+        ("graph", "accepted"), [(_VALID_GRAPH, True), (_INVALID_GRAPH, False)]
+    )
+    def test_validate_schema_and_write_use_same_verdict(
+        self, unity_tmp_path: Path, graph: dict[str, Any], accepted: bool
+    ) -> None:
+        verdict = client.post(
+            "/api/v1/unity-dialogues/graph/validate-schema",
+            json={"nodes": graph["nodes"], "edges": graph["edges"]},
         )
-        doc = json.loads(unity_str)
-        is_valid_schema, _ = validate_unity_json(doc)
-        assert is_valid_schema is True
+        written = client.post(
+            "/api/v1/unity-dialogues/graph/save-and-write",
+            json={**graph, "document_id": "aligned"},
+        )
 
+        assert verdict.json()["is_valid"] is accepted
+        assert written.status_code == (200 if accepted else 422)
+        assert (unity_tmp_path / "aligned.json").exists() is accepted
+
+
+@pytest.mark.api
+class TestSaveAndWriteFilenameConfinement:
+    """Le nom écrit reste un fichier du dossier Unity, d'où qu'il vienne."""
+
+    @pytest.mark.parametrize(
+        "document_id",
+        ["../../outside", "..\\outside", "C:\\outside", "/outside", "sub/outside", "CON", "name."],
+    )
+    def test_rejects_an_unsafe_document_id(self, tmp_path: Path, document_id: str) -> None:
+        unity_dir = tmp_path / "Assets" / "Dialogue"
+        response = self._save(unity_dir, {**_VALID_GRAPH, "document_id": document_id})
+
+        assert response.status_code == 422
+        assert response.json()["error"]["details"]["field"] == "document_id"
+        assert not list(tmp_path.rglob("*outside*"))
+        assert not list(unity_dir.iterdir())
+
+    def test_a_title_with_a_path_is_written_inside_the_directory(self, tmp_path: Path) -> None:
+        unity_dir = tmp_path / "Assets" / "Dialogue"
+        metadata = {**_VALID_GRAPH["metadata"], "title": "../../outside"}
+        response = self._save(unity_dir, {**_VALID_GRAPH, "metadata": metadata})
+
+        assert response.status_code == 200
+        written = list(tmp_path.rglob("*outside*.json"))
+        assert [path.parent for path in written] == [unity_dir]
+        assert response.json()["filename"] == written[0].name
+
+    @staticmethod
+    def _save(unity_dir: Path, body: dict[str, Any]) -> Response:
+        """Envoie le graphe à save-and-write, le dossier Unity étant ``unity_dir``."""
+        unity_dir.mkdir(parents=True)
         mock_config = MagicMock()
-        mock_config.get_unity_dialogues_path.return_value = str(unity_tmp_path)
-        path, _ = write_unity_dialogue_to_file(
-            config_service=mock_config,
-            json_content=unity_str,
-            filename="aligned.json",
-        )
-        assert path.exists()
-
-    def test_validate_schema_and_write_use_same_verdict_invalid(self, unity_tmp_path: Path):
-        unity_str = GraphConversionService.graph_to_unity_json(
-            _INVALID_GRAPH["nodes"], _INVALID_GRAPH["edges"]
-        )
-        doc = json.loads(unity_str)
-        is_valid_schema, schema_errors = validate_unity_json(doc)
-        assert is_valid_schema is False
-        assert len(schema_errors) >= 1
-
-        mock_config = MagicMock()
-        mock_config.get_unity_dialogues_path.return_value = str(unity_tmp_path)
-        from api.exceptions import ValidationException
-
-        with pytest.raises(ValidationException):
-            write_unity_dialogue_to_file(
-                config_service=mock_config,
-                json_content=unity_str,
-                filename="blocked.json",
-            )
-        assert not (unity_tmp_path / "blocked.json").exists()
+        mock_config.get_unity_dialogues_path.return_value = str(unity_dir)
+        app.dependency_overrides[get_config_service] = lambda: mock_config
+        try:
+            return client.post("/api/v1/unity-dialogues/graph/save-and-write", json=body)
+        finally:
+            app.dependency_overrides.pop(get_config_service, None)

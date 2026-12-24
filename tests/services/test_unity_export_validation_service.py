@@ -11,7 +11,6 @@ from api.dependencies import get_config_service
 from api.main import app
 from services.batch_export_service import export_persisted_document
 from services.graph_conversion_service import GraphConversionService
-from services.unity_dialogue_export_service import write_unity_dialogue_to_file
 from services.unity_export_validation_service import validate_unity_export_document
 from unittest.mock import MagicMock
 
@@ -121,32 +120,19 @@ class TestUnifiedValidationVerdict:
 
         mock_config = MagicMock()
         mock_config.get_unity_dialogues_path.return_value = str(tmp_path)
-        from api.exceptions import ValidationException
-
-        with pytest.raises(ValidationException):
-            write_unity_dialogue_to_file(
-                config_service=mock_config,
-                json_content=unity_str,
-                filename="blocked.json",
+        app.dependency_overrides[get_config_service] = lambda: mock_config
+        try:
+            written = client.post(
+                "/api/v1/unity-dialogues/graph/save-and-write",
+                json={
+                    **self._INVALID_GRAPH,
+                    "metadata": {"title": "blocked", "node_count": 2, "edge_count": 1},
+                },
             )
-
-
-@pytest.mark.unit
-class TestWriteExportPathTraversal:
-    """write_unity_dialogue_to_file — basename sûr et confinement répertoire Unity."""
-
-    def test_rejects_path_traversal_filename(self, tmp_path: Path) -> None:
-        mock_config = MagicMock()
-        mock_config.get_unity_dialogues_path.return_value = str(tmp_path)
-        from api.exceptions import ValidationException
-
-        with pytest.raises(ValidationException):
-            write_unity_dialogue_to_file(
-                config_service=mock_config,
-                json_content=json.dumps(_minimal_document(), ensure_ascii=False),
-                filename="../../outside.json",
-            )
-        assert not (tmp_path.parent / "outside.json").exists()
+        finally:
+            app.dependency_overrides.pop(get_config_service, None)
+        assert written.status_code == 422
+        assert not (tmp_path / "blocked.json").exists()
 
 
 @pytest.mark.unit

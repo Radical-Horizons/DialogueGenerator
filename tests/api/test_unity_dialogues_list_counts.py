@@ -5,6 +5,7 @@ que le poids du fichier : ces compteurs viennent du JSON déjà parsé pour le t
 """
 from __future__ import annotations
 
+import io
 import json
 import os
 from collections.abc import Iterator
@@ -18,9 +19,9 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
-from api.routers.unity_dialogues import _count_nodes_and_edges
+from api.routers.auth import get_current_user
 from services.configuration_service import ConfigurationService
-from services.unity_dialogue_search_fields import count_replies
+from services.unity_dialogue_search_fields import count_edges, count_nodes, count_replies
 
 
 def test_compte_les_noeuds_et_les_choix_cibles() -> None:
@@ -36,7 +37,7 @@ def test_compte_les_noeuds_et_les_choix_cibles() -> None:
         },
         {"id": "N2", "line": "Suite", "choices": []},
     ]
-    assert _count_nodes_and_edges(data) == (2, 2)
+    assert (count_nodes(data), count_edges(data)) == (2, 2)
 
 
 def test_compte_les_branches_de_test_et_les_enchainements_directs() -> None:
@@ -55,32 +56,26 @@ def test_compte_les_branches_de_test_et_les_enchainements_directs() -> None:
             ],
         }
     ]
-    assert _count_nodes_and_edges(data) == (1, 3)
+    assert (count_nodes(data), count_edges(data)) == (1, 3)
 
 
 def test_ignore_les_entrees_non_dict() -> None:
     """Un JSON partiellement corrompu ne doit pas faire échouer le listing."""
     data: list[Any] = [{"id": "A"}, "pas un nœud", None, 42]
-    assert _count_nodes_and_edges(data) == (1, 0)
+    assert (count_nodes(data), count_edges(data)) == (1, 0)
 
 
-def test_entree_non_liste_renvoie_zero() -> None:
-    """Forme inattendue : compteurs à zéro plutôt qu'une exception."""
-    assert _count_nodes_and_edges({"nodes": []}) == (0, 0)  # type: ignore[arg-type]
-    assert _count_nodes_and_edges([]) == (0, 0)
+def test_document_sans_noeud_compte_zero() -> None:
+    """Un document vide a zéro nœud ; ce qui n'est pas un document n'a pas de compte."""
+    assert count_nodes({"nodes": []}) == 0
+    assert (count_nodes([]), count_edges([])) == (0, 0)
+    assert count_nodes(42) is None
 
 
 def test_choix_sans_cible_ne_compte_pas() -> None:
     """Un choix non relié n'est pas une arête du graphe."""
     data: list[dict[str, Any]] = [{"id": "A", "choices": [{"text": "orphelin"}]}]
-    assert _count_nodes_and_edges(data) == (1, 0)
-
-
-def test_accepte_le_document_persiste_et_le_tableau_nu() -> None:
-    """Deux formes circulent : tableau de la génération, document du disque."""
-    nodes = [{"id": "A", "choices": [{"text": "x", "targetNode": "B"}]}, {"id": "B"}]
-    assert _count_nodes_and_edges(nodes) == (2, 1)
-    assert _count_nodes_and_edges({"schemaVersion": "1.2.0", "nodes": nodes}) == (2, 1)
+    assert (count_nodes(data), count_edges(data)) == (1, 0)
 
 
 def test_repliques_ecrites_seulement() -> None:
@@ -337,3 +332,148 @@ def test_listing_suit_l_enregistrement(dialogues_dir: Path) -> None:
     written["nodes"][0]["choices"][1]["targetNode"] = "n1"
     path.write_text(json.dumps(written), encoding="utf-8")
     assert _listed("suite.json")["open_slot_count"] == 0
+
+
+def test_listing_accepte_le_document_persiste_et_le_tableau_nu(dialogues_dir: Path) -> None:
+    """Deux formes circulent : tableau de la génération, document du disque."""
+    nodes = [{"id": "A", "choices": [{"text": "x", "targetNode": "B"}]}, {"id": "B"}]
+    (dialogues_dir / "tableau.json").write_text(json.dumps(nodes), encoding="utf-8")
+    (dialogues_dir / "document.json").write_text(
+        json.dumps({"schemaVersion": "1.2.0", "nodes": nodes}), encoding="utf-8"
+    )
+
+    for name in ("tableau.json", "document.json"):
+        row = _listed(name)
+        assert (row["node_count"], row["edge_count"]) == (2, 1)
+
+
+# --- Coût d'un listing : ce qui se lit une seule fois ---
+
+
+def test_listing_parcourt_les_personnages_une_seule_fois(
+    dialogues_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """L'index des locuteurs sert à toutes les scènes d'une liste."""
+    characters = tmp_path / "gdd" / "personnages"
+    characters.mkdir(parents=True)
+    page_id = "1bc6e4d2-1b45-8013-831b-e5a42c40dd2f"
+    (characters / "uresair.json").write_text(
+        json.dumps({"Nom": "Uresaïr", "notion_page_id": page_id}), encoding="utf-8"
+    )
+    monkeypatch.setenv("GDD_CATEGORIES_PATH", str(tmp_path / "gdd"))
+    names = ["a.json", "b.json", "c.json"]
+    for name in names:
+        (dialogues_dir / name).write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    scans: list[Path] = []
+    real_glob = Path.glob
+
+    def counted_glob(self: Path, *args: Any, **kwargs: Any) -> Iterator[Path]:
+        if self == characters:
+            scans.append(self)
+        return real_glob(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "glob", counted_glob)
+
+    dialogues = TestClient(app).get("/api/v1/unity-dialogues").json()["dialogues"]
+
+    expected = {"Uresaïr": page_id.replace("-", "")}
+    assert {d["filename"]: d["speaker_entries"] for d in dialogues} == dict.fromkeys(names, expected)
+    assert len(scans) == 1
+
+
+def test_listing_sort_quand_une_fiche_personnage_disparait(
+    dialogues_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une synchro du GDD pendant le listing coûte les portraits, jamais la liste."""
+    (dialogues_dir / "forgeron.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+
+    def vanished(_gdd_root: Path) -> list[tuple[str, str]]:
+        raise FileNotFoundError("personnages/uresair.json")
+
+    monkeypatch.setattr("api.routers.unity_dialogues.character_index", vanished)
+
+    row = _listed("forgeron.json")
+    assert row["speakers"]
+    assert row["speaker_entries"] == {}
+
+
+def test_listing_calcule_les_droits_une_fois_par_scene(
+    dialogues_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Le même calcul des droits filtre la scène et remplit sa ligne."""
+    for name in ("a", "b"):
+        (dialogues_dir / f"{name}.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    service = app.state.container.get_document_persistence_service()
+    computed: list[str] = []
+    real_capabilities = service.capabilities
+
+    def counted_capabilities(document_id: str, *args: Any) -> Any:
+        computed.append(document_id)
+        return real_capabilities(document_id, *args)
+
+    monkeypatch.setattr(service, "capabilities", counted_capabilities)
+
+    dialogues = TestClient(app).get("/api/v1/unity-dialogues").json()["dialogues"]
+
+    assert all(d["capabilities"]["can_edit"] for d in dialogues)
+    assert sorted(computed) == ["a", "b"]
+
+
+def test_listing_ne_relit_que_la_scene_modifiee(
+    dialogues_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une scène inchangée n'est pas rouverte ; une scène réécrite se relit, elle seule."""
+    for name in ("a.json", "b.json"):
+        (dialogues_dir / name).write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    opened: list[str] = []
+    real_open = io.open
+
+    def counted_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(file, (str, Path)) and Path(file).parent == dialogues_dir:
+            opened.append(Path(file).name)
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", counted_open)
+    monkeypatch.setattr("builtins.open", counted_open)
+
+    assert _listed("a.json")["title"] == "Le forgeron"
+    assert sorted(opened) == ["a.json", "b.json"]
+    opened.clear()
+    assert _listed("a.json")["title"] == "Le forgeron"
+    assert opened == []
+
+    (dialogues_dir / "a.json").write_text(
+        json.dumps({**SCENE_DOCUMENT, "title": "La forge éteinte"}), encoding="utf-8"
+    )
+    opened.clear()
+    assert _listed("a.json")["title"] == "La forge éteinte"
+    assert opened == ["a.json"]
+
+
+def test_listing_suit_la_fiche_de_scene_quand_la_scene_ne_change_pas(dialogues_dir: Path) -> None:
+    """La fiche vit dans son propre fichier : la modifier seule se voit au listing suivant."""
+    (dialogues_dir / "forgeron.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    sheet = dialogues_dir.parent / "Scenes" / "forgeron.scene.json"
+    sheet.parent.mkdir()
+
+    for place in ("La forge", "Le port"):
+        sheet.write_text(json.dumps({"place": {"name": place}}), encoding="utf-8")
+        assert _listed("forgeron.json")["place_name"] == place
+
+
+def test_listing_ne_garde_jamais_les_droits(dialogues_dir: Path) -> None:
+    """Une scène déjà lue pour un compte reste invisible à celui qui n'y a pas droit."""
+    (dialogues_dir / "forgeron.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
+    client = TestClient(app)
+
+    def listed_as(role: str) -> list[dict[str, Any]]:
+        user = {"id": role, "username": role, "role": role, "is_active": True}
+        app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            return client.get("/api/v1/unity-dialogues").json()["dialogues"]
+        finally:
+            app.dependency_overrides.pop(get_current_user, None)
+
+    assert [d["capabilities"]["can_edit"] for d in listed_as("admin")] == [True]
+    assert listed_as("writer") == []
+    assert [d["capabilities"]["can_edit"] for d in listed_as("guest")] == [False]

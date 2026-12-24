@@ -17,6 +17,7 @@ from api.schemas.context import (
 )
 from api.dependencies import get_context_builder, get_request_id
 from api.exceptions import NotFoundException
+from api.utils.gdd_list_index import GddListFields, gdd_list_data
 from core.context.context_builder import ContextBuilder
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -27,12 +28,13 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
     response_model=CharacterListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_characters(
+def list_characters(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     request_id: Annotated[str, Depends(get_request_id)],
     page: Optional[int] = None,
-    page_size: Optional[int] = None
+    page_size: Optional[int] = None,
+    fields: Optional[GddListFields] = None,
 ) -> CharacterListResponse:
     """Liste tous les personnages disponibles avec pagination optionnelle.
     
@@ -42,6 +44,7 @@ async def list_characters(
         request_id: ID de la requête.
         page: Numéro de page (1-indexed). Si None, retourne tous les personnages.
         page_size: Taille de page. Si None, utilise la valeur par défaut (50).
+        fields: ``index`` pour ne rendre que nom, id Notion et alias de chaque fiche.
         
     Returns:
         Liste des personnages (paginée si page fourni, sinon tous).
@@ -50,7 +53,7 @@ async def list_characters(
     
     characters = context_builder.characters
     character_responses = [
-        CharacterResponse(name=char.get("Nom", "Unknown"), data=char)
+        CharacterResponse(name=char.get("Nom", "Unknown"), data=gdd_list_data(char, fields))
         for char in characters
     ]
     total = len(character_responses)
@@ -85,7 +88,7 @@ async def list_characters(
     response_model=CharacterResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_character(
+def get_character(
     name: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -121,7 +124,7 @@ async def get_character(
     response_model=NarrativeContextListResponse,
     status_code=status.HTTP_200_OK,
 )
-async def list_narrative_contexts(
+def list_narrative_contexts(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     request_id: Annotated[str, Depends(get_request_id)],
@@ -156,12 +159,13 @@ async def list_narrative_contexts(
     response_model=ItemListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_items(
+def list_items(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     request_id: Annotated[str, Depends(get_request_id)],
     page: Optional[int] = None,
-    page_size: Optional[int] = None
+    page_size: Optional[int] = None,
+    fields: Optional[GddListFields] = None,
 ) -> ItemListResponse:
     """Liste tous les objets disponibles avec pagination optionnelle.
     
@@ -171,6 +175,7 @@ async def list_items(
         request_id: ID de la requête.
         page: Numéro de page (1-indexed). Si None, retourne tous les objets.
         page_size: Taille de page. Si None, utilise la valeur par défaut (50).
+        fields: ``index`` pour ne rendre que nom, id Notion et alias de chaque fiche.
         
     Returns:
         Liste des objets (paginée si page fourni, sinon tous).
@@ -179,7 +184,7 @@ async def list_items(
     
     items = context_builder.items
     item_responses = [
-        ItemResponse(name=item.get("Nom", "Unknown"), data=item)
+        ItemResponse(name=item.get("Nom", "Unknown"), data=gdd_list_data(item, fields))
         for item in items
     ]
     total = len(item_responses)
@@ -214,7 +219,7 @@ async def list_items(
     response_model=ItemResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_item(
+def get_item(
     name: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -249,10 +254,11 @@ async def get_item(
     response_model=SpeciesListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_species(
+def list_species(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    request_id: Annotated[str, Depends(get_request_id)]
+    request_id: Annotated[str, Depends(get_request_id)],
+    fields: Optional[GddListFields] = None,
 ) -> SpeciesListResponse:
     """Liste toutes les espèces disponibles.
     
@@ -260,13 +266,14 @@ async def list_species(
         request: La requête HTTP.
         context_builder: ContextBuilder injecté.
         request_id: ID de la requête.
+        fields: ``index`` pour ne rendre que nom, id Notion et alias de chaque fiche.
         
     Returns:
         Liste des espèces.
     """
     species = context_builder.species
     species_responses = [
-        SpeciesResponse(name=spec.get("Nom", "Unknown"), data=spec)
+        SpeciesResponse(name=spec.get("Nom", "Unknown"), data=gdd_list_data(spec, fields))
         for spec in species
     ]
     
@@ -281,7 +288,7 @@ async def list_species(
     response_model=SpeciesResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_species(
+def get_species(
     name: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -317,12 +324,13 @@ async def get_species(
     response_model=CommunityListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_communities(
+def list_communities(
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     request_id: Annotated[str, Depends(get_request_id)],
     page: Optional[int] = None,
-    page_size: Optional[int] = None
+    page_size: Optional[int] = None,
+    fields: Optional[GddListFields] = None,
 ) -> CommunityListResponse:
     """Liste toutes les communautés disponibles avec pagination optionnelle.
     
@@ -332,6 +340,7 @@ async def list_communities(
         request_id: ID de la requête.
         page: Numéro de page (1-indexed). Si None, retourne toutes les communautés.
         page_size: Taille de page. Si None, utilise la valeur par défaut (50).
+        fields: ``index`` pour ne rendre que nom, id Notion et alias de chaque fiche.
         
     Returns:
         Liste des communautés (paginée si page fourni, sinon toutes).
@@ -340,7 +349,7 @@ async def list_communities(
     
     communities = context_builder.communities
     community_responses = [
-        CommunityResponse(name=comm.get("Nom", "Unknown"), data=comm)
+        CommunityResponse(name=comm.get("Nom", "Unknown"), data=gdd_list_data(comm, fields))
         for comm in communities
     ]
     total = len(community_responses)
@@ -375,7 +384,7 @@ async def list_communities(
     response_model=CommunityResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_community(
+def get_community(
     name: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],

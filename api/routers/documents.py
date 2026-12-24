@@ -163,7 +163,7 @@ def _first_missing_choice_id_path(document: dict) -> str | None:
     response_model=CheckMigrationResponse,
     status_code=status.HTTP_200_OK,
 )
-async def check_migration(
+def check_migration(
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
         DocumentPersistenceService,
@@ -270,7 +270,7 @@ def _resolve_layout_base(
     response_model=DocumentGetResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_document(
+def get_document(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -333,7 +333,7 @@ async def get_document(
     response_model=DialoguePreviewResponse,
     status_code=status.HTTP_200_OK,
 )
-async def post_document_preview(
+def post_document_preview(
     document_id: str,
     body: DialoguePreviewRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -391,7 +391,7 @@ async def post_document_preview(
     response_model=ValidateFlagReferencesResponse,
     status_code=status.HTTP_200_OK,
 )
-async def post_validate_flag_references(
+def post_validate_flag_references(
     document_id: str,
     body: ValidateFlagReferencesRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -458,7 +458,7 @@ async def post_validate_flag_references(
     response_model=LayoutGetResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_layout(
+def get_layout(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -521,7 +521,7 @@ async def get_layout(
         },
     },
 )
-async def put_layout(
+def put_layout(
     document_id: str,
     body: PutLayoutRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -604,7 +604,7 @@ def _version_item(version: SceneVersion) -> SceneVersionItem:
     response_model=SceneVersionListResponse,
     status_code=status.HTTP_200_OK,
 )
-async def list_scene_versions(
+def list_scene_versions(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -636,7 +636,7 @@ async def list_scene_versions(
     status_code=status.HTTP_200_OK,
     responses={422: {"description": "Fichier de version absent ou abîmé (`SCENE_VERSION_UNREADABLE`)."}},
 )
-async def get_scene_version(
+def get_scene_version(
     document_id: str,
     version_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -684,7 +684,7 @@ async def get_scene_version(
     response_model=SceneVersionItem,
     status_code=status.HTTP_200_OK,
 )
-async def name_scene_version(
+def name_scene_version(
     document_id: str,
     version_id: str,
     body: PatchSceneVersionRequest,
@@ -735,7 +735,7 @@ def _resolve_journal_base(
     response_model=EditJournalGetResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_edit_journal(
+def get_edit_journal(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -792,7 +792,7 @@ async def get_edit_journal(
         413: {"description": "Journal sérialisé au-delà de 2 Mo."},
     },
 )
-async def put_edit_journal(
+def put_edit_journal(
     document_id: str,
     body: PutEditJournalRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -871,7 +871,7 @@ async def put_edit_journal(
         },
     },
 )
-async def put_document(
+def put_document(
     document_id: str,
     body: PutDocumentRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -1075,7 +1075,7 @@ async def put_document(
     "/{document_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_document(
+def delete_document(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[

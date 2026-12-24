@@ -29,6 +29,7 @@ from api.schemas.template import (
 )
 from services.generation_stream import describe_generation_error
 from services.graph_conversion_service import GraphConversionService
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
 from services.scene_dramatis import context_has_location
@@ -42,7 +43,6 @@ AB_TEST_USAGE_ENDPOINT = "templates_ab_test"
 DEFAULT_GENERATIONS = 3
 DEFAULT_MAX_DEPTH = 2
 DEFAULT_MAX_CHOICES = 3
-_USD_TO_EUR_RATE = 0.92
 WINNER_MODES = frozenset({"score", "score_thumbs", "score_cost"})
 
 DIALOGUE_GENERATOR_DIR = Path(__file__).resolve().parent.parent
@@ -565,7 +565,7 @@ class TemplateABTestingService:
             )
             row["error"] = describe_generation_error(exc)[0]
         row["durationMs"] = int((time.perf_counter() - started) * 1000)
-        row["costEur"] = round(self._usage_usd(usage_service, cost_started) * _USD_TO_EUR_RATE, 8)
+        row["costEur"] = round(self._usage_usd(usage_service, cost_started) * USD_TO_EUR_RATE, 8)
         return row
 
     def _require_brief_and_location(

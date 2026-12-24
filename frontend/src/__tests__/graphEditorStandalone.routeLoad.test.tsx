@@ -52,7 +52,6 @@ vi.mock('../api/unityDialogues', () => ({
   listUnityDialogues: vi.fn().mockResolvedValue({ dialogues: [], total: 0 }),
   getUnityDialogue: (...args: unknown[]) => getUnityDialogueMock(...args),
   deleteUnityDialogue: vi.fn().mockResolvedValue(undefined),
-  previewUnityDialogue: vi.fn().mockResolvedValue({ preview_text: '', node_count: 0 }),
 }))
 
 vi.mock('../api/documents', () => ({
