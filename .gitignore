@@ -108,6 +108,8 @@ data/notion_cache/
 data/batch_jobs/
 # Images des fiches du GDD (story 20.20 lot B) : dépôts d'auteur et copies Notion, des données.
 data/gdd_images/
+# Archives des scènes hors production (story 10.3)
+data/scene_backups/
 # Benchmarks : runs = sortie locale (plusieurs Mo) ; criteria/ et suites/ sont semés
 # au démarrage (marqueur .seeded), comme data/presets/ — régénérables, non versionnés.
 data/benchmarks/

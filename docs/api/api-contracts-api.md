@@ -969,7 +969,8 @@ Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'éta
 gardé sous cette origine. Jamais lu par l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
-name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore`. Lecture ouverte à qui peut lire
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|backup`
+(`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
 le document. `404` si le document n'existe pas.
 
 ### GET `/documents/{document_id}/versions/{version_id}`
@@ -980,6 +981,26 @@ le document. `404` si le document n'existe pas.
 Nomme une version (120 caractères au plus) ; `null` ou vide retire le nom. Une version nommée n'est jamais élaguée.
 
 **Request Body:** `PatchSceneVersionRequest` — `{ name }`. **Response:** `SceneVersionItem`. `403` sans droit d'édition.
+
+### Sauvegardes des scènes : `/scene-backups`
+Archives de toutes les scènes (story 10.3). Invité : `403` sur chaque route. Aucune route ne remplace le
+contenu d'une scène présente.
+
+- **GET `/scene-backups`** → `SceneBackupsResponse` — `{ archives: [{ id, created_at, size_bytes, readable,
+  scene_count, unreadable_scene_count, kept_as }], late, late_days, failure, running, remote: { status, at,
+  reason } }`, de la plus récente à la plus ancienne ; `kept_as` ∈ `daily|monthly|null`, `remote.status` ∈
+  `off|pending|sending|sent|failed`.
+- **POST `/scene-backups`** → `201`, l'archive créée ; une sauvegarde déjà en cours rend son résultat aux deux
+  demandes. `507` disque plein, `500` autre échec (`SCENE_BACKUP_FAILED`), sans archive partielle.
+- **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count,
+  readable, updated_at, on_server }] }`.
+- **GET `/scene-backups/{archive_id}/download`** → le fichier zip.
+- **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome, version_name, owner_kept,
+  can_open }`, `outcome` ∈ `recreated|version_added`, décidé au moment de l'écriture. `owner_kept: false` :
+  propriétaire inconnu du serveur, la scène va au compte qui récupère.
+
+`404` archive ou scène inconnue ; `422` archive abîmée (`SCENE_BACKUP_UNREADABLE`) ou état illisible d'une scène
+présente (`SCENE_CONTENT_UNREADABLE`), sans rien modifier.
 
 ### POST `/documents/{document_id}/preview`
 Preview scénario avec état simulé (flags, réputation legacy, stats FR94).
@@ -1308,6 +1329,18 @@ Name a version (120 characters at most; `null` or empty clears it). A named vers
 **Response:** `SceneVersionItem`
 
 **Errors:** `403` if the caller cannot edit; `404` if the version is unknown.
+
+### Scene backups: `/scene-backups`
+
+Nightly archives of every scene (story 10.3). Guests get `403` on every route. No route replaces the content of an existing scene.
+
+- **GET `/scene-backups`** → `SceneBackupsResponse` — `{ archives, late, late_days, failure, running, remote }`, newest first.
+- **POST `/scene-backups`** → `201` with the new archive; concurrent calls share one result. `507` disk full, `500` otherwise (`SCENE_BACKUP_FAILED`).
+- **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count, readable, updated_at, on_server }] }`
+- **GET `/scene-backups/{archive_id}/download`** → the zip file.
+- **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome: "recreated" | "version_added", version_name, owner_kept, can_open }`; `owner_kept` is `false` when the server does not know the owner, and the scene goes to the caller.
+
+**Errors:** `404` unknown archive or scene; `422` damaged archive (`SCENE_BACKUP_UNREADABLE`) or unreadable state of an existing scene (`SCENE_CONTENT_UNREADABLE`); nothing is modified.
 
 ### POST `/documents/{document_id}/preview`
 

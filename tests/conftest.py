@@ -120,6 +120,10 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     )
     # Images des fiches (story 20.20 lot B) : synchro et route écrivaient sous data/gdd_images.
     monkeypatch.setattr("services.gdd_image_service._GDD_IMAGES_ROOT", tmp_path / ".pytest-gdd-images")
+    # Archives de scènes (story 10.3) : jamais celles du poste, jamais d'envoi réglé sur le poste.
+    monkeypatch.setenv("SCENE_BACKUP_DIR", str(tmp_path / ".pytest-scene-backups"))
+    monkeypatch.delenv("SCENE_BACKUP_GIT_URL", raising=False)
+    monkeypatch.delenv("SCENE_BACKUP_GIT_SSH_KEY", raising=False)
 
 
 @pytest.fixture

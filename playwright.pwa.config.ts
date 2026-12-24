@@ -1,3 +1,5 @@
+import os from 'node:os'
+import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 const LOCAL_WORKERS = 1
@@ -34,6 +36,10 @@ export default defineConfig({
         RELOAD: 'false',
         DISABLE_AUTH: 'true',
         AUTH_RATE_LIMIT_ENABLED: 'false',
+        // Archives de scènes : jamais dans le dossier de l'auteur, jamais envoyées.
+        SCENE_BACKUP_DIR: path.join(os.tmpdir(), 'dialogue-generator-e2e-backups-4243'),
+        SCENE_BACKUP_GIT_URL: '',
+        SCENE_BACKUP_GIT_SSH_KEY: '',
       },
     },
     {
