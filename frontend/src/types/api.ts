@@ -637,15 +637,6 @@ export interface UnityDialogueReadResponse {
   capabilities?: UnityDialogueMetadata['capabilities']
 }
 
-export interface UnityDialoguePreviewRequest {
-  json_content: string
-}
-
-export interface UnityDialoguePreviewResponse {
-  preview_text: string
-  node_count: number
-}
-
 // Unity Dialogue Node Types (for editor)
 export interface UnityDialogueChoice {
   text: string
