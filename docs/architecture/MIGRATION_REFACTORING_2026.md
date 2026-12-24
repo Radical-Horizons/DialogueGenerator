@@ -14,7 +14,7 @@ Les modules principaux ont été déplacés vers `core/` :
 
 **Exemple** :
 ```python
-# Ancien (déprécié, génère un DeprecationWarning)
+# Ancien (supprimé)
 from context_builder import ContextBuilder
 
 # Nouveau (recommandé)
@@ -23,13 +23,13 @@ from core.context.context_builder import ContextBuilder
 
 ### Configuration
 
-- `config_manager` (racine) est déprécié
+- `config_manager` (racine) est supprimé
 - Utiliser `services.configuration_service.ConfigurationService` pour la gestion de configuration
 - `services.config_manager` (variables d'environnement via Pydantic Settings) reste valide et complémentaire
 
 **Exemple** :
 ```python
-# Ancien (déprécié)
+# Ancien (supprimé)
 from config_manager import load_llm_config
 config = load_llm_config()
 
@@ -55,34 +55,9 @@ config = config_service.get_llm_config()
 
 ## Compatibilité
 
-Des wrappers de compatibilité sont disponibles jusqu'en version 2.0 :
-- `context_builder.py` (racine) → redirige vers `core.context.context_builder`
-- `prompt_engine.py` (racine) → redirige vers `core.prompt.prompt_engine`
-- `llm_client.py` (racine) → redirige vers `core.llm.llm_client`
-- `config_manager.py` (racine) → wrapper avec redirection vers `ConfigurationService`
-
-Ces wrappers émettent des `DeprecationWarning` pour faciliter la migration progressive.
-
-## Migration Progressive
-
-### Étape 1 : Mettre à jour les imports critiques
-
-Les fichiers suivants ont déjà été mis à jour (source de vérité) :
-- `api/container.py`
-- `api/dependencies.py`
-- `factories/llm_factory.py`
-- `services/context_builder_factory.py`
-- `api/routers/*.py`
-
-### Étape 2 : Mettre à jour les autres imports
-
-Pour les autres fichiers, vous pouvez :
-1. Laisser les imports existants (warnings mais fonctionnel)
-2. Mettre à jour progressivement vers les nouveaux chemins
-
-### Étape 3 : Supprimer les wrappers (version 2.0)
-
-Les wrappers de compatibilité seront supprimés dans la version 2.0. Planifier la migration complète avant cette version.
+Les modules racine `context_builder.py`, `prompt_engine.py`, `llm_client.py` et `config_manager.py`
+sont supprimés (décembre 2026) : les anciens imports échouent. `tests/test_no_deprecated_imports.py`
+les refuse.
 
 ## Vérification
 
@@ -95,18 +70,7 @@ grep -r "from prompt_engine import" --exclude-dir=node_modules --exclude-dir=.gi
 grep -r "from llm_client import" --exclude-dir=node_modules --exclude-dir=.git
 ```
 
-Les fichiers dans `api/`, `factories/`, et `services/context_builder_factory.py` devraient déjà utiliser les nouveaux imports.
-
 ## Questions Fréquentes
-
-**Q: Mon code fonctionne encore avec les anciens imports ?**
-R: Oui, les wrappers de compatibilité maintiennent la compatibilité. Vous verrez des warnings mais le code fonctionne.
-
-**Q: Quand dois-je migrer ?**
-R: Progressivement. Les nouveaux fichiers devraient utiliser les nouveaux imports. Les anciens fichiers peuvent être migrés lors de modifications.
-
-**Q: Les tests passent-ils toujours ?**
-R: Oui, tous les tests existants continuent de fonctionner grâce aux wrappers de compatibilité.
 
 **Q: Que se passe-t-il si j'utilise get_* sans Request ?**
 R: Les fonctions `get_*` nécessitent maintenant un `Request` pour accéder au container. Si vous appelez ces fonctions hors contexte FastAPI, vous devez créer un container manuellement ou utiliser les services directement.

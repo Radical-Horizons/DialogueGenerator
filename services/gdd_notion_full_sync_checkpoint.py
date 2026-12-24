@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from services.gdd_notion_sync_utils import normalize_notion_id
 
 from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
-from services.gdd_notion_manifest import GddNotionManifest, save_manifest
+from services.gdd_notion_manifest import GddNotionManifest
 
 logger = logging.getLogger(__name__)
 
@@ -264,14 +264,6 @@ def remove_staging_run_by_name(gdd_root: Path, staging_run_name: str) -> None:
             shutil.rmtree(p)
         except OSError as exc:
             logger.warning("Suppression staging %s impossible: %s", p, exc)
-
-
-def promote_run_manifest_to_production(
-    manifest_prod_path: Path,
-    run_manifest: GddNotionManifest,
-) -> None:
-    """Copie le manifeste de run vers le fichier manifeste production."""
-    save_manifest(manifest_prod_path, run_manifest)
 
 
 def abandon_checkpoint_on_disk(gdd_root: Path, sync_dir: Path) -> None:

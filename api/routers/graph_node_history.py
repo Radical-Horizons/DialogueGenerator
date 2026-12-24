@@ -33,8 +33,6 @@ from api.exceptions import (
     ValidationException,
 )
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import fingerprint_for_selections_safe
-from api.routers.graph_generation import _check_budget_or_raise
 from api.schemas.graph import (
     AcceptNodeRequest,
     EstimateCostRequest,
@@ -44,6 +42,7 @@ from api.schemas.graph import (
     RejectNodeRequest,
     SuggestedConnection,
 )
+from api.utils.graph_estimation import raise_if_requests_over_budget
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
@@ -55,11 +54,13 @@ from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
+from services.unity_persisted_document_io import resolve_unity_dir
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
+    fingerprint_for_selections_safe,
     require_generation_rights,
     resolve_and_enrich_graph_context,
 )
@@ -84,16 +85,10 @@ def _validate_dialogue_exists(
             details={"dialogue_id": dialogue_id},
             request_id=request_id,
         )
-    unity_path = config_service.get_unity_dialogues_path()
-    if not unity_path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
+    unity_dir = resolve_unity_dir(config_service, request_id)
     if not fname.endswith(".json"):
         fname = fname + ".json"
-    path = Path(unity_path) / fname
+    path = unity_dir / fname
     if not path.exists():
         raise NotFoundException(
             resource_type="Dialogue Unity",
@@ -314,7 +309,7 @@ async def regenerate_node(
         _validate_dialogue_exists(
             request_data.dialogue_id, config_service, request_id
         )
-        await _check_budget_or_raise(
+        await raise_if_requests_over_budget(
             [
                 EstimateCostRequest(
                     **request_data.model_dump(include=set(EstimateCostRequest.model_fields)),

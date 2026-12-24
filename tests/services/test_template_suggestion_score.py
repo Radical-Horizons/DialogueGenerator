@@ -18,7 +18,6 @@ from services.template_suggestion_score import (
     is_first_meeting,
     keyword_score,
     normalize_tokens,
-    rank_scored,
     score_candidate,
 )
 
@@ -144,31 +143,6 @@ def test_personal_and_context_usage_boost() -> None:
     )
     assert contextual.score > unused.score
     assert REASON_CONTEXT in contextual.reasons
-
-
-def test_rank_drops_zero_and_caps_ten() -> None:
-    """Score 0 exclu ; max 10 conservés."""
-    zero = score_candidate(
-        _features(name="Z", category="Z", scene_type_hint="cutscene", characters=(), locations=()),
-        SuggestionQuery("", "", (), (), False),
-    )
-    ranked = rank_scored([(zero, "Z")])
-    assert ranked == []
-    items = [
-        (
-            score_candidate(
-                _features(
-                    name=f"Confrontation {index}",
-                    characters=(),
-                    locations=(),
-                ),
-                SuggestionQuery("confrontation", "", (), (), False),
-            ),
-            f"Confrontation {index}",
-        )
-        for index in range(12)
-    ]
-    assert len(rank_scored(items)) == 10
 
 
 def test_normalize_and_keyword_helpers() -> None:

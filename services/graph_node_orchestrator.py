@@ -96,7 +96,7 @@ def _outcomes_to_write(choice: Dict[str, Any], target_outcome: Optional[str]) ->
     return outcomes
 
 
-def _targets_tested_choice(
+def targets_tested_choice(
     *,
     parent_node_id: str,
     parent_node_content: Dict[str, Any],
@@ -334,7 +334,7 @@ class GraphNodeOrchestrator:
                 issue visée sur un choix sans test…).
         """
         parent_choices: list = parent_node_content.get("choices", [])
-        if target_outcome is not None and not _targets_tested_choice(
+        if target_outcome is not None and not targets_tested_choice(
             parent_node_id=parent_node_id,
             parent_node_content=parent_node_content,
             parent_choices=parent_choices,

@@ -134,58 +134,6 @@ class DefaultFieldConfigResponse(BaseModel):
     default_fields: Dict[str, List[str]] = Field(..., description="Champs par défaut par type d'élément")
 
 
-class SceneInstructionTemplate(BaseModel):
-    """Template d'instructions de scène.
-    
-    Attributes:
-        id: Identifiant du template.
-        name: Nom du template.
-        description: Description du template.
-        instructions: Instructions de scène.
-    """
-    id: str = Field(..., description="Identifiant du template")
-    name: str = Field(..., description="Nom du template")
-    description: str = Field(..., description="Description du template")
-    instructions: str = Field(..., description="Instructions de scène")
-
-
-class SceneInstructionTemplatesResponse(BaseModel):
-    """Réponse contenant la liste des templates d'instructions de scène.
-    
-    Attributes:
-        templates: Liste des templates.
-        total: Nombre total de templates.
-    """
-    templates: List[SceneInstructionTemplate] = Field(default_factory=list, description="Liste des templates")
-    total: int = Field(default=0, description="Nombre total de templates")
-
-
-class AuthorProfileTemplate(BaseModel):
-    """Template de profil d'auteur.
-    
-    Attributes:
-        id: Identifiant du template.
-        name: Nom du template.
-        description: Description du template.
-        profile: Profil d'auteur.
-    """
-    id: str = Field(..., description="Identifiant du template")
-    name: str = Field(..., description="Nom du template")
-    description: str = Field(..., description="Description du template")
-    profile: str = Field(..., description="Profil d'auteur")
-
-
-class AuthorProfileTemplatesResponse(BaseModel):
-    """Réponse contenant la liste des templates de profils d'auteur.
-    
-    Attributes:
-        templates: Liste des templates.
-        total: Nombre total de templates.
-    """
-    templates: List[AuthorProfileTemplate] = Field(default_factory=list, description="Liste des templates")
-    total: int = Field(default=0, description="Nombre total de templates")
-
-
 class TemplateFilePathsResponse(BaseModel):
     """Réponse contenant les chemins des fichiers de templates.
     

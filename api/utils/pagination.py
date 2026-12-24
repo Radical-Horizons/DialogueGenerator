@@ -1,7 +1,6 @@
 """Utilitaires pour la pagination des réponses API."""
 import os
-from typing import TypeVar, Generic, List, Optional
-from pydantic import BaseModel, Field
+from typing import TypeVar, List, Optional
 
 T = TypeVar('T')
 
@@ -64,52 +63,6 @@ class PaginationParams:
         return self.page_size
 
 
-class PaginatedResponse(BaseModel, Generic[T]):
-    """Réponse paginée générique."""
-    
-    items: List[T] = Field(..., description="Liste des éléments de la page")
-    total: int = Field(..., description="Nombre total d'éléments")
-    page: Optional[int] = Field(None, description="Numéro de page actuelle (1-indexed)")
-    page_size: Optional[int] = Field(None, description="Taille de la page")
-    total_pages: Optional[int] = Field(None, description="Nombre total de pages")
-    
-    @classmethod
-    def create(
-        cls,
-        items: List[T],
-        total: int,
-        pagination_params: Optional[PaginationParams] = None
-    ) -> "PaginatedResponse[T]":
-        """Crée une réponse paginée.
-        
-        Args:
-            items: Liste des éléments de la page.
-            total: Nombre total d'éléments.
-            pagination_params: Paramètres de pagination (optionnel).
-            
-        Returns:
-            Réponse paginée.
-        """
-        if pagination_params and pagination_params.is_enabled:
-            total_pages = (total + pagination_params.page_size - 1) // pagination_params.page_size
-            return cls(
-                items=items,
-                total=total,
-                page=pagination_params.page,
-                page_size=pagination_params.page_size,
-                total_pages=total_pages
-            )
-        else:
-            # Pas de pagination : retourner toutes les données
-            return cls(
-                items=items,
-                total=total,
-                page=None,
-                page_size=None,
-                total_pages=None
-            )
-
-
 def paginate_list(
     items: List[T],
     pagination_params: Optional[PaginationParams]
@@ -146,4 +99,3 @@ def get_pagination_params(
         Paramètres de pagination.
     """
     return PaginationParams(page=page, page_size=page_size)
-

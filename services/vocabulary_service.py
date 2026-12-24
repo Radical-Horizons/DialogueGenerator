@@ -165,28 +165,6 @@ class VocabularyService:
         logger.debug(f"Formatage vocabulaire: {len(terms_to_format)} termes formatés")
         return formatted_text
     
-    def get_terms_by_category(
-        self,
-        terms: List[Dict[str, Any]],
-        category: str
-    ) -> List[Dict[str, Any]]:
-        """Filtre les termes par catégorie.
-        
-        Args:
-            terms: Liste des termes à filtrer.
-            category: Catégorie à filtrer (ex: "Magie", "Technologie").
-        
-        Returns:
-            Liste des termes de la catégorie spécifiée.
-        """
-        filtered = [
-            term for term in terms
-            if term.get("category") == category
-        ]
-        
-        logger.debug(f"Filtrage par catégorie '{category}': {len(filtered)} termes")
-        return filtered
-    
     def get_statistics(self, terms: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Calcule des statistiques sur le vocabulaire.
         
@@ -218,23 +196,6 @@ class VocabularyService:
                 stats["by_type"][type_term] = stats["by_type"].get(type_term, 0) + 1
         
         return stats
-    
-    def count_terms_by_popularity(
-        self,
-        terms: List[Dict[str, Any]],
-        min_level: str = DEFAULT_MIN_POPULARITY
-    ) -> int:
-        """Compte le nombre de termes qui seront inclus pour un niveau de popularité donné.
-        
-        Args:
-            terms: Liste complète des termes.
-            min_level: Niveau de popularité minimum.
-        
-        Returns:
-            Nombre de termes qui seront inclus.
-        """
-        filtered = self.filter_by_popularity(terms, min_level)
-        return len(filtered)
     
     def filter_by_context_mentions(
         self,
@@ -357,4 +318,3 @@ class VocabularyService:
         )
         
         return unique_terms
-

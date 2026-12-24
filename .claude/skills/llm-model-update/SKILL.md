@@ -92,7 +92,6 @@ Si `temperature_supported` est inconnu ou douteux → **ne pas envoyer** tant qu
 |---------|--------|
 | `config/llm_config.json` | `available_models`, `default_model`, `fallback_chain` |
 | `config/llm_pricing.json` | prix + description ; `last_updated` |
-| `app_config.json` | miroir si encore utilisé |
 | `constants.py` `ModelNames` | slugs, `LEGACY_MODEL_ID_MAP`, `UNITY_*`, `MODELS_WITHOUT_CUSTOM_TEMPERATURE`, `Defaults.MODEL_ID` |
 | `frontend/src/constants.ts` | miroir `MODEL_NAMES`, `REASONING_*`, `DEFAULT_MODEL` |
 | `factories/llm_factory.py` | `normalize_model_id` déjà via `ModelNames` |

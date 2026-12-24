@@ -163,18 +163,6 @@ class CollectionsRepository:
         )
         return [str(row[0]) for row in rows]
 
-    def count_documents(self, collection_id: str) -> int:
-        """Compte les dialogues liés à une collection."""
-        value = self._database.execute_scalar(
-            """
-            SELECT COUNT(*)
-            FROM collection_dialogues
-            WHERE collection_id = ?
-            """,
-            (collection_id,),
-        )
-        return int(value or 0)
-
     def add_documents(self, collection_id: str, document_ids: list[str]) -> None:
         """Ajoute des dialogues (INSERT OR IGNORE — idempotent)."""
         if not document_ids:

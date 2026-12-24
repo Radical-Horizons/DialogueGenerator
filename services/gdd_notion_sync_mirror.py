@@ -530,57 +530,6 @@ def partial_errors_block_mirror_promote(partial: List[str]) -> bool:
     return False
 
 
-def iter_blocking_partial_errors(partial: List[str]) -> List[str]:
-    """Lignes de ``partial_errors`` qui bloquent la promotion miroir."""
-    blocking: List[str] = []
-    for line in partial:
-        if line.startswith(IMAGE_COPY_WARNING_PREFIX):
-            continue
-        if ": fetch —" in line or ": fetch -" in line:
-            blocking.append(line)
-        elif ": écriture —" in line:
-            blocking.append(line)
-        elif " page " in line and "ignorée" not in line:
-            blocking.append(line)
-    return blocking
-
-
-def is_transient_partial_error_line(line: str) -> bool:
-    """Heuristique : erreur réseau / HTTP typiquement retentable côté Notion."""
-    low = line.lower()
-    markers = (
-        "429",
-        "500",
-        "502",
-        "503",
-        "504",
-        "bad gateway",
-        "gateway timeout",
-        "service unavailable",
-        "too many requests",
-        "timeout",
-        "timed out",
-        "connecterror",
-        "connection reset",
-        "connection aborted",
-        "temporarily unavailable",
-    )
-    return any(m in low for m in markers)
-
-
-def partial_errors_should_preserve_mirror_staging(partial: List[str]) -> bool:
-    """True si le miroir est bloqué uniquement par des erreurs jugées transitoires.
-
-    Dans ce cas on conserve ``.staging/`` et le checkpoint pour ``resume=true``.
-    """
-    if not partial_errors_block_mirror_promote(partial):
-        return False
-    blocking = iter_blocking_partial_errors(partial)
-    if not blocking:
-        return False
-    return all(is_transient_partial_error_line(b) for b in blocking)
-
-
 def create_staging_run_dir(gdd_root: Path) -> Path:
     """Crée ``gdd_root/.staging/<run_id>/`` et retourne ce chemin."""
     gdd_root = gdd_root.resolve()

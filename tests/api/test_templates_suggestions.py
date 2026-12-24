@@ -192,6 +192,25 @@ def test_generic_scene_type_alone_returns_empty(suggest_client: TestClient) -> N
     assert response.json() == []
 
 
+def test_suggestions_are_capped_at_ten(suggest_client: TestClient) -> None:
+    """Douze templates correspondent au brief : dix rendus, les mieux notés d'abord."""
+    for index in range(12):
+        created = suggest_client.post(
+            "/api/v1/templates",
+            json=_sample_create_payload(name=f"Confrontation {index}"),
+        )
+        assert created.status_code == 201
+
+    items = suggest_client.post(
+        "/api/v1/templates/suggestions",
+        json=_suggest_body(instructions="confrontation"),
+    ).json()
+
+    assert len(items) == 10
+    scores = [item["score"] for item in items]
+    assert scores == sorted(scores, reverse=True) and scores[-1] > 0
+
+
 def test_shared_custom_of_a_teammate_is_suggested_with_relation_team(
     suggest_client: TestClient,
 ) -> None:

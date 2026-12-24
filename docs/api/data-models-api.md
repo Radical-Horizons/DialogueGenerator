@@ -99,7 +99,6 @@ LLM usage tracking models:
 
 Additional core models in `models/`:
 - `models/dialogue_structure/unity_dialogue_node.py`: Unity dialogue node structure
-- `models/dialogue_structure/dialogue_elements.py`: Dialogue element structures
 - `models/llm_usage.py`: LLM usage tracking
 - `models/prompt_structure.py`: Prompt structure models
 

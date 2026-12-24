@@ -25,11 +25,6 @@ def get_billable_user_id() -> str:
     return _billable_user_id.get()
 
 
-def set_billable_user_id_for_tests(user_id: str) -> Token[str]:
-    """Réinitialisable dans les tests (pytest)."""
-    return _billable_user_id.set(user_id)
-
-
 def push_billable_user_id(user_id: str) -> Token[str]:
     """Empile un identifiant facturable (ex. propriétaire du job SSE).
 

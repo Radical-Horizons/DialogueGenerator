@@ -25,9 +25,7 @@ from api.dependencies import (
     require_non_guest,
 )
 from api.exceptions import APIException, InternalServerException, ValidationException
-from api.routers.documents import _resolve_document_base
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import _build_representative_prompt_for_estimate
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
     apply_max_completion_tokens,
@@ -41,6 +39,8 @@ from api.schemas.graph import (
     ExpandTreeResponse,
     SchemaValidationIssueDetail,
 )
+from api.utils.document_paths import resolve_document_base
+from api.utils.graph_estimation import representative_prompt_for_estimate
 from constants import PlayableCharacters
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
@@ -99,7 +99,7 @@ def _estimate_tree_cost_usd(
     représentatif est construit comme celui de ``generate-node``.
     """
     model_id = request_data.llm_model_identifier
-    representative_prompt = _build_representative_prompt_for_estimate(
+    representative_prompt = representative_prompt_for_estimate(
         {"speaker": "PNJ", "line": "Ligne représentative pour estimation."},
         request_data.user_instructions,
         request_data.context_selections.model_dump(),
@@ -243,7 +243,7 @@ async def expand_tree(
                 request_id=request_id,
             )
         if request_data.persist and not request_data.dry_run:
-            existing_base, existing_id = _resolve_document_base(
+            existing_base, existing_id = resolve_document_base(
                 document_id,
                 config_service,
                 request_id,
@@ -349,7 +349,7 @@ async def expand_tree(
 
         annotated_dialogue_id = document_id
         if request_data.persist:
-            base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+            base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
             annotated_dialogue_id = doc_id
             try:
                 persistence_service.write_document(

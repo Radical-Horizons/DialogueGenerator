@@ -26,12 +26,8 @@ class ContextSerializer:
     """Sérialise une structure PromptStructure en XML ou texte formaté.
     
     Classe façade qui orchestre la sérialisation en déléguant aux composants
-    spécialisés. Maintient la rétrocompatibilité avec l'API existante.
+    spécialisés.
     """
-    
-    # Exposer les mappings pour rétrocompatibilité
-    SECTION_TAG_MAP = SectionMapper.SECTION_TAG_MAP
-    METADATA_FIELD_MAP = SectionMapper.METADATA_FIELD_MAP
     
     def __init__(
         self,
@@ -67,81 +63,6 @@ class ContextSerializer:
             self._json_parser
         )
         self._text_serializer = text_serializer or TextSerializer()
-    
-    # Méthodes publiques pour rétrocompatibilité avec l'ancienne API
-    
-    def get_section_tag(self, section_title: str) -> tuple[str, bool]:
-        """Détermine le tag XML pour une section selon son titre.
-        
-        Délègue à SectionMapper pour rétrocompatibilité.
-        
-        Args:
-            section_title: Titre de la section.
-            
-        Returns:
-            Tuple (tag_xml, is_generic).
-        """
-        return self._section_mapper.get_section_tag(section_title)
-    
-    def categorize_metadata_field(self, field_label: str) -> tuple[str, str]:
-        """Catégorise un champ métadonnée.
-        
-        Délègue à SectionMapper pour rétrocompatibilité.
-        
-        Args:
-            field_label: Label du champ.
-            
-        Returns:
-            Tuple (category, tag).
-        """
-        return self._section_mapper.categorize_field(field_label)
-    
-    def parse_json_content(self, content: str):
-        """Détecte et parse le contenu JSON si présent.
-        
-        Délègue à JsonParser pour rétrocompatibilité.
-        
-        Args:
-            content: Contenu à analyser.
-            
-        Returns:
-            Dict ou List si JSON valide, None sinon.
-        """
-        return self._json_parser.parse(content)
-    
-    def dict_to_xml_elements(
-        self, 
-        parent_elem: ET.Element, 
-        data: dict, 
-        tag_mapping: Optional[dict] = None
-    ) -> None:
-        """Convertit un dict en éléments XML récursivement.
-        
-        Délègue à XmlElementBuilder pour rétrocompatibilité.
-        
-        Args:
-            parent_elem: Élément XML parent.
-            data: Dictionnaire à convertir.
-            tag_mapping: Mapping optionnel de clés vers tags.
-        """
-        self._xml_builder.build_from_dict(parent_elem, data, tag_mapping)
-    
-    def parse_informations_section(
-        self, 
-        content: str, 
-        parent_elem: ET.Element, 
-        already_processed_fields: Optional[set] = None
-    ) -> None:
-        """Parse une section "INFORMATIONS" et crée une structure XML hiérarchique.
-        
-        Délègue à InformationsSectionParser pour rétrocompatibilité.
-        
-        Args:
-            content: Contenu de la section.
-            parent_elem: Élément XML parent.
-            already_processed_fields: Champs déjà traités.
-        """
-        self._informations_parser.parse(content, parent_elem, already_processed_fields)
     
     def serialize_to_text(self, prompt_structure: 'PromptStructure') -> str:
         """Sérialise une structure PromptStructure en texte formaté pour le LLM.
@@ -527,4 +448,3 @@ class ContextSerializer:
                 "Conséquences de la Révélation": "revelation_consequences",
             }
         return {}
-

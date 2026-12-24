@@ -6,7 +6,7 @@ configuration de génération, celui-là un style d'écriture.
 """
 
 from datetime import datetime
-from typing import Any, List, Literal, Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
@@ -115,15 +115,3 @@ class PrebuiltAuthorProfile(BaseModel):
     name: str
     description: str = ""
     content: str = ""
-
-
-class AuthorProfileListResponse(BaseModel):
-    """Réponse de liste (profils visibles de l'acteur)."""
-
-    profiles: List[AuthorProfile]
-    total: int
-
-
-def build_metadata(now: Any) -> AuthorProfileMetadata:
-    """Métadonnées d'un profil qu'on vient de créer."""
-    return AuthorProfileMetadata(created=now, modified=now)

@@ -112,7 +112,6 @@ DialogueGenerator/
 **Purpose**: Cross-cutting concerns
 - `rate_limiter.py`: Rate limiting
 - `request.py`: Request ID, database readiness, HTTP request log
-- `logging_context.py`: Log record enrichment
 - `http_cache.py`: `private, no-store` headers in production
 
 ### `api/dependencies.py`

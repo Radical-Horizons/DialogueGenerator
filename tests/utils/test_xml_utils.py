@@ -5,8 +5,7 @@ from utils.xml_utils import (
     clean_xml_text,
     indent_xml_element,
     describe_xml_error,
-    create_xml_document,
-    parse_xml_element
+    create_xml_document
 )
 
 
@@ -142,37 +141,3 @@ class TestCreateXmlDocument:
         assert parsed.tag == "root"
         assert len(parsed) == 1
         assert parsed[0].tag == "child"
-
-
-class TestParseXmlElement:
-    """Tests pour parse_xml_element()."""
-    
-    def test_parse_valid_xml(self):
-        """Test le parsing d'un XML valide."""
-        xml_str = "<root><child>content</child></root>"
-        result = parse_xml_element(xml_str)
-        
-        assert result is not None
-        assert result.tag == "root"
-        assert len(result) == 1
-        assert result[0].tag == "child"
-    
-    def test_parse_xml_with_declaration(self):
-        """Test le parsing avec déclaration XML."""
-        xml_str = '<?xml version="1.0" encoding="UTF-8"?><root>content</root>'
-        result = parse_xml_element(xml_str)
-        
-        assert result is not None
-        assert result.tag == "root"
-    
-    def test_parse_invalid_xml(self):
-        """Test le parsing d'un XML invalide."""
-        xml_str = "<root><child>content</root>"  # Balise non fermée
-        result = parse_xml_element(xml_str)
-        
-        assert result is None
-    
-    def test_parse_empty_string(self):
-        """Test avec une chaîne vide."""
-        assert parse_xml_element("") is None
-        assert parse_xml_element(None) is None

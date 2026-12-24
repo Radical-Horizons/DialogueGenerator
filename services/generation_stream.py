@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import numbers
 import re
 import time
 from contextlib import contextmanager
@@ -30,6 +29,7 @@ from core.llm.openai.stream_parser import StreamChunk
 from core.llm.usage_recording import cancelled_after_recording
 from services.context_truncator import ContextTruncator
 from services.llm_call_provenance import capture_llm_cost
+from services.llm_cost_estimation import as_float
 from services.token_estimation_service import count_prompt_tokens_for_model
 
 logger = logging.getLogger(__name__)
@@ -273,13 +273,6 @@ def extract_partial_node(prefix: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _as_float(value: Any) -> float:
-    """Coût numérique, 0 pour tout ce qui n'en est pas un (mocks compris)."""
-    if isinstance(value, numbers.Real) and not isinstance(value, bool):
-        return float(value)
-    return 0.0
-
-
 def is_simulated_client(llm_client: Any) -> bool:
     """Vrai pour un client factice (aucun appel facturé, aucun usage à inscrire)."""
     try:
@@ -368,7 +361,7 @@ class GenerationStreamSink:
         except Exception:
             logger.exception("Coût engagé incalculable pour %s", self.model_name)
             return 0.0
-        return _as_float(cost)
+        return as_float(cost)
 
     @property
     def received_tokens(self) -> int:

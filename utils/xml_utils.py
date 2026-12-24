@@ -8,10 +8,7 @@ Ce module fournit des fonctions réutilisables pour :
 """
 import xml.etree.ElementTree as ET
 import re
-import logging
 from typing import Any, Dict, Optional
-
-logger = logging.getLogger(__name__)
 
 
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
@@ -111,35 +108,6 @@ def create_xml_document(root_elem: ET.Element) -> str:
     
     # Ajouter la déclaration XML
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + xml_str
-
-
-def parse_xml_element(xml_str: str) -> Optional[ET.Element]:
-    """Parse une chaîne XML et retourne l'élément racine.
-    
-    Gère automatiquement la présence ou l'absence de déclaration XML.
-    
-    Args:
-        xml_str: Chaîne XML à parser.
-        
-    Returns:
-        Élément racine XML, ou None si le parsing échoue.
-    """
-    if not xml_str or not xml_str.strip():
-        return None
-    
-    try:
-        # Enlever la déclaration XML si présente
-        xml_content = xml_str
-        if xml_content.startswith('<?xml'):
-            xml_content = xml_content.split('?>', 1)[-1].strip()
-        
-        return ET.fromstring(xml_content)
-    except ET.ParseError as e:
-        logger.warning(f"Erreur de parsing XML: {e}")
-        return None
-    except Exception as e:
-        logger.warning(f"Erreur lors du parsing XML: {e}")
-        return None
 
 
 def extract_text_from_element(elem: ET.Element) -> str:

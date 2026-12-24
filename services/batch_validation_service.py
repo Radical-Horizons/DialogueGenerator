@@ -62,25 +62,6 @@ class BatchValidationReport:
     started_at: str = ""
     finished_at: str = ""
 
-    @property
-    def valid_count(self) -> int:
-        """Nombre de dialogues valides."""
-        return sum(1 for item in self.items if item.status == "valid")
-
-    @property
-    def invalid_count(self) -> int:
-        """Nombre de dialogues invalides."""
-        return sum(1 for item in self.items if item.status == "invalid")
-
-    @property
-    def skipped_count(self) -> int:
-        """Nombre de dialogues ignorés / refusés / annulés."""
-        return sum(
-            1
-            for item in self.items
-            if item.status in ("skipped", "cancelled", "denied")
-        )
-
 
 def _now_iso() -> str:
     """Horodatage UTC ISO-8601."""
