@@ -164,6 +164,22 @@ class TestPresetServiceList:
         assert "Preset 1" in preset_names
         assert "Preset 2" in preset_names
     
+    def test_list_presets_order_does_not_depend_on_disk(
+        self, preset_service: PresetService, sample_preset_data: dict
+    ) -> None:
+        """Given: un disque qui rend les fichiers dans un ordre quelconque (ext4)
+        When: list_presets est appelé
+        Then: même ordre partout — l'import en templates garde le premier de deux homonymes
+        """
+        for name in ("Preset 1", "Preset 2", "Preset 3"):
+            preset_service.create_preset({**sample_preset_data, "name": name})
+        files = sorted(preset_service.presets_dir.glob("*.json"))
+
+        with patch.object(Path, "glob", return_value=iter(reversed(files))):
+            presets = preset_service.list_presets()
+
+        assert [f"{preset.id}.json" for preset in presets] == [file.name for file in files]
+
     def test_list_presets_skips_corrupted_files(self, preset_service: PresetService, sample_preset_data: dict):
         """Given: un fichier JSON corrompu dans dossier presets
         When: list_presets est appelé

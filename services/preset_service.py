@@ -211,7 +211,10 @@ class PresetService:
         return preset, cleanup_message
     
     def list_presets(self) -> List[Preset]:
-        """Liste tous les presets disponibles.
+        """Liste tous les presets disponibles, dans l'ordre des noms de fichiers.
+        
+        L'ordre du disque change d'un système à l'autre, et l'import en templates garde le
+        premier de deux presets homonymes.
         
         Returns:
             Liste de tous les presets (vide si aucun)
@@ -221,7 +224,7 @@ class PresetService:
         if not self.presets_dir.exists():
             return presets
         
-        for preset_file in self.presets_dir.glob("*.json"):
+        for preset_file in sorted(self.presets_dir.glob("*.json")):
             try:
                 presets.append(self._load_preset_from_disk(preset_file))
             except (json.JSONDecodeError, ValueError) as e:
