@@ -1,12 +1,19 @@
 """Tests pour les endpoints de logs."""
 import json
+import logging
 import pytest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Callable, Iterator
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 from api.main import app
+from api.middleware.rate_limiter import rate_limit_exception_handler
 from api.services.log_service import LogService
+from api.utils.log_file_handler import DateRotatingFileHandler
 
 
 @pytest.fixture
@@ -179,3 +186,109 @@ def test_search_logs_pagination(client, sample_log_service):
     assert data1["logs"][0]["timestamp"] != data2["logs"][0]["timestamp"]
 
 
+@pytest.fixture
+def frontend_records(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Callable[[], list[dict[str, Any]]]]:
+    """Écrit le logger ``frontend`` dans un dossier propre au test et rend ses entrées."""
+    log_dir = tmp_path / "front-logs"
+    handler = DateRotatingFileHandler(log_dir=str(log_dir))
+    frontend_logger = logging.getLogger("frontend")
+    monkeypatch.setattr(frontend_logger, "handlers", [handler])
+    monkeypatch.setattr(frontend_logger, "propagate", False)
+    monkeypatch.setattr(frontend_logger, "level", logging.DEBUG)
+    yield lambda: json.loads((log_dir / f"logs_{date.today().isoformat()}.json").read_text(encoding="utf-8"))
+    handler.close()
+
+
+def test_frontend_log_keeps_the_error_and_its_context(
+    client: TestClient, frontend_records: Callable[[], list[dict[str, Any]]]
+) -> None:
+    """L'erreur JavaScript arrive au journal : sans elle, « erreur non capturée » ne dit rien."""
+    client.post(
+        "/api/v1/logs/frontend",
+        json={
+            "level": "ERROR",
+            "message": "Erreur JavaScript non capturée",
+            "logger": "frontend.scene",
+            "error": {"name": "TypeError", "message": "x is undefined", "stack": "at Scene.tsx:12"},
+            "context": {"url": "/scene?scene=forgeron", "lineno": 12},
+        },
+    )
+
+    entry = frontend_records()[-1]
+    assert (entry["level"], entry["logger"], entry["exception_type"]) == ("ERROR", "frontend.scene", "TypeError")
+    assert "at Scene.tsx:12" in entry["exception"]
+    assert entry["context"] == {"url": "/scene?scene=forgeron", "lineno": 12}
+
+
+def test_frontend_log_is_truncated_not_refused(
+    client: TestClient, frontend_records: Callable[[], list[dict[str, Any]]]
+) -> None:
+    """Une entrée démesurée est gardée, coupée : un invité ne remplit pas le disque avec."""
+    huge = "x" * 200_000
+    response = client.post(
+        "/api/v1/logs/frontend",
+        json={
+            "level": "ERROR",
+            "message": huge,
+            "logger": huge,
+            "timestamp": huge,
+            "error": {"name": huge, "message": huge, "stack": huge},
+            "context": {"détail": {"imbriqué": [huge]}, **{f"clé {i}": huge[:2_000] for i in range(500)}},
+        },
+    )
+
+    assert response.status_code == 200
+    entry = frontend_records()[-1]
+    assert entry["message"].startswith("xxx")
+    assert len(json.dumps(entry, ensure_ascii=False)) < 25_000
+
+
+@pytest.mark.parametrize("level", ["handlers", "NOTSET", "", "niveau inventé"])
+def test_frontend_log_with_unknown_level_is_info(
+    client: TestClient, frontend_records: Callable[[], list[dict[str, Any]]], level: str
+) -> None:
+    """Un niveau inconnu vaut INFO, y compris quand il nomme un attribut du module ``logging``."""
+    response = client.post("/api/v1/logs/frontend", json={"level": level, "message": "coucou"})
+
+    assert response.status_code == 200
+    assert frontend_records()[-1]["level"] == "INFO"
+
+
+def test_frontend_logs_are_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Au-delà du plafond par minute et par adresse, 429 ; limiteur désactivé, la route reste telle quelle."""
+    from api.routers import logs
+
+    limiter = Limiter(key_func=get_remote_address, storage_uri="memory://")
+    monkeypatch.setattr(logs, "get_limiter", lambda: limiter)
+    monkeypatch.setattr(logs, "FRONTEND_LOG_RATE", "2/minute")
+    limited_app = FastAPI()
+    limited_app.state.limiter = limiter
+    limited_app.add_exception_handler(RateLimitExceeded, rate_limit_exception_handler)
+
+    @limited_app.post("/frontend")
+    @logs.limit_frontend_logs
+    async def receive(request: Request) -> dict[str, str]:
+        return {"status": "ok"}
+
+    limited_client = TestClient(limited_app)
+    assert [limited_client.post("/frontend").status_code for _ in range(3)] == [200, 200, 429]
+
+    monkeypatch.setattr(logs, "get_limiter", lambda: None)
+    assert logs.limit_frontend_logs(receive) is receive
+
+
+def test_statistics_count_days_from_written_records(tmp_path: Path) -> None:
+    """Un enregistrement écrit par le handler compte dans ``by_day``, comme une ligne à l'ancien format."""
+    handler = DateRotatingFileHandler(log_dir=str(tmp_path))
+    handler.emit(logging.LogRecord("api", logging.INFO, __file__, 1, "bonjour", (), None))
+    handler.close()
+    log_file = tmp_path / f"logs_{date.today().isoformat()}.json"
+    records = json.loads(log_file.read_text(encoding="utf-8"))
+    written_at = datetime.fromisoformat(records[0]["timestamp"])
+    old_format = {**records[0], "timestamp": f"{written_at.isoformat()}Z"}
+    assert old_format["timestamp"].endswith("+00:00Z")
+    log_file.write_text(json.dumps([*records, old_format]), encoding="utf-8")
+
+    statistics = LogService(log_dir=str(tmp_path)).get_statistics()
+
+    assert statistics["by_day"] == {written_at.date().isoformat(): 2}

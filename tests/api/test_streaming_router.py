@@ -4,6 +4,7 @@ import json
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch, MagicMock
 
+from api.exceptions import INTERNAL_ERROR_MESSAGE, ValidationException
 from api.main import app
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection
@@ -575,6 +576,41 @@ async def test_error_after_partial_draft_returns_draft_and_cost_and_records_usag
     assert last["draft"] == {"title": "Accueil", "line": "Bienvenue, voyag", "choices": []}
     assert last["cost_engaged_usd"] > 0
     assert [record.success for record in usage.repository.get_all()] == [False]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("environment", "error", "expected"),
+    [
+        ("production", RuntimeError("/srv/app/data illisible"), INTERNAL_ERROR_MESSAGE),
+        ("development", RuntimeError("/srv/app/data illisible"), "/srv/app/data illisible"),
+        ("production", ValidationException(message="Aucun PNJ choisi."), "Aucun PNJ choisi."),
+    ],
+)
+async def test_unexpected_error_text_stays_in_the_log_in_production(
+    monkeypatch: pytest.MonkeyPatch, environment: str, error: Exception, expected: str
+) -> None:
+    """Le flux ne passe pas par les handlers d'erreurs : même règle, un message métier reste lisible."""
+    from api.routers import streaming as streaming_mod
+    from api.services.generation_job_manager import get_job_manager
+
+    monkeypatch.setenv("ENVIRONMENT", environment)
+
+    class FailingOrchestrator:
+        """Orchestrateur qui échoue avant tout événement."""
+
+        usage_service = None
+
+        async def generate_with_events(self, request_data, check_cancelled):
+            raise error
+            yield
+
+    job_id = get_job_manager().create_job(_minimal_job_request(), owner_username="admin")
+    raw = await _collect(streaming_mod.stream_generation(job_id, FailingOrchestrator()))
+    events = [json.loads(line[6:]) for line in raw.splitlines() if line.startswith("data: ")]
+
+    assert (events[-1]["type"], events[-1]["message"]) == ("error", expected)
+
 
 async def _collect(stream) -> str:
     """Concatène un flux SSE."""

@@ -10,6 +10,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response as StarletteResponse
 from cachetools import TTLCache
 
+from constants import current_environment
+
 logger = logging.getLogger(__name__)
 
 
@@ -307,8 +309,7 @@ def setup_http_cache(app: Any) -> None:
         app: Application FastAPI.
     """
     # Désactiver le cache en développement pour garantir des changements toujours visibles
-    environment = os.getenv("ENVIRONMENT", "development").lower()
-    is_development = environment == "development"
+    is_development = current_environment() == "development"
     
     # En développement, désactiver le cache par défaut
     # (peut être forcé avec HTTP_CACHE_ENABLED=true)

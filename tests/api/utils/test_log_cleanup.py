@@ -87,3 +87,28 @@ class TestLogCleanup:
         cleanup_on_startup()
         # Le fichier ancien devrait être supprimé
         assert not old_file.exists()
+
+    def test_cleanup_respects_the_total_size_cap(self, tmp_path):
+        """Au-delà du plafond total, les plus anciens partent, jamais le fichier en cours d'écriture."""
+        today = date.today()
+        names = [
+            f"logs_{(today - timedelta(days=2)).isoformat()}.json",
+            f"logs_{(today - timedelta(days=1)).isoformat()}.json",
+            f"logs_{today.isoformat()}.json",
+            f"logs_{today.isoformat()}_101500.json",
+        ]
+        for name in names:
+            (tmp_path / name).write_bytes(b"x" * 400_000)
+
+        deleted = cleanup_old_logs(retention_days=30, log_dir=str(tmp_path), max_total_size_mb=1)
+
+        assert deleted == 2
+        assert sorted(path.name for path in tmp_path.glob("logs_*")) == names[2:]
+
+    def test_cleanup_keeps_the_latest_file_over_the_cap(self, tmp_path):
+        """Un seul fichier plus gros que le plafond est celui qui s'écrit : il reste."""
+        current = tmp_path / f"logs_{date.today().isoformat()}.json"
+        current.write_bytes(b"x" * 2_000_000)
+
+        assert cleanup_old_logs(retention_days=30, log_dir=str(tmp_path), max_total_size_mb=1) == 0
+        assert current.exists()

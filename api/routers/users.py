@@ -1,11 +1,11 @@
 """Routes d'administration des comptes utilisateurs."""
 
-from typing import Annotated, Optional
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from api.dependencies import get_auth_service, require_admin
-from api.routers.auth import get_current_user_or_none
+from api.authz import require_admin_user
+from api.dependencies import get_auth_service
 from api.schemas.users import UserCreate, UserResponse, UserUpdate
 from api.services.auth_service import AuthService
 from services.repositories.sqlite.user_repository import (
@@ -16,16 +16,6 @@ from services.repositories.sqlite.user_repository import (
 router = APIRouter()
 
 
-async def _require_admin_user(
-    current_user: Annotated[
-        Optional[dict[str, object]],
-        Depends(get_current_user_or_none),
-    ],
-) -> dict[str, object]:
-    """Résout et vérifie l'administrateur de la requête."""
-    return require_admin(current_user)
-
-
 @router.post(
     "/users",
     response_model=UserResponse,
@@ -33,7 +23,7 @@ async def _require_admin_user(
 )
 async def create_user(
     user_data: UserCreate,
-    admin_user: Annotated[dict[str, object], Depends(_require_admin_user)],
+    admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> UserResponse:
     """Crée un compte writer réservé à un administrateur."""
@@ -54,7 +44,7 @@ async def create_user(
 
 @router.get("/users", response_model=list[UserResponse])
 async def list_users(
-    _admin_user: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> list[UserResponse]:
     """Liste tous les comptes sans exposer les mots de passe hashés."""
@@ -68,7 +58,7 @@ async def list_users(
 async def update_user(
     user_id: str,
     patch: UserUpdate,
-    admin_user: Annotated[dict[str, object], Depends(_require_admin_user)],
+    admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> UserResponse:
     """Modifie le rôle ou l'état d'un compte administré."""

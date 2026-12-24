@@ -1562,9 +1562,9 @@ List available log files.
 ### POST `/logs/frontend`
 Receive frontend log entries.
 
-**Request Body:** Frontend log data
+**Request Body:** Frontend log data (`level`, `message`, `logger`, `error`, `context`). Une entrée trop longue est tronquée, un niveau inconnu vaut `INFO`.
 
-**Response:** `204 No Content`
+**Response:** `200` `{"status": "ok", ...}` ; `429` au-delà de 120 entrées par minute et par adresse
 
 ---
 
@@ -1609,8 +1609,11 @@ All endpoints may return standard error responses:
 {
   "error": {
     "code": "INTERNAL_ERROR",
-    "message": "Internal server error",
+    "message": "Une erreur interne s'est produite",
+    "details": {},
     "request_id": "string"
   }
 }
 ```
+
+En production, ce message remplace toujours celui de l'exception ; le texte réel est au journal, sous le même `request_id`.

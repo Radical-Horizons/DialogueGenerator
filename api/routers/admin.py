@@ -3,18 +3,17 @@
 import logging
 import asyncio
 from pathlib import Path
-from typing import Annotated, NoReturn, Optional
+from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
+from api.authz import require_admin_user
 from api.dependencies import (
     get_app_settings_repository,
     get_config_service,
     get_dialogue_index_service,
     get_user_repository,
-    require_admin,
 )
-from api.routers.auth import get_current_user_or_none
 from api.schemas.users import AppSettingResponse, AppSettingUpdate
 from services.configuration_service import ConfigurationService
 from services.dialogue_index_service import (
@@ -31,16 +30,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin")
 
 
-async def _require_admin_user(
-    current_user: Annotated[
-        Optional[dict[str, object]],
-        Depends(get_current_user_or_none),
-    ],
-) -> dict[str, object]:
-    """Résout et vérifie l'administrateur de la requête."""
-    return require_admin(current_user)
-
-
 def _raise_unsupported_key(exc: UnsupportedAppSettingError) -> NoReturn:
     """Convertit une clé hors liste blanche en erreur HTTP 422."""
     raise HTTPException(
@@ -51,7 +40,7 @@ def _raise_unsupported_key(exc: UnsupportedAppSettingError) -> NoReturn:
 
 @router.get("/app-settings", response_model=list[AppSettingResponse])
 async def list_app_settings(
-    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     repository: Annotated[
         AppSettingsRepository,
         Depends(get_app_settings_repository),
@@ -67,7 +56,7 @@ async def list_app_settings(
 @router.get("/app-settings/{key}", response_model=AppSettingResponse)
 async def get_app_setting(
     key: str,
-    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     repository: Annotated[
         AppSettingsRepository,
         Depends(get_app_settings_repository),
@@ -90,7 +79,7 @@ async def get_app_setting(
 async def set_app_setting(
     key: str,
     payload: AppSettingUpdate,
-    admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    admin: Annotated[dict[str, object], Depends(require_admin_user)],
     repository: Annotated[
         AppSettingsRepository,
         Depends(get_app_settings_repository),
@@ -124,7 +113,7 @@ async def set_app_setting(
 @router.delete("/app-settings/{key}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_app_setting(
     key: str,
-    admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    admin: Annotated[dict[str, object], Depends(require_admin_user)],
     repository: Annotated[
         AppSettingsRepository,
         Depends(get_app_settings_repository),
@@ -154,7 +143,7 @@ async def delete_app_setting(
 
 @router.get("/search-stats")
 async def get_search_stats(
-    _admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     index_service: Annotated[
         DialogueIndexService, Depends(get_dialogue_index_service)
     ],
@@ -174,7 +163,7 @@ async def get_search_stats(
 @router.post("/reindex", status_code=status.HTTP_202_ACCEPTED)
 async def start_dialogue_reindex(
     request: Request,
-    admin: Annotated[dict[str, object], Depends(_require_admin_user)],
+    admin: Annotated[dict[str, object], Depends(require_admin_user)],
     index_service: Annotated[
         DialogueIndexService, Depends(get_dialogue_index_service)
     ],

@@ -1,7 +1,6 @@
 """Router pour la génération de dialogues."""
 import asyncio
 import logging
-import os
 import re
 import json
 from pathlib import Path
@@ -114,7 +113,7 @@ from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
-from constants import Defaults
+from constants import Defaults, is_production_environment
 from services.context_token_budget import compute_context_selection_token_metrics
 from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
@@ -747,8 +746,7 @@ async def export_unity_dialogue(
                     "code": "canonical_revision_required",
                     "message": (
                         "Un dialogue avec ce nom existe déjà. "
-                        "Choisissez un autre nom (ex. suffixe _2) ou "
-                        "utilisez PUT /documents/{id} pour le mettre à jour."
+                        "Choisissez un autre nom (ex. suffixe _2)."
                     ),
                 },
             )
@@ -1441,7 +1439,7 @@ class RawJsonContextResponse(BaseModel):
 
 def _block_debug_raw_json_in_production() -> None:
     """Refuse l'endpoint en production avant parsing du corps (évite fuite de schéma 422)."""
-    if os.getenv("ENVIRONMENT", "development") == "production":
+    if is_production_environment():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 
