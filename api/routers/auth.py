@@ -240,7 +240,7 @@ async def get_current_user_or_none(
 
 @router.post("/login", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def login(
+def login(
     login_data: LoginRequest,
     request: Request,
     response: Response,
@@ -410,7 +410,7 @@ async def get_current_user_info(
 
 @router.post("/me/password", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def change_own_password(
+def change_own_password(
     payload: ChangePasswordRequest,
     request: Request,
     response: Response,

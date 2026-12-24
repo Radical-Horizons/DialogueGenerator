@@ -7,6 +7,7 @@ paths:
 - **Structure**: `api/routers/` (routes HTTP), `api/schemas/` (DTOs Pydantic), `api/services/` (adaptateurs), `api/dependencies.py` (injection).
 - **SOLID**: Routers = routes uniquement, Services API = adaptation, Services métier = logique pure, Repositories = données.
 - **RESTful**: Versioning `/api/v1/`, méthodes HTTP appropriées, codes de statut corrects, format de réponse standardisé.
+- **Boucle d'événements** : un seul worker, donc une seule boucle pour tous les auteurs et tous les flux SSE. Un handler qui n'attend rien et lit un gros fichier, hache un mot de passe ou convertit un graphe se déclare `def` (threadpool), jamais `async def` ; `tests/api/test_blocking_handlers_off_loop.py` tient la liste. Ce qu'il écrit doit alors être protégé par un verrou.
 - **Authentification**: JWT (python-jose), access token (15 min) + refresh token (7 jours), middleware d'auth.
 - **Validation**: Pydantic pour schemas API, double validation (API + métier), messages d'erreur clairs.
 - **Gestion d'erreurs**: Exceptions hiérarchisées (`api/exceptions.py`), handler global, logging structuré avec request_id. `HTTPException(detail={"code", "message", …})` donne ce code et ce message, le reste dans `details`. En production, le texte d'un `INTERNAL_ERROR` ou d'un 500 reste au journal (message générique au client) ; hors handlers (flux SSE, champ `error` d'un job ou d'une réponse 200), passer par `public_error_message`. Voir `.claude/rules/logging.md` pour le système de logs complet (archivage, API de consultation).
