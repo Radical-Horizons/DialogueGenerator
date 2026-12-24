@@ -18,7 +18,6 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **ContextDetail.tsx**: Detailed view of selected context element
 - **SelectedContextSummary.tsx**: Summary of selected context
 - **RegionSelector.tsx**: Region selection component
-- **ContinuityTab.tsx**: Continuity management tab
 
 ### Settings (`settings/`)
 - **SettingsPage.tsx**: `/reglages?section=modeles|notion|raccourcis|compte` screen (story 20.27), replaces the former Options modal; header, status bar (save state, MODÈLE), palette

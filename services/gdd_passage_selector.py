@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from functools import partial
 import json
 import logging
 import re
@@ -196,6 +197,7 @@ class GddPassageSelector:
     """Réponse, réflexion comprise."""
 
     MAX_SECONDS = 60.0
+    """Attente de la réponse ; son inscription à l'usage n'y compte pas."""
 
     REASONING_EFFORT = "low"
 
@@ -284,6 +286,7 @@ class GddPassageSelector:
                     max_output_tokens=self.MAX_OUTPUT_TOKENS,
                     reasoning_effort=self.REASONING_EFFORT,
                     service_tier=self.SERVICE_TIER,
+                    on_received=partial(timer.reschedule, None),
                 )
         except ToolCallingUnsupportedError as exc:
             raise _Fallback("tools_unsupported", str(exc)) from exc

@@ -95,6 +95,16 @@ class ICostBudgetRepository(Protocol):
         """
         ...
 
+    def set_quota(self, user_id: str, month: str, quota: float) -> None:
+        """Change le quota sans toucher au montant dépensé, de manière atomique.
+
+        Args:
+            user_id: ID de l'utilisateur.
+            month: Mois au format "YYYY-MM".
+            quota: Nouveau quota mensuel.
+        """
+        ...
+
 
 class FileCostBudgetRepository:
     """Repository de budgets LLM basé sur fichier JSON.
@@ -268,3 +278,20 @@ class FileCostBudgetRepository:
             }
             self._save_all_budgets(budgets)
             return new_amount
+
+    def set_quota(self, user_id: str, month: str, quota: float) -> None:
+        """Change le quota ; la dépense du mois est relue sous le verrou, donc jamais écrasée.
+
+        Args:
+            user_id: ID de l'utilisateur.
+            month: Mois au format "YYYY-MM".
+            quota: Nouveau quota mensuel.
+        """
+        with self._lock:
+            budgets = self._load_all_budgets()
+            budgets[user_id] = {
+                **budget_for_month(budgets.get(user_id), month, quota),
+                "quota": quota,
+                "updated_at": datetime.now().isoformat(),
+            }
+            self._save_all_budgets(budgets)

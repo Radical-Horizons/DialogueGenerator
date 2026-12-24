@@ -204,7 +204,7 @@ def validate_unity_export_document(
 def unity_export_schema_validator(
     document: Dict[str, Any],
 ) -> tuple[bool, List[str]]:
-    """Validateur injectable pour write_unity_dialogue_to_file (DIP).
+    """Verdict et messages seuls, pour les routes qui n'ont pas besoin du détail.
 
     Args:
         document: Document Unity complet (schemaVersion, nodes, …).

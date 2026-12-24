@@ -4,7 +4,6 @@ Suite de tests pour valider tous les endpoints CRUD:
 - GET /api/v1/unity-dialogues - Liste tous les dialogues Unity
 - GET /api/v1/unity-dialogues/{filename} - Lit un dialogue spécifique
 - DELETE /api/v1/unity-dialogues/{filename} - Supprime un dialogue
-- POST /api/v1/unity-dialogues/preview - Génère un preview texte
 """
 import pytest
 import json
@@ -18,8 +17,6 @@ from api.schemas.dialogue import (
     UnityDialogueListResponse,
     UnityDialogueMetadata,
     UnityDialogueReadResponse,
-    UnityDialoguePreviewRequest,
-    UnityDialoguePreviewResponse
 )
 from services.configuration_service import ConfigurationService
 
@@ -382,72 +379,3 @@ class TestUnityDialoguesDelete:
         # THEN
         # FastAPI peut soit normaliser (404/405) soit laisser passer au handler (422)
         assert response.status_code in [404, 405, 422]
-
-
-class TestUnityDialoguesPreview:
-    """Tests pour POST /api/v1/unity-dialogues/preview - Génère preview texte [P1]."""
-    
-    def test_preview_dialogue_success(
-        self, client: TestClient, sample_unity_dialogue_json
-    ):
-        """GIVEN un dialogue Unity JSON valide
-        WHEN je génère un preview
-        THEN je reçois un résumé texte formaté"""
-        # GIVEN
-        request_data = {
-            "json_content": json.dumps(sample_unity_dialogue_json, ensure_ascii=False)
-        }
-        
-        # WHEN
-        response = client.post("/api/v1/unity-dialogues/preview", json=request_data)
-        
-        # THEN
-        assert response.status_code == 200
-        data = response.json()
-        assert "preview_text" in data
-        assert data["node_count"] == 2
-        
-        preview = data["preview_text"]
-        assert "Bonjour, aventurier !" in preview
-        assert "Comment puis-je vous aider ?" in preview
-        assert "Bonjour !" in preview  # Choix
-    
-    def test_preview_dialogue_invalid_json(
-        self, client: TestClient
-    ):
-        """GIVEN un JSON invalide
-        WHEN je génère un preview
-        THEN je reçois une erreur de validation"""
-        # GIVEN
-        request_data = {
-            "json_content": "{ invalid json }"
-        }
-        
-        # WHEN
-        response = client.post("/api/v1/unity-dialogues/preview", json=request_data)
-        
-        # THEN
-        assert response.status_code == 422
-        error_data = response.json()
-        message = error_data.get("error", {}).get("message", "") if isinstance(error_data.get("error"), dict) else str(error_data)
-        assert "json" in message.lower() or "invalide" in message.lower()
-    
-    def test_preview_dialogue_not_array(
-        self, client: TestClient
-    ):
-        """GIVEN un JSON qui n'est pas un tableau
-        WHEN je génère un preview
-        THEN je reçois une erreur de validation"""
-        # GIVEN
-        request_data = {
-            "json_content": json.dumps({"id": "START", "line": "Test"})
-        }
-        
-        # WHEN
-        response = client.post("/api/v1/unity-dialogues/preview", json=request_data)
-        
-        # THEN
-        assert response.status_code == 422
-        error_data = response.json()
-        message = error_data.get("error", {}).get("message", "") if isinstance(error_data.get("error"), dict) else str(error_data)
-        assert "tableau" in message.lower() or "array" in message.lower()

@@ -110,7 +110,7 @@ voir `docs/design/refonte-scene/README.md` § 13. Reste :
   des documents `{schemaVersion, nodes: [...]}`. Supposer une seule forme casse
   silencieusement : côté front l'aperçu des options restait vide, côté back le `title`
   du listing était `null` pour tous les dialogues du disque. Voir `firstUnityNode`
-  (front) et `_nodes_of` (`api/routers/unity_dialogues.py`).
+  (front) et `count_nodes` (`services/unity_dialogue_search_fields.py`).
 - **Barre d'onglets : le filet appartient au libellé, pas au bouton.** Un
   `borderBottom` posé sur le `<button role="tab">` se fait arrondir par le rayon des
   contrôles et rend un **arc** au lieu d'un filet. Le motif unique est

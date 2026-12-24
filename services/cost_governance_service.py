@@ -167,6 +167,5 @@ class CostGovernanceService:
             new_quota: Nouveau quota mensuel.
         """
         current_month = datetime.now().strftime("%Y-%m")
-        amount = self._budget_for_month(user_id, current_month)["amount"]
-        self.repository.update_budget(user_id, current_month, amount, new_quota)
+        self.repository.set_quota(user_id, current_month, new_quota)
         logger.debug(f"Quota mis à jour pour {user_id}: {new_quota:.2f} USD")

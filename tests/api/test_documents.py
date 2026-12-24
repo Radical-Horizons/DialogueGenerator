@@ -987,3 +987,23 @@ class TestPutDocumentKeepsAuthoredChoices:
         for downloaded in (single.json(), zipped):
             assert [c["text"] for c in downloaded["nodes"][0]["choices"]] == ["Partir"]
         assert (tmp_path / "authored-download.json").read_bytes() == stored
+
+
+@pytest.mark.parametrize(
+    "document_id", ["..%5C..%5Coutside", "C%3A%5Coutside", "..%5Coutside.json", "CON", "outside."]
+)
+def test_put_document_refuses_an_unsafe_name(
+    client: TestClient, mock_config_service: MagicMock, tmp_path: Path, document_id: str
+) -> None:
+    """Le nom écrit reste un fichier du dossier Unity : sinon 422 et rien sur le disque."""
+    unity_dir = tmp_path / "Assets" / "Dialogue"
+    unity_dir.mkdir(parents=True)
+    mock_config_service.get_unity_dialogues_path.return_value = unity_dir
+
+    response = client.put(
+        f"/api/v1/documents/{document_id}", json={"document": _doc_v1_1_0(), "revision": 1}
+    )
+
+    assert response.status_code == 422
+    assert not list(tmp_path.rglob("*outside*"))
+    assert not list(unity_dir.iterdir())

@@ -26,6 +26,7 @@ import shutil
 from typing import Any, Callable, Iterable, Iterator, Literal, Mapping
 from uuid import uuid4
 
+from services.atomic_io import unlink_with_retry, write_text_atomic
 from services.unity_dialogue_search_fields import count_replies
 
 logger = logging.getLogger(__name__)
@@ -504,7 +505,7 @@ class SceneVersionService:
         kept, dropped = self._prune([*versions, version])
         self._write_index(directory, kept)
         for old in dropped:
-            (directory / f"{old.id}.json").unlink(missing_ok=True)
+            unlink_with_retry(directory / f"{old.id}.json")
 
     def _new_version(
         self,
@@ -618,14 +619,7 @@ class SceneVersionService:
 
     @staticmethod
     def _write_json(path: Path, payload: dict[str, Any]) -> None:
-        temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
-        try:
-            temporary.write_text(
-                json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
-            )
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        write_text_atomic(path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
 
 
 def _version_from(entry: dict[str, Any]) -> SceneVersion:

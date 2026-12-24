@@ -2,7 +2,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Annotated, Any, Optional, TypeVar
+from typing import Annotated, Optional
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -11,29 +11,23 @@ from api.schemas.dialogue import (
     UnityDialogueListResponse,
     UnityDialogueMetadata,
     UnityDialogueReadResponse,
-    UnityDialoguePreviewRequest,
-    UnityDialoguePreviewResponse,
     UnitySchemaReferenceResponse,
     UnitySchemaSectionSummary,
 )
 from api.exceptions import NotFoundException, ValidationException, InternalServerException
 from services.unity_dialogue_search_fields import (
     SEARCH_TEXT_MAX_CHARS as SEARCH_TEXT_MAX_CHARS,
-    count_edges as _count_edges,
-    count_nodes as _count_nodes,
-    count_replies as _count_replies,
-    count_scene_aggregates as _count_scene_aggregates,
-    extract_excerpt as _extract_excerpt,
+    SceneListingFields,
+    encodable,
+    extract_document_title as _extract_document_title,
     extract_scene_cast as _extract_scene_cast,
     extract_scene_entry_id as _extract_scene_entry_id,
     extract_scene_place as _extract_scene_place,
-    extract_speakers_and_text as _extract_speakers_and_text,
-    extract_document_title as _extract_document_title,
-    extract_explicit_title as _extract_explicit_title,
+    read_listing_fields,
 )
 from services.configuration_service import ConfigurationService
 from services.gdd_paths import resolve_gdd_categories_path
-from services.gdd_speaker_entries import speaker_entry_ids
+from services.gdd_speaker_entries import character_index, speaker_entry_ids
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DialogueNotFoundError,
@@ -58,26 +52,6 @@ from api.dependencies import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
-
-_T = TypeVar("_T")
-
-
-def _encodable(value: _T, source: str) -> Optional[_T]:
-    """Rend ``value``, ou ``None`` si un de ses textes ne peut pas partir en UTF-8.
-
-    ``"\\ud83d"`` sans sa seconde moitié est du JSON valide, mais il ferait échouer la réponse
-    entière, donc la liste de toutes les scènes.
-
-    Args:
-        value: Valeur lue dans un fichier JSON.
-        source: Fichier nommé au journal.
-    """
-    try:
-        json.dumps(value, ensure_ascii=False).encode("utf-8")
-    except UnicodeEncodeError:
-        logger.warning("Texte non encodable ignoré au listing (%s)", source)
-        return None
-    return value
 
 
 def _capabilities_payload(capabilities: object) -> dict[str, bool]:
@@ -112,23 +86,6 @@ def _normalize_iso(value: str, *, assume_utc: bool = False) -> str:
     return normalized
 
 
-def _count_nodes_and_edges(document: Any) -> tuple[int, int]:
-    """Compte nœuds + liens en un seul appel (écran 2e, tests dédiés).
-
-    Délègue à ``services.unity_dialogue_search_fields`` : ``count_nodes``
-    gère les deux formes de document (tableau nu / ``{nodes}``),
-    ``count_edges`` attend une liste de nœuds déjà normalisée.
-    """
-    nodes = (
-        document
-        if isinstance(document, list)
-        else document.get("nodes")
-        if isinstance(document, dict)
-        else None
-    )
-    return _count_nodes(document), _count_edges(nodes if isinstance(nodes, list) else [])
-
-
 def _has_explicit_timezone(value: str) -> bool:
     """Indique si un ISO porte déjà un fuseau (``Z`` ou offset ``±HH:MM``)."""
     if value.endswith(("Z", "z")):
@@ -158,74 +115,12 @@ def _file_creation_time(stat_result: object) -> str:
     return file_creation_time_iso(stat_result)
 
 
-def _nodes_of(json_data: Any) -> list:
-    """Extrait la liste de nœuds, quelle que soit la forme du JSON Unity.
-
-    Deux formes circulent : la génération renvoie un **tableau nu** de nœuds
-    (``render_unity_nodes``), les fichiers persistés un document
-    ``{"schemaVersion": ..., "nodes": [...]}``.
-
-    Args:
-        json_data: Contenu JSON déjà parsé.
-
-    Returns:
-        Liste de nœuds, vide si la forme est inattendue.
-    """
-    if isinstance(json_data, list):
-        return json_data
-    if isinstance(json_data, dict):
-        nodes = json_data.get("nodes")
-        if isinstance(nodes, list):
-            return nodes
-    return []
-
-
-def _count_nodes_and_edges(json_data: Any) -> tuple[int, int]:
-    """Compte les nœuds et les liens sortants d'un dialogue Unity.
-
-    Un lien = un choix pointant vers un nœud (``targetNode``), une branche de test
-    (``test*Node``) ou un enchaînement direct (``nextNode``). Les cibles ``END``
-    comptent : c'est une arête réelle du graphe, elle mène au nœud de fin.
-
-    Args:
-        json_data: Contenu JSON parsé (tableau de nœuds ou document complet).
-
-    Returns:
-        Couple (nombre de nœuds, nombre de liens).
-    """
-    json_data = _nodes_of(json_data)
-
-    edge_fields = (
-        "targetNode",
-        "nextNode",
-        "testSuccessNode",
-        "testFailureNode",
-        "testCriticalSuccessNode",
-        "testCriticalFailureNode",
-    )
-
-    node_count = 0
-    edge_count = 0
-    for node in json_data:
-        if not isinstance(node, dict):
-            continue
-        node_count += 1
-        if node.get("nextNode"):
-            edge_count += 1
-        for choice in node.get("choices") or []:
-            if not isinstance(choice, dict):
-                continue
-            edge_count += sum(1 for field in edge_fields if choice.get(field))
-
-    return node_count, edge_count
-
-
 @router.get(
     "",
     response_model=UnityDialogueListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_unity_dialogues(
+def list_unity_dialogues(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -261,7 +156,7 @@ async def list_unity_dialogues(
     """Liste les dialogues Unity JSON visibles par l'utilisateur (FR80/FR82).
 
     Le tri par défaut est la date de modification décroissante et le filtrage
-    RBAC (``can_list``) est appliqué avant toute pagination. La pagination est
+    RBAC (``can_read``) est appliqué avant toute pagination. La pagination est
     optionnelle et rétrocompatible : sans ``page``, la réponse contient la
     liste complète (comportement historique). Chaque item est enrichi du
     nombre de nœuds, de la date de création et du propriétaire (filtre auteur).
@@ -308,60 +203,40 @@ async def list_unity_dialogues(
         )
         # Cache username pour éviter N lectures users sur le même owner_id.
         owner_username_cache: dict[str, Optional[str]] = {}
-        gdd_root = resolve_gdd_categories_path()
+        try:
+            characters = character_index(resolve_gdd_categories_path())
+        except OSError as index_error:
+            # Une synchro du GDD peut retirer une fiche pendant la lecture du dossier : la
+            # liste sort sans portraits de locuteurs plutôt que de ne pas sortir.
+            logger.warning("Index des personnages illisible au listing : %s", index_error)
+            characters = []
         metadata_list = []
         visible_document_ids: list[str] = []
         
         for json_file in json_files:
             try:
                 document_id = json_file.stem
-                if not persistence_service.can_list(
+                capabilities = persistence_service.capabilities(
                     document_id,
                     current_user,
                     json_file,
-                ):
+                )
+                if not capabilities.can_read:
                     continue
                 visible_document_ids.append(document_id)
                 stat = json_file.stat()
 
-                # Parser une seule fois pour titre + nombre de nœuds/liens. Un
-                # fichier illisible (JSON, encodage, forme inattendue) ne doit pas
+                # Un fichier illisible (accès, JSON, encodage, forme inattendue) ne doit pas
                 # faire échouer tout le listing : ce qui n'a pu être lu reste None.
-                title = None
-                node_count = None
-                edge_count = None
-                reply_count = None
-                speakers = None
-                search_text = None
-                excerpt = None
-                aggregates = None
                 try:
-                    with open(json_file, 'r', encoding='utf-8') as f:
-                        json_data = json.load(f)
-                    node_count = _count_nodes(json_data)
-                    nodes_for_title = (
-                        json_data
-                        if isinstance(json_data, list)
-                        else json_data.get("nodes")
-                        if isinstance(json_data, dict)
-                        else None
-                    )
-                    if isinstance(nodes_for_title, list):
-                        title = _encodable(_extract_explicit_title(json_data), json_file.name)
-                        speakers, search_text = (
-                            _encodable(value, json_file.name)
-                            for value in _extract_speakers_and_text(nodes_for_title)
-                        )
-                        edge_count = _count_edges(nodes_for_title)
-                        reply_count = _count_replies(nodes_for_title)
-                        excerpt = _encodable(_extract_excerpt(nodes_for_title), json_file.name)
-                        aggregates = _count_scene_aggregates(nodes_for_title)
-                except (ValueError, OSError, TypeError, AttributeError) as parse_error:
+                    fields = read_listing_fields(json_file, stat)
+                except OSError as read_error:
                     logger.warning(
                         "JSON Unity illisible lors du listing (%s): %s",
                         json_file.name,
-                        parse_error,
+                        read_error,
                     )
+                    fields = SceneListingFields()
 
                 # Index : created_at + owner_id en une lecture. Erreur index →
                 # repli fichier pour la date, owner None (filtre auteur exclus).
@@ -414,17 +289,17 @@ async def list_unity_dialogues(
                 )
                 sheet_name = f"{document_id}.scene.json"
                 place_name, place_tint, place_entry_id = (
-                    _encodable(value, sheet_name)
+                    encodable(value, sheet_name)
                     for value in _extract_scene_place(scene_sheet)
                 )
-                cast = _encodable(_extract_scene_cast(scene_sheet), sheet_name)
+                cast = encodable(_extract_scene_cast(scene_sheet), sheet_name)
                 speaker_entries = (
                     None
-                    if speakers is None
+                    if fields.speakers is None
                     else speaker_entry_ids(
-                        gdd_root,
+                        characters,
                         [
-                            *speakers,
+                            *fields.speakers,
                             *(m["name"] for m in cast or [] if not m["entry_id"]),
                         ],
                     )
@@ -435,34 +310,30 @@ async def list_unity_dialogues(
                     size_bytes=stat.st_size,
                     modified_time=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                     created_at=created_at,
-                    node_count=node_count,
-                    edge_count=edge_count,
-                    reply_count=reply_count,
-                    title=title,
-                    speakers=speakers,
-                    search_text=search_text,
-                    excerpt=excerpt,
-                    pending_count=aggregates.pending_count if aggregates else None,
-                    open_slot_count=aggregates.open_slot_count if aggregates else None,
+                    node_count=fields.node_count,
+                    edge_count=fields.edge_count,
+                    reply_count=fields.reply_count,
+                    title=fields.title,
+                    speakers=fields.speakers,
+                    search_text=fields.search_text,
+                    excerpt=fields.excerpt,
+                    pending_count=fields.aggregates.pending_count if fields.aggregates else None,
+                    open_slot_count=(
+                        fields.aggregates.open_slot_count if fields.aggregates else None
+                    ),
                     empty_choice_count=(
-                        aggregates.empty_choice_count if aggregates else None
+                        fields.aggregates.empty_choice_count if fields.aggregates else None
                     ),
                     cast=cast,
                     speaker_entries=speaker_entries,
                     place_name=place_name,
                     place_tint=place_tint,
                     place_entry_id=place_entry_id,
-                    scene_entry_id=_encodable(_extract_scene_entry_id(scene_sheet), sheet_name),
+                    scene_entry_id=encodable(_extract_scene_entry_id(scene_sheet), sheet_name),
                     owner_id=owner_id,
                     owner_username=owner_username,
                     share_count=share_counts.get(document_id, 0),
-                    capabilities=_capabilities_payload(
-                        persistence_service.capabilities(
-                            document_id,
-                            current_user,
-                            json_file,
-                        )
-                    ),
+                    capabilities=_capabilities_payload(capabilities),
                 )
                 metadata_list.append(metadata)
             except (OSError, IOError) as e:
@@ -540,7 +411,7 @@ async def list_unity_dialogues(
 
 
 @router.get("/search")
-async def search_unity_dialogues(
+def search_unity_dialogues(
     q: Annotated[str, Query(min_length=1, max_length=200)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -589,7 +460,7 @@ _SCHEMA_SOURCE = "docs/resources/dialogue-format.schema.json"
     response_model=UnitySchemaReferenceResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_unity_schema_reference(
+def get_unity_schema_reference(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> UnitySchemaReferenceResponse:
     """Retourne les métadonnées du schéma Unity de référence (Story 5.3 / FR51)."""
@@ -632,7 +503,7 @@ async def get_unity_schema_reference(
     response_model=UnityDialogueReadResponse,
     status_code=status.HTTP_200_OK
 )
-async def read_unity_dialogue(
+def read_unity_dialogue(
     filename: str,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -769,7 +640,7 @@ async def read_unity_dialogue(
     "/{filename}",
     status_code=status.HTTP_204_NO_CONTENT
 )
-async def delete_unity_dialogue(
+def delete_unity_dialogue(
     filename: str,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -860,101 +731,3 @@ async def delete_unity_dialogue(
             details={"error": str(e)},
             request_id=request_id
         )
-
-
-@router.post(
-    "/preview",
-    response_model=UnityDialoguePreviewResponse,
-    status_code=status.HTTP_200_OK
-)
-async def preview_unity_dialogue_for_context(
-    request_data: UnityDialoguePreviewRequest,
-    request: Request,
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> UnityDialoguePreviewResponse:
-    """Génère un résumé texte injectable LLM à partir d'un dialogue Unity JSON (pour continuité).
-    
-    Args:
-        request_data: Contenu JSON du dialogue Unity.
-        request: La requête HTTP.
-        request_id: ID de la requête.
-        
-    Returns:
-        Résumé texte formaté pour injection dans un prompt LLM.
-        
-    Raises:
-        ValidationException: Si le JSON est invalide.
-    """
-    try:
-        # Parser le JSON
-        try:
-            json_data = json.loads(request_data.json_content)
-            if not isinstance(json_data, list):
-                raise ValidationException(
-                    message="Le JSON Unity doit être un tableau de nœuds",
-                    details={"json_content": "Doit être un tableau []"},
-                    request_id=request_id
-                )
-        except json.JSONDecodeError as e:
-            raise ValidationException(
-                message="Le JSON fourni n'est pas valide",
-                details={"json_content": f"Erreur JSON: {str(e)}"},
-                request_id=request_id
-            )
-        
-        # Construire un résumé texte formaté
-        preview_lines = []
-        preview_lines.append("=== Dialogue précédent (contexte) ===\n")
-        
-        for node in json_data:
-            if not isinstance(node, dict):
-                continue
-            
-            node_id = node.get("id", "UNKNOWN")
-            speaker = node.get("speaker", "")
-            line = node.get("line", "")
-            choices = node.get("choices", [])
-            next_node = node.get("nextNode")
-            
-            # En-tête du nœud
-            preview_lines.append(f"[{node_id}]")
-            if speaker:
-                preview_lines.append(f"Speaker: {speaker}")
-            if line:
-                preview_lines.append(f"Dialogue: {line}")
-            
-            # Choix si présents
-            if choices:
-                preview_lines.append("Choix:")
-                for i, choice in enumerate(choices, 1):
-                    choice_text = choice.get("text", "")
-                    target = choice.get("targetNode", "")
-                    if choice_text:
-                        preview_lines.append(f"  {i}. {choice_text} → {target}")
-            elif next_node:
-                preview_lines.append(f"Suivant: → {next_node}")
-            
-            preview_lines.append("")  # Ligne vide entre nœuds
-        
-        preview_text = "\n".join(preview_lines)
-        
-        logger.debug(f"Preview généré pour dialogue Unity ({len(json_data)} nœud(s)) (request_id: {request_id})")
-        
-        return UnityDialoguePreviewResponse(
-            preview_text=preview_text,
-            node_count=len(json_data)
-        )
-        
-    except ValidationException:
-        raise
-    except Exception as e:
-        logger.exception(f"Erreur lors de la génération du preview Unity (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la génération du preview du dialogue Unity",
-            details={"error": str(e)},
-            request_id=request_id
-        )
-
-
-
-

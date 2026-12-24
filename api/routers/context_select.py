@@ -31,7 +31,6 @@ from api.exceptions import APIException, InternalServerException, ValidationExce
 from api.middleware.billable_user_context import get_billable_user_id
 from api.routers.auth import get_current_user
 from api.routers.graph_rewrite import _reject_guest_user
-from api.routers.graph_cost import _USD_TO_EUR_RATE
 from api.routers.graph_router_helpers import require_generation_rights
 from api.schemas.context import (
     ChosenFichesStatusResponse,
@@ -47,6 +46,7 @@ from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.llm_call_provenance import capture_llm_cost
+from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.gdd_passage_selector import GddPassageSelector, ImposedAndExcludedError
 from services.scene_search_context import read_fiche_status
@@ -85,7 +85,7 @@ def estimate_select_context(
     recherche qui suit parte aussitôt.
     """
     background_tasks.add_task(index_gdd, context_builder, system_pages)
-    return SelectContextEstimateResponse(max_cost_eur=round(_cost_ceiling(pricing_service) * _USD_TO_EUR_RATE, 6))
+    return SelectContextEstimateResponse(max_cost_eur=round(_cost_ceiling(pricing_service) * USD_TO_EUR_RATE, 6))
 
 
 @router.post("/select-context/status", response_model=ChosenFichesStatusResponse)
@@ -145,7 +145,7 @@ async def select_context(
     try:
         with capture_llm_cost() as costs:
             response = await select_and_render_context(body, selector, context_builder, system_pages, should_stop)
-        response.cost_eur = round(sum(costs) * _USD_TO_EUR_RATE, 6)
+        response.cost_eur = round(sum(costs) * USD_TO_EUR_RATE, 6)
     except ImposedAndExcludedError as exc:
         raise ValidationException(message=str(exc), details={"hints": str(exc)}, request_id=request_id) from exc
     except Exception as exc:
